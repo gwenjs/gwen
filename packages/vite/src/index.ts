@@ -22,6 +22,7 @@ import {
   gwenDevStripPlugin,
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
+import { gwenHmrPlugin } from "./plugins/hmr.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
 import type { GwenOptimizerUserOptions } from "./types.js";
 import {
@@ -367,6 +368,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   return [
     mainPlugin,
     pipeline,
+    gwenHmrPlugin(pipeline.api),
     gwenDevStripPlugin(),
     gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
     gwenLocalPluginsPlugin(localPluginsScan),

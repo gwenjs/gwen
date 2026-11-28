@@ -774,6 +774,58 @@ describe("generateEntryModule — bootstrap correctness", () => {
   });
 });
 
+describe("generateEntryModule — in-place HMR handlers (dev profile only)", () => {
+  it("the dev entry registers the local-plugins accept, beforeFullReload and gwen:hmr-reload before bootstrap; the release entry has none", () => {
+    const dev = generateEntryModule(true, [], [], entryResolvedFixture, "dev");
+    const release = generateEntryModule(true, [], [], entryResolvedFixture, "release");
+    const bootstrap = dev.indexOf("async function bootstrap");
+    expect(dev).toContain('from "virtual:gwen/hmr"');
+    for (const marker of [
+      'import.meta.hot.accept("virtual:gwen/local-plugins"',
+      'import.meta.hot.on("vite:beforeFullReload"',
+      'import.meta.hot.on("gwen:hmr-reload"',
+    ]) {
+      const at = dev.indexOf(marker);
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(bootstrap);
+    }
+    expect(release).not.toContain("virtual:gwen/hmr");
+    expect(release).not.toContain("import.meta.hot");
+  });
+
+  it("the dev entry accepts each plugin declaration module and swaps it with its options", () => {
+    const dev = generateEntryModule(
+      false,
+      [
+        { src: "@gwenjs/audio", options: { volume: 2 } },
+        { src: "./p.ts", export: "P" },
+      ],
+      [],
+      entryResolvedFixture,
+      "dev",
+    );
+    expect(dev).toContain('import.meta.hot.accept("@gwenjs/audio"');
+    expect(dev).toContain('import.meta.hot.accept("./p.ts"');
+    expect(dev).toContain("applyPluginUpdate(");
+    expect(dev).toContain('{"volume":2}');
+    expect(dev).toContain("mod.default");
+    expect(dev).toContain("mod.P");
+  });
+
+  it("the dev entry keeps the engine for the handlers and shows the stored reason once after start", () => {
+    const dev = generateEntryModule(false, [], [], entryResolvedFixture, "dev");
+    const createAt = dev.indexOf("engine = await createEngine(");
+    const assignAt = dev.indexOf("__gwenEngine = engine");
+    const startAt = dev.indexOf("await engine.start()");
+    const showAt = dev.indexOf("showStoredReload()");
+    expect(dev).toContain("__gwenEngine = engine");
+    expect(assignAt).toBeGreaterThan(createAt);
+    expect(showAt).toBeGreaterThan(startAt);
+    expect(dev).not.toContain("hot.dispose");
+    expect(dev).not.toContain("hot.invalidate");
+  });
+});
+
 // ── generateScenesModule ──────────────────────────────────────────────────────
 
 describe("generateScenesModule — registerScenes contract", () => {
