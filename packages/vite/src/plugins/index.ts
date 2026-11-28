@@ -8,6 +8,7 @@ import { gwenLocalPluginsPlugin } from "./local-plugins.js";
 import { gwenLocalModulesPlugin } from "./local-modules.js";
 import { gwenDevStripPlugin } from "./dev-strip.js";
 import { gwenWasmModulesDtsPlugin } from "./wasm-modules-dts.js";
+import { gwenHmrPlugin } from "./hmr.js";
 import {
   BUILT_IN_UNITS,
   OPTIMIZER_UNITS,
@@ -82,15 +83,17 @@ function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
  * ```
  */
 export function gwenVitePlugin(options: GwenViteOptions = {}): PluginOption {
+  const pipeline = createTransformPipeline({
+    units: [
+      ...enabledUnits(options),
+      ...(optimizerEnabled(options.optimizer) ? OPTIMIZER_UNITS : []),
+    ],
+    autoImports: options.autoImports ?? [],
+    debug: optimizerDebug(options.optimizer),
+  });
   return [
-    createTransformPipeline({
-      units: [
-        ...enabledUnits(options),
-        ...(optimizerEnabled(options.optimizer) ? OPTIMIZER_UNITS : []),
-      ],
-      autoImports: options.autoImports ?? [],
-      debug: optimizerDebug(options.optimizer),
-    }),
+    pipeline,
+    gwenHmrPlugin(pipeline.api),
     gwenAutoImportsPlugin(options),
     gwenVirtualPlugin(),
     gwenActorPlugin(options),

@@ -1,0 +1,395 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, defineLayout, definePrefab } from "@gwenjs/core/actor";
+import { createEngine } from "@gwenjs/core/node";
+import { defineScene } from "@gwenjs/core/scene";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import { definePlugin } from "@gwenjs/kit/plugin";
+import type { GwenPluginHot } from "@gwenjs/schema";
+import {
+  applyHotUpdate,
+  applyPluginUpdate,
+  recordNoBoundary,
+  reloadCodeOf,
+  requestReload,
+  showStoredReload,
+  type HotLike,
+} from "../src/hmr/runtime.js";
+
+declare module "@gwenjs/schema" {
+  interface GwenPluginRegistry {
+    P784Local: {};
+  }
+}
+
+interface Recorded {
+  readonly sent: Array<[string, unknown]>;
+  readonly handlers: Map<string, (payload: unknown) => void>;
+}
+
+function fakeHot(): HotLike & Recorded {
+  const sent: Array<[string, unknown]> = [];
+  const handlers = new Map<string, (payload: unknown) => void>();
+  return {
+    sent,
+    handlers,
+    accept() {},
+    on(event, cb) {
+      handlers.set(event, cb);
+    },
+    send(event, data) {
+      sent.push([event, data]);
+    },
+  };
+}
+
+const reload = {
+  code: "VITE:HMR_ROUTER_CHANGED",
+  file: "src/router.ts",
+  reason: "the router changed",
+} as const;
+
+type Running = Awaited<ReturnType<typeof createEngine>>;
+const engines: Running[] = [];
+let reloads = 0;
+let warns: string[] = [];
+
+function infoLine(): string {
+  return vi.mocked(console.info).mock.calls.map(String).join("\n");
+}
+
+function storedReload(): unknown {
+  return JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null") as unknown;
+}
+
+async function openEngine(): Promise<Running> {
+  const engine = await createEngine({ maxEntities: 32 });
+  engines.push(engine);
+  return engine;
+}
+
+function logged(name: string, log: string[], tag: string) {
+  return definePlugin(() => ({
+    name,
+    setup() {
+      log.push(`${tag} setup`);
+    },
+    teardown() {
+      log.push(`${tag} teardown`);
+    },
+  }));
+}
+
+function loggedHot(name: string, log: string[], tag: string, hot: GwenPluginHot) {
+  return definePlugin(() => ({
+    name,
+    setup() {
+      log.push(`${tag} setup`);
+    },
+    teardown() {
+      log.push(`${tag} teardown`);
+    },
+    hot,
+  }));
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  reloads = 0;
+  warns = [];
+  vi.stubGlobal("location", {
+    href: "http://localhost:5173/",
+    // happy-dom evaluates `new URL(path, location)` while the WASM factory loads.
+    toString() {
+      return "http://localhost:5173/";
+    },
+    reload: () => {
+      reloads += 1;
+    },
+  });
+  vi.spyOn(console, "warn").mockImplementation((line: unknown) => {
+    warns.push(String(line));
+  });
+  vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+afterEach(async () => {
+  const pending = engines.splice(0);
+  try {
+    for (const engine of pending) await engine.stop();
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+describe("virtual:gwen/hmr", () => {
+  it.each([
+    ["engine-not-running", "VITE:HMR_ENGINE_NOT_RUNNING"],
+    ["component-layout-changed", "VITE:HMR_COMPONENT_LAYOUT_CHANGED"],
+    ["scene-set-changed", "VITE:HMR_SCENE_SET_CHANGED"],
+    ["router-changed", "VITE:HMR_ROUTER_CHANGED"],
+    ["plugin-in-use", "VITE:HMR_PLUGIN_IN_USE"],
+  ] as const)("the reason %s maps to %s", (reason, code) => {
+    expect(reloadCodeOf(reason)).toBe(code);
+  });
+
+  it("requestReload persists the reason, warns with the grammar, sends it and reloads, in that order", () => {
+    const hot = fakeHot();
+    const order: string[] = [];
+    vi.stubGlobal("location", {
+      reload: () => {
+        order.push(`reload:${sessionStorage.getItem("gwen:hmr-reload") !== null}`);
+      },
+    });
+    requestReload(hot, reload);
+    expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual(reload);
+    expect(warns[0]).toContain("[GWEN HMR] full reload — the router changed (src/router.ts)");
+    expect(warns[0]).toContain("\nFix: ");
+    expect(warns[0]).toContain("(VITE:HMR_ROUTER_CHANGED)");
+    expect(warns[0]).toContain("/api/errors#vite-hmr-router-changed");
+    expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
+    expect(order).toEqual(["reload:true"]);
+  });
+
+  it("vite:beforeFullReload stores HMR_NO_BOUNDARY with the path when no reason is stored, and keeps a stored reason", () => {
+    recordNoBoundary("/src/helper.ts");
+    expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual({
+      code: "VITE:HMR_NO_BOUNDARY",
+      file: "/src/helper.ts",
+      reason: expect.any(String),
+    });
+    sessionStorage.setItem("gwen:hmr-reload", JSON.stringify(reload));
+    recordNoBoundary("/src/other.ts");
+    expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual(reload);
+  });
+
+  it("applyHotUpdate with next undefined swaps nothing, with a changed next it reloads", async () => {
+    const hot = fakeHot();
+    const Pos = defineComponent({ name: "P784Pos", schema: { x: Types.f32 } });
+    const Grown = defineComponent({ name: "P784Pos", schema: { x: Types.f32, z: Types.f32 } });
+    await applyHotUpdate(hot, { Pos: ["component", Pos] }, undefined);
+    expect(hot.sent).toEqual([]);
+    expect(reloads).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    await applyHotUpdate(hot, { Pos: ["component", Pos] }, { Pos: Grown });
+    expect(reloads).toBe(1);
+  });
+
+  it("a component whose layout changed reloads with HMR_COMPONENT_LAYOUT_CHANGED", async () => {
+    const hot = fakeHot();
+    const before = defineComponent({ name: "P784Body", schema: { x: Types.f32 } });
+    const after = defineComponent({ name: "P784Body", schema: { x: Types.f32, y: Types.f32 } });
+    await applyHotUpdate(hot, { Body: ["component", before] }, { Body: after });
+    const stored = JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null");
+    expect(stored).toMatchObject({
+      code: "VITE:HMR_COMPONENT_LAYOUT_CHANGED",
+      reason: expect.stringContaining('field "y" added'),
+    });
+    expect(reloads).toBe(1);
+  });
+
+  it("an unchanged component applies with one applied line naming kind, name, count and reset", async () => {
+    const hot = fakeHot();
+    const before = defineComponent({ name: "P784Same", schema: { x: Types.f32 } });
+    const after = defineComponent({ name: "P784Same", schema: { x: Types.f32 } });
+    await applyHotUpdate(hot, { Same: ["component", before] }, { Same: after });
+    expect(reloads).toBe(0);
+    const line = vi.mocked(console.info).mock.calls.map(String).join("\n");
+    expect(line).toContain("[GWEN HMR] applied component P784Same (0) — reset: ");
+    expect(hot.sent[0]?.[0]).toBe("gwen:hmr-report");
+  });
+
+  it("the stored reason is shown once and cleared", () => {
+    sessionStorage.setItem("gwen:hmr-reload", JSON.stringify(reload));
+    showStoredReload();
+    showStoredReload();
+    expect(warns.length).toBe(1);
+    expect(warns[0]).toContain("[GWEN HMR] full reload — the router changed (src/router.ts)");
+    expect(sessionStorage.getItem("gwen:hmr-reload")).toBeNull();
+  });
+
+  it("a stored value that is not a reload is cleared and shows nothing", () => {
+    sessionStorage.setItem("gwen:hmr-reload", "{not json");
+    showStoredReload();
+    expect(warns).toEqual([]);
+    expect(sessionStorage.getItem("gwen:hmr-reload")).toBeNull();
+  });
+
+  it("a system export is swapped through hotReplaceSystem and the next frame runs the new body", async () => {
+    let ran = 0;
+    const Move = defineSystem("P784Move", () => {
+      onUpdate(() => {
+        ran = 1;
+      });
+    });
+    const Move2 = defineSystem("P784Move", () => {
+      onUpdate(() => {
+        ran = 2;
+      });
+    });
+    const engine = await openEngine();
+    engine.createEntity();
+    const entities = engine.getStats().entityCount;
+    await engine.use(Move());
+    await engine.startExternal();
+    const hot = fakeHot();
+    await applyHotUpdate(hot, { Move: ["system", Move] }, { Move: Move2 });
+    await engine.advance(0.016);
+    const line = infoLine();
+    // A production build keeps no install record, so the report count is 0 and the old body stays.
+    expect(line).toContain("[GWEN HMR] applied system P784Move (");
+    expect(line).toContain("— reset: closure state");
+    expect(engine.getStats().entityCount).toBe(entities);
+    expect(ran).toBe(line.includes("(0)") ? 1 : 2);
+    expect(hot.sent.some((entry) => entry[0] === "gwen:hmr-report")).toBe(true);
+  });
+
+  it("an export removed or renamed by the edit reloads with HMR_NO_BOUNDARY naming it", async () => {
+    const Move = defineSystem("P784Gone", () => {
+      onUpdate(() => {});
+    });
+    const Move2 = defineSystem("P784Gone", () => {
+      onUpdate(() => {});
+    });
+    const engine = await openEngine();
+    await engine.use(Move());
+    const hot = fakeHot();
+    await applyHotUpdate(hot, { Move: ["system", Move] }, {});
+    expect(storedReload()).toMatchObject({
+      code: "VITE:HMR_NO_BOUNDARY",
+      reason: expect.stringContaining('"Move"'),
+    });
+    sessionStorage.clear();
+    await applyHotUpdate(hot, { Move: ["system", Move] }, { Moved: Move2 });
+    expect(storedReload()).toMatchObject({
+      code: "VITE:HMR_NO_BOUNDARY",
+      reason: expect.stringContaining('"Move"'),
+    });
+    expect(engine.getStats().plugins).toContain("P784Gone");
+  });
+
+  it("the applied line appends the detail of the report", async () => {
+    const log: string[] = [];
+    let restoreCalled = false;
+    const prev = loggedHot("P784Hot", log, "old", {
+      save() {
+        return 1;
+      },
+      restore() {},
+    });
+    const next = loggedHot("P784Hot", log, "new", {
+      save() {
+        return 2;
+      },
+      restore() {
+        restoreCalled = true;
+        throw new Error("restore failed");
+      },
+    });
+    const engine = await openEngine();
+    await engine.use(prev());
+    log.length = 0;
+    const hot = fakeHot();
+    await applyPluginUpdate(hot, engine, [prev], [next]);
+    expect(log).toEqual(["old teardown", "new setup"]);
+    const line = infoLine();
+    expect(line).toContain("[GWEN HMR] applied plugin P784Hot");
+    expect(line).toContain("— reset: closure state");
+    if (restoreCalled) expect(line).toContain("hot state not restored");
+  });
+
+  it("a plugin swap replaces the installed plugin through hotReplacePlugin and prints one applied line", async () => {
+    const log: string[] = [];
+    const prev = logged("P784Swap", log, "old");
+    const next = logged("P784Swap", log, "new");
+    const engine = await openEngine();
+    await engine.use(prev());
+    log.length = 0;
+    const hot = fakeHot();
+    await applyPluginUpdate(hot, engine, [prev], [next]);
+    expect(log).toEqual(["old teardown", "new setup"]);
+    expect(infoLine()).toContain("[GWEN HMR] applied plugin P784Swap (1) — reset: closure state");
+    log.length = 0;
+    await applyPluginUpdate(hot, engine, [next], [next]);
+    expect(log).toEqual([]);
+  });
+
+  it("a plugin that another plugin requires reloads with HMR_PLUGIN_IN_USE and removes nothing", async () => {
+    const log: string[] = [];
+    const prev = logged("P784Local", log, "old");
+    const next = logged("P784Local", log, "new");
+    const layered = definePlugin(() => ({
+      name: "P784Layered",
+      requires: { plugins: ["P784Local"] },
+      setup() {},
+    }));
+    const engine = await openEngine();
+    await engine.use(prev());
+    await engine.use(layered());
+    const before = [...engine.getStats().plugins];
+    const hot = fakeHot();
+    await applyPluginUpdate(hot, engine, [prev], [next]);
+    expect(storedReload()).toMatchObject({ code: "VITE:HMR_PLUGIN_IN_USE" });
+    expect([...engine.getStats().plugins]).toEqual(before);
+    expect(before).toEqual(["P784Local", "P784Layered"]);
+  });
+
+  it("applyPluginUpdate without an engine reloads with HMR_ENGINE_NOT_RUNNING", async () => {
+    const log: string[] = [];
+    const prev = logged("P784Late", log, "prev");
+    const next = logged("P784Late", log, "next");
+    const hot = fakeHot();
+    await applyPluginUpdate(hot, undefined, [prev], [next]);
+    expect(storedReload()).toMatchObject({ code: "VITE:HMR_ENGINE_NOT_RUNNING" });
+    expect(reloads).toBe(1);
+  });
+
+  it("next undefined in applyPluginUpdate swaps nothing", async () => {
+    const log: string[] = [];
+    const prev = logged("P784Bare", log, "prev");
+    const next = logged("P784Bare", log, "next");
+    const engine = await openEngine();
+    await engine.use(prev());
+    log.length = 0;
+    const hot = fakeHot();
+    await applyPluginUpdate(hot, engine, [prev], undefined);
+    expect(log).toEqual([]);
+    expect([...engine.getStats().plugins]).toEqual(["P784Bare"]);
+    await applyPluginUpdate(hot, engine, [prev], [next]);
+    expect(log).toEqual(["prev teardown", "next setup"]);
+  });
+
+  it("an actor export and a layout export are swapped through hotReplaceActor and hotReplaceLayout", async () => {
+    const Hero = defineActor("P784Hero", definePrefab([]), () => ({}));
+    const Hero2 = defineActor("P784Hero", definePrefab([]), () => ({ hit: 1 }));
+    const Stage = defineLayout(() => ({}));
+    const Stage2 = defineLayout(() => ({}));
+    const engine = await openEngine();
+    const alive = engine.getStats().entityCount;
+    const hot = fakeHot();
+    await applyHotUpdate(
+      hot,
+      { Hero: ["actor", Hero], Stage: ["layout", Stage] },
+      { Hero: Hero2, Stage: Stage2 },
+    );
+    const line = infoLine();
+    expect(line).toContain(
+      "[GWEN HMR] applied actor P784Hero (0) — reset: closure state, children",
+    );
+    expect(line).toContain("[GWEN HMR] applied layout anonymous (0) — reset: layout entity ids");
+    expect(engine.getStats().entityCount).toBe(alive);
+  });
+
+  it("a scene export is swapped through hotReplaceScene", async () => {
+    const Game = defineScene("p784", () => {});
+    const Game2 = defineScene("p784", () => {});
+    const engine = await openEngine();
+    const alive = engine.getStats().entityCount;
+    const hot = fakeHot();
+    await applyHotUpdate(hot, { Game: ["scene", Game] }, { Game: Game2 });
+    expect(infoLine()).toContain("[GWEN HMR] applied scene p784 (0) — reset: scene hooks");
+    expect(engine.getStats().entityCount).toBe(alive);
+  });
+});

@@ -1,0 +1,79 @@
+/** `gwen:hmr`: one sub-plugin, the virtual module on serve only, and the report listener. */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { resolveConfig, type Plugin, type PluginOption } from "vite";
+import { gwen } from "../src/index.js";
+import { gwenVitePlugin } from "../src/plugins/index.js";
+import { flatPlugins } from "./hmr-helpers.js";
+
+async function resolveVirtual(plugin: Plugin, command: "serve" | "build"): Promise<unknown> {
+  const config = await resolveConfig({ configFile: false, logLevel: "silent" }, command);
+  const ready = plugin.configResolved;
+  if (typeof ready === "function") await ready.call({} as never, config);
+  const resolve = plugin.resolveId;
+  if (typeof resolve !== "function") return undefined;
+  return resolve.call({} as never, "virtual:gwen/hmr", undefined, { isEntry: false } as never);
+}
+
+describe("gwen:hmr", () => {
+  it.each([
+    ["gwen()", () => gwen()],
+    ["gwenVitePlugin()", () => gwenVitePlugin()],
+  ] satisfies Array<[string, () => PluginOption]>)(
+    "%s lists gwen:hmr once; virtual:gwen/hmr resolves on serve and not on build",
+    async (_name, make) => {
+      const named = flatPlugins(make()).filter((plugin) => plugin.name === "gwen:hmr");
+      expect(named).toHaveLength(1);
+      const plugin = named[0];
+      if (plugin === undefined) {
+        expect(plugin).toBeDefined();
+        return;
+      }
+      const served = await resolveVirtual(plugin, "serve");
+      expect(typeof served).toBe("string");
+      if (typeof served !== "string") return;
+      expect(readFileSync(served, "utf8")).toContain("function applyHotUpdate");
+      const built = await resolveVirtual(plugin, "build");
+      expect(typeof built).not.toBe("string");
+    },
+  );
+
+  it("a gwen:hmr-report event from the page logs one line through the Vite logger", async () => {
+    const lines: string[] = [];
+    const listeners = new Map<string, (payload: unknown) => void>();
+    const server = {
+      ws: {
+        on(event: string, cb: (payload: unknown) => void) {
+          listeners.set(event, cb);
+        },
+      },
+      config: {
+        logger: {
+          info(message: string) {
+            lines.push(`info:${message}`);
+          },
+          warn(message: string) {
+            lines.push(`warn:${message}`);
+          },
+        },
+      },
+    };
+    const plugin = flatPlugins(gwen()).find((item) => item.name === "gwen:hmr");
+    expect(plugin?.name).toBe("gwen:hmr");
+    const hook = plugin?.configureServer;
+    if (typeof hook === "function") await hook.call({} as never, server as never);
+    const onReport = listeners.get("gwen:hmr-report");
+    onReport?.({ applied: { kind: "system", name: "Move", count: 1 } });
+    onReport?.({
+      code: "VITE:HMR_ROUTER_CHANGED",
+      file: "src/router.ts",
+      reason: "the router changed",
+    });
+    const text = lines.join("\n");
+    expect(text).toContain("info:");
+    expect(text).toContain("applied");
+    expect(text).toContain("Move");
+    expect(text).toContain("warn:");
+    expect(text).toContain("VITE:HMR_ROUTER_CHANGED");
+  });
+});
