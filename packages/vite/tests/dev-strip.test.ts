@@ -88,6 +88,9 @@ const SENTINELS = [
   "hot-replace",
   // The stored-props field of an actor instance, written by define-actor.ts under __GWEN_DEV__.
   "_props",
+  "virtual:gwen/hmr",
+  "gwen:hmr-reload",
+  "[GWEN HMR]",
 ];
 
 const dirs: string[] = [];
@@ -161,7 +164,7 @@ new PluginRegistry(undefined);
 function writeFixture(dir: string, shapeError = true): void {
   mkdirSync(join(dir, "src", "layouts"), { recursive: true });
   mkdirSync(join(dir, "src", "scenes"), { recursive: true });
-  const hintText = `${STAND_IN_TEXTS.join(" ")} __GWEN_DEV__ import.meta.env`;
+  const hintText = `${STAND_IN_TEXTS.join(" ")} __GWEN_DEV__ import.meta.env virtual:gwen/hmr gwen:hmr-reload [GWEN HMR]`;
   // Published dist does not export this class, so the node_modules build omits it.
   const shapeName = shapeError ? ", GwenPluginShapeError, GwenPluginExtensionApiError" : "";
   const shapeLog = shapeError

@@ -21,7 +21,7 @@ export type ViteErrorCode = (typeof ViteErrorCodes)[keyof typeof ViteErrorCodes]
 
 /**
  * Framework callees the pipeline can resolve.
- * Ticket #66 list, plus `onPreload` and `onTransitionExit`.
+ * Ticket #66 list, plus `onPreload`, `onTransitionExit`, and `defineComponent`.
  * The frame callbacks and `useService` / `useWasmModule` feed `gwen:hot-path-warn`.
  * `onTransitionEnter` is not in this union.
  */
@@ -40,6 +40,7 @@ export type GwenCallee =
   | "definePrefab"
   | "useActor"
   | "defineLayout"
+  | "defineComponent"
   | "withAsyncContext"
   | "defineLayers"
   | "useMeshCollider"

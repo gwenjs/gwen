@@ -557,7 +557,7 @@ importers:
         version: 6.3.0(oxc-parser@0.123.0(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2))
     devDependencies:
       '@gwenjs/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@jridgewell/trace-mapping':
         specifier: 0.3.31

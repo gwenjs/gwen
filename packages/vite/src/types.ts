@@ -12,7 +12,9 @@ export interface ActorPluginOptions {
    */
   dir?: string;
   /**
-   * Enable targeted HMR invalidation for actor files.
+   * `false` skips accept code under `dir`. A module whose value exports are all GWEN
+   * definitions accepts its update in place. This folder's sub-plugin still reloads
+   * until the server side lands.
    * @default true
    */
   hmr?: boolean;
@@ -28,7 +30,9 @@ export interface LocalPluginsOptions {
    */
   dir?: string;
   /**
-   * Enable HMR invalidation when files are added, removed, or renamed.
+   * `false` skips accept code under `dir`. A module whose value exports are all GWEN
+   * definitions accepts its update in place. This folder's sub-plugin still reloads
+   * until the server side lands.
    * @default true
    */
   hmr?: boolean;
@@ -44,7 +48,9 @@ export interface LocalModulesOptions {
    */
   dir?: string;
   /**
-   * Enable HMR invalidation when files are added, removed, or renamed.
+   * `false` skips accept code under `dir`. A module whose value exports are all GWEN
+   * definitions accepts its update in place. This folder's sub-plugin still reloads
+   * until the server side lands.
    * @default true
    */
   hmr?: boolean;
