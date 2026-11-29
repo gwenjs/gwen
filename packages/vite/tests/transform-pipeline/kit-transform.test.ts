@@ -1060,4 +1060,26 @@ describe("kit source transforms", () => {
       }
     });
   });
+
+  it("a test server leaves a fixture package from node_modules out of the dependency optimizer", async () => {
+    const example = pageExample();
+    await withFixtureRoot(async (root) => {
+      writePageFixtures(root, example);
+      writeConfig(root, []);
+      writeFileSync(
+        join(root, "src", "game.ts"),
+        'import { defineTint } from "@example/tint";\nexport const red = defineTint("red");\n',
+      );
+      const pipeline = await loadProject(root);
+      let server: ViteDevServer | undefined;
+      try {
+        server = await openServer(root, [pipeline]);
+        const result = await server.transformRequest("/src/game.ts");
+        expect(result?.code).toContain("red = 16711680");
+        expect(result?.code).not.toContain("/.vite/deps/");
+      } finally {
+        await server?.close();
+      }
+    });
+  });
 });
