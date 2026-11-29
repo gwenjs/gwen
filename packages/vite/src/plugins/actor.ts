@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import type { Plugin, ViteDevServer } from "vite";
+import type { Plugin } from "vite";
+import { bindServerDisposal, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 import { findComponentFiles } from "../shared/find-component-files.js";
@@ -34,7 +35,7 @@ export function generateActorsModule(actorFiles: string[]): string {
  * GWEN sub-plugin for actor auto-discovery, the virtual module, and HMR.
  *
  * - Provides `virtual:gwen/actors` with lazy imports for all files in `src/actors/`
- * - Invalidates the virtual module on file changes in the actors directory
+ * - An edit in the folder is left to Vite. A file added or removed invalidates the virtual module.
  *
  * Disabled (no-op) if `options.actors` is not set.
  *
@@ -76,14 +77,13 @@ export function gwenActorPlugin(options: GwenViteOptions): Plugin {
       return generateActorsModule(findComponentFiles(resolve(root, actorDir)));
     },
 
-    handleHotUpdate({ file, server }: { file: string; server: ViteDevServer }) {
+    configureServer(server) {
       if (!hmrEnabled) return;
-      if (!file.startsWith(resolve(root, actorDir))) return;
-      const mod = server.moduleGraph.getModuleById(RESOLVED_ACTORS);
-      if (mod) {
-        server.moduleGraph.invalidateModule(mod);
-        server.hot.send({ type: "full-reload" });
-      }
+      bindServerDisposal(server, (disposer) => {
+        disposer.add(
+          watchFileList(server, { dir: () => resolve(root, actorDir), virtual: RESOLVED_ACTORS }),
+        );
+      });
     },
   };
 }

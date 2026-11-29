@@ -12,9 +12,9 @@ export interface ActorPluginOptions {
    */
   dir?: string;
   /**
-   * `false` skips accept code under `dir`. A module whose value exports are all GWEN
-   * definitions accepts its update in place. This folder's sub-plugin still reloads
-   * until the server side lands.
+   * `false` skips accept code under `dir` and this folder's server reaction.
+   * An edit is applied in place. A file added or removed in the folder reloads
+   * the page with `VITE:HMR_FILE_LIST_CHANGED`.
    * @default true
    */
   hmr?: boolean;
@@ -30,9 +30,9 @@ export interface LocalPluginsOptions {
    */
   dir?: string;
   /**
-   * `false` skips accept code under `dir`. A module whose value exports are all GWEN
-   * definitions accepts its update in place. This folder's sub-plugin still reloads
-   * until the server side lands.
+   * `false` skips accept code under `dir` and this folder's server reaction.
+   * An edit is applied in place. A file added or removed in the folder reloads
+   * the page with `VITE:HMR_FILE_LIST_CHANGED`.
    * @default true
    */
   hmr?: boolean;
@@ -48,9 +48,8 @@ export interface LocalModulesOptions {
    */
   dir?: string;
   /**
-   * `false` skips accept code under `dir`. A module whose value exports are all GWEN
-   * definitions accepts its update in place. This folder's sub-plugin still reloads
-   * until the server side lands.
+   * `false` skips accept code under `dir`. The dev server does not react to
+   * this folder yet: the modules are read when the server starts.
    * @default true
    */
   hmr?: boolean;

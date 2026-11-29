@@ -236,7 +236,7 @@ src/modules/
 
 ### Rechargement à chaud en dev
 
-L'ajout ou la suppression d'un fichier dans `src/modules/` déclenche un rechargement complet de la page. La modification d'un fichier existant utilise le HMR normal de Vite.
+Les modules de `src/modules/` sont chargés au démarrage du serveur de développement. Un changement demande un redémarrage du serveur.
 
 ## API à la compilation (GwenKit)
 

@@ -274,11 +274,11 @@ Cause. The page reloads because no module accepted the update in place. `recordN
 
 ### VITE:HMR_FILE_LIST_CHANGED {#vite-hmr-file-list-changed}
 
-Cause. A file was added, removed, or renamed. No function in `@gwenjs/vite` sends this code. The runtime can render a reload payload that carries it (`packages/vite/src/hmr/runtime.ts:88`). Fix. Let the page reload so the new file list is loaded.
+Cause. `watchFileList` sends this code when a file is added to or removed from a discovered folder (`packages/vite/src/hmr/server.ts:117`). `file` is the root-relative path. The reason is `<file> was added` or `<file> was removed`. An edit of a file already in the folder is left to Vite. The runtime can still render the payload (`packages/vite/src/hmr/runtime.ts:88`). Fix. Let the page reload so the new file list is loaded.
 
 ### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
 
-Cause. The set of scenes changed. `reloadCodeOf` maps `scene-set-changed` to this code (`packages/vite/src/hmr/runtime.ts:147`). Fix. Keep the scene name, or let the page reload.
+Cause. The scenes watcher in `gwen()` sends this code when the scene names or the main scene differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:273`, `packages/vite/src/index.ts:361`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` or `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:136`, `packages/vite/src/index.ts:130`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:147`). Fix. Keep the scene name, or let the page reload.
 
 ### VITE:HMR_ROUTER_CHANGED {#vite-hmr-router-changed}
 

@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import type { Plugin, ViteDevServer } from "vite";
+import type { Plugin } from "vite";
+import { bindServerDisposal, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 import { scanLayoutNames } from "../scanners/index.js";
@@ -116,18 +117,12 @@ export function gwenLayoutPlugin(options: GwenViteOptions): Plugin {
       return generateLayoutsModule(layoutMap);
     },
 
-    handleHotUpdate({ file, server }: { file: string; server: ViteDevServer }) {
-      // Check if the file is in one of our layout directories
-      for (const dir of layoutDirs) {
-        if (!file.startsWith(dir)) continue;
-
-        const mod = server.moduleGraph.getModuleById(RESOLVED_LAYOUTS);
-        if (mod) {
-          server.moduleGraph.invalidateModule(mod);
-          server.hot.send({ type: "full-reload" });
+    configureServer(server) {
+      bindServerDisposal(server, (disposer) => {
+        for (const dir of layoutDirs) {
+          disposer.add(watchFileList(server, { dir: () => dir, virtual: RESOLVED_LAYOUTS }));
         }
-        break;
-      }
+      });
     },
   };
 }

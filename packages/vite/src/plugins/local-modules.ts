@@ -1,5 +1,5 @@
-import { resolve, sep } from "node:path";
-import type { Plugin, ViteDevServer } from "vite";
+import { resolve } from "node:path";
+import type { Plugin } from "vite";
 import type { GwenViteOptions } from "../types.js";
 import { inferModuleName, scanLocalModuleFiles } from "@gwenjs/app/resolve";
 import { createVirtualModule } from "../shared/virtual-module.js";
@@ -53,8 +53,8 @@ export function generateLocalModulesModule(files: string[], dir: string): string
  * found in `src/modules/` (flat `.ts` files and `<name>/index.ts` one level deep).
  * Injects an inferred `meta.name` (`local:<slug>`) for each module so modules
  * do not need to declare their own name.
- * Invalidates the virtual module and triggers a full reload when a file is
- * added, removed, or renamed inside the modules directory.
+ * The directory is scanned when the virtual module loads. The dev server does
+ * not react to a later change in that folder.
  *
  * Disabled (no-op) if `options.localModules` is `false`.
  *
@@ -67,7 +67,6 @@ export function gwenLocalModulesPlugin(options: GwenViteOptions & LocalModulesDi
   }
 
   const opts = options.localModules;
-  const hmrEnabled = opts?.hmr !== false;
   let root = process.cwd();
 
   function scannerRoot(): string {
@@ -96,18 +95,6 @@ export function gwenLocalModulesPlugin(options: GwenViteOptions & LocalModulesDi
       if (dir === false) return "export const modules = [];\n";
       const absDir = resolve(scannerRoot(), dir);
       return generateLocalModulesModule(scanLocalModuleFiles(absDir), absDir);
-    },
-
-    handleHotUpdate({ file, server }: { file: string; server: ViteDevServer }) {
-      if (!hmrEnabled) return;
-      const dir = selectedDir();
-      if (dir === false) return;
-      if (!file.startsWith(resolve(scannerRoot(), dir) + sep)) return;
-      const mod = server.moduleGraph.getModuleById(RESOLVED_LOCAL_MODULES);
-      if (mod) {
-        server.moduleGraph.invalidateModule(mod);
-        server.hot.send({ type: "full-reload" });
-      }
     },
   };
 }
