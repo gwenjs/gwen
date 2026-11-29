@@ -268,12 +268,27 @@ After every module has run its `setup`, the build walks the declarations in inst
 
 - A `requires.plugins` name that is a framework provider (`camera-core`) gets its declaration inserted right before the first declaration that requires it. Any number of consumers share one insertion.
 - A provider you declared earlier is kept with your options. A provider declared later fails with `APP:PLUGIN_REQUIREMENT_ORDER`.
-- A `requires.services` key must be provided by the engine, by `gwen:viewports` or `gwen:screen`, by a config plugin, by the `provides` of an earlier declaration, or by a framework provider. Otherwise the build fails with `APP:SERVICE_PROVIDER_MISSING`.
+- A `requires.services` key must be provided by the engine, by `gwen:viewports` or `gwen:screen`, by a config plugin, by the `provides` of an earlier declaration, or by a framework provider. Otherwise the build fails with `APP:SERVICE_PROVIDER_MISSING`. A dev engine key counts only for a `devOnly` declaration, and a `devOnly` provider satisfies only a `devOnly` declaration.
 - `requires.optional` never inserts a provider and never fails the build.
-- A `requires.plugins` name must be installed before the declaration: by a bootstrap plugin, a config plugin, an earlier declaration whose `name` equals it, or a framework provider (first bullet). A declaration declared later fails with `APP:PLUGIN_REQUIREMENT_ORDER`. A name with no installer fails with `APP:PLUGIN_REQUIREMENT_MISSING`. A declaration without `name` satisfies no other plugin name.
+- A `requires.plugins` name must be installed before the declaration: by a bootstrap plugin, a config plugin, an earlier declaration whose `name` equals it, or a framework provider (first bullet). A declaration declared later fails with `APP:PLUGIN_REQUIREMENT_ORDER`. A name with no installer fails with `APP:PLUGIN_REQUIREMENT_MISSING`. A declaration without `name` satisfies no other plugin name. A `devOnly` declaration satisfies only a `devOnly` consumer.
 - A `requires.plugins` entry given as `{ name, extensionApi }` counts by `name`. The build checks only the shape of `extensionApi`: `engine.use()` checks the compatibility at runtime.
 
 The generated entry imports an inserted provider by its package name, for example `@gwenjs/camera-core`, from the project root. Install that package in the project. The framework providers add nothing to the browser bundle until a declaration requires one.
+
+### Dev-only plugins
+
+A declaration with `devOnly: true` installs only when `__GWEN_DEV__` is true: in `vite dev` and in `vite build --mode development`. A production build holds no chunk of it.
+
+```ts
+gwen.addPlugin({ src: "@my-scope/my-inspector", export: "InspectorPlugin", devOnly: true })
+```
+
+- The generated entry loads it with a dynamic `import()`, at its place in the install order.
+- A `devOnly` declaration may require `introspection`, a service the engine provides only in dev.
+- A declaration without `devOnly` is not satisfied by a `devOnly` one: it is checked as if that declaration were absent, so an unmet requirement fails with the usual codes, such as `APP:PLUGIN_REQUIREMENT_MISSING` or `APP:SERVICE_PROVIDER_MISSING`.
+- `devOnly` is `true` or absent. Any other value throws `APP:PLUGIN_NOT_DECLARATIVE`.
+- An edit to the plugin module reloads the page in dev, with the reason `VITE:HMR_NO_BOUNDARY`: a `devOnly` plugin is not swapped in place.
+- A framework provider that only a `devOnly` declaration requires is still installed in production.
 
 ### Auto-Imports
 
@@ -491,7 +506,7 @@ export default defineGwenModule<Options>({
 
 | Method | Purpose |
 |--------|---------|
-| `addPlugin(declaration)` | Declare a runtime plugin: { src, export?, name?, options?, requires?, provides? } |
+| `addPlugin(declaration)` | Declare a runtime plugin: { src, export?, name?, options?, requires?, provides?, devOnly? } |
 | `addAutoImports(imports)` | Declare auto-imported utilities |
 | `addVitePlugin(plugin)` | Add a Vite plugin to the build |
 | `addSourceTransform(transform)` | Register a build transform named `<namespace>:<transform>` |

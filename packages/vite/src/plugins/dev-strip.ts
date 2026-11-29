@@ -5,6 +5,7 @@
 import { Buffer } from "node:buffer";
 import type { Plugin } from "vite";
 import { parseSync } from "oxc-parser";
+import { RESOLVED_ENTRY_ID } from "../entry-gen.js";
 import { devFromResolvedConfig } from "./dev-from-config.js";
 
 interface OxcNode {
@@ -342,11 +343,12 @@ export function gwenDevStripPlugin(): Plugin {
       counts.clear();
     },
     transform(code, id) {
-      if (id.startsWith("\0")) return null;
-      if (id.includes("node_modules") && !isInstalledGwenModule(id)) return null;
-      if (!/\.[cm]?[jt]sx?$/.test(id.split("?", 1)[0] ?? id)) return null;
+      const isEntry = id === RESOLVED_ENTRY_ID;
+      if (id.startsWith("\0") && !isEntry) return null;
+      if (!isEntry && id.includes("node_modules") && !isInstalledGwenModule(id)) return null;
+      if (!isEntry && !/\.[cm]?[jt]sx?$/.test(id.split("?", 1)[0] ?? id)) return null;
       if (!code.includes("__GWEN_DEV__") && !code.includes("GWEN_DEV")) return null;
-      const cleanId = cleanModuleId(id);
+      const cleanId = isEntry ? "gwen-entry.js" : cleanModuleId(id);
       counts.set(cleanId, analyzeDevSites(code, cleanId));
       const literal = dev ? "true" : "false";
       const guards = code.includes("typeof") ? guardSpans(code, cleanId) : [];

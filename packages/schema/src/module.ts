@@ -189,6 +189,13 @@ export interface PluginDeclaration {
    * Keep it equal to the `provides` of the plugin instance.
    */
   provides?: readonly GwenServiceKey[];
+  /**
+   * Install this plugin only when `__GWEN_DEV__` is true: in `vite dev` and in `vite build --mode development`.
+   * The generated entry loads it with a dynamic `import()` inside an `if (__GWEN_DEV__)` block, so a
+   * production build holds no chunk of it. A declaration without `devOnly` is never satisfied by a
+   * `devOnly` one, and a `devOnly` declaration may require the dev-only engine keys (`introspection`).
+   * Absent = installed in every build. Only `true` (or absent) is valid.
+   */
   devOnly?: true;
 }
 

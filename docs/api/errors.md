@@ -197,11 +197,11 @@ Cause. A module package declares no `./module` export. The message names the pac
 
 ### APP:PLUGIN_NOT_DECLARATIVE {#app-plugin-not-declarative}
 
-Cause. `kit.addPlugin()` received something that is not a `PluginDeclaration { src, export?, name?, options?, requires?, provides? }` (an instance, a function, or an object without a string `src`), or `name` is not a non-empty string, or the `options` are not JSON-serializable (message `Plugin declaration "<src>" has options that are not JSON-serializable.`), or `requires` or `provides` has the wrong shape (`requires` is a record of `plugins`, `services` and `optional` lists; a `plugins` entry is a string or `{ name, extensionApi: { major, minor } }` with `major` an integer from 1 and `minor` an integer from 0; `provides` is a list of strings). The failure is wrapped in `APP:MODULE_SETUP_FAILED`, whose `cause` is this error. Fix. Declare the package and its export, `kit.addPlugin({ src: "<pkg>", export: "<Factory>", options })`, and pass JSON data only.
+Cause. `kit.addPlugin()` received something that is not a `PluginDeclaration { src, export?, name?, options?, requires?, provides?, devOnly? }` (an instance, a function, or an object without a string `src`), or `name` is not a non-empty string, or the `options` are not JSON-serializable (message `Plugin declaration "<src>" has options that are not JSON-serializable.`), or `requires` or `provides` has the wrong shape (`requires` is a record of `plugins`, `services` and `optional` lists; a `plugins` entry is a string or `{ name, extensionApi: { major, minor } }` with `major` an integer from 1 and `minor` an integer from 0; `provides` is a list of strings). The failure is wrapped in `APP:MODULE_SETUP_FAILED`, whose `cause` is this error. Fix. Declare the package and its export, `kit.addPlugin({ src: "<pkg>", export: "<Factory>", options })`, and pass JSON data only.
 
 ### APP:PLUGIN_REQUIREMENT_MISSING {#app-plugin-requirement-missing}
 
-Cause. A declaration lists a `requires.plugins` name that no bootstrap plugin, config plugin, earlier declaration (by its `name`) or framework provider installs. The message is `Module "<module>" requires plugin "<name>", which no module or config plugin installs.` A declaration without `name` installs nothing for this check. The build does not load plugin code and does not check the extension API: `engine.use()` does that at runtime. Fix. Add the module of the base plugin before the extension module in `modules`, and give its declaration a `name` equal to the plugin name.
+Cause. A declaration lists a `requires.plugins` name that no bootstrap plugin, config plugin, earlier declaration (by its `name`) or framework provider installs. A `devOnly` declaration does not install that name for a declaration without `devOnly`. The message is `Module "<module>" requires plugin "<name>", which no module or config plugin installs.` A declaration without `name` installs nothing for this check. The build does not load plugin code and does not check the extension API: `engine.use()` does that at runtime. Fix. Add the module of the base plugin before the extension module in `modules`, and give its declaration a `name` equal to the plugin name.
 
 ### APP:PLUGIN_REQUIREMENT_ORDER {#app-plugin-requirement-order}
 
@@ -209,7 +209,7 @@ Cause. A declaration requires a provider that a later declaration registers. The
 
 ### APP:SERVICE_PROVIDER_MISSING {#app-service-provider-missing}
 
-Cause. A declaration lists a hard `requires.services` key that no module, config plugin, bootstrap plugin, engine key or framework provider provides. The message is `Module "<module>" requires service "<key>", which no module, config plugin or framework provider installs.` Fix. Add the module that provides the key (its declaration carries `provides`), or move the key to `requires.optional` if the plugin works without it.
+Cause. A declaration lists a hard `requires.services` key that no module, config plugin, bootstrap plugin, engine key or framework provider provides. A dev engine key counts only for a `devOnly` declaration, and a `devOnly` provider does not satisfy a declaration without `devOnly`. The message is `Module "<module>" requires service "<key>", which no module, config plugin or framework provider installs.` Fix. Add the module that provides the key (its declaration carries `provides`), or move the key to `requires.optional` if the plugin works without it.
 
 ### APP:CONFIG_LOAD_FAILED {#app-config-load-failed}
 

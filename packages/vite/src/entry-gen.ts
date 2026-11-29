@@ -118,6 +118,9 @@ function devProfile(profile: EntryProfile): boolean {
   return profile === "dev";
 }
 
+/** Id of the resolved generated entry. `gwen:dev-strip` reads it: this module has no file name. */
+export const RESOLVED_ENTRY_ID = "\0/@gwenjs/gwen-entry";
+
 function declarationAccept(index: number, declaration: PluginDeclaration): string {
   const opts = declaration.options !== undefined ? JSON.stringify(declaration.options) : "";
   const call = opts === "" ? "()" : `(${opts})`;
@@ -178,6 +181,7 @@ export function generateEntryModule(
   }
 
   for (const [i, d] of declarations.entries()) {
+    if (d.devOnly === true) continue;
     if (d.export) {
       lines.push(`import { ${d.export} as _gwenPlugin${i} } from ${JSON.stringify(d.src)};`);
     } else {
@@ -206,6 +210,16 @@ export function generateEntryModule(
 
   for (const [i, d] of declarations.entries()) {
     const opts = d.options !== undefined ? JSON.stringify(d.options) : undefined;
+    if (d.devOnly === true) {
+      const factory = d.export ? `_gwenMod${i}.${d.export}` : `_gwenMod${i}.default`;
+      bootstrapLines.push(
+        "  if (__GWEN_DEV__) {",
+        `    const _gwenMod${i} = await import(${JSON.stringify(d.src)});`,
+        `    await engine.use(${factory}(${opts ?? ""}));`,
+        "  }",
+      );
+      continue;
+    }
     bootstrapLines.push(
       opts !== undefined
         ? `  await engine.use(_gwenPlugin${i}(${opts}));`
@@ -268,7 +282,7 @@ export function generateEntryModule(
       "  });",
     );
     for (const [index, declaration] of declarations.entries()) {
-      lines.push(declarationAccept(index, declaration));
+      if (declaration.devOnly !== true) lines.push(declarationAccept(index, declaration));
     }
     lines.push(
       '  import.meta.hot.on("vite:beforeFullReload", (p) => recordNoBoundary(p?.triggeredBy || (p?.path === "*" ? undefined : p?.path)));',
