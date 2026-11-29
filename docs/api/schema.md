@@ -142,3 +142,155 @@ Registry a loader provides. The `assets` key of `GwenProvides` is this service. 
 | `get`  | `get<K extends AssetKind>(ref: AssetRef<K>): AssetValue<K>` |
 
 `has` is true once the asset is loaded. It never throws. `get` throws when the asset is not loaded yet. The code is `ASSETS:NOT_LOADED`. That constant lives in `@gwenjs/assets`.
+
+## Introspection contract
+
+A development build provides a read-only `introspection` service. A production build does not. Read it with `engine.tryInject("introspection")`. `engine.inject("introspection")` throws `CORE:PLUGIN_NOT_FOUND` when the service is absent. A dev-only plugin lists `introspection` in `requires.services`. See [Dev-only plugins](/kit/custom-module#dev-only-plugins).
+
+`GwenProvides.introspection` is `GwenIntrospection`. The key is engine-owned and dev-only: no plugin may provide it, and only a development build registers it. The contract module imports no `@gwenjs/*` package.
+
+Values:
+
+- `GWEN_INTROSPECTION_SERVICE` is `"introspection"`.
+- `GWEN_INTROSPECTION_VERSION` is `1`.
+- `GWEN_INTROSPECTION_DEFAULT_MAX_PAGE` is `1000`.
+- `GWEN_INTROSPECTION_ERROR_CODES` is frozen. `PAGE_INVALID` is `"CORE:INTROSPECTION_PAGE_INVALID"`.
+
+### GwenIntrospection
+
+Every member is a `readonly` property. The service is frozen, as are `limits` and the objects returned by `revisions`, `snapshot`, `entities`, `entity` and `hooks`. Nothing here changes the engine.
+
+| Field | Description |
+|---|---|
+| `version` | Contract version. The type is `number`, so a later version still typechecks. Compare it with `GWEN_INTROSPECTION_VERSION` before you read. |
+| `limits` | `GwenIntrospectionLimits` fixed for this engine. |
+| `revisions` | `() => GwenIntrospectionRevisions`. Poll this, then read what moved. |
+| `snapshot` | `() => GwenIntrospectionSnapshot`. The engine, without entity rows. |
+| `entities` | `(page: GwenIntrospectionPageRequest) => GwenIntrospectionEntityPage`. A request outside the limits throws [`CORE:INTROSPECTION_PAGE_INVALID`](/api/errors#core-introspection-page-invalid). |
+| `entity` | `(id: bigint) => GwenIntrospectionEntity` or `undefined` when that id is not a live awake entity with a component. It is also `undefined` on a stopped or faulted engine. Never throws. |
+| `hooks` | `() => readonly GwenIntrospectionHookCount[]`. Listeners on the engine bus, except the introspection scene recorder. The engine's own `engine:stop` listener is counted. |
+
+```ts check
+import type { GwenIntrospection, GwenIntrospectionEntityPage } from "@gwenjs/schema";
+
+export function firstPage(introspection: GwenIntrospection): GwenIntrospectionEntityPage {
+  return introspection.entities({ offset: 0, limit: introspection.limits.maxPageSize });
+}
+```
+
+### GwenIntrospectionLimits
+
+| Field | Description |
+|---|---|
+| `maxPageSize` | Largest `limit` an `entities` page accepts. A larger request is an error, never clamped. |
+
+### GwenIntrospectionPageRequest
+
+| Field | Description |
+|---|---|
+| `offset` | Index of the first entity to list. A safe integer, `0` or more. |
+| `limit` | How many entities to list. A safe integer from `1` to `limits.maxPageSize`. |
+
+### GwenIntrospectionPageInvalid
+
+This type names the three facts the error message states. The thrown error does not carry this object.
+
+| Field | Description |
+|---|---|
+| `field` | `"page"` when the request is not an object, otherwise `"offset"` or `"limit"`. |
+| `value` | The value received, as given. |
+| `maxPageSize` | The `limits.maxPageSize` in force. |
+
+`entities` throws a `GwenError`. Its own keys are `name`, `code`, `composable`, `hint` and `docsUrl`. It has no `field`, `value` or `maxPageSize` property. The message names the refused part, the value and the cap. Checks run in this order: the page, then `offset`, then `limit`.
+
+### GwenIntrospectionRevisions
+
+Each counter only grows. Compare a counter with the value you read last time. A section changed between those two reads when its counter moved. The first read has no earlier value: keep it, and compare the next read with it.
+
+| Field | Description |
+|---|---|
+| `frame` | Frames already run. |
+| `scenes` | Scene stack pushed or popped. |
+| `systems` | Systems added, removed, paused or resumed. |
+| `plugins` | Plugins installed or removed. |
+| `services` | Services provided or removed. |
+| `components` | Components registered. |
+| `hooks` | Hook listeners added or removed. |
+
+### GwenIntrospectionComponent
+
+| Field | Description |
+|---|---|
+| `name` | Component name. |
+| `typeId` | Numeric type id in the component store. |
+| `fields` | Field names, in schema order. |
+
+### GwenIntrospectionSystem
+
+| Field | Description |
+|---|---|
+| `id` | Stable id. The `phases` lists hold this id. |
+| `name` | Display name. |
+| `paused` | True while the system is paused. |
+| `isolated` | True when an error isolated the system. |
+| `frameMs` | Optional. Synchronous time of `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` and `onRender`, plus `total`. Present only when `timing` is true and this system has run once while timed. |
+| `lastRunFrame` | Optional. The frame `frameMs` describes. Present if and only if `frameMs` is present. |
+
+### GwenIntrospectionPlugin
+
+| Field | Description |
+|---|---|
+| `name` | Plugin name. |
+| `provides` | Service keys the plugin provides. |
+| `requires` | `plugins`, `services` and `optional`, as declared. A `plugins` entry is a name, or `{ name, extensionApi }` with `extensionApi` typed `unknown`. |
+| `extensionApi` | `{ major, minor }`, or `null` when the plugin exposes none. |
+| `isolated` | True when an error isolated the plugin. |
+
+### GwenIntrospectionService
+
+| Field | Description |
+|---|---|
+| `key` | Service key. |
+| `owner` | Plugin name, `"<engine>"` for an engine-owned key, or `null` when no plugin provided the key from its `setup()`. |
+
+### GwenIntrospectionSnapshot
+
+| Field | Description |
+|---|---|
+| `state` | `GwenEngineState`: `idle`, `starting`, `running`, `stopping`, `stopped` or `faulted`. |
+| `frameCount` | Completed frames. |
+| `entityCount` | Live entities. `0` when `state` is `"faulted"` or `"stopped"`. |
+| `debug` | The engine `debug` option, as it was set. |
+| `timing` | Equals `debug` in a development build. Says whether a system row can carry `frameMs`. |
+| `scenes` | Active scene stack, bottom to top. The last name is the active scene. Empty before the first enter. |
+| `components` | Registered component types. |
+| `systems` | Registered systems. |
+| `phases` | System ids per phase, in dispatch order: `beforeUpdate`, `update`, `afterUpdate`, `render`. An unsubscribed system is dropped. |
+| `plugins` | Installed plugins, in install order. |
+| `services` | Registered services, in registration order. |
+
+### GwenIntrospectionEntity
+
+| Field | Description |
+|---|---|
+| `id` | Entity id. An `EntityId` is a `bigint`. |
+| `actor` | Optional `{ id, name }`, present when a live actor scope owns this id. |
+| `components` | Components on the entity. Each `values` snapshot may hold a `bigint`. |
+
+### GwenIntrospectionEntityPage
+
+| Field | Description |
+|---|---|
+| `available` | False only when `state` is `"faulted"`. Then `items` is empty and `total` is `0`. A stopped engine returns an empty page with `available` true. |
+| `total` | Live entities in the engine. |
+| `listed` | Awake entities that have at least one component, over the whole engine. `total - listed` counts live entities with no component, or dormant ones. |
+| `items` | This page of those entities, ascending by entity index. |
+
+### GwenIntrospectionHookCount
+
+`hooks()` returns one row per hook that has a listener, sorted by name. `beforeEach` and `afterEach` spies are not counted.
+
+| Field | Description |
+|---|---|
+| `name` | Hook name. |
+| `count` | Listeners registered on that hook. |

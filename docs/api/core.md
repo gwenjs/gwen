@@ -32,7 +32,9 @@ function setupGwen(options?: GwenEngineOptions): Promise<GwenEngine>
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
-| options | `GwenEngineOptions` | Engine configuration (`variant`, `maxEntities`, `debug`, `logger`). |
+| options | `GwenEngineOptions` | Engine configuration (`variant`, `maxEntities`, `debug`, `logger`, `introspection`). |
+
+`introspection.maxPageSize` is the largest `limit` that the dev-only introspection service accepts for an `entities` page (see [Introspection contract](/api/schema#introspection-contract)). It is an integer from `1` to `2_000_000`. The default is `1000`. Set it on `createEngine` or `setupGwen`. Development and production builds both check it, and a value outside that range throws `CORE:INVALID_CONFIG`. It is not a `gwen.config.ts` field.
 
 `logger.providers` receives every engine message. The default is the console provider. `[]` delivers nothing. `logger.minLevel`, when set, wins over `debug`. When `minLevel` is omitted, `debug: true` lowers the minimum level to `debug`; otherwise it is `warn`.
 
