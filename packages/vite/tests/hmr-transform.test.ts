@@ -48,7 +48,15 @@ describe("gwen:hmr-accept", () => {
     const out = await inject(
       `import { defineSystem } from "@gwenjs/core/system";\nexport default defineSystem("Move", () => {});\n`,
     );
+    expect(out).toContain("let __gwenDefault;");
+    expect(out).toContain('export default (__gwenDefault = defineSystem("Move", () => {}));');
     expect(out).toContain('default: ["system", __gwenDefault]');
+    const root = "/Users/me/game";
+    const routed = await runPipeline(
+      `import { defineSceneRouter } from "@gwenjs/core/scene";\nexport const AppRouter = defineSceneRouter({});\n`,
+      { units: [hmrAccept({ root })], id: `${root}/src/router.ts` },
+    );
+    expect(routed?.code ?? "").toContain('"file":"src/router.ts"');
   });
 
   it("a re-export from another module is unrecognised", async () => {
@@ -130,4 +138,37 @@ describe("gwen:hmr-accept registration", () => {
       expect(built).not.toContain("import.meta.hot");
     },
   );
+
+  it("folder hmr flags skip that folder only, and a system path is root-relative", async () => {
+    const root = (await resolveConfig({ configFile: false, logLevel: "silent" }, "serve")).root;
+    const rows = [
+      [{ actors: { hmr: false } }, {}, "src/actors/a.ts"],
+      [{ localPlugins: { hmr: false } }, {}, "src/plugins/a.ts"],
+      [{ localModules: { hmr: false } }, {}, "src/modules/a.ts"],
+      [{ localPlugins: { hmr: false } }, { localPlugins: false }, "src/plugins/a.ts"],
+    ] as const;
+    for (const [off, on, rel] of rows) {
+      const skipped = await transformAs(
+        flatPlugins(gwenVitePlugin(off)),
+        "serve",
+        SYSTEM,
+        `${root}/${rel}`,
+      );
+      const accepted = await transformAs(
+        flatPlugins(gwenVitePlugin(on)),
+        "serve",
+        SYSTEM,
+        `${root}/${rel}`,
+      );
+      const kept = await transformAs(
+        flatPlugins(gwenVitePlugin(off)),
+        "serve",
+        SYSTEM,
+        `${root}/src/systems/move.ts`,
+      );
+      expect(skipped, rel).not.toContain("import.meta.hot");
+      expect(accepted, rel).toContain("import.meta.hot.accept(");
+      expect(kept, rel).toContain('"src/systems/move.ts"');
+    }
+  });
 });

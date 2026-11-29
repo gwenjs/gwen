@@ -784,6 +784,8 @@ describe("generateEntryModule — in-place HMR handlers (dev profile only)", () 
       'import.meta.hot.accept("virtual:gwen/local-plugins"',
       'import.meta.hot.on("vite:beforeFullReload"',
       'import.meta.hot.on("gwen:hmr-reload"',
+      "p?.triggeredBy",
+      'p?.path === "*"',
     ]) {
       const at = dev.indexOf(marker);
       expect(at).toBeGreaterThanOrEqual(0);
@@ -810,6 +812,11 @@ describe("generateEntryModule — in-place HMR handlers (dev profile only)", () 
     expect(dev).toContain('{"volume":2}');
     expect(dev).toContain("mod.default");
     expect(dev).toContain("mod.P");
+    expect(dev).toContain("let __gwenDecl0 = () => _gwenPlugin0(");
+    expect(dev).toContain("let __gwenDecl1 = () => _gwenPlugin1(");
+    expect(dev).toContain("const prev = __gwenDecl0");
+    expect(dev).toContain("__gwenDecl0 = next");
+    expect(dev).toContain("applyPluginUpdate(import.meta.hot, __gwenEngine, [prev]");
   });
 
   it("the dev entry keeps the engine for the handlers and shows the stored reason once after start", () => {

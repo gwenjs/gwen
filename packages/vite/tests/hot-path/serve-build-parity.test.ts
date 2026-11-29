@@ -21,6 +21,7 @@ import {
 import { expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
+import { withoutServeHmrAccept } from "../hmr-helpers.js";
 import { readAutoImports } from "../transform-pipeline/helpers.js";
 
 const appRoot = fileURLToPath(new URL("../fixtures/pipeline-app/", import.meta.url));
@@ -139,10 +140,26 @@ async function agree(factory: () => PluginOption): Promise<void> {
   const ids = [...hoisted, SKIPPED];
   const served = await serve(factory, ids);
   const built = await bundle(factory, ids);
+  let sawAccept = false;
   for (const id of ids) {
-    expect(served.code.get(id), id).toBeDefined();
-    expect(built.code.get(id), id).toBe(served.code.get(id));
+    const servedCode = served.code.get(id);
+    const builtCode = built.code.get(id);
+    expect(servedCode, id).toBeDefined();
+    expect(builtCode, id).toBeDefined();
+    if (servedCode === undefined || builtCode === undefined) return;
+    // Identical apart from the serve-only HMR accept insert.
+    // One unrecognised value export is left untouched (`packages/vite/src/transforms/hmr-accept.ts:41`).
+    expect(builtCode, id).not.toContain("virtual:gwen/hmr");
+    if (servedCode.includes('from "virtual:gwen/hmr"')) {
+      sawAccept = true;
+      expect(servedCode, id).toContain("virtual:gwen/hmr");
+      expect(withoutServeHmrAccept(servedCode), id).toBe(builtCode);
+    } else {
+      expect(servedCode, id).not.toContain("virtual:gwen/hmr");
+      expect(builtCode, id).toBe(servedCode);
+    }
   }
+  expect(sawAccept).toBe(true);
   for (const id of hoisted) expect(served.code.get(id), id).toContain("_gwen_c0");
   expect(skipLines(served)).toEqual([SKIP_LINE]);
   expect(skipLines(built)).toEqual([SKIP_LINE]);

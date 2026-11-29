@@ -1,1 +1,6 @@
-[{ "callee": "defineComponent", "call": "defineComponent({ name: \"Pos\", schema: { x: Types.f32 } })" }]
+[
+  {
+    "callee": "defineComponent",
+    "call": "defineComponent({ name: \"Pos\", schema: { x: Types.f32 } })"
+  }
+]

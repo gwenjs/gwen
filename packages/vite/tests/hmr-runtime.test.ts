@@ -10,12 +10,15 @@ import type { GwenPluginHot } from "@gwenjs/schema";
 import {
   applyHotUpdate,
   applyPluginUpdate,
+  persistReload,
   recordNoBoundary,
   reloadCodeOf,
   requestReload,
   showStoredReload,
   type HotLike,
 } from "../src/hmr/runtime.js";
+
+declare const __GWEN_DEV__: boolean;
 
 declare module "@gwenjs/schema" {
   interface GwenPluginRegistry {
@@ -181,12 +184,19 @@ describe("virtual:gwen/hmr", () => {
     const hot = fakeHot();
     const before = defineComponent({ name: "P784Body", schema: { x: Types.f32 } });
     const after = defineComponent({ name: "P784Body", schema: { x: Types.f32, y: Types.f32 } });
-    await applyHotUpdate(hot, { Body: ["component", before] }, { Body: after });
+    await applyHotUpdate(
+      hot,
+      { Body: ["component", before] },
+      { Body: after },
+      "src/components/body.ts",
+    );
     const stored = JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null");
     expect(stored).toMatchObject({
       code: "VITE:HMR_COMPONENT_LAYOUT_CHANGED",
+      file: "src/components/body.ts",
       reason: expect.stringContaining('field "y" added'),
     });
+    expect(warns[0]).toContain('field "y" added (src/components/body.ts)');
     expect(reloads).toBe(1);
   });
 
@@ -238,11 +248,16 @@ describe("virtual:gwen/hmr", () => {
     await applyHotUpdate(hot, { Move: ["system", Move] }, { Move: Move2 });
     await engine.advance(0.016);
     const line = infoLine();
-    // A production build keeps no install record, so the report count is 0 and the old body stays.
     expect(line).toContain("[GWEN HMR] applied system P784Move (");
     expect(line).toContain("— reset: closure state");
     expect(engine.getStats().entityCount).toBe(entities);
-    expect(ran).toBe(line.includes("(0)") ? 1 : 2);
+    if (__GWEN_DEV__) {
+      expect(line).toContain("(1)");
+      expect(ran).toBe(2);
+    } else {
+      expect(line).toContain("(0)");
+      expect(ran).toBe(1);
+    }
     expect(hot.sent.some((entry) => entry[0] === "gwen:hmr-report")).toBe(true);
   });
 
@@ -256,16 +271,18 @@ describe("virtual:gwen/hmr", () => {
     const engine = await openEngine();
     await engine.use(Move());
     const hot = fakeHot();
-    await applyHotUpdate(hot, { Move: ["system", Move] }, {});
+    await applyHotUpdate(hot, { Move: ["system", Move] }, {}, "src/systems/move.ts");
     expect(storedReload()).toMatchObject({
       code: "VITE:HMR_NO_BOUNDARY",
-      reason: expect.stringContaining('"Move"'),
+      file: "src/systems/move.ts",
+      reason: 'export "Move" was removed or renamed',
     });
     sessionStorage.clear();
-    await applyHotUpdate(hot, { Move: ["system", Move] }, { Moved: Move2 });
+    await applyHotUpdate(hot, { Move: ["system", Move] }, { Moved: Move2 }, "src/systems/move.ts");
     expect(storedReload()).toMatchObject({
       code: "VITE:HMR_NO_BOUNDARY",
-      reason: expect.stringContaining('"Move"'),
+      file: "src/systems/move.ts",
+      reason: 'export "Move" was removed or renamed',
     });
     expect(engine.getStats().plugins).toContain("P784Gone");
   });
@@ -297,7 +314,13 @@ describe("virtual:gwen/hmr", () => {
     const line = infoLine();
     expect(line).toContain("[GWEN HMR] applied plugin P784Hot");
     expect(line).toContain("— reset: closure state");
-    if (restoreCalled) expect(line).toContain("hot state not restored");
+    if (__GWEN_DEV__) {
+      expect(restoreCalled).toBe(true);
+      expect(line).toContain("hot state not restored");
+    } else {
+      expect(restoreCalled).toBe(false);
+      expect(line).not.toContain("hot state not restored");
+    }
   });
 
   it("a plugin swap replaces the installed plugin through hotReplacePlugin and prints one applied line", async () => {
@@ -391,5 +414,51 @@ describe("virtual:gwen/hmr", () => {
     await applyHotUpdate(hot, { Game: ["scene", Game] }, { Game: Game2 });
     expect(infoLine()).toContain("[GWEN HMR] applied scene p784 (0) — reset: scene hooks");
     expect(engine.getStats().entityCount).toBe(alive);
+  });
+
+  it("a gwen:hmr-reload payload is stored and a bad one is not, a kind change names the file, and a shorter plugin list keeps the rest", async () => {
+    const hot = fakeHot();
+    persistReload(hot, reload);
+    expect(storedReload()).toEqual(reload);
+    expect(warns[0]).toContain("[GWEN HMR] full reload — the router changed (src/router.ts)");
+    expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
+    expect(reloads).toBe(1);
+    sessionStorage.clear();
+    reloads = 0;
+    persistReload(hot, { code: "VITE:HMR_NOPE", file: "a.ts", reason: "x" });
+    persistReload(hot, { code: "VITE:HMR_ROUTER_CHANGED", reason: "missing file" });
+    expect(reloads).toBe(0);
+    expect(sessionStorage.length).toBe(0);
+    const Move = defineSystem("P784Kind", () => {});
+    const Hero = defineActor("P784Kind", definePrefab([]), () => ({}));
+    await applyHotUpdate(hot, { Move: ["system", Move] }, { Move: Hero }, "src/systems/move.ts");
+    expect(storedReload()).toMatchObject({
+      file: "src/systems/move.ts",
+      reason: 'export "Move" changed kind',
+    });
+    sessionStorage.clear();
+    await applyHotUpdate(hot, { Move: ["nope", Move] }, { Move }, "src/systems/move.ts");
+    expect(storedReload()).toMatchObject({
+      file: "src/systems/move.ts",
+      reason: 'export "Move" changed kind',
+    });
+    const log: string[] = [];
+    const a = logged("P784LenA", log, "a");
+    const b = logged("P784LenB", log, "b");
+    const a2 = logged("P784LenA", log, "a2");
+    const c = logged("P784LenC", log, "c");
+    const engine = await openEngine();
+    await engine.use(a());
+    await engine.use(b());
+    log.length = 0;
+    await applyPluginUpdate(hot, engine, [a, b], [a2]);
+    expect(log).toEqual(["a teardown", "a2 setup"]);
+    expect([...engine.getStats().plugins]).toContain("P784LenB");
+    expect([...engine.getStats().plugins]).not.toContain("P784LenC");
+    log.length = 0;
+    await applyPluginUpdate(hot, engine, [a2], [a2, c]);
+    expect(log).toEqual([]);
+    expect([...engine.getStats().plugins]).toContain("P784LenB");
+    expect([...engine.getStats().plugins]).not.toContain("P784LenC");
   });
 });

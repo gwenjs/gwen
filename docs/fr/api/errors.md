@@ -268,6 +268,46 @@ Cause. `gwen:variant-guard` lève ce code pour un module sous la racine du proje
 
 Cause. `gwen:hot-path-warn` journalise cet avertissement de build, jamais une erreur, quand `useQuery`, `useService` ou `useWasmModule` est appelé dans la fonction passée à `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` ou `onRender`. Cette fonction s'exécute à chaque frame, donc la recherche aussi. L'unité journalise une fois par site d'appel et ne modifie jamais la source (`packages/vite/src/transforms/hot-path-warn.ts:94`). Le message nomme la fonction GWEN résolue, pas un alias local. La ligne `Fix:` n'est présente que si `NODE_ENV` n'est pas `production` (`packages/vite/src/pipeline/dev-hint.ts:7`). Fix. Appelez la recherche une fois dans le setup du `defineSystem` ou du `defineActor` et utilisez la valeur capturée dans le callback. Pour un service qui peut être absent ou remplacé, gardez `optionalService(engine, key)` depuis le setup et lisez `.current` dans le callback. Mettez `// @gwen-no-optimize` au-dessus de l'instruction, de l'appel de frame (`onUpdate(...)`) ou de la première instruction du module pour faire taire l'avertissement volontairement.
 
+### VITE:HMR_NO_BOUNDARY {#vite-hmr-no-boundary}
+
+Cause. La page se recharge parce qu'aucun module n'a accepté la mise à jour sur place. `recordNoBoundary` enregistre ce code quand Vite envoie `vite:beforeFullReload` et que la clé de rechargement est vide (`packages/vite/src/hmr/runtime.ts:162`). `applyHotUpdate` l'enregistre quand un export a été retiré ou renommé (`packages/vite/src/hmr/runtime.ts:265`) ou a changé de sorte (`packages/vite/src/hmr/runtime.ts:279`, `packages/vite/src/hmr/runtime.ts:288`). Fix. Exportez des définitions GWEN depuis le module pour qu'il accepte la mise à jour, ou gardez les noms exportés. Un dossier avec `hmr: false` se recharge volontairement.
+
+### VITE:HMR_FILE_LIST_CHANGED {#vite-hmr-file-list-changed}
+
+Cause. Un fichier a été ajouté, retiré ou renommé. Aucune fonction de `@gwenjs/vite` n'envoie ce code. Le runtime peut afficher une charge utile de rechargement qui le porte (`packages/vite/src/hmr/runtime.ts:88`). Fix. Laissez la page se recharger pour charger la nouvelle liste de fichiers.
+
+### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
+
+Cause. L'ensemble des scènes a changé. `reloadCodeOf` associe `scene-set-changed` à ce code (`packages/vite/src/hmr/runtime.ts:147`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
+
+### VITE:HMR_ROUTER_CHANGED {#vite-hmr-router-changed}
+
+Cause. Le routeur de scènes n'est pas échangé sur place. L'unité d'acceptation demande ce code quand un module exporte `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). `reloadCodeOf` associe `router-changed` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Laissez la page se recharger.
+
+### VITE:HMR_COMPONENT_LAYOUT_CHANGED {#vite-hmr-component-layout-changed}
+
+Cause. La disposition des champs d'un composant a changé. `reloadCodeOf` associe `component-layout-changed` (`packages/vite/src/hmr/runtime.ts:145`). `applyHotUpdate` compare les deux définitions avec `hotCompareComponent` (`packages/vite/src/hmr/runtime.ts:238`). Fix. Gardez les mêmes champs, ou rechargez pour reconstruire les lignes stockées.
+
+### VITE:HMR_PLUGIN_IN_USE {#vite-hmr-plugin-in-use}
+
+Cause. Un autre plugin requiert encore celui-ci. Rien n'a été retiré. `reloadCodeOf` associe `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:151`). Fix. Retirez l'exigence, ou laissez la page se recharger.
+
+### VITE:HMR_ENGINE_NOT_RUNNING {#vite-hmr-engine-not-running}
+
+Cause. Le moteur ne tourne pas, donc l'échange de plugin n'a pas eu lieu. `applyPluginUpdate` envoie ce code quand `engine` est indéfini (`packages/vite/src/hmr/runtime.ts:304`). `reloadCodeOf` associe `engine-not-running` (`packages/vite/src/hmr/runtime.ts:143`). Fix. Laissez la page se recharger pour que le moteur démarre avec le nouveau code.
+
+### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
+
+Cause. Ce module n'est pas échangé sur place. Aucune fonction de `@gwenjs/vite` n'envoie ce code. Le runtime peut afficher une charge utile de rechargement qui le porte (`packages/vite/src/hmr/runtime.ts:100`). Fix. Laissez la page se recharger pour charger le nouveau module.
+
+### VITE:HMR_CONFIG_CHANGED {#vite-hmr-config-changed}
+
+Cause. La config GWEN a changé. Aucune fonction de `@gwenjs/vite` n'envoie ce code. Le runtime peut afficher une charge utile de rechargement qui le porte (`packages/vite/src/hmr/runtime.ts:102`). Fix. Laissez la page se recharger pour lire la nouvelle config.
+
+### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
+
+Cause. Le code est réservé à un cœur WASM reconstruit. Aucun chemin de code actuel ne l'envoie. La liste des plugins enregistre `gwen:wasm-modules-dts`, qui écrit un fichier de déclarations, et ne surveille pas une reconstruction WASM (`packages/vite/src/plugins/index.ts:106`). Le runtime peut quand même afficher une charge utile qui porte le code (`packages/vite/src/hmr/runtime.ts:104`). Fix. Laissez la page se recharger pour charger le nouveau cœur.
+
 ## @gwenjs/math
 
 ### MATH:INVALID_HEX_COLOR {#math-invalid-hex-color}

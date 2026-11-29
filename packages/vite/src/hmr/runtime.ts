@@ -1,20 +1,34 @@
-/**
- * Inert `virtual:gwen/hmr` runtime. The accept unit and the entry import these names.
- * Bodies stay empty until the hot-swap implementation lands.
- */
-import type { GwenHotReloadReason } from "@gwenjs/core/internal";
+import {
+  hotCompareComponent,
+  hotReplaceActor,
+  hotReplaceLayout,
+  hotReplacePlugin,
+  hotReplaceScene,
+  hotReplaceSystem,
+} from "@gwenjs/core/internal";
+import type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/internal";
+import type { ComponentDefinition, ComponentSchema, GwenEngine } from "@gwenjs/core";
+import type { ActorDefinition, LayoutDefinition, PlaceHandle } from "@gwenjs/core/actor";
+import type { SceneFactory } from "@gwenjs/core/scene";
+import type { DiscoverablePlugin } from "@gwenjs/core/system";
+import { errorDocsUrl } from "@gwenjs/schema";
+import type { GwenPlugin } from "@gwenjs/schema";
+import { ViteErrorCodes } from "../error-codes.js";
 
-export type ViteHmrCode =
-  | "VITE:HMR_NO_BOUNDARY"
-  | "VITE:HMR_FILE_LIST_CHANGED"
-  | "VITE:HMR_SCENE_SET_CHANGED"
-  | "VITE:HMR_ROUTER_CHANGED"
-  | "VITE:HMR_COMPONENT_LAYOUT_CHANGED"
-  | "VITE:HMR_PLUGIN_IN_USE"
-  | "VITE:HMR_ENGINE_NOT_RUNNING"
-  | "VITE:HMR_MODULE_CHANGED"
-  | "VITE:HMR_CONFIG_CHANGED"
-  | "VITE:HMR_WASM_REBUILT";
+const HMR_CODES = [
+  ViteErrorCodes.HMR_NO_BOUNDARY,
+  ViteErrorCodes.HMR_FILE_LIST_CHANGED,
+  ViteErrorCodes.HMR_SCENE_SET_CHANGED,
+  ViteErrorCodes.HMR_ROUTER_CHANGED,
+  ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED,
+  ViteErrorCodes.HMR_PLUGIN_IN_USE,
+  ViteErrorCodes.HMR_ENGINE_NOT_RUNNING,
+  ViteErrorCodes.HMR_MODULE_CHANGED,
+  ViteErrorCodes.HMR_CONFIG_CHANGED,
+  ViteErrorCodes.HMR_WASM_REBUILT,
+] as const;
+
+export type ViteHmrCode = (typeof HMR_CODES)[number];
 
 export interface GwenHmrReload {
   readonly code: ViteHmrCode;
@@ -28,29 +42,282 @@ export interface HotLike {
   send(event: string, data?: unknown): void;
 }
 
+type ExportKind = "system" | "actor" | "scene" | "layout" | "component";
+
+type SystemFactory = (...args: never[]) => DiscoverablePlugin;
+type AnyActor = ActorDefinition<unknown, unknown>;
+type AnyLayout = LayoutDefinition<Record<string, PlaceHandle<unknown>>>;
+type ComponentLayout = Pick<ComponentDefinition<ComponentSchema>, "name" | "_fields">;
+
 export const RELOAD_KEY = "gwen:hmr-reload";
 
-export function reloadCodeOf(_reason: GwenHotReloadReason): ViteHmrCode {
-  return "VITE:HMR_NO_BOUNDARY";
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
-export function requestReload(_hot: HotLike, _reload: GwenHmrReload): void {}
+function isHmrCode(value: unknown): value is ViteHmrCode {
+  if (typeof value !== "string") return false;
+  for (const code of HMR_CODES) {
+    if (code === value) return true;
+  }
+  return false;
+}
 
-export function recordNoBoundary(_path: string | undefined): void {}
+function isReload(value: unknown): value is GwenHmrReload {
+  if (!isRecord(value)) return false;
+  const code: unknown = Reflect.get(value, "code");
+  const file: unknown = Reflect.get(value, "file");
+  const reason: unknown = Reflect.get(value, "reason");
+  return isHmrCode(code) && typeof file === "string" && typeof reason === "string";
+}
 
-export function showStoredReload(): void {}
+function readReload(raw: string): GwenHmrReload | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  return isReload(parsed) ? parsed : null;
+}
 
-export function persistReload(_hot: HotLike, _reload: GwenHmrReload): void {}
+function hintFor(code: ViteHmrCode): string {
+  switch (code) {
+    case ViteErrorCodes.HMR_NO_BOUNDARY:
+      return "No module accepted this update in place. Export GWEN definitions from the module, or let the page reload.";
+    case ViteErrorCodes.HMR_FILE_LIST_CHANGED:
+      return "A file was added, removed, or renamed. The page reloads so the new file list is loaded.";
+    case ViteErrorCodes.HMR_SCENE_SET_CHANGED:
+      return "The set of scenes changed. Keep the scene name, or let the page reload.";
+    case ViteErrorCodes.HMR_ROUTER_CHANGED:
+      return "The scene router is not swapped in place. The page reloads.";
+    case ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED:
+      return "A component field layout changed. Keep the same fields, or reload so stored rows are rebuilt.";
+    case ViteErrorCodes.HMR_PLUGIN_IN_USE:
+      return "Another plugin still requires this one. Nothing was removed. The page reloads.";
+    case ViteErrorCodes.HMR_ENGINE_NOT_RUNNING:
+      return "The engine is not idle or running, so the swap did not run. The page reloads.";
+    case ViteErrorCodes.HMR_MODULE_CHANGED:
+      return "This module is not swapped in place. The page reloads so the new module is loaded.";
+    case ViteErrorCodes.HMR_CONFIG_CHANGED:
+      return "The GWEN config changed. The page reloads so the new config is read.";
+    case ViteErrorCodes.HMR_WASM_REBUILT:
+      return "The WASM core was rebuilt. The page reloads so the new core is loaded.";
+  }
+}
+
+function renderReload(reload: GwenHmrReload): string {
+  const hint = hintFor(reload.code);
+  return `[GWEN HMR] full reload — ${reload.reason} (${reload.file})\nFix: ${hint}\nSee ${errorDocsUrl(reload.code)} (${reload.code})`;
+}
+
+function resetList(kind: GwenHotKind): string {
+  switch (kind) {
+    case "system":
+    case "plugin":
+      return "closure state";
+    case "actor":
+      return "closure state, children";
+    case "scene":
+      return "scene hooks";
+    case "layout":
+      return "layout entity ids";
+    case "component":
+      return "nothing";
+  }
+}
+
+function appliedLine(report: {
+  readonly kind: GwenHotKind;
+  readonly name: string;
+  readonly count: number;
+  readonly detail?: string;
+}): string {
+  const detail = report.detail === undefined ? "" : ` — ${report.detail}`;
+  return `[GWEN HMR] applied ${report.kind} ${report.name} (${report.count})${detail} — reset: ${resetList(report.kind)}`;
+}
+
+export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
+  switch (reason) {
+    case "engine-not-running":
+      return ViteErrorCodes.HMR_ENGINE_NOT_RUNNING;
+    case "component-layout-changed":
+      return ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED;
+    case "scene-set-changed":
+      return ViteErrorCodes.HMR_SCENE_SET_CHANGED;
+    case "router-changed":
+      return ViteErrorCodes.HMR_ROUTER_CHANGED;
+    case "plugin-in-use":
+      return ViteErrorCodes.HMR_PLUGIN_IN_USE;
+  }
+}
+
+export function requestReload(hot: HotLike, reload: GwenHmrReload): void {
+  sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reload));
+  console.warn(renderReload(reload));
+  hot.send("gwen:hmr-report", reload);
+  location.reload();
+}
+
+export function recordNoBoundary(file: string | undefined): void {
+  if (sessionStorage.getItem(RELOAD_KEY) !== null) return;
+  const reload: GwenHmrReload = {
+    code: ViteErrorCodes.HMR_NO_BOUNDARY,
+    file: file ?? "",
+    reason: "no module accepted this update",
+  };
+  sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reload));
+}
+
+export function showStoredReload(): void {
+  const raw = sessionStorage.getItem(RELOAD_KEY);
+  if (raw === null) return;
+  sessionStorage.removeItem(RELOAD_KEY);
+  const parsed = readReload(raw);
+  if (parsed === null) return;
+  console.warn(renderReload(parsed));
+}
+
+export function persistReload(hot: HotLike, payload: unknown): void {
+  if (!isReload(payload)) return;
+  requestReload(hot, payload);
+}
+
+function isSystem(value: unknown): value is SystemFactory {
+  return typeof value === "function";
+}
+
+function isActor(value: unknown): value is AnyActor {
+  return isRecord(value) && typeof Reflect.get(value, "__actorName__") === "string";
+}
+
+function isScene(value: unknown): value is SceneFactory {
+  return typeof value === "function" && typeof Reflect.get(value, "sceneName") === "string";
+}
+
+function isLayout(value: unknown): value is AnyLayout {
+  return (
+    isRecord(value) &&
+    typeof Reflect.get(value, "__layoutName__") === "string" &&
+    typeof Reflect.get(value, "_factory") === "function"
+  );
+}
+
+function isComponent(value: unknown): value is ComponentLayout {
+  if (!isRecord(value)) return false;
+  if (typeof Reflect.get(value, "name") !== "string") return false;
+  return Array.isArray(Reflect.get(value, "_fields"));
+}
+
+function isExportKind(value: string): value is ExportKind {
+  return (
+    value === "system" ||
+    value === "actor" ||
+    value === "scene" ||
+    value === "layout" ||
+    value === "component"
+  );
+}
+
+async function dispatch(
+  kind: ExportKind,
+  prev: unknown,
+  next: unknown,
+): Promise<GwenHotReport | null> {
+  if (kind === "system" && isSystem(prev) && isSystem(next)) {
+    return hotReplaceSystem<never[]>(prev, next);
+  }
+  if (kind === "actor" && isActor(prev) && isActor(next)) {
+    return hotReplaceActor<unknown, unknown>(prev, next);
+  }
+  if (kind === "scene" && isScene(prev) && isScene(next)) return hotReplaceScene(prev, next);
+  if (kind === "layout" && isLayout(prev) && isLayout(next)) {
+    return hotReplaceLayout<Record<string, PlaceHandle<unknown>>>(prev, next);
+  }
+  if (kind === "component" && isComponent(prev) && isComponent(next)) {
+    return hotCompareComponent(prev, next);
+  }
+  return null;
+}
+
+function publish(hot: HotLike, report: GwenHotReport, file: string): void {
+  if (report.status === "reload") {
+    const reason = report.detail ?? report.reason;
+    requestReload(hot, { code: reloadCodeOf(report.reason), file, reason });
+    return;
+  }
+  console.info(appliedLine(report));
+  hot.send("gwen:hmr-report", { applied: report });
+}
 
 export async function applyHotUpdate(
-  _hot: HotLike,
-  _prev: Record<string, readonly [string, unknown]>,
-  _next: Record<string, unknown> | undefined,
-): Promise<void> {}
+  hot: HotLike,
+  prev: Record<string, readonly [string, unknown]>,
+  next: Record<string, unknown> | undefined,
+  file = "",
+): Promise<void> {
+  if (next === undefined) return;
+  for (const name of Object.keys(prev)) {
+    if (next[name] === undefined) {
+      requestReload(hot, {
+        code: ViteErrorCodes.HMR_NO_BOUNDARY,
+        file,
+        reason: `export "${name}" was removed or renamed`,
+      });
+      return;
+    }
+  }
+  for (const name of Object.keys(prev)) {
+    const slot = prev[name];
+    const value = next[name];
+    if (slot === undefined || value === undefined) continue;
+    const kindLabel = slot[0];
+    if (!isExportKind(kindLabel)) {
+      requestReload(hot, {
+        code: ViteErrorCodes.HMR_NO_BOUNDARY,
+        file,
+        reason: `export "${name}" changed kind`,
+      });
+      return;
+    }
+    const report = await dispatch(kindLabel, slot[1], value);
+    if (report === null) {
+      requestReload(hot, {
+        code: ViteErrorCodes.HMR_NO_BOUNDARY,
+        file,
+        reason: `export "${name}" changed kind`,
+      });
+      return;
+    }
+    publish(hot, report, file);
+    if (report.status === "reload") return;
+  }
+}
 
 export async function applyPluginUpdate(
-  _hot: HotLike,
-  _engine: unknown,
-  _prev: readonly (() => { readonly name: string })[],
-  _next: readonly (() => { readonly name: string })[] | undefined,
-): Promise<void> {}
+  hot: HotLike,
+  engine: GwenEngine | undefined,
+  prev: readonly (() => GwenPlugin)[],
+  next: readonly (() => GwenPlugin)[] | undefined,
+): Promise<void> {
+  if (next === undefined) return;
+  if (engine === undefined) {
+    requestReload(hot, {
+      code: ViteErrorCodes.HMR_ENGINE_NOT_RUNNING,
+      file: "",
+      reason: "the engine is not running",
+    });
+    return;
+  }
+  const limit = prev.length < next.length ? prev.length : next.length;
+  for (let index = 0; index < limit; index += 1) {
+    const before = prev[index];
+    const after = next[index];
+    if (before === undefined || after === undefined) continue;
+    if (before === after) continue;
+    const previous = before();
+    const report = await hotReplacePlugin(engine, previous.name, after());
+    publish(hot, report, "");
+    if (report.status === "reload") return;
+  }
+}

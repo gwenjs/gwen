@@ -12,6 +12,7 @@ import { gwen } from "../../src/index.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
 import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
+import { withoutServeHmrAccept } from "../hmr-helpers.js";
 import { testInsert } from "./helpers.js";
 
 const fixtureRoot = fileURLToPath(new URL("../fixtures/pipeline-app/", import.meta.url));
@@ -144,7 +145,13 @@ describe("gwen:transform-pipeline parity", () => {
 
     expect(serveCapture.code).toEqual(expect.stringContaining("/*X*/"));
     expect(buildCapture.code).toEqual(expect.stringContaining("/*X*/"));
-    expect(serveCapture.code).toBe(buildCapture.code);
+    // Identical apart from the serve-only HMR accept insert.
+    expect(serveCapture.code).toContain("virtual:gwen/hmr");
+    expect(buildCapture.code).not.toContain("virtual:gwen/hmr");
+    const served = serveCapture.code;
+    const built = buildCapture.code;
+    if (served === undefined || built === undefined) return;
+    expect(withoutServeHmrAccept(served)).toBe(built);
   });
 
   it("a syntax error reaches a real Vite server with loc, frame, plugin and cause code", async () => {

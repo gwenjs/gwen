@@ -114,6 +114,27 @@ export function toRootRelative(filePath: string, projectRoot: string): string {
  */
 export type EntryProfile = "dev" | "release";
 
+function devProfile(profile: EntryProfile): boolean {
+  return profile === "dev";
+}
+
+function declarationAccept(index: number, declaration: PluginDeclaration): string {
+  const opts = declaration.options !== undefined ? JSON.stringify(declaration.options) : "";
+  const call = opts === "" ? "()" : `(${opts})`;
+  const nextFactory =
+    declaration.export === undefined ? "mod.default" : `mod.${declaration.export} ?? mod.default`;
+  const slot = `__gwenDecl${index}`;
+  return [
+    `  let ${slot} = () => _gwenPlugin${index}${call};`,
+    `  import.meta.hot.accept(${JSON.stringify(declaration.src)}, (mod) => {`,
+    `    const prev = ${slot};`,
+    `    const next = mod === undefined ? undefined : () => (${nextFactory})${call};`,
+    `    if (next !== undefined) ${slot} = next;`,
+    "    return applyPluginUpdate(import.meta.hot, __gwenEngine, [prev], next === undefined ? undefined : [next]);",
+    "  });",
+  ].join("\n");
+}
+
 /**
  * Generates the `/@gwenjs/gwen-entry` virtual module source.
  *
@@ -174,6 +195,7 @@ export function generateEntryModule(
     "  let engine;",
     "  try {",
     "  engine = await createEngine({ ...__gwenResolved.engine, logger: gwenConfig.logger, _bridge: bridge, _ownsBridge: true });",
+    ...(devProfile(profile) ? ["  __gwenEngine = engine;"] : []),
     "",
     "  await engine.use(RenderHostPlugin({ viewports: gwenConfig.viewports }));",
     "  await engine.use(ScreenPlugin(gwenConfig.screen ?? {}));",
@@ -216,6 +238,7 @@ export function generateEntryModule(
     "  } else {",
     "    await engine.start();",
     "  }",
+    ...(devProfile(profile) ? ["  showStoredReload();"] : []),
     "  } catch (err) {",
     "    if (engine) await engine.stop().catch(() => {});",
     "    throw err;",
@@ -231,6 +254,28 @@ export function generateEntryModule(
     "  document.body.appendChild(pre);",
     "});",
   );
+
+  if (devProfile(profile)) {
+    lines.push(
+      'import { applyPluginUpdate, persistReload, recordNoBoundary, showStoredReload } from "virtual:gwen/hmr";',
+      "let __gwenEngine;",
+      "if (import.meta.hot) {",
+      "  let __gwenLocal = _localPlugins;",
+      '  import.meta.hot.accept("virtual:gwen/local-plugins", (mod) => {',
+      "    const prev = __gwenLocal;",
+      "    __gwenLocal = mod?.plugins ?? prev;",
+      "    return applyPluginUpdate(import.meta.hot, __gwenEngine, prev, mod?.plugins);",
+      "  });",
+    );
+    for (const [index, declaration] of declarations.entries()) {
+      lines.push(declarationAccept(index, declaration));
+    }
+    lines.push(
+      '  import.meta.hot.on("vite:beforeFullReload", (p) => recordNoBoundary(p?.triggeredBy || (p?.path === "*" ? undefined : p?.path)));',
+      '  import.meta.hot.on("gwen:hmr-reload", (r) => persistReload(import.meta.hot, r));',
+      "}",
+    );
+  }
 
   lines.push(...bootstrapLines);
   return lines.join("\n");
