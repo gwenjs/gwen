@@ -27,9 +27,9 @@ export const FRAMEWORK_OWNER = "framework provider";
 
 /**
  * When the engine provides a service key. `dev` = provided only under `__GWEN_DEV__`.
- * The build-time check has no build mode, so a `dev` key never counts as installed: a
- * declaration that requires it fails with `APP:SERVICE_PROVIDER_MISSING` unless it lists the
- * key in `requires.optional`.
+ * A `dev` key never counts as installed, except for a `devOnly` declaration. A declaration
+ * without `devOnly` that requires it fails with `APP:SERVICE_PROVIDER_MISSING` unless it lists
+ * the key in `requires.optional`.
  */
 type EngineKeyAvailability = "always" | "dev";
 
@@ -51,6 +51,13 @@ const ENGINE_SERVICE_KEYS: Record<GwenEngineServiceKey, EngineKeyAvailability> =
 export const engineServiceKeys: readonly string[] = Object.entries(ENGINE_SERVICE_KEYS)
   .filter(([, availability]) => availability === "always")
   .map(([key]) => key);
+
+/** Engine-owned service keys provided only under `__GWEN_DEV__`. A `devOnly` declaration may require them. */
+const devEngineServiceKeys: ReadonlySet<string> = new Set(
+  Object.entries(ENGINE_SERVICE_KEYS)
+    .filter(([, availability]) => availability === "dev")
+    .map(([key]) => key),
+);
 
 function sameRow(left: PluginDeclaration, right: PluginDeclaration): boolean {
   return left.src === right.src && left.export === right.export;
@@ -120,6 +127,7 @@ function missingError(module: string, key: string): GwenError {
  *
  * A plugin name is installed by a bootstrap or config plugin, by an earlier declaration whose
  * `name` equals it, or by a framework row. A plugin name with none of these is rejected.
+ * A `devOnly` declaration counts only for a `devOnly` consumer.
  *
  * @throws {GwenError} `APP:PLUGIN_REQUIREMENT_ORDER` when a provider is declared after its consumer.
  *   `APP:PLUGIN_REQUIREMENT_MISSING` when a required plugin has no provider.
@@ -143,12 +151,16 @@ export function insertFrameworkProviders(
     for (const [kind, name] of wanted) {
       // `table[kind][name]` alone would return `Object.prototype` members ("constructor").
       const row = Object.hasOwn(table[kind], name) ? table[kind][name] : undefined;
+      const consumerDevOnly = consumer.declaration.devOnly === true;
+      // A declaration installed in every build is never satisfied by one installed only in dev.
       const isProvider = (entry: OwnedDeclaration): boolean =>
-        kind === "services"
+        (consumerDevOnly || entry.declaration.devOnly !== true) &&
+        (kind === "services"
           ? (entry.declaration.provides ?? []).some((key) => key === name)
           : entry.declaration.name === name ||
-            (row !== undefined && sameRow(entry.declaration, row));
+            (row !== undefined && sameRow(entry.declaration, row)));
       if ((kind === "plugins" ? installed.plugins : installed.services).has(name)) continue;
+      if (kind === "services" && consumerDevOnly && devEngineServiceKeys.has(name)) continue;
       if (list.slice(0, at).some(isProvider)) continue;
       const later = list.slice(at + 1).find(isProvider);
       if (later !== undefined)

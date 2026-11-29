@@ -268,12 +268,27 @@ Quand tous les modules ont exécuté leur `setup`, le build parcourt les déclar
 
 - Un nom de `requires.plugins` qui est un fournisseur du framework (`camera-core`) voit sa déclaration insérée juste avant la première déclaration qui le requiert. Un nombre quelconque de consommateurs partage une seule insertion.
 - Un fournisseur que vous avez déclaré plus tôt est gardé avec vos options. Un fournisseur déclaré plus tard échoue avec `APP:PLUGIN_REQUIREMENT_ORDER`.
-- Une clé de `requires.services` doit être fournie par le moteur, par `gwen:viewports` ou `gwen:screen`, par un plugin de config, par le `provides` d'une déclaration antérieure, ou par un fournisseur du framework. Sinon le build échoue avec `APP:SERVICE_PROVIDER_MISSING`.
+- Une clé de `requires.services` doit être fournie par le moteur, par `gwen:viewports` ou `gwen:screen`, par un plugin de config, par le `provides` d'une déclaration antérieure, ou par un fournisseur du framework. Sinon le build échoue avec `APP:SERVICE_PROVIDER_MISSING`. Une clé de moteur `dev` ne compte que pour une déclaration `devOnly`, et un fournisseur `devOnly` ne satisfait qu'une déclaration `devOnly`.
 - `requires.optional` n'insère jamais de fournisseur et ne fait jamais échouer le build.
-- Un nom de `requires.plugins` doit être installé avant la déclaration : par un plugin de bootstrap, un plugin de config, une déclaration antérieure dont le `name` lui est égal, ou un fournisseur du framework (premier point). Une déclaration placée plus tard échoue avec `APP:PLUGIN_REQUIREMENT_ORDER`. Un nom sans installeur échoue avec `APP:PLUGIN_REQUIREMENT_MISSING`. Une déclaration sans `name` ne satisfait aucun autre nom de plugin.
+- Un nom de `requires.plugins` doit être installé avant la déclaration : par un plugin de bootstrap, un plugin de config, une déclaration antérieure dont le `name` lui est égal, ou un fournisseur du framework (premier point). Une déclaration placée plus tard échoue avec `APP:PLUGIN_REQUIREMENT_ORDER`. Un nom sans installeur échoue avec `APP:PLUGIN_REQUIREMENT_MISSING`. Une déclaration sans `name` ne satisfait aucun autre nom de plugin. Une déclaration `devOnly` ne satisfait qu'un consommateur `devOnly`.
 - Une entrée de `requires.plugins` donnée sous la forme `{ name, extensionApi }` compte par `name`. Le build ne vérifie que la forme de `extensionApi` : `engine.use()` vérifie la compatibilité à l'exécution.
 
 L'entrée générée importe un fournisseur inséré par son nom de paquet, par exemple `@gwenjs/camera-core`, depuis la racine du projet. Installez ce paquet dans le projet. Les fournisseurs du framework n'ajoutent rien au bundle du navigateur tant qu'aucune déclaration n'en requiert un.
+
+### Plugins réservés au dev
+
+Une déclaration avec `devOnly: true` ne s'installe que si `__GWEN_DEV__` vaut true : dans `vite dev` et dans `vite build --mode development`. Un build de production n'en contient aucun chunk.
+
+```ts
+gwen.addPlugin({ src: "@my-scope/my-inspector", export: "InspectorPlugin", devOnly: true })
+```
+
+- L'entrée générée la charge avec un `import()` dynamique, à sa place dans l'ordre d'installation.
+- Une déclaration `devOnly` peut requérir `introspection`, un service que le moteur ne fournit qu'en dev.
+- Une déclaration sans `devOnly` n'est pas satisfaite par une déclaration `devOnly` : elle est vérifiée comme si celle-ci était absente, donc un prérequis non satisfait échoue avec les codes habituels, comme `APP:PLUGIN_REQUIREMENT_MISSING` ou `APP:SERVICE_PROVIDER_MISSING`.
+- `devOnly` vaut `true` ou est absent. Toute autre valeur lève `APP:PLUGIN_NOT_DECLARATIVE`.
+- Une modification du module du plugin recharge la page en dev, avec la raison `VITE:HMR_NO_BOUNDARY` : un plugin `devOnly` n'est pas remplacé sur place.
+- Un fournisseur du framework que seule une déclaration `devOnly` requiert reste installé en production.
 
 ### Auto-imports
 
@@ -491,7 +506,7 @@ export default defineGwenModule<Options>({
 
 | Méthode | But |
 |---------|-----|
-| `addPlugin(declaration)` | Déclarez un plugin runtime : { src, export?, name?, options?, requires?, provides? } |
+| `addPlugin(declaration)` | Déclarez un plugin runtime : { src, export?, name?, options?, requires?, provides?, devOnly? } |
 | `addAutoImports(imports)` | Déclarez les utilitaires auto-importés |
 | `addVitePlugin(plugin)` | Ajoutez un plugin Vite à la compilation |
 | `addSourceTransform(transform)` | Enregistre une transformation de build nommée `<namespace>:<transform>` |

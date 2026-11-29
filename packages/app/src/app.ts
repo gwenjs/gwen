@@ -404,6 +404,7 @@ export class GwenApp {
        * Registers a plugin declaration. An instance, a factory, a non-string
        * `export`, an empty `src`, a malformed `name`, non-JSON options, or a malformed `requires` or `provides`
        * throw `APP:PLUGIN_NOT_DECLARATIVE`.
+       * A `devOnly` other than `true` or `undefined` throws the same error.
        * `options: undefined` is stored like an absent `options`.
        */
       addPlugin(decl: PluginDeclaration): void {
@@ -553,6 +554,7 @@ function isPluginDeclaration(value: unknown): value is PluginDeclaration {
   if ("name" in value && (typeof value.name !== "string" || value.name.length === 0)) return false;
   if (value.requires !== undefined && !isRequires(value.requires)) return false;
   if (value.provides !== undefined && !isStringList(value.provides)) return false;
+  if ("devOnly" in value && value.devOnly !== undefined && value.devOnly !== true) return false;
   return true;
 }
 
