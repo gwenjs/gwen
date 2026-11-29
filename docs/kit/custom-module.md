@@ -236,7 +236,7 @@ src/modules/
 
 ### Hot Reload in Dev
 
-Adding or removing a file in `src/modules/` triggers a full page reload. Editing an existing file uses normal Vite HMR.
+Modules in `src/modules/` are loaded when the dev server starts. A change needs a dev server restart.
 
 ## Build-Time API (GwenKit)
 

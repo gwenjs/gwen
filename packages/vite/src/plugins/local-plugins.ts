@@ -1,6 +1,7 @@
 import { readdirSync, statSync, existsSync } from "node:fs";
-import { resolve, join, sep } from "node:path";
-import type { Plugin, ViteDevServer } from "vite";
+import { resolve, join } from "node:path";
+import type { Plugin } from "vite";
+import { bindServerDisposal, watchFileList } from "../hmr/server.js";
 import type { GwenViteOptions } from "../types.js";
 import { createVirtualModule } from "../shared/virtual-module.js";
 
@@ -79,8 +80,8 @@ export function generateLocalPluginsModule(files: string[]): string {
  *
  * Provides `virtual:gwen/local-plugins` with eager imports for all `.ts` files
  * found directly inside `src/plugins/` (flat scan — no subdirectories).
- * Invalidates the virtual module and triggers a full reload when a file is
- * added, removed, or renamed inside the plugins directory.
+ * A file added or removed inside the plugins directory invalidates the virtual
+ * module and tells the page. An edit is left to Vite.
  *
  * Disabled (no-op) if `options.localPlugins` is `false`.
  *
@@ -123,16 +124,19 @@ export function gwenLocalPluginsPlugin(options: GwenViteOptions & LocalPluginsDi
       return generateLocalPluginsModule(scanLocalPluginFiles(resolve(scannerRoot(), dir)));
     },
 
-    handleHotUpdate({ file, server }: { file: string; server: ViteDevServer }) {
+    configureServer(server) {
       if (!hmrEnabled) return;
-      const dir = selectedDir();
-      if (dir === false) return;
-      if (!file.startsWith(resolve(scannerRoot(), dir) + sep)) return;
-      const mod = server.moduleGraph.getModuleById(RESOLVED_LOCAL_PLUGINS);
-      if (mod) {
-        server.moduleGraph.invalidateModule(mod);
-        server.hot.send({ type: "full-reload" });
-      }
+      bindServerDisposal(server, (disposer) => {
+        disposer.add(
+          watchFileList(server, {
+            dir: () => {
+              const dir = selectedDir();
+              return dir === false ? false : resolve(scannerRoot(), dir);
+            },
+            virtual: RESOLVED_LOCAL_PLUGINS,
+          }),
+        );
+      });
     },
   };
 }

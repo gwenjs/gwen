@@ -274,11 +274,11 @@ Cause. La page se recharge parce qu'aucun module n'a accepté la mise à jour su
 
 ### VITE:HMR_FILE_LIST_CHANGED {#vite-hmr-file-list-changed}
 
-Cause. Un fichier a été ajouté, retiré ou renommé. Aucune fonction de `@gwenjs/vite` n'envoie ce code. Le runtime peut afficher une charge utile de rechargement qui le porte (`packages/vite/src/hmr/runtime.ts:88`). Fix. Laissez la page se recharger pour charger la nouvelle liste de fichiers.
+Cause. `watchFileList` envoie ce code quand un fichier est ajouté ou retiré d'un dossier découvert (`packages/vite/src/hmr/server.ts:117`). `file` est le chemin relatif à la racine. La raison est `<file> was added` ou `<file> was removed`. Une modification d'un fichier déjà présent est laissée à Vite. Le runtime peut encore afficher la charge utile (`packages/vite/src/hmr/runtime.ts:88`). Fix. Laissez la page se recharger pour charger la nouvelle liste de fichiers.
 
 ### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
 
-Cause. L'ensemble des scènes a changé. `reloadCodeOf` associe `scene-set-changed` à ce code (`packages/vite/src/hmr/runtime.ts:147`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
+Cause. Le surveillant de scènes de `gwen()` envoie ce code quand les noms de scènes ou la scène principale diffèrent de la base prise dans `buildStart` (`packages/vite/src/index.ts:273`, `packages/vite/src/index.ts:361`). `file` est le chemin relatif du fichier de scène modifié. La raison est `the scene set changed: added "x", removed "y"` ou `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:136`, `packages/vite/src/index.ts:130`). `reloadCodeOf` associe encore `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:147`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
 
 ### VITE:HMR_ROUTER_CHANGED {#vite-hmr-router-changed}
 

@@ -22,6 +22,8 @@ import {
   gwenDevStripPlugin,
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
+import { ViteErrorCodes } from "./error-codes.js";
+import { bindServerDisposal, listen, queueReload, shownPath } from "./hmr/server.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
 import type { GwenOptimizerUserOptions } from "./types.js";
@@ -31,7 +33,7 @@ import {
   toRootRelative,
   type EntryProfile,
 } from "./entry-gen.js";
-import { resolveMainScene, scanScenes } from "./scanners/index.js";
+import { resolveMainScene, scanScenes, type SceneInfo } from "./scanners/index.js";
 import {
   BUILT_IN_UNITS,
   OPTIMIZER_UNITS,
@@ -97,6 +99,43 @@ function isVitePlugin(candidate: unknown): candidate is Plugin {
   return "name" in candidate && typeof candidate.name === "string";
 }
 
+interface SceneState {
+  readonly names: readonly string[];
+  readonly main: string | undefined;
+}
+
+function sceneStateOf(
+  scenes: readonly SceneInfo[],
+  fromConfig: string | undefined,
+  baseline: boolean,
+): SceneState {
+  const names = scenes.map((scene) => scene.sceneName).sort();
+  if (!baseline) return { names, main: resolveMainScene(scenes, fromConfig) };
+  try {
+    return { names, main: resolveMainScene(scenes, fromConfig) };
+  } catch {
+    return { names, main: undefined };
+  }
+}
+
+function sameScenes(a: SceneState, b: SceneState): boolean {
+  return a.main === b.main && a.names.join("\0") === b.names.join("\0");
+}
+
+function sceneReason(before: SceneState | undefined, after: SceneState): string {
+  const old = before?.names ?? [];
+  const added = after.names.filter((name) => !old.includes(name));
+  const removed = old.filter((name) => !after.names.includes(name));
+  if (added.length === 0 && removed.length === 0) {
+    return `the main scene changed from "${before?.main ?? ""}" to "${after.main ?? ""}"`;
+  }
+  const parts = [
+    ...added.map((name) => `added "${name}"`),
+    ...removed.map((name) => `removed "${name}"`),
+  ];
+  return `the scene set changed: ${parts.join(", ")}`;
+}
+
 export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   const { manifestPath } = options;
 
@@ -106,6 +145,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let _resolved: ResolvedGwenConfig | undefined;
   let _app: GwenApp | undefined;
   let _loadPromise: Promise<void> | undefined;
+  let _sceneState: SceneState | undefined;
   const localPluginsScan: LocalPluginsDirOption = { root: process.cwd() };
   const _sharedAutoImports: AutoImport[] = [];
   const pipeline = createTransformPipeline({
@@ -230,6 +270,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         projectRoot,
         scenes.map((scene) => scene.sceneName),
       );
+      _sceneState = sceneStateOf(scenes, _resolved?.mainScene, true);
     },
 
     // ── Virtual module resolution ──────────────────────────────────────
@@ -297,30 +338,39 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     configureServer(devServer) {
       projectRoot = devServer.config.root;
 
-      // Watcher on src/scenes/ to invalidate modules
-      const scenesDir = path.join(projectRoot, "src", "scenes");
-      if (fs.existsSync(scenesDir)) {
-        // Register scenesDir with Vite's Chokidar instance for reliable cross-platform watching
-        devServer.watcher.add(scenesDir);
-        devServer.watcher.on("change", (filePath) => {
-          if (!filePath.startsWith(scenesDir + path.sep)) return;
-          try {
-            const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
-            writeScenesDts(
-              projectRoot,
-              scenes.map((scene) => scene.sceneName),
-            );
-            const mod = devServer.moduleGraph.getModuleById(RESOLVED_SCENES);
-            if (mod) devServer.moduleGraph.invalidateModule(mod);
-            const entryMod = devServer.moduleGraph.getModuleById(RESOLVED_ENTRY);
-            if (entryMod) devServer.moduleGraph.invalidateModule(entryMod);
-            devServer.ws.send({ type: "full-reload" });
-          } catch (caught) {
-            const message = caught instanceof Error ? caught.message : String(caught);
-            devServer.config.logger.error(message);
-          }
-        });
-      }
+      bindServerDisposal(devServer, (disposer) => {
+        // Watcher on src/scenes/ to invalidate modules
+        const scenesDir = path.join(projectRoot, "src", "scenes");
+        if (fs.existsSync(scenesDir)) {
+          // Register scenesDir with Vite's Chokidar instance for reliable cross-platform watching
+          devServer.watcher.add(scenesDir);
+          disposer.add(
+            listen(devServer, ["change", "add", "unlink"], (_event, filePath) => {
+              if (!filePath.startsWith(scenesDir + path.sep)) return;
+              try {
+                const scenes = scanScenes(projectRoot, { autoImports: _sharedAutoImports });
+                const after = sceneStateOf(scenes, _resolved?.mainScene, false);
+                const before = _sceneState;
+                if (before !== undefined && sameScenes(before, after)) return;
+                writeScenesDts(projectRoot, after.names);
+                _sceneState = after;
+                const mod = devServer.moduleGraph.getModuleById(RESOLVED_SCENES);
+                if (mod) devServer.moduleGraph.invalidateModule(mod);
+                const entryMod = devServer.moduleGraph.getModuleById(RESOLVED_ENTRY);
+                if (entryMod) devServer.moduleGraph.invalidateModule(entryMod);
+                queueReload(devServer, {
+                  code: ViteErrorCodes.HMR_SCENE_SET_CHANGED,
+                  file: shownPath(projectRoot, filePath),
+                  reason: sceneReason(before, after),
+                });
+              } catch (caught) {
+                const message = caught instanceof Error ? caught.message : String(caught);
+                devServer.config.logger.error(message);
+              }
+            }),
+          );
+        }
+      });
 
       // Generated HTML when the project has no index.html.
       // Isolation is optional. Users set Vite server.headers and preview.headers.
