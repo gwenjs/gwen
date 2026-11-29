@@ -227,3 +227,68 @@ describe("the entry binary does not follow the dev flag", () => {
     expect(wasmHashes).not.toContain(checked);
   }, 120_000);
 });
+
+const devOnlyApp = fileURLToPath(new URL("./fixtures/dev-only-declaration/", import.meta.url));
+const DEV_ONLY_SENTINEL = "dev-only-declaration-sentinel";
+
+/** Every JS chunk of one build of the `dev-only-declaration` fixture, by file name. */
+async function devOnlyChunks(mode: "production" | "development"): Promise<Map<string, string>> {
+  const result = await build({
+    configFile: false,
+    root: devOnlyApp,
+    mode,
+    logLevel: "silent",
+    plugins: gwen(),
+    build: { write: false, minify: false },
+  });
+  const chunks = new Map<string, string>();
+  for (const group of Array.isArray(result) ? result : [result]) {
+    if (!("output" in group)) continue;
+    for (const item of group.output) {
+      if (item.type === "chunk") chunks.set(item.fileName, item.code);
+    }
+  }
+  return chunks;
+}
+
+const joined = (chunks: Map<string, string>): string => [...chunks.values()].join("\n");
+
+describe("a devOnly plugin declaration follows the dev flag", () => {
+  it("a development build holds the plugin in its own chunk and a production build holds no chunk, no option and no flag of it", async () => {
+    const dev = await devOnlyChunks("development");
+    expect(joined(dev)).toContain(DEV_ONLY_SENTINEL);
+    expect(joined(dev)).toContain("dev-only-option");
+    expect(dev.size).toBe(2);
+    const prod = await devOnlyChunks("production");
+    expect(joined(prod)).not.toContain(DEV_ONLY_SENTINEL);
+    expect(joined(prod)).not.toContain("dev-only-option");
+    expect(joined(prod)).not.toContain("fixture:dev-only");
+    expect(joined(prod)).not.toContain("__GWEN_DEV__");
+    expect(prod.size).toBe(1);
+  }, 120_000);
+
+  it.runIf(__GWEN_DEV__)(
+    "serve gives the entry the block with the flag replaced by true and a static import specifier",
+    async () => {
+      const server = await createServer({
+        configFile: false,
+        root: devOnlyApp,
+        appType: "custom",
+        logLevel: "silent",
+        plugins: gwen(),
+        server: { middlewareMode: true, hmr: false, preTransformRequests: false },
+      });
+      try {
+        const entry = await server.transformRequest("/@gwenjs/gwen-entry");
+        const code = entry?.code ?? "";
+        const open = code.indexOf("if (true) {");
+        expect(open).toBeGreaterThan(-1);
+        expect(code.slice(open)).toContain('await import("/src/dev-plugin.ts")');
+        expect(code).not.toContain("__GWEN_DEV__");
+      } finally {
+        await server.close();
+      }
+    },
+    120_000,
+  );
+});
