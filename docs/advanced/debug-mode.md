@@ -5,7 +5,7 @@ description: Visualize engine state, colliders, and phase timings.
 
 # Debug Mode
 
-Debug mode enables visual and console diagnostics to understand what's happening inside the engine. When enabled, GWEN displays collider wireframes and structured logging. Phase timings are numbers on `engine.getStats()`. They are not broken down per system.
+Debug mode enables visual and console diagnostics to understand what's happening inside the engine. When enabled, GWEN displays collider wireframes and structured logging. Per-system handler timings (`frameMs`) are in [Introspection](#introspection).
 
 ## Enabling Debug Mode
 
@@ -117,6 +117,93 @@ const hasPhases = "phaseMs" in engine.getStats();
 assert.equal(hasPhases, false);
 ```
 
+## Introspection
+
+### Reading the service
+
+A development build provides the read-only `introspection` service. A production build does not. Read it with `engine.tryInject("introspection")`, which returns `undefined` in production. `engine.inject("introspection")` throws `CORE:PLUGIN_NOT_FOUND` there. The members are specified in [Introspection contract](/api/schema#introspection-contract).
+
+```ts run
+import assert from "node:assert/strict";
+
+const introspection = engine.tryInject("introspection");
+assert.ok(introspection);
+assert.equal(introspection.version, 1);
+assert.equal(introspection.limits.maxPageSize, 1000);
+
+const page = introspection.entities({ offset: 0, limit: 1000 });
+assert.equal(page.available, true);
+assert.equal(page.total, 0);
+assert.deepEqual(page.items, []);
+
+for (const request of [
+  { offset: 0, limit: 0 },
+  { offset: 0, limit: 1001 },
+  { offset: -1, limit: 10 },
+]) {
+  assert.throws(() => introspection.entities(request), {
+    code: "CORE:INTROSPECTION_PAGE_INVALID",
+  });
+}
+```
+
+### What each member returns
+
+The service is frozen, and so is each value it returns. Nothing here changes the engine.
+
+| Member | Returns |
+|---|---|
+| `version` | Contract version, `1` on this contract. |
+| `limits` | The `maxPageSize` in force for this engine. |
+| `revisions` | Counters. Compare each one with the value you read last time. On a new engine, the first call already returns `1` for `systems`, `plugins`, `services`, `components` and `hooks`. |
+| `snapshot` | The engine, without entity rows. The fields are `state`, `frameCount`, `entityCount`, `debug`, `timing`, `scenes`, `components`, `systems`, `phases`, `plugins` and `services`. `entityCount` is `0` when the engine is faulted or stopped. |
+| `entities` | One page of entities. A request outside the limits is an error. |
+| `entity` | One entity for a `bigint` id, or `undefined` when that id is not a live awake entity with a component. It is also `undefined` for a dormant entity, on a stopped or faulted engine, and for an id outside the 64-bit range. Never throws. |
+| `hooks` | Listener counts on the engine bus. The engine's own `engine:stop` listener is counted. |
+
+### System timing
+
+`snapshot().timing` equals `debug` in a development build. `systems[i].frameMs` (`beforeUpdate`, `update`, `afterUpdate`, `render`, `total`) and `lastRunFrame` are present only when `debug` is `true` and the system has run in a timed pass. Only the synchronous part of the handlers is timed.
+
+### Paging entities
+
+`offset` is a safe integer of `0` or more. `limit` is a safe integer from `1` to `limits.maxPageSize`. The request is never clamped. A bad request throws [`CORE:INTROSPECTION_PAGE_INVALID`](/api/errors#core-introspection-page-invalid). The message names the field and the value. The error carries `code`, plus `composable`, `hint` and `docsUrl`. It has no `field` or `value` property, and the exported type `GwenIntrospectionPageInvalid` is not attached to it. Checks run in the order `page`, then `offset`, then `limit`. `available` is `false` when the engine is faulted.
+
+### Raising the page cap
+
+`introspection.maxPageSize` is an option of `createEngine` and `setupGwen`. It is not a `gwen.config.ts` field. It is an integer from `1` to `2_000_000`. The default is `1000`. A value outside that range throws `CORE:INVALID_CONFIG`. Development and production builds both check it.
+
+```ts check
+import type { GwenEngineOptions } from "@gwenjs/core";
+
+export const options: GwenEngineOptions = {
+  debug: true,
+  introspection: { maxPageSize: 5000 },
+};
+```
+
+### Reading it from a dev-only plugin
+
+A dev-only plugin reads the service through `requires.services`. Declare it with `devOnly: true` in `gwen.addPlugin`; without it, a production build has no provider for `introspection`. See [Dev-only plugins](/kit/custom-module#dev-only-plugins).
+
+```ts check
+import { definePlugin } from "@gwenjs/kit/plugin";
+
+export const DevSystemsPlugin = definePlugin(() => ({
+  name: "dev-systems",
+  requires: { services: ["introspection"] },
+  setup(engine) {
+    const introspection = engine.inject("introspection");
+    if (introspection.version !== 1) return;
+    const { systems, timing } = introspection.snapshot();
+    for (const system of systems) {
+      const ms = timing ? system.frameMs?.total : undefined;
+      void [system.name, system.paused, ms];
+    }
+  },
+}));
+```
+
 ## Structured Logging
 
 GWEN provides a built-in logger via `createLogger(tag, options?)`. Log levels: `debug` < `info` < `warn` < `error`. The default minimum level is `warn`, so `debug` and `info` are dropped. Each entry goes to the providers you pass. The default provider writes to the console. `providers: []` delivers nothing.
@@ -205,14 +292,14 @@ log.error('Critical issue', { userId: 123, errorCode: 'LOAD_FAILED' })
 Register debug-only systems:
 
 ```ts
-import { defineScene } from '@gwenjs/core/scene'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
 
-export const GameScene = defineScene({
-  name: 'game',
-  systems: [
-    GameplaySystem,
-    ...(__GWEN_DEV__ ? [DebugVisualizationSystem, PerformanceProfilingSystem] : []),
-  ],
+export const GameScene = defineScene('game', () => {
+  useSystem(GameplaySystem())
+  if (__GWEN_DEV__) {
+    useSystem(DebugVisualizationSystem())
+    useSystem(PerformanceProfilingSystem())
+  }
 })
 ```
 
@@ -246,11 +333,10 @@ You've noticed frame rate drops. Debug mode helps:
 Collider wireframes help verify collision geometry:
 
 ```ts
-import { defineScene } from '@gwenjs/core/scene'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
 
-export const TestScene = defineScene({
-  name: 'test',
-  systems: [ColliderTestSystem],
+export const TestScene = defineScene('test', () => {
+  useSystem(ColliderTestSystem())
 })
 
 // In your test system, spawn entities normally.
@@ -314,9 +400,13 @@ When `__GWEN_DEV__` and `debug: true`, GWEN checks the WASM memory sentinel afte
 | `logger.child(tag, entityId?)` | Child sharing providers, minimum level and frame getter |
 | `options.providers` | Objects with `handle(entry)`. `[]` delivers nothing. |
 | `__GWEN_DEV__` | Build-time flag. `true` in dev, `false` in production |
+| `engine.tryInject("introspection")` | Dev-only service. `undefined` in production. |
+| `introspection.entities(page)` | One page of entities. The request is never clamped. |
+| `introspection.maxPageSize` | Option of `createEngine` and `setupGwen`. Not a `gwen.config.ts` field. |
 
 ## Next Steps
 
+- **[Introspection contract](/api/schema#introspection-contract)** — The dev-only `introspection` service and its page cap.
 - **[Actor Leak Detection](/advanced/actor-leak-detection)** — Detect unbounded actor growth with `watchActorLeaks`.
 - **[Error Bus](/advanced/error-bus)** — Structured error handling alongside logging.
 - **[Systems](/essentials/systems)** — Write systems that log and profile efficiently.
