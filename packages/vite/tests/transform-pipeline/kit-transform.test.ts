@@ -297,6 +297,8 @@ async function openServer(
     root,
     logLevel: "silent",
     appType: "custom",
+    // A pending optimized-dependency request makes server.close() wait forever (a hang, not a slow run).
+    optimizeDeps: { noDiscovery: true },
     plugins,
     server: { middlewareMode: true, hmr: false, fs: { strict: false } },
     ...(logger === undefined ? {} : { customLogger: logger }),
