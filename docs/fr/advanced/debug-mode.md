@@ -1,11 +1,11 @@
 ---
 title: Mode debug
-description: Visualiser l'état du moteur et les colliseurs.
+description: Visualiser l'état du moteur, les colliseurs et les minutages de phase.
 ---
 
 # Mode debug
 
-Le mode debug active les diagnostics visuels et console pour comprendre ce qui se passe à l'intérieur du moteur. Lorsqu'il est activé, GWEN affiche les wireframes de colliseurs et la journalisation structurée.
+Le mode debug active les diagnostics visuels et console pour comprendre ce qui se passe à l'intérieur du moteur. Lorsqu'il est activé, GWEN affiche les wireframes de colliseurs et la journalisation structurée. Les minutages par système (`frameMs`) sont dans [Introspection](#introspection).
 
 ## Activer le mode debug
 
@@ -108,6 +108,102 @@ Avec `physicsHz > 0`, une frame d'affichage peut exécuter plusieurs pas de simu
 
 > **Note :** Utilisez `engine.getStats()` — et non `engine.stats`. C'est un appel de méthode.
 
+`phaseMs` est omis quand `debug` est éteint. Il n'y a pas de champ `physics`. Les champs sont `tick`, `plugins`, `wasm`, `update`, `render`, `afterTick` et `total`.
+
+```ts run
+import assert from "node:assert/strict";
+
+const hasPhases = "phaseMs" in engine.getStats();
+assert.equal(hasPhases, false);
+```
+
+## Introspection
+
+### Lire le service
+
+Un build de développement fournit le service `introspection` en lecture seule. Un build de production ne le fournit pas. On le lit avec `engine.tryInject("introspection")`, qui renvoie `undefined` en production. `engine.inject("introspection")` lève `CORE:PLUGIN_NOT_FOUND` dans ce cas. Les membres sont décrits dans le [contrat d'introspection](/fr/api/schema#contrat-d-introspection).
+
+```ts run
+import assert from "node:assert/strict";
+
+const introspection = engine.tryInject("introspection");
+assert.ok(introspection);
+assert.equal(introspection.version, 1);
+assert.equal(introspection.limits.maxPageSize, 1000);
+
+const page = introspection.entities({ offset: 0, limit: 1000 });
+assert.equal(page.available, true);
+assert.equal(page.total, 0);
+assert.deepEqual(page.items, []);
+
+for (const request of [
+  { offset: 0, limit: 0 },
+  { offset: 0, limit: 1001 },
+  { offset: -1, limit: 10 },
+]) {
+  assert.throws(() => introspection.entities(request), {
+    code: "CORE:INTROSPECTION_PAGE_INVALID",
+  });
+}
+```
+
+### Ce que renvoie chaque membre
+
+Le service est gelé, ainsi que chaque valeur qu'il renvoie. Rien ici ne modifie le moteur.
+
+| Membre | Renvoie |
+|---|---|
+| `version` | Version du contrat, `1` pour ce contrat. |
+| `limits` | Le `maxPageSize` en vigueur pour ce moteur. |
+| `revisions` | Des compteurs. Comparez chacun avec la valeur lue la fois précédente. Sur un moteur neuf, le premier appel renvoie déjà `1` pour `systems`, `plugins`, `services`, `components` et `hooks`. |
+| `snapshot` | Le moteur, sans les lignes d'entités. Les champs sont `state`, `frameCount`, `entityCount`, `debug`, `timing`, `scenes`, `components`, `systems`, `phases`, `plugins` et `services`. `entityCount` vaut `0` quand le moteur est en faute ou arrêté. |
+| `entities` | Une page d'entités. Une demande hors limites est une erreur. |
+| `entity` | Une entité pour un id `bigint`, ou `undefined` quand cet id n'est pas une entité vivante, éveillée, et porteuse d'un composant. Il vaut aussi `undefined` pour une entité dormante, sur un moteur arrêté ou en faute, et pour un id hors de la plage 64 bits. Ne lance jamais. |
+| `hooks` | Le nombre d'écouteurs sur le bus du moteur. L'écouteur `engine:stop` du moteur lui-même est compté. |
+
+### Minutage des systèmes
+
+`snapshot().timing` est égal à `debug` dans un build de développement. `systems[i].frameMs` (`beforeUpdate`, `update`, `afterUpdate`, `render`, `total`) et `lastRunFrame` ne sont présents que si `debug` vaut `true` et si le système a tourné dans un passage minuté. Seule la partie synchrone des handlers est minutée.
+
+### Pagination des entités
+
+`offset` est un entier sûr de `0` ou plus. `limit` est un entier sûr de `1` à `limits.maxPageSize`. La demande n'est jamais ramenée dans l'intervalle. Une mauvaise demande lève [`CORE:INTROSPECTION_PAGE_INVALID`](/fr/api/errors#core-introspection-page-invalid). Le message nomme le champ et la valeur. L'erreur porte `code`, plus `composable`, `hint` et `docsUrl`. Elle n'a pas de propriété `field` ni `value`, et le type exporté `GwenIntrospectionPageInvalid` n'y est pas attaché. Les contrôles se font dans l'ordre `page`, puis `offset`, puis `limit`. `available` vaut `false` quand l'état du moteur est `faulted`.
+
+### Relever le plafond de page
+
+`introspection.maxPageSize` est une option de `createEngine` et de `setupGwen`. Ce n'est pas un champ de `gwen.config.ts`. C'est un entier de `1` à `2_000_000`. Le défaut est `1000`. Une valeur hors de cet intervalle lève `CORE:INVALID_CONFIG`. Les builds de développement et de production la vérifient tous les deux.
+
+```ts check
+import type { GwenEngineOptions } from "@gwenjs/core";
+
+export const options: GwenEngineOptions = {
+  debug: true,
+  introspection: { maxPageSize: 5000 },
+};
+```
+
+### Lire le service depuis un plugin réservé au dev
+
+Un plugin réservé au dev lit le service via `requires.services`. Déclarez-le avec `devOnly: true` dans `gwen.addPlugin` ; sans cela, un build de production n'a pas de fournisseur pour `introspection`. Voir [Plugins réservés au dev](/fr/kit/custom-module#plugins-reserves-au-dev).
+
+```ts check
+import { definePlugin } from "@gwenjs/kit/plugin";
+
+export const DevSystemsPlugin = definePlugin(() => ({
+  name: "dev-systems",
+  requires: { services: ["introspection"] },
+  setup(engine) {
+    const introspection = engine.inject("introspection");
+    if (introspection.version !== 1) return;
+    const { systems, timing } = introspection.snapshot();
+    for (const system of systems) {
+      const ms = timing ? system.frameMs?.total : undefined;
+      void [system.name, system.paused, ms];
+    }
+  },
+}));
+```
+
 ## Journalisation structurée
 
 GWEN fournit un logger intégré via `createLogger(tag, options?)`. Niveaux de log : `debug` < `info` < `warn` < `error`. Le niveau minimum par défaut est `warn` : `debug` et `info` sont ignorés. Chaque entrée est remise aux providers passés. Le provider par défaut écrit sur la console. `providers: []` ne remet rien.
@@ -198,36 +294,14 @@ log.error('Critical issue', { userId: 123, errorCode: 'LOAD_FAILED' })
 Enregistrez les systèmes réservés au debug :
 
 ```ts
-import { defineScene } from '@gwenjs/core/scene'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
 
-export class GameScene extends defineScene {
-  onLoad() {
-    this.addSystem(GameplaySystem)
-
-    if (__GWEN_DEV__) {
-      this.addSystem(DebugVisualizationSystem)
-      this.addSystem(PerformanceProfilingSystem)
-    }
+export const GameScene = defineScene('game', () => {
+  useSystem(GameplaySystem())
+  if (__GWEN_DEV__) {
+    useSystem(DebugVisualizationSystem())
+    useSystem(PerformanceProfilingSystem())
   }
-}
-```
-
-### Basculement de debug à l'exécution
-
-Permettre aux joueurs de basculer les visuels de debug dans le jeu :
-
-```ts
-import { useEngine } from '@gwenjs/core'
-import { defineSystem } from '@gwenjs/core/system'
-
-export const DebugToggleSystem = defineSystem(() => {
-  const engine = useEngine()
-
-  onUpdate(() => {
-    if (engine.input.isKeyPressed('F1')) {
-      engine.config.debug = !engine.config.debug
-    }
-  })
 })
 ```
 
@@ -261,20 +335,14 @@ Vous avez remarqué des baisses de fréquence d'images. Le mode debug aide :
 Les wireframes de colliseur aident à vérifier la géométrie de collision :
 
 ```ts
-import { defineScene } from '@gwenjs/core/scene'
-import { Position, Collider } from './components'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
 
-export class TestScene extends defineScene {
-  onLoad() {
-    // Créer une entité avec un colliseur
-    const id = createEntity()
-    Position.set(id, { x: 100, y: 100 })
-    Collider.set(id, { type: 'box', w: 50, h: 50 })
+export const TestScene = defineScene('test', () => {
+  useSystem(ColliderTestSystem())
+})
 
-    // En mode debug, le colliseur s'affiche visuellement
-    // Vous pouvez immédiatement voir si le colliseur est correctement positionné/dimensionné
-  }
-}
+// Dans le système de test, créez les entités comme d'habitude.
+// Avec debug: true, les colliseurs de physique s'affichent en wireframes.
 ```
 
 ### Filtrage des journaux lors des tests
@@ -330,9 +398,13 @@ Quand `__GWEN_DEV__` et `debug: true`, GWEN vérifie la sentinelle de mémoire W
 | `logger.child(tag, entityId?)` | Enfant qui partage les providers, le niveau minimum et le getter de frame |
 | `options.providers` | Objets avec `handle(entry)`. `[]` ne remet rien. |
 | `__GWEN_DEV__` | Drapeau de build. `true` en dev, `false` en production |
+| `engine.tryInject("introspection")` | Service réservé au dev. `undefined` en production. |
+| `introspection.entities(page)` | Une page d'entités. La demande n'est jamais ramenée dans l'intervalle. |
+| `introspection.maxPageSize` | Option de `createEngine` et de `setupGwen`. Pas un champ de `gwen.config.ts`. |
 
 ## Prochaines étapes
 
+- **[Contrat d'introspection](/fr/api/schema#contrat-d-introspection)** — Le service `introspection` réservé au dev et son plafond de page.
 - **[Détection de leaks d'acteurs](/fr/advanced/actor-leak-detection)** — Détecter la croissance non bornée d'acteurs avec `watchActorLeaks`.
 - **[Bus d'erreurs](/fr/advanced/error-bus)** — Gestion structurée des erreurs aux côtés de la journalisation.
 - **[Systèmes](/fr/essentials/systems)** — Écrire des systèmes qui se connectent et se profilent efficacement.
