@@ -267,6 +267,49 @@ describe("framework providers", () => {
     }
   });
 
+  it("a devOnly declaration may require the dev-only introspection key and one without devOnly may not", async () => {
+    const inspector = {
+      src: "@test/inspector",
+      export: "InspectorPlugin",
+      devOnly: true,
+      requires: { services: ["introspection"] },
+    };
+    const list = await userDeclarations([moduleOf("@test/inspector", [inspector])]);
+    expect(list).toEqual([inspector]);
+    const prod = { ...inspector, devOnly: undefined };
+    const error = gwenError((await run([moduleOf("@test/inspector", [prod])])).caught);
+    expect(error.code).toBe("APP:SERVICE_PROVIDER_MISSING");
+    expect(error.message).toContain('requires service "introspection"');
+  });
+
+  it("a declaration without devOnly is not satisfied by a devOnly provider of its plugin name or service", async () => {
+    const devBase = { ...FX_BASE, devOnly: true };
+    const devMixer = { ...MIXER, devOnly: true };
+    const byName = await run([moduleOf("@test/fx", [devBase, FX_EXT_STRING])]);
+    expect(gwenError(byName.caught).code).toBe("APP:PLUGIN_REQUIREMENT_MISSING");
+    const byService = await run([moduleOf("@test/mixer", [devMixer, MIXER_USER])]);
+    expect(gwenError(byService.caught).code).toBe("APP:SERVICE_PROVIDER_MISSING");
+    const devUser = { ...FX_EXT_STRING, devOnly: true };
+    expect(await userDeclarations([moduleOf("@test/fx", [devBase, devUser])])).toEqual([
+      devBase,
+      devUser,
+    ]);
+    const devMixerUser = { ...MIXER_USER, devOnly: true };
+    expect(await userDeclarations([moduleOf("@test/mixer", [devMixer, devMixerUser])])).toEqual([
+      devMixer,
+      devMixerUser,
+    ]);
+  });
+
+  it("a devOnly that is not the literal true rejects APP:PLUGIN_NOT_DECLARATIVE and true is stored", async () => {
+    for (const bad of [false, "true", 1, null]) {
+      const { caught } = await run([moduleOf("@test/x", [{ src: "@test/x", devOnly: bad }])]);
+      expect(gwenError(caught).cause).toMatchObject({ code: "APP:PLUGIN_NOT_DECLARATIVE" });
+    }
+    const stored = { src: "@test/x", export: "XPlugin", devOnly: true };
+    expect(await userDeclarations([moduleOf("@test/x", [stored])])).toEqual([stored]);
+  });
+
   it("a requirement named like an Object.prototype member is not a table row", async () => {
     const odd = {
       src: "@test/odd",

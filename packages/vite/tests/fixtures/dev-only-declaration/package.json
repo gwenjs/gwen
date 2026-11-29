@@ -1,0 +1,5 @@
+{
+  "name": "@gwenjs/fixture-dev-only-declaration",
+  "private": true,
+  "type": "module"
+}

@@ -189,6 +189,7 @@ export interface PluginDeclaration {
    * Keep it equal to the `provides` of the plugin instance.
    */
   provides?: readonly GwenServiceKey[];
+  devOnly?: true;
 }
 
 // ─── GwenKit ─────────────────────────────────────────────────────────────────

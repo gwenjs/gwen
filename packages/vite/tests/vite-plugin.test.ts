@@ -833,6 +833,97 @@ describe("generateEntryModule — in-place HMR handlers (dev profile only)", () 
   });
 });
 
+describe("generateEntryModule — devOnly declarations", () => {
+  const inspector = { src: "@gwenjs/inspector", export: "InspectorPlugin", devOnly: true } as const;
+
+  it("a devOnly declaration is emitted inside if (__GWEN_DEV__) with a static import specifier", () => {
+    const code = entryModule(false, [inspector]);
+    const open = code.indexOf("if (__GWEN_DEV__) {");
+    const load = code.indexOf('await import("@gwenjs/inspector")');
+    const use = code.indexOf("await engine.use(_gwenMod0.InspectorPlugin())");
+    expect(open).toBeGreaterThan(-1);
+    expect(load).toBeGreaterThan(open);
+    expect(use).toBeGreaterThan(load);
+    expect(code.indexOf("\n  }", use)).toBeGreaterThan(use);
+    expect(entryModule(false, [{ src: "@gwenjs/audio" }])).not.toContain("__GWEN_DEV__");
+  });
+
+  it("a devOnly declaration adds no top-level import of its src", () => {
+    const code = entryModule(false, [inspector, { src: "@gwenjs/audio", devOnly: true }]);
+    expect(code).not.toContain('from "@gwenjs/inspector"');
+    expect(code).not.toContain('from "@gwenjs/audio"');
+    expect(code).not.toContain("_gwenPlugin0");
+    expect(code).not.toContain("_gwenPlugin1");
+  });
+
+  it("a devOnly declaration without export calls the default export and passes its options as JSON", () => {
+    const code = entryModule(false, [
+      { src: "@gwenjs/inspector", devOnly: true, options: { pageSize: 50 } },
+    ]);
+    expect(code).toContain('await import("@gwenjs/inspector")');
+    expect(code).toContain('await engine.use(_gwenMod0.default({"pageSize":50}))');
+  });
+
+  it("a devOnly declaration keeps its place among static declarations and the others keep their static imports", () => {
+    const code = entryModule(false, [
+      { src: "@gwenjs/input", export: "InputPlugin" },
+      inspector,
+      { src: "@gwenjs/audio", export: "AudioPlugin" },
+    ]);
+    const first = code.indexOf("await engine.use(_gwenPlugin0())");
+    const guarded = code.indexOf('await import("@gwenjs/inspector")');
+    const last = code.indexOf("await engine.use(_gwenPlugin2())");
+    expect(code).toContain('import { InputPlugin as _gwenPlugin0 } from "@gwenjs/input";');
+    expect(code).toContain('import { AudioPlugin as _gwenPlugin2 } from "@gwenjs/audio";');
+    expect(guarded).toBeGreaterThan(first);
+    expect(last).toBeGreaterThan(guarded);
+  });
+
+  it("the dev entry and the release entry hold the same devOnly block", () => {
+    const block = (code: string): string => {
+      const open = code.indexOf("if (__GWEN_DEV__) {");
+      return open < 0 ? "" : code.slice(open, code.indexOf("\n  }", open));
+    };
+    const dev = generateEntryModule(false, [inspector], [], entryResolvedFixture, "dev");
+    const release = generateEntryModule(false, [inspector], [], entryResolvedFixture, "release");
+    expect(block(release)).toContain('await import("@gwenjs/inspector")');
+    expect(block(dev)).toBe(block(release));
+  });
+
+  it("the dev entry registers no accept for a devOnly declaration and still does for the others", () => {
+    const dev = generateEntryModule(
+      false,
+      [inspector, { src: "@gwenjs/audio", export: "AudioPlugin" }],
+      [],
+      entryResolvedFixture,
+      "dev",
+    );
+    expect(dev).not.toContain('import.meta.hot.accept("@gwenjs/inspector"');
+    expect(dev).not.toContain("__gwenDecl0");
+    expect(dev).toContain('import.meta.hot.accept("@gwenjs/audio"');
+    expect(dev).toContain("let __gwenDecl1 = () => _gwenPlugin1()");
+  });
+
+  it("a module devOnly declaration reaches the entry inside the guard and in install order", async () => {
+    await withRoot(async (root) => {
+      writeModule(
+        root,
+        "dev-mod",
+        `export default { meta: { name: "dev-mod" }, setup(_options, gwen) { gwen.addPlugin({ src: "dev-pkg", export: "DevPlugin", devOnly: true }); gwen.addPlugin({ src: "late-pkg", export: "LatePlugin" }); } };\n`,
+      );
+      writeConfig(root, `export default { modules: ["dev-mod"] };\n`);
+      const plugin = pluginNamed("gwen");
+      await configHook(plugin)({ root }, serveEnv);
+      const code = (await loadHook(plugin)(RESOLVED_ENTRY_ID)) ?? "";
+      const open = code.indexOf("if (__GWEN_DEV__) {");
+      expect(code).not.toContain('from "dev-pkg"');
+      expect(code).toContain('import { LatePlugin as _gwenPlugin3 } from "late-pkg";');
+      expect(code.indexOf('await import("dev-pkg")', open)).toBeGreaterThan(open);
+      expect(code.indexOf("engine.use(_gwenPlugin3(", open)).toBeGreaterThan(open);
+    });
+  });
+});
+
 // ── generateScenesModule ──────────────────────────────────────────────────────
 
 describe("generateScenesModule — registerScenes contract", () => {
