@@ -142,3 +142,155 @@ Registre qu'un chargeur fournit. La clé `assets` de `GwenProvides` est ce servi
 | `get`   | `get<K extends AssetKind>(ref: AssetRef<K>): AssetValue<K>` |
 
 `has` est vrai une fois l'asset chargé. Il ne lance jamais. `get` lance quand l'asset n'est pas encore chargé. Le code est `ASSETS:NOT_LOADED`. Cette constante vit dans `@gwenjs/assets`.
+
+## Contrat d'introspection
+
+Un build de développement fournit un service `introspection` en lecture seule. Un build de production ne le fournit pas. On le lit avec `engine.tryInject("introspection")`. `engine.inject("introspection")` lève `CORE:PLUGIN_NOT_FOUND` quand le service est absent. Un plugin `devOnly` liste `introspection` dans `requires.services`. Voir [Plugins réservés au dev](/fr/kit/custom-module#plugins-reserves-au-dev).
+
+`GwenProvides.introspection` vaut `GwenIntrospection`. La clé appartient au moteur et n'existe qu'en développement : aucun plugin ne peut la fournir, et seul un build de développement l'enregistre. Le module du contrat n'importe aucun paquet `@gwenjs/*`.
+
+Valeurs :
+
+- `GWEN_INTROSPECTION_SERVICE` vaut `"introspection"`.
+- `GWEN_INTROSPECTION_VERSION` vaut `1`.
+- `GWEN_INTROSPECTION_DEFAULT_MAX_PAGE` vaut `1000`.
+- `GWEN_INTROSPECTION_ERROR_CODES` est gelé. `PAGE_INVALID` vaut `"CORE:INTROSPECTION_PAGE_INVALID"`.
+
+### GwenIntrospection
+
+Chaque membre est une propriété `readonly`. Le service est gelé, comme `limits` et les objets renvoyés par `revisions`, `snapshot`, `entities`, `entity` et `hooks`. Rien ici ne modifie le moteur.
+
+| Champ | Description |
+|---|---|
+| `version` | Version du contrat. Le type est `number`, donc une version ultérieure passe encore le typage. Comparez-la à `GWEN_INTROSPECTION_VERSION` avant de lire. |
+| `limits` | `GwenIntrospectionLimits` fixé pour ce moteur. |
+| `revisions` | `() => GwenIntrospectionRevisions`. Interrogez ceci, puis lisez ce qui a bougé. |
+| `snapshot` | `() => GwenIntrospectionSnapshot`. Le moteur, sans les lignes d'entités. |
+| `entities` | `(page: GwenIntrospectionPageRequest) => GwenIntrospectionEntityPage`. Une demande hors limites lève [`CORE:INTROSPECTION_PAGE_INVALID`](/fr/api/errors#core-introspection-page-invalid). |
+| `entity` | `(id: bigint) => GwenIntrospectionEntity`, ou `undefined` quand cet id n'est pas une entité vivante, éveillée, et porteuse d'un composant. Il vaut aussi `undefined` sur un moteur arrêté ou en faute. Ne lance jamais. |
+| `hooks` | `() => readonly GwenIntrospectionHookCount[]`. Écouteurs du bus du moteur, sauf l'enregistreur de scènes de l'introspection. L'écouteur `engine:stop` du moteur lui-même est compté. |
+
+```ts check
+import type { GwenIntrospection, GwenIntrospectionEntityPage } from "@gwenjs/schema";
+
+export function firstPage(introspection: GwenIntrospection): GwenIntrospectionEntityPage {
+  return introspection.entities({ offset: 0, limit: introspection.limits.maxPageSize });
+}
+```
+
+### GwenIntrospectionLimits
+
+| Champ | Description |
+|---|---|
+| `maxPageSize` | Plus grand `limit` qu'une page `entities` accepte. Une demande plus grande est une erreur, jamais tronquée. |
+
+### GwenIntrospectionPageRequest
+
+| Champ | Description |
+|---|---|
+| `offset` | Index de la première entité à lister. Un entier sûr, `0` ou plus. |
+| `limit` | Nombre d'entités à lister. Un entier sûr de `1` à `limits.maxPageSize`. |
+
+### GwenIntrospectionPageInvalid
+
+Ce type nomme les trois faits que le message d'erreur énonce. L'erreur lancée ne porte pas cet objet.
+
+| Champ | Description |
+|---|---|
+| `field` | `"page"` quand la demande n'est pas un objet, sinon `"offset"` ou `"limit"`. |
+| `value` | La valeur reçue, telle quelle. |
+| `maxPageSize` | Le `limits.maxPageSize` en vigueur. |
+
+`entities` lance un `GwenError`. Ses clés propres sont `name`, `code`, `composable`, `hint` et `docsUrl`. Il n'a pas de propriété `field`, `value` ou `maxPageSize`. Le message nomme la partie refusée, la valeur et le plafond. Les contrôles suivent cet ordre : la page, puis `offset`, puis `limit`.
+
+### GwenIntrospectionRevisions
+
+Chaque compteur ne fait que croître. Comparez un compteur à la valeur lue la fois précédente. Une section a changé entre ces deux lectures quand son compteur a bougé. La première lecture n'a pas de valeur antérieure : gardez-la, et comparez la lecture suivante avec elle.
+
+| Champ | Description |
+|---|---|
+| `frame` | Frames déjà exécutées. |
+| `scenes` | Pile de scènes poussée ou retirée. |
+| `systems` | Systèmes ajoutés, retirés, mis en pause ou repris. |
+| `plugins` | Plugins installés ou retirés. |
+| `services` | Services fournis ou retirés. |
+| `components` | Composants enregistrés. |
+| `hooks` | Écouteurs de hooks ajoutés ou retirés. |
+
+### GwenIntrospectionComponent
+
+| Champ | Description |
+|---|---|
+| `name` | Nom du composant. |
+| `typeId` | Identifiant numérique du type dans le magasin de composants. |
+| `fields` | Noms des champs, dans l'ordre du schéma. |
+
+### GwenIntrospectionSystem
+
+| Champ | Description |
+|---|---|
+| `id` | Identifiant stable. Les listes `phases` portent cet id. |
+| `name` | Nom affiché. |
+| `paused` | Vrai tant que le système est en pause. |
+| `isolated` | Vrai quand une erreur a isolé le système. |
+| `frameMs` | Facultatif. Temps synchrone de `onBeforeUpdate`, `onUpdate`, `onAfterUpdate` et `onRender`, plus `total`. Présent seulement quand `timing` est vrai et que ce système a tourné une fois pendant la mesure. |
+| `lastRunFrame` | Facultatif. La frame que `frameMs` décrit. Présent si et seulement si `frameMs` est présent. |
+
+### GwenIntrospectionPlugin
+
+| Champ | Description |
+|---|---|
+| `name` | Nom du plugin. |
+| `provides` | Clés de service que le plugin fournit. |
+| `requires` | `plugins`, `services` et `optional`, tels que déclarés. Une entrée de `plugins` est un nom, ou `{ name, extensionApi }` avec `extensionApi` typé `unknown`. |
+| `extensionApi` | `{ major, minor }`, ou `null` quand le plugin n'en expose pas. |
+| `isolated` | Vrai quand une erreur a isolé le plugin. |
+
+### GwenIntrospectionService
+
+| Champ | Description |
+|---|---|
+| `key` | Clé de service. |
+| `owner` | Nom du plugin, `"<engine>"` pour une clé du moteur, ou `null` quand aucun plugin n'a fourni la clé depuis son `setup()`. |
+
+### GwenIntrospectionSnapshot
+
+| Champ | Description |
+|---|---|
+| `state` | `GwenEngineState` : `idle`, `starting`, `running`, `stopping`, `stopped` ou `faulted`. |
+| `frameCount` | Frames terminées. |
+| `entityCount` | Entités vivantes. `0` quand `state` vaut `"faulted"` ou `"stopped"`. |
+| `debug` | L'option `debug` du moteur, telle qu'elle a été fixée. |
+| `timing` | Égal à `debug` dans un build de développement. Dit si une ligne de système peut porter `frameMs`. |
+| `scenes` | Pile de scènes actives, du bas vers le haut. Le dernier nom est la scène active. Vide avant la première entrée. |
+| `components` | Types de composants enregistrés. |
+| `systems` | Systèmes enregistrés. |
+| `phases` | Ids de systèmes par phase, dans l'ordre d'exécution : `beforeUpdate`, `update`, `afterUpdate`, `render`. Un système désabonné est retiré. |
+| `plugins` | Plugins installés, dans l'ordre d'installation. |
+| `services` | Services enregistrés, dans l'ordre d'enregistrement. |
+
+### GwenIntrospectionEntity
+
+| Champ | Description |
+|---|---|
+| `id` | Identifiant d'entité. Un `EntityId` est un `bigint`. |
+| `actor` | `{ id, name }` facultatif, présent quand une portée d'acteur vivante possède cet id. |
+| `components` | Composants de l'entité. Chaque instantané `values` peut contenir un `bigint`. |
+
+### GwenIntrospectionEntityPage
+
+| Champ | Description |
+|---|---|
+| `available` | Faux seulement quand `state` vaut `"faulted"`. Alors `items` est vide et `total` vaut `0`. Un moteur arrêté renvoie une page vide avec `available` vrai. |
+| `total` | Entités vivantes dans le moteur. |
+| `listed` | Entités éveillées qui ont au moins un composant, sur tout le moteur. `total - listed` compte les entités vivantes sans composant, ou dormantes. |
+| `items` | Cette page de ces entités, par index d'entité croissant. |
+
+### GwenIntrospectionHookCount
+
+`hooks()` renvoie une ligne par hook qui a un écouteur, triée par nom. Les espions `beforeEach` et `afterEach` ne sont pas comptés.
+
+| Champ | Description |
+|---|---|
+| `name` | Nom du hook. |
+| `count` | Écouteurs enregistrés sur ce hook. |
