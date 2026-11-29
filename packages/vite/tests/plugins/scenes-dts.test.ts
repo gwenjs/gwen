@@ -264,7 +264,7 @@ describe("scenes.d.ts", () => {
     expect(logged.join("\n")).toContain("has no literal scene name.");
   });
 
-  it("a dev rescan writes the new scene names and reloads", async () => {
+  it("a dev rescan writes the new scene names and reports HMR_SCENE_SET_CHANGED", async () => {
     writeFileSync(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
     const scenePath = join(root, "src", "scenes", "a.ts");
     writeScene(root, "a.ts", 'export const A = defineScene("lobby", () => {});\n');
@@ -281,7 +281,7 @@ describe("scenes.d.ts", () => {
     await Reflect.apply(buildStart, plugin, []);
 
     writeFileSync(scenePath, 'export const A = defineScene("play", () => {});\n');
-    const sent: { type: string }[] = [];
+    const sent: unknown[] = [];
     const watcher = new FakeWatcher();
     const server = {
       config: {
@@ -298,7 +298,7 @@ describe("scenes.d.ts", () => {
         invalidateModule(): void {},
       },
       ws: {
-        send(payload: { type: string }): void {
+        send(payload: unknown): void {
           sent.push(payload);
         },
       },
@@ -312,11 +312,22 @@ describe("scenes.d.ts", () => {
     }
     Reflect.apply(configureServer, plugin, [server]);
     watcher.emit("change", scenePath);
+    await Promise.resolve();
 
     const file = scenesFile(root);
     expect(existsSync(file)).toBe(true);
     expect(readFileSync(file, "utf8")).toBe(generateScenesDts(["play"]));
-    expect(sent).toEqual([{ type: "full-reload" }]);
+    expect(sent).toEqual([
+      {
+        type: "custom",
+        event: "gwen:hmr-reload",
+        data: {
+          code: ViteErrorCodes.HMR_SCENE_SET_CHANGED,
+          file: "src/scenes/a.ts",
+          reason: 'the scene set changed: added "play", removed "lobby"',
+        },
+      },
+    ]);
   });
 
   it("gwen prepare and buildStart produce the same SceneInfo[] through the shared scanner", async () => {
