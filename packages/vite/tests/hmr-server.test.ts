@@ -14,7 +14,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateScenesDts } from "@gwenjs/app";
-import { resolveConfig, type Plugin } from "vite";
+import {
+  createServer,
+  resolveConfig,
+  type HotPayload,
+  type Plugin,
+  type ViteDevServer,
+} from "vite";
 import { ViteErrorCodes } from "../src/error-codes.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
@@ -26,7 +32,17 @@ type WatchEvent = "change" | "add" | "unlink";
 type Call =
   | { kind: "send"; payload: unknown }
   | { kind: "invalidate"; id: string }
-  | { kind: "log"; level: "info" | "warn" | "error"; message: string };
+  | { kind: "log"; level: "info" | "warn" | "error"; message: string }
+  | { kind: "restart" };
+
+/** The `code` of a `gwen:hmr-reload` payload, or "" when the payload has none. */
+function reloadCode(payload: unknown): string {
+  if (typeof payload !== "object" || payload === null) return "";
+  const data: unknown = Reflect.get(payload, "data");
+  if (typeof data !== "object" || data === null) return "";
+  const code: unknown = Reflect.get(data, "code");
+  return typeof code === "string" ? code : "";
+}
 
 class FakeWatcher extends EventEmitter {
   add(): this {
@@ -36,6 +52,8 @@ class FakeWatcher extends EventEmitter {
 
 class FakeServer {
   readonly calls: Call[] = [];
+  /** When true, `restart()` rejects with `restart refused`. */
+  restartFails = false;
   readonly watcher = new FakeWatcher();
   readonly config: {
     root: string;
@@ -81,6 +99,26 @@ class FakeServer {
     for (const call of this.calls)
       if (call.kind === "log") out.push(`${call.level}:${call.message}`);
     return out;
+  }
+
+  /** Send codes and restarts, in call order. */
+  get order(): string[] {
+    const out: string[] = [];
+    for (const call of this.calls) {
+      if (call.kind === "send") out.push(`send:${this.codeOf(call.payload)}`);
+      else if (call.kind === "restart") out.push("restart");
+    }
+    return out;
+  }
+
+  codeOf(payload: unknown): string {
+    return reloadCode(payload);
+  }
+
+  restart(): Promise<void> {
+    this.calls.push({ kind: "restart" });
+    if (this.restartFails) return Promise.reject(new Error("restart refused"));
+    return Promise.resolve();
   }
 }
 
@@ -467,5 +505,179 @@ describe("configured main scene", () => {
     expect(server.sent).toEqual([]);
     expect(server.logged.join("\n")).toContain(ViteErrorCodes.MAIN_SCENE_UNKNOWN);
     expect(dts()).toBe(before);
+  });
+});
+
+const ENTRY_ID = "\0/@gwenjs/gwen-entry";
+const MODULE_SOURCE = 'export default { meta: { name: "score" }, setup() {} };\n';
+
+function textOf(result: unknown): string {
+  if (typeof result === "string") return result;
+  if (typeof result !== "object" || result === null) return "";
+  const code = Reflect.get(result, "code");
+  return typeof code === "string" ? code : "";
+}
+
+describe("gwen.config.ts and src/modules restart the server after the reason", () => {
+  async function booted(
+    configText = "export default { modules: [] };\n",
+  ): Promise<{ plugins: Plugin[]; server: FakeServer }> {
+    write("gwen.config.ts", configText);
+    write("src/modules/score.ts", MODULE_SOURCE);
+    const plugins = flatPlugins(gwen());
+    const server = new FakeServer(root);
+    await serve(plugins, server);
+    await hookOf(pluginNamed(plugins, "gwen"), "buildStart")();
+    return { plugins, server };
+  }
+
+  it("a gwen.config.ts change sends HMR_CONFIG_CHANGED, then restarts", async () => {
+    const { plugins, server } = await booted();
+    await fire(plugins, server, "change", join(root, "gwen.config.ts"));
+    expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_CONFIG_CHANGED}`, "restart"]);
+    expect(server.sent).toEqual([
+      reload(ViteErrorCodes.HMR_CONFIG_CHANGED, "gwen.config.ts", "gwen.config.ts changed"),
+    ]);
+  });
+
+  it("an atomic save of gwen.config.ts (unlink then add) restarts once", async () => {
+    const { server } = await booted();
+    const file = join(root, "gwen.config.ts");
+    server.watcher.emit("unlink", file);
+    server.watcher.emit("add", file);
+    await settle();
+    expect(server.sent).toEqual([
+      reload(ViteErrorCodes.HMR_CONFIG_CHANGED, "gwen.config.ts", "gwen.config.ts was removed"),
+    ]);
+    expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_CONFIG_CHANGED}`, "restart"]);
+  });
+
+  it.each(["change", "add", "unlink"] as const)(
+    "gwen(): %s of a file in src/modules sends HMR_MODULE_CHANGED, then restarts",
+    async (event) => {
+      const { plugins, server } = await booted();
+      const verb = event === "change" ? "changed" : event === "add" ? "was added" : "was removed";
+      await fire(plugins, server, event, write("src/other.ts"));
+      expect(server.order).toEqual([]);
+      await fire(plugins, server, event, join(root, "src/modules/score.ts"));
+      expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_MODULE_CHANGED}`, "restart"]);
+      expect(server.sent).toEqual([
+        reload(
+          ViteErrorCodes.HMR_MODULE_CHANGED,
+          "src/modules/score.ts",
+          `src/modules/score.ts ${verb}`,
+        ),
+      ]);
+    },
+  );
+
+  it("gwen(): localModulesDir false does not watch src/modules", async () => {
+    const { plugins, server } = await booted(
+      "export default { modules: [], localModulesDir: false };\n",
+    );
+    await fire(plugins, server, "change", join(root, "src/modules/score.ts"));
+    expect(server.order).toEqual([]);
+    expect(server.sent).toEqual([]);
+    await fire(plugins, server, "change", join(root, "gwen.config.ts"));
+    expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_CONFIG_CHANGED}`, "restart"]);
+  });
+
+  it("gwen(): a custom localModulesDir restarts for that folder only", async () => {
+    const { plugins, server } = await booted(
+      'export default { modules: [], localModulesDir: "custom/modules" };\n',
+    );
+    await fire(plugins, server, "change", join(root, "src/modules/score.ts"));
+    expect(server.order).toEqual([]);
+    const file = write("custom/modules/score.ts", MODULE_SOURCE);
+    await fire(plugins, server, "change", file);
+    expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_MODULE_CHANGED}`, "restart"]);
+    expect(server.sent).toEqual([
+      reload(
+        ViteErrorCodes.HMR_MODULE_CHANGED,
+        "custom/modules/score.ts",
+        "custom/modules/score.ts changed",
+      ),
+    ]);
+  });
+
+  it("a restart that fails is logged, not thrown", async () => {
+    const { plugins, server } = await booted();
+    server.restartFails = true;
+    await fire(plugins, server, "change", join(root, "gwen.config.ts"));
+    expect(server.logged.join("\n")).toContain("restart refused");
+    expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_CONFIG_CHANGED}`, "restart"]);
+  });
+
+  it.each([true, false])(
+    "a plugin file and gwen.config.ts in one tick restart once, plugin first %s",
+    async (pluginFirst) => {
+      const { server } = await booted();
+      const pluginFile = write("src/plugins/x.ts");
+      const configFile = join(root, "gwen.config.ts");
+      if (pluginFirst) server.watcher.emit("add", pluginFile);
+      else server.watcher.emit("change", configFile);
+      if (pluginFirst) server.watcher.emit("change", configFile);
+      else server.watcher.emit("add", pluginFile);
+      await settle();
+      expect(server.order).toEqual([`send:${ViteErrorCodes.HMR_CONFIG_CHANGED}`, "restart"]);
+      expect(server.sent).toEqual([
+        reload(ViteErrorCodes.HMR_CONFIG_CHANGED, "gwen.config.ts", "gwen.config.ts changed"),
+      ]);
+    },
+  );
+
+  it("gwen.config.ts is left out of Vite's own update and another file is not", async () => {
+    const { plugins, server } = await booted();
+    const plugin = pluginNamed(plugins, "gwen");
+    expect(typeof Reflect.get(plugin, "hotUpdate")).toBe("function");
+    const update = Reflect.get(plugin, "hotUpdate");
+    if (typeof update !== "function") return;
+    const base = { server, modules: [], timestamp: 0, read: () => Promise.resolve("") };
+    expect(
+      await Reflect.apply(update, plugin, [{ ...base, file: join(root, "gwen.config.ts") }]),
+    ).toEqual([]);
+    expect(
+      await Reflect.apply(update, plugin, [{ ...base, file: join(root, "src/game.ts") }]),
+    ).toBeUndefined();
+  });
+
+  it("a real server: a gwen.config.ts change event sends the reason, then restarts", async () => {
+    write("gwen.config.ts", "export default { engine: { maxEntities: 1000 } };\n");
+    mkdirSync(join(root, "src"), { recursive: true });
+    let server: ViteDevServer | undefined;
+    try {
+      server = await createServer({
+        configFile: false,
+        root,
+        logLevel: "silent",
+        appType: "custom",
+        optimizeDeps: { noDiscovery: true },
+        plugins: gwen(),
+        server: { middlewareMode: true, hmr: false, fs: { strict: false }, watch: null },
+      });
+      expect(textOf(await server.pluginContainer.load(ENTRY_ID))).toContain('"maxEntities":1000');
+      const order: string[] = [];
+      let restarted: Promise<void> = Promise.resolve();
+      const send = server.ws.send.bind(server.ws);
+      server.ws.send = (payload: HotPayload) => {
+        order.push(`send:${reloadCode(payload)}`);
+        send(payload);
+      };
+      const restart = server.restart.bind(server);
+      server.restart = (forceOptimize) => {
+        order.push("restart");
+        const pending = restart(forceOptimize);
+        restarted = pending;
+        return pending;
+      };
+      write("gwen.config.ts", "export default { engine: { maxEntities: 2000 } };\n");
+      server.watcher.emit("change", join(root, "gwen.config.ts"));
+      await settle();
+      await restarted;
+      expect(order).toEqual(["send:VITE:HMR_CONFIG_CHANGED", "restart"]);
+      expect(textOf(await server.pluginContainer.load(ENTRY_ID))).toContain('"maxEntities":2000');
+    } finally {
+      await server?.close();
+    }
   });
 });

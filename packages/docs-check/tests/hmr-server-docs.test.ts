@@ -24,6 +24,8 @@ describe("the reload codes the dev server sends", () => {
     for (const [anchor, sender] of [
       ["vite-hmr-file-list-changed", "packages/vite/src/hmr/server.ts"],
       ["vite-hmr-scene-set-changed", "packages/vite/src/index.ts"],
+      ["vite-hmr-module-changed", "packages/vite/src/hmr/server.ts"],
+      ["vite-hmr-config-changed", "packages/vite/src/index.ts"],
     ] as const) {
       const section = sectionOf(page, anchor);
       expect(section, anchor).toContain(sender);
