@@ -83,7 +83,10 @@ export interface RawGwenConfig {
  * @throws {GwenConfigLoadError} If no config file is found, or if the file
  *   cannot be parsed/evaluated (syntax error, missing imports, etc.).
  */
-export async function loadRawGwenConfig(cwd: string): Promise<RawGwenConfig> {
+export async function loadRawGwenConfig(
+  cwd: string,
+  _options?: { readonly fresh?: boolean },
+): Promise<RawGwenConfig> {
   let configFile: string | undefined;
 
   try {

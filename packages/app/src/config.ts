@@ -108,7 +108,10 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
   return attachConfigFile(merged, configFile);
 }
 
-export async function resolveGwenConfig(rootDir?: string): Promise<ResolvedGwenConfig> {
-  const { config, configFile } = await loadRawGwenConfig(rootDir ?? process.cwd());
+export async function resolveGwenConfig(
+  rootDir?: string,
+  _options?: { readonly fresh?: boolean },
+): Promise<ResolvedGwenConfig> {
+  const { config, configFile } = await loadRawGwenConfig(rootDir ?? process.cwd(), _options);
   return resolveLoadedConfig(config, configFile);
 }

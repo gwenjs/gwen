@@ -117,6 +117,110 @@ function writeConfig(root: string, modules: readonly string[]): void {
   writeFileSync(join(root, "gwen.config.ts"), `export default { modules: [${list}] };\n`);
 }
 
+function writeRestartConfig(root: string, modules: readonly string[], maxEntities: number): void {
+  const list = modules.map((name) => JSON.stringify(name)).join(", ");
+  writeFileSync(
+    join(root, "gwen.config.ts"),
+    `export default { modules: [${list}], engine: { maxEntities: ${maxEntities} } };\n`,
+  );
+}
+
+function writeBrokenConfig(root: string): void {
+  writeFileSync(join(root, "gwen.config.ts"), "export default {\n");
+}
+
+const ENTRY_ID = "\0/@gwenjs/gwen-entry";
+const AUTO_IMPORTS_ID = "\0virtual:gwen/auto-imports";
+const TINT_SOURCE =
+  'import { defineTint } from "@example/tint";\nexport const c = defineTint("red");\n';
+
+function textOf(result: unknown): string {
+  if (typeof result === "string") return result;
+  if (!isRecord(result)) return "";
+  const code = result["code"];
+  return typeof code === "string" ? code : "";
+}
+
+async function loadId(server: ViteDevServer, id: string): Promise<string> {
+  return textOf(await server.pluginContainer.load(id));
+}
+
+function occurrences(text: string, needle: string): number {
+  let count = 0;
+  let from = 0;
+  while (from < text.length) {
+    const at = text.indexOf(needle, from);
+    if (at < 0) return count;
+    count += 1;
+    from = at + needle.length;
+  }
+  return count;
+}
+
+function returnedPluginCount(result: unknown, name: string): number {
+  if (!isRecord(result) || !Array.isArray(result["plugins"])) return 0;
+  let count = 0;
+  for (const plugin of result["plugins"]) {
+    if (isRecord(plugin) && plugin["name"] === name) count += 1;
+  }
+  return count;
+}
+
+/** Reads the plugin list `gwen`'s real `config` hook returns. Vite 8 does not install that list on `server.config.plugins`. */
+function watchConfigPlugins(
+  plugins: Plugin[],
+  name: string,
+): { plugins: Plugin[]; count: () => number } {
+  let seen = 0;
+  const wrapped: Plugin[] = [];
+  for (const plugin of plugins) {
+    const hook = plugin.config;
+    if (plugin.name !== "gwen" || typeof hook !== "function") {
+      wrapped.push(plugin);
+      continue;
+    }
+    wrapped.push({
+      ...plugin,
+      async config(userConfig, env) {
+        const result = await Reflect.apply(hook, this, [userConfig, env]);
+        seen = returnedPluginCount(result, name);
+        return result;
+      },
+    });
+  }
+  return { plugins: wrapped, count: () => seen };
+}
+
+function lateRegisterCode(server: ViteDevServer): string | undefined {
+  const plugins: unknown = Reflect.get(server.config, "plugins");
+  if (!Array.isArray(plugins)) return undefined;
+  for (const plugin of plugins) {
+    if (!isRecord(plugin) || plugin["name"] !== "gwen:transform-pipeline") continue;
+    const api = plugin["api"];
+    if (!isRecord(api)) return undefined;
+    const register = api["register"];
+    if (typeof register !== "function") return undefined;
+    try {
+      Reflect.apply(register, api, [{ name: "gwen:after-restart", run: () => [] }]);
+      return undefined;
+    } catch (caught) {
+      return readString(caught, "code");
+    }
+  }
+  return undefined;
+}
+
+function markerModule(): string {
+  return `export default {
+  meta: { name: "@example/marker" },
+  setup(_options, kit) {
+    kit.addAutoImports([{ name: "useMarker", from: "@example/marker" }]);
+    kit.addVitePlugin({ name: "example:marker" });
+  },
+};
+`;
+}
+
 function writePackage(root: string, name: string, moduleSource: string): void {
   const parts = name.startsWith("@") ? name.split("/").slice(0, 2) : [name];
   const dir = join(root, "node_modules", ...parts);
@@ -1082,6 +1186,146 @@ describe("kit source transforms", () => {
       } finally {
         await server?.close();
       }
+    });
+  });
+
+  it("applies a kit transform added to gwen.config.ts after the first start", async () => {
+    const source =
+      'import { defineTint } from "@example/tint";\nexport const c = defineTint("red");\n';
+    await withFixtureRoot(async (left) => {
+      await withFixtureRoot(async (right) => {
+        writePackage(left, "@example/tint", tintModule());
+        writePackage(right, "@example/tint", tintModule("@example/tint"));
+        writeConfig(left, []);
+        writeConfig(right, []);
+        writeFileSync(join(left, "src", "game.ts"), source);
+        writeFileSync(join(right, "src", "game.ts"), source);
+        let leftServer: ViteDevServer | undefined;
+        let rightServer: ViteDevServer | undefined;
+        try {
+          leftServer = await openServer(left, gwen());
+          rightServer = await openServer(right, gwen());
+          writeConfig(left, ["@example/tint"]);
+          writeConfig(right, ["@example/tint"]);
+          await leftServer.restart();
+          await rightServer.restart();
+          const leftResult = await leftServer.transformRequest("/src/game.ts");
+          const rightResult = await rightServer.transformRequest("/src/game.ts");
+          expect(leftResult?.code).toContain("16711680");
+          expect(rightResult?.code).toContain("16711680");
+        } finally {
+          await leftServer?.close();
+          await rightServer?.close();
+        }
+      });
+    });
+  });
+
+  it("keeps the previous config when a restart fails, then reads the fixed one", async () => {
+    await withFixtureRoot(async (left) => {
+      await withFixtureRoot(async (right) => {
+        writePackage(left, "@example/tint", tintModule());
+        writePackage(right, "@example/tint", tintModule("@example/tint"));
+        writeRestartConfig(left, ["@example/tint"], 1000);
+        writeRestartConfig(right, ["@example/tint"], 1500);
+        writeFileSync(join(left, "src", "game.ts"), TINT_SOURCE);
+        writeFileSync(join(right, "src", "game.ts"), TINT_SOURCE);
+        let leftServer: ViteDevServer | undefined;
+        let rightServer: ViteDevServer | undefined;
+        try {
+          leftServer = await openServer(left, gwen());
+          rightServer = await openServer(right, gwen());
+          writeBrokenConfig(left);
+          writeBrokenConfig(right);
+          await leftServer.restart();
+          await rightServer.restart();
+          expect(await loadId(leftServer, ENTRY_ID)).toContain('"maxEntities":1000');
+          expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":1500');
+          const leftKept = await leftServer.transformRequest("/src/game.ts");
+          const rightKept = await rightServer.transformRequest("/src/game.ts");
+          expect(occurrences(leftKept?.code ?? "", "16711680")).toBe(1);
+          expect(occurrences(rightKept?.code ?? "", "16711680")).toBe(1);
+          writeRestartConfig(left, ["@example/tint"], 2000);
+          writeRestartConfig(right, ["@example/tint"], 2500);
+          await leftServer.restart();
+          await rightServer.restart();
+          expect(await loadId(leftServer, ENTRY_ID)).toContain('"maxEntities":2000');
+          expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":2500');
+        } finally {
+          await leftServer?.close();
+          await rightServer?.close();
+        }
+      });
+    });
+  });
+
+  it("applies a kit module listed before and after the restart", async () => {
+    await withFixtureRoot(async (left) => {
+      await withFixtureRoot(async (right) => {
+        writePackage(left, "@example/tint", tintModule());
+        writePackage(right, "@example/tint", tintModule("@example/tint"));
+        writeRestartConfig(left, ["@example/tint"], 1000);
+        writeRestartConfig(right, ["@example/tint"], 1500);
+        writeFileSync(join(left, "src", "game.ts"), TINT_SOURCE);
+        writeFileSync(join(right, "src", "game.ts"), TINT_SOURCE);
+        let leftServer: ViteDevServer | undefined;
+        let rightServer: ViteDevServer | undefined;
+        try {
+          leftServer = await openServer(left, gwen());
+          rightServer = await openServer(right, gwen());
+          writeRestartConfig(left, ["@example/tint"], 2000);
+          writeRestartConfig(right, ["@example/tint"], 2500);
+          await leftServer.restart();
+          await rightServer.restart();
+          expect(await loadId(leftServer, ENTRY_ID)).toContain('"maxEntities":2000');
+          expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":2500');
+          const leftResult = await leftServer.transformRequest("/src/game.ts");
+          const rightResult = await rightServer.transformRequest("/src/game.ts");
+          expect(occurrences(leftResult?.code ?? "", "16711680")).toBe(1);
+          expect(occurrences(rightResult?.code ?? "", "16711680")).toBe(1);
+          expect(lateRegisterCode(leftServer)).toBe(ViteErrorCodes.TRANSFORM_UNSUPPORTED);
+          expect(lateRegisterCode(rightServer)).toBe(ViteErrorCodes.TRANSFORM_UNSUPPORTED);
+        } finally {
+          await leftServer?.close();
+          await rightServer?.close();
+        }
+      });
+    });
+  });
+
+  it("does not duplicate module auto-imports or Vite plugins after two restarts", async () => {
+    await withFixtureRoot(async (left) => {
+      await withFixtureRoot(async (right) => {
+        writePackage(left, "@example/marker", markerModule());
+        writePackage(right, "@example/marker", markerModule());
+        writeRestartConfig(left, ["@example/marker"], 1000);
+        writeRestartConfig(right, ["@example/marker"], 1500);
+        const leftWatch = watchConfigPlugins(gwen(), "example:marker");
+        const rightWatch = watchConfigPlugins(gwen(), "example:marker");
+        let leftServer: ViteDevServer | undefined;
+        let rightServer: ViteDevServer | undefined;
+        try {
+          leftServer = await openServer(left, leftWatch.plugins);
+          rightServer = await openServer(right, rightWatch.plugins);
+          writeRestartConfig(left, ["@example/marker"], 2000);
+          writeRestartConfig(right, ["@example/marker"], 2500);
+          await leftServer.restart();
+          await rightServer.restart();
+          writeRestartConfig(left, ["@example/marker"], 3000);
+          writeRestartConfig(right, ["@example/marker"], 3500);
+          await leftServer.restart();
+          await rightServer.restart();
+          expect(await loadId(leftServer, ENTRY_ID)).toContain('"maxEntities":3000');
+          expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":3500');
+          expect(occurrences(await loadId(leftServer, AUTO_IMPORTS_ID), "useMarker")).toBe(1);
+          expect(occurrences(await loadId(rightServer, AUTO_IMPORTS_ID), "useMarker")).toBe(1);
+          expect(leftWatch.count()).toBe(1);
+          expect(rightWatch.count()).toBe(1);
+        } finally {
+          await leftServer?.close();
+          await rightServer?.close();
+        }
+      });
     });
   });
 });
