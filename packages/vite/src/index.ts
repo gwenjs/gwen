@@ -23,7 +23,14 @@ import {
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
 import { ViteErrorCodes } from "./error-codes.js";
-import { bindServerDisposal, listen, queueReload, shownPath } from "./hmr/server.js";
+import {
+  bindServerDisposal,
+  listen,
+  queueReload,
+  shownPath,
+  underDir,
+  watchRestart,
+} from "./hmr/server.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
 import type { GwenOptimizerUserOptions } from "./types.js";
@@ -349,6 +356,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       );
     },
 
+    // Empty list for gwen.config.ts only: stops Vite's own reload. The watcher restarts.
+    hotUpdate(options: { file: string }) {
+      if (path.resolve(options.file) !== path.resolve(projectRoot, "gwen.config.ts")) return;
+      return [];
+    },
+
     // ── HMR: invalidate modules when src/scenes/ changes ─────────────────
     configureServer(devServer) {
       projectRoot = devServer.config.root;
@@ -385,6 +398,24 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             }),
           );
         }
+
+        // The config and the local modules are read once per server: a change restarts it.
+        disposer.add(
+          watchRestart(devServer, {
+            match: (file) => path.resolve(file) === path.resolve(projectRoot, "gwen.config.ts"),
+            code: ViteErrorCodes.HMR_CONFIG_CHANGED,
+          }),
+        );
+        disposer.add(
+          watchRestart(devServer, {
+            match: (file) => {
+              const dir = _resolved?.localModulesDir;
+              if (dir === false) return false;
+              return underDir(path.resolve(projectRoot, dir ?? "src/modules"), file);
+            },
+            code: ViteErrorCodes.HMR_MODULE_CHANGED,
+          }),
+        );
       });
 
       // Generated HTML when the project has no index.html.

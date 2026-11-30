@@ -98,9 +98,9 @@ function hintFor(code: ViteHmrCode): string {
     case ViteErrorCodes.HMR_ENGINE_NOT_RUNNING:
       return "The engine is not idle or running, so the swap did not run. The page reloads.";
     case ViteErrorCodes.HMR_MODULE_CHANGED:
-      return "This module is not swapped in place. The page reloads so the new module is loaded.";
+      return "This module is not swapped in place. The dev server restarts and the page does not reload by itself.";
     case ViteErrorCodes.HMR_CONFIG_CHANGED:
-      return "The GWEN config changed. The page reloads so the new config is read.";
+      return "The GWEN config changed. The dev server restarts and the page does not reload by itself.";
     case ViteErrorCodes.HMR_WASM_REBUILT:
       return "The WASM core was rebuilt. The page reloads so the new core is loaded.";
   }
@@ -152,10 +152,14 @@ export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
   }
 }
 
-export function requestReload(hot: HotLike, reload: GwenHmrReload): void {
+function storeReload(hot: HotLike, reload: GwenHmrReload): void {
   sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reload));
   console.warn(renderReload(reload));
   hot.send("gwen:hmr-report", reload);
+}
+
+export function requestReload(hot: HotLike, reload: GwenHmrReload): void {
+  storeReload(hot, reload);
   location.reload();
 }
 
@@ -178,9 +182,15 @@ export function showStoredReload(): void {
   console.warn(renderReload(parsed));
 }
 
+/** These codes restart the server. A page reload here would load from the old server before the restart replaces it. */
+function restartsServer(code: ViteHmrCode): boolean {
+  return code === ViteErrorCodes.HMR_MODULE_CHANGED || code === ViteErrorCodes.HMR_CONFIG_CHANGED;
+}
+
 export function persistReload(hot: HotLike, payload: unknown): void {
   if (!isReload(payload)) return;
-  requestReload(hot, payload);
+  if (restartsServer(payload.code)) storeReload(hot, payload);
+  else requestReload(hot, payload);
 }
 
 function isSystem(value: unknown): value is SystemFactory {

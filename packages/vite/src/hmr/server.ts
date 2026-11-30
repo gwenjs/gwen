@@ -10,21 +10,38 @@ type WatchServer = Pick<ViteDevServer, "ws" | "config" | "watcher" | "moduleGrap
 
 interface Queue {
   pending: GwenHmrReload | undefined;
+  after: (() => void) | undefined;
 }
 
 const queues = new WeakMap<object, Queue>();
 
-export function queueReload(server: SendServer, reload: GwenHmrReload): void {
-  const queue = queues.get(server) ?? { pending: undefined };
+export function queueReload(server: SendServer, reload: GwenHmrReload, after?: () => void): void {
+  const queue = queues.get(server) ?? { pending: undefined, after: undefined };
   queues.set(server, queue);
-  if (queue.pending !== undefined) return;
+  const scheduled = queue.pending !== undefined;
+  // A restart replaces a queued non-restart reason. Two restarts: the first wins.
+  if (scheduled && (queue.after !== undefined || after === undefined)) return;
   queue.pending = reload;
+  queue.after = after;
+  if (scheduled) return;
   queueMicrotask(() => {
-    const pending = queue.pending;
+    const { pending, after: next } = queue;
     queue.pending = undefined;
+    queue.after = undefined;
     if (pending === undefined) return;
     server.ws.send({ type: "custom", event: RELOAD_EVENT, data: pending });
+    next?.();
   });
+}
+
+/** Runs after the reload event. A rejected restart is logged, never thrown. */
+export function restartAfter(server: SendServer & Pick<ViteDevServer, "restart">): () => void {
+  return () => {
+    server.restart().catch((caught: unknown) => {
+      const message = caught instanceof Error ? caught.message : String(caught);
+      server.config.logger.error(`[GWEN HMR] server restart failed: ${message}`);
+    });
+  };
 }
 
 export function shownPath(root: string, file: string): string {
@@ -32,7 +49,7 @@ export function shownPath(root: string, file: string): string {
   return (inside.startsWith("..") || isAbsolute(inside) ? file : inside).split(sep).join("/");
 }
 
-function underDir(dir: string, file: string): boolean {
+export function underDir(dir: string, file: string): boolean {
   const base = resolve(dir);
   const target = resolve(file);
   return target === base || target.startsWith(base + sep);
@@ -119,5 +136,26 @@ export function watchFileList(
       file: shown,
       reason: `${shown} was ${event === "add" ? "added" : "removed"}`,
     });
+  });
+}
+
+const VERB = { change: "changed", add: "was added", unlink: "was removed" } as const;
+
+/** Sends one reload for a matching file, then restarts the dev server. */
+export function watchRestart(
+  server: WatchServer & Pick<ViteDevServer, "restart">,
+  spec: {
+    match: (file: string) => boolean;
+    code: typeof ViteErrorCodes.HMR_MODULE_CHANGED | typeof ViteErrorCodes.HMR_CONFIG_CHANGED;
+  },
+): () => void {
+  return listen(server, ["change", "add", "unlink"], (event, file) => {
+    if (!spec.match(file)) return;
+    const shown = shownPath(server.config.root, file);
+    queueReload(
+      server,
+      { code: spec.code, file: shown, reason: `${shown} ${VERB[event]}` },
+      restartAfter(server),
+    );
   });
 }
