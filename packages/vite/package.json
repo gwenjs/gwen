@@ -35,7 +35,8 @@
     "dev": "vite build --watch",
     "test": "vitest run",
     "test:bundle": "vitest run --config vitest.bundle.config.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@gwenjs/app": "workspace:*",
@@ -49,6 +50,7 @@
   "devDependencies": {
     "@gwenjs/core": "workspace:^",
     "@jridgewell/trace-mapping": "0.3.31",
+    "@playwright/test": "1.63.0",
     "@types/node": "^20",
     "typescript": "^6.0.2",
     "vite": "^8.0.3",

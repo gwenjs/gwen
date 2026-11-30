@@ -842,6 +842,56 @@ jobs:
           path: packages/core/test-results
           retention-days: 1
 
+  vite-hmr-e2e:
+    name: Vite HMR e2e (Playwright)
+    runs-on: ubuntu-latest
+    needs: [changes, rust]
+    if: needs.changes.outputs.code == 'true'
+    # Same ceiling as browser-wasm and example-smoke: the slow apt mirror, not the tests, is what
+    # can stall this job (the system-deps step has 3 attempts of 120 s). The tests take a few seconds.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Download build-tools artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-build-tools
+          path: packages/physics3d/build-tools/
+      - name: Download physics3d wasm/bvh artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-wasm-bvh
+          path: packages/physics3d/wasm/bvh/
+      - name: Download physics3d-fracture wasm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-fracture-wasm
+          path: packages/physics3d-fracture/wasm/
+      - name: Download core wasm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: core-wasm
+          path: packages/core/wasm/
+      - name: Build packages
+        run: pnpm build:ts
+      - name: Install Playwright system dependencies
+        run: |
+          PLAYWRIGHT_CLI="$(cd packages/vite && node -p "require.resolve('@playwright/test/cli')")"
+          sudo "$(command -v node)" scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 -- sh -c 'dpkg --configure -a; exec "$@"' sh "$(command -v node)" "$PLAYWRIGHT_CLI" install-deps chromium
+      - name: Install Playwright browser
+        run: pnpm --filter @gwenjs/vite exec playwright install chromium
+      - name: HMR end-to-end tests
+        run: pnpm --filter @gwenjs/vite test:browser
+      - name: Upload Playwright results
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: vite-hmr-e2e-results
+          path: packages/vite/test-results
+          retention-days: 1
+          if-no-files-found: ignore
+
   glue-shape:
     name: Glue shape
     runs-on: ubuntu-latest
@@ -977,7 +1027,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest]
+    needs: [changes, lint, rust, rust-lint, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest]
     if: always()
     steps:
       # A skipped job (draft, docs only, no Rust change, bench outside a full run) is not a failure.
@@ -1003,6 +1053,7 @@ jobs:
             "${{ needs['docs-check'].result }}" \
             "${{ needs['example-smoke'].result }}" \
             "${{ needs['browser-wasm'].result }}" \
+            "${{ needs['vite-hmr-e2e'].result }}" \
             "${{ needs['glue-shape'].result }}" \
             "${{ needs['npm-audit'].result }}" \
             "${{ needs['wasm-capacity'].result }}" \

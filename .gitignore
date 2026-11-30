@@ -77,6 +77,8 @@ packages/vite/tests/fixtures/typed-names-run-*
 # Browser test fixture bundles (built by packages/core/tests/browser/build-site.mjs)
 packages/core/tests/browser/site/**/entry.js
 packages/core/test-results/
+packages/vite/test-results/
+packages/vite/.hmr-run/
 examples/*/test-results/
 packages/core/playwright-report/
 
