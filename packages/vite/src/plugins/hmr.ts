@@ -3,6 +3,8 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js";
+import { bindServerDisposal } from "../hmr/server.js";
+import { watchWasm } from "../hmr/wasm.js";
 import { hmrAccept } from "../transforms/hmr-accept.js";
 import type { GwenViteOptions } from "../types.js";
 
@@ -78,9 +80,15 @@ function bindReport(server: ViteDevServer): void {
   });
 }
 
+/** What `gwen()` knows and `gwenVitePlugin()` does not: the resolved core variant. */
+export interface HmrServerSources {
+  variant(): string | undefined;
+}
+
 export function gwenHmrPlugin(
   api: GwenTransformPipelineApi,
   options: GwenViteOptions = {},
+  sources: HmrServerSources = { variant: () => undefined },
 ): Plugin {
   let command: "serve" | "build" = "build";
   let root = "";
@@ -99,8 +107,22 @@ export function gwenHmrPlugin(
       if (command !== "serve") return;
       return runtimeFile();
     },
-    configureServer(server) {
+    async configureServer(server) {
       bindReport(server);
+      const variant = sources.variant();
+      if (variant === undefined) return;
+      // The server may close while the binary is resolving: release the late watch at once.
+      let stop: (() => void) | undefined;
+      let closed = false;
+      bindServerDisposal(server, (disposer) => {
+        disposer.add(() => {
+          closed = true;
+          stop?.();
+        });
+      });
+      const off = await watchWasm(server, variant);
+      if (closed) off();
+      else stop = off;
     },
   };
 }

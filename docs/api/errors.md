@@ -306,7 +306,7 @@ Cause. `gwen()` sends this code when `gwen.config.ts` is changed, added, or remo
 
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 
-Cause. The code is reserved for a rebuilt WASM core. No current code path sends it. The plugin list registers `gwen:wasm-modules-dts`, which writes a declaration file, and does not watch a WASM rebuild (`packages/vite/src/plugins/index.ts:106`). The runtime can still render a payload that carries the code (`packages/vite/src/hmr/runtime.ts:104`). Fix. Let the page reload so the new core is loaded.
+Cause. `watchWasm` sends this code when the one `gwen_core_bg.wasm` next to the factory the dev entry imports is rewritten (`packages/vite/src/hmr/wasm.ts:32`). The reason is `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. A workspace-linked core only: Vite's watcher ignores `node_modules`, so an installed package is not watched; restart the dev server after an update. `gwen()` only (not `gwenVitePlugin()`). Vite also sends its own `full-reload` for the same file. The runtime can still render a payload that carries the code (`packages/vite/src/hmr/runtime.ts:104`). Fix. Let the page reload so the new core is loaded.
 
 ## @gwenjs/math
 
