@@ -464,7 +464,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   return [
     mainPlugin,
     pipeline,
-    gwenHmrPlugin(pipeline.api),
+    gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
     gwenDevStripPlugin(),
     gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
     gwenLocalPluginsPlugin(localPluginsScan),

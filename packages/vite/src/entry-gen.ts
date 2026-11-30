@@ -118,6 +118,11 @@ function devProfile(profile: EntryProfile): boolean {
   return profile === "dev";
 }
 
+/** The module id the generated entry imports for the core glue. The server resolves the same string. */
+export function wasmFactorySpecifier(variant: string, profile: EntryProfile): string {
+  return `@gwenjs/core/wasm/${variant}${devProfile(profile) ? "-dev" : ""}/factory`;
+}
+
 /** Id of the resolved generated entry. `gwen:dev-strip` reads it: this module has no file name. */
 export const RESOLVED_ENTRY_ID = "\0/@gwenjs/gwen-entry";
 
@@ -171,7 +176,7 @@ export function generateEntryModule(
       ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/internal";'
       : 'import { WasmBridgeImpl } from "@gwenjs/core/internal";',
     'import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/app";',
-    `import * as __gwenGlue from ${JSON.stringify(`@gwenjs/core/wasm/${variant}${profile === "dev" ? "-dev" : ""}/factory`)};`,
+    `import * as __gwenGlue from ${JSON.stringify(wasmFactorySpecifier(variant, profile))};`,
     'import gwenConfig from "/gwen.config.ts";',
     'import { plugins as _localPlugins } from "virtual:gwen/local-plugins";',
   );

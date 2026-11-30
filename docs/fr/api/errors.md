@@ -306,7 +306,7 @@ Cause. `gwen()` envoie ce code quand `gwen.config.ts` est modifié, ajouté ou r
 
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 
-Cause. Le code est réservé à un cœur WASM reconstruit. Aucun chemin de code actuel ne l'envoie. La liste des plugins enregistre `gwen:wasm-modules-dts`, qui écrit un fichier de déclarations, et ne surveille pas une reconstruction WASM (`packages/vite/src/plugins/index.ts:106`). Le runtime peut quand même afficher une charge utile qui porte le code (`packages/vite/src/hmr/runtime.ts:104`). Fix. Laissez la page se recharger pour charger le nouveau cœur.
+Cause. `watchWasm` envoie ce code quand le seul `gwen_core_bg.wasm` à côté de la fabrique que l'entrée de dev importe est réécrit (`packages/vite/src/hmr/wasm.ts:32`). La raison est `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. Un cœur lié dans l'espace de travail seulement : le surveillant de Vite ignore `node_modules`, donc un paquet installé n'est pas surveillé ; relancez le serveur de dev après une mise à jour. `gwen()` seulement (pas `gwenVitePlugin()`). Vite envoie aussi son propre `full-reload` pour le même fichier. Le runtime peut quand même afficher une charge utile qui porte le code (`packages/vite/src/hmr/runtime.ts:104`). Fix. Laissez la page se recharger pour charger le nouveau cœur.
 
 ## @gwenjs/math
 
