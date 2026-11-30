@@ -7,9 +7,17 @@ declare global {
   var __score0: number | undefined;
   var __actorVersion: string | undefined;
   var __markerId: string | undefined;
+  var __markerByTag: Record<string, string> | undefined;
+  var __markerTagById: Record<string, string> | undefined;
+  var __markerRuns: number | undefined;
+  var __extraId: string | undefined;
+  var __extraRuns: number | undefined;
   var __layoutVersion: string | undefined;
   var __sceneEnter: string | undefined;
   var __levelEnter: string | undefined;
+  var __pluginLog: string[] | undefined;
+  var __linkedVersion: string | undefined;
+  var __prebundledVersion: string | undefined;
   var __scene: string | undefined;
   var __state: string | undefined;
 

@@ -11,7 +11,10 @@ export const CounterSystem = defineSystem("CounterSystem", () => {
       const score = chunk.get(Score);
       for (let row = 0; row < chunk.count; row += 1) {
         score.value[row] = (score.value[row] ?? 0) + 1;
-        globalThis.__score0 = score.value[0];
+        // Only the scene marker: row and chunk order is not stable, and the layout marker respawns.
+        if (String(chunk.entityId(row)) === globalThis.__markerByTag?.scene) {
+          globalThis.__score0 = score.value[row];
+        }
       }
     }
   });

@@ -6,6 +6,9 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 export default definePlugin(() => ({
   name: "hmr:probe",
   setup() {
+    const log = globalThis.__pluginLog ?? [];
+    log.push("setup:v1");
+    globalThis.__pluginLog = log;
     const engine = useEngine();
     useHook("scene:enter", (name) => {
       globalThis.__scene = name;
@@ -28,6 +31,9 @@ export default definePlugin(() => ({
     };
   },
   teardown() {
+    const log = globalThis.__pluginLog ?? [];
+    log.push("teardown:v1");
+    globalThis.__pluginLog = log;
     delete window.__hmrProbe;
   },
 }));
