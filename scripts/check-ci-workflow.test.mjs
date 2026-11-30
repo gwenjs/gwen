@@ -2702,3 +2702,63 @@ test("ci-status needs and reads example-smoke", () => {
   assert.deepEqual(report.unread, []);
   assert.match(jobBlock(readCi(), "ci-status"), /needs\['example-smoke'\]\.result/);
 });
+
+test("vite-hmr-e2e downloads the four WASM artifacts, builds, then runs the vite Playwright project", () => {
+  const job = jobBlock(readCi(), "vite-hmr-e2e");
+  assert.notEqual(job, "", "vite-hmr-e2e job is absent");
+  assert.match(job, /needs: \[[^\]]*\bchanges\b[^\]]*\]/);
+  assert.match(job, /needs: \[[^\]]*\brust\b[^\]]*\]/);
+  assert.match(job, /if: needs\.changes\.outputs\.code == 'true'/);
+  const buildAt = job.indexOf("run: pnpm build:ts");
+  const runAt = job.indexOf("run: pnpm --filter @gwenjs/vite test:browser");
+  assert.notEqual(buildAt, -1, "no pnpm build:ts step");
+  assert.equal(runAt > buildAt, true, "the HMR tests must run after the build");
+  for (const [name, artifactPath] of [
+    ["physics3d-build-tools", "packages/physics3d/build-tools/"],
+    ["physics3d-wasm-bvh", "packages/physics3d/wasm/bvh/"],
+    ["physics3d-fracture-wasm", "packages/physics3d-fracture/wasm/"],
+    ["core-wasm", "packages/core/wasm/"],
+  ]) {
+    const found = new RegExp(
+      `name: ${name}\\n\\s+path: ${artifactPath.replace(/\//g, "\\/")}`,
+    ).exec(job);
+    assert.ok(found, name);
+    assert.equal(found.index < buildAt, true, name);
+  }
+  assert.doesNotMatch(job, /continue-on-error/);
+  assert.doesNotMatch(job, /actions\/cache@/);
+});
+
+test("vite-hmr-e2e installs chromium through the retry guard and pins the same Playwright as core", () => {
+  const job = jobBlock(readCi(), "vite-hmr-e2e");
+  assert.notEqual(job, "", "vite-hmr-e2e job is absent");
+  const steps = namedSteps(job);
+  const deps = steps.find((step) => step.name === "Install Playwright system dependencies");
+  assert.ok(deps, "absent system dependencies step");
+  assert.equal(deps.run.includes("--with-deps"), false);
+  assert.equal(
+    deps.run.includes("scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 --"),
+    true,
+  );
+  assert.equal(deps.run.includes("install-deps chromium"), true, deps.run);
+  assert.equal(
+    steps.some(
+      (step) => step.run === "pnpm --filter @gwenjs/vite exec playwright install chromium",
+    ),
+    true,
+  );
+  const minutes = /^ {4}timeout-minutes: (\d+)$/m.exec(job);
+  assert.ok(minutes, "vite-hmr-e2e has no timeout-minutes");
+  const read = (file) => JSON.parse(readFileSync(join(root, file), "utf8"));
+  const pin = read("packages/core/package.json").devDependencies["@playwright/test"];
+  assert.equal(read("packages/vite/package.json").devDependencies["@playwright/test"], pin);
+});
+
+test("ci-status needs and reads vite-hmr-e2e", () => {
+  const report = evaluateCiStatus(readCi());
+  assert.equal(report.jobs.includes("vite-hmr-e2e"), true);
+  const unlisted = report.jobs.filter((job) => job !== "ci-status" && !report.needs.includes(job));
+  assert.deepEqual(unlisted, []);
+  assert.deepEqual(report.unread, []);
+  assert.match(jobBlock(readCi(), "ci-status"), /needs\['vite-hmr-e2e'\]\.result/);
+});
