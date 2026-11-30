@@ -1,0 +1,14 @@
+{
+  "name": "@gwenjs/fixture-app-hmr",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gwenjs/app": "workspace:*",
+    "@gwenjs/core": "workspace:*",
+    "@gwenjs/fixture-app-hmr-linked-plugin": "workspace:*",
+    "@gwenjs/kit": "workspace:*",
+    "@gwenjs/physics2d": "workspace:*",
+    "@gwenjs/physics3d": "workspace:*",
+    "@gwenjs/vite": "workspace:*"
+  }
+}

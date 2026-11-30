@@ -1,0 +1,12 @@
+{
+  "name": "@gwenjs/fixture-app-hmr-linked-plugin",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./module": "./module.ts"
+  },
+  "dependencies": {
+    "@gwenjs/kit": "workspace:*"
+  }
+}

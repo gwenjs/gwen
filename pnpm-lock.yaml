@@ -562,6 +562,9 @@ importers:
       '@jridgewell/trace-mapping':
         specifier: 0.3.31
         version: 0.3.31
+      '@playwright/test':
+        specifier: 1.63.0
+        version: 1.63.0
       '@types/node':
         specifier: ^20
         version: 20.19.39
@@ -577,6 +580,36 @@ importers:
       vitest:
         specifier: ^4.1.2
         version: 4.1.2(@types/node@20.19.39)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@20.19.39)(jiti@2.6.1))
+
+  packages/vite/tests/fixtures/app-hmr:
+    dependencies:
+      '@gwenjs/app':
+        specifier: workspace:*
+        version: link:../../../../app
+      '@gwenjs/core':
+        specifier: workspace:*
+        version: link:../../../../core
+      '@gwenjs/fixture-app-hmr-linked-plugin':
+        specifier: workspace:*
+        version: link:../app-hmr-linked-plugin
+      '@gwenjs/kit':
+        specifier: workspace:*
+        version: link:../../../../kit
+      '@gwenjs/physics2d':
+        specifier: workspace:*
+        version: link:../../../../physics2d
+      '@gwenjs/physics3d':
+        specifier: workspace:*
+        version: link:../../../../physics3d
+      '@gwenjs/vite':
+        specifier: workspace:*
+        version: link:../../..
+
+  packages/vite/tests/fixtures/app-hmr-linked-plugin:
+    dependencies:
+      '@gwenjs/kit':
+        specifier: workspace:*
+        version: link:../../../../kit
 
   packages/vite/tests/fixtures/app-light:
     dependencies:
