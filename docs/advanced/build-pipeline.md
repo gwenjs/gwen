@@ -36,11 +36,11 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. T
 |---|---|---|
 | `gwen:layer-inline` | `physics2d` and `physics3d` (`packages/physics2d/src/vite-plugin.ts:68`, `packages/physics3d/src/vite-plugin.ts:181`) | Replaces `L.name`, from `const L = defineLayers({ ... })`, with its numeric value. |
 | `gwen:bvh-prebake` | `physics3d`, when `bvhPrebake` is `true` (`packages/physics3d/src/vite-plugin.ts:182`) | Rewrites a relative `.glb` path given to `useMeshCollider`. |
-| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:136`) | Raises `VITE:VARIANT_REQUIRED` for a value import of `@gwenjs/physics2d` or `@gwenjs/physics3d` that the resolved variant or `modules` does not allow. It never edits. |
+| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:204-210`) | Raises `VITE:VARIANT_REQUIRED` for a value import of `@gwenjs/physics2d` or `@gwenjs/physics3d` that the resolved variant or `modules` does not allow. It never edits. |
 
 `gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:275`). Only modules under the project root are checked.
 
-`OPTIMIZER_UNITS` lists the units that run only when the `optimizer` option is `true` or an object. They run after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:84`). With `false` or no option they are not registered.
+`OPTIMIZER_UNITS` lists the units that run only when the `optimizer` option is `true` or an object. They run after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). With `false` or no option they are not registered.
 
 | Unit | What it does |
 |---|---|

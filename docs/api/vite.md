@@ -13,7 +13,7 @@ Vite integration for GWEN. Provides the composite main plugin and build-time plu
 
 ## `gwenVitePlugin(options?)`
 
-The main entry point. A composite Vite plugin that wires up actor/scene hot-reload, auto-imports, TypeScript declarations, layout support, and tween helpers — all from a single registration.
+The main entry point. A composite Vite plugin that wires up in-place updates of actors and scenes, auto-imports, TypeScript declarations, layout support, and tween helpers — all from a single registration.
 
 Names are injected by `gwen:transform-pipeline` in both `gwen()` and `gwenVitePlugin()`, matched by import binding. Layout and scene-router names are a statement guarded by `__GWEN_DEV__`, so production bundles carry none.
 
@@ -41,12 +41,29 @@ export default defineConfig({
 | `gwenDir` | `string` | `'.gwen'` | Directory where generated files (dts, virtual modules) are written. |
 | `dts` | `boolean` | `true` | Emit `.d.ts` files (auto-imports, wasm modules). |
 | `actors.dir` | `string` | `'src/actors'` | Root directory scanned for actor files. |
-| `actors.hmr` | `boolean` | `true` | Enable HMR for actor modules. |
+| `actors.hmr` | `boolean` | `true` | `false` skips accept code under `dir` and this folder's server reaction. An edit is applied in place. A file added or removed reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/types.ts:15`). |
 | `layout.include` | `string[]` | — | Glob patterns of layout files to include. |
 | `layout.disableNameInjection` | `boolean` | `false` | When true, the `gwen:layout-name` unit is not registered. |
 | `sceneRouter` | `GwenSceneRouterOptions` | — | When `disableNameInjection` is true, the `gwen:scene-router-name` unit is not registered. |
 | `tween` | `GwenTweenOptions` | — | Options forwarded to the tween transform. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | — | `true` or an object registers `gwen:hoist-chunk-columns`. See below. |
+
+### Reload reasons
+
+The server sends five codes. The page raises the other five. `gwen()` sends all five server codes. `gwenVitePlugin()` sends only `VITE:HMR_FILE_LIST_CHANGED`. Each code is documented in [Errors](/api/errors).
+
+| Code | Who |
+|---|---|
+| [`VITE:HMR_FILE_LIST_CHANGED`](/api/errors#vite-hmr-file-list-changed) | Server. A file added to or removed from a watched folder (`packages/vite/src/hmr/server.ts:135`). |
+| [`VITE:HMR_SCENE_SET_CHANGED`](/api/errors#vite-hmr-scene-set-changed) | Server. The scene names or the main scene changed (`packages/vite/src/index.ts:390`). |
+| [`VITE:HMR_MODULE_CHANGED`](/api/errors#vite-hmr-module-changed) | Server. A file under the local modules folder. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:192`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:192`). |
+| [`VITE:HMR_WASM_REBUILT`](/api/errors#vite-hmr-wasm-rebuilt) | Server. The dev core binary was rewritten (`packages/vite/src/hmr/wasm.ts:32`). |
+| [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:169`). |
+| [`VITE:HMR_ROUTER_CHANGED`](/api/errors#vite-hmr-router-changed) | Page. A module exports `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |
+| [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:256`). |
+| [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. Another plugin requires this one, or a scene or a plugin reads its service (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/vite/src/hmr/runtime.ts:256`). |
+| [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:316`). |
 
 ### The `optimizer` option
 
