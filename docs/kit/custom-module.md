@@ -236,7 +236,7 @@ src/modules/
 
 ### Hot Reload in Dev
 
-Modules in `src/modules/` are loaded when the dev server starts. A change needs a dev server restart.
+Modules in `src/modules/` are loaded when the dev server starts. A change, addition, or removal sends `VITE:HMR_MODULE_CHANGED` and restarts the dev server.
 
 ## Build-Time API (GwenKit)
 

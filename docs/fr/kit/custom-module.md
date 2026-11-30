@@ -236,7 +236,7 @@ src/modules/
 
 ### Rechargement à chaud en dev
 
-Les modules de `src/modules/` sont chargés au démarrage du serveur de développement. Un changement demande un redémarrage du serveur.
+Les modules de `src/modules/` sont chargés au démarrage du serveur de développement. Un changement, un ajout ou un retrait envoie `VITE:HMR_MODULE_CHANGED` et redémarre le serveur.
 
 ## API à la compilation (GwenKit)
 
