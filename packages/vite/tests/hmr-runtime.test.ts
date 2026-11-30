@@ -156,6 +156,24 @@ describe("virtual:gwen/hmr", () => {
     expect(order).toEqual(["reload:true"]);
   });
 
+  it.each(["VITE:HMR_MODULE_CHANGED", "VITE:HMR_CONFIG_CHANGED"] as const)(
+    "a %s payload is stored, warned and sent, and does not reload: the server restart does",
+    (code) => {
+      const hot = fakeHot();
+      const payload = { code, file: "gwen.config.ts", reason: "gwen.config.ts changed" };
+      persistReload(hot, payload);
+      expect(storedReload()).toEqual(payload);
+      expect(warns).toHaveLength(1);
+      expect(warns[0]).toContain(
+        "[GWEN HMR] full reload — gwen.config.ts changed (gwen.config.ts)",
+      );
+      expect(warns[0]).toContain(`(${code})`);
+      expect(hot.sent).toEqual([["gwen:hmr-report", payload]]);
+      expect(reloads).toBe(0);
+      expect(warns[0]).not.toContain("The page reloads");
+    },
+  );
+
   it("vite:beforeFullReload stores HMR_NO_BOUNDARY with the path when no reason is stored, and keeps a stored reason", () => {
     recordNoBoundary("/src/helper.ts");
     expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual({
