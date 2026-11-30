@@ -149,11 +149,14 @@ function createContext(
   return { ...context, emitFile };
 }
 
+/** Plugin plus the in-process re-arm. `rearm` is not part of {@link GwenTransformPipelineApi}. */
+type ArmedPipeline = Plugin & { api: GwenTransformPipelineApi; rearm(): void };
+
 export function createTransformPipeline(options: {
   units: GwenSourceTransform[];
   autoImports?: readonly AutoImport[];
   debug?: boolean;
-}): Plugin & { api: GwenTransformPipelineApi } {
+}): ArmedPipeline {
   const autoImports = options.autoImports ?? [];
   const builtIns = [...options.units];
   const kitUnits: KitSourceTransform[] = [];
@@ -163,6 +166,8 @@ export function createTransformPipeline(options: {
   let frozenKit: readonly KitSourceTransform[] = [];
   let frozenRegistered: readonly GwenSourceTransform[] = [];
   let frozen = false;
+  // Open while a reload may register. Transform keeps the frozen snapshots until buildStart.
+  let rearmed = false;
   let projectRoot = "";
   let projectAliases: readonly Alias[] = [];
   let command = "serve";
@@ -192,7 +197,8 @@ export function createTransformPipeline(options: {
   }
 
   function refuseFrozen(): void {
-    if (!frozen) return;
+    // The re-arm window accepts register() while transform still reads the frozen snapshots.
+    if (!frozen || rearmed) return;
     throw new GwenError(
       ViteErrorCodes.TRANSFORM_UNSUPPORTED,
       "register() was called after buildStart.",
@@ -212,6 +218,26 @@ export function createTransformPipeline(options: {
       `register() was called with a different unit named ${name}.`,
       { composable: "gwen" },
     );
+  }
+
+  /**
+   * Clears the live kit units, drops the live variant-guard registration, and clears
+   * the barrel cache. Opens the re-arm window so `register` and `registerKit` are
+   * accepted. Does not unfreeze: `transform` keeps `frozenKit`, `frozenRegistered`
+   * and `ordered` until the next `buildStart`, which closes the window and
+   * re-snapshots. Built-ins and other registrations stay. A second call clears the
+   * live kit units again.
+   */
+  function rearm(): void {
+    kitUnits.length = 0;
+    const kept: GwenSourceTransform[] = [];
+    for (const unit of registered) {
+      if (unit.name !== "gwen:variant-guard") kept.push(unit);
+    }
+    registered.length = 0;
+    for (const unit of kept) registered.push(unit);
+    barrelCache.clear();
+    rearmed = true;
   }
 
   const api: GwenTransformPipelineApi = {
@@ -234,7 +260,7 @@ export function createTransformPipeline(options: {
     },
   };
 
-  const plugin: Plugin & { api: GwenTransformPipelineApi } = {
+  const plugin: ArmedPipeline = {
     name: "gwen:transform-pipeline",
     enforce: "pre",
     configResolved(config) {
@@ -249,6 +275,7 @@ export function createTransformPipeline(options: {
       frozenRegistered = [...registered];
       ordered = [...frozenBuiltIns, ...frozenKit, ...frozenRegistered];
       frozen = true;
+      rearmed = false;
     },
     async transform(code, id) {
       if (!acceptsModule(id)) return null;
@@ -366,6 +393,7 @@ export function createTransformPipeline(options: {
       if (!barrelCache.has(id)) return;
       barrelCache.clear();
     },
+    rearm,
     api,
   };
 

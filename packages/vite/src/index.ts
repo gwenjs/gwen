@@ -146,6 +146,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let _app: GwenApp | undefined;
   let _loadPromise: Promise<void> | undefined;
   let _sceneState: SceneState | undefined;
+  let _generation = 0;
   const localPluginsScan: LocalPluginsDirOption = { root: process.cwd() };
   const _sharedAutoImports: AutoImport[] = [];
   const pipeline = createTransformPipeline({
@@ -173,10 +174,11 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   }
 
   async function loadResolved(root: string): Promise<void> {
-    const gwenConfig = await resolveGwenConfig(root);
-    _resolved = gwenConfig;
-    localPluginsScan.root = root;
-    localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
+    // Read before the increment: the first load stays on the native importer.
+    // The increment is before the await, so a rejected attempt still retries fresh.
+    const fresh = _generation > 0;
+    _generation += 1;
+    const gwenConfig = await resolveGwenConfig(root, { fresh });
     const app = new GwenApp();
     wireConfigHooks(app, gwenConfig.hooks);
 
@@ -199,13 +201,20 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
         declaredModules: gwenConfig.modules,
       }),
     );
+    // Commit in one turn. A rejected load leaves the running server on the previous values.
+    _resolved = gwenConfig;
     _app = app;
     _declarations = app.pluginDeclarations;
-    _sharedAutoImports.push(...app.autoImports);
+    _sceneState = undefined;
+    localPluginsScan.root = root;
+    localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
+    _moduleVitePlugins.length = 0;
     for (const plugin of app.vitePlugins) {
       const candidate: unknown = plugin;
       if (isVitePlugin(candidate)) _moduleVitePlugins.push(candidate);
     }
+    _sharedAutoImports.length = 0;
+    _sharedAutoImports.push(...app.autoImports);
   }
 
   const _moduleVitePlugins: Plugin[] = [];
@@ -217,6 +226,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     async config(userConfig) {
       const root = userConfig.root ?? process.cwd();
       projectRoot = root;
+      // A restart reuses this closure. Drop the memo and open the re-arm window.
+      // Live config, plugins and auto-imports stay until the new load commits.
+      if (_loadPromise !== undefined) {
+        _loadPromise = undefined;
+        pipeline.rearm();
+      }
       await _loadModules(root);
       const base = {
         plugins: _moduleVitePlugins.length > 0 ? _moduleVitePlugins : undefined,

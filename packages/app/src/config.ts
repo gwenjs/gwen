@@ -110,8 +110,8 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
 
 export async function resolveGwenConfig(
   rootDir?: string,
-  _options?: { readonly fresh?: boolean },
+  options?: { readonly fresh?: boolean },
 ): Promise<ResolvedGwenConfig> {
-  const { config, configFile } = await loadRawGwenConfig(rootDir ?? process.cwd(), _options);
+  const { config, configFile } = await loadRawGwenConfig(rootDir ?? process.cwd(), options);
   return resolveLoadedConfig(config, configFile);
 }
