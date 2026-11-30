@@ -33,3 +33,18 @@ describe("the reload codes the dev server sends", () => {
     }
   });
 });
+
+const WASM_PAGES = [
+  { file: "docs/api/errors.md", reserved: "No current code path sends it" },
+  { file: "docs/fr/api/errors.md", reserved: "Aucun chemin de code actuel ne l'envoie" },
+] as const;
+
+describe("the WASM reload code", () => {
+  it.each(WASM_PAGES)("$file names the sender and the node_modules limit", ({ file, reserved }) => {
+    const page = readFileSync(path.join(repoRoot, file), "utf8");
+    const section = sectionOf(page, "vite-hmr-wasm-rebuilt");
+    expect(section).toContain("packages/vite/src/hmr/wasm.ts");
+    expect(section).toContain("node_modules");
+    expect(section).not.toContain(reserved);
+  });
+});

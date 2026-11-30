@@ -7,6 +7,8 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -45,7 +47,14 @@ function reloadCode(payload: unknown): string {
 }
 
 class FakeWatcher extends EventEmitter {
-  add(): this {
+  readonly added: string[] = [];
+  readonly unwatched: string[] = [];
+  add(path?: string): this {
+    if (path !== undefined) this.added.push(path);
+    return this;
+  }
+  unwatch(path: string): this {
+    this.unwatched.push(path);
     return this;
   }
 }
@@ -74,6 +83,26 @@ class FakeServer {
   };
   readonly hot = this.ws;
   readonly middlewares = { use: (): void => {} };
+  /** The specifiers `pluginContainer.resolveId` was asked, in order. */
+  readonly asked: string[] = [];
+  /** What each specifier resolves to. An absent key resolves to null. */
+  readonly resolves = new Map<string, string>();
+  /** When set, `resolveId` waits for it: the server can close while a binary is resolving. */
+  gate: Promise<void> | undefined;
+  /** When set, `resolveId` rejects with this error. */
+  failure: Error | undefined;
+  /** Called when `resolveId` is reached, before it waits for the gate. */
+  onAsked: () => void = () => {};
+  readonly pluginContainer = {
+    resolveId: async (specifier: string): Promise<{ id: string } | null> => {
+      this.asked.push(specifier);
+      this.onAsked();
+      await this.gate;
+      if (this.failure !== undefined) throw this.failure;
+      const id = this.resolves.get(specifier);
+      return id === undefined ? null : { id };
+    },
+  };
 
   constructor(root: string) {
     const log = (level: "info" | "warn" | "error") => (message: string) => {
@@ -677,6 +706,285 @@ describe("gwen.config.ts and src/modules restart the server after the reason", (
       expect(order).toEqual(["send:VITE:HMR_CONFIG_CHANGED", "restart"]);
       expect(textOf(await server.pluginContainer.load(ENTRY_ID))).toContain('"maxEntities":2000');
     } finally {
+      await server?.close();
+    }
+  });
+});
+
+describe("a rebuilt WASM core", () => {
+  const SPECIFIER = (variant: string): string => `@gwenjs/core/wasm/${variant}-dev/factory`;
+  const VARIANTS = ["light", "physics2d", "physics3d"] as const;
+
+  /** A fake `@gwenjs/core` install: one dev binary and one dev factory per variant. */
+  function fakeCore(): Record<(typeof VARIANTS)[number], string> {
+    const binary = (variant: string): string => {
+      write(`node_modules/@gwenjs/core/wasm/${variant}-dev/gwen_core_factory.js`, "export {};\n");
+      return write(`node_modules/@gwenjs/core/wasm/${variant}-dev/gwen_core_bg.wasm`, "a");
+    };
+    return {
+      light: binary("light"),
+      physics2d: binary("physics2d"),
+      physics3d: binary("physics3d"),
+    };
+  }
+
+  function resolvable(server: FakeServer): void {
+    for (const name of VARIANTS) {
+      server.resolves.set(
+        SPECIFIER(name),
+        join(root, `node_modules/@gwenjs/core/wasm/${name}-dev/gwen_core_factory.js`),
+      );
+    }
+  }
+
+  async function booted(
+    variant: string,
+    withCore = true,
+  ): Promise<{ plugins: Plugin[]; server: FakeServer }> {
+    write("gwen.config.ts", `export default { modules: [], engine: { variant: "${variant}" } };\n`);
+    const plugins = flatPlugins(gwen());
+    const server = new FakeServer(root);
+    if (withCore) resolvable(server);
+    await serve(plugins, server);
+    return { plugins, server };
+  }
+
+  const REBUILT = (variant: string, size: number): unknown =>
+    reload(
+      ViteErrorCodes.HMR_WASM_REBUILT,
+      `node_modules/@gwenjs/core/wasm/${variant}-dev/gwen_core_bg.wasm`,
+      `the ${variant} WASM core was rebuilt (gwen_core_bg.wasm, ${size} bytes)`,
+    );
+
+  async function closeServer(server: FakeServer): Promise<void> {
+    const close: unknown = Reflect.get(server, "close");
+    if (typeof close !== "function") throw new Error("server has no close");
+    await Reflect.apply(close, server, []);
+  }
+
+  it.each(VARIANTS)(
+    "watches only the binary next to the entry's %s factory, as one resolved path",
+    async (variant) => {
+      const binaries = fakeCore();
+      const { server } = await booted(variant);
+      expect(server.asked).toEqual([SPECIFIER(variant)]);
+      expect(server.watcher.added).toEqual([binaries[variant]]);
+    },
+  );
+
+  it.each(["change", "add"] as const)(
+    "the %s event of the binary sends HMR_WASM_REBUILT and nothing else",
+    async (event) => {
+      const binaries = fakeCore();
+      const { server } = await booted("light");
+      writeFileSync(binaries.light, "bb");
+      server.watcher.emit(event, binaries.light);
+      await settle();
+      expect(server.sent).toEqual([REBUILT("light", 2)]);
+    },
+  );
+
+  it("a burst of events for the same bytes sends one message, a changed binary sends the next", async () => {
+    const binaries = fakeCore();
+    const { server } = await booted("light");
+    writeFileSync(binaries.light, "bb");
+    server.watcher.emit("change", binaries.light);
+    server.watcher.emit("change", binaries.light);
+    server.watcher.emit("add", binaries.light);
+    await settle();
+    server.watcher.emit("change", binaries.light);
+    await settle();
+    expect(server.sent).toEqual([REBUILT("light", 2)]);
+    writeFileSync(binaries.light, "ccc");
+    server.watcher.emit("change", binaries.light);
+    await settle();
+    expect(server.sent).toEqual([REBUILT("light", 2), REBUILT("light", 3)]);
+  });
+
+  it("an event for another binary sends nothing", async () => {
+    const binaries = fakeCore();
+    const { server } = await booted("light");
+    writeFileSync(binaries.light, "bb");
+    server.watcher.emit("change", binaries.physics2d);
+    await settle();
+    expect(server.sent).toEqual([]);
+    server.watcher.emit("change", binaries.light);
+    await settle();
+    expect(server.sent).toEqual([REBUILT("light", 2)]);
+  });
+
+  it("closing the server removes its listener and its watched path, twice without error", async () => {
+    const binaries = fakeCore();
+    const { server } = await booted("light");
+    const before = server.watcher.listenerCount("change");
+    expect(server.watcher.added).toEqual([binaries.light]);
+    await closeServer(server);
+    await closeServer(server);
+    expect(server.watcher.unwatched).toEqual([binaries.light]);
+    expect(server.watcher.listenerCount("change")).toBeLessThan(before);
+    writeFileSync(binaries.light, "bb");
+    server.watcher.emit("change", binaries.light);
+    await settle();
+    expect(server.sent).toEqual([]);
+  });
+
+  it("a server closed while the binary is still resolving leaves no listener behind", async () => {
+    const binaries = fakeCore();
+    write("gwen.config.ts", 'export default { modules: [], engine: { variant: "light" } };\n');
+    const plugins = flatPlugins(gwen());
+    const server = new FakeServer(root);
+    resolvable(server);
+    let open: () => void = () => {};
+    server.gate = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    const asked = new Promise<void>((resolve) => {
+      server.onAsked = resolve;
+    });
+    const starting = serve(plugins, server);
+    await Promise.race([asked, starting]);
+    expect(server.asked).toEqual([SPECIFIER("light")]);
+    await closeServer(server);
+    open();
+    await starting;
+    expect(server.watcher.listenerCount("change")).toBe(0);
+    expect(server.watcher.added).toEqual([binaries.light]);
+    expect(server.watcher.unwatched).toEqual([binaries.light]);
+    writeFileSync(binaries.light, "bb");
+    server.watcher.emit("change", binaries.light);
+    await settle();
+    expect(server.sent).toEqual([]);
+  });
+
+  it("a core that does not resolve, or has no binary, watches nothing and still reports a file list", async () => {
+    fakeCore();
+    const unresolved = await booted("light", false);
+    expect(unresolved.server.asked).toEqual([SPECIFIER("light")]);
+    expect(unresolved.server.watcher.added).toEqual([]);
+    rmSync(join(root, "node_modules/@gwenjs/core/wasm/light-dev/gwen_core_bg.wasm"));
+    const bare = await booted("light");
+    expect(bare.server.asked).toEqual([SPECIFIER("light")]);
+    expect(bare.server.watcher.added).toEqual([]);
+    await fire(bare.plugins, bare.server, "add", write("src/plugins/audio.ts"));
+    expect(bare.server.sent).toEqual([
+      reload(
+        ViteErrorCodes.HMR_FILE_LIST_CHANGED,
+        "src/plugins/audio.ts",
+        "src/plugins/audio.ts was added",
+      ),
+    ]);
+  });
+
+  it("a change and an add while the binary is gone send nothing, then one write reports it", async () => {
+    const binaries = fakeCore();
+    const { server } = await booted("light");
+    rmSync(binaries.light);
+    const ran = (event: "change" | "add"): boolean => {
+      try {
+        server.watcher.emit(event, binaries.light);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    expect(ran("change")).toBe(true);
+    expect(ran("add")).toBe(true);
+    await settle();
+    expect(server.sent).toEqual([]);
+    writeFileSync(binaries.light, "bb");
+    expect(ran("change")).toBe(true);
+    await settle();
+    expect(server.sent).toEqual([REBUILT("light", 2)]);
+  });
+
+  it("a core whose resolution throws keeps the dev server up and still reports a file list", async () => {
+    write("gwen.config.ts", 'export default { modules: [], engine: { variant: "light" } };\n');
+    const plugins = flatPlugins(gwen());
+    const server = new FakeServer(root);
+    server.failure = new Error("./wasm/light-dev/factory is not exported");
+    await expect(serve(plugins, server)).resolves.toBeUndefined();
+    expect(server.watcher.added).toEqual([]);
+    expect(server.asked).toEqual([SPECIFIER("light")]);
+    await fire(plugins, server, "add", write("src/plugins/audio.ts"));
+    expect(server.sent).toEqual([
+      reload(
+        ViteErrorCodes.HMR_FILE_LIST_CHANGED,
+        "src/plugins/audio.ts",
+        "src/plugins/audio.ts was added",
+      ),
+    ]);
+  });
+
+  it("the server of a restart reports a rebuilt binary and the closed one sends nothing", async () => {
+    const binaries = fakeCore();
+    write("gwen.config.ts", 'export default { modules: [], engine: { variant: "light" } };\n');
+    const plugins = flatPlugins(gwen());
+    const first = new FakeServer(root);
+    const second = new FakeServer(root);
+    resolvable(first);
+    resolvable(second);
+    await serve(plugins, first);
+    await serve(plugins, second);
+    await closeServer(first);
+    writeFileSync(binaries.light, "bb");
+    first.watcher.emit("change", binaries.light);
+    second.watcher.emit("change", binaries.light);
+    await settle();
+    expect(first.sent).toEqual([]);
+    expect(second.sent).toEqual([REBUILT("light", 2)]);
+  });
+});
+
+describe("a rebuilt WASM core on a real server", () => {
+  const BINARY = fileURLToPath(
+    new URL("../../core/wasm/light-dev/gwen_core_bg.wasm", import.meta.url),
+  );
+  const FIXTURE = fileURLToPath(new URL("./fixtures/pipeline-app/", import.meta.url));
+
+  it("a real server resolves the dev factory of the core, watches its binary and reports it", async () => {
+    const before = statSync(BINARY);
+    const added: string[] = [];
+    let server: ViteDevServer | undefined;
+    try {
+      server = await createServer({
+        configFile: false,
+        root: FIXTURE,
+        logLevel: "silent",
+        appType: "custom",
+        optimizeDeps: { noDiscovery: true },
+        plugins: [
+          {
+            name: "test:spy",
+            enforce: "pre",
+            configureServer(spied) {
+              const add = spied.watcher.add.bind(spied.watcher);
+              spied.watcher.add = (paths) => {
+                if (typeof paths === "string") added.push(paths);
+                return add(paths);
+              };
+            },
+          },
+          gwen(),
+        ],
+        server: { middlewareMode: true, hmr: false, fs: { strict: false }, watch: null },
+      });
+      expect(added.filter((file) => file.endsWith(".wasm"))).toEqual([realpathSync(BINARY)]);
+      const sent: unknown[] = [];
+      server.ws.send = (payload: HotPayload) => {
+        sent.push(payload);
+      };
+      utimesSync(BINARY, before.atime, new Date(before.mtimeMs + 5000));
+      server.watcher.emit("change", realpathSync(BINARY));
+      await settle();
+      expect(sent).toEqual([
+        reload(
+          ViteErrorCodes.HMR_WASM_REBUILT,
+          realpathSync(BINARY),
+          `the light WASM core was rebuilt (gwen_core_bg.wasm, ${before.size} bytes)`,
+        ),
+      ]);
+    } finally {
+      utimesSync(BINARY, before.atime, before.mtime);
       await server?.close();
     }
   });
