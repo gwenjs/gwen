@@ -294,7 +294,39 @@ See [Writing a Custom Module](/kit/custom-module) for the module approach.
 
 ### Hot reload in dev
 
-Adding or removing a file in `src/plugins/` triggers a full page reload in dev mode. Editing an existing file uses normal Vite HMR — no reload required.
+An edit of a local plugin is applied in place. The engine waits for the frame in flight, tears the previous plugin down, installs the next one, and builds again the readers of its services (`packages/core/src/hmr/hot-replace-plugin.ts:4`). Closure state starts again when the plugin declares no `hot` (`packages/schema/src/plugin.ts:373`).
+
+A file added or removed in `src/plugins/` reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:131`, `packages/vite/src/hmr/server.ts:135`).
+
+A plugin that another plugin requires, or whose service a scene or a plugin reads, reloads the page with `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/core/src/hmr/hot-replace-plugin.ts:101`).
+
+The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:182`).
+
+### Keep state across a swap
+
+`GwenPluginHot` is `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` runs before the old plugin tears down. `restore` runs after the new `setup` and receives the saved value by reference (`packages/schema/src/plugin.ts:372`). A plugin with no `hot` starts fresh (`packages/schema/src/plugin.ts:373`). A throw in `save` or `restore` leaves the swap applied. The page prints `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:140`, `packages/vite/src/hmr/runtime.ts:259`). The engine reports `CORE:PLUGIN_RUNTIME_ERROR` and names the plugin (`packages/core/src/hmr/hot-replace-plugin.ts:66`). This runs in dev only (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
+
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+export const Score = definePlugin(() => {
+  let points = 0
+  return {
+    name: 'score',
+    setup(engine) {
+      engine.hooks.hook('engine:update', () => {
+        points += 1
+      })
+    },
+    hot: {
+      save: () => points,
+      restore(state) {
+        if (typeof state === 'number') points = state
+      },
+    },
+  }
+})
+```
 
 ### Constraints
 
@@ -356,9 +388,9 @@ setup(engine) {
 }
 ```
 
-In a development build with `debug: true`, an own key other than `name`, `setup`, `teardown`, `onError`, `requires`, `provides`, `validateOptions`, or `extensionApi`, and not starting with `_`, logs a warning and is ignored.
+In a development build with `debug: true`, an own key other than `name`, `setup`, `teardown`, `onError`, `requires`, `hot`, `provides`, `validateOptions`, or `extensionApi`, and not starting with `_`, logs a warning and is ignored.
 
-The same keys fail at compile time. `definePlugin` replaces every key outside `name`, `setup`, `teardown`, `onError` and `requires` with a `PluginKeyError` message, so an extra key in the returned object is a type error. Declare the options in the first argument, `definePlugin({ provides: [], options: { defaults } }, (opts) => ...)`. Leave the type arguments to inference: the options type comes from `options.defaults`.
+The same keys fail at compile time. `definePlugin` replaces every key outside `name`, `setup`, `teardown`, `onError`, `requires` and `hot` with a `PluginKeyError` message, so an extra key in the returned object is a type error. Declare the options in the first argument, `definePlugin({ provides: [], options: { defaults } }, (opts) => ...)`. Leave the type arguments to inference: the options type comes from `options.defaults`.
 
 ## Teardown
 
@@ -747,6 +779,7 @@ const MyPlugin = definePlugin(declaration, (opts) => ({
   setup(engine: GwenEngineBase): void | Promise<void>
   teardown?(): void | Promise<void>
   onError?(error: unknown, context: PluginErrorContext): void
+  hot?: GwenPluginHot
 }))
 ```
 
@@ -849,7 +882,7 @@ Limits:
 
 - The plugin matches the method name `loadWasmModule` on any object, and a bare call bound by a destructuring pattern. A local function with that name, an aliased method, `.call`, `.apply`, `Reflect.apply` and `engine['loadWasmModule']` are not seen.
 - `.d.ts`, test and spec files, `node_modules`, `.vue` and `.svelte` sources are not read. A module shipped by an npm package declares its own entry: nothing is generated for it.
-- Vite 8 reports no file creation or deletion to `handleHotUpdate`. After you add or delete a file that holds a call, restart the dev server, as for scenes.
+- Vite 8 reports no file creation or deletion to `handleHotUpdate`. After you add or delete a file that holds a call, restart the dev server.
 - The file is written by the Vite plugin only. `gwen prepare` does not write it.
 - Remove any hand-written `GwenWasmModules` entry for a listed name. A second declaration with another type is TS2717.
 

@@ -48,8 +48,10 @@ export interface LocalModulesOptions {
    */
   dir?: string;
   /**
-   * `false` skips accept code under `dir`. The dev server does not react to
-   * this folder yet: the modules are read when the server starts.
+   * `false` skips accept code under `dir`. `gwen()` does not read this option:
+   * it restarts the dev server on a change under `localModulesDir` of
+   * `gwen.config.ts`. The `gwen:local-modules` sub-plugin of `gwenVitePlugin()`
+   * does not react to the folder.
    * @default true
    */
   hmr?: boolean;

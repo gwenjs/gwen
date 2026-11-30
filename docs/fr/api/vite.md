@@ -13,7 +13,7 @@ Intégration Vite pour GWEN. Fournit le plugin composite principal et des plugin
 
 ## `gwenVitePlugin(options?)`
 
-Le point d'entrée principal. Un plugin Vite composite qui configure le hot-reload des acteurs et scènes, les auto-imports, les déclarations TypeScript, le support des layouts et les helpers tween — le tout en une seule registration.
+Le point d'entrée principal. Un plugin Vite composite qui configure les mises à jour sur place des acteurs et des scènes, les auto-imports, les déclarations TypeScript, le support des layouts et les helpers tween — le tout en une seule registration.
 
 Les noms sont injectés par `gwen:transform-pipeline` dans `gwen()` comme dans `gwenVitePlugin()`, selon la liaison d'import. Les noms de layout et de scene-router sont un énoncé gardé par `__GWEN_DEV__`, donc les bundles de production n'en portent aucun.
 
@@ -41,12 +41,29 @@ export default defineConfig({
 | `gwenDir` | `string` | `'.gwen'` | Répertoire où les fichiers générés (dts, modules virtuels) sont écrits. |
 | `dts` | `boolean` | `true` | Émet les fichiers `.d.ts` (auto-imports, modules wasm). |
 | `actors.dir` | `string` | `'src/actors'` | Répertoire racine analysé pour les fichiers d'acteurs. |
-| `actors.hmr` | `boolean` | `true` | Active le HMR pour les modules d'acteurs. |
+| `actors.hmr` | `boolean` | `true` | `false` n'injecte pas le code d'acceptation sous `dir` et ignore la réaction serveur de ce dossier. Une modification est appliquée sur place. Un fichier ajouté ou retiré recharge la page avec `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/types.ts:15`). |
 | `layout.include` | `string[]` | — | Patterns glob des fichiers de layout à inclure. |
 | `layout.disableNameInjection` | `boolean` | `false` | Quand la valeur est vraie, l'unité `gwen:layout-name` n'est pas enregistrée. |
 | `sceneRouter` | `GwenSceneRouterOptions` | — | Quand `disableNameInjection` est vrai, l'unité `gwen:scene-router-name` n'est pas enregistrée. |
 | `tween` | `GwenTweenOptions` | — | Options transmises au transform tween. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | — | `true` ou un objet enregistre `gwen:hoist-chunk-columns`. Voir plus bas. |
+
+### Raisons de rechargement
+
+Le serveur envoie cinq codes. La page lève les cinq autres. `gwen()` envoie les cinq codes du serveur. `gwenVitePlugin()` envoie seulement `VITE:HMR_FILE_LIST_CHANGED`. Chaque code est documenté dans [Erreurs](/fr/api/errors).
+
+| Code | Qui |
+|---|---|
+| [`VITE:HMR_FILE_LIST_CHANGED`](/fr/api/errors#vite-hmr-file-list-changed) | Serveur. Un fichier ajouté à un dossier surveillé, ou retiré (`packages/vite/src/hmr/server.ts:135`). |
+| [`VITE:HMR_SCENE_SET_CHANGED`](/fr/api/errors#vite-hmr-scene-set-changed) | Serveur. Les noms de scène ou la scène principale ont changé (`packages/vite/src/index.ts:390`). |
+| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:192`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:192`). |
+| [`VITE:HMR_WASM_REBUILT`](/fr/api/errors#vite-hmr-wasm-rebuilt) | Serveur. Le binaire du cœur de dev a été réécrit (`packages/vite/src/hmr/wasm.ts:32`). |
+| [`VITE:HMR_NO_BOUNDARY`](/fr/api/errors#vite-hmr-no-boundary) | Page. Aucun module n'a accepté la mise à jour (`packages/vite/src/hmr/runtime.ts:169`). |
+| [`VITE:HMR_ROUTER_CHANGED`](/fr/api/errors#vite-hmr-router-changed) | Page. Un module exporte `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |
+| [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/fr/api/errors#vite-hmr-component-layout-changed) | Page. La disposition des champs d'un composant a changé (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:256`). |
+| [`VITE:HMR_PLUGIN_IN_USE`](/fr/api/errors#vite-hmr-plugin-in-use) | Page. Un autre plugin requiert celui-ci, ou une scène ou un plugin lit son service (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/vite/src/hmr/runtime.ts:256`). |
+| [`VITE:HMR_ENGINE_NOT_RUNNING`](/fr/api/errors#vite-hmr-engine-not-running) | Page. Le moteur ne tourne pas (`packages/vite/src/hmr/runtime.ts:316`). |
 
 ### L'option `optimizer`
 

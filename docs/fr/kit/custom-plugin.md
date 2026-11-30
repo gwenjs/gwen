@@ -292,7 +292,39 @@ Voir [Créer un module personnalisé](/fr/kit/custom-module) pour l'approche mod
 
 ### Rechargement à chaud en dev
 
-L'ajout ou la suppression d'un fichier dans `src/plugins/` déclenche un rechargement complet de la page en mode dev. La modification d'un fichier existant utilise le HMR normal de Vite — pas de rechargement requis.
+Une modification d'un plugin local est appliquée sur place. Le moteur attend la frame en cours, démonte le plugin précédent, installe le suivant, puis reconstruit les lecteurs de ses services (`packages/core/src/hmr/hot-replace-plugin.ts:4`). L'état de closure repart à zéro quand le plugin ne déclare pas `hot` (`packages/schema/src/plugin.ts:373`).
+
+Un fichier ajouté ou retiré dans `src/plugins/` recharge la page avec `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:131`, `packages/vite/src/hmr/server.ts:135`).
+
+Un plugin qu'un autre plugin requiert, ou dont une scène ou un plugin lit un service, recharge la page avec `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/core/src/hmr/hot-replace-plugin.ts:101`).
+
+La page affiche la raison après le rechargement (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:182`).
+
+### Garder l'état pendant un échange
+
+`GwenPluginHot` est `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` s'exécute avant le démontage de l'ancien plugin. `restore` s'exécute après le nouveau `setup` et reçoit la valeur sauvée par référence (`packages/schema/src/plugin.ts:372`). Un plugin sans `hot` repart à neuf (`packages/schema/src/plugin.ts:373`). Une exception dans `save` ou `restore` laisse l'échange appliqué. La page affiche `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:140`, `packages/vite/src/hmr/runtime.ts:259`). Le moteur signale `CORE:PLUGIN_RUNTIME_ERROR` et nomme le plugin (`packages/core/src/hmr/hot-replace-plugin.ts:66`). Ce chemin ne tourne qu'en dev (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
+
+```ts check
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+export const Score = definePlugin(() => {
+  let points = 0
+  return {
+    name: 'score',
+    setup(engine) {
+      engine.hooks.hook('engine:update', () => {
+        points += 1
+      })
+    },
+    hot: {
+      save: () => points,
+      restore(state) {
+        if (typeof state === 'number') points = state
+      },
+    },
+  }
+})
+```
 
 ### Contraintes
 
@@ -354,9 +386,9 @@ setup(engine) {
 }
 ```
 
-Dans un build de développement avec `debug: true`, une clé propre autre que `name`, `setup`, `teardown`, `onError`, `requires`, `provides`, `validateOptions` ou `extensionApi`, et qui ne commence pas par `_`, produit un avertissement et est ignorée.
+Dans un build de développement avec `debug: true`, une clé propre autre que `name`, `setup`, `teardown`, `onError`, `requires`, `hot`, `provides`, `validateOptions` ou `extensionApi`, et qui ne commence pas par `_`, produit un avertissement et est ignorée.
 
-Les mêmes clés échouent à la compilation. `definePlugin` remplace chaque clé hors `name`, `setup`, `teardown`, `onError` et `requires` par un message `PluginKeyError`. Une clé en trop dans l'objet retourné est donc une erreur de type. Déclarez les options dans le premier argument, `definePlugin({ provides: [], options: { defaults } }, (opts) => ...)`. Laissez l'inférence trouver les arguments de type : le type des options vient de `options.defaults`.
+Les mêmes clés échouent à la compilation. `definePlugin` remplace chaque clé hors `name`, `setup`, `teardown`, `onError`, `requires` et `hot` par un message `PluginKeyError`. Une clé en trop dans l'objet retourné est donc une erreur de type. Déclarez les options dans le premier argument, `definePlugin({ provides: [], options: { defaults } }, (opts) => ...)`. Laissez l'inférence trouver les arguments de type : le type des options vient de `options.defaults`.
 
 ## Teardown
 
@@ -744,6 +776,7 @@ const MyPlugin = definePlugin(declaration, (opts) => ({
   setup(engine: GwenEngineBase): void | Promise<void>
   teardown?(): void | Promise<void>
   onError?(error: unknown, context: PluginErrorContext): void
+  hot?: GwenPluginHot
 }))
 ```
 
@@ -846,7 +879,7 @@ Limites :
 
 - Le plugin reconnaît le nom de méthode `loadWasmModule` sur n'importe quel objet, et un appel nu lié par un motif de déstructuration. Une fonction locale de même nom, une méthode aliasée, `.call`, `.apply`, `Reflect.apply` et `engine['loadWasmModule']` ne sont pas vus.
 - Les fichiers `.d.ts`, de test et de spec, `node_modules`, et les sources `.vue` et `.svelte` ne sont pas lus. Un module livré par un paquet npm déclare sa propre entrée : rien n'est généré pour lui.
-- Vite 8 ne signale à `handleHotUpdate` ni la création ni la suppression d'un fichier. Après avoir ajouté ou supprimé un fichier qui contient un appel, redémarrez le serveur de dev, comme pour les scènes.
+- Vite 8 ne signale à `handleHotUpdate` ni la création ni la suppression d'un fichier. Après avoir ajouté ou supprimé un fichier qui contient un appel, redémarrez le serveur de dev.
 - Le fichier n'est écrit que par le plugin Vite. `gwen prepare` ne l'écrit pas.
 - Supprimez toute entrée `GwenWasmModules` écrite à la main pour un nom listé. Une seconde déclaration avec un autre type est une erreur TS2717.
 
