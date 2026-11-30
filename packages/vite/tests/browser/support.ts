@@ -6,17 +6,19 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { createServer as listenOn } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, type Page } from "@playwright/test";
-import { createLogger, createServer, type ViteDevServer } from "vite";
+import { createLogger, createServer, type HotPayload, type Plugin, type ViteDevServer } from "vite";
 import { gwen } from "@gwenjs/vite";
 
 const RUNS = fileURLToPath(new URL("../../.hmr-run", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("../fixtures/app-hmr", import.meta.url));
+const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
 function linkModules(root: string): void {
@@ -33,6 +35,55 @@ function linkModules(root: string): void {
       symlinkSync(join(source, entry.name, inner), join(target, entry.name, inner));
     }
   }
+  // The fixture link points at the real package. Copy it into the run and link the copy,
+  // so an edit never touches the fixture. realpath stays outside node_modules: Vite treats it as source.
+  const copy = join(root, "linked-plugin");
+  cpSync(LINKED, copy, { recursive: true, filter: (from) => !from.includes("node_modules") });
+  const link = join(target, "@gwenjs", "fixture-app-hmr-linked-plugin");
+  // unlink, not rm: the path is a symlink to a directory, and rm follows it.
+  unlinkSync(link);
+  symlinkSync(copy, link);
+}
+
+/** A plain JavaScript package under node_modules, the shape npm installs and Vite pre-bundles. */
+function installPrebundled(root: string): void {
+  const dir = join(root, "node_modules", "fixture-prebundled-plugin");
+  mkdirSync(dir);
+  writeFileSync(
+    join(dir, "package.json"),
+    JSON.stringify({
+      name: "fixture-prebundled-plugin",
+      type: "module",
+      exports: { ".": "./index.js", "./module": "./module.js" },
+    }),
+  );
+  writeFileSync(
+    join(dir, "index.js"),
+    'import { definePlugin } from "@gwenjs/kit/plugin";\nexport const PrebundledPlugin = definePlugin(() => ({ name: "hmr:prebundled", setup() { globalThis.__prebundledVersion = "v1"; } }));\n',
+  );
+  writeFileSync(
+    join(dir, "module.js"),
+    'import { defineGwenModule } from "@gwenjs/kit/module";\nexport default defineGwenModule({ meta: { name: "fixture-prebundled-plugin" }, setup(_o, gwen) { gwen.addPlugin({ src: "fixture-prebundled-plugin", export: "PrebundledPlugin" }); } });\n',
+  );
+}
+
+function payloadKind(payload: HotPayload): string {
+  if (payload.type !== "custom") return payload.type;
+  return `custom:${payload.event}`;
+}
+
+/** Records `server.ws.send` kinds. `configureServer` runs again after `server.restart()`, so the new socket is recorded too. */
+function recordSends(sent: string[]): Plugin {
+  return {
+    name: "gwen-hmr-e2e-wire",
+    configureServer(server) {
+      const send = server.ws.send.bind(server.ws);
+      server.ws.send = (payload: HotPayload) => {
+        sent.push(payloadKind(payload));
+        send(payload);
+      };
+    },
+  };
 }
 
 function freePort(): Promise<number> {
@@ -62,27 +113,50 @@ declare global {
   var __systemVersion: string | undefined;
   var __score0: number | undefined;
   var __markerId: string | undefined;
+  var __actorVersion: string | undefined;
+  var __sceneEnter: string | undefined;
+  var __markerByTag: Record<string, string> | undefined;
+  var __markerTagById: Record<string, string> | undefined;
+  var __markerRuns: number | undefined;
+  var __extraId: string | undefined;
+  var __extraRuns: number | undefined;
+  var __layoutVersion: string | undefined;
+  var __levelEnter: string | undefined;
+  var __pluginLog: string[] | undefined;
+  var __linkedVersion: string | undefined;
+  var __prebundledVersion: string | undefined;
+  var __shared: string | undefined;
 
   interface Window {
     __hmrProbe?: { snapshot(): Probe };
     __mark?: string;
+    __go?: () => void;
   }
 }
 
 export interface App {
   readonly root: string;
   readonly url: string;
+  /** Kinds of `server.ws.send` payloads, in order: `custom:<event>` or the payload type. */
+  readonly sent: readonly string[];
   /** Lines the dev server printed (the terminal). */
   readonly terminal: readonly string[];
   edit(file: string, change: (text: string) => string): void;
   close(): Promise<void>;
 }
 
+export interface AppOptions {
+  /** Replaces the module list of the copied `gwen.config.ts`, e.g. `["@gwenjs/physics2d"]`. */
+  readonly modules?: readonly string[];
+  /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
+  readonly prebundled?: boolean;
+}
+
 /**
  * Copies the fixture under `packages/vite/.hmr-run` (inside the workspace, so `fs.allow` holds),
  * links its `node_modules`, and starts a dev server.
  */
-export async function openApp(): Promise<App> {
+export async function openApp(options: AppOptions = {}): Promise<App> {
   // Not under `test-results`: Vite ignores that folder, so no edit would ever be seen.
   mkdirSync(RUNS, { recursive: true });
   const root = mkdtempSync(join(RUNS, "app-"));
@@ -90,7 +164,19 @@ export async function openApp(): Promise<App> {
   try {
     cpSync(FIXTURE, root, { recursive: true, filter: (from) => !from.includes("node_modules") });
     linkModules(root);
+    if (options.modules !== undefined) {
+      const config = join(root, "gwen.config.ts");
+      writeFileSync(
+        config,
+        readFileSync(config, "utf8").replace(
+          "mainScene:",
+          `modules: ${JSON.stringify(options.modules)}, mainScene:`,
+        ),
+      );
+    }
+    if (options.prebundled === true) installPrebundled(root);
     const port = await freePort();
+    const sent: string[] = [];
     const terminal: string[] = [];
     const customLogger = createLogger("info");
     for (const level of ["info", "warn"] as const) {
@@ -101,26 +187,39 @@ export async function openApp(): Promise<App> {
     // Vite 8 turns `server.forwardConsole` on by itself when it detects an AI agent.
     // A down socket then re-forwards `console.error` and the log floods. CI has no agent,
     // so the flag is set here and a local run under an agent behaves like CI.
+    // Workspace links: pre-bundle `@gwenjs/app` or its `node:fs` helper reaches the page,
+    // and pre-bundle a physics package or auto-imports inject it into `physics-core` (F1, F2).
+    const physics = (options.modules ?? []).filter((name) => name.startsWith("@gwenjs/physics"));
     const started: ViteDevServer = await createServer({
       root,
       configFile: false,
       customLogger,
       clearScreen: false,
-      plugins: gwen(),
-      optimizeDeps: { include: ["@gwenjs/app"] },
+      plugins: [...gwen(), recordSends(sent)],
+      optimizeDeps: {
+        include: [
+          "@gwenjs/app",
+          ...physics,
+          ...(options.prebundled === true ? ["fixture-prebundled-plugin"] : []),
+        ],
+      },
       server: { host: "127.0.0.1", port, strictPort: true, forwardConsole: false },
     });
     server = started;
     await started.listen();
+    let closed = false;
     return {
       root,
       url: `http://127.0.0.1:${port}/`,
+      sent,
       terminal,
       edit(file, change) {
         const path = resolve(root, file);
         writeFileSync(path, change(readFileSync(path, "utf8")));
       },
       async close() {
+        if (closed) return;
+        closed = true;
         try {
           await started.close();
         } finally {
@@ -146,13 +245,26 @@ export async function countLoads(page: Page): Promise<void> {
   });
 }
 
+/** A reload destroys the context mid-read. Callers poll, so a 0 here means "try again". */
+async function duringReload<T>(page: Page, read: () => T, fallback: T): Promise<T> {
+  try {
+    return await page.evaluate(read);
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message.includes("Execution context was destroyed")) {
+      return fallback;
+    }
+    throw error;
+  }
+}
+
 export const loads = (page: Page): Promise<number> =>
-  page.evaluate(() => Number(sessionStorage.getItem("gwen:test-loads") ?? "0"));
+  duringReload(page, () => Number(sessionStorage.getItem("gwen:test-loads") ?? "0"), 0);
+
+export const frameCount = (page: Page): Promise<number> =>
+  duringReload(page, () => window.__hmrProbe?.snapshot().frameCount ?? 0, 0);
 
 export async function waitFrames(page: Page, atLeast = 3): Promise<void> {
-  await expect
-    .poll(() => page.evaluate(() => window.__hmrProbe?.snapshot().frameCount ?? 0))
-    .toBeGreaterThan(atLeast);
+  await expect.poll(() => frameCount(page)).toBeGreaterThan(atLeast);
 }
 
 export const read = (page: Page, key: string): Promise<unknown> =>
