@@ -23,6 +23,7 @@
 
 import { existsSync } from "node:fs";
 import { loadConfig } from "c12";
+import { createJiti } from "jiti";
 import { GwenError } from "@gwenjs/schema";
 import { isPlainRecord, mergeLayers } from "./merge";
 import type { GwenUserConfig } from "./types";
@@ -65,6 +66,16 @@ export class GwenConfigLoadError extends GwenError {
 
 // ─── loadRawGwenConfig ───────────────────────────────────────────────────────
 
+/** A new jiti, so a reload re-reads the config file and the modules it imports. */
+function freshConfigImport(cwd: string): (id: string) => Promise<unknown> {
+  const jiti = createJiti(cwd, {
+    fsCache: false,
+    moduleCache: false,
+    interopDefault: true,
+  });
+  return (id: string) => jiti.import(id);
+}
+
 export interface RawGwenConfig {
   /** The raw user config from the file, fully unwrapped. */
   config: GwenUserConfig;
@@ -80,14 +91,16 @@ export interface RawGwenConfig {
  * (CLI) to ensure consistent config loading across all commands.
  *
  * @param cwd - Project root directory containing `gwen.config.ts`.
+ * @param options.fresh - Re-read the file and its imports. The first load omits it.
  * @throws {GwenConfigLoadError} If no config file is found, or if the file
  *   cannot be parsed/evaluated (syntax error, missing imports, etc.).
  */
 export async function loadRawGwenConfig(
   cwd: string,
-  _options?: { readonly fresh?: boolean },
+  options?: { readonly fresh?: boolean },
 ): Promise<RawGwenConfig> {
   let configFile: string | undefined;
+  const importer = options?.fresh === true ? freshConfigImport(cwd) : undefined;
 
   try {
     const result = await loadConfig<GwenUserConfig>({
@@ -100,6 +113,7 @@ export async function loadRawGwenConfig(
       globalRc: false,
       packageJson: false,
       extend: false,
+      ...(importer === undefined ? {} : { import: importer }),
       // Custom resolver that handles CJS/ESM double-wrapping from jiti-register hook.
       // Three cases:
       //   1. No wrapping  → mod IS the config object
