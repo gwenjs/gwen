@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { extractFences } from "../src/fences.js";
+import { checkFence } from "../src/snippets.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -47,4 +49,126 @@ describe("the WASM reload code", () => {
     expect(section).toContain("node_modules");
     expect(section).not.toContain(reserved);
   });
+});
+
+function pageText(file: string): string {
+  return readFileSync(path.join(repoRoot, file), "utf8");
+}
+
+const BOTH = (file: string): readonly string[] => [`docs/${file}`, `docs/fr/${file}`];
+
+/** The `VITE:HMR_*` codes the package declares. */
+function hmrCodes(): string[] {
+  const source = pageText("packages/vite/src/error-codes.ts");
+  return [...source.matchAll(/"(VITE:HMR_[A-Z_]+)"/g)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  );
+}
+
+describe("the hot reload pages", () => {
+  it.each(BOTH("kit/custom-plugin.md"))(
+    "%s documents plugin hot state with a fence that compiles",
+    (file) => {
+      const page = pageText(file);
+      const fence = extractFences(page, file).find((item) => item.code.includes("hot:"));
+      expect(fence?.tag).toBe("check");
+      if (fence === undefined) return;
+      expect(checkFence(fence)).toBeNull();
+      expect(page).toContain("GwenPluginHot");
+      expect(page).toContain("hot state not restored");
+      expect(page).toContain("VITE:HMR_FILE_LIST_CHANGED");
+      expect(page).toContain("VITE:HMR_PLUGIN_IN_USE");
+    },
+  );
+
+  it.each(BOTH("kit/custom-plugin.md"))(
+    "%s no longer says a plugin edit or a scene needs a reload or a restart",
+    (file) => {
+      const page = pageText(file);
+      expect(page).not.toContain("triggers a full page reload");
+      expect(page).not.toContain("déclenche un rechargement complet");
+      expect(page).not.toContain("as for scenes");
+      expect(page).not.toContain("comme pour les scènes");
+    },
+  );
+
+  it.each([
+    ...BOTH("kit/custom-plugin.md").map((file) => ({ file, paragraphs: 2 })),
+    ...BOTH("api/kit.md").map((file) => ({ file, paragraphs: 1 })),
+  ])("$file lists hot among the keys a plugin may declare", ({ file, paragraphs }) => {
+    const listing = pageText(file)
+      .split("\n\n")
+      .filter(
+        (paragraph) =>
+          paragraph.includes("`teardown`") &&
+          paragraph.includes("`onError`") &&
+          paragraph.includes("`requires`"),
+      );
+    expect(listing).toHaveLength(paragraphs);
+    for (const paragraph of listing) expect(paragraph).toContain("`hot`");
+  });
+
+  it.each(BOTH("kit/custom-module.md"))("%s names both restart codes and the npm limit", (file) => {
+    const page = pageText(file);
+    expect(page).toContain("VITE:HMR_MODULE_CHANGED");
+    expect(page).toContain("VITE:HMR_CONFIG_CHANGED");
+    expect(page).toContain("node_modules");
+  });
+
+  it.each(BOTH("api/vite.md"))(
+    "%s lists every reload code and no longer says hot-reload",
+    (file) => {
+      const page = pageText(file);
+      const codes = hmrCodes();
+      expect(codes).toHaveLength(10);
+      for (const code of codes) expect(page, code).toContain(code);
+      expect(page).not.toContain("hot-reload");
+    },
+  );
+
+  it.each(BOTH("essentials/scenes.md"))(
+    "%s says a scene file added or removed reloads the page",
+    (file) => {
+      const page = pageText(file);
+      expect(page).toContain("VITE:HMR_SCENE_SET_CHANGED");
+      expect(page).not.toContain("restart the dev server");
+      expect(page).not.toContain("relancez le serveur de dev");
+    },
+  );
+});
+
+/** The 1-based line of the first source line that contains `needle`. */
+function lineOf(file: string, needle: string): number {
+  return (
+    pageText(file)
+      .split("\n")
+      .findIndex((line) => line.includes(needle)) + 1
+  );
+}
+
+describe("line citations of the reload pages", () => {
+  it.each(BOTH("api/errors.md"))(
+    "%s cites the real line of createVariantGuard in index.ts",
+    (file) => {
+      const section = sectionOf(pageText(file), "vite-variant-required");
+      expect(section).toContain(
+        `packages/vite/src/index.ts:${lineOf("packages/vite/src/index.ts", "createVariantGuard({")}\``,
+      );
+    },
+  );
+
+  it.each(BOTH("essentials/scenes.md"))(
+    "%s cites the real lines that write scenes.d.ts",
+    (file) => {
+      const page = pageText(file);
+      for (const needle of ["writeScenesDts(", "writeScenesDts(projectRoot, after.names)"]) {
+        expect(page).toContain(
+          `packages/vite/src/index.ts:${lineOf("packages/vite/src/index.ts", needle)}\``,
+        );
+      }
+      expect(page).toContain(
+        `packages/app/src/app.ts:${lineOf("packages/app/src/app.ts", "writeScenesDts(rootDir")}\``,
+      );
+    },
+  );
 });
