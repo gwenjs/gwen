@@ -96,13 +96,13 @@ function hintFor(code: ViteHmrCode): string {
     case ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED:
       return "A component field layout changed. Keep the same fields, or reload so stored rows are rebuilt.";
     case ViteErrorCodes.HMR_PLUGIN_IN_USE:
-      return "A plugin that does not name the swapped plugin requires its service, or a scene or a plugin read it, or the plugin was renamed. Nothing was removed. The page reloads.";
+      return "A plugin that does not name the swapped plugin requires its service, or a scene or a plugin outside it and the plugins that name it read it, or the plugin was renamed. Nothing was removed. The page reloads.";
     case ViteErrorCodes.HMR_EXTENSION_API_MISMATCH:
       return "The new plugin no longer matches the extension API a plugin that requires it was built for. Rebuild that plugin for the new API, or let the page reload.";
     case ViteErrorCodes.HMR_PLUGIN_SWAP_FAILED:
       return "A plugin that requires the swapped plugin could not be installed again. The page reloads.";
     case ViteErrorCodes.HMR_ENGINE_NOT_RUNNING:
-      return "The engine is not idle or running, so the swap did not run. The page reloads.";
+      return "The engine is not idle or running, so the swap did not finish. The page reloads.";
     case ViteErrorCodes.HMR_MODULE_CHANGED:
       return "This module is not swapped in place. The dev server restarts and the page does not reload by itself.";
     case ViteErrorCodes.HMR_CONFIG_CHANGED:

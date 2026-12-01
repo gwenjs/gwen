@@ -290,19 +290,19 @@ Cause. A component field layout changed. `reloadCodeOf` maps `component-layout-c
 
 ### VITE:HMR_PLUGIN_IN_USE {#vite-hmr-plugin-in-use}
 
-Cause. A plugin that does not name the swapped plugin requires a service of it or of a plugin that names it (`packages/core/src/hmr/hot-replace-plugin.ts:108`). A scene or a plugin read one of those services (`packages/core/src/hmr/hot-replace-plugin.ts:117`). The name changed while a plugin that requires it by name is installed (`packages/core/src/hmr/hot-replace-plugin.ts:112`). Nothing was removed. `reloadCodeOf` maps `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:157`). Fix. Drop the service requirement, keep the plugin name, or let the page reload.
+Cause. A plugin that does not name the swapped plugin requires a service of it or of a plugin that names it (`packages/core/src/hmr/hot-replace-plugin.ts:112`). A scene, or a plugin outside the swapped plugin and the plugins that name it, read one of those services (`packages/core/src/hmr/hot-replace-plugin.ts:121`). The name changed while a plugin that requires it by name is installed (`packages/core/src/hmr/hot-replace-plugin.ts:116`). Nothing was removed. `reloadCodeOf` maps `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:157`). Fix. Drop the service requirement, keep the plugin name, or let the page reload.
 
 ### VITE:HMR_EXTENSION_API_MISMATCH {#vite-hmr-extension-api-mismatch}
 
-Cause. `engine.use` rejected a plugin that requires the swapped plugin because the extension API no longer matches. `hotReplacePlugin` returns `reload` with `extension-api-mismatch` (`packages/core/src/hmr/hot-replace-plugin.ts:224`). `reloadCodeOf` maps it (`packages/vite/src/hmr/runtime.ts:159`). Fix. Rebuild that plugin for the new API, or let the page reload.
+Cause. `engine.use` rejected a plugin that requires the swapped plugin because the extension API no longer matches. `hotReplacePlugin` returns `reload` with `extension-api-mismatch` (`packages/core/src/hmr/hot-replace-plugin.ts:233`). `reloadCodeOf` maps it (`packages/vite/src/hmr/runtime.ts:159`). Fix. Rebuild that plugin for the new API, or let the page reload.
 
 ### VITE:HMR_PLUGIN_SWAP_FAILED {#vite-hmr-plugin-swap-failed}
 
-Cause. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:224`), `engine.unuse` of that plugin rejected (`packages/core/src/hmr/hot-replace-plugin.ts:207`), or the new plugin was not installed while one was waiting (`packages/core/src/hmr/hot-replace-plugin.ts:147`). `reloadCodeOf` maps `plugin-swap-failed` (`packages/vite/src/hmr/runtime.ts:161`). Fix. Let the page reload.
+Cause. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:233`), `engine.unuse` of that plugin rejected (`packages/core/src/hmr/hot-replace-plugin.ts:216`), or the new plugin was not installed while one was waiting (`packages/core/src/hmr/hot-replace-plugin.ts:152`). `reloadCodeOf` maps `plugin-swap-failed` (`packages/vite/src/hmr/runtime.ts:161`). Fix. Let the page reload.
 
 ### VITE:HMR_ENGINE_NOT_RUNNING {#vite-hmr-engine-not-running}
 
-Cause. The engine is not running, so a plugin swap did not run. `applyPluginUpdate` sends this when `engine` is undefined (`packages/vite/src/hmr/runtime.ts:324`). `reloadCodeOf` maps `engine-not-running` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Let the page reload so the engine starts with the new code.
+Cause. The engine is not running, so a plugin swap did not finish. `applyPluginUpdate` sends this when `engine` is undefined (`packages/vite/src/hmr/runtime.ts:324`). `removeMember` returns the same reason when the engine is no longer live after a member was torn down (`packages/core/src/hmr/hot-replace-plugin.ts:218`). `reloadCodeOf` maps `engine-not-running` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Let the page reload so the engine starts with the new code.
 
 ### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
 

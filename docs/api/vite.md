@@ -62,9 +62,9 @@ The server sends five codes. The page raises the other seven. `gwen()` sends all
 | [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:179`). |
 | [`VITE:HMR_ROUTER_CHANGED`](/api/errors#vite-hmr-router-changed) | Page. A module exports `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |
 | [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:266`). |
-| [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. A plugin that does not name the swapped plugin requires its service, or a scene or a plugin read it, or the plugin was renamed (`packages/core/src/hmr/hot-replace-plugin.ts:108`, `packages/vite/src/hmr/runtime.ts:157`). |
-| [`VITE:HMR_EXTENSION_API_MISMATCH`](/api/errors#vite-hmr-extension-api-mismatch) | Page. The new plugin no longer matches the extension API a plugin that requires it was built for (`packages/core/src/hmr/hot-replace-plugin.ts:224`, `packages/vite/src/hmr/runtime.ts:159`). |
-| [`VITE:HMR_PLUGIN_SWAP_FAILED`](/api/errors#vite-hmr-plugin-swap-failed) | Page. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:147`, `packages/vite/src/hmr/runtime.ts:161`). |
+| [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. A plugin that does not name the swapped plugin requires its service, or a scene or a plugin outside it and the plugins that name it read it, or the plugin was renamed (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/vite/src/hmr/runtime.ts:157`). |
+| [`VITE:HMR_EXTENSION_API_MISMATCH`](/api/errors#vite-hmr-extension-api-mismatch) | Page. The new plugin no longer matches the extension API a plugin that requires it was built for (`packages/core/src/hmr/hot-replace-plugin.ts:233`, `packages/vite/src/hmr/runtime.ts:159`). |
+| [`VITE:HMR_PLUGIN_SWAP_FAILED`](/api/errors#vite-hmr-plugin-swap-failed) | Page. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:152`, `packages/vite/src/hmr/runtime.ts:161`). |
 | [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:326`). |
 
 ### The `optimizer` option
