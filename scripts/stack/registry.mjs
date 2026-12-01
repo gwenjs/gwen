@@ -10,6 +10,7 @@ import {
   mkdirSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -447,20 +448,32 @@ function runChecked(command, options) {
 }
 
 /**
- * @param {{ dir: string, url: string, version: string, command?: string | string[] }} options
+ * Pin every @gwenjs/* range of dependencies and devDependencies. A name found in `versions` (a satellite
+ * published into this registry) takes its own version; any other @gwenjs/* name takes the stack version.
+ * peerDependencies stay as the package declares them.
+ * @param {{ dependencies?: Record<string, string>, devDependencies?: Record<string, string> }} json
+ * @param {{ version: string, versions?: Record<string, string> }} options
+ * @returns {typeof json}
  */
-export async function installSatellite({ dir, url, version, command }) {
-  const registry = withSlash(url);
-  writeFileSync(path.join(dir, ".npmrc"), `@gwenjs:registry=${registry}\n`);
-  const file = path.join(dir, "package.json");
-  const json = JSON.parse(readFileSync(file, "utf8"));
+export function pinGwenjsRanges(json, { version, versions = {} }) {
   for (const sectionName of ["dependencies", "devDependencies"]) {
     const section = json[sectionName];
     if (!section || typeof section !== "object") continue;
     for (const name of Object.keys(section)) {
-      if (name.startsWith("@gwenjs/")) section[name] = version;
+      if (name.startsWith("@gwenjs/")) section[name] = versions[name] ?? version;
     }
   }
+  return json;
+}
+
+/**
+ * @param {{ dir: string, url: string, version: string, versions?: Record<string, string>, command?: string | string[] }} options
+ */
+export async function installSatellite({ dir, url, version, versions, command }) {
+  const registry = withSlash(url);
+  writeFileSync(path.join(dir, ".npmrc"), `@gwenjs:registry=${registry}\n`);
+  const file = path.join(dir, "package.json");
+  const json = pinGwenjsRanges(JSON.parse(readFileSync(file, "utf8")), { version, versions });
   writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
   const env = {
     ...cleanGitEnv(),
@@ -515,48 +528,75 @@ export async function withRepoCheckout({ repo, branch }, fn) {
 }
 
 /**
- * Stub of the red commit: pins every @gwenjs/* range of every section to the stack version.
- * @param {{ dependencies?: Record<string, string>, devDependencies?: Record<string, string>, peerDependencies?: Record<string, string> }} json
- * @param {{ version: string, versions?: Record<string, string> }} options
- * @returns {typeof json}
- */
-export function pinGwenjsRanges(json, { version }) {
-  for (const sectionName of ["dependencies", "devDependencies", "peerDependencies"]) {
-    const section = json[sectionName];
-    if (!section || typeof section !== "object") continue;
-    for (const name of Object.keys(section)) {
-      if (name.startsWith("@gwenjs/")) section[name] = version;
-    }
-  }
-  return json;
-}
-
-/**
- * Stub of the red commit: packs nothing.
+ * Build a satellite against the stack and pack it. The tarball is what the maintainer's publish would contain.
  * @param {{ dir: string, url: string, version: string, out: string }} options
  * @returns {Promise<{ name: string, version: string, file: string }>}
  */
-export async function packSatellite(options) {
-  void options;
-  return { name: "", version: "", file: "" };
+export async function packSatellite({ dir, url, version, out: outDir }) {
+  // npm pack runs in the satellite directory, so a relative out would land there.
+  const out = path.resolve(outDir);
+  mkdirSync(out, { recursive: true });
+  const before = new Set(readdirSync(out));
+  await installSatellite({
+    dir,
+    url,
+    version,
+    command: ["pnpm build", `npm pack --pack-destination ${JSON.stringify(out)}`],
+  });
+  const created = readdirSync(out).filter((name) => name.endsWith(".tgz") && !before.has(name));
+  const file = created[0];
+  const pkg = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8"));
+  if (created.length !== 1 || !file) {
+    throw new Error(`STACK:PACK_FAILED: ${pkg.name}: expected one tarball, got ${created.length}`);
+  }
+  return { name: pkg.name, version: pkg.version, file };
 }
 
 /**
- * Stub of the red commit: publishes nothing.
+ * Clone each satellite, build it against the stack, publish its tarball. Returns name -> published version.
  * @param {{ url: string, npmrc: string, version: string, satellites: { repo: string, branch: string }[], out: string, publish?: typeof publishTarballs, log?: (line: string) => void }} options
  * @returns {Promise<Record<string, string>>}
  */
-export async function publishSatellites(options) {
-  void options;
-  return {};
+export async function publishSatellites({
+  url,
+  npmrc,
+  version,
+  satellites,
+  out,
+  publish = publishTarballs,
+  log = (line) => console.error(line),
+}) {
+  /** @type {Record<string, string>} */
+  const published = {};
+  for (const satellite of satellites) {
+    await withRepoCheckout(satellite, async (dir) => {
+      const packed = await packSatellite({ dir, url, version, out });
+      publish({ url, npmrc, tarballs: [path.join(path.resolve(out), packed.file)] });
+      published[packed.name] = packed.version;
+      const head = spawnSync("git", ["rev-parse", "--short=7", "HEAD"], {
+        cwd: dir,
+        encoding: "utf8",
+        env: cleanGitEnv(),
+      });
+      log(
+        `STACK:PUBLISHED ${packed.name}@${packed.version} ${satellite.repo}#${head.stdout.trim()}`,
+      );
+    });
+  }
+  return published;
 }
 
 /**
  * @param {string[]} argv
  */
 export function parseRunArgs(argv) {
-  /** @type {{ out?: string, satellite?: string, repo?: string, branch: string, cmd: string[] }} */
-  const parsed = { branch: "integration/hooks", cmd: [] };
+  /** @type {{ out?: string, satellite?: string, repo?: string, branch: string, publish: string[], publishBranch: string, cmd: string[] }} */
+  const parsed = {
+    branch: "integration/hooks",
+    publish: [],
+    publishBranch: "integration/hooks",
+    cmd: [],
+  };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "run") continue;
@@ -566,6 +606,8 @@ export function parseRunArgs(argv) {
     else if (arg === "--satellite") parsed.satellite = next;
     else if (arg === "--repo") parsed.repo = next;
     else if (arg === "--branch") parsed.branch = next;
+    else if (arg === "--publish") parsed.publish.push(next);
+    else if (arg === "--publish-branch") parsed.publishBranch = next;
     else if (arg === "--cmd") parsed.cmd.push(next);
     else throw new Error(`STACK:INVALID_ARG: ${arg}`);
     index += 1;
@@ -591,7 +633,25 @@ async function runCli(argv) {
     await withRegistry({}, async ({ url, npmrc }) => {
       console.error(`STACK:REGISTRY_URL ${url}`);
       publishTarballs({ url, npmrc, tarballs });
-      await installSatellite({ dir, url, version: manifest.version, command: parsed.cmd });
+      const tgzDir = mkdtempSync(path.join(tmpdir(), "gwen-stack-satellites-"));
+      try {
+        const versions = await publishSatellites({
+          url,
+          npmrc,
+          version: manifest.version,
+          satellites: parsed.publish.map((repo) => ({ repo, branch: parsed.publishBranch })),
+          out: tgzDir,
+        });
+        await installSatellite({
+          dir,
+          url,
+          version: manifest.version,
+          versions,
+          command: parsed.cmd,
+        });
+      } finally {
+        rmSync(tgzDir, { recursive: true, force: true });
+      }
     });
   };
   if (parsed.repo) {
