@@ -290,19 +290,19 @@ Cause. La disposition des champs d'un composant a changé. `reloadCodeOf` associ
 
 ### VITE:HMR_PLUGIN_IN_USE {#vite-hmr-plugin-in-use}
 
-Cause. Un plugin qui ne nomme pas le plugin échangé requiert un service de celui-ci ou d'un plugin qui le nomme (`packages/core/src/hmr/hot-replace-plugin.ts:108`). Une scène ou un plugin a lu un de ces services (`packages/core/src/hmr/hot-replace-plugin.ts:117`). Le nom a changé alors qu'un plugin qui le requiert par son nom est installé (`packages/core/src/hmr/hot-replace-plugin.ts:112`). Rien n'a été retiré. `reloadCodeOf` associe `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:157`). Fix. Retirez l'exigence de service, gardez le nom du plugin, ou laissez la page se recharger.
+Cause. Un plugin qui ne nomme pas le plugin échangé requiert un service de celui-ci ou d'un plugin qui le nomme (`packages/core/src/hmr/hot-replace-plugin.ts:112`). Une scène, ou un plugin hors du plugin échangé et des plugins qui le nomment, a lu un de ces services (`packages/core/src/hmr/hot-replace-plugin.ts:121`). Le nom a changé alors qu'un plugin qui le requiert par son nom est installé (`packages/core/src/hmr/hot-replace-plugin.ts:116`). Rien n'a été retiré. `reloadCodeOf` associe `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:157`). Fix. Retirez l'exigence de service, gardez le nom du plugin, ou laissez la page se recharger.
 
 ### VITE:HMR_EXTENSION_API_MISMATCH {#vite-hmr-extension-api-mismatch}
 
-Cause. `engine.use` a rejeté un plugin qui requiert le plugin échangé, parce que l'API d'extension ne correspond plus. `hotReplacePlugin` renvoie `reload` avec `extension-api-mismatch` (`packages/core/src/hmr/hot-replace-plugin.ts:224`). `reloadCodeOf` l'associe (`packages/vite/src/hmr/runtime.ts:159`). Fix. Reconstruisez ce plugin pour la nouvelle API, ou laissez la page se recharger.
+Cause. `engine.use` a rejeté un plugin qui requiert le plugin échangé, parce que l'API d'extension ne correspond plus. `hotReplacePlugin` renvoie `reload` avec `extension-api-mismatch` (`packages/core/src/hmr/hot-replace-plugin.ts:233`). `reloadCodeOf` l'associe (`packages/vite/src/hmr/runtime.ts:159`). Fix. Reconstruisez ce plugin pour la nouvelle API, ou laissez la page se recharger.
 
 ### VITE:HMR_PLUGIN_SWAP_FAILED {#vite-hmr-plugin-swap-failed}
 
-Cause. Un plugin qui requiert le plugin échangé n'a pas pu être installé de nouveau (`packages/core/src/hmr/hot-replace-plugin.ts:224`), `engine.unuse` de ce plugin a été rejeté (`packages/core/src/hmr/hot-replace-plugin.ts:207`), ou le nouveau plugin n'a pas été installé alors qu'un tel plugin attendait (`packages/core/src/hmr/hot-replace-plugin.ts:147`). `reloadCodeOf` associe `plugin-swap-failed` (`packages/vite/src/hmr/runtime.ts:161`). Fix. Laissez la page se recharger.
+Cause. Un plugin qui requiert le plugin échangé n'a pas pu être installé de nouveau (`packages/core/src/hmr/hot-replace-plugin.ts:233`), `engine.unuse` de ce plugin a été rejeté (`packages/core/src/hmr/hot-replace-plugin.ts:216`), ou le nouveau plugin n'a pas été installé alors qu'un tel plugin attendait (`packages/core/src/hmr/hot-replace-plugin.ts:152`). `reloadCodeOf` associe `plugin-swap-failed` (`packages/vite/src/hmr/runtime.ts:161`). Fix. Laissez la page se recharger.
 
 ### VITE:HMR_ENGINE_NOT_RUNNING {#vite-hmr-engine-not-running}
 
-Cause. Le moteur ne tourne pas, donc l'échange de plugin n'a pas eu lieu. `applyPluginUpdate` envoie ce code quand `engine` est indéfini (`packages/vite/src/hmr/runtime.ts:324`). `reloadCodeOf` associe `engine-not-running` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Laissez la page se recharger pour que le moteur démarre avec le nouveau code.
+Cause. Le moteur ne tourne pas, donc un échange de plugin ne s'est pas terminé. `applyPluginUpdate` envoie ce code quand `engine` est indéfini (`packages/vite/src/hmr/runtime.ts:324`). `removeMember` renvoie la même raison quand le moteur n'est plus actif après le démontage d'un membre (`packages/core/src/hmr/hot-replace-plugin.ts:218`). `reloadCodeOf` associe `engine-not-running` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Laissez la page se recharger pour que le moteur démarre avec le nouveau code.
 
 ### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
 

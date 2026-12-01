@@ -1,7 +1,8 @@
 /**
  * @file Which plugin an engine is swapping right now. Dev only.
  *
- * `hotReplacePlugin` marks both plugin names for the length of the swap.
+ * `hotReplacePlugin` marks the swapped name, every plugin that names it, and the next
+ * name for the length of the swap.
  * `emitServiceChange` reads the mark so those plugins' notices use `hot-replace`.
  *
  * @module

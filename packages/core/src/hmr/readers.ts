@@ -46,18 +46,19 @@ function retireActor(
 
 /**
  * Readers of `keys` that cannot be set up again in place: a scene factory, or the setup of
- * another plugin. Each entry reads `<type> <name> reads <key>`. The plugin `self` is left out.
+ * a plugin outside `own`. Each entry reads `<type> <name> reads <key>`. A plugin whose id
+ * is in `own` is left out: the swap installs that plugin again.
  */
 export function unsupportedReaders(
   engine: GwenEngine,
   keys: readonly string[],
-  self: string,
+  own: ReadonlySet<string>,
 ): string[] {
   const found: string[] = [];
   for (const key of keys) {
     for (const reader of readersOf(engine, [key])) {
       if (reader.type === "system" || reader.type === "actor") continue;
-      if (reader.type === "plugin" && reader.id === self) continue;
+      if (reader.type === "plugin" && own.has(reader.id)) continue;
       found.push(`${reader.type} ${reader.name} reads ${key}`);
     }
   }

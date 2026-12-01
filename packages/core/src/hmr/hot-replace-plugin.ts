@@ -1,13 +1,15 @@
 /**
  * @file Swap one local plugin in place on one engine. Dev only.
  *
- * Waits for the frame in flight. Saves `hot` state, retires the system and actor readers
- * of the plugin's services and of the plugins that name it, tears those plugins down last
- * installed first, then installs the next plugin and the same plugins again. Restores the
- * saved state before those readers are built again. The report is named `prevName`.
+ * Waits for the frame in flight. Saves `hot` state of this plugin and of every plugin that
+ * names it, before any teardown. Retires the system and actor readers of their services,
+ * tears those plugins down last installed first, then installs the next plugin and the same
+ * plugins again. Restores each saved state after that plugin's own install, before those
+ * readers are built again. The report is named `prevName`.
  * `reload` with `plugin-in-use` removes nothing: a plugin that does not name this one
- * requires one of those services, or a scene or another plugin read one
- * (`<type> <name> reads <key>`), or the name changed. A rejected reinstall reloads with
+ * requires one of those services, or a scene or a plugin outside this one and the plugins
+ * that name it read one (`<type> <name> reads <key>`), or the name changed. A rejected
+ * reinstall reloads with
  * `extension-api-mismatch` or `plugin-swap-failed`. An applied swap sets `detail` to
  * `hot state not restored` when save or restore threw.
  *
@@ -77,10 +79,12 @@ function reportHotFailure(
  * Tear `prevName` down, then install `next` last on `engine`.
  *
  * Plugins that name `prevName` in `requires.plugins` are removed and installed again
- * around that swap. `hot.save` runs on the previous plugin before the teardown.
- * `hot.restore` runs after the new plugin is installed and before its system and actor
- * readers are built again. A throwing cleanup while retiring a reader is reported on
- * that reader; the swap still applies and the readers already retired are built again.
+ * around that swap. `hot.save` runs on the previous plugin and on each plugin that names
+ * it, before any teardown. `hot.restore` of the next plugin runs after it is installed.
+ * `hot.restore` of each plugin that names it runs right after that plugin's own install,
+ * before the next one, and before system and actor readers are built again. A throwing
+ * cleanup while retiring a reader is reported on that reader; the swap still applies
+ * and the readers already retired are built again.
  * `count` is 1 when this call installs `next`, including when `prevName` was absent.
  * A failed `use(next)` reports `applied` with `count` 0 when no such plugin is waiting,
  * and `reload` with `plugin-swap-failed` when one is. When `next.name` is already
@@ -113,25 +117,26 @@ export async function hotReplacePlugin(
   }
   const own = new Set([prevName, ...members.map((member) => member.name)]);
   const ownedKeys = [...own].flatMap((name) => host?.ownedKeys(name) ?? []);
-  const stuck = unsupportedReaders(engine, ownedKeys, prevName);
+  const stuck = unsupportedReaders(engine, ownedKeys, own);
   if (stuck.length > 0) return reload(prevName, "plugin-in-use", stuck.join(", "));
-  const done = markSwap(engine, [prevName, next.name]);
+  const done = markSwap(engine, [...own, next.name]);
   let setupReported = false;
   const stopWatch = engine.errors.on((event) => {
     if (event.code === CoreErrorCodes.PLUGIN_SETUP_ERROR) setupReported = true;
   });
   let hotLost = false;
-  let saved: { readonly state: unknown } | undefined;
+  const saved = new Map<string, { readonly state: unknown }>();
   let installedNext = false;
   let readers: ReturnType<typeof retireReaders> = { rebuild: () => 0 };
   // The plugin list decides `unuse`. The host is absent in a production build.
   const installed = engine.getStats().plugins.includes(prevName);
   try {
-    if (prev?.hot !== undefined) {
+    for (const plugin of prev === undefined ? [] : [prev, ...members]) {
+      if (plugin.hot === undefined) continue;
       try {
-        saved = { state: prev.hot.save() };
+        saved.set(plugin.name, { state: plugin.hot.save() });
       } catch (error: unknown) {
-        reportHotFailure(engine, prevName, "save", error);
+        reportHotFailure(engine, plugin.name, "save", error);
         hotLost = true;
       }
     }
@@ -147,17 +152,21 @@ export async function hotReplacePlugin(
       return reload(prevName, "plugin-swap-failed", `${next.name} was not installed`);
     }
     // The state goes back before the readers are built again: they must see it.
-    if (installedNext && saved !== undefined && next.hot !== undefined) {
+    const restore = (plugin: GwenPlugin, from: string): void => {
+      const entry = saved.get(from);
+      if (entry === undefined || plugin.hot === undefined) return;
       try {
-        next.hot.restore(saved.state);
+        plugin.hot.restore(entry.state);
       } catch (error: unknown) {
-        reportHotFailure(engine, next.name, "restore", error);
+        reportHotFailure(engine, plugin.name, "restore", error);
         hotLost = true;
       }
-    }
+    };
+    if (installedNext) restore(next, prevName);
     for (const member of members) {
       const failed = await installMember(engine, prevName, member, () => setupReported);
       if (failed !== undefined) return failed;
+      restore(member, member.name);
     }
   } finally {
     stopWatch();
@@ -206,7 +215,7 @@ async function removeMember(
   } catch (error: unknown) {
     return reload(prevName, "plugin-swap-failed", failureDetail(member.name, error));
   }
-  return undefined;
+  return isLive(engine) ? undefined : reload(prevName, "engine-not-running");
 }
 
 async function installMember(
