@@ -120,7 +120,7 @@ describe("the hot reload pages", () => {
     (file) => {
       const page = pageText(file);
       const codes = hmrCodes();
-      expect(codes).toHaveLength(10);
+      expect(codes).toHaveLength(12);
       for (const code of codes) expect(page, code).toContain(code);
       expect(page).not.toContain("hot-reload");
     },
@@ -169,6 +169,52 @@ describe("line citations of the reload pages", () => {
       expect(page).toContain(
         `packages/app/src/app.ts:${lineOf("packages/app/src/app.ts", "writeScenesDts(rootDir")}\``,
       );
+    },
+  );
+});
+
+const SWAP_ANCHORS = ["vite-hmr-extension-api-mismatch", "vite-hmr-plugin-swap-failed"] as const;
+
+const SWAP_CODES = [
+  "HMR_EXTENSION_API_MISMATCH",
+  "HMR_PLUGIN_SWAP_FAILED",
+  "HMR_PLUGIN_IN_USE",
+] as const;
+
+describe("the plugin swap reload codes", () => {
+  it.each(BOTH("api/errors.md"))(
+    "%s names the core file that rejects and the vite mapping",
+    (file) => {
+      const page = pageText(file);
+      for (const anchor of SWAP_ANCHORS) {
+        const section = sectionOf(page, anchor);
+        expect(section).toContain("packages/core/src/hmr/hot-replace-plugin.ts");
+        expect(section).toContain("packages/vite/src/hmr/runtime.ts");
+      }
+    },
+  );
+});
+
+describe("line citations of the plugin swap codes", () => {
+  it.each(BOTH("api/errors.md"))("%s cites the real mapping line of each swap code", (file) => {
+    const page = pageText(file);
+    for (const key of SWAP_CODES) {
+      const line = lineOf("packages/vite/src/hmr/runtime.ts", `return ViteErrorCodes.${key};`);
+      expect(line, key).toBeGreaterThan(0);
+      const section = sectionOf(page, `vite-${key.toLowerCase().replaceAll("_", "-")}`);
+      expect(section).toContain(`packages/vite/src/hmr/runtime.ts:${line}\``);
+    }
+  });
+});
+
+describe("the plugin swap with extensions on the plugin guide", () => {
+  it.each(BOTH("kit/custom-plugin.md"))(
+    "%s names the cascade and both new reload codes",
+    (file) => {
+      const page = pageText(file);
+      expect(page).toContain("VITE:HMR_EXTENSION_API_MISMATCH");
+      expect(page).toContain("VITE:HMR_PLUGIN_SWAP_FAILED");
+      expect(page).toContain("`requires.plugins`");
     },
   );
 });

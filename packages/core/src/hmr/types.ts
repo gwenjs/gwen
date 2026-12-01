@@ -19,13 +19,18 @@ export type GwenHotKind = "system" | "actor" | "scene" | "layout" | "component" 
  * - `router-changed`: the scene router differs.
  * - `plugin-in-use`: another plugin still depends on the plugin being replaced, or a scene
  *   or another plugin read one of its services.
+ * - `extension-api-mismatch`: `engine.use` rejected a plugin that requires the new one
+ *   with `CORE:PLUGIN_EXTENSION_API_MISMATCH`.
+ * - `plugin-swap-failed`: a plugin that requires the swapped plugin could not be installed again.
  */
 export type GwenHotReloadReason =
   | "engine-not-running"
   | "component-layout-changed"
   | "scene-set-changed"
   | "router-changed"
-  | "plugin-in-use";
+  | "plugin-in-use"
+  | "extension-api-mismatch"
+  | "plugin-swap-failed";
 
 /**
  * Outcome of one hot replacement.

@@ -23,6 +23,7 @@ declare const __GWEN_DEV__: boolean;
 declare module "@gwenjs/schema" {
   interface GwenPluginRegistry {
     P784Local: {};
+    P784Base: { readonly extensionApi: { readonly major: number } };
   }
 }
 
@@ -134,9 +135,26 @@ describe("virtual:gwen/hmr", () => {
     ["scene-set-changed", "VITE:HMR_SCENE_SET_CHANGED"],
     ["router-changed", "VITE:HMR_ROUTER_CHANGED"],
     ["plugin-in-use", "VITE:HMR_PLUGIN_IN_USE"],
+    ["extension-api-mismatch", "VITE:HMR_EXTENSION_API_MISMATCH"],
+    ["plugin-swap-failed", "VITE:HMR_PLUGIN_SWAP_FAILED"],
   ] as const)("the reason %s maps to %s", (reason, code) => {
     expect(reloadCodeOf(reason)).toBe(code);
   });
+
+  it.each([
+    ["VITE:HMR_EXTENSION_API_MISMATCH", "/api/errors#vite-hmr-extension-api-mismatch"],
+    ["VITE:HMR_PLUGIN_SWAP_FAILED", "/api/errors#vite-hmr-plugin-swap-failed"],
+  ] as const)(
+    "showStoredReload prints the fix and the docs anchor of VITE:HMR_EXTENSION_API_MISMATCH and VITE:HMR_PLUGIN_SWAP_FAILED (%s)",
+    (code, anchor) => {
+      const stored = { code, file: "src/plugin.ts", reason: "the swap stopped" };
+      sessionStorage.setItem("gwen:hmr-reload", JSON.stringify(stored));
+      showStoredReload();
+      const line = warns.join("\n");
+      expect(line).toContain(anchor);
+      expect(line).toContain("\nFix: ");
+    },
+  );
 
   it("requestReload persists the reason, warns with the grammar, sends it and reloads, in that order", () => {
     const hot = fakeHot();
@@ -357,25 +375,88 @@ describe("virtual:gwen/hmr", () => {
     expect(log).toEqual([]);
   });
 
-  it("a plugin that another plugin requires reloads with HMR_PLUGIN_IN_USE and removes nothing", async () => {
-    const log: string[] = [];
-    const prev = logged("P784Local", log, "old");
-    const next = logged("P784Local", log, "new");
-    const layered = definePlugin(() => ({
-      name: "P784Layered",
-      requires: { plugins: ["P784Local"] },
-      setup() {},
-    }));
-    const engine = await openEngine();
-    await engine.use(prev());
-    await engine.use(layered());
-    const before = [...engine.getStats().plugins];
-    const hot = fakeHot();
-    await applyPluginUpdate(hot, engine, [prev], [next]);
-    expect(storedReload()).toMatchObject({ code: "VITE:HMR_PLUGIN_IN_USE" });
-    expect([...engine.getStats().plugins]).toEqual(before);
-    expect(before).toEqual(["P784Local", "P784Layered"]);
-  });
+  it.runIf(__GWEN_DEV__)(
+    "a plugin that another plugin requires is swapped with it and prints one applied line",
+    async () => {
+      const log: string[] = [];
+      const prev = logged("P784Local", log, "old");
+      const next = logged("P784Local", log, "new");
+      const layered = definePlugin(() => ({
+        name: "P784Layered",
+        requires: { plugins: ["P784Local"] },
+        setup() {
+          log.push("layered setup");
+        },
+      }));
+      const engine = await openEngine();
+      await engine.use(prev());
+      await engine.use(layered());
+      log.length = 0;
+      const hot = fakeHot();
+      await applyPluginUpdate(hot, engine, [prev], [next]);
+      expect(log).toEqual(["old teardown", "new setup", "layered setup"]);
+      expect(infoLine()).toContain("[GWEN HMR] applied plugin P784Local (1)");
+      expect(sessionStorage.getItem("gwen:hmr-reload")).toBeNull();
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "a base swap that breaks an extension reloads with HMR_EXTENSION_API_MISMATCH and installs nothing more",
+    async () => {
+      const log: string[] = [];
+      const base = (tag: string, major: number) =>
+        definePlugin({ provides: [], extensionApi: { major, minor: 0 } }, () => ({
+          name: "P784Base",
+          setup() {
+            log.push(`${tag} setup`);
+          },
+        }));
+      const prev = base("base 1", 1);
+      const next = base("base 2", 2);
+      const ext = definePlugin(() => ({
+        name: "P784Ext",
+        requires: { plugins: [{ name: "P784Base", extensionApi: { major: 1, minor: 0 } }] },
+        setup() {},
+      }));
+      const engine = await openEngine();
+      await engine.use(prev());
+      await engine.use(ext());
+      log.length = 0;
+      const hot = fakeHot();
+      await applyPluginUpdate(hot, engine, [prev], [next]);
+      expect(storedReload()).toMatchObject({ code: "VITE:HMR_EXTENSION_API_MISMATCH" });
+      expect(log).toEqual(["base 2 setup"]);
+      expect(reloads).toBe(1);
+      expect([...engine.getStats().plugins]).toEqual(["P784Base"]);
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "an extension whose setup throws on the second install reloads with HMR_PLUGIN_SWAP_FAILED",
+    async () => {
+      const log: string[] = [];
+      const prev = logged("P784Local", log, "old");
+      const next = logged("P784Local", log, "new");
+      let installs = 0;
+      const ext = definePlugin(() => ({
+        name: "P784Ext",
+        requires: { plugins: ["P784Local"] },
+        setup() {
+          installs += 1;
+          if (installs > 1) throw new Error("P784Ext setup failed");
+        },
+      }));
+      const engine = await openEngine();
+      await engine.use(prev());
+      await engine.use(ext());
+      const hot = fakeHot();
+      await applyPluginUpdate(hot, engine, [prev], [next]);
+      expect(storedReload()).toMatchObject({
+        code: "VITE:HMR_PLUGIN_SWAP_FAILED",
+        reason: expect.stringContaining("P784Ext"),
+      });
+    },
+  );
 
   it("applyPluginUpdate without an engine reloads with HMR_ENGINE_NOT_RUNNING", async () => {
     const log: string[] = [];
