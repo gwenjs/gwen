@@ -1,1 +1,35 @@
-{ "name": "stack-playground", "private": true }
+{
+  "name": "stack-playground",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Fixture of the stack run: every official satellite in one game",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "@gwenjs/app": "1.0.0-integration.0.g0000000",
+    "@gwenjs/assets": "1.0.0-integration.0.g0000000",
+    "@gwenjs/camera-core": "1.0.0-integration.0.g0000000",
+    "@gwenjs/camera2d": "1.0.0-integration.0.g0000000",
+    "@gwenjs/camera3d": "1.0.0-integration.0.g0000000",
+    "@gwenjs/core": "1.0.0-integration.0.g0000000",
+    "@gwenjs/input": "1.0.0-integration.0.g0000000",
+    "@gwenjs/kit": "1.0.0-integration.0.g0000000",
+    "@gwenjs/math": "1.0.0-integration.0.g0000000",
+    "@gwenjs/renderer-core": "1.0.0-integration.0.g0000000",
+    "@gwenjs/renderer-html": "1.0.0-integration.0.g0000000",
+    "@gwenjs/renderer-three": "1.0.0-integration.0.g0000000",
+    "@gwenjs/schema": "1.0.0-integration.0.g0000000",
+    "@gwenjs/vite": "1.0.0-integration.0.g0000000"
+  },
+  "devDependencies": {
+    "@gwenjs/cli": "1.0.0-integration.0.g0000000",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22",
+    "typescript": "^6.0.0",
+    "vite": "^8.0.3"
+  }
+}

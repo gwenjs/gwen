@@ -1,1 +1,109 @@
+# Stack run: every official satellite at its integration/hooks head, together, on the core of v1-alpha (#96).
+# Each job starts the throw-away registry of scripts/stack/registry.mjs, publishes the framework tarballs of the
+# latest green push run of ci.yml, then builds, packs and publishes the seven satellites into the same registry.
+# Nothing goes to npm. A satellite head moves without a gwen commit: re-run the workflow run to test the new heads.
+# It is not a job of ci.yml, so no gwen pull request waits for a satellite.
 name: Stack run (all satellites)
+
+on:
+  pull_request:
+    paths:
+      - scripts/stack/**
+      - .github/workflows/stack-all.yml
+      - .github/selftest/stack-playground/**
+  push:
+    branches: [v1-alpha]
+    paths:
+      - scripts/stack/**
+      - .github/workflows/stack-all.yml
+      - .github/selftest/stack-playground/**
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GWEN_STACK_PUBLISH: >-
+    --publish https://github.com/gwenjs/renderer-html
+    --publish https://github.com/gwenjs/input
+    --publish https://github.com/gwenjs/camera2D
+    --publish https://github.com/gwenjs/camera3D
+    --publish https://github.com/gwenjs/cli
+    --publish https://github.com/gwenjs/renderer-three
+    --publish https://github.com/gwenjs/assets
+
+jobs:
+  modules:
+    name: Registry entries resolve on the stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+        with:
+          version: "10"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Find the latest green stack run
+        id: stack-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch v1-alpha --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::error::no green push run of ci.yml on v1-alpha"
+            exit 1
+          fi
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Download stack-tarballs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: stack-tarballs
+          path: ${{ runner.temp }}/stack
+          repository: gwenjs/gwen
+          run-id: ${{ steps.stack-run.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Publish the satellites and check every registry entry
+        run: |
+          # Not the checkout: a stale .npmrc in the working directory breaks npm publish.
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/scripts/stack/registry.mjs" run --out "$RUNNER_TEMP/stack" $GWEN_STACK_PUBLISH --repo https://github.com/gwenjs/modules --branch integration/hooks --cmd "node scripts/validate.mjs --tag integration"
+
+  playground:
+    name: Every satellite runs in one game
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+        with:
+          version: "10"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+      - name: Find the latest green stack run
+        id: stack-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch v1-alpha --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
+          if [ -z "$run_id" ]; then
+            echo "::error::no green push run of ci.yml on v1-alpha"
+            exit 1
+          fi
+          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+      - name: Download stack-tarballs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: stack-tarballs
+          path: ${{ runner.temp }}/stack
+          repository: gwenjs/gwen
+          run-id: ${{ steps.stack-run.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: Install the Chromium system dependencies
+        run: sudo "$(command -v node)" scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 -- sh -c 'dpkg --configure -a; exec "$@"' sh "$(command -v npx)" --yes playwright@1.63.0 install-deps chromium
+      - name: Publish the satellites, build the playground, play it
+        run: |
+          cd "$RUNNER_TEMP"
+          node "$GITHUB_WORKSPACE/scripts/stack/registry.mjs" run --out "$RUNNER_TEMP/stack" $GWEN_STACK_PUBLISH --satellite "$GITHUB_WORKSPACE/.github/selftest/stack-playground" --cmd "pnpm exec playwright install chromium" --cmd "node build.mjs" --cmd "pnpm exec tsc --noEmit" --cmd "node smoke.mjs"
