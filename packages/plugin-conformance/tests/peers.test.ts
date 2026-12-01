@@ -314,16 +314,13 @@ describe("peers check", () => {
     );
   });
 
-  it("runs for the package profile and with an empty or malformed block", async () => {
+  it("does not run for the package profile", async () => {
     const third = await open({ peerDependencies: { [CORE]: "^0.2.2" } }, peerImports([CORE]));
-    const empty = await open({ peerDependencies: {} });
-    const malformed = await open({ dependencies: "x", peerDependencies: [] });
+    const plugin = await run(third.root);
+    const report = await run(third.root, "package");
 
-    const thirdReport = await run(third.root, "package");
-    const emptyReport = await run(empty.root, "package");
-    const malformedReport = await run(malformed.root, "package");
-    // line 3: peerDependencies "@gwenjs/core": "^0.2.2"
-    expect(peersOf(thirdReport).map(shaped)).toEqual([
+    // The same package: a plugin finding, and no finding and no `peers` check for a package.
+    expect(peersOf(plugin).map(shaped)).toEqual([
       peerFinding(
         PEER_RANGE,
         rangeMessage(CORE, "^0.2.2", CORE_RANGE),
@@ -331,6 +328,14 @@ describe("peers check", () => {
         3,
       ),
     ]);
+    expect(report.checks).not.toContain("peers");
+    expect(peersOf(report)).toEqual([]);
+
+    // An empty block and a manifest with sections that are not objects: the check runs, no finding.
+    const empty = await open({ peerDependencies: {} });
+    const malformed = await open({ dependencies: "x", peerDependencies: [] });
+    const emptyReport = await run(empty.root);
+    const malformedReport = await run(malformed.root);
     expect(emptyReport.checks).toContain("peers");
     expect(peersOf(emptyReport)).toEqual([]);
     expect(malformedReport.checks).toContain("peers");
