@@ -1,0 +1,93 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { listFrameworkPackages } from "./stack/pack.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const workflowFile = join(root, ".github/workflows/stack-all.yml");
+const playground = join(root, ".github/selftest/stack-playground");
+const satellites = [
+  "renderer-html",
+  "input",
+  "camera2D",
+  "camera3D",
+  "cli",
+  "renderer-three",
+  "assets",
+];
+const modules = [
+  "@gwenjs/input",
+  "@gwenjs/renderer-html",
+  "@gwenjs/camera2d",
+  "@gwenjs/camera3d",
+  "@gwenjs/renderer-three",
+  "@gwenjs/assets",
+];
+
+/**
+ * @param {string} file
+ * @returns {string}
+ */
+function read(file) {
+  return existsSync(file) ? readFileSync(file, "utf8") : "";
+}
+
+test("the stack run workflow publishes every satellite from its integration/hooks branch", () => {
+  const text = read(workflowFile);
+  for (const name of satellites) {
+    assert.equal(text.includes(`--publish https://github.com/gwenjs/${name}`), true, name);
+  }
+  assert.equal(text.includes("--publish-branch"), false);
+});
+
+test("the stack run workflow checks the registry entries of modules through the stack registry", () => {
+  const text = read(workflowFile);
+  assert.equal(text.includes("--repo https://github.com/gwenjs/modules"), true);
+  assert.equal(text.includes("node scripts/validate.mjs --tag integration"), true);
+});
+
+test("the stack run workflow starts on a pull request and on a push to v1-alpha, never on a schedule", () => {
+  const text = read(workflowFile);
+  assert.match(text, /^on:\n(?:.*\n)*? {2}pull_request:/m);
+  assert.match(text, /^ {2}push:\n {4}branches: \[v1-alpha\]/m);
+  assert.equal(/^ {2}schedule:/m.test(text), false);
+});
+
+test("the stack run workflow reads the stack tarballs of the latest green push run of ci.yml", () => {
+  const text = read(workflowFile);
+  assert.match(text, /^permissions:\n {2}contents: read\n {2}actions: read$/m);
+  assert.equal(
+    text.includes("--workflow ci.yml --branch v1-alpha --event push --status success"),
+    true,
+  );
+  assert.equal(text.includes("name: stack-tarballs"), true);
+});
+
+test("the playground installs every satellite and names no other package outside the framework", () => {
+  const manifest = JSON.parse(read(join(playground, "package.json")) || "{}");
+  const declared = Object.keys({ ...manifest.dependencies, ...manifest.devDependencies }).filter(
+    (name) => name.startsWith("@gwenjs/"),
+  );
+  const framework = listFrameworkPackages(root).map((pkg) => pkg.name);
+  const published = [
+    "@gwenjs/renderer-html",
+    "@gwenjs/input",
+    "@gwenjs/camera2d",
+    "@gwenjs/camera3d",
+    "@gwenjs/cli",
+    "@gwenjs/renderer-three",
+    "@gwenjs/assets",
+  ];
+  for (const name of published) assert.equal(declared.includes(name), true, name);
+  for (const name of declared) {
+    assert.equal([...framework, ...published].includes(name), true, name);
+  }
+});
+
+test("the playground configures the module of every satellite that runs in the game", () => {
+  const config = read(join(playground, "gwen.config.ts"));
+  for (const name of modules) assert.equal(config.includes(`"${name}"`), true, name);
+});

@@ -515,9 +515,46 @@ export async function withRepoCheckout({ repo, branch }, fn) {
 }
 
 /**
+ * Stub of the red commit: pins every @gwenjs/* range of every section to the stack version.
+ * @param {{ dependencies?: Record<string, string>, devDependencies?: Record<string, string>, peerDependencies?: Record<string, string> }} json
+ * @param {{ version: string, versions?: Record<string, string> }} options
+ * @returns {typeof json}
+ */
+export function pinGwenjsRanges(json, { version }) {
+  for (const sectionName of ["dependencies", "devDependencies", "peerDependencies"]) {
+    const section = json[sectionName];
+    if (!section || typeof section !== "object") continue;
+    for (const name of Object.keys(section)) {
+      if (name.startsWith("@gwenjs/")) section[name] = version;
+    }
+  }
+  return json;
+}
+
+/**
+ * Stub of the red commit: packs nothing.
+ * @param {{ dir: string, url: string, version: string, out: string }} options
+ * @returns {Promise<{ name: string, version: string, file: string }>}
+ */
+export async function packSatellite(options) {
+  void options;
+  return { name: "", version: "", file: "" };
+}
+
+/**
+ * Stub of the red commit: publishes nothing.
+ * @param {{ url: string, npmrc: string, version: string, satellites: { repo: string, branch: string }[], out: string, publish?: typeof publishTarballs, log?: (line: string) => void }} options
+ * @returns {Promise<Record<string, string>>}
+ */
+export async function publishSatellites(options) {
+  void options;
+  return {};
+}
+
+/**
  * @param {string[]} argv
  */
-function parseRunArgs(argv) {
+export function parseRunArgs(argv) {
   /** @type {{ out?: string, satellite?: string, repo?: string, branch: string, cmd: string[] }} */
   const parsed = { branch: "integration/hooks", cmd: [] };
   for (let index = 0; index < argv.length; index += 1) {

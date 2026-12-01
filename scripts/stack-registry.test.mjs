@@ -11,6 +11,10 @@ import {
   assertNoGwenjsUplink,
   buildConfig,
   installSatellite,
+  packSatellite,
+  parseRunArgs,
+  pinGwenjsRanges,
+  publishSatellites,
   publishTarballs,
   ruleFor,
   withRegistry,
@@ -895,5 +899,210 @@ test("publish twice to the same registry succeeds", live, async () => {
     rmSync(root, { recursive: true, force: true });
     rmSync(firstOut, { recursive: true, force: true });
     rmSync(secondOut, { recursive: true, force: true });
+  }
+});
+
+const publishedVersions = { "@gwenjs/input": "0.1.2", "@gwenjs/renderer-html": "0.3.0" };
+
+test("pinGwenjsRanges pins a published satellite to its own version and the framework to the stamp", () => {
+  const json = pinGwenjsRanges(
+    {
+      dependencies: { "@gwenjs/core": "^0.2.2", "@gwenjs/input": "^0.1.1", "left-pad": "^1.3.0" },
+      devDependencies: { "@gwenjs/kit": "^0.2.1", "@gwenjs/renderer-html": "^0.2.0" },
+    },
+    { version: stamp, versions: publishedVersions },
+  );
+  assert.deepEqual(json.dependencies, {
+    "@gwenjs/core": stamp,
+    "@gwenjs/input": "0.1.2",
+    "left-pad": "^1.3.0",
+  });
+  assert.deepEqual(json.devDependencies, {
+    "@gwenjs/kit": stamp,
+    "@gwenjs/renderer-html": "0.3.0",
+  });
+});
+
+test("pinGwenjsRanges leaves peerDependencies as the satellite declares them", () => {
+  const json = pinGwenjsRanges(
+    {
+      devDependencies: { "@gwenjs/core": "^0.2.2" },
+      peerDependencies: { "@gwenjs/core": "^1.0.0-alpha.0", "@gwenjs/schema": "^0.1.1" },
+    },
+    { version: stamp, versions: publishedVersions },
+  );
+  assert.deepEqual(json.peerDependencies, {
+    "@gwenjs/core": "^1.0.0-alpha.0",
+    "@gwenjs/schema": "^0.1.1",
+  });
+  assert.equal(json.devDependencies?.["@gwenjs/core"], stamp);
+});
+
+test("parseRunArgs collects every --publish repository and defaults its branch to integration/hooks", () => {
+  /** @type {ReturnType<typeof parseRunArgs> | undefined} */
+  let parsed;
+  assert.doesNotThrow(() => {
+    parsed = parseRunArgs([
+      "run",
+      "--out",
+      "stack",
+      "--publish",
+      "https://github.com/gwenjs/input",
+      "--publish",
+      "https://github.com/gwenjs/camera2D",
+      "--satellite",
+      "playground",
+    ]);
+  });
+  assert.deepEqual(parsed?.publish, [
+    "https://github.com/gwenjs/input",
+    "https://github.com/gwenjs/camera2D",
+  ]);
+  assert.equal(parsed?.publishBranch, "integration/hooks");
+  assert.equal(
+    parseRunArgs(["--out", "s", "--satellite", "p", "--publish-branch", "x"]).publishBranch,
+    "x",
+  );
+});
+
+/**
+ * A satellite repository with no dependency: pnpm install needs no registry, `pnpm build` writes dist/.
+ * @param {string} dir
+ * @param {string} name
+ * @param {string} version
+ */
+function writeSatelliteRepo(dir, name, version) {
+  initRepo(dir);
+  writeFileSync(
+    join(dir, "package.json"),
+    `${JSON.stringify(
+      {
+        name,
+        version,
+        files: ["dist"],
+        scripts: {
+          build:
+            "node -e \"require('node:fs').mkdirSync('dist',{recursive:true});require('node:fs').writeFileSync('dist/index.js','module.exports=1')\"",
+        },
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  git(dir, ["add", "package.json"]);
+  git(dir, ["commit", "-m", "satellite"]);
+}
+
+test("packSatellite builds a satellite and packs the files its manifest lists", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  const work = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  const cwd = process.cwd();
+  try {
+    writeSatelliteRepo(repo, "@gwenjs/stack-fixture-sat", "0.4.2");
+    // A relative out: npm pack runs in the satellite directory, not in the current one.
+    process.chdir(work);
+    const packed = await packSatellite({
+      dir: repo,
+      url: "http://127.0.0.1:9/",
+      version: stamp,
+      out: "tarballs",
+    });
+    assert.deepEqual(
+      { name: packed.name, version: packed.version },
+      { name: "@gwenjs/stack-fixture-sat", version: "0.4.2" },
+    );
+    const listing = spawnSync("tar", ["-tzf", join(work, "tarballs", packed.file)], {
+      encoding: "utf8",
+    });
+    assert.equal(listing.stdout.includes("package/dist/index.js"), true);
+  } finally {
+    process.chdir(cwd);
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(work, { recursive: true, force: true });
+  }
+});
+
+test("publishSatellites clones each repository, packs it and returns the published versions", async () => {
+  const first = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  const second = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  const out = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  /** @type {string[][]} */
+  const sent = [];
+  try {
+    writeSatelliteRepo(first, "@gwenjs/stack-fixture-a", "0.1.0");
+    writeSatelliteRepo(second, "@gwenjs/stack-fixture-b", "0.2.0");
+    const versions = await publishSatellites({
+      url: "http://127.0.0.1:9/",
+      npmrc: "unused",
+      version: stamp,
+      satellites: [
+        { repo: first, branch: "main" },
+        { repo: second, branch: "main" },
+      ],
+      out,
+      publish: ({ tarballs }) => {
+        assert.equal(
+          tarballs.every((tarball) => existsSync(tarball)),
+          true,
+        );
+        sent.push(tarballs.map((tarball) => tarball.split("/").pop() ?? ""));
+      },
+    });
+    assert.deepEqual(versions, {
+      "@gwenjs/stack-fixture-a": "0.1.0",
+      "@gwenjs/stack-fixture-b": "0.2.0",
+    });
+    assert.deepEqual(sent, [
+      ["gwenjs-stack-fixture-a-0.1.0.tgz"],
+      ["gwenjs-stack-fixture-b-0.2.0.tgz"],
+    ]);
+  } finally {
+    rmSync(first, { recursive: true, force: true });
+    rmSync(second, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("publishSatellites stops with STACK:CLONE_FAILED when a repository cannot be cloned", async () => {
+  const out = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  try {
+    await assert.rejects(
+      () =>
+        publishSatellites({
+          url: "http://127.0.0.1:9/",
+          npmrc: "unused",
+          version: stamp,
+          satellites: [{ repo: join(out, "absent"), branch: "main" }],
+          out,
+          publish: () => {},
+        }),
+      startsWith("STACK:CLONE_FAILED"),
+    );
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
+});
+
+test("publishSatellites logs one STACK:PUBLISHED line per satellite with its version and commit", async () => {
+  const repo = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  const out = mkdtempSync(join(tmpdir(), "gwen-stack-"));
+  /** @type {string[]} */
+  const lines = [];
+  try {
+    writeSatelliteRepo(repo, "@gwenjs/stack-fixture-c", "0.3.0");
+    const sha = git(repo, ["rev-parse", "--short=7", "HEAD"]);
+    await publishSatellites({
+      url: "http://127.0.0.1:9/",
+      npmrc: "unused",
+      version: stamp,
+      satellites: [{ repo, branch: "main" }],
+      out,
+      publish: () => {},
+      log: (line) => lines.push(line),
+    });
+    assert.deepEqual(lines, [`STACK:PUBLISHED @gwenjs/stack-fixture-c@0.3.0 ${repo}#${sha}`]);
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+    rmSync(out, { recursive: true, force: true });
   }
 });
