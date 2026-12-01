@@ -17,11 +17,13 @@ export type GwenHotKind = "system" | "actor" | "scene" | "layout" | "component" 
  * - `component-layout-changed`: the component name or its field layout differs.
  * - `scene-set-changed`: the set of scenes differs.
  * - `router-changed`: the scene router differs.
- * - `plugin-in-use`: another plugin still depends on the plugin being replaced, or a scene
- *   or another plugin read one of its services.
- * - `extension-api-mismatch`: `engine.use` rejected a plugin that requires the new one
+ * - `plugin-in-use`: a plugin that does not name the swapped plugin requires a service it
+ *   or of a plugin that requires it owns, or a scene or another plugin read one of those
+ *   services, or the name changed while a plugin still requires it by name. Nothing is removed.
+ * - `extension-api-mismatch`: `engine.use` rejected a plugin that requires the swapped plugin
  *   with `CORE:PLUGIN_EXTENSION_API_MISMATCH`.
- * - `plugin-swap-failed`: a plugin that requires the swapped plugin could not be installed again.
+ * - `plugin-swap-failed`: `engine.unuse` of a plugin that requires the swapped plugin rejected,
+ *   or the new plugin was not installed, or such a plugin could not be installed again.
  */
 export type GwenHotReloadReason =
   | "engine-not-running"

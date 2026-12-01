@@ -22,6 +22,8 @@ const HMR_CODES = [
   ViteErrorCodes.HMR_ROUTER_CHANGED,
   ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED,
   ViteErrorCodes.HMR_PLUGIN_IN_USE,
+  ViteErrorCodes.HMR_EXTENSION_API_MISMATCH,
+  ViteErrorCodes.HMR_PLUGIN_SWAP_FAILED,
   ViteErrorCodes.HMR_ENGINE_NOT_RUNNING,
   ViteErrorCodes.HMR_MODULE_CHANGED,
   ViteErrorCodes.HMR_CONFIG_CHANGED,
@@ -94,7 +96,11 @@ function hintFor(code: ViteHmrCode): string {
     case ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED:
       return "A component field layout changed. Keep the same fields, or reload so stored rows are rebuilt.";
     case ViteErrorCodes.HMR_PLUGIN_IN_USE:
-      return "Another plugin still requires this one. Nothing was removed. The page reloads.";
+      return "A plugin that does not name the swapped plugin requires its service, or a scene or a plugin read it, or the plugin was renamed. Nothing was removed. The page reloads.";
+    case ViteErrorCodes.HMR_EXTENSION_API_MISMATCH:
+      return "The new plugin no longer matches the extension API a plugin that requires it was built for. Rebuild that plugin for the new API, or let the page reload.";
+    case ViteErrorCodes.HMR_PLUGIN_SWAP_FAILED:
+      return "A plugin that requires the swapped plugin could not be installed again. The page reloads.";
     case ViteErrorCodes.HMR_ENGINE_NOT_RUNNING:
       return "The engine is not idle or running, so the swap did not run. The page reloads.";
     case ViteErrorCodes.HMR_MODULE_CHANGED:
@@ -148,9 +154,11 @@ export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
     case "router-changed":
       return ViteErrorCodes.HMR_ROUTER_CHANGED;
     case "plugin-in-use":
-    case "extension-api-mismatch":
-    case "plugin-swap-failed":
       return ViteErrorCodes.HMR_PLUGIN_IN_USE;
+    case "extension-api-mismatch":
+      return ViteErrorCodes.HMR_EXTENSION_API_MISMATCH;
+    case "plugin-swap-failed":
+      return ViteErrorCodes.HMR_PLUGIN_SWAP_FAILED;
   }
 }
 

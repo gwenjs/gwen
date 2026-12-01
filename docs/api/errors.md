@@ -270,43 +270,51 @@ Cause. `gwen:hot-path-warn` logs this build warning, never an error, when `useQu
 
 ### VITE:HMR_NO_BOUNDARY {#vite-hmr-no-boundary}
 
-Cause. The page reloads because no module accepted the update in place. `recordNoBoundary` stores this code when Vite sends `vite:beforeFullReload` and the reload key is empty (`packages/vite/src/hmr/runtime.ts:166`). `applyHotUpdate` stores it when an export was removed or renamed (`packages/vite/src/hmr/runtime.ts:275`) or changed kind (`packages/vite/src/hmr/runtime.ts:289`, `packages/vite/src/hmr/runtime.ts:298`). Fix. Export GWEN definitions from the module so it can accept the update, or keep the exported names. A folder with `hmr: false` reloads on purpose.
+Cause. The page reloads because no module accepted the update in place. `recordNoBoundary` stores this code when Vite sends `vite:beforeFullReload` and the reload key is empty (`packages/vite/src/hmr/runtime.ts:176`). `applyHotUpdate` stores it when an export was removed or renamed (`packages/vite/src/hmr/runtime.ts:285`) or changed kind (`packages/vite/src/hmr/runtime.ts:299`, `packages/vite/src/hmr/runtime.ts:308`). Fix. Export GWEN definitions from the module so it can accept the update, or keep the exported names. A folder with `hmr: false` reloads on purpose.
 
 ### VITE:HMR_FILE_LIST_CHANGED {#vite-hmr-file-list-changed}
 
-Cause. `watchFileList` sends this code when a file is added to or removed from a discovered folder (`packages/vite/src/hmr/server.ts:135`). `file` is the root-relative path. The reason is `<file> was added` or `<file> was removed`. An edit of a file already in the folder is left to Vite. The runtime can still render the payload (`packages/vite/src/hmr/runtime.ts:88`). Fix. Let the page reload so the new file list is loaded.
+Cause. `watchFileList` sends this code when a file is added to or removed from a discovered folder (`packages/vite/src/hmr/server.ts:135`). `file` is the root-relative path. The reason is `<file> was added` or `<file> was removed`. An edit of a file already in the folder is left to Vite. The runtime can still render the payload (`packages/vite/src/hmr/runtime.ts:90`). Fix. Let the page reload so the new file list is loaded.
 
 ### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
 
-Cause. The scenes watcher in `gwen()` sends this code when the scene names or the main scene differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:295`, `packages/vite/src/index.ts:389`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` or `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:143`, `packages/vite/src/index.ts:137`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:147`). Fix. Keep the scene name, or let the page reload.
+Cause. The scenes watcher in `gwen()` sends this code when the scene names or the main scene differ from the baseline taken in `buildStart` (`packages/vite/src/index.ts:295`, `packages/vite/src/index.ts:389`). `file` is the root-relative path of the changed scene file. The reason is `the scene set changed: added "x", removed "y"` or `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:143`, `packages/vite/src/index.ts:137`). `reloadCodeOf` still maps `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:153`). Fix. Keep the scene name, or let the page reload.
 
 ### VITE:HMR_ROUTER_CHANGED {#vite-hmr-router-changed}
 
-Cause. The scene router is not swapped in place. The accept unit asks for this code when a module exports `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). `reloadCodeOf` maps `router-changed` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Let the page reload.
+Cause. The scene router is not swapped in place. The accept unit asks for this code when a module exports `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). `reloadCodeOf` maps `router-changed` (`packages/vite/src/hmr/runtime.ts:155`). Fix. Let the page reload.
 
 ### VITE:HMR_COMPONENT_LAYOUT_CHANGED {#vite-hmr-component-layout-changed}
 
-Cause. A component field layout changed. `reloadCodeOf` maps `component-layout-changed` (`packages/vite/src/hmr/runtime.ts:145`). `applyHotUpdate` compares the two definitions with `hotCompareComponent` (`packages/vite/src/hmr/runtime.ts:248`). Fix. Keep the same fields, or reload so stored rows are rebuilt.
+Cause. A component field layout changed. `reloadCodeOf` maps `component-layout-changed` (`packages/vite/src/hmr/runtime.ts:151`). `applyHotUpdate` compares the two definitions with `hotCompareComponent` (`packages/vite/src/hmr/runtime.ts:258`). Fix. Keep the same fields, or reload so stored rows are rebuilt.
 
 ### VITE:HMR_PLUGIN_IN_USE {#vite-hmr-plugin-in-use}
 
-Cause. Another plugin still requires this one. Nothing was removed. `reloadCodeOf` maps `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:151`). Fix. Remove the requirement, or let the page reload.
+Cause. A plugin that does not name the swapped plugin requires a service of it or of a plugin that names it (`packages/core/src/hmr/hot-replace-plugin.ts:108`). A scene or a plugin read one of those services (`packages/core/src/hmr/hot-replace-plugin.ts:117`). The name changed while a plugin that requires it by name is installed (`packages/core/src/hmr/hot-replace-plugin.ts:112`). Nothing was removed. `reloadCodeOf` maps `plugin-in-use` (`packages/vite/src/hmr/runtime.ts:157`). Fix. Drop the service requirement, keep the plugin name, or let the page reload.
+
+### VITE:HMR_EXTENSION_API_MISMATCH {#vite-hmr-extension-api-mismatch}
+
+Cause. `engine.use` rejected a plugin that requires the swapped plugin because the extension API no longer matches. `hotReplacePlugin` returns `reload` with `extension-api-mismatch` (`packages/core/src/hmr/hot-replace-plugin.ts:224`). `reloadCodeOf` maps it (`packages/vite/src/hmr/runtime.ts:159`). Fix. Rebuild that plugin for the new API, or let the page reload.
+
+### VITE:HMR_PLUGIN_SWAP_FAILED {#vite-hmr-plugin-swap-failed}
+
+Cause. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:224`), `engine.unuse` of that plugin rejected (`packages/core/src/hmr/hot-replace-plugin.ts:207`), or the new plugin was not installed while one was waiting (`packages/core/src/hmr/hot-replace-plugin.ts:147`). `reloadCodeOf` maps `plugin-swap-failed` (`packages/vite/src/hmr/runtime.ts:161`). Fix. Let the page reload.
 
 ### VITE:HMR_ENGINE_NOT_RUNNING {#vite-hmr-engine-not-running}
 
-Cause. The engine is not running, so a plugin swap did not run. `applyPluginUpdate` sends this when `engine` is undefined (`packages/vite/src/hmr/runtime.ts:314`). `reloadCodeOf` maps `engine-not-running` (`packages/vite/src/hmr/runtime.ts:143`). Fix. Let the page reload so the engine starts with the new code.
+Cause. The engine is not running, so a plugin swap did not run. `applyPluginUpdate` sends this when `engine` is undefined (`packages/vite/src/hmr/runtime.ts:324`). `reloadCodeOf` maps `engine-not-running` (`packages/vite/src/hmr/runtime.ts:149`). Fix. Let the page reload so the engine starts with the new code.
 
 ### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
 
-Cause. `watchRestart` sends this code for a file under the local modules directory (`packages/vite/src/hmr/server.ts:155`). `gwen()` registers that watch (`packages/vite/src/index.ts:410`). The reason is `<file> changed`, `<file> was added`, or `<file> was removed`. The server restarts after the event. The page stores the reason and does not reload by itself (`packages/vite/src/hmr/runtime.ts:192`, hint `packages/vite/src/hmr/runtime.ts:101`). Fix. Let the dev server restart so the new module is loaded.
+Cause. `watchRestart` sends this code for a file under the local modules directory (`packages/vite/src/hmr/server.ts:155`). `gwen()` registers that watch (`packages/vite/src/index.ts:410`). The reason is `<file> changed`, `<file> was added`, or `<file> was removed`. The server restarts after the event. The page stores the reason and does not reload by itself (`packages/vite/src/hmr/runtime.ts:202`, hint `packages/vite/src/hmr/runtime.ts:107`). Fix. Let the dev server restart so the new module is loaded.
 
 ### VITE:HMR_CONFIG_CHANGED {#vite-hmr-config-changed}
 
-Cause. `gwen()` sends this code when `gwen.config.ts` is changed, added, or removed (`packages/vite/src/index.ts:404`). The reason is `gwen.config.ts changed`, `gwen.config.ts was added`, or `gwen.config.ts was removed`. The server restarts after the event. The page stores the reason and does not reload by itself (`packages/vite/src/hmr/runtime.ts:192`, hint `packages/vite/src/hmr/runtime.ts:103`). An import of `gwen.config.ts` is re-read on restart and is not watched. Fix. Let the dev server restart so the new config is read.
+Cause. `gwen()` sends this code when `gwen.config.ts` is changed, added, or removed (`packages/vite/src/index.ts:404`). The reason is `gwen.config.ts changed`, `gwen.config.ts was added`, or `gwen.config.ts was removed`. The server restarts after the event. The page stores the reason and does not reload by itself (`packages/vite/src/hmr/runtime.ts:202`, hint `packages/vite/src/hmr/runtime.ts:109`). An import of `gwen.config.ts` is re-read on restart and is not watched. Fix. Let the dev server restart so the new config is read.
 
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 
-Cause. `watchWasm` sends this code when the one `gwen_core_bg.wasm` next to the factory the dev entry imports is rewritten (`packages/vite/src/hmr/wasm.ts:32`). The reason is `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. A workspace-linked core only: Vite's watcher ignores `node_modules`, so an installed package is not watched; restart the dev server after an update. `gwen()` only (not `gwenVitePlugin()`). Vite also sends its own `full-reload` for the same file. The runtime can still render a payload that carries the code (`packages/vite/src/hmr/runtime.ts:104`). Fix. Let the page reload so the new core is loaded.
+Cause. `watchWasm` sends this code when the one `gwen_core_bg.wasm` next to the factory the dev entry imports is rewritten (`packages/vite/src/hmr/wasm.ts:32`). The reason is `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. A workspace-linked core only: Vite's watcher ignores `node_modules`, so an installed package is not watched; restart the dev server after an update. `gwen()` only (not `gwenVitePlugin()`). Vite also sends its own `full-reload` for the same file. The runtime can still render a payload that carries the code (`packages/vite/src/hmr/runtime.ts:110`). Fix. Let the page reload so the new core is loaded.
 
 ## @gwenjs/math
 

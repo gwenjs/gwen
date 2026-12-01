@@ -2,33 +2,34 @@
  * @file Swap one local plugin in place on one engine. Dev only.
  *
  * Waits for the frame in flight. Saves `hot` state, retires the system and actor readers
- * of the plugin's services, tears the previous plugin down, then installs the next one.
- * Restores that state before those readers are built again. The report is named `prevName`.
- * `reload` with `plugin-in-use` removes nothing: another plugin still requires this one,
- * or a scene or another plugin read one of its services (`<type> <name> reads <key>`).
- * An applied swap sets `detail` to `hot state not restored` when save or restore threw.
+ * of the plugin's services and of the plugins that name it, tears those plugins down last
+ * installed first, then installs the next plugin and the same plugins again. Restores the
+ * saved state before those readers are built again. The report is named `prevName`.
+ * `reload` with `plugin-in-use` removes nothing: a plugin that does not name this one
+ * requires one of those services, or a scene or another plugin read one
+ * (`<type> <name> reads <key>`), or the name changed. A rejected reinstall reloads with
+ * `extension-api-mismatch` or `plugin-swap-failed`. An applied swap sets `detail` to
+ * `hot state not restored` when save or restore threw.
  *
  * @module
  */
 
+import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes, GwenPluginDependencyError } from "../engine/engine-errors.js";
 import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
 import { isLive, settle } from "./frame.js";
+import { type CascadePlan, planCascade } from "./plugin-cascade.js";
 import { pluginHostOf } from "./plugin-host.js";
 import { markSwap } from "./plugin-swap.js";
 import { retireReaders, unsupportedReaders } from "./readers.js";
-import type { GwenHotReport } from "./types.js";
+import type { GwenHotReloadReason, GwenHotReport } from "./types.js";
 
 function applied(name: string, count: number, detail?: string): GwenHotReport {
   if (detail === undefined) return { status: "applied", kind: "plugin", name, count };
   return { status: "applied", kind: "plugin", name, count, detail };
 }
 
-function reload(
-  name: string,
-  reason: "engine-not-running" | "plugin-in-use",
-  detail?: string,
-): GwenHotReport {
+function reload(name: string, reason: GwenHotReloadReason, detail?: string): GwenHotReport {
   if (detail === undefined) return { status: "reload", kind: "plugin", name, reason };
   return { status: "reload", kind: "plugin", name, reason, detail };
 }
@@ -75,14 +76,18 @@ function reportHotFailure(
 /**
  * Tear `prevName` down, then install `next` last on `engine`.
  *
- * `hot.save` runs before the teardown. `hot.restore` runs after the new plugin is installed
- * and before its system and actor readers are built again. A throwing cleanup while retiring
- * a reader is reported on that reader; the swap still applies and the readers already retired
- * are built again. `count` is 1 when this call installs `next`, including when `prevName` was
- * absent. A failed `use(next)` reports `applied` with `count` 0. When `next.name` is already
- * installed after the teardown, that plugin is left as it is, nothing is emitted, and `count`
- * is 0. `prevName` is still removed when it was installed. `detail` on an applied report is
- * `hot state not restored` when save or restore threw.
+ * Plugins that name `prevName` in `requires.plugins` are removed and installed again
+ * around that swap. `hot.save` runs on the previous plugin before the teardown.
+ * `hot.restore` runs after the new plugin is installed and before its system and actor
+ * readers are built again. A throwing cleanup while retiring a reader is reported on
+ * that reader; the swap still applies and the readers already retired are built again.
+ * `count` is 1 when this call installs `next`, including when `prevName` was absent.
+ * A failed `use(next)` reports `applied` with `count` 0 when no such plugin is waiting,
+ * and `reload` with `plugin-swap-failed` when one is. When `next.name` is already
+ * installed after the teardown and no such plugin is waiting, that plugin is left as it
+ * is, nothing is emitted, and `count` is 0. `prevName` is still removed when it was
+ * installed. `detail` on an applied report is `hot state not restored` when save or
+ * restore threw.
  * @returns The swap report. `name` is `prevName`.
  */
 export async function hotReplacePlugin(
@@ -94,9 +99,20 @@ export async function hotReplacePlugin(
   if (!(await settle(engine))) return reload(prevName, "engine-not-running");
   const host = pluginHostOf(engine);
   const prev = host?.named(prevName);
-  const blockers = prev === undefined ? [] : (host?.dependents(prevName) ?? []);
-  if (blockers.length > 0) return reload(prevName, "plugin-in-use", blockers.join(", "));
-  const ownedKeys = host?.ownedKeys(prevName) ?? [];
+  const plan: CascadePlan =
+    prev === undefined || host === undefined
+      ? { members: [], blockers: [] }
+      : planCascade(engine, host, prevName);
+  const members = plan.members;
+  if (plan.blockers.length > 0) {
+    return reload(prevName, "plugin-in-use", plan.blockers.join(", "));
+  }
+  // A member names `prevName`: it cannot be installed again under another name.
+  if (members.length > 0 && next.name !== prevName) {
+    return reload(prevName, "plugin-in-use", members.map((member) => member.name).join(", "));
+  }
+  const own = new Set([prevName, ...members.map((member) => member.name)]);
+  const ownedKeys = [...own].flatMap((name) => host?.ownedKeys(name) ?? []);
   const stuck = unsupportedReaders(engine, ownedKeys, prevName);
   if (stuck.length > 0) return reload(prevName, "plugin-in-use", stuck.join(", "));
   const done = markSwap(engine, [prevName, next.name]);
@@ -120,9 +136,16 @@ export async function hotReplacePlugin(
       }
     }
     readers = retireReaders(engine, ownedKeys);
+    for (const member of [...members].reverse()) {
+      const removed = await removeMember(engine, prevName, member);
+      if (removed !== undefined) return removed;
+    }
     const outcome = await swap(engine, prevName, next, installed, () => setupReported);
     if (outcome.status === "reload") return outcome;
     installedNext = outcome.count === 1;
+    if (members.length > 0 && !installedNext) {
+      return reload(prevName, "plugin-swap-failed", `${next.name} was not installed`);
+    }
     // The state goes back before the readers are built again: they must see it.
     if (installedNext && saved !== undefined && next.hot !== undefined) {
       try {
@@ -131,6 +154,10 @@ export async function hotReplacePlugin(
         reportHotFailure(engine, next.name, "restore", error);
         hotLost = true;
       }
+    }
+    for (const member of members) {
+      const failed = await installMember(engine, prevName, member, () => setupReported);
+      if (failed !== undefined) return failed;
     }
   } finally {
     stopWatch();
@@ -167,4 +194,42 @@ async function swap(
     return applied(prevName, 0);
   }
   return applied(prevName, 1);
+}
+
+async function removeMember(
+  engine: GwenEngine,
+  prevName: string,
+  member: GwenPlugin,
+): Promise<GwenHotReport | undefined> {
+  try {
+    await engine.unuse(member.name);
+  } catch (error: unknown) {
+    return reload(prevName, "plugin-swap-failed", failureDetail(member.name, error));
+  }
+  return undefined;
+}
+
+async function installMember(
+  engine: GwenEngine,
+  prevName: string,
+  member: GwenPlugin,
+  setupReported: () => boolean,
+): Promise<GwenHotReport | undefined> {
+  try {
+    await engine.use(member);
+  } catch (error: unknown) {
+    if (!setupReported()) reportRejectedSetup(engine, member.name, error);
+    const mismatch =
+      error instanceof GwenError && error.code === CoreErrorCodes.PLUGIN_EXTENSION_API_MISMATCH;
+    return reload(
+      prevName,
+      mismatch ? "extension-api-mismatch" : "plugin-swap-failed",
+      failureDetail(member.name, error),
+    );
+  }
+  return undefined;
+}
+
+function failureDetail(name: string, error: unknown): string {
+  return `${name}: ${error instanceof Error ? error.message : String(error)}`;
 }

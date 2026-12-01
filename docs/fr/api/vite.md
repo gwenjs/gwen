@@ -50,20 +50,22 @@ export default defineConfig({
 
 ### Raisons de rechargement
 
-Le serveur envoie cinq codes. La page lève les cinq autres. `gwen()` envoie les cinq codes du serveur. `gwenVitePlugin()` envoie seulement `VITE:HMR_FILE_LIST_CHANGED`. Chaque code est documenté dans [Erreurs](/fr/api/errors).
+Le serveur envoie cinq codes. La page lève les sept autres. `gwen()` envoie les cinq codes du serveur. `gwenVitePlugin()` envoie seulement `VITE:HMR_FILE_LIST_CHANGED`. Chaque code est documenté dans [Erreurs](/fr/api/errors).
 
 | Code | Qui |
 |---|---|
 | [`VITE:HMR_FILE_LIST_CHANGED`](/fr/api/errors#vite-hmr-file-list-changed) | Serveur. Un fichier ajouté à un dossier surveillé, ou retiré (`packages/vite/src/hmr/server.ts:135`). |
 | [`VITE:HMR_SCENE_SET_CHANGED`](/fr/api/errors#vite-hmr-scene-set-changed) | Serveur. Les noms de scène ou la scène principale ont changé (`packages/vite/src/index.ts:390`). |
-| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:192`). |
-| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:192`). |
+| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:202`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:202`). |
 | [`VITE:HMR_WASM_REBUILT`](/fr/api/errors#vite-hmr-wasm-rebuilt) | Serveur. Le binaire du cœur de dev a été réécrit (`packages/vite/src/hmr/wasm.ts:32`). |
-| [`VITE:HMR_NO_BOUNDARY`](/fr/api/errors#vite-hmr-no-boundary) | Page. Aucun module n'a accepté la mise à jour (`packages/vite/src/hmr/runtime.ts:169`). |
+| [`VITE:HMR_NO_BOUNDARY`](/fr/api/errors#vite-hmr-no-boundary) | Page. Aucun module n'a accepté la mise à jour (`packages/vite/src/hmr/runtime.ts:179`). |
 | [`VITE:HMR_ROUTER_CHANGED`](/fr/api/errors#vite-hmr-router-changed) | Page. Un module exporte `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |
-| [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/fr/api/errors#vite-hmr-component-layout-changed) | Page. La disposition des champs d'un composant a changé (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:256`). |
-| [`VITE:HMR_PLUGIN_IN_USE`](/fr/api/errors#vite-hmr-plugin-in-use) | Page. Un autre plugin requiert celui-ci, ou une scène ou un plugin lit son service (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/vite/src/hmr/runtime.ts:256`). |
-| [`VITE:HMR_ENGINE_NOT_RUNNING`](/fr/api/errors#vite-hmr-engine-not-running) | Page. Le moteur ne tourne pas (`packages/vite/src/hmr/runtime.ts:316`). |
+| [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/fr/api/errors#vite-hmr-component-layout-changed) | Page. La disposition des champs d'un composant a changé (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:266`). |
+| [`VITE:HMR_PLUGIN_IN_USE`](/fr/api/errors#vite-hmr-plugin-in-use) | Page. Un plugin qui ne nomme pas le plugin échangé requiert son service, ou une scène ou un plugin l'a lu, ou le plugin a été renommé (`packages/core/src/hmr/hot-replace-plugin.ts:108`, `packages/vite/src/hmr/runtime.ts:157`). |
+| [`VITE:HMR_EXTENSION_API_MISMATCH`](/fr/api/errors#vite-hmr-extension-api-mismatch) | Page. Le nouveau plugin ne correspond plus à l'API d'extension pour laquelle un plugin qui le requiert a été écrit (`packages/core/src/hmr/hot-replace-plugin.ts:224`, `packages/vite/src/hmr/runtime.ts:159`). |
+| [`VITE:HMR_PLUGIN_SWAP_FAILED`](/fr/api/errors#vite-hmr-plugin-swap-failed) | Page. Un plugin qui requiert le plugin échangé n'a pas pu être installé de nouveau (`packages/core/src/hmr/hot-replace-plugin.ts:147`, `packages/vite/src/hmr/runtime.ts:161`). |
+| [`VITE:HMR_ENGINE_NOT_RUNNING`](/fr/api/errors#vite-hmr-engine-not-running) | Page. Le moteur ne tourne pas (`packages/vite/src/hmr/runtime.ts:326`). |
 
 ### L'option `optimizer`
 
