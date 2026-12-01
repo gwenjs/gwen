@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { definePlugin } from "@gwenjs/kit/plugin";
+import { createExtensionRegistry, definePlugin, type ExtensionRegistry } from "@gwenjs/kit/plugin";
 import { GwenError, type GwenEngineBase, type GwenPluginServiceKey } from "@gwenjs/schema";
 import { defineActor, onStart } from "../../src/actor/runtime/define-actor.js";
 import { defineLayout } from "../../src/actor/runtime/define-layout.js";
@@ -32,6 +32,10 @@ const noServices: readonly GwenPluginServiceKey[] = [];
 declare module "@gwenjs/schema" {
   interface GwenProvides {
     "p783:wasm-svc": { readonly n: number };
+    "p783:ext": ExtensionRegistry<() => void>;
+  }
+  interface GwenPluginRegistry {
+    p783base: { readonly extensionApi: { readonly major: number } };
   }
 }
 
@@ -281,6 +285,49 @@ describe.runIf(__GWEN_DEV__)("hot swaps start clean (real WASM)", () => {
         () => seen.at(-1),
       );
       expect(restored).toEqual(Array.from({ length: 50 }, (_, i) => i));
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("50 base swaps with one extension leave listener and registration counts at baseline", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+    try {
+      const id = marker(handle.engine);
+      const generations: number[] = [];
+      let runs = 0;
+      let dispose: (() => void) | undefined;
+      const baseOf = (generation: number): GwenPlugin => ({
+        name: "p783base",
+        provides: ["p783:ext"],
+        extensionApi: { major: 1, minor: 0 },
+        setup(host: GwenEngineBase) {
+          generations.push(generation);
+          host.provide("p783:ext", createExtensionRegistry<() => void>({ name: "p783" }));
+        },
+      });
+      const extension: GwenPlugin = {
+        name: "p783ext",
+        requires: { plugins: [{ name: "p783base", extensionApi: { major: 1, minor: 0 } }] },
+        setup(host: GwenEngineBase) {
+          runs += 1;
+          dispose = host.inject("p783:ext").register("p783ext", () => {});
+        },
+        teardown() {
+          dispose?.();
+          dispose = undefined;
+        },
+      };
+      await handle.engine.use(baseOf(0));
+      await handle.engine.use(extension);
+      await proveClean(
+        handle.engine,
+        id,
+        (n) => hotReplacePlugin(handle.engine, "p783base", baseOf(n)),
+        () => generations.at(-1),
+      );
+      expect(handle.engine.inject("p783:ext").size).toBe(1);
+      expect(runs).toBe(51);
     } finally {
       await handle.dispose();
     }

@@ -154,23 +154,21 @@ describe.runIf(__GWEN_DEV__)("hotReplacePlugin", () => {
     expect(engine.inject("p783:svc")).toEqual({ n: 1 });
   });
 
-  it("a plugin that requires the swapped plugin by name reports plugin-in-use and removes nothing", async () => {
+  it("a plugin that requires the swapped plugin by name is installed again after it", async () => {
     const engine = await boot();
     const log: string[] = [];
     await engine.use(provider(1, log, "old"));
-    await engine.use(consumer("Layered", { plugins: ["Local"] }));
+    await engine.use(
+      consumer("Layered", { plugins: ["Local"] }, () => {
+        log.push("layered setup");
+      }),
+    );
     log.length = 0;
 
     const report = await hotReplacePlugin(engine, "Local", provider(2, log, "new"));
 
-    expect(report).toEqual({
-      status: "reload",
-      kind: "plugin",
-      name: "Local",
-      reason: "plugin-in-use",
-      detail: "Layered",
-    });
-    expect(log).toEqual([]);
+    expect(report).toEqual(applied("Local", 1));
+    expect(log).toEqual(["old teardown start", "old teardown end", "new setup", "layered setup"]);
     expect(engine.getStats().plugins).toEqual(["Local", "Layered"]);
   });
 

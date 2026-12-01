@@ -148,6 +148,8 @@ export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
     case "router-changed":
       return ViteErrorCodes.HMR_ROUTER_CHANGED;
     case "plugin-in-use":
+    case "extension-api-mismatch":
+    case "plugin-swap-failed":
       return ViteErrorCodes.HMR_PLUGIN_IN_USE;
   }
 }
