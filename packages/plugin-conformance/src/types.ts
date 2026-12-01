@@ -24,7 +24,10 @@ export interface ConformanceReport {
 /** Input for {@link checkPluginPackage}. `root` is the package directory. */
 export interface CheckPluginPackageOptions {
   readonly root: string;
-  /** `plugin` requires `.` and `./module`. `package` does not. */
+  /**
+   * `plugin` requires `.` and `./module` and also runs `imports`, `augment`, `hooks`,
+   * `test-mocks` and `peers`. `package` does not: it skips those five.
+   */
   readonly profile: "plugin" | "package";
   /** Rewrite `public-api.snap.json` from the build before the snapshot checks compare it. */
   readonly write?: boolean;

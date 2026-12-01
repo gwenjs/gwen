@@ -271,7 +271,7 @@ async function unusedFindings(
  * `DEV_PIN`. A framework peer or a base peer that no non-test script or declaration file under
  * `src` uses is `PEER_UNUSED`. A base absent from `peerDependencies`, listed in `dependencies` or
  * `optionalDependencies`, given an unusable peer range, or given no exact devDependency pin inside
- * that range, is `EXTENSION_PEER`. A section that is not an object is skipped. Runs for both profiles.
+ * that range, is `EXTENSION_PEER`. A section that is not an object is skipped. Runs for profile `plugin` only.
  */
 export async function checkPeers(context: PackageContext): Promise<readonly ConformanceFinding[]> {
   const manifest = context.manifest;
