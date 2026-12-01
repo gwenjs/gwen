@@ -528,7 +528,8 @@ export async function withRepoCheckout({ repo, branch }, fn) {
 }
 
 /**
- * Build a satellite against the stack and pack it. The tarball is what the maintainer's publish would contain.
+ * Build a satellite against the stack and pack it. The tarball holds the files the maintainer's publish would contain;
+ * its `@gwenjs/*` dependency ranges are pinned to the stack version.
  * @param {{ dir: string, url: string, version: string, out: string }} options
  * @returns {Promise<{ name: string, version: string, file: string }>}
  */
