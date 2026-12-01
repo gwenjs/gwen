@@ -217,4 +217,20 @@ describe("the plugin swap with extensions on the plugin guide", () => {
       expect(page).toContain("`requires.plugins`");
     },
   );
+
+  it.each(BOTH("kit/custom-plugin.md"))(
+    "%s says an extension hot state survives a base swap",
+    (file) => {
+      const page = pageText(file);
+      const anchor = file.includes("/fr/") ? "conserve son état `hot`" : "keeps its `hot` state";
+      const start = page.indexOf(anchor);
+      expect(start, file).toBeGreaterThan(0);
+      const end = page.indexOf("\n\n", start);
+      const paragraph = page.slice(start, end === -1 ? undefined : end);
+      const saveAt = paragraph.indexOf("`hot.save`");
+      const restoreAt = paragraph.indexOf("`hot.restore`");
+      expect(saveAt, file).toBeGreaterThan(0);
+      expect(restoreAt, file).toBeGreaterThan(saveAt);
+    },
+  );
 });
