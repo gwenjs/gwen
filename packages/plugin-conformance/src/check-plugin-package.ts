@@ -42,12 +42,28 @@ function invalidProfileReport(profile: string): ConformanceReport {
   };
 }
 
+/** The checks only profile `plugin` runs: what a plugin imports, augments, emits, mocks and declares. */
+async function checkPluginRules(context: PackageContext): Promise<FindingsById> {
+  const [imports, augment, hooks, testMocks, peers] = await Promise.all([
+    checkImports(context),
+    checkAugment(context),
+    checkHooks(context),
+    checkTestMocks(context),
+    checkPeers(context),
+  ]);
+  return { imports, augment, hooks, "test-mocks": testMocks, peers };
+}
+
 /**
  * Run the implemented checks for the package at `opts.root`.
- * `package.json` is read once. The `imports`, `augment`, `hooks`, `test-mocks`, `peers` and
- * `manifest` checks always run. The snapshot, publint, attw and readme checks run only when
- * `exports` has no finding. With `write`, the snapshot is rewritten from the build before it is
- * compared. When `package.json` is missing or not JSON, only the manifest check is reported.
+ * `package.json` is read once. The `exports` and `manifest` checks always run. Profile `plugin`
+ * also runs `imports`, `augment`, `hooks`, `test-mocks` and `peers`: the rules about what a plugin
+ * imports, augments, emits, mocks and declares. Profile `package` runs only the checks of what the
+ * package ships and skips those five, so a package that legitimately imports `@gwenjs/app` or
+ * `@gwenjs/vite`, or keeps `@gwenjs/*` in `dependencies`, is not a finding.
+ * The snapshot, publint, attw and readme checks run only when `exports` has no finding. With
+ * `write`, the snapshot is rewritten from the build before it is compared. When `package.json`
+ * is missing or not JSON, only the manifest check is reported.
  * The `lockfile` check runs only when `lockfileBase` is given.
  * An unknown `profile` (from a JS caller) is one `INVALID_SPEC` finding, not a throw. A `src` file
  * that cannot be read (any error but a missing file) rejects with that error: a silent pass would
@@ -67,32 +83,13 @@ export async function checkPluginPackage(
     text: loaded.text,
     manifest: loaded.manifest,
   };
-  const [
-    exportsFindings,
-    importsFindings,
-    augmentFindings,
-    hooksFindings,
-    testMocksFindings,
-    peersFindings,
-    manifestFindings,
-  ] = await Promise.all([
+  const pluginRules = opts.profile === "plugin";
+  const [exportsFindings, manifestFindings, rules] = await Promise.all([
     checkExports(context),
-    checkImports(context),
-    checkAugment(context),
-    checkHooks(context),
-    checkTestMocks(context),
-    checkPeers(context),
     checkManifest(context),
+    pluginRules ? checkPluginRules(context) : undefined,
   ]);
-  const byId: FindingsById = {
-    exports: exportsFindings,
-    imports: importsFindings,
-    augment: augmentFindings,
-    hooks: hooksFindings,
-    "test-mocks": testMocksFindings,
-    peers: peersFindings,
-    manifest: manifestFindings,
-  };
+  const byId: FindingsById = { exports: exportsFindings, manifest: manifestFindings, ...rules };
   if (opts.lockfileBase !== undefined) {
     byId.lockfile = await checkLockfile(opts.root, opts.lockfileBase);
   }
