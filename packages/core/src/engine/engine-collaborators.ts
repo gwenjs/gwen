@@ -276,7 +276,6 @@ export abstract class EngineCollaborators {
       );
       rememberPluginHost(engine, {
         named: (name) => this._pluginRegistry.pluginNamed(name),
-        dependents: (name) => this._pluginRegistry._dependentsOf(name),
         ownedKeys: (name) =>
           this._serviceContainer
             .keys()

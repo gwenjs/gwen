@@ -50,20 +50,22 @@ export default defineConfig({
 
 ### Reload reasons
 
-The server sends five codes. The page raises the other five. `gwen()` sends all five server codes. `gwenVitePlugin()` sends only `VITE:HMR_FILE_LIST_CHANGED`. Each code is documented in [Errors](/api/errors).
+The server sends five codes. The page raises the other seven. `gwen()` sends all five server codes. `gwenVitePlugin()` sends only `VITE:HMR_FILE_LIST_CHANGED`. Each code is documented in [Errors](/api/errors).
 
 | Code | Who |
 |---|---|
 | [`VITE:HMR_FILE_LIST_CHANGED`](/api/errors#vite-hmr-file-list-changed) | Server. A file added to or removed from a watched folder (`packages/vite/src/hmr/server.ts:135`). |
 | [`VITE:HMR_SCENE_SET_CHANGED`](/api/errors#vite-hmr-scene-set-changed) | Server. The scene names or the main scene changed (`packages/vite/src/index.ts:390`). |
-| [`VITE:HMR_MODULE_CHANGED`](/api/errors#vite-hmr-module-changed) | Server. A file under the local modules folder. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:192`). |
-| [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:192`). |
+| [`VITE:HMR_MODULE_CHANGED`](/api/errors#vite-hmr-module-changed) | Server. A file under the local modules folder. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:202`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:202`). |
 | [`VITE:HMR_WASM_REBUILT`](/api/errors#vite-hmr-wasm-rebuilt) | Server. The dev core binary was rewritten (`packages/vite/src/hmr/wasm.ts:32`). |
-| [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:169`). |
+| [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:179`). |
 | [`VITE:HMR_ROUTER_CHANGED`](/api/errors#vite-hmr-router-changed) | Page. A module exports `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |
-| [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:256`). |
-| [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. Another plugin requires this one, or a scene or a plugin reads its service (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/vite/src/hmr/runtime.ts:256`). |
-| [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:316`). |
+| [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:266`). |
+| [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. A plugin that does not name the swapped plugin requires its service, or a scene or a plugin read it, or the plugin was renamed (`packages/core/src/hmr/hot-replace-plugin.ts:108`, `packages/vite/src/hmr/runtime.ts:157`). |
+| [`VITE:HMR_EXTENSION_API_MISMATCH`](/api/errors#vite-hmr-extension-api-mismatch) | Page. The new plugin no longer matches the extension API a plugin that requires it was built for (`packages/core/src/hmr/hot-replace-plugin.ts:224`, `packages/vite/src/hmr/runtime.ts:159`). |
+| [`VITE:HMR_PLUGIN_SWAP_FAILED`](/api/errors#vite-hmr-plugin-swap-failed) | Page. A plugin that requires the swapped plugin could not be installed again (`packages/core/src/hmr/hot-replace-plugin.ts:147`, `packages/vite/src/hmr/runtime.ts:161`). |
+| [`VITE:HMR_ENGINE_NOT_RUNNING`](/api/errors#vite-hmr-engine-not-running) | Page. The engine is not running (`packages/vite/src/hmr/runtime.ts:326`). |
 
 ### The `optimizer` option
 

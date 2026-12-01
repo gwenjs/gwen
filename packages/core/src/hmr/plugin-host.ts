@@ -11,8 +11,6 @@ import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
 export interface PluginHost {
   /** The installed plugin object, or undefined. */
   named(name: string): GwenPlugin | undefined;
-  /** Installed plugins that still require `name` or one of its services. */
-  dependents(name: string): string[];
   /** Service keys the plugin `name` provided. */
   ownedKeys(name: string): string[];
 }

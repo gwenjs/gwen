@@ -298,13 +298,15 @@ An edit of a local plugin is applied in place. The engine waits for the frame in
 
 A file added or removed in `src/plugins/` reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/plugins/local-plugins.ts:131`, `packages/vite/src/hmr/server.ts:135`).
 
-A plugin that another plugin requires, or whose service a scene or a plugin reads, reloads the page with `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:98`, `packages/core/src/hmr/hot-replace-plugin.ts:101`).
+A plugin that names the swapped plugin in `requires.plugins`, directly or through another such plugin, is taken down and installed again with it. The same objects are installed in the order they were first installed. When the new plugin rejects one of them, the page reloads with `VITE:HMR_EXTENSION_API_MISMATCH` or `VITE:HMR_PLUGIN_SWAP_FAILED` (`packages/core/src/hmr/hot-replace-plugin.ts:224`, `packages/core/src/hmr/hot-replace-plugin.ts:147`).
 
-The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:182`).
+A plugin that does not name the swapped plugin and still requires one of its services, a scene or a plugin that read such a service, or a rename of the plugin, still reloads the page with `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:108`, `packages/core/src/hmr/hot-replace-plugin.ts:117`).
+
+The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:192`).
 
 ### Keep state across a swap
 
-`GwenPluginHot` is `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` runs before the old plugin tears down. `restore` runs after the new `setup` and receives the saved value by reference (`packages/schema/src/plugin.ts:372`). A plugin with no `hot` starts fresh (`packages/schema/src/plugin.ts:373`). A throw in `save` or `restore` leaves the swap applied. The page prints `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:140`, `packages/vite/src/hmr/runtime.ts:259`). The engine reports `CORE:PLUGIN_RUNTIME_ERROR` and names the plugin (`packages/core/src/hmr/hot-replace-plugin.ts:66`). This runs in dev only (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
+`GwenPluginHot` is `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` runs before the old plugin tears down. `restore` runs after the new `setup` and receives the saved value by reference (`packages/schema/src/plugin.ts:372`). A plugin with no `hot` starts fresh (`packages/schema/src/plugin.ts:373`). A throw in `save` or `restore` leaves the swap applied. The page prints `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:167`, `packages/vite/src/hmr/runtime.ts:269`). The engine reports `CORE:PLUGIN_RUNTIME_ERROR` and names the plugin (`packages/core/src/hmr/hot-replace-plugin.ts:67`). This runs in dev only (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
 
 ```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
