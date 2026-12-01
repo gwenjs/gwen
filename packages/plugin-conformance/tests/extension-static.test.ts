@@ -1115,21 +1115,26 @@ describe("EXTENSION_PEER", () => {
     expect(findings).toHaveLength(1);
   });
 
-  it("runs for the package profile and with a malformed block", async () => {
+  it("does not run for the package profile", async () => {
     const fixture = await open({
       name: COMMUNITY_NAME,
       gwen: { type: "plugin", extends: [BASE] },
       peerDependencies: [],
       devDependencies: "x",
     });
+    const asPlugin = await fixture.checkOf(PEER);
     const report = await checkPluginPackage({ root: fixture.root, profile: "package" });
-    expect(report.checks).toContain("peers");
-    const findings = report.findings.filter((finding) => {
-      const code: string = finding.code;
-      return code === PEER;
-    });
-    expectPeerAt(findings, absentPeerMessage(BASE), await extendsElementLine(fixture.root, 0));
-    expect(findings).toHaveLength(1);
+
+    // The same manifest: one finding for a plugin, none and no `peers` check for a package.
+    expectPeerAt(asPlugin, absentPeerMessage(BASE), await extendsElementLine(fixture.root, 0));
+    expect(asPlugin).toHaveLength(1);
+    expect(report.checks).not.toContain("peers");
+    expect(
+      report.findings.filter((finding) => {
+        const code: string = finding.code;
+        return code === PEER;
+      }),
+    ).toEqual([]);
   });
 
   it("reports a base peer that src never imports", async () => {

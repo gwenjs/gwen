@@ -22,6 +22,7 @@ const CHECK_USAGE =
   "Usage: gwen-conformance check [--profile plugin|package] [--write] [--lockfile-base <ref>]\n";
 
 const THIRTEEN_CLEAN = "CONFORMANCE: 0 findings (13 checks)\n";
+const PACKAGE_CLEAN_WITH_LOCKFILE = "CONFORMANCE: 0 findings (8 checks)\n";
 
 const BASE_LOCKFILE = lockfileText([
   { name: "left-pad", version: "1.2.0" },
@@ -122,7 +123,7 @@ describe("gwen-conformance", () => {
       const captured = capture(fixture.root);
 
       const code = await runCli(["check", "--profile", "package"], captured.io);
-      expect(captured.stdout()).toBe("CONFORMANCE: 0 findings (12 checks)\n");
+      expect(captured.stdout()).toBe("CONFORMANCE: 0 findings (7 checks)\n");
       expect(code).toBe(0);
       expect(captured.stderr()).toBe("");
     },
@@ -259,7 +260,7 @@ describe("gwen-conformance", () => {
         ok.io,
       );
       expect(code).toBe(0);
-      expect(ok.stdout()).toBe(THIRTEEN_CLEAN);
+      expect(ok.stdout()).toBe(PACKAGE_CLEAN_WITH_LOCKFILE);
       expect(ok.stderr()).toBe("");
 
       const twice = capture(root);
