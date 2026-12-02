@@ -356,11 +356,11 @@ export class EngineLoop {
       }
       if (this.deps.state.isFaulted()) return;
       try {
-        setFramePhase(this.deps.owner, "engine:before-update");
+        if (__GWEN_DEV__) setFramePhase(this.deps.owner, "engine:before-update");
         const beforeDone = this._guardHook1("engine:before-update", dt);
         if (isThenable(beforeDone)) await beforeDone;
       } finally {
-        setFramePhase(this.deps.owner, null);
+        if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
       }
       if (instrument) t3 = performance.now();
 
@@ -404,11 +404,11 @@ export class EngineLoop {
       }
       if (this.deps.state.isFaulted()) return;
       try {
-        setFramePhase(this.deps.owner, "engine:update");
+        if (__GWEN_DEV__) setFramePhase(this.deps.owner, "engine:update");
         const updateDone = this._guardHook1("engine:update", dt);
         if (isThenable(updateDone)) await updateDone;
       } finally {
-        setFramePhase(this.deps.owner, null);
+        if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
       }
       if (instrument) t6 = performance.now();
 
@@ -420,11 +420,11 @@ export class EngineLoop {
       }
       if (this.deps.state.isFaulted()) return;
       try {
-        setFramePhase(this.deps.owner, "engine:after-update");
+        if (__GWEN_DEV__) setFramePhase(this.deps.owner, "engine:after-update");
         const afterDone = this._guardHook1("engine:after-update", dt);
         if (isThenable(afterDone)) await afterDone;
       } finally {
-        setFramePhase(this.deps.owner, null);
+        if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
       }
       if (this.deps.state.isFaulted()) return;
 
@@ -479,7 +479,7 @@ export class EngineLoop {
       this._inFrame = false;
       this._flushIdle();
       // Inner finally clears each phase. This covers a throw between those tries.
-      setFramePhase(this.deps.owner, null);
+      if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
       popEngine(this.deps.owner, previousEngine);
     }
   }
