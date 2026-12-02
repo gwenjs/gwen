@@ -1024,10 +1024,31 @@ jobs:
       stack-from-current-run: true
       working-directory: .github/selftest/plugin
 
+  # The reusable workflow on every official plugin repository at its integration/hooks head, with the
+  # stack-tarballs of this run: a gwen change that breaks a plugin fails here, before the merge.
+  # Not on push: a push run must stay green when a plugin head is red, since the plugin repositories
+  # install the stack-tarballs of the latest green push run (they could never adopt a flipped API).
+  # Add a plugin repository here (and to GWEN_STACK_PUBLISH of stack-all.yml) once its scaffold is merged.
+  # No timeout-minutes here: a job that calls a workflow cannot set it.
+  plugin-conformance-matrix:
+    name: Plugin conformance (${{ matrix.repository }})
+    needs: [changes, stack-pack]
+    if: needs.changes.outputs.stack == 'true' && github.event_name != 'push'
+    strategy:
+      fail-fast: false
+      matrix:
+        repository: [input, renderer-html, camera2D, camera3D, renderer-three, assets]
+    uses: ./.github/workflows/plugin-conformance.yml
+    with:
+      repository: gwenjs/${{ matrix.repository }}
+      ref: integration/hooks
+      gwen-ref: ${{ github.sha }}
+      stack-from-current-run: true
+
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest]
+    needs: [changes, lint, rust, rust-lint, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix]
     if: always()
     steps:
       # A skipped job (draft, docs only, no Rust change, bench outside a full run) is not a failure.
@@ -1058,7 +1079,8 @@ jobs:
             "${{ needs['npm-audit'].result }}" \
             "${{ needs['wasm-capacity'].result }}" \
             "${{ needs['stack-pack'].result }}" \
-            "${{ needs['plugin-conformance-selftest'].result }}"; do
+            "${{ needs['plugin-conformance-selftest'].result }}" \
+            "${{ needs['plugin-conformance-matrix'].result }}"; do
             case "$result" in
               success|skipped) ;;
               *) echo "❌ CI failed"; exit 1 ;;
