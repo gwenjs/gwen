@@ -58,6 +58,16 @@ describe("EngineComponentRegistry lanes", () => {
     expect(seen).toEqual([[0], ...cases.map((item) => item.lanes), [0, 4]]);
   });
 
+  it("maps Types.entity onto two u32 lanes", () => {
+    const { bridge, seen } = recordingBridge();
+    const registry = new EngineComponentRegistry(bridge);
+    registry.getOrRegister({
+      name: "EntityLanes",
+      schema: { a: Types.f32, target: Types.entity, b: Types.bool },
+    });
+    expect(seen).toEqual([[0, 3, 3, 4]]);
+  });
+
   it("rejects the same name when the lanes differ and keeps the first id", () => {
     const { bridge, seen } = recordingBridge();
     const registry = new EngineComponentRegistry(bridge);
