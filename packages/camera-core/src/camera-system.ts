@@ -4,7 +4,7 @@
  *
  * Pipeline per frame (onAfterUpdate):
  *   1. clearFrame() on CameraManager so stale states don't persist
- *   2. For each active camera entity (ids collected from a `useQuery([Camera])` chunk loop):
+ *   2. For each active camera row of a `useQuery([Camera])` chunk loop (one pass, in place):
  *      a. Apply FollowTarget (lerp toward the target read through a component lookup)  — or —
  *         Advance CameraPath (interpolate waypoints)
  *      b. Clamp to CameraBounds
@@ -21,11 +21,12 @@ import {
   type DiscoverablePlugin,
 } from "@gwenjs/core/system";
 import { useEngine, emit } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/schema";
+import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
 import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
+import { uncheckedAt } from "./internal/unchecked.js";
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
 function shakeOffset(trauma: number, seed: number): number {
@@ -38,21 +39,18 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const cameras = useCameraManager();
   const _viewports = useViewportManager();
 
-  // Chunk query over Camera. The loops below read and write through `engine`, and a write may
-  // change structure (CameraPath is removed when a path ends). So a chunk loop only collects
-  // the ids into a reused array, and the work runs after the loop has closed.
+  // The cameras come from chunk columns. Each optional component of a camera, and the target of a
+  // follow, is found by entity reference through a component lookup. A lookup's `columns` are a
+  // cursor on the chunk of the last successful `locate`: read them right after that `locate` and
+  // copy what is needed. A `locate` can rebuild its index and grow wasm memory, which detaches
+  // every typed array taken before it: take `chunk.get(Camera)` again after any `locate` and before
+  // any write to it. Never read a lookup's `columns` once the chunk loop has closed.
   const cameraQuery = useQuery([Camera]);
-  // Resolves a FollowTarget's `{ index, generation }` to the target's Camera columns.
   const cameraLookup = useComponentLookup(Camera);
-  const cameraIds: EntityId[] = [];
-
-  function collectCameraIds(): readonly EntityId[] {
-    cameraIds.length = 0;
-    for (const chunk of cameraQuery) {
-      for (let row = 0; row < chunk.count; row += 1) cameraIds.push(chunk.entityId(row));
-    }
-    return cameraIds;
-  }
+  const followLookup = useComponentLookup(FollowTarget);
+  const pathLookup = useComponentLookup(CameraPath);
+  const boundsLookup = useComponentLookup(CameraBounds);
+  const shakeLookup = useComponentLookup(CameraShake);
 
   // per-viewport tracking for semantic hook emission
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
@@ -65,159 +63,197 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
     cameras.clearFrame();
 
-    for (const id of collectCameraIds()) {
-      const cam = engine.getComponent(id, Camera);
-      if (!cam || cam.active !== 1) continue;
-      if (cam.projectionType === 2) continue; // XR cameras — managed by XR renderer plugin
+    // The loop stays open for the whole pass. A structural change is queued and applied when it
+    // closes: the `removeComponent` of a path that ends, and anything the `onComplete` and
+    // `onWaypoint` callbacks do (destroy, spawn, add, remove). So a camera that the pass has not
+    // reached yet is still read and pushed in this frame, and is gone after the pass.
+    for (const chunk of cameraQuery) {
+      for (let row = 0; row < chunk.count; row += 1) {
+        let cam = chunk.get(Camera);
+        if (uncheckedAt(cam.active, row) !== 1) continue;
+        if (uncheckedAt(cam.projectionType, row) === 2) continue; // XR cameras — managed by XR renderer plugin
 
-      const viewportId = cameraStores.viewports.get(id);
-      if (!viewportId) continue;
+        const id = chunk.entityId(row);
+        const viewportId = cameraStores.viewports.get(id);
+        if (!viewportId) continue;
+        const index = entityIndex(id);
+        const generation = entityGeneration(id);
 
-      let x = cam.x;
-      let y = cam.y;
-      let z = cam.z;
+        let x = uncheckedAt(cam.x, row);
+        let y = uncheckedAt(cam.y, row);
+        let z = uncheckedAt(cam.z, row);
 
-      // ── Step 1: base position ──────────────────────────────────────────────
+        // ── Step 1: base position ──────────────────────────────────────────────
 
-      const follow = engine.hasComponent(id, FollowTarget)
-        ? engine.getComponent(id, FollowTarget)
-        : undefined;
-      const pathData = cameraStores.paths.get(id);
-      const hasPath = pathData !== undefined && engine.hasComponent(id, CameraPath);
+        const followAt = followLookup.locate(index, generation);
+        const pathData = cameraStores.paths.get(id);
 
-      if (follow !== undefined) {
-        // `locate` is `-1` for a destroyed, recycled, dormant or camera-less target, and for the
-        // empty reference. Read the columns right away: they are a cursor, valid until the next `locate`.
-        const at = cameraLookup.locate(follow.entityId.index, follow.entityId.generation);
-        if (at >= 0) {
-          const tx = (cameraLookup.columns.x[at] ?? 0) + follow.offsetX;
-          const ty = (cameraLookup.columns.y[at] ?? 0) + follow.offsetY;
-          const tz = (cameraLookup.columns.z[at] ?? 0) + follow.offsetZ;
-          x = x + (tx - x) * follow.lerp;
-          y = y + (ty - y) * follow.lerp;
-          z = z + (tz - z) * follow.lerp;
-          engine.addComponent(id, Camera, { ...cam, x, y, z });
-        }
-      } else if (hasPath) {
-        const pathComp = engine.getComponent(id, CameraPath);
-        if (!pathComp) continue;
-        const wp = pathData.waypoints[pathComp.index];
-        if (wp) {
-          pathData.elapsed += dt;
-          const progress = Math.min(pathData.elapsed / wp.duration, 1);
-          engine.addComponent(id, CameraPath, { ...pathComp, progress });
-          if (progress >= 1) {
-            x = wp.position.x;
-            y = wp.position.y;
-            z = wp.position.z;
-            engine.addComponent(id, Camera, { ...cam, x, y, z });
-            const nextIndex = pathComp.index + 1;
-            if (nextIndex < pathData.waypoints.length) {
-              engine.addComponent(id, CameraPath, { ...pathComp, index: nextIndex, progress: 0 });
-              pathData.elapsed = 0;
-            } else if (pathData.opts.loop) {
-              engine.addComponent(id, CameraPath, { ...pathComp, index: 0, progress: 0 });
-              pathData.elapsed = 0;
-              pathData.opts.onWaypoint?.(nextIndex - 1);
-            } else {
-              pathData.opts.onComplete?.();
-              cameraStores.paths.delete(id);
-              engine.removeComponent(id, CameraPath);
+        if (followAt >= 0) {
+          const follow = followLookup.columns;
+          const targetIndex = uncheckedAt(follow.entityId.index, followAt);
+          const targetGeneration = uncheckedAt(follow.entityId.generation, followAt);
+          const lerp = uncheckedAt(follow.lerp, followAt);
+          const offsetX = uncheckedAt(follow.offsetX, followAt);
+          const offsetY = uncheckedAt(follow.offsetY, followAt);
+          const offsetZ = uncheckedAt(follow.offsetZ, followAt);
+          // `locate` is `-1` for a destroyed, recycled, dormant or camera-less target, and for the
+          // empty reference. Read the columns right away: they are a cursor, valid until the next `locate`.
+          const at = cameraLookup.locate(targetIndex, targetGeneration);
+          if (at >= 0) {
+            const target = cameraLookup.columns;
+            x = x + (uncheckedAt(target.x, at) + offsetX - x) * lerp;
+            y = y + (uncheckedAt(target.y, at) + offsetY - y) * lerp;
+            z = z + (uncheckedAt(target.z, at) + offsetZ - z) * lerp;
+            cam = chunk.get(Camera);
+            cam.x[row] = x;
+            cam.y[row] = y;
+            cam.z[row] = z;
+          }
+        } else if (pathData !== undefined) {
+          const pathAt = pathLookup.locate(index, generation);
+          if (pathAt >= 0) {
+            const path = pathLookup.columns;
+            const waypointIndex = uncheckedAt(path.index, pathAt);
+            const wp = pathData.waypoints[waypointIndex];
+            if (wp) {
+              pathData.elapsed += dt;
+              const progress = Math.min(pathData.elapsed / wp.duration, 1);
+              path.progress[pathAt] = progress;
+              cam = chunk.get(Camera);
+              if (progress >= 1) {
+                x = wp.position.x;
+                y = wp.position.y;
+                z = wp.position.z;
+                cam.x[row] = x;
+                cam.y[row] = y;
+                cam.z[row] = z;
+                const nextIndex = waypointIndex + 1;
+                if (nextIndex < pathData.waypoints.length) {
+                  path.index[pathAt] = nextIndex;
+                  path.progress[pathAt] = 0;
+                  pathData.elapsed = 0;
+                } else if (pathData.opts.loop) {
+                  path.index[pathAt] = 0;
+                  path.progress[pathAt] = 0;
+                  pathData.elapsed = 0;
+                  pathData.opts.onWaypoint?.(nextIndex - 1);
+                } else {
+                  pathData.opts.onComplete?.();
+                  cameraStores.paths.delete(id);
+                  engine.removeComponent(id, CameraPath);
+                }
+              } else {
+                const prev = pathData.waypoints[waypointIndex - 1];
+                const startX = prev ? prev.position.x : x;
+                const startY = prev ? prev.position.y : y;
+                const startZ = prev ? prev.position.z : z;
+                x = startX + (wp.position.x - startX) * progress;
+                y = startY + (wp.position.y - startY) * progress;
+                z = startZ + (wp.position.z - startZ) * progress;
+                cam.x[row] = x;
+                cam.y[row] = y;
+                cam.z[row] = z;
+              }
             }
-          } else {
-            const prevWp = pathData.waypoints[pathComp.index - 1];
-            const startX = prevWp ? prevWp.position.x : cam.x;
-            const startY = prevWp ? prevWp.position.y : cam.y;
-            const startZ = prevWp ? prevWp.position.z : cam.z;
-            x = startX + (wp.position.x - startX) * progress;
-            y = startY + (wp.position.y - startY) * progress;
-            z = startZ + (wp.position.z - startZ) * progress;
-            engine.addComponent(id, Camera, { ...cam, x, y, z });
           }
         }
-      }
 
-      // ── Step 2: bounds clamp ───────────────────────────────────────────────
+        // ── Step 2: bounds clamp ───────────────────────────────────────────────
 
-      const bounds = engine.hasComponent(id, CameraBounds)
-        ? engine.getComponent(id, CameraBounds)
-        : undefined;
-      if (bounds !== undefined) {
-        x = Math.max(bounds.minX, Math.min(bounds.maxX, x));
-        y = Math.max(bounds.minY, Math.min(bounds.maxY, y));
-        z = Math.max(bounds.minZ, Math.min(bounds.maxZ, z));
-        engine.addComponent(id, Camera, { ...cam, x, y, z });
-      }
+        const boundsAt = boundsLookup.locate(index, generation);
+        if (boundsAt >= 0) {
+          const bounds = boundsLookup.columns;
+          x = Math.max(
+            uncheckedAt(bounds.minX, boundsAt),
+            Math.min(uncheckedAt(bounds.maxX, boundsAt), x),
+          );
+          y = Math.max(
+            uncheckedAt(bounds.minY, boundsAt),
+            Math.min(uncheckedAt(bounds.maxY, boundsAt), y),
+          );
+          z = Math.max(
+            uncheckedAt(bounds.minZ, boundsAt),
+            Math.min(uncheckedAt(bounds.maxZ, boundsAt), z),
+          );
+          cam = chunk.get(Camera);
+          cam.x[row] = x;
+          cam.y[row] = y;
+          cam.z[row] = z;
+        }
 
-      // ── Step 3: shake offset ───────────────────────────────────────────────
+        // ── Step 3: shake offset ───────────────────────────────────────────────
 
-      let shakeX = 0;
-      let shakeY = 0;
-      const shake = engine.getComponent(id, CameraShake);
+        let shakeX = 0;
+        let shakeY = 0;
+        const shakeAt = shakeLookup.locate(index, generation);
+        if (shakeAt >= 0) {
+          const shake = shakeLookup.columns;
+          const trauma = uncheckedAt(shake.trauma, shakeAt);
+          if (trauma > 0) {
+            shakeX = shakeOffset(trauma, _frame) * uncheckedAt(shake.maxX, shakeAt);
+            shakeY = shakeOffset(trauma, _frame + 100) * uncheckedAt(shake.maxY, shakeAt);
+            shake.trauma[shakeAt] = Math.max(0, trauma - uncheckedAt(shake.decay, shakeAt) * dt);
+          }
+        }
 
-      if (shake && shake.trauma > 0) {
-        shakeX = shakeOffset(shake.trauma, _frame) * shake.maxX;
-        shakeY = shakeOffset(shake.trauma, _frame + 100) * shake.maxY;
-        const newTrauma = Math.max(0, shake.trauma - shake.decay * dt);
-        engine.addComponent(id, CameraShake, { ...shake, trauma: newTrauma });
-      }
+        // ── Step 4: push to CameraManager ─────────────────────────────────────
 
-      // ── Step 4: push to CameraManager ─────────────────────────────────────
+        cam = chunk.get(Camera);
+        const projection: CameraState["projection"] =
+          uncheckedAt(cam.projectionType, row) === 0
+            ? {
+                type: "orthographic",
+                zoom: uncheckedAt(cam.zoom, row),
+                near: uncheckedAt(cam.near, row),
+                far: uncheckedAt(cam.far, row),
+              }
+            : {
+                type: "perspective",
+                fov: uncheckedAt(cam.fov, row),
+                near: uncheckedAt(cam.near, row),
+                far: uncheckedAt(cam.far, row),
+              };
 
-      const freshCam = engine.getComponent(id, Camera) ?? cam;
-      const projection: CameraState["projection"] =
-        freshCam.projectionType === 0
-          ? {
-              type: "orthographic",
-              zoom: freshCam.zoom,
-              near: freshCam.near,
-              far: freshCam.far,
-            }
-          : {
-              type: "perspective",
-              fov: freshCam.fov,
-              near: freshCam.near,
-              far: freshCam.far,
-            };
-
-      cameras.set(viewportId, {
-        worldTransform: {
-          position: {
-            x: x + shakeX,
-            y: y + shakeY,
-            z,
+        cameras.set(viewportId, {
+          worldTransform: {
+            position: {
+              x: x + shakeX,
+              y: y + shakeY,
+              z,
+            },
+            rotation: {
+              x: uncheckedAt(cam.rotX, row),
+              y: uncheckedAt(cam.rotY, row),
+              z: uncheckedAt(cam.rotZ, row),
+            },
           },
-          rotation: {
-            x: freshCam.rotX,
-            y: freshCam.rotY,
-            z: freshCam.rotZ,
-          },
-        },
-        projection,
-        viewportId,
-        active: true,
-        priority: freshCam.priority,
-      });
+          projection,
+          viewportId,
+          active: true,
+          priority: uncheckedAt(cam.priority, row),
+        });
+      }
     }
 
     // ── Step 5: semantic hook emission ────────────────────────────────────────
 
     const currentActivePerViewport = new Map<string, EntityId>();
+    const priorityPerViewport = new Map<string, number>();
 
-    for (const id of collectCameraIds()) {
-      const cam = engine.getComponent(id, Camera);
-      if (!cam || cam.active !== 1) continue;
-      if (cam.projectionType === 2) continue; // XR cameras — managed by XR renderer plugin
-      const viewportId = cameraStores.viewports.get(id);
-      if (!viewportId) continue;
-      if (!cameras.get(viewportId)) continue;
-      const existing = currentActivePerViewport.get(viewportId);
-      const existingPriority =
-        existing !== undefined
-          ? (engine.getComponent(existing, Camera)?.priority ?? -Infinity)
-          : -Infinity;
-      if (cam.priority >= existingPriority) {
-        currentActivePerViewport.set(viewportId, id);
+    for (const chunk of cameraQuery) {
+      const cam = chunk.get(Camera);
+      for (let row = 0; row < chunk.count; row += 1) {
+        if (uncheckedAt(cam.active, row) !== 1) continue;
+        if (uncheckedAt(cam.projectionType, row) === 2) continue; // XR cameras — managed by XR renderer plugin
+        const id = chunk.entityId(row);
+        const viewportId = cameraStores.viewports.get(id);
+        if (!viewportId) continue;
+        if (!cameras.get(viewportId)) continue;
+        const priority = uncheckedAt(cam.priority, row);
+        if (priority >= (priorityPerViewport.get(viewportId) ?? -Infinity)) {
+          currentActivePerViewport.set(viewportId, id);
+          priorityPerViewport.set(viewportId, priority);
+        }
       }
     }
 
