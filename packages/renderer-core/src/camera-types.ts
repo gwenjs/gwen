@@ -3,7 +3,7 @@
  * @file Shared camera and viewport type contracts.
  *
  * The bodies live in `@gwenjs/schema`. This module re-exports the same types.
- * Consumed by camera-core, camera2d, camera3d, renderer-html, and renderer-webgl.
+ * Consumed by camera providers and renderer plugins.
  */
 
 export type {

@@ -3,7 +3,7 @@
  * @file ViewportManager — screen region registry.
  *
  * Tracks named viewport regions. Emits engine hooks when viewports are
- * added, resized, or removed. Consumed by renderer-html and renderer-webgl
+ * added, resized, or removed. Consumed by renderer plugins
  * to size/position their render containers.
  */
 
