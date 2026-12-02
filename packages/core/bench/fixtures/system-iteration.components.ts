@@ -9,3 +9,8 @@ export const Velocity = defineComponent({
   name: "AllocVelocity",
   schema: { vx: Types.f32, vy: Types.f32 },
 });
+
+export const Follower = defineComponent({
+  name: "AllocFollower",
+  schema: { target: Types.entity },
+});

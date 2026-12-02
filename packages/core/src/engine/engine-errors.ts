@@ -389,6 +389,12 @@ export const CoreErrorCodes = {
   WASM_CAPACITY_EXHAUSTED: "CORE:WASM_CAPACITY_EXHAUSTED",
   /** An introspection `entities` request is outside the limits. The value is the schema constant. */
   INTROSPECTION_PAGE_INVALID: GWEN_INTROSPECTION_ERROR_CODES.PAGE_INVALID,
+  /**
+   * Dev only. `lookup.columns` of `useComponentLookup` was read after the entity storage changed
+   * since the last `locate` that found a row: a component was gained or lost (this includes
+   * spawning with components and destroying an entity that has some), or an entity was put to
+   * sleep or woken. A component of any type counts. Call `locate` again, then read `columns`.
+   */
   COMPONENT_LOOKUP_STALE: "CORE:COMPONENT_LOOKUP_STALE",
 } as const;
 

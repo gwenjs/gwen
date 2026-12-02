@@ -49,6 +49,10 @@ Cause. Le nom n'est pas `namespace:action` (`reason` `"format"`), ou `emit` / un
 
 Cause. `introspection.entities(page)` a reçu une requête hors de ses bornes : `page` n'est pas un objet, `offset` n'est pas un entier sûr de 0 ou plus, ou `limit` n'est pas un entier sûr de 1 à `limits.maxPageSize` (1000 par défaut). Le message nomme le champ, la valeur reçue et le plafond de page. La requête n'est jamais ramenée dans l'intervalle. Fix. Passez `{ offset, limit }` avec un `limit` de 1 à `introspection.limits.maxPageSize`. Relevez le plafond avec l'option moteur `introspection.maxPageSize` (de 1 à 2000000).
 
+### CORE:COMPONENT_LOOKUP_STALE {#core-component-lookup-stale}
+
+Cause. Builds dev seulement. `lookup.columns` d'un `useComponentLookup` a été lu après un changement du stockage des entités depuis le dernier `locate` qui a trouvé une ligne : un composant a été gagné ou perdu (cela inclut une création avec composants et la destruction d'une entité qui en a), ou une entité a été endormie ou réveillée. Un composant de n'importe quel type compte, pas seulement celui que vous cherchez. Le curseur pointe encore sur des vues prises avant ce changement. Tant qu'une boucle de chunk est ouverte, un changement mis en file ne compte pas ; une fois la boucle fermée, il est appliqué, et `columns` est périmé jusqu'au prochain `locate`. Une croissance de la mémoire wasm sans tel changement n'est pas détectée : rappelez `locate` après tout ce qui peut faire grandir la mémoire. Fix. Rappelez `lookup.locate(index, generation)`, puis relisez `lookup.columns`. Les builds prod ne vérifient pas.
+
 ### CORE:OUTSIDE_ENGINE_CONTEXT {#core-outside-engine-context}
 
 Cause. L'appel est hors de `defineSystem()`, `defineActor()`, `defineScene()`, `plugin setup()` ou `engine.run()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.

@@ -31,6 +31,68 @@ useSystem(MovementSystem())
 
 Utilisez `useQuery()` pour obtenir une collection live d'entités ayant un ensemble spécifique de composants. La requête se met à jour automatiquement lorsque des entités sont créées ou détruites.
 
+## Suivre une autre entité avec useComponentLookup
+
+Un champ `Types.entity` contient une référence vers une autre entité : `{ index, generation }`. `useComponentLookup(def)` transforme cette référence en une ligne de `def`, sans allocation. Appelez-le dans la fabrique du système, à côté de `useQuery`. À chaque frame, lisez `refs.index[row]` et `refs.generation[row]` dans le chunk, passez-les à `lookup.locate(index, generation)`, puis lisez `lookup.columns`.
+
+`locate` retourne la ligne de l'entité dans son chunk, ou `-1`. Il retourne `-1` pour une entité détruite, une ancienne génération sur un index recyclé, une entité sans le composant, une entité dormante, un index au-delà de `engine.maxEntities` et la référence NULL d'un champ entité (les deux voies à 4294967295). `lookup.columns` contient les vues de colonnes du chunk du dernier `locate` qui a trouvé une ligne. C'est un curseur, donc la règle est :
+
+- Lisez `lookup.columns` juste après le `locate` qui a retourné une ligne. Ne le gardez pas au-delà du `locate` suivant : l'entité suivante peut se trouver dans un autre chunk.
+- Un `locate` qui retourne `-1` laisse `columns` tel quel. Avant le premier succès, `columns` est vide.
+- Dans un build dev, lire `lookup.columns` lève `CORE:COMPONENT_LOOKUP_STALE` quand le stockage des entités a changé depuis le dernier `locate` qui a trouvé une ligne : un composant a été gagné ou perdu (cela inclut une création avec composants et la destruction d'une entité qui en a), ou une entité a été endormie ou réveillée. Le contrôle est global : un composant de n'importe quel type compte, pas seulement celui que vous cherchez. Rappelez `locate`. Tant qu'une boucle de chunk est ouverte, un changement mis en file ne compte pas ; une fois la boucle fermée, il est appliqué, et `columns` est périmé jusqu'au prochain `locate`. Une croissance de la mémoire wasm sans tel changement n'est pas détectée : rappelez `locate` après tout ce qui peut faire grandir la mémoire. Les builds prod ne vérifient pas. Voir [CORE:COMPONENT_LOOKUP_STALE](/fr/api/errors#core-component-lookup-stale).
+
+Un index par moteur et par composant sert tous les lookups de ce composant. Il se reconstruit quand le stockage des entités change (une entité gagne ou perd un composant de n'importe quel type, est détruite avec des composants, devient dormante ou se réveille) et quand la mémoire wasm grandit. Entre deux reconstructions, `locate` et `columns` n'allouent rien. Un `locate` qui reconstruit l'index peut faire grandir la mémoire wasm et détacher les vues prises avant lui, et le premier `locate` de l'index reconstruit, tout comme un `locate` après un changement du stockage ou une croissance de la mémoire. Reprenez `chunk.get(Def)` après lui : l'exemple ci-dessous lit `refs` et `pos` dans la boucle de lignes pour cette raison, et `chunk.get` n'alloue rien tant que les vues sont en cache. `useComponentLookup` est exporté par `@gwenjs/core/system` et ne journalise jamais `CORE:QUERY_PER_ENTITY_PATH`.
+
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useComponentLookup, useQuery } from "@gwenjs/core/system";
+import { unpackEntityId } from "@gwenjs/schema";
+
+const NULL_LANE = 4294967295;
+
+const Position = defineComponent({
+  name: "DocsLookupPos",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const Follower = defineComponent({
+  name: "DocsLookupFollower",
+  schema: { target: Types.entity },
+});
+
+const target = engine.createEntity();
+engine.addComponent(target, Position, { x: 40, y: 2 });
+const follower = engine.createEntity();
+engine.addComponent(follower, Position, { x: 0, y: 0 });
+engine.addComponent(follower, Follower, { target: unpackEntityId(target) });
+
+await engine.use(
+  defineSystem("docs-lookup-follow", () => {
+    const followers = useQuery([Follower, Position]);
+    const lookup = useComponentLookup(Position);
+    onUpdate(() => {
+      for (const chunk of followers) {
+        for (let row = 0; row < chunk.count; row += 1) {
+          const refs = chunk.get(Follower).target;
+          const at = lookup.locate(refs.index[row] ?? NULL_LANE, refs.generation[row] ?? NULL_LANE);
+          if (at < 0) continue;
+          const pos = chunk.get(Position);
+          pos.x[row] = lookup.columns.x[at] ?? 0;
+          pos.y[row] = lookup.columns.y[at] ?? 0;
+        }
+      }
+    });
+  })(),
+);
+
+await engine.startExternal();
+await engine.advance(0.016);
+assert.equal(engine.getComponent(follower, Position)?.x, 40);
+assert.equal(engine.getComponent(follower, Position)?.y, 2);
+```
+
 ## Lire une seule entité
 
 La boucle par chunk est le choix par défaut. `query.each()` lit une seule entité. Depuis un système ou depuis le hook de mise à jour d'un plugin, il journalise le code `CORE:QUERY_PER_ENTITY_PATH`. `useComponent` lit une seule entité. Les deux formes journalisent le même code quand elles sont appelées depuis un système ou depuis le hook de mise à jour d'un plugin pendant une phase de mise à jour. Un handler qu'un hook de mise à jour de plugin appelle de façon synchrone s'exécute dans ce hook, donc il journalise aussi. Deprecated: `createLiveQuery` journalise aussi ce code, quand son résultat est itéré depuis un système ou depuis le hook de mise à jour d'un plugin.
@@ -181,6 +243,7 @@ Si une superposition de scène (ex : un menu pause) fige la scène sous-jacente,
 |---|---|
 | `defineSystem(factory)` | Déclare un système |
 | `useQuery([...defs])` | Collection live d'entités correspondant aux composants donnés |
+| `useComponentLookup(def)` | Résout une référence `Types.entity` en une ligne de `def` : `locate(index, generation)` puis `columns` |
 | `entity.get(def)` | Lire un composant comme un objet simple |
 | `onBeforeUpdate(fn)` | Callback de frame avant la mise à jour |
 | `onUpdate(fn)` | Callback de frame de mise à jour principale |

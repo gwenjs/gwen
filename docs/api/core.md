@@ -126,12 +126,12 @@ engine.timeScale = 1
 
 System definition and frame-loop composables.
 
-**Exports:** `defineSystem`, `onUpdate`, `onBeforeUpdate`, `onAfterUpdate`, `onRender`, `useQuery`, `useService`, `useWasmModule`, `useComponent`
+**Exports:** `defineSystem`, `onUpdate`, `onBeforeUpdate`, `onAfterUpdate`, `onRender`, `useQuery`, `useService`, `useWasmModule`, `useComponentLookup`, `useComponent`
 
 **Usage:**
 ```ts
 import { defineSystem, onUpdate, onBeforeUpdate, onAfterUpdate, onRender } from '@gwenjs/core/system'
-import { useQuery, useService, useWasmModule, useComponent } from '@gwenjs/core/system'
+import { useQuery, useService, useWasmModule, useComponentLookup, useComponent } from '@gwenjs/core/system'
 ```
 
 ### Systems
@@ -264,6 +264,48 @@ function useWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHand
 | name | `K extends keyof GwenWasmModules` | WASM module name |
 
 **Returns:** `WasmModuleHandle<GwenWasmModules[K]>` — the WASM module handle.
+
+#### useComponentLookup(def)
+
+**Signature:**
+```ts
+function useComponentLookup<D extends ComponentDef>(def: D): ComponentLookup<D>
+
+interface ComponentLookup<D extends ComponentDef> {
+  locate(index: number, generation: number): number
+  readonly columns: ChunkColumns<D>
+}
+```
+
+**Description.** Resolves an entity reference (a `Types.entity` field) to a row of `def`, with no allocation. `locate(index, generation)` returns the row of the awake entity inside its chunk, or `-1` for a destroyed entity, an old generation, an entity without the component, a dormant entity, an index past `engine.maxEntities` and the NULL reference. `columns` holds the column views of the chunk of the last `locate` that found a row: read it right after `locate` and do not keep it across the next `locate`. A `locate` that returns `-1` leaves `columns` as it was. In a dev build, reading `columns` throws `CORE:COMPONENT_LOOKUP_STALE` after a structural change since the last `locate` that found a row (see [CORE:COMPONENT_LOOKUP_STALE](/api/errors#core-component-lookup-stale) for what counts). A `locate` that rebuilds the index can detach views taken before it: take `chunk.get(Def)` again after it, as the example does. One index per engine and component serves every lookup of that component. See the [systems guide](/essentials/systems#following-another-entity-with-usecomponentlookup).
+
+**Parameters:**
+| Param | Type | Description |
+|---|---|---|
+| def | `ComponentDef` | The component to look entities up in |
+
+**Returns:** `ComponentLookup<D>` — a cursor over the chunks of `def`.
+
+**Throws:** `CORE:OUTSIDE_ENGINE_CONTEXT` if called outside an engine context. `lookup.columns` throws `CORE:COMPONENT_LOOKUP_STALE` in dev.
+
+**Example:**
+```ts
+defineSystem(() => {
+  const followers = useQuery([Follower, Position])
+  const lookup = useComponentLookup(Position)
+  onUpdate(() => {
+    for (const chunk of followers) {
+      for (let row = 0; row < chunk.count; row++) {
+        const refs = chunk.get(Follower).target
+        const at = lookup.locate(refs.index[row] ?? 4294967295, refs.generation[row] ?? 4294967295)
+        if (at < 0) continue
+        const pos = chunk.get(Position)
+        pos.x[row] = lookup.columns.x[at] ?? 0
+      }
+    }
+  })
+})
+```
 
 #### useComponent(def) / useComponent(entityId, def)
 

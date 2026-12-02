@@ -49,6 +49,10 @@ Cause. The name is not `namespace:action` (`reason` `"format"`), or `emit` / a p
 
 Cause. `introspection.entities(page)` got a request outside its bounds: `page` is not an object, `offset` is not a safe integer of 0 or more, or `limit` is not a safe integer from 1 to `limits.maxPageSize` (default 1000). The message names the field, the value received and the page cap. The request is never clamped. Fix. Pass `{ offset, limit }` with `limit` from 1 to `introspection.limits.maxPageSize`. Raise the cap with the `introspection.maxPageSize` engine option (1 to 2000000).
 
+### CORE:COMPONENT_LOOKUP_STALE {#core-component-lookup-stale}
+
+Cause. Dev builds only. `lookup.columns` of `useComponentLookup` was read after the entity storage changed since the last `locate` that found a row: a component was gained or lost (this includes spawning with components and destroying an entity that has some), or an entity was put to sleep or woken. A component of any type counts, not only the one you look up. The cursor still points at views taken before that change. While a chunk loop is open a queued change does not count; once the loop closes it is applied, and `columns` is stale until the next `locate`. A wasm memory growth with no such change is not detected: call `locate` again after anything that can grow memory. Fix. Call `lookup.locate(index, generation)` again, then read `lookup.columns`. Prod builds do not check.
+
 ### CORE:OUTSIDE_ENGINE_CONTEXT {#core-outside-engine-context}
 
 Cause. The call is outside `defineSystem()`, `defineActor()`, `defineScene()`, `plugin setup()`, or `engine.run()`. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
