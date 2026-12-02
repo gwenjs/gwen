@@ -111,6 +111,7 @@
       "onRender",
       "onUpdate",
       "useComponent",
+      "useComponentLookup",
       "useQuery",
       "useService",
       "useWasmModule"
@@ -119,6 +120,7 @@
       "ChunkColumns",
       "ComponentDef",
       "ComponentHandle",
+      "ComponentLookup",
       "DiscoverablePlugin",
       "EntityAccessor",
       "LiveQuery",
