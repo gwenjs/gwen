@@ -188,7 +188,7 @@ type ComponentHandle<D extends ComponentDef> = InferComponent<D> & { $set(patch:
 
 **Description.** Retourne un handle live sur un composant. `useComponent(def)` cible l'entité de l'acteur courant et doit être appelé pendant la factory de l'acteur (phase de setup) ; hors d'une factory `defineActor()`, il lève `CORE:OUTSIDE_ACTOR_CONTEXT`. `useComponent(entityId, def)` cible n'importe quelle entité et fonctionne dans les systèmes et les acteurs. Les deux formes retournent le même type `ComponentHandle`. Les lectures et écritures de champs sont transmises directement à l'ECS.
 
-`useComponent` est le chemin par entité. Les deux formes émettent `CORE:QUERY_PER_ENTITY_PATH` une fois par moteur quand elles sont appelées pendant `onBeforeUpdate`, `onUpdate` ou `onAfterUpdate`. Cela inclut `useComponent(def)` dans une factory d'acteur lancée depuis un hook d'update de système. Préférez une boucle de chunks dans le code chaud.
+`useComponent` est le chemin par entité. Les deux formes émettent `CORE:QUERY_PER_ENTITY_PATH` une fois par moteur quand elles sont appelées pendant `onBeforeUpdate`, `onUpdate` ou `onAfterUpdate`. Cela inclut `useComponent(def)` dans une factory d'acteur lancée depuis un hook d'update de système, et un appel depuis le hook d'update d'un plugin. Préférez une boucle de chunks dans le code chaud.
 
 **Retourne:** `ComponentHandle<D>` — handle exposant les champs du composant directement (ex. `health.hp`, pas `health.value.hp`).
 

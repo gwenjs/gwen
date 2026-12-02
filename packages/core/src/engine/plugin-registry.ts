@@ -9,7 +9,7 @@ import {
   type IGwenLogger,
 } from "@gwenjs/schema";
 import { withCleanup } from "../cleanup-context.js";
-import { GwenScope } from "../context/scope.js";
+import { GwenScope, isUpdatePhaseHook, withSystemDepth } from "../context/scope.js";
 import {
   CoreErrorCodes,
   GwenPluginDependencyError,
@@ -19,7 +19,7 @@ import {
   GwenPluginShapeError,
   type GwenExtensionApiMismatch,
 } from "./engine-errors.js";
-import { popEngine, pushEngine } from "./engine-local.js";
+import { popEngine, pushEngine, unwrapEngine } from "./engine-local.js";
 import type { ServiceChangeNotice } from "./service-change.js";
 import type { ServiceWriteResult } from "./service-container.js";
 import type { EngineErrorBus, GwenEngine, GwenPlugin } from "./engine-types.js";
@@ -715,7 +715,7 @@ export class PluginRegistry {
           return (event: string, fn: (...args: unknown[]) => unknown) => {
             assertHookName(String(event), "engine.hooks.hook", false);
             const setup = currentPluginSetupTarget();
-            const registered =
+            let registered =
               event === "engine:memory-grow"
                 ? async (info: unknown) => {
                     try {
@@ -727,6 +727,12 @@ export class PluginRegistry {
                 : setup && setup.id === pluginName
                   ? guardHandler(fn, setup, event, receiver)
                   : fn;
+            if (__GWEN_DEV__) {
+              // Dev only: the handler gets four arguments. Wrap before track(), so removal matches.
+              if (isUpdatePhaseHook(event)) {
+                registered = withSystemDepth(unwrapEngine(receiver), registered);
+              }
+            }
             tracker.track(pluginName, event, registered);
             const register = Reflect.get(target, "hook");
             if (typeof register !== "function") return undefined;

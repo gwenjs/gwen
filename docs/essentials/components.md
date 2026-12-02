@@ -203,7 +203,7 @@ assert.equal(aliveDuring, true);
 assert.equal(engine.isAlive(id), false);
 ```
 
-`query.each()` is the per-entity path. During `onBeforeUpdate`, `onUpdate`, and `onAfterUpdate` it logs code `CORE:QUERY_PER_ENTITY_PATH`. The message names the API and says to iterate the query by chunk. `useComponent` is the other per-entity call. Either form logs the same code when it is called during an update phase. Deprecated: `createLiveQuery` does not log that warning.
+`query.each()` is the per-entity path. During `onBeforeUpdate`, `onUpdate`, and `onAfterUpdate`, or in a plugin's own update hook, it logs code `CORE:QUERY_PER_ENTITY_PATH`. The message names the API and says to iterate the query by chunk. `useComponent` is the other per-entity call. Either form logs the same code when it is called during an update phase. Deprecated: `createLiveQuery` does not log that warning.
 
 ## API Summary
 

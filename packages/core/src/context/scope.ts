@@ -120,10 +120,16 @@ export class GwenScope implements IGwenScope {
       this.engine,
     );
     const scopeEngine: unknown = this.engine;
-    const tracked =
+    let tracked =
       this.meta.type === "system" && isScopeEngine(scopeEngine)
         ? withSystemDepth(scopeEngine, guarded)
         : guarded;
+    if (__GWEN_DEV__) {
+      // A plugin update hook is a per-entity caller too. The key is the real engine.
+      if (this.meta.type === "plugin" && isScopeEngine(scopeEngine) && isUpdatePhaseHook(name)) {
+        tracked = withSystemDepth(realEngineOf(scopeEngine), guarded);
+      }
+    }
     const unsub = this._hookable.hook(name, tracked as GwenRuntimeHooks[K]); // boundary: tracked is the untyped wrapper; hook() wants the intersection of every hook signature for a generic K
     return () => {
       unsub();
@@ -180,13 +186,30 @@ function isScopeEngine(value: unknown): value is GwenEngine {
   return typeof Reflect.get(errors, "emit") === "function";
 }
 
+/**
+ * The engine behind a setup proxy, or the engine itself.
+ * The key must equal `gwenEngineSelf` in `engine/engine-local.ts`. It is not imported because
+ * that file imports `engine/context.ts`, which imports this file: a value import closes a cycle.
+ */
+function realEngineOf(engine: GwenEngine): GwenEngine {
+  const inner: unknown = Reflect.get(engine, Symbol.for("@gwenjs/engine"));
+  return isScopeEngine(inner) ? inner : engine;
+}
+
 type GuardedHook = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;
 
+/** True for the three update-phase events. Plugin handlers on these count as per-entity callers. */
+export function isUpdatePhaseHook(event: string): boolean {
+  return (
+    event === "engine:before-update" || event === "engine:update" || event === "engine:after-update"
+  );
+}
+
 /**
- * System hooks only. Depth stays up until a returned thenable settles.
+ * System hooks, and plugin update-phase hooks in dev. Depth stays up until a returned thenable settles.
  * A sync hook drops it before returning, including when the guard swallows a throw.
  */
-function withSystemDepth(engine: GwenEngine, handler: GuardedHook): GuardedHook {
+export function withSystemDepth(engine: GwenEngine, handler: GuardedHook): GuardedHook {
   return function tracked(a: unknown, b: unknown, c: unknown, d: unknown): unknown {
     enterSystemDepth(engine);
     try {

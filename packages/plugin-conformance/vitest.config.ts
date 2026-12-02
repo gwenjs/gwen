@@ -30,7 +30,7 @@ export default defineConfig({
           name: "prod",
           ...shared,
           // Per-entity warning is a no-op when __GWEN_DEV__ is false
-          // (packages/core/src/engine/engine-internals.ts:131).
+          // (packages/core/src/engine/engine-internals.ts:143).
           exclude: [...defaultExclude, "tests/runtime/**"],
         },
       },
