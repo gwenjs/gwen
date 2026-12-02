@@ -37,7 +37,7 @@ onStart(async () => {
 | `RENDERER_THREE` | `@gwenjs/renderer-three` (gwenjs/renderer-three) | `RendererThreeErrorCodes` | `https://gwenjs.github.io/renderer-three` |
 | `INSPECTOR`      | `@gwenjs/inspector` (gwenjs/inspector)           | `InspectorErrorCodes`     | `https://gwenjs.github.io/inspector`      |
 
-`RENDERER_THREE` lève `WEBGL_UNAVAILABLE`, `NOT_MOUNTED` et `OBJECT_ALREADY_ATTACHED`. `INSPECTOR` n'a aucun code sur cette page. Les codes `ASSETS:` sont documentés sur le site du plugin, [gwenjs.github.io/assets/api/errors](https://gwenjs.github.io/assets/api/errors), pas ici.
+`RENDERER_THREE` lève `NOT_MOUNTED` et `OBJECT_ALREADY_ATTACHED`, et signale `WEBGL_UNAVAILABLE` sur `engine.errors`. `INSPECTOR` n'a aucun code sur cette page. Les codes `ASSETS:` sont documentés sur le site du plugin, [gwenjs.github.io/assets/api/errors](https://gwenjs.github.io/assets/api/errors), pas ici. Les codes `RENDERER_THREE:` sont documentés sur le site du plugin, [gwenjs.github.io/renderer-three/api/errors](https://gwenjs.github.io/renderer-three/api/errors), pas ici.
 
 ## @gwenjs/core
 
