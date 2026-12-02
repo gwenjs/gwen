@@ -20,7 +20,7 @@ import {
 import type { SourceFile } from "./source-files.js";
 import type { ConformanceFinding } from "./types.js";
 
-/** Framework packages a plugin may never import, whatever the entry (physics are coupled to Rust). */
+/** Framework packages a plugin may not import, whatever the entry (physics are coupled to Rust), save {@link TEST_BUILD_PACKAGES}. */
 const FORBIDDEN_PACKAGES: ReadonlySet<string> = new Set([
   "@gwenjs/app",
   "@gwenjs/vite",
@@ -28,6 +28,9 @@ const FORBIDDEN_PACKAGES: ReadonlySet<string> = new Set([
   "@gwenjs/physics3d",
   "@gwenjs/physics3d-fracture",
 ]);
+
+/** Roots of the forbidden packages that a test file may import to run a real build, declared in `devDependencies`. */
+const TEST_BUILD_PACKAGES: ReadonlySet<string> = new Set(["@gwenjs/app", "@gwenjs/vite"]);
 
 const TEST_ONLY: ReadonlySet<string> = new Set(FRAMEWORK_TEST_ONLY_ENTRIES);
 const EXTENSION_SEGMENT = "extension";
@@ -489,11 +492,15 @@ async function checkSite(
     ];
   }
   if (FORBIDDEN_PACKAGES.has(pkg)) {
+    const buildRoot = kind === "test" && rest.length === 0 && TEST_BUILD_PACKAGES.has(pkg);
+    if (buildRoot && run.manifest.devs.has(pkg)) return [];
     return [
       finding(
         ConformanceErrorCodes.IMPORT_FORBIDDEN_ENTRY,
         `${pkg} cannot be imported by a plugin ("${specifier}")`,
-        "Depend on the framework entries a plugin may import: schema, kit, core, math, renderer-core and camera-core.",
+        buildRoot
+          ? `Add "${pkg}" to devDependencies to import it from a test file.`
+          : "Depend on the framework entries a plugin may import: schema, kit, core, math, renderer-core and camera-core.",
         file.relative,
         site.line,
       ),

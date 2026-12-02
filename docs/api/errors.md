@@ -664,7 +664,7 @@ Cause. An import reaches past the public entries: a specifier `@gwenjs/<package>
 
 ### CONFORMANCE:IMPORT_FORBIDDEN_ENTRY {#conformance-import-forbidden-entry}
 
-Cause. An import of a framework entry that a plugin may not use here: `@gwenjs/app`, `@gwenjs/vite`, `@gwenjs/physics2d`, `@gwenjs/physics3d` or `@gwenjs/physics3d-fracture` (any subpath), or a test-only entry (`@gwenjs/core/testing`, `@gwenjs/core/node`, `@gwenjs/renderer-core/testing`) imported from `src`. A test file may import the test-only entries: a `*.test.*` or `*.spec.*` file, or a file under `tests/`, `test/` or `__tests__/`, or a `*.setup.*` file at the package root. Fix. Move the import to a test file, or use a runtime entry of the framework.
+Cause. An import of a framework entry that a plugin may not use here: `@gwenjs/app`, `@gwenjs/vite`, `@gwenjs/physics2d`, `@gwenjs/physics3d` or `@gwenjs/physics3d-fracture` (any subpath), or a test-only entry (`@gwenjs/core/testing`, `@gwenjs/core/node`, `@gwenjs/renderer-core/testing`) imported from `src`. A test file may import the test-only entries: a `*.test.*` or `*.spec.*` file, or a file under `tests/`, `test/` or `__tests__/`, or a `*.setup.*` file at the package root. A test file may also import the root of `@gwenjs/app` and of `@gwenjs/vite` when `devDependencies` lists that package, to run a real build; a subpath of either, `src`, and a package that only `peerDependencies` or `dependencies` lists keep this code. Fix. Move the import to a test file, add `@gwenjs/app` or `@gwenjs/vite` to `devDependencies`, or use a runtime entry of the framework.
 
 ### CONFORMANCE:IMPORT_FOREIGN_PLUGIN {#conformance-import-foreign-plugin}
 
