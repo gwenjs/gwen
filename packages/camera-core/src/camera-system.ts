@@ -25,7 +25,6 @@ import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
-import { storedEntityId } from "./internal/unchecked.js";
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
 function shakeOffset(trauma: number, seed: number): number {
@@ -84,8 +83,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       const hasPath = pathData !== undefined && engine.hasComponent(id, CameraPath);
 
       if (follow !== undefined) {
-        const targetId = storedEntityId(follow.entityId);
-        const targetCam = engine.getComponent(targetId, Camera);
+        // red stub: the follow target is not resolved yet, so no follower moves
+        const targetCam: typeof cam | undefined = follow.lerp < 0 ? cam : undefined;
         if (targetCam) {
           const tx = targetCam.x + follow.offsetX;
           const ty = targetCam.y + follow.offsetY;

@@ -1,7 +1,7 @@
 // packages/camera-core/tests/camera-provider-phase.test.ts
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
 import { GwenError } from "@gwenjs/schema";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import * as testing from "@gwenjs/renderer-core/testing";
@@ -80,7 +80,7 @@ describe("camera provider phase contract", () => {
     const camId = engine.createEntity();
     engine.addComponent(camId, Camera, cameraAt(0, 0));
     engine.addComponent(camId, FollowTarget, {
-      entityId: targetId,
+      entityId: unpackEntityId(targetId),
       lerp: 1,
       offsetX: 0,
       offsetY: 0,
