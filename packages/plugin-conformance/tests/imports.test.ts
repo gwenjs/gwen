@@ -37,6 +37,17 @@ const ALL_CHECKS = [
   "manifest",
 ];
 
+const BUILD_IMPORT = 'import { gwen } from "@gwenjs/vite";\nexport { gwen };\n';
+const LAZY_BUILD_IMPORT = 'export const lazy = () => import("@gwenjs/vite");\n';
+const CONFIG_IMPORT = 'import { defineConfig } from "@gwenjs/app";\nexport { defineConfig };\n';
+
+/** The two packages that a bundle proof builds with, declared in `devDependencies` as a plugin does. */
+async function declareBuildTools(root: string): Promise<void> {
+  await editManifest(root, (manifest) => {
+    manifest.devDependencies = { "@gwenjs/app": "1.0.0", "@gwenjs/vite": "1.0.0" };
+  });
+}
+
 function importFindings(report: ConformanceReport): ConformanceFinding[] {
   return report.findings.filter((finding) => finding.code.startsWith("CONFORMANCE:IMPORT_"));
 }
@@ -461,6 +472,103 @@ describe("imports check", () => {
         "IMPORT_FORBIDDEN_ENTRY src/a.ts:2",
         "IMPORT_FORBIDDEN_ENTRY src/a.ts:3",
       ]);
+    },
+  );
+
+  it(
+    "accepts @gwenjs/app and @gwenjs/vite in test files when devDependencies declares them",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const report = await checkCopy(async (root) => {
+        await declareBuildTools(root);
+        await writeDeep(root, "tests/bundle.test.ts", BUILD_IMPORT + LAZY_BUILD_IMPORT);
+        await writeDeep(root, "tests/fixtures/app/gwen.config.ts", CONFIG_IMPORT);
+        await writeSource(root, "src/b.test.ts", BUILD_IMPORT);
+      });
+      expect(sites(report)).toEqual([]);
+    },
+  );
+
+  it(
+    "keeps reporting @gwenjs/app and @gwenjs/vite in src when devDependencies declares them",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const report = await checkCopy(async (root) => {
+        await declareBuildTools(root);
+        await writeSource(root, "src/a.ts", BUILD_IMPORT + CONFIG_IMPORT);
+        await writeDeep(root, "tests/bundle.test.ts", BUILD_IMPORT + CONFIG_IMPORT);
+      });
+      expect(sites(report)).toEqual([
+        "IMPORT_FORBIDDEN_ENTRY src/a.ts:1",
+        "IMPORT_FORBIDDEN_ENTRY src/a.ts:3",
+      ]);
+      expect(importFindings(report)[0]?.hint).toContain("framework entries a plugin may import");
+    },
+  );
+
+  it(
+    "reports @gwenjs/app in a test file when only dependencies and peerDependencies declare it",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const report = await checkCopy(async (root) => {
+        await editManifest(root, (manifest) => {
+          manifest.devDependencies = { "@gwenjs/vite": "1.0.0" };
+          manifest.peerDependencies = { "@gwenjs/app": "^1.0.0" };
+          manifest.dependencies = { "@gwenjs/app": "1.0.0" };
+        });
+        await writeDeep(root, "tests/bundle.test.ts", BUILD_IMPORT + CONFIG_IMPORT);
+      });
+      expect(sites(report)).toEqual(["IMPORT_FORBIDDEN_ENTRY tests/bundle.test.ts:3"]);
+      expect(importFindings(report)[0]?.hint).toContain("devDependencies");
+    },
+  );
+
+  it(
+    "reports a subpath of @gwenjs/app and @gwenjs/vite and any other forbidden package in test files",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const report = await checkCopy(async (root) => {
+        await declareBuildTools(root);
+        await editManifest(root, (manifest) => {
+          manifest.devDependencies = { ...manifest.devDependencies, "@gwenjs/physics2d": "1.0.0" };
+        });
+        await writeDeep(
+          root,
+          "tests/bundle.test.ts",
+          [
+            BUILD_IMPORT,
+            'export { x } from "@gwenjs/vite/scanners";\n',
+            'export { y } from "@gwenjs/app/resolve";\n',
+            'export { usePhysics2D } from "@gwenjs/physics2d";\n',
+            'export { z } from "@gwenjs/vite/internal";\n',
+          ].join(""),
+        );
+      });
+      expect(sites(report)).toEqual([
+        "IMPORT_FORBIDDEN_ENTRY tests/bundle.test.ts:3",
+        "IMPORT_FORBIDDEN_ENTRY tests/bundle.test.ts:4",
+        "IMPORT_FORBIDDEN_ENTRY tests/bundle.test.ts:5",
+        "IMPORT_INTERNAL tests/bundle.test.ts:6",
+      ]);
+    },
+  );
+
+  it(
+    "reports nothing in any check for a plugin whose bundle proof builds with @gwenjs/vite",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const report = await checkCopy(async (root) => {
+        await declareBuildTools(root);
+        await writeDeep(root, "tests/bundle.test.ts", BUILD_IMPORT);
+        await writeDeep(root, "tests/fixtures/app/gwen.config.ts", CONFIG_IMPORT);
+        await writeDeep(
+          root,
+          "tests/fixtures/app/src/scenes/main.ts",
+          'import { name } from "@fixture/good-plugin";\nexport { name };\n',
+        );
+      });
+      expect(report.checks).toEqual(ALL_CHECKS);
+      expect(report.findings).toEqual([]);
     },
   );
 
