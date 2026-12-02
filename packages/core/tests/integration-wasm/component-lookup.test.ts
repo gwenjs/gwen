@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GwenErrorPayload } from "@gwenjs/schema";
+import { GwenError, type GwenErrorPayload } from "@gwenjs/schema";
 
 import { GwenScope } from "../../src/context/scope.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
@@ -109,6 +109,36 @@ function spawnMoving(engine: GwenEngine, x: number): EntityId {
 function spawnFollower(engine: GwenEngine, target: EntityId, x: number, y: number): EntityId {
   const id = spawnPosition(engine, x, y);
   engine.addComponent(id, Follower, { target: refOf(target) });
+  return id;
+}
+
+const STALE_HINT = "Read lookup.columns again after spawning or destroying entities.";
+
+/** The error `lookup.columns` throws, or `undefined` when the read succeeds. */
+function staleOf(lookup: PositionLookup): unknown {
+  try {
+    void lookup.columns;
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
+
+function expectStale(error: unknown): void {
+  expect(error).toBeInstanceOf(GwenError);
+  if (!(error instanceof GwenError)) return;
+  expect(error.code).toBe("CORE:COMPONENT_LOOKUP_STALE");
+  expect(error.composable).toBe("useComponentLookup");
+  expect(error.hint).toBe(STALE_HINT);
+  expect(error.message).toContain("[useComponentLookup()]");
+  expect(error.message).toContain(`\nFix: ${STALE_HINT}`);
+}
+
+/** Add a `Position` to a new entity outside any chunk loop: it is applied now and moves the storage generation. */
+function structuralChange({ engine, bridge }: RealEngineHandle): EntityId {
+  const before = bridge.storageGeneration();
+  const id = spawnPosition(engine, 5, 5);
+  expect(bridge.storageGeneration()).toBeGreaterThan(before);
   return id;
 }
 
@@ -273,7 +303,8 @@ describe("useComponentLookup on the real chunk store", () => {
   });
 
   it("a failed locate keeps the columns of the last successful locate", async () => {
-    await withEngine(64, async ({ engine }) => {
+    await withEngine(64, async (handle) => {
+      const { engine } = handle;
       const lookup = engine.run(() => useComponentLookup(Position));
       const at = seen(lookup, spawnPosition(engine, 40, 2), 40);
 
@@ -281,6 +312,13 @@ describe("useComponentLookup on the real chunk store", () => {
 
       expect(lookup.columns.x[at]).toBe(40);
       expect(lookup.columns.y[at]).toBe(2);
+
+      if (!__GWEN_DEV__) {
+        // Prod compiles the stale guard out: after a structural change the old chunk view still holds the target.
+        structuralChange(handle);
+        expect(staleOf(lookup)).toBeUndefined();
+        expect(lookup.columns.x[at]).toBe(40);
+      }
     });
   });
 
@@ -520,6 +558,146 @@ describe("useComponentLookup on the real chunk store", () => {
 
       await engine.unuse("LookupHolderB");
       expect(lowestFree(handle)).toBe(base);
+    });
+  });
+
+  it.runIf(__GWEN_DEV__)(
+    "reading columns after a structural flush throws CORE:COMPONENT_LOOKUP_STALE in dev",
+    async () => {
+      await withEngine(64, async (handle) => {
+        const { engine } = handle;
+        const lookup = engine.run(() => useComponentLookup(Position));
+        const target = spawnPosition(engine, 40, 2);
+        seen(lookup, target, 40);
+
+        structuralChange(handle);
+
+        expectStale(staleOf(lookup));
+      });
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "columns stay valid while structural changes wait in an open chunk loop",
+    async () => {
+      await withEngine(64, async ({ engine, advance }) => {
+        const target = spawnPosition(engine, 40, 2);
+        spawnFollower(engine, target, 0, 0);
+        const spare = engine.createEntity();
+        const box: { lookup?: PositionLookup } = {};
+        const inLoop: Array<{ error: unknown; x: number | undefined }> = [];
+        const rows: number[] = [];
+        const reader = defineSystem("LookupOpenLoop", () => {
+          const followers = useQuery([Follower, Position]);
+          const lookup = useComponentLookup(Position);
+          box.lookup = lookup;
+          onUpdate(() => {
+            for (const chunk of followers) {
+              const refs = chunk.get(Follower).target;
+              for (let row = 0; row < chunk.count; row += 1) {
+                const at = lookup.locate(
+                  refs.index[row] ?? NULL_LANE,
+                  refs.generation[row] ?? NULL_LANE,
+                );
+                rows.push(at);
+                // Queued until the loop closes: the storage generation does not move yet.
+                engine.addComponent(spare, Position, { x: 1, y: 1 });
+                inLoop.push({ error: staleOf(lookup), x: lookup.columns.x[at] });
+              }
+            }
+          });
+        })();
+        await engine.use(reader);
+
+        await advance(1, 1 / 60);
+
+        expect(rows).toHaveLength(1);
+        expect(inLoop).toEqual([{ error: undefined, x: 40 }]);
+        const lookup = box.lookup;
+        if (lookup === undefined) throw new Error("reader setup did not run");
+        // The loop closed and the queued add was applied after the last locate.
+        expectStale(staleOf(lookup));
+        seen(lookup, spare, 1);
+      });
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "locate after a flush refreshes the guard so columns can be read again",
+    async () => {
+      await withEngine(64, async (handle) => {
+        const { engine } = handle;
+        const lookup = engine.run(() => useComponentLookup(Position));
+        const target = spawnPosition(engine, 40, 2);
+        seen(lookup, target, 40);
+        structuralChange(handle);
+        expectStale(staleOf(lookup));
+
+        seen(lookup, target, 40);
+
+        expect(staleOf(lookup)).toBeUndefined();
+      });
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "a dormancy toggle between locate and columns is a structural change",
+    async () => {
+      await withEngine(64, async ({ engine, bridge }) => {
+        const lookup = engine.run(() => useComponentLookup(Position));
+        const target = spawnPosition(engine, 40, 2);
+        seen(lookup, target, 40);
+        const before = bridge.storageGeneration();
+
+        setEntityDormant(engine, target, true);
+
+        expect(bridge.storageGeneration()).toBeGreaterThan(before);
+        expectStale(staleOf(lookup));
+      });
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "a failed locate after a structural change keeps columns stale",
+    async () => {
+      await withEngine(64, async (handle) => {
+        const { engine } = handle;
+        const lookup = engine.run(() => useComponentLookup(Position));
+        const fresh = engine.run(() => useComponentLookup(Position));
+        const target = spawnPosition(engine, 40, 2);
+        const doomed = spawnPosition(engine, 7, 7);
+        seen(lookup, target, 40);
+        engine.destroyEntity(doomed);
+
+        // A locate that finds nothing captures nothing.
+        expect(rowOf(lookup, doomed)).toBe(-1);
+        expectStale(staleOf(lookup));
+
+        // A lookup with no hit yet has nothing to compare: it reads an empty record, never throws.
+        expect(fresh.locate(NULL_LANE, NULL_LANE)).toBe(-1);
+        expect(staleOf(fresh)).toBeUndefined();
+        expect(Object.keys(fresh.columns)).toEqual([]);
+
+        seen(lookup, target, 40);
+        expect(staleOf(lookup)).toBeUndefined();
+      });
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)("two lookups of one component are guarded independently", async () => {
+    await withEngine(64, async (handle) => {
+      const { engine } = handle;
+      const first = engine.run(() => useComponentLookup(Position));
+      const second = engine.run(() => useComponentLookup(Position));
+      const target = spawnPosition(engine, 40, 2);
+      seen(first, target, 40);
+
+      const spare = structuralChange(handle);
+      seen(second, spare, 5);
+
+      expectStale(staleOf(first));
+      expect(staleOf(second)).toBeUndefined();
+      expect(second.columns.x[seen(second, target, 40)]).toBe(40);
     });
   });
 });
