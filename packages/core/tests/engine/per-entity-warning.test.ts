@@ -1,7 +1,14 @@
 import { expect, it } from "vitest";
 import type { GwenEngineBase, GwenErrorPayload } from "@gwenjs/schema";
 
-import { defineComponent, Types, useHook, type EntityId, type GwenEngine } from "../../src/index";
+import {
+  defineComponent,
+  Types,
+  useEngine,
+  useHook,
+  type EntityId,
+  type GwenEngine,
+} from "../../src/index";
 import { createEngine } from "../../src/node";
 import { defineActor, definePrefab, useEntityId } from "../../src/actor/index";
 import { onUpdate, useComponent } from "../../src/system/index";
@@ -361,5 +368,189 @@ it.runIf(__GWEN_DEV__)("a throw from a hook set after setup releases its depth",
     // One event, from the late reader. A leaked depth would add a `useComponent` event on frame 2.
     expectOne(events, "Query.each", "engine:update");
     expect(events.filter((event) => event.level === "error")).toHaveLength(2);
+  });
+});
+
+it.runIf(__GWEN_DEV__)(
+  "createLiveQuery in a plugin engine:update hook emits one CORE:QUERY_PER_ENTITY_PATH",
+  async () => {
+    await withEngine(async (engine) => {
+      const events = collectErrors(engine);
+      seed(engine, 7);
+      let sink = 0;
+      const plugin: GwenPlugin = {
+        name: "per-entity-live-query",
+        setup(setupEngine: GwenEngine) {
+          setupEngine.hooks.hook("engine:update", () => {
+            for (const entity of setupEngine.createLiveQuery([Position])) {
+              sink = entity.get(Position).x;
+            }
+          });
+        },
+      };
+      await engine.use(plugin);
+      await runFrames(engine, 2);
+
+      expectOne(events, "createLiveQuery", "engine:update");
+      expect(sink).toBe(7);
+    });
+  },
+);
+
+it.runIf(__GWEN_DEV__)(
+  "a live query created in plugin setup and iterated in engine:update emits one event",
+  async () => {
+    await withEngine(async (engine) => {
+      const events = collectErrors(engine);
+      seed(engine, 9);
+      let sink = 0;
+      const plugin: GwenPlugin = {
+        name: "per-entity-live-query-setup",
+        setup(setupEngine: GwenEngine) {
+          const live = setupEngine.createLiveQuery([Position]);
+          setupEngine.hooks.hook("engine:update", () => {
+            for (const entity of live) sink = entity.get(Position).x;
+          });
+        },
+      };
+      await engine.use(plugin);
+      await runFrames(engine, 2);
+
+      expectOne(events, "createLiveQuery", "engine:update");
+      expect(sink).toBe(9);
+    });
+  },
+);
+
+it.runIf(__GWEN_DEV__)(
+  "an empty live query iterated in a plugin hook still emits one event",
+  async () => {
+    await withEngine(async (engine) => {
+      const events = collectErrors(engine);
+      let visited = 0;
+      const plugin: GwenPlugin = {
+        name: "per-entity-live-query-empty",
+        setup(setupEngine: GwenEngine) {
+          const live = setupEngine.createLiveQuery([Position]);
+          setupEngine.hooks.hook("engine:update", () => {
+            for (const _entity of live) visited += 1;
+          });
+        },
+      };
+      await engine.use(plugin);
+      await runFrames(engine, 2);
+
+      expectOne(events, "createLiveQuery", "engine:update");
+      expect(visited).toBe(0);
+    });
+  },
+);
+
+it.runIf(__GWEN_DEV__)(
+  "two engines, three frames: one createLiveQuery event per engine",
+  async () => {
+    function makePlugin(owner: GwenEngine): GwenPlugin {
+      return {
+        name: "per-entity-live-two-engines",
+        setup(setupEngine) {
+          setupEngine.hooks.hook("engine:update", () => {
+            for (const entity of owner.createLiveQuery([Position])) entity.get(Position);
+          });
+        },
+      };
+    }
+    await withEngine(async (first) => {
+      await withEngine(async (second) => {
+        const firstEvents = collectErrors(first);
+        const secondEvents = collectErrors(second);
+        seed(first, 1);
+        seed(second, 1);
+        await first.use(makePlugin(first));
+        await second.use(makePlugin(second));
+        await runFrames(first, 3);
+        await runFrames(second, 3);
+
+        expectOne(firstEvents, "createLiveQuery", "engine:update");
+        expectOne(secondEvents, "createLiveQuery", "engine:update");
+      });
+    });
+  },
+);
+
+it.runIf(__GWEN_DEV__)(
+  "an actor hook iterating a live query emits none while a plugin hook on another engine emits one",
+  async () => {
+    await withEngine(async (actorEngine) => {
+      await withEngine(async (pluginEngine) => {
+        const actorEvents = collectErrors(actorEngine);
+        const pluginEvents = collectErrors(pluginEngine);
+        let actorSaw = 0;
+        let pluginSaw = 0;
+        const prefab = definePrefab([{ def: Position, defaults: { x: 1, y: 0 } }]);
+        const Actor = defineActor(prefab, () => {
+          const owner = useEngine();
+          onUpdate(() => {
+            for (const entity of owner.createLiveQuery([Position])) {
+              actorSaw += entity.get(Position).x;
+            }
+          });
+        });
+        await actorEngine.use(Actor._plugin);
+        Actor._plugin.spawn();
+
+        seed(pluginEngine, 1);
+        const plugin: GwenPlugin = {
+          name: "per-entity-live-query-other-engine",
+          setup(setupEngine: GwenEngine) {
+            setupEngine.hooks.hook("engine:update", () => {
+              for (const entity of setupEngine.createLiveQuery([Position])) {
+                pluginSaw += entity.get(Position).x;
+              }
+            });
+          },
+        };
+        await pluginEngine.use(plugin);
+        await runFrames(actorEngine, 2);
+        await runFrames(pluginEngine, 2);
+
+        expect(actorSaw).toBe(2);
+        expect(pluginSaw).toBe(2);
+        expect(perEntityEvents(actorEvents)).toHaveLength(0);
+        expectOne(pluginEvents, "createLiveQuery", "engine:update");
+      });
+    });
+  },
+);
+
+it.runIf(__GWEN_DEV__)("Query.each does not raise a createLiveQuery event of its own", async () => {
+  await withEngine(async (engine) => {
+    const events = collectErrors(engine);
+    seed(engine, 3);
+    let eachSaw = 0;
+    let liveSaw = 0;
+    const plugin: GwenPlugin = {
+      name: "per-entity-each-then-live",
+      setup(setupEngine: GwenEngine) {
+        const query = setupEngine.createQuery([Position]);
+        setupEngine.hooks.hook("engine:before-update", () => {
+          for (const row of query.each()) eachSaw = row.get(Position).x;
+        });
+        setupEngine.hooks.hook("engine:update", () => {
+          for (const entity of setupEngine.createLiveQuery([Position])) {
+            liveSaw = entity.get(Position).x;
+          }
+        });
+      },
+    };
+    await engine.use(plugin);
+    await runFrames(engine, 2);
+
+    const warnings = perEntityEvents(events);
+    expect(warnings.map((event) => [event.context?.["api"], event.context?.["phase"]])).toEqual([
+      ["Query.each", "engine:before-update"],
+      ["createLiveQuery", "engine:update"],
+    ]);
+    expect(eachSaw).toBe(3);
+    expect(liveSaw).toBe(3);
   });
 });
