@@ -71,16 +71,12 @@ size is not in this repo. The follow-up bundle spike measures it against
 
 **Not in this change:** `@gwenjs/renderer-three`, `@gwenjs/renderer-null`, the
 physics3d transform-history producer, and `readInterpolatedTransform3D`. The helper
-ships only with that producer. Moving `renderer-html`, `camera2d`, and `camera3d`
-into this repo is #88.
+ships only with that producer.
 
-### Package location rule
+### Package location
 
-Official `@gwenjs/*` runtime plugins live in this monorepo under `packages/*` and
-join the release-please linked group (`release-please-config.json`). Separate repos
-are for community or third-party plugins only. Those declare a peer `CORE_RANGE` and
-must pass conformance. #88 executes the moves. #96 peer-range work then applies to
-community packages only.
+Where each renderer and camera plugin lives is written in
+[CONTRIBUTING.md](../CONTRIBUTING.md#where-official-plugins-live).
 
 ## Key Design Decisions
 
