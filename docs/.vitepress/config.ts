@@ -64,6 +64,7 @@ const enSidebar = [
       { text: 'Writing a Custom Renderer', link: '/kit/custom-renderer' },
       { text: 'Composing Plugins', link: '/kit/composing' },
       { text: 'Source Transforms', link: '/kit/source-transforms' },
+      { text: 'Plugin Conformance', link: '/kit/plugin-conformance' },
     ],
   },
   {
@@ -152,6 +153,7 @@ const frSidebar = [
       { text: 'Créer un renderer', link: '/fr/kit/custom-renderer' },
       { text: 'Composer des plugins', link: '/fr/kit/composing' },
       { text: 'Transformations de source', link: '/fr/kit/source-transforms' },
+      { text: 'Conformité des plugins', link: '/fr/kit/plugin-conformance' },
     ],
   },
   {

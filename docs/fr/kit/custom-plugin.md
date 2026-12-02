@@ -601,6 +601,8 @@ Il enregistre deux types de lignes dans un describe `composable surface` :
 
 La suite demande `vitest` et `@gwenjs/kit` dans votre projet.
 
+`describePluginConformance` lance toute la suite runtime : voir [Conformité des plugins](/fr/kit/plugin-conformance).
+
 ## Gestion des erreurs
 
 `onError` s'exécute quand le `setup()` ou le `teardown()` de ce plugin, ou un handler de hook qu'il a enregistré avant le premier `await` de `setup()`, lève une erreur :
