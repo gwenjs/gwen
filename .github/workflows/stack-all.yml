@@ -106,4 +106,4 @@ jobs:
       - name: Publish the satellites, build the playground, play it
         run: |
           cd "$RUNNER_TEMP"
-          node "$GITHUB_WORKSPACE/scripts/stack/registry.mjs" run --out "$RUNNER_TEMP/stack" $GWEN_STACK_PUBLISH --satellite "$GITHUB_WORKSPACE/.github/selftest/stack-playground" --cmd "pnpm exec playwright install chromium" --cmd "node build.mjs" --cmd "pnpm exec tsc --noEmit" --cmd "node smoke.mjs"
+          node "$GITHUB_WORKSPACE/scripts/stack/registry.mjs" run --out "$RUNNER_TEMP/stack" $GWEN_STACK_PUBLISH --satellite "$GITHUB_WORKSPACE/.github/selftest/stack-playground" --cmd "pnpm exec playwright install chromium" --cmd "node build.mjs" --cmd "pnpm exec gwen build" --cmd "! grep -q gwen-entry dist/index.html" --cmd "pnpm exec tsc --noEmit" --cmd "node smoke.mjs"
