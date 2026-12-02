@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RenderHostPlugin } from "@gwenjs/app";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
+import { defineComponent, Types, type GwenEngine } from "@gwenjs/core";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
 import { seedChunk } from "../fixtures/runtime/chunk-on-update/src/index.js";
@@ -70,6 +71,21 @@ const thirdFrameSource = `export function Plugin() {
           });
         }
       });
+    },
+  };
+}
+`;
+
+const Spot = defineComponent({
+  name: "own-hook-spot",
+  schema: { x: Types.f32 },
+});
+
+const ownHookSource = `export function Plugin(options) {
+  return {
+    name: "own-hook",
+    setup(engine) {
+      engine.hooks.hook("engine:update", () => options.sweep(engine));
     },
   };
 }
@@ -153,6 +169,34 @@ describe("runPluginConformance frames", () => {
     ]);
     expect(report.findings[0]?.message).toContain("Query.each");
     expect(report.findings[0]?.message).toContain("engine:update");
+  });
+
+  it("reports each() in a plugin's own engine:update hook with api Query.each", async () => {
+    await withPrivateTmpdir(async (dir) => {
+      await writePluginPackage(dir, {
+        name: "@fixture/own-hook",
+        files: { "dist/index.js": ownHookSource },
+      });
+      const sweep = (engine: GwenEngine): void => {
+        for (const row of engine.createQuery([Spot]).each()) row.get(Spot);
+      };
+
+      const report = await runPluginConformance(
+        spec({
+          root: dir,
+          packageName: "@fixture/own-hook",
+          factories: [{ export: "Plugin", options: { sweep } }],
+          fixture(engine) {
+            engine.addComponent(engine.createEntity(), Spot, { x: 1 });
+          },
+        }),
+      );
+      expect(report.findings.map((finding) => finding.code)).toEqual([
+        ConformanceErrorCodes.RUNTIME_PER_ENTITY_PATH,
+      ]);
+      expect(report.findings[0]?.message).toContain("Query.each");
+      expect(report.findings[0]?.message).toContain("engine:update");
+    });
   });
 
   it("accepts the chunk-form fixture", async () => {
