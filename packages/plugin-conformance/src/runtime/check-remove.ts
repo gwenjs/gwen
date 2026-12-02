@@ -26,7 +26,7 @@ async function checkOne(
 ): Promise<ConformanceFinding[]> {
   return withEngine(context.spec, async (open) => {
     await installPrerequisites(open.engine, context);
-    // After providers, before use (`packages/core/src/engine/gwen-engine.ts:566`).
+    // After providers, before use (`packages/core/src/engine/gwen-engine.ts:571`).
     const baseline = baselineOf(open.engine);
     await usePlugin(open.engine, plugin);
     const eventFrom = open.events.length;

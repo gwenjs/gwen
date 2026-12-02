@@ -52,7 +52,7 @@ async function checkPair(
         findings.push(twoEngines(left.name, `shares service ${JSON.stringify(key)}`));
       }
       // `unuse` on the first engine leaves the second engine's keys and its plugin,
-      // then one frame (`packages/core/src/engine/gwen-engine.ts:128`).
+      // then one frame (`packages/core/src/engine/gwen-engine.ts:129`).
       const eventFrom = second.events.length;
       const logFrom = second.logs.length;
       let survived = false;

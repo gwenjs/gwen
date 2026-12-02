@@ -1,4 +1,4 @@
-import type { ComponentDef } from "../system/runtime/define-system";
+import type { ComponentDef, LiveQuery } from "../system/runtime/define-system";
 import type { EntityId } from "./engine-api";
 import type { GwenEngine } from "./engine-types.js";
 import { CoreErrorCodes } from "./engine-errors.js";
@@ -73,7 +73,7 @@ export function whenFrameIdle(engine: GwenEngine): Promise<void> {
  */
 type SystemFramePhase = "engine:before-update" | "engine:update" | "engine:after-update";
 
-type PerEntityApi = "Query.each" | "useComponent";
+type PerEntityApi = "Query.each" | "useComponent" | "createLiveQuery";
 
 const framePhases = new WeakMap<object, SystemFramePhase>();
 const systemDepths = new WeakMap<object, number>();
@@ -162,4 +162,22 @@ export function warnPerEntityPath(engine: GwenEngine, api: PerEntityApi): void {
       context,
     });
   }
+}
+
+/**
+ * Dev-only. Wrap a live query so that making an iterator runs {@link warnPerEntityPath}.
+ * The warning comes at iterator creation: a query made in `setup` and iterated in a hook warns,
+ * and so does an empty one. Creating the query does not warn. Returns `query` itself in prod.
+ * @internal
+ */
+export function watchLiveQuery<T>(engine: GwenEngine, query: LiveQuery<T>): LiveQuery<T> {
+  if (__GWEN_DEV__) {
+    return {
+      [Symbol.iterator]() {
+        warnPerEntityPath(engine, "createLiveQuery");
+        return query[Symbol.iterator]();
+      },
+    };
+  }
+  return query;
 }

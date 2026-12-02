@@ -42,6 +42,7 @@ import type {
 
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
 import { EngineCollaborators } from "./engine-collaborators.js";
+import { watchLiveQuery } from "./engine-internals.js";
 import { countHookListeners } from "./hook-dispatch.js";
 import { registerEngineLeak, unregisterEngineLeak } from "./leak-warning.js";
 
@@ -523,7 +524,11 @@ export class GwenEngineImpl extends EngineCollaborators implements GwenEngine {
     components: C,
     _precomputedKey?: string,
   ): LiveQuery<EntityAccessor<C>> {
-    return this._entities.createLiveQuery(components, _precomputedKey);
+    const query = this._entities.createLiveQuery(components, _precomputedKey);
+    if (__GWEN_DEV__) {
+      return watchLiveQuery(unwrapEngine(this), query);
+    }
+    return query;
   }
 
   // ─── Internal WASM bridge accessors ───────────────────────────────────────

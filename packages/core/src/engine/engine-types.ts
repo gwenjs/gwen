@@ -661,7 +661,7 @@ export interface GwenEngine extends GwenEngineBase {
   ): Query<C>;
   /**
    * @deprecated For systems, use {@link createQuery} and iterate by chunk.
-   * The signature is unchanged. This method does not warn.
+   * The signature is unchanged. In dev, iterating the result from a system or a plugin's own update hook warns.
    */
   createLiveQuery<const C extends readonly ComponentDef[]>(
     components: C,

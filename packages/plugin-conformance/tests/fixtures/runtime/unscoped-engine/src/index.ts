@@ -10,7 +10,7 @@ declare module "@gwenjs/schema" {
 // (packages/core/src/engine/plugin-registry.ts:310). Hooks and provide on it
 // are not tracked (packages/core/src/engine/plugin-registry.ts:727,
 // packages/core/src/engine/hook-tracker.ts:27,
-// packages/core/src/engine/gwen-engine.ts:237).
+// packages/core/src/engine/gwen-engine.ts:238).
 
 export function Good() {
   return { name: "good", setup() {} };
