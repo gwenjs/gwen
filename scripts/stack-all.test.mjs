@@ -91,3 +91,13 @@ test("the playground configures the module of every satellite that runs in the g
   const config = read(join(playground, "gwen.config.ts"));
   for (const name of modules) assert.equal(config.includes(`"${name}"`), true, name);
 });
+
+test("the playground job builds with gwen build, between the plugin build and the smoke test", () => {
+  const text = read(workflowFile);
+  const job = text.slice(text.indexOf("\n  playground:"));
+  const at = (cmd) => job.indexOf(`--cmd "${cmd}"`);
+  assert.notEqual(at("pnpm exec gwen build"), -1);
+  assert.notEqual(at("! grep -q gwen-entry dist/index.html"), -1);
+  assert.equal(at("node build.mjs") < at("pnpm exec gwen build"), true);
+  assert.equal(at("pnpm exec gwen build") < at("node smoke.mjs"), true);
+});
