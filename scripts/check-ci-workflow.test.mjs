@@ -1930,6 +1930,8 @@ const CONFORMANCE_INPUTS = [
   ["profile", "string", "plugin"],
   ["node-version", "string", '"22"'],
   ["working-directory", "string", '"."'],
+  ["repository", "string", '""'],
+  ["ref", "string", '""'],
 ];
 
 test("plugin-conformance.yml declares its inputs, the optional stack-token secret and read-only permissions", () => {
@@ -2761,4 +2763,102 @@ test("ci-status needs and reads vite-hmr-e2e", () => {
   assert.deepEqual(unlisted, []);
   assert.deepEqual(report.unread, []);
   assert.match(jobBlock(readCi(), "ci-status"), /needs\['vite-hmr-e2e'\]\.result/);
+});
+
+// Official plugin repositories of the matrix: the stack run satellites minus the cli (profile package).
+const MATRIX_REPOSITORIES = [
+  "input",
+  "renderer-html",
+  "camera2D",
+  "camera3D",
+  "renderer-three",
+  "assets",
+];
+
+/** @param {string} job @returns {string[]} */
+function matrixRepositories(job) {
+  const matrix = childLines(job, "    strategy:");
+  const list = /^ {8}repository: \[([^\]]*)\]$/m.exec(matrix)?.[1] ?? "";
+  return list
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
+test("plugin-conformance-matrix calls the reusable workflow once per plugin repository at integration/hooks", () => {
+  const job = jobBlock(readCi(), "plugin-conformance-matrix");
+  assert.match(job, /^ {4}uses: \.\/\.github\/workflows\/plugin-conformance\.yml$/m);
+  assert.deepEqual(matrixRepositories(job), MATRIX_REPOSITORIES);
+  assert.match(childLines(job, "    strategy:"), /^ {6}fail-fast: false$/m);
+  const inputs = childLines(job, "    with:")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .sort();
+  assert.deepEqual(inputs, [
+    "gwen-ref: ${{ github.sha }}",
+    "ref: integration/hooks",
+    "repository: gwenjs/${{ matrix.repository }}",
+    "stack-from-current-run: true",
+  ]);
+  for (const key of ["runs-on", "steps", "timeout-minutes", "permissions"]) {
+    assert.doesNotMatch(job, new RegExp(`^ {4}${key}:`, "m"), key);
+  }
+});
+
+test("plugin-conformance-matrix runs after stack-pack, when the stack filter is true and never on push", () => {
+  const yaml = readCi();
+  const job = jobBlock(yaml, "plugin-conformance-matrix");
+  assert.match(job, /^ {4}needs: \[changes, stack-pack\]$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.stack == 'true' && github\.event_name != 'push'$/m,
+  );
+  assert.match(job, /^ {4}name: Plugin conformance \(\$\{\{ matrix\.repository \}\}\)$/m);
+  assert.equal(
+    yaml.indexOf("\n  plugin-conformance-matrix:\n") > yaml.indexOf("\n  stack-pack:\n"),
+    true,
+  );
+});
+
+test("ci-status needs and reads plugin-conformance-matrix", () => {
+  const yaml = readCi();
+  const report = evaluateCiStatus(yaml);
+  assert.equal(report.jobs.includes("plugin-conformance-matrix"), true);
+  const unlisted = report.jobs.filter((job) => job !== "ci-status" && !report.needs.includes(job));
+  assert.deepEqual(unlisted, []);
+  assert.deepEqual(report.unread, []);
+  assert.match(jobBlock(yaml, "ci-status"), /needs\['plugin-conformance-matrix'\]\.result/);
+});
+
+test("the plugin-conformance matrix lists the stack run satellites that are plugins, nothing else", () => {
+  const stackAll = readFileSync(join(root, ".github/workflows/stack-all.yml"), "utf8");
+  const published = [
+    ...stackAll.matchAll(/--publish https:\/\/github\.com\/gwenjs\/([\w-]+)$/gm),
+  ].map((m) => m[1] ?? "");
+  assert.notEqual(published.length, 0);
+  const plugins = published.filter((name) => name !== "cli");
+  const listed = matrixRepositories(jobBlock(readCi(), "plugin-conformance-matrix"));
+  assert.deepEqual([...listed].sort(), [...plugins].sort());
+  assert.equal(new Set(listed).size, listed.length);
+});
+
+test("plugin-conformance.yml checks out the repository and the ref its caller names", () => {
+  const yaml = readConformanceWorkflow();
+  const inputs = childLines(childLines(yaml, "  workflow_call:"), "    inputs:");
+  for (const name of ["repository", "ref"]) {
+    const input = childLines(inputs, `      ${name}:`).split("\n");
+    assert.equal(input.includes("        type: string"), true, name);
+    assert.equal(input.includes('        default: ""'), true, name);
+  }
+  const steps = jobSteps(jobBlock(yaml, "conformance"));
+  const caller = steps.filter(
+    (step) => step.includes("actions/checkout@") && !step.includes("path: .gwen-stack"),
+  );
+  assert.equal(caller.length, 1);
+  assert.match(caller[0] ?? "", /^ {10}repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}$/m);
+  assert.match(caller[0] ?? "", /^ {10}ref: \$\{\{ inputs\.ref \}\}$/m);
+  const scripts = steps.filter((step) => step.includes("path: .gwen-stack"));
+  assert.equal(scripts.length, 1);
+  assert.match(scripts[0] ?? "", /^ {10}repository: gwenjs\/gwen$/m);
 });
