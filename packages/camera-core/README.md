@@ -167,7 +167,7 @@ engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
 ## `CameraSystem` pipeline (per frame)
 
 1. `CameraManager.clearFrame()` — stale states are discarded
-2. For each entity of the `useQuery([Camera])` chunk query (a chunk loop collects the entity ids) with `active = 1`:
+2. For each row of the `useQuery([Camera])` chunk query with `active = 1` (the camera's own `FollowTarget`, `CameraPath`, `CameraBounds` and `CameraShake` are found by component lookups; the pass is one open chunk loop, so a structural change made by an `onComplete` or `onWaypoint` callback waits until the pass ends, and a camera that the pass has not reached yet is still read and pushed in this frame, and is gone after the pass):
    - Apply `FollowTarget` lerp toward the target entity, read through a component lookup — **or** advance `CameraPath` waypoints
    - Clamp to `CameraBounds`
    - Compute `CameraShake` offset (does **not** modify `Camera.x/y/z`)
