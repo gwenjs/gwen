@@ -83,11 +83,16 @@ export default defineConfig({
 
 ```ts
 {
-  entityId: bigint      // target entity (EntityId / u64)
+  // target entity, as unpackEntityId(id) returns it
+  entityId: { index: number; generation: number }
   lerp: number          // interpolation factor per frame [0–1]
   offsetX, offsetY, offsetZ: number
 }
 ```
+
+`entityId` is a `Types.entity` field. Pass `unpackEntityId(id)` from `@gwenjs/core`. A `FollowTarget`
+added without `entityId` holds the empty reference (both lanes 4294967295) and follows nothing. A target that is destroyed,
+recycled or dormant (a released actor pool slot) is not followed.
 
 ### `CameraBounds` fields
 
@@ -165,7 +170,7 @@ Each frame, `CameraSystem` runs the following steps:
 
 1. `CameraManager.clearFrame()` — stale states are discarded
 2. For each entity with `Camera.active = 1`:
-   - Apply `FollowTarget` lerp toward the target entity — **or** advance `CameraPath` waypoints
+   - Apply `FollowTarget` lerp toward the target entity, read through a component lookup — **or** advance `CameraPath` waypoints
    - Clamp to `CameraBounds`
    - Compute `CameraShake` offset (does **not** modify `Camera.x/y/z`)
    - Push `CameraState` to `CameraManager`

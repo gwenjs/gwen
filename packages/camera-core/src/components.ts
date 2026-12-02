@@ -41,6 +41,11 @@ export const Camera = defineComponent({
  * Follow-target behaviour. When present on a camera entity, `CameraSystem`
  * lerps the camera position toward the target entity's Camera x/y/z each frame.
  *
+ * `entityId` is a `Types.entity` field: `{ index, generation }`, as returned by
+ * `unpackEntityId(id)` from `@gwenjs/core`. A `FollowTarget` added without `entityId` holds the
+ * empty reference (both lanes 4294967295) and follows nothing. A target that is destroyed,
+ * recycled or dormant (a released actor pool slot) is not followed either.
+ *
  * Mutually exclusive with `CameraPath` — adding FollowTarget removes CameraPath and vice versa.
  */
 export const FollowTarget = defineComponent({

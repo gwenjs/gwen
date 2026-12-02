@@ -83,11 +83,16 @@ export default defineConfig({
 
 ```ts
 {
-  entityId: bigint      // entité cible (EntityId / u64)
+  // entité cible, telle que la renvoie unpackEntityId(id)
+  entityId: { index: number; generation: number }
   lerp: number          // facteur d'interpolation par frame [0–1]
   offsetX, offsetY, offsetZ: number
 }
 ```
+
+`entityId` est un champ `Types.entity`. Passez `unpackEntityId(id)` depuis `@gwenjs/core`. Un
+`FollowTarget` ajouté sans `entityId` porte la référence vide (les deux voies à 4294967295) et ne suit rien. Une cible détruite,
+recyclée ou dormante (un slot libéré d'un pool d'acteurs) n'est pas suivie.
 
 ### Champs de `CameraBounds`
 
@@ -165,7 +170,7 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
 
 1. `CameraManager.clearFrame()` — les états périmés sont écartés
 2. Pour chaque entité avec `Camera.active = 1` :
-   - Application du lerp `FollowTarget` vers l'entité cible — **ou** avancement des waypoints `CameraPath`
+   - Application du lerp `FollowTarget` vers l'entité cible, lue par un lookup de composant — **ou** avancement des waypoints `CameraPath`
    - Contrainte aux `CameraBounds`
    - Calcul du décalage `CameraShake` (ne modifie **pas** `Camera.x/y/z`)
    - Push du `CameraState` vers `CameraManager`

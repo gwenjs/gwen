@@ -5,7 +5,7 @@
  * Pipeline per frame (onAfterUpdate):
  *   1. clearFrame() on CameraManager so stale states don't persist
  *   2. For each active camera entity (ids collected from a `useQuery([Camera])` chunk loop):
- *      a. Apply FollowTarget (lerp toward target)  — or —
+ *      a. Apply FollowTarget (lerp toward the target read through a component lookup)  — or —
  *         Advance CameraPath (interpolate waypoints)
  *      b. Clamp to CameraBounds
  *      c. Apply CameraShake offset (does NOT write Camera.x/y/z)
@@ -16,6 +16,7 @@
 import {
   defineSystem,
   onAfterUpdate,
+  useComponentLookup,
   useQuery,
   type DiscoverablePlugin,
 } from "@gwenjs/core/system";
@@ -41,6 +42,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   // change structure (CameraPath is removed when a path ends). So a chunk loop only collects
   // the ids into a reused array, and the work runs after the loop has closed.
   const cameraQuery = useQuery([Camera]);
+  // Resolves a FollowTarget's `{ index, generation }` to the target's Camera columns.
+  const cameraLookup = useComponentLookup(Camera);
   const cameraIds: EntityId[] = [];
 
   function collectCameraIds(): readonly EntityId[] {
@@ -83,12 +86,13 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       const hasPath = pathData !== undefined && engine.hasComponent(id, CameraPath);
 
       if (follow !== undefined) {
-        // red stub: the follow target is not resolved yet, so no follower moves
-        const targetCam: typeof cam | undefined = follow.lerp < 0 ? cam : undefined;
-        if (targetCam) {
-          const tx = targetCam.x + follow.offsetX;
-          const ty = targetCam.y + follow.offsetY;
-          const tz = targetCam.z + follow.offsetZ;
+        // `locate` is `-1` for a destroyed, recycled, dormant or camera-less target, and for the
+        // empty reference. Read the columns right away: they are a cursor, valid until the next `locate`.
+        const at = cameraLookup.locate(follow.entityId.index, follow.entityId.generation);
+        if (at >= 0) {
+          const tx = (cameraLookup.columns.x[at] ?? 0) + follow.offsetX;
+          const ty = (cameraLookup.columns.y[at] ?? 0) + follow.offsetY;
+          const tz = (cameraLookup.columns.z[at] ?? 0) + follow.offsetZ;
           x = x + (tx - x) * follow.lerp;
           y = y + (ty - y) * follow.lerp;
           z = z + (tz - z) * follow.lerp;
