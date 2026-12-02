@@ -134,6 +134,7 @@ function partsFor(type: SchemaType["type"]): readonly string[] | null {
     case "i32":
     case "u32":
     case "bool":
+    case "entity":
       return SCALAR;
     case "vec2":
       return VEC2;
@@ -178,6 +179,7 @@ function kindFor(type: SchemaType["type"]): ViewableLaneKind | null {
     case "i32":
       return 2;
     case "u32":
+    case "entity":
       return 3;
     case "bool":
       return 4;

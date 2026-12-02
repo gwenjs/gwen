@@ -112,6 +112,8 @@ export const Types = {
   quat: { type: "quat" as const, byteLength: 16, fields: ["x", "y", "z", "w"] as const },
   /** RGBA color — serialized as 4 × f32 (r, g, b, a). Range [0, 1] per channel. */
   color: { type: "color" as const, byteLength: 16, fields: ["r", "g", "b", "a"] as const },
+  /** Reference to another entity — two u32 lanes (index, generation). */
+  entity: { type: "entity" as const, byteLength: 8, fields: ["index", "generation"] as const },
 };
 
 export type SchemaType = (typeof Types)[keyof typeof Types];

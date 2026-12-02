@@ -114,6 +114,7 @@ function laneParts(type: SchemaType["type"]): readonly number[] {
     case "i32":
       return LANE_I32;
     case "u32":
+    case "entity":
       return LANE_U32;
     case "bool":
       return LANE_BOOL;
