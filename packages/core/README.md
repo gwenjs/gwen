@@ -84,7 +84,7 @@ for (const entity of entities) {
 }
 ```
 
-Available types: `Types.f32`, `Types.f64`, `Types.i32`, `Types.i64`, `Types.u32`, `Types.u64`, `Types.bool`, `Types.string`, `Types.persistentString`, `Types.vec2`, `Types.vec3`, `Types.vec4`, `Types.quat`, `Types.color`.
+Available types: `Types.f32`, `Types.f64`, `Types.i32`, `Types.i64`, `Types.u32`, `Types.u64`, `Types.bool`, `Types.string`, `Types.persistentString`, `Types.vec2`, `Types.vec3`, `Types.vec4`, `Types.quat`, `Types.color`, `Types.entity`.
 
 ## Systems
 

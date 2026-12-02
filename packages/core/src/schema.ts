@@ -112,8 +112,17 @@ export const Types = {
   quat: { type: "quat" as const, byteLength: 16, fields: ["x", "y", "z", "w"] as const },
   /** RGBA color — serialized as 4 × f32 (r, g, b, a). Range [0, 1] per channel. */
   color: { type: "color" as const, byteLength: 16, fields: ["r", "g", "b", "a"] as const },
-  /** Reference to another entity — two u32 lanes (index, generation). */
-  entity: { type: "entity" as const, byteLength: 8, fields: ["index", "generation"] as const },
+  // ── Entity reference ────────────────────────────────────────────────────────
+  // Two u32 lanes with its own serialize handler. No `fields` array here:
+  // COMPOSITE_FIELDS would register a packed-f32 handler for it.
+
+  /**
+   * Reference to another entity — two u32 lanes (index, generation).
+   * A field with no default, left out of the first `addComponent`, is the NULL
+   * reference (both lanes 4294967295). A later `addComponent` keeps the stored
+   * value of a key it leaves out.
+   */
+  entity: { type: "entity" as const, byteLength: 8 },
 };
 
 export type SchemaType = (typeof Types)[keyof typeof Types];
@@ -233,6 +242,9 @@ const NUMERIC_HANDLER: SchemaTypeHandler = {
   },
 };
 
+/** One lane of the NULL entity reference: the largest u32. No live index reaches it (the entity count is capped), so a pair of two such lanes is never a live entity. */
+const NULL_LANE = 4294967295;
+
 /**
  * Dispatch table mapping each schema type name to its serialize/deserialize handlers.
  * Defined once at module load — zero per-call allocation.
@@ -280,6 +292,17 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
     },
     deserialize(view, offset) {
       return view.getBigUint64(offset, true);
+    },
+  },
+
+  entity: {
+    serialize(view, offset, value) {
+      const ref = value as { index?: number; generation?: number } | undefined; // boundary: the value is component data typed unknown at the handler table; an entity field holds an { index, generation } pair, or nothing when the field is left out
+      view.setUint32(offset, ref?.index ?? NULL_LANE, true);
+      view.setUint32(offset + 4, ref?.generation ?? NULL_LANE, true);
+    },
+    deserialize(view, offset) {
+      return { index: view.getUint32(offset, true), generation: view.getUint32(offset + 4, true) };
     },
   },
 
@@ -386,6 +409,7 @@ export function computeSchemaLayout<T extends Record<string, FieldValue>>(
  * - `vec3` → `{ x: number; y: number; z: number }`
  * - `vec4` / `quat` → `{ x: number; y: number; z: number; w: number }`
  * - `color` → `{ r: number; g: number; b: number; a: number }`
+ * - `entity` → `{ index: number; generation: number }`
  * - all other numeric types → `number`
  */
 export type InferSchemaType<T extends SchemaType> = T["type"] extends "bool"
@@ -402,7 +426,9 @@ export type InferSchemaType<T extends SchemaType> = T["type"] extends "bool"
             ? { x: number; y: number; z: number; w: number }
             : T["type"] extends "color"
               ? { r: number; g: number; b: number; a: number }
-              : number;
+              : T["type"] extends "entity"
+                ? { index: number; generation: number }
+                : number;
 
 /**
  * Extracts the TypeScript interface from a ComponentDefinition.

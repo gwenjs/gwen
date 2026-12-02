@@ -101,6 +101,7 @@ const LANE_STRING = [7];
 const LANE_VEC2 = [0, 0];
 const LANE_VEC3 = [0, 0, 0];
 const LANE_VEC4 = [0, 0, 0, 0];
+const LANE_ENTITY = [3, 3];
 
 /** Same schema object, same lane bytes. A hot add must not build a new array. */
 const schemaLanes = new WeakMap<ComponentSchema, Uint8Array>();
@@ -114,8 +115,9 @@ function laneParts(type: SchemaType["type"]): readonly number[] {
     case "i32":
       return LANE_I32;
     case "u32":
-    case "entity":
       return LANE_U32;
+    case "entity":
+      return LANE_ENTITY;
     case "bool":
       return LANE_BOOL;
     case "i64":
