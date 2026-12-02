@@ -1,0 +1,286 @@
+---
+title: Conformité des plugins
+description: Ce que vérifie @gwenjs/plugin-conformance, les fichiers qu'un dépôt de plugin ajoute, et comment sa CI appelle le workflow de conformité réutilisable.
+---
+
+# Conformité des plugins
+
+`@gwenjs/plugin-conformance` vérifie qu'un dépôt de plugin suit les règles du framework. Cette page liste ce qu'il vérifie, ce qu'un dépôt de plugin ajoute, comment le job de CI l'appelle, et où chaque code d'erreur est expliqué.
+
+## Vue d'ensemble {#overview}
+
+Le paquet a trois parties.
+
+- Les vérifications statiques, lancées par la commande `gwen-conformance`.
+- Les vérifications runtime. `describePluginConformance`, de `@gwenjs/plugin-conformance/vitest`, les enregistre dans la suite de tests du plugin. `runPluginConformance`, de `@gwenjs/plugin-conformance/runtime`, renvoie les mêmes constats sous forme de données.
+- Le workflow réutilisable `plugin-conformance.yml`, qui lance les deux parties en CI.
+
+Le paquet vit dans le monorepo gwen. C'est un outil de développement, pas un plugin runtime : un dépôt de plugin le déclare dans `devDependencies`.
+
+La racine du paquet exporte aussi `runComposableSurfaceSuite`. Voir [Tester la surface des composables](/fr/kit/custom-plugin#tester-la-surface-des-composables) pour cette suite. Le [README du paquet](https://github.com/gwenjs/gwen/blob/v1-alpha/packages/plugin-conformance/README.md) est la référence complète.
+
+## Fichiers qu'un dépôt de plugin ajoute {#files}
+
+Un dépôt de plugin ajoute sept éléments.
+
+1. Une entrée `devDependencies` pour `@gwenjs/plugin-conformance`, figée sur une version exacte. Le plugin de test `.github/selftest/plugin` la fige à la même version que `@gwenjs/core`, `@gwenjs/kit` et `@gwenjs/schema`.
+2. `public-api.snap.json` à la racine du dépôt. Compilez le paquet, puis lancez `gwen-conformance check --write` pour l'écrire. Une seconde écriture ne change aucun octet.
+3. Un texte de README qui nomme chaque nom du snapshot. La vérification `readme` veut chaque nom comme identifiant entier.
+4. `tests/plugin.conformance.test.ts`, avec le contenu ci-dessous.
+5. Le bloc `gwen` de `package.json`. Mettez `"type": "plugin"`. Ajoutez `hookNamespace` quand le plugin a des hooks, et `provides` et `requires` quand il en a. La ligne runtime `RD1` compare `provides` et `requires` avec les fabriques du plugin.
+6. Un `pnpm-lock.yaml` commité. Avec `stack: true`, le job passe `--lockfile-base HEAD` et compare le lockfile avec le commit.
+7. Le job `conformance`, listé dans les `needs` du job `ci-status`. Voir [Le workflow réutilisable](#workflow).
+
+Le fichier de test tient en trois lignes :
+
+```ts check
+import { describePluginConformance } from "@gwenjs/plugin-conformance/vitest";
+
+describePluginConformance({ packageName: "@scope/plugin", factories: [{ export: "Plugin" }] });
+```
+
+Le bloc `gwen` ressemble à ceci :
+
+```json
+{
+  "gwen": {
+    "type": "plugin",
+    "hookNamespace": "myplug",
+    "provides": ["myplug:service"]
+  }
+}
+```
+
+Le dossier `.github/selftest/plugin` du dépôt gwen est un exemple complet. Il contient un `package.json` avec `gwen.type`, le fichier de test ci-dessus et un `public-api.snap.json`.
+
+Un lancement avec la stack peut écrire une URL de registre local dans le lockfile. Avant chaque push, lancez `git grep -n 127.0.0.1 -- pnpm-lock.yaml package.json .npmrc`. La commande ne doit rien afficher.
+
+## Le workflow réutilisable {#workflow}
+
+Appelez le workflow depuis un job nommé `conformance`. Le job est un statut obligatoire.
+
+```yaml
+jobs:
+  conformance:
+    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@v1-alpha
+```
+
+Un SHA de commit complet de gwenjs/gwen est aussi accepté comme ref. `scripts/check-governance.mjs` du dépôt gwen échoue sur une ligne `uses:` dont la ref n'est pas un SHA de commit complet, sauf pour les chemins `./`. Un dépôt qui lance la même vérification fige le workflow par SHA. Écrivez le SHA du commit voulu à la place du paramètre fictif :
+
+```yaml
+jobs:
+  conformance:
+    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@<full-commit-sha>
+```
+
+La ref après `@` choisit le fichier du workflow. L'entrée `gwen-ref` choisit la stack : le job lit `scripts/stack` à cette ref et télécharge les tarballs du dernier run push vert de `ci.yml` sur cette branche. Un fichier de workflow figé teste donc toujours contre le dernier `v1-alpha` vert.
+
+### Entrées et secret
+
+Toutes les entrées sont facultatives.
+
+| Nom | Type | Défaut | Rôle |
+|-----|------|--------|------|
+| `gwen-ref` | string | `v1-alpha` | Ref de gwenjs/gwen pour `scripts/stack`. Un nom de branche quand le run de la stack est recherché. |
+| `stack` | boolean | `true` | Installer le framework depuis les tarballs de la stack. `false` installe depuis le lockfile. |
+| `stack-from-current-run` | boolean | `false` | Prendre `stack-tarballs` dans le run de workflow courant. Le test interne de gwen l'utilise. |
+| `profile` | string | `plugin` | Profil de `gwen-conformance`, `plugin` ou `package`. |
+| `node-version` | string | `"22"` | Version de Node.js. |
+| `working-directory` | string | `"."` | Dossier du paquet, relatif à la racine du dépôt. |
+| `stack-token` (secret) | secret | `github.token` | Jeton qui peut lire les actions de gwenjs/gwen. Le secret est facultatif. |
+
+Le workflow définit `permissions: contents: read`. Le job expire après dix minutes.
+
+### Ce que fait le job
+
+Le job s'arrête aussitôt quand `profile` n'est ni `plugin` ni `package`. Ensuite :
+
+- Avec `stack: true`, il récupère `scripts/stack` de gwenjs/gwen et cherche le dernier run push vert de `ci.yml` sur `gwen-ref`. Il télécharge `stack-tarballs` depuis ce run. Dans le registre jetable que sert `scripts/stack/registry.mjs`, il lance `pnpm build` et `pnpm exec gwen-conformance check --profile "$PROFILE" --lockfile-base HEAD`. Pour le profil `plugin`, il lance ensuite `pnpm test` et `pnpm run --if-present test:wasm`.
+- Avec `stack: false`, il lance `pnpm install --frozen-lockfile` et `pnpm build`. Puis il lance la même vérification sans `--lockfile-base`, et les mêmes tests pour le profil `plugin`.
+
+Ajoutez `conformance` aux `needs` du job `ci-status` de votre dépôt. gwen fait de même pour son propre test interne dans `.github/workflows/ci.yml`.
+
+## La commande gwen-conformance {#cli}
+
+```sh
+pnpm exec gwen-conformance check [--profile plugin|package] [--write] [--lockfile-base <ref>]
+```
+
+Le profil par défaut est `plugin`. Chaque option peut être donnée une fois, dans n'importe quel ordre. `--write` réécrit `public-api.snap.json` depuis le build avant que les vérifications le comparent. `--lockfile-base` prend une ref git. La valeur est obligatoire, elle ne doit pas être vide ni commencer par `-`.
+
+La commande affiche une ligne par constat, puis une ligne de bilan :
+
+```text
+<code> <file>:<line> <message>
+CONFORMANCE: <n> findings (<k> checks)
+```
+
+Le fichier et la ligne sont omis quand un constat n'en a pas. Le code de sortie est 0 quand `n` vaut 0 et 1 quand `n` est supérieur à 0. Il vaut 2 pour une commande inconnue, une option inconnue, une option répétée, une valeur de `--profile` invalide, ou une valeur de `--lockfile-base` invalide. Une ref `--lockfile-base` qui ne se résout pas n'est pas une erreur d'usage : c'est un constat `INVALID_SPEC`, et le code de sortie est 1.
+
+Le profil `package` sert à un paquet qui n'est pas un plugin. Il exécute `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` et `lockfile` quand `--lockfile-base` est défini. Le profil `package` ignore `imports`, `augment`, `hooks`, `test-mocks` et `peers`, qui sont les règles d'un plugin. Le workflow ne lance pas `pnpm test` pour le profil `package`. `gwenjs/cli` l'utilise.
+
+## Vérifications statiques {#static-checks}
+
+Les vérifications s'exécutent dans l'ordre de ce tableau. Le rapport ne liste que les vérifications exécutées. `publint`, `attw`, les vérifications du snapshot et `readme` ne s'exécutent que lorsque `exports` n'a aucun constat.
+
+| Vérification | Ce qu'elle contrôle | Profil |
+|--------------|---------------------|--------|
+| `exports` | Chaque cible chaîne commence par `./` et désigne un fichier du paquet. `types` est la première clé d'un objet de conditions. Les entrées `./internal` sont refusées. Le profil `plugin` exige aussi `.` et `./module`. | `plugin`, `package` |
+| `snapshot-values` | Les valeurs de `public-api.snap.json` égalent les valeurs des types compilés de chaque sous-chemin. Une valeur qui commence par un seul `_` est un export privé. | `plugin`, `package` |
+| `snapshot-types` | Les types de `public-api.snap.json` égalent les types compilés. Rien n'est écrit sans `--write`. | `plugin`, `package` |
+| `publint` | `publint --strict` ne signale aucun message. Les avertissements comptent comme des erreurs. | `plugin`, `package` |
+| `attw` | `attw --profile esm-only` ne signale aucun problème sur le tarball que fait `npm pack --ignore-scripts`. Les scripts de cycle de vie ne s'exécutent pas : compilez d'abord le paquet. | `plugin`, `package` |
+| `readme` | Chaque nom du snapshot apparaît dans `README.md` comme identifiant entier. | `plugin`, `package` |
+| `imports` | Chaque import de `src` et des tests est dans la liste autorisée. Dans `dist`, seul un spécificateur avec un segment `internal` ou `wasm` est signalé. Voir [Imports](#imports). | `plugin` |
+| `augment` | Aucun `declare module` ne nomme un paquet du framework autre que `@gwenjs/schema`. Aucune clé `GwenProvides` ne duplique une clé que le framework ou une base déclare déjà. | `plugin` |
+| `hooks` | `gwen.hookNamespace` est un nom valide et non réservé. Chaque hook déclaré commence par `<hookNamespace>:`. Chaque hook émis est déclaré. | `plugin` |
+| `test-mocks` | Un fichier de test ne fait aucun appel `mock` ou `doMock` de `vi` sur un paquet `@gwenjs/` autre que le paquet lui-même, et une config vitest ou vite ne définit aucun alias `@gwenjs/`. | `plugin` |
+| `peers` | Les `peerDependencies` portent la plage du framework, et les `dependencies` ne contiennent aucun paquet du framework, sauf `@gwenjs/math`. Une entrée `devDependencies` du framework est une version exacte. Chaque peer déclaré est utilisé dans `src`. | `plugin` |
+| `manifest` | `gwen.type` vaut `"plugin"` pour le profil `plugin`. `license` et un fichier LICENSE sont présents. `gwen.extends`, `gwen.provides` et `gwen.requires` sont bien formés. | `plugin`, `package` |
+| `lockfile` | Avec `--lockfile-base`, aucun paquet tiers de `pnpm-lock.yaml` n'est ajouté, retiré ou résolu vers d'autres versions. Sans `pnpm-lock.yaml`, ou avec un `lockfileVersion` autre que 9.0, elle signale `INVALID_SPEC`. | `plugin`, `package` |
+
+## Vérifications runtime {#runtime-checks}
+
+`describePluginConformance(spec)` enregistre une ligne par vérification et par fabrique. Le titre d'une telle ligne est l'id de la ligne, son nom et l'export entre parenthèses, par exemple `R1 shape (Plugin)`. `R10`, `RD1`, `RB1` et `R12` sont des lignes de paquet : elles s'exécutent une fois et leur titre n'a pas d'export. Les lignes chargent l'entrée compilée nommée dans `exports`, jamais `src`. Compilez le paquet avant que `vitest` démarre.
+
+Une spec plus complète ressemble à ceci :
+
+```ts check
+import { CameraCorePlugin } from "@gwenjs/camera-core";
+import { describePluginConformance } from "@gwenjs/plugin-conformance/vitest";
+
+describePluginConformance({
+  packageName: "@scope/plugin",
+  factories: [{ export: "Plugin", options: { speed: 2 }, invalidOptions: { speed: -1 } }],
+  frameworkProviders: [CameraCorePlugin],
+  variant: "light",
+  frames: 5,
+  fixture(engine) {
+    engine.createEntity();
+  },
+});
+```
+
+| Champ | Rôle |
+|-------|------|
+| `packageName` | Le `name` de `package.json`. |
+| `factories` | Au moins un `{ export, options?, invalidOptions? }`. Chaque `export` est une fabrique de l'entrée compilée. |
+| `root` | Le dossier du paquet. Par défaut, le dossier de travail. |
+| `official` | Indique si le paquet est officiel. Par défaut, cela suit un `packageName` qui commence par `@gwenjs/`. |
+| `frameworkProviders` | Plugins du framework à installer avant le paquet. |
+| `fixture` | S'exécute avant la première frame. Elle reçoit le moteur. |
+| `frames` | Nombre de frames à avancer. Un entier de 1 ou plus. Par défaut 3. |
+| `variant` | `"light"`, `"physics2d"` ou `"physics3d"`. |
+| `bases` | Bases compilées, installées dans cet ordre, sous la forme `{ packageName, export, options? }`. |
+
+Un problème dans la spec, ou un paquet qui ne peut pas être chargé, est un constat `INVALID_SPEC`. `runPluginConformance` ne lance pas d'exception, et `checks` reste vide.
+
+| Ligne | Vérification | S'exécute | Ce qu'elle contrôle |
+|-------|--------------|-----------|---------------------|
+| `R1` | `shape` | chaque fabrique | L'export est une fonction qui renvoie un plugin avec des clés connues seulement. Signale `RUNTIME_SHAPE`. |
+| `R2` | `requires` | chaque fabrique | Le plugin s'installe seul : les plugins installés sont la base de départ plus son propre nom. Signale `RUNTIME_REQUIRES`. |
+| `R3` | `provides` | chaque fabrique | Chaque clé de service déclarée est fournie. Signale `RUNTIME_PROVIDES`. |
+| `R4` | `frames` | chaque fabrique | Les frames sont silencieuses : aucun événement de niveau `warning`, `error` ou `fatal`, et aucune entrée de logger de niveau `warn` ou `error`. Signale `RUNTIME_FRAME_EVENT`, `RUNTIME_DEV_WARNING` ou `RUNTIME_PER_ENTITY_PATH`. |
+| `R5` | `remove` | chaque fabrique | Après `unuse`, aucune clé de service n'est injectable et aucun écouteur de hook ne reste. Signale `RUNTIME_REMOVE_LEAK`. |
+| `R6` | `reentry` | chaque fabrique | `use`, `unuse`, puis `use` à nouveau réussit. Signale `RUNTIME_REENTRY`. |
+| `R7` | `two-engines` | chaque fabrique | Deux moteurs reçoivent deux objets de service, et `unuse` sur l'un laisse l'autre intact. Signale `RUNTIME_TWO_ENGINES`. |
+| `R8` | `stop` | chaque fabrique | Après `engine.stop()`, aucun écouteur ni plugin ne dépasse la base de départ. Signale `RUNTIME_TEARDOWN`. |
+| `R9` | `options` | une fabrique avec `invalidOptions` | `engine.use` rejette ces options avec `CORE:PLUGIN_OPTIONS_INVALID`. Signale `RUNTIME_OPTIONS`. |
+| `R10` | `module` | `exports` contient `./module` | L'export par défaut est un module nommé comme le paquet, et ses déclarations `addPlugin` nomment des fabriques du paquet. Signale `RUNTIME_MODULE`, ou `RUNTIME_REQUIRES` pour une valeur `requires`. |
+| `RD1` | `manifest-contract` | `gwen.type` vaut `"plugin"` | `gwen.provides` et `gwen.requires` égalent ce que les fabriques fournissent et exigent. Signale `MANIFEST`. |
+| `RX1-RX5` | `extension` | `spec.bases` n'est pas vide | Les règles d'extension pour chaque fabrique. Voir [Extensions](#extensions). Signale `RUNTIME_EXTENSION`. |
+| `RX6` | `requirement-form` | `spec.bases` n'est pas vide | Chaque base est nommée dans `requires.plugins` sous la forme objet. Signale `RUNTIME_REQUIRES`. |
+| `RB1` | `base-surface` | `exports` contient `./extension` | Le paquet expose son API d'extension comme un service. Signale `RUNTIME_EXTENSION_API`. |
+| `R11` | `hooks` | chaque fabrique | Chaque hook émis au runtime est déclaré. Signale `HOOK_UNDECLARED`. |
+| `R12` | `composable` | le paquet | Chaque export `use*` et `on*` lance une erreur de contexte quand il est appelé hors contexte. Signale `RUNTIME_COMPOSABLE_CONTEXT`. |
+
+## Imports {#imports}
+
+Un plugin n'importe que des entrées publiques du framework. Le tableau ci-dessous les recopie. Le kit lit sa liste autorisée dans `packages/plugin-conformance/src/framework-entries.generated.ts`. `pnpm generate`, dans `packages/plugin-conformance`, écrit ce fichier à partir des snapshots publics des paquets du framework : personne ne l'édite à la main.
+
+| Paquet | Entrées qu'un fichier `src` peut importer | Entrées que seul un test peut importer |
+|--------|-------------------------------------------|----------------------------------------|
+| `@gwenjs/schema` | `@gwenjs/schema` | |
+| `@gwenjs/kit` | `@gwenjs/kit`, `@gwenjs/kit/plugin`, `@gwenjs/kit/module` | |
+| `@gwenjs/core` | `@gwenjs/core`, `@gwenjs/core/system`, `@gwenjs/core/actor`, `@gwenjs/core/scene`, `@gwenjs/core/tween`, `@gwenjs/core/system/module`, `@gwenjs/core/actor/module`, `@gwenjs/core/scene/module`, `@gwenjs/core/tween/module`, `@gwenjs/core/router/module` | `@gwenjs/core/node`, `@gwenjs/core/testing` |
+| `@gwenjs/math` | `@gwenjs/math` | |
+| `@gwenjs/renderer-core` | `@gwenjs/renderer-core`, `@gwenjs/renderer-core/module` | `@gwenjs/renderer-core/testing` |
+| `@gwenjs/camera-core` | `@gwenjs/camera-core`, `@gwenjs/camera-core/module` | |
+| `@gwenjs/physics-core` | `@gwenjs/physics-core` | |
+
+Une entrée réservée aux tests dans `src` est `IMPORT_FORBIDDEN_ENTRY`. Ces paquets sont interdits quelle que soit l'entrée :
+
+| Paquet | Exception |
+|--------|-----------|
+| `@gwenjs/app` | Un fichier de test peut importer la racine quand `devDependencies` la liste, pour lancer un vrai build. |
+| `@gwenjs/vite` | Un fichier de test peut importer la racine quand `devDependencies` la liste, pour lancer un vrai build. |
+| `@gwenjs/physics2d` | Aucune. |
+| `@gwenjs/physics3d` | Aucune. |
+| `@gwenjs/physics3d-fracture` | Aucune. |
+
+Les autres constats de `imports` :
+
+- Une entrée `/internal`, ou un segment `wasm`, est `IMPORT_INTERNAL`.
+- Un chemin `dist/` ou `src/`, ou un sous-chemin qui n'est pas une entrée d'un paquet du framework, est `IMPORT_DEEP`.
+- Tout autre paquet plugin `@gwenjs/*` est `IMPORT_FOREIGN_PLUGIN`.
+- Un nom que l'entrée n'exporte pas est `IMPORT_NOT_PUBLIC`.
+- Un paquet que `peerDependencies` ne déclare pas est `IMPORT_UNDECLARED`. Un fichier de test peut aussi utiliser `devDependencies`.
+
+La vérification `peers` compare chaque peer du framework avec sa plage dans `FRAMEWORK_RANGES`. Le groupe lié utilise `CORE_RANGE`. Une entrée `devDependencies` du framework doit être une version exacte.
+
+## Extensions {#extensions}
+
+Un plugin posé sur un autre plugin nomme la base dans `gwen.extends` et n'importe que `<base>/extension` depuis elle. La règle complète est la règle 7 de [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md).
+
+Les vérifications qui lisent `gwen.extends` signalent `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` et `BASE_NOT_EXTENSIBLE`. Les lignes runtime RX1 à RX6 s'exécutent quand `spec.bases` liste les bases compilées. La ligne RB1 s'exécute quand le paquet exporte `./extension`.
+
+## Erreurs {#errors}
+
+Chaque constat a un code avec le préfixe `CONFORMANCE`. Chaque code a une cause et un correctif dans la [référence des erreurs](/fr/api/errors). Ce tableau relie chaque vérification à ses codes.
+
+| Vérification | Codes |
+|--------------|-------|
+| `exports` | [`CONFORMANCE:EXPORTS_INVALID`](/fr/api/errors#conformance-exports-invalid) |
+| `snapshot-values`, `snapshot-types` | [`CONFORMANCE:SNAPSHOT_MISMATCH`](/fr/api/errors#conformance-snapshot-mismatch), [`CONFORMANCE:PRIVATE_EXPORT`](/fr/api/errors#conformance-private-export) |
+| `publint` | [`CONFORMANCE:PUBLINT`](/fr/api/errors#conformance-publint) |
+| `attw` | [`CONFORMANCE:ATTW`](/fr/api/errors#conformance-attw) |
+| `readme` | [`CONFORMANCE:README_EXPORT_MISSING`](/fr/api/errors#conformance-readme-export-missing) |
+| `imports` | [`CONFORMANCE:IMPORT_DEEP`](/fr/api/errors#conformance-import-deep), [`CONFORMANCE:IMPORT_FORBIDDEN_ENTRY`](/fr/api/errors#conformance-import-forbidden-entry), [`CONFORMANCE:IMPORT_FOREIGN_PLUGIN`](/fr/api/errors#conformance-import-foreign-plugin), [`CONFORMANCE:IMPORT_INTERNAL`](/fr/api/errors#conformance-import-internal), [`CONFORMANCE:IMPORT_NOT_PUBLIC`](/fr/api/errors#conformance-import-not-public), [`CONFORMANCE:IMPORT_UNDECLARED`](/fr/api/errors#conformance-import-undeclared), [`CONFORMANCE:EXTENSION_ENTRY`](/fr/api/errors#conformance-extension-entry) |
+| `augment` | [`CONFORMANCE:AUGMENT_TARGET`](/fr/api/errors#conformance-augment-target) |
+| `hooks`, `R11` | [`CONFORMANCE:HOOK_DYNAMIC_NAME`](/fr/api/errors#conformance-hook-dynamic-name), [`CONFORMANCE:HOOK_FOREIGN_NAMESPACE`](/fr/api/errors#conformance-hook-foreign-namespace), [`CONFORMANCE:HOOK_NAMESPACE_INVALID`](/fr/api/errors#conformance-hook-namespace-invalid), [`CONFORMANCE:HOOK_RESERVED`](/fr/api/errors#conformance-hook-reserved), [`CONFORMANCE:HOOK_UNDECLARED`](/fr/api/errors#conformance-hook-undeclared) |
+| `test-mocks` | [`CONFORMANCE:TEST_MOCKS_FRAMEWORK`](/fr/api/errors#conformance-test-mocks-framework) |
+| `peers` | [`CONFORMANCE:PEER_RANGE`](/fr/api/errors#conformance-peer-range), [`CONFORMANCE:PEER_UNUSED`](/fr/api/errors#conformance-peer-unused), [`CONFORMANCE:DEV_PIN`](/fr/api/errors#conformance-dev-pin), [`CONFORMANCE:EXTENSION_PEER`](/fr/api/errors#conformance-extension-peer) |
+| `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/fr/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/fr/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/fr/api/errors#conformance-base-not-extensible) |
+| `lockfile` | [`CONFORMANCE:LOCKFILE_DRIFT`](/fr/api/errors#conformance-lockfile-drift) |
+| `lockfile` (pas de lockfile, un `lockfileVersion` autre que 9.0, une ref qui ne se résout pas), un `profile` invalide venant d'un appelant JS, une spec runtime invalide | [`CONFORMANCE:INVALID_SPEC`](/fr/api/errors#conformance-invalid-spec) |
+| `R1` | [`CONFORMANCE:RUNTIME_SHAPE`](/fr/api/errors#conformance-runtime-shape) |
+| `R2`, `R10`, `RX6` | [`CONFORMANCE:RUNTIME_REQUIRES`](/fr/api/errors#conformance-runtime-requires) |
+| `R3` | [`CONFORMANCE:RUNTIME_PROVIDES`](/fr/api/errors#conformance-runtime-provides) |
+| `R4` | [`CONFORMANCE:RUNTIME_FRAME_EVENT`](/fr/api/errors#conformance-runtime-frame-event), [`CONFORMANCE:RUNTIME_DEV_WARNING`](/fr/api/errors#conformance-runtime-dev-warning), [`CONFORMANCE:RUNTIME_PER_ENTITY_PATH`](/fr/api/errors#conformance-runtime-per-entity-path) |
+| `R5` | [`CONFORMANCE:RUNTIME_REMOVE_LEAK`](/fr/api/errors#conformance-runtime-remove-leak) |
+| `R6` | [`CONFORMANCE:RUNTIME_REENTRY`](/fr/api/errors#conformance-runtime-reentry) |
+| `R7` | [`CONFORMANCE:RUNTIME_TWO_ENGINES`](/fr/api/errors#conformance-runtime-two-engines) |
+| `R8` | [`CONFORMANCE:RUNTIME_TEARDOWN`](/fr/api/errors#conformance-runtime-teardown) |
+| `R9` | [`CONFORMANCE:RUNTIME_OPTIONS`](/fr/api/errors#conformance-runtime-options) |
+| `R10` | [`CONFORMANCE:RUNTIME_MODULE`](/fr/api/errors#conformance-runtime-module) |
+| `RX1-RX5` | [`CONFORMANCE:RUNTIME_EXTENSION`](/fr/api/errors#conformance-runtime-extension) |
+| `RB1` | [`CONFORMANCE:RUNTIME_EXTENSION_API`](/fr/api/errors#conformance-runtime-extension-api) |
+| `R12` | [`CONFORMANCE:RUNTIME_COMPOSABLE_CONTEXT`](/fr/api/errors#conformance-runtime-composable-context) |
+
+## Dépannage {#troubleshooting}
+
+### Aucun tarball de stack disponible
+
+Le job s'arrête avec `no green push run of ci.yml on <ref> in gwenjs/gwen`, ou avec `run <id> has no live stack-tarballs: it is kept 7 days, rerun ci.yml on <ref>`. La stack vient du dernier run push vert de `ci.yml` sur `gwen-ref`, et l'artefact de ce run est conservé sept jours. Relancez `ci.yml` sur cette ref de gwenjs/gwen.
+
+### Le lockfile dérive
+
+Après l'ajout de la devDependency, le job peut signaler `CONFORMANCE:LOCKFILE_DRIFT`. Une installation de la stack ne doit déplacer que des paquets `@gwenjs`. Commitez le `pnpm-lock.yaml` mis à jour, et relisez le changement tiers.
+
+### Un nom n'est pas dans le README
+
+La vérification `readme` veut chaque nom de `public-api.snap.json` dans `README.md` comme identifiant entier. Après `gwen-conformance check --write`, ajoutez les nouveaux noms au README.
+
+### Un import d'app ou de vite dans src
+
+`@gwenjs/app` et `@gwenjs/vite` sont interdits dans `src`. Seul un fichier de test peut importer leur racine, pour lancer un vrai build, et seulement quand `devDependencies` liste le paquet.

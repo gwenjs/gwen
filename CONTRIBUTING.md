@@ -64,7 +64,8 @@ This project follows the Contributor Covenant. See [CODE_OF_CONDUCT.md](CODE_OF_
    tests/plugin.conformance.test.ts using @gwenjs/plugin-conformance/vitest, no @gwenjs/*
    alias and no mocked @gwenjs/* module, "gwen": { "type": "plugin" } (+ "hookNamespace" when it has hooks) in
    package.json, public-api.snap.json at the repository root, and its own VitePress docs
-   deployed to `gwenjs.github.io/<repo>/`.
+   deployed to `gwenjs.github.io/<repo>/`. The checks, the profiles and the job inputs are
+   described in docs/kit/plugin-conformance.md.
 5. Version tracking: the registry entry's compatibility.gwen equals the published
    peerDependencies["@gwenjs/core"] (checked by `pnpm validate` in gwenjs/modules). Until
    the core line is published, the stack harness (scripts/stack) installs a plugin against

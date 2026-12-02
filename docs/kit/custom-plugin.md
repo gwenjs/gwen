@@ -604,6 +604,8 @@ It registers two kinds of rows in a `composable surface` describe:
 
 The suite needs `vitest` and `@gwenjs/kit` in your project.
 
+`describePluginConformance` runs the whole runtime suite: see [Plugin Conformance](/kit/plugin-conformance).
+
 ## Error Handling
 
 `onError` runs when this plugin's `setup()`, `teardown()` or a hook handler it registered before the first `await` in `setup()` throws:
