@@ -100,6 +100,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "useService",
       "useWasmModule",
       "useComponent",
+      "useComponentLookup",
     ],
     allowlist: {},
   },

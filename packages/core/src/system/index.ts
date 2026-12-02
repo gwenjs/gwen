@@ -19,3 +19,4 @@ export type {
 } from "./runtime/define-system";
 export { useComponent } from "./runtime/use-component";
 export type { ComponentHandle } from "./runtime/use-component";
+export { useComponentLookup } from "./runtime/use-component-lookup";
