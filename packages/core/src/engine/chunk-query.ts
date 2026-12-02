@@ -37,6 +37,8 @@ type ColorCols = {
   readonly a: Float32Array;
 };
 
+type EntityCols = { readonly index: Uint32Array; readonly generation: Uint32Array };
+
 type ColumnOf<T> = T extends { readonly type: "f32" }
   ? Float32Array
   : T extends { readonly type: "f64" }
@@ -57,7 +59,9 @@ type ColumnOf<T> = T extends { readonly type: "f32" }
                   ? Vec4Cols
                   : T extends { readonly type: "color" }
                     ? ColorCols
-                    : never;
+                    : T extends { readonly type: "entity" }
+                      ? EntityCols
+                      : never;
 
 /** One matching archetype chunk. Invalid once the iterator steps past it. */
 export interface QueryChunk<Defs extends readonly ComponentDef[]> {
@@ -134,8 +138,9 @@ function partsFor(type: SchemaType["type"]): readonly string[] | null {
     case "i32":
     case "u32":
     case "bool":
-    case "entity":
       return SCALAR;
+    case "entity":
+      return ENTITY;
     case "vec2":
       return VEC2;
     case "vec3":
@@ -164,6 +169,7 @@ const VEC2: readonly string[] = ["x", "y"];
 const VEC3: readonly string[] = ["x", "y", "z"];
 const VEC4: readonly string[] = ["x", "y", "z", "w"];
 const COLOR: readonly string[] = ["r", "g", "b", "a"];
+const ENTITY: readonly string[] = ["index", "generation"];
 
 function kindFor(type: SchemaType["type"]): ViewableLaneKind | null {
   switch (type) {

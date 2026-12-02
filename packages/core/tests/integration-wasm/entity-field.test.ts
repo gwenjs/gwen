@@ -15,6 +15,12 @@ const TwoRefs = defineComponent({
   schema: { a: Types.entity, b: Types.entity },
 });
 
+const WithDefault = defineComponent({
+  name: "EntityFieldWithDefault",
+  schema: { target: Types.entity },
+  defaults: { target: { index: 7, generation: 8 } },
+});
+
 const NULL_LANE = 4_294_967_295;
 
 interface Lanes {
@@ -177,6 +183,34 @@ describe("an entity field in the real chunk store", () => {
         }
       }
       expect(rows).toBe(1);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("a later addComponent keeps the stored entity reference of a key it leaves out", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+    try {
+      const { engine } = handle;
+      const id = engine.createEntity();
+      engine.addComponent(id, Follower, { target: { index: 4, generation: 5 } });
+
+      engine.addComponent(id, Follower, {});
+
+      expect(engine.getComponent(id, Follower)).toEqual({ target: { index: 4, generation: 5 } });
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("a declared default wins over the NULL reference for a left-out entity field", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+    try {
+      const { engine } = handle;
+      const id = engine.createEntity();
+      engine.addComponent(id, WithDefault, {});
+
+      expect(engine.getComponent(id, WithDefault)).toEqual({ target: { index: 7, generation: 8 } });
     } finally {
       await handle.dispose();
     }
