@@ -1,0 +1,410 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { CONFORMANCE_CHECK_IDS } from "../../plugin-conformance/src/check-ids.js";
+import { ConformanceErrorCodes } from "../../plugin-conformance/src/error-codes.js";
+import {
+  FRAMEWORK_ENTRIES,
+  FRAMEWORK_TEST_ONLY_ENTRIES,
+} from "../../plugin-conformance/src/framework-entries.generated.js";
+import { extractFences, type Fence } from "../src/fences.js";
+import { checkFences } from "../src/snippets.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const EN = "docs/kit/plugin-conformance.md";
+const FR = "docs/fr/kit/plugin-conformance.md";
+const PAGES: readonly string[] = [EN, FR];
+const WORKFLOW = ".github/workflows/plugin-conformance.yml";
+const SUITE = "packages/plugin-conformance/src/run-plugin-conformance-suite.ts";
+const RUNTIME_TYPES = "packages/plugin-conformance/src/runtime/types.ts";
+const CHECK_IMPORTS = "packages/plugin-conformance/src/check-imports.ts";
+const CHECK_PACKAGE = "packages/plugin-conformance/src/check-plugin-package.ts";
+const SELFTEST = ".github/selftest/plugin";
+const GUIDE = "docs/kit/plugin-conformance.md";
+const REQUIRED_IDS: readonly string[] = [
+  "overview",
+  "files",
+  "workflow",
+  "cli",
+  "static-checks",
+  "runtime-checks",
+  "imports",
+  "extensions",
+  "errors",
+  "troubleshooting",
+];
+const AS_CAST = /\bas\s+(?!const\b)[A-Za-z_]/;
+const NON_NULL = /[A-Za-z0-9_)\]]!(?=[.[(;,)\]}]|\s*$)/;
+const LOOSE_TYPE = new RegExp(`:\\s*${["a", "ny"].join("")}\\b`);
+const UNDERSCORE_FIELD = /(?<![\w$])(?!this\._)[A-Za-z$][\w$]*\._[A-Za-z]\w*/;
+const USES_LINE =
+  /uses: gwenjs\/gwen\/(\.github\/workflows\/[\w.-]+\.ya?ml)@(v1-alpha|[0-9a-f]{40}|<[^>\n]+>)/g;
+
+/** The file text, or "" when the file is absent, so every red is an assertion. */
+function text(rel: string): string {
+  const full = path.join(root, rel);
+  return existsSync(full) ? readFileSync(full, "utf8") : "";
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** True when `needle` stands alone in `haystack`: `core` is not found inside `physics-core`. */
+function mentions(haystack: string, needle: string): boolean {
+  return new RegExp(`(?<![\\w@/-])${escapeRegExp(needle)}(?![\\w-])`).test(haystack);
+}
+
+/** The double-quoted strings of the `[...]` on the right of the `=` that follows `anchor` in `rel`. */
+function quotedAfter(rel: string, anchor: string): string[] {
+  const source = text(rel);
+  const at = source.indexOf(anchor);
+  if (at === -1) return [];
+  const open = source.indexOf("[", source.indexOf("=", at));
+  const close = source.indexOf("]", open);
+  if (open === -1 || close === -1) return [];
+  return [...source.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+}
+
+function ids(rel: string): string[] {
+  return [...text(rel).matchAll(/\{#([a-z0-9-]+)\}/g)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  );
+}
+
+/** Lines of one `## ` section, from the heading that holds `{#id}` to the next `## `. */
+function section(rel: string, id: string): string[] {
+  const lines = text(rel).split("\n");
+  const start = lines.findIndex((line) => line.startsWith("## ") && line.includes(`{#${id}}`));
+  if (start < 0) return [];
+  const body: string[] = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index] ?? "";
+    if (line.startsWith("## ")) break;
+    body.push(line);
+  }
+  return body;
+}
+
+/** True when a table row of `lines` holds the cell `` `value` `` on its own. */
+function hasCell(lines: readonly string[], value: string): boolean {
+  return lines.some(
+    (line) =>
+      line.startsWith("|") &&
+      line
+        .split("|")
+        .map((cell) => cell.trim())
+        .includes(`\`${value}\``),
+  );
+}
+
+/** True when a table row of `lines` starts with the cell `` `value` ``, a suffix such as `(secret)` allowed. */
+function startsRow(lines: readonly string[], value: string): boolean {
+  return lines.some((line) => line.startsWith(`| \`${value}\``));
+}
+
+function checkFencesOf(rel: string): Fence[] {
+  return extractFences(text(rel), rel).filter((fence) => fence.tag === "check");
+}
+
+/** Heading lines outside fences. */
+function headingCount(rel: string): number {
+  let open = false;
+  let count = 0;
+  for (const line of text(rel).split("\n")) {
+    if (line.startsWith("```")) open = !open;
+    if (!open && /^#{1,4} /.test(line)) count += 1;
+  }
+  return count;
+}
+
+function tableRowCount(rel: string): number {
+  return text(rel)
+    .split("\n")
+    .filter((line) => line.startsWith("|")).length;
+}
+
+/** The keys at six spaces of indent in the block that starts at `header` (a four-space key). */
+function workflowKeys(header: string): string[] {
+  const keys: string[] = [];
+  let inside = false;
+  for (const line of text(WORKFLOW).split("\n")) {
+    if (line === header) {
+      inside = true;
+      continue;
+    }
+    if (inside && /^ {0,4}\S/.test(line)) break;
+    const key = /^ {6}([a-z][a-z-]*):\s*$/.exec(line)?.[1];
+    if (inside && key !== undefined) keys.push(key);
+  }
+  return keys;
+}
+
+/** The members of the `RuntimeCheckId` union. */
+function runtimeIds(): string[] {
+  const source = text(RUNTIME_TYPES);
+  const start = source.indexOf("export type RuntimeCheckId");
+  const end = source.indexOf(";", start);
+  if (start < 0 || end < 0) return [];
+  return [...source.slice(start, end).matchAll(/\| "([a-z-]+)"/g)].map((match) => match[1] ?? "");
+}
+
+/** The row ids `describePluginConformance` registers: the titles of the row table and two literals. */
+function rowIds(): string[] {
+  const source = text(SUITE);
+  const titles = [...source.matchAll(/title: "(R[A-Z0-9-]+)[ "]/g)].map((match) => match[1] ?? "");
+  const literals = ["R10", "R12"].filter((id) => source.includes(`api.it("${id} `));
+  return [...titles, ...literals];
+}
+
+/** The keys of the object `checkPluginRules` returns: the checks only profile `plugin` runs. */
+function pluginOnlyChecks(): string[] {
+  const body = /async function checkPluginRules[\s\S]*?return \{([^}]*)\};/.exec(
+    text(CHECK_PACKAGE),
+  )?.[1];
+  if (body === undefined) return [];
+  return body
+    .split(",")
+    .map((part) => (part.split(":")[0] ?? "").trim().replace(/^"|"$/g, ""))
+    .filter((key) => key.length > 0);
+}
+
+/** Rule `n` of the section "Where official plugins live" of `CONTRIBUTING.md`, whitespace collapsed. */
+function rule(n: number): string {
+  const lines = text("CONTRIBUTING.md").split("\n");
+  const heading = lines.indexOf("## Where official plugins live");
+  if (heading === -1) return "";
+  const rest = lines.slice(heading + 1);
+  const end = rest.findIndex((line) => line.startsWith("## "));
+  const body = end === -1 ? rest : rest.slice(0, end);
+  const start = body.findIndex((line) => line.startsWith(`${n}. `));
+  if (start === -1) return "";
+  const after = body.slice(start + 1);
+  const next = after.findIndex((line) => /^\d+\. /.test(line));
+  const own = [body[start] ?? "", ...(next === -1 ? after : after.slice(0, next))];
+  return own.join("\n").replace(/\s+/g, " ").trim();
+}
+
+describe("plugin conformance docs", () => {
+  it("the EN and FR pages exist and are in both sidebars", () => {
+    for (const rel of PAGES) {
+      expect(existsSync(path.join(root, rel)), rel).toBe(true);
+    }
+    const config = text("docs/.vitepress/config.ts");
+    const kitEn = config.slice(
+      config.indexOf("text: 'Kit — Extending GWEN'"),
+      config.indexOf("text: 'API Reference'"),
+    );
+    const kitFr = config.slice(
+      config.indexOf("text: 'Kit — Étendre GWEN'"),
+      config.indexOf("text: 'Référence API'"),
+    );
+    expect(kitEn).toMatch(/link:\s*['"]\/kit\/plugin-conformance['"]/);
+    expect(kitFr).toMatch(/link:\s*['"]\/fr\/kit\/plugin-conformance['"]/);
+  });
+
+  it("each page shows a caller job whose workflow file exists and documents every workflow input and the secret", () => {
+    const inputs = workflowKeys("    inputs:");
+    const secrets = workflowKeys("    secrets:");
+    expect(inputs.length).toBeGreaterThan(0);
+    expect(secrets.length).toBeGreaterThan(0);
+    for (const rel of PAGES) {
+      const page = text(rel);
+      const calls = [...page.matchAll(USES_LINE)];
+      const refs = calls.map((call) => call[2] ?? "");
+      expect(refs, rel).toContain("v1-alpha");
+      expect(
+        refs.some((ref) => ref.startsWith("<")),
+        `${rel} placeholder ref`,
+      ).toBe(true);
+      for (const call of calls) {
+        expect(call[1], rel).toBe(WORKFLOW);
+        expect(existsSync(path.join(root, call[1] ?? "")), `${rel} ${call[1]}`).toBe(true);
+      }
+      const documented = section(rel, "workflow");
+      for (const name of [...inputs, ...secrets]) {
+        expect(startsRow(documented, name), `${rel} documents ${name} in a table row`).toBe(true);
+      }
+    }
+  });
+
+  it("each page lists the files a plugin repository adds", () => {
+    expect(existsSync(path.join(root, SELFTEST)), SELFTEST).toBe(true);
+    const needles = [
+      "public-api.snap.json",
+      "tests/plugin.conformance.test.ts",
+      "@gwenjs/plugin-conformance/vitest",
+      "describePluginConformance",
+      "--write",
+      "--lockfile-base",
+      "pnpm-lock.yaml",
+      "hookNamespace",
+      "ci-status",
+    ];
+    for (const rel of PAGES) {
+      const page = text(rel);
+      for (const needle of needles) {
+        expect(mentions(page, needle), `${rel} mentions ${needle}`).toBe(true);
+      }
+      expect(page, rel).toContain('"type": "plugin"');
+      expect(page, rel).toContain(SELFTEST);
+    }
+  });
+
+  it("each page names every static check and every runtime check", () => {
+    const runtime = runtimeIds();
+    expect(CONFORMANCE_CHECK_IDS.length).toBeGreaterThan(0);
+    expect(runtime.length).toBeGreaterThan(0);
+    for (const rel of PAGES) {
+      const staticRows = section(rel, "static-checks");
+      for (const id of CONFORMANCE_CHECK_IDS) {
+        expect(hasCell(staticRows, id), `${rel} static check ${id}`).toBe(true);
+      }
+      const runtimeRows = section(rel, "runtime-checks");
+      const rowChecks = runtimeRows
+        .filter((line) => line.startsWith("| `R"))
+        .map((line) => (line.split("|")[2] ?? "").trim());
+      for (const id of runtime) {
+        expect(rowChecks, `${rel} runtime check ${id}`).toContain(`\`${id}\``);
+      }
+    }
+  });
+
+  it("each page lists every row describePluginConformance registers", () => {
+    const rows = rowIds();
+    expect(rows.length).toBeGreaterThan(0);
+    for (const rel of PAGES) {
+      const lines = section(rel, "runtime-checks");
+      for (const id of rows) {
+        expect(hasCell(lines, id), `${rel} row ${id}`).toBe(true);
+      }
+    }
+  });
+
+  it("each page lists every framework entry, the test-only entries and the forbidden packages a plugin import is judged by", () => {
+    const entries = Object.keys(FRAMEWORK_ENTRIES);
+    const forbidden = quotedAfter(CHECK_IMPORTS, "const FORBIDDEN_PACKAGES");
+    expect(entries.length).toBeGreaterThan(0);
+    expect(FRAMEWORK_TEST_ONLY_ENTRIES.length).toBeGreaterThan(0);
+    expect(forbidden.length).toBeGreaterThanOrEqual(5);
+    for (const rel of PAGES) {
+      const lines = section(rel, "imports");
+      const body = lines.join("\n");
+      for (const entry of entries) {
+        expect(body.includes(`\`${entry}\``), `${rel} entry ${entry}`).toBe(true);
+      }
+      for (const entry of FRAMEWORK_TEST_ONLY_ENTRIES) {
+        expect(body.includes(`\`${entry}\``), `${rel} test-only entry ${entry}`).toBe(true);
+      }
+      for (const name of forbidden) {
+        expect(hasCell(lines, name), `${rel} forbidden ${name}`).toBe(true);
+      }
+      expect(body, rel).toContain("/internal");
+    }
+  });
+
+  it("each page links every ConformanceErrorCodes value to an anchor that exists in both errors pages, and names no other code", () => {
+    const codes: string[] = Object.values(ConformanceErrorCodes);
+    const declared = [...text("docs/api/errors.md").matchAll(/^### CONFORMANCE:/gm)].length;
+    expect(codes.length).toBe(declared);
+    expect(codes.length).toBeGreaterThan(0);
+    const errorsPages = [text("docs/api/errors.md"), text("docs/fr/api/errors.md")];
+    for (const rel of PAGES) {
+      const prefix = rel === EN ? "/api/errors#" : "/fr/api/errors#";
+      const body = section(rel, "errors").join("\n");
+      for (const code of codes) {
+        const anchor = code.toLowerCase().replace(/[:_]/g, "-");
+        expect(body.includes(`[\`${code}\`](${prefix}${anchor})`), `${rel} links ${code}`).toBe(
+          true,
+        );
+        for (const errorsPage of errorsPages) {
+          expect(errorsPage.includes(`{#${anchor}}`), `${rel} ${code} anchor`).toBe(true);
+        }
+      }
+      const named = [...text(rel).matchAll(/CONFORMANCE:[A-Z_]+/g)].map((match) => match[0]);
+      expect(
+        named.filter((code) => !codes.includes(code)),
+        `${rel} names an unknown code`,
+      ).toEqual([]);
+    }
+  });
+
+  it("each page holds at least two ts check fences that compile and use describePluginConformance", () => {
+    for (const rel of PAGES) {
+      const fences = checkFencesOf(rel);
+      expect(fences.length, rel).toBeGreaterThanOrEqual(2);
+      expect(checkFences(fences), rel).toEqual([]);
+      expect(
+        fences.some((fence) => fence.code.includes("describePluginConformance")),
+        `${rel} uses describePluginConformance`,
+      ).toBe(true);
+      for (const fence of fences) {
+        const where = `${rel}:${fence.line}`;
+        expect(AS_CAST.test(fence.code), `${where} as cast`).toBe(false);
+        expect(NON_NULL.test(fence.code), `${where} non-null`).toBe(false);
+        expect(LOOSE_TYPE.test(fence.code), `${where} loose type`).toBe(false);
+        expect(UNDERSCORE_FIELD.test(fence.code), `${where} underscore field`).toBe(false);
+      }
+    }
+  });
+
+  it("the FR page keeps the section ids, the table rows and the fences of the EN page", () => {
+    const en = ids(EN);
+    expect(en.length).toBeGreaterThan(0);
+    for (const id of REQUIRED_IDS) {
+      expect(en, EN).toContain(id);
+      expect(ids(FR), FR).toContain(id);
+    }
+    expect(ids(FR)).toEqual(en);
+    expect(headingCount(FR)).toBe(headingCount(EN));
+    expect(tableRowCount(EN)).toBeGreaterThan(0);
+    expect(tableRowCount(FR)).toBe(tableRowCount(EN));
+    const fences = (rel: string): string[] =>
+      extractFences(text(rel), rel).map((fence) => `${fence.language}\n${fence.code}`);
+    expect(checkFencesOf(EN).length).toBeGreaterThan(0);
+    expect(checkFencesOf(FR).length).toBe(checkFencesOf(EN).length);
+    expect(fences(FR)).toEqual(fences(EN));
+  });
+
+  it("CONTRIBUTING rule 4 points at the conformance guide", () => {
+    expect(mentions(rule(4), GUIDE)).toBe(true);
+    expect(existsSync(path.join(root, GUIDE))).toBe(true);
+  });
+
+  it("the package profile skips exactly the checks of checkPluginRules", () => {
+    const skipped = pluginOnlyChecks();
+    const ran = CONFORMANCE_CHECK_IDS.filter((id) => !skipped.includes(id));
+    expect(skipped.length).toBeGreaterThanOrEqual(5);
+    expect(ran.length).toBeGreaterThan(0);
+    const spans = (sentence: string, keys: readonly string[]): boolean =>
+      keys.every((key) => sentence.includes(`\`${key}\``));
+    const verbs: Record<string, { skips: RegExp; runs: RegExp }> = {
+      [EN]: { skips: /\bskips\b/, runs: /\bruns\b/ },
+      [FR]: { skips: /\bignore\b/, runs: /\bexécute\b/ },
+    };
+    for (const rel of PAGES) {
+      const body = section(rel, "cli").join(" ");
+      expect(body, rel).toContain("`package`");
+      expect(body, rel).toContain("`plugin`");
+      const sentences = body.split(/(?<=\.)\s+/);
+      const skipAt = sentences.findIndex((sentence) => spans(sentence, skipped));
+      const runAt = sentences.findIndex((sentence) => spans(sentence, ran));
+      const skips = sentences[skipAt];
+      const runs = sentences[runAt];
+      expect(skips, `${rel} lists the skipped checks`).toBeDefined();
+      expect(runs, `${rel} lists the checks that run`).toBeDefined();
+      expect(skips ?? "", `${rel} names profile package in the skips sentence`).toContain(
+        "`package`",
+      );
+      expect(skips ?? "", `${rel} skips verb`).toMatch(verbs[rel]?.skips ?? /^$/);
+      expect(runs ?? "", `${rel} runs verb`).toMatch(verbs[rel]?.runs ?? /^$/);
+      expect(
+        `${sentences[runAt - 1] ?? ""} ${runs ?? ""}`,
+        `${rel} names profile package near the runs sentence`,
+      ).toContain("`package`");
+      for (const id of ran) expect(skips ?? "", `${rel} skips ${id}`).not.toContain(`\`${id}\``);
+      for (const id of skipped) expect(runs ?? "", `${rel} runs ${id}`).not.toContain(`\`${id}\``);
+    }
+  });
+});
