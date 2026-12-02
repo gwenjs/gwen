@@ -230,7 +230,7 @@ The `peers` check compares each framework peer with its range in `FRAMEWORK_RANG
 
 ## Extensions {#extensions}
 
-A plugin layered on another plugin names the base in `gwen.extends` and imports only `<base>/extension` from it. The full rule is rule 7 of [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md).
+A plugin layered on another plugin names the base in `gwen.extends` and imports only `<base>/extension` from it. The full rule is rule 7 of [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md). [Extending a Plugin](/kit/extending-a-plugin) explains it with an example.
 
 The checks that read `gwen.extends` report `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` and `BASE_NOT_EXTENSIBLE`. The runtime rows RX1 to RX6 run when `spec.bases` lists the built bases. The row RB1 runs when the package exports `./extension`.
 

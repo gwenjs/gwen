@@ -149,7 +149,7 @@ A base sets `extensionApi: { major, minor }` on the first argument of `definePlu
 
 An extension names that base with `{ name, extensionApi }` inside `requires.plugins`. An object entry needs a registry entry with `extensionApi`, equal major. `isExtensionApiCompatible(required, actual)` is the check `engine.use` runs: `actual` is defined, the majors are equal, and `actual.minor` is greater than or equal to `required.minor`.
 
-The base creates one registry per engine inside `setup` and calls callback items only through `invokeEach`. `register(owner, item)` returns an idempotent disposer. The extension passes that disposer to `onCleanup`. A throwing item emits one error naming its owner, that registration is disposed, and the next items still run.
+The base creates one registry per engine inside `setup` and calls callback items only through `invokeEach`. `register(owner, item)` returns an idempotent disposer. The extension passes that disposer to `onCleanup`. A throwing item emits one error naming its owner, that registration is disposed, and the next items still run. See [Extending a Plugin](/kit/extending-a-plugin) for the rule, the package layout and a complete example.
 
 ```ts
 import { createExtensionRegistry, definePlugin, isExtensionApiCompatible } from '@gwenjs/kit/plugin'

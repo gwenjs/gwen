@@ -153,3 +153,4 @@ Les sources des packages GWEN (`packages/*/src`) passent quatre barrières de ty
 - [Créer un plugin personnalisé](/fr/kit/custom-plugin) — Apprenez à créer des plugins runtime
 - [Créer un module personnalisé](/fr/kit/custom-module) — Apprenez à créer des modules à la compilation
 - [Composer des plugins](/fr/kit/composing) — Combinez les plugins avec des dépendances
+- [Étendre un plugin](/fr/kit/extending-a-plugin) — Construisez un plugin sur un autre plugin

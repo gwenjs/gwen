@@ -112,6 +112,8 @@ This project follows the Contributor Covenant. See [CODE_OF_CONDUCT.md](CODE_OF_
      framework package.
    - d. An extension may itself be a base (extension of an extension), under the same rules.
 
+   The guide docs/kit/extending-a-plugin.md explains this rule with a tested example.
+
 ## Quality gate
 
 These commands must pass before a change is ready:
