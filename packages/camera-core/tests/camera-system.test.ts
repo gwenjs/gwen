@@ -1,7 +1,7 @@
 // packages/camera-core/tests/camera-system.test.ts
 import { describe, it, expect, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraBounds, CameraPath, CameraShake, FollowTarget } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";
@@ -57,7 +57,7 @@ describe("CameraSystem — follow target", () => {
       far: 1,
     });
     engine.addComponent(camId, FollowTarget, {
-      entityId: targetId,
+      entityId: unpackEntityId(targetId),
       lerp: 1.0, // instant at lerp=1
       offsetX: 0,
       offsetY: 0,
@@ -116,7 +116,7 @@ describe("CameraSystem — bounds clamp", () => {
       far: 1,
     });
     engine.addComponent(camId, FollowTarget, {
-      entityId: targetId,
+      entityId: unpackEntityId(targetId),
       lerp: 1.0,
       offsetX: 0,
       offsetY: 0,
@@ -379,7 +379,7 @@ describe("CameraSystem — follow offset", () => {
       far: 1,
     });
     engine.addComponent(camId, FollowTarget, {
-      entityId: targetId,
+      entityId: unpackEntityId(targetId),
       lerp: 1.0,
       offsetX: 10,
       offsetY: -5,
@@ -433,7 +433,7 @@ describe("CameraSystem — follow offset", () => {
       far: 1,
     });
     engine.addComponent(camId, FollowTarget, {
-      entityId: targetId,
+      entityId: unpackEntityId(targetId),
       lerp: 0.5,
       offsetX: 0,
       offsetY: 0,
@@ -489,7 +489,7 @@ describe("CameraSystem — bounds min clamp", () => {
       far: 1,
     });
     engine.addComponent(camId, FollowTarget, {
-      entityId: targetId,
+      entityId: unpackEntityId(targetId),
       lerp: 1.0,
       offsetX: 0,
       offsetY: 0,
