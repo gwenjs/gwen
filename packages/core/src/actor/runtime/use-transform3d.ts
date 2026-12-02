@@ -65,8 +65,8 @@ function writeSample(sample: TransformSample3D, floats: Float32Array): void {
  * (`packages/core/src/disposable.ts:111`). `engine:memory` is registered while the engine
  * is built (`packages/core/src/engine/engine-collaborators.ts:205`), and this entry is
  * added later, so it runs first: `view.dispose()` then `freeSharedBuffer`.
- * `GwenEngine` stop then runs `disposables.disposeAll` (`packages/core/src/engine/gwen-engine.ts:285`)
- * and, after that, an owned `bridge.dispose` (`packages/core/src/engine/gwen-engine.ts:288`).
+ * `GwenEngine` stop then runs `disposables.disposeAll` (`packages/core/src/engine/gwen-engine.ts:286`)
+ * and, after that, an owned `bridge.dispose` (`packages/core/src/engine/gwen-engine.ts:289`).
  * A caller that owns the bridge disposes it after `stop()` returns, which is still after
  * this free.
  */

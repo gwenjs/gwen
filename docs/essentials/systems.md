@@ -140,7 +140,7 @@ assert.equal(readBack, 7);
 
 ## Reading one entity
 
-The chunk loop is the default. `query.each()` reads one entity. From a system or from a plugin's own update hook it logs code `CORE:QUERY_PER_ENTITY_PATH`. `useComponent` reads one entity. Either form logs the same code when it is called from a system or from a plugin's own update hook in an update phase. A handler that a plugin update hook calls synchronously runs inside that hook, so it logs too. Deprecated: `createLiveQuery` does not log it.
+The chunk loop is the default. `query.each()` reads one entity. From a system or from a plugin's own update hook it logs code `CORE:QUERY_PER_ENTITY_PATH`. `useComponent` reads one entity. Either form logs the same code when it is called from a system or from a plugin's own update hook in an update phase. A handler that a plugin update hook calls synchronously runs inside that hook, so it logs too. Deprecated: `createLiveQuery` logs it too, when its result is iterated from a system or from a plugin's own update hook.
 
 ## Frame Phases
 

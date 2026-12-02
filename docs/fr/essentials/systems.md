@@ -33,7 +33,7 @@ Utilisez `useQuery()` pour obtenir une collection live d'entités ayant un ensem
 
 ## Lire une seule entité
 
-La boucle par chunk est le choix par défaut. `query.each()` lit une seule entité. Depuis un système ou depuis le hook de mise à jour d'un plugin, il journalise le code `CORE:QUERY_PER_ENTITY_PATH`. `useComponent` lit une seule entité. Les deux formes journalisent le même code quand elles sont appelées depuis un système ou depuis le hook de mise à jour d'un plugin pendant une phase de mise à jour. Un handler qu'un hook de mise à jour de plugin appelle de façon synchrone s'exécute dans ce hook, donc il journalise aussi.
+La boucle par chunk est le choix par défaut. `query.each()` lit une seule entité. Depuis un système ou depuis le hook de mise à jour d'un plugin, il journalise le code `CORE:QUERY_PER_ENTITY_PATH`. `useComponent` lit une seule entité. Les deux formes journalisent le même code quand elles sont appelées depuis un système ou depuis le hook de mise à jour d'un plugin pendant une phase de mise à jour. Un handler qu'un hook de mise à jour de plugin appelle de façon synchrone s'exécute dans ce hook, donc il journalise aussi. Deprecated: `createLiveQuery` journalise aussi ce code, quand son résultat est itéré depuis un système ou depuis le hook de mise à jour d'un plugin.
 
 ## Phases de frame
 

@@ -57,4 +57,4 @@ Deprecated: `GwenEngine.createLiveQuery` is the only such member today.
 
 The name may appear in `docs/` (including `docs/fr`), a README, or the root `CLAUDE.md` only inside a sentence that begins `Deprecated:`. A blank line starts a new sentence. A table row does not. Example:
 
-Deprecated: `createLiveQuery` does not log `CORE:QUERY_PER_ENTITY_PATH`.
+Deprecated: `createLiveQuery` logs `CORE:QUERY_PER_ENTITY_PATH` when its result is iterated in an update hook.

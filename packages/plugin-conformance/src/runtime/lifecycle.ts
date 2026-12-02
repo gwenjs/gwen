@@ -4,7 +4,7 @@ import { buildBases } from "./base-packages.js";
 import type { OpenedEngine } from "./open-engine.js";
 import type { PluginConformanceSpec, RuntimeCheckContext } from "./types.js";
 
-/** `hookListeners` and `plugins` from one `getStats()` call (`packages/core/src/engine/gwen-engine.ts:566`). */
+/** `hookListeners` and `plugins` from one `getStats()` call (`packages/core/src/engine/gwen-engine.ts:571`). */
 export interface EngineBaseline {
   readonly hookListeners: number;
   readonly plugins: readonly string[];

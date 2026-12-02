@@ -27,7 +27,7 @@ async function checkOne(
     const baseline = baselineOf(open.engine);
     await usePlugin(open.engine, plugin);
     // `stop` tears every plugin down, including `frameworkProviders`, and does
-    // not call `removeAllHooks` (`packages/core/src/engine/gwen-engine.ts:276`,
+    // not call `removeAllHooks` (`packages/core/src/engine/gwen-engine.ts:277`,
     // `packages/core/src/engine/plugin-registry.ts:461`,
     // `packages/core/src/engine/hook-dispatch.ts:254`). The count can fall
     // below the post-provider baseline. A leak is a count above it.
@@ -66,7 +66,7 @@ async function checkOne(
  * R8. One fresh engine per factory. After `engine.stop()`, `hookListeners`
  * is not above the baseline from before `use`, no plugin name was added
  * past that baseline, and every `provides` key is not injectable.
- * `getStats()` stays readable (`packages/core/src/engine/gwen-engine.ts:566`).
+ * `getStats()` stays readable (`packages/core/src/engine/gwen-engine.ts:571`).
  */
 export async function checkStop(context: RuntimeCheckContext): Promise<ConformanceFinding[]> {
   const findings: ConformanceFinding[] = [];
