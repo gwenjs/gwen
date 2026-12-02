@@ -520,6 +520,8 @@ describe("per-entity query path", () => {
             const second = useComponent(id, Position);
             seen = first.x + second.x;
             for (const row of query.each()) seen += row.get(Position).x;
+            // Third api. It also runs in the prod project, which must stay silent.
+            for (const entity of engine.createLiveQuery([Position])) seen += entity.get(Position).x;
           });
         })(),
       );
@@ -529,9 +531,9 @@ describe("per-entity query path", () => {
 
       if (__GWEN_DEV__) {
         const warnings = perEntityEvents(events);
-        expect(warnings).toHaveLength(2);
+        expect(warnings).toHaveLength(3);
         const apis = warnings.map((event) => contextString(event.context, "api")).sort();
-        expect(apis).toEqual(["Query.each", "useComponent"]);
+        expect(apis).toEqual(["Query.each", "createLiveQuery", "useComponent"]);
         for (const event of warnings) {
           const api = contextString(event.context, "api");
           expect(event.level).toBe("warning");
@@ -545,7 +547,8 @@ describe("per-entity query path", () => {
         expect(perEntityEvents(events)).toHaveLength(0);
         expect("QUERY_PER_ENTITY_PATH" in CoreErrorCodes).toBe(true);
       }
-      expect(seen).toBeGreaterThan(0);
+      // 4 + 4 (two useComponent reads, assigned) + 4 (Query.each) + 4 (live query).
+      expect(seen).toBe(16);
     });
   });
 
