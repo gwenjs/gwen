@@ -87,6 +87,8 @@ All inputs are optional.
 | `profile` | string | `plugin` | Profile of `gwen-conformance`, `plugin` or `package`. |
 | `node-version` | string | `"22"` | Node.js version. |
 | `working-directory` | string | `"."` | Directory of the package, relative to the repository root. |
+| `repository` | string | `""` | Repository to check out, as `owner/name`. Empty checks out the calling repository. The gwen matrix job uses it. |
+| `ref` | string | `""` | Ref of that repository. Empty is its default ref. The gwen matrix job passes `integration/hooks`. |
 | `stack-token` (secret) | secret | `github.token` | Token that can read the actions of gwenjs/gwen. The secret is optional. |
 
 The workflow sets `permissions: contents: read`. The job times out after ten minutes.

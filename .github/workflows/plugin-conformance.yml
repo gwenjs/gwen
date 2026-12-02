@@ -33,6 +33,14 @@ on:
         description: Directory of the package, relative to the repository root.
         type: string
         default: "."
+      repository:
+        description: Repository to check out, owner/name. Empty is the calling repository.
+        type: string
+        default: ""
+      ref:
+        description: Ref of that repository. Empty is its default ref.
+        type: string
+        default: ""
     secrets:
       stack-token:
         description: Token that can read the actions of gwenjs/gwen. Defaults to github.token.
@@ -58,6 +66,9 @@ jobs:
             *) echo "::error::profile must be plugin or package, got '$PROFILE'"; exit 1 ;;
           esac
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: ${{ inputs.repository || github.repository }}
+          ref: ${{ inputs.ref }}
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
         with:
           version: "10"

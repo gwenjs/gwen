@@ -87,6 +87,8 @@ Toutes les entrées sont facultatives.
 | `profile` | string | `plugin` | Profil de `gwen-conformance`, `plugin` ou `package`. |
 | `node-version` | string | `"22"` | Version de Node.js. |
 | `working-directory` | string | `"."` | Dossier du paquet, relatif à la racine du dépôt. |
+| `repository` | string | `""` | Dépôt à récupérer, sous la forme `owner/name`. Vide récupère le dépôt appelant. Le job matriciel de gwen l'utilise. |
+| `ref` | string | `""` | Ref de ce dépôt. Vide est sa ref par défaut. Le job matriciel de gwen passe `integration/hooks`. |
 | `stack-token` (secret) | secret | `github.token` | Jeton qui peut lire les actions de gwenjs/gwen. Le secret est facultatif. |
 
 Le workflow définit `permissions: contents: read`. Le job expire après dix minutes.
