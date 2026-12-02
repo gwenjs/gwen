@@ -82,7 +82,7 @@ interface FieldPlan {
   readonly parts: readonly string[];
 }
 
-interface DefPlan {
+export interface DefPlan {
   readonly fields: readonly FieldPlan[];
   readonly laneStart: number;
   readonly laneCount: number;
@@ -203,7 +203,7 @@ function kindFor(type: SchemaType["type"]): ViewableLaneKind | null {
   }
 }
 
-function planQuery(components: readonly ComponentDef[]): {
+export function planQuery(components: readonly ComponentDef[]): {
   plans: DefPlan[];
   kinds: ViewableLaneKind[];
 } {
@@ -418,14 +418,14 @@ function sameLaneSlice(
   return true;
 }
 
-function asChunkColumns<D extends ComponentDef>(record: unknown): ChunkColumns<D> {
+export function asChunkColumns<D extends ComponentDef>(record: unknown): ChunkColumns<D> {
   // Field names are read from the schema at runtime, so the record has no
   // static shape. buildColumns omits string and 64-bit fields, which is what
   // ChunkColumns erases. This is the only cast on the chunk path.
   return record as ChunkColumns<D>; // boundary: column names come from the schema at runtime, so the record has no static shape
 }
 
-function buildColumns(plan: DefPlan, lanes: readonly LaneArray[]): Record<string, unknown> {
+export function buildColumns(plan: DefPlan, lanes: readonly LaneArray[]): Record<string, unknown> {
   const columns: Record<string, unknown> = {};
   let cursor = plan.laneStart;
   for (let fieldIndex = 0; fieldIndex < plan.fields.length; fieldIndex += 1) {

@@ -130,6 +130,9 @@ function laneArray(
   }
 }
 
+/** One typed view over wasm memory for a lane kind. Used by `useComponentLookup`. */
+export { laneArray };
+
 /**
  * One DataView named `core:component-staging` over the engine staging buffer.
  * A later read returns the same view. After `memory.grow` the view rebuilds.
