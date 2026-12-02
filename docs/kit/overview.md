@@ -149,3 +149,4 @@ The sources of the GWEN packages (`packages/*/src`) pass four type gates in `oxl
 - [Writing a Custom Plugin](/kit/custom-plugin) — Learn how to create runtime plugins
 - [Writing a Custom Module](/kit/custom-module) — Learn how to create build-time modules
 - [Composing Plugins](/kit/composing) — Combine plugins with dependencies
+- [Extending a Plugin](/kit/extending-a-plugin) — Build a plugin on top of another plugin

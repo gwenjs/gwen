@@ -57,9 +57,9 @@ export const GamePlugin = definePlugin(() => ({
 
 If `input` is not installed, `engine.use()` rejects with `CORE:PLUGIN_DEPENDENCY_MISSING` and does not call `setup()`. `optional` is not checked.
 
-### Plugin Dependency
+### Requirements
 
-A plugin cannot install another plugin from `setup()`: `GwenEngineBase`, the type `setup()` receives, has no `use()`. Declare the dependency in `requires` and register every plugin in `main.ts`, in order. GWEN does not install or reorder them. `requires` guarantees the plugins are installed, but `current` is still `T | undefined`.
+A plugin cannot install another plugin from `setup()`: `GwenEngineBase`, the type `setup()` receives, has no `use()`. Declare the dependency in `requires` and register every plugin in `main.ts`, in order. GWEN does not install or reorder them. `requires` guarantees the plugins are installed, but `current` is still `T | undefined`. The runtime checks of `@gwenjs/plugin-conformance` report a plugin whose `setup()` installs another one (row `R2`, `CONFORMANCE:RUNTIME_REQUIRES`). To build a plugin on a plugin of another package, see [Extending a Plugin](/kit/extending-a-plugin).
 
 ```ts
 import { definePlugin, optionalService } from '@gwenjs/kit/plugin'

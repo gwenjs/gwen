@@ -149,7 +149,7 @@ Une base pose `extensionApi: { major, minor }` sur le premier argument de `defin
 
 Une extension nomme cette base avec `{ name, extensionApi }` dans `requires.plugins`. Une entrée objet a besoin d'une entrée du registre avec `extensionApi`, de même majeur. `isExtensionApiCompatible(required, actual)` est le contrôle que fait `engine.use` : `actual` est défini, les majeurs sont égaux, et `actual.minor` est supérieur ou égal au mineur requis.
 
-La base crée un registre par moteur dans `setup`, et n'appelle les callbacks que par `invokeEach`. `register(owner, item)` retourne un disposer idempotent. L'extension le passe à `onCleanup`. Un item qui lance émet une erreur au nom de son propriétaire, cet enregistrement est disposé, et les items suivants s'exécutent.
+La base crée un registre par moteur dans `setup`, et n'appelle les callbacks que par `invokeEach`. `register(owner, item)` retourne un disposer idempotent. L'extension le passe à `onCleanup`. Un item qui lance émet une erreur au nom de son propriétaire, cet enregistrement est disposé, et les items suivants s'exécutent. Voir [Étendre un plugin](/fr/kit/extending-a-plugin) pour la règle, la structure du paquet et un exemple complet.
 
 ```ts
 import { createExtensionRegistry, definePlugin, isExtensionApiCompatible } from '@gwenjs/kit/plugin'

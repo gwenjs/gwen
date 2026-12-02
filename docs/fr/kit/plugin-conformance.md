@@ -230,7 +230,7 @@ La vérification `peers` compare chaque peer du framework avec sa plage dans `FR
 
 ## Extensions {#extensions}
 
-Un plugin posé sur un autre plugin nomme la base dans `gwen.extends` et n'importe que `<base>/extension` depuis elle. La règle complète est la règle 7 de [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md).
+Un plugin posé sur un autre plugin nomme la base dans `gwen.extends` et n'importe que `<base>/extension` depuis elle. La règle complète est la règle 7 de [CONTRIBUTING.md](https://github.com/gwenjs/gwen/blob/v1-alpha/CONTRIBUTING.md). [Étendre un plugin](/fr/kit/extending-a-plugin) l'explique avec un exemple.
 
 Les vérifications qui lisent `gwen.extends` signalent `EXTENSION_ENTRY`, `EXTENSION_PEER`, `EXTENSION_OFFICIAL` et `BASE_NOT_EXTENSIBLE`. Les lignes runtime RX1 à RX6 s'exécutent quand `spec.bases` liste les bases compilées. La ligne RB1 s'exécute quand le paquet exporte `./extension`.
 
