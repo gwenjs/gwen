@@ -47,7 +47,8 @@ function componentHandle<D extends ComponentDef>(
  * Call it synchronously inside a `defineActor()` factory. The entity and engine
  * are captured at call time, so `onUpdate` callbacks use the handle without an
  * active context. Called during an update phase (an actor spawned from a system
- * update hook), it logs `CORE:QUERY_PER_ENTITY_PATH` once per engine.
+ * update hook or a plugin's own update hook), it logs `CORE:QUERY_PER_ENTITY_PATH`
+ * once per engine.
  *
  * Reading a field returns the current value from ECS storage. Writing a field
  * calls `addComponent` and allocates one patch object. `handle.$set({ ... })`
@@ -70,11 +71,12 @@ function componentHandle<D extends ComponentDef>(
  */
 export function useComponent<D extends ComponentDef>(def: D): ComponentHandle<D>;
 /**
- * Returns a mutable handle for one component on any entity, from a system or an actor.
+ * Returns a mutable handle for one component on any entity, from a system, an actor,
+ * or a plugin's own update hook.
  *
  * It reads one entity at a time. During `onBeforeUpdate`, `onUpdate`, and
- * `onAfterUpdate` it logs `CORE:QUERY_PER_ENTITY_PATH` once per engine. In a
- * hot loop, iterate the query by chunk (`for (const chunk of query)`).
+ * `onAfterUpdate`, or a plugin's own update hook, it logs `CORE:QUERY_PER_ENTITY_PATH`
+ * once per engine. In a hot loop, iterate the query by chunk (`for (const chunk of query)`).
  *
  * Reading a field returns the current value from ECS storage. Writing a field
  * calls `addComponent` and allocates one patch object. `handle.$set({ ... })`

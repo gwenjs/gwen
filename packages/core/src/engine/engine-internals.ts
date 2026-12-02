@@ -100,7 +100,7 @@ export function setFramePhase(engine: GwenEngine, phase: SystemFramePhase | null
   framePhases.set(engine, phase);
 }
 
-/** One system hook started. Actor, scene, and plugin hooks do not call this. */
+/** One system hook, or one plugin update-phase hook, started. */
 export function enterSystemDepth(engine: GwenEngine): void {
   systemDepths.set(engine, (systemDepths.get(engine) ?? 0) + 1);
 }
@@ -136,7 +136,7 @@ function perEntityMessage(api: PerEntityApi): string {
 
 /**
  * Dev-only warning. Once per engine per api.
- * No-op in prod, outside a system update phase, or while suppressed.
+ * No-op in prod, outside a system update phase or a plugin's own update hook, or while suppressed.
  * Does not throw, stop the engine, or mark the event fatal.
  */
 export function warnPerEntityPath(engine: GwenEngine, api: PerEntityApi): void {
