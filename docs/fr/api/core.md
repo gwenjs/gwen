@@ -290,6 +290,48 @@ onUpdate(() => {
 });
 ```
 
+### useComponentLookup(def)
+
+**Signature :**
+```ts
+function useComponentLookup<D extends ComponentDef>(def: D): ComponentLookup<D>
+
+interface ComponentLookup<D extends ComponentDef> {
+  locate(index: number, generation: number): number
+  readonly columns: ChunkColumns<D>
+}
+```
+
+**Description.** Résout une référence d'entité (un champ `Types.entity`) en une ligne de `def`, sans allocation. `locate(index, generation)` retourne la ligne de l'entité éveillée dans son chunk, ou `-1` pour une entité détruite, une ancienne génération, une entité sans le composant, une entité dormante, un index au-delà de `engine.maxEntities` et la référence NULL. `columns` contient les vues de colonnes du chunk du dernier `locate` qui a trouvé une ligne : lisez-le juste après `locate` et ne le gardez pas au-delà du `locate` suivant. Un `locate` qui retourne `-1` laisse `columns` tel quel. Dans un build dev, lire `columns` lève `CORE:COMPONENT_LOOKUP_STALE` après un changement structurel depuis le dernier `locate` qui a trouvé une ligne (voir [CORE:COMPONENT_LOOKUP_STALE](/fr/api/errors#core-component-lookup-stale) pour ce qui compte). Un `locate` qui reconstruit l'index peut détacher les vues prises avant lui : reprenez `chunk.get(Def)` après lui, comme dans l'exemple. Un index par moteur et par composant sert tous les lookups de ce composant. Voir le [guide des systèmes](/fr/essentials/systems#suivre-une-autre-entite-avec-usecomponentlookup).
+
+**Paramètres:**
+| Paramètre | Type | Description |
+|---|---|---|
+| def | `ComponentDef` | Composant dans lequel chercher les entités |
+
+**Retourne:** `ComponentLookup<D>` — un curseur sur les chunks de `def`.
+
+**Lève:** `CORE:OUTSIDE_ENGINE_CONTEXT` si l'appel est hors d'un contexte moteur. `lookup.columns` lève `CORE:COMPONENT_LOOKUP_STALE` en dev.
+
+**Exemple:**
+```ts
+defineSystem(() => {
+  const followers = useQuery([Follower, Position])
+  const lookup = useComponentLookup(Position)
+  onUpdate(() => {
+    for (const chunk of followers) {
+      for (let row = 0; row < chunk.count; row++) {
+        const refs = chunk.get(Follower).target
+        const at = lookup.locate(refs.index[row] ?? 4294967295, refs.generation[row] ?? 4294967295)
+        if (at < 0) continue
+        const pos = chunk.get(Position)
+        pos.x[row] = lookup.columns.x[at] ?? 0
+      }
+    }
+  })
+})
+```
+
 ## Hooks de cycle de vie
 
 Les phases de frame `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` et `onRender` s'importent depuis `@gwenjs/core/system`. Elles sont valides dans un acteur comme dans un système.

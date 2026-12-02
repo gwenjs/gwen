@@ -12,13 +12,17 @@ import { unwrapEngine } from "../../src/engine/engine-local";
 import type { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
 import { createEntityId, entityGeneration, entityIndex } from "../../src/types/entity";
 import { defineSystem, onUpdate, useQuery } from "../../src/system/runtime/define-system";
+import { useComponentLookup } from "../../src/system/runtime/use-component-lookup";
 import { TweenPlugin } from "../../src/tween/engine-plugin";
 import { useTween } from "../../src/tween/runtime/use-tween";
 import type { RealEngineHandle } from "../../tests/integration-wasm/harness";
 import type { AllocPathName } from "./evaluate-alloc-gate";
 import type { AllocScenario } from "./measure";
-import { Position, Velocity } from "../fixtures/system-iteration.components";
+import { Follower, Position, Velocity } from "../fixtures/system-iteration.components";
 import { Mover } from "../fixtures/system-iteration.optimized";
+
+/** Both lanes of the NULL entity reference. */
+const NULL_LANE = 4_294_967_295;
 
 /** Read from the gate tests so per-frame stores stay observable. */
 let sink = 0;
@@ -154,6 +158,51 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
           // Same cold window as update.system: the 8 gate warmup frames are not enough.
           await handle.advance(400, 1 / 60);
           sink = entities;
+        },
+      };
+    case "update.lookup.follow":
+      return {
+        name: path,
+        async build(handle, entities) {
+          const { engine } = handle;
+          const target = engine.createEntity();
+          engine.addComponent(target, Position, { x: 3, y: 4 });
+          const ref = { index: entityIndex(target), generation: entityGeneration(target) };
+          for (let i = 0; i < entities; i++) {
+            const id = engine.createEntity();
+            engine.addComponent(id, Position, { x: i, y: 0 });
+            engine.addComponent(id, Follower, { target: ref });
+          }
+          const system = defineSystem("alloc-lookup-follow", () => {
+            const followers = useQuery([Follower, Position]);
+            const lookup = useComponentLookup(Position);
+            onUpdate(() => {
+              let moved = 0;
+              for (const chunk of followers) {
+                for (let row = 0; row < chunk.count; row++) {
+                  const refs = chunk.get(Follower).target;
+                  const at = lookup.locate(
+                    refs.index[row] ?? NULL_LANE,
+                    refs.generation[row] ?? NULL_LANE,
+                  );
+                  if (at < 0) continue;
+                  const pos = chunk.get(Position);
+                  pos.x[row] = lookup.columns.x[at] ?? 0;
+                  pos.y[row] = lookup.columns.y[at] ?? 0;
+                  moved += 1;
+                }
+              }
+              sink = moved;
+            });
+          });
+          await handle.engine.use(system());
+          // Same cold window as update.system: the 8 gate warmup frames are not enough.
+          await handle.advance(400, 1 / 60);
+          if (sink !== entities) {
+            throw new Error(
+              "[ALLOC GATE] update.lookup.follow: followers did not find their target",
+            );
+          }
         },
       };
     case "update.actor":

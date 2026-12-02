@@ -64,6 +64,16 @@ export class ComponentIndex {
     this.stamps = new Uint32Array(capacity);
   }
 
+  /** The storage generation now. A lookup reads it in dev to detect a stale `columns`. */
+  storageGeneration(): number {
+    return this.bridge.storageGeneration();
+  }
+
+  /** The storage generation the last `locate` call left the index at. No wasm call. */
+  refreshedGeneration(): number {
+    return this.generation;
+  }
+
   /** One more lookup uses this index. */
   acquire(): void {
     this.refs += 1;

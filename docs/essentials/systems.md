@@ -138,6 +138,68 @@ await engine.advance(0.016);
 assert.equal(readBack, 7);
 ```
 
+## Following another entity with useComponentLookup
+
+A `Types.entity` field holds a reference to another entity: `{ index, generation }`. `useComponentLookup(def)` turns that reference into a row of `def`, with no allocation. Call it in the system factory, next to `useQuery`. Each frame, read `refs.index[row]` and `refs.generation[row]` from the chunk, pass them to `lookup.locate(index, generation)`, then read `lookup.columns`.
+
+`locate` returns the row of the entity inside its chunk, or `-1`. It returns `-1` for a destroyed entity, an old generation on a recycled index, an entity without the component, a dormant entity, an index past `engine.maxEntities` and the NULL reference of an entity field (both lanes 4294967295). `lookup.columns` holds the column views of the chunk of the last `locate` that found a row. It is a cursor, so the rule is:
+
+- Read `lookup.columns` right after the `locate` that returned a row. Do not keep it across the next `locate`: the next entity may sit in another chunk.
+- A `locate` that returns `-1` leaves `columns` as it was. Before any hit, `columns` is empty.
+- In a dev build, reading `lookup.columns` throws `CORE:COMPONENT_LOOKUP_STALE` when the entity storage changed since the last `locate` that found a row: a component was gained or lost (this includes spawning with components and destroying an entity that has some), or an entity was put to sleep or woken. The check is global: a component of any type counts, not only the one you look up. Call `locate` again. While a chunk loop is open, a queued change does not count; once the loop closes it is applied, and `columns` is stale until the next `locate`. A wasm memory growth with no such change is not detected: call `locate` again after anything that can grow memory. Prod builds do not check. See [CORE:COMPONENT_LOOKUP_STALE](/api/errors#core-component-lookup-stale).
+
+One index per engine and component serves every lookup of that component. It rebuilds when the entity storage changes (any entity gains or loses a component of any type, is destroyed with components, goes dormant or wakes) and when wasm memory grows. Between rebuilds `locate` and `columns` allocate nothing. A `locate` that rebuilds the index can grow wasm memory and detach the views you took before it, and the first `locate` of the index rebuilds, and so does any `locate` after a storage change or a memory growth. Take `chunk.get(Def)` again after it: the example below reads `refs` and `pos` inside the row loop for that reason, and `chunk.get` allocates nothing while the views are cached. `useComponentLookup` is exported by `@gwenjs/core/system` and never logs `CORE:QUERY_PER_ENTITY_PATH`.
+
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useComponentLookup, useQuery } from "@gwenjs/core/system";
+import { unpackEntityId } from "@gwenjs/schema";
+
+const NULL_LANE = 4294967295;
+
+const Position = defineComponent({
+  name: "DocsLookupPos",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const Follower = defineComponent({
+  name: "DocsLookupFollower",
+  schema: { target: Types.entity },
+});
+
+const target = engine.createEntity();
+engine.addComponent(target, Position, { x: 40, y: 2 });
+const follower = engine.createEntity();
+engine.addComponent(follower, Position, { x: 0, y: 0 });
+engine.addComponent(follower, Follower, { target: unpackEntityId(target) });
+
+await engine.use(
+  defineSystem("docs-lookup-follow", () => {
+    const followers = useQuery([Follower, Position]);
+    const lookup = useComponentLookup(Position);
+    onUpdate(() => {
+      for (const chunk of followers) {
+        for (let row = 0; row < chunk.count; row += 1) {
+          const refs = chunk.get(Follower).target;
+          const at = lookup.locate(refs.index[row] ?? NULL_LANE, refs.generation[row] ?? NULL_LANE);
+          if (at < 0) continue;
+          const pos = chunk.get(Position);
+          pos.x[row] = lookup.columns.x[at] ?? 0;
+          pos.y[row] = lookup.columns.y[at] ?? 0;
+        }
+      }
+    });
+  })(),
+);
+
+await engine.startExternal();
+await engine.advance(0.016);
+assert.equal(engine.getComponent(follower, Position)?.x, 40);
+assert.equal(engine.getComponent(follower, Position)?.y, 2);
+```
+
 ## Reading one entity
 
 The chunk loop is the default. `query.each()` reads one entity. From a system or from a plugin's own update hook it logs code `CORE:QUERY_PER_ENTITY_PATH`. `useComponent` reads one entity. Either form logs the same code when it is called from a system or from a plugin's own update hook in an update phase. A handler that a plugin update hook calls synchronously runs inside that hook, so it logs too. Deprecated: `createLiveQuery` logs it too, when its result is iterated from a system or from a plugin's own update hook.
@@ -290,6 +352,7 @@ If a scene overlay (e.g. a pause menu) freezes the underlying scene, systems are
 | `useQuery([...defs])` | Chunk query for entities that have every component |
 | `chunk.get(Def).field[row]` | Live column for one row |
 | `chunk.entityId(row)` | Entity id (`bigint`) at that row |
+| `useComponentLookup(def)` | Resolve a `Types.entity` reference to a row of `def`: `locate(index, generation)` then `columns` |
 | `entity.get(def)` | Per-entity snapshot from `query.each()` |
 | `onBeforeUpdate(fn)` | Before-update frame callback |
 | `onUpdate(fn)` | Main update frame callback |
