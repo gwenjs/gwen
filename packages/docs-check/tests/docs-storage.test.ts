@@ -59,6 +59,22 @@ describe("storage page run fences", () => {
     expect(asserted(file, "readBack")).toBe("7");
   });
 
+  it("a follower reads the target position 40 through useComponentLookup", async () => {
+    const file = "docs/essentials/systems.md";
+    const marker = "assert.equal(engine.getComponent(follower, Position)?.x, 40)";
+    await runMarked(file, marker);
+    expect(asserted(file, "engine.getComponent(follower, Position)?.x")).toBe("40");
+  });
+
+  it("the French systems guide holds the same useComponentLookup example as the English one", () => {
+    const marker = "assert.equal(engine.getComponent(follower, Position)?.x, 40)";
+    const english = markedRun("docs/essentials/systems.md", marker);
+    const french = markedRun("docs/fr/essentials/systems.md", marker);
+    expect(english).toBeDefined();
+    expect(french).toBeDefined();
+    expect(french?.code).toBe(english?.code);
+  });
+
   it("a destroy inside a chunk loop is alive during the loop and dead after it", async () => {
     const file = "docs/essentials/components.md";
     await runMarked(file, "assert.equal(aliveDuring, true)");

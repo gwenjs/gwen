@@ -389,6 +389,7 @@ export const CoreErrorCodes = {
   WASM_CAPACITY_EXHAUSTED: "CORE:WASM_CAPACITY_EXHAUSTED",
   /** An introspection `entities` request is outside the limits. The value is the schema constant. */
   INTROSPECTION_PAGE_INVALID: GWEN_INTROSPECTION_ERROR_CODES.PAGE_INVALID,
+  COMPONENT_LOOKUP_STALE: "CORE:COMPONENT_LOOKUP_STALE",
 } as const;
 
 /**

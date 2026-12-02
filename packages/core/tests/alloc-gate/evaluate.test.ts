@@ -209,6 +209,13 @@ describe("recorded alloc thresholds", () => {
     expect(rows["update.system.optimized"]).toMatchObject({ bytesPerEntityFrame: 0 });
   });
 
+  it("update.lookup.follow is recorded at 0 B per entity per frame", () => {
+    const names: readonly string[] = ALLOC_PATH_NAMES;
+    const rows: Record<string, unknown> = parseAllocThresholds(recordedFile).paths;
+    expect(names).toContain("update.lookup.follow");
+    expect(rows["update.lookup.follow"]).toMatchObject({ bytesPerEntityFrame: 0 });
+  });
+
   it("frame.empty fails 1025 B/frame above its measured value", () => {
     const report = overBudget("frame.empty");
     expect(report.failures.map((f) => `${f.path} ${f.metric}`)).toEqual([
