@@ -334,11 +334,11 @@ Cause. The entity is not alive. Fix. Create it again before the call.
 
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
-Cause. The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts:11`) and `Physics2DStaleBodyHandleError` stays exported (`packages/physics2d/src/errors.ts:74`). The plugin does not throw that class. A collider call on an entity with no rigid body throws `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts:309`). A call on an entity that is not alive throws `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts:295`). WASM `physics_add_box_collider` and `physics_add_ball_collider` still return `PHYSICS2D:STALE_BODY_HANDLE` when the numeric body handle is not registered (`crates/gwen-core/src/physics2d/world.rs:305`, `crates/gwen-core/src/physics2d/world.rs:394`). `callPhysicsExport` forwards every `PHYSICS2D:` code (`packages/physics2d/src/plugin/index.ts:324`, `packages/physics2d/src/plugin/index.ts:337`), so that code can still reach the caller.
+Cause. The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts:11`) and `Physics2DStaleBodyHandleError` stays exported (`packages/physics2d/src/errors.ts:70`). The plugin does not throw that class. A collider call on an entity with no rigid body throws `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts:308`). A call on an entity that is not alive throws `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts:294`). WASM `physics_add_box_collider` and `physics_add_ball_collider` still return `PHYSICS2D:STALE_BODY_HANDLE` when the numeric body handle is not registered (`crates/gwen-core/src/physics2d/world.rs:305`, `crates/gwen-core/src/physics2d/world.rs:394`). `callPhysicsExport` forwards every `PHYSICS2D:` code (`packages/physics2d/src/plugin/index.ts:323`, `packages/physics2d/src/plugin/index.ts:336`), so that code can still reach the caller.
 
 ### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
 
-Cause. The code remains in `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts:12`). A bad layer bit or more than 32 layers is no longer thrown as this code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts:110`) reports those as issues of `CORE:PLUGIN_OPTIONS_INVALID`: path `layers.<name>` for a bit (`packages/physics2d/src/config.ts:44`), path `layers` when the count exceeds 32 (`packages/physics2d/src/config.ts:120`). `engine.use` rejects before `setup`. Fix. Use an integer bit from 0 to 31, and at most 32 layers.
+Cause. The code remains in `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts:12`). A bad layer bit or more than 32 layers is no longer thrown as this code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts:83`) reports those as issues of `CORE:PLUGIN_OPTIONS_INVALID`: path `layers.<name>` for a bit (`packages/physics2d/src/config.ts:48`), path `layers` when the count exceeds 32 (`packages/physics2d/src/config.ts:98`). `engine.use` rejects before `setup`. Fix. Use an integer bit from 0 to 31, and at most 32 layers.
 
 ### PHYSICS2D:UNKNOWN_LAYER {#physics2d-unknown-layer}
 
@@ -406,7 +406,7 @@ Cause. The Vite config has no gwen:transform-pipeline. Fix. Add gwen() from @gwe
 
 ### PHYSICS2D:INVALID_LENGTH_UNIT {#physics2d-invalid-length-unit}
 
-Cause. `pixelsPerMeter` passed the TypeScript check (a finite number above 0) but the world refuses it as an `f32`, for example `1e39`, which reads as `inf`. `physics_init` throws `physics2d length unit is inf; it must be finite and greater than 0` (`crates/gwen-core/src/physics2d/error.rs:161-164`) and `engine.use` rejects (`packages/physics2d/src/plugin/index.ts:880-882`). Fix. Use a `pixelsPerMeter` that is finite and above 0 as an `f32`.
+Cause. `pixelsPerMeter` passed the TypeScript check (a finite number above 0) but the world refuses it as an `f32`, for example `1e39`, which reads as `inf`. `physics_init` throws `physics2d length unit is inf; it must be finite and greater than 0` (`crates/gwen-core/src/physics2d/error.rs:161-164`) and `engine.use` rejects (`packages/physics2d/src/plugin/index.ts:879-881`). Fix. Use a `pixelsPerMeter` that is finite and above 0 as an `f32`.
 
 ### PHYSICS2D:INVALID_OPTION {#physics2d-invalid-option}
 
@@ -414,11 +414,11 @@ Cause. `createPhysicsKinematicSyncSystem` received `pixelsPerMeter`, an option t
 
 ### PHYSICS2D:SUSPECT_COLLIDER_SIZE {#physics2d-suspect-collider-size}
 
-Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/index.ts:489-512`). The smallest dimension of a collider (the smaller box side, or the ball diameter) is under `0.04 * pixelsPerMeter` or over `200 * pixelsPerMeter` world units. Under the lower bound the size was probably written in metres. Over the upper bound the collider is big in every dimension for this `pixelsPerMeter`. Fix. Sizes are world units. Under the bound, multiply by `pixelsPerMeter`, or set `pixelsPerMeter: 1`. Over the bound, raise `pixelsPerMeter` or shrink the collider. `suspectWarnings: false` turns it off for the world.
+Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/index.ts:488-511`). The smallest dimension of a collider (the smaller box side, or the ball diameter) is under `0.04 * pixelsPerMeter` or over `200 * pixelsPerMeter` world units. Under the lower bound the size was probably written in metres. Over the upper bound the collider is big in every dimension for this `pixelsPerMeter`. Fix. Sizes are world units. Under the bound, multiply by `pixelsPerMeter`, or set `pixelsPerMeter: 1`. Over the bound, raise `pixelsPerMeter` or shrink the collider. `suspectWarnings: false` turns it off for the world.
 
 ### PHYSICS2D:SUSPECT_GRAVITY {#physics2d-suspect-gravity}
 
-Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/index.ts:515-531`). The gravity magnitude is not 0 and is under `2 * pixelsPerMeter` world units per second squared. The value was probably written in m/s². Fix. Leave `gravity` unset to get `9.81 * pixelsPerMeter`, or multiply by `pixelsPerMeter`. `suspectWarnings: false` turns it off for the world.
+Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/index.ts:514-530`). The gravity magnitude is not 0 and is under `2 * pixelsPerMeter` world units per second squared. The value was probably written in m/s². Fix. Leave `gravity` unset to get `9.81 * pixelsPerMeter`, or multiply by `pixelsPerMeter`. `suspectWarnings: false` turns it off for the world.
 
 ## @gwenjs/physics3d
 
