@@ -82,7 +82,8 @@ export interface Physics3DColliderOptions {
    */
   restitution?: number | undefined;
   /**
-   * Collider density in kg/m³. Used when body mass is 0.
+   * Collider density in kg/m³. Only the convex collider export receives it on the WASM backend.
+   * Box, sphere, capsule, mesh and heightfield colliders ignore it.
    * @default 1.0
    */
   density?: number;
@@ -103,7 +104,9 @@ export interface Physics3DColliderOptions {
   /**
    * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
    * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
-   * Preset values fill friction, restitution, and density when those fields are omitted.
+   * Preset values fill friction and restitution when those fields are omitted. An explicit
+   * number, `0` included, overrides that one field. The preset density reaches the convex
+   * collider export only.
    */
   material?: string;
   /**

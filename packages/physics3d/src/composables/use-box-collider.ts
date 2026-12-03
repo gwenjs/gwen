@@ -37,6 +37,16 @@ export interface BoxColliderOptions3D {
    * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
    */
   material?: string;
+  /**
+   * Surface friction coefficient (≥ 0). An explicit number, `0` included, overrides the
+   * `material` preset friction. Left out, the preset (or `default`) applies.
+   */
+  friction?: number;
+  /**
+   * Bounciness, `0` for none. An explicit number, `0` included, overrides the `material`
+   * preset restitution. Left out, the preset (or `default`) applies.
+   */
+  restitution?: number;
 }
 
 /**
@@ -45,7 +55,7 @@ export interface BoxColliderOptions3D {
  * Must be called after {@link useStaticBody} or {@link useDynamicBody} has
  * registered the body for this entity.
  *
- * @param options - Box dimensions and optional material/sensor/layer config.
+ * @param options - Box dimensions and optional material, friction, restitution, sensor and layer config.
  * @returns A {@link BoxColliderHandle3D} with a stable `colliderId` and a `remove()` method.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
@@ -79,6 +89,8 @@ export function useBoxCollider(options: BoxColliderOptions3D): BoxColliderHandle
     ...(options.layer !== undefined ? { layer: options.layer } : {}),
     ...(options.mask !== undefined ? { mask: options.mask } : {}),
     ...(options.material !== undefined ? { material: options.material } : {}),
+    ...(options.friction !== undefined ? { friction: options.friction } : {}),
+    ...(options.restitution !== undefined ? { restitution: options.restitution } : {}),
   };
   physics.addCollider(entityId, collider);
 
