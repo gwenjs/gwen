@@ -32,12 +32,12 @@ onStart(async () => {
 | `RENDERER`       | `@gwenjs/renderer-core` (gwen)                   | `RendererErrorCodes`      | `https://gwenjs.github.io/gwen`           |
 | `CAMERA`         | `@gwenjs/camera-core` (gwen)                     | `CameraErrorCodes`        | `https://gwenjs.github.io/gwen`           |
 | `CONFORMANCE`    | `@gwenjs/plugin-conformance` (gwen)              | `ConformanceErrorCodes`   | `https://gwenjs.github.io/gwen`           |
-| `AUDIO`          | gwenjs/audio                                     | —                         | `https://gwenjs.github.io/audio`          |
+| `AUDIO`          | `@gwenjs/audio` (gwenjs/audio)                   | `AudioErrorCodes`         | `https://gwenjs.github.io/audio`          |
 | `ASSETS`         | `@gwenjs/assets` (gwenjs/assets)                 | `AssetsErrorCodes`        | `https://gwenjs.github.io/assets`         |
 | `RENDERER_THREE` | `@gwenjs/renderer-three` (gwenjs/renderer-three) | `RendererThreeErrorCodes` | `https://gwenjs.github.io/renderer-three` |
 | `INSPECTOR`      | `@gwenjs/inspector` (gwenjs/inspector)           | `InspectorErrorCodes`     | `https://gwenjs.github.io/inspector`      |
 
-`RENDERER_THREE` lève `NOT_MOUNTED` et `OBJECT_ALREADY_ATTACHED`, et signale `WEBGL_UNAVAILABLE` sur `engine.errors`. `INSPECTOR` n'a aucun code sur cette page. Les codes `ASSETS:` sont documentés sur le site du plugin, [gwenjs.github.io/assets/api/errors](https://gwenjs.github.io/assets/api/errors), pas ici. Les codes `RENDERER_THREE:` sont documentés sur le site du plugin, [gwenjs.github.io/renderer-three/api/errors](https://gwenjs.github.io/renderer-three/api/errors), pas ici.
+`RENDERER_THREE` lève `NOT_MOUNTED` et `OBJECT_ALREADY_ATTACHED`, et signale `WEBGL_UNAVAILABLE` sur `engine.errors`. `INSPECTOR` n'a aucun code sur cette page. Les codes `AUDIO:` sont documentés sur le site du plugin, [gwenjs.github.io/audio/api/errors](https://gwenjs.github.io/audio/api/errors), pas ici. Les codes `ASSETS:` sont documentés sur le site du plugin, [gwenjs.github.io/assets/api/errors](https://gwenjs.github.io/assets/api/errors), pas ici. Les codes `RENDERER_THREE:` sont documentés sur le site du plugin, [gwenjs.github.io/renderer-three/api/errors](https://gwenjs.github.io/renderer-three/api/errors), pas ici.
 
 ## @gwenjs/core
 
