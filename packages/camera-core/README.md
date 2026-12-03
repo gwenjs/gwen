@@ -2,7 +2,7 @@
 
 ECS camera system for Gwen. Provides the components, `CameraSystem` orchestrator, per-engine camera verbs, and `CameraCorePlugin` shared by `@gwenjs/camera2d` and `@gwenjs/camera3d`.
 
-> **Note** — you normally do not install this package directly. Use `@gwenjs/camera2d` or `@gwenjs/camera3d` instead. A plugin that declares `requires: { plugins: ['camera-core'] }` gets this plugin installed first by the build. Until a camera plugin declares it, another plugin or user code installs it.
+> **Note** — you normally do not install this package directly. When a plugin declares `requires: { plugins: ['camera-core'] }`, the build installs `CameraCorePlugin` first and resolves the package from `@gwenjs/app`, so your project needs no direct dependency on it. Until a camera plugin declares it, another plugin or user code installs it. User code that imports it directly still installs it and depends on it.
 
 ## Installation
 
