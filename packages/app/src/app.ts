@@ -247,8 +247,8 @@ export class GwenApp {
 
     // 2. viewports + screen plugins (existing code, unchanged)
     // Register the viewports plugin first so it runs before camera/renderer plugins.
-    // This ensures ViewportManager is populated by engine:init, when camera systems
-    // expect viewports to already exist.
+    // The host registers viewports in setup, so every later plugin setup and every
+    // scene, system or actor factory can read them.
     // Replace if already registered (idempotent for watch-mode / multi-call scenarios).
     const viewportsPlugin = RenderHostPlugin({ viewports: config.viewports });
     const existingIndex = this._plugins.findIndex((plugin) => plugin.name === "gwen:viewports");
