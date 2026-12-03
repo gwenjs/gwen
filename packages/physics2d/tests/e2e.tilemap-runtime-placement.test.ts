@@ -41,7 +41,7 @@ describe("e2e tilemap runtime placement contract (library scoped)", () => {
 
     expect(physics.loadTilemapPhysicsChunk).toHaveBeenCalledTimes(2);
 
-    const chunkWorldSizeM = (source.chunkSizeTiles * source.tileSizePx) / 50; // 0.64m
+    const chunkWorldSize = source.chunkSizeTiles * source.tileSizePx; // 32 world units
     const first = physics.loadTilemapPhysicsChunk.mock.calls[0];
     const second = physics.loadTilemapPhysicsChunk.mock.calls[1];
 
@@ -49,7 +49,7 @@ describe("e2e tilemap runtime placement contract (library scoped)", () => {
     expect(first[1]).toBeCloseTo(3, 6);
     expect(first[2]).toBeCloseTo(4, 6);
 
-    expect(second[1]).toBeCloseTo(3 + chunkWorldSizeM, 6);
+    expect(second[1]).toBeCloseTo(3 + chunkWorldSize, 6);
     expect(second[2]).toBeCloseTo(4, 6);
 
     // Patch loaded chunk 1:0 and verify placement stays deterministic.
@@ -60,7 +60,7 @@ describe("e2e tilemap runtime placement contract (library scoped)", () => {
 
     expect(physics.patchTilemapPhysicsChunk).toHaveBeenCalledTimes(1);
     const patched = physics.patchTilemapPhysicsChunk.mock.calls[0];
-    expect(patched[1]).toBeCloseTo(3 + chunkWorldSizeM, 6);
+    expect(patched[1]).toBeCloseTo(3 + chunkWorldSize, 6);
     expect(patched[2]).toBeCloseTo(4, 6);
 
     // Hide all visible chunks -> both are unloaded.

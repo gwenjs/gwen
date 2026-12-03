@@ -10,7 +10,7 @@ describe("orchestration chunk world placement", () => {
     } as const;
   }
 
-  it("loads visible chunks at origin + chunk-grid offset in meters", () => {
+  it("loads visible chunks at origin + chunk-grid offset in world units", () => {
     const physics = makePhysics();
 
     const source = {
@@ -31,7 +31,7 @@ describe("orchestration chunk world placement", () => {
       { chunkX: 1, chunkY: 1 },
     ]);
 
-    // chunkWorldSizeM = (chunkSizeTiles * tileSizePx) / 50 = (1 * 20) / 50 = 0.4
+    // chunk world size = chunkSizeTiles * tileSizePx = 1 * 20 = 20 world units
     expect(physics.loadTilemapPhysicsChunk).toHaveBeenCalledTimes(2);
 
     const first = physics.loadTilemapPhysicsChunk.mock.calls[0];
@@ -40,8 +40,8 @@ describe("orchestration chunk world placement", () => {
     expect(first[1]).toBeCloseTo(2.0, 6);
     expect(first[2]).toBeCloseTo(3.0, 6);
 
-    expect(second[1]).toBeCloseTo(2.4, 6);
-    expect(second[2]).toBeCloseTo(3.4, 6);
+    expect(second[1]).toBeCloseTo(22, 6);
+    expect(second[2]).toBeCloseTo(23, 6);
   });
 
   it("patches a loaded chunk at the same world offset formula", () => {
@@ -67,7 +67,7 @@ describe("orchestration chunk world placement", () => {
       tiles: [1, 1, 0, 0],
     });
 
-    // chunkWorldSizeM = (1 * 30) / 50 = 0.6
+    // chunk world size = 1 * 30 = 30 world units; chunk (0, 0) sits on the origin
     expect(physics.patchTilemapPhysicsChunk).toHaveBeenCalledTimes(1);
 
     const patched = physics.patchTilemapPhysicsChunk.mock.calls[0];

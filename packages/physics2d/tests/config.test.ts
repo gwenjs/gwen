@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Physics2DPlugin } from "../src/index";
+import { GwenConfigError } from "@gwenjs/core";
 import * as config from "../src/config";
 
 describe("checkPhysics2DConfig", () => {
@@ -41,8 +42,9 @@ describe("checkPhysics2DConfig", () => {
     expect(layers).toEqual({ bad: 32 });
 
     const normalized = config.normalizeConfig({});
-    expect(normalized.gravity).toEqual({ x: 0, y: -9.81 });
-    expect(normalized.gravity).toEqual(defaults.gravity);
+    expect(normalized.gravity).toEqual({ x: 0, y: -490.5 });
+    expect(normalized.pixelsPerMeter).toBe(50);
+    expect(normalized.pixelsPerMeter).toBe(defaults.pixelsPerMeter);
     expect(normalized.maxEntities).toBe(10_000);
     expect(normalized.maxEntities).toBe(defaults.maxEntities);
     expect(normalized.qualityPreset).toBe("medium");
@@ -81,7 +83,7 @@ describe("checkPhysics2DConfig", () => {
   });
 
   it("normalizeConfig gravity is a Vec2 and the horizontal key is absent", () => {
-    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: -9.81 });
+    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: -490.5 });
     expect(config.normalizeConfig({ gravity: { y: -1 } }).gravity).toEqual({ x: 0, y: -1 });
     expect("gravityX" in config.normalizeConfig({})).toBe(false);
     expect("gravityX" in config.PHYSICS2D_DEFAULTS).toBe(false);
@@ -111,9 +113,100 @@ describe("checkPhysics2DConfig", () => {
     ).toBe("gravity.x");
   });
 
-  it("freezes the default gravity object", () => {
+  it("freezes the defaults, which carry pixelsPerMeter 50 and no static gravity", () => {
     expect(Object.isFrozen(config.PHYSICS2D_DEFAULTS)).toBe(true);
-    expect(config.PHYSICS2D_DEFAULTS.gravity).toEqual({ x: 0, y: -9.81 });
-    expect(Object.isFrozen(config.PHYSICS2D_DEFAULTS.gravity)).toBe(true);
+    expect(config.PHYSICS2D_DEFAULTS.pixelsPerMeter).toBe(50);
+    expect("gravity" in config.PHYSICS2D_DEFAULTS).toBe(false);
+  });
+
+  it("reports pixelsPerMeter 0 on the path pixelsPerMeter", () => {
+    const issues = config.checkPhysics2DConfig({ pixelsPerMeter: 0 });
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      path: "pixelsPerMeter",
+      expected: "a finite number greater than 0",
+      received: "0",
+    });
+  });
+
+  it("reports a negative, NaN, Infinity or non-number pixelsPerMeter", () => {
+    const bad = [
+      [-1, "-1"],
+      [Number.NaN, "NaN"],
+      [Number.POSITIVE_INFINITY, "Infinity"],
+    ] as const;
+    for (const [value, received] of bad) {
+      const issues = config.checkPhysics2DConfig({ pixelsPerMeter: value });
+      expect(issues.map((issue) => issue.path)).toEqual(["pixelsPerMeter"]);
+      expect(issues[0]?.received).toBe(received);
+    }
+    const text = config.checkPhysics2DConfig(JSON.parse('{"pixelsPerMeter":"50"}'));
+    expect(text.map((issue) => issue.path)).toEqual(["pixelsPerMeter"]);
+    // Guard: 1, 50 and 1e39 pass here; the world refuses the last one (PHYSICS2D:INVALID_LENGTH_UNIT).
+    expect(config.checkPhysics2DConfig({ pixelsPerMeter: 1 })).toEqual([]);
+    expect(config.checkPhysics2DConfig({ pixelsPerMeter: 50 })).toEqual([]);
+    expect(config.checkPhysics2DConfig({ pixelsPerMeter: 1e39 })).toEqual([]);
+  });
+
+  it("reports a non-boolean suspectWarnings on the path suspectWarnings", () => {
+    for (const json of ['"yes"', "0", "1", "null"]) {
+      const issues = config.checkPhysics2DConfig(JSON.parse(`{"suspectWarnings":${json}}`));
+      expect(issues).toHaveLength(1);
+      expect(issues[0]).toMatchObject({ path: "suspectWarnings", expected: "a boolean" });
+    }
+    expect(config.checkPhysics2DConfig({ suspectWarnings: true })).toEqual([]);
+    expect(config.checkPhysics2DConfig({ suspectWarnings: false })).toEqual([]);
+  });
+});
+
+describe("normalizeConfig", () => {
+  it("pixelsPerMeter defaults to 50", () => {
+    expect(config.normalizeConfig({}).pixelsPerMeter).toBe(50);
+    expect(config.normalizeConfig({ pixelsPerMeter: 1 }).pixelsPerMeter).toBe(1);
+  });
+
+  it("gravity defaults to -9.81 times pixelsPerMeter on y", () => {
+    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: -490.5 });
+    expect(config.normalizeConfig({ pixelsPerMeter: 100 }).gravity).toEqual({ x: 0, y: -981 });
+    expect(config.normalizeConfig({ pixelsPerMeter: 1 }).gravity).toEqual({ x: 0, y: -9.81 });
+  });
+
+  it("an explicit gravity of 0 is kept at any pixelsPerMeter", () => {
+    for (const pixelsPerMeter of [1, 50, 100]) {
+      const normalized = config.normalizeConfig({ pixelsPerMeter, gravity: { x: 0, y: 0 } });
+      expect(normalized.gravity).toEqual({ x: 0, y: 0 });
+      expect(normalized.pixelsPerMeter).toBe(pixelsPerMeter);
+    }
+    // Guard: any other explicit gravity is kept as given, in world units.
+    const given = config.normalizeConfig({ pixelsPerMeter: 100, gravity: { y: -300 } });
+    expect(given.gravity).toEqual({ x: 0, y: -300 });
+  });
+
+  it("maxLinearVelocity defaults to 400 times pixelsPerMeter", () => {
+    expect(config.normalizeConfig({}).maxLinearVelocity).toBe(20000);
+    expect(config.normalizeConfig({ pixelsPerMeter: 1 }).maxLinearVelocity).toBe(400);
+    expect(config.normalizeConfig({ pixelsPerMeter: 100 }).maxLinearVelocity).toBe(40000);
+    expect(config.normalizeConfig({ maxLinearVelocity: 70 }).maxLinearVelocity).toBe(70);
+  });
+
+  it("suspectWarnings defaults to true and keeps false", () => {
+    expect(config.normalizeConfig({}).suspectWarnings).toBe(true);
+    expect(config.normalizeConfig({ suspectWarnings: false }).suspectWarnings).toBe(false);
+    expect(config.normalizeConfig({ suspectWarnings: true }).suspectWarnings).toBe(true);
+  });
+
+  it("pixelsPerMeter 0, -1, NaN and Infinity throw CORE:INVALID_CONFIG on the field pixelsPerMeter", () => {
+    for (const value of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      let caught: unknown;
+      try {
+        config.normalizeConfig({ pixelsPerMeter: value });
+      } catch (error: unknown) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(GwenConfigError);
+      if (!(caught instanceof GwenConfigError)) throw new Error("expected GwenConfigError");
+      expect(caught.code).toBe("CORE:INVALID_CONFIG");
+      expect(caught.field).toBe("pixelsPerMeter");
+    }
   });
 });

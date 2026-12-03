@@ -7,7 +7,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { Mock } from "vitest";
-import { PIXELS_PER_METER, checkPhysics2DConfig } from "../src/config";
+import { checkPhysics2DConfig } from "../src/config";
 
 // ─── Helpers & mocks ─────────────────────────────────────────────────────────
 
@@ -232,7 +232,20 @@ describe("Physics2DPlugin", () => {
   it("setup initializes physics via wasm.physics_init", async () => {
     const plugin = Physics2DPlugin({ gravity: { x: 1, y: -20 }, maxEntities: 500 });
     await initPlugin(plugin, mockBridge, mockEngine);
-    expect(mockWasmPlugin.physics_init).toHaveBeenCalledWith(1, -20, 500);
+    expect(mockWasmPlugin.physics_init).toHaveBeenCalledWith(1, -20, 500, 50);
+  });
+
+  it("setup passes the default pixelsPerMeter 50 and a gravity of 9.81 times it to physics_init", async () => {
+    await initPlugin(Physics2DPlugin(), mockBridge, mockEngine);
+    expect(mockWasmPlugin.physics_init).toHaveBeenCalledWith(0, -490.5, 10_000, 50);
+  });
+
+  it("setup passes a configured pixelsPerMeter to physics_init and reads it back from the service", async () => {
+    const plugin = Physics2DPlugin({ pixelsPerMeter: 100, maxEntities: 500 });
+    await initPlugin(plugin, mockBridge, mockEngine);
+    expect(mockWasmPlugin.physics_init).toHaveBeenCalledWith(0, -981, 500, 100);
+    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
+    expect(physics.pixelsPerMeter).toBe(100);
   });
 
   it("setup registers the physics service", async () => {
@@ -353,9 +366,7 @@ describe("Physics2DPlugin", () => {
       0,
     );
     const boxCalls = vi.mocked(mockWasmPlugin.physics_add_box_collider).mock.calls;
-    expect(boxCalls.map(([handle, hw, hh]) => [handle, hw, hh])).toEqual([
-      [777, 16 / PIXELS_PER_METER, 16 / PIXELS_PER_METER],
-    ]);
+    expect(boxCalls.map(([handle, hw, hh]) => [handle, hw, hh])).toEqual([[777, 16, 16]]);
   });
 
   it("loadTilemapPhysicsChunk on a held service after teardown still adds the chunk colliders", async () => {
@@ -375,9 +386,7 @@ describe("Physics2DPlugin", () => {
       ),
     ).not.toThrow();
     const boxCalls = vi.mocked(mockWasmPlugin.physics_add_box_collider).mock.calls;
-    expect(boxCalls.map(([handle, hw, hh]) => [handle, hw, hh])).toEqual([
-      [777, 16 / PIXELS_PER_METER, 16 / PIXELS_PER_METER],
-    ]);
+    expect(boxCalls.map(([handle, hw, hh]) => [handle, hw, hh])).toEqual([[777, 16, 16]]);
   });
 
   it("a chunk loaded through a held service after teardown does not stop a later setup from loading it", async () => {
@@ -935,10 +944,10 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledTimes(1);
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledTimes(1);
     expect(mockWasmPlugin.physics_add_box_collider).not.toHaveBeenCalled();
-    // radius converted: 14 / 50 = 0.28, defaults: restitution=0, friction=0, isSensor=0, density=1
+    // radius is in world units and goes through unchanged, defaults: restitution=0, friction=0, isSensor=0, density=1
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      14 / 50,
+      14,
       0,
       0,
       0,
@@ -963,8 +972,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     expect(mockWasmPlugin.physics_add_ball_collider).not.toHaveBeenCalled();
     expect(mockWasmPlugin.physics_add_box_collider).toHaveBeenCalledWith(
       42,
-      20 / 50,
-      10 / 50,
+      20,
+      10,
       0,
       0,
       0,
@@ -1014,7 +1023,7 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
 
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      8 / 50,
+      8,
       0.5,
       0.3,
       0,
@@ -1036,7 +1045,7 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
 
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      6 / 50,
+      6,
       0,
       0,
       0,
@@ -1178,7 +1187,7 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      8 / 50,
+      8,
       0,
       0,
       1,
@@ -1198,7 +1207,7 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      8 / 50,
+      8,
       0,
       0,
       0,
@@ -1221,8 +1230,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_box_collider).toHaveBeenCalledWith(
       42,
-      10 / 50,
-      5 / 50,
+      10,
+      5,
       0,
       0,
       0,
@@ -1251,8 +1260,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
 
     expect(mockWasmPlugin.physics_add_box_collider).toHaveBeenCalledWith(
       42,
-      20 / 50,
-      10 / 50,
+      20,
+      10,
       0,
       0.3,
       0,
@@ -1266,7 +1275,7 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     );
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      8 / 50,
+      8,
       0,
       0,
       1,
@@ -1315,7 +1324,7 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
 
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       42,
-      8 / 50,
+      8,
       0,
       0.02,
       0,
@@ -1347,8 +1356,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
 
     expect(mockWasmPlugin.physics_add_box_collider).toHaveBeenCalledWith(
       42,
-      10 / 50,
-      5 / 50,
+      10,
+      5,
       0.1,
       0.7,
       0,
@@ -1764,7 +1773,7 @@ describe("LayerRegistry — layer resolution", () => {
     });
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       expect.any(Number),
-      8 / 50,
+      8,
       0,
       0,
       0,
@@ -1820,8 +1829,8 @@ describe("Physics2DPlugin — tilemap chunk runtime", () => {
     );
     expect(mockWasmPlugin.physics_add_box_collider).toHaveBeenCalledWith(
       777,
-      16 / 50,
-      8 / 50,
+      16,
+      8,
       0,
       0.5,
       0,
@@ -1829,8 +1838,8 @@ describe("Physics2DPlugin — tilemap chunk runtime", () => {
       0xffffffff,
       0xffffffff,
       0,
-      16 / 50,
-      8 / 50,
+      16,
+      8,
       0,
     );
   });
@@ -1878,7 +1887,7 @@ describe("Physics2DPlugin — tilemap chunk runtime", () => {
 
     expect(mockWasmPlugin.physics_add_ball_collider).toHaveBeenCalledWith(
       777,
-      12 / 50,
+      12,
       0.85,
       1.2,
       0,

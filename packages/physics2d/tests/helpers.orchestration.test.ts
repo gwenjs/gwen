@@ -114,8 +114,8 @@ describe("orchestration helpers", () => {
     orch.syncVisibleChunks([{ chunkX: 1, chunkY: 1 }]);
 
     const [, x, y] = physics.loadTilemapPhysicsChunk.mock.calls[0];
-    // source: chunkSizeTiles=1, tileSizePx=16 => chunk world size = 16 / 50 = 0.32m
-    expect(x).toBeCloseTo(1.32, 6);
-    expect(y).toBeCloseTo(2.32, 6);
+    // source: chunkSizeTiles=1, tileSizePx=16 => chunk world size = 16 world units
+    expect(x).toBeCloseTo(17, 6);
+    expect(y).toBeCloseTo(18, 6);
   });
 });
