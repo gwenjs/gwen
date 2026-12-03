@@ -17,6 +17,8 @@ const satellites = [
   "cli",
   "renderer-three",
   "assets",
+  "audio",
+  "inspector",
 ];
 const modules = [
   "@gwenjs/input",

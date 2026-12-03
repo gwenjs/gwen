@@ -2776,6 +2776,8 @@ const MATRIX_REPOSITORIES = [
   "camera3D",
   "renderer-three",
   "assets",
+  "audio",
+  "inspector",
 ];
 
 /** @param {string} job @returns {string[]} */
