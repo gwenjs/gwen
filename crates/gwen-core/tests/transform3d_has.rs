@@ -1,0 +1,54 @@
+//! `transform3d_has` answers whether a live entity holds a 3D transform node.
+//!
+//! Not feature-gated: the 2D and 3D stores ship in every engine variant.
+
+use gwen_core::bindings::Engine;
+use gwen_core::CoreError;
+
+#[test]
+fn transform3d_has_is_false_for_a_live_entity_without_a_node() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let id = engine.create_entity()?;
+    let answers = vec![
+        engine.is_alive(id.index(), id.generation()),
+        engine.transform3d_has(id.index()),
+    ];
+    assert_eq!(answers, vec![true, false]);
+    Ok(())
+}
+
+#[test]
+fn transform3d_has_is_true_after_transform3d_add() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let id = engine.create_entity()?;
+    let before = engine.transform3d_has(id.index());
+    engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0);
+    let after = engine.transform3d_has(id.index());
+    assert_eq!(vec![before, after], vec![false, true]);
+    Ok(())
+}
+
+#[test]
+fn transform3d_has_is_false_after_delete_entity() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let id = engine.create_entity()?;
+    engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0);
+    let before = engine.transform3d_has(id.index());
+    let deleted = engine.delete_entity(id.index(), id.generation())?;
+    let after = engine.transform3d_has(id.index());
+    assert_eq!(vec![before, deleted, after], vec![true, true, false]);
+    Ok(())
+}
+
+#[test]
+fn transform3d_has_ignores_a_2d_only_node() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    let id = engine.create_entity()?;
+    engine.add_entity_transform(id.index(), 1.0, 2.0, 0.0, 1.0, 1.0);
+    let answers = vec![
+        engine.is_alive(id.index(), id.generation()),
+        engine.transform3d_has(id.index()),
+    ];
+    assert_eq!(answers, vec![true, false]);
+    Ok(())
+}

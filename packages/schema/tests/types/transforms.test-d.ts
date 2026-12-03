@@ -88,4 +88,9 @@ describe("transform 3d contract", () => {
     >();
     expectTypeOf<TransformReader3D["read"]>().returns.toEqualTypeOf<boolean>();
   });
+
+  it("TransformReader3D has takes an EntityId and returns boolean", () => {
+    expectTypeOf<TransformReader3D["has"]>().parameters.toEqualTypeOf<[EntityId]>();
+    expectTypeOf<TransformReader3D["has"]>().returns.toEqualTypeOf<boolean>();
+  });
 });

@@ -150,6 +150,18 @@ describe("engine page run fences", () => {
     expect(text.slice(start, end)).toContain("has(");
   });
 
+  it.each([
+    ["docs/essentials/engine.md", "### 3D transforms", "## Headless / server"],
+    ["docs/fr/essentials/engine.md", "### Transformations 3D", "## Sans affichage / serveur"],
+  ])("%s documents has on the 3D transform reader", (file, heading, nextHeading) => {
+    const text = readFileSync(path.join(repoRoot, file), "utf8");
+    const start = text.indexOf(`\n${heading}\n`);
+    expect([file, start >= 0]).toEqual([file, true]);
+    const end = text.indexOf(`\n${nextHeading}\n`, start);
+    expect([file, end > start]).toEqual([file, true]);
+    expect(text.slice(start, end)).toContain("has(");
+  });
+
   it.each(["docs/essentials/engine.md", "docs/fr/essentials/engine.md"])(
     "%s teaches renderers the transform:3d reader and useTransform3D",
     (file) => {
