@@ -1,6 +1,7 @@
 // packages/camera-core/tests/use-camera.test.ts
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
+import type { GwenEngine } from "@gwenjs/core";
 import { defineActor, useActor } from "@gwenjs/core/actor";
 import { Camera, CameraBounds, CameraShake } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";
@@ -300,5 +301,64 @@ describe("useCamera — perspective", () => {
     expect(bounds?.maxX).toBe(10);
     expect(bounds?.minZ).toBe(-5);
     expect(bounds?.maxZ).toBe(5);
+  });
+});
+
+// ── Shake ──────────────────────────────────────────────────────────────────────
+
+const shakeEngines: GwenEngine[] = [];
+
+afterEach(async () => {
+  while (shakeEngines.length > 0) await shakeEngines.pop()?.stop();
+});
+
+async function spawnOrthographic() {
+  const engine = await createEngine({ maxEntities: 100 });
+  shakeEngines.push(engine);
+  const Actor = defineActor(OrthographicCameraPrefab, () =>
+    useCamera({ projection: "orthographic" }),
+  );
+  await engine.use(Actor._plugin);
+  const actor = engine.run(() => useActor(Actor));
+  const id = actor.spawn();
+  return { engine, id, camera: actor.get() };
+}
+
+describe("useCamera — shake", () => {
+  it("shake adds trauma: two shakes of 0.3 hold 0.6", async () => {
+    const { engine, id, camera } = await spawnOrthographic();
+    camera?.shake(0.3);
+    camera?.shake(0.3);
+
+    expect(engine.getComponent(id, CameraShake)?.trauma).toBeCloseTo(0.6, 5);
+  });
+
+  it("shake returns nothing: the trauma handle is gone", async () => {
+    const { camera } = await spawnOrthographic();
+
+    expect(camera?.shake(0.3)).toBeUndefined();
+  });
+
+  it("shake keeps the options of an earlier shake when none are given", async () => {
+    const { engine, id, camera } = await spawnOrthographic();
+    camera?.shake(0.2, { decay: 3, maxOffset: { x: 40, y: 10 } });
+    camera?.shake(0.2);
+    const shake = engine.getComponent(id, CameraShake);
+
+    expect(shake?.decay).toBeCloseTo(3, 5);
+    expect(shake?.maxX).toBeCloseTo(40, 5);
+    expect(shake?.maxY).toBeCloseTo(10, 5);
+  });
+
+  it("shake rejects a maxAngle in degrees with CAMERA:INVALID_SHAKE_OPTIONS", async () => {
+    const { camera } = await spawnOrthographic();
+    let thrown: unknown;
+    try {
+      camera?.shake(0.3, { maxAngle: 10 });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ code: "CAMERA:INVALID_SHAKE_OPTIONS" });
   });
 });
