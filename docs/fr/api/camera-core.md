@@ -9,10 +9,11 @@ Système de caméra ECS bas niveau partagé par `@gwenjs/camera2d` et `@gwenjs/c
 les composants, l'orchestrateur `CameraSystem`, les verbes caméra par moteur, les stores annexes
 et `CameraCorePlugin`.
 
-> **Note** — Ce package ne s'installe normalement pas directement. Utilisez `@gwenjs/camera2d` ou
-> `@gwenjs/camera3d` à la place. Un plugin qui déclare `requires: { plugins: ['camera-core'] }`
-> fait installer `CameraCorePlugin` d'abord par le build. Tant qu'un plugin caméra ne le déclare pas,
-> un autre plugin ou le code utilisateur l'installe.
+> **Note** — Ce package ne s'installe normalement pas directement. Quand un plugin déclare
+> `requires: { plugins: ['camera-core'] }`, le build installe `CameraCorePlugin` d'abord et résout
+> le package depuis `@gwenjs/app` : votre projet n'a pas besoin d'en dépendre directement. Tant
+> qu'un plugin caméra ne le déclare pas, un autre plugin ou le code utilisateur l'installe. Le code
+> utilisateur qui l'importe directement l'installe toujours et en dépend.
 
 ```bash
 pnpm add @gwenjs/camera-core
