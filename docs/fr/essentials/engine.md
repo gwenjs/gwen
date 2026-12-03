@@ -281,6 +281,8 @@ Dans `engine:render`, `read` interpole à `engine.frame.alpha`. Hors de `engine:
 
 `track` lève `CORE:TRANSFORM_REF_INVALID` pour une entité détruite (`dead-entity`) et après `stop()` (`engine-stopped`). `read` le lève pour une ref suivie sur un autre moteur (`foreign-engine`). Une ref ne lit jamais à travers un slot réutilisé : `entity:destroy` invalide toutes les refs de ce slot.
 
+`has(entity)` dit si `entity` est vivante et a une transform 2D à cet instant. Il n'exige ni ref ni `track`, et il ne démarre aucun commit d'historique. À `physicsHz: 0`, il est déjà vrai alors que `read` est encore false, avant le premier commit d'historique. Il est false pour un id détruit ou périmé, un id au-delà de la capacité d'entités, et après `stop()`. Il ignore la dormance, comme `read`. Il lève `CORE:INVALID_ENTITY_ID` pour un id qui n'est pas un bigint.
+
 Un drapeau de téléportation, ou un échantillon précédent sans transform, copie l'échantillon courant.
 
 `useTransform().world` utilise la même pose pour `x`, `y` et `rotation` pendant le rendu, quand la paire d'historique est publiée et que le slot courant a une transform. `worldRaw` lit toujours le cache monde brut. `scaleX` et `scaleY` restent `1` des deux côtés, et `z` reste `0`. `teleport(x, y)` fixe la position locale et marque le prochain commit d'historique, donc les rendus suivants sautent au lieu de mélanger.
