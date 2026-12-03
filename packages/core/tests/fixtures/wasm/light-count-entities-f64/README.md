@@ -35,5 +35,5 @@ buildId("packages/core/wasm/light/gwen_core_bg.wasm");
 
 Example output of that command on this tree. It reproduces only with the same `CARGO_HOME` path and the same toolchain. wasm-bindgen `0.2.117` (`./Cargo.lock:1383`) embeds its registry path in both binaries, and `gwen.build` is the sha256 of the bytes before the section (`scripts/wasm-build-id.mjs:5`), so both ids are machine-path dependent.
 
-- fixture, 108783 bytes: `gwen.build` `ae58a86b397d53715d2b3539ca142ac5ae8018395436161ddd025978e0ae91b0`, fingerprint `gwen-core;variant=light;abi=2;profile=release`
-- shipped light, 108778 bytes: `gwen.build` `0d6ef353bec703a1aa586bd1780fa10eff24c826ca0cf21bfef81caa60093234`, fingerprint `gwen-core;variant=light;abi=2;profile=release`
+- fixture, 109028 bytes: `gwen.build` `1e839072088d58ae366391d8f1903e1904f7573709bc04943c246136482af7ef`, fingerprint `gwen-core;variant=light;abi=2;profile=release`
+- shipped light, 109023 bytes: `gwen.build` `0cc30fe4fca11eecdedaa88b938ffcd5f8ed715774fd3648f5dfc84551866586`, fingerprint `gwen-core;variant=light;abi=2;profile=release`
