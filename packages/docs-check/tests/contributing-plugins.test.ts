@@ -145,10 +145,13 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
       "assets",
       "audio",
       "inspector (#94)",
-      "audio and inspector do not exist yet. Each new plugin repository is created by its scaffold pull request",
+      "All eight repositories exist. Each new plugin repository is created by its scaffold pull request",
       `gwenjs/${ARCHIVED} was archived on 2026-10-20`,
     ];
-    const stale = ["The last two repositories do not exist yet"];
+    const stale = [
+      "The last two repositories do not exist yet",
+      "audio and inspector do not exist yet",
+    ];
     expect([
       ...needles.filter((needle) => !mentions(rule2, needle)).map((n) => `lacks: ${n}`),
       ...stale.filter((phrase) => rule2.includes(phrase)).map((n) => `still says: ${n}`),
