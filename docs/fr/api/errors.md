@@ -600,6 +600,14 @@ Déclaré pour les consommateurs de camera. camera-core ne le lève jamais (`pac
 
 Cause. `playPath()` a été appelé sans waypoint. Fix. Passez un tableau de waypoints non vide.
 
+### CAMERA:INVALID_SHAKE_OPTIONS {#camera-invalid-shake-options}
+
+Cause. Un argument de `addCameraShake` (ou de `useCamera().shake`) est hors plage : `intensity` ou `maxOffset` est négatif ou non fini, `decay` vaut 0 ou moins, ou `maxAngle` sort de 0 à PI. Rien n'est enregistré. Fix. Passez des pixels (orthographique) ou des unités monde (perspective) pour `maxOffset`, et des radians pour `maxAngle` : `10` est un angle en degrés.
+
+### CAMERA:NOT_A_CAMERA {#camera-not-a-camera}
+
+Cause. Un verbe caméra (`addCameraShake`, `clearCameraShake`) a reçu un id détruit ou sans composant `Camera`. Rien n'est écrit. Fix. Ajoutez le composant `Camera` à l'entité, ou passez l'id d'une caméra vivante.
+
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 
 Avertissement seulement. Déclaré sur `CameraErrorCodes` et jamais levé (`packages/camera-core/src/errors.ts`).

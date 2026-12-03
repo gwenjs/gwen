@@ -59,7 +59,7 @@ export default defineConfig({
 | `Camera` | État principal — position, rotation, projection, flag actif, priorité |
 | `FollowTarget` | Lerpe la caméra vers la position d'une autre entité à chaque frame |
 | `CameraBounds` | Contraint la position de la caméra dans une boîte englobante |
-| `CameraShake` | Tremblement d'écran basé sur le trauma — décale la position rendue sans modifier `Camera.x/y/z` |
+| `CameraShake` | Tremblement d'écran basé sur le trauma — déplace et fait tourner la caméra rendue sans modifier `Camera.x/y/z` ni `rotX/Y/Z` |
 | `CameraPath` | Marque-page pour l'état de suivi de chemin (index du waypoint courant + progression) |
 
 ### Champs de `Camera`
@@ -102,16 +102,36 @@ recyclée ou dormante (un slot libéré d'un pool d'acteurs) n'est pas suivie.
 
 ```ts
 {
-  trauma: number  // trauma courant [0–1] — incrémenter pour déclencher le tremblement
-  decay: number   // trauma perdu par seconde
-  maxX: number    // décalage horizontal maximum en unités monde
-  maxY: number    // décalage vertical maximum en unités monde
+  trauma: number    // trauma courant [0–1] — appeler addCameraShake pour en ajouter
+  decay: number     // trauma perdu par seconde
+  maxX: number      // décalage maximal sur l'axe droit de la caméra : pixels (orthographique), unités monde (perspective)
+  maxY: number      // décalage maximal sur l'axe haut de la caméra, même unité
+  maxPitch: number  // rotation maximale en radians (perspective uniquement)
+  maxYaw: number    // rotation maximale en radians (perspective uniquement)
+  maxRoll: number   // rotation maximale en radians
 }
 ```
 
+Un décalage orthographique est en pixels écran : le décalage monde vaut `maxX / zoom`. La rotation est `q_base * q_shake`, réécrite en angles d'Euler que lit le renderer : elle tourne la caméra autour de ses propres axes, quelle que soit la pose de base. Une seule table de valeurs par défaut alimente les prefabs, `addCameraShake` et `useCamera().shake` :
+
+| Champ | Orthographique | Perspective |
+|---|---|---|
+| `decay` | 1 | 1 |
+| `maxX`, `maxY` | 20 (pixels) | 0 |
+| `maxPitch`, `maxYaw` | 0 | 0,03 (radians) |
+| `maxRoll` | 0 | 0,03 (radians) |
+
+Limites :
+
+- Une rotation autour d'un seul axe garde la direction de visée à moins de `maxAngle`. Un `maxAngle` numérique règle pitch et yaw ensemble : la direction de visée peut alors bouger jusqu'à `sqrt(2) * maxAngle`. Le roll ne la déplace jamais.
+- À un pitch de base d'exactement ±PI/2, yaw et roll ne se distinguent plus. Les angles poussés peuvent répartir la rotation autrement que `Camera.rotX/Y/Z` ; l'orientation et la matrice de vue sont les mêmes.
+- Un `CameraShake` ajouté à la main sans les champs d'angle ne fait pas tourner la caméra. Ajoutez-le par `addCameraShake` ou par un prefab.
+
 ## Verbes moteur
 
-`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath` et `clearCameraPath` sont sur la racine du package. Chacun prend le moteur et l'id d'entité caméra, et lit ou écrit les stores de ce moteur via `getCameraStores`. `CameraSystem` et `useCamera` utilisent ces mêmes stores. `getCameraPath` renvoie l'objet stocké. `CameraSystem` ajoute à `elapsed` dessus. `setCameraPath` lève `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) quand `waypoints` est vide. `setCameraViewport` ne fait qu'enregistrer l'id. Il ne vérifie pas que le viewport existe, comme `setViewport`.
+`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake` et `clearCameraShake` sont sur la racine du package. Chacun prend le moteur et l'id d'entité caméra, et lit ou écrit les stores de ce moteur via `getCameraStores`. `CameraSystem` et `useCamera` utilisent ces mêmes stores. `getCameraPath` renvoie l'objet stocké. `CameraSystem` ajoute à `elapsed` dessus. `setCameraPath` lève `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) quand `waypoints` est vide. `setCameraViewport` ne fait qu'enregistrer l'id. Il ne vérifie pas que le viewport existe, comme `setViewport`.
+
+`addCameraShake(engine, camId, intensity, opts?)` ajoute du trauma (le total est plafonné à 1) et enregistre `opts` ; une option omise garde sa valeur enregistrée. Un argument hors plage lève `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) : `maxAngle` est en radians, donc `10` (des degrés) lève. Un id qui n'est pas une entité vivante avec un `Camera` lève `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`). Rien n'est écrit dans les deux cas. `clearCameraShake(engine, camId)` remet le trauma à 0 et garde les options.
 
 ```ts
 import {
@@ -119,6 +139,8 @@ import {
   setCameraPath,
   getCameraPath,
   clearCameraPath,
+  addCameraShake,
+  clearCameraShake,
   type CameraPathData,
 } from '@gwenjs/camera-core'
 
@@ -137,6 +159,9 @@ engine.addComponent(camId, CameraPath, { index: 0, progress: 0 })
 
 getCameraPath(engine, camId) // le même objet pathData
 clearCameraPath(engine, camId)
+
+addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
+clearCameraShake(engine, camId)
 ```
 
 ## Stores annexes
@@ -170,7 +195,7 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
 2. Pour chaque entité avec `Camera.active = 1` :
    - Application du lerp `FollowTarget` vers l'entité cible, lue par un lookup de composant — **ou** avancement des waypoints `CameraPath`
    - Contrainte aux `CameraBounds`
-   - Calcul du décalage `CameraShake` (ne modifie **pas** `Camera.x/y/z`)
+   - Calcul du décalage et de la rotation `CameraShake` (ne modifie **pas** `Camera.x/y/z` ni `rotX/Y/Z`)
    - Push du `CameraState` vers `CameraManager`
 3. Détection des changements sémantiques par viewport et émission de `camera:activate / deactivate / switch`
 
@@ -215,6 +240,8 @@ const MyRenderSystem = defineSystem('MyRenderSystem', () => {
 const CameraErrorCodes = {
   VIEWPORT_NOT_FOUND:   'CAMERA:VIEWPORT_NOT_FOUND',
   EMPTY_PATH:           'CAMERA:EMPTY_PATH',
+  INVALID_SHAKE_OPTIONS: 'CAMERA:INVALID_SHAKE_OPTIONS',
+  NOT_A_CAMERA:         'CAMERA:NOT_A_CAMERA',
   PERSPECTIVE_FALLBACK: 'CAMERA:PERSPECTIVE_FALLBACK', // warn uniquement, jamais levé
   PRIORITY_CONFLICT:    'CAMERA:PRIORITY_CONFLICT',    // warn uniquement, jamais levé
 }

@@ -59,7 +59,7 @@ export default defineConfig({
 | `Camera` | Core state — position, rotation, projection, active flag, priority |
 | `FollowTarget` | Lerps the camera toward another entity's position each frame |
 | `CameraBounds` | Clamps the camera position to a bounding box after movement |
-| `CameraShake` | Trauma-based screen shake — offsets the rendered position without modifying `Camera.x/y/z` |
+| `CameraShake` | Trauma-based screen shake — moves and turns the rendered camera without modifying `Camera.x/y/z` or `rotX/Y/Z` |
 | `CameraPath` | Bookmark for path-following state (current waypoint index + progress) |
 
 ### `Camera` fields
@@ -102,16 +102,36 @@ recycled or dormant (a released actor pool slot) is not followed.
 
 ```ts
 {
-  trauma: number  // current trauma [0–1] — add to trigger shake
-  decay: number   // trauma lost per second
-  maxX: number    // max horizontal offset in world units
-  maxY: number    // max vertical offset in world units
+  trauma: number    // current trauma [0–1] — call addCameraShake to add to it
+  decay: number     // trauma lost per second
+  maxX: number      // peak offset on the camera right axis: pixels (orthographic), world units (perspective)
+  maxY: number      // peak offset on the camera up axis, same unit
+  maxPitch: number  // peak turn in radians (perspective only)
+  maxYaw: number    // peak turn in radians (perspective only)
+  maxRoll: number   // peak turn in radians
 }
 ```
 
+An orthographic offset is in screen pixels: the world offset is `maxX / zoom`. The turn is `q_base * q_shake`, written back as the Euler angles the renderer reads, so it turns the camera about its own axes at any base pose. One table of defaults feeds the prefabs, `addCameraShake` and `useCamera().shake`:
+
+| Field | Orthographic | Perspective |
+|---|---|---|
+| `decay` | 1 | 1 |
+| `maxX`, `maxY` | 20 (pixels) | 0 |
+| `maxPitch`, `maxYaw` | 0 | 0.03 (radians) |
+| `maxRoll` | 0 | 0.03 (radians) |
+
+Limits:
+
+- A turn about one axis keeps the view direction within its `maxAngle`. A number `maxAngle` sets pitch and yaw together: the view direction can then move by up to `sqrt(2) * maxAngle`. Roll never moves it.
+- At a base pitch of exactly ±PI/2, yaw and roll cannot be told apart. The pushed angles may split the turn differently from `Camera.rotX/Y/Z`; the orientation and the view matrix are the same.
+- A `CameraShake` added by hand without the angle fields does not turn the camera. Add it through `addCameraShake` or a prefab.
+
 ## Engine verbs
 
-`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, and `clearCameraPath` live on the package root. Each one takes the engine and the camera entity id, and reads or writes that engine's stores from `getCameraStores`. `CameraSystem` and `useCamera` use those same stores. `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
+`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake` and `clearCameraShake` live on the package root. Each one takes the engine and the camera entity id, and reads or writes that engine's stores from `getCameraStores`. `CameraSystem` and `useCamera` use those same stores. `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
+
+`addCameraShake(engine, camId, intensity, opts?)` adds trauma (the total is capped at 1) and stores `opts`; an omitted option keeps its stored value. An argument out of range throws `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`): `maxAngle` is in radians, so `10` (degrees) throws. An id that is not a live entity with a `Camera` throws `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`). Nothing is written in both cases. `clearCameraShake(engine, camId)` sets trauma to 0 and keeps the options.
 
 ```ts
 import {
@@ -119,6 +139,8 @@ import {
   setCameraPath,
   getCameraPath,
   clearCameraPath,
+  addCameraShake,
+  clearCameraShake,
   type CameraPathData,
 } from '@gwenjs/camera-core'
 
@@ -137,6 +159,9 @@ engine.addComponent(camId, CameraPath, { index: 0, progress: 0 })
 
 getCameraPath(engine, camId) // the same pathData object
 clearCameraPath(engine, camId)
+
+addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
+clearCameraShake(engine, camId)
 ```
 
 ## Side-car stores
@@ -170,7 +195,7 @@ Each frame, `CameraSystem` runs the following steps:
 2. For each entity with `Camera.active = 1`:
    - Apply `FollowTarget` lerp toward the target entity, read through a component lookup — **or** advance `CameraPath` waypoints
    - Clamp to `CameraBounds`
-   - Compute `CameraShake` offset (does **not** modify `Camera.x/y/z`)
+   - Compute the `CameraShake` offset and turn (does **not** modify `Camera.x/y/z` or `rotX/Y/Z`)
    - Push `CameraState` to `CameraManager`
 3. Detect semantic changes per viewport and emit `camera:activate / deactivate / switch`
 
@@ -215,6 +240,8 @@ const MyRenderSystem = defineSystem('MyRenderSystem', () => {
 const CameraErrorCodes = {
   VIEWPORT_NOT_FOUND:   'CAMERA:VIEWPORT_NOT_FOUND',
   EMPTY_PATH:           'CAMERA:EMPTY_PATH',
+  INVALID_SHAKE_OPTIONS: 'CAMERA:INVALID_SHAKE_OPTIONS',
+  NOT_A_CAMERA:         'CAMERA:NOT_A_CAMERA',
   PERSPECTIVE_FALLBACK: 'CAMERA:PERSPECTIVE_FALLBACK', // warn only, never thrown
   PRIORITY_CONFLICT:    'CAMERA:PRIORITY_CONFLICT',    // warn only, never thrown
 }

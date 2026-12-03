@@ -126,7 +126,7 @@ cam.shake(0.4)
 
 ## Screen Shake
 
-`shake(intensity)` applique un shake basé sur le trauma. `intensity` est limité à `[0, 1]`. Le handle retourné permet d'ajouter du trauma depuis n'importe où.
+`shake(intensity)` ajoute du trauma à un shake basé sur le trauma et ne retourne rien. Le total est plafonné à 1 et décroît chaque seconde. Rappelez `shake` pour en ajouter.
 
 ```ts
 export const PlayerActor = defineActor(PlayerPrefab, () => {
@@ -134,9 +134,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
   return {
     onHit() {
-      const shakeHandle = camera.get()?.shake(0.5)
-      // ajouter du trauma plus tard
-      shakeHandle?.trauma(0.2)
+      camera.get()?.shake(0.5)
     },
   }
 })
@@ -146,10 +144,13 @@ Options du shake :
 
 ```ts
 cam.shake(0.6, {
-  decay: 2,                         // taux de décroissance du trauma par seconde (défaut 1)
-  maxOffset: { x: 40, y: 40 },     // décalage maximum en pixels (orthographique)
+  decay: 2,                        // trauma perdu par seconde (défaut 1)
+  maxOffset: { x: 40, y: 40 },     // décalage maximal : pixels écran (orthographique), unités monde (perspective)
+  maxAngle: { roll: 0.1 },         // rotation maximale en radians, de 0 à PI ; un axe omis vaut 0
 })
 ```
+
+Une option omise garde la valeur du dernier appel. Les défauts sont 20 pixels en orthographique, et 0,03 radian de pitch, yaw et roll en perspective. Une valeur hors plage, comme `maxAngle: 10` (des degrés, pas des radians), lève `CAMERA:INVALID_SHAKE_OPTIONS`.
 
 ## Bornes
 
@@ -281,7 +282,7 @@ cam.getHeadPosition()         // position monde de la tête dérivée de la matr
 | `cam.setActive(bool)` | Activer ou désactiver la caméra |
 | `cam.setBounds(opts)` | Contraindre la position |
 | `cam.clearBounds()` | Supprimer la contrainte de position |
-| `cam.shake(intensity, opts?)` | Appliquer un screen shake, retourne un `ShakeHandle` |
+| `cam.shake(intensity, opts?)` | Ajouter du trauma de screen shake, ne retourne rien |
 
 | `XRCameraPrefab` | Prefab pour caméras WebXR — inclut `Camera` avec `projectionType: 2` |
 | `useXRCamera(opts?)` | Composable acteur — retourne `XRCameraHandle` |
