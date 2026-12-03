@@ -210,7 +210,7 @@ describe("Physics2DKinematicSyncSystem", () => {
         "PHYSICS2D:INVALID_OPTION",
       );
       expect(caught instanceof Error ? caught.message : "").toContain(
-        "createPhysicsKinematicSyncSystem no longer takes pixelsPerMeter. Set it on Physics2DPlugin.",
+        "pixelsPerMeter is set on Physics2DPlugin, not here.",
       );
     });
 

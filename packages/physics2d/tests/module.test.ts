@@ -191,23 +191,26 @@ describe("@gwenjs/physics2d module", () => {
     expect(issue?.received).toBe("0");
   });
 
-  it("validate reports a non-boolean suspectWarnings as physics2d.suspectWarnings", async () => {
-    const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
-    const loaded = await import("@gwenjs/physics2d/module");
-    const resolved = resolveLoadedConfig({
-      modules: ["@gwenjs/physics2d"],
-      physics2d: JSON.parse('{"suspectWarnings":"no"}'),
-    });
-    let issues: ReadonlyArray<{ path: string; expected: string; received: string }> = [];
-    try {
-      await new GwenApp().setupModules(resolved, async () => loaded.default);
-    } catch (error) {
-      if (!(error instanceof GwenAppConfigError)) throw error;
-      issues = error.issues;
-    }
-    const issue = issues.find((item) => item.path === "physics2d.suspectWarnings");
-    expect(issue?.expected).toBe("a boolean");
-    expect(issue?.received).toBe('"no"');
-  });
+  it.runIf(__GWEN_DEV__)(
+    "validate reports a non-boolean suspectWarnings as physics2d.suspectWarnings",
+    async () => {
+      const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
+      const { resolveLoadedConfig } = await import("../../app/src/config");
+      const loaded = await import("@gwenjs/physics2d/module");
+      const resolved = resolveLoadedConfig({
+        modules: ["@gwenjs/physics2d"],
+        physics2d: JSON.parse('{"suspectWarnings":"no"}'),
+      });
+      let issues: ReadonlyArray<{ path: string; expected: string; received: string }> = [];
+      try {
+        await new GwenApp().setupModules(resolved, async () => loaded.default);
+      } catch (error) {
+        if (!(error instanceof GwenAppConfigError)) throw error;
+        issues = error.issues;
+      }
+      const issue = issues.find((item) => item.path === "physics2d.suspectWarnings");
+      expect(issue?.expected).toBe("a boolean");
+      expect(issue?.received).toBe('"no"');
+    },
+  );
 });

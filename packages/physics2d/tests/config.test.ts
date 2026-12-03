@@ -148,15 +148,18 @@ describe("checkPhysics2DConfig", () => {
     expect(config.checkPhysics2DConfig({ pixelsPerMeter: 1e39 })).toEqual([]);
   });
 
-  it("reports a non-boolean suspectWarnings on the path suspectWarnings", () => {
-    for (const json of ['"yes"', "0", "1", "null"]) {
-      const issues = config.checkPhysics2DConfig(JSON.parse(`{"suspectWarnings":${json}}`));
-      expect(issues).toHaveLength(1);
-      expect(issues[0]).toMatchObject({ path: "suspectWarnings", expected: "a boolean" });
-    }
-    expect(config.checkPhysics2DConfig({ suspectWarnings: true })).toEqual([]);
-    expect(config.checkPhysics2DConfig({ suspectWarnings: false })).toEqual([]);
-  });
+  it.runIf(__GWEN_DEV__)(
+    "reports a non-boolean suspectWarnings on the path suspectWarnings",
+    () => {
+      for (const json of ['"yes"', "0", "1", "null"]) {
+        const issues = config.checkPhysics2DConfig(JSON.parse(`{"suspectWarnings":${json}}`));
+        expect(issues).toHaveLength(1);
+        expect(issues[0]).toMatchObject({ path: "suspectWarnings", expected: "a boolean" });
+      }
+      expect(config.checkPhysics2DConfig({ suspectWarnings: true })).toEqual([]);
+      expect(config.checkPhysics2DConfig({ suspectWarnings: false })).toEqual([]);
+    },
+  );
 });
 
 describe("normalizeConfig", () => {

@@ -39,13 +39,14 @@ function invalidLayerBits(config: Readonly<Physics2DConfig>): InvalidLayerBit[] 
   return found;
 }
 
+function issue(path: string, expected: string, value: unknown): GwenConfigIssue {
+  return { path, expected, received: formatReceived(value), owner: "@gwenjs/physics2d" };
+}
+
 function layerBitIssues(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
-  return invalidLayerBits(config).map((layer) => ({
-    path: `layers.${layer.name}`,
-    expected: `an integer in [0, ${MAX_LAYERS - 1}]`,
-    received: formatReceived(layer.bit),
-    owner: "@gwenjs/physics2d",
-  }));
+  return invalidLayerBits(config).map((layer) =>
+    issue(`layers.${layer.name}`, `an integer in [0, ${MAX_LAYERS - 1}]`, layer.bit),
+  );
 }
 
 function componentIssue(
@@ -53,14 +54,7 @@ function componentIssue(
   value: number | undefined,
 ): GwenConfigIssue[] {
   if (value === undefined || Number.isFinite(value)) return [];
-  return [
-    {
-      path,
-      expected: "a finite number",
-      received: formatReceived(value),
-      owner: "@gwenjs/physics2d",
-    },
-  ];
+  return [issue(path, "a finite number", value)];
 }
 
 function gravityIssues(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
@@ -70,34 +64,12 @@ function gravityIssues(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
   ];
 }
 
-function isValidPixelsPerMeter(value: unknown): boolean {
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
+function isPositiveFinite(value: unknown): boolean {
+  return Number.isFinite(value) && Number(value) > 0;
 }
 
-function lengthUnitIssues(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
-  const value: unknown = config.pixelsPerMeter;
-  if (value === undefined || isValidPixelsPerMeter(value)) return [];
-  return [
-    {
-      path: "pixelsPerMeter",
-      expected: "a finite number greater than 0",
-      received: formatReceived(value),
-      owner: "@gwenjs/physics2d",
-    },
-  ];
-}
-
-function suspectWarningsIssues(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
-  const value: unknown = config.suspectWarnings;
-  if (value === undefined || typeof value === "boolean") return [];
-  return [
-    {
-      path: "suspectWarnings",
-      expected: "a boolean",
-      received: formatReceived(value),
-      owner: "@gwenjs/physics2d",
-    },
-  ];
+function assertPositiveFinite(path: string, value: unknown, hint: string | undefined): void {
+  if (!isPositiveFinite(value)) throw new GwenConfigError(path, value, { hint });
 }
 
 /**
@@ -105,23 +77,25 @@ function suspectWarningsIssues(config: Readonly<Physics2DConfig>): GwenConfigIss
  * More than {@link MAX_LAYERS} layers uses path `layers`.
  * A non-finite `gravity.x` or `gravity.y` uses that path.
  * A `pixelsPerMeter` that is not a finite number above 0 uses path `pixelsPerMeter`.
- * A `suspectWarnings` that is not a boolean uses path `suspectWarnings`.
+ * A `suspectWarnings` that is not a boolean uses path `suspectWarnings`. Development builds only:
+ * production never reads the option.
  */
 export function checkPhysics2DConfig(config: Readonly<Physics2DConfig>): GwenConfigIssue[] {
-  const issues = [
-    ...gravityIssues(config),
-    ...lengthUnitIssues(config),
-    ...suspectWarningsIssues(config),
-    ...layerBitIssues(config),
-  ];
+  const issues = gravityIssues(config);
+  const unit: unknown = config.pixelsPerMeter;
+  if (unit !== undefined && !isPositiveFinite(unit)) {
+    issues.push(issue("pixelsPerMeter", "a finite number greater than 0", unit));
+  }
+  if (__GWEN_DEV__) {
+    const warnings: unknown = config.suspectWarnings;
+    if (warnings !== undefined && typeof warnings !== "boolean") {
+      issues.push(issue("suspectWarnings", "a boolean", warnings));
+    }
+  }
+  issues.push(...layerBitIssues(config));
   const layers = config.layers;
   if (layers !== undefined && layers !== null && Object.keys(layers).length > MAX_LAYERS) {
-    issues.push({
-      path: "layers",
-      expected: `at most ${MAX_LAYERS} layers`,
-      received: formatReceived(Object.keys(layers).length),
-      owner: "@gwenjs/physics2d",
-    });
+    issues.push(issue("layers", `at most ${MAX_LAYERS} layers`, Object.keys(layers).length));
   }
   return issues;
 }
@@ -162,18 +136,21 @@ export function normalizeConfig(config: Physics2DConfig): NormalizedPhysics2DCon
     }
   }
   const pixelsPerMeter = config.pixelsPerMeter ?? PHYSICS2D_DEFAULTS.pixelsPerMeter;
-  if (!isValidPixelsPerMeter(pixelsPerMeter)) {
-    throw new GwenConfigError("pixelsPerMeter", pixelsPerMeter, {
-      hint: `Must be finite and greater than 0. The default is ${DEFAULT_PIXELS_PER_METER}.`,
-    });
-  }
-  if (
-    config.maxLinearVelocity !== undefined &&
-    (!Number.isFinite(config.maxLinearVelocity) || config.maxLinearVelocity <= 0)
-  ) {
-    throw new GwenConfigError("maxLinearVelocity", config.maxLinearVelocity, {
-      hint: "Must be finite and greater than 0. The default is 400 * pixelsPerMeter.",
-    });
+  assertPositiveFinite(
+    "pixelsPerMeter",
+    pixelsPerMeter,
+    __GWEN_DEV__
+      ? `Must be finite and greater than 0. The default is ${DEFAULT_PIXELS_PER_METER}.`
+      : undefined,
+  );
+  if (config.maxLinearVelocity !== undefined) {
+    assertPositiveFinite(
+      "maxLinearVelocity",
+      config.maxLinearVelocity,
+      __GWEN_DEV__
+        ? "Must be finite and greater than 0. The default is 400 * pixelsPerMeter."
+        : undefined,
+    );
   }
   const gravity = {
     x: config.gravity?.x ?? 0,

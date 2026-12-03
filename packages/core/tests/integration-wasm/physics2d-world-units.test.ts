@@ -358,7 +358,7 @@ describe("physics2d world units through the real WASM", () => {
     }
     expect(codeOf(caught)).toBe("PHYSICS2D:INVALID_OPTION");
     expect(caught instanceof Error ? caught.message : "").toContain(
-      "createPhysicsKinematicSyncSystem no longer takes pixelsPerMeter. Set it on Physics2DPlugin.",
+      "pixelsPerMeter is set on Physics2DPlugin, not here.",
     );
   });
 
@@ -619,7 +619,7 @@ describe("physics2d dev warnings", () => {
     },
   );
 
-  it.each([
+  it.runIf(__GWEN_DEV__).each([
     ["a string", `"yes"`],
     ["0", "0"],
     ["null", "null"],

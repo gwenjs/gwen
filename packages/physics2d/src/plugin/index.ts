@@ -114,6 +114,8 @@ const SUSPECT_COLLIDER_MIN_METRES = 0.04;
 const SUSPECT_COLLIDER_MAX_METRES = 200;
 /** Gravity under this many metres per second squared is not Earth-like at any scale. */
 const SUSPECT_GRAVITY_MIN_METRES = 2;
+/** Dev only. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` logs once per engine state, not once per body. */
+const suspectColliderWarned = new WeakSet<object>();
 
 function layerError(code: string, what: string): never {
   throw new GwenError(
@@ -191,8 +193,6 @@ function makeAdapter(
     collisionEvents: MemoryView<"dataview"> | null;
     pooledCollisionEvents: InternalCollisionEvent[];
     cachedCollisionBatch: InternalCollisionEventsBatch | null;
-    /** Dev only. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` logs once per engine, not once per body. */
-    suspectColliderWarned: boolean;
   }
 
   /** One core bridge per engine. `dispose` does not clear `bridge` — a held service still reads it. */
@@ -214,7 +214,6 @@ function makeAdapter(
     collisionEvents: null,
     pooledCollisionEvents: [],
     cachedCollisionBatch: null,
-    suspectColliderWarned: false,
   }));
 
   // Weak: this plugin object may outlive the engines it was installed on.
@@ -488,7 +487,7 @@ function makeAdapter(
    */
   function warnSuspectCollider(width: number, height: number): void {
     if (__GWEN_DEV__) {
-      if (!cfg.suspectWarnings || st.suspectColliderWarned) return;
+      if (!cfg.suspectWarnings || suspectColliderWarned.has(st)) return;
       const ppm = cfg.pixelsPerMeter;
       const lower = SUSPECT_COLLIDER_MIN_METRES * ppm;
       const upper = SUSPECT_COLLIDER_MAX_METRES * ppm;
@@ -496,7 +495,7 @@ function makeAdapter(
       const tooSmall = smallest < lower;
       const tooBig = smallest > upper;
       if (!tooSmall && !tooBig) return;
-      st.suspectColliderWarned = true;
+      suspectColliderWarned.add(st);
       const bound = tooSmall ? `under ${show(lower)}` : `over ${show(upper)}`;
       const fix = tooSmall
         ? "Sizes are world units (pixels at zoom 1), not metres: " +
@@ -504,7 +503,7 @@ function makeAdapter(
         : "Sizes are world units (pixels at zoom 1): raise pixelsPerMeter if one metre is " +
           "bigger than that in your game, or shrink the collider.";
       st.log.warn(
-        `[${Physics2DErrorCodes.SUSPECT_COLLIDER_SIZE}] A collider is ${show(smallest)} world units ` +
+        `[PHYSICS2D:SUSPECT_COLLIDER_SIZE] A collider is ${show(smallest)} world units ` +
           `(${show(smallest / ppm)} m) in its smallest dimension at pixelsPerMeter ${show(ppm)}, ` +
           `${bound} world units. ${fix} Set suspectWarnings: false to silence this warning.`,
       );
@@ -522,7 +521,7 @@ function makeAdapter(
       const magnitude = Math.hypot(cfg.gravity.x, cfg.gravity.y);
       if (magnitude === 0 || !(magnitude < SUSPECT_GRAVITY_MIN_METRES * ppm)) return;
       st.log.warn(
-        `[${Physics2DErrorCodes.SUSPECT_GRAVITY}] Gravity ${show(magnitude)} is ` +
+        `[PHYSICS2D:SUSPECT_GRAVITY] Gravity ${show(magnitude)} is ` +
           `${show(magnitude / ppm)} m/s² at pixelsPerMeter ${show(ppm)}. ` +
           `Gravity is in world units per second squared. Earth gravity is ${show(9.81 * ppm)}. ` +
           `Leave gravity unset to get it, or set suspectWarnings: false to silence this warning.`,
@@ -598,7 +597,7 @@ function makeAdapter(
             opts.oneWay ? 1 : 0,
           ),
         );
-        warnSuspectCollider(2 * hw, 2 * hh);
+        if (__GWEN_DEV__) warnSuspectCollider(2 * hw, 2 * hh);
       },
       addBallCollider: (entityId, radius, opts = {}) => {
         const pb = live();
@@ -620,7 +619,7 @@ function makeAdapter(
             opts.offsetY,
           ),
         );
-        warnSuspectCollider(2 * radius, 2 * radius);
+        if (__GWEN_DEV__) warnSuspectCollider(2 * radius, 2 * radius);
       },
       removeBody: (entityId) => {
         const pb = live();
@@ -1024,7 +1023,7 @@ function makeAdapter(
         state.ownerChangedSinceStep.clear();
         state.loadedTilemapChunks.clear();
         state.cachedCollisionBatch = null;
-        state.suspectColliderWarned = false;
+        if (__GWEN_DEV__) suspectColliderWarned.delete(state);
         state.bridge = null;
       }
       // Drop the per-call cache: the next call resolves the engine again.
