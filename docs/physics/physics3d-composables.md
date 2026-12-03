@@ -172,8 +172,12 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `layer?: number | string | Array<number | string>` — Membership. A number is a raw bitmask. A string is a bit name from `Physics3DConfig.layers`. An array is OR-ed.
 - `mask?: number | string | Array<number | string>` — Collision filter. Same shapes as `layer`.
 - `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
+- `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
+- `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
 
-**Convex** accepts `isSensor`, `layer`, `mask`, and `material` with the same meaning. It has no position offset.
+An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The other field keeps the preset value. `{ material: 'rubber', friction: 0 }` slides like ice and still bounces like rubber. These composables take no `density`: the density of a preset is not applied to them.
+
+**Convex** accepts `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no position offset.
 
 **Heightfield** accepts `layer`, `mask`, and `material` with the same meaning. It has no `isSensor` and no position offset.
 

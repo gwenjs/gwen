@@ -172,8 +172,12 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `layer?: number | string | Array<number | string>` — Appartenance. Un nombre est un masque brut. Une chaîne est un nom de bit de `Physics3DConfig.layers`. Un tableau est combiné par OU.
 - `mask?: number | string | Array<number | string>` — Filtre de collision. Mêmes formes que `layer`.
 - `material?: string` — Nom de preset : `default`, `ice`, `rubber` ou `metal`. Un nom inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`. Résolu sur le backend WASM seulement.
+- `friction?: number` — Frottement de surface, 0 ou plus. Un nombre explicite remplace le frottement du preset.
+- `restitution?: number` — Rebond, `0` pour aucun, par exemple `0.7`. Un nombre explicite remplace la restitution du preset.
 
-**Convexe** accepte `isSensor`, `layer`, `mask` et `material` avec le même sens. Il n'a pas de décalage de position.
+Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. L'autre champ garde la valeur du preset. `{ material: 'rubber', friction: 0 }` glisse comme la glace et rebondit encore comme le caoutchouc. Ces composables n'ont pas de `density` : la densité d'un preset ne leur est pas appliquée.
+
+**Convexe** accepte `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de décalage de position.
 
 **Heightfield** accepte `layer`, `mask` et `material` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
 
