@@ -427,8 +427,12 @@ export interface WasmEngineBase {
 export interface WasmEnginePhysics2D extends WasmEngineBase {
   // ── Physics ──────────────────────────────────────────────────────────────
 
-  /** Initialize physics world with gravity and capacity. */
-  physics_init(gx: number, gy: number, maxEntities: number): void;
+  /**
+   * Initialize physics world with gravity and capacity.
+   * `lengthUnit` is the number of world units in one metre; omitted or `null` means 1.
+   * Throws `PHYSICS2D:INVALID_LENGTH_UNIT` and keeps the previous world when it is not finite or not above 0.
+   */
+  physics_init(gx: number, gy: number, maxEntities: number, lengthUnit?: number | null): void;
   /** Advance physics simulation. */
   physics_step(delta: number): void;
   /**
@@ -437,7 +441,7 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
    */
   physics_take_disabled_slots(): Uint32Array;
   /**
-   * Sets the linear-speed cap in metres per second.
+   * Sets the linear-speed cap in world units per second.
    * Returns `1` when the value is stored, `0` when it is refused.
    */
   physics_set_max_linear_velocity(value: number): number;

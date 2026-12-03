@@ -58,7 +58,7 @@ fn hostile_values() -> [(&'static str, f32); 8] {
 
 fn fresh(gravity_y: f32) -> Result<Engine, Physics2DError> {
     let mut engine = Engine::new(16).map_err(Physics2DError::Core)?;
-    engine.physics_init(0.0, gravity_y, 16);
+    engine.physics_init(0.0, gravity_y, 16, None)?;
     Ok(engine)
 }
 

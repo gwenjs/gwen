@@ -79,6 +79,11 @@ pub enum Physics2DError {
         /// The refused delta, in seconds.
         delta: f32,
     },
+    /// `physics_init` was given a length unit that is not finite or is not greater than 0.
+    InvalidLengthUnit {
+        /// The refused length unit, in world units per metre.
+        value: f32,
+    },
     /// A physics2d bulk export is forwarding a core bulk failure.
     Core(CoreError),
 }
@@ -98,6 +103,7 @@ impl Physics2DError {
             Self::InvalidPathRequest { .. } => "PHYSICS2D:INVALID_PATH_REQUEST",
             Self::InvalidQuery { .. } => "PHYSICS2D:INVALID_QUERY",
             Self::InvalidStepDelta { .. } => "PHYSICS2D:INVALID_STEP_DELTA",
+            Self::InvalidLengthUnit { .. } => "PHYSICS2D:INVALID_LENGTH_UNIT",
             Self::Core(inner) => inner.code(),
         }
     }
@@ -151,6 +157,10 @@ impl fmt::Display for Physics2DError {
             Self::InvalidStepDelta { delta } => write!(
                 f,
                 "physics2d step delta is {delta}; it must be finite and within 0..=1"
+            ),
+            Self::InvalidLengthUnit { value } => write!(
+                f,
+                "physics2d length unit is {value}; it must be finite and greater than 0"
             ),
             Self::Core(inner) => write!(f, "{inner}"),
         }

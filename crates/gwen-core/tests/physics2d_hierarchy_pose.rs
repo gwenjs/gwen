@@ -22,7 +22,7 @@ use gwen_core::physics2d::Physics2DError;
 fn dynamic_body_hierarchy_world_matches_rapier_and_the_column_keeps_the_pose(
 ) -> Result<(), Physics2DError> {
     let mut engine = Engine::new(8).map_err(Physics2DError::Core)?;
-    engine.physics_init(0.0, -9.81, 8);
+    engine.physics_init(0.0, -9.81, 8, None)?;
     let id = engine.create_entity().map_err(Physics2DError::Core)?;
     let index = id.index();
     engine.add_entity_transform(index, 0.0, 10.0, 0.0, 1.0, 1.0);

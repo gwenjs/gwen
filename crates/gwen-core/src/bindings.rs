@@ -1494,9 +1494,24 @@ impl Engine {
 
     // ─── Physics 2D — World lifecycle ─────────────────────────────────────────
 
+    /// Creates the 2D world, replacing any previous one.
+    ///
+    /// `length_unit` is the number of world units in one metre; `None` means 1.
+    /// Density and the speed cap follow it, and no position or velocity is converted.
+    ///
+    /// `InvalidLengthUnit` when `length_unit` is not finite or is not greater than 0.
+    /// The previous world is kept in that case.
     #[cfg(feature = "physics2d")]
-    pub fn physics_init(&mut self, grav_x: f32, grav_y: f32, _max_entities: u32) {
-        self.physics_world = Some(PhysicsWorld::new(grav_x, grav_y));
+    pub fn physics_init(
+        &mut self,
+        grav_x: f32,
+        grav_y: f32,
+        _max_entities: u32,
+        length_unit: Option<f32>,
+    ) -> Result<(), Physics2DError> {
+        let world = PhysicsWorld::with_length_unit(grav_x, grav_y, length_unit.unwrap_or(1.0))?;
+        self.physics_world = Some(world);
+        Ok(())
     }
 
     #[cfg(feature = "physics2d")]
@@ -1540,7 +1555,7 @@ impl Engine {
         world.take_disabled_slots()
     }
 
-    /// Sets the linear-speed cap in metres per second.
+    /// Sets the linear-speed cap in world units per second.
     ///
     /// Returns `1` when `value` is finite and greater than zero.
     /// Returns `0` and keeps the previous cap when the value is refused,
