@@ -6,7 +6,7 @@ import type {
 } from "./types";
 import { PHYSICS_MATERIAL_PRESETS } from "./types";
 import type { LayerRegistry } from "@gwenjs/physics-core";
-import { LAYER_ALL, PIXELS_PER_METER } from "./config";
+import { LAYER_ALL } from "./config";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
 
@@ -54,10 +54,10 @@ export function addPrefabCollider(
   };
 
   if (collider.offsetX !== undefined) {
-    colliderOpts.offsetX = collider.offsetX / PIXELS_PER_METER;
+    colliderOpts.offsetX = collider.offsetX;
   }
   if (collider.offsetY !== undefined) {
-    colliderOpts.offsetY = collider.offsetY / PIXELS_PER_METER;
+    colliderOpts.offsetY = collider.offsetY;
   }
 
   if (collider.shape === "ball") {
@@ -67,7 +67,7 @@ export function addPrefabCollider(
         `Invalid collider config: shape="ball" requires \`radius\` (collider id: ${collider.id ?? "<unnamed>"}).`,
       );
     }
-    service.addBallCollider(entityId, collider.radius / PIXELS_PER_METER, colliderOpts);
+    service.addBallCollider(entityId, collider.radius, colliderOpts);
     return;
   }
 
@@ -78,12 +78,7 @@ export function addPrefabCollider(
         `Invalid collider config: shape="box" requires both \`hw\` and \`hh\` (collider id: ${collider.id ?? "<unnamed>"}).`,
       );
     }
-    service.addBoxCollider(
-      entityId,
-      collider.hw / PIXELS_PER_METER,
-      collider.hh / PIXELS_PER_METER,
-      colliderOpts,
-    );
+    service.addBoxCollider(entityId, collider.hw, collider.hh, colliderOpts);
     return;
   }
 

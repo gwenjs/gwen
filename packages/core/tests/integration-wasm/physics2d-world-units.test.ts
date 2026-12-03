@@ -160,6 +160,15 @@ describe("physics2d world units through the real WASM", () => {
     expect(position(world, box).y).toBeCloseTo(50, 0);
   });
 
+  it("a 50 x 50 box is one square metre of default density: an impulse of 1 gives it a speed of 1", async () => {
+    const world = await openWorld({ gravity: { x: 0, y: 0 } });
+    const box = dropBox(world, 0, 0, 25, 25);
+    world.physics.applyImpulse(box, 0, 1);
+    await world.handle.advance(1, STEP);
+    // The world length unit is 50, so the box weighs 1 kg. At length unit 1 it would weigh 2500 kg: 0.0004.
+    expect(world.physics.getLinearVelocity(box)?.y).toBeCloseTo(1, 3);
+  });
+
   it("pixelsPerMeter 100 doubles the default gravity: a 1 s fall is 492.5 units", async () => {
     const world = await openWorld({ pixelsPerMeter: 100 });
     const fall = await fallAfter(world, 60);
@@ -534,6 +543,39 @@ describe("physics2d dev warnings", () => {
       expect(line).toContain("not metres");
       expect(line).toContain("multiply by pixelsPerMeter");
       expect(line).toContain("pixelsPerMeter: 1");
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "the collider warning over the upper bound names the size and the bound, and does not tell to multiply",
+    async () => {
+      const world = await openWorld();
+      sizedBox(world, 10001, 10001);
+      const [line] = suspect(world, SUSPECT_COLLIDER);
+      expect(line).toBeDefined();
+      expect(line).toContain("10001");
+      expect(line).toContain("over 10000");
+      expect(line).toContain("pixelsPerMeter 50");
+      expect(line).toContain("raise pixelsPerMeter");
+      expect(line).toContain("suspectWarnings: false");
+      expect(line).not.toContain("multiply");
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "a plugin installed again on the same engine logs no suspect warning a second time",
+    async () => {
+      const world = await openWorld({ gravity: { x: 0, y: -9.81 } });
+      sizedBox(world, 0.5, 0.5);
+      expect(suspect(world, SUSPECT_GRAVITY)).toHaveLength(1);
+      expect(suspect(world, SUSPECT_COLLIDER)).toHaveLength(1);
+      await world.handle.engine.unuse("physics2d");
+      await world.handle.engine.use(
+        Physics2DPlugin({ maxEntities: 64, gravity: { x: 0, y: -9.81 } }),
+      );
+      sizedBox({ ...world, physics: world.handle.engine.inject("physics2d") }, 0.5, 0.5);
+      expect(suspect(world, SUSPECT_GRAVITY)).toHaveLength(1);
+      expect(suspect(world, SUSPECT_COLLIDER)).toHaveLength(1);
     },
   );
 

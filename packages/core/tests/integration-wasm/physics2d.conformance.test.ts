@@ -25,13 +25,11 @@ runPhysicsConformance({
   variant: "physics2d",
   async install(next: GwenEngine, gravity: number): Promise<void> {
     engine = next;
-    await next.use(Physics2DPlugin({ gravity: { x: 0, y: gravity } }));
+    await next.use(Physics2DPlugin({ pixelsPerMeter: 1, gravity: { x: 0, y: gravity } }));
     physics = next.inject("physics2d");
   },
   async installKinematicSync(next: GwenEngine): Promise<void> {
-    await next.use(
-      createPhysicsKinematicSyncSystem({ pixelsPerMeter: 1, positionComponent: Position2D }),
-    );
+    await next.use(createPhysicsKinematicSyncSystem({ positionComponent: Position2D }));
   },
   createDynamicBody(id: EntityId, at: Vec, collider: boolean): void {
     const api = requirePhysics();

@@ -14,7 +14,7 @@ import type { Physics2DAPI } from "../types";
  *
  * @param physics - Physics2D service instance.
  * @param entityId - Packed EntityId of the entity to move.
- * @param velocity - Desired velocity vector in meters/second.
+ * @param velocity - Desired velocity vector in world units per second.
  * @param dt - Delta time in seconds. Must be positive.
  *
  * @example

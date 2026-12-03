@@ -21,7 +21,7 @@ export const Player = defineActor(definePrefab([]), (props: PlayerProps) => {
   const canvas = useService("canvas2d");
   const self = useEntityId();
   const body = useDynamicBody({ fixedRotation: true });
-  canvas.draw(self, { w: 1, h: 1, color: "#e53935" });
+  canvas.draw(self, { w: 50, h: 50, color: "#e53935" });
 
   const keys = new Set<string>();
   const down = (event: KeyboardEvent): void => {
@@ -49,7 +49,7 @@ export const Player = defineActor(definePrefab([]), (props: PlayerProps) => {
 
   onUpdate(() => {
     const dir = (keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0);
-    body.setVelocity(dir * 4, body.velocity.y);
+    body.setVelocity(dir * 200, body.velocity.y);
   });
 
   return {

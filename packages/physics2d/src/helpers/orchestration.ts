@@ -7,8 +7,6 @@ import type {
 } from "../types";
 import { buildTilemapPhysicsChunks, patchTilemapPhysicsChunk } from "./tilemap";
 
-const DEFAULT_PIXELS_PER_METER = 50;
-
 function chunkIndexKey(chunkX: number, chunkY: number): string {
   return `${chunkX}:${chunkY}`;
 }
@@ -31,7 +29,7 @@ function getChunk(
  * times with the same set is a safe no-op.
  *
  * Chunk colliders are chunk-local, so runtime loading applies the chunk-grid offset
- * (`chunkX/chunkY * chunkWorldSizeMeters`) on top of the provided `origin`.
+ * (`chunkX/chunkY * chunkWorldSize`, in world units) on top of the provided `origin`.
  *
  * **Lifecycle:**
  * 1. Create once per scene (or per tilemap layer).
@@ -42,7 +40,7 @@ function getChunk(
  * @param physics - Physics2D service instance.
  * @param options.source - Tilemap bake input used to build the initial chunk map.
  * @param options.initial - Pre-built chunk map. If omitted, baked from `source`.
- * @param options.origin - World origin of the entire tilemap in meters. Default `{ x: 0, y: 0 }`.
+ * @param options.origin - World origin of the entire tilemap in world units. Default `{ x: 0, y: 0 }`.
  * @returns A {@link TilemapChunkOrchestrator} with `syncVisibleChunks`, `patchChunk`, and `dispose`.
  *
  * @example
@@ -71,8 +69,8 @@ export function createTilemapChunkOrchestrator(
   const origin = options.origin ?? { x: 0, y: 0 };
   const loaded = new Set<string>();
 
-  function getChunkWorldSizeM(): number {
-    return (chunkMap.chunkSizeTiles * chunkMap.tileSizePx) / DEFAULT_PIXELS_PER_METER;
+  function getChunkWorldSize(): number {
+    return chunkMap.chunkSizeTiles * chunkMap.tileSizePx;
   }
 
   return {
@@ -91,9 +89,9 @@ export function createTilemapChunkOrchestrator(
         if (loaded.has(key)) continue;
         const chunk = getChunk(chunkMap, visible.chunkX, visible.chunkY);
         if (!chunk) continue;
-        const chunkWorldSizeM = getChunkWorldSizeM();
-        const worldX = origin.x + chunk.chunkX * chunkWorldSizeM;
-        const worldY = origin.y + chunk.chunkY * chunkWorldSizeM;
+        const chunkWorldSize = getChunkWorldSize();
+        const worldX = origin.x + chunk.chunkX * chunkWorldSize;
+        const worldY = origin.y + chunk.chunkY * chunkWorldSize;
         physics.loadTilemapPhysicsChunk(chunk, worldX, worldY);
         loaded.add(chunk.key);
       }
@@ -111,9 +109,9 @@ export function createTilemapChunkOrchestrator(
       const next = getChunk(chunkMap, chunkX, chunkY);
       if (!next) return;
       if (!loaded.has(next.key)) return;
-      const chunkWorldSizeM = getChunkWorldSizeM();
-      const worldX = origin.x + next.chunkX * chunkWorldSizeM;
-      const worldY = origin.y + next.chunkY * chunkWorldSizeM;
+      const chunkWorldSize = getChunkWorldSize();
+      const worldX = origin.x + next.chunkX * chunkWorldSize;
+      const worldY = origin.y + next.chunkY * chunkWorldSize;
       physics.patchTilemapPhysicsChunk(next, worldX, worldY);
     },
 

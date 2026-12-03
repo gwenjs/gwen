@@ -161,10 +161,8 @@ describe("official plugin shape", () => {
 
   it("every official plugin installs on a real engine", async () => {
     await withEngine("physics2d", async (handle) => {
-      await handle.engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
-      await handle.engine.use(
-        createPhysicsKinematicSyncSystem({ pixelsPerMeter: 1, positionComponent: Position2D }),
-      );
+      await handle.engine.use(Physics2DPlugin({ pixelsPerMeter: 1, gravity: { x: 0, y: 0 } }));
+      await handle.engine.use(createPhysicsKinematicSyncSystem({ positionComponent: Position2D }));
       const physics = handle.engine.inject("physics2d");
       const id = handle.engine.createEntity();
       handle.engine.addComponent(id, Position2D, { x: 0, y: 0 });

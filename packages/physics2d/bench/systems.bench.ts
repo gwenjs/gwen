@@ -115,7 +115,6 @@ beforeAll(() => {
   // Sparse scenario: 100 matching bodies out of a conceptual pool of 10 000.
   const accessors100 = buildAccessors(SPARSE_COUNT);
   const system100 = createPhysicsKinematicSyncSystem({
-    pixelsPerMeter: 50,
     positionComponent: position,
   });
   const engine100 = makeEngineStub(accessors100);
@@ -125,7 +124,6 @@ beforeAll(() => {
   // Medium scenario: 1 000 matching bodies.
   const accessors1000 = buildAccessors(MEDIUM_COUNT);
   const system1000 = createPhysicsKinematicSyncSystem({
-    pixelsPerMeter: 50,
     positionComponent: position,
   });
   const engine1000 = makeEngineStub(accessors1000);
@@ -135,7 +133,6 @@ beforeAll(() => {
   // Dense scenario: 10 000 matching bodies.
   const accessors10000 = buildAccessors(DENSE_COUNT);
   const system10000 = createPhysicsKinematicSyncSystem({
-    pixelsPerMeter: 50,
     positionComponent: position,
   });
   const engine10000 = makeEngineStub(accessors10000);

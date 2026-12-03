@@ -49,7 +49,6 @@ import {
   checkPhysics2DConfig,
   normalizeConfig,
   resolveGlobalCcdEnabled,
-  PIXELS_PER_METER,
 } from "../config";
 
 import { addPrefabCollider } from "../prefab";
@@ -105,6 +104,16 @@ export { PHYSICS2D_BRIDGE_SCHEMA_VERSION, QUALITY_PRESET_CODE, PHYSICS2D_WASM_EV
 
 const EVENT_STRIDE = PHYSICS2D_WASM_EVENT_STRIDE;
 const MAX_EVENTS = 512;
+/**
+ * Dev warning bounds, in metres, applied to the smallest dimension of a collider. At 60 Hz on
+ * the real WASM a 3-box stack of 0.04 m boxes errs by about 10 % of the half-extent, one of
+ * 0.02 m by about 20 %. Two probes disagree on the upper side (no jitter up to 10000 m in one,
+ * jitter at 1000 m in the other): 200 is the design value, kept on purpose.
+ */
+const SUSPECT_COLLIDER_MIN_METRES = 0.04;
+const SUSPECT_COLLIDER_MAX_METRES = 200;
+/** Gravity under this many metres per second squared is not Earth-like at any scale. */
+const SUSPECT_GRAVITY_MIN_METRES = 2;
 
 function layerError(code: string, what: string): never {
   throw new GwenError(
@@ -182,6 +191,8 @@ function makeAdapter(
     collisionEvents: MemoryView<"dataview"> | null;
     pooledCollisionEvents: InternalCollisionEvent[];
     cachedCollisionBatch: InternalCollisionEventsBatch | null;
+    /** Dev only. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` logs once per engine, not once per body. */
+    suspectColliderWarned: boolean;
   }
 
   /** One core bridge per engine. `dispose` does not clear `bridge` — a held service still reads it. */
@@ -203,6 +214,7 @@ function makeAdapter(
     collisionEvents: null,
     pooledCollisionEvents: [],
     cachedCollisionBatch: null,
+    suspectColliderWarned: false,
   }));
 
   // Weak: this plugin object may outlive the engines it was installed on.
@@ -463,6 +475,61 @@ function makeAdapter(
     return batch;
   }
 
+  /** Rounds a value for a message: 0.1962, not 0.19620000000000001. */
+  function show(value: number): string {
+    return String(Number(value.toPrecision(6)));
+  }
+
+  /**
+   * Dev only. Warns once per engine when the smallest dimension of a collider is under
+   * `0.04 * pixelsPerMeter` or over `200 * pixelsPerMeter` world units. The smallest
+   * dimension keeps a long thin floor quiet: only a collider big in every dimension trips
+   * the upper bound. A box passes `2 * hw` and `2 * hh`, a ball passes its diameter twice.
+   */
+  function warnSuspectCollider(width: number, height: number): void {
+    if (__GWEN_DEV__) {
+      if (!cfg.suspectWarnings || st.suspectColliderWarned) return;
+      const ppm = cfg.pixelsPerMeter;
+      const lower = SUSPECT_COLLIDER_MIN_METRES * ppm;
+      const upper = SUSPECT_COLLIDER_MAX_METRES * ppm;
+      const smallest = Math.min(width, height);
+      const tooSmall = smallest < lower;
+      const tooBig = smallest > upper;
+      if (!tooSmall && !tooBig) return;
+      st.suspectColliderWarned = true;
+      const bound = tooSmall ? `under ${show(lower)}` : `over ${show(upper)}`;
+      const fix = tooSmall
+        ? "Sizes are world units (pixels at zoom 1), not metres: " +
+          "multiply by pixelsPerMeter or set pixelsPerMeter: 1."
+        : "Sizes are world units (pixels at zoom 1): raise pixelsPerMeter if one metre is " +
+          "bigger than that in your game, or shrink the collider.";
+      st.log.warn(
+        `[${Physics2DErrorCodes.SUSPECT_COLLIDER_SIZE}] A collider is ${show(smallest)} world units ` +
+          `(${show(smallest / ppm)} m) in its smallest dimension at pixelsPerMeter ${show(ppm)}, ` +
+          `${bound} world units. ${fix} Set suspectWarnings: false to silence this warning.`,
+      );
+    }
+  }
+
+  /**
+   * Dev only. Warns at init when the gravity magnitude is not 0 and is under
+   * `2 * pixelsPerMeter` world units per second squared.
+   */
+  function warnSuspectGravity(): void {
+    if (__GWEN_DEV__) {
+      if (!cfg.suspectWarnings) return;
+      const ppm = cfg.pixelsPerMeter;
+      const magnitude = Math.hypot(cfg.gravity.x, cfg.gravity.y);
+      if (magnitude === 0 || !(magnitude < SUSPECT_GRAVITY_MIN_METRES * ppm)) return;
+      st.log.warn(
+        `[${Physics2DErrorCodes.SUSPECT_GRAVITY}] Gravity ${show(magnitude)} is ` +
+          `${show(magnitude / ppm)} m/s² at pixelsPerMeter ${show(ppm)}. ` +
+          `Gravity is in world units per second squared. Earth gravity is ${show(9.81 * ppm)}. ` +
+          `Leave gravity unset to get it, or set suspectWarnings: false to silence this warning.`,
+      );
+    }
+  }
+
   /**
    * Build the public Physics2DAPI.
    * `coreSlot.bridge` is this engine's WasmBridgeImpl. `dispose` does not clear it.
@@ -472,6 +539,7 @@ function makeAdapter(
   function createAPI(coreSlot: { readonly bridge: WasmBridge }): Physics2DAPI {
     const live = (): WasmEnginePhysics2D => physics2dExports(coreSlot.bridge);
     return {
+      pixelsPerMeter: cfg.pixelsPerMeter,
       isDebugEnabled: () => {
         live();
         return cfg.debug;
@@ -530,6 +598,7 @@ function makeAdapter(
             opts.oneWay ? 1 : 0,
           ),
         );
+        warnSuspectCollider(2 * hw, 2 * hh);
       },
       addBallCollider: (entityId, radius, opts = {}) => {
         const pb = live();
@@ -551,6 +620,7 @@ function makeAdapter(
             opts.offsetY,
           ),
         );
+        warnSuspectCollider(2 * radius, 2 * radius);
       },
       removeBody: (entityId) => {
         const pb = live();
@@ -656,9 +726,9 @@ function makeAdapter(
 
       /**
        * Return all entities whose colliders intersect a circle.
-       * @param x      - World-space centre X in metres.
-       * @param y      - World-space centre Y in metres.
-       * @param radius - Radius in metres.
+       * @param x      - World-space centre X in world units.
+       * @param y      - World-space centre Y in world units.
+       * @param radius - Radius in world units.
        * @param opts   - Optional layer filter.
        */
       queryRadius: (x, y, radius, opts) => {
@@ -678,10 +748,10 @@ function makeAdapter(
 
       /**
        * Return all entities whose colliders intersect an axis-aligned rectangle.
-       * @param x  - World-space centre X in metres.
-       * @param y  - World-space centre Y in metres.
-       * @param hw - Half-width in metres.
-       * @param hh - Half-height in metres.
+       * @param x  - World-space centre X in world units.
+       * @param y  - World-space centre Y in world units.
+       * @param hw - Half-width in world units.
+       * @param hh - Half-height in world units.
        * @param opts - Optional layer filter.
        */
       queryRect: (x, y, hw, hh, opts) => {
@@ -701,8 +771,8 @@ function makeAdapter(
 
       /**
        * Return all entities whose colliders contain the given point.
-       * @param x    - World-space X in metres.
-       * @param y    - World-space Y in metres.
+       * @param x    - World-space X in world units.
+       * @param y    - World-space Y in world units.
        * @param opts - Optional layer filter.
        */
       pointQuery: (x, y, opts) => {
@@ -807,7 +877,9 @@ function makeAdapter(
   // and a `const` glue there would pin the physics object and the WASM Memory after stop().
   const initPhysicsWorld = (bridge: WasmBridge): void => {
     const pb = physics2dExports(bridge);
-    pb.physics_init(cfg.gravity.x, cfg.gravity.y, cfg.maxEntities);
+    callPhysicsExport("physics_init", () =>
+      pb.physics_init(cfg.gravity.x, cfg.gravity.y, cfg.maxEntities, cfg.pixelsPerMeter),
+    );
     const accepted = pb.physics_set_max_linear_velocity(cfg.maxLinearVelocity);
     if (accepted === 0) {
       st.log.warn("maxLinearVelocity was refused; the previous cap stays", {
@@ -821,6 +893,7 @@ function makeAdapter(
     pb.physics_set_global_ccd_enabled(resolveGlobalCcdEnabled(cfg) ? 1 : 0);
   };
   initPhysicsWorld(st.bridge);
+  warnSuspectGravity();
 
   const api = bindToEngine(host, createAPI(coreSlot));
   st.physicsService = api;
@@ -881,8 +954,8 @@ function makeAdapter(
         ...(ext.initialLinearVelocity
           ? {
               initialVelocity: {
-                vx: ext.initialLinearVelocity.x / PIXELS_PER_METER,
-                vy: ext.initialLinearVelocity.y / PIXELS_PER_METER,
+                vx: ext.initialLinearVelocity.x,
+                vy: ext.initialLinearVelocity.y,
               },
             }
           : {}),
@@ -951,6 +1024,7 @@ function makeAdapter(
         state.ownerChangedSinceStep.clear();
         state.loadedTilemapChunks.clear();
         state.cachedCollisionBatch = null;
+        state.suspectColliderWarned = false;
         state.bridge = null;
       }
       // Drop the per-call cache: the next call resolves the engine again.

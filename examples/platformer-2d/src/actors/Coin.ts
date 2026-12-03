@@ -15,13 +15,13 @@ const CoinActor = defineActor(
     useTransform();
     const canvas = useService("canvas2d");
     useBoxCollider({
-      w: 0.6,
-      h: 0.6,
+      w: 30,
+      h: 30,
       isSensor: true,
       offsetX: props.x,
       offsetY: props.y,
     });
-    canvas.draw(useEntityId(), { w: 0.6, h: 0.6, color: "#fdd835" });
+    canvas.draw(useEntityId(), { w: 30, h: 30, color: "#fdd835" });
   },
 );
 

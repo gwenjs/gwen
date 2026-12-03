@@ -66,13 +66,13 @@ it("the mover is drawn between fixed steps at 120 Hz", async () => {
   const result = await sharedRun();
   expect(result.sceneName).toBe("interpolation");
   const xs = drawsOf(result.renders, MOVER_COLOR).map((draw) => draw.x);
-  // The mover starts at world x -5 and moves 3 units per second: 2 pixels per 1/60 s step.
-  // Its box is 1 unit (40 px) wide, centred on a 640 px canvas: left edge 320 - 200 - 20 = 100.
+  // The mover starts at world x -250 and moves 150 units per second: 2.5 pixels per 1/60 s step.
+  // Its box is 50 units wide, centred on a 640 px canvas: left edge 320 - 250 - 25 = 45.
   // Same series as core's `render-interpolation.test.ts`: 0, 0, 0, 0, 0.5, 1, ... steps.
   const steps = [0, 0, 0, 0, 0.5, 1, 1.5, 2, 2.5, 3];
   expect(xs).toHaveLength(steps.length);
   for (let index = 0; index < steps.length; index += 1) {
-    expect(xs[index]).toBeCloseTo(100 + 2 * (steps[index] ?? Number.NaN), 3);
+    expect(xs[index]).toBeCloseTo(45 + 2.5 * (steps[index] ?? Number.NaN), 3);
   }
 });
 

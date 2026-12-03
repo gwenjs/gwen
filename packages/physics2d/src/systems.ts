@@ -6,9 +6,6 @@ import type {} from "./augment";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
 
-/** Default pixel-to-meter conversion ratio for Rapier2D. */
-const DEFAULT_PIXELS_PER_METER = 50;
-
 /**
  * A minimal 2D vector with `x` and `y` numeric coordinates.
  * Used when reading position data from the ECS component store.
@@ -39,11 +36,6 @@ function isVec2(v: unknown): v is Vec2 {
  */
 export interface PhysicsKinematicSyncSystemOptions {
   /**
-   * Conversion ratio from pixels (ECS units) to meters (Rapier2D).
-   * @default 50
-   */
-  pixelsPerMeter?: number;
-  /**
    * ECS position component. Data must contain `{ x: number; y: number }`.
    * Pass the component definition. A string name is not accepted.
    */
@@ -64,8 +56,13 @@ export interface PhysicsKinematicSyncSystemOptions {
  * `Physics2DPlugin` must be installed first, else `engine.use` rejects
  * `CORE:PLUGIN_DEPENDENCY_MISSING`.
  *
- * @param options - Pixel-to-meter ratio and the position component definition.
+ * The `Position` value goes to the body as it is, in world units. The scale lives on the
+ * plugin: set `pixelsPerMeter` on `Physics2DPlugin`, not here.
+ *
+ * @param options - The position component definition.
  * @returns A plugin object ready to register with `engine.use()`.
+ * @throws {GwenError} Code `Physics2DErrorCodes.INVALID_OPTION` when `options` still holds
+ *   `pixelsPerMeter`, which the plugin owns now.
  * @throws {GwenError} Code `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED` when
  *   `positionComponent` is missing. The check runs at this call, not at `engine.use`.
  *   The parameter is typed optional. `positionComponent` is still required at runtime.
@@ -75,7 +72,7 @@ export interface PhysicsKinematicSyncSystemOptions {
  * import { createPhysicsKinematicSyncSystem } from '@gwenjs/physics2d'
  *
  * engine.use(
- *   createPhysicsKinematicSyncSystem({ pixelsPerMeter: 50, positionComponent: Position })
+ *   createPhysicsKinematicSyncSystem({ positionComponent: Position })
  * )
  * ```
  *
@@ -89,7 +86,13 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
       { composable: "createPhysicsKinematicSyncSystem" },
     );
   }
-  const _pixelsPerMeter = options.pixelsPerMeter ?? DEFAULT_PIXELS_PER_METER;
+  if (Reflect.has(options, "pixelsPerMeter")) {
+    throw new GwenError(
+      Physics2DErrorCodes.INVALID_OPTION,
+      "createPhysicsKinematicSyncSystem no longer takes pixelsPerMeter. Set it on Physics2DPlugin.",
+      { composable: "createPhysicsKinematicSyncSystem" },
+    );
+  }
   const _positionComponent = options.positionComponent;
 
   return definePlugin(() => {
@@ -121,11 +124,7 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
             const rawPos: unknown = entity.get(queried);
             if (!isVec2(rawPos)) continue;
 
-            _physics.setKinematicPosition(
-              entity.id,
-              rawPos.x / _pixelsPerMeter,
-              rawPos.y / _pixelsPerMeter,
-            );
+            _physics.setKinematicPosition(entity.id, rawPos.x, rawPos.y);
           }
         });
       },

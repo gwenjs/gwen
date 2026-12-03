@@ -49,10 +49,12 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
   /** Register the rigid body and collider with the physics system. */
   function _createBody(): void {
     _bodyHandle = physics.addRigidBody(entityId, "dynamic", 0, 0, rigidBodyOpts);
+    // No shape: a one-metre box or a ball of one-metre diameter, in world units.
+    const half = physics.pixelsPerMeter / 2;
     if (options.shape === "ball") {
-      physics.addBallCollider(entityId, 0.5, colliderOpts);
+      physics.addBallCollider(entityId, half, colliderOpts);
     } else {
-      physics.addBoxCollider(entityId, 0.5, 0.5, colliderOpts);
+      physics.addBoxCollider(entityId, half, half, colliderOpts);
     }
   }
 

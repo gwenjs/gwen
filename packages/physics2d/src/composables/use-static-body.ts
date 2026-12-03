@@ -48,13 +48,15 @@ export function useStaticBody(options: StaticBodyOptions = {}): StaticBodyHandle
     // Read shared Shape component for dimensions — allows useShape() to set once per actor.
     const shapeData = engine.getComponent(entityId, ShapeComponent);
 
+    // No Shape: a one-metre box or a ball of one-metre diameter, in world units.
+    const half = physics.pixelsPerMeter / 2;
     if (options.shape === "ball") {
-      const radius = shapeData?.radius && shapeData.radius > 0 ? shapeData.radius : 0.5;
+      const radius = shapeData?.radius && shapeData.radius > 0 ? shapeData.radius : half;
       physics.addBallCollider(entityId, radius, colliderOpts);
     } else {
       // Default to box collider for 'box', 'capsule', or unspecified shape
-      const hw = shapeData?.w && shapeData.w > 0 ? shapeData.w / 2 : 0.5;
-      const hh = shapeData?.h && shapeData.h > 0 ? shapeData.h / 2 : 0.5;
+      const hw = shapeData?.w && shapeData.w > 0 ? shapeData.w / 2 : half;
+      const hh = shapeData?.h && shapeData.h > 0 ? shapeData.h / 2 : half;
       physics.addBoxCollider(entityId, hw, hh, colliderOpts);
     }
   }

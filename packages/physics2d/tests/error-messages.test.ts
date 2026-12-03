@@ -12,7 +12,6 @@ import { useStaticBody } from "../src/composables/use-static-body";
 import * as errors from "../src/errors";
 import { Physics2DPlugin } from "../src/index";
 import { physics2dVitePlugin } from "../src/vite-plugin.js";
-import { addPrefabCollider as pluginAdd } from "../src/plugin/prefab";
 import { addPrefabCollider } from "../src/prefab";
 import * as systems from "../src/systems";
 import type { Physics2DAPI } from "../src/types";
@@ -112,12 +111,12 @@ describe("physics2d error messages", () => {
 
   it("an invalid collider throws PHYSICS2D:INVALID_COLLIDER with no composable", () => {
     const registry = new LayerRegistry({}, layerOnError);
-    for (const add of [addPrefabCollider, pluginAdd]) {
-      const error = gwen(() => add(bare(), 1, { id: "ball-1", shape: "ball" }, registry));
-      expect(error.code).toBe(errors.Physics2DErrorCodes.INVALID_COLLIDER);
-      expect(error.composable).toBeUndefined();
-      expect(head(error).startsWith("[GWEN] Invalid collider config")).toBe(true);
-    }
+    const error = gwen(() =>
+      addPrefabCollider(bare(), 1, { id: "ball-1", shape: "ball" }, registry),
+    );
+    expect(error.code).toBe(errors.Physics2DErrorCodes.INVALID_COLLIDER);
+    expect(error.composable).toBeUndefined();
+    expect(head(error).startsWith("[GWEN] Invalid collider config")).toBe(true);
   });
 
   it("createPhysicsKinematicSyncSystem without positionComponent throws PHYSICS2D:POSITION_COMPONENT_REQUIRED naming createPhysicsKinematicSyncSystem", () => {

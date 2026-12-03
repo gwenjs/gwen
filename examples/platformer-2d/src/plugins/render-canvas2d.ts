@@ -22,7 +22,8 @@ declare module "@gwenjs/schema" {
   }
 }
 
-const SCALE = 40;
+/** Pixels between the bottom of the canvas and the ground line. A layout margin, not a unit. */
+const GROUND_MARGIN = 40;
 
 /** The part of a `CanvasRenderingContext2D` the plugin draws with. A test injects a recorder. */
 export interface Canvas2DContext {
@@ -91,12 +92,12 @@ export default definePlugin(
           context.clearRect(0, 0, options.width, options.height);
           for (const item of drawn) {
             if (!transforms.read(item.ref, sample)) continue;
-            const w = item.shape.w * SCALE;
-            const h = item.shape.h * SCALE;
+            // World units are pixels at zoom 1: a pose and a size are drawn as they are.
+            const { w, h } = item.shape;
             context.fillStyle = item.shape.color;
             context.fillRect(
-              options.width / 2 + sample.x * SCALE - w / 2,
-              options.height - 40 - sample.y * SCALE - h / 2,
+              options.width / 2 + sample.x - w / 2,
+              options.height - GROUND_MARGIN - sample.y - h / 2,
               w,
               h,
             );

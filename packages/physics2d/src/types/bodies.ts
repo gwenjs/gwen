@@ -34,9 +34,9 @@ export interface ColliderOptions {
    * `undefined` means absent (legacy mono-collider fallback).
    */
   colliderId?: number;
-  /** Local collider offset X in metres. */
+  /** Local collider offset X in world units. */
   offsetX?: number;
-  /** Local collider offset Y in metres. */
+  /** Local collider offset Y in world units. */
   offsetY?: number;
   /** If true, only blocks collision from above (one-way platform). @default false */
   oneWay?: boolean;
@@ -132,18 +132,18 @@ export interface KinematicBodyHandle {
   /**
    * Teleport the body to an exact world-space position.
    *
-   * @param x - Target X position in metres.
-   * @param y - Target Y position in metres.
+   * @param x - Target X position in world units.
+   * @param y - Target Y position in world units.
    * @param angle - Target orientation in radians. Defaults to 0 when omitted.
    */
   moveTo(x: number, y: number, angle?: number): void;
   /**
-   * Set the desired linear velocity in m/s.
+   * Set the desired linear velocity in world units per second.
    *
    * The engine integrates `pos += vel * dt` each `onBeforeUpdate` tick.
    *
-   * @param vx - Velocity X component in m/s.
-   * @param vy - Velocity Y component in m/s.
+   * @param vx - Velocity X component in world units per second.
+   * @param vy - Velocity Y component in world units per second.
    */
   setVelocity(vx: number, vy: number): void;
   /**
@@ -154,7 +154,7 @@ export interface KinematicBodyHandle {
    * @param omega - Angular velocity in rad/s (counter-clockwise positive).
    */
   setAngularVelocity(omega: number): void;
-  /** Current linear velocity as last set by {@link setVelocity}, in m/s. */
+  /** Current linear velocity as last set by {@link setVelocity}, in world units per second. */
   readonly velocity: { x: number; y: number };
   /** Current angular velocity as last set by {@link setAngularVelocity}, in rad/s. */
   readonly angularVelocity: number;

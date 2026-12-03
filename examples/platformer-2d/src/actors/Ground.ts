@@ -6,6 +6,6 @@ import { useBoxCollider } from "@gwenjs/physics2d";
 export const Ground = defineActor(definePrefab([]), () => {
   useTransform();
   const canvas = useService("canvas2d");
-  useBoxCollider({ w: 40, h: 1, offsetY: -1 });
-  canvas.draw(useEntityId(), { w: 40, h: 1, color: "#455a64" });
+  useBoxCollider({ w: 2000, h: 50, offsetY: -50 });
+  canvas.draw(useEntityId(), { w: 2000, h: 50, color: "#455a64" });
 });
