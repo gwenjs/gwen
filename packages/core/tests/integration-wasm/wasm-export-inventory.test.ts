@@ -69,6 +69,9 @@ const ENGINE: Record<string, ExportRow> = {
   get_query_result_ptr: infallible("returns Vec::as_ptr at bindings.rs:673-674; no index"),
   has_component: result(),
   has_entity_parent: infallible("HashMap get, then unwrap_or(false) at bindings.rs:877-882"),
+  has_entity_transform: infallible(
+    "get_entity_generation at bindings.rs:724-728, then a HashMap get and is_some at transform.rs:391-393",
+  ),
   is_alive: infallible("an index past records returns false at entity.rs:121-122"),
   is_entity_dormant: result(),
   mark_entity_teleport: infallible(

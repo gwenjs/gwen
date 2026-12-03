@@ -5,8 +5,16 @@
  */
 import { describe, expect, it } from "vitest";
 
+import { createEntityId, entityGeneration } from "@gwenjs/schema";
 import type { TransformReader2D, TransformSample2D } from "@gwenjs/schema";
-import type { EntityId } from "../../src/index.js";
+import {
+  defineActor,
+  defineActorPool,
+  definePrefab,
+  useActorPool,
+  useTransform,
+} from "../../src/actor/index.js";
+import { defineComponent, Types, type EntityId } from "../../src/index.js";
 import { entityIndex } from "../../src/internal.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 import "../../../physics2d/src/augment";
@@ -422,6 +430,240 @@ describe("transform:2d reader on real wasm", () => {
       expect(reader.read(ref, out)).toBe(true);
       expect(out.x).toBe(handle.bridge.engine().get_entity_world_x(entityIndex(id)));
       expect(out.x).toBe(1);
+    } finally {
+      await handle.dispose();
+    }
+  });
+});
+
+/**
+ * `reader.has` as a function. The presence assertion is the first thing a reader without
+ * `has` fails, so the base fails on an assertion and not on a TypeError.
+ */
+function hasOf(reader: TransformReader2D): (id: EntityId) => boolean {
+  expect(typeof Reflect.get(reader, "has")).toBe("function");
+  return (id) => reader.has(id);
+}
+
+describe("transform:2d reader has on real wasm", () => {
+  it("the transform:2d reader exposes has", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      expect(typeof Reflect.get(readerOf(handle.engine), "has")).toBe("function");
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is true for an entity with a 2D transform before any frame and any track", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const id = spawnAt(handle, 0);
+      expect(entityIndex(id)).toBe(0);
+      expect(has(id)).toBe(true);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is false for a live entity with no 2D transform", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const id = handle.engine.createEntity();
+      expect(handle.engine.isAlive(id)).toBe(true);
+      expect(has(id)).toBe(false);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is true while read is false before the first history commit, and read turns true after it", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8, physicsHz: 0 });
+    try {
+      const reader = readerOf(handle.engine);
+      const has = hasOf(reader);
+      const id = spawnAt(handle, 5);
+      const ref = reader.track(id);
+      const out = sample();
+      expect(reader.read(ref, out)).toBe(false);
+      expect(has(id)).toBe(true);
+      await handle.advance(2, 1 / 60);
+      expect(reader.read(ref, out)).toBe(true);
+      expect(has(id)).toBe(true);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has does not start the history commit at physicsHz 0", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8, physicsHz: 0 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const id = spawnAt(handle, 5);
+      expect(has(id)).toBe(true);
+      await handle.advance(3, 1 / 60);
+      expect(handle.bridge.engine().transform_history_ptr(0)).toBe(0);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is false for a destroyed entity", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const id = spawnAt(handle, 0);
+      expect(has(id)).toBe(true);
+      handle.engine.destroyEntity(id);
+      expect(has(id)).toBe(false);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is false for a stale id whose slot was reused by an entity with a transform", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 1 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const old = spawnAt(handle, 3);
+      handle.engine.destroyEntity(old);
+      const next = spawnAt(handle, 7);
+      expect(entityIndex(next)).toBe(entityIndex(old));
+      expect(next).not.toBe(old);
+      expect(has(old)).toBe(false);
+      expect(has(next)).toBe(true);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is true for a dormant pooled actor that kept its transform", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      // A pooled entity needs a component row for the dormancy flag to apply.
+      const Marker = defineComponent({ name: "HasDormantMarker", schema: { v: Types.u32 } });
+      const Actor = defineActor(
+        "has-dormant-probe",
+        definePrefab([{ def: Marker, defaults: { v: 1 } }]),
+        () => {
+          useTransform();
+        },
+      );
+      await handle.engine.use(Actor._plugin);
+      const poolDef = defineActorPool(Actor, { size: 1 });
+      await handle.engine.use(poolDef.plugin);
+      const pool = handle.engine.run(() => useActorPool(poolDef));
+      const id = pool.acquire();
+      pool.release(id);
+      await handle.advance(1, 1 / 60);
+      expect(handle.bridge.isEntityDormant(entityIndex(id), entityGeneration(id))).toBe(true);
+      expect(has(id)).toBe(true);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is true for a physics2d body that has no useTransform", async () => {
+    const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32, physicsHz: 60 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      await handle.engine.use(Physics2DPlugin({ gravity: { x: 0, y: -9.81 }, maxEntities: 32 }));
+      const physics = handle.engine.inject("physics2d");
+      // No add_entity_transform and no useTransform: the body alone owns the node.
+      const id = handle.engine.createEntity();
+      physics.addRigidBody(id, "dynamic", 0, 100);
+      expect(has(id)).toBe(true);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is false for an entity that has only a 3D transform", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const id = handle.engine.createEntity();
+      handle.bridge.engine().transform3d_add(entityIndex(id), 1, 2, 3, 0, 0, 0, 1, 1, 1, 1);
+      expect(has(id)).toBe(false);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has reads the entity at slot maxEntities - 1", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 4 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const ids: EntityId[] = [];
+      for (let i = 0; i < 4; i += 1) ids.push(handle.engine.createEntity());
+      const last = ids[3];
+      if (last === undefined) throw new Error("the engine did not create four entities");
+      expect(entityIndex(last)).toBe(3);
+      handle.bridge.engine().add_entity_transform(3, 3, 0, 0, 1, 1);
+      expect(ids.map((id) => has(id))).toEqual([false, false, false, true]);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has is false for an id past the entity capacity", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 4 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      spawnAt(handle, 0);
+      expect(has(createEntityId(99, 0))).toBe(false);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("two engines keep separate answers for the same entity id", async () => {
+    const first = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const second = await createRealEngine({ variant: "light", maxEntities: 8 });
+      try {
+        const hasA = hasOf(readerOf(first.engine));
+        const hasB = hasOf(readerOf(second.engine));
+        const idA = spawnAt(first, 0);
+        const idB = second.engine.createEntity();
+        expect(idA).toBe(idB);
+        expect(hasA(idA)).toBe(true);
+        expect(hasB(idB)).toBe(false);
+      } finally {
+        await second.dispose();
+      }
+    } finally {
+      await first.dispose();
+    }
+  });
+
+  it("has is false after stop", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const has = hasOf(readerOf(handle.engine));
+      const id = spawnAt(handle, 0);
+      expect(has(id)).toBe(true);
+      await handle.dispose();
+      expect(has(id)).toBe(false);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("has of a non-bigint id throws CORE:INVALID_ENTITY_ID", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
+    try {
+      const reader = readerOf(handle.engine);
+      hasOf(reader);
+      const error = caught(() => Reflect.apply(reader.has, reader, [3]));
+      expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
+      expect(error).toHaveProperty(
+        "message",
+        "[entityIndex()] EntityId must be a bigint.\nSee https://gwenjs.github.io/gwen/api/errors#core-invalid-entity-id (CORE:INVALID_ENTITY_ID)",
+      );
     } finally {
       await handle.dispose();
     }
