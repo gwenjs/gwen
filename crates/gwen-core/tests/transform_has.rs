@@ -44,9 +44,11 @@ fn has_entity_transform_is_false_after_delete_entity() -> Result<(), CoreError> 
 fn has_entity_transform_ignores_a_3d_only_node() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
-    let added =
-        engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0);
-    let has_2d = engine.has_entity_transform(id.index());
-    assert_eq!(vec![added, has_2d], vec![true, false]);
+    engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0);
+    let answers = vec![
+        engine.is_alive(id.index(), id.generation()),
+        engine.has_entity_transform(id.index()),
+    ];
+    assert_eq!(answers, vec![true, false]);
     Ok(())
 }

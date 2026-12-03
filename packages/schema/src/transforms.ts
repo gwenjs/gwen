@@ -41,11 +41,20 @@ export interface TransformReader2D {
 
   /**
    * Write the render pose of `ref` into `out`. Returns false (out untouched) when the ref is
-   * released, its entity is destroyed, the entity has no transform, or the engine has stopped.
+   * released, its entity is destroyed, the entity has no transform, the history is not committed
+   * yet, or the engine has stopped.
    * Throws CORE:TRANSFORM_REF_INVALID reason "foreign-engine" for a ref from another engine.
    * 0 allocations, 0 WASM calls.
    */
   read(ref: TransformRef2D, out: TransformSample2D): boolean;
+
+  /**
+   * True when `entity` is alive and has a 2D transform node now. It answers at once: it does not
+   * wait for the history commit that `read` needs, and it starts no commit. It ignores dormancy,
+   * like `read`. False for a destroyed or stale id, an id past the entity capacity, and after the
+   * engine stopped. Throws CORE:INVALID_ENTITY_ID for a non-bigint id.
+   */
+  has(entity: EntityId): boolean;
 }
 
 /** Service key of the 3D transform reader. Engine-owned: provided by every core engine. */

@@ -24,6 +24,8 @@ export interface TransformReader2DDeps {
   readonly fixed: FixedStepState;
   readonly isAlive: (id: EntityId) => boolean;
   readonly isStopped: () => boolean;
+  /** True when the Rust 2D store holds a node at `slot`. */
+  readonly hasNode: (slot: number) => boolean;
 }
 
 // `TransformRef2D` carries a brand symbol that the schema does not export. `keyof` names it
@@ -76,6 +78,13 @@ export class TransformReader2DImpl implements TransformReader2D {
     const index = refs.indexOf(ref);
     if (index >= 0) refs.splice(index, 1);
     if (refs.length === 0) this._bySlot.delete(ref.slot);
+  }
+
+  has(entity: EntityId): boolean {
+    const slot = entityIndex(entity);
+    if (this.deps.isStopped()) return false;
+    if (!this.deps.isAlive(entity)) return false;
+    return this.deps.hasNode(slot);
   }
 
   read(ref: TransformRef2D, out: TransformSample2D): boolean {

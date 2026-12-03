@@ -368,6 +368,8 @@ export interface WasmEngineBase {
   get_entity_local_rotation(index: number): number;
   /** Return true if the entity has a parent. */
   has_entity_parent(index: number): boolean;
+  /** Return true if the entity has a 2D transform node. Never reads the 3D store. */
+  has_entity_transform(index: number): boolean;
   /**
    * Destroy multiple entities by slot index in a single WASM call.
    * Also removes their transforms.
