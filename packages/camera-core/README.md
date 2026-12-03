@@ -62,7 +62,7 @@ export default defineConfig({
 | `Camera`       | Core camera state — position, rotation, projection, active flag, priority                       |
 | `FollowTarget` | Lerps the camera toward another entity's position each frame                                    |
 | `CameraBounds` | Clamps the camera position to a bounding box after movement                                     |
-| `CameraShake`  | Trauma-based screen shake — offsets and turns the rendered camera without moving `Camera.x/y/z` |
+| `CameraShake`  | Trauma-based screen shake — shakes the rendered camera only, never `Camera.x/y/z` or `rotX/Y/Z` |
 | `CameraPath`   | ECS bookmark for path-following state (index + progress in current segment)                     |
 
 ### `Camera` fields
@@ -126,14 +126,9 @@ The offset follows the camera axes; an orthographic offset in pixels is divided 
 
 ## Engine verbs
 
-`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake` and `clearCameraShake` live on the package root. Each one takes the engine and the camera entity id, and reads or writes that engine's stores from `getCameraStores`. `CameraSystem` and `useCamera` use those same stores. `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
+`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake` and `clearCameraShake` live on the package root. Each one takes the engine and the camera entity id. The five viewport and path verbs read or write that engine's stores from `getCameraStores`; `CameraSystem` and `useCamera` use those same stores. The two shake verbs write the `CameraShake` component and do not touch the stores. `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
 
 `addCameraShake(engine, camId, intensity, opts?)` adds trauma (the total is capped at 1) and stores `opts` (`decay`, `maxOffset`, `maxAngle`); an omitted option keeps its stored value. It throws `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) for an argument out of range, for example `maxAngle: 10` (degrees, not radians), then `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`) when `camId` is not a live entity with a `Camera`. `clearCameraShake(engine, camId)` sets trauma to 0 and keeps the options.
-
-```ts
-addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } });
-clearCameraShake(engine, camId);
-```
 
 ```ts
 import {
@@ -141,6 +136,8 @@ import {
   setCameraPath,
   getCameraPath,
   clearCameraPath,
+  addCameraShake,
+  clearCameraShake,
   type CameraPathData,
 } from "@gwenjs/camera-core";
 
@@ -159,6 +156,9 @@ engine.addComponent(camId, CameraPath, { index: 0, progress: 0 });
 
 getCameraPath(engine, camId); // the same pathData object
 clearCameraPath(engine, camId);
+
+addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } });
+clearCameraShake(engine, camId);
 ```
 
 ## Side-car stores

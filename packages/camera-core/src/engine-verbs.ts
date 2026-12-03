@@ -1,7 +1,7 @@
 /**
  * Public per-engine camera verbs.
- * Each call reads or writes the stores from `getCameraStores`.
- * `CameraSystem` and `useCamera` use those same stores.
+ * The viewport and path verbs read or write the stores from `getCameraStores`; `CameraSystem` and
+ * `useCamera` use those same stores. The two shake verbs write the `CameraShake` component.
  */
 
 import type { GwenEngine } from "@gwenjs/core";
@@ -54,7 +54,10 @@ export function clearCameraPath(engine: GwenEngine, cameraId: EntityId): void {
  *
  * Throws `CameraInvalidShakeOptionsError` when an argument is out of range, then
  * `CameraNotACameraError` when `cameraId` is not a live camera. Nothing is written in both cases.
- * Two calls inside one open chunk loop read the same trauma: the write is deferred.
+ * Inside an open chunk loop core defers only the first add of a component
+ * (`packages/core/src/engine/engine-entities.ts:380`). A camera with no `CameraShake` gets it when
+ * the loop closes, so a second call there replaces the trauma and the options of the first. A
+ * camera that has one is written at once (`:385`), so a second call adds to it.
  */
 export function addCameraShake(
   engine: GwenEngine,
