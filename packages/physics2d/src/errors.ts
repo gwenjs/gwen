@@ -38,6 +38,14 @@ export const Physics2DErrorCodes = {
   INVALID_STEP_DELTA: "PHYSICS2D:INVALID_STEP_DELTA",
   /** `gwen:transform-pipeline` is not in the Vite config. */
   VITE_PIPELINE_MISSING: "PHYSICS2D:VITE_PIPELINE_MISSING",
+  /** The world refuses `pixelsPerMeter`: finite in TS, but not finite or not above 0 as f32. */
+  INVALID_LENGTH_UNIT: "PHYSICS2D:INVALID_LENGTH_UNIT",
+  /** An option that no longer exists was passed, such as `pixelsPerMeter` on the kinematic sync system. */
+  INVALID_OPTION: "PHYSICS2D:INVALID_OPTION",
+  /** Dev warning. A collider is far from the size of a metre-scale body at this `pixelsPerMeter`. */
+  SUSPECT_COLLIDER_SIZE: "PHYSICS2D:SUSPECT_COLLIDER_SIZE",
+  /** Dev warning. Gravity is under `2 * pixelsPerMeter` in magnitude. */
+  SUSPECT_GRAVITY: "PHYSICS2D:SUSPECT_GRAVITY",
 } as const;
 
 export type Physics2DErrorCode = (typeof Physics2DErrorCodes)[keyof typeof Physics2DErrorCodes];

@@ -58,7 +58,6 @@ export interface PatchTilemapPhysicsChunkInput {
 
 export interface Physics2DHelperContext {
   physics: Physics2DAPI;
-  pixelsPerMeter?: number;
 }
 
 export interface PhysicsEntitySnapshot {

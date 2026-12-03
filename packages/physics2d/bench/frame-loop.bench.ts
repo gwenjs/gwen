@@ -17,6 +17,8 @@ async function installPhysics(
 ): Promise<readonly string[]> {
   const plugin = Physics2DPlugin({
     maxEntities: FRAME_LOOP_MAX_ENTITIES,
+    // The scene is sized in metres: keep its numbers.
+    pixelsPerMeter: 1,
     gravity: { y: -9.81 },
   });
   await handle.engine.use(plugin);

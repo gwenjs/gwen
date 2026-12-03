@@ -9,9 +9,25 @@ export type PhysicsEventMode = "pull" | "hybrid";
 
 /**
  * 2D plugin options. Gravity, layers, quality and the speed cap come from
- * {@link PhysicsConfigBase}. Gravity defaults to `{ x: 0, y: -9.81 }`.
+ * {@link PhysicsConfigBase}. Every length is in world units (the pixel at zoom 1).
+ * Gravity defaults to `{ x: 0, y: -9.81 * pixelsPerMeter }` and the speed cap to
+ * `400 * pixelsPerMeter`.
  */
 export interface Physics2DConfig extends PhysicsConfigBase<"2d"> {
+  /**
+   * World units per metre. The world scales its solver tolerances with this value
+   * (Rapier `length_unit`). Gravity and the speed cap defaults follow it. Set `1` to
+   * write sizes in metres.
+   * Must be a finite number above 0.
+   * @default 50
+   */
+  pixelsPerMeter?: number;
+  /**
+   * Dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE` and `PHYSICS2D:SUSPECT_GRAVITY`.
+   * `false` turns both off for this world. Production builds never log them.
+   * @default true
+   */
+  suspectWarnings?: boolean;
   /**
    * Collision event delivery mode.
    * - `pull`: first-class path via `getCollisionEventsBatch()`

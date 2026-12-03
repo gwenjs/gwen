@@ -32,7 +32,7 @@ export function isSensorActive(
 }
 
 /**
- * Compute the scalar speed of a physics body (m/s).
+ * Compute the scalar speed of a physics body (world units per second).
  *
  * @param physics - Physics2D service instance.
  * @param entityId - Packed EntityId.

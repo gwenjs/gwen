@@ -25,7 +25,7 @@ import { usePhysics2D } from "../composables";
  * ```typescript
  * const KartActor = defineActor(KartPrefab, () => {
  *   const body = useKinematicBody({ fixedRotation: false })
- *   useBoxCollider({ w: 1.2, h: 0.6 })
+ *   useBoxCollider({ w: 60, h: 30 })
  *
  *   onUpdate(() => {
  *     body.setVelocity(input.x * SPEED, input.y * SPEED)

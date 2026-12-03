@@ -19,7 +19,7 @@ import { Physics2DPlugin } from "@gwenjs/physics2d";
 export default defineConfig({
   plugins: [
     Physics2DPlugin({
-      gravity: { x: 0, y: -9.81 },
+      gravity: { x: 0, y: -490.5 },
       maxEntities: 10000,
       qualityPreset: "medium",
       eventMode: "pull",
@@ -69,7 +69,7 @@ import { createTilemapChunkOrchestrator } from "@gwenjs/physics2d/helpers/orches
 ## Key config options
 
 - `qualityPreset?: 'low' | 'medium' | 'high' | 'esport'`
-- `maxLinearVelocity?: number` (default `400`, metres per second)
+- `maxLinearVelocity?: number` (default `400 * pixelsPerMeter`, world units per second)
 - `ccdEnabled?: boolean` (global fallback)
 - `coalesceEvents?: boolean`
 - `eventMode?: 'pull' | 'hybrid'`

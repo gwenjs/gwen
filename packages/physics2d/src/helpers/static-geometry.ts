@@ -21,7 +21,7 @@ import { buildTilemapPhysicsChunks } from "./tilemap";
  * const map = buildStaticGeometryChunk({ tiles, mapWidthTiles: 32, mapHeightTiles: 16, tileSizePx: 16 });
  * ```
  *
- * Units: all sizes in pixels; `loadStaticGeometryChunk` converts to meters at load time.
+ * Units: every size is in world units (pixels at zoom 1). `loadStaticGeometryChunk` passes them as they are.
  */
 export function buildStaticGeometryChunk(
   input: BuildTilemapPhysicsChunksInput,
@@ -37,7 +37,7 @@ export function buildStaticGeometryChunk(
  *
  * @param physics - Physics2D service instance.
  * @param chunk - Baked chunk produced by {@link buildStaticGeometryChunk}.
- * @param origin - World origin of the chunk in **meters**.
+ * @param origin - World origin of the chunk in **world units**.
  * @returns The stable chunk key (e.g. `"0:0"`) for use with `unloadTilemapPhysicsChunk`.
  *
  * @example

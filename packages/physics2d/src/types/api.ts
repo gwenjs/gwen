@@ -56,6 +56,11 @@ export interface QueryFilterOpts {
 }
 
 export interface Physics2DAPI {
+  /**
+   * World units per metre of this world. Read-only. Set it with the `pixelsPerMeter`
+   * option of `Physics2DPlugin`. Every length of this API is in world units.
+   */
+  readonly pixelsPerMeter: number;
   isDebugEnabled?(): boolean;
   addRigidBody(
     entityId: EntityId,
@@ -85,8 +90,8 @@ export interface Physics2DAPI {
    * Teleport a 2D kinematic body to the given world-space position and angle.
    *
    * @param entityId - Packed entity id.
-   * @param x - Target X position in metres.
-   * @param y - Target Y position in metres.
+   * @param x - Target X position in world units.
+   * @param y - Target Y position in world units.
    * @param angle - Target orientation in radians.
    * @returns `true` if the body was found.
    */
@@ -97,8 +102,8 @@ export interface Physics2DAPI {
    * Each body `i` is moved by `(vx[i], vy[i]) * dt`. Preserves current angle.
    *
    * @param slots - Uint32Array of entity slot indices.
-   * @param vx - Float32Array of X velocity components in m/s.
-   * @param vy - Float32Array of Y velocity components in m/s.
+   * @param vx - Float32Array of X velocity components in world units per second.
+   * @param vy - Float32Array of Y velocity components in world units per second.
    * @param dt - Delta time in seconds.
    * @returns Number of bodies updated.
    */

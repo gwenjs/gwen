@@ -27,6 +27,7 @@ async function startPhysics(
 ): Promise<Physics2DAPI> {
   await handle.engine.use(
     Physics2DPlugin({
+      pixelsPerMeter: 1,
       gravity: { x: 0, y: gravity },
       maxEntities: 32,
       ...(maxLinearVelocity === undefined ? {} : { maxLinearVelocity }),

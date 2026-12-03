@@ -19,7 +19,7 @@ export const level = defineScene("level", () => {
   onEnter(() => {
     ground.spawnOnce();
     watchDrifter(drifter.spawnOnce());
-    for (const x of [3, 6, 9]) coinIds.add(coins.acquire({ x, y: 0 }));
+    for (const x of [150, 300, 450]) coinIds.add(coins.acquire({ x, y: 0 }));
     player.spawnOnce({ coins, coinIds });
     watchPlayer(() => player.get()?.x ?? 0);
   });
