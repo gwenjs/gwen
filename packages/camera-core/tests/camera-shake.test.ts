@@ -17,6 +17,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
 import { defineActor, useActor } from "@gwenjs/core/actor";
+import { useQuery } from "@gwenjs/core/system";
 import { quatFromEuler, quatRotateVec3, type Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import {
@@ -384,9 +385,22 @@ describe("perspective shake", () => {
     expect(peak(poses.map((p) => p.ry))).toBe(0);
   });
 
-  it("Camera.x, y and rotX stay unchanged while a shake runs", async () => {
+  it("a bare addCameraShake on a perspective camera stores the perspective defaults", async () => {
     const engine = await makeEngine();
-    const camera = addCamera(engine, { projectionType: 1, rotX: 0.1 });
+    const camera = addCamera(engine, { projectionType: 1 });
+    addShake(engine, camera, 1);
+    const stored = shakeOf(engine, camera);
+
+    expect(stored?.maxX).toBe(0);
+    expect(stored?.maxY).toBe(0);
+    expect(stored?.maxPitch).toBeCloseTo(0.03, 5);
+    expect(stored?.maxYaw).toBeCloseTo(0.03, 5);
+    expect(stored?.maxRoll).toBeCloseTo(0.03, 5);
+  });
+
+  it("Camera x/y/z and rotX/Y/Z stay unchanged while a shake runs", async () => {
+    const engine = await makeEngine();
+    const camera = addCamera(engine, { projectionType: 1, z: 3, rotX: 0.1, rotY: 0.2, rotZ: 0.3 });
     addShake(engine, camera, 1, { decay: 0.0001, maxOffset: 5, maxAngle: 0.2 });
     const poses = await frames(engine, 10);
     const stored = engine.getComponent(camera, Camera);
@@ -394,7 +408,10 @@ describe("perspective shake", () => {
     expect(peak(poses.map((p) => p.x))).toBeGreaterThan(0);
     expect(stored?.x).toBe(0);
     expect(stored?.y).toBe(0);
+    expect(stored?.z).toBeCloseTo(3, 6);
     expect(stored?.rotX).toBeCloseTo(0.1, 6);
+    expect(stored?.rotY).toBeCloseTo(0.2, 6);
+    expect(stored?.rotZ).toBeCloseTo(0.3, 6);
   });
 });
 
@@ -555,6 +572,22 @@ describe("addCameraShake and clearCameraShake", () => {
     addShake(engine, camera, 0.3);
 
     expect(shakeOf(engine, camera)?.trauma).toBeCloseTo(0.7375, 5);
+  });
+
+  it("two addCameraShake calls in one open chunk loop on a camera with no CameraShake: the second replaces the first", async () => {
+    const engine = await makeEngine();
+    const camera = addCamera(engine);
+    const query = engine.run(() => useQuery([Camera]));
+    for (const chunk of query) {
+      expect(chunk.count).toBe(1);
+      addShake(engine, camera, 0.3, { decay: 0.0001, maxOffset: { x: 40, y: 0 } });
+      addShake(engine, camera, 0.4);
+    }
+    const stored = shakeOf(engine, camera);
+
+    expect(stored?.trauma).toBeCloseTo(0.4, 5);
+    expect(stored?.decay).toBeCloseTo(1, 5);
+    expect(stored?.maxX).toBeCloseTo(20, 5);
   });
 
   it("a number maxOffset sets both axes", async () => {
