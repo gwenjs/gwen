@@ -66,9 +66,15 @@ async function openWorld(config: Physics2DConfig = {}): Promise<World> {
     physicsHz: 60,
     logger: { providers: [{ handle: (entry) => void entries.push(entry) }] },
   });
-  opened.push(handle);
-  await handle.engine.use(Physics2DPlugin({ maxEntities: 64, ...config }));
-  return { handle, physics: handle.engine.inject("physics2d"), entries };
+  let installed = false;
+  try {
+    await handle.engine.use(Physics2DPlugin({ maxEntities: 64, ...config }));
+    opened.push(handle);
+    installed = true;
+    return { handle, physics: handle.engine.inject("physics2d"), entries };
+  } finally {
+    if (!installed) await handle.dispose();
+  }
 }
 
 function position(world: World, id: EntityId): { x: number; y: number } {
@@ -223,28 +229,34 @@ describe("physics2d world units through the real WASM", () => {
     "pixelsPerMeter %s is refused with CORE:PLUGIN_OPTIONS_INVALID on the path pixelsPerMeter",
     async (value) => {
       const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64 });
-      opened.push(handle);
-      const caught = await rejection(() =>
-        handle.engine.use(Physics2DPlugin({ pixelsPerMeter: value })),
-      );
-      expect(caught).toBeInstanceOf(GwenPluginOptionsError);
-      if (!(caught instanceof GwenPluginOptionsError)) return;
-      expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
-      expect(caught.issues.map((issue) => issue.path)).toEqual(["pixelsPerMeter"]);
-      expect(caught.issues[0]?.expected).toBe("a finite number greater than 0");
+      try {
+        const caught = await rejection(() =>
+          handle.engine.use(Physics2DPlugin({ pixelsPerMeter: value })),
+        );
+        expect(caught).toBeInstanceOf(GwenPluginOptionsError);
+        if (!(caught instanceof GwenPluginOptionsError)) return;
+        expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
+        expect(caught.issues.map((issue) => issue.path)).toEqual(["pixelsPerMeter"]);
+        expect(caught.issues[0]?.expected).toBe("a finite number greater than 0");
+      } finally {
+        await handle.dispose();
+      }
     },
   );
 
   it("pixelsPerMeter 1e39 is finite but refused by the world with PHYSICS2D:INVALID_LENGTH_UNIT", async () => {
     const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64 });
-    opened.push(handle);
-    const caught = await rejection(() =>
-      handle.engine.use(Physics2DPlugin({ pixelsPerMeter: 1e39 })),
-    );
-    expect(codeOf(caught)).toBe("PHYSICS2D:INVALID_LENGTH_UNIT");
-    expect(caught instanceof Error ? caught.message : "").toContain(
-      "physics2d length unit is inf; it must be finite and greater than 0",
-    );
+    try {
+      const caught = await rejection(() =>
+        handle.engine.use(Physics2DPlugin({ pixelsPerMeter: 1e39 })),
+      );
+      expect(codeOf(caught)).toBe("PHYSICS2D:INVALID_LENGTH_UNIT");
+      expect(caught instanceof Error ? caught.message : "").toContain(
+        "physics2d length unit is inf; it must be finite and greater than 0",
+      );
+    } finally {
+      await handle.dispose();
+    }
   });
 
   it("the default maxLinearVelocity is 20000 world units per second", async () => {
@@ -615,15 +627,18 @@ describe("physics2d dev warnings", () => {
     "suspectWarnings of %s is refused with CORE:PLUGIN_OPTIONS_INVALID on the path suspectWarnings",
     async (_label, json) => {
       const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64 });
-      opened.push(handle);
-      const caught = await rejection(() =>
-        handle.engine.use(Physics2DPlugin(JSON.parse(`{"suspectWarnings":${json}}`))),
-      );
-      expect(caught).toBeInstanceOf(GwenPluginOptionsError);
-      if (!(caught instanceof GwenPluginOptionsError)) return;
-      expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
-      expect(caught.issues.map((issue) => issue.path)).toEqual(["suspectWarnings"]);
-      expect(caught.issues[0]?.expected).toBe("a boolean");
+      try {
+        const caught = await rejection(() =>
+          handle.engine.use(Physics2DPlugin(JSON.parse(`{"suspectWarnings":${json}}`))),
+        );
+        expect(caught).toBeInstanceOf(GwenPluginOptionsError);
+        if (!(caught instanceof GwenPluginOptionsError)) return;
+        expect(caught.code).toBe("CORE:PLUGIN_OPTIONS_INVALID");
+        expect(caught.issues.map((issue) => issue.path)).toEqual(["suspectWarnings"]);
+        expect(caught.issues[0]?.expected).toBe("a boolean");
+      } finally {
+        await handle.dispose();
+      }
     },
   );
 
