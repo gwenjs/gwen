@@ -268,7 +268,7 @@ await engine.use(InputPlugin())
 await engine.use(AudioPlugin())
 
 // Simulation
-await engine.use(Physics2DPlugin({ gravity: { y: 9.81 } }))
+await engine.use(Physics2DPlugin({ gravity: { y: 490.5 } }))
 
 // Game
 await engine.use(GamePlugin())

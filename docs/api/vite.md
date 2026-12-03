@@ -104,7 +104,7 @@ When you use the `@gwenjs/physics2d` module in `gwen.config.ts`, this plugin is 
 export default defineConfig({
   modules: ['@gwenjs/physics2d'],
   physics2d: {
-    gravity: { y: -9.81 },
+    pixelsPerMeter: 50,
   },
 })
 ```
