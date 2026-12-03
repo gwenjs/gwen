@@ -177,7 +177,7 @@ describe("normalizeConfig", () => {
       expect(normalized.gravity).toEqual({ x: 0, y: 0 });
       expect(normalized.pixelsPerMeter).toBe(pixelsPerMeter);
     }
-    // Guard: any other explicit gravity is kept as given, in world units.
+    // Guard: an explicit gravity of another value is kept as given, in world units.
     const given = config.normalizeConfig({ pixelsPerMeter: 100, gravity: { y: -300 } });
     expect(given.gravity).toEqual({ x: 0, y: -300 });
   });
