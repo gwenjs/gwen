@@ -236,7 +236,7 @@ src/modules/
 
 ### Hot Reload in Dev
 
-A change, an addition, or a removal under `src/modules/` sends `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:416`). A change of `gwen.config.ts` sends `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:406`). The dev server restarts and the page does not reload by itself (`packages/vite/src/hmr/runtime.ts:202`). Modules of an npm package, under `node_modules`, are not watched (`packages/vite/src/index.ts:414`). An import of `gwen.config.ts` is re-read when the server restarts and is not watched (`packages/vite/src/index.ts:405`, `packages/vite/src/index.ts:242`).
+A change, an addition, or a removal under `src/modules/` sends `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:425`). A change of `gwen.config.ts` sends `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:415`). The dev server restarts and the page does not reload by itself (`packages/vite/src/hmr/runtime.ts:202`). Modules of an npm package, under `node_modules`, are not watched (`packages/vite/src/index.ts:423`). An import of `gwen.config.ts` is re-read when the server restarts and is not watched (`packages/vite/src/index.ts:414`, `packages/vite/src/index.ts:246`).
 
 ## Build-Time API (GwenKit)
 
@@ -273,7 +273,7 @@ After every module has run its `setup`, the build walks the declarations in inst
 - A `requires.plugins` name must be installed before the declaration: by a bootstrap plugin, a config plugin, an earlier declaration whose `name` equals it, or a framework provider (first bullet). A declaration declared later fails with `APP:PLUGIN_REQUIREMENT_ORDER`. A name with no installer fails with `APP:PLUGIN_REQUIREMENT_MISSING`. A declaration without `name` satisfies no other plugin name. A `devOnly` declaration satisfies only a `devOnly` consumer.
 - A `requires.plugins` entry given as `{ name, extensionApi }` counts by `name`. The build checks only the shape of `extensionApi`: `engine.use()` checks the compatibility at runtime.
 
-The generated entry imports an inserted provider by its package name, for example `@gwenjs/camera-core`, from the project root. Install that package in the project. The framework providers add nothing to the browser bundle until a declaration requires one.
+The generated entry imports an inserted provider by its package name, for example `@gwenjs/camera-core`. The build resolves that import from `@gwenjs/app`, not from the project root, so the project does not install it. This holds even when the project root holds another copy of that package: the entry imports a framework provider `src` from the copy that `@gwenjs/app` depends on. The framework providers add nothing to the browser bundle until a declaration requires one.
 
 ### Dev-only plugins
 

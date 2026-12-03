@@ -37,6 +37,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@gwenjs/camera-core": "workspace:*",
     "@gwenjs/core": "workspace:*",
     "@gwenjs/kit": "workspace:*",
     "@gwenjs/renderer-core": "workspace:*",

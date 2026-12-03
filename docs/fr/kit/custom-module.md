@@ -236,7 +236,7 @@ src/modules/
 
 ### Rechargement à chaud en dev
 
-Un changement, un ajout ou un retrait sous `src/modules/` envoie `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:416`). Un changement de `gwen.config.ts` envoie `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:406`). Le serveur de dev redémarre et la page ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:202`). Les modules d'un paquet npm, sous `node_modules`, ne sont pas surveillés (`packages/vite/src/index.ts:414`). Un import de `gwen.config.ts` est relu au redémarrage et n'est pas surveillé (`packages/vite/src/index.ts:405`, `packages/vite/src/index.ts:242`).
+Un changement, un ajout ou un retrait sous `src/modules/` envoie `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:425`). Un changement de `gwen.config.ts` envoie `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:415`). Le serveur de dev redémarre et la page ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:202`). Les modules d'un paquet npm, sous `node_modules`, ne sont pas surveillés (`packages/vite/src/index.ts:423`). Un import de `gwen.config.ts` est relu au redémarrage et n'est pas surveillé (`packages/vite/src/index.ts:414`, `packages/vite/src/index.ts:246`).
 
 ## API à la compilation (GwenKit)
 
@@ -273,7 +273,7 @@ Quand tous les modules ont exécuté leur `setup`, le build parcourt les déclar
 - Un nom de `requires.plugins` doit être installé avant la déclaration : par un plugin de bootstrap, un plugin de config, une déclaration antérieure dont le `name` lui est égal, ou un fournisseur du framework (premier point). Une déclaration placée plus tard échoue avec `APP:PLUGIN_REQUIREMENT_ORDER`. Un nom sans installeur échoue avec `APP:PLUGIN_REQUIREMENT_MISSING`. Une déclaration sans `name` ne satisfait aucun autre nom de plugin. Une déclaration `devOnly` ne satisfait qu'un consommateur `devOnly`.
 - Une entrée de `requires.plugins` donnée sous la forme `{ name, extensionApi }` compte par `name`. Le build ne vérifie que la forme de `extensionApi` : `engine.use()` vérifie la compatibilité à l'exécution.
 
-L'entrée générée importe un fournisseur inséré par son nom de paquet, par exemple `@gwenjs/camera-core`, depuis la racine du projet. Installez ce paquet dans le projet. Les fournisseurs du framework n'ajoutent rien au bundle du navigateur tant qu'aucune déclaration n'en requiert un.
+L'entrée générée importe un fournisseur inséré par son nom de paquet, par exemple `@gwenjs/camera-core`. Le build résout cet import depuis `@gwenjs/app`, pas depuis la racine du projet : le projet n'a pas à l'installer. C'est vrai même si la racine du projet contient une autre copie de ce paquet : l'entrée importe le `src` d'un fournisseur du framework depuis la copie dont dépend `@gwenjs/app`. Les fournisseurs du framework n'ajoutent rien au bundle du navigateur tant qu'aucune déclaration n'en requiert un.
 
 ### Plugins réservés au dev
 

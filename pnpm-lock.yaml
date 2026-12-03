@@ -150,6 +150,9 @@ importers:
 
   packages/app:
     dependencies:
+      '@gwenjs/camera-core':
+        specifier: workspace:*
+        version: link:../camera-core
       '@gwenjs/core':
         specifier: workspace:*
         version: link:../core
