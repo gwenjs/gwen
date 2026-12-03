@@ -9,10 +9,10 @@
  * `writeViewMatrix` reads (`packages/renderer-core/src/write-camera-views.ts:89`).
  * Both inputs are YXZ Euler angles in radians, as in `quatFromEuler`
  * (`packages/math/src/quat.ts:51`). The shake turns the camera about its own axes for any base
- * pose. The extraction is that of `quatToEuler` (`packages/math/src/quat.ts:279`), with the
- * singular case of three.js: pitch of +-PI/2 gives roll 0 and puts the whole turn in yaw.
- * At that pitch yaw and roll cannot be told apart, so the angles written may split the turn
- * differently from the base angles; the orientation, and so the view matrix, is the same.
+ * pose. The extraction follows `quatToEuler` (`packages/math/src/quat.ts:279`), plus a singular
+ * case: when `|sin pitch| >= 0.9999999` (a pitch within about 4.5e-4 rad of +-PI/2) the pitch is
+ * set to +-PI/2, the roll to 0, and the whole turn goes in yaw. At exactly +-PI/2 the orientation
+ * is kept; elsewhere in that band it differs from `q_base * q_shake` by up to about 4.5e-4 rad.
  */
 export function composeShakeRotation(
   out: Float64Array,
