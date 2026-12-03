@@ -49,9 +49,7 @@ const PHYSICS2D: Record<string, ExportRow> = {
   physics_get_linear_velocity: result(),
   physics_get_position: result(),
   physics_get_sensor_state: infallible("get_sensor_state returns the constant pair (0, false)"),
-  physics_init: infallible(
-    "PhysicsWorld::new stores the gravity vector and builds empty Rapier sets",
-  ),
+  physics_init: result(),
   physics_load_tilemap_chunk_body: result(),
   physics_point_query: result(),
   physics_query_radius: result(),
