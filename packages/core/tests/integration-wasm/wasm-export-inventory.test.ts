@@ -116,6 +116,9 @@ const ENGINE: Record<string, ExportRow> = {
   transform3d_add: infallible(
     "get_entity_generation then add_transform at bindings.rs:1172-1180; an existing node returns false at transform3d.rs:306-308",
   ),
+  transform3d_has: infallible(
+    "get_entity_generation at bindings.rs:724-728, then a HashMap get and is_some at transform3d.rs:356-358",
+  ),
   transform3d_history_commit: result(),
   transform3d_history_ptr: infallible(
     "buffer greater than 1 or an empty buffer returns 0 at bindings.rs:1299-1310; a stored buffer returns as_ptr cast to usize at bindings.rs:1311",
