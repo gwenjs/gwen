@@ -107,7 +107,7 @@ Les propriétés du contrat (`name`, `contractVersion`, `layers`, `getLayerEleme
 interface RenderHostOptions {
   /** Élément dans lequel les renderers se montent. Par défaut `document.body`. */
   container?: HTMLElement | undefined
-  /** Viewports enregistrés à `engine:init`. Absent ou vide : un `main` plein écran. */
+  /** Viewports enregistrés à l'installation du plugin (setup). Absent ou vide : un `main` plein écran. */
   viewports?: Record<string, ViewportRegion> | undefined
 }
 
@@ -121,7 +121,7 @@ enregistrés sur `layerManager` :
 
 | Quoi | Quand |
 |---|---|
-| Enregistre l'option `viewports`, ou un `main` plein écran | `engine:init` |
+| Enregistre l'option `viewports`, ou un `main` plein écran | installation du plugin (setup) |
 | Lie la racine (`container`, sinon `document.body`) et monte chaque renderer enregistré une seule fois | `engine:init` |
 | Monte aussitôt un renderer enregistré plus tard et lui envoie le dernier `resize` | `layerManager.register()` après le démarrage |
 | Signale sur `engine.errors` un renderer dont `mount()` lève une erreur, le désenregistre, monte les autres | `engine:init`, ou `register()` après le démarrage |
@@ -314,6 +314,8 @@ interface ViewportManager {
 | `get(id)` | Lit le contexte d'un viewport, ou `undefined` s'il n'est pas enregistré. |
 | `getAll()` | Tous les viewports enregistrés. La map retournée est live — ne pas muter. |
 
+Appeler `set()` sur un id déjà enregistré (un viewport déclaré, ou `main`) émet `viewport:resize` et remplace sa région ; un id nouveau émet `viewport:add`.
+
 #### `useViewportManager()`
 
 ```ts
@@ -332,8 +334,8 @@ import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
 const ViewportSetupSystem = defineSystem('ViewportSetupSystem', () => {
   const viewports = useViewportManager()
-  // plein écran
-  viewports.set('main', { x: 0, y: 0, width: 1, height: 1 })
+  // déjà enregistré : déclaré, ou le plein écran par défaut
+  const main = viewports.get('main')
 })
 
 // Exemple split-screen dynamique
@@ -359,7 +361,9 @@ export const MyRendererPlugin = definePlugin(() => ({
   requires: { services: ['viewportManager'] },
   setup(engine) {
     const viewports = engine.inject('viewportManager')
-    viewports.set('main', { x: 0, y: 0, width: 1, height: 1 })
+    for (const viewport of viewports.getAll().values()) {
+      console.log(viewport.id, viewport.region)
+    }
   },
 }))
 ```

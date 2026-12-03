@@ -415,9 +415,13 @@ and size render targets.
 // Inside GwenPlugin.setup(engine):
 const viewports = engine.inject('viewportManager')
 
-// React to viewport changes (resize, add, remove)
+// Declared viewports already exist. Read them, then subscribe.
+for (const [id, viewport] of viewports.getAll()) {
+  // viewport.region: { x, y, width, height } — all normalized [0–1]
+  myRenderer.addRenderTarget(id, viewport.region)
+}
+
 engine.hooks.hook('viewport:add', ({ id, region }) => {
-  // region: { x, y, width, height } — all normalized [0–1]
   myRenderer.addRenderTarget(id, region)
 })
 engine.hooks.hook('viewport:resize', ({ id, region }) => {
@@ -426,15 +430,10 @@ engine.hooks.hook('viewport:resize', ({ id, region }) => {
 engine.hooks.hook('viewport:remove', ({ id }) => {
   myRenderer.removeRenderTarget(id)
 })
-
-// Read current viewports at mount time
-for (const [id, region] of viewports.entries()) {
-  myRenderer.addRenderTarget(id, region)
-}
 ```
 
-The `viewport:add`, `viewport:resize`, and `viewport:remove` hooks are emitted by
-`ViewportManager` itself — your renderer only needs to subscribe.
+`ViewportManager` emits `viewport:add`, `viewport:resize`, and `viewport:remove`.
+Declared viewports are already registered when `setup` runs, so read `getAll()` first, then subscribe.
 
 ### `CameraManager` — per-viewport camera state
 

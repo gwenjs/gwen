@@ -795,7 +795,7 @@ L'API moteur disponible dans `setup()` :
 | `provide<K extends GwenServiceKey>(key, value)` | Enregistre un service. `value` est `GwenProvides[K]` |
 | `inject<K extends GwenServiceKey>(key)` | Renvoie `GwenProvides[K]`. Lance une erreur si la clé est absente |
 | `tryInject<K extends GwenServiceKey>(key)` | Renvoie `GwenProvides[K] \| undefined` |
-| `hooks.hook(name, callback)` | Enregistre du travail de frame ou un callback de cycle de vie. `engine:init` se déclenche à `engine.start()` une fois tous les plugins installés. `engine:start` se déclenche au début de la boucle |
+| `hooks.hook(name, callback)` | Enregistre du travail de frame ou un callback de cycle de vie. `engine:init` se déclenche à `engine.start()` une fois tous les plugins installés. Les viewports déclarés sur l'hôte de rendu existent déjà au setup. `engine:start` se déclenche au début de la boucle |
 
 ### PluginErrorContext
 

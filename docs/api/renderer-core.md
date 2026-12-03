@@ -245,7 +245,7 @@ over same-named keys in `extension`.
 interface RenderHostOptions {
   /** Element the renderers mount into. Defaults to `document.body`. */
   container?: HTMLElement | undefined
-  /** Viewports registered at `engine:init`. Absent or empty registers a full-screen `main`. */
+  /** Viewports registered at plugin setup (install). Absent or empty registers a full-screen `main`. */
   viewports?: Record<string, ViewportRegion> | undefined
 }
 
@@ -259,7 +259,7 @@ registered on `layerManager`:
 
 | What | When |
 |---|---|
-| Registers the `viewports` option, or a full-screen `main` | `engine:init` |
+| Registers the `viewports` option, or a full-screen `main` | plugin setup (install) |
 | Binds the root (`container`, else `document.body`) and mounts every registered renderer once | `engine:init` |
 | Mounts a renderer registered later at once and sends it the last `resize` | `layerManager.register()` after start |
 | Reports a renderer whose `mount()` throws on `engine.errors`, unregisters it, mounts the others | `engine:init`, or `register()` after start |
@@ -415,6 +415,8 @@ interface ViewportManager {
 | `get(id)` | Read a viewport context, or `undefined` if not registered. |
 | `getAll()` | All registered viewports. The returned map is live — do not mutate it. |
 
+Calling `set()` on an id that is already registered (a declared viewport, or `main`) emits `viewport:resize` and replaces its region; a new id emits `viewport:add`.
+
 #### `useViewportManager()`
 
 ```ts
@@ -433,8 +435,8 @@ import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
 const ViewportSetupSystem = defineSystem('ViewportSetupSystem', () => {
   const viewports = useViewportManager()
-  // full screen
-  viewports.set('main', { x: 0, y: 0, width: 1, height: 1 })
+  // already registered: declared, or the default full screen
+  const main = viewports.get('main')
 })
 
 // Dynamic split-screen example
@@ -460,7 +462,9 @@ export const MyRendererPlugin = definePlugin(() => ({
   requires: { services: ['viewportManager'] },
   setup(engine) {
     const viewports = engine.inject('viewportManager')
-    viewports.set('main', { x: 0, y: 0, width: 1, height: 1 })
+    for (const viewport of viewports.getAll().values()) {
+      console.log(viewport.id, viewport.region)
+    }
   },
 }))
 ```

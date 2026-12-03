@@ -25,14 +25,10 @@ pnpm add @gwenjs/camera-core
 import { defineConfig } from '@gwenjs/app'
 import { defineSystem } from '@gwenjs/core/system'
 import { useEngine } from '@gwenjs/core'
-import { useViewportManager } from '@gwenjs/renderer-core'
 import { CameraCorePlugin, Camera, setCameraViewport } from '@gwenjs/camera-core'
 
 const CameraSetupSystem = defineSystem('CameraSetupSystem', () => {
   const engine = useEngine()
-  const viewports = useViewportManager()
-
-  viewports.set('main', { x: 0, y: 0, width: 1, height: 1 })
 
   const camId = engine.createEntity()
   engine.addComponent(camId, Camera, {
@@ -46,6 +42,7 @@ const CameraSetupSystem = defineSystem('CameraSetupSystem', () => {
     near: -1000,
     far: 1000,
   })
+  // already registered when this factory runs: declared, or the default
   setCameraViewport(engine, camId, 'main')
 })
 

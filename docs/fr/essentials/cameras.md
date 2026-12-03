@@ -5,7 +5,7 @@ description: Caméras basées sur des acteurs avec projections orthographique et
 
 # Caméras
 
-Une **caméra** dans GWEN est un acteur. Elle possède une entité ECS, un cycle de vie, et est déclarée dans une scène comme n'importe quel autre acteur. Le composable `useCamera()` est appelé dans `defineActor()` pour configurer la caméra et obtenir un handle typé.
+Une **caméra** dans GWEN est un acteur. Elle possède une entité ECS, un cycle de vie, et est déclarée dans une scène comme n'importe quel autre acteur. Dans un jeu, la forme normale est `use2DCamera()` ou `use3DCamera()`. `useCamera()` est la brique d'un plugin caméra personnalisé, appelé dans `defineActor()` pour configurer la caméra et obtenir un handle typé.
 
 ::: info Auto-imports
 `useCamera`, `OrthographicCameraPrefab` et `PerspectiveCameraPrefab` sont auto-importés dans un projet GWEN. Le plugin doit être installé au préalable :
@@ -24,7 +24,9 @@ import { CameraCorePlugin } from '@gwenjs/camera-core'
 
 ## Définir un acteur caméra
 
-`useCamera()` doit être appelé dans une factory `defineActor()`. Utilisez le prefab correspondant.
+Dans un jeu, la forme normale est `use2DCamera()` de `@gwenjs/camera2d` ou `use3DCamera()` de `@gwenjs/camera3d`. Ces composables créent l'entité et lient le viewport.
+
+`useCamera()` de `@gwenjs/camera-core` est la brique d'un plugin caméra personnalisé. Appelez-le dans une factory `defineActor()`, avec `OrthographicCameraPrefab` ou `PerspectiveCameraPrefab`.
 
 ```ts
 import { OrthographicCameraPrefab } from '@gwenjs/camera-core'
