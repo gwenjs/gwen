@@ -1,10 +1,11 @@
 import { onCleanup, useEngine } from "@gwenjs/core";
 import { useEntityId } from "@gwenjs/core/actor";
 import { useComponent } from "@gwenjs/core/system";
-import { Camera, CameraBounds, CameraShake } from "./components";
+import { Camera, CameraBounds } from "./components";
 import { getCameraStores } from "./camera-stores";
+import { addCameraShake } from "./engine-verbs";
 import type { Camera2DHandle, Camera3DHandle, BoundsOpts2D, BoundsOpts3D } from "./camera-handle";
-import type { ShakeOpts, ShakeHandle } from "./types";
+import type { ShakeOpts } from "./types";
 
 /**
  * Options for an orthographic (2D) camera.
@@ -73,9 +74,9 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
 
   const camComp = useComponent(Camera);
   const boundsComp = useComponent(CameraBounds);
-  const shakeComp = useComponent(CameraShake);
 
-  const viewports = getCameraStores(useEngine("useCamera")).viewports;
+  const engine = useEngine("useCamera");
+  const viewports = getCameraStores(engine).viewports;
   let currentViewport = opts.viewport ?? "main";
   viewports.set(entityId, currentViewport);
   onCleanup(() => viewports.delete(entityId));
@@ -88,8 +89,6 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
     near: opts.near ?? 0.1,
     far: opts.far ?? 1000,
   });
-
-  const defaultShakeMax = isOrtho ? 20 : 0.05;
 
   const base = {
     setViewport(id: string): void {
@@ -105,18 +104,8 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
     setActive(active: boolean): void {
       camComp.active = active ? 1 : 0;
     },
-    shake(intensity: number, shakeOpts?: ShakeOpts): ShakeHandle {
-      shakeComp.$set({
-        trauma: Math.min(1, intensity),
-        decay: shakeOpts?.decay ?? 1,
-        maxX: shakeOpts?.maxOffset?.x ?? defaultShakeMax,
-        maxY: shakeOpts?.maxOffset?.y ?? defaultShakeMax,
-      });
-      return {
-        trauma(amount: number): void {
-          shakeComp.trauma = Math.min(1, shakeComp.trauma + amount);
-        },
-      };
+    shake(intensity: number, shakeOpts?: ShakeOpts): void {
+      addCameraShake(engine, entityId, intensity, shakeOpts);
     },
     clearBounds(): void {
       boundsComp.$set({

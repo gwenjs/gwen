@@ -115,4 +115,56 @@ describe("composeShakeRotation", () => {
     expect(out[1]).toBeCloseTo(0, 12);
     expect(out[2]).toBeCloseTo(0, 12);
   });
+
+  it("at a base pitch of PI/2 yaw and roll merge into one yaw, and the orientation is kept", async () => {
+    const compose = await loadCompose();
+    const out = new Float64Array(3);
+    // Rx(PI/2) Rz(r) = Ry(-r) Rx(PI/2): turning about the camera z axis, then looking straight up,
+    // is a turn about the world y axis. So Ry(a) Rx(PI/2) Rz(r) = Ry(a - r) Rx(PI/2), which is
+    // the YXZ angles (PI/2, a - r, 0), not the base split (PI/2, a, r).
+    compose(out, Math.PI / 2, 0.3, 0.5, 0, 0, 0);
+
+    expect(out[0]).toBeCloseTo(Math.PI / 2, 10);
+    expect(out[1]).toBeCloseTo(-0.2, 10);
+    expect(out[2]).toBeCloseTo(0, 10);
+  });
+
+  it("a base yaw with a shake roll is Ry(a) Rz(c), a YXZ composition with no pitch", async () => {
+    const compose = await loadCompose();
+    const out = new Float64Array(3);
+    // R = Ry(a) Rz(c) is the YXZ form with x = 0, so the angles are (0, a, c). The quaternion
+    // product is (cos a/2 + j sin a/2)(cos c/2 + k sin c/2), whose i part is sin a/2 sin c/2.
+    compose(out, 0, 0.4, 0, 0, 0, 0.3);
+
+    expect(out[0]).toBeCloseTo(0, 10);
+    expect(out[1]).toBeCloseTo(0.4, 10);
+    expect(out[2]).toBeCloseTo(0.3, 10);
+  });
+
+  it("a base roll with a shake yaw turns the rolled camera about its own up axis", async () => {
+    const compose = await loadCompose();
+    const out = new Float64Array(3);
+    // R = Rz(c) Ry(a), c = 0.7 and a = 0.5, has rows [cos c cos a, -sin c, cos c sin a],
+    // [sin c cos a, cos c, sin c sin a], [-sin a, 0, cos a]. With R[1][2] = -sin x,
+    // R[0][2] = sin y cos x, R[2][2] = cos y cos x, R[1][0] = cos x sin z, R[1][1] = cos x cos z:
+    //   x = asin(-sin c sin a), y = atan2(cos c sin a, cos a), z = atan2(sin c cos a, cos c).
+    compose(out, 0, 0, 0.7, 0, 0.5, 0);
+
+    expect(out[0]).toBeCloseTo(-0.313988320546, 9);
+    expect(out[1]).toBeCloseTo(0.395786372398, 9);
+    expect(out[2]).toBeCloseTo(0.636538713434, 9);
+  });
+
+  it("a base roll with a shake pitch turns the rolled camera about its own x axis", async () => {
+    const compose = await loadCompose();
+    const out = new Float64Array(3);
+    // R = Rz(c) Rx(p), c = 0.7 and p = 0.5, has rows [cos c, -sin c cos p, sin c sin p],
+    // [sin c, cos c cos p, -cos c sin p], [0, sin p, cos p]. With the same readout as above:
+    //   x = asin(cos c sin p), y = atan2(sin c sin p, cos p), z = atan2(sin c, cos c cos p).
+    compose(out, 0, 0, 0.7, 0.5, 0, 0);
+
+    expect(out[0]).toBeCloseTo(0.375443182274, 9);
+    expect(out[1]).toBeCloseTo(0.338400035038, 9);
+    expect(out[2]).toBeCloseTo(0.76487963067, 9);
+  });
 });

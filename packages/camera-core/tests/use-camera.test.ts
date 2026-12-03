@@ -170,34 +170,6 @@ describe("useCamera — orthographic", () => {
     expect(engine.getComponent(id, CameraShake)?.trauma).toBeCloseTo(0.8);
   });
 
-  it("ShakeHandle.trauma accumulates trauma", async () => {
-    const engine = await createEngine({ maxEntities: 100 });
-    const Actor = defineActor(OrthographicCameraPrefab, () =>
-      useCamera({ projection: "orthographic" }),
-    );
-    await engine.use(Actor._plugin);
-    const actor = engine.run(() => useActor(Actor));
-    const id = actor.spawn();
-    const handle = actor.get()!.shake(0.3);
-    handle.trauma(0.3);
-
-    expect(engine.getComponent(id, CameraShake)?.trauma).toBeCloseTo(0.6);
-  });
-
-  it("ShakeHandle.trauma clamps at 1", async () => {
-    const engine = await createEngine({ maxEntities: 100 });
-    const Actor = defineActor(OrthographicCameraPrefab, () =>
-      useCamera({ projection: "orthographic" }),
-    );
-    await engine.use(Actor._plugin);
-    const actor = engine.run(() => useActor(Actor));
-    const id = actor.spawn();
-    const handle = actor.get()!.shake(0.8);
-    handle.trauma(0.8);
-
-    expect(engine.getComponent(id, CameraShake)?.trauma).toBe(1);
-  });
-
   it("despawn removes entity from cameraViewportMap", async () => {
     const engine = await createEngine({ maxEntities: 100 });
     const Actor = defineActor(OrthographicCameraPrefab, () =>

@@ -79,9 +79,15 @@ export const CameraBounds = defineComponent({
  * Trauma-based screen shake.
  *
  * - `trauma` accumulates (clamped to [0,1]) and decays by `decay` per second.
- * - `CameraSystem` computes a shake offset each frame proportional to trauma²
- *   and adds it to the final `CameraState.worldTransform` **without** modifying
- *   `Camera.x/y/z` — so the underlying position remains stable.
+ * - `CameraSystem` computes a shake each frame proportional to trauma² and adds it to the final
+ *   `CameraState.worldTransform` **without** modifying `Camera.x/y/z` or `rotX/Y/Z`.
+ * - `maxX`/`maxY` move the camera along its own right and up axes: screen pixels on an
+ *   orthographic camera (divided by `zoom`), world units on a perspective one.
+ * - `maxPitch`/`maxYaw`/`maxRoll` turn the camera, in radians. An orthographic camera applies
+ *   only `maxRoll`.
+ *
+ * Add it through `addCameraShake` or a camera prefab: they fill the defaults of the projection.
+ * A component added by hand without the angle fields has angles of 0: it does not turn.
  */
 export const CameraShake = defineComponent({
   name: "CameraShake",
@@ -90,7 +96,11 @@ export const CameraShake = defineComponent({
     decay: Types.f32,
     maxX: Types.f32,
     maxY: Types.f32,
+    maxPitch: Types.f32,
+    maxYaw: Types.f32,
+    maxRoll: Types.f32,
   },
+  defaults: { maxPitch: 0, maxYaw: 0, maxRoll: 0 },
 });
 
 /**

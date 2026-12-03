@@ -1,4 +1,4 @@
-import type { ShakeOpts, ShakeHandle } from "./types";
+import type { ShakeOpts } from "./types";
 
 /** Shared methods available on all camera handles. */
 export interface CameraHandleBase {
@@ -10,8 +10,8 @@ export interface CameraHandleBase {
   setPriority(priority: number): void;
   /** Enable or disable this camera. An inactive camera is skipped by CameraSystem. */
   setActive(active: boolean): void;
-  /** Add a trauma-based screen shake. Returns a handle to add more trauma later. */
-  shake(intensity: number, opts?: ShakeOpts): ShakeHandle;
+  /** Add trauma [0, 1] to the screen shake. Throws `CAMERA:INVALID_SHAKE_OPTIONS` on a bad argument. */
+  shake(intensity: number, opts?: ShakeOpts): void;
   /** Constrain camera movement to world-space bounds. */
   setBounds(bounds: BoundsOpts2D | BoundsOpts3D): void;
   /** Remove bounds constraints — camera can move freely. */

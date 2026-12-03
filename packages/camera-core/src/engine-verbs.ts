@@ -7,8 +7,10 @@
 import type { GwenEngine } from "@gwenjs/core";
 import type { EntityId } from "@gwenjs/schema";
 import { getCameraStores } from "./camera-stores.js";
-import { CameraEmptyPathError } from "./errors.js";
-import type { CameraPathData } from "./types.js";
+import { Camera, CameraShake } from "./components.js";
+import { CameraEmptyPathError, CameraNotACameraError } from "./errors.js";
+import { parseShakeOptions, SHAKE_DEFAULTS } from "./shake.js";
+import type { CameraPathData, ShakeOpts } from "./types.js";
 
 /** Bind `cameraId` to `viewportId` on `engine`. Does not check that the viewport exists. */
 export function setCameraViewport(
@@ -43,4 +45,46 @@ export function getCameraPath(engine: GwenEngine, cameraId: EntityId): CameraPat
 /** Drop the path stored for `cameraId` on `engine`. No path is a no-op. */
 export function clearCameraPath(engine: GwenEngine, cameraId: EntityId): void {
   getCameraStores(engine).paths.delete(cameraId);
+}
+
+/**
+ * Add `intensity` trauma (0 or more, the total is capped at 1) to the shake of `cameraId` and
+ * store the options. An omitted option keeps the stored value; a camera with no `CameraShake`
+ * gets the defaults of its projection first.
+ *
+ * Throws `CameraInvalidShakeOptionsError` when an argument is out of range, then
+ * `CameraNotACameraError` when `cameraId` is not a live camera. Nothing is written in both cases.
+ * Two calls inside one open chunk loop read the same trauma: the write is deferred.
+ */
+export function addCameraShake(
+  engine: GwenEngine,
+  cameraId: EntityId,
+  intensity: number,
+  opts?: ShakeOpts,
+): void {
+  const fields = parseShakeOptions(intensity, opts);
+  const camera = engine.getComponent(cameraId, Camera);
+  if (camera === undefined) throw new CameraNotACameraError(cameraId, "addCameraShake");
+  const stored =
+    engine.getComponent(cameraId, CameraShake) ??
+    (camera.projectionType === 0 ? SHAKE_DEFAULTS.orthographic : SHAKE_DEFAULTS.perspective);
+  engine.addComponent(cameraId, CameraShake, {
+    ...stored,
+    ...fields,
+    trauma: Math.min(1, stored.trauma + intensity),
+  });
+}
+
+/**
+ * Set the trauma of `cameraId` to 0 and keep its options: the offset is gone on the next frame.
+ * A live camera with no `CameraShake` is left as it is. Throws `CameraNotACameraError` when
+ * `cameraId` is not a live camera.
+ */
+export function clearCameraShake(engine: GwenEngine, cameraId: EntityId): void {
+  if (!engine.hasComponent(cameraId, Camera)) {
+    throw new CameraNotACameraError(cameraId, "clearCameraShake");
+  }
+  if (engine.hasComponent(cameraId, CameraShake)) {
+    engine.addComponent(cameraId, CameraShake, { trauma: 0 });
+  }
 }
