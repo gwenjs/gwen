@@ -324,6 +324,8 @@ export interface WasmEngineBase {
     sy: number,
     sz: number,
   ): void;
+  /** Return true if the entity has a 3D transform node. Never reads the 2D store. */
+  transform3d_has(index: number): boolean;
   /**
    * Pack 3D history and return the buffer just written, `0` or `1`.
    * @throws {GwenWasmError} code `CORE:HISTORY_BUFFERS_UNAVAILABLE` when the

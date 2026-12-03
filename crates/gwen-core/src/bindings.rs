@@ -1245,6 +1245,13 @@ impl Engine {
         self.transform3d_system.mark_pending_snap(entity);
     }
 
+    /// Returns true if the entity has a 3D transform node. Never reads the 2D store.
+    #[wasm_bindgen]
+    pub fn transform3d_has(&self, index: u32) -> bool {
+        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+        self.transform3d_system.get_transform(entity).is_some()
+    }
+
     /// Writes 10 little-endian `f32` values at `ptr`: position xyz, quaternion xyzw, scale xyz.
     ///
     /// Propagates dirty 3D nodes first. `ptr` must be a live `alloc_shared_buffer`

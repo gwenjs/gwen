@@ -27,6 +27,8 @@ export interface TransformReader3DDeps {
   readonly isAlive: (id: EntityId) => boolean;
   readonly isStopped: () => boolean;
   readonly physicsHz: () => number;
+  /** True when the Rust 3D store holds a node at `slot`. */
+  readonly hasNode: (slot: number) => boolean;
 }
 
 // `TransformRef3D` carries a brand symbol that the schema does not export. `keyof` names it
@@ -91,6 +93,13 @@ export class TransformReader3DImpl implements TransformReader3D {
     const index = refs.indexOf(ref);
     if (index >= 0) refs.splice(index, 1);
     if (refs.length === 0) this._bySlot.delete(ref.slot);
+  }
+
+  has(entity: EntityId): boolean {
+    const slot = entityIndex(entity);
+    if (this.deps.isStopped()) return false;
+    if (!this.deps.isAlive(entity)) return false;
+    return this.deps.hasNode(slot);
   }
 
   read(ref: TransformRef3D, out: TransformSample3D): boolean {
