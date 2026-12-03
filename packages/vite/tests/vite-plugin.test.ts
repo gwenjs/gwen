@@ -1225,6 +1225,50 @@ describe("resolved config is the build source", () => {
     });
   });
 
+  it("the entry resolves @gwenjs/camera-core for a project that depends only on @gwenjs/camera2d", async () => {
+    await withRoot(async (root) => {
+      // The project root holds camera2d only: camera-core is reachable from @gwenjs/app alone.
+      writeModule(
+        root,
+        "@gwenjs/camera2d",
+        `export default { meta: { name: "camera2d" }, setup(_options, gwen) { gwen.addPlugin({ src: "cam-pkg", export: "CamPlugin", requires: { plugins: ["camera-core"] } }); } };\n`,
+      );
+      writeConfig(root, `export default { modules: ["@gwenjs/camera2d"] };\n`);
+      const server = await createServer({
+        configFile: false,
+        root,
+        logLevel: "silent",
+        plugins: gwen(),
+        appType: "custom",
+        server: { middlewareMode: true },
+        optimizeDeps: { noDiscovery: true },
+      });
+      try {
+        const loaded = await server.pluginContainer.load(RESOLVED_ENTRY_ID);
+        const code = typeof loaded === "string" ? loaded : loaded?.code;
+        expect(code).toContain(
+          'import { CameraCorePlugin as _gwenPlugin2 } from "@gwenjs/camera-core";',
+        );
+        const resolved = await server.pluginContainer.resolveId(
+          "@gwenjs/camera-core",
+          RESOLVED_ENTRY_ID,
+        );
+        expect(resolved?.id ?? "").toMatch(/[\\/]camera-core[\\/]dist[\\/]index\.js$/);
+        // Guard: user code under the project root is not redirected to the @gwenjs/app copy.
+        const fromUser = await server.pluginContainer.resolveId(
+          "@gwenjs/camera-core",
+          path.join(root, "src/main.ts"),
+        );
+        expect(fromUser).toBeNull();
+        // Guard: @gwenjs/kit resolves from @gwenjs/app but is no provider src, so it stays unresolved.
+        const other = await server.pluginContainer.resolveId("@gwenjs/kit", RESOLVED_ENTRY_ID);
+        expect(other).toBeNull();
+      } finally {
+        await server.close();
+      }
+    });
+  });
+
   it("config() rejects an extension module listed before its base and installs them in order otherwise", async () => {
     const writeFx = (root: string, modules: string): void => {
       writeModule(

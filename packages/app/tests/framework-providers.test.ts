@@ -5,6 +5,9 @@
  * as plain values, so the `requires` and `provides` payloads need no type here.
  */
 
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
 import type { GwenModule } from "@gwenjs/kit/module";
@@ -13,6 +16,8 @@ import { GwenError } from "@gwenjs/schema";
 import type { GwenPlugin, PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
+import { FRAMEWORK_PROVIDERS } from "../src/framework-providers.js";
+import type { FrameworkProviderTable } from "../src/framework-providers.js";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -408,6 +413,28 @@ describe("framework providers", () => {
     expect(missing.hint).toBe(__GWEN_DEV__ ? missingHint : undefined);
     if (__GWEN_DEV__) expect(missing.message).toContain(`\nFix: ${missingHint}`);
     else expect(missing.message).not.toContain("Fix:");
+  });
+});
+
+/** True for a non-null object, so a parsed JSON value can be read by key without a cast. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+describe("framework provider packages", () => {
+  it("every framework provider src is a dependency of @gwenjs/app", () => {
+    const manifestPath = resolve(dirname(fileURLToPath(import.meta.url)), "../package.json");
+    const manifest: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const dependencies = isRecord(manifest) ? manifest["dependencies"] : undefined;
+    const listed = isRecord(dependencies) ? Object.keys(dependencies) : [];
+    const table: FrameworkProviderTable = FRAMEWORK_PROVIDERS;
+    const rows: readonly PluginDeclaration[] = [
+      ...Object.values(table.plugins),
+      ...Object.values(table.services),
+    ];
+    const sources = rows.map((row) => row.src);
+    expect(sources).toContain("@gwenjs/camera-core");
+    expect(sources.filter((src) => !listed.includes(src))).toEqual([]);
   });
 });
 
