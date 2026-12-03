@@ -101,4 +101,12 @@ export interface TransformReader3D {
    * 0 allocations, 0 WASM calls.
    */
   read(ref: TransformRef3D, out: TransformSample3D): boolean;
+
+  /**
+   * True when `entity` is alive and has a 3D transform node now. It answers at once: it does not
+   * wait for the 3D history commit that `read` needs, and it starts no commit. It ignores
+   * dormancy, like `read`. False for a destroyed or stale id, an id past the entity capacity, and
+   * after the engine stopped. Throws CORE:INVALID_ENTITY_ID for a non-bigint id.
+   */
+  has(entity: EntityId): boolean;
 }
