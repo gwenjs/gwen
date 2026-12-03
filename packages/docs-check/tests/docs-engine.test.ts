@@ -138,6 +138,18 @@ describe("engine page run fences", () => {
     },
   );
 
+  it.each([
+    ["docs/essentials/engine.md", "### Interpolation", "### 3D transforms"],
+    ["docs/fr/essentials/engine.md", "### Interpolation", "### Transformations 3D"],
+  ])("%s documents has on the 2D transform reader", (file, heading, nextHeading) => {
+    const text = readFileSync(path.join(repoRoot, file), "utf8");
+    const start = text.indexOf(`\n${heading}\n`);
+    expect([file, start >= 0]).toEqual([file, true]);
+    const end = text.indexOf(`\n${nextHeading}\n`, start);
+    expect([file, end > start]).toEqual([file, true]);
+    expect(text.slice(start, end)).toContain("has(");
+  });
+
   it.each(["docs/essentials/engine.md", "docs/fr/essentials/engine.md"])(
     "%s teaches renderers the transform:3d reader and useTransform3D",
     (file) => {
