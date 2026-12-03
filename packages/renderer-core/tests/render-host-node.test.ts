@@ -29,4 +29,28 @@ describe("RenderHostPlugin without a document", () => {
     expect(engine.isolated()).toEqual([]);
     expect(engine.state).toBe("running");
   });
+
+  it("registers the configured viewports, or main, at install, before start", async () => {
+    expect(typeof document).toBe("undefined");
+    const defaults = await createEngine({ maxEntities: 32 });
+    engines.push(defaults);
+    await defaults.use(renderHost());
+    const main = defaults.inject("viewportManager");
+    expect([...main.getAll().keys()]).toEqual(["main"]);
+    expect(main.get("main")?.region).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(defaults.state).toBe("idle");
+
+    const viewports = {
+      p1: { x: 0, y: 0, width: 0.5, height: 1 },
+      p2: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    };
+    const configured = await createEngine({ maxEntities: 32 });
+    engines.push(configured);
+    await configured.use(renderHost({ viewports }));
+    const manager = configured.inject("viewportManager");
+    expect([...manager.getAll().keys()]).toEqual(["p1", "p2"]);
+    expect(manager.get("p1")?.region).toEqual(viewports.p1);
+    expect(manager.get("p2")?.region).toEqual(viewports.p2);
+    expect(configured.state).toBe("idle");
+  });
 });

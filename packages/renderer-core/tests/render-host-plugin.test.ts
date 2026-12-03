@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
+import { defineSystem } from "@gwenjs/core/system";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
 import { GwenError } from "@gwenjs/schema";
-import type { GwenErrorPayload } from "@gwenjs/schema";
+import type { GwenErrorPayload, ViewportRegion } from "@gwenjs/schema";
+import { useViewportManager } from "../src/use-viewport-manager.js";
 import * as rendererCore from "../src/index.js";
 import { ScreenPlugin } from "../src/screen-plugin.js";
 import { MockSizeProvider } from "../src/testing/mock-size-provider.js";
@@ -74,6 +76,75 @@ describe("RenderHostPlugin", () => {
       expect([...main.getAll().keys()]).toEqual(["main"]);
       expect(main.get("main")?.region).toEqual({ x: 0, y: 0, width: 1, height: 1 });
     }
+  });
+
+  it("registers the configured viewports, or main, at install, before start", async () => {
+    const viewports = {
+      p1: { x: 0, y: 0, width: 0.5, height: 1 },
+      p2: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    };
+    const configured = await open();
+    await configured.use(renderHost({ container: newRoot(), viewports }));
+    const manager = configured.inject("viewportManager");
+    expect([...manager.getAll().keys()]).toEqual(["p1", "p2"]);
+    expect(manager.get("p1")?.region).toEqual(viewports.p1);
+    expect(manager.get("p2")?.region).toEqual(viewports.p2);
+    expect(configured.state).toBe("idle");
+
+    for (const options of [{ viewports: undefined }, { viewports: {} }]) {
+      const engine = await open();
+      await engine.use(renderHost({ container: newRoot(), ...options }));
+      const main = engine.inject("viewportManager");
+      expect([...main.getAll().keys()]).toEqual(["main"]);
+      expect(main.get("main")?.region).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+      expect(engine.state).toBe("idle");
+    }
+  });
+
+  it("a system factory installed before start reads main", async () => {
+    const engine = await open();
+    await engine.use(renderHost({ container: newRoot() }));
+    let region: ViewportRegion | undefined;
+    const readMain = defineSystem("ReadMain", () => {
+      region = useViewportManager().get("main")?.region;
+    });
+    await engine.use(readMain());
+    expect(region).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(engine.state).toBe("idle");
+  });
+
+  it("emits viewport:add once per id at install and nothing at start", async () => {
+    const viewports = {
+      p1: { x: 0, y: 0, width: 0.5, height: 1 },
+      p2: { x: 0.5, y: 0, width: 0.5, height: 1 },
+    };
+    const engine = await open();
+    const added: { id: string; region: ViewportRegion }[] = [];
+    const resized: { id: string; region: ViewportRegion }[] = [];
+    engine.hooks.hook("viewport:add", (payload) => {
+      added.push(payload);
+    });
+    engine.hooks.hook("viewport:resize", (payload) => {
+      resized.push(payload);
+    });
+    await engine.use(renderHost({ container: newRoot(), viewports }));
+    expect(added).toEqual([
+      { id: "p1", region: viewports.p1 },
+      { id: "p2", region: viewports.p2 },
+    ]);
+    expect(resized).toEqual([]);
+    await engine.use(renderHost({ container: newRoot(), viewports }));
+    expect(added).toEqual([
+      { id: "p1", region: viewports.p1 },
+      { id: "p2", region: viewports.p2 },
+    ]);
+    expect(resized).toEqual([]);
+    await engine.startExternal();
+    expect(added).toEqual([
+      { id: "p1", region: viewports.p1 },
+      { id: "p2", region: viewports.p2 },
+    ]);
+    expect(resized).toEqual([]);
   });
 
   it("mounts each registered renderer once at start, also with two renderer plugins", async () => {
