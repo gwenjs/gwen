@@ -160,7 +160,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 function useBoxCollider(options: BoxColliderOptions3D): BoxColliderHandle3D
 ```
 
-Attache une boîte au corps déjà enregistré par `useStaticBody` ou `useDynamicBody`. `w`, `h` et `d` sont des tailles pleines. `d` vaut `w` par défaut. Les demi-tailles sont ces tailles divisées par 2. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`.
+Attache une boîte au corps déjà enregistré par `useStaticBody` ou `useDynamicBody`. `w`, `h` et `d` sont des tailles pleines. `d` vaut `w` par défaut. Les demi-tailles sont ces tailles divisées par 2. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 useBoxCollider({ w: 1, h: 2, d: 1 })
@@ -172,7 +172,7 @@ useBoxCollider({ w: 1, h: 2, d: 1 })
 function useSphereCollider(options: SphereColliderOptions3D): SphereColliderHandle3D
 ```
 
-Attache une sphère au corps déjà enregistré sur cette entité. Champs : `radius`, et en option `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`.
+Attache une sphère au corps déjà enregistré sur cette entité. Champs : `radius`, et en option `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`.
 
 ```ts
 useSphereCollider({ radius: 0.5 })
@@ -219,6 +219,8 @@ function useConvexCollider(options: {
   layer?: number | string | readonly (number | string)[]
   mask?: number | string | readonly (number | string)[]
   material?: string
+  friction?: number
+  restitution?: number
 }): { colliderId: number; remove(): void }
 ```
 
