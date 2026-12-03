@@ -55,9 +55,9 @@ Le serveur envoie cinq codes. La page lève les sept autres. `gwen()` envoie les
 | Code | Qui |
 |---|---|
 | [`VITE:HMR_FILE_LIST_CHANGED`](/fr/api/errors#vite-hmr-file-list-changed) | Serveur. Un fichier ajouté à un dossier surveillé, ou retiré (`packages/vite/src/hmr/server.ts:135`). |
-| [`VITE:HMR_SCENE_SET_CHANGED`](/fr/api/errors#vite-hmr-scene-set-changed) | Serveur. Les noms de scène ou la scène principale ont changé (`packages/vite/src/index.ts:390`). |
-| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:416`, `packages/vite/src/hmr/runtime.ts:202`). |
-| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:406`, `packages/vite/src/hmr/runtime.ts:202`). |
+| [`VITE:HMR_SCENE_SET_CHANGED`](/fr/api/errors#vite-hmr-scene-set-changed) | Serveur. Les noms de scène ou la scène principale ont changé (`packages/vite/src/index.ts:399`). |
+| [`VITE:HMR_MODULE_CHANGED`](/fr/api/errors#vite-hmr-module-changed) | Serveur. Un fichier sous le dossier des modules locaux. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:425`, `packages/vite/src/hmr/runtime.ts:202`). |
+| [`VITE:HMR_CONFIG_CHANGED`](/fr/api/errors#vite-hmr-config-changed) | Serveur. `gwen.config.ts` a changé. Le serveur redémarre. La page garde la raison et ne se recharge pas d'elle-même (`packages/vite/src/index.ts:415`, `packages/vite/src/hmr/runtime.ts:202`). |
 | [`VITE:HMR_WASM_REBUILT`](/fr/api/errors#vite-hmr-wasm-rebuilt) | Serveur. Le binaire du cœur de dev a été réécrit (`packages/vite/src/hmr/wasm.ts:32`). |
 | [`VITE:HMR_NO_BOUNDARY`](/fr/api/errors#vite-hmr-no-boundary) | Page. Aucun module n'a accepté la mise à jour (`packages/vite/src/hmr/runtime.ts:179`). |
 | [`VITE:HMR_ROUTER_CHANGED`](/fr/api/errors#vite-hmr-router-changed) | Page. Un module exporte `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |

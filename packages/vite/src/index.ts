@@ -4,6 +4,7 @@
  */
 
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import * as path from "node:path";
 import { pathToFileURL } from "node:url";
 import { mergeConfig, type Plugin } from "vite";
@@ -84,6 +85,9 @@ const GWEN_ENTRY_ID = "/@gwenjs/gwen-entry";
 const GWEN_SCENES_ID = "/@gwenjs/gwen-scenes";
 const RESOLVED_ENTRY = "\0/@gwenjs/gwen-entry";
 const RESOLVED_SCENES = "\0/@gwenjs/gwen-scenes";
+
+/** A file inside the @gwenjs/app package: the importer for the framework provider rows. */
+const APP_PACKAGE_JSON = createRequire(import.meta.url).resolve("@gwenjs/app/package.json");
 
 // ── Plugin principal ──────────────────────────────────────────────────────────
 
@@ -296,10 +300,15 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     },
 
     // ── Virtual module resolution ──────────────────────────────────────
-    resolveId(id) {
+    resolveId(id, importer) {
       if (id === VIRTUAL_MANIFEST_ID) return RESOLVED_VIRTUAL_MANIFEST;
       if (id === GWEN_ENTRY_ID) return RESOLVED_ENTRY;
       if (id === GWEN_SCENES_ID) return RESOLVED_SCENES;
+      // A framework provider is inserted by the build, so the project root does not list it.
+      // Resolve its `src` from @gwenjs/app, which depends on it.
+      if (importer === RESOLVED_ENTRY && _app?.frameworkProviderSources.has(id) === true) {
+        return this.resolve(id, APP_PACKAGE_JSON, { skipSelf: true });
+      }
       return null;
     },
 

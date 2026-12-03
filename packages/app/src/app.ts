@@ -113,6 +113,19 @@ export class GwenApp {
   }
 
   /**
+   * The `src` of every framework provider row, plugins and services.
+   * The build resolves these specifiers from `@gwenjs/app`, not from the project root.
+   * Each call returns a fresh set — safe to mutate.
+   */
+  get frameworkProviderSources(): ReadonlySet<string> {
+    const rows = [
+      ...Object.values(this._providers.plugins),
+      ...Object.values(this._providers.services),
+    ];
+    return new Set(rows.map((row) => row.src));
+  }
+
+  /**
    * Returns a snapshot of all auto-import declarations registered by modules.
    * Each call returns a fresh array — safe to mutate.
    */
