@@ -999,6 +999,13 @@ impl Engine {
             .unwrap_or(false)
     }
 
+    /// Returns true if the entity has a 2D transform node. Never reads the 3D store.
+    #[wasm_bindgen]
+    pub fn has_entity_transform(&self, index: u32) -> bool {
+        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+        self.transform_system.get_transform(entity).is_some()
+    }
+
     /// Propagate dirty transforms from roots to leaves. Call once per frame before rendering.
     ///
     /// After this call, `get_entity_world_x/y/rotation` return up-to-date world values.

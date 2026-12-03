@@ -230,6 +230,7 @@ export abstract class EngineCollaborators {
         hooks: this.hooks,
         fixed: this._loop._fixed,
         isAlive: (id) => this._entities.isAlive(id),
+        hasNode: (slot) => this._bridge.engine().has_entity_transform(slot),
         isStopped: () => {
           const state = this._stateMachine.state;
           return state === "stopping" || state === "stopped";
