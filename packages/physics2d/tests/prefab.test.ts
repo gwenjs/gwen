@@ -1,5 +1,5 @@
 /**
- * Prefab extension key `physics2d` and pixel velocity.
+ * Prefab extension key `physics2d` and world-unit velocity.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";
@@ -95,7 +95,7 @@ describe("physics2d prefab extension", () => {
     expect(bodies).toHaveLength(0);
   });
 
-  it("initialLinearVelocity is converted from pixels to metres", async () => {
+  it("initialLinearVelocity goes to the body in world units, unchanged", async () => {
     const { trigger, bodies } = boot();
     await trigger(entityId, {
       physics2d: {
@@ -104,7 +104,7 @@ describe("physics2d prefab extension", () => {
         colliders: [{ shape: "ball", radius: 10 }],
       },
     });
-    expect(bodies[0]?.[8]).toBe(2);
-    expect(bodies[0]?.[9]).toBe(-4);
+    expect(bodies[0]?.[8]).toBe(100);
+    expect(bodies[0]?.[9]).toBe(-200);
   });
 });

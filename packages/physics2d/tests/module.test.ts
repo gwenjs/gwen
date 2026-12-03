@@ -147,4 +147,67 @@ describe("@gwenjs/physics2d module", () => {
     expect(loaded.default.defaults).toBe(config.PHYSICS2D_DEFAULTS);
     expect(Object.isFrozen(loaded.default.defaults)).toBe(true);
   });
+
+  it("the module defaults carry no gravity key, so pixelsPerMeter decides the gravity", async () => {
+    const loaded = await import("@gwenjs/physics2d/module");
+    const defaults: Readonly<Record<string, unknown>> = loaded.default.defaults;
+    expect(defaults.pixelsPerMeter).toBe(50);
+    expect("gravity" in defaults).toBe(false);
+  });
+
+  it("a declared physics2d option set holds pixelsPerMeter and no static gravity", async () => {
+    const { GwenApp } = await import("@gwenjs/app/resolve");
+    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const loaded = await import("@gwenjs/physics2d/module");
+    const resolved = resolveLoadedConfig({
+      modules: ["@gwenjs/physics2d"],
+      physics2d: { pixelsPerMeter: 100 },
+    });
+    const app = new GwenApp();
+    await app.setupModules(resolved, async () => loaded.default);
+    const declaration = app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics2d");
+    const options: Readonly<Record<string, unknown>> = declaration?.options ?? {};
+    expect(options.pixelsPerMeter).toBe(100);
+    expect("gravity" in options).toBe(false);
+  });
+
+  it("validate reports a bad pixelsPerMeter as physics2d.pixelsPerMeter", async () => {
+    const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
+    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const loaded = await import("@gwenjs/physics2d/module");
+    const resolved = resolveLoadedConfig({
+      modules: ["@gwenjs/physics2d"],
+      physics2d: { pixelsPerMeter: 0 },
+    });
+    let issues: ReadonlyArray<{ path: string; expected: string; received: string }> = [];
+    try {
+      await new GwenApp().setupModules(resolved, async () => loaded.default);
+    } catch (error) {
+      if (!(error instanceof GwenAppConfigError)) throw error;
+      issues = error.issues;
+    }
+    const issue = issues.find((item) => item.path === "physics2d.pixelsPerMeter");
+    expect(issue?.expected).toBe("a finite number greater than 0");
+    expect(issue?.received).toBe("0");
+  });
+
+  it("validate reports a non-boolean suspectWarnings as physics2d.suspectWarnings", async () => {
+    const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
+    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const loaded = await import("@gwenjs/physics2d/module");
+    const resolved = resolveLoadedConfig({
+      modules: ["@gwenjs/physics2d"],
+      physics2d: JSON.parse('{"suspectWarnings":"no"}'),
+    });
+    let issues: ReadonlyArray<{ path: string; expected: string; received: string }> = [];
+    try {
+      await new GwenApp().setupModules(resolved, async () => loaded.default);
+    } catch (error) {
+      if (!(error instanceof GwenAppConfigError)) throw error;
+      issues = error.issues;
+    }
+    const issue = issues.find((item) => item.path === "physics2d.suspectWarnings");
+    expect(issue?.expected).toBe("a boolean");
+    expect(issue?.received).toBe('"no"');
+  });
 });

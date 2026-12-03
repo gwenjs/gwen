@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mockPhysics = {
+  pixelsPerMeter: 50,
   addRigidBody: vi.fn(() => 99),
   addBoxCollider: vi.fn(),
   addBallCollider: vi.fn(),
@@ -131,14 +132,14 @@ describe("useStaticBody", () => {
     expect(mockPhysics.addBallCollider).not.toHaveBeenCalled();
   });
 
-  it("passes default half-extents (0.5, 0.5) to box collider", () => {
+  it("passes default half-extents of half a metre (pixelsPerMeter / 2) to box collider", () => {
     useStaticBody();
-    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(42n, 0.5, 0.5, expect.anything());
+    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(42n, 25, 25, expect.anything());
   });
 
-  it("passes default radius (0.5) to ball collider", () => {
+  it("passes default radius of half a metre (pixelsPerMeter / 2) to ball collider", () => {
     useStaticBody({ shape: "ball" });
-    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(42n, 0.5, expect.anything());
+    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(42n, 25, expect.anything());
   });
 
   it("reads Shape component for box dimensions when present", () => {
@@ -166,15 +167,15 @@ describe("useStaticBody", () => {
     );
   });
 
-  it("falls back to 0.5 defaults when Shape component absent", () => {
+  it("falls back to pixelsPerMeter / 2 defaults when Shape component absent", () => {
     mockEngine.getComponent.mockReturnValue(undefined);
 
     useStaticBody();
 
     expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(
       42n,
-      0.5, // default hw
-      0.5, // default hh
+      25, // default hw: half a metre at 50 world units per metre
+      25, // default hh
       expect.anything(),
     );
   });

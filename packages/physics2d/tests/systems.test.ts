@@ -118,16 +118,13 @@ describe("Physics2DKinematicSyncSystem", () => {
       engine._addEntity(1n as EntityId, { x: 100, y: 200 });
       engine._addEntity(2n as EntityId, null);
 
-      const system = createPhysicsKinematicSyncSystem({
-        pixelsPerMeter: 50,
-        positionComponent: position,
-      });
+      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
       system.setup(engine as Parameters<typeof system.setup>[0]);
       hookMap.get("engine:before-update")?.(0);
 
       // Only entity 1 has a valid Vec2 position — entity 2 returns null.
       expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 100 / 50, 200 / 50);
+      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 100, 200);
     });
 
     it("picks up newly added entities on the next frame", () => {
@@ -136,10 +133,7 @@ describe("Physics2DKinematicSyncSystem", () => {
 
       engine._addEntity(10n as EntityId, { x: 50, y: 50 });
 
-      const system = createPhysicsKinematicSyncSystem({
-        pixelsPerMeter: 50,
-        positionComponent: position,
-      });
+      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
       system.setup(engine as Parameters<typeof system.setup>[0]);
 
       // Frame 1 — only entity 10.
@@ -153,8 +147,8 @@ describe("Physics2DKinematicSyncSystem", () => {
       hookMap.get("engine:before-update")?.(0);
 
       expect(physics.setKinematicPosition).toHaveBeenCalledTimes(2);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(10n as EntityId, 50 / 50, 50 / 50);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(20n as EntityId, 150 / 50, 75 / 50);
+      expect(physics.setKinematicPosition).toHaveBeenCalledWith(10n as EntityId, 50, 50);
+      expect(physics.setKinematicPosition).toHaveBeenCalledWith(20n as EntityId, 150, 75);
     });
 
     it("drops removed entities from the query on the next frame", () => {
@@ -164,10 +158,7 @@ describe("Physics2DKinematicSyncSystem", () => {
       engine._addEntity(5n as EntityId, { x: 10, y: 20 });
       engine._addEntity(6n as EntityId, { x: 30, y: 40 });
 
-      const system = createPhysicsKinematicSyncSystem({
-        pixelsPerMeter: 50,
-        positionComponent: position,
-      });
+      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
       system.setup(engine as Parameters<typeof system.setup>[0]);
 
       // Frame 1 — both entities synced.
@@ -181,7 +172,7 @@ describe("Physics2DKinematicSyncSystem", () => {
       hookMap.get("engine:before-update")?.(0);
 
       expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(6n as EntityId, 30 / 50, 40 / 50);
+      expect(physics.setKinematicPosition).toHaveBeenCalledWith(6n as EntityId, 30, 40);
     });
   });
 
@@ -192,7 +183,7 @@ describe("Physics2DKinematicSyncSystem", () => {
       vi.clearAllMocks();
     });
 
-    it("uses default pixelsPerMeter of 50 when not specified", () => {
+    it("writes the Position value as it is, in world units", () => {
       const physics = makePhysicsMock();
       const { engine, hookMap } = makeEngineMock(physics);
       engine._addEntity(1n as EntityId, { x: 100, y: 200 });
@@ -201,24 +192,26 @@ describe("Physics2DKinematicSyncSystem", () => {
       system.setup(engine as Parameters<typeof system.setup>[0]);
       hookMap.get("engine:before-update")?.(0);
 
-      // Default ppm = 50: 100/50 = 2, 200/50 = 4.
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 2, 4);
+      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 100, 200);
     });
 
-    it("respects a custom pixelsPerMeter", () => {
-      const physics = makePhysicsMock();
-      const { engine, hookMap } = makeEngineMock(physics);
-      engine._addEntity(1n as EntityId, { x: 100, y: 200 });
-
-      const system = createPhysicsKinematicSyncSystem({
-        pixelsPerMeter: 100,
-        positionComponent: position,
-      });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-      hookMap.get("engine:before-update")?.(0);
-
-      // ppm = 100: 100/100 = 1, 200/100 = 2.
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 1, 2);
+    it("refuses a pixelsPerMeter option with PHYSICS2D:INVALID_OPTION", () => {
+      let caught: unknown;
+      try {
+        createPhysicsKinematicSyncSystem({
+          ...JSON.parse('{"pixelsPerMeter":100}'),
+          positionComponent: position,
+        });
+      } catch (error: unknown) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(GwenError);
+      expect(caught instanceof GwenError ? caught.code : undefined).toBe(
+        "PHYSICS2D:INVALID_OPTION",
+      );
+      expect(caught instanceof Error ? caught.message : "").toContain(
+        "createPhysicsKinematicSyncSystem no longer takes pixelsPerMeter. Set it on Physics2DPlugin.",
+      );
     });
 
     it("does not query a component by the string name position", () => {

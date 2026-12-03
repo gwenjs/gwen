@@ -18,7 +18,8 @@ describe("normalizeConfig maxLinearVelocity", () => {
       expect(caught.code).toBe("CORE:INVALID_CONFIG");
       expect(caught.field).toBe("maxLinearVelocity");
     }
-    expect(normalizeConfig({}).maxLinearVelocity).toBe(400);
+    expect(normalizeConfig({}).maxLinearVelocity).toBe(20000);
+    expect(normalizeConfig({ pixelsPerMeter: 1 }).maxLinearVelocity).toBe(400);
     expect(normalizeConfig({ maxLinearVelocity: 50 }).maxLinearVelocity).toBe(50);
   });
 });
