@@ -23,11 +23,12 @@ describe("viewport hook rejection", () => {
     engine.errors.on((event) => {
       events.push(event);
     });
-    engine.hooks.hook("viewport:add", () => Promise.reject(new Error("viewport hook failed")));
 
     try {
       await engine.use(RenderHostPlugin());
-      engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
+      // `main` is registered at install. Hook after that so only a new id rejects.
+      engine.hooks.hook("viewport:add", () => Promise.reject(new Error("viewport hook failed")));
+      engine.inject("viewportManager").set("extra", { x: 0, y: 0, width: 0.5, height: 1 });
       await new Promise<void>((resolve) => {
         setImmediate(resolve);
       });
