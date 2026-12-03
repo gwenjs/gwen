@@ -28,7 +28,7 @@ import type {
   StaticBodyOptions,
 } from "@gwenjs/physics2d";
 
-const options: Physics2DConfig = { gravity: { y: -9.81 } };
+const options: Physics2DConfig = { gravity: { y: -490.5 } };
 const plugin = Physics2DPlugin(options);
 
 const Position = defineComponent({
@@ -56,7 +56,7 @@ export const BallActor = defineActor(BallPrefab, () => {
 });
 
 export const BoxActor = defineActor(BallPrefab, () => {
-  const boxOptions: BoxColliderOptions<"2d"> = { w: 1, h: 1, isSensor: false };
+  const boxOptions: BoxColliderOptions<"2d"> = { w: 50, h: 50, isSensor: false };
   const box: BoxColliderHandle = useBoxCollider(boxOptions);
   void box;
 });
@@ -75,9 +75,22 @@ void plugin;
 **Example:**
 ```ts
 export default defineConfig({
-  plugins: [Physics2DPlugin({ gravity: { y: -9.81 } })],
+  plugins: [Physics2DPlugin({ gravity: { y: -490.5 } })],
 });
 ```
+
+### World units
+
+`physics2d` takes and returns world units (pixels at zoom 1), not metres. `pixelsPerMeter` is the number of world units in one metre. It is set per world, the default is 50, and `usePhysics2D().pixelsPerMeter` reads it (read-only). It is also Rapier's length unit (`packages/physics2d/src/plugin/index.ts:881`). Defaults follow it: gravity `-490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), and a body or collider with no shape is a one-metre box, half-extent 25 world units (`packages/physics2d/src/composables/use-dynamic-body.ts:53`).
+
+In dev, two warnings catch a metre value. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` fires when the smallest dimension of a collider (the smaller box side, or a ball's diameter) is under `0.04 * pixelsPerMeter` (2 at 50) or over `200 * pixelsPerMeter`. `PHYSICS2D:SUSPECT_GRAVITY` fires at init when the gravity magnitude is not 0 and is under `2 * pixelsPerMeter`. Each logs once per engine. Production logs nothing. `suspectWarnings: false` turns both off for that world. Measured on the real WASM at 60 Hz (`packages/physics2d/src/plugin/index.ts:108-117`): a 3-box stack of 0.04 m boxes errs by about 10 % of the half-extent and one of 0.02 m by about 20 %. Two probes disagree on the upper side (no jitter up to 10000 m in one, jitter at 1000 m in the other), so 200 is the design value, kept on purpose. Under the bound the fix is to multiply by `pixelsPerMeter` or set `pixelsPerMeter: 1`; over it, raise `pixelsPerMeter` or shrink the collider.
+
+**Migrating from metres.**
+1. Easiest: set `physics2d: { pixelsPerMeter: 1 }`. The old numbers keep their meaning.
+2. Proper: stay at 50 and multiply every length by 50: `w`, `h`, offsets, radii, `setVelocity`, impulses, `initialLinearVelocity`, `initialPosition`, tile and chunk sizes, `maxLinearVelocity`, and `gravity` (-9.81 becomes -490.5, or omit it).
+3. Remove `pixelsPerMeter` from each `createPhysicsKinematicSyncSystem(...)` call (it throws `PHYSICS2D:INVALID_OPTION`), and the removed `PIXELS_PER_METER` import. Read `usePhysics2D().pixelsPerMeter`.
+4. Delete your own `* 50` and `/ 50` between physics and the DOM: positions are already pixels.
+5. Fix the cause of a `PHYSICS2D:SUSPECT_*` warning. `suspectWarnings: false` only hides it.
 
 ## Composables
 
@@ -90,7 +103,7 @@ Use these inside `defineActor` to add physics components to entities.
 function useShape(options: ShapeOptions): void
 ```
 
-**Description.** Stores `w`, `h`, `radius` and `depth` on the entity (`ShapeOptions`). `useStaticBody` reads `w`, `h` and `radius`. `useDynamicBody` does not. It always adds a box or a ball with half-extent 0.5.
+**Description.** Stores `w`, `h`, `radius` and `depth` on the entity (`ShapeOptions`). `useStaticBody` reads `w`, `h` and `radius`. `useDynamicBody` does not. It always adds a box or a ball with half-extent `pixelsPerMeter / 2` (25 world units at 50).
 
 **Returns:** `void`
 
@@ -101,7 +114,7 @@ function useShape(options: ShapeOptions): void
 function useDynamicBody(options?: DynamicBodyOptions): DynamicBodyHandle
 ```
 
-**Description.** Adds a dynamic rigid body. Fields: `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` adds a ball. Any other shape adds a box. Both use half-extent 0.5. There is no `restitution` field.
+**Description.** Adds a dynamic rigid body. Fields: `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` adds a ball. Any other shape adds a box. Both use half-extent `pixelsPerMeter / 2` (25 world units at 50). There is no `restitution` field.
 
 **Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`).
 
@@ -133,7 +146,7 @@ function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHa
 function useStaticBody(options?: StaticBodyOptions): StaticBodyHandle
 ```
 
-**Description.** Adds a static body. Fields: `shape?`, `layer?`, `mask?`, `isSensor?`. When a shape component is present, a ball uses its `radius` and a box uses `w / 2` and `h / 2`. Otherwise the half-extent is 0.5.
+**Description.** Adds a static body. Fields: `shape?`, `layer?`, `mask?`, `isSensor?`. When a shape component is present, a ball uses its `radius` and a box uses `w / 2` and `h / 2`. Otherwise the half-extent is `pixelsPerMeter / 2` (25 world units at 50).
 
 **Returns:** `StaticBodyHandle`
 
@@ -142,7 +155,7 @@ function useStaticBody(options?: StaticBodyOptions): StaticBodyHandle
 const GroundPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }])
 
 export const GroundActor = defineActor(GroundPrefab, () => {
-  useShape({ w: 100, h: 1 })
+  useShape({ w: 5000, h: 50 })
   useStaticBody()
 })
 ```
@@ -162,7 +175,7 @@ function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHandle
 
 **Example:**
 ```ts
-useBoxCollider({ w: 2, h: 2, isSensor: false });
+useBoxCollider({ w: 100, h: 100, isSensor: false });
 ```
 
 ### useSphereCollider(options)
@@ -203,7 +216,7 @@ engine.hooks.hook("physics2d:body-disabled", ({ entity, reason }) => {
 
 `non-finite` means a dynamic translation or linear velocity is not finite, or Rapier quarantined the body, including a kinematic target that is not finite. `out-of-bounds` means a dynamic position sits outside ±1e7. `velocity` means a dynamic position after the clamp would pass ±1e7.
 
-The default cap of 400 m/s slows a faster dynamic body. A step delta above 1 s is refused with `PHYSICS2D:INVALID_STEP_DELTA`.
+The default cap of 20000 world units per second (400 × `pixelsPerMeter`) slows a faster dynamic body. A step delta above 1 s is refused with `PHYSICS2D:INVALID_STEP_DELTA`.
 
 ### onContact(handler, entityId?)
 
@@ -251,7 +264,7 @@ function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): 
 **Example:**
 ```ts
 export const CoinActor = defineActor(CoinPrefab, () => {
-  const zone = useSphereCollider({ radius: 0.5, isSensor: true })
+  const zone = useSphereCollider({ radius: 25, isSensor: true })
   onSensorEnter(zone.colliderId, (entityId) => {
     // Entity entered the coin zone
     console.log('Collected by entity:', entityId)
@@ -324,7 +337,7 @@ physics.applyImpulse(entityId, 10, 0);
 | Method | Signature | Description |
 |---|---|---|
 | `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Apply an instantaneous linear impulse |
-| `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (m/s) |
+| `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (world units per second) |
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0) |
 | `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Read current linear velocity |
 | `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Read body position and angle |
@@ -360,13 +373,13 @@ onUpdate(() => {
 ```ts
 const physics = usePhysics2D();
 
-// All enemies within 5 metres of the player
-const nearby = physics.queryRadius(player.x, player.y, 5, {
+// All enemies within 250 world units of the player
+const nearby = physics.queryRadius(player.x, player.y, 250, {
   mask: ['enemy'],
 })
 
-// Everything overlapping a 4×2 trigger zone
-const inZone = physics.queryRect(doorX, doorY, 2, 1, {
+// Everything overlapping a 200×100 trigger zone
+const inZone = physics.queryRect(doorX, doorY, 100, 50, {
   mask: ['player', 'item'],
 })
 
@@ -408,7 +421,7 @@ function createPhysicsKinematicSyncSystem(
 ): GwenPlugin
 ```
 
-**Description.** Returns the plugin object from `definePlugin`. Each frame it copies the ECS position into the kinematic body. `positionComponent` is required at runtime. Without it the call throws `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. The parameter is typed optional. `pixelsPerMeter` defaults to 50.
+**Description.** Returns the plugin object from `definePlugin`. Each frame it copies the ECS position into the kinematic body. `positionComponent` is required at runtime. Without it the call throws `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. The parameter is typed optional. It writes the `Position` value as it is, in world units. `pixelsPerMeter` is no longer an option: set it on `Physics2DPlugin`.
 
 `Physics2DPlugin` must be installed first. Otherwise `engine.use` rejects `CORE:PLUGIN_DEPENDENCY_MISSING`.
 
@@ -417,7 +430,7 @@ function createPhysicsKinematicSyncSystem(
 **Example:**
 ```ts
 await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }))
-await engine.use(createPhysicsKinematicSyncSystem({ pixelsPerMeter: 50, positionComponent: Position }))
+await engine.use(createPhysicsKinematicSyncSystem({ positionComponent: Position }))
 ```
 
 ### createPlatformerGroundedSystem(opts)
@@ -492,21 +505,21 @@ function physics2dVitePlugin(options?: Physics2DVitePluginOptions): Plugin
 > export default defineConfig({
 >   modules: ['@gwenjs/physics2d'],
 >   physics2d: {
->     gravity: { y: -9.81 },
->     maxLinearVelocity: 400, // metres per second; also Rapier's per-substep cap
+>     gravity: { y: -490.5 },
+>     maxLinearVelocity: 20000, // world units per second; also Rapier's per-substep cap
 >   },
 > })
 > ```
 
 ## Rapier 0.36
 
-Rapier clamps linear speed after each solver substep. The default cap is 400 m/s. `maxLinearVelocity` sets GWEN's cap and that Rapier cap (`crates/gwen-core/src/physics2d/world.rs:777-778`, `crates/gwen-core/src/physics3d/world.rs:809-810`). A new world starts at 400 (`crates/gwen-core/src/physics2d/world.rs:222`, `crates/gwen-core/src/physics3d/world.rs:714`). A value that is not finite, or that is zero or negative, is refused and both caps stay.
+Rapier clamps linear speed after each solver substep. The default cap is 400 × `pixelsPerMeter` world units per second (20000 at 50). `maxLinearVelocity` sets GWEN's cap and that Rapier cap (`crates/gwen-core/src/physics2d/world.rs:777-778`, `crates/gwen-core/src/physics3d/world.rs:809-810`). A new 2D world starts at 400 times its length unit, a 3D world at 400 (`crates/gwen-core/src/physics2d/world.rs:222`, `crates/gwen-core/src/physics3d/world.rs:714`). A value that is not finite, or that is zero or negative, is refused and both caps stay.
 
 A body falls asleep after half a second below the sleep threshold (`rapier3d-0.36.1/src/dynamics/rigid_body_components.rs:1375`, `crates/gwen-core/tests/physics3d_rapier_036.rs:333`). An island sleeps once every body in it is eligible (`crates/gwen-core/tests/physics3d_rapier_036.rs:356`).
 
 With one CCD substep, a fast dynamic box does not pass through a thin fixed wall even when its own CCD flag is off (`crates/gwen-core/tests/physics2d_rapier_036.rs:241`). The Low preset keeps that one substep (`crates/gwen-core/src/physics_common/quality.rs:43-47`). Zero substeps turns this CCD off, and the same box passes the wall (`crates/gwen-core/src/physics2d/world.rs:1736`).
 
-Extra solver iterations add substeps for the whole island that contains the body. In 2D, `additionalSolverIterations` is stored at 16 or below (`packages/physics2d/src/types/api.ts:71`, `crates/gwen-core/src/physics2d/world.rs:19`, `crates/gwen-core/src/physics2d/world.rs:276`). In 3D, `set_body_solver_iterations` uses the same cap of 0–16 (`crates/gwen-core/src/physics3d/world.rs:341`, `crates/gwen-core/src/physics3d/world.rs:2805-2807`). 0 adds no extra substeps. 17 and above are stored as 16. The physics3d plugin invokes `physics3d_set_body_solver_iterations` only when the mapped count is above 0 (`packages/physics3d/src/plugin/body-management.ts:277-280`).
+Extra solver iterations add substeps for the whole island that contains the body. In 2D, `additionalSolverIterations` is stored at 16 or below (`packages/physics2d/src/types/api.ts:77`, `crates/gwen-core/src/physics2d/world.rs:19`, `crates/gwen-core/src/physics2d/world.rs:276`). In 3D, `set_body_solver_iterations` uses the same cap of 0–16 (`crates/gwen-core/src/physics3d/world.rs:341`, `crates/gwen-core/src/physics3d/world.rs:2805-2807`). 0 adds no extra substeps. 17 and above are stored as 16. The physics3d plugin invokes `physics3d_set_body_solver_iterations` only when the mapped count is above 0 (`packages/physics3d/src/plugin/body-management.ts:277-280`).
 
 ## Type Definitions
 
