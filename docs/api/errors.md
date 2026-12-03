@@ -600,6 +600,14 @@ Declared for camera consumers. camera-core never throws it (`packages/camera-cor
 
 Cause. `playPath()` was called with no waypoints. Fix. Pass a non-empty waypoints array.
 
+### CAMERA:INVALID_SHAKE_OPTIONS {#camera-invalid-shake-options}
+
+Cause. An argument of `addCameraShake` (or `useCamera().shake`) is out of range: `intensity` or `maxOffset` is negative or not finite, `decay` is 0 or less, or `maxAngle` is outside 0 to PI. Nothing is stored. Fix. Pass pixels (orthographic) or world units (perspective) for `maxOffset`, and radians for `maxAngle`: `10` is degrees.
+
+### CAMERA:NOT_A_CAMERA {#camera-not-a-camera}
+
+Cause. A camera verb (`addCameraShake`, `clearCameraShake`) got an id that is destroyed or has no `Camera` component. Nothing is written. Fix. Add the `Camera` component to the entity, or pass the id of a live camera.
+
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 
 Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-core/src/errors.ts`).

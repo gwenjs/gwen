@@ -452,7 +452,6 @@ Champs de `CameraState` :
 | `viewportId` | `string` | Viewport cible |
 | `worldTransform` | `WorldTransform` | `{ position: Vec3, rotation: Vec3, scale: Vec3 }` |
 | `projection` | `CameraProjection` | `{ type: 'orthographic' \| 'perspective', zoom, fov, near, far }` |
-| `shakeOffset` | `Vec2` | Décalage écran du `CameraShake` (ne modifie pas `worldTransform`) |
 
 ### `LayerDef.scope`
 

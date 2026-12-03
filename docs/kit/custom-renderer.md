@@ -470,7 +470,6 @@ flush({ reportFrameTime }) {
 | `viewportId` | `string` | Target viewport |
 | `worldTransform` | `WorldTransform` | `{ position: Vec3, rotation: Vec3, scale: Vec3 }` |
 | `projection` | `CameraProjection` | `{ type: 'orthographic' \| 'perspective', zoom, fov, near, far }` |
-| `shakeOffset` | `Vec2` | Screen-space offset from `CameraShake` (does not affect `worldTransform`) |
 
 ### `LayerDef.scope`
 

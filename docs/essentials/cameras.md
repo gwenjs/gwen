@@ -126,7 +126,7 @@ cam.shake(0.4)
 
 ## Screen Shake
 
-`shake(intensity)` applies a trauma-based shake. `intensity` is clamped to `[0, 1]`. The returned handle lets you add more trauma from anywhere.
+`shake(intensity)` adds trauma to a trauma-based shake and returns nothing. The total is capped at 1 and decays each second. Call `shake` again to add more.
 
 ```ts
 export const PlayerActor = defineActor(PlayerPrefab, () => {
@@ -134,9 +134,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 
   return {
     onHit() {
-      const shakeHandle = camera.get()?.shake(0.5)
-      // add more trauma later
-      shakeHandle?.trauma(0.2)
+      camera.get()?.shake(0.5)
     },
   }
 })
@@ -146,10 +144,13 @@ Shake options:
 
 ```ts
 cam.shake(0.6, {
-  decay: 2,                         // trauma decay rate per second (default 1)
-  maxOffset: { x: 40, y: 40 },     // max pixel offset for orthographic
+  decay: 2,                        // trauma lost per second (default 1)
+  maxOffset: { x: 40, y: 40 },     // peak offset: screen pixels (orthographic), world units (perspective)
+  maxAngle: { roll: 0.1 },         // peak turn in radians, 0 to PI; an omitted axis is 0
 })
 ```
+
+An omitted option keeps the value of the last call. The defaults are 20 pixels on an orthographic camera and 0.03 radians of pitch, yaw and roll on a perspective one. An out-of-range value, such as `maxAngle: 10` (degrees, not radians), throws `CAMERA:INVALID_SHAKE_OPTIONS`.
 
 ## Bounds
 
@@ -281,7 +282,7 @@ cam.getHeadPosition()         // world-space head position derived from view mat
 | `cam.setActive(bool)` | Enable or disable camera |
 | `cam.setBounds(opts)` | Clamp camera position |
 | `cam.clearBounds()` | Remove position clamp |
-| `cam.shake(intensity, opts?)` | Apply screen shake, returns `ShakeHandle` |
+| `cam.shake(intensity, opts?)` | Add screen shake trauma, returns nothing |
 
 | `XRCameraPrefab` | Prefab for WebXR cameras — includes `Camera` with `projectionType: 2` |
 | `useXRCamera(opts?)` | Actor composable — returns `XRCameraHandle` |
