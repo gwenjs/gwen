@@ -13,8 +13,8 @@ fn engine() -> Result<Engine, Physics2DError> {
     Engine::new(8).map_err(Physics2DError::Core)
 }
 
-fn init(engine: &mut Engine) {
-    engine.physics_init(0.0, 0.0, 8);
+fn init(engine: &mut Engine) -> Result<(), Physics2DError> {
+    engine.physics_init(0.0, 0.0, 8, None)
 }
 
 fn add(engine: &mut Engine, slot: u32, x: f32, y: f32, kind: u8) -> Result<u32, Physics2DError> {
@@ -55,7 +55,7 @@ fn refuse(
 #[test]
 fn mismatched_bulk_step_leaves_both_kinematic_positions() -> Result<(), Physics2DError> {
     let mut first = engine()?;
-    init(&mut first);
+    init(&mut first)?;
     add(&mut first, 0, 0.0, 0.0, 2)?;
     add(&mut first, 1, 4.0, 6.0, 2)?;
     assert_eq!(
@@ -79,7 +79,7 @@ fn mismatched_bulk_step_leaves_both_kinematic_positions() -> Result<(), Physics2
     assert_eq!(first.physics_get_position(1)?, vec![4.0, 6.0, 0.0]);
 
     let mut second = engine()?;
-    init(&mut second);
+    init(&mut second)?;
     add(&mut second, 0, 3.0, 5.0, 2)?;
     add(&mut second, 1, 8.0, 1.0, 2)?;
     assert_eq!(

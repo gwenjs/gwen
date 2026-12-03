@@ -85,7 +85,7 @@ const BODIES: u32 = 8;
 
 fn world_with_dynamic_bodies() -> Result<Engine, Physics2DError> {
     let mut engine = Engine::new(BODIES).map_err(Physics2DError::Core)?;
-    engine.physics_init(0.0, -9.81, BODIES);
+    engine.physics_init(0.0, -9.81, BODIES, None)?;
     for index in 0..BODIES {
         let id = engine.create_entity().map_err(Physics2DError::Core)?;
         engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0);

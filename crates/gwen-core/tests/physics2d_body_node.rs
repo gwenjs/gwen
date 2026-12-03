@@ -17,7 +17,7 @@ const KINEMATIC: u8 = 2;
 
 fn engine_with_world() -> Result<Engine, Physics2DError> {
     let mut engine = Engine::new(8).map_err(Physics2DError::Core)?;
-    engine.physics_init(0.0, -9.81, 8);
+    engine.physics_init(0.0, -9.81, 8, None)?;
     Ok(engine)
 }
 

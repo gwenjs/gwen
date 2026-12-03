@@ -25,7 +25,7 @@ fn round4(value: f32) -> f32 {
 #[test]
 fn stepped_body_moves_its_child() -> Result<(), Physics2DError> {
     let mut engine = Engine::new(8).map_err(Physics2DError::Core)?;
-    engine.physics_init(0.0, -9.81, 8);
+    engine.physics_init(0.0, -9.81, 8, None)?;
     let parent = engine.create_entity().map_err(Physics2DError::Core)?;
     let child = engine.create_entity().map_err(Physics2DError::Core)?;
     let parent_index = parent.index();

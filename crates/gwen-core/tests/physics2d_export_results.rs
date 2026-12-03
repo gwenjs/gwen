@@ -19,8 +19,8 @@ fn code<T>(result: Result<T, Physics2DError>) -> &'static str {
     }
 }
 
-fn init(engine: &mut Engine) {
-    engine.physics_init(0.0, -9.81, 8);
+fn init(engine: &mut Engine) -> Result<(), Physics2DError> {
+    engine.physics_init(0.0, -9.81, 8, None)
 }
 
 fn add(engine: &mut Engine, slot: u32, x: f32, y: f32, kind: u8) -> Result<u32, Physics2DError> {
@@ -30,7 +30,7 @@ fn add(engine: &mut Engine, slot: u32, x: f32, y: f32, kind: u8) -> Result<u32, 
 #[test]
 fn second_add_rigid_body_keeps_the_first_translation() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let _first = add(&mut engine, 1, 3.0, 4.0, 0)?;
     let second =
         engine.physics_add_rigid_body(1, 9.0, 9.0, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None);
@@ -42,7 +42,7 @@ fn second_add_rigid_body_keeps_the_first_translation() -> Result<(), Physics2DEr
 #[test]
 fn unknown_body_kind_inserts_no_body() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let refused =
         engine.physics_add_rigid_body(1, 1.0, 2.0, 9, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None);
     assert_eq!(code(refused), "PHYSICS2D:INVALID_BODY_KIND");
@@ -53,7 +53,7 @@ fn unknown_body_kind_inserts_no_body() -> Result<(), Physics2DError> {
 #[test]
 fn kind_one_inserts_a_body_at_the_requested_position() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let _handle = add(&mut engine, 1, 1.0, 2.0, 1)?;
     assert_eq!(engine.physics_get_position(1)?, vec![1.0, 2.0, 0.0]);
     Ok(())
@@ -62,7 +62,7 @@ fn kind_one_inserts_a_body_at_the_requested_position() -> Result<(), Physics2DEr
 #[test]
 fn second_tilemap_load_keeps_the_first_origin() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let pseudo = 7_u32 | 0x8000_0000;
     let _first = engine.physics_load_tilemap_chunk_body(7, pseudo, 1.0, 2.0)?;
     let second = engine.physics_load_tilemap_chunk_body(7, pseudo, 8.0, 9.0);
@@ -77,7 +77,7 @@ fn add_without_a_world_returns_not_initialized() -> Result<(), Physics2DError> {
     let refused =
         engine.physics_add_rigid_body(1, 3.0, 4.0, 0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None);
     assert_eq!(code(refused), "PHYSICS2D:NOT_INITIALIZED");
-    init(&mut engine);
+    init(&mut engine)?;
     assert_eq!(engine.physics_get_position(1)?, Vec::<f32>::new());
     Ok(())
 }
@@ -93,7 +93,7 @@ fn step_and_quality_without_a_world_return_not_initialized() -> Result<(), Physi
         code(engine.physics_set_quality(0)),
         "PHYSICS2D:NOT_INITIALIZED"
     );
-    init(&mut engine);
+    init(&mut engine)?;
     assert_eq!(engine.physics_get_position(1)?, Vec::<f32>::new());
     Ok(())
 }
@@ -101,7 +101,7 @@ fn step_and_quality_without_a_world_return_not_initialized() -> Result<(), Physi
 #[test]
 fn set_linear_velocity_on_a_missing_slot_returns_body_not_found() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let refused = engine.physics_set_linear_velocity(4, 1.0, 2.0);
     assert_eq!(code(refused), "PHYSICS2D:BODY_NOT_FOUND");
     assert_eq!(engine.physics_get_position(4)?, Vec::<f32>::new());
@@ -111,7 +111,7 @@ fn set_linear_velocity_on_a_missing_slot_returns_body_not_found() -> Result<(), 
 #[test]
 fn set_linear_velocity_returns_one_and_the_velocity() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    engine.physics_init(0.0, 0.0, 8);
+    engine.physics_init(0.0, 0.0, 8, None)?;
     let _handle = add(&mut engine, 1, 0.0, 0.0, 1)?;
     assert_eq!(engine.physics_set_linear_velocity(1, 3.0, 4.0)?, 1);
     assert_eq!(engine.physics_get_linear_velocity(1)?, vec![3.0, 4.0]);
@@ -121,7 +121,7 @@ fn set_linear_velocity_returns_one_and_the_velocity() -> Result<(), Physics2DErr
 #[test]
 fn missing_slot_get_position_and_velocity_are_empty() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     assert_eq!(engine.physics_get_position(3)?, Vec::<f32>::new());
     assert_eq!(engine.physics_get_linear_velocity(3)?, Vec::<f32>::new());
     Ok(())
@@ -144,7 +144,7 @@ fn get_position_without_a_world_returns_not_initialized() -> Result<(), Physics2
 #[test]
 fn collider_on_an_unknown_handle_returns_stale_body_handle() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    engine.physics_init(0.0, 0.0, 8);
+    engine.physics_init(0.0, 0.0, 8, None)?;
     let _handle = add(&mut engine, 1, 0.0, 0.0, 0)?;
     let box_refused = engine.physics_add_box_collider(
         999, 0.5, 0.5, 0.0, 0.5, 0, 1.0, 0xFFFF, 0xFFFF, None, None, None, None,
@@ -165,7 +165,7 @@ fn collider_on_an_unknown_handle_returns_stale_body_handle() -> Result<(), Physi
 #[test]
 fn unload_of_an_unknown_chunk_returns_not_loaded() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let pseudo = 7_u32 | 0x8000_0000;
     let _handle = engine.physics_load_tilemap_chunk_body(7, pseudo, 1.0, 2.0)?;
     assert_eq!(
@@ -185,7 +185,7 @@ fn unload_of_an_unknown_chunk_returns_not_loaded() -> Result<(), Physics2DError>
 #[test]
 fn remove_of_a_missing_slot_leaves_the_other_body() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let _handle = add(&mut engine, 1, 3.0, 4.0, 0)?;
     assert_eq!(
         code(engine.physics_remove_rigid_body(2)),
@@ -198,7 +198,7 @@ fn remove_of_a_missing_slot_leaves_the_other_body() -> Result<(), Physics2DError
 #[test]
 fn apply_impulse_on_a_missing_slot_leaves_the_other_velocity() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    engine.physics_init(0.0, 0.0, 8);
+    engine.physics_init(0.0, 0.0, 8, None)?;
     let _handle = add(&mut engine, 1, 0.0, 0.0, 1)?;
     assert_eq!(engine.physics_set_linear_velocity(1, 5.0, 0.0)?, 1);
     assert_eq!(
@@ -212,7 +212,7 @@ fn apply_impulse_on_a_missing_slot_leaves_the_other_velocity() -> Result<(), Phy
 #[test]
 fn set_linear_damping_on_a_missing_slot_leaves_the_velocity() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    engine.physics_init(0.0, 0.0, 8);
+    engine.physics_init(0.0, 0.0, 8, None)?;
     let _handle = add(&mut engine, 1, 0.0, 0.0, 1)?;
     assert_eq!(engine.physics_set_linear_velocity(1, 5.0, 0.0)?, 1);
     assert_eq!(
@@ -228,7 +228,7 @@ fn set_linear_damping_on_a_missing_slot_leaves_the_velocity() -> Result<(), Phys
 #[test]
 fn set_kinematic_position_on_a_missing_slot_leaves_the_other_body() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let _handle = add(&mut engine, 1, 1.0, 2.0, 2)?;
     assert_eq!(
         code(engine.physics_set_kinematic_position(2, 9.0, 9.0, 0.0)),
@@ -252,7 +252,7 @@ fn fixed_rotation_without_a_world_is_not_initialized() -> Result<(), Physics2DEr
 #[test]
 fn fixed_rotation_of_an_unknown_slot_is_body_not_found() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     let _handle = add(&mut engine, 1, 0.0, 0.0, 1)?;
     assert_eq!(
         code(engine.physics_set_fixed_rotation(9, true)),
@@ -283,7 +283,7 @@ fn queries_without_a_world_return_not_initialized() -> Result<(), Physics2DError
 #[test]
 fn query_with_a_world_and_no_hit_is_empty() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    init(&mut engine);
+    init(&mut engine)?;
     assert_eq!(
         engine.physics_query_radius(0.0, 0.0, 1.0, 1, 1)?,
         Vec::<u32>::new()

@@ -29,7 +29,8 @@ const MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS: usize = 16;
 /// `0.5` at the same magnitudes. Every step returned.
 pub const MAX_WORLD_EXTENT: f32 = 1.0e7;
 
-/// Default linear-speed cap, in metres per second.
+/// Default linear-speed cap, in metres per second. The world stores it as
+/// `DEFAULT_MAX_LINEAR_VELOCITY * length_unit`, in world units per second.
 pub const DEFAULT_MAX_LINEAR_VELOCITY: f32 = 400.0;
 
 const REASON_NON_FINITE: u32 = 0;
@@ -148,8 +149,10 @@ pub struct PhysicsWorld {
     collision_events: CollisionEventBuffer,
     /// Reused by `physics_step` so a step does not allocate a pose list.
     dynamic_pose_scratch: Vec<(u32, f32, f32, f32)>,
-    /// Metres per second. Dynamic bodies faster than this are scaled down in [`Self::step`].
+    /// World units per second. Dynamic bodies faster than this are scaled down in [`Self::step`].
     max_linear_velocity: f32,
+    /// World units per metre. Rapier scales its tolerances by it; density and the speed cap follow it.
+    length_unit: f32,
     /// Interleaved `[slot, reason]` pairs. Drained by [`Self::take_disabled_slots`].
     disabled_slots: Vec<u32>,
 }
@@ -173,8 +176,27 @@ impl PhysicsHooks for OneWayHooks<'_> {
 }
 
 impl PhysicsWorld {
-    /// Creates a new PhysicsWorld with the given gravity.
+    /// Creates a new PhysicsWorld with the given gravity and a length unit of 1.
     pub fn new(gravity_x: f32, gravity_y: f32) -> Self {
+        Self::build(gravity_x, gravity_y, 1.0)
+    }
+
+    /// Creates a new PhysicsWorld whose length unit is `length_unit` world units per metre.
+    ///
+    /// Returns [`Physics2DError::InvalidLengthUnit`] when `length_unit` is not finite
+    /// or is not greater than zero.
+    pub fn with_length_unit(
+        gravity_x: f32,
+        gravity_y: f32,
+        length_unit: f32,
+    ) -> Result<Self, Physics2DError> {
+        if !length_unit.is_finite() || length_unit <= 0.0 {
+            return Err(Physics2DError::InvalidLengthUnit { value: length_unit });
+        }
+        Ok(Self::build(gravity_x, gravity_y, length_unit))
+    }
+
+    fn build(gravity_x: f32, gravity_y: f32, length_unit: f32) -> Self {
         let mut world = PhysicsWorld {
             pipeline: PhysicsPipeline::new(),
             gravity: Vector::new(gravity_x, gravity_y),
@@ -197,9 +219,11 @@ impl PhysicsWorld {
             one_way_colliders: FxHashSet::default(),
             collision_events: CollisionEventBuffer::new(),
             dynamic_pose_scratch: Vec::new(),
-            max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
+            max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY * length_unit,
+            length_unit,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
         };
+        world.integration_params.length_unit = length_unit;
         world.set_quality_preset(QualityPreset::Medium);
         world.integration_params.normalized_max_linear_velocity = DEFAULT_MAX_LINEAR_VELOCITY;
         world
@@ -293,7 +317,7 @@ impl PhysicsWorld {
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
             .friction(opts.material.friction)
-            .density(opts.density)
+            .density(opts.density / (self.length_unit * self.length_unit))
             .sensor(opts.is_sensor)
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
                 groups,
@@ -382,7 +406,7 @@ impl PhysicsWorld {
             .translation(Vector::new(opts.offset_x, opts.offset_y))
             .restitution(opts.material.restitution)
             .friction(opts.material.friction)
-            .density(opts.density)
+            .density(opts.density / (self.length_unit * self.length_unit))
             .sensor(opts.is_sensor)
             .collision_groups(rapier2d::geometry::InteractionGroups::new(
                 groups,
@@ -741,16 +765,17 @@ impl PhysicsWorld {
         )
     }
 
-    /// Stores `value` when it is finite and greater than zero.
+    /// Stores `value`, in world units per second, when it is finite and greater than zero.
     ///
-    /// Also stores it as the simulation's per-substep linear cap.
+    /// Also gives Rapier the per-substep linear cap `value / length_unit`: Rapier
+    /// multiplies it by the length unit again.
     /// Returns `false` and keeps both caps otherwise.
     pub fn set_max_linear_velocity(&mut self, value: f32) -> bool {
         if !value.is_finite() || value <= 0.0 {
             return false;
         }
         self.max_linear_velocity = value;
-        self.integration_params.normalized_max_linear_velocity = value;
+        self.integration_params.normalized_max_linear_velocity = value / self.length_unit;
         true
     }
 
