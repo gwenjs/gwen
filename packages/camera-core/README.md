@@ -57,13 +57,13 @@ export default defineConfig({
 
 ## ECS components
 
-| Component      | Purpose                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `Camera`       | Core camera state — position, rotation, projection, active flag, priority               |
-| `FollowTarget` | Lerps the camera toward another entity's position each frame                            |
-| `CameraBounds` | Clamps the camera position to a bounding box after movement                             |
-| `CameraShake`  | Trauma-based screen shake — offsets the rendered position without moving `Camera.x/y/z` |
-| `CameraPath`   | ECS bookmark for path-following state (index + progress in current segment)             |
+| Component      | Purpose                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------- |
+| `Camera`       | Core camera state — position, rotation, projection, active flag, priority                       |
+| `FollowTarget` | Lerps the camera toward another entity's position each frame                                    |
+| `CameraBounds` | Clamps the camera position to a bounding box after movement                                     |
+| `CameraShake`  | Trauma-based screen shake — offsets and turns the rendered camera without moving `Camera.x/y/z` |
+| `CameraPath`   | ECS bookmark for path-following state (index + progress in current segment)                     |
 
 ### `Camera` fields
 
@@ -105,16 +105,35 @@ recycled or dormant (a released actor pool slot) is not followed.
 
 ```ts
 {
-  trauma: number,  // current trauma [0–1], add to it to trigger shake
-  decay: number,   // trauma lost per second
-  maxX: number,    // max horizontal offset in world units
-  maxY: number,    // max vertical offset in world units
+  trauma: number,    // current trauma [0–1]; call addCameraShake to add to it
+  decay: number,     // trauma lost per second
+  maxX: number,      // peak offset on the camera right axis: screen pixels (orthographic), world units (perspective)
+  maxY: number,      // peak offset on the camera up axis, same unit
+  maxPitch: number,  // peak turn in radians (perspective only)
+  maxYaw: number,    // peak turn in radians (perspective only)
+  maxRoll: number,   // peak turn in radians
 }
 ```
 
+The offset follows the camera axes; an orthographic offset in pixels is divided by `zoom`. The turn is `q_base * q_shake`, so it is a turn about the camera's own axes at any base pose. Defaults come from one table, shared by the prefabs, `addCameraShake` and `useCamera().shake`:
+
+| Field                | Orthographic | Perspective    |
+| -------------------- | ------------ | -------------- |
+| `decay`              | 1            | 1              |
+| `maxX`, `maxY`       | 20 (pixels)  | 0              |
+| `maxPitch`, `maxYaw` | 0            | 0.03 (radians) |
+| `maxRoll`            | 0            | 0.03 (radians) |
+
 ## Engine verbs
 
-`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, and `clearCameraPath` live on the package root. Each one takes the engine and the camera entity id, and reads or writes that engine's stores from `getCameraStores`. `CameraSystem` and `useCamera` use those same stores. `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
+`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake` and `clearCameraShake` live on the package root. Each one takes the engine and the camera entity id, and reads or writes that engine's stores from `getCameraStores`. `CameraSystem` and `useCamera` use those same stores. `getCameraPath` returns the stored object. `CameraSystem` adds to `elapsed` on it. `setCameraPath` throws `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) when `waypoints` is empty. `setCameraViewport` only stores the id. It does not check that the viewport exists, same as `setViewport`.
+
+`addCameraShake(engine, camId, intensity, opts?)` adds trauma (the total is capped at 1) and stores `opts` (`decay`, `maxOffset`, `maxAngle`); an omitted option keeps its stored value. It throws `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) for an argument out of range, for example `maxAngle: 10` (degrees, not radians), then `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`) when `camId` is not a live entity with a `Camera`. `clearCameraShake(engine, camId)` sets trauma to 0 and keeps the options.
+
+```ts
+addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } });
+clearCameraShake(engine, camId);
+```
 
 ```ts
 import {
@@ -170,7 +189,7 @@ engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
 2. For each row of the `useQuery([Camera])` chunk query with `active = 1` (the camera's own `FollowTarget`, `CameraPath`, `CameraBounds` and `CameraShake` are found by component lookups; the pass is one open chunk loop, so a structural change made by an `onComplete` or `onWaypoint` callback waits until the pass ends, and a camera that the pass has not reached yet is still read and pushed in this frame, and is gone after the pass):
    - Apply `FollowTarget` lerp toward the target entity, read through a component lookup — **or** advance `CameraPath` waypoints
    - Clamp to `CameraBounds`
-   - Compute `CameraShake` offset (does **not** modify `Camera.x/y/z`)
+   - Compute the `CameraShake` offset and turn (does **not** modify `Camera.x/y/z` or `Camera.rotX/Y/Z`)
    - Push `CameraState` to `CameraManager`
 3. Detect semantic changes per viewport and emit `camera:activate / deactivate / switch`
 
@@ -208,9 +227,9 @@ const MyRenderSystem = defineSystem("MyRenderSystem", () => {
 
 ### `.`
 
-Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `clearCameraPath`, `getCameraPath`, `getCameraViewport`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
+Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraInvalidShakeOptionsError`, `CameraNotACameraError`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `addCameraShake`, `clearCameraPath`, `clearCameraShake`, `getCameraPath`, `getCameraViewport`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
 
-Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraHandleBase`, `CameraPathData`, `CameraWaypoint`, `EasingName`, `FollowOpts`, `PathOpts`, `ShakeHandle`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
+Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraHandleBase`, `CameraPathData`, `CameraWaypoint`, `EasingName`, `FollowOpts`, `PathOpts`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
 
 ### `./module`
 

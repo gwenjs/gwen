@@ -8,7 +8,7 @@
  *      a. Apply FollowTarget (lerp toward the target read through a component lookup)  — or —
  *         Advance CameraPath (interpolate waypoints)
  *      b. Clamp to CameraBounds
- *      c. Apply CameraShake offset (does NOT write Camera.x/y/z)
+ *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
  *      d. Push CameraState to CameraManager
  *   3. Detect semantic changes per viewport and emit camera:* hooks
  */
@@ -27,6 +27,7 @@ import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
 import { uncheckedAt } from "./internal/unchecked.js";
+import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
 function shakeOffset(trauma: number, seed: number): number {
@@ -57,6 +58,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   // frame counter used as seed for shake noise — scoped per engine instance
   let _frame = 0;
+
+  // scratch for the shake math, written before each read: the frame allocates nothing
+  const shakeTurn = new Float64Array(3);
+  const shakeMove = new Float64Array(3);
 
   onAfterUpdate((dt) => {
     _frame++;
@@ -183,8 +188,12 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
         // ── Step 3: shake offset ───────────────────────────────────────────────
 
+        // Local-frame amounts, before the projection decides how to apply them.
         let shakeX = 0;
         let shakeY = 0;
+        let shakePitch = 0;
+        let shakeYaw = 0;
+        let shakeRoll = 0;
         const shakeAt = shakeLookup.locate(index, generation);
         if (shakeAt >= 0) {
           const shake = shakeLookup.columns;
@@ -192,6 +201,9 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           if (trauma > 0) {
             shakeX = shakeOffset(trauma, _frame) * uncheckedAt(shake.maxX, shakeAt);
             shakeY = shakeOffset(trauma, _frame + 100) * uncheckedAt(shake.maxY, shakeAt);
+            shakePitch = shakeOffset(trauma, _frame + 200) * uncheckedAt(shake.maxPitch, shakeAt);
+            shakeYaw = shakeOffset(trauma, _frame + 300) * uncheckedAt(shake.maxYaw, shakeAt);
+            shakeRoll = shakeOffset(trauma, _frame + 400) * uncheckedAt(shake.maxRoll, shakeAt);
             shake.trauma[shakeAt] = Math.max(0, trauma - uncheckedAt(shake.decay, shakeAt) * dt);
           }
         }
@@ -199,33 +211,47 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         // ── Step 4: push to CameraManager ─────────────────────────────────────
 
         cam = chunk.get(Camera);
-        const projection: CameraState["projection"] =
-          uncheckedAt(cam.projectionType, row) === 0
-            ? {
-                type: "orthographic",
-                zoom: uncheckedAt(cam.zoom, row),
-                near: uncheckedAt(cam.near, row),
-                far: uncheckedAt(cam.far, row),
-              }
-            : {
-                type: "perspective",
-                fov: uncheckedAt(cam.fov, row),
-                near: uncheckedAt(cam.near, row),
-                far: uncheckedAt(cam.far, row),
-              };
+        const orthographic = uncheckedAt(cam.projectionType, row) === 0;
+        let rotX = uncheckedAt(cam.rotX, row);
+        let rotY = uncheckedAt(cam.rotY, row);
+        let rotZ = uncheckedAt(cam.rotZ, row);
+        if (shakeX !== 0 || shakeY !== 0) {
+          // Orthographic amounts are screen pixels: divide by zoom (0 for a zoom that is not usable).
+          const zoom = uncheckedAt(cam.zoom, row);
+          const scale = orthographic ? (Number.isFinite(zoom) && zoom > 0 ? 1 / zoom : 0) : 1;
+          rotateShakeOffset(shakeMove, rotX, rotY, rotZ, shakeX * scale, shakeY * scale);
+          x += uncheckedAt(shakeMove, 0);
+          y += uncheckedAt(shakeMove, 1);
+          z += uncheckedAt(shakeMove, 2);
+        }
+        if (orthographic) {
+          shakePitch = 0;
+          shakeYaw = 0;
+        }
+        if (shakePitch !== 0 || shakeYaw !== 0 || shakeRoll !== 0) {
+          composeShakeRotation(shakeTurn, rotX, rotY, rotZ, shakePitch, shakeYaw, shakeRoll);
+          rotX = uncheckedAt(shakeTurn, 0);
+          rotY = uncheckedAt(shakeTurn, 1);
+          rotZ = uncheckedAt(shakeTurn, 2);
+        }
+        const projection: CameraState["projection"] = orthographic
+          ? {
+              type: "orthographic",
+              zoom: uncheckedAt(cam.zoom, row),
+              near: uncheckedAt(cam.near, row),
+              far: uncheckedAt(cam.far, row),
+            }
+          : {
+              type: "perspective",
+              fov: uncheckedAt(cam.fov, row),
+              near: uncheckedAt(cam.near, row),
+              far: uncheckedAt(cam.far, row),
+            };
 
         cameras.set(viewportId, {
           worldTransform: {
-            position: {
-              x: x + shakeX,
-              y: y + shakeY,
-              z,
-            },
-            rotation: {
-              x: uncheckedAt(cam.rotX, row),
-              y: uncheckedAt(cam.rotY, row),
-              z: uncheckedAt(cam.rotZ, row),
-            },
+            position: { x, y, z },
+            rotation: { x: rotX, y: rotY, z: rotZ },
           },
           projection,
           viewportId,

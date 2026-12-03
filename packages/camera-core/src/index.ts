@@ -20,6 +20,8 @@ export {
   type CameraErrorCode,
   CameraViewportNotFoundError,
   CameraEmptyPathError,
+  CameraInvalidShakeOptionsError,
+  CameraNotACameraError,
 } from "./errors";
 
 // Shared value types
@@ -31,7 +33,6 @@ export type {
   BlendOpts,
   FollowOpts,
   ShakeOpts,
-  ShakeHandle,
 } from "./types";
 
 // ECS components
@@ -47,6 +48,8 @@ export {
   setCameraPath,
   getCameraPath,
   clearCameraPath,
+  addCameraShake,
+  clearCameraShake,
 } from "./engine-verbs";
 
 export { OrthographicCameraPrefab, PerspectiveCameraPrefab } from "./camera-prefabs";

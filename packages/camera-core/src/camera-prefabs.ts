@@ -1,5 +1,6 @@
 import { definePrefab } from "@gwenjs/core/actor";
 import { Camera, CameraBounds, CameraShake } from "./components";
+import { SHAKE_DEFAULTS } from "./shake";
 
 export const OrthographicCameraPrefab = definePrefab([
   {
@@ -31,7 +32,7 @@ export const OrthographicCameraPrefab = definePrefab([
       maxZ: Infinity,
     },
   },
-  { def: CameraShake, defaults: { trauma: 0, decay: 1, maxX: 20, maxY: 20 } },
+  { def: CameraShake, defaults: SHAKE_DEFAULTS.orthographic },
 ]);
 
 export const PerspectiveCameraPrefab = definePrefab([
@@ -64,5 +65,5 @@ export const PerspectiveCameraPrefab = definePrefab([
       maxZ: Infinity,
     },
   },
-  { def: CameraShake, defaults: { trauma: 0, decay: 1, maxX: 0.05, maxY: 0.05 } },
+  { def: CameraShake, defaults: SHAKE_DEFAULTS.perspective },
 ]);

@@ -17,7 +17,6 @@ type _0 = [
   Root.EasingName,
   Root.FollowOpts,
   Root.PathOpts,
-  Root.ShakeHandle,
   Root.ShakeOpts,
   Root.XRCameraHandle,
   Root.XRCameraOpts,

@@ -69,14 +69,18 @@ export interface FollowOpts {
   lookAt?: boolean;
 }
 
-/** Options accepted by `useShake`. */
+/**
+ * Options accepted by `addCameraShake` and `useCamera().shake`. An omitted option keeps the value
+ * the camera already stores, or the default of its projection.
+ */
 export interface ShakeOpts {
+  /** Trauma lost per second. Above 0. */
   decay?: number;
-  maxOffset?: Vec3;
-}
-
-/** Handle returned by `useShake`. */
-export interface ShakeHandle {
-  /** Add trauma [0–1]. Values accumulate up to 1, then decay each frame. */
-  trauma(amount: number): void;
+  /** Peak offset, 0 or more. Orthographic: screen pixels. Perspective: world units. */
+  maxOffset?: number | { x: number; y: number };
+  /**
+   * Peak turn in radians, 0 to PI. A number sets pitch, yaw and roll. An object sets all three:
+   * an omitted axis is 0. An orthographic camera applies only roll.
+   */
+  maxAngle?: number | { pitch?: number; yaw?: number; roll?: number };
 }
