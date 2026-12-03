@@ -23,7 +23,7 @@ All coordinates are normalized to `[0–1]`, where `(0, 0)` is the top-left corn
 
 ## Static declaration — `gwen.config.ts`
 
-Declare viewports once in `gwen.config.ts`. GWEN registers them at engine startup, before any camera or renderer plugin runs.
+Declare viewports once in `gwen.config.ts`. Viewports declared in gwen.config.ts, or the default main, exist as soon as the render host is installed, so every plugin setup and every scene, system or actor factory can read them. Mounting, pixel sizes and viewport:add for runtime viewports happen from engine:init on; a plugin that tracks viewports reads getAll() first, then subscribes.
 
 ```ts
 // gwen.config.ts
@@ -115,14 +115,19 @@ export const LayoutSystem = defineSystem('LayoutSystem', () => {
 
 ## Reacting to viewport changes
 
-Any plugin or system can subscribe to viewport lifecycle hooks:
+Declared viewports already exist when a system factory runs. Read `getAll()` first, then subscribe. The hooks report changes after that.
 
 ```ts
 import { useEngine } from '@gwenjs/core'
 import { defineSystem } from '@gwenjs/core/system'
+import { useViewportManager } from '@gwenjs/renderer-core'
 
 export const ViewportListenerSystem = defineSystem('ViewportListenerSystem', () => {
   const engine = useEngine()
+
+  for (const viewport of useViewportManager().getAll().values()) {
+    console.log(`viewport "${viewport.id}" already registered`, viewport.region)
+  }
 
   engine.hooks.hook('viewport:add', ({ id, region }) => {
     console.log(`viewport "${id}" added`, region)
