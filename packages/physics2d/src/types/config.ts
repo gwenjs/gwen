@@ -24,7 +24,8 @@ export interface Physics2DConfig extends PhysicsConfigBase<"2d"> {
   pixelsPerMeter?: number;
   /**
    * Dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE` and `PHYSICS2D:SUSPECT_GRAVITY`.
-   * `false` turns both off for this world. Production builds never log them.
+   * `false` turns both off for this world. Production builds never log them, so they also
+   * skip the check that this value is a boolean.
    * @default true
    */
   suspectWarnings?: boolean;
