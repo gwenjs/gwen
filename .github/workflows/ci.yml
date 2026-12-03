@@ -1037,7 +1037,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repository: [input, renderer-html, camera2D, camera3D, renderer-three, assets]
+        repository: [input, renderer-html, camera2D, camera3D, renderer-three, assets, audio, inspector]
     uses: ./.github/workflows/plugin-conformance.yml
     with:
       repository: gwenjs/${{ matrix.repository }}

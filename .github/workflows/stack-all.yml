@@ -1,6 +1,6 @@
 # Stack run: every official satellite at its integration/hooks head, together, on the core of v1-alpha (#96).
 # Each job starts the throw-away registry of scripts/stack/registry.mjs, publishes the framework tarballs of the
-# latest green push run of ci.yml, then builds, packs and publishes the seven satellites into the same registry.
+# latest green push run of ci.yml, then builds, packs and publishes the nine satellites into the same registry.
 # Nothing goes to npm. A satellite head moves without a gwen commit: re-run the workflow run to test the new heads.
 # It is not a job of ci.yml, so no gwen pull request waits for a satellite.
 name: Stack run (all satellites)
@@ -31,6 +31,8 @@ env:
     --publish https://github.com/gwenjs/cli
     --publish https://github.com/gwenjs/renderer-three
     --publish https://github.com/gwenjs/assets
+    --publish https://github.com/gwenjs/audio
+    --publish https://github.com/gwenjs/inspector
 
 jobs:
   modules:
