@@ -110,4 +110,28 @@ describe("useCapsuleCollider", () => {
       expect.objectContaining({ layer: 0, mask: [] }),
     );
   });
+
+  it("passes restitution and friction to addCollider, an explicit 0 included, and leaves them out when omitted", () => {
+    useCapsuleCollider({ radius: 0.5, height: 1, restitution: 0, friction: 0 });
+    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
+      1n,
+      expect.objectContaining({ restitution: 0, friction: 0 }),
+    );
+    useCapsuleCollider({
+      radius: 0.5,
+      height: 1,
+      material: "rubber",
+      restitution: 0.7,
+      friction: 2,
+    });
+    expect(mockPhysics3D.addCollider).toHaveBeenLastCalledWith(
+      1n,
+      expect.objectContaining({ material: "rubber", restitution: 0.7, friction: 2 }),
+    );
+    mockPhysics3D.addCollider.mockClear();
+    useCapsuleCollider({ radius: 0.5, height: 1 });
+    const passed = mockPhysics3D.addCollider.mock.calls[0][1];
+    expect(passed).not.toHaveProperty("restitution");
+    expect(passed).not.toHaveProperty("friction");
+  });
 });
