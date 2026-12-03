@@ -28,7 +28,7 @@ export interface RenderHostOptions {
    * With no container and no `document`, nothing is mounted.
    */
   container?: HTMLElement | undefined;
-  /** Viewports to register at `engine:init`. Absent or empty registers a full-screen `main`. */
+  /** Viewports to register at plugin setup (install). Absent or empty registers a full-screen `main`. */
   viewports?: Record<string, ViewportRegion> | undefined;
 }
 
@@ -58,16 +58,16 @@ export const RenderHostPlugin = definePlugin(renderHostDeclaration, (opts) => {
       engine.provide("viewportManager", managers.viewportManager);
       engine.provide("cameraManager", managers.cameraManager);
       engine.provide("layerManager", managers.layerManager);
+      const entries = Object.entries(opts.viewports ?? {});
+      if (entries.length === 0) {
+        managers.viewportManager.set("main", DEFAULT_MAIN);
+      } else {
+        for (const [id, region] of entries) managers.viewportManager.set(id, region);
+      }
       const host = managers.layerManager;
       layers = host;
       if (__GWEN_DEV__ && engine.debug) host.enableStats();
       engine.hooks.hook("engine:init", () => {
-        const entries = Object.entries(opts.viewports ?? {});
-        if (entries.length === 0) {
-          managers.viewportManager.set("main", DEFAULT_MAIN);
-        } else {
-          for (const [id, region] of entries) managers.viewportManager.set(id, region);
-        }
         const root =
           opts.container ?? (typeof document === "undefined" ? undefined : document.body);
         if (root === undefined) return;

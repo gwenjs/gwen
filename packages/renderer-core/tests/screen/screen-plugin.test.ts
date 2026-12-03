@@ -128,8 +128,7 @@ describe("ScreenPlugin", () => {
     engine._fire("engine:init");
     expect(info.pixels.width).toBe(0);
 
-    // viewport:add fires (viewports plugin hooks engine:init and calls vm.set after screen plugin)
-    // ScreenPlugin's viewport:add handler calls setContainerSize again → pixels updated
+    // A later set emits viewport:add. ScreenPlugin's handler calls setContainerSize again.
     const vm = engine.tryInject("viewportManager") as { set: (id: string, r: object) => void };
     vm.set("main", { x: 0, y: 0, width: 1, height: 1 });
     // viewport:add is emitted by ViewportManagerImpl.set() → triggers ScreenPlugin hook

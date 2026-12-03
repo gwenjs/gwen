@@ -144,7 +144,7 @@ export interface GwenUserConfig extends GwenModuleOptions {
   /**
    * Static viewport declarations — normalized [0–1] screen regions.
    *
-   * `@gwenjs/app` passes these to `ViewportManager` at engine startup.
+   * `@gwenjs/app` passes these to `RenderHostPlugin`, which registers them when it is installed.
    * If absent, a default fullscreen `'main'` viewport is created automatically.
    *
    * @example
