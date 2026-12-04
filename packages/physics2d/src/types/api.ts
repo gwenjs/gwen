@@ -55,6 +55,23 @@ export interface QueryFilterOpts {
   mask?: LayerSelector;
 }
 
+/** Options of `Physics2DAPI.findPath`. */
+export interface FindPathOptions {
+  /**
+   * Width of one grid cell, in world units. The grid is anchored at the origin: a point
+   * goes to the cell `round(coord / cellSize)` (ties away from zero) and each node is
+   * returned at `cell * cellSize`. The bounds are counted in cells: at most 255 cells of
+   * Manhattan distance (256 nodes) and 16777215 cells of coordinate. For a grid aligned
+   * on tiles that span `[0, cellSize)`, subtract half a cell from `from` and `to` before
+   * the call, then add half a cell to each returned node.
+   * The value is read as an f32 (`Math.fround`). A value that is not finite or not above
+   * 0, or that rounds to 0 or to Infinity as an f32, throws
+   * `PHYSICS2D:INVALID_PATH_REQUEST`.
+   * @default pixelsPerMeter of the world
+   */
+  readonly cellSize?: number;
+}
+
 /** Options of `Physics2DAPI.addRigidBody`. */
 interface RigidBodyOptions {
   mass?: number;
@@ -156,9 +173,18 @@ export interface Physics2DAPI {
   getSensorState(entityId: EntityId, sensorId: number): SensorState;
   updateSensorState(entityId: EntityId, sensorId: number, started: boolean): void;
   buildNavmesh?(): void;
+  /**
+   * Find a 4-connected grid path from `from` to `to`, in world units.
+   *
+   * @param opts - Grid options. The cell size defaults to `pixelsPerMeter`.
+   * @returns The nodes, at multiples of the cell size.
+   * @throws `PHYSICS2D:INVALID_PATH_REQUEST` when the cell size or a coordinate is not
+   * valid, or the request is past the bounds of {@link FindPathOptions.cellSize}.
+   */
   findPath?(
     from: { x: number; y: number },
     to: { x: number; y: number },
+    opts?: FindPathOptions,
   ): Array<{ x: number; y: number }>;
   loadTilemapPhysicsChunk(
     chunk: TilemapPhysicsChunk,
