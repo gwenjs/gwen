@@ -29,7 +29,7 @@ import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, noteOwnerChange, ownedSlot } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
 import { createBodyLocal } from "./body-management";
-import type { PluginContext } from "./plugin-context";
+import { ownContext, type PluginContext } from "./plugin-context";
 import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
@@ -219,6 +219,8 @@ function addColliderWasm(
     );
   }
   if (shape.type === "mesh") {
+    // The callbacks below run later, with no engine or another engine current: read this engine's context, not `ctx`.
+    const own = ownContext(ctx);
     // ── Async path: pre-baked BVH URL ───────────────────────────────────
     if (finalOptions.__bvhUrl) {
       const bvhUrl = finalOptions.__bvhUrl;
@@ -235,10 +237,10 @@ function addColliderWasm(
         .then((ab) => {
           if (ac.signal.aborted) return;
           const ok = callPhysics3DExport(
-            ctx,
+            own,
             "physics3d_load_bvh_collider",
             () =>
-              liveWasmBridge(ctx.wasmBridge).physics3d_load_bvh_collider?.(
+              liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider?.(
                 idx,
                 new Uint8Array(ab),
                 ox,
@@ -280,10 +282,10 @@ function addColliderWasm(
           // would never settle. Reject `ready` with the typed error instead.
           try {
             const ok = callPhysics3DExport(
-              ctx,
+              own,
               "physics3d_load_bvh_collider",
               () =>
-                liveWasmBridge(ctx.wasmBridge).physics3d_load_bvh_collider?.(
+                liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider?.(
                   idx,
                   bvhBytes,
                   ox,
