@@ -17,6 +17,11 @@ import { usePhysics2D } from "../composables";
  * Must be called inside a `defineActor()` factory function or any active
  * engine context (`defineSystem()`, `engine.run()`).
  *
+ * Without `initialPosition` the body starts at the pose of the actor's transform. With it, that
+ * position wins. `initialRotation` without `initialPosition` is aimed once, in the first frame
+ * after the body is created or enabled, from the position the body has then, and the physics
+ * step that follows takes it.
+ *
  * @param options - Initial position, angle, and rotation lock configuration.
  * @returns A {@link KinematicBodyHandle} for controlling position and velocity.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
@@ -39,22 +44,48 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
   const physics = usePhysics2D();
   const entityId = _getActorEntityId("useKinematicBody");
   const _fixedRotation = options.fixedRotation ?? false;
-  const _initX = options.initialPosition?.x ?? 0;
-  const _initY = options.initialPosition?.y ?? 0;
-  const _initAngle = options.initialRotation ?? 0;
+  const _initPos = options.initialPosition;
+  // `initialRotation` with no `initialPosition`: the angle waits here for the first frame.
+  let _aimAngle: number | undefined;
 
-  let _bodyHandle = physics.addRigidBody(entityId, "kinematic", _initX, _initY);
-  physics.setKinematicPositionWithAngle(entityId, _initX, _initY, _initAngle);
+  function _createBody(): number {
+    if (_initPos === undefined) {
+      // No pose and no aim now: an aim here would send the body to the origin.
+      _aimAngle = options.initialRotation;
+      return physics.addRigidBody(entityId, "kinematic");
+    }
+    const handle = physics.addRigidBody(entityId, "kinematic", _initPos.x, _initPos.y);
+    physics.setKinematicPositionWithAngle(
+      entityId,
+      _initPos.x,
+      _initPos.y,
+      options.initialRotation ?? 0,
+    );
+    return handle;
+  }
+
+  let _bodyHandle = _createBody();
   let _active = true;
   let _vx = 0;
   let _vy = 0;
   let _omega = 0;
 
   onBeforeUpdate((dt: number) => {
-    if (!_active || !Number.isFinite(dt) || dt <= 0) return;
+    if (!_active) return;
+    // The aim runs before the dt guard: it places the body, it does not integrate, so any frame
+    // with an active body may do it. It runs once, and `enable()` arms it again.
+    const aimed = _aimAngle;
+    if (aimed !== undefined) {
+      const at = physics.getPosition(entityId);
+      if (at) physics.setKinematicPositionWithAngle(entityId, at.x, at.y, aimed);
+      _aimAngle = undefined;
+    }
+    if (!Number.isFinite(dt) || dt <= 0) return;
     const pos = physics.getPosition(entityId);
     if (!pos) return;
-    const newAngle = _fixedRotation ? pos.rotation : pos.rotation + _omega * dt;
+    // In the aim frame the integration starts from the aimed angle, so it does not undo the aim.
+    const angle = aimed ?? pos.rotation;
+    const newAngle = _fixedRotation ? angle : angle + _omega * dt;
     physics.setKinematicPositionWithAngle(entityId, pos.x + _vx * dt, pos.y + _vy * dt, newAngle);
   });
 
@@ -89,8 +120,7 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
 
     enable() {
       if (_active) return;
-      _bodyHandle = physics.addRigidBody(entityId, "kinematic", _initX, _initY);
-      physics.setKinematicPositionWithAngle(entityId, _initX, _initY, _initAngle);
+      _bodyHandle = _createBody();
       _active = true;
     },
 

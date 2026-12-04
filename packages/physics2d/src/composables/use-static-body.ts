@@ -11,7 +11,8 @@ import { ShapeComponent } from "../shape-component";
  * Registers the current actor's entity as a static (non-moving) physics body.
  *
  * Must be called inside a `defineActor()` factory function so that the entity ID
- * can be resolved from the active actor spawn context.
+ * can be resolved from the active actor spawn context. The body starts at the pose of the
+ * actor's transform (`placeActor({ at })`, `useTransform()`).
  *
  * @param options - Optional body and collider configuration.
  * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
@@ -43,7 +44,8 @@ export function useStaticBody(options: StaticBodyOptions = {}): StaticBodyHandle
 
   /** Register the rigid body and collider with the physics system. */
   function _createBody(): void {
-    _bodyHandle = physics.addRigidBody(entityId, "fixed", 0, 0);
+    // No pose: the body starts at the pose of the entity's transform.
+    _bodyHandle = physics.addRigidBody(entityId, "fixed");
 
     // Read shared Shape component for dimensions — allows useShape() to set once per actor.
     const shapeData = engine.getComponent(entityId, ShapeComponent);

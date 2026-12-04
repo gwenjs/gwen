@@ -9,8 +9,9 @@ import { usePhysics2D } from "../composables";
 /**
  * Attaches a box collider to the current actor entity.
  *
- * Creates a fixed body at the given offset and attaches an axis-aligned box collider
- * with the specified half-extents.
+ * Creates a fixed body at the pose of the actor's transform and attaches an axis-aligned
+ * box collider with the specified half-extents. `offsetX` and `offsetY` move the collider
+ * from the body, in world units; they do not move the body.
  *
  * @param options - Box dimensions and collider options. `material` is accepted by the shared type and not applied by physics2d yet.
  * @returns A {@link BoxColliderHandle} with the collider ID.
@@ -28,17 +29,14 @@ export function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHa
   const physics = usePhysics2D();
   const entityId = _getActorEntityId("useBoxCollider");
 
-  const bodyHandle = physics.addRigidBody(
-    entityId,
-    "fixed",
-    options.offsetX ?? 0,
-    options.offsetY ?? 0,
-  );
+  const bodyHandle = physics.addRigidBody(entityId, "fixed");
 
   physics.addBoxCollider(entityId, options.w / 2, options.h / 2, {
     ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
     ...(options.layer !== undefined ? { layer: options.layer } : {}),
     ...(options.mask !== undefined ? { mask: options.mask } : {}),
+    ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
+    ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
   });
 
   return {

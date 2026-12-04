@@ -32,7 +32,7 @@ describe.skipIf(!BENCH_SLOW)("physics2d timing gates", () => {
       await engine.use(Physics2DPlugin({ maxEntities: MAX_ENTITIES }));
       const physics = engine.inject("physics2d");
       const budget = ciThreshold(100);
-      // useStaticBody() forwards to addRigidBody(entityId, "fixed", 0, 0).
+      // useStaticBody() forwards to addRigidBody(entityId, "fixed"): no pose, the transform gives it.
       const sample = measureMedianMs(
         () => {
           const ids: EntityId[] = [];
@@ -40,7 +40,7 @@ describe.skipIf(!BENCH_SLOW)("physics2d timing gates", () => {
           return ids;
         },
         (ids) => {
-          for (const id of ids) physics.addRigidBody(id, "fixed", 0, 0);
+          for (const id of ids) physics.addRigidBody(id, "fixed");
         },
       );
       expect(reportTiming("create 1000 static bodies", sample, budget)).toBeLessThan(budget);

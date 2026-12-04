@@ -9,7 +9,8 @@ import { usePhysics2D } from "../composables";
 /**
  * Registers the current actor's entity as a dynamic (physics-simulated) body.
  *
- * Must be called inside a `defineActor()` factory function.
+ * Must be called inside a `defineActor()` factory function. The body starts at the pose of
+ * the actor's transform (`placeActor({ at })`, `useTransform()`).
  *
  * @param options - Dynamic body configuration.
  * @returns A {@link DynamicBodyHandle} for applying impulses and reading velocity.
@@ -48,7 +49,8 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
 
   /** Register the rigid body and collider with the physics system. */
   function _createBody(): void {
-    _bodyHandle = physics.addRigidBody(entityId, "dynamic", 0, 0, rigidBodyOpts);
+    // No pose: the body starts at the pose of the entity's transform.
+    _bodyHandle = physics.addRigidBody(entityId, "dynamic", undefined, undefined, rigidBodyOpts);
     // No shape: a one-metre box or a ball of one-metre diameter, in world units.
     const half = physics.pixelsPerMeter / 2;
     if (options.shape === "ball") {

@@ -71,14 +71,18 @@ export interface KinematicBodyOptions<D extends Dim> {
 export type BoxColliderOptions<D extends Dim> = ColliderFilterOptions & {
   w: number;
   h: number;
+  /** Collider offset from the body along X, world units. */
   offsetX?: number;
+  /** Collider offset from the body along Y, world units. */
   offsetY?: number;
 } & (D extends "3d" ? { d?: number; offsetZ?: number } : object);
 
 /** Sphere collider. `offsetZ` exists only in 3D. */
 export type SphereColliderOptions<D extends Dim> = ColliderFilterOptions & {
   radius: number;
+  /** Collider offset from the body along X, world units. */
   offsetX?: number;
+  /** Collider offset from the body along Y, world units. */
   offsetY?: number;
 } & (D extends "3d" ? { offsetZ?: number } : object);
 
@@ -86,7 +90,9 @@ export type SphereColliderOptions<D extends Dim> = ColliderFilterOptions & {
 export type CapsuleColliderOptions<D extends Dim> = ColliderFilterOptions & {
   radius: number;
   height: number;
+  /** Collider offset from the body along X, world units. */
   offsetX?: number;
+  /** Collider offset from the body along Y, world units. */
   offsetY?: number;
 } & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z" } : object);
 

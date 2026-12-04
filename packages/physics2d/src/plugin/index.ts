@@ -29,6 +29,7 @@ import type {} from "../augment";
 import { uncheckedAt } from "../internal/unchecked.js";
 
 import type {
+  BodyKind,
   Physics2DConfig,
   Physics2DAPI,
   Physics2DPrefabExtension,
@@ -543,7 +544,13 @@ function makeAdapter(
         live();
         return cfg.debug;
       },
-      addRigidBody: (entityId, type, x, y, opts = {}) => {
+      addRigidBody: (
+        entityId: EntityId,
+        type: BodyKind,
+        x?: number,
+        y?: number,
+        opts: NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]> = {},
+      ) => {
         const pb = live();
         if (entityIsDead(entityId)) throw new Physics2DStaleEntityError(entityId, "addRigidBody");
         const s = entityIndex(entityId);
@@ -570,7 +577,7 @@ function makeAdapter(
         }
         if (cfg.debug)
           st.log.debug(
-            `addRigidBody entity=${s} type=${type} x=${x.toFixed(3)} y=${y.toFixed(3)} -> handle=${handle}`,
+            `addRigidBody entity=${s} type=${type}${x === undefined || y === undefined ? "" : ` x=${x.toFixed(3)} y=${y.toFixed(3)}`} -> handle=${handle}`,
           );
         setOwner(s, entityId, handle);
         return handle;
@@ -945,7 +952,7 @@ function makeAdapter(
 
       const slot = entityIndex(entityId);
 
-      api.addRigidBody(entityId, ext.bodyType ?? "dynamic", 0, 0, {
+      api.addRigidBody(entityId, ext.bodyType ?? "dynamic", undefined, undefined, {
         ...(ext.mass !== undefined ? { mass: ext.mass } : {}),
         ...(ext.gravityScale !== undefined ? { gravityScale: ext.gravityScale } : {}),
         ...(ext.linearDamping !== undefined ? { linearDamping: ext.linearDamping } : {}),
