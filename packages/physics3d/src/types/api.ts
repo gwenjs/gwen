@@ -367,8 +367,17 @@ export interface Physics3DAPI {
    * @param colliderId - Stable collider ID originally returned by {@link useMeshCollider}.
    * @param vertices   - New flat vertex buffer `[x0,y0,z0, ...]`.
    * @param indices    - New flat index buffer `[a0,b0,c0, ...]`.
-   * @param options    - Optional material overrides (friction, restitution, etc.).
-   * @returns `true` on success; `false` if the entity has no body.
+   * @param options    - Collider options of the new collider. They replace the options of the
+   *   previous one: an omitted field takes its default, it does not keep its previous value.
+   *   Defaults: `friction` and `restitution` from the `default` material preset (`0.5` and `0`)
+   *   or from `material` when given, `isSensor` `false`, `layer` and `mask` `0xFFFFFFFF`
+   *   (every layer), `offsetX`, `offsetY` and `offsetZ` `0`.
+   * @returns `true` on success; `false` if the entity has no body or the
+   *   `physics3d_rebuild_mesh_collider` export is absent from the bridge.
+   * @throws {GwenWasmError} A typed error when Rust rejects the rebuild. The registry geometry is
+   *   left as it was.
+   * @throws {GwenError} `PHYSICS3D:UNKNOWN_MATERIAL` when `material` is not a known preset, and
+   *   `PHYSICS3D:UNKNOWN_LAYER` when `layer` or `mask` names an undeclared layer.
    */
   rebuildMeshCollider(
     entityId: EntityId,
@@ -377,7 +386,15 @@ export interface Physics3DAPI {
     indices: Uint32Array,
     options?: Pick<
       Physics3DColliderOptions,
-      "isSensor" | "friction" | "restitution" | "layer" | "mask"
+      | "isSensor"
+      | "friction"
+      | "restitution"
+      | "material"
+      | "layer"
+      | "mask"
+      | "offsetX"
+      | "offsetY"
+      | "offsetZ"
     >,
   ): boolean;
 

@@ -85,7 +85,8 @@ export function useMeshCollider(
     ? { __bvhUrl: options.url }
     : options;
 
-  // Tracks current collider options so rebuild() can inherit material settings.
+  // Tracks the current collider options. rebuild() hands friction, restitution, material, the
+  // offsets, isSensor, layer and mask of these options back to the plugin; the geometry is its own.
   let currentOptions: MeshColliderOptions = opts;
 
   const isAsync = Boolean(opts.__bvhUrl);
@@ -154,21 +155,36 @@ export function useMeshCollider(
       _abortFn();
     },
     async rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void> {
-      // RFC-06c: replace the await below with a Worker-based BVH build.
-      // The Worker receives vertices + indices, pre-computes the BVH off-thread,
-      // then returns processed data. On response, call rebuildMeshCollider.
+      // RFC-06c (not implemented): build the BVH in a Worker, then call rebuildMeshCollider
+      // with the result.
       //
-      // Current implementation: synchronous WASM call (blocks main thread briefly
-      // for large meshes — acceptable until RFC-06c is integrated).
+      // Current implementation: one synchronous rebuildMeshCollider call below. It blocks the
+      // main thread for the length of the build, and nothing is awaited.
       currentOptions = { ...currentOptions, vertices, indices };
       _status = "loading";
       const rebuildOpts: Pick<
         Physics3DColliderOptions,
-        "isSensor" | "friction" | "restitution" | "layer" | "mask"
+        | "isSensor"
+        | "friction"
+        | "restitution"
+        | "material"
+        | "layer"
+        | "mask"
+        | "offsetX"
+        | "offsetY"
+        | "offsetZ"
       > = {};
       if (currentOptions.isSensor !== undefined) rebuildOpts.isSensor = currentOptions.isSensor;
       if (currentOptions.layer !== undefined) rebuildOpts.layer = currentOptions.layer;
       if (currentOptions.mask !== undefined) rebuildOpts.mask = currentOptions.mask;
+      if (currentOptions.friction !== undefined) rebuildOpts.friction = currentOptions.friction;
+      if (currentOptions.restitution !== undefined) {
+        rebuildOpts.restitution = currentOptions.restitution;
+      }
+      if (currentOptions.material !== undefined) rebuildOpts.material = currentOptions.material;
+      if (currentOptions.offsetX !== undefined) rebuildOpts.offsetX = currentOptions.offsetX;
+      if (currentOptions.offsetY !== undefined) rebuildOpts.offsetY = currentOptions.offsetY;
+      if (currentOptions.offsetZ !== undefined) rebuildOpts.offsetZ = currentOptions.offsetZ;
       let ok: boolean;
       try {
         ok = physics.rebuildMeshCollider(entityId, colliderId, vertices, indices, rebuildOpts);
