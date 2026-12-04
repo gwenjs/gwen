@@ -135,7 +135,7 @@ Limites :
 
 ## Verbes moteur
 
-`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake` et `clearCameraShake` sont sur la racine du package. Chacun prend le moteur et l'id d'entité caméra. Les cinq verbes de viewport et de chemin lisent ou écrivent les stores de ce moteur via `getCameraStores` ; `CameraSystem` et `useCamera` utilisent ces mêmes stores. Les deux verbes de shake écrivent le composant `CameraShake` et ne touchent pas aux stores. `getCameraPath` renvoie l'objet stocké. `CameraSystem` ajoute à `elapsed` dessus. `setCameraPath` lève `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) quand `waypoints` est vide. `setCameraViewport` ne fait qu'enregistrer l'id. Il ne vérifie pas que le viewport existe, comme `setViewport`.
+`setCameraViewport`, `getCameraViewport`, `setCameraPath`, `getCameraPath`, `clearCameraPath`, `addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow` et `getCameraFollow` sont sur la racine du package. Chacun prend le moteur et l'id d'entité caméra. Les cinq verbes de viewport et de chemin lisent ou écrivent les stores de ce moteur via `getCameraStores` ; `CameraSystem` et `useCamera` utilisent ces mêmes stores. Les deux verbes de shake écrivent le composant `CameraShake` et ne touchent pas aux stores. Les trois verbes de suivi écrivent le composant `FollowTarget` (voir [Suivi de cible](#suivi-de-cible)). `getCameraPath` renvoie l'objet stocké. `CameraSystem` ajoute à `elapsed` dessus. `setCameraPath` lève `CameraEmptyPathError` (`CAMERA:EMPTY_PATH`) quand `waypoints` est vide. `setCameraViewport` ne fait qu'enregistrer l'id. Il ne vérifie pas que le viewport existe, comme `setViewport`.
 
 `addCameraShake(engine, camId, intensity, opts?)` ajoute du trauma (le total est plafonné à 1) et enregistre `opts` ; une option omise garde sa valeur enregistrée. Un argument hors plage lève `CameraInvalidShakeOptionsError` (`CAMERA:INVALID_SHAKE_OPTIONS`) : `maxAngle` est en radians, donc `10` (des degrés) lève. Un id qui n'est pas une entité vivante avec un `Camera` lève `CameraNotACameraError` (`CAMERA:NOT_A_CAMERA`). Rien n'est écrit dans les deux cas. `clearCameraShake(engine, camId)` remet le trauma à 0 et garde les options.
 
@@ -199,6 +199,43 @@ if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
 
 Le lecteur possède la durée de vie des refs qu'il suit. Une ref est rendue après deux ticks de mise à jour sans lecture, quelle que soit la phase des lecteurs, et quand le moteur s'arrête. Lisez à chaque frame, sinon la lecture suivante repart à `Pending`. Un `FollowTarget` sans `entityId` n'est pas une cible : ne le lisez pas.
 
+### Verbes de suivi
+
+`setCameraFollow(engine, camId, targetId, opts?)` fait suivre une cible à une caméra, `clearCameraFollow(engine, camId)` arrête le suivi et `getCameraFollow(engine, camId)` le lit. N'écrivez le composant `FollowTarget` à la main que si vous avez besoin de ses champs bruts.
+
+```ts
+import { setCameraFollow, getCameraFollow, clearCameraFollow } from '@gwenjs/camera-core'
+
+setCameraFollow(engine, camId, playerId, { lerp: 0.2, offset: { y: -40 } })
+getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d' }
+clearCameraFollow(engine, camId) // la caméra reste où elle est
+```
+
+`opts` est un `FollowOpts` :
+
+| Option | Sens | Défaut |
+|---|---|---|
+| `lerp` | Part de la distance couverte par 1/60 s, de 0 à 1 | `0.1` |
+| `offset` | `{ x?, y?, z? }` ajouté à la position de la cible, nombres finis. Un axe omis vaut 0 | 0 sur chaque axe |
+| `source` | `"2d"` ou `"3d"` : le transform à lire | Le transform 2D pour une caméra orthographique, le 3D pour une caméra perspective |
+
+`setCameraFollow` remplace tout le suivi : une option omise revient à son défaut, elle ne garde pas la valeur de l'appel précédent. Il retire le chemin stocké et le composant `CameraPath` de la caméra : un chemin en cours s'arrête et ses `onComplete` et `onWaypoint` ne sont pas appelés. Il lit la cible une fois, donc la caméra la suit dès la première frame.
+
+Il vérifie dans cet ordre, et n'écrit rien quand une vérification échoue :
+
+| Code | Quand |
+|---|---|
+| `CAMERA:INVALID_FOLLOW_OPTIONS` | `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, ou `source` n'est ni `"2d"` ni `"3d"` |
+| `CAMERA:NOT_A_CAMERA` | `camId` est détruit ou n'a pas de composant `Camera` |
+| `CAMERA:FOLLOW_TARGET_DEAD` | La cible est détruite, ou son slot a été réutilisé par une autre entité |
+| `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` | La cible est vivante et n'a pas de transform du type voulu. Un composant `Camera` sur la cible n'est pas lu |
+
+`clearCameraFollow` lève `CAMERA:NOT_A_CAMERA` pour un id qui n'est pas une caméra vivante. Une caméra sans suivi est laissée telle quelle. Une caméra qui suivait reste où elle est.
+
+`getCameraFollow` renvoie `{ targetId, lerp, offset, source }`, avec `source` résolu en `"2d"` ou `"3d"` : le transform que lit la frame. Une caméra XR renvoie la règle de son option `source` (`"2d"` si elle est omise) bien que la frame ne lise rien. Il renvoie `undefined` pour un id qui n'est pas une caméra vivante, une caméra sans suivi, et un `FollowTarget` sans `entityId`. `lerp` et `offset` sont des flottants 32 bits : `0.2` se relit `0.20000000298`.
+
+Une caméra XR ne lit aucun transform. `setCameraFollow` écrit le suivi quand la cible est vivante, et la frame laisse la caméra tranquille.
+
 ### Cible perdue
 
 Quand une caméra perd la cible qu'elle suit, `CameraSystem` émet `camera:follow-lost` une seule fois, après la boucle caméra de cette frame, et la caméra garde sa dernière position.
@@ -206,7 +243,7 @@ Quand une caméra perd la cible qu'elle suit, `CameraSystem` émet `camera:follo
 | `reason` | Statut lu | Ce qui se passe d'autre |
 |---|---|---|
 | `"destroyed"` | `Gone` : la cible est détruite ou son slot a été recyclé | Rien : le hook est le seul signalement. Rien n'arrive sur `engine.errors` |
-| `"no-transform"` | `NoTransform` : la cible est vivante sans le transform que lit la caméra | Rien pour l'instant : cette raison n'émet que le hook, un changement ultérieur ajoutera un log |
+| `"no-transform"` | `NoTransform` : la cible est vivante sans le transform que lit la caméra | `CameraSystem` écrit `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` une fois avec `engine.logger.error`, à côté du hook. Rien n'arrive sur `engine.errors` |
 
 ```ts
 engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
@@ -215,7 +252,7 @@ engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
 })
 ```
 
-Le hook n'est émis de nouveau pour la même caméra qu'après qu'elle a de nouveau suivi une cible (`Ok`), qu'elle en vise une autre, ou qu'elle revient après une passe où elle était inactive ou sans viewport. Une lecture `Pending` n'émet rien. Un `FollowTarget` sans `entityId` ne suit rien et n'émet rien.
+Le hook n'est émis de nouveau pour la même caméra qu'après qu'elle a de nouveau suivi une cible (`Ok`), qu'elle en vise une autre, ou qu'elle revient après une passe où elle était inactive ou sans viewport. Une lecture `Pending` n'émet rien. Un `FollowTarget` sans `entityId` ne suit rien et n'émet rien. Une cible sans transform qui est ensuite détruite n'est signalée qu'une fois, pour le transform perdu. Un handler du hook peut appeler `setCameraFollow` pour suivre une autre cible.
 
 ## Stores annexes
 
@@ -296,6 +333,9 @@ const CameraErrorCodes = {
   VIEWPORT_NOT_FOUND:   'CAMERA:VIEWPORT_NOT_FOUND',
   EMPTY_PATH:           'CAMERA:EMPTY_PATH',
   INVALID_SHAKE_OPTIONS: 'CAMERA:INVALID_SHAKE_OPTIONS',
+  FOLLOW_TARGET_DEAD:   'CAMERA:FOLLOW_TARGET_DEAD',
+  FOLLOW_TARGET_NO_TRANSFORM: 'CAMERA:FOLLOW_TARGET_NO_TRANSFORM',
+  INVALID_FOLLOW_OPTIONS: 'CAMERA:INVALID_FOLLOW_OPTIONS',
   NOT_A_CAMERA:         'CAMERA:NOT_A_CAMERA',
   PERSPECTIVE_FALLBACK: 'CAMERA:PERSPECTIVE_FALLBACK', // warn uniquement, jamais levé
   PRIORITY_CONFLICT:    'CAMERA:PRIORITY_CONFLICT',    // warn uniquement, jamais levé
