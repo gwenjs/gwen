@@ -202,13 +202,19 @@ impl PoseBook {
         rows.sort_unstable_by_key(|row| row.depth);
         for row in rows.iter() {
             let entity = entity_of(entities, row.slot);
-            let Some(before) = held(nodes, entity) else {
-                continue;
+            // The pose before the write is only read for the check: no lookup with the checks off.
+            let before = if self.checks {
+                let Some(before) = held(nodes, entity) else {
+                    continue;
+                };
+                Some(before)
+            } else {
+                None
             };
             if !row.fixed {
                 follow(nodes, entity, (row.x, row.y, row.rot));
             }
-            if self.checks {
+            if let Some(before) = before {
                 self.track(row.slot, before, held(nodes, entity).unwrap_or(before));
             }
         }
