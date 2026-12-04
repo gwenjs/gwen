@@ -35,6 +35,7 @@
       "defineComponent",
       "defineHooks",
       "emit",
+      "isEntityDormant",
       "onCleanup",
       "setupGwen",
       "unpackEntityId",

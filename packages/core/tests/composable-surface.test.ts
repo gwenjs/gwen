@@ -86,6 +86,7 @@ const SURFACE: Record<EntryName, Classification> = {
       emit: "fires a user hook; the one verb-named composable on the root",
       setupGwen: "async engine bootstrap, the setup counterpart of createEngine",
       unpackEntityId: "pure helper, inverse of createEntityId",
+      isEntityDormant: "pure read that takes the engine explicitly; needs no engine context",
       consoleLogProvider: "factory of the default log provider, not a composable",
     },
   },
