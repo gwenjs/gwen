@@ -24,6 +24,13 @@ export {
   CameraNotACameraError,
 } from "./errors";
 
+// Follow targets: the shared reader and what a read found
+export {
+  CameraTargetStatus,
+  getCameraTargetReader,
+  type CameraTargetReader,
+} from "./target-reader";
+
 // Shared value types
 export type {
   EasingName,
@@ -93,5 +100,18 @@ declare module "@gwenjs/schema" {
      * Not fired on initial activation — use `camera:activate` for that.
      */
     "camera:switch": (payload: { viewportId: string; from: EntityId; to: EntityId }) => void;
+    /**
+     * Fired once, after the camera loop of a frame, when a camera loses the target it follows:
+     * `"destroyed"` for a destroyed target or a recycled slot, `"no-transform"` for a live target
+     * with no transform of the wanted kind (this reason fires the hook only).
+     * The camera keeps its last position. Fired again only after the camera followed a target
+     * again, or points at another one, or came back after a pass in which it was inactive or had
+     * no viewport. Never fired for a `FollowTarget` with no `entityId`.
+     */
+    "camera:follow-lost": (payload: {
+      cameraId: EntityId;
+      targetId: EntityId;
+      reason: "destroyed" | "no-transform";
+    }) => void;
   }
 }

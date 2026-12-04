@@ -13,6 +13,8 @@ type _0 = [
   Root.CameraErrorCode,
   Root.CameraHandleBase,
   Root.CameraPathData,
+  Root.CameraTargetReader,
+  Root.CameraTargetStatus,
   Root.CameraWaypoint,
   Root.EasingName,
   Root.FollowOpts,

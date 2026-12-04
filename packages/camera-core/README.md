@@ -168,6 +168,53 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } });
 clearCameraShake(engine, camId);
 ```
 
+## Follow
+
+A camera that holds a `FollowTarget` reads its target through one reader per engine, and `CameraSystem` uses the same one that `getCameraTargetReader(engine)` returns. Anything else that needs the pose of a followed entity (a look-at, a HUD marker) shares its tracked ref.
+
+```ts
+import { getCameraTargetReader, CameraTargetStatus } from "@gwenjs/camera-core";
+import { unpackEntityId } from "@gwenjs/core";
+
+const reader = getCameraTargetReader(engine);
+const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+const { index, generation } = unpackEntityId(targetId);
+
+// Call it every frame: it writes `pose` only when the status is Ok.
+if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
+  // pose.x and pose.y are where the target is drawn
+}
+```
+
+`read2D(index, generation, out)` reads `transform:2d` and `read3D(index, generation, out)` reads `transform:3d`. Neither takes a bigint. Each returns one of four statuses:
+
+| Status                               | Meaning                                                                                                    |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `CameraTargetStatus.Ok` (0)          | `out` holds the pose                                                                                       |
+| `CameraTargetStatus.Pending` (1)     | The target has a transform but its history is not committed yet. `out` is untouched: read again next frame |
+| `CameraTargetStatus.NoTransform` (2) | The target is alive and has no transform of that kind                                                      |
+| `CameraTargetStatus.Gone` (3)        | The target is destroyed, or its slot was recycled for another entity                                       |
+
+The reader owns the lifetime of the refs it tracks. A ref goes back after two update ticks without a read, whichever phase the readers run in, and when the engine stops. Read every frame, or the next read starts at `Pending`. A `FollowTarget` with no `entityId` is not a target: do not read it.
+
+### Lost targets
+
+When a camera loses the target it follows, `CameraSystem` fires `camera:follow-lost` once, after the camera loop of that frame, and the camera keeps its last position.
+
+| `reason`         | Status read                                                                       | What else happens                                                       |
+| ---------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `"destroyed"`    | `Gone`: the target is destroyed or its slot was recycled                          | Nothing: the hook is the only report. Nothing goes on `engine.errors`   |
+| `"no-transform"` | `NoTransform`: the target is alive with no transform of the kind the camera reads | Nothing yet: this reason fires the hook only, a later change adds a log |
+
+```ts
+engine.hooks.hook("camera:follow-lost", ({ cameraId, targetId, reason }) => {
+  // reason is "destroyed" or "no-transform"
+  console.log(`camera ${cameraId} lost ${targetId}: ${reason}`);
+});
+```
+
+The hook fires again for the same camera only after it followed a target again (`Ok`), points at another one, or comes back after a pass in which it was inactive or had no viewport. A `Pending` read fires nothing. A `FollowTarget` with no `entityId` follows nothing and fires nothing.
+
 ## Side-car stores
 
 Strings and complex objects cannot be stored in SoA buffers. The maps (`viewports`, `paths`, `matrices`) stay on the engine. `@gwenjs/camera-core/internal` exposes `getCameraStores` with no semver guarantee. Viewport and path data on the public entry go through the verbs above.
@@ -176,11 +223,12 @@ Strings and complex objects cannot be stored in SoA buffers. The maps (`viewport
 
 `CameraSystem` emits these hooks each frame via `engine.hooks`:
 
-| Hook                | Payload                                                | When                                                 |
-| ------------------- | ------------------------------------------------------ | ---------------------------------------------------- |
-| `camera:activate`   | `{ viewportId: string, entityId: EntityId }`           | First time a camera becomes active on a viewport     |
-| `camera:deactivate` | `{ viewportId: string }`                               | The active camera is deactivated with no replacement |
-| `camera:switch`     | `{ viewportId: string, from: EntityId, to: EntityId }` | Active camera changes from one entity to another     |
+| Hook                 | Payload                                                                             | When                                                                                                   |
+| -------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `camera:activate`    | `{ viewportId: string, entityId: EntityId }`                                        | First time a camera becomes active on a viewport                                                       |
+| `camera:deactivate`  | `{ viewportId: string }`                                                            | The active camera is deactivated with no replacement                                                   |
+| `camera:switch`      | `{ viewportId: string, from: EntityId, to: EntityId }`                              | Active camera changes from one entity to another                                                       |
+| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" }` | A camera loses the target it follows, once; the camera keeps its last position (see [Follow](#follow)) |
 
 ```ts
 engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
@@ -199,6 +247,7 @@ engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
    - Compute the `CameraShake` offset and turn (does **not** modify `Camera.x/y/z` or `Camera.rotX/Y/Z`)
    - Push `CameraState` to `CameraManager`
 3. Detect semantic changes per viewport and emit `camera:activate / deactivate / switch`
+4. Emit `camera:follow-lost` for every follow that lost its target in this pass
 
 ## Multi-camera / priority
 
@@ -234,9 +283,9 @@ const MyRenderSystem = defineSystem("MyRenderSystem", () => {
 
 ### `.`
 
-Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraInvalidShakeOptionsError`, `CameraNotACameraError`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `addCameraShake`, `clearCameraPath`, `clearCameraShake`, `getCameraPath`, `getCameraViewport`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
+Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraInvalidShakeOptionsError`, `CameraNotACameraError`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraTargetStatus`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `addCameraShake`, `clearCameraPath`, `clearCameraShake`, `getCameraPath`, `getCameraTargetReader`, `getCameraViewport`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
 
-Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraHandleBase`, `CameraPathData`, `CameraWaypoint`, `EasingName`, `FollowOpts`, `PathOpts`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
+Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraHandleBase`, `CameraPathData`, `CameraTargetReader`, `CameraWaypoint`, `EasingName`, `FollowOpts`, `PathOpts`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
 
 ### `./module`
 

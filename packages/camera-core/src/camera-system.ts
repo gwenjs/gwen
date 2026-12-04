@@ -10,7 +10,8 @@
  *      b. Clamp to CameraBounds
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
  *      d. Push CameraState to CameraManager
- *   3. Detect semantic changes per viewport and emit camera:* hooks
+ *   3. Detect semantic changes per viewport and emit camera:* hooks, then camera:follow-lost
+ *      for every follow that lost its target in this pass
  */
 
 import {
@@ -21,13 +22,20 @@ import {
   type DiscoverablePlugin,
 } from "@gwenjs/core/system";
 import { useEngine, emit } from "@gwenjs/core";
-import { entityGeneration, entityIndex, type EntityId } from "@gwenjs/schema";
+import {
+  createEntityId,
+  entityGeneration,
+  entityIndex,
+  type EntityId,
+  type TransformSample2D,
+  type TransformSample3D,
+} from "@gwenjs/schema";
 import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
 import { uncheckedAt } from "./internal/unchecked.js";
-import { getTargetReader, TargetStatus } from "./target-reader.js";
+import { getCameraTargetReader, CameraTargetStatus } from "./target-reader.js";
 import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
@@ -41,10 +49,28 @@ function followShare(lerp: number, dt: number): number {
   return 1 - kept ** (dt > 0 ? dt * 60 : 0);
 }
 
+/** Both lanes of the empty entity reference: a `FollowTarget` added without `entityId`. */
+const EMPTY_REFERENCE = 4294967295;
+
+/** The target a camera lost, and what the frame already told about it. */
+interface FollowLoss {
+  index: number;
+  generation: number;
+  /** Frame of the last pass that found this camera following: a record that is not renewed is dropped. */
+  frame: number;
+}
+
+/** The payload of `camera:follow-lost`. */
+interface FollowLostEvent {
+  cameraId: EntityId;
+  targetId: EntityId;
+  reason: "destroyed" | "no-transform";
+}
+
 export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem", () => {
   const engine = useEngine("CameraSystem");
   const cameraStores = getCameraStores(engine);
-  const targets = getTargetReader(engine);
+  const targets = getCameraTargetReader(engine);
   const cameras = useCameraManager();
   const _viewports = useViewportManager();
 
@@ -63,6 +89,26 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   // per-viewport tracking for semantic hook emission
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
 
+  // The follows that lost their target, by camera, and the events of this pass. The hook fires
+  // after the camera loop, where a handler can change the world at once.
+  const losses = new Map<EntityId, FollowLoss>();
+  const lostEvents: FollowLostEvent[] = [];
+
+  // Written by a read that returned `Ok`. Hoisted: a read allocates nothing.
+  const pose2D: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+  const pose3D: TransformSample3D = {
+    x: 0,
+    y: 0,
+    z: 0,
+    qx: 0,
+    qy: 0,
+    qz: 0,
+    qw: 1,
+    scaleX: 1,
+    scaleY: 1,
+    scaleZ: 1,
+  };
+
   // frame counter used as seed for shake noise — scoped per engine instance
   let _frame = 0;
 
@@ -70,11 +116,43 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const shakeTurn = new Float64Array(3);
   const shakeMove = new Float64Array(3);
 
+  /** Records that `cameraId` follows a target it cannot read, and queues the report once per loss. */
+  function noteFollow(
+    cameraId: EntityId,
+    index: number,
+    generation: number,
+    status: CameraTargetStatus,
+  ): void {
+    // `Ok` does not renew the record: the sweep of the pass drops it, so a target that comes back
+    // and is lost again reports again.
+    if (status === CameraTargetStatus.Ok) return;
+    const record = losses.get(cameraId);
+    if (record !== undefined) record.frame = _frame;
+    if (status === CameraTargetStatus.Pending) return;
+    // The same target is told once, whatever the status it moves through (`NoTransform`, then `Gone`).
+    if (record !== undefined && record.index === index && record.generation === generation) return;
+    if (record === undefined) losses.set(cameraId, { index, generation, frame: _frame });
+    else {
+      record.index = index;
+      record.generation = generation;
+    }
+    const targetId = createEntityId(index, generation);
+    const reason = status === CameraTargetStatus.Gone ? "destroyed" : "no-transform";
+    lostEvents.push({ cameraId, targetId, reason });
+  }
+
+  /**
+   * Drops the record of a camera that no longer follows: no follow, destroyed, inactive, or with no
+   * viewport. A camera that was skipped in a pass reports a loss again when it comes back.
+   */
+  const dropStale = (record: FollowLoss, cameraId: EntityId): void => {
+    if (record.frame !== _frame) losses.delete(cameraId);
+  };
+
   onAfterUpdate((dt) => {
     _frame++;
 
     cameras.clearFrame();
-    targets.beginFrame();
 
     // The loop stays open for the whole pass. A structural change is queued and applied when it
     // closes: the `removeComponent` of a path that ends, and anything the `onComplete` and
@@ -113,21 +191,27 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const source = uncheckedAt(follow.source, followAt);
           // Perspective cameras read 3D by default, orthographic ones 2D. `source` forces either.
           const reads3D = source === 2 || (source !== 1 && projectionType === 1);
-          const status = reads3D
-            ? targets.read3D(targetIndex, targetGeneration)
-            : targets.read2D(targetIndex, targetGeneration);
-          // Any status but `Ok` leaves the camera where it is.
-          if (status === TargetStatus.Ok) {
-            const pose = reads3D ? targets.pose3D : targets.pose2D;
-            const targetZ = reads3D ? targets.pose3D.z : 0; // a 2D sample has no z
-            const share = followShare(lerp, dt);
-            x = x + (pose.x + offsetX - x) * share;
-            y = y + (pose.y + offsetY - y) * share;
-            z = z + (targetZ + offsetZ - z) * share;
-            cam = chunk.get(Camera);
-            cam.x[row] = x;
-            cam.y[row] = y;
-            cam.z[row] = z;
+          // The empty reference follows nothing: no read, no hook, no log.
+          if (targetIndex !== EMPTY_REFERENCE || targetGeneration !== EMPTY_REFERENCE) {
+            const status = reads3D
+              ? targets.read3D(targetIndex, targetGeneration, pose3D)
+              : targets.read2D(targetIndex, targetGeneration, pose2D);
+            // Any status but `Ok` leaves the camera where it is.
+            if (status === CameraTargetStatus.Ok) {
+              const pose = reads3D ? pose3D : pose2D;
+              const targetZ = reads3D ? pose3D.z : 0; // a 2D sample has no z
+              const share = followShare(lerp, dt);
+              x = x + (pose.x + offsetX - x) * share;
+              y = y + (pose.y + offsetY - y) * share;
+              z = z + (targetZ + offsetZ - z) * share;
+              cam = chunk.get(Camera);
+              cam.x[row] = x;
+              cam.y[row] = y;
+              cam.z[row] = z;
+            }
+            if (losses.size > 0 || status >= CameraTargetStatus.NoTransform) {
+              noteFollow(id, targetIndex, targetGeneration, status);
+            }
           }
         } else if (pathData !== undefined) {
           const pathAt = pathLookup.locate(index, generation);
@@ -276,7 +360,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       }
     }
 
-    targets.endFrame();
+    if (losses.size > 0) losses.forEach(dropStale);
 
     // ── Step 5: semantic hook emission ────────────────────────────────────────
 
@@ -315,6 +399,12 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         activeEntityPerViewport.delete(viewportId);
         emit("camera:deactivate", { viewportId });
       }
+    }
+
+    // ── Step 6: follows that lost their target ────────────────────────────────
+
+    if (lostEvents.length > 0) {
+      for (const lost of lostEvents.splice(0, lostEvents.length)) emit("camera:follow-lost", lost);
     }
   });
 });
