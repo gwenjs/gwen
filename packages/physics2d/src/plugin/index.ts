@@ -805,10 +805,11 @@ function makeAdapter(
         const legacy = pb.build_navmesh;
         if (legacy !== undefined) callPhysicsExport("build_navmesh", () => legacy());
       },
-      findPath: (from, to) => {
+      findPath: (from, to, opts) => {
         const pb = live();
+        const cellSize = opts?.cellSize ?? cfg.pixelsPerMeter;
         const count = callPhysicsExport("path_find_2d", () =>
-          pb.path_find_2d(from.x, from.y, to.x, to.y),
+          pb.path_find_2d(from.x, from.y, to.x, to.y, cellSize),
         );
         const ptr = pb.path_get_result_ptr();
         const memory = coreSlot.bridge.getLinearMemory();
