@@ -265,7 +265,7 @@
     "types": []
   },
   "./testing": {
-    "values": ["createRealEngine", "resetAutoFallbackLog"],
+    "values": ["createRealEngine", "isFrameBudgetAdvisory", "resetAutoFallbackLog"],
     "types": ["CreateRealEngineOptions", "RealEngineHandle"]
   },
   "./internal": {

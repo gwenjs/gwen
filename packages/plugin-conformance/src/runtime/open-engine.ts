@@ -1,9 +1,9 @@
-import { createRealEngine } from "@gwenjs/core/testing";
+import { createRealEngine, isFrameBudgetAdvisory } from "@gwenjs/core/testing";
 import type { GwenEngine } from "@gwenjs/core";
 import type { GwenErrorPayload, GwenLogEntry, IGwenLogProvider } from "@gwenjs/schema";
 import type { PluginConformanceSpec } from "./types.js";
 
-/** One real engine. `events` and `logs` record the error bus and the logger. */
+/** One real engine. `events` and `logs` record the error bus and the logger minus the engine's frame-budget advisories. */
 export interface OpenedEngine {
   readonly engine: GwenEngine;
   readonly events: readonly GwenErrorPayload[];
@@ -27,6 +27,8 @@ export async function withEngine<T>(
   const logs: GwenLogEntry[] = [];
   const capture: IGwenLogProvider = {
     handle(entry: GwenLogEntry): void {
+      // The frame-budget warning reads the wall clock: it measures the machine, not the plugin.
+      if (isFrameBudgetAdvisory(entry)) return;
       logs.push(entry);
     },
   };

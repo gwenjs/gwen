@@ -269,6 +269,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CreateRealEngineOptions",
     "RealEngineHandle",
     "createRealEngine",
+    "isFrameBudgetAdvisory",
     "resetAutoFallbackLog",
   ],
   "@gwenjs/core/tween": [

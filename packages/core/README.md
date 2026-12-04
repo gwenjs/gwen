@@ -371,7 +371,7 @@ Types: none
 
 ### `./testing`
 
-Values: `createRealEngine`, `resetAutoFallbackLog`
+Values: `createRealEngine`, `isFrameBudgetAdvisory`, `resetAutoFallbackLog`
 
 Types: `CreateRealEngineOptions`, `RealEngineHandle`
 
