@@ -257,6 +257,15 @@ describe("useKinematicBody (physics2d)", () => {
     );
   });
 
+  it("aims initialRotation in a frame with dt 0, before the dt guard", async () => {
+    await mount(() => useKinematicBody({ initialRotation: Math.PI / 2 }));
+    mockPhysics.getPosition.mockReturnValue({ x: 3, y: 4, rotation: 0 });
+    // dt 0 is the frame of a paused game (timeScale 0): the dt guard returns, the aim still runs.
+    await engine.advance(0);
+    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenCalledWith(10n, 3, 4, Math.PI / 2);
+    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenCalledTimes(1);
+  });
+
   it("moveTo ignores angle when fixedRotation: true", async () => {
     const h = await mount(() => useKinematicBody({ fixedRotation: true }));
     vi.clearAllMocks();
