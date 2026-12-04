@@ -1708,6 +1708,7 @@ impl Engine {
             return Err(Physics2DError::BodyNotFound { slot });
         }
         world.remove_rigid_body(slot);
+        self.pose_book.forget(slot);
         Ok(())
     }
 

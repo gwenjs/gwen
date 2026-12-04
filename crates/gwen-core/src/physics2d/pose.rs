@@ -134,6 +134,12 @@ impl PoseBook {
         self.conflicts.reserve(self.slots.len());
     }
 
+    /// A body was removed: its state and a report still queued for it go with it.
+    pub fn forget(&mut self, slot: u32) {
+        self.slots.remove(&slot);
+        self.conflicts.retain(|reported| *reported != slot);
+    }
+
     /// `Some(from_node)` while the body of `slot` has not taken its start pose.
     pub fn pending_from_node(&self, slot: u32) -> Option<bool> {
         let state = self.slots.get(&slot)?;
