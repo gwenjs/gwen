@@ -10,6 +10,14 @@
  * is-vitest --source <file>
  *   Exit 0 when the file imports vitest at the top level, 1 otherwise.
  *
+ * vitest-config --package <dir> --tree <dir> --out <file>
+ *   For a package with no vitest/vite config of its own whose script
+ *   (`example:test`, then `test`) runs vitest with --config X, --config=X or
+ *   -c X (read before the first `&&` or `;`): write <file>, a config that
+ *   merges X with the @gwenjs/* source aliases of <tree>, and exit 0. Exit 1
+ *   (nothing written) when the package owns a config or the script names none.
+ *   Exit 2 when X does not exist.
+ *
  * classify --source <head> [--base <base copy>]
  *   Prints `NEW <name>`, `NEW-WASM <name>` (a new Rust test that only runs on
  *   wasm32) or `OLD <name>`. Exit 2 when the source has no test names.
@@ -37,7 +45,8 @@
  *   path (`check('A')` next to `describe('A', …)`) is a test.
  */
 
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 
 /** @typedef {'pass' | 'fail' | 'skip'} Status */
 /** @typedef {{ path: string[], status: Status, parent?: boolean }} Result */
@@ -671,7 +680,57 @@ function importsVitest(source) {
   );
 }
 
+/**
+ * The config a package script passes to vitest: the first of `example:test`,
+ * `test` whose first command (before `&&` or `;`) runs vitest with
+ * --config X, --config=X or -c X. Null when none does.
+ *
+ * @param {string} packageDir
+ * @returns {string | null}
+ */
+function scriptConfig(packageDir) {
+  const manifest = join(packageDir, 'package.json');
+  if (!existsSync(manifest)) return null;
+  const scripts = JSON.parse(readFileSync(manifest, 'utf8')).scripts ?? {};
+  for (const name of ['example:test', 'test']) {
+    const first = String(scripts[name] ?? '').split(/&&|;/)[0] ?? '';
+    if (!/\bvitest\b/.test(first)) continue;
+    const found = /(?:^|\s)(?:--config(?:=|\s+)|-c\s+)(\S+)/.exec(first);
+    if (found) return (found[1] ?? '').replace(/^['"]|['"]$/g, '');
+  }
+  return null;
+}
+
 const mode = process.argv[2];
+if (mode === 'vitest-config') {
+  const packageDir = resolve(arg('--package'));
+  const tree = resolve(arg('--tree'));
+  const out = arg('--out');
+  if (!arg('--package') || !arg('--tree') || !out) failClosed('missing --package, --tree or --out');
+  const ownsConfig = readdirSync(packageDir).some((name) =>
+    /^v(?:itest|ite)\.config\.(?:ts|mts|cts|js|mjs|cjs)$/.test(name),
+  );
+  const named = ownsConfig ? null : scriptConfig(packageDir);
+  if (named === null) process.exit(1);
+  const base = resolve(packageDir, named);
+  if (!existsSync(base)) failClosed(`config ${base} does not exist`);
+  const aliases = join(tree, 'vitest.aliases.ts');
+  const hasAliases = existsSync(aliases);
+  writeFileSync(
+    out,
+    [
+      'import { mergeConfig } from "vitest/config";',
+      `import base from ${JSON.stringify(base)};`,
+      hasAliases ? `import { gwenSourceAliases } from ${JSON.stringify(aliases)};` : '',
+      `const extra = ${hasAliases ? '{ resolve: { alias: gwenSourceAliases() } }' : '{}'};`,
+      'export default typeof base === "function"',
+      '  ? async (env) => mergeConfig(await base(env), extra)',
+      '  : mergeConfig(base, extra);',
+      '',
+    ].join('\n'),
+  );
+  process.exit(0);
+}
 const sourcePath = arg('--source');
 if (mode === 'is-vitest') {
   if (!sourcePath) failClosed('missing --source');
