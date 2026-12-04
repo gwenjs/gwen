@@ -172,7 +172,7 @@ useBoxCollider({ w: 1, h: 2, d: 1 })
 function useSphereCollider(options: SphereColliderOptions3D): SphereColliderHandle3D
 ```
 
-Attaches a sphere to the body already registered on this entity. Fields: `radius`, optional `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`.
+Attaches a sphere to the body already registered on this entity. Fields: `radius`, optional `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
 ```ts
 useSphereCollider({ radius: 0.5 })
@@ -184,7 +184,7 @@ useSphereCollider({ radius: 0.5 })
 function useCapsuleCollider(options: CapsuleColliderOptions3D): CapsuleColliderHandle3D
 ```
 
-Attaches a capsule to the body already registered on this entity. `height` is the cylinder length. The stored half-height is `height / 2`. `axis` is accepted and not applied. Other optional fields match the sphere.
+Attaches a capsule to the body already registered on this entity. `height` is the cylinder length. The stored half-height is `height / 2`. `axis` is accepted and not applied. Other optional fields match the sphere. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
 ```ts
 useCapsuleCollider({ radius: 0.4, height: 1.2 })
@@ -232,7 +232,7 @@ function useConvexCollider(options: {
 }): { colliderId: number; remove(): void }
 ```
 
-Adds a convex hull collider from a vertex cloud (`packages/physics3d/src/composables/use-convex-collider.ts:21`). Faster than a trimesh; suitable for dynamic bodies. A `.glb` path is not accepted.
+Adds a convex hull collider from a vertex cloud (`packages/physics3d/src/composables/use-convex-collider.ts:21`). Faster than a trimesh; suitable for dynamic bodies. A `.glb` path is not accepted. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
 ```ts
 useConvexCollider({ vertices: new Float32Array(12) })

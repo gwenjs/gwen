@@ -179,7 +179,7 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 
 **Convex** accepts `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no position offset.
 
-**Heightfield** accepts `layer`, `mask`, and `material` with the same meaning. It has no `isSensor` and no position offset.
+**Heightfield** accepts `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. It has no `isSensor` and no position offset.
 
 **Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
 
@@ -208,8 +208,12 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 - `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
 
 **Heightfield collider:**
-- `heights: Float32Array` — Height values in a grid
-- `scale: Vec3` — Scale of the heightfield in X, Y, Z
+- `heights: Float32Array` — Row-major flat array of `rows × cols` height values
+- `rows: number` — Number of rows (Z axis), 2 or more
+- `cols: number` — Number of columns (X axis), 2 or more
+- `scaleX?: number` — World-space width of the heightfield in metres. Defaults to `1`
+- `scaleY?: number` — World-space maximum height multiplier in metres. Defaults to `1`
+- `scaleZ?: number` — World-space depth of the heightfield in metres. Defaults to `1`
 
 ## Events
 

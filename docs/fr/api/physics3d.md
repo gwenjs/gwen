@@ -172,7 +172,7 @@ useBoxCollider({ w: 1, h: 2, d: 1 })
 function useSphereCollider(options: SphereColliderOptions3D): SphereColliderHandle3D
 ```
 
-Attache une sphère au corps déjà enregistré sur cette entité. Champs : `radius`, et en option `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`.
+Attache une sphère au corps déjà enregistré sur cette entité. Champs : `radius`, et en option `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 useSphereCollider({ radius: 0.5 })
@@ -184,7 +184,7 @@ useSphereCollider({ radius: 0.5 })
 function useCapsuleCollider(options: CapsuleColliderOptions3D): CapsuleColliderHandle3D
 ```
 
-Attache une capsule au corps déjà enregistré sur cette entité. `height` est la longueur du cylindre. La demi-hauteur stockée est `height / 2`. `axis` est accepté et n'est pas appliqué. Les autres champs optionnels sont ceux de la sphère.
+Attache une capsule au corps déjà enregistré sur cette entité. `height` est la longueur du cylindre. La demi-hauteur stockée est `height / 2`. `axis` est accepté et n'est pas appliqué. Les autres champs optionnels sont ceux de la sphère. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 useCapsuleCollider({ radius: 0.4, height: 1.2 })
@@ -232,7 +232,7 @@ function useConvexCollider(options: {
 }): { colliderId: number; remove(): void }
 ```
 
-Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`packages/physics3d/src/composables/use-convex-collider.ts:21`). Plus rapide qu'un trimesh ; adapté aux corps dynamiques. Un chemin `.glb` n'est pas accepté.
+Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`packages/physics3d/src/composables/use-convex-collider.ts:21`). Plus rapide qu'un trimesh ; adapté aux corps dynamiques. Un chemin `.glb` n'est pas accepté. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 useConvexCollider({ vertices: new Float32Array(12) })
