@@ -86,6 +86,7 @@ export default defineConfig({
   lerp: number          // part de la distance couverte par 1/60 s [0–1]
   offsetX, offsetY, offsetZ: number
   source: number       // 0 selon la projection de la caméra, 1 = 2D, 2 = 3D
+  offsetSpace: number  // 0 monde, 1 cap
 }
 ```
 
@@ -97,6 +98,8 @@ perspective), jamais son composant `Camera`. `source` force 1 = 2D ou 2 = 3D ; u
 frame couvre `1 - (1 - lerp) ** (dt * 60)` de la distance, `lerp` borné à [0, 1]. La caméra reste en
 place tant que l'historique de sa cible n'est pas validé, et quand la cible est détruite, recyclée ou
 sans ce transform. Une cible de pool dormante reste suivie. La pose a un pas de retard sur la cible.
+`offsetSpace` 0 ajoute le décalage sur les axes du monde et 1 le fait tourner avec le cap de la cible
+(voir Décalage dans le cap) ; toute autre valeur stockée est traitée comme le monde.
 
 ### Champs de `CameraBounds`
 
@@ -207,7 +210,7 @@ Le lecteur possède la durée de vie des refs qu'il suit. Une ref est rendue apr
 import { setCameraFollow, getCameraFollow, clearCameraFollow } from '@gwenjs/camera-core'
 
 setCameraFollow(engine, camId, playerId, { lerp: 0.2, offset: { y: -40 } })
-getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d' }
+getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d', offsetSpace: 'world' }
 clearCameraFollow(engine, camId) // la caméra reste où elle est
 ```
 
@@ -218,6 +221,7 @@ clearCameraFollow(engine, camId) // la caméra reste où elle est
 | `lerp` | Part de la distance couverte par 1/60 s, de 0 à 1 | `0.1` |
 | `offset` | `{ x?, y?, z? }` ajouté à la position de la cible, nombres finis. Un axe omis vaut 0 | 0 sur chaque axe |
 | `source` | `"2d"` ou `"3d"` : le transform à lire | Le transform 2D pour une caméra orthographique, le 3D pour une caméra perspective |
+| `offsetSpace` | `"world"` ou `"heading"` : l'espace de `offset`. `"heading"` le fait tourner avec la cible (voir Décalage dans le cap) | `"world"` |
 
 `setCameraFollow` remplace tout le suivi : une option omise revient à son défaut, elle ne garde pas la valeur de l'appel précédent. Il retire le chemin stocké et le composant `CameraPath` de la caméra : un chemin en cours s'arrête et ses `onComplete` et `onWaypoint` ne sont pas appelés. Il lit la cible une fois, donc la caméra la suit dès la première frame.
 
@@ -225,16 +229,34 @@ Il vérifie dans cet ordre, et n'écrit rien quand une vérification échoue :
 
 | Code | Quand |
 |---|---|
-| `CAMERA:INVALID_FOLLOW_OPTIONS` | `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, ou `source` n'est ni `"2d"` ni `"3d"` |
+| `CAMERA:INVALID_FOLLOW_OPTIONS` | `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, `source` n'est ni `"2d"` ni `"3d"`, ou `offsetSpace` n'est ni `"world"` ni `"heading"` |
 | `CAMERA:NOT_A_CAMERA` | `camId` est détruit ou n'a pas de composant `Camera` |
 | `CAMERA:FOLLOW_TARGET_DEAD` | La cible est détruite, ou son slot a été réutilisé par une autre entité |
 | `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` | La cible est vivante et n'a pas de transform du type voulu. Un composant `Camera` sur la cible n'est pas lu |
 
 `clearCameraFollow` lève `CAMERA:NOT_A_CAMERA` pour un id qui n'est pas une caméra vivante. Une caméra sans suivi est laissée telle quelle. Une caméra qui suivait reste où elle est.
 
-`getCameraFollow` renvoie `{ targetId, lerp, offset, source }`, avec `source` résolu en `"2d"` ou `"3d"` : le transform que lit la frame. Une caméra XR renvoie la règle de son option `source` (`"2d"` si elle est omise) bien que la frame ne lise rien. Il renvoie `undefined` pour un id qui n'est pas une caméra vivante, une caméra sans suivi, et un `FollowTarget` sans `entityId`. `lerp` et `offset` sont des flottants 32 bits : `0.2` se relit `0.20000000298`.
+`getCameraFollow` renvoie `{ targetId, lerp, offset, source, offsetSpace }`, avec `source` résolu en `"2d"` ou `"3d"` : le transform que lit la frame. `offsetSpace` vaut `"world"` ou `"heading"`. Une caméra XR renvoie la règle de son option `source` (`"2d"` si elle est omise) bien que la frame ne lise rien. Il renvoie `undefined` pour un id qui n'est pas une caméra vivante, une caméra sans suivi, et un `FollowTarget` sans `entityId`. `lerp` et `offset` sont des flottants 32 bits : `0.2` se relit `0.20000000298`.
 
 Une caméra XR ne lit aucun transform. `setCameraFollow` écrit le suivi quand la cible est vivante, et la frame laisse la caméra tranquille.
+
+### Décalage dans le cap
+
+`offset` est ajouté sur les axes du monde, sauf si le suivi a `offsetSpace: 'heading'`. Il tourne alors avec la cible : la caméra garde sa place par rapport à la direction où la cible regarde.
+
+- Une cible 3D : le cap est son lacet, l'angle de `f = q * (0, 0, -1)` dans le plan xz (l'avant est -Z, `packages/math/src/quat.ts:106`). Au lacet 0 le décalage ne change pas. Au lacet PI/2 (la cible regarde vers -X) `{ z: 6 }` devient `{ x: 6 }`. Seul le lacet d'une cible 3D fait tourner le décalage : le tangage et le roulis ne bougent pas la caméra. Une cible qui regarde droit vers le haut ou droit vers le bas n'a pas de cap : le décalage ne tourne pas.
+- Une cible 2D : le cap est sa `rotation`. Le décalage tourne dans le plan xy : `{ y: 10 }` à PI/2 devient `{ x: -10 }`, et `z` est gardé.
+- Le transform que lit le suivi choisit la formule, pas la projection : une caméra perspective avec `source: '2d'` fait tourner le décalage dans le plan xy.
+- L'échelle n'est pas lue : un sprite miroir avec `scaleX = -1` n'inverse pas le décalage.
+- La pose est celle qui est validée, donc le décalage tourne un pas après la cible (`packages/camera-core/src/target-reader.ts:8`, `docs/essentials/engine.md:304`).
+- La caméra va vers le but tourné en ligne droite avec un lerp. Elle ne tourne pas autour de la cible. Le suivi déplace la caméra et ne la tourne jamais (`packages/camera-core/src/camera-system.ts:223-240`).
+- Un `FollowTarget` écrit à la main avec un `offsetSpace` autre que 0 ou 1 est traité comme le monde. `setCameraFollow` lève `CAMERA:INVALID_FOLLOW_OPTIONS` pour une valeur autre que `"world"` ou `"heading"`.
+
+Une caméra à la troisième personne est une recette, pas un défaut : 3 au-dessus et 6 derrière une cible qui regarde vers -Z, quelle que soit sa direction.
+
+```ts
+setCameraFollow(engine, camId, playerId, { offset: { y: 3, z: 6 }, offsetSpace: 'heading' })
+```
 
 ### Cible perdue
 
