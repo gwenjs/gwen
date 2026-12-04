@@ -2,11 +2,11 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { unpackEntityId, type EntityId, type GwenEngine } from "@gwenjs/core";
-import { defineActor, definePrefab, defineActorPool, useActorPool } from "@gwenjs/core/actor";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraBounds, CameraPath, CameraShake, FollowTarget } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";
 import { CameraSystem } from "../src/camera-system.js";
+import { addFollower, makeTargets } from "./helpers/follow-target.js";
 
 const openEngines: GwenEngine[] = [];
 
@@ -210,7 +210,7 @@ describe("CameraSystem — follow through Types.entity", () => {
   it("a follower reaches a target referenced by index and generation", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 100 });
+    const target = (await makeTargets(engine)).spawn(100);
     addCamera(engine, "main", { x: 0, follow: { target, offsetX: 10 } });
 
     await engine.advance(0.016);
@@ -221,7 +221,7 @@ describe("CameraSystem — follow through Types.entity", () => {
   it("follow resolves the target with no getComponent call", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 100 });
+    const target = (await makeTargets(engine)).spawn(100);
     addCamera(engine, "main", { x: 0, follow: { target, offsetX: 10 } });
     const spy = vi.spyOn(engine, "getComponent");
 
@@ -234,27 +234,33 @@ describe("CameraSystem — follow through Types.entity", () => {
   it("a follower reads x, y and z of its target with a partial lerp", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 100, y: 40, z: 30 });
-    addCamera(engine, "main", {
-      x: 0,
-      follow: { target, lerp: 0.5, offsetX: 10, offsetY: 4, offsetZ: 2 },
+    const target = (await makeTargets(engine, "3d")).spawn(100, 40, 30);
+    addFollower(engine, "main", {
+      target,
+      projectionType: 1,
+      lerp: 0.5,
+      offsetX: 10,
+      offsetY: 4,
+      offsetZ: 2,
     });
 
-    await engine.advance(0.016);
+    await engine.advance(1 / 60);
 
-    // x + (target + offset - x) * lerp, on each lane.
+    // One step of 1/60 s covers `lerp`: x + (target + offset - x) * lerp, on each lane.
     const position = engine.inject("cameraManager").get("main")?.worldTransform.position;
     expect(position?.x).toBeCloseTo(55);
     expect(position?.y).toBeCloseTo(22);
     expect(position?.z).toBeCloseTo(16);
   });
 
-  it("each follower reads the columns of the chunk that holds its own target", async () => {
+  it("each follower reads the transform of its own target, for targets in two archetypes", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    // Two archetypes: Camera only, and Camera + CameraBounds. Each target is row 0 of its chunk.
-    const plainTarget = addCamera(engine, undefined, { x: 100 });
-    const boundedTarget = addCamera(engine, undefined, { x: 300, bounded: true });
+    // Two archetypes: the target alone, and the target + CameraBounds. Each target is row 0 of its chunk.
+    const targets = await makeTargets(engine);
+    const plainTarget = targets.spawn(100);
+    const boundedTarget = targets.spawn(300);
+    engine.addComponent(boundedTarget, CameraBounds, {});
     addCamera(engine, "main", { x: 0, follow: { target: plainTarget } });
     addCamera(engine, "minimap", { x: 0, follow: { target: boundedTarget } });
 
@@ -269,11 +275,12 @@ describe("CameraSystem — follow through Types.entity", () => {
     const codes: string[] = [];
     engine.errors.on((event) => codes.push(event.code));
     await engine.use(CameraSystem());
-    const gone = addCamera(engine, undefined, { x: 100 });
-    const alive = addCamera(engine, undefined, { x: 200 });
+    const targets = await makeTargets(engine);
+    const gone = targets.spawn(100);
+    const alive = targets.spawn(200);
     addCamera(engine, "main", { x: 5, follow: { target: gone } });
     addCamera(engine, "minimap", { x: 0, follow: { target: alive } });
-    engine.destroyEntity(gone);
+    targets.despawn(gone);
 
     await engine.advance(0.016);
 
@@ -285,24 +292,28 @@ describe("CameraSystem — follow through Types.entity", () => {
   it("a reused entity index is not followed through the old generation", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const old = addCamera(engine, undefined, { x: 100 });
-    engine.destroyEntity(old);
-    const reused = addCamera(engine, undefined, { x: 300 });
+    const targets = await makeTargets(engine);
+    const old = targets.spawn(100);
+    targets.despawn(old);
+    const reused = targets.spawn(300);
     expect(unpackEntityId(reused).index).toBe(unpackEntityId(old).index);
     expect(unpackEntityId(reused).generation).not.toBe(unpackEntityId(old).generation);
     addCamera(engine, "main", { x: 5, follow: { target: old } });
     addCamera(engine, "minimap", { x: 0, follow: { target: reused } });
+    const release = vi.spyOn(engine.inject("transform:2d"), "release");
 
+    await engine.advance(0.016);
     await engine.advance(0.016);
 
     expect(pushedX(engine, "main")).toBeCloseTo(5);
     expect(pushedX(engine, "minimap")).toBeCloseTo(300);
+    expect(release).not.toHaveBeenCalled(); // the stale camera does not take the slot from the live one
   });
 
   it("a FollowTarget added without entityId follows nothing", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const first = addCamera(engine, undefined, { x: 999 });
+    const first = (await makeTargets(engine)).spawn(999);
     expect(unpackEntityId(first)).toEqual({ index: 0, generation: 0 });
     addCamera(engine, "main", { x: 5, follow: {} });
 
@@ -316,8 +327,8 @@ describe("CameraSystem — follow through Types.entity", () => {
     const b = await makeEngine();
     await a.use(CameraSystem());
     await b.use(CameraSystem());
-    const targetA = addCamera(a, undefined, { x: 100 });
-    const targetB = addCamera(b, undefined, { x: 200 });
+    const targetA = (await makeTargets(a)).spawn(100);
+    const targetB = (await makeTargets(b)).spawn(200);
     expect(targetA).toBe(targetB);
     addCamera(a, "main", { x: 0, follow: { target: targetA } });
     addCamera(b, "main", { x: 0, follow: { target: targetB } });
@@ -333,7 +344,7 @@ describe("CameraSystem — follow through Types.entity", () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
     const bare = engine.createEntity();
-    const real = addCamera(engine, undefined, { x: 100 });
+    const real = (await makeTargets(engine)).spawn(100);
     addCamera(engine, "main", { x: 5, follow: { target: bare } });
     addCamera(engine, "minimap", { x: 0, follow: { target: real } });
 
@@ -341,54 +352,6 @@ describe("CameraSystem — follow through Types.entity", () => {
 
     expect(pushedX(engine, "main")).toBeCloseTo(5);
     expect(pushedX(engine, "minimap")).toBeCloseTo(100);
-  });
-});
-
-describe("CameraSystem — follow and a dormant pooled target", () => {
-  it("a follower of a dormant pooled target stays and a follower of a live target moves", async () => {
-    const engine = await makeEngine();
-    const Prefab = definePrefab([
-      {
-        def: Camera,
-        defaults: {
-          active: 0,
-          priority: 0,
-          projectionType: 0,
-          x: 0,
-          y: 0,
-          z: 0,
-          rotX: 0,
-          rotY: 0,
-          rotZ: 0,
-          zoom: 1,
-          fov: 1,
-          near: -1,
-          far: 1,
-        },
-      },
-    ]);
-    const PooledCamera = defineActor("PooledCameraTarget", Prefab, () => {});
-    await engine.use(PooledCamera._plugin);
-    const poolDef = defineActorPool(PooledCamera, { size: 2 });
-    await engine.use(poolDef.plugin);
-    await engine.use(CameraSystem());
-    const pool = engine.run(() => useActorPool(poolDef));
-    const asleep = pool.acquire();
-    const awake = pool.acquire();
-    engine.addComponent(asleep, Camera, { x: 100 });
-    engine.addComponent(awake, Camera, { x: 200 });
-    pool.release(asleep);
-    await engine.advance(0.016); // the release is deferred to the end of this frame
-    addCamera(engine, "main", { x: 5, follow: { target: asleep } });
-    addCamera(engine, "minimap", { x: 0, follow: { target: awake } });
-
-    await engine.advance(0.016);
-
-    expect(engine.hasComponent(asleep, Camera)).toBe(true);
-    expect(engine.inject("cameraManager").get("main")?.worldTransform.position.x).toBeCloseTo(5);
-    expect(engine.inject("cameraManager").get("minimap")?.worldTransform.position.x).toBeCloseTo(
-      200,
-    );
   });
 });
 
@@ -410,7 +373,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
   it("a frame with follow, path, bounds and shake calls neither getComponent nor hasComponent", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 100 });
+    const target = (await makeTargets(engine)).spawn(100);
     const follower = addCamera(engine, "main", { x: 0, follow: { target } });
     addCamera(engine, "minimap", { x: 0, path: { x: 40 } });
     const hud = addCamera(engine, "hud", { x: 5000, bounded: true });
@@ -508,7 +471,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
   it("a camera that gains FollowTarget after a frame follows from the next frame", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 100 });
+    const target = (await makeTargets(engine)).spawn(100);
     const cam = addCamera(engine, "main", { x: 0 });
     const spies = spyOnReads(engine);
     await engine.advance(0.016);
@@ -601,7 +564,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
   it("a camera created on a recycled entity index keeps its own follow, bounds, shake and path", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 2000 });
+    const target = (await makeTargets(engine)).spawn(2000);
     const oldA = addCamera(engine, undefined, { x: 1 });
     const oldB = addCamera(engine, undefined, { x: 1 });
     engine.destroyEntity(oldA);
@@ -630,7 +593,7 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
   it("a camera holding FollowTarget and CameraPath follows and does not advance its path", async () => {
     const engine = await makeEngine();
     await engine.use(CameraSystem());
-    const target = addCamera(engine, undefined, { x: 100 });
+    const target = (await makeTargets(engine)).spawn(100);
     const cam = addCamera(engine, "main", { x: 0, follow: { target }, path: { x: 40 } });
     const spies = spyOnReads(engine);
 
@@ -644,11 +607,12 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
   });
 
   it("a follower reaches a target in the second chunk of its archetype", async () => {
-    // CHUNK_ROWS is 1024: the 1 025th camera of one archetype opens a second chunk.
+    // CHUNK_ROWS is 1024: the 1 025th target of one archetype opens a second chunk.
     const engine = await makeEngine(2048);
     await engine.use(CameraSystem());
-    for (let i = 0; i < 1024; i += 1) addCamera(engine, undefined, { x: i });
-    const target = addCamera(engine, undefined, { x: 250 });
+    const targets = await makeTargets(engine);
+    for (let i = 0; i < 1024; i += 1) targets.spawn(i, 0, 0, false);
+    const target = targets.spawn(250);
     addCamera(engine, "main", { x: 0, follow: { target } });
     const spies = spyOnReads(engine);
 
@@ -663,8 +627,8 @@ describe("CameraSystem — a frame reads no component by entity id", () => {
     const b = await makeEngine();
     await a.use(CameraSystem());
     await b.use(CameraSystem());
-    const targetA = addCamera(a, undefined, { x: 100 });
-    const targetB = addCamera(b, undefined, { x: 200 });
+    const targetA = (await makeTargets(a)).spawn(100);
+    const targetB = (await makeTargets(b)).spawn(200);
     addCamera(a, "main", { x: 0, follow: { target: targetA } });
     addCamera(b, "main", { x: 0, follow: { target: targetB } });
     const spiesA = spyOnReads(a);

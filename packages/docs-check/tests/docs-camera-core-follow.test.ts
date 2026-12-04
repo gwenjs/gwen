@@ -20,6 +20,14 @@ function fieldBlock(file: string, heading: string): string {
   return start < 0 || open < 0 || close < 0 ? "" : lines.slice(open + 1, close).join("\n");
 }
 
+/** The text from `heading` to the next heading. */
+function sectionOf(file: string, heading: string): string {
+  const lines = readFileSync(path.join(repoRoot, file), "utf8").split("\n");
+  const start = lines.indexOf(heading);
+  const end = lines.findIndex((line, i) => i > start && /^#{1,3} /.test(line));
+  return start < 0 ? "" : lines.slice(start, end < 0 ? undefined : end).join("\n");
+}
+
 describe("FollowTarget.entityId in the camera-core pages", () => {
   it.each(PAGES)(
     "$file shows the { index, generation } pair and no bigint",
@@ -28,7 +36,25 @@ describe("FollowTarget.entityId in the camera-core pages", () => {
       expect(block).toContain("entityId");
       expect(block).toContain("index");
       expect(block).toContain("generation");
+      expect(block).toContain("source");
       expect(block).not.toContain("bigint");
+    },
+  );
+});
+
+describe("FollowTarget source in the camera-core pages", () => {
+  it.each(PAGES)(
+    "$file says a follow reads the transform of its target and not its Camera",
+    ({ file, heading }) => {
+      const section = sectionOf(file, heading);
+      const never = file.startsWith("docs/fr/")
+        ? "jamais son composant `Camera`"
+        : "never its `Camera` component";
+      expect(section).toContain("`transform:2d`");
+      expect(section).toContain("`transform:3d`");
+      expect(section).toContain(never);
+      expect(section).not.toMatch(/(through|via) (the )?`?Camera\b/);
+      expect(section).not.toContain("is not followed");
     },
   );
 });

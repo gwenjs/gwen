@@ -1,14 +1,22 @@
 // packages/camera-core/tests/camera-system.test.ts
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import { Camera, CameraBounds, CameraPath, CameraShake, FollowTarget } from "../src/components.js";
+import { Camera, CameraBounds, CameraPath, CameraShake } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";
 import { CameraSystem } from "../src/camera-system.js";
+import { addFollower, makeTargets } from "./helpers/follow-target.js";
+
+const openEngines: GwenEngine[] = [];
+
+afterEach(async () => {
+  while (openEngines.length > 0) await openEngines.pop()?.stop();
+});
 
 async function makeEngine(): Promise<GwenEngine> {
   const engine = await createEngine({ maxEntities: 100 });
+  openEngines.push(engine);
   await engine.use(RenderHostPlugin());
   return engine;
 }
@@ -16,59 +24,14 @@ async function makeEngine(): Promise<GwenEngine> {
 describe("CameraSystem — follow target", () => {
   it("lerps camera position toward target position", async () => {
     const engine = await makeEngine();
-    const viewports = engine.inject("viewportManager");
-    viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
-
+    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
     await engine.use(CameraSystem());
-
-    // create target entity with Camera component at (100, 200)
-    const targetId = engine.createEntity();
-    engine.addComponent(targetId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 100,
-      y: 200,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-
-    // create camera entity following the target
-    const camId = engine.createEntity();
-    engine.addComponent(camId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-    engine.addComponent(camId, FollowTarget, {
-      entityId: unpackEntityId(targetId),
-      lerp: 1.0, // instant at lerp=1
-      offsetX: 0,
-      offsetY: 0,
-      offsetZ: 0,
-    });
-    getCameraStores(engine).viewports.set(camId, "main");
+    const target = (await makeTargets(engine)).spawn(100, 200);
+    addFollower(engine, "main", { target }); // instant at lerp=1
 
     await engine.advance(0.016); // one frame
 
-    const cameras = engine.inject("cameraManager");
-    const state = cameras.get("main");
+    const state = engine.inject("cameraManager").get("main");
     expect(state).toBeDefined();
     expect(state?.worldTransform.position.x).toBeCloseTo(100);
     expect(state?.worldTransform.position.y).toBeCloseTo(200);
@@ -78,50 +41,10 @@ describe("CameraSystem — follow target", () => {
 describe("CameraSystem — bounds clamp", () => {
   it("clamps camera position to CameraBounds after follow", async () => {
     const engine = await makeEngine();
-    const viewports = engine.inject("viewportManager");
-    viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
+    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
     await engine.use(CameraSystem());
-
-    const targetId = engine.createEntity();
-    engine.addComponent(targetId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 500,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-
-    const camId = engine.createEntity();
-    engine.addComponent(camId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-    engine.addComponent(camId, FollowTarget, {
-      entityId: unpackEntityId(targetId),
-      lerp: 1.0,
-      offsetX: 0,
-      offsetY: 0,
-      offsetZ: 0,
-    });
+    const target = (await makeTargets(engine)).spawn(500);
+    const camId = addFollower(engine, "main", { target });
     engine.addComponent(camId, CameraBounds, {
       minX: 0,
       minY: 0,
@@ -130,7 +53,6 @@ describe("CameraSystem — bounds clamp", () => {
       maxY: 200,
       maxZ: 0,
     });
-    getCameraStores(engine).viewports.set(camId, "main");
 
     await engine.advance(0.016);
 
@@ -344,48 +266,8 @@ describe("CameraSystem — follow offset", () => {
     const engine = await makeEngine();
     engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
     await engine.use(CameraSystem());
-
-    const targetId = engine.createEntity();
-    engine.addComponent(targetId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 100,
-      y: 100,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-
-    const camId = engine.createEntity();
-    engine.addComponent(camId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-    engine.addComponent(camId, FollowTarget, {
-      entityId: unpackEntityId(targetId),
-      lerp: 1.0,
-      offsetX: 10,
-      offsetY: -5,
-      offsetZ: 0,
-    });
-    getCameraStores(engine).viewports.set(camId, "main");
+    const target = (await makeTargets(engine)).spawn(100, 100);
+    addFollower(engine, "main", { target, offsetX: 10, offsetY: -5 });
 
     await engine.advance(0.016);
 
@@ -398,50 +280,10 @@ describe("CameraSystem — follow offset", () => {
     const engine = await makeEngine();
     engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
     await engine.use(CameraSystem());
+    const target = (await makeTargets(engine)).spawn(100);
+    addFollower(engine, "main", { target, lerp: 0.5 });
 
-    const targetId = engine.createEntity();
-    engine.addComponent(targetId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 100,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-
-    const camId = engine.createEntity();
-    engine.addComponent(camId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-    engine.addComponent(camId, FollowTarget, {
-      entityId: unpackEntityId(targetId),
-      lerp: 0.5,
-      offsetX: 0,
-      offsetY: 0,
-      offsetZ: 0,
-    });
-    getCameraStores(engine).viewports.set(camId, "main");
-
-    await engine.advance(0.016);
+    await engine.advance(1 / 60); // one step of 1/60 s covers `lerp`
 
     const state = engine.inject("cameraManager").get("main");
     // lerp=0.5 → 0 + (100 - 0) * 0.5 = 50
@@ -454,47 +296,8 @@ describe("CameraSystem — bounds min clamp", () => {
     const engine = await makeEngine();
     engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
     await engine.use(CameraSystem());
-
-    const targetId = engine.createEntity();
-    engine.addComponent(targetId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: -500,
-      y: -500,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-
-    const camId = engine.createEntity();
-    engine.addComponent(camId, Camera, {
-      active: 1,
-      priority: 0,
-      projectionType: 0,
-      x: 0,
-      y: 0,
-      z: 0,
-      rotX: 0,
-      rotY: 0,
-      rotZ: 0,
-      zoom: 1,
-      fov: 1,
-      near: -1,
-      far: 1,
-    });
-    engine.addComponent(camId, FollowTarget, {
-      entityId: unpackEntityId(targetId),
-      lerp: 1.0,
-      offsetX: 0,
-      offsetY: 0,
-      offsetZ: 0,
-    });
+    const target = (await makeTargets(engine)).spawn(-500, -500);
+    const camId = addFollower(engine, "main", { target });
     engine.addComponent(camId, CameraBounds, {
       minX: -100,
       minY: -100,
@@ -503,7 +306,6 @@ describe("CameraSystem — bounds min clamp", () => {
       maxY: 100,
       maxZ: 0,
     });
-    getCameraStores(engine).viewports.set(camId, "main");
 
     await engine.advance(0.016);
 
