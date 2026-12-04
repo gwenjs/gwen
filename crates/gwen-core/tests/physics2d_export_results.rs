@@ -24,6 +24,7 @@ fn init(engine: &mut Engine) -> Result<(), Physics2DError> {
 }
 
 fn add(engine: &mut Engine, slot: u32, x: f32, y: f32, kind: u8) -> Result<u32, Physics2DError> {
+    let (x, y) = (Some(x), Some(y));
     engine.physics_add_rigid_body(slot, x, y, kind, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)
 }
 
@@ -32,8 +33,7 @@ fn second_add_rigid_body_keeps_the_first_translation() -> Result<(), Physics2DEr
     let mut engine = engine()?;
     init(&mut engine)?;
     let _first = add(&mut engine, 1, 3.0, 4.0, 0)?;
-    let second =
-        engine.physics_add_rigid_body(1, 9.0, 9.0, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None);
+    let second = add(&mut engine, 1, 9.0, 9.0, 1);
     assert_eq!(code(second), "PHYSICS2D:BODY_ALREADY_EXISTS");
     assert_eq!(engine.physics_get_position(1)?, vec![3.0, 4.0, 0.0]);
     Ok(())
@@ -43,8 +43,7 @@ fn second_add_rigid_body_keeps_the_first_translation() -> Result<(), Physics2DEr
 fn unknown_body_kind_inserts_no_body() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
     init(&mut engine)?;
-    let refused =
-        engine.physics_add_rigid_body(1, 1.0, 2.0, 9, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None);
+    let refused = add(&mut engine, 1, 1.0, 2.0, 9);
     assert_eq!(code(refused), "PHYSICS2D:INVALID_BODY_KIND");
     assert_eq!(engine.physics_get_position(1)?, Vec::<f32>::new());
     Ok(())
@@ -74,8 +73,7 @@ fn second_tilemap_load_keeps_the_first_origin() -> Result<(), Physics2DError> {
 #[test]
 fn add_without_a_world_returns_not_initialized() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
-    let refused =
-        engine.physics_add_rigid_body(1, 3.0, 4.0, 0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None);
+    let refused = add(&mut engine, 1, 3.0, 4.0, 0);
     assert_eq!(code(refused), "PHYSICS2D:NOT_INITIALIZED");
     init(&mut engine)?;
     assert_eq!(engine.physics_get_position(1)?, Vec::<f32>::new());

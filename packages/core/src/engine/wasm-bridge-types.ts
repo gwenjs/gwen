@@ -439,6 +439,12 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
   physics_init(gx: number, gy: number, maxEntities: number, lengthUnit?: number | null): void;
   /** Advance physics simulation. */
   physics_step(delta: number): void;
+  /** Move the body and its node to `(x, y)` at once. Throws `PHYSICS2D:NOT_INITIALIZED`, `PHYSICS2D:INVALID_POSITION` or `PHYSICS2D:BODY_NOT_FOUND`. */
+  physics_teleport_body(slot: number, x: number, y: number): void;
+  /** Dev check for a node written under its body: `1` on, `0` off. A body that has stepped is checked from its second step after the switch. */
+  physics_set_transform_checks(enabled: number): void;
+  /** Drains the slots whose node was written by someone else, each body once. */
+  physics_take_transform_conflicts(): Uint32Array;
   /**
    * Drains bodies disabled during the last step.
    * Interleaved `[slot, code]` pairs: `0` non-finite, `1` out-of-bounds, `2` velocity.
@@ -456,11 +462,11 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
   /** Set event coalescing. */
   physics_set_event_coalescing(enabled: number): void;
 
-  /** Add a rigid body. Returns a handle. */
+  /** Add a rigid body. Returns a handle. Without both `x` and `y` it starts at the pose of its node. */
   physics_add_rigid_body(
     slot: number,
-    x: number,
-    y: number,
+    x: number | null | undefined,
+    y: number | null | undefined,
     bodyType: number,
     mass: number,
     gravityScale: number,

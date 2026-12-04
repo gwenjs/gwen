@@ -5,10 +5,10 @@
 //! `RigidBodyHandle`s.
 
 use crate::physics2d::components::{BodyOptions, BodyType, ColliderOptions};
-use crate::physics2d::error::Physics2DError;
 use crate::physics2d::events::{
     CollisionEventBuffer, PhysicsCollisionEvent as StaticCollisionEvent,
 };
+use crate::physics2d::{error::Physics2DError, pose::PoseRow};
 use crate::physics_common::quality::solver_config;
 pub use crate::physics_common::quality::QualityPreset;
 use rapier2d::prelude::*;
@@ -148,7 +148,7 @@ pub struct PhysicsWorld {
     pub one_way_colliders: FxHashSet<ColliderHandle>,
     collision_events: CollisionEventBuffer,
     /// Reused by `physics_step` so a step does not allocate a pose list.
-    dynamic_pose_scratch: Vec<(u32, f32, f32, f32)>,
+    pose_scratch: Vec<PoseRow>,
     /// World units per second. Dynamic bodies faster than this are scaled down in [`Self::step`].
     max_linear_velocity: f32,
     /// World units per metre. Rapier scales its tolerances by it; density and the speed cap follow it.
@@ -218,7 +218,7 @@ impl PhysicsWorld {
             global_ccd_enabled: false,
             one_way_colliders: FxHashSet::default(),
             collision_events: CollisionEventBuffer::new(),
-            dynamic_pose_scratch: Vec::new(),
+            pose_scratch: Vec::new(),
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY * length_unit,
             length_unit,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
@@ -505,7 +505,7 @@ impl PhysicsWorld {
     ///
     /// # Parameters
     /// * `entity_index` — Entity slot.
-    /// * `x`, `y` — Target world-space position in metres.
+    /// * `x`, `y` — Target world-space position in world units.
     /// * `angle` — Target orientation in radians.
     ///
     /// # Returns
@@ -961,41 +961,72 @@ impl PhysicsWorld {
         }
     }
 
-    /// Fills `out` with dynamic-body poses `(entity index, x, y, rotation)`.
-    ///
-    /// Clears `out` and appends into its existing capacity. A missing Rapier
-    /// body is skipped. Fixed and kinematic bodies are not included.
-    pub fn write_dynamic_poses(&self, out: &mut Vec<(u32, f32, f32, f32)>) {
+    /// Takes the pose scratch and fills it with the poses of the last step (fixed bodies only
+    /// with `with_fixed`). [`Self::restore_pose_scratch`] puts the allocation back.
+    pub fn take_filled_poses(&mut self, with_fixed: bool) -> Vec<PoseRow> {
+        let mut out = std::mem::take(&mut self.pose_scratch);
         out.clear();
-        for (&index, &handle) in &self.entity_to_body {
+        for (&slot, &handle) in &self.entity_to_body {
             let Some(body) = self.rigid_body_set.get(handle) else {
                 continue;
             };
-            if !body.is_dynamic() {
-                continue;
+            let (pos, rot, fixed) = (body.translation(), body.rotation().angle(), body.is_fixed());
+            if !fixed || with_fixed {
+                let (x, y, depth) = (pos.x, pos.y, 0);
+                out.push(PoseRow {
+                    slot,
+                    x,
+                    y,
+                    rot,
+                    fixed,
+                    depth,
+                });
             }
-            let pos = body.translation();
-            out.push((index, pos.x, pos.y, body.rotation().angle()));
         }
+        out
     }
 
-    /// Takes the pose scratch, fills it, and returns it.
-    ///
-    /// The caller writes the poses, then [`Self::restore_dynamic_pose_scratch`]
-    /// puts the same allocation back.
-    pub fn take_filled_dynamic_poses(&mut self) -> Vec<(u32, f32, f32, f32)> {
-        let mut poses = std::mem::take(&mut self.dynamic_pose_scratch);
-        self.write_dynamic_poses(&mut poses);
-        poses
+    pub fn restore_pose_scratch(&mut self, poses: Vec<PoseRow>) {
+        self.pose_scratch = poses;
     }
 
-    /// Puts a pose list back so the next step can reuse its capacity.
-    pub fn restore_dynamic_pose_scratch(&mut self, poses: Vec<(u32, f32, f32, f32)>) {
-        self.dynamic_pose_scratch = poses;
+    fn body_mut(&mut self, slot: u32) -> Option<&mut RigidBody> {
+        let &handle = self.entity_to_body.get(&slot)?;
+        self.rigid_body_set.get_mut(handle)
+    }
+
+    /// Puts the body of `slot` at `(x, y)` with rotation `rot`. A kinematic body keeps the pose
+    /// it was aimed at. Returns `false` without a body.
+    pub fn set_body_pose(&mut self, slot: u32, x: f32, y: f32, rot: f32) -> bool {
+        let Some(body) = self.body_mut(slot) else {
+            return false;
+        };
+        let (here, aim) = (*body.position(), *body.next_position());
+        body.set_position(Pose::new(Vector::new(x, y), rot), true);
+        if body.is_kinematic() && aim != here {
+            body.set_next_kinematic_position(aim);
+        }
+        true
+    }
+
+    /// Moves the body of `slot` to `(x, y)` at once and returns its rotation. A position that is
+    /// not finite or is past [`MAX_WORLD_EXTENT`] (`x` first) is refused before the lookup.
+    pub fn teleport_body(&mut self, slot: u32, x: f32, y: f32) -> Result<f32, Physics2DError> {
+        for (field, value) in [("x", x), ("y", y)] {
+            if !value.is_finite() || value.abs() > MAX_WORLD_EXTENT {
+                return Err(Physics2DError::InvalidPosition { field, value });
+            }
+        }
+        let Some(body) = self.body_mut(slot) else {
+            return Err(Physics2DError::BodyNotFound { slot });
+        };
+        let rot = body.rotation().angle();
+        body.set_position(Pose::new(Vector::new(x, y), rot), true);
+        Ok(rot)
     }
 }
 
-fn reject_step_delta(delta: f32) -> Result<(), Physics2DError> {
+pub(crate) fn reject_step_delta(delta: f32) -> Result<(), Physics2DError> {
     if delta.is_nan() {
         return Err(Physics2DError::InvalidStepDelta { delta });
     }
