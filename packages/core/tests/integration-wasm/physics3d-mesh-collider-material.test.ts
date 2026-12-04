@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { GwenWasmError } from "../../src/index.js";
+import { GwenError } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
 import { defineComponent, Types, type EntityId } from "../../src/index.js";
 import { createRealEngine } from "./harness.js";
@@ -51,6 +52,7 @@ interface MeshMaterialOptions {
   material?: string;
   restitution?: number;
   friction?: number;
+  offsetY?: number;
 }
 
 interface BallProps {
@@ -112,6 +114,8 @@ interface Scenario {
   mat: MeshMaterialOptions;
   y?: number;
   vx?: number;
+  /** How many times the mesh of this lane is rebuilt with the same geometry before the first step. */
+  rebuilds?: number;
 }
 
 interface Trace {
@@ -128,6 +132,12 @@ async function startWorld(handle: RealEngine): Promise<Physics3DAPI> {
   await handle.engine.use(BallActor._plugin);
   await handle.engine.use(MeshActor._plugin);
   return handle.engine.inject("physics3d");
+}
+
+function meshOf(spawned: EntityId): MeshColliderHandle3D {
+  const api = MeshActor._instances.get(spawned)?.api;
+  if (api === undefined) throw new Error("expected a mesh actor instance");
+  return api.mesh;
 }
 
 function ballId(spawned: EntityId): EntityId {
@@ -175,10 +185,10 @@ async function simulate(
   frames: number,
 ): Promise<Trace[]> {
   const physics = await startWorld(handle);
-  const ids = handle.engine.run(() =>
+  const spawned = handle.engine.run(() =>
     scenarios.map((s, i) => {
-      MeshActor._plugin.spawn({ z: i * LANE, mat: s.mat });
-      return ballId(
+      const mesh = meshOf(MeshActor._plugin.spawn({ z: i * LANE, mat: s.mat }));
+      const id = ballId(
         BallActor._plugin.spawn({
           shape: s.shape,
           z: i * LANE,
@@ -186,9 +196,20 @@ async function simulate(
           vx: s.vx ?? 0,
         }),
       );
+      return { mesh, id };
     }),
   );
-  return record(handle, physics, ids, frames);
+  for (const [i, s] of scenarios.entries()) {
+    for (let n = 0; n < (s.rebuilds ?? 0); n += 1) {
+      await spawned[i]?.mesh.rebuild(groundVertices(i * LANE), GROUND_INDICES);
+    }
+  }
+  return record(
+    handle,
+    physics,
+    spawned.map((s) => s.id),
+    frames,
+  );
 }
 
 async function run(scenarios: Scenario[], frames: number): Promise<Trace[]> {
@@ -236,6 +257,23 @@ function requireWasmError(err: unknown, code: string, exportName: string): void 
   expect(err.code).toBe(code);
   expect(err.exportName).toBe(exportName);
   expect(err.message.split("\n")[0]).toBe("[GWEN] collider refused: a value is not finite.");
+}
+
+/** Index 9 of a four vertex mesh: the Rust export refuses it. */
+const OUT_OF_RANGE_INDICES = new Uint32Array([0, 2, 9]);
+const OFFSET_Y = -2;
+const BALL_RADIUS = 0.5;
+/**
+ * The offset test drops the ball from DROP_Y 3 to a rest height of -1.5: 4.5 m. At 9.81 m/s2 that
+ * takes sqrt(2 * 4.5 / 9.81) * 60 = 57.5 frames at DT 1/60. 120 frames leaves the ball at rest.
+ */
+const REST_FRAMES = 120;
+const UNKNOWN_MATERIAL_MESSAGE =
+  '[Physics3DPlugin()] Unknown material "wood". Known materials: [default, ice, rubber, metal].';
+
+/** Height of the ball once it has come to rest on the ground. */
+function restHeight(t: Trace): number {
+  return t.ys[t.ys.length - 1] ?? Number.NaN;
 }
 
 const BOUNCY = 0.9;
@@ -362,6 +400,108 @@ describe("physics3d mesh collider material", () => {
       }
     } finally {
       await first.dispose();
+    }
+  });
+
+  it("a mesh collider rebuilt twice keeps its restitution", async () => {
+    const traces = await run(
+      [
+        { shape: "sphere", mat: { restitution: BOUNCY }, rebuilds: 2 },
+        { shape: "sphere", mat: { restitution: 0 }, rebuilds: 2 },
+      ],
+      BOUNCE_FRAMES,
+    );
+    expectBounce(rebound(trace(traces, 0)), rebound(trace(traces, 1)));
+  });
+
+  it("a rebuilt mesh collider keeps its material", async () => {
+    const traces = await run(
+      [
+        { shape: "sphere", mat: { material: "rubber" }, rebuilds: 1 },
+        { shape: "sphere", mat: { restitution: 0 }, rebuilds: 1 },
+      ],
+      BOUNCE_FRAMES,
+    );
+    expect(rebound(trace(traces, 0))).toBeGreaterThan(MIN_RUBBER_REBOUND);
+    expect(rebound(trace(traces, 1))).toBeLessThan(FLAT_REBOUND);
+  });
+
+  it("a rebuilt mesh collider keeps its friction", async () => {
+    const traces = await run(
+      [
+        { shape: "box", mat: { friction: 2 }, y: SLIDE_START_Y, vx: SLIDE_SPEED, rebuilds: 1 },
+        { shape: "box", mat: { friction: 0 }, y: SLIDE_START_Y, vx: SLIDE_SPEED, rebuilds: 1 },
+      ],
+      SLIDE_FRAMES,
+    );
+    expect(finalSpeed(traces, 1)).toBeGreaterThan(KEPT_SPEED);
+    expect(finalSpeed(traces, 0)).toBeLessThan(LOST_SPEED);
+  });
+
+  it("a rebuilt mesh collider keeps its offset", async () => {
+    const traces = await run(
+      [
+        { shape: "sphere", mat: { offsetY: OFFSET_Y } },
+        { shape: "sphere", mat: { offsetY: OFFSET_Y }, rebuilds: 1 },
+      ],
+      REST_FRAMES,
+    );
+    const before = restHeight(trace(traces, 0));
+    const after = restHeight(trace(traces, 1));
+    expect(before).toBeCloseTo(OFFSET_Y + BALL_RADIUS, 1);
+    expect(after).toBeCloseTo(before, 1);
+  });
+
+  it("a failed rebuild reports MESH_REBUILD_FAILED with its cause, and a later rebuild still keeps the restitution", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
+    try {
+      const physics = await startWorld(handle);
+      const spawned = handle.engine.run(() => {
+        const mesh = meshOf(MeshActor._plugin.spawn({ z: 0, mat: { restitution: BOUNCY } }));
+        const id = ballId(BallActor._plugin.spawn({ shape: "sphere", z: 0, y: DROP_Y, vx: 0 }));
+        return { mesh, id };
+      });
+
+      const failure = await spawned.mesh.rebuild(groundVertices(0), OUT_OF_RANGE_INDICES).then(
+        () => undefined,
+        (err: unknown) => err,
+      );
+      expect(failure).toBeInstanceOf(GwenError);
+      if (!(failure instanceof GwenError)) throw new Error("expected GwenError");
+      expect(failure.code).toBe("PHYSICS3D:MESH_REBUILD_FAILED");
+      expect(failure.message.split("\n")[0]).toBe(
+        "[useMeshCollider()] Mesh collider rebuild failed.",
+      );
+      const cause: unknown = failure.cause;
+      expect(cause).toBeInstanceOf(GwenWasmError);
+      if (!(cause instanceof GwenWasmError)) throw new Error("expected a GwenWasmError cause");
+      expect(cause.code).toBe("PHYSICS3D:INVALID_SHAPE");
+      expect(cause.exportName).toBe("physics3d_rebuild_mesh_collider");
+      expect(spawned.mesh.status).toBe("error");
+
+      await spawned.mesh.rebuild(groundVertices(0), GROUND_INDICES);
+      expect(spawned.mesh.status).toBe("active");
+
+      const traces = await record(handle, physics, [spawned.id], BOUNCE_FRAMES);
+      expect(rebound(trace(traces, 0))).toBeGreaterThan(MIN_REBOUND);
+    } finally {
+      await handle.dispose();
+    }
+  });
+
+  it("an unknown material on a mesh collider throws PHYSICS3D:UNKNOWN_MATERIAL naming the material", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 32 });
+    try {
+      await startWorld(handle);
+      const err = caught(() =>
+        handle.engine.run(() => MeshActor._plugin.spawn({ z: 0, mat: { material: "wood" } })),
+      );
+      expect(err).toBeInstanceOf(GwenError);
+      if (!(err instanceof GwenError)) throw new Error("expected GwenError");
+      expect(err.code).toBe("PHYSICS3D:UNKNOWN_MATERIAL");
+      expect(err.message.split("\n")[0]).toBe(UNKNOWN_MATERIAL_MESSAGE);
+    } finally {
+      await handle.dispose();
     }
   });
 });

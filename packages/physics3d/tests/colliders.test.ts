@@ -334,6 +334,52 @@ describe("Physics3D colliders — local mode", () => {
     expect(bits).toEqual([2, 4]);
   });
 
+  it("rebuildMeshCollider hands the offsets to physics3d_rebuild_mesh_collider", () => {
+    const offsets: number[][] = [];
+    mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+      physics3d_init: physics3dInit,
+      physics3d_step: physics3dStep,
+      physics3d_add_body: () => true,
+      physics3d_add_mesh_collider: () => true,
+      physics3d_rebuild_mesh_collider: (
+        _slot: number,
+        _colliderId: number,
+        _vertices: Float32Array,
+        _indices: Uint32Array,
+        ox: number,
+        oy: number,
+        oz: number,
+      ) => {
+        offsets.push([ox, oy, oz]);
+        return true;
+      },
+    }));
+    const plugin = Physics3DPlugin();
+    const { engine, services } = makeEngine();
+    engineContext.set(engine, true);
+    plugin.setup(engine);
+    const service = services.get("physics3d") as Physics3DAPI;
+    const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const indices = new Uint32Array([0, 1, 2]);
+
+    service.createBody(32n);
+    expect(
+      service.addCollider(32n, { shape: { type: "mesh", vertices, indices }, colliderId: 8 }),
+    ).toBe(true);
+    expect(
+      service.rebuildMeshCollider(32n, 8, vertices, indices, {
+        offsetX: 1.5,
+        offsetY: -2.5,
+        offsetZ: 3.5,
+      }),
+    ).toBe(true);
+    expect(service.rebuildMeshCollider(32n, 8, vertices, indices)).toBe(true);
+    expect(offsets).toEqual([
+      [1.5, -2.5, 3.5],
+      [0, 0, 0],
+    ]);
+  });
+
   // ─── Sensor flag ──────────────────────────────────────────────────────────────
 
   it("accepts isSensor flag on collider options", () => {

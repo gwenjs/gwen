@@ -41,6 +41,13 @@ import { GwenError } from "@gwenjs/schema";
 import { GwenWasmError } from "../../../core/src/engine/engine-errors.ts";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider.js";
 
+/** The options argument (fifth) of the last rebuildMeshCollider call. Throws when there was none. */
+function lastRebuildOptions(): unknown {
+  const call = mockPhysics3D.rebuildMeshCollider.mock.lastCall;
+  if (call === undefined) throw new Error("expected a rebuildMeshCollider call");
+  return Reflect.get(call, 4);
+}
+
 describe("useMeshCollider", () => {
   const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const indices = new Uint32Array([0, 1, 2]);
@@ -137,6 +144,50 @@ describe("useMeshCollider", () => {
       indices,
       expect.objectContaining({ layer: 2, mask: 1 }),
     );
+  });
+
+  it("rebuild keeps the material, friction and restitution", async () => {
+    const handle = useMeshCollider({
+      vertices,
+      indices,
+      material: "rubber",
+      friction: 0,
+      restitution: 0.7,
+    });
+    await handle.rebuild(vertices, indices);
+    expect(mockPhysics3D.rebuildMeshCollider).toHaveBeenCalledWith(
+      1n,
+      handle.colliderId,
+      vertices,
+      indices,
+      expect.objectContaining({ material: "rubber", friction: 0, restitution: 0.7 }),
+    );
+    mockPhysics3D.rebuildMeshCollider.mockClear();
+    const bare = useMeshCollider({ vertices, indices });
+    await bare.rebuild(vertices, indices);
+    const passed = lastRebuildOptions();
+    expect(passed).not.toHaveProperty("material");
+    expect(passed).not.toHaveProperty("friction");
+    expect(passed).not.toHaveProperty("restitution");
+  });
+
+  it("rebuild keeps the offsets", async () => {
+    const handle = useMeshCollider({ vertices, indices, offsetX: 1.5, offsetY: 0, offsetZ: -2.5 });
+    await handle.rebuild(vertices, indices);
+    expect(mockPhysics3D.rebuildMeshCollider).toHaveBeenCalledWith(
+      1n,
+      handle.colliderId,
+      vertices,
+      indices,
+      expect.objectContaining({ offsetX: 1.5, offsetY: 0, offsetZ: -2.5 }),
+    );
+    mockPhysics3D.rebuildMeshCollider.mockClear();
+    const bare = useMeshCollider({ vertices, indices });
+    await bare.rebuild(vertices, indices);
+    const passed = lastRebuildOptions();
+    expect(passed).not.toHaveProperty("offsetX");
+    expect(passed).not.toHaveProperty("offsetY");
+    expect(passed).not.toHaveProperty("offsetZ");
   });
 
   // ─── handle shape ─────────────────────────────────────────────────────────
