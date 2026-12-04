@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -628,4 +628,103 @@ test("judge reads colored Cargo test result lines", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+/**
+ * Run `vitest-config` on a fixture tree: `tree/examples/demo` is the package,
+ * `tree/examples/_harness/vitest.config.mjs` the config its script names.
+ *
+ * @param {{ scripts: Record<string, string>, packageFiles?: Record<string, string>, harness?: boolean }} input
+ * @returns {{ status: number | null, output: string, wrapper: string | null, harnessPath: string, aliasesPath: string }}
+ */
+function vitestConfig({ scripts, packageFiles = {}, harness = true }) {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-judge-vc-"));
+  try {
+    const tree = join(dir, "tree");
+    const pkg = join(tree, "examples", "demo");
+    const harnessPath = join(tree, "examples", "_harness", "vitest.config.mjs");
+    const aliasesPath = join(tree, "vitest.aliases.ts");
+    mkdirSync(pkg, { recursive: true });
+    mkdirSync(join(tree, "examples", "_harness"), { recursive: true });
+    writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "demo", scripts }));
+    writeFileSync(aliasesPath, "export function gwenSourceAliases() { return []; }\n");
+    if (harness) writeFileSync(harnessPath, "export default { test: {} };\n");
+    writeFileSync(join(tree, "examples", "_harness", "other.config.mjs"), "export default {};\n");
+    for (const [name, content] of Object.entries(packageFiles)) writeFileSync(join(pkg, name), content);
+    const out = join(dir, "wrapper.mjs");
+    const result = spawnSync(
+      "node",
+      [judgePath, "vitest-config", "--package", pkg, "--tree", tree, "--out", out],
+      { encoding: "utf8" },
+    );
+    return {
+      status: result.status,
+      output: `${result.stdout}\n${result.stderr}`,
+      wrapper: existsSync(out) ? readFileSync(out, "utf8") : null,
+      harnessPath,
+      aliasesPath,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("vitest-config reads --config from the example:test script and writes a wrapper", () => {
+  const { status, output, wrapper, harnessPath, aliasesPath } = vitestConfig({
+    scripts: { "example:test": "vitest run --config ../_harness/vitest.config.mjs" },
+  });
+  assert.equal(status, 0, output);
+  assert.ok(wrapper !== null, "no wrapper written");
+  assert.ok(wrapper.includes(JSON.stringify(harnessPath)), wrapper);
+  assert.ok(wrapper.includes(JSON.stringify(aliasesPath)), wrapper);
+  assert.match(wrapper, /mergeConfig/);
+  assert.match(wrapper, /gwenSourceAliases/);
+});
+
+test("vitest-config reads --config=X and -c X, and stops at &&", () => {
+  const forms = [
+    "vitest run --config=../_harness/vitest.config.mjs",
+    "vitest run -c ../_harness/vitest.config.mjs",
+    "vitest run --config ../_harness/vitest.config.mjs && vitest run --config ../_harness/other.config.mjs",
+    "vitest run --config ../_harness/vitest.config.mjs; vitest run --config ../_harness/other.config.mjs",
+  ];
+  for (const command of forms) {
+    const { status, output, wrapper, harnessPath } = vitestConfig({ scripts: { "example:test": command } });
+    assert.equal(status, 0, `${command}\n${output}`);
+    assert.ok(wrapper !== null && wrapper.includes(JSON.stringify(harnessPath)), `${command}\n${wrapper}`);
+    assert.ok(!wrapper.includes("other.config.mjs"), `${command}\n${wrapper}`);
+  }
+  // A config named only after `&&` belongs to another command.
+  const later = vitestConfig({
+    scripts: { "example:test": "vitest run && vitest run --config ../_harness/vitest.config.mjs" },
+  });
+  assert.equal(later.status, 1, later.output);
+  assert.equal(later.wrapper, null);
+});
+
+test("vitest-config leaves a package with its own vitest config alone", () => {
+  for (const name of ["vitest.config.ts", "vite.config.mjs"]) {
+    const { status, output, wrapper } = vitestConfig({
+      scripts: { "example:test": "vitest run --config ../_harness/vitest.config.mjs" },
+      packageFiles: { [name]: "export default {};\n" },
+    });
+    assert.equal(status, 1, `${name}\n${output}`);
+    assert.equal(wrapper, null, name);
+  }
+});
+
+test("vitest-config leaves a package without a config option alone", () => {
+  const { status, output, wrapper } = vitestConfig({ scripts: { test: "vitest run" } });
+  assert.equal(status, 1, output);
+  assert.equal(wrapper, null);
+});
+
+test("vitest-config exits 2 when the named config does not exist", () => {
+  const { status, output, wrapper, harnessPath } = vitestConfig({
+    scripts: { "example:test": "vitest run --config ../_harness/vitest.config.mjs" },
+    harness: false,
+  });
+  assert.equal(status, 2, output);
+  assert.ok(output.includes(harnessPath), output);
+  assert.equal(wrapper, null);
 });
