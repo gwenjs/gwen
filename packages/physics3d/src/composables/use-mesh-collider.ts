@@ -48,7 +48,9 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * overhead in the Rapier3D solver.
  *
  * @param options - Vertex/index arrays, a pre-baked BVH URL, or a
- *   {@link PreloadedBvhHandle} returned by `preloadMeshCollider`.
+ *   {@link PreloadedBvhHandle} returned by `preloadMeshCollider`. Also `isSensor`, `layer`,
+ *   `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
+ *   `restitution` (`0` included) overrides that one field of the `material` preset.
  * @returns A {@link MeshColliderHandle3D} with `colliderId`, `remove()`,
  *   `status`, `ready`, and `abort()`.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
@@ -112,6 +114,9 @@ export function useMeshCollider(
     ...(opts.offsetX !== undefined ? { offsetX: opts.offsetX } : {}),
     ...(opts.offsetY !== undefined ? { offsetY: opts.offsetY } : {}),
     ...(opts.offsetZ !== undefined ? { offsetZ: opts.offsetZ } : {}),
+    ...(opts.friction !== undefined ? { friction: opts.friction } : {}),
+    ...(opts.restitution !== undefined ? { restitution: opts.restitution } : {}),
+    ...(opts.material !== undefined ? { material: opts.material } : {}),
     ...(opts.__bvhUrl !== undefined ? { __bvhUrl: opts.__bvhUrl } : {}),
   };
   physics.addCollider(entityId, collider);

@@ -212,6 +212,23 @@ export interface MeshColliderOptions {
   offsetY?: number;
   /** Local-space Z offset from the body origin. @default 0 */
   offsetZ?: number;
+  /**
+   * Friction coefficient ≥ 0.
+   * @default 0.5
+   */
+  friction?: number;
+  /**
+   * Bounciness in [0, 1].
+   * @default 0.0
+   */
+  restitution?: number;
+  /**
+   * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
+   * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
+   * Preset values fill friction and restitution when those fields are omitted. An explicit
+   * number, `0` included, overrides that one field. The preset density is not applied to a mesh.
+   */
+  material?: string;
 }
 
 /** Handle returned by {@link useConvexCollider}. */
