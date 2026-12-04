@@ -60,7 +60,7 @@ export default defineConfig({
 | Component      | Purpose                                                                                         |
 | -------------- | ----------------------------------------------------------------------------------------------- |
 | `Camera`       | Core camera state — position, rotation, projection, active flag, priority                       |
-| `FollowTarget` | Lerps the camera toward another entity's position each frame                                    |
+| `FollowTarget` | Moves the camera toward the transform of another entity each frame                              |
 | `CameraBounds` | Clamps the camera position to a bounding box after movement                                     |
 | `CameraShake`  | Trauma-based screen shake — shakes the rendered camera only, never `Camera.x/y/z` or `rotX/Y/Z` |
 | `CameraPath`   | ECS bookmark for path-following state (index + progress in current segment)                     |
@@ -86,14 +86,21 @@ export default defineConfig({
 {
   // target entity, as unpackEntityId(id) returns it
   entityId: { index: number; generation: number },
-  lerp: number,        // interpolation factor per frame [0–1]
+  lerp: number,        // share of the distance covered per 1/60 s [0–1]
   offsetX, offsetY, offsetZ: number,
+  source: number,      // 0 from the camera projection, 1 = 2D, 2 = 3D
 }
 ```
 
 `entityId` is a `Types.entity` field. Pass `unpackEntityId(id)` from `@gwenjs/core`. A `FollowTarget`
-added without `entityId` holds the empty reference (both lanes 4294967295) and follows nothing. A target that is destroyed,
-recycled or dormant (a released actor pool slot) is not followed.
+added without `entityId` holds the empty reference (both lanes 4294967295) and follows nothing.
+
+A follow reads the pose of its target through `transform:2d` (orthographic camera) or `transform:3d`
+(perspective camera), never its `Camera` component. `source` forces 1 = 2D or 2 = 3D; a 2D pose has
+z = 0. A frame covers `1 - (1 - lerp) ** (dt * 60)` of the distance, `lerp` clamped to [0, 1]. The
+camera stays put while the history of its target is not committed, and when the target is destroyed,
+recycled or has no such transform. A dormant pooled target is still followed. The pose is one step
+behind the target.
 
 ### `CameraBounds` fields
 
@@ -187,7 +194,7 @@ engine.hooks.hook("camera:activate", ({ viewportId, entityId }) => {
 
 1. `CameraManager.clearFrame()` — stale states are discarded
 2. For each row of the `useQuery([Camera])` chunk query with `active = 1` (the camera's own `FollowTarget`, `CameraPath`, `CameraBounds` and `CameraShake` are found by component lookups; the pass is one open chunk loop, so a structural change made by an `onComplete` or `onWaypoint` callback waits until the pass ends, and a camera that the pass has not reached yet is still read and pushed in this frame, and is gone after the pass):
-   - Apply `FollowTarget` lerp toward the target entity, read through a component lookup — **or** advance `CameraPath` waypoints
+   - Apply `FollowTarget` (time-based lerp toward the transform of the target) — **or** advance `CameraPath` waypoints
    - Clamp to `CameraBounds`
    - Compute the `CameraShake` offset and turn (does **not** modify `Camera.x/y/z` or `Camera.rotX/Y/Z`)
    - Push `CameraState` to `CameraManager`

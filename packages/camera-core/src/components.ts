@@ -38,13 +38,18 @@ export const Camera = defineComponent({
 });
 
 /**
- * Follow-target behaviour. When present on a camera entity, `CameraSystem`
- * lerps the camera position toward the target entity's Camera x/y/z each frame.
+ * Follow-target behaviour. `CameraSystem` moves the camera toward the transform of the target
+ * entity each frame (2D for an orthographic camera, 3D for a perspective one), never toward its
+ * `Camera` component.
  *
- * `entityId` is a `Types.entity` field: `{ index, generation }`, as returned by
- * `unpackEntityId(id)` from `@gwenjs/core`. A `FollowTarget` added without `entityId` holds the
- * empty reference (both lanes 4294967295) and follows nothing. A target that is destroyed,
- * recycled or dormant (a released actor pool slot) is not followed either.
+ * - `entityId` is a `Types.entity` field: `{ index, generation }`, as returned by
+ *   `unpackEntityId(id)` from `@gwenjs/core`. Added without it, the empty reference (both lanes
+ *   4294967295) follows nothing.
+ * - `source`: 0 from the camera projection, 1 the 2D transform, 2 the 3D one. A 2D sample has z = 0.
+ * - `lerp` in [0, 1]: a frame covers `1 - (1 - lerp) ** (dt * 60)` of the distance.
+ *
+ * The camera stays put while the history of the target is not committed yet, and when the target
+ * is destroyed, recycled or has no such transform. A dormant pooled target is still followed.
  *
  * Mutually exclusive with `CameraPath` — adding FollowTarget removes CameraPath and vice versa.
  */
@@ -56,7 +61,9 @@ export const FollowTarget = defineComponent({
     offsetX: Types.f32,
     offsetY: Types.f32,
     offsetZ: Types.f32,
+    source: Types.u32, // 0 = from the projection, 1 = 2D, 2 = 3D
   },
+  defaults: { source: 0 },
 });
 
 /**
