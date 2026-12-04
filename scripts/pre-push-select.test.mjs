@@ -1,0 +1,406 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, relative, resolve, sep } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = join(root, "scripts/pre-push-select.mjs");
+
+const HEAP = "NODE_OPTIONS=--max-old-space-size=8192 ";
+const GATES = [
+  "node scripts/check-diff-hygiene.mjs",
+  "pnpm format:check",
+  `${HEAP}pnpm lint`,
+  "pnpm typecheck",
+];
+const CARGO = "pnpm test:cargo";
+const CORE_WASM = "pnpm --filter @gwenjs/core test:wasm";
+const BUNDLE = "pnpm --filter @gwenjs/vite test:bundle";
+const SCRIPTS = "pnpm test:scripts";
+const EX_BUILD =
+  "pnpm --filter example-hello-3d --workspace-concurrency=1 --if-present example:build";
+const EX_TEST =
+  "pnpm --filter example-hello-3d --workspace-concurrency=1 --if-present example:test";
+const LEAF = "packages/physics3d-fracture/src/a.ts";
+
+// A git hook exports GIT_DIR and friends: the fixture git must use `cwd`.
+/** @param {Record<string, string>} extra */
+function cleanEnv(extra = {}) {
+  /** @type {NodeJS.ProcessEnv} */
+  const env = {};
+  const dropped = ["PRE_PUSH_FULL", "PRE_PUSH_DRY_RUN", "HYGIENE_BASE", "NODE_OPTIONS"];
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("GIT_") || dropped.includes(key) || value === undefined) continue;
+    env[key] = value;
+  }
+  return { ...env, ...extra };
+}
+
+/**
+ * @param {string} cwd
+ * @param {string[]} args
+ */
+function git(cwd, args) {
+  const result = spawnSync(
+    "git",
+    ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args],
+    { cwd, env: cleanEnv(), encoding: "utf8" },
+  );
+  if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")}`);
+  return result.stdout.trim();
+}
+
+/**
+ * @param {string} cwd
+ * @param {string} rel
+ * @param {string} content
+ */
+function put(cwd, rel, content) {
+  mkdirSync(dirname(join(cwd, rel)), { recursive: true });
+  writeFileSync(join(cwd, rel), content);
+}
+
+/**
+ * @param {string} cwd
+ * @param {string} rel
+ */
+function change(cwd, rel) {
+  put(cwd, rel, "changed\n");
+  git(cwd, ["add", "-A"]);
+  git(cwd, ["commit", "-m", `change ${rel}`]);
+}
+
+function makeFixture() {
+  const cwd = mkdtempSync(join(tmpdir(), "pre-push-select-"));
+  git(cwd, ["init", "-b", "main"]);
+  put(cwd, "pnpm-workspace.yaml", "packages:\n  - packages/*\n  - examples/*\n");
+  put(cwd, "package.json", JSON.stringify({ name: "fixture-root", private: true }));
+  /** @type {[string, string, string[]][]} */
+  const packages = [
+    ["packages/schema", "@gwenjs/schema", []],
+    ["packages/kit", "@gwenjs/kit", ["@gwenjs/schema"]],
+    ["packages/core", "@gwenjs/core", ["@gwenjs/kit"]],
+    ["packages/vite", "@gwenjs/vite", ["@gwenjs/core"]],
+    ["packages/physics3d-fracture", "@gwenjs/physics3d-fracture", []],
+    ["examples/hello-3d", "example-hello-3d", ["@gwenjs/vite"]],
+  ];
+  for (const [path, name, deps] of packages) {
+    const dependencies = Object.fromEntries(deps.map((dep) => [dep, "workspace:*"]));
+    const scripts = { test: "echo ok", "example:build": "echo ok", "example:test": "echo ok" };
+    put(
+      cwd,
+      `${path}/package.json`,
+      JSON.stringify({ name, version: "0.0.0", scripts, dependencies }),
+    );
+  }
+  for (const rel of ["scripts/tool.mjs", "crates/gwen-core/src/lib.rs", "docs/index.md"]) {
+    put(cwd, rel, "base\n");
+  }
+  git(cwd, ["add", "-A"]);
+  git(cwd, ["commit", "-m", "base"]);
+  git(cwd, ["update-ref", "refs/remotes/origin/v1-alpha", "HEAD"]);
+  git(cwd, ["checkout", "-q", "-b", "feature"]);
+  return cwd;
+}
+
+/** @param {(cwd: string) => void} fn */
+function withFixture(fn) {
+  const cwd = makeFixture();
+  try {
+    fn(cwd);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Runs the selector in dry-run mode; the first assertion is the exit status.
+ * @param {string} cwd
+ * @param {Record<string, string>} [extra]
+ */
+function plan(cwd, extra = {}) {
+  const result = spawnSync(process.execPath, [SCRIPT], {
+    cwd,
+    env: cleanEnv({ PRE_PUSH_DRY_RUN: "1", ...extra }),
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  const lines = result.stdout.split("\n");
+  return {
+    stdout: result.stdout,
+    mode: lines[0],
+    selected: lines.find((line) => line.startsWith("selected:")),
+    runs: lines.filter((line) => line.startsWith("run: ")).map((line) => line.slice(5)),
+  };
+}
+
+/** @param {string} cwd */
+function testLine(cwd) {
+  const mb = git(cwd, ["rev-parse", "origin/v1-alpha"]);
+  return `pnpm --filter '...[${mb}]' --filter '!{.}' --workspace-concurrency=1 --no-bail --if-present test`;
+}
+
+test("a leaf package change runs the four gates and only its own tests", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    const result = plan(cwd);
+    assert.deepEqual(result.runs, [...GATES, testLine(cwd)]);
+    assert.equal(result.mode, "mode: selective");
+    assert.equal(result.selected, "selected: @gwenjs/physics3d-fracture");
+  });
+});
+
+test("a kit change selects its dependents", () => {
+  withFixture((cwd) => {
+    change(cwd, "packages/kit/src/a.ts");
+    assert.equal(
+      plan(cwd).selected,
+      "selected: @gwenjs/core, @gwenjs/kit, @gwenjs/vite, example-hello-3d",
+    );
+  });
+});
+
+test("a docs-only change runs the four gates and no test", () => {
+  withFixture((cwd) => {
+    change(cwd, "docs/index.md");
+    const result = plan(cwd);
+    assert.deepEqual(result.runs, GATES);
+    assert.equal(result.selected, "selected:");
+  });
+});
+
+test("a scripts change runs only the scripts tests after the gates", () => {
+  withFixture((cwd) => {
+    change(cwd, "scripts/tool.mjs");
+    assert.deepEqual(plan(cwd).runs, [...GATES, SCRIPTS]);
+  });
+});
+
+test("a ci.yml change runs the scripts tests", () => {
+  withFixture((cwd) => {
+    change(cwd, ".github/workflows/ci.yml");
+    assert.deepEqual(plan(cwd).runs, [...GATES, SCRIPTS]);
+  });
+});
+
+test("a crates change runs cargo and the core wasm run", () => {
+  withFixture((cwd) => {
+    change(cwd, "crates/gwen-core/src/lib.rs");
+    assert.deepEqual(plan(cwd).runs, [...GATES, CARGO, CORE_WASM, SCRIPTS]);
+  });
+});
+
+test("a Cargo.toml change runs cargo and the scripts tests", () => {
+  withFixture((cwd) => {
+    change(cwd, "Cargo.toml");
+    assert.deepEqual(plan(cwd).runs, [...GATES, CARGO, SCRIPTS]);
+  });
+});
+
+test("a Cargo.lock change runs cargo and the scripts tests", () => {
+  withFixture((cwd) => {
+    change(cwd, "Cargo.lock");
+    assert.deepEqual(plan(cwd).runs, [...GATES, CARGO, SCRIPTS]);
+  });
+});
+
+test("a non-ASCII path under scripts runs the scripts tests", () => {
+  withFixture((cwd) => {
+    git(cwd, ["config", "core.quotePath", "true"]);
+    change(cwd, "scripts/é.mjs");
+    assert.deepEqual(plan(cwd).runs, [...GATES, SCRIPTS]);
+  });
+});
+
+test("a failing pnpm selection falls back to the full suite", () => {
+  withFixture((cwd) => {
+    change(cwd, "packages/kit/package.json"); // not valid JSON: pnpm exits non-zero
+    const result = plan(cwd);
+    assert.equal(result.mode, "mode: full (pnpm selection failed)");
+    assert.deepEqual(result.runs, [...GATES, "pnpm test"]);
+  });
+});
+
+test("a core change runs the core wasm run, the vite bundle test and the examples", () => {
+  withFixture((cwd) => {
+    change(cwd, "packages/core/src/a.ts");
+    const result = plan(cwd);
+    assert.deepEqual(result.runs, [...GATES, testLine(cwd), CORE_WASM, BUNDLE, EX_BUILD, EX_TEST]);
+  });
+});
+
+test("a leaf package outside the wasm tests runs no wasm line", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    const wasm = plan(cwd).runs.filter((line) => /test:wasm|test:bundle|example:/.test(line));
+    assert.deepEqual(wasm, []);
+  });
+});
+
+test("an example change runs the example build and test only", () => {
+  withFixture((cwd) => {
+    change(cwd, "examples/hello-3d/src/a.ts");
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), EX_BUILD, EX_TEST]);
+  });
+});
+
+test("a vite change runs the bundle test", () => {
+  withFixture((cwd) => {
+    change(cwd, "packages/vite/src/a.ts");
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), BUNDLE, EX_BUILD, EX_TEST]);
+  });
+});
+
+/** @returns {string[]} sorted names of the packages the integration-wasm tests import */
+function importedPackages() {
+  const tests = join(root, "packages/core/tests/integration-wasm");
+  const packages = join(root, "packages");
+  /** @type {Set<string>} */
+  const names = new Set();
+  for (const entry of readdirSync(tests, { recursive: true })) {
+    const file = join(tests, String(entry));
+    if (!/\.[cm]?[jt]s$/.test(file)) continue;
+    const text = readFileSync(file, "utf8");
+    for (const match of text.matchAll(/["'](@gwenjs\/[a-z0-9-]+)(?=[/"'])/g)) names.add(match[1]);
+    for (const match of text.matchAll(/["'](\.{1,2}\/[^"']*)["']/g)) {
+      const dir = relative(packages, resolve(dirname(file), match[1])).split(sep)[0];
+      const manifest = join(packages, dir, "package.json");
+      if (dir !== ".." && existsSync(manifest)) {
+        names.add(String(JSON.parse(readFileSync(manifest, "utf8")).name));
+      }
+    }
+  }
+  return [...names].sort();
+}
+
+test("the core wasm run covers every package the integration-wasm tests import", () => {
+  const imported = importedPackages();
+  assert.ok(imported.includes("@gwenjs/core"), `core not scanned: ${imported}`);
+  assert.ok(imported.includes("@gwenjs/physics3d"), `physics3d not scanned: ${imported}`);
+  /** @param {string} name */
+  const dirOf = (name) => `packages/${name.replace("@gwenjs/", "")}`;
+  withFixture((cwd) => {
+    for (const name of imported) {
+      const manifest = `${dirOf(name)}/package.json`;
+      if (existsSync(join(cwd, manifest))) continue;
+      put(cwd, manifest, JSON.stringify({ name, version: "0.0.0", scripts: { test: "echo ok" } }));
+    }
+    git(cwd, ["add", "-A"]);
+    git(cwd, ["commit", "--allow-empty", "-m", "isolated leaves"]);
+    git(cwd, ["update-ref", "refs/remotes/origin/v1-alpha", "HEAD"]);
+    for (const name of imported) {
+      change(cwd, `${dirOf(name)}/src/a.ts`);
+      const runs = plan(cwd).runs;
+      assert.ok(runs.includes(CORE_WASM), `${name} is not covered: ${runs.join(" | ")}`);
+      git(cwd, ["reset", "-q", "--hard", "origin/v1-alpha"]);
+    }
+  });
+});
+
+test("a root config change runs the full suite", () => {
+  const files = [
+    "package.json",
+    "pnpm-lock.yaml",
+    "tsconfig.base.json",
+    "vitest.config.ts",
+    "oxlint.json",
+    ".husky/pre-push",
+  ];
+  withFixture((cwd) => {
+    for (const file of files) {
+      change(cwd, file);
+      const result = plan(cwd);
+      assert.ok(result.mode.startsWith("mode: full ("), `${file}: ${result.mode}`);
+      assert.deepEqual(result.runs, [...GATES, "pnpm test"], file);
+      git(cwd, ["reset", "-q", "--hard", "origin/v1-alpha"]);
+    }
+  });
+});
+
+test("PRE_PUSH_FULL=1 runs the full suite", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    const result = plan(cwd, { PRE_PUSH_FULL: "1" });
+    assert.equal(result.mode, "mode: full (PRE_PUSH_FULL=1)");
+    assert.deepEqual(result.runs, [...GATES, "pnpm test"]);
+  });
+});
+
+test("an absent base ref falls back to the full suite", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    const result = plan(cwd, { HYGIENE_BASE: "origin/nope" });
+    assert.match(result.mode, /^mode: full \(.*origin\/nope.*\)$/);
+    assert.deepEqual(result.runs, [...GATES, "pnpm test"]);
+  });
+});
+
+test("HYGIENE_BASE moves the base", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    change(cwd, "docs/index.md");
+    assert.equal(plan(cwd).selected, "selected: @gwenjs/physics3d-fracture");
+    assert.equal(plan(cwd, { HYGIENE_BASE: "HEAD~1" }).selected, "selected:");
+  });
+});
+
+test("a failing gate stops the run and fails the push", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    put(cwd, "scripts/check-diff-hygiene.mjs", "process.exit(3);\n"); // untracked: not in the diff
+    const result = spawnSync(process.execPath, [SCRIPT], {
+      cwd,
+      env: cleanEnv({ PRE_PUSH_DRY_RUN: "0" }),
+      encoding: "utf8",
+    });
+    assert.ok(
+      result.stdout.includes("pre-push: node scripts/check-diff-hygiene.mjs"),
+      result.stderr,
+    );
+    assert.equal(result.status, 3);
+    assert.ok(!result.stdout.includes("pre-push: pnpm format:check"), result.stdout);
+  });
+});
+
+test("the hook delegates to the selector", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    for (const rel of [".husky/pre-push", "scripts/pre-push-select.mjs"]) {
+      if (existsSync(join(root, rel))) put(cwd, rel, readFileSync(join(root, rel), "utf8"));
+    }
+    const hook = spawnSync("sh", [".husky/pre-push"], {
+      cwd,
+      env: cleanEnv({ PRE_PUSH_DRY_RUN: "1" }),
+      encoding: "utf8",
+    });
+    assert.equal(hook.status, 0, hook.stderr);
+    const direct = plan(cwd);
+    assert.equal(direct.mode, "mode: selective");
+    assert.equal(hook.stdout, direct.stdout);
+  });
+});
+
+test("the formatter ignores the generated .gwen directories", () => {
+  const config = JSON.parse(readFileSync(join(root, ".oxfmtrc.json"), "utf8"));
+  assert.ok(config.ignorePatterns.includes("**/.gwen/**"), config.ignorePatterns.join(", "));
+});
+
+test("the lint line sets the heap option only when NODE_OPTIONS is unset", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    assert.equal(plan(cwd).runs[2], `${HEAP}pnpm lint`);
+    const preset = plan(cwd, { NODE_OPTIONS: "--max-old-space-size=4096" });
+    assert.equal(preset.runs[2], "pnpm lint");
+  });
+});
