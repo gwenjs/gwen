@@ -443,6 +443,19 @@ function recordingLogger(warnings: string[]): Logger {
 }
 
 describe("kit source transforms", () => {
+  it("a restart test server has no file watcher, so only the test restarts it", async () => {
+    await withFixtureRoot(async (root) => {
+      writeConfig(root, []);
+      let server: ViteDevServer | undefined;
+      try {
+        server = await openServer(root, [await loadProject(root)]);
+        expect(server.config.server.watch).toBeNull();
+      } finally {
+        await server?.close();
+      }
+    });
+  });
+
   it('a kit transform inlines defineTint("red")', async () => {
     await withFixtureRoot(async (root) => {
       const source =
