@@ -65,6 +65,14 @@ fn grid_cell(value: f32, cell_size: f32) -> Result<i32, super::Physics2DError> {
     Ok(rounded as i32)
 }
 
+/// A node is `cell * cell_size` in `f32`. Every node of a shortest 4-connected path lies in the
+/// box of `start` and `goal`, so the four end coordinates are the largest ones.
+fn nodes_fit_f32(start: (i32, i32), goal: (i32, i32), cell_size: f32) -> bool {
+    [start.0, start.1, goal.0, goal.1]
+        .into_iter()
+        .all(|cell| (cell as f32 * cell_size).is_finite())
+}
+
 /// Find a path between two points and write it into `buffer`.
 ///
 /// # Returns
@@ -73,8 +81,10 @@ fn grid_cell(value: f32, cell_size: f32) -> Result<i32, super::Physics2DError> {
 /// # Errors
 /// Returns [`Physics2DError::InvalidPathRequest`] when `cell_size` is not
 /// finite or not above 0 (checked first), a coordinate is not finite, a
-/// coordinate's cell is outside [`MAX_PATH_COORD`], or the Manhattan distance
-/// in cells is above [`MAX_PATH_DISTANCE`]. A refusal does not write `buffer`.
+/// coordinate's cell is outside [`MAX_PATH_COORD`], a node (`cell * cell_size`)
+/// is not finite as an `f32` (the same coordinate reason), or the Manhattan
+/// distance in cells is above [`MAX_PATH_DISTANCE`]. A refusal does not write
+/// `buffer`.
 pub(crate) fn find_path_2d(
     buffer: &mut [PathNode; MAX_PATH_NODES],
     start_x: f32,
@@ -93,6 +103,11 @@ pub(crate) fn find_path_2d(
         grid_cell(start_y, cell_size)?,
     );
     let goal = (grid_cell(end_x, cell_size)?, grid_cell(end_y, cell_size)?);
+    if !nodes_fit_f32(start, goal, cell_size) {
+        return Err(super::Physics2DError::InvalidPathRequest {
+            reason: super::PathRequestReject::CoordOutOfRange,
+        });
+    }
     if manhattan(start, goal) > MAX_PATH_DISTANCE {
         return Err(super::Physics2DError::InvalidPathRequest {
             reason: super::PathRequestReject::DistanceOutOfRange,
