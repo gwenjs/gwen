@@ -84,7 +84,7 @@ export const LIGHT_JS = [
 ] as const;
 
 export const PHYSICS2D_JS_EXTRA = [
-  "path_find_2d(from_x, from_y, to_x, to_y)",
+  "path_find_2d(from_x, from_y, to_x, to_y, cell_size)",
   "path_get_result_ptr()",
   "physics2d_bulk_apply_impulse(slots, gens, rigidbody_type_id, impulse_data)",
   "physics2d_bulk_sync_from_rapier(transform_type_id, out_slots, out_gens, out_buf)",
@@ -272,7 +272,7 @@ export const LIGHT_WASM = [
 ] as const;
 
 export const PHYSICS2D_WASM_EXTRA = [
-  "engine_path_find_2d (i32,i32,f32,f32,f32,f32)->()",
+  "engine_path_find_2d (i32,i32,f32,f32,f32,f32,f64)->()",
   "engine_path_get_result_ptr (i32)->(i32)",
   "engine_physics2d_bulk_apply_impulse (i32,i32,i32,i32,i32,i32,i32,i32,i32)->()",
   "engine_physics2d_bulk_sync_from_rapier (i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32,i32)->()",
@@ -478,7 +478,7 @@ export const LIGHT_DTS = [
 ];
 
 export const PHYSICS2D_DTS_EXTRA = [
-  "Engine.path_find_2d(from_x: number, from_y: number, to_x: number, to_y: number): number;",
+  "Engine.path_find_2d(from_x: number, from_y: number, to_x: number, to_y: number, cell_size?: number | null): number;",
   "Engine.path_get_result_ptr(): number;",
   "Engine.physics2d_bulk_apply_impulse(slots: Uint32Array, gens: Uint32Array, rigidbody_type_id: number, impulse_data: Uint8Array): void;",
   "Engine.physics2d_bulk_sync_from_rapier(transform_type_id: number, out_slots: Uint32Array, out_gens: Uint32Array, out_buf: Uint8Array): Uint32Array;",

@@ -1,8 +1,10 @@
 //! Pathfinding 2D — A* grid implementation.
 //!
-//! The solver runs on an integer grid derived from world-space coordinates.
-//! World inputs are rounded to nearest grid cell and path nodes are written
-//! back as `f32` points in the buffer the caller passes.
+//! The solver runs on an integer grid of cells `cell_size` world units wide,
+//! anchored at the origin. A world input becomes the cell
+//! `round(value / cell_size)` (half away from zero), and each path node is
+//! written back as `cell * cell_size`, an `f32` point in the buffer the
+//! caller passes. The bounds below are counted in cells.
 //! Each engine owns that buffer. It is allocated once in `Engine::new`.
 
 use pathfinding::prelude::astar;
@@ -10,7 +12,7 @@ use pathfinding::prelude::astar;
 /// Maximum number of nodes in a single path result.
 pub const MAX_PATH_NODES: usize = 256;
 
-/// Largest cell coordinate `Engine::path_find_2d` accepts, inclusive.
+/// Largest cell coordinate `Engine::path_find_2d` accepts, inclusive, in cells.
 ///
 /// Every integer from `-16777216` to `16777216` is an exact `f32`.
 /// This bound is `2^24 - 1`, so the next `f32` is the first refused value.
@@ -22,7 +24,7 @@ pub const MAX_PATH_NODES: usize = 256;
 /// The sum of the two absolute differences fits in `u32`.
 pub const MAX_PATH_COORD: i32 = 16_777_215;
 
-/// Largest Manhattan distance `Engine::path_find_2d` accepts, inclusive.
+/// Largest Manhattan distance `Engine::path_find_2d` accepts, inclusive, in cells.
 ///
 /// A 4-connected path of this distance has [`MAX_PATH_NODES`] nodes.
 /// A longer request is refused before the search, instead of running and
@@ -46,13 +48,15 @@ fn manhattan((ax, ay): (i32, i32), (bx, by): (i32, i32)) -> u32 {
     ((ax - bx).abs() + (ay - by).abs()) as u32
 }
 
-fn cell(value: f32) -> Result<i32, super::Physics2DError> {
+/// `cell_size` is finite and above 0, so the quotient is never NaN; an
+/// infinite quotient fails the bound test.
+fn grid_cell(value: f32, cell_size: f32) -> Result<i32, super::Physics2DError> {
     if !value.is_finite() {
         return Err(super::Physics2DError::InvalidPathRequest {
             reason: super::PathRequestReject::NonFinite,
         });
     }
-    let rounded = value.round();
+    let rounded = (value / cell_size).round();
     if rounded > MAX_PATH_COORD as f32 || rounded < -(MAX_PATH_COORD as f32) {
         return Err(super::Physics2DError::InvalidPathRequest {
             reason: super::PathRequestReject::CoordOutOfRange,
@@ -67,19 +71,28 @@ fn cell(value: f32) -> Result<i32, super::Physics2DError> {
 /// The number of nodes written (up to `MAX_PATH_NODES`).
 ///
 /// # Errors
-/// Returns [`Physics2DError::InvalidPathRequest`] when a coordinate is not
-/// finite, a rounded coordinate is outside [`MAX_PATH_COORD`], or the
-/// Manhattan distance is above [`MAX_PATH_DISTANCE`]. A refusal does not
-/// write `buffer`.
+/// Returns [`Physics2DError::InvalidPathRequest`] when `cell_size` is not
+/// finite or not above 0 (checked first), a coordinate is not finite, a
+/// coordinate's cell is outside [`MAX_PATH_COORD`], or the Manhattan distance
+/// in cells is above [`MAX_PATH_DISTANCE`]. A refusal does not write `buffer`.
 pub(crate) fn find_path_2d(
     buffer: &mut [PathNode; MAX_PATH_NODES],
     start_x: f32,
     start_y: f32,
     end_x: f32,
     end_y: f32,
+    cell_size: f32,
 ) -> Result<usize, super::Physics2DError> {
-    let start = (cell(start_x)?, cell(start_y)?);
-    let goal = (cell(end_x)?, cell(end_y)?);
+    if !cell_size.is_finite() || cell_size <= 0.0 {
+        return Err(super::Physics2DError::InvalidPathRequest {
+            reason: super::PathRequestReject::InvalidCellSize,
+        });
+    }
+    let start = (
+        grid_cell(start_x, cell_size)?,
+        grid_cell(start_y, cell_size)?,
+    );
+    let goal = (grid_cell(end_x, cell_size)?, grid_cell(end_y, cell_size)?);
     if manhattan(start, goal) > MAX_PATH_DISTANCE {
         return Err(super::Physics2DError::InvalidPathRequest {
             reason: super::PathRequestReject::DistanceOutOfRange,
@@ -98,8 +111,8 @@ pub(crate) fn find_path_2d(
     let count = path.len().min(MAX_PATH_NODES);
     for (i, (x, y)) in path.into_iter().take(count).enumerate() {
         buffer[i] = PathNode {
-            x: x as f32,
-            y: y as f32,
+            x: x as f32 * cell_size,
+            y: y as f32 * cell_size,
         };
     }
     Ok(count)

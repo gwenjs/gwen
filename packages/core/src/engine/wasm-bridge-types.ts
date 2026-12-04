@@ -602,10 +602,13 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
   /**
    * Find a path between two points in 2D space.
    *
+   * @param cellSize - World units per grid cell. Omitted or `null` means 1.
    * @returns Number of nodes in the path result buffer (up to 256).
    * Use `path_get_result_ptr()` to read the resulting `[x, y]` pairs.
+   * @throws `PHYSICS2D:INVALID_PATH_REQUEST` when the cell size is not finite or not above 0,
+   * or a coordinate or distance is out of bounds.
    */
-  path_find_2d(fx: number, fy: number, tx: number, ty: number): number;
+  path_find_2d(fx: number, fy: number, tx: number, ty: number, cellSize?: number | null): number;
   /**
    * Pointer to this engine's path result buffer.
    * Allocated once when the engine is created.

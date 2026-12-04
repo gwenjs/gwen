@@ -31,7 +31,7 @@ fn node_at(engine: &Engine, index: usize) -> (f32, f32) {
 }
 
 fn prime_path(engine: &mut Engine) -> [(f32, f32); 2] {
-    let count = engine.path_find_2d(0.0, 0.0, 1.0, 0.0);
+    let count = engine.path_find_2d(0.0, 0.0, 1.0, 0.0, None);
     assert_eq!(count, Ok(2));
     [node_at(engine, 0), node_at(engine, 1)]
 }
@@ -46,7 +46,7 @@ fn refuse(
     let mut engine = engine()?;
     let kept = prime_path(&mut engine);
     assert_eq!(
-        engine.path_find_2d(start_x, start_y, end_x, end_y),
+        engine.path_find_2d(start_x, start_y, end_x, end_y, None),
         Err(Physics2DError::InvalidPathRequest { reason })
     );
     assert_eq!([node_at(&engine, 0), node_at(&engine, 1)], kept);
@@ -370,12 +370,12 @@ fn coord_past_the_bound_is_refused() -> Result<(), Physics2DError> {
 fn coord_at_the_bound_is_accepted() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
     assert_eq!(
-        engine.path_find_2d(16_777_215.0, 0.0, 16_777_215.0, 0.0),
+        engine.path_find_2d(16_777_215.0, 0.0, 16_777_215.0, 0.0, None),
         Ok(1)
     );
     assert_eq!(node_at(&engine, 0), (16_777_215.0, 0.0));
     assert_eq!(
-        engine.path_find_2d(-16_777_215.0, 0.0, -16_777_215.0, 0.0),
+        engine.path_find_2d(-16_777_215.0, 0.0, -16_777_215.0, 0.0, None),
         Ok(1)
     );
     assert_eq!(node_at(&engine, 0), (-16_777_215.0, 0.0));
@@ -392,7 +392,7 @@ fn distance_past_the_bound_is_refused() -> Result<(), Physics2DError> {
 fn distance_at_the_bound_is_accepted() -> Result<(), Physics2DError> {
     let mut engine = engine()?;
     assert_eq!(
-        engine.path_find_2d(0.0, 0.0, 255.0, 0.0),
+        engine.path_find_2d(0.0, 0.0, 255.0, 0.0, None),
         Ok(MAX_PATH_NODES as u32)
     );
     assert_eq!(node_at(&engine, 0), (0.0, 0.0));
@@ -423,28 +423,106 @@ fn i32_scale_coordinate_is_refused() -> Result<(), Physics2DError> {
 fn path_find_2d_refuses_the_same_nan() -> Result<(), Physics2DError> {
     let mut first = engine()?;
     let mut second = engine()?;
-    let count = first.path_find_2d(0.0, 0.0, 1.0, 0.0)?;
+    let count = first.path_find_2d(0.0, 0.0, 1.0, 0.0, None)?;
     assert_eq!(count, 2);
     let kept = [node_at(&first, 0), node_at(&first, 1)];
     assert_eq!(
-        first.path_find_2d(f32::NAN, 0.0, 1.0, 0.0),
+        first.path_find_2d(f32::NAN, 0.0, 1.0, 0.0, None),
         Err(Physics2DError::InvalidPathRequest {
             reason: PathRequestReject::NonFinite,
         })
     );
     assert_eq!(
-        second.path_find_2d(0.0, 0.0, 16_777_216.0, 0.0),
+        second.path_find_2d(0.0, 0.0, 16_777_216.0, 0.0, None),
         Err(Physics2DError::InvalidPathRequest {
             reason: PathRequestReject::CoordOutOfRange,
         })
     );
     assert_eq!(
-        first.path_find_2d(0.0, 0.0, 256.0, 0.0),
+        first.path_find_2d(0.0, 0.0, 256.0, 0.0, None),
         Err(Physics2DError::InvalidPathRequest {
             reason: PathRequestReject::DistanceOutOfRange,
         })
     );
     assert_eq!([node_at(&first, 0), node_at(&first, 1)], kept);
-    assert_eq!(first.path_find_2d(0.0, 0.0, 1.0, 0.0)?, 2);
+    assert_eq!(first.path_find_2d(0.0, 0.0, 1.0, 0.0, None)?, 2);
+    Ok(())
+}
+
+#[test]
+fn cell_size_none_is_one_unit_per_cell() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    assert_eq!(engine.path_find_2d(0.0, 0.0, 5.0, 0.0, None), Ok(6));
+    assert_eq!(node_at(&engine, 5), (5.0, 0.0));
+    Ok(())
+}
+
+#[test]
+fn cell_size_scales_the_nodes_and_the_bounds() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    assert_eq!(engine.path_find_2d(0.0, 0.0, 250.0, 0.0, Some(50.0)), Ok(6));
+    assert_eq!(node_at(&engine, 5), (250.0, 0.0));
+    assert_eq!(
+        engine.path_find_2d(0.0, 0.0, 12_750.0, 0.0, Some(50.0)),
+        Ok(MAX_PATH_NODES as u32)
+    );
+    assert_eq!(node_at(&engine, MAX_PATH_NODES - 1), (12_750.0, 0.0));
+    assert_eq!(
+        engine.path_find_2d(0.0, 0.0, 12_800.0, 0.0, Some(50.0)),
+        Err(Physics2DError::InvalidPathRequest {
+            reason: PathRequestReject::DistanceOutOfRange,
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn cell_size_refused_before_the_coordinates() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    assert_eq!(
+        engine.path_find_2d(f32::NAN, 0.0, 1.0, 0.0, Some(0.0)),
+        Err(Physics2DError::InvalidPathRequest {
+            reason: PathRequestReject::InvalidCellSize,
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn refused_cell_size_does_not_write_the_buffer() -> Result<(), Physics2DError> {
+    let rows = [0.0, -1.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY];
+    let mut outcomes = Vec::new();
+    for cell_size in rows {
+        let mut engine = engine()?;
+        assert_eq!(engine.path_find_2d(7.0, 0.0, 8.0, 0.0, None), Ok(2));
+        let result = engine.path_find_2d(0.0, 0.0, 0.0, 0.0, Some(cell_size));
+        outcomes.push(([node_at(&engine, 0), node_at(&engine, 1)], result));
+    }
+    assert_eq!(
+        outcomes,
+        rows.map(|_| (
+            [(7.0, 0.0), (8.0, 0.0)],
+            Err(Physics2DError::InvalidPathRequest {
+                reason: PathRequestReject::InvalidCellSize,
+            })
+        ))
+    );
+    Ok(())
+}
+
+#[test]
+fn two_engines_keep_their_own_path_after_different_cell_sizes() -> Result<(), Physics2DError> {
+    let mut first = engine()?;
+    let mut second = engine()?;
+    assert_eq!(first.path_find_2d(0.0, 0.0, 100.0, 0.0, Some(50.0)), Ok(3));
+    assert_eq!(second.path_find_2d(0.0, 0.0, 2.0, 0.0, Some(1.0)), Ok(3));
+    let first_nodes = [node_at(&first, 0), node_at(&first, 1), node_at(&first, 2)];
+    let second_nodes = [
+        node_at(&second, 0),
+        node_at(&second, 1),
+        node_at(&second, 2),
+    ];
+    assert_eq!(first_nodes, [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)]);
+    assert_eq!(second_nodes, [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]);
     Ok(())
 }

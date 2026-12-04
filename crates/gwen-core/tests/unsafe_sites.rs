@@ -82,7 +82,7 @@ fn path_find_2d_caps_at_max_nodes() -> Result<(), gwen_core::physics2d::Physics2
     use gwen_core::physics2d::{Physics2DError, MAX_PATH_NODES};
 
     let mut engine = Engine::new(4).map_err(Physics2DError::Core)?;
-    let count = engine.path_find_2d(0.0, 0.0, 255.0, 0.0)?;
+    let count = engine.path_find_2d(0.0, 0.0, 255.0, 0.0, None)?;
     assert_eq!(count, MAX_PATH_NODES as u32);
     let ptr = engine.path_get_result_ptr();
     // SAFETY: `path_find_2d` just wrote `MAX_PATH_NODES` nodes into this engine's buffer.

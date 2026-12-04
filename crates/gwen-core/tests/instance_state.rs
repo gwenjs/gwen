@@ -13,7 +13,7 @@ mod physics2d {
     fn two_engines_keep_their_own_2d_path_buffer() -> Result<(), CoreError> {
         let mut first = Engine::new(8)?;
         let second = Engine::new(8)?;
-        assert_eq!(first.path_find_2d(0.0, 0.0, 5.0, 0.0), Ok(6));
+        assert_eq!(first.path_find_2d(0.0, 0.0, 5.0, 0.0, None), Ok(6));
         assert_ne!(first.path_get_result_ptr(), second.path_get_result_ptr());
         let ptr = second.path_get_result_ptr();
         // SAFETY: the 2d path buffer holds 256 `PathNode`s (`pathfinding.rs:11`), 512 f32s.
