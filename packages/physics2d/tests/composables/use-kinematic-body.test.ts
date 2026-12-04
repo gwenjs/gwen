@@ -13,12 +13,18 @@ vi.mock("@gwenjs/core/internal", () => ({
   _getActorEntityId: vi.fn(() => 10n),
 }));
 
+/** `teleportBody` stand-in: records each call. */
+const teleportCalls: Array<[bigint, number, number]> = [];
+
 const mockPhysics = {
   addRigidBody: vi.fn(() => 77),
   removeBody: vi.fn(),
   getPosition: vi.fn(() => ({ x: 0, y: 0, rotation: 0 })),
   setKinematicPositionWithAngle: vi.fn(() => true),
   setKinematicPosition: vi.fn(),
+  teleportBody: (entityId: bigint, x: number, y: number): void => {
+    teleportCalls.push([entityId, x, y]);
+  },
 };
 
 vi.mock("../../src/composables.js", () => ({
@@ -55,6 +61,7 @@ describe("useKinematicBody (physics2d)", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    teleportCalls.length = 0;
     mockPhysics.addRigidBody.mockReturnValue(77);
     mockPhysics.getPosition.mockReturnValue({ x: 0, y: 0, rotation: 0 });
     mockPhysics.setKinematicPositionWithAngle.mockReturnValue(true);
@@ -278,6 +285,18 @@ describe("useKinematicBody (physics2d)", () => {
     h.setVelocity(1, 1);
     mockPhysics.setKinematicPositionWithAngle.mockClear();
     await engine.advance(NaN);
+    expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalled();
+  });
+
+  it("teleport calls teleportBody with the entity and the position and keeps the angle", async () => {
+    const h = await mount(() =>
+      useKinematicBody({ initialPosition: { x: 1, y: 2 }, initialRotation: 1.5 }),
+    );
+    expect(typeof h.teleport).toBe("function");
+    mockPhysics.setKinematicPositionWithAngle.mockClear();
+    h.teleport(7, 8);
+    expect(teleportCalls).toEqual([[10n, 7, 8]]);
+    // An aim through setKinematicPositionWithAngle would set the angle and wait for the next step.
     expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalled();
   });
 });
