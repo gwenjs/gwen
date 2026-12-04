@@ -728,3 +728,61 @@ test("vitest-config exits 2 when the named config does not exist", () => {
   assert.ok(output.includes(harnessPath), output);
   assert.equal(wrapper, null);
 });
+
+test("vitest-config ignores a script whose command only names vitest in a file name", () => {
+  const { status, output, wrapper } = vitestConfig({
+    scripts: { "example:test": "node ../vitest-wrap.mjs -c ../_harness/vitest.config.mjs" },
+  });
+  assert.equal(status, 1, output);
+  assert.equal(wrapper, null);
+});
+
+test("vitest-config reads a quoted config path that holds a space", () => {
+  for (const quote of ['"', "'"]) {
+    const { status, output, wrapper } = vitestConfig({
+      scripts: { "example:test": `vitest run --config ${quote}./my config.mjs${quote}` },
+      packageFiles: { "my config.mjs": "export default {};\n" },
+    });
+    assert.equal(status, 0, `${quote}\n${output}`);
+    assert.ok(wrapper !== null && wrapper.includes("my config.mjs"), `${quote}\n${wrapper}`);
+  }
+});
+
+test("vitest-config exits 2 on a malformed package.json", () => {
+  const { status, output, wrapper } = vitestConfig({
+    scripts: {},
+    packageFiles: { "package.json": "{ not json" },
+  });
+  assert.equal(status, 2, output);
+  assert.match(output, /is not valid JSON/);
+  assert.equal(wrapper, null);
+});
+
+test("vitest-config exits 2 when --package is not a directory", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-judge-vc-"));
+  try {
+    const file = join(dir, "a-file");
+    writeFileSync(file, "not a directory\n");
+    for (const packageDir of [join(dir, "absent"), file]) {
+      const result = spawnSync(
+        "node",
+        [
+          judgePath,
+          "vitest-config",
+          "--package",
+          packageDir,
+          "--tree",
+          dir,
+          "--out",
+          join(dir, "out.mjs"),
+        ],
+        { encoding: "utf8" },
+      );
+      assert.equal(result.status, 2, result.stderr);
+      assert.match(result.stderr, /is not a readable directory/);
+      assert.equal(existsSync(join(dir, "out.mjs")), false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
