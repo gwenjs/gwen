@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -877,6 +877,97 @@ test("verify-red runs an example test with its example:test config and counts it
   assert.match(output, /FAIL runs in the example directory/);
   assert.doesNotMatch(output, /not verifiable/);
   assert.doesNotMatch(output, /Cannot find package/);
+});
+
+test("verify-red removes the example wrapper when the script is killed during vitest", async () => {
+  // The base run cannot load the file (a load error), so the run on this checkout writes the wrapper
+  // and blocks in vitest. The fake pnpm tells the two runs apart by the worktree path of the base.
+  const dir = mkdtempSync(join(tmpdir(), "gwen-verify-red-kill-"));
+  const marker = join(dir, "vitest-started");
+  const bin = join(dir, "bin");
+  mkdirSync(bin);
+  writeFileSync(
+    join(bin, "pnpm"),
+    [
+      "#!/bin/sh",
+      '[ "$1" = install ] && exit 0',
+      'out=""; prev=""',
+      'for arg in "$@"; do [ "$prev" = "--outputFile" ] && out="$arg"; prev="$arg"; done',
+      'case "$PWD" in',
+      "  /tmp/gwen-verify-red.*)",
+      '    printf \'%s\' \'{"testResults":[{"status":"failed","message":"Cannot find module","assertionResults":[]}]}\' > "$out"',
+      "    exit 0 ;;",
+      "esac",
+      `: > ${JSON.stringify(marker)}`,
+      "exec sleep 120",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(join(bin, "pnpm"), 0o755);
+  const repo = join(dir, "repo");
+  const wrapper = join(repo, "examples/demo/vr-example.config.mjs");
+  mkdirSync(join(repo, "examples/_harness"), { recursive: true });
+  mkdirSync(join(repo, "examples/demo/tests"), { recursive: true });
+  git(repo, ["init", "-b", "base"]);
+  writeFileSync(join(repo, "examples/_harness/vitest.config.mjs"), "export default {};\n");
+  writeFileSync(
+    join(repo, "examples/demo/package.json"),
+    JSON.stringify({
+      name: "demo",
+      scripts: { "example:test": "vitest run --config ../_harness/vitest.config.mjs" },
+    }),
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "base"]);
+  git(repo, ["checkout", "-b", "change"]);
+  writeFileSync(
+    join(repo, "examples/demo/tests/added.test.ts"),
+    "import { it } from 'vitest';\nit('is new', () => {});\n",
+  );
+  git(repo, ["add", "-A"]);
+  git(repo, ["commit", "-m", "add test"]);
+  const env = {
+    ...withoutGitHookEnv(process.env),
+    HYGIENE_BASE: "base",
+    GH_TOKEN: "",
+    GITHUB_TOKEN: "",
+    PR_NUMBER: "",
+    PR_REPO: "",
+    // mktemp files of the killed script land in dir, which the finally below removes.
+    TMPDIR: dir,
+  };
+  env.PATH = `${bin}:${env.PATH ?? ""}`;
+  const child = spawn("bash", [join(root, "scripts/verify-red.sh")], {
+    cwd: repo,
+    env,
+    detached: true,
+    stdio: "ignore",
+  });
+  const closed = new Promise((resolve) => child.once("close", resolve));
+  try {
+    for (let tries = 0; !existsSync(marker) && tries < 600; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.equal(existsSync(wrapper), true, "vitest never started on this checkout");
+    process.kill(-child.pid, "SIGTERM");
+    await closed;
+    assert.equal(existsSync(wrapper), false, "the wrapper stays in the checkout after the kill");
+  } finally {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      // the group is already gone: nothing to kill
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("verify-red documents that a changed Playwright spec is not verifiable", () => {
+  const script = readFileSync(join(root, "scripts/verify-red.sh"), "utf8");
+  const header = script.slice(0, script.indexOf("\nset -u"));
+  assert.match(header, /Playwright/);
+  assert.match(header, /e2e\/\*\.spec\.ts/);
+  assert.match(header, /exits? 2/);
 });
 
 test("verify-red reports not verifiable when a test needs a WASM build", () => {
