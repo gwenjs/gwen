@@ -399,11 +399,12 @@ export interface Physics3DAPI {
   ): boolean;
 
   /**
-   * Retrieve the pending async BVH load state for a collider that was created
-   * with a `__bvhUrl` option. Returns `null` for synchronously-created colliders.
+   * Retrieve the async BVH load state of a collider whose BVH is loaded asynchronously
+   * (a `__bvhUrl`, or a mesh built in the BVH worker). Returns `null` when the mesh was
+   * built on the main thread.
    *
    * @param colliderId - The stable numeric collider id assigned at creation time.
-   * @returns Pending load state object, or `null` when the collider is synchronous.
+   * @returns Load state object, or `null` when the mesh was built on the main thread.
    *
    * @internal Used by {@link useMeshCollider} — not part of the public API.
    */

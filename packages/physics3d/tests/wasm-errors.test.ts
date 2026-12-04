@@ -298,7 +298,7 @@ describe("colliders", () => {
       { colliderId: 7, shape: { type: "box", halfX: 1, halfY: 1, halfZ: 1 } },
     ]);
     const ac = new AbortController();
-    ctx._pendingBvhLoads.set(7, { ac, ready: Promise.resolve() });
+    ctx._pendingBvhLoads.set(7, { ac, ready: Promise.resolve(), reject: () => undefined });
 
     expect(createRemoveCollider(ctx)(ENTITY_A, 7)).toBe(true);
     expect(ac.signal.aborted).toBe(true);

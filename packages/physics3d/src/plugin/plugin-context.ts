@@ -80,7 +80,11 @@ export interface PluginContext {
 
   // ── Collider registry ──────────────────────────────────────────────────────
   localColliders: Map<number, Physics3DColliderOptions[]>;
-  _pendingBvhLoads: Map<number, { ac: AbortController; ready: Promise<void> }>;
+  /** Loads in flight. `dispose()` settles each one through `reject`. */
+  _pendingBvhLoads: Map<
+    number,
+    { ac: AbortController; ready: Promise<void>; reject: (err: unknown) => void }
+  >;
 
   // ── Sensor state ───────────────────────────────────────────────────────────
   /** Collider ids created as sensors, keyed by entity slot. */
