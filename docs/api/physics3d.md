@@ -193,21 +193,29 @@ useCapsuleCollider({ radius: 0.4, height: 1.2 })
 #### useMeshCollider(path | options)
 
 ```ts
-function useMeshCollider(source: string | {
-  vertices: Float32Array
-  indices: Uint32Array
-  sensor?: boolean
-}): void
+function useMeshCollider(options: {
+  vertices?: Float32Array
+  indices?: Uint32Array
+  isSensor?: boolean
+  layer?: number | string | readonly (number | string)[]
+  mask?: number | string | readonly (number | string)[]
+  offsetX?: number
+  offsetY?: number
+  offsetZ?: number
+  material?: string
+  friction?: number
+  restitution?: number
+}): MeshColliderHandle3D
 ```
 
-Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Accepts either a `.glb` path string (resolved at build time when BVH pre-baking is enabled) or explicit vertex/index data.
+Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data. When BVH pre-baking is enabled, a relative `.glb` path as first argument is rewritten at build time. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
 ```ts
 // Path-based (triggers BVH pre-bake when vite.bvhPrebake is true)
 useMeshCollider('./terrain.glb')
 
 // Manual vertex data
-useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array })
+useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.5, restitution: 0.7 })
 ```
 
 #### useConvexCollider(options)

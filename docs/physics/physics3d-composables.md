@@ -181,7 +181,7 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 
 **Heightfield** accepts `layer`, `mask`, and `material` with the same meaning. It has no `isSensor` and no position offset.
 
-**Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, and `mask` with the same meaning. It has no `material`.
+**Mesh** accepts `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, and `restitution` with the same meaning. An explicit `friction` or `restitution` overrides that one field of the `material` preset, `0` included. The preset density is not applied to a mesh.
 
 **Compound** accepts `layer` and `mask` with the same meaning, shared by every shape. It has no `material`. Each shape in `shapes` has its own offset and `isSensor`.
 
@@ -203,6 +203,9 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 - `vertices?: Float32Array` — Vertex positions
 - `indices?: Uint32Array` — Triangle indices
 - `__bvhUrl?: string` — URL to pre-baked BVH (async, recommended)
+- `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`.
+- `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
+- `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
 
 **Heightfield collider:**
 - `heights: Float32Array` — Height values in a grid

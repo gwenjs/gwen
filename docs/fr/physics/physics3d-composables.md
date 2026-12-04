@@ -181,7 +181,7 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 
 **Heightfield** accepte `layer`, `mask` et `material` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
 
-**Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer` et `mask` avec le même sens. Il n'a pas de `material`.
+**Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
 
 **Compound** accepte `layer` et `mask` avec le même sens, partagés par toutes les formes. Il n'a pas de `material`. Chaque forme de `shapes` a son propre décalage et son `isSensor`.
 
@@ -203,6 +203,9 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 - `vertices?: Float32Array` — Positions des sommets
 - `indices?: Uint32Array` — Indices de triangles
 - `__bvhUrl?: string` — URL du BVH pré-balisé (asynchrone, recommandé)
+- `material?: string` — Nom de preset : `default`, `ice`, `rubber` ou `metal`. Un nom inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`.
+- `friction?: number` — Frottement de surface, 0 ou plus. Un nombre explicite remplace le frottement du preset.
+- `restitution?: number` — Rebond, `0` pour aucun, par exemple `0.7`. Un nombre explicite remplace la restitution du preset.
 
 **Collider heightfield :**
 - `heights: Float32Array` — Valeurs d'hauteur dans une grille
