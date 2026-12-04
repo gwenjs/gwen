@@ -334,11 +334,11 @@ Cause. L'entité n'est plus vivante. Fix. Recréez-la avant l'appel.
 
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
-Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts:11`) et `Physics2DStaleBodyHandleError` reste exporté (`packages/physics2d/src/errors.ts:70`). Le plugin ne lève pas cette classe. Un collider sur une entité sans corps rigide lève `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts:308`). Un appel sur une entité qui n'est plus vivante lève `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts:294`). Les exports WASM `physics_add_box_collider` et `physics_add_ball_collider` renvoient encore `PHYSICS2D:STALE_BODY_HANDLE` quand le handle numérique n'est pas enregistré (`crates/gwen-core/src/physics2d/world.rs:305`, `crates/gwen-core/src/physics2d/world.rs:394`). `callPhysicsExport` transmet chaque code `PHYSICS2D:` (`packages/physics2d/src/plugin/index.ts:323`, `packages/physics2d/src/plugin/index.ts:336`), donc ce code peut encore atteindre l'appelant.
+Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts#STALE_BODY_HANDLE`) et `Physics2DStaleBodyHandleError` reste exporté (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). Le plugin ne lève pas cette classe. Un collider sur une entité sans corps rigide lève `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). Un appel sur une entité qui n'est plus vivante lève `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). Les exports WASM `physics_add_box_collider` et `physics_add_ball_collider` renvoient encore `PHYSICS2D:STALE_BODY_HANDLE` quand le handle numérique n'est pas enregistré (`crates/gwen-core/src/physics2d/world.rs:305`, `crates/gwen-core/src/physics2d/world.rs:394`). `callPhysicsExport` transmet chaque code `PHYSICS2D:` (`packages/physics2d/src/plugin/index.ts#isPhysics2DWasmCode`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), donc ce code peut encore atteindre l'appelant.
 
 ### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
 
-Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts:12`). Un bit de calque invalide, ou plus de 32 calques, n'est plus levé sous ce code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts:83`) les signale comme problèmes de `CORE:PLUGIN_OPTIONS_INVALID` : chemin `layers.<name>` pour un bit (`packages/physics2d/src/config.ts:48`), chemin `layers` au-delà de 32 calques (`packages/physics2d/src/config.ts:98`). `engine.use` rejette avant `setup`. Fix. Bits entiers de 0 à 31, et au plus 32 calques.
+Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.ts#INVALID_LAYERS`). Un bit de calque invalide, ou plus de 32 calques, n'est plus levé sous ce code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) les signale comme problèmes de `CORE:PLUGIN_OPTIONS_INVALID` : chemin `layers.<name>` pour un bit (`packages/physics2d/src/config.ts#layerBitIssues`), chemin `layers` au-delà de 32 calques (`packages/physics2d/src/config.ts#checkPhysics2DConfig`). `engine.use` rejette avant `setup`. Fix. Bits entiers de 0 à 31, et au plus 32 calques.
 
 ### PHYSICS2D:UNKNOWN_LAYER {#physics2d-unknown-layer}
 
@@ -406,11 +406,11 @@ Cause. La config Vite n'a pas gwen:transform-pipeline. Fix. Ajoutez gwen() de @g
 
 ### PHYSICS2D:INVALID_LENGTH_UNIT {#physics2d-invalid-length-unit}
 
-Cause. `pixelsPerMeter` passe le contrôle TypeScript (un nombre fini au-dessus de 0) mais le monde le refuse en `f32`, par exemple `1e39`, qui se lit `inf`. `physics_init` lève `physics2d length unit is inf; it must be finite and greater than 0` (`crates/gwen-core/src/physics2d/error.rs:161-164`) et `engine.use` rejette (`packages/physics2d/src/plugin/index.ts:879-881`). Fix. Utilisez un `pixelsPerMeter` fini et supérieur à 0 en `f32`.
+Cause. `pixelsPerMeter` passe le contrôle TypeScript (un nombre fini au-dessus de 0) mais le monde le refuse en `f32`, par exemple `1e39`, qui se lit `inf`. `physics_init` lève `physics2d length unit is inf; it must be finite and greater than 0` (`crates/gwen-core/src/physics2d/error.rs#InvalidLengthUnit`) et `engine.use` rejette (`packages/physics2d/src/plugin/index.ts#initPhysicsWorld`). Fix. Utilisez un `pixelsPerMeter` fini et supérieur à 0 en `f32`.
 
 ### PHYSICS2D:INVALID_OPTION {#physics2d-invalid-option}
 
-Cause. `createPhysicsKinematicSyncSystem` a reçu `pixelsPerMeter`, une option qui n'existe plus (`packages/physics2d/src/systems.ts:89-94`). Fix. Retirez-la de l'appel et réglez `pixelsPerMeter` sur `Physics2DPlugin`.
+Cause. `createPhysicsKinematicSyncSystem` a reçu `pixelsPerMeter`, une option qui n'existe plus (`packages/physics2d/src/systems.ts#createPhysicsKinematicSyncSystem`). Fix. Retirez-la de l'appel et réglez `pixelsPerMeter` sur `Physics2DPlugin`.
 
 ### PHYSICS2D:INVALID_POSITION {#physics2d-invalid-position}
 
@@ -418,11 +418,11 @@ Cause. `teleportBody(entityId, x, y)` a reçu un `x` ou un `y` qui n'est pas fin
 
 ### PHYSICS2D:SUSPECT_COLLIDER_SIZE {#physics2d-suspect-collider-size}
 
-Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/plugin/index.ts:488-511`). La plus petite dimension d'un collider (le plus petit côté d'une boîte, ou le diamètre d'une balle) est sous `0.04 * pixelsPerMeter` ou au-dessus de `200 * pixelsPerMeter` unités monde. Sous la borne basse, la taille a sans doute été écrite en mètres. Au-dessus de la borne haute, le collider est grand dans toutes ses dimensions pour ce `pixelsPerMeter`. Fix. Les tailles sont des unités monde. Sous la borne, multipliez par `pixelsPerMeter`, ou réglez `pixelsPerMeter: 1`. Au-dessus, augmentez `pixelsPerMeter` ou réduisez le collider. `suspectWarnings: false` le coupe pour ce monde.
+Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/plugin/index.ts#warnSuspectCollider`). La plus petite dimension d'un collider (le plus petit côté d'une boîte, ou le diamètre d'une balle) est sous `0.04 * pixelsPerMeter` ou au-dessus de `200 * pixelsPerMeter` unités monde. Sous la borne basse, la taille a sans doute été écrite en mètres. Au-dessus de la borne haute, le collider est grand dans toutes ses dimensions pour ce `pixelsPerMeter`. Fix. Les tailles sont des unités monde. Sous la borne, multipliez par `pixelsPerMeter`, ou réglez `pixelsPerMeter: 1`. Au-dessus, augmentez `pixelsPerMeter` ou réduisez le collider. `suspectWarnings: false` le coupe pour ce monde.
 
 ### PHYSICS2D:SUSPECT_GRAVITY {#physics2d-suspect-gravity}
 
-Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/plugin/index.ts:514-530`). La norme de la gravité n'est pas 0 et reste sous `2 * pixelsPerMeter` unités monde par seconde carrée. La valeur a sans doute été écrite en m/s². Fix. Laissez `gravity` non défini pour avoir `9.81 * pixelsPerMeter`, ou multipliez par `pixelsPerMeter`. `suspectWarnings: false` le coupe pour ce monde.
+Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/plugin/index.ts#warnSuspectGravity`). La norme de la gravité n'est pas 0 et reste sous `2 * pixelsPerMeter` unités monde par seconde carrée. La valeur a sans doute été écrite en m/s². Fix. Laissez `gravity` non défini pour avoir `9.81 * pixelsPerMeter`, ou multipliez par `pixelsPerMeter`. `suspectWarnings: false` le coupe pour ce monde.
 
 ## @gwenjs/physics3d
 
