@@ -81,6 +81,15 @@ function cameraOnly(engine: GwenEngine): EntityId {
 const NOT_A_CAMERA = (verbName: string, id: EntityId): string =>
   `${verbName}: entity ${String(id)} is not a live camera (it is destroyed or has no Camera component).`;
 
+/** The message core gives for a read of per-engine state after `engine.stop()`. */
+function disposedMessage(): string {
+  const what = "[createEngineLocal().get()] Cannot create a per-engine value after engine.stop().";
+  const fix = "\nFix: Read it with peek(), or create a new engine.";
+  const see =
+    "\nSee https://gwenjs.github.io/gwen/api/errors#core-engine-disposed (CORE:ENGINE_DISPOSED)";
+  return `${what}${__GWEN_DEV__ ? fix : ""}${see}`;
+}
+
 describe("setCameraFollow — the follow starts at the call", () => {
   it("setCameraFollow makes a camera follow the 2D transform of its target from the first frame", async () => {
     const { engine, flat } = await makeScene();
@@ -147,11 +156,15 @@ describe("getCameraFollow", () => {
     clearFollow(engine, cleared);
     const empty = addCamera(engine);
     engine.addComponent(empty, FollowTarget, { lerp: 1 }); // no entityId: the empty reference
+    const dead = addCamera(engine, { viewport: "minimap" });
+    setFollow(engine, dead, target);
+    engine.destroyEntity(dead);
 
     expect(followOf(engine, bare)).toBeUndefined();
     expect(followOf(engine, cleared)).toBeUndefined();
     expect(followOf(engine, empty)).toBeUndefined();
     expect(followOf(engine, flat.spawn(5))).toBeUndefined();
+    expect(followOf(engine, dead)).toBeUndefined();
   });
 });
 
@@ -176,10 +189,14 @@ describe("clearCameraFollow", () => {
     const dead = addCamera(engine, { viewport: "minimap" });
     engine.destroyEntity(dead);
     const bare = addCamera(engine, { x: 7 });
+    const plain = engine.createEntity(); // alive, no Camera
 
     const thrown = clearFollowError(engine, dead);
     expect(codeOf(thrown)).toBe("CAMERA:NOT_A_CAMERA");
     expect(messageOf(thrown)).toContain(NOT_A_CAMERA("clearCameraFollow", dead));
+    const plainThrown = clearFollowError(engine, plain);
+    expect(codeOf(plainThrown)).toBe("CAMERA:NOT_A_CAMERA");
+    expect(messageOf(plainThrown)).toContain(NOT_A_CAMERA("clearCameraFollow", plain));
 
     clearFollow(engine, bare);
     await advance(engine, 2);
@@ -346,6 +363,11 @@ describe("setCameraFollow — the options", () => {
       what: 'follow: "offset.x" must be a finite number. Received NaN.',
     },
     {
+      case: "offset.y -Infinity",
+      opts: { offset: { y: Number.NEGATIVE_INFINITY } },
+      what: 'follow: "offset.y" must be a finite number. Received -Infinity.',
+    },
+    {
       case: "offset.z Infinity",
       opts: { offset: { z: Number.POSITIVE_INFINITY } },
       what: 'follow: "offset.z" must be a finite number. Received Infinity.',
@@ -354,6 +376,16 @@ describe("setCameraFollow — the options", () => {
       case: 'source "4d"',
       opts: { source: "4d" },
       what: 'follow: "source" must be "2d" or "3d". Received "4d".',
+    },
+    {
+      case: 'lerp 2 and source "4d": the first check in the options order reports',
+      opts: { lerp: 2, source: "4d" },
+      what: 'follow: "lerp" must be a number from 0 to 1. Received 2.',
+    },
+    {
+      case: "offset.x NaN and offset.z Infinity: the first check in the options order reports",
+      opts: { offset: { x: Number.NaN, z: Number.POSITIVE_INFINITY } },
+      what: 'follow: "offset.x" must be a finite number. Received NaN.',
     },
   ] as const;
 
@@ -497,11 +529,16 @@ describe("setCameraFollow — an XR camera", () => {
     const gone = cameraOnly(engine);
     engine.destroyEntity(gone);
     const camera = addCamera(engine, { projectionType: 2, x: 5 });
+    const forced = addCamera(engine, { projectionType: 2, viewport: "minimap" });
 
     setFollow(engine, camera, target, { lerp: 1 });
+    setFollow(engine, forced, target, { source: "3d" });
     await advance(engine, 3);
 
     expect(followOf(engine, camera)?.targetId).toBe(target);
+    // `source` reports the rule of the option (2D when omitted), not what the frame reads: nothing.
+    expect(followOf(engine, camera)?.source).toBe("2d");
+    expect(followOf(engine, forced)?.source).toBe("3d");
     expect(engine.getComponent(camera, Camera)?.x).toBeCloseTo(5);
     expect(codeOf(setFollowError(engine, camera, gone))).toBe("CAMERA:FOLLOW_TARGET_DEAD");
   });
@@ -520,11 +557,32 @@ describe("setCameraFollow — a stopped engine", () => {
     const thrown = setFollowError(engine, camera, target);
 
     expect(codeOf(thrown)).toBe("CORE:ENGINE_DISPOSED");
-    const what =
-      "[createEngineLocal().get()] Cannot create a per-engine value after engine.stop().";
-    const fix = "\nFix: Read it with peek(), or create a new engine.";
-    const see =
-      "\nSee https://gwenjs.github.io/gwen/api/errors#core-engine-disposed (CORE:ENGINE_DISPOSED)";
-    expect(messageOf(thrown)).toBe(`${what}${__GWEN_DEV__ ? fix : ""}${see}`);
+    expect(messageOf(thrown)).toBe(disposedMessage());
+  });
+
+  it("setCameraFollow on a stopped engine with an XR camera throws the error core already throws", async () => {
+    // `engine.getComponent` throws first (packages/camera-core/src/engine-verbs.ts:153), so the XR branch is never reached.
+    const { engine } = await makeScene();
+    const target = cameraOnly(engine);
+    const camera = addCamera(engine, { projectionType: 2 });
+    await engine.stop();
+
+    const thrown = setFollowError(engine, camera, target);
+
+    expect(codeOf(thrown)).toBe("CORE:ENGINE_DISPOSED");
+    expect(messageOf(thrown)).toBe(disposedMessage());
+  });
+
+  it("clearCameraFollow on a stopped engine throws the error core already throws", async () => {
+    // `engine.hasComponent` throws first (packages/camera-core/src/engine-verbs.ts:183): `removeComponent` is never reached.
+    const { engine, flat } = await makeScene();
+    const camera = addCamera(engine);
+    setFollow(engine, camera, flat.spawn(100));
+    await engine.stop();
+
+    const thrown = clearFollowError(engine, camera);
+
+    expect(codeOf(thrown)).toBe("CORE:ENGINE_DISPOSED");
+    expect(messageOf(thrown)).toBe(disposedMessage());
   });
 });
