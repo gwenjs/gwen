@@ -142,9 +142,9 @@ fn unit_ball(world: &mut PhysicsWorld, unit: f32) -> Result<(), Physics2DError> 
 fn engine_with_ball(gravity_y: f32, length_unit: Option<f32>) -> Result<Engine, Physics2DError> {
     let mut engine = Engine::new(8).map_err(Physics2DError::Core)?;
     engine.physics_init(0.0, gravity_y, 8, length_unit)?;
-    let handle = engine.physics_add_rigid_body(
-        BODY_SLOT, 0.0, 0.0, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None,
-    )?;
+    let (x, y) = (Some(0.0), Some(0.0));
+    let handle = engine
+        .physics_add_rigid_body(BODY_SLOT, x, y, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
     engine.physics_add_ball_collider(
         handle,
         25.0,
@@ -319,9 +319,8 @@ fn physics_init_gives_its_length_unit_to_the_world() -> Result<(), Physics2DErro
 fn a_refused_physics_init_keeps_the_previous_world() -> Result<(), Physics2DError> {
     let mut engine = Engine::new(8).map_err(Physics2DError::Core)?;
     engine.physics_init(0.0, 0.0, 8, Some(50.0))?;
-    engine.physics_add_rigid_body(
-        BODY_SLOT, 3.0, 4.0, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None,
-    )?;
+    let (x, y) = (Some(3.0), Some(4.0));
+    engine.physics_add_rigid_body(BODY_SLOT, x, y, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
     let refused = engine.physics_init(0.0, 0.0, 8, Some(0.0));
     assert_eq!(refused.err().map(|err| err.code()), Some(INVALID_CODE));
     assert_eq!(engine.physics_get_position(BODY_SLOT)?, vec![3.0, 4.0, 0.0]);

@@ -37,6 +37,7 @@ fn add_box(
     half: (f32, f32),
     restitution: f32,
 ) -> Result<(), Physics2DError> {
+    let (x, y) = (Some(x), Some(y));
     let handle = engine
         .physics_add_rigid_body(slot, x, y, kind, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
     engine.physics_add_box_collider(

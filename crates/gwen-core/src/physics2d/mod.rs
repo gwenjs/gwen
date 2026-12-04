@@ -13,6 +13,7 @@ pub mod components;
 pub mod error;
 pub mod events;
 pub mod pathfinding;
+pub mod pose;
 pub mod world;
 
 pub use components::*;

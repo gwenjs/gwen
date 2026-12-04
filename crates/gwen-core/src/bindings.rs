@@ -19,6 +19,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(feature = "physics2d")]
 use crate::physics2d::{
     pathfinding::{PathNode, MAX_PATH_NODES},
+    pose::{world_pose, PoseBook},
     BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset,
 };
 
@@ -139,6 +140,8 @@ pub struct Engine {
     shared_buffers: SharedBuffers,
     #[cfg(feature = "physics2d")]
     physics_world: Option<PhysicsWorld>,
+    #[cfg(feature = "physics2d")]
+    pose_book: PoseBook,
     /// 2D path waypoints. Allocated once in [`Engine::new`].
     #[cfg(feature = "physics2d")]
     path_buffer_2d: Box<[PathNode; MAX_PATH_NODES]>,
@@ -178,6 +181,8 @@ impl Engine {
             shared_buffers: SharedBuffers::new(),
             #[cfg(feature = "physics2d")]
             physics_world: None,
+            #[cfg(feature = "physics2d")]
+            pose_book: PoseBook::default(),
             #[cfg(feature = "physics2d")]
             path_buffer_2d: Box::new([PathNode::default(); MAX_PATH_NODES]),
             #[cfg(feature = "physics3d")]
@@ -1525,36 +1530,40 @@ impl Engine {
     ) -> Result<(), Physics2DError> {
         let world = PhysicsWorld::with_length_unit(grav_x, grav_y, length_unit.unwrap_or(1.0))?;
         self.physics_world = Some(world);
+        let checks = self.pose_book.checks;
+        self.pose_book = PoseBook::default();
+        self.pose_book.checks = checks;
         Ok(())
     }
 
+    /// Steps by `delta` seconds: pending bodies take their start pose, then bodies write their node.
     #[cfg(feature = "physics2d")]
     pub fn physics_step(&mut self, delta: f32) -> Result<(), Physics2DError> {
-        let poses = {
-            let Some(world) = self.physics_world.as_mut() else {
-                return Err(Physics2DError::WorldNotInitialized);
-            };
-            world.step(delta)?;
-            world.take_filled_dynamic_poses()
+        let Some(world) = self.physics_world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
         };
-        // Root nodes take the pose so a later history commit can interpolate
-        // the body. A child keeps its parent; only its local pose is updated.
-        for (index, x, y, rotation) in &poses {
-            let entity = EntityId::from_parts(*index, self.get_entity_generation(*index));
-            let Some(node) = self.transform_system.get_transform_mut(entity) else {
-                continue;
-            };
-            let rooted = node.parent().is_none();
-            node.set_position(Vec2::new(*x, *y));
-            node.set_rotation(*rotation);
-            if rooted {
-                self.transform_system.refresh_root(entity);
-            }
-        }
-        if let Some(world) = self.physics_world.as_mut() {
-            world.restore_dynamic_pose_scratch(poses);
-        }
+        crate::physics2d::world::reject_step_delta(delta)?;
+        let nodes = &mut self.transform_system;
+        self.pose_book
+            .resolve_pending(world, nodes, &self.entity_manager);
+        world.step(delta)?;
+        let mut poses = world.take_filled_poses(self.pose_book.checks);
+        self.pose_book
+            .write_back(&mut poses, nodes, &self.entity_manager);
+        world.restore_pose_scratch(poses);
         Ok(())
+    }
+
+    /// Dev check for a node written under its body: on (`1`) or off (`0`, default). A body that
+    /// has stepped is checked from its second step after the switch; a pending one from its first.
+    #[cfg(feature = "physics2d")]
+    pub fn physics_set_transform_checks(&mut self, enabled: u32) {
+        self.pose_book.set_checks(enabled != 0);
+    }
+
+    #[cfg(feature = "physics2d")]
+    pub fn physics_take_transform_conflicts(&mut self) -> Vec<u32> {
+        self.pose_book.take_conflicts()
     }
 
     /// Drains disabled-slot records as interleaved `[slot, code, ...]` pairs.
@@ -1604,11 +1613,14 @@ impl Engine {
 
     // ─── Physics 2D — Body management ─────────────────────────────────────────
 
-    /// Add a rigid body of `body_type` (0 fixed, 1 dynamic, 2 kinematic) for `slot` at `(x, y)`.
+    /// Add a rigid body of `body_type` (0 fixed, 1 dynamic, 2 kinematic) for `slot`.
+    ///
+    /// `x` and `y` both given: that is the pose, and the node moves to it at the first step.
+    /// Either missing: the body takes the pose of its node at the first step.
     ///
     /// A body on a live entity is always in the transform hierarchy. When the entity of `slot` is
-    /// alive and has no transform node, a root node is created at `(x, y)` with
-    /// rotation 0 and scale 1, for the three body kinds. The first history commit
+    /// alive and has no transform node, a root node is created at the given pose (`0, 0` when
+    /// missing) with rotation 0 and scale 1, for the three body kinds. The first history commit
     /// snaps it. A node that already exists is left unchanged. A refused call
     /// creates no node, and `physics_remove_rigid_body` does not remove it.
     ///
@@ -1620,8 +1632,8 @@ impl Engine {
     pub fn physics_add_rigid_body(
         &mut self,
         slot: u32,
-        x: f32,
-        y: f32,
+        x: Option<f32>,
+        y: Option<f32>,
         body_type: u8,
         mass: f32,
         gravity_scale: f32,
@@ -1650,7 +1662,10 @@ impl Engine {
             ccd_enabled: ccd_enabled.map(|v| v != 0),
             additional_solver_iterations: extra_solver_iters,
         };
+        let explicit = x.zip(y);
+        let (x, y) = explicit.unwrap_or((0.0, 0.0));
         let handle = world.add_rigid_body(slot, x, y, b_type, opts)?;
+        self.pose_book.mark_pending(slot, explicit.is_none());
         // The node is created after the add succeeded, so a refusal leaves the hierarchy untouched.
         let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
         if self.entity_manager.is_alive(entity)
@@ -1770,15 +1785,23 @@ impl Engine {
         world.add_ball_collider(handle, radius, opts)
     }
 
+    /// `[x, y, rotation]` of the body in `slot` (its start pose while pending), empty without one.
     #[cfg(feature = "physics2d")]
     pub fn physics_get_position(&self, slot: u32) -> Result<Vec<f32>, Physics2DError> {
         let Some(world) = self.physics_world.as_ref() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
-        Ok(match world.get_position(slot) {
-            Some((x, y, rot)) => vec![x, y, rot],
-            None => Vec::new(),
-        })
+        let Some((mut x, mut y, mut rot)) = world.get_position(slot) else {
+            return Ok(Vec::new());
+        };
+        if let Some(from_node) = self.pose_book.pending_from_node(slot) {
+            let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
+            if let Some((nx, ny, nrot)) = world_pose(&self.transform_system, entity) {
+                (x, y) = if from_node { (nx, ny) } else { (x, y) };
+                rot = nrot;
+            }
+        }
+        Ok(vec![x, y, rot])
     }
 
     #[cfg(feature = "physics2d")]
@@ -1910,7 +1933,7 @@ impl Engine {
     ///
     /// # Parameters
     /// * `slot` — Entity index.
-    /// * `x`, `y` — Target world-space position in metres.
+    /// * `x`, `y` — Target world-space position in world units.
     /// * `angle` — Target orientation in radians (`0.0` = no rotation, body is upright).
     ///
     /// # Returns
@@ -1933,6 +1956,25 @@ impl Engine {
         } else {
             Err(Physics2DError::BodyNotFound { slot })
         }
+    }
+
+    /// Moves the body and its node to `(x, y)` at once (a history snap); rotation and velocity
+    /// are kept. Refused with `WorldNotInitialized`, `InvalidPosition`, `BodyNotFound`, in that order.
+    #[cfg(feature = "physics2d")]
+    pub fn physics_teleport_body(
+        &mut self,
+        slot: u32,
+        x: f32,
+        y: f32,
+    ) -> Result<(), Physics2DError> {
+        let Some(world) = self.physics_world.as_mut() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        let rot = world.teleport_body(slot, x, y)?;
+        let nodes = &mut self.transform_system;
+        self.pose_book
+            .place(slot, (x, y, rot), nodes, &self.entity_manager);
+        Ok(())
     }
 
     /// Integrate N kinematic body positions in one WASM call.

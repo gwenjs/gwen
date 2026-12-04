@@ -86,12 +86,13 @@ const BODIES: u32 = 8;
 fn world_with_dynamic_bodies() -> Result<Engine, Physics2DError> {
     let mut engine = Engine::new(BODIES).map_err(Physics2DError::Core)?;
     engine.physics_init(0.0, -9.81, BODIES, None)?;
+    engine.physics_set_transform_checks(1);
     for index in 0..BODIES {
         let id = engine.create_entity().map_err(Physics2DError::Core)?;
         engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-        engine.physics_add_rigid_body(
-            index, 0.0, 10.0, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None,
-        )?;
+        let (kind, x, y) = (1 + (index % 2) as u8, Some(0.0), Some(10.0));
+        engine
+            .physics_add_rigid_body(index, x, y, kind, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
     }
     Ok(engine)
 }
@@ -124,11 +125,17 @@ fn physics_step_allocates_at_most_one_small_block_per_worker_after_warmup(
     let _guard = hold_lock();
     let mut engine = world_with_dynamic_bodies()?;
     engine.physics_step(0.1)?;
+    // The measured step moves every kinematic body and finds one foreign write.
+    for index in (1..BODIES).step_by(2) {
+        engine.physics_set_kinematic_position(index, 1.0, 1.0, 0.0)?;
+    }
+    engine.set_entity_local_position(1, 9.0, 9.0);
     let mut stepped = 0u8;
     let (allocations, max_layout) = allocs_during(|| {
         stepped = u8::from(engine.physics_step(0.1).is_ok());
     });
     assert_eq!(stepped, 1);
+    assert_eq!(engine.physics_take_transform_conflicts(), vec![1]);
     assert_eq!(
         allocations <= 1,
         true,

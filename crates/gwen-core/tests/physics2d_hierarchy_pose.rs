@@ -26,9 +26,8 @@ fn dynamic_body_hierarchy_world_matches_rapier_and_the_column_keeps_the_pose(
     let id = engine.create_entity().map_err(Physics2DError::Core)?;
     let index = id.index();
     engine.add_entity_transform(index, 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.physics_add_rigid_body(
-        index, 0.0, 10.0, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None,
-    )?;
+    let (x, y) = (Some(0.0), Some(10.0));
+    engine.physics_add_rigid_body(index, x, y, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
 
     engine.physics_step(0.1)?;
 

@@ -84,6 +84,8 @@ pub enum Physics2DError {
         /// The refused length unit, in world units per metre.
         value: f32,
     },
+    /// `physics_teleport_body` was given a position that is not finite or is past the world extent.
+    InvalidPosition { field: &'static str, value: f32 },
     /// A physics2d bulk export is forwarding a core bulk failure.
     Core(CoreError),
 }
@@ -104,6 +106,7 @@ impl Physics2DError {
             Self::InvalidQuery { .. } => "PHYSICS2D:INVALID_QUERY",
             Self::InvalidStepDelta { .. } => "PHYSICS2D:INVALID_STEP_DELTA",
             Self::InvalidLengthUnit { .. } => "PHYSICS2D:INVALID_LENGTH_UNIT",
+            Self::InvalidPosition { .. } => "PHYSICS2D:INVALID_POSITION",
             Self::Core(inner) => inner.code(),
         }
     }
@@ -161,6 +164,10 @@ impl fmt::Display for Physics2DError {
             Self::InvalidLengthUnit { value } => write!(
                 f,
                 "physics2d length unit is {value}; it must be finite and greater than 0"
+            ),
+            Self::InvalidPosition { field, value } => write!(
+                f,
+                "physics2d teleport field {field} is {value}; it must be finite and within ±MAX_WORLD_EXTENT"
             ),
             Self::Core(inner) => write!(f, "{inner}"),
         }

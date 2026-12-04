@@ -28,6 +28,7 @@ fn add_body(
     y: f32,
     kind: u8,
 ) -> Result<u32, Physics2DError> {
+    let (x, y) = (Some(x), Some(y));
     engine.physics_add_rigid_body(slot, x, y, kind, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)
 }
 

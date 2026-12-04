@@ -65,10 +65,15 @@ const PHYSICS2D: Record<string, ExportRow> = {
     "returns 0 or 1 from physics_set_max_linear_velocity; a refused value keeps the previous cap in set_max_linear_velocity",
   ),
   physics_set_quality: result(),
+  physics_set_transform_checks: infallible("stores a flag on the engine and reads no world"),
   physics_step: result(),
   physics_take_disabled_slots: infallible(
     "drains [slot, code] pairs recorded by guard_dynamic_bodies via physics_take_disabled_slots; an empty drain returns Vec::new from take_disabled_slots",
   ),
+  physics_take_transform_conflicts: infallible(
+    "drains the engine's conflict list; empty is Vec::new",
+  ),
+  physics_teleport_body: result(),
   physics_unload_tilemap_chunk_body: result(),
   physics_update_sensor_state: infallible("the body ignores its arguments"),
 };
