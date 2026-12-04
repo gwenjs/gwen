@@ -29,7 +29,8 @@
     "node_modules/**",
     "**/*.d.ts",
     "crate/**",
-    "**/wasm/**"
+    "**/wasm/**",
+    "packages/*/build-tools/**"
   ],
   "overrides": [
     {
