@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { vi } from "vitest";
 import type { ConformanceCode, ConformanceFinding } from "@gwenjs/plugin-conformance";
 import type {
   PluginConformanceSpec,
@@ -181,4 +182,21 @@ export function findingsOfCode(
   code: string,
 ): ConformanceFinding[] {
   return report.findings.filter((finding) => finding.code === code);
+}
+
+/**
+ * Run `run` while `performance.now()` moves `stepMs` forward on every read, so each
+ * engine phase measures `stepMs` and no real time passes. The clock is restored in `finally`.
+ */
+export async function withSteppingClock<T>(stepMs: number, run: () => Promise<T>): Promise<T> {
+  let now = 0;
+  const clock = vi.spyOn(performance, "now").mockImplementation(() => {
+    now += stepMs;
+    return now;
+  });
+  try {
+    return await run();
+  } finally {
+    clock.mockRestore();
+  }
 }

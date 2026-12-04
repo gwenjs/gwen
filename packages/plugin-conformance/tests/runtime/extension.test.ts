@@ -11,7 +11,13 @@ import {
   type BaseWriteOptions,
 } from "../helpers/extension-runtime.js";
 import { withPrivateTmpdir } from "../helpers/fixture.js";
-import { findingsOfCode, findingsWithCode, ranChecks, spec } from "../helpers/runtime.js";
+import {
+  findingsOfCode,
+  findingsWithCode,
+  ranChecks,
+  spec,
+  withSteppingClock,
+} from "../helpers/runtime.js";
 
 const RUNTIME_EXTENSION = "CONFORMANCE:RUNTIME_EXTENSION";
 const RUNTIME_EXTENSION_API = "CONFORMANCE:RUNTIME_EXTENSION_API";
@@ -413,6 +419,29 @@ describe("runPluginConformance extension", () => {
       );
       expect(report.findings).toEqual([]);
       expect(report.checks).toContain("extension");
+    });
+  });
+
+  it("a clock that makes every phase overrun the frame budget adds no finding to an extension with a base", async () => {
+    await withPrivateTmpdir(async (dir) => {
+      await writeBasePackage(dir, { name: "fixture-base" });
+      await writeExtensionPackage(dir, {
+        name: "fixture-ext",
+        gwen: { extends: ["fixture-base"] },
+        sourceOptions: { requiresPlugins: "object", setup: "register" },
+      });
+
+      const report = await withSteppingClock(20, () =>
+        runPluginConformance(
+          spec({
+            root: dir,
+            packageName: "fixture-ext",
+            bases: [{ packageName: "fixture-base", export: "Base" }],
+          }),
+        ),
+      );
+      expect(report.checks).toContain("extension");
+      expect(report.findings).toEqual([]);
     });
   });
 
