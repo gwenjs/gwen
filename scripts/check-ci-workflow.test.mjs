@@ -847,6 +847,38 @@ test("verify-red runs a real Vitest file on the base with the fixture the PR add
   assert.notEqual(status, 0, output);
 });
 
+test("verify-red runs an example test with its example:test config and counts it red", () => {
+  // Each name fails on a correct run: source alias, harness config, example cwd.
+  const file = "examples/platformer-2d/tests/verify-red-fixture.test.ts";
+  const { status, output } = runVerifyRedOnRepo({
+    [file]: [
+      "import { expect, it } from 'vitest';",
+      "import { defineComponent, Types } from '@gwenjs/core';",
+      "",
+      "it('reads core from source', () => {",
+      "  const Probe = defineComponent({ name: 'VerifyRedExampleProbe', schema: { x: Types.f32 } });",
+      "  expect(Probe.name).toBe('not the base');",
+      "});",
+      "",
+      "it('runs with the example:test config', ({ task }) => {",
+      "  expect(task.timeout).not.toBe(60000);",
+      "});",
+      "",
+      "it('runs in the example directory', () => {",
+      "  expect(process.cwd().endsWith('examples/platformer-2d')).toBe(false);",
+      "});",
+      "",
+    ].join("\n"),
+  });
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: RED examples\/platformer-2d\/tests\/verify-red-fixture\.test\.ts/);
+  assert.match(output, /FAIL reads core from source/);
+  assert.match(output, /FAIL runs with the example:test config/);
+  assert.match(output, /FAIL runs in the example directory/);
+  assert.doesNotMatch(output, /not verifiable/);
+  assert.doesNotMatch(output, /Cannot find package/);
+});
+
 test("verify-red reports not verifiable when a test needs a WASM build", () => {
   const file = "packages/physics3d-fracture/tests/voronoi-fracture.test.ts";
   const current = readFileSync(join(root, file), "utf8");
