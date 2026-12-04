@@ -2,10 +2,11 @@
 /**
  * @file The pose of a follow target, read through the engine transform readers.
  *
- * Internal. One tracked ref per target, shared by every camera of an engine; a target that no
- * camera read during a frame gives its ref back at the end of that frame. A pose is one step behind
- * the target (docs/essentials/engine.md:304); `read` is false until the history is committed and
- * `has` ignores dormancy (docs/essentials/engine.md:294, :298).
+ * One tracked ref per target, shared by every consumer of an engine. The reader owns the lifetime
+ * of its refs: a clock on `engine:before-update` gives back the ref of a target that no consumer
+ * read for two update ticks, whichever phase the consumers read in. A pose is one step behind the
+ * target (docs/essentials/engine.md:304); `read` is false until the history is committed and `has`
+ * ignores dormancy (docs/essentials/engine.md:294, :298).
  */
 
 import { createEngineLocal } from "@gwenjs/core";
@@ -21,9 +22,32 @@ import {
   type TransformSample3D,
 } from "@gwenjs/schema";
 
-/** What a read found. `Pending`: the target has a transform but its history is not committed yet. */
-export const TargetStatus = { Ok: 0, Pending: 1, Absent: 2 } as const;
-export type TargetStatus = (typeof TargetStatus)[keyof typeof TargetStatus];
+/**
+ * What a read found.
+ *
+ * - `Ok`: the pose was written into `out`.
+ * - `Pending`: the target has a transform but its history is not committed yet; `out` is untouched.
+ * - `NoTransform`: the target is alive and has no transform of the wanted kind.
+ * - `Gone`: the target is destroyed, or its slot was recycled for another entity.
+ */
+export const CameraTargetStatus = { Ok: 0, Pending: 1, NoTransform: 2, Gone: 3 } as const;
+export type CameraTargetStatus = (typeof CameraTargetStatus)[keyof typeof CameraTargetStatus];
+
+/**
+ * Reads the pose of an entity by `index` and `generation` (the two lanes of
+ * `unpackEntityId(id)`), into a sample the caller owns. `out` is written only when the status is
+ * `Ok`.
+ */
+export interface CameraTargetReader {
+  read2D(index: number, generation: number, out: TransformSample2D): CameraTargetStatus;
+  read3D(index: number, generation: number, out: TransformSample3D): CameraTargetStatus;
+}
+
+/** Update ticks without a read after which the ref of a target goes back. */
+const GRACE_TICKS = 2;
+
+/** No generation: entity generations start at 0 and are never negative. */
+const NO_GENERATION = -1;
 
 interface TargetSlot {
   generation: number;
@@ -31,69 +55,68 @@ interface TargetSlot {
   id: EntityId;
   ref2D: TransformRef2D | undefined;
   ref3D: TransformRef3D | undefined;
-  seen: number; // frame of the last read, for the sweep
+  /** Tick of the last read, for the sweep. */
+  seen: number;
+  /** `generation` is destroyed. Reset when the slot moves to another generation. */
+  dead: boolean;
+  /**
+   * Another generation of this index, known to be destroyed, kept apart from `dead`: a stale and a
+   * live follower of one index share the slot (packages/camera-core/tests/camera-system-query.test.ts:292-309),
+   * and two stale followers must not evict each other.
+   */
+  deadGeneration: number;
 }
 
 /** The target poses of one engine. */
-export class TargetReader {
-  /** Written by a `read2D` that returned `Ok`. Hoisted: a read allocates nothing. */
-  readonly pose2D: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
-  readonly pose3D: TransformSample3D = {
-    x: 0,
-    y: 0,
-    z: 0,
-    qx: 0,
-    qy: 0,
-    qz: 0,
-    qw: 1,
-    scaleX: 1,
-    scaleY: 1,
-    scaleZ: 1,
-  };
-
+class TargetReader implements CameraTargetReader {
   private readonly slots = new Map<number, TargetSlot>();
   private readonly reader2D: TransformReader2D;
   private readonly reader3D: TransformReader3D;
-  private frame = 0;
+  private readonly unhookTick: () => void;
+  private tick = 0;
 
   constructor(private readonly engine: GwenEngine) {
     this.reader2D = engine.inject("transform:2d");
     this.reader3D = engine.inject("transform:3d");
+    this.unhookTick = engine.hooks.hook("engine:before-update", this.onTick);
   }
 
-  /** Call before the first read of a frame. */
-  beginFrame(): void {
-    this.frame += 1;
-  }
-
-  /** Releases the refs of every slot that no read reached during this frame. */
-  endFrame(): void {
-    this.slots.forEach(this.sweepSlot);
-  }
-
-  /** Reads the 2D pose of the target at `index` and `generation` into `pose2D`. */
-  read2D(index: number, generation: number): TargetStatus {
+  read2D(index: number, generation: number, out: TransformSample2D): CameraTargetStatus {
     const slot = this.slotOf(index, generation);
-    if (slot === undefined) return TargetStatus.Absent;
+    if (slot === undefined || slot.dead) return CameraTargetStatus.Gone;
     const reader = this.reader2D;
     slot.ref2D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
-    if (slot.ref2D === undefined) return TargetStatus.Absent;
-    if (reader.read(slot.ref2D, this.pose2D)) return TargetStatus.Ok;
-    return reader.has(slot.id) ? TargetStatus.Pending : TargetStatus.Absent;
+    if (slot.ref2D === undefined) return this.lost(slot);
+    if (reader.read(slot.ref2D, out)) return CameraTargetStatus.Ok;
+    return reader.has(slot.id) ? CameraTargetStatus.Pending : this.lost(slot);
   }
 
-  /** Reads the 3D pose of the target at `index` and `generation` into `pose3D`. */
-  read3D(index: number, generation: number): TargetStatus {
+  read3D(index: number, generation: number, out: TransformSample3D): CameraTargetStatus {
     const slot = this.slotOf(index, generation);
-    if (slot === undefined) return TargetStatus.Absent;
+    if (slot === undefined || slot.dead) return CameraTargetStatus.Gone;
     const reader = this.reader3D;
     slot.ref3D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
-    if (slot.ref3D === undefined) return TargetStatus.Absent;
-    if (reader.read(slot.ref3D, this.pose3D)) return TargetStatus.Ok;
-    return reader.has(slot.id) ? TargetStatus.Pending : TargetStatus.Absent;
+    if (slot.ref3D === undefined) return this.lost(slot);
+    if (reader.read(slot.ref3D, out)) return CameraTargetStatus.Ok;
+    return reader.has(slot.id) ? CameraTargetStatus.Pending : this.lost(slot);
   }
 
-  /** The slot of `index` for `generation`, marked as read. `undefined` for a dead or recycled target. */
+  /** Gives back every ref and stops the clock. Called when the engine stops. */
+  dispose(): void {
+    this.unhookTick();
+    this.slots.forEach(this.releaseSlot);
+    this.slots.clear();
+  }
+
+  /** A target with no transform: `Gone` once it is destroyed, else `NoTransform`. */
+  private lost(slot: TargetSlot): CameraTargetStatus {
+    if (this.engine.isAlive(slot.id)) return CameraTargetStatus.NoTransform;
+    slot.dead = true;
+    this.releaseRefs(slot);
+    return CameraTargetStatus.Gone;
+  }
+
+  /** The slot of `index` for `generation`, marked as read. `undefined` for a recycled target. */
   private slotOf(index: number, generation: number): TargetSlot | undefined {
     let slot = this.slots.get(index);
     if (slot === undefined) {
@@ -102,17 +125,24 @@ export class TargetReader {
         id: createEntityId(index, generation),
         ref2D: undefined,
         ref3D: undefined,
-        seen: this.frame,
+        seen: this.tick,
+        dead: false,
+        deadGeneration: NO_GENERATION,
       };
       this.slots.set(index, slot);
     } else if (slot.generation !== generation) {
+      if (slot.deadGeneration === generation) return undefined;
       const id = createEntityId(index, generation);
-      if (!this.engine.isAlive(id)) return undefined;
+      if (!this.engine.isAlive(id)) {
+        slot.deadGeneration = generation;
+        return undefined;
+      }
       this.releaseRefs(slot);
       slot.generation = generation;
       slot.id = id;
+      slot.dead = false;
     }
-    slot.seen = this.frame;
+    slot.seen = this.tick;
     return slot;
   }
 
@@ -123,16 +153,43 @@ export class TargetReader {
     slot.ref3D = undefined;
   }
 
+  private readonly releaseSlot = (slot: TargetSlot): void => {
+    this.releaseRefs(slot);
+  };
+
+  /** One tick per update. Gives back the refs that no consumer read for `GRACE_TICKS` ticks. */
+  private readonly onTick = (): void => {
+    this.tick += 1;
+    if (this.slots.size > 0) this.slots.forEach(this.sweepSlot);
+  };
+
   private readonly sweepSlot = (slot: TargetSlot, index: number): void => {
-    if (slot.seen === this.frame) return;
+    if (this.tick - slot.seen < GRACE_TICKS) return;
     this.releaseRefs(slot);
     this.slots.delete(index);
   };
 }
 
-const readers = createEngineLocal<TargetReader>((engine) => new TargetReader(engine));
+const readers = createEngineLocal<TargetReader>(
+  (engine) => new TargetReader(engine),
+  (reader) => reader.dispose(),
+);
 
-/** The target reader owned by `engine`. Created on first access. */
-export function getTargetReader(engine: GwenEngine): TargetReader {
+/**
+ * The target reader of `engine`, shared by every consumer. Created on first access. It keeps one
+ * tracked ref per target and gives it back after two update ticks without a read: read it every
+ * frame, from any phase.
+ *
+ * @example
+ * ```ts
+ * const reader = getCameraTargetReader(engine)
+ * const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
+ * const { index, generation } = unpackEntityId(targetId)
+ * if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
+ *   // pose.x and pose.y are where the target is drawn
+ * }
+ * ```
+ */
+export function getCameraTargetReader(engine: GwenEngine): CameraTargetReader {
   return readers.get(engine);
 }

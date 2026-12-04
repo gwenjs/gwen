@@ -50,6 +50,8 @@ export const Camera = defineComponent({
  *
  * The camera stays put while the history of the target is not committed yet, and when the target
  * is destroyed, recycled or has no such transform. A dormant pooled target is still followed.
+ * A camera that loses its target this way fires `camera:follow-lost` once and keeps its last
+ * position.
  *
  * Mutually exclusive with `CameraPath` — adding FollowTarget removes CameraPath and vice versa.
  */
