@@ -182,6 +182,8 @@ function listOf(lists: ListenerLists, name: keyof PoolHooks): PoolListener[] {
  * - `onRelease` callbacks fire when `release()` is flushed, and inside
  *   `acquire()` when a new id replaces the id stored in that slot.
  * - `onReset` callbacks fire when the slot is re-acquired with `acquire()`.
+ * - `isEntityDormant(engine, id)` reads the flag. A pooled actor needs at least
+ *   one component for the pool to mark it dormant.
  */
 export function defineActorPool<Props, PublicAPI>(
   actor: ActorDefinition<Props, PublicAPI>,

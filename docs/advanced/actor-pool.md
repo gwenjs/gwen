@@ -34,6 +34,9 @@ onUpdate(() => {
 A pool keeps a fixed number of entities alive. When you "despawn" one, it becomes **dormant**
 instead of being destroyed. The next `acquire()` call reuses a dormant slot. After warm-up,
 that reuse keeps the entity. It still allocates. `useQuery` skips dormant pooled entities.
+`isEntityDormant(engine, id)` from `@gwenjs/core` tells whether an entity is dormant. It turns
+`true` at the end of the frame of the `release()`. A pooled actor needs at least one component
+for the pool to mark it dormant.
 
 ```ts
 // pools/BulletPool.ts

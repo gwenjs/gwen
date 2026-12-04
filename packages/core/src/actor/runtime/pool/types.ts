@@ -84,7 +84,8 @@ export interface PoolStats {
 
 /**
  * Handle returned by `useActorPool()`.
- * Dormancy is internal: queries skip a released slot, and there is no public flag.
+ * Queries skip a released slot; read the flag with `isEntityDormant(engine, id)`.
+ * A pooled actor needs at least one component for the pool to mark it dormant.
  *
  * @template Props - Props type forwarded to `onReset()` on reuse.
  * @template _PublicAPI - Actor public API type (matches `defineActor`). Carried for type inference — not used in the interface body directly.
