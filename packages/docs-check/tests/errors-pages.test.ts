@@ -126,6 +126,21 @@ describe("errors pages", () => {
   );
 
   it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
+    "%s names offsetSpace in the Cause of CAMERA:INVALID_FOLLOW_OPTIONS",
+    (rel) => {
+      const page = text(rel);
+      const head = "### CAMERA:INVALID_FOLLOW_OPTIONS {#camera-invalid-follow-options}";
+      const section = page.slice(page.indexOf(head)).split("\n### ")[0] ?? "";
+      const cause = section.slice(section.indexOf("Cause. "), section.indexOf("Fix. "));
+      const fix = section.slice(section.indexOf("Fix. "));
+      expect(cause).toContain("`offsetSpace`");
+      expect(cause).toContain('`"world"`');
+      expect(cause).toContain('`"heading"`');
+      expect(fix).toContain("`offsetSpace`");
+    },
+  );
+
+  it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
     "%s names the follow verbs in the Cause of CAMERA:NOT_A_CAMERA",
     (rel) => {
       const page = text(rel);

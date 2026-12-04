@@ -59,6 +59,22 @@ describe("FollowTarget source in the camera-core pages", () => {
   );
 });
 
+describe("FollowTarget offsetSpace in the camera-core pages", () => {
+  it.each(PAGES)(
+    "$file lists offsetSpace in the FollowTarget fields with 0 world and 1 heading",
+    ({ file, heading }) => {
+      const fr = file.startsWith("docs/fr/");
+      const line =
+        fieldBlock(file, heading)
+          .split("\n")
+          .find((row) => row.includes("offsetSpace")) ?? "";
+      const comment = fr ? "// 0 monde, 1 cap" : "// 0 world, 1 heading";
+      expect(line).toMatch(/^\s*offsetSpace: number,? +\/\//);
+      expect(line).toContain(comment);
+    },
+  );
+});
+
 const HOOK_ROW =
   '| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \\| "no-transform" }` |';
 
