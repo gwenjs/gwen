@@ -124,3 +124,5 @@ pnpm lint
 pnpm typecheck
 pnpm test
 ```
+
+The pre-push hook (`scripts/pre-push-select.mjs`) runs hygiene, `pnpm format:check`, `pnpm lint` and `pnpm typecheck` on every push, then the package tests the diff can affect, following the pnpm package graph. Checks that read files outside their package (for example `pnpm docs:check`) run in CI only. A change to a root config file or to `.husky/` runs the full `pnpm test`. `PRE_PUSH_FULL=1 git push` forces the full suite, and `PRE_PUSH_DRY_RUN=1 sh .husky/pre-push` prints the plan. CI runs everything and is the judge.

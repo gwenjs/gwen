@@ -3,6 +3,7 @@
   "ignorePatterns": [
     "**/CHANGELOG.md",
     "**/dist/**",
+    "**/.gwen/**",
     "**/wasm/**",
     "**/build-tools/**",
     "**/node_modules/**",
