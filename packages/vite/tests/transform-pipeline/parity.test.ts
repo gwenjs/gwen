@@ -5,7 +5,7 @@
  */
 
 import { fileURLToPath } from "node:url";
-import { build, createServer, type Plugin, type PluginOption, type ViteDevServer } from "vite";
+import { build, type Plugin, type PluginOption, type ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../../src/error-codes.js";
 import { gwen } from "../../src/index.js";
@@ -13,6 +13,7 @@ import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
 import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
 import { withoutServeHmrAccept } from "../hmr-helpers.js";
+import { createServer } from "../isolated-server.js";
 import { testInsert } from "./helpers.js";
 
 const fixtureRoot = fileURLToPath(new URL("../fixtures/pipeline-app/", import.meta.url));

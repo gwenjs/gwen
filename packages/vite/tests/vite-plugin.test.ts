@@ -7,10 +7,11 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import * as path from "node:path";
-import { createServer, type ConfigEnv, type Plugin, type UserConfig } from "vite";
+import type { ConfigEnv, Plugin, UserConfig } from "vite";
 import { gwen, type GwenPluginOptions } from "../src/index";
 import { generateEntryModule, generateScenesModule } from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
+import { createServer } from "./isolated-server.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 
 function makeTmp(): string {

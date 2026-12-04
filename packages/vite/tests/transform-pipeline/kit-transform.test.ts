@@ -18,7 +18,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   build,
-  createServer,
   type ConfigEnv,
   type Logger,
   type Plugin,
@@ -29,6 +28,7 @@ import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { extractFences } from "../../../docs-check/src/fences.js";
 import { ViteErrorCodes } from "../../src/error-codes.js";
+import { createServer } from "../isolated-server.js";
 import { gwen } from "../../src/index.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
@@ -404,7 +404,8 @@ async function openServer(
     // A pending optimized-dependency request makes server.close() wait forever (a hang, not a slow run).
     optimizeDeps: { noDiscovery: true },
     plugins,
-    server: { middlewareMode: true, hmr: false, fs: { strict: false } },
+    // No watcher: the gwen plugin restarts on a gwen.config.ts event, at a time that depends on the load.
+    server: { middlewareMode: true, hmr: false, watch: null, fs: { strict: false } },
     ...(logger === undefined ? {} : { customLogger: logger }),
   });
 }
