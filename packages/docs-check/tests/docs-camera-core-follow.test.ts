@@ -58,3 +58,67 @@ describe("FollowTarget source in the camera-core pages", () => {
     },
   );
 });
+
+const HOOK_ROW =
+  '| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \\| "no-transform" }` |';
+
+const FOLLOW_CHAPTERS = [
+  {
+    file: "packages/camera-core/README.md",
+    heading: "## Follow",
+    hooks: "## Engine hooks",
+  },
+  { file: "docs/api/camera-core.md", heading: "## Follow", hooks: "## Engine hooks" },
+  { file: "docs/fr/api/camera-core.md", heading: "## Suivi de cible", hooks: "## Hooks moteur" },
+];
+
+/** The text from `heading` to the next `#` or `##` heading. */
+function chapterOf(file: string, heading: string): string {
+  const lines = readFileSync(path.join(repoRoot, file), "utf8").split("\n");
+  const start = lines.indexOf(heading);
+  const end = lines.findIndex((line, i) => i > start && /^#{1,2} /.test(line));
+  return start < 0 ? "" : lines.slice(start, end < 0 ? undefined : end).join("\n");
+}
+
+describe("camera:follow-lost and the target reader in the camera-core pages", () => {
+  it.each(FOLLOW_CHAPTERS)(
+    "$file documents camera:follow-lost with its two reasons and says the camera keeps its position",
+    ({ file, heading, hooks }) => {
+      const chapter = chapterOf(file, heading);
+      const keeps = file.startsWith("docs/fr/")
+        ? "garde sa dernière position"
+        : "keeps its last position";
+      expect(chapter).toContain("`camera:follow-lost`");
+      expect(chapter).toContain('"destroyed"');
+      expect(chapter).toContain('"no-transform"');
+      expect(chapter).toContain(keeps);
+      // the row of the hooks table itself, not a mention in the Follow chapter
+      const row = chapterOf(file, hooks)
+        .split("\n")
+        .filter((line) => line.startsWith(HOOK_ROW));
+      expect(row).toHaveLength(1);
+    },
+  );
+
+  it.each(FOLLOW_CHAPTERS)(
+    "$file documents getCameraTargetReader and its four statuses",
+    ({ file, heading }) => {
+      const chapter = chapterOf(file, heading);
+      expect(chapter).toContain("getCameraTargetReader");
+      expect(chapter).toContain("read2D");
+      expect(chapter).toContain("read3D");
+      // each status with its numeric value, as a row of the statuses table (the README pads its cells)
+      const statuses = [
+        ["Ok", 0],
+        ["Pending", 1],
+        ["NoTransform", 2],
+        ["Gone", 3],
+      ] as const;
+      const lines = chapter.split("\n");
+      for (const [status, value] of statuses) {
+        const row = new RegExp(`^\\| \`CameraTargetStatus\\.${status}\` \\(${value}\\) +\\|`);
+        expect(lines.filter((line) => row.test(line))).toHaveLength(1);
+      }
+    },
+  );
+});
