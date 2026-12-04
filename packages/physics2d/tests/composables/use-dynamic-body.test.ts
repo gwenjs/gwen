@@ -61,9 +61,28 @@ describe("useDynamicBody", () => {
     expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(
       expect.anything(),
       "dynamic",
-      0,
-      0,
+      undefined,
+      undefined,
       expect.anything(),
+    );
+  });
+
+  it("passes no pose to addRigidBody", async () => {
+    await mount(() => useDynamicBody());
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "dynamic", undefined, undefined, {});
+  });
+
+  it("passes no pose again after disable and enable", async () => {
+    const h = await mount(() => useDynamicBody());
+    h.disable();
+    h.enable();
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledTimes(2);
+    expect(mockPhysics.addRigidBody).toHaveBeenLastCalledWith(
+      42n,
+      "dynamic",
+      undefined,
+      undefined,
+      {},
     );
   });
 
@@ -106,8 +125,8 @@ describe("useDynamicBody", () => {
       expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(
         expect.anything(),
         "dynamic",
-        0,
-        0,
+        undefined,
+        undefined,
         expect.objectContaining({ fixedRotation: true }),
       );
       body.disable();
@@ -115,8 +134,8 @@ describe("useDynamicBody", () => {
       expect(mockPhysics.addRigidBody).toHaveBeenLastCalledWith(
         expect.anything(),
         "dynamic",
-        0,
-        0,
+        undefined,
+        undefined,
         expect.objectContaining({ fixedRotation: true }),
       );
       expect(warn.mock.calls.map((call) => String(call[0])).join("\n")).not.toContain(
@@ -132,8 +151,8 @@ describe("useDynamicBody", () => {
     expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(
       expect.anything(),
       "dynamic",
-      0,
-      0,
+      undefined,
+      undefined,
       expect.objectContaining({ mass: 5, linearDamping: 0.1 }),
     );
   });
@@ -143,8 +162,8 @@ describe("useDynamicBody", () => {
     expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(
       expect.anything(),
       "dynamic",
-      0,
-      0,
+      undefined,
+      undefined,
       expect.objectContaining({ angularDamping: 0.2, gravityScale: 2.5 }),
     );
   });

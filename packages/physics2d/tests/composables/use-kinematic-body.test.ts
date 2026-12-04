@@ -42,10 +42,11 @@ describe("useKinematicBody (physics2d)", () => {
   });
 
   // The real onBeforeUpdate needs a scope: a system is the lightest one, and advance() runs the real frame.
+  let mounted = 0;
   async function mount<T>(setup: () => T): Promise<T> {
     let result!: T;
     await engine.use(
-      defineSystem("use-kinematic-body-test", () => {
+      defineSystem(`use-kinematic-body-test-${++mounted}`, () => {
         result = setup();
       })(),
     );
@@ -61,7 +62,33 @@ describe("useKinematicBody (physics2d)", () => {
 
   it('calls addRigidBody with type "kinematic"', async () => {
     await mount(() => useKinematicBody());
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(10n, "kinematic", 0, 0);
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(10n, "kinematic");
+  });
+
+  it("does not aim the body when initialPosition is absent", async () => {
+    await mount(() => useKinematicBody());
+    // An aim at the origin would send the body there at its first step.
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(10n, "kinematic");
+    expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalled();
+  });
+
+  it("aims the body at initialPosition and initialRotation when both are given", async () => {
+    // Without initialPosition the same rotation is not aimed at creation.
+    await mount(() => useKinematicBody({ initialRotation: 1.5 }));
+    expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalled();
+    await mount(() => useKinematicBody({ initialPosition: { x: 3, y: 4 }, initialRotation: 1.5 }));
+    expect(mockPhysics.addRigidBody).toHaveBeenLastCalledWith(10n, "kinematic", 3, 4);
+    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenCalledTimes(1);
+    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenCalledWith(10n, 3, 4, 1.5);
+  });
+
+  it("enable() re-adds the body without a pose when initialPosition is absent", async () => {
+    const h = await mount(() => useKinematicBody());
+    h.disable();
+    mockPhysics.addRigidBody.mockClear();
+    h.enable();
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(10n, "kinematic");
+    expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalled();
   });
 
   it("bodyId equals the handle returned by addRigidBody", async () => {
@@ -200,8 +227,34 @@ describe("useKinematicBody (physics2d)", () => {
   });
 
   it("initialRotation sets the starting angle", async () => {
-    await mount(() => useKinematicBody({ initialRotation: Math.PI }));
-    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenCalledWith(10n, 0, 0, Math.PI);
+    const h = await mount(() => useKinematicBody({ initialRotation: Math.PI }));
+    // No initialPosition: nothing is aimed at creation, the body is aimed once in the first frame.
+    expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalled();
+    mockPhysics.getPosition.mockReturnValue({ x: 5, y: 6, rotation: 0 });
+    await engine.advance(0.1);
+    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenNthCalledWith(
+      1,
+      10n,
+      5,
+      6,
+      Math.PI,
+    );
+    // Once: the next frame only integrates.
+    mockPhysics.setKinematicPositionWithAngle.mockClear();
+    await engine.advance(0.1);
+    expect(mockPhysics.setKinematicPositionWithAngle).not.toHaveBeenCalledWith(10n, 5, 6, Math.PI);
+    // enable() arms it again.
+    h.disable();
+    h.enable();
+    mockPhysics.setKinematicPositionWithAngle.mockClear();
+    await engine.advance(0.1);
+    expect(mockPhysics.setKinematicPositionWithAngle).toHaveBeenNthCalledWith(
+      1,
+      10n,
+      5,
+      6,
+      Math.PI,
+    );
   });
 
   it("moveTo ignores angle when fixedRotation: true", async () => {

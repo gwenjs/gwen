@@ -80,6 +80,22 @@ describe("physics2d composable inference", () => {
     expectTypeOf<Parameters<Physics2DAPI["addBallCollider"]>[0]>().toEqualTypeOf<EntityId>();
   });
 
+  it("addRigidBody takes both coordinates or none, never one", () => {
+    type AddRigidBody = Physics2DAPI["addRigidBody"];
+    // `true` when at least one overload accepts the argument list.
+    type Accepts<Args extends unknown[]> = AddRigidBody extends (...args: Args) => unknown
+      ? true
+      : false;
+    expectTypeOf<Accepts<[EntityId, "dynamic"]>>().toEqualTypeOf<true>();
+    expectTypeOf<Accepts<[EntityId, "dynamic", 1, 2]>>().toEqualTypeOf<true>();
+    expectTypeOf<Accepts<[EntityId, "dynamic", 1, 2, { mass: 1 }]>>().toEqualTypeOf<true>();
+    expectTypeOf<
+      Accepts<[EntityId, "dynamic", undefined, undefined, { mass: 1 }]>
+    >().toEqualTypeOf<true>();
+    expectTypeOf<Accepts<[EntityId, "dynamic", 1]>>().toEqualTypeOf<false>();
+    expectTypeOf<Accepts<[EntityId, "dynamic", undefined, 2]>>().toEqualTypeOf<false>();
+  });
+
   it("onContact returns an unsubscribe", () => {
     expectTypeOf(onContact).returns.toEqualTypeOf<() => void>();
   });

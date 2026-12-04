@@ -62,9 +62,21 @@ describe("useCapsuleCollider", () => {
     );
   });
 
-  it("passes offsetX/offsetY to addRigidBody", () => {
+  it("passes offsetX/offsetY to addBoxCollider, not to addRigidBody", () => {
     useCapsuleCollider({ radius: 10, height: 40, offsetX: 1, offsetY: 2 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed", 1, 2);
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
+    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(
+      42n,
+      10,
+      20,
+      expect.objectContaining({ offsetX: 1, offsetY: 2 }),
+    );
+  });
+
+  it("passes no offset to addBoxCollider when none is given", () => {
+    useCapsuleCollider({ radius: 10, height: 40 });
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
+    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(42n, 10, 20, {});
   });
 
   it("passes layer/mask to addBoxCollider", () => {

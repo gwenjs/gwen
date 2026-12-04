@@ -51,9 +51,20 @@ describe("useSphereCollider", () => {
     expect(useSphereCollider({ radius: 10, isSensor: true }).isSensor).toBe(true);
   });
 
-  it("passes offsetX/offsetY to addRigidBody", () => {
+  it("passes offsetX/offsetY to addBallCollider, not to addRigidBody", () => {
     useSphereCollider({ radius: 10, offsetX: 2, offsetY: 4 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed", 2, 4);
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
+    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(
+      42n,
+      10,
+      expect.objectContaining({ offsetX: 2, offsetY: 4 }),
+    );
+  });
+
+  it("passes no offset to addBallCollider when none is given", () => {
+    useSphereCollider({ radius: 10 });
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
+    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(42n, 10, {});
   });
 
   it("passes layer/mask to addBallCollider", () => {
@@ -67,12 +78,7 @@ describe("useSphereCollider", () => {
 
   it("creates a fixed body", () => {
     useSphereCollider({ radius: 5 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(
-      expect.anything(),
-      "fixed",
-      expect.anything(),
-      expect.anything(),
-    );
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed");
   });
 
   it("never calls addBoxCollider", () => {
