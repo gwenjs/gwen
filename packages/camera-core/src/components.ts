@@ -53,7 +53,8 @@ export const Camera = defineComponent({
  * A camera that loses its target this way fires `camera:follow-lost` once and keeps its last
  * position.
  *
- * Mutually exclusive with `CameraPath` — adding FollowTarget removes CameraPath and vice versa.
+ * A camera that holds both follows its target: the frame ignores the path. Only `setCameraFollow`
+ * removes the stored path and the `CameraPath` component; adding a `FollowTarget` by hand does not.
  */
 export const FollowTarget = defineComponent({
   name: "FollowTarget",
@@ -116,7 +117,8 @@ export const CameraShake = defineComponent({
  * Path-following behaviour. The waypoints and options are stored in
  * `getCameraStores(engine).paths`. This component tracks position in the path.
  *
- * Mutually exclusive with `FollowTarget`.
+ * A camera that also holds a `FollowTarget` follows its target and ignores this path.
+ * `setCameraFollow` removes this component.
  */
 export const CameraPath = defineComponent({
   name: "CameraPath",

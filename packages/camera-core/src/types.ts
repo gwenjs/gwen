@@ -61,12 +61,39 @@ export interface BlendOpts {
   onComplete?: () => void;
 }
 
-/** Options accepted by `useFollowTarget`. */
+/** The kind of transform a follow reads from its target. */
+export type CameraTargetSource = "2d" | "3d";
+
+/**
+ * Options accepted by `setCameraFollow`. An omitted option takes its default: the call replaces
+ * the whole follow of the camera.
+ */
 export interface FollowOpts {
+  /** Share of the distance covered per 1/60 s, 0 to 1. Default 0.1. */
   lerp?: number;
-  offset?: Vec3;
-  /** 3D only: auto-orient toward the target. */
-  lookAt?: boolean;
+  /** Distance kept from the target, in world units. An omitted axis is 0. */
+  offset?: Readonly<Partial<Vec3>>;
+  /**
+   * The transform to read: `"2d"` or `"3d"`. Omitted: 2D for an orthographic camera, 3D for a
+   * perspective one.
+   */
+  source?: CameraTargetSource;
+}
+
+/** What `getCameraFollow` returns: the follow a camera reads, with `source` resolved. */
+export interface CameraFollowInfo {
+  /** The entity the camera follows. */
+  targetId: EntityId;
+  /** Share of the distance covered per 1/60 s. Stored as a 32-bit float. */
+  lerp: number;
+  /** Distance kept from the target, in world units. */
+  offset: Readonly<Vec3>;
+  /**
+   * The transform the camera reads: the `source` option, else the one its projection reads. An XR
+   * camera reports the rule of its `source` option (2D when omitted) although the frame reads
+   * nothing.
+   */
+  source: CameraTargetSource;
 }
 
 /**

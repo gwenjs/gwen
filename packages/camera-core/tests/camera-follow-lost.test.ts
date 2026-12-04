@@ -119,26 +119,6 @@ describe("camera:follow-lost — a destroyed target", () => {
 });
 
 describe("camera:follow-lost — a target with no transform", () => {
-  it("camera:follow-lost fires once with reason no-transform and writes no log and nothing on engine.errors", async () => {
-    const engine = await makeEngine();
-    const events = recordFollowLost(engine);
-    const codes: string[] = [];
-    engine.errors.on((event) => codes.push(event.code));
-    const logged = vi.spyOn(engine.logger, "error");
-    const target = engine.createEntity();
-    engine.addComponent(target, Camera, { x: 100, y: 100 }); // a Camera is not a transform
-    const cam = addFollower(engine, "main", { target, x: 5 });
-
-    await advance(engine, 4);
-
-    expect(events).toHaveLength(1);
-    expect(events).toEqual([{ cameraId: cam, targetId: target, reason: "no-transform" }]);
-    expect(pushedX(engine, "main")).toBeCloseTo(5);
-    expect(logged).not.toHaveBeenCalled();
-    // The dev-only staging warning of the `addComponent` calls above is not what this test looks for.
-    expect(codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED")).toEqual([]);
-  });
-
   it("camera:follow-lost does not fire again when a target with no transform is then destroyed", async () => {
     const engine = await makeEngine();
     const events = recordFollowLost(engine);

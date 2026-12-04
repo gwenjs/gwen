@@ -1,4 +1,5 @@
 import { GwenError, type EntityId } from "@gwenjs/schema";
+import type { CameraTargetSource } from "./types.js";
 /**
  * @file Camera error codes and error classes.
  *
@@ -10,6 +11,9 @@ export const CameraErrorCodes = {
   VIEWPORT_NOT_FOUND: "CAMERA:VIEWPORT_NOT_FOUND",
   EMPTY_PATH: "CAMERA:EMPTY_PATH",
   INVALID_SHAKE_OPTIONS: "CAMERA:INVALID_SHAKE_OPTIONS",
+  FOLLOW_TARGET_DEAD: "CAMERA:FOLLOW_TARGET_DEAD",
+  FOLLOW_TARGET_NO_TRANSFORM: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
+  INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
   NOT_A_CAMERA: "CAMERA:NOT_A_CAMERA",
   PERSPECTIVE_FALLBACK: "CAMERA:PERSPECTIVE_FALLBACK", // warn only, never thrown
   PRIORITY_CONFLICT: "CAMERA:PRIORITY_CONFLICT", // warn only, never thrown
@@ -92,8 +96,9 @@ export class CameraInvalidShakeOptionsError extends GwenError {
 }
 
 /**
- * Thrown by a camera verb (`addCameraShake`, `clearCameraShake`) when `cameraId` is not a live
- * entity that holds a `Camera` component. Nothing is written.
+ * Thrown by a camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`,
+ * `clearCameraFollow`) when `cameraId` is not a live entity that holds a `Camera` component.
+ * Nothing is written.
  *
  * @example
  * ```ts
@@ -120,5 +125,101 @@ export class CameraNotACameraError extends GwenError {
     this.name = "CameraNotACameraError";
     this.entityId = entityId;
     this.verb = verb;
+  }
+}
+
+/**
+ * Thrown by `setCameraFollow` when the target is destroyed, or its slot was reused by another
+ * entity. Nothing is written.
+ *
+ * @example
+ * ```ts
+ * setCameraFollow(engine, cameraId, destroyedTarget) // throws
+ * ```
+ */
+export class CameraFollowTargetDeadError extends GwenError {
+  override readonly code = CameraErrorCodes.FOLLOW_TARGET_DEAD;
+  /** The camera that was to follow. */
+  readonly cameraId: EntityId;
+  /** The target that is not alive. */
+  readonly targetId: EntityId;
+
+  constructor(cameraId: EntityId, targetId: EntityId) {
+    super(
+      CameraErrorCodes.FOLLOW_TARGET_DEAD,
+      `Cannot follow entity ${String(targetId)}: it is not alive.`,
+      {
+        hint: __GWEN_DEV__
+          ? "Follow a live entity, or call clearCameraFollow when the target is destroyed."
+          : undefined,
+      },
+    );
+    this.name = "CameraFollowTargetDeadError";
+    this.cameraId = cameraId;
+    this.targetId = targetId;
+  }
+}
+
+/**
+ * Thrown by `setCameraFollow`, and logged once by `CameraSystem` for a follow that lost its
+ * transform: the target is alive and has no transform of the kind the camera reads. A `Camera`
+ * component on the target is never read.
+ *
+ * @example
+ * ```ts
+ * setCameraFollow(engine, cameraId, entityWithOnlyACamera) // throws
+ * ```
+ */
+export class CameraFollowTargetNoTransformError extends GwenError {
+  override readonly code = CameraErrorCodes.FOLLOW_TARGET_NO_TRANSFORM;
+  /** The camera that follows. */
+  readonly cameraId: EntityId;
+  /** The target that has no such transform. */
+  readonly targetId: EntityId;
+  /** The kind of transform the camera reads. */
+  readonly source: CameraTargetSource;
+
+  constructor(cameraId: EntityId, targetId: EntityId, source: CameraTargetSource) {
+    super(
+      CameraErrorCodes.FOLLOW_TARGET_NO_TRANSFORM,
+      `Camera ${String(cameraId)} cannot follow entity ${String(targetId)}: it has no ${source === "3d" ? "3D" : "2D"} transform.`,
+      {
+        hint: __GWEN_DEV__
+          ? "Call useTransform() or useTransform3D() in the target actor, or give it a physics body. A Camera component on the target is not read."
+          : undefined,
+      },
+    );
+    this.name = "CameraFollowTargetNoTransformError";
+    this.cameraId = cameraId;
+    this.targetId = targetId;
+    this.source = source;
+  }
+}
+
+/**
+ * Thrown by `setCameraFollow` when an option is out of range: `lerp` (0 to 1), an `offset` axis
+ * (finite) or `source` (`"2d"` or `"3d"`). Nothing is written.
+ *
+ * @example
+ * ```ts
+ * setCameraFollow(engine, cameraId, targetId, { lerp: 1.5 }) // throws
+ * ```
+ */
+export class CameraInvalidFollowOptionsError extends GwenError {
+  override readonly code = CameraErrorCodes.INVALID_FOLLOW_OPTIONS;
+  /** Name of the option, for example `"offset.x"`. */
+  readonly field: string;
+  /** The value that was passed. */
+  readonly received: unknown;
+
+  constructor(field: string, received: unknown, rule: string) {
+    const shown = typeof received === "string" ? JSON.stringify(received) : String(received);
+    super(
+      CameraErrorCodes.INVALID_FOLLOW_OPTIONS,
+      `follow: "${field}" must be ${rule}. Received ${shown}.`,
+    );
+    this.name = "CameraInvalidFollowOptionsError";
+    this.field = field;
+    this.received = received;
   }
 }

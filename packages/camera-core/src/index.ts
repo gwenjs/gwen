@@ -22,6 +22,9 @@ export {
   CameraEmptyPathError,
   CameraInvalidShakeOptionsError,
   CameraNotACameraError,
+  CameraFollowTargetDeadError,
+  CameraFollowTargetNoTransformError,
+  CameraInvalidFollowOptionsError,
 } from "./errors";
 
 // Follow targets: the shared reader and what a read found
@@ -39,6 +42,8 @@ export type {
   CameraPathData,
   BlendOpts,
   FollowOpts,
+  CameraTargetSource,
+  CameraFollowInfo,
   ShakeOpts,
 } from "./types";
 
@@ -57,6 +62,9 @@ export {
   clearCameraPath,
   addCameraShake,
   clearCameraShake,
+  setCameraFollow,
+  clearCameraFollow,
+  getCameraFollow,
 } from "./engine-verbs";
 
 export { OrthographicCameraPrefab, PerspectiveCameraPrefab } from "./camera-prefabs";
@@ -103,7 +111,7 @@ declare module "@gwenjs/schema" {
     /**
      * Fired once, after the camera loop of a frame, when a camera loses the target it follows:
      * `"destroyed"` for a destroyed target or a recycled slot, `"no-transform"` for a live target
-     * with no transform of the wanted kind (this reason fires the hook only).
+     * with no transform of the wanted kind (`CameraSystem` also logs that one, once).
      * The camera keeps its last position. Fired again only after the camera followed a target
      * again, or points at another one, or came back after a pass in which it was inactive or had
      * no viewport. Never fired for a `FollowTarget` with no `entityId`.

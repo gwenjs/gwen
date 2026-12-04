@@ -35,6 +35,8 @@ import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
 import { uncheckedAt } from "./internal/unchecked.js";
+import { CameraFollowTargetNoTransformError } from "./errors.js";
+import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
 import { getCameraTargetReader, CameraTargetStatus } from "./target-reader.js";
 import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
 
@@ -48,9 +50,6 @@ function followShare(lerp: number, dt: number): number {
   const kept = 1 - (lerp > 1 ? 1 : lerp > 0 ? lerp : 0);
   return 1 - kept ** (dt > 0 ? dt * 60 : 0);
 }
-
-/** Both lanes of the empty entity reference: a `FollowTarget` added without `entityId`. */
-const EMPTY_REFERENCE = 4294967295;
 
 /** The target a camera lost, and what the frame already told about it. */
 interface FollowLoss {
@@ -116,12 +115,16 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const shakeTurn = new Float64Array(3);
   const shakeMove = new Float64Array(3);
 
-  /** Records that `cameraId` follows a target it cannot read, and queues the report once per loss. */
+  /**
+   * Records that `cameraId` follows a target it cannot read, and queues the report once per loss.
+   * A target with no transform is also logged, once per loss; `reads3D` names the kind in the log.
+   */
   function noteFollow(
     cameraId: EntityId,
     index: number,
     generation: number,
     status: CameraTargetStatus,
+    reads3D: boolean,
   ): void {
     // `Ok` does not renew the record: the sweep of the pass drops it, so a target that comes back
     // and is lost again reports again.
@@ -139,6 +142,14 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     const targetId = createEntityId(index, generation);
     const reason = status === CameraTargetStatus.Gone ? "destroyed" : "no-transform";
     lostEvents.push({ cameraId, targetId, reason });
+    if (reason === "no-transform") {
+      const error = new CameraFollowTargetNoTransformError(
+        cameraId,
+        targetId,
+        reads3D ? "3d" : "2d",
+      );
+      engine.logger.error(error.message, { code: error.code });
+    }
   }
 
   /**
@@ -190,7 +201,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const offsetZ = uncheckedAt(follow.offsetZ, followAt);
           const source = uncheckedAt(follow.source, followAt);
           // Perspective cameras read 3D by default, orthographic ones 2D. `source` forces either.
-          const reads3D = source === 2 || (source !== 1 && projectionType === 1);
+          const reads3D = readsTransform3D(source, projectionType);
           // The empty reference follows nothing: no read, no hook, no log.
           if (targetIndex !== EMPTY_REFERENCE || targetGeneration !== EMPTY_REFERENCE) {
             const status = reads3D
@@ -210,7 +221,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               cam.z[row] = z;
             }
             if (losses.size > 0 || status >= CameraTargetStatus.NoTransform) {
-              noteFollow(id, targetIndex, targetGeneration, status);
+              noteFollow(id, targetIndex, targetGeneration, status, reads3D);
             }
           }
         } else if (pathData !== undefined) {
