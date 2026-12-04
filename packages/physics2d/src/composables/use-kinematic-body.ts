@@ -4,7 +4,8 @@
  * A kinematic body participates in collision detection and pushes dynamic bodies
  * out of its path, but is **never displaced by forces or gravity**. Its position
  * is driven entirely by {@link KinematicBodyHandle.setVelocity} +
- * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle.moveTo} calls.
+ * `onBeforeUpdate` integration, by explicit {@link KinematicBodyHandle.moveTo} calls, or at once
+ * by {@link KinematicBodyHandle.teleport}.
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
 import { _getActorEntityId } from "@gwenjs/core/internal";
@@ -128,6 +129,12 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
       if (!_active) return;
       physics.removeBody(entityId);
       _active = false;
+    },
+
+    teleport(x, y) {
+      // Not through setKinematicPositionWithAngle: that is an aim for the next step and sets the angle.
+      if (!_active) return;
+      physics.teleportBody(entityId, x, y);
     },
   };
 }

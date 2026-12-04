@@ -112,5 +112,9 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
         _active = false;
       }
     },
+    teleport(x: number, y: number) {
+      if (!_active) return;
+      physics.teleportBody(entityId, x, y);
+    },
   };
 }
