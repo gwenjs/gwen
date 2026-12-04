@@ -117,15 +117,20 @@ function stubFetch(files: Record<string, Uint8Array>): void {
   });
 }
 
-/** `fetch` that answers only after `release()`, so the test decides which engine is current. */
-function stubGatedFetch(bytes: Uint8Array): () => void {
+/**
+ * `fetch` that answers only after `release()`, so the test decides which engine is current.
+ * `null` answers a 404.
+ */
+function stubGatedFetch(bytes: Uint8Array | null): () => void {
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
   vi.stubGlobal("fetch", async () => {
     await gate;
-    return new Response(new Uint8Array(bytes));
+    return bytes === null
+      ? new Response(null, { status: 404 })
+      : new Response(new Uint8Array(bytes));
   });
   return release;
 }
@@ -262,6 +267,15 @@ async function rejection(promise: Promise<unknown>): Promise<{ code: unknown; me
   return { code: "resolved", message: "the promise resolved" };
 }
 
+/** One macrotask: the stub worker answers and a settled promise runs its handlers. */
+function nextTask(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
+const BUILD_FAILURE = "The BVH build ran out of memory.";
+
 describe("physics3d mesh collider from a baked or worker-built BVH", () => {
   it("a mesh collider from a baked BVH url becomes active and holds a falling ball", async () => {
     stubFetch({ "/bvh/ground.bin": bake(quad()) });
@@ -357,6 +371,149 @@ describe("physics3d mesh collider from a baked or worker-built BVH", () => {
     } finally {
       await b.dispose();
       await a.dispose();
+    }
+  });
+
+  it("a baked BVH for another Rapier version rejects ready with PHYSICS3D:BVH_LOAD_FAILED", async () => {
+    stubFetch({ "/bvh/other.bin": bumpHeaderByte(bake(quad()), RAPIER_MINOR_BYTE) });
+    await withEngine(async (handle) => {
+      const s = await spawn(handle, { __bvhUrl: "/bvh/other.bin" });
+      const failure = await rejection(s.mesh.ready);
+      expect(failure.code).toBe("PHYSICS3D:BVH_LOAD_FAILED");
+      expect(failure.message).toContain("baked for another Rapier version");
+      expect(s.mesh.status).toBe("error");
+    });
+  });
+
+  it("an empty baked BVH buffer rejects ready with PHYSICS3D:BVH_LOAD_FAILED", async () => {
+    stubFetch({ "/bvh/empty.bin": new Uint8Array(0) });
+    await withEngine(async (handle) => {
+      const s = await spawn(handle, { __bvhUrl: "/bvh/empty.bin" });
+      const failure = await rejection(s.mesh.ready);
+      expect(failure.code).toBe("PHYSICS3D:BVH_LOAD_FAILED");
+      expect(failure.message).toContain("shorter than the 8-byte header");
+      expect(s.mesh.status).toBe("error");
+    });
+  });
+
+  it("a worker-built mesh collider of 512 triangles is ready once the BVH is loaded", async () => {
+    stubWorker(({ vertices, indices }) => ({
+      bvhBytes: build_bvh_buffer(vertices, indices),
+      error: null,
+    }));
+    await withEngine(async (handle) => {
+      const s = await spawn(handle, grid());
+      await s.mesh.ready;
+      const ys = await drop(handle, s, DROP_FRAMES);
+      expect(Math.min(...ys)).toBeGreaterThan(0);
+    });
+  });
+
+  it("a worker-built mesh collider whose build fails ends in status error with PHYSICS3D:BVH_LOAD_FAILED", async () => {
+    stubWorker(() => ({ bvhBytes: null, error: BUILD_FAILURE }));
+    await withEngine(async (handle) => {
+      const s = await spawn(handle, grid());
+      expect(s.mesh.status).toBe("loading");
+      const failure = await rejection(s.mesh.ready);
+      expect(failure.code).toBe("PHYSICS3D:BVH_LOAD_FAILED");
+      expect(failure.message).toContain(BUILD_FAILURE);
+      expect(s.mesh.status).toBe("error");
+    });
+  });
+
+  it("an engine disposed while a BVH fetch is pending ends the load with PHYSICS3D:NOT_INITIALIZED", async () => {
+    const release = stubGatedFetch(bake(quad()));
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 16 });
+    try {
+      const s = await spawn(handle, { __bvhUrl: "/bvh/ground.bin" });
+      let outcome: { code: unknown; message: string } = { code: "pending", message: "" };
+      void rejection(s.mesh.ready).then((failure) => {
+        outcome = failure;
+      });
+      // No release before the assert: only the dispose can settle the load.
+      await handle.dispose();
+      await nextTask();
+      expect(outcome.code).toBe("PHYSICS3D:NOT_INITIALIZED");
+      expect(outcome.message).toContain(
+        "The physics3d engine was disposed before the BVH load ended.",
+      );
+      expect(s.mesh.status).toBe("error");
+      release();
+      await nextTask();
+      expect(s.mesh.status).toBe("error");
+    } finally {
+      await handle.dispose();
+      release();
+    }
+  });
+
+  it("abort() after a baked mesh collider is ready keeps it active and holding the ball", async () => {
+    stubFetch({ "/bvh/ground.bin": bake(quad()) });
+    await withEngine(async (handle) => {
+      const s = await spawn(handle, { __bvhUrl: "/bvh/ground.bin" });
+      await s.mesh.ready;
+      s.mesh.abort();
+      const ys = await drop(handle, s, DROP_FRAMES);
+      expect(s.mesh.status).toBe("active");
+      expect(Math.min(...ys)).toBeGreaterThan(0);
+    });
+  });
+
+  it("rebuild() while a baked BVH fetch is pending keeps the rebuilt collider active after the fetch ends", async () => {
+    // A 404 rejects the load even once it is cancelled: a late settle would turn the status to "error".
+    const release = stubGatedFetch(null);
+    try {
+      await withEngine(async (handle) => {
+        const s = await spawn(handle, { __bvhUrl: "/bvh/missing.bin" });
+        const ground = quad();
+        await s.mesh.rebuild(ground.vertices, ground.indices);
+        release();
+        await nextTask();
+        const ys = await drop(handle, s, DROP_FRAMES);
+        expect(s.mesh.status).toBe("active");
+        expect(Math.min(...ys)).toBeGreaterThan(0);
+      });
+    } finally {
+      release();
+    }
+  });
+
+  it("rebuild() that fails while a baked BVH fetch is pending keeps the late BVH out of the world", async () => {
+    // A valid BVH that lands after the failed rebuild would hold the ball.
+    const release = stubGatedFetch(bake(quad()));
+    try {
+      await withEngine(async (handle) => {
+        const s = await spawn(handle, { __bvhUrl: "/bvh/ground.bin" });
+        const failure = await rejection(s.mesh.rebuild(new Float32Array(0), new Uint32Array(0)));
+        release();
+        await nextTask();
+        const ys = await drop(handle, s, DROP_FRAMES);
+        expect(failure.code).toBe("PHYSICS3D:MESH_REBUILD_FAILED");
+        expect(s.mesh.status).toBe("error");
+        expect(Math.min(...ys)).toBeLessThan(0);
+      });
+    } finally {
+      release();
+    }
+  });
+
+  it("a failed worker-built mesh collider raises no unhandled rejection when nobody reads ready", async () => {
+    stubWorker(() => ({ bvhBytes: null, error: BUILD_FAILURE }));
+    const seen: unknown[] = [];
+    const onRejection = (reason: unknown): void => {
+      seen.push(reason);
+    };
+    process.on("unhandledRejection", onRejection);
+    try {
+      await withEngine(async (handle) => {
+        const s = await spawn(handle, grid());
+        await nextTask();
+        await nextTask();
+        expect(seen).toEqual([]);
+        expect(s.mesh.status).toBe("error");
+      });
+    } finally {
+      process.off("unhandledRejection", onRejection);
     }
   });
 });
