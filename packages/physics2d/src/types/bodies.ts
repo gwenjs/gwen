@@ -64,6 +64,19 @@ export interface StaticBodyHandle {
   enable(): void;
   /** Disable the body in the simulation. */
   disable(): void;
+  /**
+   * Move the body to a world-space position at once, through `Physics2DAPI.teleportBody`.
+   * The body and its transform are there when the call returns. The collider and the scene
+   * queries follow at the next step. Rotation and velocity are kept.
+   * A no-op while the body is disabled.
+   *
+   * @param x - Target X position in world units, finite and within ±1e7.
+   * @param y - Target Y position in world units, finite and within ±1e7.
+   * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
+   * outside ±1e7. The body stays where it is.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
+   */
+  teleport(x: number, y: number): void;
 }
 
 export interface DynamicBodyOptions {
@@ -114,6 +127,19 @@ export interface DynamicBodyHandle {
   enable(): void;
   /** Disable the body in the simulation. */
   disable(): void;
+  /**
+   * Move the body to a world-space position at once, through `Physics2DAPI.teleportBody`.
+   * The body and its transform are there when the call returns. The collider and the scene
+   * queries follow at the next step. Rotation and velocity are kept.
+   * A no-op while the body is disabled.
+   *
+   * @param x - Target X position in world units, finite and within ±1e7.
+   * @param y - Target Y position in world units, finite and within ±1e7.
+   * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
+   * outside ±1e7. The body stays where it is.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
+   */
+  teleport(x: number, y: number): void;
 }
 
 export type { KinematicBodyOptions } from "@gwenjs/physics-core";
@@ -122,7 +148,8 @@ export type { KinematicBodyOptions } from "@gwenjs/physics-core";
  * Runtime handle returned by {@link useKinematicBody} for a 2D kinematic body.
  *
  * Use {@link setVelocity} each frame to move the body. The engine integrates
- * `pos += vel * dt` in `onBeforeUpdate`. Use {@link moveTo} for instant teleports.
+ * `pos += vel * dt` in `onBeforeUpdate`. {@link moveTo} aims the body for the next step.
+ * Use {@link teleport} for an instant move.
  */
 export interface KinematicBodyHandle {
   /** Opaque numeric body id assigned by the physics engine. */
@@ -130,7 +157,8 @@ export interface KinematicBodyHandle {
   /** Whether the body is currently active in the simulation. */
   readonly active: boolean;
   /**
-   * Teleport the body to an exact world-space position.
+   * Aim the body at an exact world-space position and angle. The body reaches them at the next
+   * step. Use {@link teleport} for an instant move.
    *
    * @param x - Target X position in world units.
    * @param y - Target Y position in world units.
@@ -162,6 +190,23 @@ export interface KinematicBodyHandle {
   enable(): void;
   /** Remove the body from the simulation (no-op when already inactive). */
   disable(): void;
+  /**
+   * Move the body to a world-space position at once, through `Physics2DAPI.teleportBody`.
+   * The body and its transform are there when the call returns. The collider and the scene
+   * queries follow at the next step. Rotation and velocity are kept.
+   * Unlike {@link moveTo}, it does not wait for the next step and does not set the angle. The
+   * velocity set by {@link setVelocity} goes on from the new place.
+   * A {@link moveTo} or the velocity step set earlier in the same frame is dropped: the body
+   * stays at the new place, and the velocity moves it again one frame later.
+   * A no-op while the body is disabled.
+   *
+   * @param x - Target X position in world units, finite and within ±1e7.
+   * @param y - Target Y position in world units, finite and within ±1e7.
+   * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
+   * outside ±1e7. The body stays where it is.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
+   */
+  teleport(x: number, y: number): void;
 }
 
 export interface BoxColliderHandle {
