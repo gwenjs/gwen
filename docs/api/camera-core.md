@@ -86,6 +86,7 @@ export default defineConfig({
   lerp: number          // share of the distance covered per 1/60 s [0–1]
   offsetX, offsetY, offsetZ: number
   source: number       // 0 from the camera projection, 1 = 2D, 2 = 3D
+  offsetSpace: number  // 0 world, 1 heading
 }
 ```
 
@@ -97,7 +98,8 @@ A follow reads the pose of its target through `transform:2d` (orthographic camer
 z = 0. A frame covers `1 - (1 - lerp) ** (dt * 60)` of the distance, `lerp` clamped to [0, 1]. The
 camera stays put while the history of its target is not committed, and when the target is destroyed,
 recycled or has no such transform. A dormant pooled target is still followed. The pose is one step
-behind the target.
+behind the target. `offsetSpace` 0 adds the offset on the world axes and 1 turns it with the heading
+of the target (see Heading offset); any other stored value follows as world.
 
 ### `CameraBounds` fields
 
@@ -208,7 +210,7 @@ The reader owns the lifetime of the refs it tracks. A ref goes back after two up
 import { setCameraFollow, getCameraFollow, clearCameraFollow } from '@gwenjs/camera-core'
 
 setCameraFollow(engine, camId, playerId, { lerp: 0.2, offset: { y: -40 } })
-getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d' }
+getCameraFollow(engine, camId) // { targetId, lerp: 0.20000000298, offset: { x: 0, y: -40, z: 0 }, source: '2d', offsetSpace: 'world' }
 clearCameraFollow(engine, camId) // the camera stays where it is
 ```
 
@@ -219,6 +221,7 @@ clearCameraFollow(engine, camId) // the camera stays where it is
 | `lerp` | Share of the distance covered per 1/60 s, from 0 to 1 | `0.1` |
 | `offset` | `{ x?, y?, z? }` added to the target position, finite numbers. An omitted axis is 0 | 0 on each axis |
 | `source` | `"2d"` or `"3d"`: the transform to read | The 2D transform for an orthographic camera, the 3D one for a perspective camera |
+| `offsetSpace` | `"world"` or `"heading"`: the space of `offset`. `"heading"` turns it with the target (see Heading offset) | `"world"` |
 
 `setCameraFollow` replaces the whole follow: an option you omit goes back to its default, it does not keep the value of the previous call. It removes the stored path and the `CameraPath` component of the camera, so a path that was running stops and its `onComplete` and `onWaypoint` do not fire. It reads the target once, so the camera tracks it from the first frame.
 
@@ -226,16 +229,34 @@ It checks in this order, and writes nothing when a check fails:
 
 | Code | When |
 |---|---|
-| `CAMERA:INVALID_FOLLOW_OPTIONS` | `lerp` is not a number from 0 to 1, an `offset` axis is not finite, or `source` is not `"2d"` or `"3d"` |
+| `CAMERA:INVALID_FOLLOW_OPTIONS` | `lerp` is not a number from 0 to 1, an `offset` axis is not finite, `source` is not `"2d"` or `"3d"`, or `offsetSpace` is not `"world"` or `"heading"` |
 | `CAMERA:NOT_A_CAMERA` | `camId` is destroyed or has no `Camera` component |
 | `CAMERA:FOLLOW_TARGET_DEAD` | The target is destroyed, or its slot was reused by another entity |
 | `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` | The target is alive and has no transform of the wanted kind. A `Camera` component on the target is not read |
 
 `clearCameraFollow` throws `CAMERA:NOT_A_CAMERA` for an id that is not a live camera. A camera with no follow is left as it is. A camera that follows stays where it is.
 
-`getCameraFollow` returns `{ targetId, lerp, offset, source }`, with `source` resolved to `"2d"` or `"3d"`: the transform the frame reads. An XR camera reports the rule of its `source` option (`"2d"` when omitted) although the frame reads nothing. It returns `undefined` for an id that is not a live camera, a camera with no follow, and a `FollowTarget` with no `entityId`. `lerp` and `offset` are 32-bit floats: `0.2` reads back as `0.20000000298`.
+`getCameraFollow` returns `{ targetId, lerp, offset, source, offsetSpace }`, with `source` resolved to `"2d"` or `"3d"`: the transform the frame reads. `offsetSpace` is `"world"` or `"heading"`. An XR camera reports the rule of its `source` option (`"2d"` when omitted) although the frame reads nothing. It returns `undefined` for an id that is not a live camera, a camera with no follow, and a `FollowTarget` with no `entityId`. `lerp` and `offset` are 32-bit floats: `0.2` reads back as `0.20000000298`.
 
 An XR camera reads no transform. `setCameraFollow` writes the follow when the target is alive, and the frame leaves the camera alone.
+
+### Heading offset
+
+`offset` is added on the world axes unless the follow has `offsetSpace: 'heading'`. Then it turns with the target, so the camera keeps its place relative to the way the target faces.
+
+- A 3D target: the heading is its yaw, the angle of `f = q * (0, 0, -1)` in the xz plane (forward is -Z, `packages/math/src/quat.ts:106`). At yaw 0 the offset is unchanged. At yaw PI/2 (the target faces -X) `{ z: 6 }` becomes `{ x: 6 }`. Only the yaw of a 3D target turns the offset: pitch and roll do not move the camera. A target that looks straight up or straight down has no heading: the offset is not turned.
+- A 2D target: the heading is its `rotation`. The offset turns in the xy plane: `{ y: 10 }` at PI/2 becomes `{ x: -10 }`, and `z` is kept.
+- The transform the follow reads picks the formula, not the projection: a perspective camera with `source: '2d'` turns the offset in the xy plane.
+- Scale is not read: a sprite mirrored with `scaleX = -1` does not flip the offset.
+- The pose is the committed one, so the offset turns one step after the target (`packages/camera-core/src/target-reader.ts:8`, `docs/essentials/engine.md:304`).
+- The camera moves toward the rotated goal along a straight lerp. It does not orbit the target. The follow moves the camera and never turns it (`packages/camera-core/src/camera-system.ts:223-240`).
+- A `FollowTarget` written by hand with an `offsetSpace` other than 0 or 1 follows as world. `setCameraFollow` throws `CAMERA:INVALID_FOLLOW_OPTIONS` for a value other than `"world"` or `"heading"`.
+
+A third-person camera is one recipe, not a default: 3 up and 6 behind a target that faces -Z, whatever way it turns.
+
+```ts
+setCameraFollow(engine, camId, playerId, { offset: { y: 3, z: 6 }, offsetSpace: 'heading' })
+```
 
 ### Lost targets
 

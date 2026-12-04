@@ -626,7 +626,7 @@ Cause. La cible est vivante mais n'a pas le transform que lit la caméra (2D pou
 
 ### CAMERA:INVALID_FOLLOW_OPTIONS {#camera-invalid-follow-options}
 
-Cause. Une option de `setCameraFollow` est hors plage : `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, ou `source` n'est ni `"2d"` ni `"3d"`. Rien n'est écrit. Fix. Passez `lerp` comme la part de la distance couverte par 1/60 s, des offsets finis en unités monde, et `source` comme `"2d"` ou `"3d"`.
+Cause. Une option de `setCameraFollow` est hors plage : `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, `source` n'est ni `"2d"` ni `"3d"`, ou `offsetSpace` n'est ni `"world"` ni `"heading"`. Rien n'est écrit. Fix. Passez `lerp` comme la part de la distance couverte par 1/60 s, des offsets finis en unités monde, `source` comme `"2d"` ou `"3d"`, et `offsetSpace` comme `"world"` ou `"heading"`.
 
 ### CAMERA:INVALID_SHAKE_OPTIONS {#camera-invalid-shake-options}
 

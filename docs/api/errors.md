@@ -626,7 +626,7 @@ Cause. The target is alive but has no transform of the kind the camera reads (2D
 
 ### CAMERA:INVALID_FOLLOW_OPTIONS {#camera-invalid-follow-options}
 
-Cause. An option of `setCameraFollow` is out of range: `lerp` is not a number from 0 to 1, an `offset` axis is not finite, or `source` is not `"2d"` or `"3d"`. Nothing is written. Fix. Pass `lerp` as the share of the distance covered per 1/60 s, finite offsets in world units, and `source` as `"2d"` or `"3d"`.
+Cause. An option of `setCameraFollow` is out of range: `lerp` is not a number from 0 to 1, an `offset` axis is not finite, `source` is not `"2d"` or `"3d"`, or `offsetSpace` is not `"world"` or `"heading"`. Nothing is written. Fix. Pass `lerp` as the share of the distance covered per 1/60 s, finite offsets in world units, `source` as `"2d"` or `"3d"`, and `offsetSpace` as `"world"` or `"heading"`.
 
 ### CAMERA:INVALID_SHAKE_OPTIONS {#camera-invalid-shake-options}
 
