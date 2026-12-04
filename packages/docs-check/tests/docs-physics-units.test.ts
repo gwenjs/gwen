@@ -45,6 +45,32 @@ function staleBodyHandleLines(): number[] {
   return found;
 }
 
+const INVALID_POSITION_MESSAGE =
+  "physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT";
+
+/** A cite by symbol, `path#Symbol`: it survives a moved line. */
+const SYMBOL_CITE = /`((?:packages|crates)\/[\w./-]+)#(\w+)`/g;
+/** A cite by line, `path:12` or `path:12-20`: only the two `world.rs` lines are pinned that way. */
+const LINE_CITE = /`(?:packages|crates)\/[\w./-]+:\d+(?:-\d+)?`/g;
+
+/**
+ * True when `source` declares `symbol` on a line that is not a comment: after a declaration
+ * keyword (`function`, `const`, `fn`, `struct`, ...), as an object key (`Symbol:`) or, in a Rust
+ * file, as an enum variant (`Symbol {`, `Symbol(`, `Symbol,`). A line that starts a comment does
+ * not count, and a TypeScript call (`symbol(`) is not a declaration.
+ */
+function declares(file: string, source: string, symbol: string): boolean {
+  const keyword = new RegExp(
+    `\\b(?:function|const|let|class|interface|type|enum|fn|struct)\\s+${symbol}\\b`,
+  );
+  const tail = file.endsWith(".rs") ? "(?::|\\{|\\(|,)" : ":";
+  const member = new RegExp(`^\\s*${symbol}\\s*${tail}`);
+  return source
+    .split("\n")
+    .filter((line) => !/^\s*(?:\/\/|\/\*|\*)/.test(line))
+    .some((line) => keyword.test(line) || member.test(line));
+}
+
 describe("physics2d unit docs", () => {
   it.each(ERRORS_PAGES)(
     "errors page %s documents PHYSICS2D:INVALID_LENGTH_UNIT, INVALID_OPTION, SUSPECT_COLLIDER_SIZE and SUSPECT_GRAVITY with a Cause and a Fix",
@@ -73,6 +99,42 @@ describe("physics2d unit docs", () => {
         match[1] === undefined ? [] : [Number(match[1])],
       );
       expect(cited).toEqual(expected);
+    },
+  );
+
+  it.each(ERRORS_PAGES)(
+    "errors page %s documents PHYSICS2D:INVALID_POSITION with its limit, its message and a Fix",
+    (rel) => {
+      const head = "### PHYSICS2D:INVALID_POSITION {#physics2d-invalid-position}";
+      const page = pageText(rel);
+      expect(page, `${rel} lacks the section PHYSICS2D:INVALID_POSITION`).toContain(head);
+      const body = section(page, head);
+      expect(body).toContain("Cause. ");
+      expect(body).toContain("Fix. ");
+      expect(body).toContain("1e7");
+      expect(body).toContain(INVALID_POSITION_MESSAGE);
+    },
+  );
+
+  it.each(ERRORS_PAGES)(
+    "errors page %s cites the physics2d sources by file#symbol, and by line only for world.rs",
+    (rel) => {
+      const page = pageText(rel);
+      const start = page.indexOf("## @gwenjs/physics2d");
+      const block = page.slice(start, page.indexOf("## @gwenjs/physics3d"));
+      const cites = [...block.matchAll(SYMBOL_CITE)];
+      // Positive control: the block carries cites, so the checks below cannot pass on nothing.
+      expect(cites.length, `${rel} has no file#symbol cite`).toBeGreaterThanOrEqual(17);
+      const gone = cites.filter(([, file, symbol]) => {
+        const source = readFileSync(path.join(repoRoot, file ?? ""), "utf8");
+        return !declares(file ?? "", source, symbol ?? "");
+      });
+      expect(gone.map(([cite]) => cite)).toEqual([]);
+      const byLine = [...block.matchAll(LINE_CITE)].map(([cite]) => cite);
+      expect(byLine).toEqual([
+        "`crates/gwen-core/src/physics2d/world.rs:305`",
+        "`crates/gwen-core/src/physics2d/world.rs:394`",
+      ]);
     },
   );
 
