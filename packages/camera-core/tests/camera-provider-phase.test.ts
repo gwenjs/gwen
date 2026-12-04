@@ -6,6 +6,7 @@ import { GwenError } from "@gwenjs/schema";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import * as testing from "@gwenjs/renderer-core/testing";
 import { Camera, CameraCorePlugin, FollowTarget, setCameraViewport } from "../src/index.js";
+import { makeTargets } from "./helpers/follow-target.js";
 
 const openEngines: GwenEngine[] = [];
 
@@ -75,8 +76,7 @@ describe("camera provider phase contract", () => {
   it("CameraCorePlugin's follow camera passes the camera provider conformance run", async () => {
     const run = providerSuite();
     const engine = await openEngine();
-    const targetId = engine.createEntity();
-    engine.addComponent(targetId, Camera, cameraAt(100, 200));
+    const targetId = (await makeTargets(engine)).spawn(100, 200);
     const camId = engine.createEntity();
     engine.addComponent(camId, Camera, cameraAt(0, 0));
     engine.addComponent(camId, FollowTarget, {
