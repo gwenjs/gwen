@@ -801,7 +801,8 @@ describe("transform:3d reader has on real wasm", () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 4 });
     try {
       const has = hasOf(readerOf(handle.engine));
-      spawnAt(handle, 0);
+      for (let slot = 0; slot < 4; slot += 1) spawnAt(handle, slot);
+      expect(has(createEntityId(4, 0))).toBe(false);
       expect(has(createEntityId(99, 0))).toBe(false);
     } finally {
       await handle.dispose();
