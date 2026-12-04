@@ -10,9 +10,6 @@
  *
  * It writes the pushed angles x, y, z into `out[0..2]`. Every expected number below comes from a
  * matrix derivation by hand, not from the code under test.
- *
- * Not typechecked: `packages/camera-core/tsconfig.json` includes `src` only. Nothing here
- * compiles only because of that.
  */
 
 import { describe, expect, it } from "vitest";

@@ -44,7 +44,7 @@
     "lint:fix": "oxlint --config oxlint.json --fix examples/ packages/",
     "format": "oxfmt examples/ packages/",
     "format:check": "oxfmt --check examples/ packages/",
-    "typecheck": "pnpm --filter '@gwenjs/*' exec tsc --noEmit && pnpm --filter @gwenjs/core --filter @gwenjs/renderer-core exec tsc --noEmit -p tsconfig.test.json && pnpm --filter 'example-*' example:typecheck",
+    "typecheck": "pnpm --filter '@gwenjs/*' exec tsc --noEmit && pnpm --filter @gwenjs/core --filter @gwenjs/renderer-core --filter @gwenjs/camera-core exec tsc --noEmit -p tsconfig.test.json && pnpm --filter 'example-*' example:typecheck",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",

@@ -28,7 +28,7 @@
   "scripts": {
     "build": "vite build",
     "postbuild": "node ../../scripts/fix-dts-extensions.mjs .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run"
   },
   "dependencies": {
@@ -39,6 +39,7 @@
     "@gwenjs/schema": "workspace:^"
   },
   "devDependencies": {
+    "@types/node": "^25.6.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.3",
     "vite-plugin-dts": "^4.5.4",

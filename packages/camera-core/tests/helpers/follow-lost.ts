@@ -27,19 +27,23 @@ export interface FollowLostEvent {
   reason: string;
 }
 
-function exported(name: string, kind: "function" | "object"): object {
+function exportedObject(name: string): object {
   const value: unknown = Reflect.get(root, name);
-  expect(
-    typeof value,
-    `${name} is exported as ${kind === "function" ? "a function" : "an object"}`,
-  ).toBe(kind);
-  if (typeof value !== kind || value === null) throw new Error(`${name} is not exported`);
+  expect(typeof value, `${name} is exported as an object`).toBe("object");
+  if (typeof value !== "object" || value === null) throw new Error(`${name} is not exported`);
   return value;
+}
+
+function exportedFunction(name: string): (...args: unknown[]) => unknown {
+  const value: unknown = Reflect.get(root, name);
+  expect(typeof value, `${name} is exported as a function`).toBe("function");
+  if (typeof value !== "function") throw new Error(`${name} is not exported`);
+  return (...args) => Reflect.apply(value, undefined, args);
 }
 
 /** `CameraTargetStatus`, read from the package root. */
 export function statuses(): TargetStatuses {
-  const table = exported("CameraTargetStatus", "object");
+  const table = exportedObject("CameraTargetStatus");
   const read = (key: string): number => {
     const value: unknown = Reflect.get(table, key);
     if (typeof value !== "number") throw new Error(`CameraTargetStatus.${key} is not a number`);
@@ -55,8 +59,7 @@ export function statuses(): TargetStatuses {
 
 /** `getCameraTargetReader(engine)`, read from the package root. */
 export function readerOf(engine: GwenEngine): TargetReaderView {
-  const get = exported("getCameraTargetReader", "function");
-  const reader: unknown = Reflect.apply(get, undefined, [engine]);
+  const reader: unknown = exportedFunction("getCameraTargetReader")(engine);
   if (typeof reader !== "object" || reader === null) throw new Error("no reader came back");
   const call = (name: string, args: unknown[]): number => {
     const status: unknown = Reflect.apply(Reflect.get(reader, name), reader, args);
@@ -71,8 +74,7 @@ export function readerOf(engine: GwenEngine): TargetReaderView {
 
 /** The reader object itself, for the tests that compare two engines. */
 export function readerObject(engine: GwenEngine): object {
-  const get = exported("getCameraTargetReader", "function");
-  const reader: unknown = Reflect.apply(get, undefined, [engine]);
+  const reader: unknown = exportedFunction("getCameraTargetReader")(engine);
   if (typeof reader !== "object" || reader === null) throw new Error("no reader came back");
   return reader;
 }

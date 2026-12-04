@@ -30,7 +30,7 @@ export async function makeTargets(engine: GwenEngine, kind: TargetKind = "2d") {
   const actor = defineActor(
     `FollowTransformTarget${kind}${actorCount++}`,
     definePrefab([]),
-    (pose?: { x: number; y: number; z: number; turn?: Turn }) => {
+    (pose: { x: number; y: number; z: number; turn?: Turn | undefined } | undefined) => {
       const id = useEntityId();
       if (kind === "3d") {
         const transform = useTransform3D();

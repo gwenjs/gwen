@@ -4,8 +4,7 @@
  * says so once, through the hook, and keeps its last position.
  *
  * Real engine, real `CameraSystem`, real `advance`. The follows are added by hand through
- * `addFollower`. The hook is read with `engine.hooks.hook`. Not typechecked:
- * `packages/camera-core/tsconfig.json` includes `src` only.
+ * `addFollower`. The hook is read with `engine.hooks.hook`.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";

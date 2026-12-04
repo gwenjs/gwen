@@ -9,7 +9,6 @@
  * The verbs are reached by name through `tests/helpers/follow-verbs.ts`. The state read is what
  * the renderer reads: `cameraManager.get(viewport).worldTransform`. Every follow here uses
  * `lerp: 1` unless the test is about the lerp, so the camera sits on its goal after a few frames.
- * Not typechecked: `packages/camera-core/tsconfig.json` includes `src` only.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
