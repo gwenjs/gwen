@@ -14,6 +14,7 @@ import {
   findingsWithCode,
   ranChecks,
   spec,
+  withSteppingClock,
   writePluginPackage,
 } from "../helpers/runtime.js";
 
@@ -150,6 +151,37 @@ describe("runPluginConformance frames", () => {
       const findings = findingsWithCode(report, ConformanceErrorCodes.RUNTIME_DEV_WARNING);
       expect(findings).toHaveLength(1);
       expect(findings[0]?.message).toContain("dev-warn");
+    });
+  });
+
+  it("a clock that makes every phase overrun the frame budget adds no finding to a clean plugin", async () => {
+    await withPrivateTmpdir(async (dir) => {
+      await writePluginPackage(dir, {
+        name: "@fixture/plugin",
+        files: { "dist/index.js": factorySource("Plugin") },
+      });
+
+      const report = await withSteppingClock(20, () =>
+        runPluginConformance(spec({ root: dir, packageName: "@fixture/plugin" })),
+      );
+      expect(report.findings).toEqual([]);
+    });
+  });
+
+  it("a plugin warn is still reported when the clock makes every phase overrun the frame budget", async () => {
+    await withPrivateTmpdir(async (dir) => {
+      await writePluginPackage(dir, {
+        name: "@fixture/logger-warn",
+        files: { "dist/index.js": loggerWarnSource },
+      });
+
+      const report = await withSteppingClock(20, () =>
+        runPluginConformance(spec({ root: dir, packageName: "@fixture/logger-warn" })),
+      );
+      expect(report.findings.map((finding) => finding.message)).toEqual(["warn dev-warn"]);
+      expect(report.findings.map((finding) => finding.code)).toEqual([
+        ConformanceErrorCodes.RUNTIME_DEV_WARNING,
+      ]);
     });
   });
 
