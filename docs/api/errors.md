@@ -412,6 +412,10 @@ Cause. `pixelsPerMeter` passed the TypeScript check (a finite number above 0) bu
 
 Cause. `createPhysicsKinematicSyncSystem` received `pixelsPerMeter`, an option that no longer exists (`packages/physics2d/src/systems.ts:89-94`). Fix. Remove it from the call and set `pixelsPerMeter` on `Physics2DPlugin`.
 
+### PHYSICS2D:INVALID_POSITION {#physics2d-invalid-position}
+
+Cause. `teleportBody(entityId, x, y)` got an `x` or a `y` that is not finite or whose absolute value is above 1e7 world units. The world refuses it before it looks the body up and keeps the body where it is: `physics_teleport_body` throws `physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT` (`crates/gwen-core/src/physics2d/error.rs#InvalidPosition`), and `callPhysicsExport` forwards it (`packages/physics2d/src/plugin/index.ts#callPhysicsExport`). `1e7` and `-1e7` are accepted. The plugin checks the entity and its body first, so `PHYSICS2D:STALE_ENTITY` or `PHYSICS2D:BODY_NOT_FOUND` comes before this code. Fix. Pass a finite position within ±1e7 world units.
+
 ### PHYSICS2D:SUSPECT_COLLIDER_SIZE {#physics2d-suspect-collider-size}
 
 Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/index.ts:488-511`). The smallest dimension of a collider (the smaller box side, or the ball diameter) is under `0.04 * pixelsPerMeter` or over `200 * pixelsPerMeter` world units. Under the lower bound the size was probably written in metres. Over the upper bound the collider is big in every dimension for this `pixelsPerMeter`. Fix. Sizes are world units. Under the bound, multiply by `pixelsPerMeter`, or set `pixelsPerMeter: 1`. Over the bound, raise `pixelsPerMeter` or shrink the collider. `suspectWarnings: false` turns it off for the world.

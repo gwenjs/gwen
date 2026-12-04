@@ -42,6 +42,11 @@ export const Physics2DErrorCodes = {
   INVALID_LENGTH_UNIT: "PHYSICS2D:INVALID_LENGTH_UNIT",
   /** An option that no longer exists was passed, such as `pixelsPerMeter` on the kinematic sync system. */
   INVALID_OPTION: "PHYSICS2D:INVALID_OPTION",
+  /**
+   * The world refuses a teleport position: an `x` or a `y` that is not finite or whose absolute
+   * value is above 1e7 world units. The plugin does not throw it, `callPhysicsExport` forwards it.
+   */
+  INVALID_POSITION: "PHYSICS2D:INVALID_POSITION",
 } as const;
 
 export type Physics2DErrorCode = (typeof Physics2DErrorCodes)[keyof typeof Physics2DErrorCodes];
