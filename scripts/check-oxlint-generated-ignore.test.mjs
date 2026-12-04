@@ -78,14 +78,22 @@ test("oxlint.json ignores the generated build-tools directory of every package",
 });
 
 test("oxlint.json ignores every packages/*/<dir>/ that .gitignore lists as generated", live, () => {
-  // `.gitignore:42-43` list `packages/*/wasm/` and `packages/*/build-tools/`. `dist` is skipped.
+  // `.gitignore:42-43` list `packages/*/wasm/` and `packages/*/build-tools/`. `.gitignore:33` also
+  // lists `packages/*/dist/`, and `dist` is skipped on purpose: measured with oxlint 1.58.0 in a
+  // scratch directory with no `.git`, `dist/**` (oxlint.json:28) does not match
+  // `packages/pkg/dist/*.js`, so oxlint reports it when the config is the only ignore source.
+  // Out of scope here, see the LINT-GEN-IGNORE row of the plan.
   const gitignore = readFileSync(join(root, ".gitignore"), "utf8").split("\n");
   const generated = gitignore
     .map((line) => /^packages\/\*\/([\w-]+)\/$/.exec(line.trim())?.[1])
     .filter((name) => name !== undefined && name !== "dist");
   assert.ok(generated.length > 0, ".gitignore lists a generated packages/*/<dir>/");
-  const files = Object.fromEntries(
-    generated.map((name) => [`packages/pkg/${name}/generated.js`, VIOLATION]),
-  );
-  assert.deepEqual([...lintedFiles(files)], []);
+  // The control file makes the expected set non-empty: it fails when oxlint lints nothing at all.
+  const files = {
+    "packages/pkg/src/control.js": VIOLATION,
+    ...Object.fromEntries(
+      generated.map((name) => [`packages/pkg/${name}/generated.js`, VIOLATION]),
+    ),
+  };
+  assert.deepEqual([...lintedFiles(files)], ["packages/pkg/src/control.js"]);
 });
