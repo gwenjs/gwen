@@ -29,6 +29,9 @@
 # test name with no config or no artifact exits 2 (not verifiable). A file
 # whose names all exist on the base, and that cannot run, warns and continues.
 #
+# A package with no vitest config of its own whose script has --config X (an
+# examples/* example:test) runs with X and the @gwenjs/* source aliases.
+#
 # Cost: an extra git worktree. A Vitest file also runs
 # `pnpm install --frozen-lockfile` once in that worktree. Nothing is built:
 # the Vitest configs alias @gwenjs/* to their sources (vitest.aliases.ts).
@@ -348,7 +351,19 @@ CFG
     (cd "$tree/$pkg" && pnpm exec vitest run --config "$cfg" --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
     rm -f "$cfg"
   else
-    (cd "$tree/$pkg" && pnpm exec vitest run --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
+    # A package with no vitest config of its own whose script names one
+    # (examples/*: example:test) runs with that config, merged with the
+    # @gwenjs/* source aliases. Written next to it so vitest/config resolves.
+    local cfg_code=0 ecfg="$tree/$pkg/vr-example.config.mjs"
+    node "$JUDGE" vitest-config --package "$tree/$pkg" --tree "$tree" --out "$ecfg" || cfg_code=$?
+    if [ "$cfg_code" -eq 0 ]; then
+      (cd "$tree/$pkg" && pnpm exec vitest run --config vr-example.config.mjs --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
+      rm -f "$ecfg"
+    elif [ "$cfg_code" -eq 1 ]; then
+      (cd "$tree/$pkg" && pnpm exec vitest run --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
+    else
+      exit 2
+    fi
   fi
   format=vitest
 }
