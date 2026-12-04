@@ -38,6 +38,35 @@ describe("the follow verbs in the camera-core pages", () => {
     },
   );
 
+  it.each(PAGES)(
+    "$file documents the offsetSpace option with world and heading and says only the yaw of a 3D target turns the offset",
+    ({ file, heading }) => {
+      const fr = file.startsWith("docs/fr/");
+      const chapter = chapterOf(file, heading);
+      const lines = chapter.split("\n");
+      // the row of the options table, and the row of the INVALID_FOLLOW_OPTIONS error table
+      const option = lines.filter((line) => line.startsWith("| `offsetSpace`"));
+      expect(option).toHaveLength(1);
+      expect(option[0]).toContain('"world"');
+      expect(option[0]).toContain('"heading"');
+      const invalid = lines.filter((line) => line.startsWith("| `CAMERA:INVALID_FOLLOW_OPTIONS`"));
+      expect(invalid).toHaveLength(1);
+      expect(invalid[0]).toContain("`offsetSpace`");
+      // the subsection that explains the rule
+      const title = fr ? "### Décalage dans le cap" : "### Heading offset";
+      const start = lines.indexOf(title);
+      expect(start).toBeGreaterThan(-1);
+      const end = lines.findIndex((line, i) => i > start && line.startsWith("### "));
+      const section = lines.slice(start, end < 0 ? undefined : end).join("\n");
+      const only = fr
+        ? "Seul le lacet d'une cible 3D fait tourner le décalage"
+        : "Only the yaw of a 3D target turns the offset";
+      expect(section).toContain(only);
+      expect(section).toContain("`setCameraFollow`");
+      expect(section).toMatch(/offsetSpace: ['"]heading['"]/);
+    },
+  );
+
   it.each(PAGES)("$file says setCameraFollow removes the stored path", ({ file, heading }) => {
     const chapter = chapterOf(file, heading);
     const removes = file.startsWith("docs/fr/")
