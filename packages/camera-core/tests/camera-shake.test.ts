@@ -8,9 +8,6 @@
  * verbs are reached by name through `verb(...)`: it asserts the export is a function, then calls
  * it with `Reflect.apply`, so a missing export fails an assertion. The error classes are read by
  * `code` and `message`, never imported.
- *
- * Not typechecked: `packages/camera-core/tsconfig.json` includes `src` only. Nothing here
- * compiles only because of that.
  */
 
 import { afterEach, describe, expect, it } from "vitest";

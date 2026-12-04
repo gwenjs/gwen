@@ -4,8 +4,7 @@
  * of the refs it holds, and the cost of a stale generation.
  *
  * Real engine, real transforms, real `advance`. The reader is reached through `readerOf`, which
- * asserts the export is a function, so an absent export fails an assertion. Not typechecked:
- * `packages/camera-core/tsconfig.json` includes `src` only.
+ * asserts the export is a function, so an absent export fails an assertion.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";

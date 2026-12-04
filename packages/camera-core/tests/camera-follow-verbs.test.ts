@@ -6,8 +6,7 @@
  * Real engine, real `CameraSystem`, real `advance`. The verbs are reached by name through
  * `tests/helpers/follow-verbs.ts` (`Reflect.get`), so an absent export fails an assertion. The
  * error classes are read by `code` and `message`, never imported. The state read is what the
- * renderer reads: `cameraManager.get(viewport).worldTransform`. Not typechecked:
- * `packages/camera-core/tsconfig.json` includes `src` only.
+ * renderer reads: `cameraManager.get(viewport).worldTransform`.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
