@@ -382,6 +382,11 @@ describe("setCameraFollow — the options", () => {
       what: 'follow: "lerp" must be a number from 0 to 1. Received 2.',
     },
     {
+      case: 'source "4d" and offsetSpace "local": the first check in the options order reports',
+      opts: { source: "4d", offsetSpace: "local" },
+      what: 'follow: "source" must be "2d" or "3d". Received "4d".',
+    },
+    {
       case: "offset.x NaN and offset.z Infinity: the first check in the options order reports",
       opts: { offset: { x: Number.NaN, z: Number.POSITIVE_INFINITY } },
       what: 'follow: "offset.x" must be a finite number. Received NaN.',
