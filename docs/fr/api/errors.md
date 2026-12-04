@@ -616,13 +616,25 @@ Déclaré pour les consommateurs de camera. camera-core ne le lève jamais (`pac
 
 Cause. `playPath()` a été appelé sans waypoint. Fix. Passez un tableau de waypoints non vide.
 
+### CAMERA:FOLLOW_TARGET_DEAD {#camera-follow-target-dead}
+
+Cause. `setCameraFollow` a reçu une cible détruite ou dont le slot a été réutilisé. Rien n'est écrit. Fix. Suivez une entité vivante, et appelez `clearCameraFollow` ou écoutez `camera:follow-lost` quand la cible peut être détruite.
+
+### CAMERA:FOLLOW_TARGET_NO_TRANSFORM {#camera-follow-target-no-transform}
+
+Cause. La cible est vivante mais n'a pas le transform que lit la caméra (2D pour une caméra orthographique, 3D pour une caméra perspective, ou l'option `source`). `setCameraFollow` le lève. Pour un suivi ajouté à la main, ou une cible qui a perdu son transform plus tard, `CameraSystem` l'écrit une fois dans le log et émet `camera:follow-lost` avec la raison `no-transform`. Un composant `Camera` sur la cible n'est jamais lu. Fix. Appelez `useTransform()` ou `useTransform3D()` dans l'acteur cible, ou donnez-lui un corps physique.
+
+### CAMERA:INVALID_FOLLOW_OPTIONS {#camera-invalid-follow-options}
+
+Cause. Une option de `setCameraFollow` est hors plage : `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, ou `source` n'est ni `"2d"` ni `"3d"`. Rien n'est écrit. Fix. Passez `lerp` comme la part de la distance couverte par 1/60 s, des offsets finis en unités monde, et `source` comme `"2d"` ou `"3d"`.
+
 ### CAMERA:INVALID_SHAKE_OPTIONS {#camera-invalid-shake-options}
 
 Cause. Un argument de `addCameraShake` (ou de `useCamera().shake`) est hors plage : `intensity` ou `maxOffset` est négatif ou non fini, `decay` vaut 0 ou moins, ou `maxAngle` sort de 0 à PI. Rien n'est enregistré. Fix. Passez des pixels (orthographique) ou des unités monde (perspective) pour `maxOffset`, et des radians pour `maxAngle` : `10` est un angle en degrés.
 
 ### CAMERA:NOT_A_CAMERA {#camera-not-a-camera}
 
-Cause. Un verbe caméra (`addCameraShake`, `clearCameraShake`) a reçu un id détruit ou sans composant `Camera`. Rien n'est écrit. Fix. Ajoutez le composant `Camera` à l'entité, ou passez l'id d'une caméra vivante.
+Cause. Un verbe caméra (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) a reçu un id détruit ou sans composant `Camera`. Rien n'est écrit. Fix. Ajoutez le composant `Camera` à l'entité, ou passez l'id d'une caméra vivante.
 
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 

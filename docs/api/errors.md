@@ -616,13 +616,25 @@ Declared for camera consumers. camera-core never throws it (`packages/camera-cor
 
 Cause. `playPath()` was called with no waypoints. Fix. Pass a non-empty waypoints array.
 
+### CAMERA:FOLLOW_TARGET_DEAD {#camera-follow-target-dead}
+
+Cause. `setCameraFollow` got a target that is destroyed or whose slot was reused. Nothing is written. Fix. Follow a live entity, and call `clearCameraFollow` or listen to `camera:follow-lost` when the target can be destroyed.
+
+### CAMERA:FOLLOW_TARGET_NO_TRANSFORM {#camera-follow-target-no-transform}
+
+Cause. The target is alive but has no transform of the kind the camera reads (2D for an orthographic camera, 3D for a perspective one, or the `source` option). `setCameraFollow` throws it. For a follow added by hand, or a target that lost its transform later, `CameraSystem` logs it once and fires `camera:follow-lost` with reason `no-transform`. A `Camera` component on the target is never read. Fix. Call `useTransform()` or `useTransform3D()` in the target actor, or give it a physics body.
+
+### CAMERA:INVALID_FOLLOW_OPTIONS {#camera-invalid-follow-options}
+
+Cause. An option of `setCameraFollow` is out of range: `lerp` is not a number from 0 to 1, an `offset` axis is not finite, or `source` is not `"2d"` or `"3d"`. Nothing is written. Fix. Pass `lerp` as the share of the distance covered per 1/60 s, finite offsets in world units, and `source` as `"2d"` or `"3d"`.
+
 ### CAMERA:INVALID_SHAKE_OPTIONS {#camera-invalid-shake-options}
 
 Cause. An argument of `addCameraShake` (or `useCamera().shake`) is out of range: `intensity` or `maxOffset` is negative or not finite, `decay` is 0 or less, or `maxAngle` is outside 0 to PI. Nothing is stored. Fix. Pass pixels (orthographic) or world units (perspective) for `maxOffset`, and radians for `maxAngle`: `10` is degrees.
 
 ### CAMERA:NOT_A_CAMERA {#camera-not-a-camera}
 
-Cause. A camera verb (`addCameraShake`, `clearCameraShake`) got an id that is destroyed or has no `Camera` component. Nothing is written. Fix. Add the `Camera` component to the entity, or pass the id of a live camera.
+Cause. A camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) got an id that is destroyed or has no `Camera` component. Nothing is written. Fix. Add the `Camera` component to the entity, or pass the id of a live camera.
 
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 
