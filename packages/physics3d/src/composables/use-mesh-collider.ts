@@ -9,8 +9,9 @@
  * static terrain and environment geometry.
  *
  * When called with a pre-baked BVH URL (via the `gwen:physics3d` Vite plugin or
- * `preloadMeshCollider`), the load is performed asynchronously. The returned
- * handle exposes `status`, `ready`, and `abort()` to track and control the load.
+ * `preloadMeshCollider`), or with a mesh large enough to be built in the BVH worker, the load
+ * is performed asynchronously. The returned handle exposes `status`, `ready`, and `abort()` to
+ * track and control the load.
  */
 import type { MeshColliderHandle3D, MeshColliderOptions, Physics3DColliderOptions } from "../types";
 import { usePhysics3D } from "../composables";
@@ -67,7 +68,8 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * const TerrainActor = defineActor(TerrainPrefab, () => {
  *   useStaticBody()
  *   const { ready } = useMeshCollider('./terrain.glb')
- *   ready.then(() => console.log('terrain collider active'))
+ *   // A failed load rejects with PHYSICS3D:BVH_LOAD_FAILED
+ *   ready.then(() => console.log('terrain collider active'), (err) => console.error(err))
  * })
  * ```
  *
@@ -89,13 +91,11 @@ export function useMeshCollider(
   // offsets, isSensor, layer and mask of these options back to the plugin; the geometry is its own.
   let currentOptions: MeshColliderOptions = opts;
 
-  const isAsync = Boolean(opts.__bvhUrl);
-
   // ── Status / ready / abort tracking ──────────────────────────────────────────
 
-  let _status: MeshColliderHandle3D["status"] = isAsync ? "loading" : "active";
+  let _status: MeshColliderHandle3D["status"] = "active";
 
-  // For the sync path, ready is immediately resolved
+  // With no load in flight, ready is already resolved
   let _ready: Promise<void> = Promise.resolve();
   let _abortFn: () => void = () => {
     // no-op for synchronous colliders
@@ -122,23 +122,29 @@ export function useMeshCollider(
   };
   physics.addCollider(entityId, collider);
 
-  if (isAsync) {
-    // Get the pending load state that addCollider registered
-    const pending = physics._getBvhLoadState(colliderId);
-    if (pending) {
-      _ready = pending.ready.then(
-        () => {
-          _status = "active";
-        },
-        () => {
-          _status = "error";
-        },
-      );
-      _abortFn = () => {
-        pending.abort();
-        _status = "error";
-      };
-    }
+  // A baked BVH url and a mesh built in the worker both leave a load in flight.
+  const pending = physics._getBvhLoadState(colliderId);
+  // Set by rebuild(): the replaced load may still settle later and must not touch `status`.
+  let superseded = false;
+  if (pending) {
+    _status = "loading";
+    _ready = pending.ready.then(
+      () => {
+        if (!superseded) _status = "active";
+      },
+      (err: unknown) => {
+        if (!superseded) _status = "error";
+        throw err;
+      },
+    );
+    // A caller that never reads `ready` must not crash on an unhandled rejection.
+    _ready.catch(() => undefined);
+    _abortFn = () => {
+      // A load that already ended leaves the collider as it is.
+      if (_status !== "loading") return;
+      pending.abort();
+      _status = "error";
+    };
   }
 
   return {
@@ -161,6 +167,11 @@ export function useMeshCollider(
       // Current implementation: one synchronous rebuildMeshCollider call below. It blocks the
       // main thread for the length of the build, and nothing is awaited.
       currentOptions = { ...currentOptions, vertices, indices };
+      // A load still in flight would land on this id after the rebuild: cancel it first.
+      if (pending) {
+        pending.abort();
+        superseded = true;
+      }
       _status = "loading";
       const rebuildOpts: Pick<
         Physics3DColliderOptions,

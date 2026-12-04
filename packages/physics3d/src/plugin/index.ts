@@ -521,6 +521,15 @@ function makeAdapter(
       }
     },
     dispose(): void {
+      // A load still in flight can never land in this engine: end it with a typed error.
+      for (const pending of ctx._pendingBvhLoads.values()) {
+        pending.reject(
+          new GwenError(
+            Physics3DErrorCodes.NOT_INITIALIZED,
+            "The physics3d engine was disposed before the BVH load ended.",
+          ),
+        );
+      }
       ctx.ready = false;
       ctx.stepFn = null;
       ctx.backendMode = "local";

@@ -160,7 +160,10 @@ const RobotActor = defineActor(RobotPrefab, () => {
 const TerrainActor = defineActor(TerrainPrefab, () => {
   useStaticBody()
   const mesh = useMeshCollider('./terrain.glb')
-  ready.then(() => console.log('Terrain collider loaded'))
+  mesh.ready.then(
+    () => console.log('Terrain collider loaded'),
+    (err) => console.error(err), // Un chargement raté rejette avec PHYSICS3D:BVH_LOAD_FAILED et met mesh.status à 'error'
+  )
 })
 ```
 

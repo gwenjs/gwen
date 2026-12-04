@@ -130,16 +130,22 @@ export type CapsuleColliderHandle3D = ColliderHandle3D;
 /**
  * Handle returned by {@link useMeshCollider}.
  *
- * Extends {@link ColliderHandle3D} with async lifecycle properties for
- * pre-baked BVH loading. When mesh data is provided synchronously,
- * `status` is immediately `'active'` and `ready` is already resolved.
+ * Extends {@link ColliderHandle3D} with async lifecycle properties for a BVH
+ * load: a pre-baked BVH url, or a mesh large enough to be built in the BVH worker.
+ * When the mesh is built on the main thread, `status` is immediately `'active'`
+ * and `ready` is already resolved.
  */
 export interface MeshColliderHandle3D extends ColliderHandle3D {
-  /** Current load state. `'active'` once the collider is live in Rapier. */
+  /**
+   * Current load state. `'loading'` while a BVH load is in flight, `'active'` once the
+   * collider is live in Rapier, `'error'` after a failed or aborted load.
+   */
   status: "loading" | "active" | "error";
   /**
    * Resolves when the collider becomes active in Rapier.
-   * Already resolved when created from synchronous `vertices`/`indices` data.
+   * Already resolved when the mesh is built on the main thread.
+   * Rejects with `PHYSICS3D:BVH_LOAD_FAILED` when the BVH load fails, and with
+   * `PHYSICS3D:NOT_INITIALIZED` when the engine is disposed before the load ends.
    */
   ready: Promise<void>;
   /**
@@ -156,7 +162,8 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
    * Under the hood this makes one synchronous call to `physics3d_rebuild_mesh_collider` on
    * the WASM bridge. It removes the old collider and inserts the new trimesh in the Rapier3D
    * world. The call blocks the main thread for the length of the build. The returned promise is
-   * already settled when `rebuild()` returns.
+   * already settled when `rebuild()` returns. A BVH load still in flight is cancelled first:
+   * it no longer changes `status`.
    *
    * RFC-06c (build the BVH in a Web Worker) is not implemented. Nothing is sent to a Worker.
    *

@@ -259,7 +259,7 @@ function addColliderWasm(
         })
         .catch(rejectReady);
 
-      ctx._pendingBvhLoads.set(colliderId, { ac, ready });
+      ctx._pendingBvhLoads.set(colliderId, { ac, ready, reject: rejectReady });
       return true;
     }
     // ── Sync path: inline vertices + indices ─────────────────────────────
@@ -324,7 +324,7 @@ function addColliderWasm(
         rejectReady(e);
       }
 
-      ctx._pendingBvhLoads.set(colliderId, { ac, ready });
+      ctx._pendingBvhLoads.set(colliderId, { ac, ready, reject: rejectReady });
       return true;
     }
 
