@@ -412,6 +412,24 @@ fn teleport_before_init_is_refused_with_not_initialized() -> Test {
 }
 
 #[test]
+fn a_removed_body_leaves_no_report_behind() -> Test {
+    let mut e = world()?;
+    e.physics_set_transform_checks(1);
+    let kept = at(&mut e, 4.0, 4.0, 0.0)?;
+    let removed = at(&mut e, 8.0, 8.0, 0.0)?;
+    body(&mut e, kept, NONE, DYNAMIC, 0.0)?;
+    body(&mut e, removed, NONE, DYNAMIC, 0.0)?;
+    e.physics_step(DT)?;
+    e.set_entity_local_position(kept, 50.0, 50.0);
+    e.set_entity_local_position(removed, 60.0, 60.0);
+    e.physics_step(DT)?;
+    // Both bodies are reported and the reports are not drained yet.
+    e.physics_remove_rigid_body(removed)?;
+    assert_eq!(conflicts(&mut e), vec![kept]);
+    Ok(())
+}
+
+#[test]
 fn a_recycled_slot_takes_the_pose_of_its_new_entity() -> Test {
     let mut e = world()?;
     e.physics_set_transform_checks(1);

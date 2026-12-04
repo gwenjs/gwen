@@ -326,3 +326,57 @@ fn a_refused_physics_init_keeps_the_previous_world() -> Result<(), Physics2DErro
     assert_eq!(engine.physics_get_position(BODY_SLOT)?, vec![3.0, 4.0, 0.0]);
     Ok(())
 }
+
+const STACK: u32 = 8;
+/// Steps after which a stack that has not slept is given up.
+const STACK_STEPS: u32 = 240;
+/// Largest gap, in metres, between a box of the stack at unit 50 and its twin at unit 1.
+const STACK_TOL: f32 = 1.0e-4;
+
+/// A ground and `STACK` boxes of one metre, each resting on the one below, `unit` world units
+/// per metre.
+fn stack(unit: f32) -> Result<PhysicsWorld, Physics2DError> {
+    let mut world = PhysicsWorld::with_length_unit(0.0, -9.81 * unit, unit)?;
+    add_ground(&mut world, unit)?;
+    for i in 0..STACK {
+        let y = (0.5 + i as f32) * unit;
+        add_box(&mut world, BODY_SLOT + i, y, 0.5 * unit, BodyType::Dynamic)?;
+    }
+    Ok(world)
+}
+
+/// Steps until every box reads a zero velocity (Rapier zeroes a body that falls asleep).
+/// Returns `STACK_STEPS` when the stack never sleeps.
+fn steps_to_sleep(world: &mut PhysicsWorld) -> Result<u32, Physics2DError> {
+    for step in 1..=STACK_STEPS {
+        world.step(DT)?;
+        if (0..STACK).all(|i| world.get_linear_velocity(BODY_SLOT + i) == Some((0.0, 0.0))) {
+            return Ok(step);
+        }
+    }
+    Ok(STACK_STEPS)
+}
+
+/// The largest gap between a box of `big`, in metres, and its twin of `small`.
+fn stack_gap(big: &PhysicsWorld, unit: f32, small: &PhysicsWorld) -> Result<f32, Physics2DError> {
+    let mut worst = 0.0f32;
+    for i in 0..STACK {
+        let y = position(big, BODY_SLOT + i)?.1 / unit;
+        worst = worst.max((y - position(small, BODY_SLOT + i)?.1).abs());
+    }
+    Ok(worst)
+}
+
+#[test]
+fn an_8_box_stack_at_length_unit_50_rests_like_the_stack_at_length_unit_1(
+) -> Result<(), Physics2DError> {
+    let (mut metres, mut units) = (stack(1.0)?, stack(50.0)?);
+    let slept = (steps_to_sleep(&mut metres)?, steps_to_sleep(&mut units)?);
+    assert_ne!(slept.0, STACK_STEPS);
+    assert_eq!(slept.0, slept.1);
+    assert_eq!(
+        close(stack_gap(&units, 50.0, &metres)?, 0.0, STACK_TOL),
+        Ordering::Less
+    );
+    Ok(())
+}
