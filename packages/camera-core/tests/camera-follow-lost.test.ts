@@ -364,3 +364,108 @@ describe("camera:follow-lost — engines and handlers", () => {
     expect(aliveInHandler).toHaveLength(1);
   });
 });
+
+/** A live entity that holds a `Camera` and no transform: a camera is not a transform. */
+function cameraOnly(engine: GwenEngine): EntityId {
+  const id = engine.createEntity();
+  engine.addComponent(id, Camera, { x: 100, y: 100 });
+  return id;
+}
+
+describe("camera:follow-lost — the frame logs a lost transform", () => {
+  it("camera:follow-lost fires once with reason no-transform and the frame logs CAMERA:FOLLOW_TARGET_NO_TRANSFORM once", async () => {
+    const engine = await makeEngine();
+    const events = recordFollowLost(engine);
+    const codes: string[] = [];
+    engine.errors.on((event) => codes.push(event.code));
+    const logged = vi.spyOn(engine.logger, "error");
+    await advance(engine, 2);
+    expect(logged).not.toHaveBeenCalled(); // no follower: no log
+    const target = cameraOnly(engine);
+    const cam = addFollower(engine, "main", { target, x: 5 });
+
+    await advance(engine, 4);
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    const [message, fields] = logged.mock.calls[0] ?? [];
+    expect(message).toContain(
+      `Camera ${String(cam)} cannot follow entity ${String(target)}: it has no 2D transform.`,
+    );
+    expect(fields).toEqual({ code: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM" });
+    expect(events).toEqual([{ cameraId: cam, targetId: target, reason: "no-transform" }]);
+    expect(pushedX(engine, "main")).toBeCloseTo(5);
+    // The dev-only staging warning of the `addComponent` calls above is not what this test looks for.
+    expect(codes.filter((code) => code !== "CORE:MEMORY_VIEW_DETACHED")).toEqual([]);
+  });
+
+  it('a perspective camera that loses the 3D transform of its target logs "it has no 3D transform"', async () => {
+    const { engine, targets } = await makeScene();
+    const logged = vi.spyOn(engine.logger, "error");
+    const target = targets.spawn(100); // a 2D transform only
+    const cam = addFollower(engine, "main", { target, projectionType: 1, x: 5 });
+
+    await advance(engine, 4);
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    const [message, fields] = logged.mock.calls[0] ?? [];
+    expect(message).toContain(
+      `Camera ${String(cam)} cannot follow entity ${String(target)}: it has no 3D transform.`,
+    );
+    expect(fields).toEqual({ code: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM" });
+  });
+
+  it("the log of a lost transform is written again when the camera loses a second target", async () => {
+    const engine = await makeEngine();
+    const logged = vi.spyOn(engine.logger, "error");
+    const first = cameraOnly(engine);
+    const second = cameraOnly(engine);
+    const cam = addFollower(engine, "main", { target: first, x: 5 });
+    await advance(engine, 3);
+    expect(logged).toHaveBeenCalledTimes(1);
+
+    engine.addComponent(cam, FollowTarget, { entityId: unpackEntityId(second) });
+    await advance(engine, 7);
+
+    expect(logged).toHaveBeenCalledTimes(2);
+    expect(logged.mock.calls[0]?.[0]).toContain(`entity ${String(first)}: it has no 2D transform.`);
+    expect(logged.mock.calls[1]?.[0]).toContain(
+      `entity ${String(second)}: it has no 2D transform.`,
+    );
+  });
+
+  it("a target with no transform that is then destroyed logs once, for the lost transform only", async () => {
+    const engine = await makeEngine();
+    const logged = vi.spyOn(engine.logger, "error");
+    const target = cameraOnly(engine);
+    addFollower(engine, "main", { target, x: 5 });
+    await advance(engine, 3);
+
+    engine.destroyEntity(target);
+    await advance(engine, 4);
+
+    expect(logged).toHaveBeenCalledTimes(1);
+    expect(logged.mock.calls[0]?.[0]).toContain("it has no 2D transform.");
+  });
+
+  it("two engines log a lost transform on their own logger only", async () => {
+    const first = await makeEngine();
+    const second = await makeEngine();
+    const firstLogged = vi.spyOn(first.logger, "error");
+    const secondLogged = vi.spyOn(second.logger, "error");
+    const firstTarget = cameraOnly(first);
+    const secondTarget = cameraOnly(second);
+    expect(secondTarget).toBe(firstTarget);
+    addFollower(first, "main", { target: firstTarget, x: 5 });
+    const idle = addFollower(second, "main", { x: 5 }); // the empty reference: nothing to lose yet
+
+    await advanceBoth(first, second, 3);
+    expect(firstLogged).toHaveBeenCalledTimes(1);
+    expect(secondLogged).toHaveBeenCalledTimes(0);
+
+    second.addComponent(idle, FollowTarget, { entityId: unpackEntityId(secondTarget) });
+    await advanceBoth(first, second, 3);
+
+    expect(secondLogged).toHaveBeenCalledTimes(1);
+    expect(firstLogged).toHaveBeenCalledTimes(1);
+  });
+});
