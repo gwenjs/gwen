@@ -10,12 +10,13 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer, type Logger, type ViteDevServer } from "vite";
+import type { Logger, ViteDevServer } from "vite";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AutoImport } from "@gwenjs/kit";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
+import { createServer } from "../isolated-server.js";
 import { readAutoImports, resolveRelativeId, runPipeline } from "../transform-pipeline/helpers.js";
 
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));

@@ -11,10 +11,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, createServer } from "vite";
+import { build } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
+import { createServer } from "./isolated-server.js";
 
 declare const __GWEN_DEV__: boolean;
 

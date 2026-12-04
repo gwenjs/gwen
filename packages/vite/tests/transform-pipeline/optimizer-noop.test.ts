@@ -5,11 +5,12 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer, type Logger, type Plugin } from "vite";
+import type { Logger, Plugin } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as entry from "../../src/index.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenViteOptions } from "../../src/types.js";
+import { createServer } from "../isolated-server.js";
 
 const POSITION = `import { defineComponent, Types } from "@gwenjs/core";
 export const Position = defineComponent({ name: "Position", _typeId: 1, schema: { x: Types.f32, y: Types.f32 } });

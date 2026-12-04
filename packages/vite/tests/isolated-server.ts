@@ -1,10 +1,20 @@
 /**
- * Stub of the red commit: passes the config through, so every server keeps Vite's shared cache folder.
- * The next commit gives each server a folder of its own.
+ * A real dev server of the suite gets a dependency cache folder of its own.
+ * Vite's default is `node_modules/.vite` next to the nearest package.json, shared by every server
+ * rooted in the same fixture, from every test file and from both vitest projects (dev and prod).
+ * Their optimizer commits delete each other's `deps` folder (`ENOTEMPTY` / `ENOENT`).
+ * Same name and signature as Vite's `createServer`: a test file only changes its import.
+ * Each server gets a fresh `server-XXXXXX` folder from `mkdtempSync`, unique whatever the vitest pool
+ * (processes or threads) and whatever the number of servers, and the cache sits in its `.vite`
+ * subfolder, as Vite's own does. The run's cache root is removed by tests/vite-cache-root.setup.ts.
  */
 
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
 import { createServer as createViteServer, type InlineConfig, type ViteDevServer } from "vite";
+import { inject } from "vitest";
 
 export function createServer(config: InlineConfig): Promise<ViteDevServer> {
-  return createViteServer(config);
+  const cacheDir = join(mkdtempSync(join(inject("viteCacheRoot"), "server-")), ".vite");
+  return createViteServer({ ...config, cacheDir: config.cacheDir ?? cacheDir });
 }

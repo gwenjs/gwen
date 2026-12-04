@@ -6,9 +6,10 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createServer, type PluginOption, type ViteDevServer } from "vite";
+import type { PluginOption, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
+import { createServer } from "./isolated-server.js";
 
 const ENTRY_ID = "\0/@gwenjs/gwen-entry";
 
@@ -49,7 +50,8 @@ async function openServer(root: string, plugins: PluginOption[] = gwen()): Promi
     appType: "custom",
     optimizeDeps: { noDiscovery: true },
     plugins,
-    server: { middlewareMode: true, hmr: false, fs: { strict: false } },
+    // No watcher: the gwen plugin restarts on a gwen.config.ts event, at a time that depends on the load.
+    server: { middlewareMode: true, hmr: false, watch: null, fs: { strict: false } },
   });
 }
 
