@@ -179,7 +179,7 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 
 **Convexe** accepte `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de décalage de position.
 
-**Heightfield** accepte `layer`, `mask` et `material` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
+**Heightfield** accepte `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Il n'a pas de `isSensor` ni de décalage de position.
 
 **Mesh** accepte `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction` et `restitution` avec le même sens. Un `friction` ou `restitution` explicite remplace ce seul champ du preset `material`, `0` compris. La densité du preset n'est pas appliquée à un mesh.
 
@@ -208,8 +208,12 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 - `restitution?: number` — Rebond, `0` pour aucun, par exemple `0.7`. Un nombre explicite remplace la restitution du preset.
 
 **Collider heightfield :**
-- `heights: Float32Array` — Valeurs d'hauteur dans une grille
-- `scale: Vec3` — Échelle du heightfield en X, Y, Z
+- `heights: Float32Array` — Tableau plat par lignes de `rows × cols` valeurs d'hauteur
+- `rows: number` — Nombre de lignes (axe Z), 2 ou plus
+- `cols: number` — Nombre de colonnes (axe X), 2 ou plus
+- `scaleX?: number` — Largeur du heightfield dans le monde, en mètres. Vaut `1` par défaut
+- `scaleY?: number` — Multiplicateur de hauteur maximale dans le monde, en mètres. Vaut `1` par défaut
+- `scaleZ?: number` — Profondeur du heightfield dans le monde, en mètres. Vaut `1` par défaut
 
 ## Événements
 
