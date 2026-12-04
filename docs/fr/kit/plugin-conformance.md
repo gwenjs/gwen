@@ -182,7 +182,7 @@ Un problème dans la spec, ou un paquet qui ne peut pas être chargé, est un co
 | `R1` | `shape` | chaque fabrique | L'export est une fonction qui renvoie un plugin avec des clés connues seulement. Signale `RUNTIME_SHAPE`. |
 | `R2` | `requires` | chaque fabrique | Le plugin s'installe seul : les plugins installés sont la base de départ plus son propre nom. Signale `RUNTIME_REQUIRES`. |
 | `R3` | `provides` | chaque fabrique | Chaque clé de service déclarée est fournie. Signale `RUNTIME_PROVIDES`. |
-| `R4` | `frames` | chaque fabrique | Les frames sont silencieuses : aucun événement de niveau `warning`, `error` ou `fatal`, et aucune entrée de logger de niveau `warn` ou `error`. Signale `RUNTIME_FRAME_EVENT`, `RUNTIME_DEV_WARNING` ou `RUNTIME_PER_ENTITY_PATH`. |
+| `R4` | `frames` | chaque fabrique | Les frames sont silencieuses : aucun événement de niveau `warning`, `error` ou `fatal`, et aucune entrée de logger de niveau `warn` ou `error`. L'avertissement de budget de frame du moteur n'est pas compté : il lit l'horloge. Signale `RUNTIME_FRAME_EVENT`, `RUNTIME_DEV_WARNING` ou `RUNTIME_PER_ENTITY_PATH`. |
 | `R5` | `remove` | chaque fabrique | Après `unuse`, aucune clé de service n'est injectable et aucun écouteur de hook ne reste. Signale `RUNTIME_REMOVE_LEAK`. |
 | `R6` | `reentry` | chaque fabrique | `use`, `unuse`, puis `use` à nouveau réussit. Signale `RUNTIME_REENTRY`. |
 | `R7` | `two-engines` | chaque fabrique | Deux moteurs reçoivent deux objets de service, et `unuse` sur l'un laisse l'autre intact. Signale `RUNTIME_TWO_ENGINES`. |

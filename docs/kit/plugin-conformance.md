@@ -182,7 +182,7 @@ A problem in the spec, or a package that cannot be loaded, is an `INVALID_SPEC` 
 | `R1` | `shape` | each factory | The export is a function that returns a plugin with only known keys. Reports `RUNTIME_SHAPE`. |
 | `R2` | `requires` | each factory | The plugin installs alone: the installed plugins are the baseline plus its own name. Reports `RUNTIME_REQUIRES`. |
 | `R3` | `provides` | each factory | Every declared service key is provided. Reports `RUNTIME_PROVIDES`. |
-| `R4` | `frames` | each factory | The frames are quiet: no event at `warning`, `error` or `fatal`, and no logger entry at `warn` or `error`. Reports `RUNTIME_FRAME_EVENT`, `RUNTIME_DEV_WARNING` or `RUNTIME_PER_ENTITY_PATH`. |
+| `R4` | `frames` | each factory | The frames are quiet: no event at `warning`, `error` or `fatal`, and no logger entry at `warn` or `error`. The engine's frame-budget warning is not counted: it reads the wall clock. Reports `RUNTIME_FRAME_EVENT`, `RUNTIME_DEV_WARNING` or `RUNTIME_PER_ENTITY_PATH`. |
 | `R5` | `remove` | each factory | After `unuse`, no service key is injectable and no hook listener is left. Reports `RUNTIME_REMOVE_LEAK`. |
 | `R6` | `reentry` | each factory | `use`, `unuse`, then `use` again resolves. Reports `RUNTIME_REENTRY`. |
 | `R7` | `two-engines` | each factory | Two engines get two service objects, and `unuse` on one leaves the other intact. Reports `RUNTIME_TWO_ENGINES`. |
