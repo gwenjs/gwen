@@ -32,6 +32,15 @@ export type LayerRegistry = ReturnType<typeof import("../config").buildLayerRegi
 export type NormalisedConfig = ReturnType<typeof import("../config").normalizePhysics3DConfig>;
 
 /**
+ * The plain context of the engine that is current now. Call it where an engine is current and
+ * keep the result for an async callback: a read through the proxy there finds no engine.
+ * A plain context (a unit test) answers itself.
+ */
+export function ownContext(ctx: PluginContext): PluginContext {
+  return ctx._own?.() ?? ctx;
+}
+
+/**
  * Shared mutable state for the Physics3D plugin.
  *
  * Fields are public so sub-modules can read/write them freely. This is an
@@ -59,6 +68,8 @@ export interface PluginContext {
   coreBridge: Physics3DBridgeRuntime | null;
   bridgeRuntime: Physics3DBridgeRuntime | null;
   _engine: GwenEngine | null;
+  /** Only the per-engine proxy answers it: the plain context of the current engine. */
+  _own?: () => PluginContext;
   log: GwenLogger;
 
   // ── Body registry ──────────────────────────────────────────────────────────

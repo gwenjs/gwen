@@ -161,6 +161,7 @@ function makeAdapter(
   const target = {} as PluginContext; // boundary: the proxy target is an empty placeholder; every get and set below goes to the context of the current engine, so no field of the target is ever read
   const ctx = new Proxy<PluginContext>(target, {
     get(_target, prop) {
+      if (prop === "_own") return contextNow;
       return Reflect.get(contextNow(), prop);
     },
     set(_target, prop, value) {
