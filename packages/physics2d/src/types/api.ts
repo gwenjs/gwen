@@ -139,7 +139,8 @@ export interface Physics2DAPI {
   removeBody(entityId: EntityId): void;
   setKinematicPosition(entityId: EntityId, x: number, y: number): void;
   /**
-   * Teleport a 2D kinematic body to the given world-space position and angle.
+   * Aim a 2D kinematic body at the given world-space position and angle. The body reaches
+   * them at the next step. Use {@link teleportBody} for an instant move.
    *
    * @param entityId - Packed entity id.
    * @param x - Target X position in world units.
@@ -148,6 +149,26 @@ export interface Physics2DAPI {
    * @returns `true` if the body was found.
    */
   setKinematicPositionWithAngle(entityId: EntityId, x: number, y: number, angle: number): boolean;
+  /**
+   * Move a body to a world-space position at once. The body and its transform are there when
+   * the call returns. The collider and the scene queries follow at the next step. Rotation and
+   * velocity are kept, and the transform history is marked so a renderer does not interpolate
+   * across the jump. A call before the first step sets the start pose. On a kinematic body, an
+   * aim set earlier in the frame is dropped.
+   *
+   * Works on fixed, dynamic and kinematic bodies. Use it instead of writing the transform of a
+   * dynamic or kinematic body, which the next step overwrites.
+   *
+   * @param entityId - Packed entity id.
+   * @param x - Target X position in world units, finite and within ±1e7.
+   * @param y - Target Y position in world units, finite and within ±1e7.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when the entity has no rigid body. A live
+   * entity with no body wins over a bad position: the position is checked by the world, after.
+   * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
+   * outside ±1e7. The body stays where it is.
+   */
+  teleportBody(entityId: EntityId, x: number, y: number): void;
   /**
    * Integrate N kinematic body positions in one WASM call.
    *

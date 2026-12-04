@@ -653,6 +653,19 @@ function makeAdapter(
           ) === 1
         );
       },
+      teleportBody: (entityId, x, y) => {
+        const pb = live();
+        const owned = guard(entityId, "teleportBody");
+        if (!owned) {
+          throw new GwenError(
+            Physics2DErrorCodes.BODY_NOT_FOUND,
+            "teleportBody rejected an entity with no rigid body.",
+          );
+        }
+        callPhysicsExport("physics_teleport_body", () =>
+          pb.physics_teleport_body(owned.slot, x, y),
+        );
+      },
       bulkStepKinematics: (slots, vx, vy, dt) => {
         const pb = live();
         return callPhysicsExport("physics_bulk_step_kinematics", () =>
