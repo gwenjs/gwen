@@ -76,6 +76,13 @@ it("the mover is drawn between fixed steps at 120 Hz", async () => {
   }
 });
 
+it("the mover is drawn as a 50 by 50 pixel square, one metre at the default pixelsPerMeter", async () => {
+  const result = await sharedRun();
+  expect(result.sceneName).toBe("interpolation");
+  const sizes = drawsOf(result.renders, MOVER_COLOR).map((draw) => [draw.w, draw.h]);
+  expect(sizes[0]).toEqual([50, 50]);
+});
+
 it("the falling crate is drawn between two physics steps", async () => {
   const result = await sharedRun();
   expect(result.sceneName).toBe("interpolation");
