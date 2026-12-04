@@ -150,18 +150,22 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
   /**
    * Swap the collider geometry with new vertex and index data.
    *
-   * Under the hood this:
-   * 1. Sends `vertices` and `indices` to the BVH Web Worker (RFC-06c) for
-   *    non-blocking construction.
-   * 2. Once the Worker responds, calls `physics3d_rebuild_mesh_collider`
-   *    on the WASM bridge, which removes the old collider and inserts the new
-   *    trimesh atomically inside the Rapier3D world.
+   * The collider options of the first build are kept: `friction`, `restitution`, `material`,
+   * the offsets, `isSensor`, `layer` and `mask`.
+   *
+   * Under the hood this makes one synchronous call to `physics3d_rebuild_mesh_collider` on
+   * the WASM bridge. It removes the old collider and inserts the new trimesh in the Rapier3D
+   * world. The call blocks the main thread for the length of the build. The returned promise is
+   * already settled when `rebuild()` returns.
+   *
+   * RFC-06c (build the BVH in a Web Worker) is not implemented. Nothing is sent to a Worker.
    *
    * @param vertices - New vertex positions `[x0,y0,z0, x1,y1,z1, ...]`.
    * @param indices  - New triangle indices `[a0,b0,c0, ...]`.
    * @returns A promise that resolves once the WASM swap is complete.
    * @throws {GwenError} `PHYSICS3D:MESH_REBUILD_FAILED` when `physics3d_rebuild_mesh_collider`
-   *   rejects the rebuild or the entity has no body. The typed WASM error is the `cause`.
+   *   rejects the rebuild (the typed WASM error is the `cause`), when the entity has no body,
+   *   or when the export is absent from the bridge. `status` is `'error'` then.
    */
   rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void>;
 }
