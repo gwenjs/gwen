@@ -20,6 +20,8 @@ export interface FollowView {
   lerp: number;
   offset: { x: number; y: number; z: number };
   source: string;
+  /** `undefined` while `getCameraFollow` does not report it. */
+  offsetSpace: string | undefined;
 }
 
 /** A verb of the package root. The guard fails an assertion while the export is absent. */
@@ -69,6 +71,7 @@ export function followOf(engine: GwenEngine, cameraId: EntityId): FollowView | u
   const lerp: unknown = Reflect.get(info, "lerp");
   const offset: unknown = Reflect.get(info, "offset");
   const source: unknown = Reflect.get(info, "source");
+  const offsetSpace: unknown = Reflect.get(info, "offsetSpace");
   if (typeof targetId !== "bigint") throw new Error("getCameraFollow: targetId is not an id");
   if (typeof lerp !== "number") throw new Error("getCameraFollow: lerp is not a number");
   if (typeof source !== "string") throw new Error("getCameraFollow: source is not a string");
@@ -83,6 +86,7 @@ export function followOf(engine: GwenEngine, cameraId: EntityId): FollowView | u
     lerp,
     offset: { x: axis("x"), y: axis("y"), z: axis("z") },
     source,
+    offsetSpace: typeof offsetSpace === "string" ? offsetSpace : undefined,
   };
 }
 
