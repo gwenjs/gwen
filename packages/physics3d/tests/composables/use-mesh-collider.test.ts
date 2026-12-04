@@ -107,6 +107,26 @@ describe("useMeshCollider", () => {
     );
   });
 
+  it("passes friction, restitution and material to addCollider, an explicit 0 included, and leaves them out when omitted", () => {
+    useMeshCollider({ vertices, indices, friction: 0.8, restitution: 0.7, material: "rubber" });
+    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
+      1n,
+      expect.objectContaining({ friction: 0.8, restitution: 0.7, material: "rubber" }),
+    );
+    mockPhysics3D.addCollider.mockClear();
+    useMeshCollider({ vertices, indices, friction: 0, restitution: 0 });
+    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
+      1n,
+      expect.objectContaining({ friction: 0, restitution: 0 }),
+    );
+    mockPhysics3D.addCollider.mockClear();
+    useMeshCollider({ vertices, indices });
+    const passed = mockPhysics3D.addCollider.mock.calls[0][1];
+    expect(passed).not.toHaveProperty("friction");
+    expect(passed).not.toHaveProperty("restitution");
+    expect(passed).not.toHaveProperty("material");
+  });
+
   it("rebuild keeps the layer and mask", async () => {
     const handle = useMeshCollider({ vertices, indices, layer: 2, mask: 1 });
     await handle.rebuild(vertices, indices);
