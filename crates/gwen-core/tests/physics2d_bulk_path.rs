@@ -53,6 +53,23 @@ fn refuse(
     Ok(())
 }
 
+/// Refuses the request at `cell_size` and keeps the path of `prime_path`.
+fn refuse_at(
+    from: (f32, f32),
+    to: (f32, f32),
+    cell_size: f32,
+    reason: PathRequestReject,
+) -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    let kept = prime_path(&mut engine);
+    assert_eq!(
+        engine.path_find_2d(from.0, from.1, to.0, to.1, Some(cell_size)),
+        Err(Physics2DError::InvalidPathRequest { reason })
+    );
+    assert_eq!([node_at(&engine, 0), node_at(&engine, 1)], kept);
+    Ok(())
+}
+
 #[test]
 fn mismatched_bulk_step_leaves_both_kinematic_positions() -> Result<(), Physics2DError> {
     let mut first = engine()?;
@@ -524,5 +541,45 @@ fn two_engines_keep_their_own_path_after_different_cell_sizes() -> Result<(), Ph
     ];
     assert_eq!(first_nodes, [(0.0, 0.0), (50.0, 0.0), (100.0, 0.0)]);
     assert_eq!(second_nodes, [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]);
+    Ok(())
+}
+
+#[test]
+fn a_node_that_overflows_f32_is_refused_before_the_write() -> Result<(), Physics2DError> {
+    // At cell size 2e38, 2.9e38 is cell 1 (node 2e38, fits) and 3.3e38 is cell 2 (node 4e38,
+    // past f32::MAX).
+    let mut engine = engine()?;
+    assert_eq!(
+        engine.path_find_2d(2.9e38, 0.0, 2.9e38, 0.0, Some(2.0e38)),
+        Ok(1)
+    );
+    assert_eq!(node_at(&engine, 0), (2.0e38, 0.0));
+    // At cell size f32::MAX, f32::MAX is cell 1: its node is exactly f32::MAX, the last that fits.
+    assert_eq!(
+        engine.path_find_2d(f32::MAX, 0.0, f32::MAX, 0.0, Some(f32::MAX)),
+        Ok(1)
+    );
+    assert_eq!(node_at(&engine, 0), (f32::MAX, 0.0));
+    // Each refusal puts exactly one end coordinate past f32: start.x, goal.x, start.y, goal.y.
+    let over = PathRequestReject::CoordOutOfRange;
+    refuse_at((3.3e38, 0.0), (0.0, 0.0), 2.0e38, over)?;
+    refuse_at((0.0, 0.0), (-3.3e38, 0.0), 2.0e38, over)?;
+    refuse_at((0.0, 3.3e38), (0.0, 0.0), 2.0e38, over)?;
+    refuse_at((0.0, 0.0), (0.0, -3.3e38), 2.0e38, over)?;
+    Ok(())
+}
+
+#[test]
+fn a_cell_size_so_small_that_the_quotient_overflows_is_refused_as_a_coordinate(
+) -> Result<(), Physics2DError> {
+    let over = PathRequestReject::CoordOutOfRange;
+    // 1 / 1e-30 is 1e30 cells; 1 / 1e-45 (a subnormal) is infinite.
+    refuse_at((1.0, 0.0), (1.0, 0.0), 1.0e-30, over)?;
+    refuse_at((0.0, 0.0), (0.0, -1.0), 1.0e-45, over)?;
+    let mut engine = engine()?;
+    assert_eq!(
+        engine.path_find_2d(0.0, 0.0, 0.0, 0.0, Some(1.0e-30)),
+        Ok(1)
+    );
     Ok(())
 }
