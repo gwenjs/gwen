@@ -150,6 +150,32 @@ fn invalid_path_request_code_message_and_equality() {
 }
 
 #[test]
+fn invalid_path_request_cell_size_code_message_and_equality() {
+    let err = Physics2DError::InvalidPathRequest {
+        reason: PathRequestReject::InvalidCellSize,
+    };
+    assert_eq!(err.code(), "PHYSICS2D:INVALID_PATH_REQUEST");
+    assert_eq!(
+        err.to_string(),
+        "path request refused: the cell size is not finite or not greater than 0"
+    );
+    assert_eq!(
+        err,
+        Physics2DError::InvalidPathRequest {
+            reason: PathRequestReject::InvalidCellSize,
+        }
+    );
+    for reason in [
+        PathRequestReject::NonFinite,
+        PathRequestReject::CoordOutOfRange,
+        PathRequestReject::DistanceOutOfRange,
+    ] {
+        assert_ne!(err, Physics2DError::InvalidPathRequest { reason });
+    }
+    assert_std_error(&err);
+}
+
+#[test]
 fn invalid_length_unit_code_message_and_equality() {
     let err = Physics2DError::InvalidLengthUnit { value: 0.0 };
     assert_eq!(err.code(), "PHYSICS2D:INVALID_LENGTH_UNIT");

@@ -2101,11 +2101,13 @@ impl Engine {
 
     /// Find a 2D path and write it into this engine's path buffer.
     ///
+    /// `cell_size` is world units per grid cell; `None` means 1.
+    ///
     /// # Errors
-    /// Returns [`Physics2DError::InvalidPathRequest`] when a coordinate is not
-    /// finite, a rounded coordinate is outside the accepted bound, or the
-    /// Manhattan distance is past the accepted bound. A refusal does not write
-    /// the path buffer.
+    /// Returns [`Physics2DError::InvalidPathRequest`] when the cell size is not
+    /// finite or not above 0, a coordinate is not finite, a coordinate's cell is
+    /// outside the accepted bound, or the Manhattan distance in cells is past
+    /// the accepted bound. A refusal does not write the path buffer.
     #[cfg(feature = "physics2d")]
     pub fn path_find_2d(
         &mut self,
@@ -2113,6 +2115,7 @@ impl Engine {
         from_y: f32,
         to_x: f32,
         to_y: f32,
+        cell_size: Option<f32>,
     ) -> Result<u32, Physics2DError> {
         crate::physics2d::pathfinding::find_path_2d(
             self.path_buffer_2d.as_mut(),
@@ -2120,6 +2123,7 @@ impl Engine {
             from_y,
             to_x,
             to_y,
+            cell_size.unwrap_or(1.0),
         )
         .map(|count| count as u32)
     }

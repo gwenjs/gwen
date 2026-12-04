@@ -10,7 +10,8 @@ use std::fmt;
 /// Why `path_find_2d` refuses a request.
 ///
 /// The numeric coordinate and distance bounds are applied by the check that
-/// returns [`Physics2DError::InvalidPathRequest`].
+/// returns [`Physics2DError::InvalidPathRequest`]. They are counted in cells
+/// of the request's cell size.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PathRequestReject {
     /// A coordinate is NaN or infinite.
@@ -19,6 +20,8 @@ pub enum PathRequestReject {
     CoordOutOfRange,
     /// The Manhattan distance between the cells is outside the accepted range.
     DistanceOutOfRange,
+    /// The cell size is NaN, infinite, or not greater than 0.
+    InvalidCellSize,
 }
 
 /// Failure returned by a fallible physics2d export.
@@ -62,7 +65,7 @@ pub enum Physics2DError {
     TilemapChunkAlreadyLoaded,
     /// `physics_unload_tilemap_chunk_body` was asked to unload a chunk id that is not loaded.
     TilemapChunkNotLoaded,
-    /// A path coordinate is not finite, or a coordinate or Manhattan distance is past its bound.
+    /// A path coordinate or cell size is not valid, or a coordinate or Manhattan distance is past its bound.
     InvalidPathRequest {
         /// Which bound refused the request.
         reason: PathRequestReject,
@@ -152,6 +155,12 @@ impl fmt::Display for Physics2DError {
             } => write!(
                 f,
                 "path request refused: the Manhattan distance is past the accepted bound"
+            ),
+            Self::InvalidPathRequest {
+                reason: PathRequestReject::InvalidCellSize,
+            } => write!(
+                f,
+                "path request refused: the cell size is not finite or not greater than 0"
             ),
             Self::InvalidQuery { field, value } => write!(
                 f,
