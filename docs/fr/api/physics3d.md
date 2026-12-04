@@ -193,21 +193,29 @@ useCapsuleCollider({ radius: 0.4, height: 1.2 })
 #### useMeshCollider(path | options)
 
 ```ts
-function useMeshCollider(source: string | {
-  vertices: Float32Array
-  indices: Uint32Array
-  sensor?: boolean
-}): void
+function useMeshCollider(options: {
+  vertices?: Float32Array
+  indices?: Uint32Array
+  isSensor?: boolean
+  layer?: number | string | readonly (number | string)[]
+  mask?: number | string | readonly (number | string)[]
+  offsetX?: number
+  offsetY?: number
+  offsetZ?: number
+  material?: string
+  friction?: number
+  restitution?: number
+}): MeshColliderHandle3D
 ```
 
-Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Accepte soit un chemin `.glb` (résolu au moment du build lorsque le pré-calcul BVH est activé), soit des données de sommets/indices explicites.
+Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites. Quand le pré-calcul BVH est activé, un chemin `.glb` relatif en premier argument est réécrit au moment du build. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 // Basé sur un chemin (déclenche le pré-calcul BVH quand vite.bvhPrebake est true)
 useMeshCollider('./terrain.glb')
 
 // Données de sommets manuelles
-useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array })
+useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.5, restitution: 0.7 })
 ```
 
 #### useConvexCollider(options)
