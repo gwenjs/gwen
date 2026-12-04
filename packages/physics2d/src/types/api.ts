@@ -55,6 +55,22 @@ export interface QueryFilterOpts {
   mask?: LayerSelector;
 }
 
+/** Options of `Physics2DAPI.addRigidBody`. */
+interface RigidBodyOptions {
+  mass?: number;
+  gravityScale?: number;
+  linearDamping?: number;
+  angularDamping?: number;
+  initialVelocity?: { vx: number; vy: number };
+  ccdEnabled?: boolean;
+  additionalSolverIterations?: number;
+  /**
+   * Lock rotation. `true` calls `physics_set_fixed_rotation` after the body is created.
+   * @default false
+   */
+  fixedRotation?: boolean;
+}
+
 export interface Physics2DAPI {
   /**
    * World units per metre of this world. Read-only. Set it with the `pixelsPerMeter`
@@ -62,25 +78,44 @@ export interface Physics2DAPI {
    */
   readonly pixelsPerMeter: number;
   isDebugEnabled?(): boolean;
+  /**
+   * Add a rigid body to an entity.
+   *
+   * With `x` and `y` the body starts there, in world units, and its transform node follows it.
+   * Without them (the overload below) the body starts at the pose of the entity's transform. Give
+   * both coordinates or none: a call with one is a compile error.
+   *
+   * @param entityId - Packed entity id.
+   * @param type - Body kind.
+   * @param x - Start X position in world units.
+   * @param y - Start Y position in world units.
+   * @param opts - Body options.
+   * @returns The body handle.
+   */
   addRigidBody(
     entityId: EntityId,
     type: BodyKind,
     x: number,
     y: number,
-    opts?: {
-      mass?: number;
-      gravityScale?: number;
-      linearDamping?: number;
-      angularDamping?: number;
-      initialVelocity?: { vx: number; vy: number };
-      ccdEnabled?: boolean;
-      additionalSolverIterations?: number;
-      /**
-       * Lock rotation. `true` calls `physics_set_fixed_rotation` after the body is created.
-       * @default false
-       */
-      fixedRotation?: boolean;
-    },
+    opts?: RigidBodyOptions,
+  ): number;
+  /**
+   * Add a rigid body that starts at the pose of the entity's transform. A transform placed
+   * after the call (`placeActor({ at })`) counts: the pose is read at the first step.
+   *
+   * @param entityId - Packed entity id.
+   * @param type - Body kind.
+   * @param x - Leave out: the pose comes from the transform.
+   * @param y - Leave out: the pose comes from the transform.
+   * @param opts - Body options.
+   * @returns The body handle.
+   */
+  addRigidBody(
+    entityId: EntityId,
+    type: BodyKind,
+    x?: undefined,
+    y?: undefined,
+    opts?: RigidBodyOptions,
   ): number;
   addBoxCollider(entityId: EntityId, hw: number, hh: number, opts?: ColliderOptions): void;
   addBallCollider(entityId: EntityId, radius: number, opts?: ColliderOptions): void;
