@@ -121,4 +121,14 @@ describe("camera:follow-lost and the target reader in the camera-core pages", ()
       }
     },
   );
+
+  it.each(FOLLOW_CHAPTERS)(
+    "$file says a follow whose target lost its transform is logged with CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
+    ({ file, heading }) => {
+      const chapter = chapterOf(file, heading);
+      const stale = file.startsWith("docs/fr/") ? "Rien pour l'instant" : "Nothing yet";
+      expect(chapter).toContain("CAMERA:FOLLOW_TARGET_NO_TRANSFORM");
+      expect(chapter).not.toContain(stale);
+    },
+  );
 });

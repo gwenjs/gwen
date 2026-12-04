@@ -1,11 +1,12 @@
 // packages/camera-core/tests/errors.test.ts
-import { GwenError } from "@gwenjs/schema";
+import { createEntityId, GwenError } from "@gwenjs/schema";
 import { describe, it, expect } from "vitest";
 import {
   CameraErrorCodes,
   CameraViewportNotFoundError,
   CameraEmptyPathError,
 } from "../src/errors.js";
+import * as errors from "../src/errors.js";
 
 describe("CameraViewportNotFoundError", () => {
   it("has the correct code", () => {
@@ -76,4 +77,115 @@ describe("camera error grammar", () => {
     expect(missing.message).not.toContain("Fix:");
     expect(empty.message).not.toContain("Fix:");
   });
+});
+
+/**
+ * An error class of the follow family, reached by name: an absent class fails an assertion and
+ * never a TypeError. The class is built with `Reflect.construct` and read by `code` and `message`.
+ */
+function made(name: string, args: readonly unknown[]): GwenError {
+  const ctor: unknown = Reflect.get(errors, name);
+  expect(typeof ctor, `${name} is exported as a function`).toBe("function");
+  if (typeof ctor !== "function") throw new Error(`${name} is not a class`);
+  const error: unknown = Reflect.construct(ctor, args);
+  expect(error).toBeInstanceOf(GwenError);
+  if (!(error instanceof GwenError)) throw new Error(`${name} is not a GwenError`);
+  return error;
+}
+
+const CAMERA = createEntityId(7, 0);
+const TARGET = createEntityId(9, 0);
+
+describe("the follow errors", () => {
+  it("CameraFollowTargetNoTransformError names the camera, the target and the kind of transform", () => {
+    const error = made("CameraFollowTargetNoTransformError", [CAMERA, TARGET, "3d"]);
+
+    expect(error.code).toBe("CAMERA:FOLLOW_TARGET_NO_TRANSFORM");
+    expect(error.message).toContain("Camera 7 cannot follow entity 9: it has no 3D transform.");
+    expect(Reflect.get(error, "cameraId")).toBe(CAMERA);
+    expect(Reflect.get(error, "targetId")).toBe(TARGET);
+    expect(Reflect.get(error, "source")).toBe("3d");
+    expect(made("CameraFollowTargetNoTransformError", [CAMERA, TARGET, "2d"]).message).toContain(
+      "it has no 2D transform.",
+    );
+  });
+
+  it("CameraFollowTargetDeadError names the target and says it is not alive", () => {
+    const error = made("CameraFollowTargetDeadError", [CAMERA, TARGET]);
+
+    expect(error.code).toBe("CAMERA:FOLLOW_TARGET_DEAD");
+    expect(error.message).toContain("Cannot follow entity 9: it is not alive.");
+    expect(Reflect.get(error, "cameraId")).toBe(CAMERA);
+    expect(Reflect.get(error, "targetId")).toBe(TARGET);
+  });
+
+  it("CameraInvalidFollowOptionsError names the field, the value and the rule", () => {
+    const number = made("CameraInvalidFollowOptionsError", ["lerp", 1.5, "a number from 0 to 1"]);
+    const string = made("CameraInvalidFollowOptionsError", ["source", "4d", '"2d" or "3d"']);
+
+    expect(number.code).toBe("CAMERA:INVALID_FOLLOW_OPTIONS");
+    expect(number.message).toContain('follow: "lerp" must be a number from 0 to 1. Received 1.5.');
+    expect(Reflect.get(number, "field")).toBe("lerp");
+    expect(Reflect.get(number, "received")).toBe(1.5);
+    expect(string.message).toContain('follow: "source" must be "2d" or "3d". Received "4d".');
+    expect(Reflect.get(string, "received")).toBe("4d");
+  });
+
+  it("CameraErrorCodes lists the three follow codes", () => {
+    expect(CameraErrorCodes).toMatchObject({
+      FOLLOW_TARGET_DEAD: "CAMERA:FOLLOW_TARGET_DEAD",
+      FOLLOW_TARGET_NO_TRANSFORM: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
+      INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
+    });
+  });
+
+  it.runIf(__GWEN_DEV__)(
+    "the CAMERA:FOLLOW errors derive docsUrl and keep the hint dev-only (dev)",
+    () => {
+      const dead = made("CameraFollowTargetDeadError", [CAMERA, TARGET]);
+      const none = made("CameraFollowTargetNoTransformError", [CAMERA, TARGET, "2d"]);
+      const invalid = made("CameraInvalidFollowOptionsError", ["lerp", 2, "a number from 0 to 1"]);
+
+      expect(dead.docsUrl).toBe(
+        "https://gwenjs.github.io/gwen/api/errors#camera-follow-target-dead",
+      );
+      expect(none.docsUrl).toBe(
+        "https://gwenjs.github.io/gwen/api/errors#camera-follow-target-no-transform",
+      );
+      expect(invalid.docsUrl).toBe(
+        "https://gwenjs.github.io/gwen/api/errors#camera-invalid-follow-options",
+      );
+      expect(dead.hint).toBe(
+        "Follow a live entity, or call clearCameraFollow when the target is destroyed.",
+      );
+      expect(none.hint).toBe(
+        "Call useTransform() or useTransform3D() in the target actor, or give it a physics body. A Camera component on the target is not read.",
+      );
+      expect(dead.message).toContain(`\nFix: ${dead.hint}`);
+      expect(none.message).toContain(`\nFix: ${none.hint}`);
+    },
+  );
+
+  it.runIf(!__GWEN_DEV__)(
+    "the CAMERA:FOLLOW errors derive docsUrl and keep the hint dev-only (prod)",
+    () => {
+      const dead = made("CameraFollowTargetDeadError", [CAMERA, TARGET]);
+      const none = made("CameraFollowTargetNoTransformError", [CAMERA, TARGET, "2d"]);
+      const invalid = made("CameraInvalidFollowOptionsError", ["lerp", 2, "a number from 0 to 1"]);
+
+      expect(dead.docsUrl).toBe(
+        "https://gwenjs.github.io/gwen/api/errors#camera-follow-target-dead",
+      );
+      expect(none.docsUrl).toBe(
+        "https://gwenjs.github.io/gwen/api/errors#camera-follow-target-no-transform",
+      );
+      expect(invalid.docsUrl).toBe(
+        "https://gwenjs.github.io/gwen/api/errors#camera-invalid-follow-options",
+      );
+      expect(dead.hint).toBeUndefined();
+      expect(none.hint).toBeUndefined();
+      expect(dead.message).not.toContain("Fix:");
+      expect(none.message).not.toContain("Fix:");
+    },
+  );
 });
