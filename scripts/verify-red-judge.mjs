@@ -13,10 +13,12 @@
  * vitest-config --package <dir> --tree <dir> --out <file>
  *   For a package with no vitest/vite config of its own whose script
  *   (`example:test`, then `test`) runs vitest with --config X, --config=X or
- *   -c X (read before the first `&&` or `;`): write <file>, a config that
+ *   -c X (read before the first `&&` or `;`; X may be quoted and may hold a
+ *   space): write <file>, a config that
  *   merges X with the @gwenjs/* source aliases of <tree>, and exit 0. Exit 1
  *   (nothing written) when the package owns a config or the script names none.
- *   Exit 2 when X does not exist.
+ *   Exit 2 when X does not exist, when package.json is not valid JSON or when
+ *   --package is not a readable directory.
  *
  * classify --source <head> [--base <base copy>]
  *   Prints `NEW <name>`, `NEW-WASM <name>` (a new Rust test that only runs on
@@ -680,6 +682,9 @@ function importsVitest(source) {
   );
 }
 
+/** `vitest` as a command word: `vitest`, `pnpm exec vitest`, `./node_modules/.bin/vitest`; not `vitest-wrap.mjs`. */
+const VITEST_COMMAND = /(?:^|\s)(?:\S*\/)?vitest(?=\s|$)/;
+
 /**
  * The config a package script passes to vitest: the first of `example:test`,
  * `test` whose first command (before `&&` or `;`) runs vitest with
@@ -691,12 +696,17 @@ function importsVitest(source) {
 function scriptConfig(packageDir) {
   const manifest = join(packageDir, 'package.json');
   if (!existsSync(manifest)) return null;
-  const scripts = JSON.parse(readFileSync(manifest, 'utf8')).scripts ?? {};
+  let scripts;
+  try {
+    scripts = JSON.parse(readFileSync(manifest, 'utf8')).scripts ?? {};
+  } catch {
+    return failClosed(`${manifest} is not valid JSON`);
+  }
   for (const name of ['example:test', 'test']) {
     const first = String(scripts[name] ?? '').split(/&&|;/)[0] ?? '';
-    if (!/\bvitest\b/.test(first)) continue;
-    const found = /(?:^|\s)(?:--config(?:=|\s+)|-c\s+)(\S+)/.exec(first);
-    if (found) return (found[1] ?? '').replace(/^['"]|['"]$/g, '');
+    if (!VITEST_COMMAND.test(first)) continue;
+    const found = /(?:^|\s)(?:--config(?:=|\s+)|-c\s+)(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(first);
+    if (found) return found[1] ?? found[2] ?? found[3] ?? '';
   }
   return null;
 }
@@ -707,7 +717,13 @@ if (mode === 'vitest-config') {
   const tree = resolve(arg('--tree'));
   const out = arg('--out');
   if (!arg('--package') || !arg('--tree') || !out) failClosed('missing --package, --tree or --out');
-  const ownsConfig = readdirSync(packageDir).some((name) =>
+  let entries;
+  try {
+    entries = readdirSync(packageDir);
+  } catch {
+    failClosed(`--package ${packageDir} is not a readable directory`);
+  }
+  const ownsConfig = entries.some((name) =>
     /^v(?:itest|ite)\.config\.(?:ts|mts|cts|js|mjs|cjs)$/.test(name),
   );
   const named = ownsConfig ? null : scriptConfig(packageDir);

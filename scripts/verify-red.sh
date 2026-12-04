@@ -45,6 +45,10 @@
 # Any other changed .rs file whose diff adds a #[test] function (inline
 # #[cfg(test)] tests, *_test.rs modules) cannot be run by test name: it prints
 # KEEP-ONLY (not verifiable) and does not block.
+# A Playwright spec (examples/*/e2e/*.spec.ts) needs a built dist/ and a
+# browser. It is routed to Vitest like any .spec.ts, which finds no test in it:
+# the check exits 2 (not verifiable, "no test results"). A PR that changes one
+# needs the label no-red-check.
 # node:test files only need node. Skip when the PR has the label no-red-check.
 
 set -u
@@ -129,9 +133,12 @@ echo "verify-red: extra worktree of $BASE (${#files[@]} test file group(s))"
 
 WT=$(mktemp -d /tmp/gwen-verify-red.XXXXXX)
 rmdir "$WT"
+# Config files written into a checkout that is not removed on exit (the head).
+tmp_configs=()
 cleanup() {
   git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true
   rm -rf "$WT"
+  if [ "${#tmp_configs[@]}" -gt 0 ]; then rm -f "${tmp_configs[@]}"; fi
 }
 trap cleanup EXIT
 
@@ -324,6 +331,7 @@ run_tests() {
     # Those aliases point @gwenjs/* at source. The package dist is not built here.
     local cfg
     cfg="$tree/$pkg/vr-bench.config.ts"
+    tmp_configs+=("$cfg")
     cat >"$cfg" <<'CFG'
 import { defineConfig } from "vitest/config";
 import { gwenSourceAliases } from "../../vitest.aliases.ts";
@@ -355,6 +363,7 @@ CFG
     # (examples/*: example:test) runs with that config, merged with the
     # @gwenjs/* source aliases. Written next to it so vitest/config resolves.
     local cfg_code=0 ecfg="$tree/$pkg/vr-example.config.mjs"
+    tmp_configs+=("$ecfg")
     node "$JUDGE" vitest-config --package "$tree/$pkg" --tree "$tree" --out "$ecfg" || cfg_code=$?
     if [ "$cfg_code" -eq 0 ]; then
       (cd "$tree/$pkg" && pnpm exec vitest run --config vr-example.config.mjs --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
