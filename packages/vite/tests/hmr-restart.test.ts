@@ -66,6 +66,19 @@ async function entrySource(server: ViteDevServer | undefined): Promise<string> {
 }
 
 describe("a real server.restart() on the same plugin instances", () => {
+  it("a restart test server has no file watcher, so only the test restarts it", async () => {
+    await withRoots(async (left) => {
+      writeConfig(left, 1000);
+      let server: ViteDevServer | undefined;
+      try {
+        server = await openServer(left);
+        expect(server.config.server.watch).toBeNull();
+      } finally {
+        await server?.close();
+      }
+    });
+  });
+
   it("reads gwen.config.ts again", async () => {
     await withRoots(async (left, right) => {
       writeConfig(left, 1000);
