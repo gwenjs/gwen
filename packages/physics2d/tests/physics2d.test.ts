@@ -505,6 +505,42 @@ describe("Physics2DPlugin", () => {
     );
   });
 
+  it("addRigidBody passes undefined x and y to physics_add_rigid_body when none are given", async () => {
+    const lines: string[] = [];
+    Object.assign(mockEngine, {
+      logger: createLogger("test", {
+        minLevel: "debug",
+        providers: [
+          {
+            handle(entry: GwenLogEntry) {
+              lines.push(entry.message);
+            },
+          },
+        ],
+      }),
+    });
+    const plugin = Physics2DPlugin({ debug: true });
+    await initPlugin(plugin, mockBridge, mockEngine);
+    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
+    // The debug line of a body with no pose must not read x or y.
+    expect(() => physics.addRigidBody(slotId(5), "dynamic")).not.toThrow();
+    expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
+      5,
+      undefined,
+      undefined,
+      BODY_KIND_CODE.dynamic,
+      1.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      undefined,
+      undefined,
+    );
+    expect(lines).toContain("addRigidBody entity=5 type=dynamic -> handle=42");
+  });
+
   // ── Physics2DAPI — colliders ──────────────────────────────────────────────
 
   it("addBoxCollider delegates with default restitution/friction", async () => {
@@ -987,18 +1023,18 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     );
   });
 
-  it("initialises position to (0,0) by default in addRigidBody", async () => {
+  it("onPrefab passes undefined x and y", async () => {
     const { engine } = await boot();
 
     await engine.hooks._trigger("prefab:instantiate", entityId, {
       physics2d: { bodyType: "kinematic", colliders: [{ shape: "ball", radius: 5 }] },
     });
 
-    // Position is always 0/0 — no ECS lookup is performed in the new implementation.
+    // No pose is passed: the world reads the pose of the entity's transform.
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
       1,
-      0,
-      0,
+      undefined,
+      undefined,
       BODY_KIND_CODE.kinematic,
       1.0,
       1.0,
@@ -1087,8 +1123,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
       1,
-      0,
-      0,
+      undefined,
+      undefined,
       BODY_KIND_CODE.dynamic,
       5.0,
       0.5,
@@ -1112,8 +1148,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
       1,
-      0,
-      0,
+      undefined,
+      undefined,
       BODY_KIND_CODE.dynamic,
       1.0,
       1.0,
@@ -1137,8 +1173,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
       1,
-      0,
-      0,
+      undefined,
+      undefined,
       BODY_KIND_CODE.dynamic,
       1.0,
       1.0,
@@ -1163,8 +1199,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
     });
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
       1,
-      0,
-      0,
+      undefined,
+      undefined,
       BODY_KIND_CODE.dynamic,
       1.0,
       1.0,
@@ -1299,8 +1335,8 @@ describe("Physics2DPlugin — prefab:instantiate hook", () => {
 
     expect(mockWasmPlugin.physics_add_rigid_body).toHaveBeenCalledWith(
       1,
-      0,
-      0,
+      undefined,
+      undefined,
       BODY_KIND_CODE.dynamic,
       1.0,
       1.0,

@@ -57,14 +57,21 @@ describe("useBoxCollider", () => {
     expect(h.isSensor).toBe(false);
   });
 
-  it("passes offsetX/offsetY to addRigidBody as position", () => {
+  it("passes offsetX/offsetY to addBoxCollider, not to addRigidBody", () => {
     useBoxCollider({ w: 10, h: 10, offsetX: 5, offsetY: 3 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed", 5, 3);
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
+    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(
+      42n,
+      5,
+      5,
+      expect.objectContaining({ offsetX: 5, offsetY: 3 }),
+    );
   });
 
-  it("defaults offsetX/offsetY to 0", () => {
+  it("passes no offset to addBoxCollider when none is given", () => {
     useBoxCollider({ w: 10, h: 10 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed", 0, 0);
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
+    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(42n, 5, 5, {});
   });
 
   it("passes layer as layer and mask as mask", () => {
@@ -79,11 +86,6 @@ describe("useBoxCollider", () => {
 
   it("creates a fixed body (not dynamic)", () => {
     useBoxCollider({ w: 10, h: 10 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(
-      expect.anything(),
-      "fixed",
-      expect.anything(),
-      expect.anything(),
-    );
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed");
   });
 });

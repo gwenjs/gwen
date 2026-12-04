@@ -44,7 +44,12 @@ describe("useStaticBody", () => {
 
   it('calls addRigidBody with type "fixed"', () => {
     useStaticBody();
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed", 0, 0);
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed");
+  });
+
+  it("passes no pose to addRigidBody", () => {
+    useStaticBody();
+    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
   });
 
   it("adds a box collider by default", () => {
