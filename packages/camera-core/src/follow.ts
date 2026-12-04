@@ -8,11 +8,11 @@
  */
 
 import { CameraInvalidFollowOptionsError } from "./errors.js";
-import type { CameraTargetSource, FollowOpts } from "./types.js";
+import type { CameraTargetSource, FollowOffsetSpace, FollowOpts } from "./types.js";
 
 /**
  * Starting fields of a `FollowTarget`. `lerp` is the share of the distance covered per 1/60 s.
- * `source` 0 reads the transform of the camera projection.
+ * `source` 0 reads the transform of the camera projection. `offsetSpace` 0 is the world.
  */
 export const FOLLOW_DEFAULTS = {
   lerp: 0.1,
@@ -20,15 +20,20 @@ export const FOLLOW_DEFAULTS = {
   offsetY: 0,
   offsetZ: 0,
   source: 0,
+  offsetSpace: 0,
 } as const;
 
-/** Every `FollowTarget` field a call sets, except the target. `source`: 0 projection, 1 2D, 2 3D. */
+/**
+ * Every `FollowTarget` field a call sets, except the target. `source`: 0 projection, 1 2D, 2 3D.
+ * `offsetSpace`: 0 world, 1 heading.
+ */
 export interface FollowFields {
   lerp: number;
   offsetX: number;
   offsetY: number;
   offsetZ: number;
   source: 0 | 1 | 2;
+  offsetSpace: 0 | 1;
 }
 
 /** Both lanes of the empty entity reference: a `FollowTarget` added without `entityId`. */
@@ -45,7 +50,7 @@ function offsetAxis(field: string, value: number | undefined, fallback: number):
 /**
  * Validate the options of `setCameraFollow` and return every field it writes: an omitted option
  * takes its default. Writes nothing. Order of checks: `lerp`, `offset.x`, `offset.y`, `offset.z`,
- * `source`; the first failure throws `CameraInvalidFollowOptionsError`.
+ * `source`, `offsetSpace`; the first failure throws `CameraInvalidFollowOptionsError`.
  */
 export function parseFollowOptions(opts: FollowOpts | undefined): FollowFields {
   const lerp = opts?.lerp ?? FOLLOW_DEFAULTS.lerp;
@@ -56,12 +61,26 @@ export function parseFollowOptions(opts: FollowOpts | undefined): FollowFields {
   const offsetY = offsetAxis("offset.y", opts?.offset?.y, FOLLOW_DEFAULTS.offsetY);
   const offsetZ = offsetAxis("offset.z", opts?.offset?.z, FOLLOW_DEFAULTS.offsetZ);
   const source = opts?.source;
-  if (source === undefined)
-    return { lerp, offsetX, offsetY, offsetZ, source: FOLLOW_DEFAULTS.source };
-  if (source !== "2d" && source !== "3d") {
+  if (source !== undefined && source !== "2d" && source !== "3d") {
     throw new CameraInvalidFollowOptionsError("source", source, '"2d" or "3d"');
   }
-  return { lerp, offsetX, offsetY, offsetZ, source: source === "2d" ? 1 : 2 };
+  const space = opts?.offsetSpace;
+  if (space !== undefined && space !== "world" && space !== "heading") {
+    throw new CameraInvalidFollowOptionsError("offsetSpace", space, '"world" or "heading"');
+  }
+  return {
+    lerp,
+    offsetX,
+    offsetY,
+    offsetZ,
+    source: source === undefined ? FOLLOW_DEFAULTS.source : source === "2d" ? 1 : 2,
+    offsetSpace: space === "heading" ? 1 : FOLLOW_DEFAULTS.offsetSpace,
+  };
+}
+
+/** The name of a stored `offsetSpace`: 1 is `"heading"`, any other value is `"world"`. */
+export function offsetSpaceName(stored: number): FollowOffsetSpace {
+  return stored === 1 ? "heading" : "world";
 }
 
 /**

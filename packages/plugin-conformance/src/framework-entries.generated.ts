@@ -32,6 +32,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CameraViewportNotFoundError",
     "CameraWaypoint",
     "EasingName",
+    "FollowOffsetSpace",
     "FollowOpts",
     "FollowTarget",
     "OrthographicCameraPrefab",

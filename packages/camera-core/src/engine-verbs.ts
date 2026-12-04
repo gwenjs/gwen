@@ -21,7 +21,13 @@ import {
   CameraFollowTargetNoTransformError,
   CameraNotACameraError,
 } from "./errors.js";
-import { EMPTY_REFERENCE, parseFollowOptions, readsTransform3D, sourceName } from "./follow.js";
+import {
+  EMPTY_REFERENCE,
+  offsetSpaceName,
+  parseFollowOptions,
+  readsTransform3D,
+  sourceName,
+} from "./follow.js";
 import { parseShakeOptions, SHAKE_DEFAULTS } from "./shake.js";
 import { CameraTargetStatus, getCameraTargetReader } from "./target-reader.js";
 import type { CameraFollowInfo, CameraPathData, FollowOpts, ShakeOpts } from "./types.js";
@@ -133,15 +139,17 @@ function readTarget(engine: GwenEngine, targetId: EntityId, reads3D: boolean): C
 /**
  * Make `cameraId` follow the transform of `targetId` from the next frame: 2D for an orthographic
  * camera, 3D for a perspective one, or the `source` option. The call replaces the whole follow:
- * an omitted option takes its default (`lerp` 0.1, `offset` 0). It also removes the stored path
- * and the `CameraPath` component of the camera, whose `onComplete` and `onWaypoint` never fire.
+ * an omitted option takes its default (`lerp` 0.1, `offset` 0, `offsetSpace` `"world"`). It also
+ * removes the stored path and the `CameraPath` component of the camera, whose `onComplete` and
+ * `onWaypoint` never fire.
  *
  * It reads the target once, so the camera tracks it from the first frame. Throws, in this order,
- * `CameraInvalidFollowOptionsError` for an option out of range, `CameraNotACameraError` when
- * `cameraId` is not a live camera, `CameraFollowTargetDeadError` when the target is destroyed or
- * its slot was reused, and `CameraFollowTargetNoTransformError` when it has no transform of the
- * wanted kind. Nothing is written when it throws. An XR camera reads no transform: the follow is
- * written when the target is alive, and the frame leaves the camera alone.
+ * `CameraInvalidFollowOptionsError` for an option out of range or an `offsetSpace` that is not
+ * `"world"` or `"heading"`, `CameraNotACameraError` when `cameraId` is not a live camera,
+ * `CameraFollowTargetDeadError` when the target is destroyed or its slot was reused, and
+ * `CameraFollowTargetNoTransformError` when it has no transform of the wanted kind. Nothing is
+ * written when it throws. An XR camera reads no transform: the follow is written when the target
+ * is alive, and the frame leaves the camera alone.
  */
 export function setCameraFollow(
   engine: GwenEngine,
@@ -170,6 +178,7 @@ export function setCameraFollow(
     offsetY: fields.offsetY,
     offsetZ: fields.offsetZ,
     source: fields.source,
+    offsetSpace: fields.offsetSpace,
   });
   clearCameraPath(engine, cameraId);
   engine.removeComponent(cameraId, CameraPath);
@@ -187,10 +196,11 @@ export function clearCameraFollow(engine: GwenEngine, cameraId: EntityId): void 
 }
 
 /**
- * The follow `cameraId` reads, with `source` resolved to `"2d"` or `"3d"`. An XR camera reports the
- * rule of its `source` option (2D when omitted) although the frame reads nothing. `undefined` for
- * an id that is not a live camera, a camera with no follow, and a `FollowTarget` added with no
- * `entityId` (the empty reference follows nothing). `lerp` and `offset` are 32-bit floats.
+ * The follow `cameraId` reads, with `source` resolved to `"2d"` or `"3d"` and `offsetSpace` to
+ * `"world"` or `"heading"`. An XR camera reports the rule of its `source` option (2D when omitted)
+ * although the frame reads nothing. `undefined` for an id that is not a live camera, a camera with
+ * no follow, and a `FollowTarget` added with no `entityId` (the empty reference follows nothing).
+ * `lerp` and `offset` are 32-bit floats.
  */
 export function getCameraFollow(
   engine: GwenEngine,
@@ -207,5 +217,6 @@ export function getCameraFollow(
     lerp: follow.lerp,
     offset: { x: follow.offsetX, y: follow.offsetY, z: follow.offsetZ },
     source: sourceName(follow.source, camera.projectionType),
+    offsetSpace: offsetSpaceName(follow.offsetSpace),
   };
 }

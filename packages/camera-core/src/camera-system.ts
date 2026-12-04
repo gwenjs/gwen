@@ -5,7 +5,8 @@
  * Pipeline per frame (onAfterUpdate):
  *   1. clearFrame() on CameraManager so stale states don't persist
  *   2. For each active camera row of a `useQuery([Camera])` chunk loop (one pass, in place):
- *      a. Apply FollowTarget (time-based lerp toward the transform of the target)  — or —
+ *      a. Apply FollowTarget (time-based lerp toward the transform of the target, plus its offset,
+ *         turned with the heading of the target when `offsetSpace` is 1)  — or —
  *         Advance CameraPath (interpolate waypoints)
  *      b. Clamp to CameraBounds
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
@@ -37,6 +38,7 @@ import { getCameraStores } from "./camera-stores.js";
 import { uncheckedAt } from "./internal/unchecked.js";
 import { CameraFollowTargetNoTransformError } from "./errors.js";
 import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
+import { headingOffset2D, headingOffset3D } from "./follow-heading.js";
 import { getCameraTargetReader, CameraTargetStatus } from "./target-reader.js";
 import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
 
@@ -114,6 +116,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   // scratch for the shake math, written before each read: the frame allocates nothing
   const shakeTurn = new Float64Array(3);
   const shakeMove = new Float64Array(3);
+  // the follow offset turned with the heading of the target, written before it is read
+  const headingMove = new Float64Array(3);
 
   /**
    * Records that `cameraId` follows a target it cannot read, and queues the report once per loss.
@@ -200,6 +204,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const offsetY = uncheckedAt(follow.offsetY, followAt);
           const offsetZ = uncheckedAt(follow.offsetZ, followAt);
           const source = uncheckedAt(follow.source, followAt);
+          const offsetSpace = uncheckedAt(follow.offsetSpace, followAt); // 1 heading, else world
           // Perspective cameras read 3D by default, orthographic ones 2D. `source` forces either.
           const reads3D = readsTransform3D(source, projectionType);
           // The empty reference follows nothing: no read, no hook, no log.
@@ -212,9 +217,23 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
               const pose = reads3D ? pose3D : pose2D;
               const targetZ = reads3D ? pose3D.z : 0; // a 2D sample has no z
               const share = followShare(lerp, dt);
-              x = x + (pose.x + offsetX - x) * share;
-              y = y + (pose.y + offsetY - y) * share;
-              z = z + (targetZ + offsetZ - z) * share;
+              let goalX = offsetX;
+              let goalY = offsetY;
+              let goalZ = offsetZ;
+              if (offsetSpace === 1) {
+                if (reads3D) {
+                  const { qx, qy, qz, qw } = pose3D;
+                  headingOffset3D(headingMove, qx, qy, qz, qw, offsetX, offsetY, offsetZ);
+                } else {
+                  headingOffset2D(headingMove, pose2D.rotation, offsetX, offsetY, offsetZ);
+                }
+                goalX = uncheckedAt(headingMove, 0);
+                goalY = uncheckedAt(headingMove, 1);
+                goalZ = uncheckedAt(headingMove, 2);
+              }
+              x = x + (pose.x + goalX - x) * share;
+              y = y + (pose.y + goalY - y) * share;
+              z = z + (targetZ + goalZ - z) * share;
               cam = chunk.get(Camera);
               cam.x[row] = x;
               cam.y[row] = y;

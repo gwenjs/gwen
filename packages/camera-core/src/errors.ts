@@ -198,7 +198,8 @@ export class CameraFollowTargetNoTransformError extends GwenError {
 
 /**
  * Thrown by `setCameraFollow` when an option is out of range: `lerp` (0 to 1), an `offset` axis
- * (finite) or `source` (`"2d"` or `"3d"`). Nothing is written.
+ * (finite), `source` (`"2d"` or `"3d"`) or `offsetSpace` (`"world"` or `"heading"`). Nothing is
+ * written.
  *
  * @example
  * ```ts
