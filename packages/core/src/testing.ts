@@ -7,4 +7,5 @@
  */
 
 export { createRealEngine, resetAutoFallbackLog } from "./testing/create-real-engine";
+export { isFrameBudgetAdvisory } from "./testing/is-frame-budget-advisory";
 export type { CreateRealEngineOptions, RealEngineHandle } from "./testing/create-real-engine";

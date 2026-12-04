@@ -20,6 +20,30 @@ export interface PhaseSample {
 }
 
 /**
+ * `payload.advisory` of every frame-budget warning. The engine owns the value.
+ * It lets a test harness tell a wall-clock warning from one a plugin wrote.
+ */
+export const FRAME_BUDGET_ADVISORY = "frame-budget";
+
+/** Warn when `ms` is more than half of `budget`. A NaN `ms` or `budget` stays silent. */
+function warnOverBudget(
+  logger: IGwenLogger,
+  phase: string,
+  ms: number,
+  budget: number,
+  frame: number,
+): void {
+  if (!(ms > budget * 0.5)) return;
+  logger.warn(`phase "${phase}" exceeded 50% of frame budget`, {
+    advisory: FRAME_BUDGET_ADVISORY,
+    phase,
+    ms: ms.toFixed(2),
+    budgetMs: budget.toFixed(2),
+    frame,
+  });
+}
+
+/**
  * Write one step onto `slot`. The first step of a display frame replaces the
  * slot. Later steps add. Returns the display-frame clock for the next step.
  */
@@ -58,53 +82,11 @@ export function recordPhaseBudget(
     }
   }
   const budget = 1000 / sample.targetFPS;
-  if (tick > budget * 0.5) {
-    logger.warn(`phase "tick" exceeded 50% of frame budget`, {
-      phase: "tick",
-      ms: tick.toFixed(2),
-      budgetMs: budget.toFixed(2),
-      frame: sample.frame,
-    });
-  }
-  if (plugins > budget * 0.5) {
-    logger.warn(`phase "plugins" exceeded 50% of frame budget`, {
-      phase: "plugins",
-      ms: plugins.toFixed(2),
-      budgetMs: budget.toFixed(2),
-      frame: sample.frame,
-    });
-  }
-  if (wasm > budget * 0.5) {
-    logger.warn(`phase "wasm" exceeded 50% of frame budget`, {
-      phase: "wasm",
-      ms: wasm.toFixed(2),
-      budgetMs: budget.toFixed(2),
-      frame: sample.frame,
-    });
-  }
-  if (update > budget * 0.5) {
-    logger.warn(`phase "update" exceeded 50% of frame budget`, {
-      phase: "update",
-      ms: update.toFixed(2),
-      budgetMs: budget.toFixed(2),
-      frame: sample.frame,
-    });
-  }
-  if (render > budget * 0.5) {
-    logger.warn(`phase "render" exceeded 50% of frame budget`, {
-      phase: "render",
-      ms: render.toFixed(2),
-      budgetMs: budget.toFixed(2),
-      frame: sample.frame,
-    });
-  }
-  if (afterTick > budget * 0.5) {
-    logger.warn(`phase "afterTick" exceeded 50% of frame budget`, {
-      phase: "afterTick",
-      ms: afterTick.toFixed(2),
-      budgetMs: budget.toFixed(2),
-      frame: sample.frame,
-    });
-  }
+  warnOverBudget(logger, "tick", tick, budget, sample.frame);
+  warnOverBudget(logger, "plugins", plugins, budget, sample.frame);
+  warnOverBudget(logger, "wasm", wasm, budget, sample.frame);
+  warnOverBudget(logger, "update", update, budget, sample.frame);
+  warnOverBudget(logger, "render", render, budget, sample.frame);
+  warnOverBudget(logger, "afterTick", afterTick, budget, sample.frame);
   return { displayTimed, displayT0 };
 }
