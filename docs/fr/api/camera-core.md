@@ -57,7 +57,7 @@ export default defineConfig({
 | Composant | Rôle |
 |---|---|
 | `Camera` | État principal — position, rotation, projection, flag actif, priorité |
-| `FollowTarget` | Lerpe la caméra vers la position d'une autre entité à chaque frame |
+| `FollowTarget` | Déplace la caméra vers le transform d'une autre entité à chaque frame |
 | `CameraBounds` | Contraint la position de la caméra dans une boîte englobante |
 | `CameraShake` | Tremblement d'écran basé sur le trauma — déplace et fait tourner la caméra rendue sans modifier `Camera.x/y/z` ni `rotX/Y/Z` |
 | `CameraPath` | Marque-page pour l'état de suivi de chemin (index du waypoint courant + progression) |
@@ -83,14 +83,20 @@ export default defineConfig({
 {
   // entité cible, telle que la renvoie unpackEntityId(id)
   entityId: { index: number; generation: number }
-  lerp: number          // facteur d'interpolation par frame [0–1]
+  lerp: number          // part de la distance couverte par 1/60 s [0–1]
   offsetX, offsetY, offsetZ: number
+  source: number       // 0 selon la projection de la caméra, 1 = 2D, 2 = 3D
 }
 ```
 
 `entityId` est un champ `Types.entity`. Passez `unpackEntityId(id)` depuis `@gwenjs/core`. Un
-`FollowTarget` ajouté sans `entityId` porte la référence vide (les deux voies à 4294967295) et ne suit rien. Une cible détruite,
-recyclée ou dormante (un slot libéré d'un pool d'acteurs) n'est pas suivie.
+`FollowTarget` ajouté sans `entityId` porte la référence vide (les deux voies à 4294967295) et ne suit rien.
+
+Un suivi lit la pose de sa cible via `transform:2d` (caméra orthographique) ou `transform:3d` (caméra
+perspective), jamais son composant `Camera`. `source` force 1 = 2D ou 2 = 3D ; une pose 2D a z = 0. Une
+frame couvre `1 - (1 - lerp) ** (dt * 60)` de la distance, `lerp` borné à [0, 1]. La caméra reste en
+place tant que l'historique de sa cible n'est pas validé, et quand la cible est détruite, recyclée ou
+sans ce transform. Une cible de pool dormante reste suivie. La pose a un pas de retard sur la cible.
 
 ### Champs de `CameraBounds`
 
@@ -193,7 +199,7 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
 
 1. `CameraManager.clearFrame()` — les états périmés sont écartés
 2. Pour chaque entité avec `Camera.active = 1` :
-   - Application du lerp `FollowTarget` vers l'entité cible, lue par un lookup de composant — **ou** avancement des waypoints `CameraPath`
+   - Application de `FollowTarget` (lerp lié au temps vers le transform de la cible) — **ou** avancement des waypoints `CameraPath`
    - Contrainte aux `CameraBounds`
    - Calcul du décalage et de la rotation `CameraShake` (ne modifie **pas** `Camera.x/y/z` ni `rotX/Y/Z`)
    - Push du `CameraState` vers `CameraManager`

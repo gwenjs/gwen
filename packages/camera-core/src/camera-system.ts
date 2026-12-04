@@ -5,7 +5,7 @@
  * Pipeline per frame (onAfterUpdate):
  *   1. clearFrame() on CameraManager so stale states don't persist
  *   2. For each active camera row of a `useQuery([Camera])` chunk loop (one pass, in place):
- *      a. Apply FollowTarget (lerp toward the target read through a component lookup)  — or —
+ *      a. Apply FollowTarget (time-based lerp toward the transform of the target)  — or —
  *         Advance CameraPath (interpolate waypoints)
  *      b. Clamp to CameraBounds
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
@@ -27,6 +27,7 @@ import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
 import { uncheckedAt } from "./internal/unchecked.js";
+import { getTargetReader, TargetStatus } from "./target-reader.js";
 import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
@@ -34,20 +35,26 @@ function shakeOffset(trauma: number, seed: number): number {
   return Math.sin(seed * 127.1 + trauma * 311.7) * trauma * trauma;
 }
 
+/** The share of the distance a follow covers in `dt` seconds: `lerp` per 1/60 s, `lerp` clamped to [0, 1]. */
+function followShare(lerp: number, dt: number): number {
+  const kept = 1 - (lerp > 1 ? 1 : lerp > 0 ? lerp : 0);
+  return 1 - kept ** (dt > 0 ? dt * 60 : 0);
+}
+
 export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem", () => {
   const engine = useEngine("CameraSystem");
   const cameraStores = getCameraStores(engine);
+  const targets = getTargetReader(engine);
   const cameras = useCameraManager();
   const _viewports = useViewportManager();
 
-  // The cameras come from chunk columns. Each optional component of a camera, and the target of a
-  // follow, is found by entity reference through a component lookup. A lookup's `columns` are a
+  // The cameras come from chunk columns. Each optional component of a camera is found by entity
+  // reference through a component lookup. A lookup's `columns` are a
   // cursor on the chunk of the last successful `locate`: read them right after that `locate` and
   // copy what is needed. A `locate` can rebuild its index and grow wasm memory, which detaches
   // every typed array taken before it: take `chunk.get(Camera)` again after any `locate` and before
   // any write to it. Never read a lookup's `columns` once the chunk loop has closed.
   const cameraQuery = useQuery([Camera]);
-  const cameraLookup = useComponentLookup(Camera);
   const followLookup = useComponentLookup(FollowTarget);
   const pathLookup = useComponentLookup(CameraPath);
   const boundsLookup = useComponentLookup(CameraBounds);
@@ -67,6 +74,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     _frame++;
 
     cameras.clearFrame();
+    targets.beginFrame();
 
     // The loop stays open for the whole pass. A structural change is queued and applied when it
     // closes: the `removeComponent` of a path that ends, and anything the `onComplete` and
@@ -76,7 +84,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       for (let row = 0; row < chunk.count; row += 1) {
         let cam = chunk.get(Camera);
         if (uncheckedAt(cam.active, row) !== 1) continue;
-        if (uncheckedAt(cam.projectionType, row) === 2) continue; // XR cameras — managed by XR renderer plugin
+        const projectionType = uncheckedAt(cam.projectionType, row); // copied: `locate` below can detach `cam`
+        if (projectionType === 2) continue; // XR cameras — managed by XR renderer plugin
 
         const id = chunk.entityId(row);
         const viewportId = cameraStores.viewports.get(id);
@@ -101,14 +110,20 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const offsetX = uncheckedAt(follow.offsetX, followAt);
           const offsetY = uncheckedAt(follow.offsetY, followAt);
           const offsetZ = uncheckedAt(follow.offsetZ, followAt);
-          // `locate` is `-1` for a destroyed, recycled, dormant or camera-less target, and for the
-          // empty reference. Read the columns right away: they are a cursor, valid until the next `locate`.
-          const at = cameraLookup.locate(targetIndex, targetGeneration);
-          if (at >= 0) {
-            const target = cameraLookup.columns;
-            x = x + (uncheckedAt(target.x, at) + offsetX - x) * lerp;
-            y = y + (uncheckedAt(target.y, at) + offsetY - y) * lerp;
-            z = z + (uncheckedAt(target.z, at) + offsetZ - z) * lerp;
+          const source = uncheckedAt(follow.source, followAt);
+          // Perspective cameras read 3D by default, orthographic ones 2D. `source` forces either.
+          const reads3D = source === 2 || (source !== 1 && projectionType === 1);
+          const status = reads3D
+            ? targets.read3D(targetIndex, targetGeneration)
+            : targets.read2D(targetIndex, targetGeneration);
+          // Any status but `Ok` leaves the camera where it is.
+          if (status === TargetStatus.Ok) {
+            const pose = reads3D ? targets.pose3D : targets.pose2D;
+            const targetZ = reads3D ? targets.pose3D.z : 0; // a 2D sample has no z
+            const share = followShare(lerp, dt);
+            x = x + (pose.x + offsetX - x) * share;
+            y = y + (pose.y + offsetY - y) * share;
+            z = z + (targetZ + offsetZ - z) * share;
             cam = chunk.get(Camera);
             cam.x[row] = x;
             cam.y[row] = y;
@@ -260,6 +275,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         });
       }
     }
+
+    targets.endFrame();
 
     // ── Step 5: semantic hook emission ────────────────────────────────────────
 
