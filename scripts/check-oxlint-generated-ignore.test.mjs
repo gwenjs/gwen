@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const oxlint = join(root, "node_modules", ".bin", "oxlint");
+
+// The `agent-hygiene` job runs the scanner tests without `pnpm install`, so the oxlint binary is
+// absent there. Only that case skips; a missing install anywhere else fails loudly.
+const live = {
+  skip:
+    !existsSync(oxlint) && process.env.GITHUB_ACTIONS === "true"
+      ? "oxlint is not installed in this CI job"
+      : false,
+};
+
+const scrubbedEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+);
+
+// `no-var` is an error in oxlint.json:5: a linted file with this source always reports.
+const VIOLATION = "var generated = 1;\nexport { generated };\n";
+
+/**
+ * Copies the repo `oxlint.json` into a scratch directory that has no `.git` and no `.gitignore`,
+ * so the config `ignorePatterns` (oxlint.json:27-33) is the only ignore source. Writes `files`
+ * (path -> source), lints `packages/` as `package.json:40` does, and returns the set of linted
+ * files that carry a diagnostic.
+ */
+function lintedFiles(files) {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-oxlint-ignore-"));
+  try {
+    writeFileSync(join(dir, "oxlint.json"), readFileSync(join(root, "oxlint.json"), "utf8"));
+    for (const [rel, source] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, rel)), { recursive: true });
+      writeFileSync(join(dir, rel), source);
+    }
+    let stdout = "";
+    try {
+      stdout = execFileSync(oxlint, ["--config", "oxlint.json", "--format", "json", "packages/"], {
+        cwd: dir,
+        env: scrubbedEnv,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+    } catch (error) {
+      stdout = String(error.stdout);
+    }
+    const report = JSON.parse(stdout);
+    return new Set(report.diagnostics.map((d) => d.filename));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("oxlint.json ignores the generated build-tools directory of every package", live, () => {
+  const reported = lintedFiles({
+    "packages/alpha/src/control.js": VIOLATION,
+    "packages/alpha/src/build-tools/source.js": VIOLATION,
+    "packages/physics3d/build-tools/gwen_core.js": VIOLATION,
+    "packages/other/build-tools/gwen_core.js": VIOLATION,
+  });
+  // Without these two, the deepEqual below would also pass when oxlint lints nothing at all, or
+  // when the pattern is `**/build-tools/**` and hides a source directory of that name.
+  assert.ok(reported.has("packages/alpha/src/control.js"), "oxlint lints the control file");
+  assert.ok(
+    reported.has("packages/alpha/src/build-tools/source.js"),
+    "a source directory named build-tools is still linted",
+  );
+  assert.deepEqual(
+    [...reported].filter((file) => file.includes("/build-tools/gwen_core")).sort(),
+    [],
+  );
+});
+
+test("oxlint.json ignores every packages/*/<dir>/ that .gitignore lists as generated", live, () => {
+  // `.gitignore:42-43` list `packages/*/wasm/` and `packages/*/build-tools/`. `dist` is skipped.
+  const gitignore = readFileSync(join(root, ".gitignore"), "utf8").split("\n");
+  const generated = gitignore
+    .map((line) => /^packages\/\*\/([\w-]+)\/$/.exec(line.trim())?.[1])
+    .filter((name) => name !== undefined && name !== "dist");
+  assert.ok(generated.length > 0, ".gitignore lists a generated packages/*/<dir>/");
+  const files = Object.fromEntries(
+    generated.map((name) => [`packages/pkg/${name}/generated.js`, VIOLATION]),
+  );
+  assert.deepEqual([...lintedFiles(files)], []);
+});
