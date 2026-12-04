@@ -7,20 +7,51 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const oxlint = join(root, "node_modules", ".bin", "oxlint");
+const ownOxlint = join(root, "node_modules", ".bin", "oxlint");
 
-// The `agent-hygiene` job runs the scanner tests without `pnpm install`, so the oxlint binary is
-// absent there. Only that case skips; a missing install anywhere else fails loudly.
+const scrubbedEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+);
+
+/**
+ * Returns the oxlint binary: this tree's own, else the one of the main checkout that owns this git
+ * worktree, else the own path (so a local run with no install fails loudly).
+ * `scripts/verify-red.sh:130-139` creates a `git worktree add --detach` copy of the base, and
+ * `scripts/verify-red.sh:266` runs the file there without an install, so it has no `node_modules`.
+ */
+function findOxlint() {
+  if (existsSync(ownOxlint)) return ownOxlint;
+  try {
+    const commonDir = execFileSync(
+      "git",
+      ["rev-parse", "--path-format=absolute", "--git-common-dir"],
+      {
+        cwd: root,
+        env: scrubbedEnv,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
+    const mainOxlint = join(dirname(commonDir), "node_modules", ".bin", "oxlint");
+    if (existsSync(mainOxlint)) return mainOxlint;
+  } catch {
+    // No git binary or not a git tree: fall through to the own path.
+  }
+  return ownOxlint;
+}
+
+const oxlint = findOxlint();
+
+// The `agent-hygiene` job runs the scanner tests without `pnpm install` and has no main checkout
+// with one (`.github/workflows/ci.yml` around line 1109), so the binary is absent there. Only that
+// case skips; a missing install anywhere else fails loudly. The verify-red base worktree has no
+// install either, but `findOxlint()` reaches the main checkout, so the tests run and fail red.
 const live = {
   skip:
     !existsSync(oxlint) && process.env.GITHUB_ACTIONS === "true"
       ? "oxlint is not installed in this CI job"
       : false,
 };
-
-const scrubbedEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
-);
 
 // `no-var` is an error in oxlint.json:5: a linted file with this source always reports.
 const VIOLATION = "var generated = 1;\nexport { generated };\n";
