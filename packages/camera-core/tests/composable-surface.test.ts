@@ -17,6 +17,8 @@ const ALLOW: Readonly<Record<string, string>> = {
   clearCameraPath: "engine verb: takes the engine as its first argument, not a composable",
   setCameraPath: "engine verb: takes the engine as its first argument, not a composable",
   setCameraViewport: "engine verb: takes the engine as its first argument, not a composable",
+  setCameraFollow: "engine verb: takes the engine as its first argument, not a composable",
+  clearCameraFollow: "engine verb: takes the engine as its first argument, not a composable",
 };
 
 runComposableSurfaceSuite(cameraCore, { allow: Object.keys(ALLOW) });
