@@ -42,6 +42,7 @@ export type {
   CameraPathData,
   BlendOpts,
   FollowOpts,
+  FollowOffsetSpace,
   CameraTargetSource,
   CameraFollowInfo,
   ShakeOpts,

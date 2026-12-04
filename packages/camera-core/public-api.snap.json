@@ -50,6 +50,7 @@
       "CameraTargetSource",
       "CameraWaypoint",
       "EasingName",
+      "FollowOffsetSpace",
       "FollowOpts",
       "PathOpts",
       "ShakeOpts",

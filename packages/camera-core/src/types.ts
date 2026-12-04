@@ -64,6 +64,9 @@ export interface BlendOpts {
 /** The kind of transform a follow reads from its target. */
 export type CameraTargetSource = "2d" | "3d";
 
+/** The axes a follow offset is kept in: the world axes, or the heading of the target. */
+export type FollowOffsetSpace = "world" | "heading";
+
 /**
  * Options accepted by `setCameraFollow`. An omitted option takes its default: the call replaces
  * the whole follow of the camera.
@@ -78,6 +81,13 @@ export interface FollowOpts {
    * perspective one.
    */
   source?: CameraTargetSource;
+  /**
+   * The axes `offset` is kept in. `"world"` (default): fixed. `"heading"`: the offset turns with
+   * the yaw of a 3D target (forward is -Z, so `{ z: 6 }` is 6 units behind it) or the `rotation`
+   * of a 2D one. The transform `source` picks the formula, not the projection. Pitch, roll and
+   * scale never turn it, and a 3D target that faces straight up or down leaves it unturned.
+   */
+  offsetSpace?: FollowOffsetSpace;
 }
 
 /** What `getCameraFollow` returns: the follow a camera reads, with `source` resolved. */
@@ -94,6 +104,8 @@ export interface CameraFollowInfo {
    * nothing.
    */
   source: CameraTargetSource;
+  /** The axes `offset` is kept in. A stored value other than 1 reads as `"world"`. */
+  offsetSpace: FollowOffsetSpace;
 }
 
 /**

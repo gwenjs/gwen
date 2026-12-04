@@ -46,6 +46,9 @@ export const Camera = defineComponent({
  *   `unpackEntityId(id)` from `@gwenjs/core`. Added without it, the empty reference (both lanes
  *   4294967295) follows nothing.
  * - `source`: 0 from the camera projection, 1 the 2D transform, 2 the 3D one. A 2D sample has z = 0.
+ * - `offsetSpace`: 0 keeps the offset on the world axes, 1 turns it with the heading of the target:
+ *   the yaw of a 3D target, the `rotation` of a 2D one (`follow-heading.ts`). Any other value
+ *   follows as 0.
  * - `lerp` in [0, 1]: a frame covers `1 - (1 - lerp) ** (dt * 60)` of the distance.
  *
  * The camera stays put while the history of the target is not committed yet, and when the target
@@ -65,8 +68,9 @@ export const FollowTarget = defineComponent({
     offsetY: Types.f32,
     offsetZ: Types.f32,
     source: Types.u32, // 0 = from the projection, 1 = 2D, 2 = 3D
+    offsetSpace: Types.u32, // 0 = world, 1 = heading
   },
-  defaults: { source: 0 },
+  defaults: { source: 0, offsetSpace: 0 },
 });
 
 /**

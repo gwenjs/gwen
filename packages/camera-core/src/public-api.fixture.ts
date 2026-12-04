@@ -19,6 +19,7 @@ type _0 = [
   Root.CameraTargetStatus,
   Root.CameraWaypoint,
   Root.EasingName,
+  Root.FollowOffsetSpace,
   Root.FollowOpts,
   Root.PathOpts,
   Root.ShakeOpts,
