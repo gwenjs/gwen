@@ -35,6 +35,9 @@ Un pool maintient un nombre fixe d'entités en vie. Quand on en "despawn" une, e
 **dormante** au lieu d'être détruite. Le prochain appel à `acquire()` réutilise un slot dormant.
 Après préchauffage, cette réutilisation garde l'entité. Elle alloue encore.
 `useQuery` ignore les entités dormantes du pool.
+`isEntityDormant(engine, id)` de `@gwenjs/core` indique si une entité est dormante. Elle passe
+à `true` à la fin de la frame du `release()`. Un acteur de pool a besoin d'au moins un
+composant pour que le pool le marque dormant.
 
 ```ts
 // pools/BulletPool.ts

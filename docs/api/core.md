@@ -89,6 +89,27 @@ const { componentTypes, entities } = engine.getCapacity()
 console.log(componentTypes.used, entities.alive)
 ```
 
+### isEntityDormant(engine, id)
+
+**Signature:**
+```ts
+function isEntityDormant(engine: GwenEngine, id: EntityId): boolean
+```
+
+**Description.** Returns `true` when `id` is a live entity that its actor pool released. The pool marks it dormant when the `release()` is flushed, at the end of the frame, so it reads `false` in the frame of the `release()`. It wakes when an `acquire()` reuses its slot. A dead entity, a stale generation, an index never allocated, an index past the capacity and the empty reference (index and generation 4294967295) read `false`. A pooled actor needs at least one component for the pool to mark it dormant: one with no component row always reads `false`. Throws `CORE:INVALID_ENTITY_ID` when `id` is not a bigint, and `CORE:ENGINE_DISPOSED` once the engine has stopped.
+
+**Returns:** `boolean` — `true` only for a live, dormant entity.
+
+**Example:**
+```ts
+import { isEntityDormant } from '@gwenjs/core'
+
+pool.release(id)
+isEntityDormant(engine, id) // false: the release is flushed at the end of the frame
+await engine.advance(1 / 60)
+isEntityDormant(engine, id) // true
+```
+
 ### engine.timeScale
 
 **Type:** `number` — mutable, default `1`.
