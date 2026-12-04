@@ -5,7 +5,7 @@
  * EntityId semantics — no slot-index argument required by any public method.
  */
 
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import type { Mock } from "vitest";
 import type {
   Physics2DAPI,
@@ -13,7 +13,8 @@ import type {
   ResolvedCollisionContact,
   PhysicsEntitySnapshot,
 } from "../src/types";
-import { type EntityId } from "@gwenjs/core";
+import { GwenWasmError, type EntityId } from "@gwenjs/core";
+import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { engineContext, entityIndex, getWasmBridge } from "@gwenjs/core/internal";
 import { Physics2DErrorCodes, Physics2DPlugin, Physics2DStaleEntityError } from "../src";
@@ -131,6 +132,24 @@ describe("PhysicsEntitySnapshot — entityId is primary key", () => {
   });
 });
 
+/** `physics_teleport_body` stand-in: records each call and throws `refusal` when one is set. */
+interface TeleportExport {
+  (slot: number, x: number, y: number): void;
+  readonly calls: Array<[number, number, number]>;
+  refusal: Error | null;
+}
+
+function teleportExport(): TeleportExport {
+  const fake: TeleportExport = Object.assign(
+    (slot: number, x: number, y: number): void => {
+      fake.calls.push([slot, x, y]);
+      if (fake.refusal !== null) throw fake.refusal;
+    },
+    { calls: [], refusal: null },
+  );
+  return fake;
+}
+
 function mockPhysicsWasm() {
   return {
     physics_init: vi.fn(),
@@ -139,6 +158,7 @@ function mockPhysicsWasm() {
     physics_add_ball_collider: vi.fn(),
     physics_remove_rigid_body: vi.fn(),
     physics_set_kinematic_position: vi.fn().mockReturnValue(1),
+    physics_teleport_body: teleportExport(),
     physics_apply_impulse: vi.fn(),
     physics_set_linear_velocity: vi.fn(),
     physics_get_linear_velocity: vi.fn().mockReturnValue([0, 0]),
@@ -156,6 +176,14 @@ function mockPhysicsWasm() {
   };
 }
 
+/** What `installPhysics2D` opened: each entry tears its plugin down and unsets the context. */
+const installed: Array<() => void> = [];
+
+afterEach(() => {
+  for (const release of installed.splice(0, installed.length)) release();
+});
+
+/** A plugin set up on a fake engine, with the engine context set. Released in `afterEach`. */
 function installPhysics2D(wasm = mockPhysicsWasm()) {
   (getWasmBridge as Mock).mockReturnValue({
     hasPhysics: () => true,
@@ -178,6 +206,10 @@ function installPhysics2D(wasm = mockPhysicsWasm()) {
   };
   const plugin = Physics2DPlugin();
   engineContext.set(engine as never, true);
+  installed.push(() => {
+    plugin.teardown?.();
+    engineContext.unset();
+  });
   plugin.setup!(engine as never);
   return {
     wasm,
@@ -198,6 +230,16 @@ function expectStaleEntity(operation: string, id: EntityId, run: () => unknown):
     expect(stale.operation).toBe(operation);
     expect(stale.entityId).toBe(id);
   }
+}
+
+/** The `GwenError` that `run` throws, or `undefined` when it throws something else or nothing. */
+function captureError(run: () => unknown): GwenError | undefined {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof GwenError) return error;
+  }
+  return undefined;
 }
 
 describe("Physics2D stale entity guards", () => {
@@ -221,6 +263,53 @@ describe("Physics2D stale entity guards", () => {
     for (const [operation, run] of calls) {
       expectStaleEntity(operation, dead, run);
     }
+  });
+
+  it("teleportBody throws PHYSICS2D:STALE_ENTITY for a dead entity", () => {
+    const { api, wasm } = installPhysics2D();
+    expect(typeof api.teleportBody).toBe("function");
+    expectStaleEntity("teleportBody", dead, () => api.teleportBody(dead, 1, 2));
+    expect(wasm.physics_teleport_body.calls).toEqual([]);
+  });
+
+  it("teleportBody throws PHYSICS2D:BODY_NOT_FOUND for a live entity with no body", () => {
+    const { api, wasm, alive } = installPhysics2D();
+    const id = 3n as EntityId;
+    alive.add(id);
+    expect(typeof api.teleportBody).toBe("function");
+    const caught = captureError(() => api.teleportBody(id, 1, 2));
+    expect(caught).toBeInstanceOf(GwenError);
+    expect(caught?.code).toBe(Physics2DErrorCodes.BODY_NOT_FOUND);
+    expect(caught?.message).toContain("teleportBody rejected an entity with no rigid body.");
+    expect(wasm.physics_teleport_body.calls).toEqual([]);
+  });
+
+  it("teleportBody calls physics_teleport_body with the slot and the position", () => {
+    const { api, wasm, alive } = installPhysics2D();
+    const id = 3n as EntityId;
+    alive.add(id);
+    api.addRigidBody(id, "dynamic", 0, 0);
+    expect(typeof api.teleportBody).toBe("function");
+    api.teleportBody(id, 12, -7);
+    expect(wasm.physics_teleport_body.calls).toEqual([[entityIndex(id), 12, -7]]);
+  });
+
+  it("teleportBody forwards PHYSICS2D:INVALID_POSITION from the glue as a GwenWasmError", () => {
+    const { api, wasm, alive } = installPhysics2D();
+    const id = 3n as EntityId;
+    alive.add(id);
+    api.addRigidBody(id, "dynamic", 0, 0);
+    wasm.physics_teleport_body.refusal = Object.assign(
+      new Error("physics2d teleport field x is NaN"),
+      { code: "PHYSICS2D:INVALID_POSITION" },
+    );
+    expect(typeof api.teleportBody).toBe("function");
+    const caught = captureError(() => api.teleportBody(id, Number.NaN, 0));
+    expect(caught).toBeInstanceOf(GwenWasmError);
+    expect(caught).toMatchObject({
+      code: Physics2DErrorCodes.INVALID_POSITION,
+      exportName: "physics_teleport_body",
+    });
   });
 
   it("does not remove the recycled slot when removeBody is stale", () => {
