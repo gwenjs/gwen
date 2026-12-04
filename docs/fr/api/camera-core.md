@@ -170,19 +170,67 @@ addCameraShake(engine, camId, 0.6, { decay: 2, maxAngle: { roll: 0.1 } })
 clearCameraShake(engine, camId)
 ```
 
+## Suivi de cible
+
+Une caméra qui porte un `FollowTarget` lit sa cible via un lecteur par moteur, et `CameraSystem` utilise le même que celui renvoyé par `getCameraTargetReader(engine)`. Tout ce qui a besoin de la pose d'une entité suivie (un look-at, un marqueur de HUD) partage sa ref suivie.
+
+```ts
+import { getCameraTargetReader, CameraTargetStatus } from '@gwenjs/camera-core'
+import { unpackEntityId } from '@gwenjs/core'
+
+const reader = getCameraTargetReader(engine)
+const pose = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 }
+const { index, generation } = unpackEntityId(targetId)
+
+// À appeler à chaque frame : `pose` n'est écrit que si le statut est Ok.
+if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
+  // pose.x et pose.y sont l'endroit où la cible est dessinée
+}
+```
+
+`read2D(index, generation, out)` lit `transform:2d` et `read3D(index, generation, out)` lit `transform:3d`. Aucun ne prend de bigint. Chacun renvoie un des quatre statuts :
+
+| Statut | Sens |
+|---|---|
+| `CameraTargetStatus.Ok` (0) | `out` contient la pose |
+| `CameraTargetStatus.Pending` (1) | La cible a un transform mais son historique n'est pas encore validé. `out` n'est pas touché : relisez à la frame suivante |
+| `CameraTargetStatus.NoTransform` (2) | La cible est vivante et n'a pas de transform de ce type |
+| `CameraTargetStatus.Gone` (3) | La cible est détruite, ou son slot a été recyclé pour une autre entité |
+
+Le lecteur possède la durée de vie des refs qu'il suit. Une ref est rendue après deux ticks de mise à jour sans lecture, quelle que soit la phase des lecteurs, et quand le moteur s'arrête. Lisez à chaque frame, sinon la lecture suivante repart à `Pending`. Un `FollowTarget` sans `entityId` n'est pas une cible : ne le lisez pas.
+
+### Cible perdue
+
+Quand une caméra perd la cible qu'elle suit, `CameraSystem` émet `camera:follow-lost` une seule fois, après la boucle caméra de cette frame, et la caméra garde sa dernière position.
+
+| `reason` | Statut lu | Ce qui se passe d'autre |
+|---|---|---|
+| `"destroyed"` | `Gone` : la cible est détruite ou son slot a été recyclé | Rien : le hook est le seul signalement. Rien n'arrive sur `engine.errors` |
+| `"no-transform"` | `NoTransform` : la cible est vivante sans le transform que lit la caméra | Rien pour l'instant : cette raison n'émet que le hook, un changement ultérieur ajoutera un log |
+
+```ts
+engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
+  // reason vaut "destroyed" ou "no-transform"
+  console.log(`caméra ${cameraId} a perdu ${targetId} : ${reason}`)
+})
+```
+
+Le hook n'est émis de nouveau pour la même caméra qu'après qu'elle a de nouveau suivi une cible (`Ok`), qu'elle en vise une autre, ou qu'elle revient après une passe où elle était inactive ou sans viewport. Une lecture `Pending` n'émet rien. Un `FollowTarget` sans `entityId` ne suit rien et n'émet rien.
+
 ## Stores annexes
 
 Les chaînes et les objets complexes ne peuvent pas être stockés dans les buffers SoA. Les maps (`viewports`, `paths`, `matrices`) restent sur le moteur. `@gwenjs/camera-core/internal` expose `getCameraStores` sans garantie semver. Sur l'entrée publique, les données de viewport et de chemin passent par les verbes ci-dessus.
 
 ## Hooks moteur
 
-`CameraSystem` émet ces hooks via `engine.hooks` lorsque la caméra active change sur un viewport :
+`CameraSystem` émet ces hooks via `engine.hooks` lorsque la caméra active change sur un viewport ou qu'une caméra perd sa cible :
 
 | Hook | Payload | Quand |
 |---|---|---|
 | `camera:activate` | `{ viewportId: string, entityId: EntityId }` | Première fois qu'une caméra devient active sur un viewport |
 | `camera:deactivate` | `{ viewportId: string }` | La caméra active est désactivée sans remplacement |
 | `camera:switch` | `{ viewportId: string, from: EntityId, to: EntityId }` | La caméra active change d'une entité à une autre |
+| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" }` | Une caméra perd la cible qu'elle suit, une seule fois ; la caméra garde sa dernière position (voir [Suivi de cible](#suivi-de-cible)) |
 
 ```ts
 engine.hooks.hook('camera:activate', ({ viewportId, entityId }) => {
@@ -204,6 +252,7 @@ Les hooks `viewport:*` (`viewport:add`, `viewport:resize`, `viewport:remove`) so
    - Calcul du décalage et de la rotation `CameraShake` (ne modifie **pas** `Camera.x/y/z` ni `rotX/Y/Z`)
    - Push du `CameraState` vers `CameraManager`
 3. Détection des changements sémantiques par viewport et émission de `camera:activate / deactivate / switch`
+4. Émission de `camera:follow-lost` pour chaque suivi qui a perdu sa cible pendant cette passe
 
 ## Exigences et contrat de phase
 
