@@ -5,6 +5,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { defineSystem } from "@gwenjs/core/system";
 
+/** `teleportBody` stand-in: records each call. */
+const teleportCalls: Array<[bigint, number, number]> = [];
+
 const mockPhysics = {
   addRigidBody: vi.fn(() => 99),
   addBoxCollider: vi.fn(),
@@ -13,6 +16,9 @@ const mockPhysics = {
   applyImpulse: vi.fn(),
   setLinearVelocity: vi.fn(),
   getLinearVelocity: vi.fn(() => ({ x: 1.5, y: 2.5 })),
+  teleportBody: (entityId: bigint, x: number, y: number): void => {
+    teleportCalls.push([entityId, x, y]);
+  },
 };
 
 vi.mock("../../src/composables.js", () => ({
@@ -52,6 +58,7 @@ describe("useDynamicBody", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    teleportCalls.length = 0;
     mockPhysics.addRigidBody.mockReturnValue(99);
     mockPhysics.getLinearVelocity.mockReturnValue({ x: 1.5, y: 2.5 });
   });
@@ -237,5 +244,12 @@ describe("useDynamicBody", () => {
       expect.anything(),
       expect.objectContaining({ layer: 2, mask: 1 }),
     );
+  });
+
+  it("teleport calls teleportBody with the entity and the position", async () => {
+    const h = await mount(() => useDynamicBody());
+    expect(typeof h.teleport).toBe("function");
+    h.teleport(10, 20);
+    expect(teleportCalls).toEqual([[42n, 10, 20]]);
   });
 });

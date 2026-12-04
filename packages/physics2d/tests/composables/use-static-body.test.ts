@@ -3,6 +3,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
+/** `teleportBody` stand-in: records each call. */
+const teleportCalls: Array<[bigint, number, number]> = [];
+
 const mockPhysics = {
   pixelsPerMeter: 50,
   addRigidBody: vi.fn(() => 99),
@@ -12,6 +15,9 @@ const mockPhysics = {
   applyImpulse: vi.fn(),
   setLinearVelocity: vi.fn(),
   getLinearVelocity: vi.fn(() => ({ x: 1.5, y: 2.5 })),
+  teleportBody: (entityId: bigint, x: number, y: number): void => {
+    teleportCalls.push([entityId, x, y]);
+  },
 };
 
 const mockEngine = {
@@ -39,6 +45,7 @@ import { useStaticBody } from "../../src/composables/use-static-body.js";
 describe("useStaticBody", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    teleportCalls.length = 0;
     mockPhysics.addRigidBody.mockReturnValue(99);
   });
 
@@ -183,5 +190,12 @@ describe("useStaticBody", () => {
       25, // default hh
       expect.anything(),
     );
+  });
+
+  it("teleport calls teleportBody with the entity and the position", () => {
+    const h = useStaticBody();
+    expect(typeof h.teleport).toBe("function");
+    h.teleport(10, 20);
+    expect(teleportCalls).toEqual([[42n, 10, 20]]);
   });
 });
