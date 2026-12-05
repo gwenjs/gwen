@@ -19,11 +19,10 @@
 import type { ActorDefinition, PlaceHandle } from "./types";
 import { instanceApi } from "./instance-api";
 import type { EntityId } from "../../engine/engine-api";
-import { entityIndex } from "../../engine/engine-api";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { GwenActorError, ActorErrorCodes } from "../../engine/engine-errors";
 import { _getActorContext } from "./define-actor";
-import { _applyTransformOpts } from "./place";
+import { _applyTransformOpts, _moveEntity } from "./place";
 import type { PlaceOptions } from "./place";
 import { spawnActor } from "./spawn-tuple";
 import { actorTablesFor, type ActorTables } from "./define-actor";
@@ -165,7 +164,7 @@ export function useChildren(): ChildrenHandle {
         opts.parent !== undefined
       ) {
         const bridge = engine.getPlacementBridge();
-        _applyTransformOpts(bridge, entityId, opts);
+        _applyTransformOpts(engine, bridge, entityId, opts);
       }
 
       _registerOwnership(entityId);
@@ -173,10 +172,12 @@ export function useChildren(): ChildrenHandle {
       const inst = def._instances.get(entityId);
       const handle: PlaceHandle<API> = {
         entityId,
-        api: instanceApi(inst),
+        // Read through the instance: a factory deferred by an open chunk loop sets it at the loop end.
+        get api() {
+          return instanceApi(inst);
+        },
         moveTo(pos) {
-          const [x = 0, y = 0] = pos;
-          engine.getPlacementBridge().set_entity_local_position(entityIndex(entityId), x, y);
+          _moveEntity(engine, engine.getPlacementBridge(), entityId, pos);
         },
         despawn() {
           def._plugin.despawn(entityId);

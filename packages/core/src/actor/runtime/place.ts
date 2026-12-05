@@ -32,7 +32,9 @@ import type { EntityId } from "../../engine/engine-api";
 import { entityIndex } from "../../engine/engine-api";
 import { spawnActor } from "./spawn-tuple";
 import { instanceApi } from "./instance-api";
-import type { PlacementBridge } from "../../engine/engine-types";
+import type { GwenEngine, PlacementBridge } from "../../engine/engine-types";
+import { afterPendingEntityOps } from "../../engine/engine-entities";
+import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { ContextSlot } from "../../engine/context-slot";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { GwenError } from "@gwenjs/schema";
@@ -142,9 +144,13 @@ function _place<API>(
 /**
  * Apply transform options (position, rotation, scale, parent) to an entity.
  * Registers the entity in the TransformSystem if any option is provided.
+ *
+ * The options are read at the call. Inside an open chunk loop the entity exists only once
+ * the loop ends, so the write waits behind its queued create.
  * @internal Used by `placeActor`, `placeGroup`, `placePrefab`, and `useChildren`.
  */
 export function _applyTransformOpts(
+  engine: GwenEngine,
   bridge: PlacementBridge,
   entityId: EntityId,
   options: PlaceOptions<unknown>,
@@ -155,16 +161,56 @@ export function _applyTransformOpts(
     ? options.scale
     : [options.scale ?? 1, options.scale ?? 1];
   const idx = entityIndex(entityId);
-  bridge.add_entity_transform(idx, x, y, rotation, sx, sy);
-  if (options.parent) {
-    const parentIdx = entityIndex(options.parent.entityId);
-    const owner = getWasmBridge();
-    if (owner instanceof WasmBridgeImpl && owner.isActive() && Object.is(owner.engine(), bridge)) {
-      owner.setEntityParent(idx, parentIdx, false);
-    } else {
-      bridge.set_entity_parent(idx, parentIdx, false);
-    }
+  // Read now: a parent handle that is not spawned yet throws at the call, not at the loop end.
+  const parentIdx = options.parent ? entityIndex(options.parent.entityId) : undefined;
+  if (isChunkLoopOpen(engine)) {
+    // The loop usually ends with no current engine; the parent write calls getWasmBridge().
+    afterPendingEntityOps(engine, () =>
+      engine.run(() => writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx)),
+    );
+    return;
   }
+  writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx);
+}
+
+function writeTransform(
+  bridge: PlacementBridge,
+  idx: number,
+  x: number,
+  y: number,
+  rotation: number,
+  sx: number,
+  sy: number,
+  parentIdx: number | undefined,
+): void {
+  bridge.add_entity_transform(idx, x, y, rotation, sx, sy);
+  if (parentIdx === undefined) return;
+  const owner = getWasmBridge();
+  if (owner instanceof WasmBridgeImpl && owner.isActive() && Object.is(owner.engine(), bridge)) {
+    owner.setEntityParent(idx, parentIdx, false);
+  } else {
+    bridge.set_entity_parent(idx, parentIdx, false);
+  }
+}
+
+/**
+ * Set the local position of an entity. Inside an open chunk loop, an entity that does not
+ * exist yet moves once the loop ends; an entity that exists moves at once.
+ * @internal Used by the `place*` handles and `useChildren().add`.
+ */
+export function _moveEntity(
+  engine: GwenEngine,
+  bridge: PlacementBridge,
+  entityId: EntityId,
+  pos: [number, number] | [number, number, number],
+): void {
+  const [x = 0, y = 0] = pos;
+  const idx = entityIndex(entityId);
+  if (isChunkLoopOpen(engine) && !engine.isAlive(entityId)) {
+    afterPendingEntityOps(engine, () => bridge.set_entity_local_position(idx, x, y));
+    return;
+  }
+  bridge.set_entity_local_position(idx, x, y);
 }
 
 // ─── PlaceOptions ─────────────────────────────────────────────────────────────
@@ -209,13 +255,12 @@ export function placeGroup(options: Omit<PlaceOptions<unknown>, "props"> = {}): 
     const bridge = engine.getPlacementBridge();
     const entityId = engine.createEntity();
     register(entityId);
-    _applyTransformOpts(bridge, entityId, options);
+    _applyTransformOpts(engine, bridge, entityId, options);
     return {
       entityId,
       api: undefined,
       moveTo(pos) {
-        const [x = 0, y = 0] = pos;
-        bridge.set_entity_local_position(entityIndex(entityId), x, y);
+        _moveEntity(engine, bridge, entityId, pos);
       },
       despawn() {
         engine.destroyEntity(entityId);
@@ -251,16 +296,18 @@ export function placeActor<Props, API>(
     const entityId = spawnActor(actorDef._plugin, options.props);
     register(entityId);
     const bridge = engine.getPlacementBridge();
-    _applyTransformOpts(bridge, entityId, options);
+    _applyTransformOpts(engine, bridge, entityId, options);
 
     const instance = actorDef._instances?.get(entityId);
 
     return {
       entityId,
-      api: instanceApi(instance),
+      // Read through the instance: a factory deferred by an open chunk loop sets it at the loop end.
+      get api() {
+        return instanceApi(instance);
+      },
       moveTo(pos) {
-        const [x = 0, y = 0] = pos;
-        bridge.set_entity_local_position(entityIndex(entityId), x, y);
+        _moveEntity(engine, bridge, entityId, pos);
       },
       despawn() {
         actorDef._plugin.despawn(entityId);
@@ -303,14 +350,13 @@ export function placePrefab<E extends readonly ComponentDef[]>(
 
     queuePrefabInstantiate(engine, entityId, prefabDef.extensions);
 
-    _applyTransformOpts(bridge, entityId, options);
+    _applyTransformOpts(engine, bridge, entityId, options);
 
     return {
       entityId,
       api: undefined,
       moveTo(pos) {
-        const [x = 0, y = 0] = pos;
-        bridge.set_entity_local_position(entityIndex(entityId), x, y);
+        _moveEntity(engine, bridge, entityId, pos);
       },
       despawn() {
         engine.destroyEntity(entityId);
