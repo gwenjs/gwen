@@ -93,13 +93,9 @@ describe("physics2d WASM errors", () => {
     const handle = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
     try {
       const physics = await startPhysics(handle);
-      const findPath = physics.findPath;
-      if (findPath === undefined) {
-        throw new Error("findPath is missing");
-      }
       let caught: unknown;
       try {
-        findPath({ x: Number.NaN, y: 0 }, { x: 0, y: 0 });
+        physics.findPath({ x: Number.NaN, y: 0 }, { x: 0, y: 0 });
       } catch (err: unknown) {
         caught = err;
       }

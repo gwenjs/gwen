@@ -94,7 +94,12 @@ export interface Physics2DAPI {
    * option of `Physics2DPlugin`. Every length of this API is in world units.
    */
   readonly pixelsPerMeter: number;
-  isDebugEnabled?(): boolean;
+  /**
+   * Whether the `debug` option of `Physics2DPlugin` is on.
+   *
+   * @returns The `debug` option of the plugin.
+   */
+  isDebugEnabled(): boolean;
   /**
    * Add a rigid body to an entity.
    *
@@ -201,7 +206,7 @@ export interface Physics2DAPI {
    * @throws `PHYSICS2D:INVALID_PATH_REQUEST` when the cell size or a coordinate is not
    * valid, or the request is past the bounds of {@link FindPathOptions.cellSize}.
    */
-  findPath?(
+  findPath(
     from: { x: number; y: number },
     to: { x: number; y: number },
     opts?: FindPathOptions,
