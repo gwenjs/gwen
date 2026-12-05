@@ -1,7 +1,7 @@
 /**
- * `gwen:bvh-prebake` rewrites the arguments of `useMeshCollider` when arg 0 is a
- * relative `.glb` literal (`./` or `../`). The callee text stays. One bake per
- * distinct content and mesh name during a run.
+ * `gwen:bvh-prebake` rewrites the arguments of `useMeshCollider` and `preloadMeshCollider` when
+ * arg 0 is a relative `.glb` literal (`./` or `../`). The callee text stays. One bake per
+ * distinct content and mesh name during a run, whichever callee names it.
  */
 
 import { createHash } from "node:crypto";
@@ -22,8 +22,17 @@ interface SourceRange {
   readonly end: number;
 }
 
+/** `collider` gets `{ __bvhUrl }`; `preload` gets the url string alone. */
+type Form = "collider" | "preload";
+
+const CALLEE_OF: Record<Form, string> = {
+  collider: "useMeshCollider",
+  preload: "preloadMeshCollider",
+};
+
 interface Candidate {
   readonly call: CallExpression;
+  readonly form: Form;
   readonly rel: string;
   readonly mesh: string | undefined;
   /** Overwritten range: arg 0 up to the end of the options, or up to the `{` when keys stay. */
@@ -84,20 +93,32 @@ function readMeshOptions(argument: Argument): MeshOptions | null {
   return { mesh, keepsOptions, meshProperty: { start: previous.end, end: property.end } };
 }
 
+/** The relative `.glb` literal of arg 0, for every callee. One place to widen the accepted shapes. */
+function readGlbPath(first: Argument): string | undefined {
+  if (first.type !== "Literal") return undefined;
+  if (typeof first.value !== "string") return undefined;
+  return isRelativeGlb(first.value) ? first.value : undefined;
+}
+
+function formOf(callee: string | null): Form | undefined {
+  if (callee === "useMeshCollider") return "collider";
+  if (callee === "preloadMeshCollider") return "preload";
+  return undefined;
+}
+
 function readCandidate(node: CallExpression, ctx: TransformContext): Candidate | undefined {
-  const callee = ctx.resolveCallee(node);
-  if (callee !== "useMeshCollider") return undefined;
+  const form = formOf(ctx.resolveCallee(node));
+  if (form === undefined) return undefined;
   if (node.arguments.length === 0 || node.arguments.length > 2) return undefined;
   for (const argument of node.arguments) {
     if (argument.type === "SpreadElement") return undefined;
   }
   const first = node.arguments[0];
-  if (first === undefined || first.type !== "Literal") return undefined;
-  if (typeof first.value !== "string") return undefined;
-  const literal = first.value;
-  if (!isRelativeGlb(literal)) return undefined;
+  if (first === undefined) return undefined;
+  const literal = readGlbPath(first);
+  if (literal === undefined) return undefined;
   const second = node.arguments[1];
-  const whole = { call: node, rel: literal, keepsOptions: false, meshProperty: undefined };
+  const whole = { call: node, form, rel: literal, keepsOptions: false, meshProperty: undefined };
   if (second === undefined) {
     return { ...whole, mesh: undefined, start: first.start, end: first.end };
   }
@@ -106,8 +127,10 @@ function readCandidate(node: CallExpression, ctx: TransformContext): Candidate |
   if (!read.keepsOptions) {
     return { ...whole, mesh: read.mesh, start: first.start, end: second.end };
   }
+  if (form === "preload") return undefined;
   return {
     call: node,
+    form,
     rel: literal,
     mesh: read.mesh,
     start: first.start,
@@ -127,6 +150,10 @@ function assetFileName(bytes: Uint8Array): string {
  * rewrite `Layers.x` there.
  */
 function editsFor(candidate: Candidate, name: string): TransformEdit[] {
+  if (candidate.form === "preload") {
+    const text = JSON.stringify(name);
+    return [{ kind: "overwrite", start: candidate.start, end: candidate.end, text }];
+  }
   const url = `__bvhUrl: ${JSON.stringify(name)}`;
   if (!candidate.keepsOptions) {
     return [{ kind: "overwrite", start: candidate.start, end: candidate.end, text: `{ ${url} }` }];
@@ -185,7 +212,7 @@ export function createBvhPrebakeTransform(deps: BvhPrebakeDeps): GwenSourceTrans
           ctx.raise(
             ViteErrorCodes.BVH_PREBAKE_FAILED,
             candidate.call,
-            `useMeshCollider: ${abs} does not exist.`,
+            `${CALLEE_OF[candidate.form]}: ${abs} does not exist.`,
             "Check the path relative to the importing file.",
           );
         }

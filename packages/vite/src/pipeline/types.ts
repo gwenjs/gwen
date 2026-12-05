@@ -44,6 +44,7 @@ export type GwenCallee =
   | "withAsyncContext"
   | "defineLayers"
   | "useMeshCollider"
+  | "preloadMeshCollider"
   | "defineHooks"
   | "useTween"
   | "onBeforeUpdate"
