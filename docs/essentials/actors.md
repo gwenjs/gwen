@@ -263,6 +263,11 @@ onStart(() => {
 
 Cascade is recursive: if a child also calls `useChildren()`, its own children are cascaded too.
 
+If a child throws while its parent is despawned, the other children are still despawned, the
+parent still runs `onDestroy`, disposes its scope and is destroyed, and the first error is
+rethrown. Later errors are logged. When the scene exit despawns the instances of `useActor()`,
+the first error is emitted on the engine error bus instead.
+
 ::: info Ownership vs transform parent
 `useChildren()` and `useTransform().setParent()` are independent. Ownership governs
 lifecycle (who gets despawned with whom). Transform parenting governs spatial position

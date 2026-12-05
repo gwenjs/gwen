@@ -265,6 +265,12 @@ onStart(() => {
 La cascade est récursive : si un enfant utilise aussi `useChildren()`, ses propres enfants
 sont également cascadés.
 
+Si un enfant lève une erreur pendant le despawn de son parent, les autres enfants sont quand
+même détruits, le parent exécute quand même `onDestroy`, libère son scope et est détruit, et la
+première erreur est relancée. Les erreurs suivantes sont journalisées. Quand la sortie de scène
+détruit les instances de `useActor()`, la première erreur est émise sur le bus d'erreurs du
+moteur.
+
 ::: info Ownership vs parent transform
 `useChildren()` et `useTransform().setParent()` sont indépendants. L'ownership gouverne le
 cycle de vie (qui est dépawné avec qui). Le parent transform gouverne la position spatiale

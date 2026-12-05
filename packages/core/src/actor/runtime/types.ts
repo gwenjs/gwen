@@ -102,6 +102,7 @@ export interface ActorInstance<PublicAPI> {
    * Entity IDs of owned child actors registered via `useChildren()`.
    * `undefined` when `useChildren()` was never called — zero overhead.
    * A pool release handles each child in its own `try`: a throw stops neither the others nor it.
+   * A despawn does the same: a child that throws stops neither the other children nor the parent.
    * @internal
    */
   _children?: Set<EntityId>;
@@ -146,6 +147,8 @@ export interface ActorPlugin<Props> extends GwenPlugin {
 
   /**
    * Despawn the actor instance associated with the given entity ID.
+   * A child that throws stops neither the other children nor the instance (`onDestroy`, scope
+   * dispose, entity destroy): the first error is rethrown at the end, the later ones are logged.
    *
    * @param entityId - The {@link EntityId} returned by `spawn`.
    */
