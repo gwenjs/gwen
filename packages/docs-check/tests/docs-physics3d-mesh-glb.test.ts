@@ -49,3 +49,15 @@ describe("physics3d glb mesh collider docs", () => {
     expect(section, file).toContain("bvhPrebake");
   });
 });
+
+describe("physics3d glb mesh collider errors page", () => {
+  it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
+    "%s names the unbaked glb path in the INVALID_SHAPE cause",
+    (file) => {
+      const section = block(pageText(file), "{#physics3d-invalid-shape}", "\n### ", file);
+      expect(section, file).toContain("`useMeshCollider`");
+      expect(section, file).toContain(".glb");
+      expect(section, file).toContain("`vite.bvhPrebake`");
+    },
+  );
+});
