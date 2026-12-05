@@ -89,7 +89,7 @@ fn world_with_dynamic_bodies() -> Result<Engine, Physics3DError> {
     engine.physics3d_init(0.0, -9.81, 0.0, BODIES);
     for index in 0..BODIES {
         let id = engine.create_entity().map_err(Physics3DError::Core)?;
-        engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
+        engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
         engine.physics3d_add_body(index, 0.0, 10.0, 0.0, 1, 1.0, 0.0, 0.0)?;
     }
     Ok(engine)

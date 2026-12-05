@@ -732,6 +732,16 @@ impl Engine {
             .unwrap_or(u32::MAX)
     }
 
+    /// The live entity at slot `index`, or [`CoreError::EntityNotAlive`].
+    fn live_entity(&self, index: u32) -> Result<EntityId, CoreError> {
+        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+        if self.entity_manager.is_alive(entity) {
+            Ok(entity)
+        } else {
+            Err(CoreError::EntityNotAlive { index })
+        }
+    }
+
     /// Query entities that have ALL the listed component types.
     /// Returns a flat `Uint32Array` of entity indices.
     pub fn query_entities(&mut self, component_type_ids: &[u32]) -> Result<Vec<u32>, CoreError> {
@@ -814,6 +824,10 @@ impl Engine {
     /// * `x`, `y` - Initial local position.
     /// * `rotation` - Initial local rotation in radians.
     /// * `scale_x`, `scale_y` - Initial local scale.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::EntityNotAlive`] when `index` has no live entity. No node is stored.
     #[wasm_bindgen]
     pub fn add_entity_transform(
         &mut self,
@@ -823,8 +837,8 @@ impl Engine {
         rotation: f32,
         scale_x: f32,
         scale_y: f32,
-    ) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+    ) -> Result<(), CoreError> {
+        let entity = self.live_entity(index)?;
         self.transform_system.add_transform(
             entity,
             Transform {
@@ -833,6 +847,7 @@ impl Engine {
                 scale: Vec2::new(scale_x, scale_y),
             },
         );
+        Ok(())
     }
 
     /// Set the parent of `child_index` to `parent_index`.
@@ -1165,6 +1180,10 @@ impl Engine {
     ///
     /// A zero or non-finite quaternion is stored as the identity. An existing
     /// node for this generation is kept. The first history commit snaps.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::EntityNotAlive`] when `index` has no live entity. No node is stored.
     #[wasm_bindgen]
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn transform3d_add(
@@ -1180,8 +1199,8 @@ impl Engine {
         sx: f32,
         sy: f32,
         sz: f32,
-    ) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+    ) -> Result<(), CoreError> {
+        let entity = self.live_entity(index)?;
         self.transform3d_system.add_transform(
             entity,
             Transform3D::new(
@@ -1190,6 +1209,7 @@ impl Engine {
                 Vec3::new(sx, sy, sz),
             ),
         );
+        Ok(())
     }
 
     /// Sets the local position. No 3D node: the call changes nothing.

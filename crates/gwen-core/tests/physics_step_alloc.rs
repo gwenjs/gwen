@@ -89,7 +89,7 @@ fn world_with_dynamic_bodies() -> Result<Engine, Physics2DError> {
     engine.physics_set_transform_checks(1);
     for index in 0..BODIES {
         let id = engine.create_entity().map_err(Physics2DError::Core)?;
-        engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
+        engine.add_entity_transform(id.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
         let (kind, x, y) = (1 + (index % 2) as u8, Some(0.0), Some(10.0));
         engine
             .physics_add_rigid_body(index, x, y, kind, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;

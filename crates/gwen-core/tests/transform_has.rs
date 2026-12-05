@@ -22,7 +22,7 @@ fn has_entity_transform_is_true_after_add_entity_transform() -> Result<(), CoreE
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
     let before = engine.has_entity_transform(id.index());
-    engine.add_entity_transform(id.index(), 1.0, 2.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(id.index(), 1.0, 2.0, 0.0, 1.0, 1.0)?;
     let after = engine.has_entity_transform(id.index());
     assert_eq!(vec![before, after], vec![false, true]);
     Ok(())
@@ -32,7 +32,7 @@ fn has_entity_transform_is_true_after_add_entity_transform() -> Result<(), CoreE
 fn has_entity_transform_is_false_after_delete_entity() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
-    engine.add_entity_transform(id.index(), 1.0, 2.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(id.index(), 1.0, 2.0, 0.0, 1.0, 1.0)?;
     let before = engine.has_entity_transform(id.index());
     let deleted = engine.delete_entity(id.index(), id.generation())?;
     let after = engine.has_entity_transform(id.index());
@@ -44,7 +44,7 @@ fn has_entity_transform_is_false_after_delete_entity() -> Result<(), CoreError> 
 fn has_entity_transform_ignores_a_3d_only_node() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
-    engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0);
+    engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
     let answers = vec![
         engine.is_alive(id.index(), id.generation()),
         engine.has_entity_transform(id.index()),

@@ -267,6 +267,8 @@ export interface WasmEngineBase {
   /**
    * Attach a transform component to an entity (position, rotation, scale).
    * Must be called before any other transform operations on this entity.
+   * Throws an `Error` whose `code` is `CORE:ENTITY_NOT_ALIVE` when `index` has no live entity
+   * (raw export; `toGwenWasmError` maps it).
    */
   add_entity_transform(
     index: number,
@@ -310,6 +312,8 @@ export interface WasmEngineBase {
    * Insert a root 3D node. A zero or non-finite quaternion is stored as the identity.
    * A finite quaternion whose squared length overflows or underflows (components near
    * `1e20` or `1e-23`) is also stored as the identity.
+   * Throws an `Error` whose `code` is `CORE:ENTITY_NOT_ALIVE` when `index` has no live entity
+   * (raw export; `toGwenWasmError` maps it).
    */
   transform3d_add(
     index: number,

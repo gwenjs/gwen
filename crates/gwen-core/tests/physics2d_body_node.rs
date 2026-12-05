@@ -186,8 +186,8 @@ fn an_existing_node_and_its_parent_are_left_unchanged() -> Result<(), Physics2DE
         .create_entity()
         .map_err(Physics2DError::Core)?
         .index();
-    engine.add_entity_transform(parent, 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child, 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent, 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child, 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine
         .set_entity_parent(child, parent, false)
         .map_err(Physics2DError::Core)?;

@@ -120,6 +120,12 @@ pub enum CoreError {
         /// Handle the caller passed, or 0 when the type list was empty.
         query: u32,
     },
+    /// A transform add got an index with no live entity: past the allocated
+    /// entities, or its entity was deleted. No node is stored.
+    EntityNotAlive {
+        /// Slot index the caller passed.
+        index: u32,
+    },
     /// The chunk store broke an invariant that a public call cannot build.
     ///
     /// A dead entity, a stale generation, and an absent component stay a
@@ -174,6 +180,7 @@ impl CoreError {
             Self::ComponentLayoutInvalid { .. } => "CORE:COMPONENT_LAYOUT_INVALID",
             Self::ArchetypeLimitReached { .. } => "CORE:ARCHETYPE_LIMIT_REACHED",
             Self::QueryInvalid { .. } => "CORE:QUERY_INVALID",
+            Self::EntityNotAlive { .. } => "CORE:ENTITY_NOT_ALIVE",
             Self::StorageInconsistent { .. } => "CORE:STORAGE_INCONSISTENT",
         }
     }
@@ -249,6 +256,7 @@ impl fmt::Display for CoreError {
                 write!(f, "Archetype limit reached: {max}")
             }
             Self::QueryInvalid { query } => write!(f, "Query invalid: {query}"),
+            Self::EntityNotAlive { index } => write!(f, "Entity {index} is not alive"),
             Self::StorageInconsistent { site } => write!(f, "Storage inconsistent: site {site}"),
         }
     }
