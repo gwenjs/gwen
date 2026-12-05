@@ -1,0 +1,12 @@
+import { preloadMeshCollider } from "@gwenjs/physics3d";
+import { preloadMeshCollider as foreign } from "other-lib";
+const name = "T";
+const args = ["./a.glb"];
+const path = "./anchor.glb";
+export const extra = preloadMeshCollider("./a.glb", { mesh: "T", friction: 1 });
+export const named = preloadMeshCollider("./a.glb", { mesh: name });
+export const spread = preloadMeshCollider(...args);
+export const viaVar = preloadMeshCollider(path);
+export const outside = foreign("./anchor.glb");
+export const anchor = preloadMeshCollider("bvh-d2cbac40.bin");
+export const value = 1 + /*@map*/ kept;

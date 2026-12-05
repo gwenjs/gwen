@@ -59,4 +59,29 @@ describe("glb prebake docs", () => {
       }
     },
   );
+
+  it.each(["docs/api/vite.md", "docs/fr/api/vite.md"])(
+    "%s says the glb prebake also rewrites preloadMeshCollider",
+    (file) => {
+      const start = file.startsWith("docs/fr/") ? "**Pré-baking BVH**" : "**BVH pre-baking**";
+      const item = block(pageText(file), start, "\n", file);
+      expect(item, file).toContain("preloadMeshCollider");
+    },
+  );
+
+  it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
+    "%s names preloadMeshCollider in the prebake failure cause",
+    (file) => {
+      const section = block(pageText(file), "{#vite-bvh-prebake-failed}", "\n### ", file);
+      expect(section, file).toContain("preloadMeshCollider");
+    },
+  );
+
+  it.each(["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"])(
+    "%s lists preloadMeshCollider in the gwen:bvh-prebake row",
+    (file) => {
+      const row = block(pageText(file), "| `gwen:bvh-prebake` |", "\n", file);
+      expect(row, file).toContain("preloadMeshCollider");
+    },
+  );
 });
