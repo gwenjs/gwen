@@ -196,6 +196,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
       customLogger,
       clearScreen: false,
       plugins: [...gwen(), recordSends(sent)],
+      cacheDir: join(root, "node_modules", ".vite"),
       optimizeDeps: {
         include: [
           "@gwenjs/app",

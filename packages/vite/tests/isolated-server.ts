@@ -31,5 +31,13 @@ export function createServer(config: InlineConfig): Promise<ViteDevServer> {
  * concatenate on merge, so only a plugin that runs after the merge can empty them. Put it last.
  */
 export function withoutPrebundle(): Plugin {
-  return { name: "test:no-prebundle" };
+  return {
+    name: "test:no-prebundle",
+    configResolved(config) {
+      config.optimizeDeps.include = [];
+      for (const environment of Object.values(config.environments)) {
+        environment.optimizeDeps.include = [];
+      }
+    },
+  };
 }
