@@ -81,10 +81,13 @@ class DeferredReleaseQueue {
   /**
    * Swap buffers, clear dedup flags, then call `releaseFn` for each id.
    * A release() from inside `releaseFn` is processed on the next flush.
-   * Each id runs in its own `try`: a throw goes to `onFailure`, and the batch drains unless
-   * `onFailure` throws.
+   * Each id runs in its own `try`: a throw goes to `onFailure` with that id, and the batch drains
+   * unless `onFailure` throws.
    */
-  flush(releaseFn: (id: EntityId) => void, onFailure: (error: unknown) => void): void {
+  flush(
+    releaseFn: (id: EntityId) => void,
+    onFailure: (error: unknown, id: EntityId) => void,
+  ): void {
     if (this._fillCount === 0) return;
     const flags = this._flags;
     const draining = this._fill;
@@ -101,10 +104,11 @@ class DeferredReleaseQueue {
       }
     }
     for (let i = 0; i < count; i += 1) {
+      const id = uncheckedAt(draining, i);
       try {
-        releaseFn(uncheckedAt(draining, i));
+        releaseFn(id);
       } catch (error) {
-        onFailure(error);
+        onFailure(error, id);
       }
     }
   }
@@ -119,11 +123,6 @@ class DeferredReleaseQueue {
 /** The first error of a release, wrapped so that `undefined` can still be thrown. Built only on a throw. */
 interface ReleaseFailure {
   error: unknown;
-}
-
-/** `destroyAll` stops at the first release that throws. */
-function rethrow(error: unknown): never {
-  throw error;
 }
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
@@ -210,6 +209,10 @@ function listOf(lists: ListenerLists, name: keyof PoolHooks): PoolListener[] {
  *   release, and its error follows the callback rule. A release that `acquire()` runs when a new
  *   id replaces the id in that slot finishes the same way, emits its first error on the bus (hook
  *   `pool:acquire`), and `acquire()` still returns the new id.
+ * - `destroyAll()` flushes every pending release and tries to despawn every slot, each in its
+ *   own `try`, always resets the counters, then rethrows the first error; later ones are logged.
+ *   When the pool calls it on `engine:stop` (`scope: "global"`) or on scene leave (no `scope`),
+ *   the error goes on the engine error bus with no target instead.
  * - `onReset` callbacks fire when the slot is re-acquired with `acquire()`.
  *   A reuse whose `onReset` or `onEnable` throws runs `onDisable` then `onRelease`,
  *   puts the slot back dormant and rethrows the original error.
@@ -718,20 +721,43 @@ export function defineActorPool<Props, PublicAPI>(
     if (_engine) emitHookFailure(_engine, hookSource, "engine:afterTick", error);
   }
 
+  // Each pending release and each despawn runs in its own try, and the counters are always reset:
+  // a throw leaves no slot alive or counted. The first error is rethrown after the work.
   function destroyAll(): void {
-    pendingRelease.flush(_doRelease, rethrow);
+    let failure: ReleaseFailure | undefined;
+    pendingRelease.flush(_doRelease, (error, id) => {
+      if (!failure) failure = { error };
+      else if (_engine) logCallbackError(_engine, id, "pool release callback threw", error);
+    });
     for (let i = 0; i < availableCount; i += 1) {
-      const id = uncheckedAt(available, i);
-      const inst = actor._instances.get(id);
-      if (inst) inst._scope.resume();
-      actor._plugin.despawn(id);
+      failure = despawnSlot(uncheckedAt(available, i), true, failure);
     }
     availableCount = 0;
-    for (let i = 0; i < activeCount; i += 1) actor._plugin.despawn(uncheckedAt(activeIds, i));
+    for (let i = 0; i < activeCount; i += 1) {
+      failure = despawnSlot(uncheckedAt(activeIds, i), false, failure);
+    }
     activeCount = 0;
     activeFlag?.fill(0);
     activeSlot?.fill(-1);
     pendingRelease.reset();
+    if (failure) throw failure.error;
+  }
+
+  // One despawn of `destroyAll`. A dormant slot resumes its scope first. Returns `failure` when set,
+  // else the error of this despawn; a later error is logged.
+  function despawnSlot(
+    id: EntityId,
+    dormant: boolean,
+    failure: ReleaseFailure | undefined,
+  ): ReleaseFailure | undefined {
+    try {
+      if (dormant) actor._instances.get(id)?._scope.resume();
+      actor._plugin.despawn(id);
+    } catch (error) {
+      if (!failure) return { error };
+      if (_engine) logCallbackError(_engine, id, "pool destroy callback threw", error);
+    }
+    return failure;
   }
 
   function stats(): PoolStats {
@@ -771,7 +797,14 @@ export function defineActorPool<Props, PublicAPI>(
       });
 
       if (options.scope === "global") {
-        useHook("engine:stop", () => destroyAll());
+        // A guarded hook would isolate this plugin: the error goes on the bus with no target.
+        useHook("engine:stop", () => {
+          try {
+            destroyAll();
+          } catch (error) {
+            if (_engine) emitHookFailure(_engine, hookSource, "engine:stop", error);
+          }
+        });
       }
 
       if (options.scope && typeof options.scope === "object") {

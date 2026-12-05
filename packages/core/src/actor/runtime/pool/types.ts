@@ -113,7 +113,7 @@ export interface ActorPool<Props, _PublicAPI> {
    * A callback or a child (`useChildren()`) that throws stops neither the others nor the release,
    * and later errors are logged. At the end of the frame, the first error is emitted on the engine error bus
    * (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<actorName>`, no target); when `destroyAll()`
-   * flushes the release, it rethrows the first error and stops.
+   * flushes the release, it finishes its work, then rethrows the first error.
    * `onRelease` also runs inside `acquire()` when a new id replaces the id in that slot (that
    * release never throws: its first error goes on the bus and `acquire()` returns the new id),
    * and when a reuse fails because an `onReset` or `onEnable` callback threw.
@@ -122,8 +122,16 @@ export interface ActorPool<Props, _PublicAPI> {
   release(id: EntityId): void;
   /**
    * Destroys all slots in the pool — both dormant and active.
-   * Calls `onDestroy()` on every instance. Does not call `onRelease()`.
+   * First flushes the pending releases (their `onDisable()` and `onRelease()` run), then despawns
+   * every slot, which calls `onDestroy()` on every instance.
+   * A release or a despawn that throws stops neither the others nor the counter reset: every other
+   * slot is despawned, the counters are reset, then the first error is rethrown and later ones are
+   * logged. A slot whose child throws while it is despawned keeps its entity.
+   * When the pool calls it itself (`engine:stop` for `scope: "global"`, scene leave for no
+   * `scope`), the error is emitted on the engine error bus with no target instead.
    * Safe to call on an empty pool.
+   *
+   * @throws The first error of a release or a despawn, unchanged, after every other slot is despawned.
    */
   destroyAll(): void;
   /** Returns a snapshot of current pool metrics. */
