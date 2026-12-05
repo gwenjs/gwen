@@ -521,7 +521,7 @@ Cause. That collider id is already registered on the slot. Fix. Use a new id.
 
 ### PHYSICS3D:INVALID_SHAPE {#physics3d-invalid-shape}
 
-Cause. Shape data cannot build a collider. Fix. Check the heightfield, mesh, or points.
+Cause. Shape data cannot build a collider, or a `.glb` path reached `useMeshCollider` without being baked. Fix. Check the heightfield, mesh, or points. For a `.glb` path, set `vite.bvhPrebake` to `true` and pass a string literal path.
 
 ### PHYSICS3D:JOINT_NOT_FOUND {#physics3d-joint-not-found}
 
