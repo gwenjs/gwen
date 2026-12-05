@@ -4,7 +4,8 @@
  * answers with a dummy joint, a miss, an empty path or a skipped call. No real build lacks one of
  * these exports (the golden lists all of them), so each test hands the plugin sub-modules a
  * `partialBridge` fake: first with the export (the call reaches it), then without (it throws).
- * `overlapShape` is not covered here: no public path reaches its export today.
+ * `overlapShape` is covered by `bridge-exports-required-overlap.test.ts` and, on the real engine,
+ * by `packages/core/tests/integration-wasm/physics3d-overlap-shape.test.ts`.
  */
 import { describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";

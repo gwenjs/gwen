@@ -1046,25 +1046,6 @@ describe("Group C — RFC-07: spatial queries", () => {
     expect(args[13]).toBe(0);
   });
 
-  // ─── overlapShape ────────────────────────────────────────────────────────
-
-  it("overlapShape returns empty array when scratch buffer is unavailable (mock mode without overlapScratchPtr)", () => {
-    const { api } = setup();
-
-    // In WASM mock mode, bridgeRuntime.getLinearMemory() is mocked to return a
-    // buffer, but overlapScratchPtr is 0 (never initialised by real WASM init),
-    // so the guard `overlapScratchPtr === 0` triggers and the function returns [].
-    const result = api.overlapShape(
-      { x: 0, y: 0, z: 0 },
-      { x: 0, y: 0, z: 0, w: 1 },
-      { type: "sphere", radius: 1 },
-    );
-
-    expect(result).toEqual([]);
-    // physics3d_overlap_shape must NOT be called because scratch buffer is unavailable
-    expect(physics3dOverlapShape).not.toHaveBeenCalled();
-  });
-
   // ─── projectPoint ────────────────────────────────────────────────────────
 
   it("projectPoint returns null when result[0] === 0 (miss)", () => {

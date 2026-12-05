@@ -39,7 +39,8 @@ const snippets = {
       "export const found: Float32Array = engine.physics3d_cast_ray(0, 0, 0, 0, 0, 1, 1, 0, 0, true);",
     ],
   ],
-  // The runtime shape: getLinearMemory and getEntityGeneration are required, as in core.
+  // The runtime shape: getLinearMemory, getEntityGeneration, allocSharedBuffer and
+  // freeSharedBuffer are required, as in core.
   runtime: [
     [
       'import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../../src/plugin/bridge.js";',
@@ -48,6 +49,8 @@ const snippets = {
     ["declare const bridge: Physics3DWasmBridge;"],
     ["export const memory: WebAssembly.Memory | null = runtime.getLinearMemory();"],
     ["export const generation: number | undefined = runtime.getEntityGeneration(0);"],
+    ["export const scratch: number = runtime.allocSharedBuffer(64);"],
+    ["runtime.freeSharedBuffer(scratch, 64);"],
     [
       'export const partial: Physics3DBridgeRuntime = { variant: "physics3d", getPhysicsBridge: () => bridge };',
       2739,
