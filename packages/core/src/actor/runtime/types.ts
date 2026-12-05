@@ -101,6 +101,7 @@ export interface ActorInstance<PublicAPI> {
   /**
    * Entity IDs of owned child actors registered via `useChildren()`.
    * `undefined` when `useChildren()` was never called — zero overhead.
+   * A pool release handles each child in its own `try`: a throw stops neither the others nor it.
    * @internal
    */
   _children?: Set<EntityId>;

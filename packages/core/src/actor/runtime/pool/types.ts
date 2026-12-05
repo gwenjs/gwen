@@ -110,11 +110,12 @@ export interface ActorPool<Props, _PublicAPI> {
   /**
    * Returns a slot to the pool (deferred to end of frame for mid-frame safety).
    * Calls `onDisable()` then `onRelease()` callbacks and marks the instance dormant.
-   * A callback that throws stops neither the others nor the release, and later errors are
-   * logged. At the end of the frame, the first error is emitted on the engine error bus
+   * A callback or a child (`useChildren()`) that throws stops neither the others nor the release,
+   * and later errors are logged. At the end of the frame, the first error is emitted on the engine error bus
    * (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<actorName>`, no target); when `destroyAll()`
    * flushes the release, it rethrows the first error and stops.
-   * `onRelease` also runs inside `acquire()` when a new id replaces the id in that slot,
+   * `onRelease` also runs inside `acquire()` when a new id replaces the id in that slot (that
+   * release never throws: its first error goes on the bus and `acquire()` returns the new id),
    * and when a reuse fails because an `onReset` or `onEnable` callback threw.
    * No-op if the id is unknown or already released.
    */
