@@ -117,6 +117,37 @@ describe("physics2d unit docs", () => {
   );
 
   it.each(ERRORS_PAGES)(
+    "errors page %s names the teleport of a body handle among the callers of PHYSICS2D:INVALID_POSITION",
+    (rel) => {
+      const head = "### PHYSICS2D:INVALID_POSITION {#physics2d-invalid-position}";
+      const body = section(pageText(rel), head);
+      expect(body, `${rel} lacks the section PHYSICS2D:INVALID_POSITION`).not.toBe("");
+      expect(body).toContain("`teleportBody(entityId, x, y)`");
+      expect(body).toContain("`teleport(x, y)`");
+    },
+  );
+
+  it.each(ERRORS_PAGES)(
+    "errors page %s documents PHYSICS2D:TRANSFORM_OWNED_BY_BODY with its three body kinds, its fixes and a Cause",
+    (rel) => {
+      const head = "### PHYSICS2D:TRANSFORM_OWNED_BY_BODY {#physics2d-transform-owned-by-body}";
+      const page = pageText(rel);
+      expect(page, `${rel} lacks the section PHYSICS2D:TRANSFORM_OWNED_BY_BODY`).toContain(head);
+      const body = section(page, head);
+      expect(body).toContain("Cause. ");
+      expect(body).toContain("Fix. ");
+      for (const kind of ["dynamic", "kinematic", "fixed"]) expect(body).toContain(`\`${kind}\``);
+      for (const write of ["setPosition", "translate", "teleport", "rotateTo", "rotate"])
+        expect(body).toContain(`\`${write}\``);
+      expect(body).toContain("rotation");
+      expect(body).toContain("`teleport(x, y)`");
+      expect(body).toContain("`moveTo(x, y)`");
+      expect(body).toContain("`suspectWarnings: false`");
+      expect(body).toContain("`packages/physics2d/src/plugin/index.ts#warnTransformOwned`");
+    },
+  );
+
+  it.each(ERRORS_PAGES)(
     "errors page %s cites the physics2d sources by file#symbol, and by line only for world.rs",
     (rel) => {
       const page = pageText(rel);
