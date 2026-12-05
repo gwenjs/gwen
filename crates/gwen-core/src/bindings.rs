@@ -145,6 +145,10 @@ pub struct Engine {
     /// 2D path waypoints. Allocated once in [`Engine::new`].
     #[cfg(feature = "physics2d")]
     path_buffer_2d: Box<[PathNode; MAX_PATH_NODES]>,
+    /// Last 2D body read: `[x, y, rotation]` or `[vx, vy, _]`. Boxed once in [`Engine::new`],
+    /// so its address is fixed for the life of the engine.
+    #[cfg(feature = "physics2d")]
+    read_scratch_2d: Box<[f32; 3]>,
     #[cfg(feature = "physics3d")]
     physics3d_world: Option<PhysicsWorld3D>,
 }
@@ -185,6 +189,8 @@ impl Engine {
             pose_book: PoseBook::default(),
             #[cfg(feature = "physics2d")]
             path_buffer_2d: Box::new([PathNode::default(); MAX_PATH_NODES]),
+            #[cfg(feature = "physics2d")]
+            read_scratch_2d: Box::new([0.0; 3]),
             #[cfg(feature = "physics3d")]
             physics3d_world: None,
         })
@@ -1809,31 +1815,50 @@ impl Engine {
     /// `[x, y, rotation]` of the body in `slot` (its start pose while pending), empty without one.
     #[cfg(feature = "physics2d")]
     pub fn physics_get_position(&self, slot: u32) -> Result<Vec<f32>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        let Some((mut x, mut y, mut rot)) = world.get_position(slot) else {
-            return Ok(Vec::new());
-        };
-        if let Some(from_node) = self.pose_book.pending_from_node(slot) {
-            let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
-            if let Some((nx, ny, nrot)) = world_pose(&self.transform_system, entity) {
-                (x, y) = if from_node { (nx, ny) } else { (x, y) };
-                rot = nrot;
-            }
-        }
-        Ok(vec![x, y, rot])
+        Ok(match self.body_pose(slot)? {
+            Some((x, y, rot)) => vec![x, y, rot],
+            None => Vec::new(),
+        })
     }
 
     #[cfg(feature = "physics2d")]
     pub fn physics_get_linear_velocity(&self, slot: u32) -> Result<Vec<f32>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        Ok(match world.get_linear_velocity(slot) {
+        Ok(match self.body_velocity(slot)? {
             Some((vx, vy)) => vec![vx, vy],
             None => Vec::new(),
         })
+    }
+
+    // Same values as `physics_get_position`. A miss leaves every cell as it was.
+    /// Writes `[x, y, rotation]` into this engine's read scratch.
+    /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
+    #[cfg(feature = "physics2d")]
+    pub fn physics_read_position(&mut self, slot: u32) -> Result<bool, Physics2DError> {
+        let Some((x, y, rot)) = self.body_pose(slot)? else {
+            return Ok(false);
+        };
+        *self.read_scratch_2d = [x, y, rot];
+        Ok(true)
+    }
+
+    // Cell 2 keeps the previous rotation. A miss leaves every cell as it was.
+    /// Writes `[vx, vy]` into the first two cells of this engine's read scratch.
+    /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
+    #[cfg(feature = "physics2d")]
+    pub fn physics_read_linear_velocity(&mut self, slot: u32) -> Result<bool, Physics2DError> {
+        let Some((vx, vy)) = self.body_velocity(slot)? else {
+            return Ok(false);
+        };
+        self.read_scratch_2d[0] = vx;
+        self.read_scratch_2d[1] = vy;
+        Ok(true)
+    }
+
+    // A grown `ArrayBuffer` needs a new view. This address does not move.
+    /// Pointer to this engine's three-`f32` read scratch. Stable for the engine's life.
+    #[cfg(feature = "physics2d")]
+    pub fn physics_get_read_scratch_ptr(&self) -> *const f32 {
+        self.read_scratch_2d.as_ptr()
     }
 
     /// Set the linear velocity of a 2D dynamic rigid body.
@@ -4686,6 +4711,38 @@ impl Engine {
 
 #[cfg(feature = "physics2d")]
 impl Engine {
+    /// `(x, y, rotation)` of the body in `slot`, `None` without one. While the body is
+    /// pending its first step, the rotation and, for a body placed from its node, the
+    /// position come from the node's world pose.
+    ///
+    /// Not a `#[wasm_bindgen]` export.
+    fn body_pose(&self, slot: u32) -> Result<Option<(f32, f32, f32)>, Physics2DError> {
+        let Some(world) = self.physics_world.as_ref() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        let Some((mut x, mut y, mut rot)) = world.get_position(slot) else {
+            return Ok(None);
+        };
+        if let Some(from_node) = self.pose_book.pending_from_node(slot) {
+            let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
+            if let Some((nx, ny, nrot)) = world_pose(&self.transform_system, entity) {
+                (x, y) = if from_node { (nx, ny) } else { (x, y) };
+                rot = nrot;
+            }
+        }
+        Ok(Some((x, y, rot)))
+    }
+
+    /// `(vx, vy)` of the body in `slot`, `None` without one.
+    ///
+    /// Not a `#[wasm_bindgen]` export.
+    fn body_velocity(&self, slot: u32) -> Result<Option<(f32, f32)>, Physics2DError> {
+        let Some(world) = self.physics_world.as_ref() else {
+            return Err(Physics2DError::WorldNotInitialized);
+        };
+        Ok(world.get_linear_velocity(slot))
+    }
+
     /// Reads Rapier `is_enabled` for the body in `slot`.
     ///
     /// Not a `#[wasm_bindgen]` export. A missing world or slot is `false`.
