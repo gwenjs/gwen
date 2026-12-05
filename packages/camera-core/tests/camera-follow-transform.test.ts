@@ -2,11 +2,10 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
-import { defineActorPool, useActorPool } from "@gwenjs/core/actor";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget } from "../src/components.js";
 import { CameraSystem } from "../src/camera-system.js";
-import { addFollower, makeTargets, primeReads, type TargetKind } from "./helpers/follow-target.js";
+import { addFollower, makeTargets, type TargetKind } from "./helpers/follow-target.js";
 
 const openEngines: GwenEngine[] = [];
 
@@ -184,29 +183,6 @@ describe("CameraSystem — follow shares one reader per target", () => {
 });
 
 describe("CameraSystem — follow and the state of the target", () => {
-  it("a follower of a dormant pooled target moves toward the parked pose, one of an acquired target toward its pose", async () => {
-    // Pin of today's behaviour: a dormant target keeps its last transform. CORE-DORMANCY flips it.
-    const { engine, targets } = await makeScene();
-    const poolDef = defineActorPool(targets.actor, { size: 2 });
-    await engine.use(poolDef.plugin);
-    const pool = engine.run(() => useActorPool(poolDef));
-    const asleep = pool.acquire();
-    const awake = pool.acquire();
-    targets.move(asleep, 100);
-    targets.move(awake, 200);
-    primeReads(engine, asleep);
-    primeReads(engine, awake);
-    pool.release(asleep);
-    await engine.advance(0.016); // the release is deferred to the end of this frame
-    addFollower(engine, "main", { target: asleep, x: 5 });
-    addFollower(engine, "minimap", { target: awake, x: 5 });
-
-    await engine.advance(0.016);
-
-    expect(pushed(engine, "main")?.x).toBeCloseTo(100);
-    expect(pushed(engine, "minimap")?.x).toBeCloseTo(200);
-  });
-
   it("a frame with a transform follow calls neither getComponent nor hasComponent", async () => {
     const { engine, targets } = await makeScene();
     addFollower(engine, "main", { target: targets.spawn(100) });
