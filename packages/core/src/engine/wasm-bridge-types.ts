@@ -652,10 +652,10 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
    * Returns `1` when the value is stored, `0` when it is refused.
    */
   physics3d_set_max_linear_velocity(value: number): number;
-  physics3d_set_quality?(preset: number): void;
-  physics3d_set_event_coalescing?(enabled: boolean): void;
-  physics3d_set_body_solver_iterations?(entityIndex: number, iterations: number): boolean;
-  physics3d_wake_all?(): void;
+  physics3d_set_quality(preset: number): void;
+  physics3d_set_event_coalescing(enabled: boolean): void;
+  physics3d_set_body_solver_iterations(entityIndex: number, iterations: number): boolean;
+  physics3d_wake_all(): void;
 
   // ── Body lifecycle ────────────────────────────────────────────────────────
 
@@ -717,7 +717,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
 
   // ── Kinematic positioning ──────────────────────────────────────────────────
 
-  physics3d_set_kinematic_position?(
+  physics3d_set_kinematic_position(
     entityIndex: number,
     px: number,
     py: number,
@@ -728,7 +728,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     qw: number,
   ): boolean;
   /** Returns the number of bodies moved. Throws `PHYSICS3D:BUFFER_LENGTH_MISMATCH`. */
-  physics3d_bulk_step_kinematics?(
+  physics3d_bulk_step_kinematics(
     slots: Uint32Array,
     vx: Float32Array,
     vy: Float32Array,
@@ -736,7 +736,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     dt: number,
   ): number;
   /** Returns the number of bodies rotated. Throws `PHYSICS3D:BUFFER_LENGTH_MISMATCH`. */
-  physics3d_bulk_step_kinematic_rotations?(
+  physics3d_bulk_step_kinematic_rotations(
     slots: Uint32Array,
     wx: Float32Array,
     wy: Float32Array,
@@ -746,16 +746,11 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
 
   // ── Angular impulse ───────────────────────────────────────────────────────
 
-  physics3d_apply_angular_impulse?(
-    entityIndex: number,
-    ax: number,
-    ay: number,
-    az: number,
-  ): boolean;
+  physics3d_apply_angular_impulse(entityIndex: number, ax: number, ay: number, az: number): boolean;
 
   // ── Collider management ───────────────────────────────────────────────────
 
-  physics3d_add_box_collider?(
+  physics3d_add_box_collider(
     entityIndex: number,
     halfX: number,
     halfY: number,
@@ -771,7 +766,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     colliderId: number,
   ): boolean;
 
-  physics3d_add_sphere_collider?(
+  physics3d_add_sphere_collider(
     entityIndex: number,
     radius: number,
     offsetX: number,
@@ -785,7 +780,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     colliderId: number,
   ): boolean;
 
-  physics3d_add_capsule_collider?(
+  physics3d_add_capsule_collider(
     entityIndex: number,
     radius: number,
     halfHeight: number,
@@ -800,7 +795,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     colliderId: number,
   ): boolean;
 
-  physics3d_add_heightfield_collider?(
+  physics3d_add_heightfield_collider(
     entityIndex: number,
     heightsFlat: Float32Array,
     rows: number,
@@ -815,7 +810,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     colliderId: number,
   ): boolean;
 
-  physics3d_update_heightfield_collider?(
+  physics3d_update_heightfield_collider(
     entityIndex: number,
     colliderId: number,
     heightsFlat: Float32Array,
@@ -831,9 +826,9 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
   ): boolean;
 
   /** Returns `true`. Throws `PHYSICS3D:COLLIDER_NOT_FOUND` when the pair is unknown. */
-  physics3d_remove_collider?(entityIndex: number, colliderId: number): boolean;
+  physics3d_remove_collider(entityIndex: number, colliderId: number): boolean;
 
-  physics3d_add_mesh_collider?(
+  physics3d_add_mesh_collider(
     entityIndex: number,
     vertices: Float32Array,
     indices: Uint32Array,
@@ -848,7 +843,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     colliderId: number,
   ): boolean;
 
-  physics3d_rebuild_mesh_collider?(
+  physics3d_rebuild_mesh_collider(
     entityIndex: number,
     colliderId: number,
     vertices: Float32Array,
@@ -863,7 +858,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     maskBits: number,
   ): boolean;
 
-  physics3d_add_convex_collider?(
+  physics3d_add_convex_collider(
     entityIndex: number,
     vertices: Float32Array,
     offsetX: number,
@@ -878,7 +873,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     colliderId: number,
   ): boolean;
 
-  physics3d_load_bvh_collider?(
+  physics3d_load_bvh_collider(
     entityIndex: number,
     bvhBytes: Uint8Array,
     offsetX: number,
@@ -893,7 +888,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
   ): boolean;
 
   /** Returns the number of colliders inserted, equal to the number of shapes. */
-  physics3d_add_compound_collider?(
+  physics3d_add_compound_collider(
     entityIndex: number,
     shapeData: Float32Array,
     layerBits: number,
@@ -901,7 +896,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
   ): number;
 
   /** Returns the number of bodies spawned. Nothing is written when it throws. */
-  physics3d_bulk_spawn_static_boxes?(
+  physics3d_bulk_spawn_static_boxes(
     entityIndices: Uint32Array,
     positionsFlat: Float32Array,
     halfExtentsFlat: Float32Array,
@@ -917,8 +912,8 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
    * Packed state: bits 0-31 are the contact count, bit 32 is the active flag.
    * `0n` when no state was recorded for a registered body.
    */
-  physics3d_get_sensor_state?(entityIndex: number, sensorId: number): bigint;
-  physics3d_update_sensor_state?(
+  physics3d_get_sensor_state(entityIndex: number, sensorId: number): bigint;
+  physics3d_update_sensor_state(
     entityIndex: number,
     sensorId: number,
     isActive: boolean,
@@ -927,9 +922,9 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
 
   // ── Forces, gravity scale, locks, sleeping ────────────────────────────────
 
-  physics3d_add_force?(entityIndex: number, fx: number, fy: number, fz: number): boolean;
-  physics3d_add_torque?(entityIndex: number, tx: number, ty: number, tz: number): boolean;
-  physics3d_add_force_at_point?(
+  physics3d_add_force(entityIndex: number, fx: number, fy: number, fz: number): boolean;
+  physics3d_add_torque(entityIndex: number, tx: number, ty: number, tz: number): boolean;
+  physics3d_add_force_at_point(
     entityIndex: number,
     fx: number,
     fy: number,
@@ -938,18 +933,18 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     py: number,
     pz: number,
   ): boolean;
-  physics3d_set_gravity_scale?(entityIndex: number, scale: number): boolean;
+  physics3d_set_gravity_scale(entityIndex: number, scale: number): boolean;
   /** Returns the scale. Throws `PHYSICS3D:BODY_NOT_FOUND` when the slot has no body. */
-  physics3d_get_gravity_scale?(entityIndex: number): number;
-  physics3d_lock_translations?(entityIndex: number, x: boolean, y: boolean, z: boolean): boolean;
-  physics3d_lock_rotations?(entityIndex: number, x: boolean, y: boolean, z: boolean): boolean;
-  physics3d_set_body_sleeping?(entityIndex: number, sleeping: boolean): boolean;
-  physics3d_is_body_sleeping?(entityIndex: number): boolean;
+  physics3d_get_gravity_scale(entityIndex: number): number;
+  physics3d_lock_translations(entityIndex: number, x: boolean, y: boolean, z: boolean): boolean;
+  physics3d_lock_rotations(entityIndex: number, x: boolean, y: boolean, z: boolean): boolean;
+  physics3d_set_body_sleeping(entityIndex: number, sleeping: boolean): boolean;
+  physics3d_is_body_sleeping(entityIndex: number): boolean;
 
   // ── Joints ────────────────────────────────────────────────────────────────
 
   /** Returns the joint id. Throws `PHYSICS3D:BODY_NOT_FOUND` or `PHYSICS3D:INVALID_JOINT`. */
-  physics3d_add_fixed_joint?(
+  physics3d_add_fixed_joint(
     entityA: number,
     entityB: number,
     ax: number,
@@ -959,23 +954,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     by: number,
     bz: number,
   ): number;
-  physics3d_add_revolute_joint?(
-    entityA: number,
-    entityB: number,
-    ax: number,
-    ay: number,
-    az: number,
-    bx: number,
-    by: number,
-    bz: number,
-    axisX: number,
-    axisY: number,
-    axisZ: number,
-    useLimits: boolean,
-    limitMin: number,
-    limitMax: number,
-  ): number;
-  physics3d_add_prismatic_joint?(
+  physics3d_add_revolute_joint(
     entityA: number,
     entityB: number,
     ax: number,
@@ -991,7 +970,23 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     limitMin: number,
     limitMax: number,
   ): number;
-  physics3d_add_ball_joint?(
+  physics3d_add_prismatic_joint(
+    entityA: number,
+    entityB: number,
+    ax: number,
+    ay: number,
+    az: number,
+    bx: number,
+    by: number,
+    bz: number,
+    axisX: number,
+    axisY: number,
+    axisZ: number,
+    useLimits: boolean,
+    limitMin: number,
+    limitMax: number,
+  ): number;
+  physics3d_add_ball_joint(
     entityA: number,
     entityB: number,
     ax: number,
@@ -1003,7 +998,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     useConeLimit: boolean,
     coneAngle: number,
   ): number;
-  physics3d_add_spring_joint?(
+  physics3d_add_spring_joint(
     entityA: number,
     entityB: number,
     ax: number,
@@ -1017,20 +1012,20 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     damping: number,
   ): number;
   /** Returns `true`. Throws `PHYSICS3D:JOINT_NOT_FOUND` when the id is unknown. */
-  physics3d_remove_joint?(id: number): boolean;
-  physics3d_set_joint_motor_velocity?(id: number, velocity: number, maxForce: number): boolean;
-  physics3d_set_joint_motor_position?(
+  physics3d_remove_joint(id: number): boolean;
+  physics3d_set_joint_motor_velocity(id: number, velocity: number, maxForce: number): boolean;
+  physics3d_set_joint_motor_position(
     id: number,
     target: number,
     stiffness: number,
     damping: number,
   ): boolean;
-  physics3d_set_joint_enabled?(id: number, enabled: boolean): boolean;
+  physics3d_set_joint_enabled(id: number, enabled: boolean): boolean;
 
   // ── Navigation grid ───────────────────────────────────────────────────────
 
   /** Throws `PHYSICS3D:INVALID_NAVGRID` for a zero dimension, an overflow, a grid over the cell limit, or a byte length that differs from the cell count. */
-  physics3d_init_navgrid_3d?(
+  physics3d_init_navgrid_3d(
     cells: Uint8Array,
     width: number,
     height: number,
@@ -1041,7 +1036,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     originZ: number,
   ): void;
   /** Returns the waypoint count. Throws `PHYSICS3D:NAVGRID_NOT_INITIALIZED` or `PHYSICS3D:INVALID_PATH_REQUEST`. */
-  physics3d_find_path_3d?(
+  physics3d_find_path_3d(
     fromX: number,
     fromY: number,
     fromZ: number,
@@ -1050,12 +1045,12 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     toZ: number,
   ): number;
   /** Throws `PHYSICS3D:NOT_INITIALIZED` (`physics world is not initialized`) when `physics3d_init` has not run. */
-  physics3d_get_path_buffer_ptr_3d?(): number;
+  physics3d_get_path_buffer_ptr_3d(): number;
 
   // ── Spatial queries ───────────────────────────────────────────────────────
 
   /** `[1, entity, toi, nx, ny, nz, px, py, pz]` on a hit, `[0]` on a miss. Throws `PHYSICS3D:INVALID_QUERY` for a refused origin, direction or max distance. */
-  physics3d_cast_ray?(
+  physics3d_cast_ray(
     ox: number,
     oy: number,
     oz: number,
@@ -1068,7 +1063,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     solid: boolean,
   ): Float32Array;
   /** 15 floats on a hit, `[0]` on a miss. Throws `PHYSICS3D:INVALID_COLLIDER` for a refused pose or size, and `PHYSICS3D:INVALID_QUERY` for a refused direction or max distance. */
-  physics3d_cast_shape?(
+  physics3d_cast_shape(
     posX: number,
     posY: number,
     posZ: number,
@@ -1088,7 +1083,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     mask: number,
   ): Float32Array;
   /** Returns the overlap count. Throws `CORE:INVALID_SHARED_BUFFER` for an `outPtr` that is not a live shared buffer. */
-  physics3d_overlap_shape?(
+  physics3d_overlap_shape(
     posX: number,
     posY: number,
     posZ: number,
@@ -1106,7 +1101,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     maxResults: number,
   ): number;
   /** `[1, entity, px, py, pz, isInside]` on a hit, `[0]` on a miss. Throws `PHYSICS3D:INVALID_QUERY` when the point is not finite or sits outside ±1e7. That cap is a separate input guard. Vertex cap 1e9 at `world.rs:529-531`. `decoded_mesh_is_valid` applies it at `world.rs:614-617`. Probe cases `mesh pose fixed 1e19 1m`, `mesh pose fixed 1e19 cap`, `mesh pose fixed 1e30 1m`, `mesh pose fixed 1e30 cap`, `mesh pose fixed max 1m`, `mesh pose fixed max cap`, `mesh pose kinematic 1e19 1m` and `mesh pose kinematic 1e19 cap` use a pose up to `f32::MAX` and do not panic. parry3d-0.31.1 `point_composite_shape.rs:199-202` returns a point when the projection is missing (`point_projection_on_a_large_mesh_does_not_panic`). */
-  physics3d_project_point?(
+  physics3d_project_point(
     px: number,
     py: number,
     pz: number,
@@ -1121,7 +1116,7 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
    * Returns the controller slot. Throws `PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`
    * when the pool is full. The pool is unchanged when it throws.
    */
-  physics3d_add_character_controller?(
+  physics3d_add_character_controller(
     entityIndex: number,
     stepHeight: number,
     slopeLimit: number,
@@ -1130,22 +1125,22 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     slideOnSteepSlopes: boolean,
     applyImpulsesToDynamic: boolean,
   ): number;
-  physics3d_character_controller_move?(
+  physics3d_character_controller_move(
     entityIndex: number,
     vx: number,
     vy: number,
     vz: number,
     dt: number,
   ): void;
-  physics3d_remove_character_controller?(entityIndex: number): void;
-  physics3d_get_cc_sab_ptr?(): number;
-  physics3d_get_max_cc_entities?(): number;
+  physics3d_remove_character_controller(entityIndex: number): void;
+  physics3d_get_cc_sab_ptr(): number;
+  physics3d_get_max_cc_entities(): number;
 
   // ── Collision event ring buffer ───────────────────────────────────────────
 
-  physics3d_get_collision_events_ptr?(): number;
-  physics3d_get_collision_event_count?(): number;
-  physics3d_consume_events?(): void;
+  physics3d_get_collision_events_ptr(): number;
+  physics3d_get_collision_event_count(): number;
+  physics3d_consume_events(): void;
 }
 
 // ─── Combined WASM engine type ──────────────────────────────────────────────

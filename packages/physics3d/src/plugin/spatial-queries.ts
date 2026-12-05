@@ -172,7 +172,7 @@ export function createSpatialQueryMethods(
           mask = 0xffffffff,
           maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
         } = opts;
-        const wasmMem = ctx.bridgeRuntime?.getLinearMemory?.();
+        const wasmMem = ctx.bridgeRuntime?.getLinearMemory();
         if (!wasmMem || ctx.overlapScratchPtr === 0 || ctx._engine === null) {
           if (__GWEN_DEV__) {
             ctx.log.warn("overlapShape() scratch buffer unavailable");

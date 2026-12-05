@@ -21,10 +21,10 @@ type Contact = { entityA: EntityId; entityB: EntityId };
 function eventCount(handle: RealEngineHandle, variant: Variant): number {
   const bridge = handle.bridge.getPhysicsBridge() as {
     physics_get_collision_event_count?: () => number;
-    physics3d_get_collision_event_count?: () => number;
+    physics3d_get_collision_event_count: () => number;
   };
   if (variant === "physics2d") return bridge.physics_get_collision_event_count?.() ?? 0;
-  return bridge.physics3d_get_collision_event_count?.() ?? 0;
+  return bridge.physics3d_get_collision_event_count();
 }
 
 function physicsOf(handle: RealEngineHandle, variant: "physics2d"): Physics2DAPI;

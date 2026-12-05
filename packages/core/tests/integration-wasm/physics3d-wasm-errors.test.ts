@@ -251,7 +251,7 @@ describe("physics3d WASM errors", () => {
     try {
       const physics = await startPhysics(handle);
       const raw = rawPhysics(handle);
-      const max = raw.physics3d_get_max_cc_entities?.();
+      const max = raw.physics3d_get_max_cc_entities();
       expect(max).toBe(32);
       const ids: EntityId[] = [];
       for (let i = 0; i < 33; i += 1) {
