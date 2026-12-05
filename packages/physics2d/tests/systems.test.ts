@@ -22,7 +22,7 @@ import type {
   PlatformerGroundedSystemOptions,
 } from "../src/systems";
 import { Physics2DPlugin } from "../src/index.js";
-import type { Physics2DAPI, SensorState } from "../src/types";
+import type { BodyKind, Physics2DAPI, SensorState } from "../src/types";
 
 // ─── Mock factories ───────────────────────────────────────────────────────────
 
@@ -177,7 +177,7 @@ describe("Physics2DKinematicSyncSystem", () => {
       expect(physics.setKinematicPosition).toHaveBeenCalledWith(6n as EntityId, 30, 40);
     });
 
-    it("skips an entity for which hasBody is false and still syncs the next one", async () => {
+    it("skips an entity whose getBodyKind is not kinematic and still syncs the next one", async () => {
       const Position2D = defineComponent({
         name: "SystemsTestPosition",
         schema: { x: Types.f32, y: Types.f32 },
@@ -188,16 +188,22 @@ describe("Physics2DKinematicSyncSystem", () => {
         await engine.use(Physics2DPlugin());
         const first = engine.createEntity();
         const second = engine.createEntity();
+        const bodyless = engine.createEntity();
         engine.addComponent(first, Position2D, { x: 10, y: 20 });
         engine.addComponent(second, Position2D, { x: 30, y: 40 });
+        engine.addComponent(bodyless, Position2D, { x: 50, y: 60 });
         const asked: EntityId[] = [];
         const synced: [EntityId, number, number][] = [];
-        // Physics2DPlugin registered no check for this service: the system asks its hasBody.
+        const kinds = new Map<EntityId, BodyKind>([
+          [first, "dynamic"],
+          [second, "kinematic"],
+        ]);
+        // Physics2DPlugin registered no check for this service: the system asks its getBodyKind.
         engine.provide("physics2d", {
           ...engine.inject("physics2d"),
-          hasBody: (id: EntityId): boolean => {
+          getBodyKind: (id: EntityId): BodyKind | undefined => {
             asked.push(id);
-            return id === second;
+            return kinds.get(id);
           },
           setKinematicPosition: (id: EntityId, x: number, y: number): void => {
             synced.push([id, x, y]);
@@ -207,7 +213,7 @@ describe("Physics2DKinematicSyncSystem", () => {
         await engine.advance(1 / 60);
 
         expect(synced).toEqual([[second, 30, 40]]);
-        expect(asked).toEqual(expect.arrayContaining([first, second]));
+        expect(asked).toEqual(expect.arrayContaining([first, second, bodyless]));
       } finally {
         await engine.stop();
       }

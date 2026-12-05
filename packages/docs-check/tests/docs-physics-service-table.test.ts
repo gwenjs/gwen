@@ -195,6 +195,34 @@ describe("physics2d service table", () => {
   );
 
   it.each(API_PAGES)(
+    "api page %s says setKinematicPosition and setKinematicPositionWithAngle throw PHYSICS2D:BODY_NOT_KINEMATIC for a fixed or dynamic body",
+    (rel) => {
+      const sentence = rel.startsWith("docs/fr/")
+        ? "Lève `PHYSICS2D:BODY_NOT_KINEMATIC` si le corps est fixe ou dynamique"
+        : "Throws `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic";
+      const rows = new Map(serviceRows(read(rel)).map((row) => [row.name, row.description]));
+      const commands = ["setKinematicPosition", "setKinematicPositionWithAngle"];
+      expect(commands.filter((name) => !(rows.get(name) ?? "").includes(sentence))).toEqual([]);
+    },
+  );
+
+  it.each(API_PAGES)(
+    "api page %s says the sync system skips a body that is not kinematic, and the service table lists getBodyKind",
+    (rel) => {
+      const fr = rel.startsWith("docs/fr/");
+      const description = sectionLines(read(rel), "### createPhysicsKinematicSyncSystem(options)")
+        .filter((line) => line.startsWith("**Description.**"))
+        .join("\n");
+      expect(description).toContain(
+        fr
+          ? "Il ignore aussi un corps qui n'est pas cinématique (fixe ou dynamique)."
+          : "It also skips a body that is not kinematic (fixed or dynamic).",
+      );
+      expect(serviceRows(read(rel)).map((row) => row.name)).toContain("getBodyKind");
+    },
+  );
+
+  it.each(API_PAGES)(
     "api page %s says on the useDynamicBody Returns line that a disabled body ignores applyImpulse and setVelocity",
     (rel) => {
       const fr = rel.startsWith("docs/fr/");
