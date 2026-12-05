@@ -164,13 +164,33 @@ export function _applyTransformOpts(
   // Read now: a parent handle that is not spawned yet throws at the call, not at the loop end.
   const parentIdx = options.parent ? entityIndex(options.parent.entityId) : undefined;
   if (isChunkLoopOpen(engine)) {
-    // The loop usually ends with no current engine; the parent write calls getWasmBridge().
-    afterPendingEntityOps(engine, () =>
-      engine.run(() => writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx)),
-    );
+    deferTransform(engine, bridge, idx, x, y, rotation, sx, sy, parentIdx);
     return;
   }
   writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx);
+}
+
+/**
+ * Queue the transform write behind the entity's queued create.
+ *
+ * The closures live here, not in `_applyTransformOpts`: a function whose variables a closure
+ * captures allocates their context at every call, even when it creates no closure.
+ */
+function deferTransform(
+  engine: GwenEngine,
+  bridge: PlacementBridge,
+  idx: number,
+  x: number,
+  y: number,
+  rotation: number,
+  sx: number,
+  sy: number,
+  parentIdx: number | undefined,
+): void {
+  // The loop usually ends with no current engine; the parent write calls getWasmBridge().
+  afterPendingEntityOps(engine, () =>
+    engine.run(() => writeTransform(bridge, idx, x, y, rotation, sx, sy, parentIdx)),
+  );
 }
 
 function writeTransform(
@@ -207,10 +227,21 @@ export function _moveEntity(
   const [x = 0, y = 0] = pos;
   const idx = entityIndex(entityId);
   if (isChunkLoopOpen(engine) && !engine.isAlive(entityId)) {
-    afterPendingEntityOps(engine, () => bridge.set_entity_local_position(idx, x, y));
+    deferMove(engine, bridge, idx, x, y);
     return;
   }
   bridge.set_entity_local_position(idx, x, y);
+}
+
+/** Queue the move behind the entity's queued create. Kept out of `_moveEntity`, see `deferTransform`. */
+function deferMove(
+  engine: GwenEngine,
+  bridge: PlacementBridge,
+  idx: number,
+  x: number,
+  y: number,
+): void {
+  afterPendingEntityOps(engine, () => bridge.set_entity_local_position(idx, x, y));
 }
 
 // ─── PlaceOptions ─────────────────────────────────────────────────────────────
