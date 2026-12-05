@@ -27,6 +27,7 @@ import type { ComponentDef } from "../../system/runtime/define-system";
 import { spawnActor } from "./spawn-tuple";
 import type { EntityId } from "../../engine/engine-api";
 import { GwenActorError, ActorErrorCodes } from "../../engine/engine-errors";
+import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -50,6 +51,8 @@ export interface ActorHandle<Props, PublicAPI> {
 
   /**
    * Despawn the actor instance with the given entity ID.
+   * A child that throws stops neither the other children nor the instance: the first error is
+   * rethrown once the despawn is done.
    *
    * @param id - Entity ID returned by `spawn`.
    */
@@ -57,6 +60,8 @@ export interface ActorHandle<Props, PublicAPI> {
 
   /**
    * Despawn every live instance of this actor type.
+   * A despawn that throws stops none of the others: the first error is rethrown after the last
+   * one, the later ones are logged.
    */
   despawnAll(): void;
 
@@ -260,9 +265,24 @@ export function useActor<Props, PublicAPI>(
       _singletonId = undefined;
       _methodCache.clear();
       onOwnEngine(() => {
+        let failure: { error: unknown } | undefined;
         for (const id of Array.from(actorDef._instances.keys())) {
-          actorDef._plugin.despawn(id);
+          try {
+            actorDef._plugin.despawn(id);
+          } catch (error) {
+            if (!failure) failure = { error };
+            else {
+              engine.logger
+                .child(`actor:${actorDef._plugin.name}`)
+                .error("despawn threw during despawnAll", {
+                  actorName: actorDef._plugin.name,
+                  entityId: String(id),
+                  error: String(error),
+                });
+            }
+          }
         }
+        if (failure) throw failure.error;
       });
     },
 
@@ -318,7 +338,12 @@ export function useActor<Props, PublicAPI>(
               `Add onExit(() => actor.despawnAll()) to silence this warning.`,
           );
         }
-        baseHandle.despawnAll();
+        // A guarded scene hook would isolate the scene: the error goes on the bus with no target.
+        try {
+          baseHandle.despawnAll();
+        } catch (error) {
+          emitHookFailure(engine, `actor:${actorDef._plugin.name}`, "scene:beforeLeave", error);
+        }
       }
     });
   }

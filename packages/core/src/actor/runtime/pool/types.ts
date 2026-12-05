@@ -126,7 +126,7 @@ export interface ActorPool<Props, _PublicAPI> {
    * every slot, which calls `onDestroy()` on every instance.
    * A release or a despawn that throws stops neither the others nor the counter reset: every other
    * slot is despawned, the counters are reset, then the first error is rethrown and later ones are
-   * logged. A slot whose child throws while it is despawned keeps its entity.
+   * logged.
    * When the pool calls it itself (`engine:stop` for `scope: "global"`, scene leave for no
    * `scope`), the error is emitted on the engine error bus with no target instead.
    * Safe to call on an empty pool.
