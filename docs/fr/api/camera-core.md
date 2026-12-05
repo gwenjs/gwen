@@ -93,13 +93,16 @@ export default defineConfig({
 `entityId` est un champ `Types.entity`. Passez `unpackEntityId(id)` depuis `@gwenjs/core`. Un
 `FollowTarget` ajouté sans `entityId` porte la référence vide (les deux voies à 4294967295) et ne suit rien.
 
-Un suivi lit la pose de sa cible via `transform:2d` (caméra orthographique) ou `transform:3d` (caméra
-perspective), jamais son composant `Camera`. `source` force 1 = 2D ou 2 = 3D ; une pose 2D a z = 0. Une
-frame couvre `1 - (1 - lerp) ** (dt * 60)` de la distance, `lerp` borné à [0, 1]. La caméra reste en
-place tant que l'historique de sa cible n'est pas validé, et quand la cible est détruite, recyclée ou
-sans ce transform. Une cible de pool dormante reste suivie. La pose a un pas de retard sur la cible.
-`offsetSpace` 0 ajoute le décalage sur les axes du monde et 1 le fait tourner avec le cap de la cible
-(voir Décalage dans le cap) ; toute autre valeur stockée est traitée comme le monde.
+Un suivi lit la pose de sa cible via `transform:2d` (caméra orthographique) ou `transform:3d`
+(caméra perspective), jamais son composant `Camera`. `source` force 1 = 2D ou 2 = 3D ; une pose 2D a
+z = 0. Une frame couvre `1 - (1 - lerp) ** (dt * 60)` de la distance, `lerp` borné à [0, 1]. La
+caméra reste en place tant que l'historique de sa cible n'est pas validé, et quand la cible est
+détruite, recyclée ou sans ce transform. Une cible de pool que son pool a libérée est perdue : la
+caméra garde sa dernière position, `camera:follow-lost` est émis avec la raison `"dormant"`, et la
+cible est suivie de nouveau quand le pool la reprend. Un acteur de pool a besoin d'au moins un
+composant pour que le pool puisse le marquer dormant. La pose a un pas de retard sur la cible.
+`offsetSpace` 0 ajoute le décalage sur les axes du monde et 1 le fait tourner avec le cap de la
+cible (voir Décalage dans le cap) ; toute autre valeur stockée est traitée comme le monde.
 
 ### Champs de `CameraBounds`
 
@@ -191,7 +194,7 @@ if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
 }
 ```
 
-`read2D(index, generation, out)` lit `transform:2d` et `read3D(index, generation, out)` lit `transform:3d`. Aucun ne prend de bigint. Chacun renvoie un des quatre statuts :
+`read2D(index, generation, out)` lit `transform:2d` et `read3D(index, generation, out)` lit `transform:3d`. Aucun ne prend de bigint. Chacun renvoie un des cinq statuts :
 
 | Statut | Sens |
 |---|---|
@@ -199,6 +202,7 @@ if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
 | `CameraTargetStatus.Pending` (1) | La cible a un transform mais son historique n'est pas encore validé. `out` n'est pas touché : relisez à la frame suivante |
 | `CameraTargetStatus.NoTransform` (2) | La cible est vivante et n'a pas de transform de ce type |
 | `CameraTargetStatus.Gone` (3) | La cible est détruite, ou son slot a été recyclé pour une autre entité |
+| `CameraTargetStatus.Dormant` (4) | La cible est un acteur de pool que son pool a libéré. `out` n'est pas touché. Il l'emporte sur `NoTransform`, et une lecture du slot renvoie de nouveau `Ok` dès que le pool le reprend |
 
 Le lecteur possède la durée de vie des refs qu'il suit. Une ref est rendue après deux ticks de mise à jour sans lecture, quelle que soit la phase des lecteurs, et quand le moteur s'arrête. Lisez à chaque frame, sinon la lecture suivante repart à `Pending`. Un `FollowTarget` sans `entityId` n'est pas une cible : ne le lisez pas.
 
@@ -266,15 +270,16 @@ Quand une caméra perd la cible qu'elle suit, `CameraSystem` émet `camera:follo
 |---|---|---|
 | `"destroyed"` | `Gone` : la cible est détruite ou son slot a été recyclé | Rien : le hook est le seul signalement. Rien n'arrive sur `engine.errors` |
 | `"no-transform"` | `NoTransform` : la cible est vivante sans le transform que lit la caméra | `CameraSystem` écrit `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` une fois avec `engine.logger.error`, à côté du hook. Rien n'arrive sur `engine.errors` |
+| `"dormant"` | `Dormant` : la cible est un acteur de pool que son pool a libéré | Rien : le hook est le seul signalement. Aucun log, rien n'arrive sur `engine.errors`. La caméra suit de nouveau le slot dès que le pool le reprend |
 
 ```ts
 engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
-  // reason vaut "destroyed" ou "no-transform"
+  // reason vaut "destroyed", "no-transform" ou "dormant"
   console.log(`caméra ${cameraId} a perdu ${targetId} : ${reason}`)
 })
 ```
 
-Le hook n'est émis de nouveau pour la même caméra qu'après qu'elle a de nouveau suivi une cible (`Ok`), qu'elle en vise une autre, ou qu'elle revient après une passe où elle était inactive ou sans viewport. Une lecture `Pending` n'émet rien. Un `FollowTarget` sans `entityId` ne suit rien et n'émet rien. Une cible sans transform qui est ensuite détruite n'est signalée qu'une fois, pour le transform perdu. Un handler du hook peut appeler `setCameraFollow` pour suivre une autre cible.
+Le hook n'est émis de nouveau pour la même caméra qu'après qu'elle a de nouveau suivi une cible (`Ok`), qu'elle en vise une autre, ou qu'elle revient après une passe où elle était inactive ou sans viewport. Une lecture `Pending` n'émet rien. Un `FollowTarget` sans `entityId` ne suit rien et n'émet rien. Une cible sans transform qui est ensuite détruite n'est signalée qu'une fois, pour le transform perdu. Une cible de pool libérée puis détruite n'est signalée qu'une fois, avec la raison `"dormant"`. Un handler du hook peut appeler `setCameraFollow` pour suivre une autre cible.
 
 ## Stores annexes
 
@@ -289,7 +294,7 @@ Les chaînes et les objets complexes ne peuvent pas être stockés dans les buff
 | `camera:activate` | `{ viewportId: string, entityId: EntityId }` | Première fois qu'une caméra devient active sur un viewport |
 | `camera:deactivate` | `{ viewportId: string }` | La caméra active est désactivée sans remplacement |
 | `camera:switch` | `{ viewportId: string, from: EntityId, to: EntityId }` | La caméra active change d'une entité à une autre |
-| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" }` | Une caméra perd la cible qu'elle suit, une seule fois ; la caméra garde sa dernière position (voir [Suivi de cible](#suivi-de-cible)) |
+| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" \| "dormant" }` | Une caméra perd la cible qu'elle suit, une seule fois ; la caméra garde sa dernière position (voir [Suivi de cible](#suivi-de-cible)) |
 
 ```ts
 engine.hooks.hook('camera:activate', ({ viewportId, entityId }) => {
