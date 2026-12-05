@@ -558,28 +558,28 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
   /** Get position and rotation. Returns [x, y, rotation]. */
   physics_get_position(slot: number): Float32Array;
   /** Get sensor state. Returns [contactCount, isActive]. */
-  physics_get_sensor_state(slot: number, sensorId: number): Int32Array;
+  physics_get_sensor_state(slot: number, sensorId: number): Uint32Array;
   /** Set linear damping coefficient of a dynamic body at runtime. */
-  physics_set_linear_damping?(slot: number, damping: number): void;
+  physics_set_linear_damping(slot: number, damping: number): void;
   /** Return entity slot indices whose colliders intersect a circle at (x, y) with the given radius. */
-  physics_query_radius?(
+  physics_query_radius(
     x: number,
     y: number,
     radius: number,
     membership: number,
     filter: number,
-  ): number[];
+  ): Uint32Array;
   /** Return entity slot indices whose colliders intersect an AABB centred at (x, y) with half-extents (hw, hh). */
-  physics_query_rect?(
+  physics_query_rect(
     x: number,
     y: number,
     hw: number,
     hh: number,
     membership: number,
     filter: number,
-  ): number[];
+  ): Uint32Array;
   /** Return entity slot indices whose colliders contain the point (x, y). */
-  physics_point_query?(x: number, y: number, membership: number, filter: number): number[];
+  physics_point_query(x: number, y: number, membership: number, filter: number): Uint32Array;
 
   /** Update sensor state manually. */
   physics_update_sensor_state(slot: number, sensorId: number, started: number): void;
@@ -599,7 +599,7 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
   /** Get number of collision events in the buffer. */
   physics_get_collision_event_count(): number;
   /** Consume and return event metrics [frame, droppedCritical, droppedNonCritical, coalesced]. */
-  physics_consume_event_metrics(): Int32Array;
+  physics_consume_event_metrics(): Uint32Array;
 
   // ── Pathfinding ──────────────────────────────────────────────────────────
 
