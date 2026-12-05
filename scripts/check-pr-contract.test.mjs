@@ -424,6 +424,7 @@ test('counts a Playwright *.pw.ts file as a changed test file', () => {
   assert.equal(isTest('examples/platformer-2d/e2e/frame-time.pw.ts'), true);
   assert.equal(isTest('packages/vite/tests/browser/hmr.pw.ts'), true);
   assert.equal(isTest('packages/core/src/pw.ts'), false);
+  assert.equal(isTest('packages/core/tests/browser/capacity.pwx.ts'), false);
   assert.equal(isTest('packages/core/tests/browser/capacity.ts'), false);
 });
 
