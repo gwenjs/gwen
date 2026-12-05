@@ -122,4 +122,16 @@ describe("physics3d composable inference", () => {
     expectTypeOf<Takes<["./a.glb", { vertices: Float32Array }]>>().toEqualTypeOf<false>();
     expectTypeOf<Takes<["./a.glb", { __bvhUrl: string }]>>().toEqualTypeOf<false>();
   });
+
+  // The calls a baked mesh refuses are proven by tests/types/mesh-collider-refusals.test.ts.
+  it("useMeshCollider takes a preloaded handle with options", () => {
+    const vertices = new Float32Array(0);
+    const handle = preloadMeshCollider("bvh-1.bin");
+    expectTypeOf(useMeshCollider).returns.toEqualTypeOf<MeshColliderHandle3D>();
+    useMeshCollider(handle);
+    useMeshCollider(handle, { friction: 1, layer: "ground", isSensor: true });
+    useMeshCollider(handle, {});
+    useMeshCollider({ vertices });
+    useMeshCollider("./a.glb", { mesh: "T" });
+  });
 });

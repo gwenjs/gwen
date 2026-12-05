@@ -17,6 +17,7 @@ import { useDynamicBody } from "../../../physics3d/src/composables/use-dynamic-b
 import { useStaticBody } from "../../../physics3d/src/composables/use-static-body";
 import { useSphereCollider } from "../../../physics3d/src/composables/use-sphere-collider";
 import { useMeshCollider } from "../../../physics3d/src/composables/use-mesh-collider";
+import { preloadMeshCollider, type PreloadedBvhHandle } from "../../../physics3d/src/plugin/bvh";
 import type { MeshColliderHandle3D, Physics3DAPI } from "../../../physics3d/src/types";
 
 declare module "@gwenjs/schema" {
@@ -192,6 +193,20 @@ const GroundActor = defineActor(
   },
 );
 
+interface HandleGroundProps {
+  bvh: PreloadedBvhHandle;
+  restitution: number;
+}
+
+const HandleGroundActor = defineActor(
+  Prefab,
+  (props: HandleGroundProps): { id: EntityId; mesh: MeshColliderHandle3D } => {
+    const id = useEntityId();
+    useStaticBody();
+    return { id, mesh: useMeshCollider(props.bvh, { restitution: props.restitution }) };
+  },
+);
+
 type RealEngine = Awaited<ReturnType<typeof createRealEngine>>;
 
 interface Spawned {
@@ -213,6 +228,27 @@ async function spawn(
   return handle.engine.run(() => {
     const ground = GroundActor._instances.get(GroundActor._plugin.spawn({ options }))?.api;
     const ballApi = BallActor._instances.get(BallActor._plugin.spawn({ y: dropY }))?.api;
+    if (ground === undefined || ballApi === undefined) throw new Error("expected two actors");
+    return { physics, mesh: ground.mesh, ball: ballApi.id };
+  });
+}
+
+/** One engine with a ground built from a handle `preloadMeshCollider(url)` returned, and a ball. */
+async function spawnFromHandle(
+  handle: RealEngine,
+  url: string,
+  restitution: number,
+): Promise<Spawned> {
+  await handle.engine.use(Physics3DPlugin({ gravity: { x: 0, y: -9.81, z: 0 } }));
+  await handle.engine.use(BallActor._plugin);
+  await handle.engine.use(HandleGroundActor._plugin);
+  const physics = handle.engine.inject("physics3d");
+  const bvh = handle.engine.run(() => preloadMeshCollider(url));
+  await bvh.ready;
+  return handle.engine.run(() => {
+    const spawned = HandleGroundActor._plugin.spawn({ bvh, restitution });
+    const ground = HandleGroundActor._instances.get(spawned)?.api;
+    const ballApi = BallActor._instances.get(BallActor._plugin.spawn({ y: DROP_Y }))?.api;
     if (ground === undefined || ballApi === undefined) throw new Error("expected two actors");
     return { physics, mesh: ground.mesh, ball: ballApi.id };
   });
@@ -293,6 +329,20 @@ describe("physics3d mesh collider from a baked or worker-built BVH", () => {
     const heights = async (restitution: number): Promise<number> =>
       withEngine(async (handle) => {
         const s = await spawn(handle, { __bvhUrl: "/bvh/ground.bin", restitution });
+        await s.mesh.ready;
+        return rebound(await drop(handle, s, DROP_FRAMES));
+      });
+    const bouncy = await heights(BOUNCY);
+    const flat = await heights(0);
+    expect(bouncy).toBeGreaterThan(MIN_REBOUND);
+    expect(bouncy - flat).toBeGreaterThan(MIN_GAIN);
+  });
+
+  it("a mesh collider from a preloaded handle keeps its restitution", async () => {
+    stubFetch({ "/bvh/ground.bin": bake(quad()) });
+    const heights = async (restitution: number): Promise<number> =>
+      withEngine(async (handle) => {
+        const s = await spawnFromHandle(handle, "/bvh/ground.bin", restitution);
         await s.mesh.ready;
         return rebound(await drop(handle, s, DROP_FRAMES));
       });
