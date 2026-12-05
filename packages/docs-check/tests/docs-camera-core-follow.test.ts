@@ -76,7 +76,7 @@ describe("FollowTarget offsetSpace in the camera-core pages", () => {
 });
 
 const HOOK_ROW =
-  '| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \\| "no-transform" }` |';
+  '| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \\| "no-transform" \\| "dormant" }` |';
 
 const FOLLOW_CHAPTERS = [
   {
@@ -96,18 +96,46 @@ function chapterOf(file: string, heading: string): string {
   return start < 0 ? "" : lines.slice(start, end < 0 ? undefined : end).join("\n");
 }
 
+describe("a dormant pooled target in the camera-core pages", () => {
+  it.each(PAGES)(
+    "$file says a dormant pooled target is lost and followed again once acquired",
+    ({ file, heading }) => {
+      const fr = file.startsWith("docs/fr/");
+      const section = sectionOf(file, heading).replace(/\s+/g, " ");
+      const stale = fr ? "dormante reste suivie" : "dormant pooled target is still followed";
+      const again = fr ? "suivie de nouveau" : "follows it again";
+      const lost = fr ? "est perdue" : "is lost";
+      expect(section).not.toContain(stale);
+      expect(section).toContain('"dormant"');
+      expect(section).toContain(lost);
+      expect(section).toContain(again);
+    },
+  );
+});
+
 describe("camera:follow-lost and the target reader in the camera-core pages", () => {
   it.each(FOLLOW_CHAPTERS)(
-    "$file documents camera:follow-lost with its two reasons and says the camera keeps its position",
+    "$file documents camera:follow-lost with its three reasons and says the camera keeps its position",
     ({ file, heading, hooks }) => {
       const chapter = chapterOf(file, heading);
-      const keeps = file.startsWith("docs/fr/")
-        ? "garde sa dernière position"
-        : "keeps its last position";
+      const fr = file.startsWith("docs/fr/");
+      const keeps = fr ? "garde sa dernière position" : "keeps its last position";
       expect(chapter).toContain("`camera:follow-lost`");
       expect(chapter).toContain('"destroyed"');
       expect(chapter).toContain('"no-transform"');
       expect(chapter).toContain(keeps);
+      // the "dormant" row of the Lost targets table itself (the README pads its cells)
+      const dormantRow = chapter
+        .split("\n")
+        .filter((line) => /^\| `"dormant"` +\| `Dormant`/.test(line));
+      expect(dormantRow).toHaveLength(1);
+      // the binding: no error code for a dormant target, setCameraFollow is not documented as throwing
+      expect(chapter).not.toContain("FOLLOW_TARGET_DORMANT");
+      // a released pooled target that is then destroyed is reported once, as "dormant"
+      const releasedThenDestroyed = fr
+        ? "Une cible de pool libérée puis détruite n'est signalée qu'une fois, avec la raison `\"dormant\"`."
+        : 'A pooled target that its pool released and that is then destroyed is reported once, as `"dormant"`.';
+      expect(chapter.replace(/\s+/g, " ")).toContain(releasedThenDestroyed);
       // the row of the hooks table itself, not a mention in the Follow chapter
       const row = chapterOf(file, hooks)
         .split("\n")
@@ -117,10 +145,15 @@ describe("camera:follow-lost and the target reader in the camera-core pages", ()
   );
 
   it.each(FOLLOW_CHAPTERS)(
-    "$file documents getCameraTargetReader and its four statuses",
+    "$file documents getCameraTargetReader and its five statuses",
     ({ file, heading }) => {
       const chapter = chapterOf(file, heading);
+      const [five, four] = file.startsWith("docs/fr/")
+        ? ["un des cinq statuts", "quatre statuts"]
+        : ["one of five statuses", "four statuses"];
       expect(chapter).toContain("getCameraTargetReader");
+      expect(chapter).toContain(five);
+      expect(chapter).not.toContain(four);
       expect(chapter).toContain("read2D");
       expect(chapter).toContain("read3D");
       // each status with its numeric value, as a row of the statuses table (the README pads its cells)
@@ -129,6 +162,7 @@ describe("camera:follow-lost and the target reader in the camera-core pages", ()
         ["Pending", 1],
         ["NoTransform", 2],
         ["Gone", 3],
+        ["Dormant", 4],
       ] as const;
       const lines = chapter.split("\n");
       for (const [status, value] of statuses) {
