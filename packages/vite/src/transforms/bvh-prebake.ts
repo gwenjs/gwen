@@ -17,12 +17,28 @@ export interface BvhPrebakeDeps {
   assets: Map<string, Uint8Array>;
 }
 
+interface SourceRange {
+  readonly start: number;
+  readonly end: number;
+}
+
 interface Candidate {
   readonly call: CallExpression;
   readonly rel: string;
   readonly mesh: string | undefined;
+  /** Overwritten range: arg 0 up to the end of the options, or up to the `{` when keys stay. */
   readonly start: number;
   readonly end: number;
+  /** True when the options keep a key after `mesh` is dropped: the object stays open. */
+  readonly keepsOptions: boolean;
+  /** The `mesh` property, removed next to the kept keys. */
+  readonly meshProperty: SourceRange | undefined;
+}
+
+interface MeshOptions {
+  readonly mesh: string | undefined;
+  readonly keepsOptions: boolean;
+  readonly meshProperty: SourceRange | undefined;
 }
 
 function isRelativeGlb(value: string): boolean {
@@ -38,18 +54,34 @@ function staticKey(key: PropertyKey): string | null {
   return null;
 }
 
-/** `null` means the object is not a mesh option we can bake. `undefined` means no mesh name. */
-function meshName(argument: Argument): string | undefined | null {
+/**
+ * `null` means the object is not a mesh option we can bake: a spread, a computed key, a
+ * repeated `mesh`, or a `mesh` that is not a string literal.
+ */
+function readMeshOptions(argument: Argument): MeshOptions | null {
   if (argument.type !== "ObjectExpression") return null;
+  const { properties } = argument;
   let mesh: string | undefined;
-  for (const property of argument.properties) {
+  let meshIndex = -1;
+  for (const [index, property] of properties.entries()) {
     if (property.type !== "Property") return null;
-    if (staticKey(property.key) !== "mesh") continue;
     if (property.computed) return null;
+    if (staticKey(property.key) !== "mesh") continue;
+    if (meshIndex >= 0) return null;
     if (property.value.type !== "Literal" || typeof property.value.value !== "string") return null;
     mesh = property.value.value;
+    meshIndex = index;
   }
-  return mesh;
+  const keepsOptions = properties.length - (meshIndex < 0 ? 0 : 1) > 0;
+  const property = properties[meshIndex];
+  if (property === undefined) return { mesh, keepsOptions, meshProperty: undefined };
+  const next = properties[meshIndex + 1];
+  if (next !== undefined) {
+    return { mesh, keepsOptions, meshProperty: { start: property.start, end: next.start } };
+  }
+  const previous = properties[meshIndex - 1];
+  if (previous === undefined) return { mesh, keepsOptions, meshProperty: undefined };
+  return { mesh, keepsOptions, meshProperty: { start: previous.end, end: property.end } };
 }
 
 function readCandidate(node: CallExpression, ctx: TransformContext): Candidate | undefined {
@@ -65,27 +97,46 @@ function readCandidate(node: CallExpression, ctx: TransformContext): Candidate |
   const literal = first.value;
   if (!isRelativeGlb(literal)) return undefined;
   const second = node.arguments[1];
-  let mesh: string | undefined;
-  if (second !== undefined) {
-    const read = meshName(second);
-    if (read === null) return undefined;
-    mesh = read;
+  const whole = { call: node, rel: literal, keepsOptions: false, meshProperty: undefined };
+  if (second === undefined) {
+    return { ...whole, mesh: undefined, start: first.start, end: first.end };
   }
-  const last = second ?? first;
-  return { call: node, rel: literal, mesh, start: first.start, end: last.end };
+  const read = readMeshOptions(second);
+  if (read === null) return undefined;
+  if (!read.keepsOptions) {
+    return { ...whole, mesh: read.mesh, start: first.start, end: second.end };
+  }
+  return {
+    call: node,
+    rel: literal,
+    mesh: read.mesh,
+    start: first.start,
+    end: second.start + 1,
+    keepsOptions: true,
+    meshProperty: read.meshProperty,
+  };
 }
 
 function assetFileName(bytes: Uint8Array): string {
   return `bvh-${createHash("md5").update(bytes).digest("hex").slice(0, 8)}.bin`;
 }
 
-function editFor(candidate: Candidate, name: string): TransformEdit {
-  return {
-    kind: "overwrite",
-    start: candidate.start,
-    end: candidate.end,
-    text: `{ __bvhUrl: ${JSON.stringify(name)} }`,
-  };
+/**
+ * Options that keep a key leave the object open: the overwrite stops at its `{`, and only the
+ * `mesh` property is removed. No edit covers a kept value, so `gwen:layer-inline` can still
+ * rewrite `Layers.x` there.
+ */
+function editsFor(candidate: Candidate, name: string): TransformEdit[] {
+  const url = `__bvhUrl: ${JSON.stringify(name)}`;
+  if (!candidate.keepsOptions) {
+    return [{ kind: "overwrite", start: candidate.start, end: candidate.end, text: `{ ${url} }` }];
+  }
+  const edits: TransformEdit[] = [
+    { kind: "overwrite", start: candidate.start, end: candidate.end, text: `{ ${url},` },
+  ];
+  if (candidate.meshProperty !== undefined)
+    edits.push({ kind: "remove", ...candidate.meshProperty });
+  return edits;
 }
 
 function readGlb(abs: string): Uint8Array {
@@ -149,7 +200,7 @@ export function createBvhPrebakeTransform(deps: BvhPrebakeDeps): GwenSourceTrans
         const key = `${digest}\0${meshKey}`;
         const cached = seen.get(key);
         if (cached !== undefined) {
-          edits.push(editFor(candidate, cached));
+          edits.push(...editsFor(candidate, cached));
           continue;
         }
         let bytes: Uint8Array;
@@ -162,7 +213,7 @@ export function createBvhPrebakeTransform(deps: BvhPrebakeDeps): GwenSourceTrans
         seen.set(key, name);
         deps.assets.set(name, bytes);
         ctx.emitFile?.({ type: "asset", fileName: name, source: bytes });
-        edits.push(editFor(candidate, name));
+        edits.push(...editsFor(candidate, name));
       }
       return edits;
     },
