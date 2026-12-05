@@ -72,6 +72,15 @@ function serviceRows(page: string): Row[] {
   return rows;
 }
 
+/** The lines under the heading line `heading`, up to the next heading. */
+function sectionLines(page: string, heading: string): string[] {
+  const lines = page.split("\n");
+  const start = lines.indexOf(heading);
+  if (start === -1) return [];
+  const end = lines.findIndex((line, index) => index > start && /^#{1,6} /.test(line));
+  return lines.slice(start + 1, end === -1 ? undefined : end);
+}
+
 /** The parameter names of a signature span such as `(a: A, b?: B) => R`. */
 function parameterNames(span: string): string[] {
   const names: string[] = [];
@@ -144,6 +153,43 @@ describe("physics2d service table", () => {
       }
       expect(Object.keys(declared).length).toBeGreaterThan(20);
       expect(documented).toEqual(declared);
+    },
+  );
+
+  it.each(API_PAGES)(
+    "api page %s says applyImpulse, setLinearVelocity and setLinearDamping throw PHYSICS2D:BODY_NOT_FOUND for a live entity with no body",
+    (rel) => {
+      const sentence = rel.startsWith("docs/fr/")
+        ? "Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps"
+        : "Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body";
+      const rows = new Map(serviceRows(read(rel)).map((row) => [row.name, row.description]));
+      const commands = ["applyImpulse", "setLinearVelocity", "setLinearDamping"];
+      expect(commands.filter((name) => !(rows.get(name) ?? "").includes(sentence))).toEqual([]);
+    },
+  );
+
+  it.each(API_PAGES)(
+    "api page %s says on the useDynamicBody Returns line that a disabled body ignores applyImpulse and setVelocity",
+    (rel) => {
+      const fr = rel.startsWith("docs/fr/");
+      const sentence = fr
+        ? "Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien."
+        : "While the body is disabled, `applyImpulse` and `setVelocity` do nothing.";
+      const returns = sectionLines(read(rel), "### useDynamicBody(options?)").filter((line) =>
+        line.startsWith(fr ? "**Retourne :**" : "**Returns:**"),
+      );
+      expect(returns).toHaveLength(1);
+      expect(returns[0]).toContain(sentence);
+    },
+  );
+
+  it.each(API_PAGES)(
+    "api page %s says in the setLinearDamping section that it throws PHYSICS2D:BODY_NOT_FOUND for a live entity with no body",
+    (rel) => {
+      const sentence = rel.startsWith("docs/fr/")
+        ? "Elle lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps."
+        : "It throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body.";
+      expect(sectionLines(read(rel), "### setLinearDamping").join("\n")).toContain(sentence);
     },
   );
 
