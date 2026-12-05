@@ -221,55 +221,11 @@ function makeAdapter(
     cachedCollisionBatch: null,
   }));
 
-  // Weak: this plugin object may outlive the engines it was installed on.
-  let cachedEngine: WeakRef<GwenEngine> | null = null;
-  let cachedState: WeakRef<P2State> | null = null;
-  function stateNow(): P2State {
-    const current = engineContext.tryUse() ?? null;
-    const hit = cachedState?.deref();
-    if (hit && current !== null && current === cachedEngine?.deref()) return hit;
-    const next = p2States.use();
-    const owner = engineContext.tryUse() ?? null;
-    cachedState = new WeakRef(next);
-    cachedEngine = owner ? new WeakRef(owner) : null;
-    return next;
-  }
-  const stateTarget = {} as P2State; // boundary: empty placeholder; the traps below forward every access to the per-engine state, so it is never read
-  const st = new Proxy(stateTarget, {
-    get(_target, prop) {
-      return Reflect.get(stateNow(), prop);
-    },
-    set(_target, prop, value) {
-      return Reflect.set(stateNow(), prop, value);
-    },
-  });
-
-  /** Service calls keep this engine current, even when the caller is outside `run`. */
-  function bindToEngine<T extends object>(engine: GwenEngine, api: T): T {
-    const bound = new Map<PropertyKey, unknown>();
-    return new Proxy(api, {
-      get(target, prop, receiver) {
-        const hit = bound.get(prop);
-        if (hit !== undefined) return hit;
-        const value: unknown = Reflect.get(target, prop, receiver);
-        if (typeof value !== "function") return value;
-        const fn = (...args: unknown[]): unknown => {
-          const previous = engineContext.tryUse() ?? undefined;
-          engineContext.set(engine, true);
-          try {
-            return Reflect.apply(value, target, args);
-          } finally {
-            if (engineContext.tryUse() === engine) {
-              if (previous !== undefined) engineContext.set(previous, true);
-              else engineContext.unset();
-            }
-          }
-        };
-        bound.set(prop, fn);
-        return fn;
-      },
-    });
-  }
+  /**
+   * This engine's state, resolved once. A service call must not read the ambient engine: two
+   * engines, or none, may be current when it runs.
+   */
+  const st = p2States.get(host);
   // p59-state-end
 
   function entityIsDead(id: EntityId): boolean {
@@ -294,11 +250,17 @@ function makeAdapter(
     st.ownerChangedSinceStep.add(slot);
   }
 
-  function guard(id: EntityId, operation: string): { id: EntityId; slot: number } | null {
+  /** The slot of the body `id` owns, `undefined` for a live entity with none. Allocates nothing. */
+  function guard(id: EntityId, operation: string): number | undefined {
     const slot = entityIndex(id);
-    if (st.ownerBySlot.get(slot) === id) return { id, slot };
+    if (st.ownerBySlot.get(slot) === id) return slot;
     if (entityIsDead(id)) throw new Physics2DStaleEntityError(id, operation);
-    return null;
+    return undefined;
+  }
+
+  /** Rethrows what a physics export threw. A catch block calls it, so no closure is made per call. */
+  function failExport(exportName: string, err: unknown): never {
+    throw toGwenWasmError(err, exportName, poisonPhysicsBridge, isPhysics2DWasmCode);
   }
 
   /** The `PHYSICS2D:BODY_NOT_FOUND` error of `operation` on a live entity with no rigid body. */
@@ -330,8 +292,8 @@ function makeAdapter(
     const tilemapHandle = st.tilemapHandleBySlot.get(slot);
     if (tilemapHandle !== undefined && entityId === createEntityId(slot, 0)) return tilemapHandle;
     const owned = guard(entityId, operation);
-    if (owned === null) throw noBodyError(operation);
-    const handle = st.handleBySlot.get(owned.slot);
+    if (owned === undefined) throw noBodyError(operation);
+    const handle = st.handleBySlot.get(owned);
     if (handle === undefined) throw noBodyError(operation);
     return handle;
   }
@@ -350,7 +312,7 @@ function makeAdapter(
     try {
       return run();
     } catch (err) {
-      throw toGwenWasmError(err, exportName, poisonPhysicsBridge, isPhysics2DWasmCode);
+      return failExport(exportName, err);
     }
   }
 
@@ -578,11 +540,11 @@ function makeAdapter(
    * Build the public Physics2DAPI.
    * `coreSlot.bridge` is this engine's WasmBridgeImpl. `dispose` does not clear it.
    * Every method reads the glue first: `dispose` clears `ownerBySlot`, so `guard()`
-   * would return null and a read such as `getPosition` would skip the bridge.
+   * would return undefined and a read such as `getPosition` would skip the bridge.
    */
   function createAPI(coreSlot: { readonly bridge: WasmBridge }): Physics2DAPI {
     const live = (): WasmEnginePhysics2D => physics2dExports(coreSlot.bridge);
-    return {
+    const api: Physics2DAPI = {
       pixelsPerMeter: cfg.pixelsPerMeter,
       isDebugEnabled: () => {
         live();
@@ -687,37 +649,43 @@ function makeAdapter(
       getBodyKind: (entityId) => {
         live();
         const owned = guard(entityId, "getBodyKind");
-        return owned === null ? undefined : st.kindBySlot.get(owned.slot);
+        return owned === undefined ? undefined : st.kindBySlot.get(owned);
       },
       setKinematicPosition: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "setKinematicPosition");
-        if (owned === null) throw noBodyError("setKinematicPosition");
-        const kind = st.kindBySlot.get(owned.slot);
+        if (owned === undefined) throw noBodyError("setKinematicPosition");
+        const kind = st.kindBySlot.get(owned);
         if (kind !== "kinematic") throw notKinematicError("setKinematicPosition", entityId, kind);
-        callPhysicsExport("physics_set_kinematic_position", () =>
-          pb.physics_set_kinematic_position(owned.slot, x, y, 0),
-        );
+        try {
+          pb.physics_set_kinematic_position(owned, x, y, 0);
+        } catch (err) {
+          failExport("physics_set_kinematic_position", err);
+        }
       },
       setKinematicPositionWithAngle: (entityId, x, y, angle) => {
         const pb = live();
         const owned = guard(entityId, "setKinematicPositionWithAngle");
-        if (owned === null) throw noBodyError("setKinematicPositionWithAngle");
-        const kind = st.kindBySlot.get(owned.slot);
+        if (owned === undefined) throw noBodyError("setKinematicPositionWithAngle");
+        const kind = st.kindBySlot.get(owned);
         if (kind !== "kinematic") {
           throw notKinematicError("setKinematicPositionWithAngle", entityId, kind);
         }
-        callPhysicsExport("physics_set_kinematic_position", () =>
-          pb.physics_set_kinematic_position(owned.slot, x, y, angle),
-        );
+        try {
+          pb.physics_set_kinematic_position(owned, x, y, angle);
+        } catch (err) {
+          failExport("physics_set_kinematic_position", err);
+        }
       },
       teleportBody: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "teleportBody");
-        if (owned === null) throw noBodyError("teleportBody");
-        callPhysicsExport("physics_teleport_body", () =>
-          pb.physics_teleport_body(owned.slot, x, y),
-        );
+        if (owned === undefined) throw noBodyError("teleportBody");
+        try {
+          pb.physics_teleport_body(owned, x, y);
+        } catch (err) {
+          failExport("physics_teleport_body", err);
+        }
       },
       bulkStepKinematics: (slots, vx, vy, dt) => {
         const pb = live();
@@ -728,49 +696,59 @@ function makeAdapter(
       applyImpulse: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "applyImpulse");
-        if (owned === null) throw noBodyError("applyImpulse");
-        callPhysicsExport("physics_apply_impulse", () =>
-          pb.physics_apply_impulse(owned.slot, x, y),
-        );
+        if (owned === undefined) throw noBodyError("applyImpulse");
+        try {
+          pb.physics_apply_impulse(owned, x, y);
+        } catch (err) {
+          failExport("physics_apply_impulse", err);
+        }
       },
       setLinearVelocity: (entityId, vx, vy) => {
         const pb = live();
         const owned = guard(entityId, "setLinearVelocity");
-        if (owned === null) throw noBodyError("setLinearVelocity");
-        callPhysicsExport("physics_set_linear_velocity", () =>
-          pb.physics_set_linear_velocity(owned.slot, vx, vy),
-        );
+        if (owned === undefined) throw noBodyError("setLinearVelocity");
+        try {
+          pb.physics_set_linear_velocity(owned, vx, vy);
+        } catch (err) {
+          failExport("physics_set_linear_velocity", err);
+        }
       },
       getLinearVelocity: (entityId) => {
         const pb = live();
         const owned = guard(entityId, "getLinearVelocity");
-        if (!owned) return null;
-        const res = callPhysicsExport("physics_get_linear_velocity", () =>
-          pb.physics_get_linear_velocity(owned.slot),
-        );
+        if (owned === undefined) return null;
+        let res: ReturnType<typeof pb.physics_get_linear_velocity>;
+        try {
+          res = pb.physics_get_linear_velocity(owned);
+        } catch (err) {
+          return failExport("physics_get_linear_velocity", err);
+        }
         if (!res || res.length < 2) return null;
         return { x: uncheckedAt(res, 0), y: uncheckedAt(res, 1) };
       },
       getPosition: (entityId) => {
         const pb = live();
         const owned = guard(entityId, "getPosition");
-        if (!owned) return null;
-        const res = callPhysicsExport("physics_get_position", () =>
-          pb.physics_get_position(owned.slot),
-        );
+        if (owned === undefined) return null;
+        let res: ReturnType<typeof pb.physics_get_position>;
+        try {
+          res = pb.physics_get_position(owned);
+        } catch (err) {
+          return failExport("physics_get_position", err);
+        }
         if (!res || res.length < 3) return null;
         return { x: uncheckedAt(res, 0), y: uncheckedAt(res, 1), rotation: uncheckedAt(res, 2) };
       },
       getSensorState: (entityId, colliderId) => {
         live();
         const owned = guard(entityId, "getSensorState");
-        if (!owned) return { contactCount: 0, isActive: false };
+        if (owned === undefined) return { contactCount: 0, isActive: false };
         return sensorTracker.read(entityId, colliderId);
       },
       updateSensorState: (entityId, colliderId, active) => {
         live();
         const owned = guard(entityId, "updateSensorState");
-        if (!owned) return;
+        if (owned === undefined) return;
         sensorTracker.update(entityId, colliderId, active);
       },
       getCollisionEventsBatch: (opts) => {
@@ -791,10 +769,12 @@ function makeAdapter(
       setLinearDamping: (entityId, damping) => {
         const pb = live();
         const owned = guard(entityId, "setLinearDamping");
-        if (owned === null) throw noBodyError("setLinearDamping");
-        callPhysicsExport("physics_set_linear_damping", () => {
-          pb.physics_set_linear_damping(owned.slot, damping);
-        });
+        if (owned === undefined) throw noBodyError("setLinearDamping");
+        try {
+          pb.physics_set_linear_damping(owned, damping);
+        } catch (err) {
+          failExport("physics_set_linear_damping", err);
+        }
       },
 
       /**
@@ -895,7 +875,7 @@ function makeAdapter(
         st.tilemapHandleBySlot.set(pseudoEntityIndex, bodyHandle);
         if (!opts.debugNaive) {
           for (const [colliderIndex, collider] of chunk.colliders.entries())
-            addPrefabCollider(this, pseudoId, collider, layerRegistry, colliderIndex, 0.5);
+            addPrefabCollider(api, pseudoId, collider, layerRegistry, colliderIndex, 0.5);
         }
         // `dispose` cleared the map: a held service must not leave an entry that a later setup
         // would read as a chunk it already loaded.
@@ -915,10 +895,11 @@ function makeAdapter(
       },
       patchTilemapPhysicsChunk(chunk, x, y, opts) {
         live();
-        this.unloadTilemapPhysicsChunk(chunk.key);
-        this.loadTilemapPhysicsChunk(chunk, x, y, opts);
+        api.unloadTilemapPhysicsChunk(chunk.key);
+        api.loadTilemapPhysicsChunk(chunk, x, y, opts);
       },
     };
+    return api;
   }
 
   st.log = host.logger?.child("@gwenjs/physics2d") ?? st.log;
@@ -959,7 +940,7 @@ function makeAdapter(
   initPhysicsWorld(st.bridge);
   warnSuspectGravity();
 
-  const api = bindToEngine(host, createAPI(coreSlot));
+  const api = createAPI(coreSlot);
   st.physicsService = api;
   // The sync system's check: two Map reads, no service call. This engine's state is made once
   // and `dispose` only clears these maps, so the maps read here are the ones `st` reads.
@@ -1102,9 +1083,6 @@ function makeAdapter(
         if (__GWEN_DEV__) suspectColliderWarned.delete(state);
         state.bridge = null;
       }
-      // Drop the per-call cache: the next call resolves the engine again.
-      cachedEngine = null;
-      cachedState = null;
     },
   };
 }
