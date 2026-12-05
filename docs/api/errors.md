@@ -415,7 +415,7 @@ Cause. `createPhysicsKinematicSyncSystem` received `pixelsPerMeter`, an option t
 
 ### PHYSICS2D:INVALID_POSITION {#physics2d-invalid-position}
 
-Cause. `teleportBody(entityId, x, y)` got an `x` or a `y` that is not finite or whose absolute value is above 1e7 world units. The world refuses it before it looks the body up and keeps the body where it is: `physics_teleport_body` throws `physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT` (`crates/gwen-core/src/physics2d/error.rs#InvalidPosition`), and `callPhysicsExport` forwards it (`packages/physics2d/src/plugin/index.ts#callPhysicsExport`). `1e7` and `-1e7` are accepted. The plugin checks the entity and its body first, so `PHYSICS2D:STALE_ENTITY` or `PHYSICS2D:BODY_NOT_FOUND` comes before this code. Fix. Pass a finite position within ±1e7 world units.
+Cause. `teleportBody(entityId, x, y)`, or the `teleport(x, y)` of a body handle (it calls `teleportBody`), got an `x` or a `y` that is not finite or whose absolute value is above 1e7 world units. The world refuses it before it looks the body up and keeps the body where it is: `physics_teleport_body` throws `physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT` (`crates/gwen-core/src/physics2d/error.rs#InvalidPosition`), and `callPhysicsExport` forwards it (`packages/physics2d/src/plugin/index.ts#callPhysicsExport`). `1e7` and `-1e7` are accepted. The plugin checks the entity and its body first, so `PHYSICS2D:STALE_ENTITY` or `PHYSICS2D:BODY_NOT_FOUND` comes before this code. Fix. Pass a finite position within ±1e7 world units.
 
 ### PHYSICS2D:SUSPECT_COLLIDER_SIZE {#physics2d-suspect-collider-size}
 
@@ -424,6 +424,10 @@ Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/ind
 ### PHYSICS2D:SUSPECT_GRAVITY {#physics2d-suspect-gravity}
 
 Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/index.ts#warnSuspectGravity`). The gravity magnitude is not 0 and is under `2 * pixelsPerMeter` world units per second squared. The value was probably written in m/s². Fix. Leave `gravity` unset to get `9.81 * pixelsPerMeter`, or multiply by `pixelsPerMeter`. `suspectWarnings: false` turns it off for the world.
+
+### PHYSICS2D:TRANSFORM_OWNED_BY_BODY {#physics2d-transform-owned-by-body}
+
+Cause. Dev only, level warn, once per body (`packages/physics2d/src/plugin/index.ts#warnTransformOwned`). The position or the rotation of the transform of an entity was written (`setPosition`, `translate`, `teleport`, `rotateTo` or `rotate` of `useTransform()`) after its body had started, and the body owns that pose. A `dynamic` or `kinematic` body overwrites the write at the next step. A `fixed` body does not follow the write: the node keeps it and the body stays where it was, so the two disagree. Only the node of the entity that owns the body is checked, not its ancestors. A write before the first step is the start pose of the body and is not reported. Fix. Move the body: `teleport(x, y)` on its handle (`teleportBody(entityId, x, y)` on the service) moves it at once, and `moveTo(x, y)` aims a `kinematic` body for the next step. `suspectWarnings: false` turns it off for the world.
 
 ## @gwenjs/physics3d
 
