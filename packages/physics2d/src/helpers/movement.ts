@@ -12,6 +12,9 @@ import type { Physics2DAPI } from "../types";
  * - `dt <= 0` or non-finite `dt`
  * - no body registered for the given slot
  *
+ * @throws {GwenError} `PHYSICS2D:BODY_NOT_KINEMATIC` from `setKinematicPosition` when the body is
+ * fixed or dynamic.
+ *
  * @param physics - Physics2D service instance.
  * @param entityId - Packed EntityId of the entity to move.
  * @param velocity - Desired velocity vector in world units per second.

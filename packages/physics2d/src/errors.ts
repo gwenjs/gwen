@@ -20,6 +20,8 @@ export const Physics2DErrorCodes = {
   NOT_INITIALIZED: "PHYSICS2D:NOT_INITIALIZED",
   /** No rigid body is registered for the slot. */
   BODY_NOT_FOUND: "PHYSICS2D:BODY_NOT_FOUND",
+  /** A kinematic command targets a fixed or dynamic body. Thrown by the plugin, not by WASM. */
+  BODY_NOT_KINEMATIC: "PHYSICS2D:BODY_NOT_KINEMATIC",
   /** The slot already has a rigid body. */
   BODY_ALREADY_EXISTS: "PHYSICS2D:BODY_ALREADY_EXISTS",
   /** Body kind is not 0, 1, or 2. */

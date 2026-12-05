@@ -28,12 +28,12 @@ import type { BodyKind, Physics2DAPI, SensorState } from "../src/types";
 
 type MockedMember = "setKinematicPosition" | "getSensorState" | "updateSensorState";
 
-/** Creates a minimal Physics2DAPI mock. `hasBody` is a plain function: every entity owns a body. */
-function makePhysicsMock(): Pick<Physics2DAPI, MockedMember | "hasBody"> &
+/** Creates a minimal Physics2DAPI mock. `getBodyKind` is a plain function: every body is kinematic. */
+function makePhysicsMock(): Pick<Physics2DAPI, MockedMember | "getBodyKind"> &
   Record<MockedMember, Mock> {
   return {
     setKinematicPosition: vi.fn(),
-    hasBody: (_id: EntityId): boolean => true,
+    getBodyKind: (_id: EntityId): BodyKind | undefined => "kinematic",
     getSensorState: vi.fn(
       (_id: EntityId, _colliderId: number): SensorState => ({
         contactCount: 0,

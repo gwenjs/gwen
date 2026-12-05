@@ -152,6 +152,16 @@ export interface Physics2DAPI {
    */
   hasBody(entityId: EntityId): boolean;
   /**
+   * The kind of the body the entity owns in this world. A 2D body keeps the kind it was added
+   * with.
+   *
+   * @param entityId - Packed entity id.
+   * @returns `"fixed"`, `"dynamic"` or `"kinematic"`, or `undefined` for a live entity with no
+   * body.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   */
+  getBodyKind(entityId: EntityId): BodyKind | undefined;
+  /**
    * Aim a 2D kinematic body at the given world-space position. The body reaches it at the next
    * step. Use {@link teleportBody} for an instant move.
    *
@@ -160,6 +170,8 @@ export interface Physics2DAPI {
    * @param y - Target Y position in world units.
    * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic. The
+   * body stays where it is.
    */
   setKinematicPosition(entityId: EntityId, x: number, y: number): void;
   /**
@@ -172,6 +184,8 @@ export interface Physics2DAPI {
    * @param angle - Target orientation in radians.
    * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic. The
+   * body stays where it is.
    */
   setKinematicPositionWithAngle(entityId: EntityId, x: number, y: number, angle: number): void;
   /**

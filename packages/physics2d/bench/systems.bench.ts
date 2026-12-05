@@ -24,11 +24,11 @@ import type { Physics2DAPI } from "../src/types";
 // ─── Minimal stubs ─────────────────────────────────────────────────────────────
 
 /**
- * Returns a no-op Physics2DAPI stub — only `setKinematicPosition` and `hasBody` are needed
- * for the sync system hot path. Every entity owns a body.
+ * Returns a no-op Physics2DAPI stub — only `setKinematicPosition` and `getBodyKind` are needed
+ * for the sync system hot path. Every entity owns a kinematic body.
  */
-function makePhysicsStub(): Pick<Physics2DAPI, "setKinematicPosition" | "hasBody"> {
-  return { setKinematicPosition: () => {}, hasBody: () => true };
+function makePhysicsStub(): Pick<Physics2DAPI, "setKinematicPosition" | "getBodyKind"> {
+  return { setKinematicPosition: () => {}, getBodyKind: () => "kinematic" };
 }
 
 /**

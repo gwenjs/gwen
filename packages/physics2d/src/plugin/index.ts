@@ -27,7 +27,7 @@ import {
 } from "@gwenjs/physics-core";
 import type {} from "../augment";
 import { uncheckedAt } from "../internal/unchecked.js";
-import { registerBodyOwnerCheck } from "../internal/body-owner.js";
+import { registerKinematicBodyCheck } from "../internal/body-owner.js";
 
 import type {
   BodyKind,
@@ -184,8 +184,8 @@ function makeAdapter(
     entityCollisionCallbacks: Map<number, NonNullable<Physics2DPrefabExtension["onCollision"]>>;
     ownerBySlot: Map<number, EntityId>;
     ownerByHandle: Map<number, EntityId>;
-    /** Dev only, made on the first add. The kind of the body of a slot, read by the ownership warning. */
-    kindBySlot?: Map<number, BodyKind>;
+    /** The kind of the body of each owned slot. A 2D body never changes kind. */
+    kindBySlot: Map<number, BodyKind>;
     handleBySlot: Map<number, number>;
     /** Chunk body handles. Absent from `ownerBySlot`, so contacts with a chunk are dropped. */
     tilemapHandleBySlot: Map<number, number>;
@@ -208,6 +208,7 @@ function makeAdapter(
     entityCollisionCallbacks: new Map(),
     ownerBySlot: new Map(),
     ownerByHandle: new Map(),
+    kindBySlot: new Map(),
     handleBySlot: new Map(),
     tilemapHandleBySlot: new Map(),
     ownerChangedSinceStep: new Set(),
@@ -289,6 +290,7 @@ function makeAdapter(
     if (handle !== undefined) st.ownerByHandle.delete(handle);
     st.handleBySlot.delete(slot);
     st.ownerBySlot.delete(slot);
+    st.kindBySlot.delete(slot);
     st.ownerChangedSinceStep.add(slot);
   }
 
@@ -304,6 +306,19 @@ function makeAdapter(
     return new GwenError(
       Physics2DErrorCodes.BODY_NOT_FOUND,
       `${operation} rejected an entity with no rigid body.`,
+    );
+  }
+
+  /** The `PHYSICS2D:BODY_NOT_KINEMATIC` error of a kinematic `operation` on a fixed or dynamic body. */
+  function notKinematicError(
+    operation: string,
+    entityId: EntityId,
+    kind: BodyKind | undefined,
+  ): GwenError {
+    return new GwenError(
+      Physics2DErrorCodes.BODY_NOT_KINEMATIC,
+      // "unknown" is unreachable: addRigidBody, the only setOwner caller, calls kindBySlot.set right after it.
+      `${operation} rejected a ${kind ?? "unknown"} body of entity ${entityId}: only a kinematic body can be aimed.`,
     );
   }
 
@@ -540,7 +555,7 @@ function makeAdapter(
       for (let index = 0; index < raw.length; index += 1) {
         const slot = raw[index];
         if (slot === undefined) continue;
-        const kind = st.kindBySlot?.get(slot);
+        const kind = st.kindBySlot.get(slot);
         if (kind === undefined) continue;
         const effect =
           kind === "fixed"
@@ -609,7 +624,7 @@ function makeAdapter(
             `addRigidBody entity=${s} type=${type}${x === undefined || y === undefined ? "" : ` x=${x.toFixed(3)} y=${y.toFixed(3)}`} -> handle=${handle}`,
           );
         setOwner(s, entityId, handle);
-        if (__GWEN_DEV__) (st.kindBySlot ??= new Map()).set(s, type);
+        st.kindBySlot.set(s, type);
         return handle;
       },
       addBoxCollider: (entityId, hw, hh, opts = {}) => {
@@ -669,10 +684,17 @@ function makeAdapter(
         live();
         return st.ownerBySlot.get(entityIndex(entityId)) === entityId;
       },
+      getBodyKind: (entityId) => {
+        live();
+        const owned = guard(entityId, "getBodyKind");
+        return owned === null ? undefined : st.kindBySlot.get(owned.slot);
+      },
       setKinematicPosition: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "setKinematicPosition");
         if (owned === null) throw noBodyError("setKinematicPosition");
+        const kind = st.kindBySlot.get(owned.slot);
+        if (kind !== "kinematic") throw notKinematicError("setKinematicPosition", entityId, kind);
         callPhysicsExport("physics_set_kinematic_position", () =>
           pb.physics_set_kinematic_position(owned.slot, x, y, 0),
         );
@@ -681,6 +703,10 @@ function makeAdapter(
         const pb = live();
         const owned = guard(entityId, "setKinematicPositionWithAngle");
         if (owned === null) throw noBodyError("setKinematicPositionWithAngle");
+        const kind = st.kindBySlot.get(owned.slot);
+        if (kind !== "kinematic") {
+          throw notKinematicError("setKinematicPositionWithAngle", entityId, kind);
+        }
         callPhysicsExport("physics_set_kinematic_position", () =>
           pb.physics_set_kinematic_position(owned.slot, x, y, angle),
         );
@@ -935,10 +961,13 @@ function makeAdapter(
 
   const api = bindToEngine(host, createAPI(coreSlot));
   st.physicsService = api;
-  // The sync system's check: one Map read, no service call. This engine's state is made once
-  // and `dispose` only clears this map, so the map read here is the one `st` reads.
-  const owners = p2States.get(host).ownerBySlot;
-  registerBodyOwnerCheck(api, (entityId) => owners.get(entityIndex(entityId)) === entityId);
+  // The sync system's check: two Map reads, no service call. This engine's state is made once
+  // and `dispose` only clears these maps, so the maps read here are the ones `st` reads.
+  const { ownerBySlot: owners, kindBySlot: kinds } = p2States.get(host);
+  registerKinematicBodyCheck(api, (entityId) => {
+    const slot = entityIndex(entityId);
+    return owners.get(slot) === entityId && kinds.get(slot) === "kinematic";
+  });
 
   // Reused every frame. Assigning the fields does not allocate another object.
   const packedEvents: { view: DataView; count: number } = {
@@ -1064,6 +1093,7 @@ function makeAdapter(
         state.activeSensors.clear();
         state.ownerBySlot.clear();
         state.ownerByHandle.clear();
+        state.kindBySlot.clear();
         state.handleBySlot.clear();
         state.tilemapHandleBySlot.clear();
         state.ownerChangedSinceStep.clear();
