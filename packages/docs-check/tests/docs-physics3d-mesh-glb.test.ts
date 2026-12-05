@@ -1,0 +1,51 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const SOURCE = "packages/physics3d/src/composables/use-mesh-collider.ts";
+
+function pageText(file: string): string {
+  return readFileSync(path.join(repoRoot, file), "utf8");
+}
+
+/** Text from the first `start` to the next `end` after it. A missing marker fails the test. */
+function block(text: string, start: string, end: string, file: string): string {
+  const from = text.indexOf(start);
+  expect(from, `${file}: ${start}`).toBeGreaterThanOrEqual(0);
+  const to = text.indexOf(end, from + start.length);
+  expect(to, `${file}: ${end}`).toBeGreaterThan(from);
+  return text.slice(from, to);
+}
+
+/** The path overload the source declares, on one line the way a docs block writes it. */
+function declaredPathOverload(): string {
+  const match = pageText(SOURCE).match(
+    /export function useMeshCollider\(\s*(path: \w+),\s*(options\?: \w+),?\s*\): (\w+);/,
+  );
+  expect(match, `${SOURCE} declares the path overload`).not.toBeNull();
+  return `function useMeshCollider(${match?.[1]}, ${match?.[2]}): ${match?.[3]}`;
+}
+
+describe("physics3d glb mesh collider docs", () => {
+  it.each(["docs/api/physics3d.md", "docs/fr/api/physics3d.md"])(
+    "%s shows the glb path overload the source declares",
+    (file) => {
+      const section = block(pageText(file), "#### useMeshCollider", "#### useConvexCollider", file);
+      expect(section, file).toContain(declaredPathOverload());
+      expect(section, file).toContain("GlbMeshColliderOptions");
+    },
+  );
+
+  it.each([
+    ["docs/api/physics3d.md", "#### useMeshCollider", "#### useConvexCollider"],
+    ["docs/fr/api/physics3d.md", "#### useMeshCollider", "#### useConvexCollider"],
+    ["docs/physics/physics3d-composables.md", "### Mesh Colliders with BVH", "\n## "],
+    ["docs/fr/physics/physics3d-composables.md", "### Colliders de mesh avec BVH", "\n## "],
+  ])("%s says a path left in the source throws PHYSICS3D:INVALID_SHAPE", (file, start, end) => {
+    const section = block(pageText(file), start, end, file);
+    expect(section, file).toContain("`PHYSICS3D:INVALID_SHAPE`");
+    expect(section, file).toContain("bvhPrebake");
+  });
+});

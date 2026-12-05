@@ -38,7 +38,10 @@ vi.mock("../../src/composables.js", () => ({
 }));
 
 import { GwenError } from "@gwenjs/schema";
-import { GwenWasmError } from "../../../core/src/engine/engine-errors.ts";
+import { _getActorEntityId } from "@gwenjs/core/internal";
+import { GwenPluginNotFoundError, GwenWasmError } from "../../../core/src/engine/engine-errors.ts";
+import { usePhysics3D } from "../../src/composables.js";
+import { nextColliderId } from "../../src/composables/collider-id.js";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider.js";
 
 /** The options argument (fifth) of the last rebuildMeshCollider call. Throws when there was none. */
@@ -295,5 +298,81 @@ describe("useMeshCollider", () => {
 
     await expect(handle.rebuild(vertices, indices)).rejects.toBe(stale);
     expect(handle.status).toBe("error");
+  });
+});
+
+describe("useMeshCollider glb path left in the source", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPhysics3D._getBvhLoadState.mockReturnValue(null);
+  });
+
+  /** The error a call throws, or `undefined` when it returns. */
+  function thrownBy(run: () => unknown): unknown {
+    try {
+      run();
+    } catch (err: unknown) {
+      return err;
+    }
+    return undefined;
+  }
+
+  it("throws PHYSICS3D:INVALID_SHAPE naming the path, before any collider call", () => {
+    const caught = thrownBy(() => useMeshCollider("./a.glb"));
+
+    expect(caught).toBeInstanceOf(GwenError);
+    if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
+    expect(caught.code).toBe("PHYSICS3D:INVALID_SHAPE");
+    expect(caught.composable).toBe("useMeshCollider");
+    expect(caught.message.split("\n")[0]).toContain('"./a.glb"');
+    expect(mockPhysics3D.addCollider).not.toHaveBeenCalled();
+  });
+
+  it("throws the same error for a ../ path with options", () => {
+    const caught = thrownBy(() => useMeshCollider("../maps/b.glb", { friction: 2 }));
+
+    expect(caught).toBeInstanceOf(GwenError);
+    if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
+    expect(caught.code).toBe("PHYSICS3D:INVALID_SHAPE");
+    expect(caught.message.split("\n")[0]).toContain('"../maps/b.glb"');
+    expect(mockPhysics3D.addCollider).not.toHaveBeenCalled();
+  });
+
+  it("the guard hint names vite.bvhPrebake in dev and is absent in prod", () => {
+    const caught = thrownBy(() => useMeshCollider("./a.glb"));
+
+    expect(caught).toBeInstanceOf(GwenError);
+    if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
+    if (__GWEN_DEV__) {
+      expect(caught.hint).toContain("bvhPrebake");
+    } else {
+      expect(caught.hint).toBeUndefined();
+    }
+  });
+
+  it("throws INVALID_SHAPE before usePhysics3D, the entity lookup and the collider id run", () => {
+    const usePhysics = vi.mocked(usePhysics3D);
+    const original = usePhysics.getMockImplementation();
+    // With no physics3d plugin the lookup throws: only a guard placed first never reaches it.
+    usePhysics.mockImplementation(() => {
+      throw new GwenPluginNotFoundError({
+        pluginName: "@gwenjs/physics3d",
+        composable: "usePhysics3D",
+      });
+    });
+    let caught: unknown;
+    try {
+      caught = thrownBy(() => useMeshCollider("./a.glb"));
+    } finally {
+      if (original !== undefined) usePhysics.mockImplementation(original);
+      else usePhysics.mockReset();
+    }
+
+    expect(caught).toBeInstanceOf(GwenError);
+    if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
+    expect(caught.code).toBe("PHYSICS3D:INVALID_SHAPE");
+    expect(usePhysics).not.toHaveBeenCalled();
+    expect(_getActorEntityId).not.toHaveBeenCalled();
+    expect(nextColliderId).not.toHaveBeenCalled();
   });
 });
