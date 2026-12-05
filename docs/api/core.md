@@ -210,7 +210,7 @@ export const moveSystem = defineSystem(() => {
 function useQuery<const C extends readonly ComponentDef[]>(components: C): Query<C>
 ```
 
-**Description.** Creates a query that iterates chunks of entities with the specified components. A structural change made inside an open chunk loop (create, destroy, add, remove, or a dormancy toggle) applies when the outermost loop closes. Field writes, and an in-place add of a component the entity already has, apply at once. `each()` stays immediate and iterates one accessor per matching entity.
+**Description.** Creates a query that iterates chunks of entities with the specified components. A structural change made inside an open chunk loop (create, destroy, add, remove, or a dormancy toggle) applies when the outermost loop closes. An actor factory and its `onStart` wait for it too. Field writes, and an in-place add of a component the entity already has, apply at once. `each()` stays immediate and iterates one accessor per matching entity.
 
 Iteration skips dormant pooled entities (released by an actor pool and not yet acquired again). Their components stay attached.
 
@@ -619,7 +619,7 @@ const BulletPrefab = definePrefab([
 function onStart(cb: () => void): void
 ```
 
-**Description.** Registers a callback to run when the engine starts or a scene is entered.
+**Description.** Registers a callback that runs once, after the actor factory. Inside an open chunk loop it runs when the outermost loop closes.
 
 **Returns:** `void`
 

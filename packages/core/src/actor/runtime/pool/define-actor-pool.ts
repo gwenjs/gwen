@@ -1,6 +1,6 @@
 import { createHooks } from "hookable";
 import type { EntityId } from "../../../engine/engine-api";
-import { setEntityDormant } from "../../../engine/engine-internals";
+import { isChunkLoopOpen, setEntityDormant } from "../../../engine/engine-internals";
 import { asFullEngine } from "../../../engine/context";
 import { unwrapEngine } from "../../../engine/engine-local";
 import type { GwenEngine, GwenPlugin } from "../../../engine/engine-types";
@@ -15,6 +15,7 @@ import type { ActorDefinition } from "../types";
 import { PoolExhaustedError } from "./errors";
 import type { ActorPool, ActorPoolDefinition, PoolHooks, PoolOptions, PoolStats } from "./types";
 import { useHook } from "../../../hooks/use-hook";
+import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { ownedPluginName, uncheckedAt } from "../../../internal/unchecked.js";
 import { ActorErrorCodes, GwenActorError } from "../../../engine/engine-errors";
@@ -471,6 +472,14 @@ export function defineActorPool<Props, PublicAPI>(
     }
   }
 
+  // A deferred factory that throws despawns the actor: free its slot. Not inlined in acquire(),
+  // where a closure over `engine` would allocate a context on every call.
+  function freeSlotIfDespawned(engine: GwenEngine, id: EntityId): void {
+    afterPendingEntityOps(engine, () => {
+      if (!actorTablesFor(engine).instances.has(id)) deactivate(id);
+    });
+  }
+
   // A rest parameter allocates an array on every call, including acquire().
   function acquire(props?: Props): EntityId {
     const engine = _getEngine();
@@ -504,6 +513,7 @@ export function defineActorPool<Props, PublicAPI>(
         actorTablesFor(engine).poolRelease.set(spawned, (childId: EntityId) => {
           if (isActive(childId)) _doRelease(childId);
         });
+        if (isChunkLoopOpen(engine)) freeSlotIfDespawned(engine, spawned);
       } else {
         const log = engine.logger.child(`pool:${actorName}`);
         log.error(`pool exhausted — all ${size} slots are active`, { actorName, size });
