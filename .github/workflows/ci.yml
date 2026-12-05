@@ -81,7 +81,7 @@ jobs:
               - '.oxfmtrc.json'
               - 'scripts/**'
               - '.github/**'
-      # Core TS paths that move the Allocation gate (packages/core/bench/alloc).
+      # Core and physics2d TS paths that move the Allocation gate (packages/core/bench/alloc).
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter_alloc
         if: github.event_name == 'pull_request'
@@ -92,6 +92,7 @@ jobs:
               - 'packages/core/src/**'
               - 'packages/core/bench/alloc/**'
               - 'packages/core/vitest.alloc.config.ts'
+              - 'packages/physics2d/src/**'
       - name: Resolve mode
         id: mode
         env:
@@ -484,7 +485,7 @@ jobs:
     name: Allocation gate
     runs-on: ubuntu-latest
     needs: [changes, rust]
-    # `alloc` is true on a push, or on a PR that touches Rust or core TS (packages/core/src).
+    # `alloc` is true on a push, or on a PR that touches Rust, core TS (packages/core/src) or physics2d TS.
     if: needs.changes.outputs.alloc == 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
