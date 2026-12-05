@@ -407,6 +407,16 @@ test('counts a Rust integration test file and an added inline #[test] as changed
   assert.equal(isTest('crates/gwen-core/tests/common/mod.rs', ''), false);
 });
 
+test('counts a bench/alloc gate file as a changed test file', () => {
+  assert.equal(typeof contract.isChangedTestFile, 'function');
+  const isTest = contract.isChangedTestFile;
+  assert.equal(isTest('packages/core/bench/alloc/move-to.gate.ts', ''), true);
+  assert.equal(isTest('packages/core/bench/alloc/layout-load.gate.ts', ''), true);
+  assert.equal(isTest('packages/core/bench/alloc/measure.ts', ''), false);
+  assert.equal(isTest('packages/core/bench/alloc/scenarios.ts', ''), false);
+  assert.equal(isTest('packages/core/bench/storage/x.gate.ts', ''), false);
+});
+
 test('accepts a Rust-only fix shaped like PR #157 when its Red proof has the row', () => {
   assert.equal(typeof contract.isChangedTestFile, 'function');
   const changedFiles = [rustFile];
