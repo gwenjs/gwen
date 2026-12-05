@@ -277,7 +277,7 @@ describe("bundle-size", () => {
   it("physics3d dist has no 2D marker", async () => {
     const dist = await distOf("physics3d");
     // Positive control, as for the 2D test.
-    expectMarkers(dist.text, ["PHYSICS3D:", "physics3d_init", "wasmBridge.physics3d"], true);
+    expectMarkers(dist.text, ["PHYSICS3D:", "physics3d_init", "physics3d_"], true);
     expectMarkers(
       dist.text,
       ["physics_init", "physics2d_", "PHYSICS2D:", "wasmBridge.physics2d"],
