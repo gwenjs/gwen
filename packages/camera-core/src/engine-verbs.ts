@@ -18,6 +18,7 @@ import { Camera, CameraPath, CameraShake, FollowTarget } from "./components.js";
 import {
   CameraEmptyPathError,
   CameraFollowTargetDeadError,
+  CameraFollowTargetDormantError,
   CameraFollowTargetNoTransformError,
   CameraNotACameraError,
 } from "./errors.js";
@@ -137,6 +138,16 @@ function readTarget(engine: GwenEngine, targetId: EntityId, reads3D: boolean): C
 }
 
 /**
+ * Whether `targetId` has the wanted transform. `has` ignores dormancy
+ * (docs/essentials/engine.md:308, :337): a released pooled target keeps its answer.
+ */
+function hasTransform(engine: GwenEngine, targetId: EntityId, reads3D: boolean): boolean {
+  return reads3D
+    ? engine.inject("transform:3d").has(targetId)
+    : engine.inject("transform:2d").has(targetId);
+}
+
+/**
  * Make `cameraId` follow the transform of `targetId` from the next frame: 2D for an orthographic
  * camera, 3D for a perspective one, or the `source` option. The call replaces the whole follow:
  * an omitted option takes its default (`lerp` 0.1, `offset` 0, `offsetSpace` `"world"`). It also
@@ -146,10 +157,12 @@ function readTarget(engine: GwenEngine, targetId: EntityId, reads3D: boolean): C
  * It reads the target once, so the camera tracks it from the first frame. Throws, in this order,
  * `CameraInvalidFollowOptionsError` for an option out of range or an `offsetSpace` that is not
  * `"world"` or `"heading"`, `CameraNotACameraError` when `cameraId` is not a live camera,
- * `CameraFollowTargetDeadError` when the target is destroyed or its slot was reused, and
- * `CameraFollowTargetNoTransformError` when it has no transform of the wanted kind. Nothing is
- * written when it throws. An XR camera reads no transform: the follow is written when the target
- * is alive, and the frame leaves the camera alone.
+ * `CameraFollowTargetDeadError` when the target is destroyed or its slot was reused,
+ * `CameraFollowTargetNoTransformError` when it has no transform of the wanted kind, and
+ * `CameraFollowTargetDormantError` when it is a pooled actor that its pool released. The pool
+ * releases at the end of the frame, so a follow asked in the frame of the `release()` is accepted.
+ * Nothing is written when it throws. An XR camera reads no transform: the follow is written when
+ * the target is alive, and the frame leaves the camera alone.
  */
 export function setCameraFollow(
   engine: GwenEngine,
@@ -167,9 +180,15 @@ export function setCameraFollow(
     const status = readTarget(engine, targetId, reads3D);
     if (status === CameraTargetStatus.Gone)
       throw new CameraFollowTargetDeadError(cameraId, targetId);
-    if (status === CameraTargetStatus.NoTransform) {
+    // The reader says Dormant before NoTransform; the verb names the missing transform first.
+    const dormant = status === CameraTargetStatus.Dormant;
+    if (
+      status === CameraTargetStatus.NoTransform ||
+      (dormant && !hasTransform(engine, targetId, reads3D))
+    ) {
       throw new CameraFollowTargetNoTransformError(cameraId, targetId, reads3D ? "3d" : "2d");
     }
+    if (dormant) throw new CameraFollowTargetDormantError(cameraId, targetId);
   }
   engine.addComponent(cameraId, FollowTarget, {
     entityId: unpackEntityId(targetId),

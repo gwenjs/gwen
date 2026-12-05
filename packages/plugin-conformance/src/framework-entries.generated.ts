@@ -17,6 +17,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CameraErrorCodes",
     "CameraFollowInfo",
     "CameraFollowTargetDeadError",
+    "CameraFollowTargetDormantError",
     "CameraFollowTargetNoTransformError",
     "CameraHandleBase",
     "CameraInvalidFollowOptionsError",

@@ -23,6 +23,7 @@ export {
   CameraInvalidShakeOptionsError,
   CameraNotACameraError,
   CameraFollowTargetDeadError,
+  CameraFollowTargetDormantError,
   CameraFollowTargetNoTransformError,
   CameraInvalidFollowOptionsError,
 } from "./errors";
