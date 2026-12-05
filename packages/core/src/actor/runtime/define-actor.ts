@@ -655,14 +655,13 @@ export function defineActor<Props, PublicAPI>(
   /**
    * Run the factory with this actor's engine current, even when another engine
    * is already current, then fire the `_start` callbacks.
-   * A deferred factory that throws despawns its actor before the error goes on.
+   * A factory or an `onStart` that throws rolls the spawn back, then the error goes on unchanged.
    */
   function startInstance(
     engine: GwenEngine,
     instance: ActorInstance<PublicAPI>,
     actorScope: GwenScope,
     props: Props | undefined,
-    deferred: boolean,
   ): void {
     let api: PublicAPI | undefined;
     const previousEngine = pushEngine(engine);
@@ -673,7 +672,7 @@ export function defineActor<Props, PublicAPI>(
         });
       });
     } catch (error) {
-      if (deferred) despawn(instance.entityId);
+      abortSpawn(engine, instance);
       throw error;
     } finally {
       popEngine(engine, previousEngine);
@@ -682,10 +681,34 @@ export function defineActor<Props, PublicAPI>(
     instance.api = api;
     instance._pending = false;
 
-    for (let i = 0; i < instance._start.length; i++) {
-      uncheckedAt(instance._start, i)();
+    try {
+      for (let i = 0; i < instance._start.length; i++) {
+        uncheckedAt(instance._start, i)();
+      }
+    } catch (error) {
+      // The next onStart callbacks are skipped.
+      abortSpawn(engine, instance);
+      throw error;
     }
     instance._start = [];
+  }
+
+  /**
+   * Undo a spawn whose factory or `onStart` threw: same teardown as despawn().
+   * A failure here is logged, so the caller still gets the original error.
+   */
+  function abortSpawn(engine: GwenEngine, instance: ActorInstance<PublicAPI>): void {
+    // Already torn down: the actor despawned itself before it threw.
+    if (!_actorScopes.has(instance)) return;
+    // Child despawn resolves the current engine, and a deferred start has none.
+    const previousEngine = pushEngine(engine);
+    try {
+      teardown(engine, instance);
+    } catch (error) {
+      _log?.error("spawn rollback threw", { error: String(error) });
+    } finally {
+      popEngine(engine, previousEngine);
+    }
   }
 
   // ─── spawn ───────────────────────────────────────────────────────────────
@@ -697,9 +720,15 @@ export function defineActor<Props, PublicAPI>(
     const entityId = engine.createEntity();
 
     // 2. Add prefab components with their declared defaults.
-    for (let i = 0; i < prefab.components.length; i++) {
-      const entry = uncheckedAt(prefab.components, i);
-      engine.addComponent(entityId, entry.def, entry.defaults);
+    //    No instance exists yet: a failure only destroys the entity.
+    try {
+      for (let i = 0; i < prefab.components.length; i++) {
+        const entry = uncheckedAt(prefab.components, i);
+        engine.addComponent(entityId, entry.def, entry.defaults);
+      }
+    } catch (error) {
+      engine.destroyEntity(entityId);
+      throw error;
     }
 
     queuePrefabInstantiate(engine, entityId, prefab.extensions);
@@ -743,11 +772,11 @@ export function defineActor<Props, PublicAPI>(
       afterPendingEntityOps(engine, () => {
         // Despawned before the loop ended: no factory, no onStart.
         if (bucketFor(engine).get(entityId) !== instance) return;
-        startInstance(engine, instance, actorScope, props, true);
+        startInstance(engine, instance, actorScope, props);
       });
       return entityId;
     }
-    startInstance(engine, instance, actorScope, props, false);
+    startInstance(engine, instance, actorScope, props);
     registerInstance(engine, instance);
 
     return entityId;
@@ -759,6 +788,15 @@ export function defineActor<Props, PublicAPI>(
     const engine = engineOwning(entityId);
     const instance = engine ? _buckets.get(engine)?.get(entityId) : undefined;
     if (!instance || !engine) return;
+    teardown(engine, instance);
+  }
+
+  /**
+   * Despawn an instance: used by despawn() and by a spawn that failed (registered or not).
+   * A cleanup that throws still lets the entity and the tables go, then the error goes on.
+   */
+  function teardown(engine: GwenEngine, instance: ActorInstance<PublicAPI>): void {
+    const { entityId } = instance;
 
     // ── Children cascade ────────────────────────────────────────────────────
     // Cascade despawn to all owned children before removing from registries.
@@ -784,31 +822,32 @@ export function defineActor<Props, PublicAPI>(
       }
     }
 
-    // 3. Dispose the scope — unregisters all engine:update/render/etc handlers.
-    instance._scope.dispose();
-
-    // 4. Dispose the GwenScope (Phase 4).
+    // Leave the scope table before any cleanup runs: abortSpawn reads it to skip a second teardown.
     const actorScope = _actorScopes.get(instance);
-    if (actorScope) {
-      actorScope.dispose();
-      _actorScopes.delete(instance);
-    }
+    _actorScopes.delete(instance);
+    try {
+      // 3. Dispose the scope — unregisters all engine:update/render/etc handlers.
+      instance._scope.dispose();
 
-    // 5. Destroy the ECS entity.
-    engine.destroyEntity(entityId);
+      // 4. Dispose the GwenScope (Phase 4). An onCleanup that throws stops it.
+      actorScope?.dispose();
+    } finally {
+      // 5. Destroy the ECS entity, even when a cleanup threw.
+      engine.destroyEntity(entityId);
 
-    // ── Registry cleanup ────────────────────────────────────────────────────
-    // Resolve parent link before deleting own entries (ownerId !== entityId — no conflict).
-    const tables = engine ? actorTablesFor(engine) : undefined;
-    const ownerId = tables?.owners.get(entityId);
-    tables?.actors.delete(entityId);
-    tables?.instances.delete(entityId);
-    tables?.poolRelease.delete(entityId);
+      // ── Registry cleanup ──────────────────────────────────────────────────
+      // Resolve parent link before deleting own entries (ownerId !== entityId — no conflict).
+      const tables = engine ? actorTablesFor(engine) : undefined;
+      const ownerId = tables?.owners.get(entityId);
+      tables?.actors.delete(entityId);
+      tables?.instances.delete(entityId);
+      tables?.poolRelease.delete(entityId);
 
-    if (ownerId !== undefined && tables) {
-      tables.owners.delete(entityId);
-      const ownerInstance = tables.instances.get(ownerId);
-      ownerInstance?._children?.delete(entityId);
+      if (ownerId !== undefined && tables) {
+        tables.owners.delete(entityId);
+        const ownerInstance = tables.instances.get(ownerId);
+        ownerInstance?._children?.delete(entityId);
+      }
     }
   }
 

@@ -163,8 +163,13 @@ export function useChildren(): ChildrenHandle {
         opts.scale !== undefined ||
         opts.parent !== undefined
       ) {
-        const bridge = engine.getPlacementBridge();
-        _applyTransformOpts(engine, bridge, entityId, opts);
+        // Not owned yet: a placement that throws despawns the child here.
+        try {
+          _applyTransformOpts(engine, engine.getPlacementBridge(), entityId, opts);
+        } catch (error) {
+          def._plugin.despawn(entityId);
+          throw error;
+        }
       }
 
       _registerOwnership(entityId);
