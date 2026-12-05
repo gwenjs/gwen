@@ -12,6 +12,7 @@ import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { useChildren } from "../../src/actor/runtime/use-children";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
+import { onCleanup } from "../../src/hooks/index";
 import { hotReplaceActor } from "../../src/internal.js";
 import { createEngine } from "../../src/node.js";
 import { defineComponent, Types } from "../../src/schema";
@@ -45,6 +46,15 @@ interface Tagged {
 /** An actor whose public API is its tag, so a test can tell which factory built an instance. */
 function tagged(name: string, tag: string) {
   return defineActor(name, HpPrefab, (): Tagged => ({ tag }));
+}
+
+/** The value `promise` resolves to, or what it rejects with. */
+async function settled(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    return await promise;
+  } catch (error) {
+    return error;
+  }
 }
 
 describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
@@ -111,6 +121,50 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
     expect(report).toEqual({ status: "applied", kind: "actor", name: "Parent", count: 2 });
     expect(Child._instances.size).toBe(2);
     expect(engine.getStats().entityCount).toBe(before);
+  });
+
+  it("hotReplaceActor retires every child and rebuilds the instance when a child cleanup throws, and reports the first error on the bus", async () => {
+    const engine = await boot();
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target, event.context?.hook, event.source]);
+    });
+    const boom = new Error("boom");
+    const Child = defineActor("Child", HpPrefab, (props: { fails: boolean }) => {
+      onCleanup(() => {
+        if (props.fails) throw boom;
+      });
+      return {};
+    });
+    const parent = (tag: string) =>
+      defineActor("Parent", HpPrefab, (): Tagged => {
+        const children = useChildren();
+        onStart(() => {
+          if (tag !== "old") return;
+          for (const fails of [true, false]) children.add(Child, { props: { fails } });
+        });
+        return { tag };
+      });
+    const Parent = parent("old");
+    const Parent2 = parent("new");
+    await engine.use(Child._plugin);
+    await engine.use(Parent._plugin);
+    const id = Parent._plugin.spawn();
+    const childIds = [...Child._instances.keys()];
+
+    const report = await settled(hotReplaceActor(Parent, Parent2));
+
+    expect([
+      report,
+      Parent._instances.get(id)?.api,
+      childIds.map((child) => engine.isAlive(child)),
+      events,
+    ]).toEqual([
+      { status: "applied", kind: "actor", name: "Parent", count: 1 },
+      { tag: "new" },
+      [false, false],
+      [[boom, undefined, "hot-replace", "actor:Parent"]],
+    ]);
   });
 
   it("children are not duplicated on every engine when two engines are swapped", async () => {
