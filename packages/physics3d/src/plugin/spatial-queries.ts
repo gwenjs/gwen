@@ -24,6 +24,7 @@ import type {
 } from "../types";
 import { entityIndexToId, encodeShape, u32ToF32 } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
+import { openOverlapScratch } from "./overlap-scratch";
 import { callPhysics3DExport } from "./wasm-errors";
 import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
 
@@ -172,48 +173,31 @@ export function createSpatialQueryMethods(
           mask = 0xffffffff,
           maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
         } = opts;
-        const wasmMem = ctx.bridgeRuntime?.getLinearMemory();
-        if (!wasmMem || ctx.overlapScratchPtr === 0 || ctx._engine === null) {
-          if (__GWEN_DEV__) {
-            ctx.log.warn("overlapShape() scratch buffer unavailable");
-          }
-          return [];
-        }
         const [shapeType, p0, p1, p2] = encodeShape(shape);
         const safeMax = Math.min(maxResults, ctx.MAX_COMPOSABLE_OVERLAP_RESULTS);
 
-        if (ctx.overlapScratch === null) {
-          ctx.overlapScratch = ctx._engine.memory.view({
-            name: "physics3d:overlap-scratch",
-            type: "u32",
-            ptr: () => ctx.overlapScratchPtr,
-            length: () => ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
-          });
-        }
-        const count = callPhysics3DExport(
-          ctx,
-          "physics3d_overlap_shape",
-          () =>
-            liveWasmBridge(ctx.wasmBridge).physics3d_overlap_shape?.(
-              pos.x,
-              pos.y,
-              pos.z,
-              rot.x,
-              rot.y,
-              rot.z,
-              rot.w,
-              shapeType,
-              p0,
-              p1,
-              p2,
-              layer,
-              mask,
-              ctx.overlapScratchPtr,
-              safeMax,
-            ) ?? 0,
+        const scratch = openOverlapScratch(ctx);
+        const count = callPhysics3DExport(ctx, "physics3d_overlap_shape", () =>
+          liveWasmBridge(ctx.wasmBridge).physics3d_overlap_shape(
+            pos.x,
+            pos.y,
+            pos.z,
+            rot.x,
+            rot.y,
+            rot.z,
+            rot.w,
+            shapeType,
+            p0,
+            p1,
+            p2,
+            layer,
+            mask,
+            ctx.overlapScratchPtr,
+            safeMax,
+          ),
         );
 
-        const scratchView = ctx.overlapScratch.array;
+        const scratchView = scratch.array;
         const entities: EntityId[] = [];
         for (let i = 0; i < count; i++) {
           const id = entityIndexToId(ctx, uncheckedAt(scratchView, i));

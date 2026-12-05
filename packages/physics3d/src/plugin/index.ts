@@ -67,6 +67,7 @@ import { createForcesAndConstraints } from "./forces-and-constraints";
 
 import { createCharacterControllerMethods } from "./character-controller";
 
+import { releaseOverlapScratch } from "./overlap-scratch";
 import { createSpatialQueryMethods } from "./spatial-queries";
 
 import { createPathfindingMethods } from "./pathfinding-service";
@@ -533,8 +534,7 @@ function makeAdapter(
       ctx.collisionEvents = null;
       ctx.ccState?.dispose();
       ctx.ccState = null;
-      ctx.overlapScratch?.dispose();
-      ctx.overlapScratch = null;
+      releaseOverlapScratch(ctx);
       ctx.bodyByEntity.clear();
       ctx.stateByEntity.clear();
       ctx.localColliders.clear();
