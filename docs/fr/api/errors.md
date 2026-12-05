@@ -415,7 +415,7 @@ Cause. `createPhysicsKinematicSyncSystem` a reçu `pixelsPerMeter`, une option q
 
 ### PHYSICS2D:INVALID_POSITION {#physics2d-invalid-position}
 
-Cause. `teleportBody(entityId, x, y)` a reçu un `x` ou un `y` qui n'est pas fini ou dont la valeur absolue dépasse 1e7 unités monde. Le monde le refuse avant de chercher le corps et le laisse où il est : `physics_teleport_body` lève `physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT` (`crates/gwen-core/src/physics2d/error.rs#InvalidPosition`), et `callPhysicsExport` le transmet (`packages/physics2d/src/plugin/index.ts#callPhysicsExport`). `1e7` et `-1e7` sont acceptés. Le plugin vérifie d'abord l'entité et son corps, donc `PHYSICS2D:STALE_ENTITY` ou `PHYSICS2D:BODY_NOT_FOUND` passe avant ce code. Fix. Passez une position finie dans ±1e7 unités monde.
+Cause. `teleportBody(entityId, x, y)`, ou le `teleport(x, y)` d'un handle de corps (il appelle `teleportBody`), a reçu un `x` ou un `y` qui n'est pas fini ou dont la valeur absolue dépasse 1e7 unités monde. Le monde le refuse avant de chercher le corps et le laisse où il est : `physics_teleport_body` lève `physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT` (`crates/gwen-core/src/physics2d/error.rs#InvalidPosition`), et `callPhysicsExport` le transmet (`packages/physics2d/src/plugin/index.ts#callPhysicsExport`). `1e7` et `-1e7` sont acceptés. Le plugin vérifie d'abord l'entité et son corps, donc `PHYSICS2D:STALE_ENTITY` ou `PHYSICS2D:BODY_NOT_FOUND` passe avant ce code. Fix. Passez une position finie dans ±1e7 unités monde.
 
 ### PHYSICS2D:SUSPECT_COLLIDER_SIZE {#physics2d-suspect-collider-size}
 
@@ -424,6 +424,10 @@ Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/
 ### PHYSICS2D:SUSPECT_GRAVITY {#physics2d-suspect-gravity}
 
 Cause. Dev seulement, niveau warn, une fois par moteur (`packages/physics2d/src/plugin/index.ts#warnSuspectGravity`). La norme de la gravité n'est pas 0 et reste sous `2 * pixelsPerMeter` unités monde par seconde carrée. La valeur a sans doute été écrite en m/s². Fix. Laissez `gravity` non défini pour avoir `9.81 * pixelsPerMeter`, ou multipliez par `pixelsPerMeter`. `suspectWarnings: false` le coupe pour ce monde.
+
+### PHYSICS2D:TRANSFORM_OWNED_BY_BODY {#physics2d-transform-owned-by-body}
+
+Cause. Dev seulement, niveau warn, une fois par corps (`packages/physics2d/src/plugin/index.ts#warnTransformOwned`). La position ou la rotation du transform d'une entité a été écrite (`setPosition`, `translate`, `teleport`, `rotateTo` ou `rotate` de `useTransform()`) après le démarrage de son corps, et le corps possède cette pose. Un corps `dynamic` ou `kinematic` écrase l'écriture au pas suivant. Un corps `fixed` ne suit pas l'écriture : le nœud la garde et le corps reste où il était, donc les deux divergent. Seul le nœud de l'entité qui porte le corps est vérifié, pas ses ancêtres. Une écriture avant le premier pas est la pose de départ du corps et n'est pas signalée. Fix. Déplacez le corps : `teleport(x, y)` sur son handle (`teleportBody(entityId, x, y)` sur le service) le déplace tout de suite, et `moveTo(x, y)` vise un corps `kinematic` pour le pas suivant. `suspectWarnings: false` le coupe pour ce monde.
 
 ## @gwenjs/physics3d
 
