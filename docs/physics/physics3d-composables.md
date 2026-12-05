@@ -207,6 +207,7 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 - `indices?: Uint32Array` — Triangle indices
 - `__bvhUrl?: string` — URL to pre-baked BVH, set by the build from a `.glb` path (async, recommended). Do not write it by hand.
 - Path form `useMeshCollider('./terrain.glb', options?)` takes the **Mesh** options listed here, without `vertices`, `indices` and `__bvhUrl`, plus `mesh?: string`, the name of the mesh to bake (omitted: the first triangle mesh of the file). It needs `vite.bvhPrebake: true`, a string literal path, options written as an object literal in the call, and a string literal for `mesh`. A call the build did not rewrite throws: see Mesh Colliders with BVH below.
+- Handle form `useMeshCollider(handle, options?)` takes the handle `preloadMeshCollider(url)` returned and the same options without `mesh`: see Preloading Mesh Colliders below.
 - `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`.
 - `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
 - `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
@@ -530,20 +531,20 @@ const angVel = body.angularVelocity
 
 ### Preloading Mesh Colliders
 
-For large mesh colliders, preload the BVH to avoid stutters during gameplay:
+For large mesh colliders, preload the BVH to avoid stutters during gameplay. The url is a baked `.bin` file that you serve. The build names the files it bakes `bvh-<hash>.bin`, so a `.glb` path is not accepted here.
 
 ```ts
 import { preloadMeshCollider } from '@gwenjs/physics3d'
 
 // The call needs a current engine. Outside one it throws
-// GwenContextError OUTSIDE_ENGINE.
-const terrainBvh = engine.run(() => preloadMeshCollider('./models/terrain.glb'))
+// GwenContextError CORE:OUTSIDE_ENGINE_CONTEXT.
+const terrainBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
 await terrainBvh.ready
 
 // Later, in an actor:
 const TerrainActor = defineActor(TerrainPrefab, () => {
   useStaticBody()
-  useMeshCollider(terrainBvh)  // No async wait needed
+  useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })  // No second fetch
 })
 ```
 

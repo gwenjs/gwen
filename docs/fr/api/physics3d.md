@@ -191,10 +191,12 @@ Attache une capsule au corps déjà enregistré sur cette entité. `height` est 
 useCapsuleCollider({ radius: 0.4, height: 1.2 })
 ```
 
-#### useMeshCollider(path | options)
+#### useMeshCollider(path | handle | options)
 
 ```ts
 function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
+
+function useMeshCollider(handle: PreloadedBvhHandle, options?: BakedMeshColliderOptions): MeshColliderHandle3D
 
 function useMeshCollider(options: {
   vertices?: Float32Array
@@ -212,19 +214,37 @@ function useMeshCollider(options: {
 
 // GlbPath : un littéral de chaîne, relatif, qui se termine par .glb
 type GlbPath = `./${string}.glb` | `../${string}.glb`
-// GlbMeshColliderOptions : les options ci-dessus sans vertices ni indices, plus
+// BakedMeshColliderOptions : les options ci-dessus sans vertices ni indices
+// GlbMeshColliderOptions : BakedMeshColliderOptions plus
 // mesh?: string (le nom du mesh à pré-calculer, lu au build : un littéral de chaîne dans un objet écrit dans l'appel)
 ```
 
-Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites, ou un chemin `.glb` relatif en premier argument. La forme chemin demande `vite.bvhPrebake: true` : le build pré-calcule le fichier et réécrit l'appel en gardant les autres options. `mesh` nomme le mesh à pré-calculer : le mesh de ce nom, ou un mesh dont le nom finit par `_col`, `_collision` ou `_phys`. Sans `mesh`, le build pré-calcule le premier mesh en triangles du fichier. Le build ne réécrit un appel que si le chemin est un littéral de chaîne, si les options (quand il y en a) sont un littéral d'objet écrit dans l'appel, sans spread ni clé calculée, et si `mesh` (quand il est donné) est un littéral de chaîne écrit une seule fois. Un chemin qui arrive au runtime sans être réécrit lève `PHYSICS3D:INVALID_SHAPE`, avec une ligne de correction en dev : l'option est désactivée, le chemin est tenu dans une variable, les options sont une variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), les options contiennent un spread ou une clé calculée, ou `mesh` n'est pas un littéral de chaîne ou est répété. Un chemin dans une variable `let` ou de type `string` ne passe pas le typage. Une liaison `const` d'un chemin littéral (`const path = "./terrain.glb"`) et une variable d'options typée passent le typage, mais le build ne réécrit ni l'une ni l'autre : écrivez les littéraux dans l'appel. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
+Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites, un chemin `.glb` relatif, ou un handle de `preloadMeshCollider(url)` en premier argument. La forme chemin demande `vite.bvhPrebake: true` : le build pré-calcule le fichier et réécrit l'appel en gardant les autres options. `mesh` nomme le mesh à pré-calculer : le mesh de ce nom, ou un mesh dont le nom finit par `_col`, `_collision` ou `_phys`. Sans `mesh`, le build pré-calcule le premier mesh en triangles du fichier. Le build ne réécrit un appel que si le chemin est un littéral de chaîne, si les options (quand il y en a) sont un littéral d'objet écrit dans l'appel, sans spread ni clé calculée, et si `mesh` (quand il est donné) est un littéral de chaîne écrit une seule fois. Un chemin qui arrive au runtime sans être réécrit lève `PHYSICS3D:INVALID_SHAPE`, avec une ligne de correction en dev : l'option est désactivée, le chemin est tenu dans une variable, les options sont une variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), les options contiennent un spread ou une clé calculée, ou `mesh` n'est pas un littéral de chaîne ou est répété. Un chemin dans une variable `let` ou de type `string` ne passe pas le typage. Une liaison `const` d'un chemin littéral (`const path = "./terrain.glb"`) et une variable d'options typée passent le typage, mais le build ne réécrit ni l'une ni l'autre : écrivez les littéraux dans l'appel. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris. La forme handle prend le handle renvoyé par `preloadMeshCollider(url)`, et les mêmes options sans `mesh` : le mesh a été choisi quand le fichier a été pré-calculé. `rebuild()` les garde.
 
 ```ts
 // Basé sur un chemin (déclenche le pré-calcul BVH quand vite.bvhPrebake est true)
 useMeshCollider('./terrain.glb')
 
+// Handle préchargé (voir preloadMeshCollider plus bas)
+useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })
+
 // Données de sommets manuelles
 useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.5, restitution: 0.7 })
 ```
+
+#### preloadMeshCollider(url)
+
+```ts
+function preloadMeshCollider(url: string): PreloadedBvhHandle
+
+interface PreloadedBvhHandle {
+  status: 'loading' | 'ready' | 'error'
+  url: string
+  ready: Promise<void>
+}
+```
+
+Lance le téléchargement d'un fichier BVH pré-calculé avant l'apparition de l'acteur qui en a besoin. Passez le handle à `useMeshCollider(handle, options?)` : le collider lit le fichier dans le même cache par moteur, donc sans second téléchargement. `url` est un fichier BVH `.bin` que vous servez. Le build nomme `bvh-<hash>.bin` les fichiers qu'il pré-calcule à partir d'un chemin `.glb`, et ce hash n'est pas connu dans le source : un chemin `.glb` n'est donc pas accepté ici. L'appel exige un moteur courant (`engine.run`, ou une factory d'acteur, de système ou de scène) ; sinon il lève `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` se résout toujours : un téléchargement en échec met `status` à `'error'`.
 
 #### useConvexCollider(options)
 
