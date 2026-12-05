@@ -15,9 +15,15 @@ const BAKED = new Uint8Array([0x62, 0x76, 0x68, 0x01]);
 const GLB = new Uint8Array([1, 2, 3, 4]);
 const GLB_B = new Uint8Array([5, 6, 7, 8]);
 const SPECIFIER = "@gwenjs/physics3d";
-const STUB = "export function useMeshCollider() {}\nexport function useConvexCollider() {}\n";
+const STUB =
+  "export function useMeshCollider() {}\nexport function useConvexCollider() {}\nexport function preloadMeshCollider() {}\n";
 const MESH = `import { useMeshCollider } from "${SPECIFIER}";
 export const anchor = useMeshCollider("./x.glb");
+export const value = 1 + /*@map*/ kept;
+`;
+
+const PRELOAD = `import { preloadMeshCollider } from "${SPECIFIER}";
+export const anchor = preloadMeshCollider("./x.glb");
 export const value = 1 + /*@map*/ kept;
 `;
 
@@ -54,6 +60,10 @@ function assetName(bytes: Uint8Array): string {
 
 function bvhCall(name: string): string {
   return `useMeshCollider({ __bvhUrl: "${name}" })`;
+}
+
+function preloadCall(name: string): string {
+  return `preloadMeshCollider("${name}")`;
 }
 
 function pipelineOf(): Plugin {
@@ -349,6 +359,20 @@ it('build rewrites useMeshCollider("./x.glb") to a __bvhUrl call and emits that 
   expect(asset !== undefined && sameBytes(asset.source, BAKED)).toBe(true);
 });
 
+it('build rewrites preloadMeshCollider("./x.glb") to the baked url string and emits that asset once', async () => {
+  fixedLoader();
+  const root = project({ "src/game.ts": PRELOAD, "src/x.glb": GLB });
+  const name = assetName(BAKED);
+  const built = bundleParts(
+    await buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
+  );
+  const matches = built.assets.filter((asset) => asset.fileName === name);
+  expect(built.code).toContain(preloadCall(name));
+  expect(matches).toHaveLength(1);
+  const asset = matches[0];
+  expect(asset !== undefined && sameBytes(asset.source, BAKED)).toBe(true);
+});
+
 it('useConvexCollider("./x.glb") is untouched while the useMeshCollider anchor is rewritten', async () => {
   fixedLoader();
   const source = `import { useConvexCollider, useMeshCollider } from "@gwenjs/physics3d";
@@ -454,6 +478,31 @@ it("dev serves the baked asset from memory with the same bytes as the build asse
   expect(status).toBe(200);
   expect(sameBytes(body, BAKED)).toBe(true);
   expect(asset !== undefined && sameBytes(asset.source, BAKED)).toBe(true);
+});
+
+it("dev serves the asset a preloadMeshCollider call names", async () => {
+  // Bytes no other test of this file bakes: the dev asset map is module-level and never cleared,
+  // so the name can only be in it if this preload call put it there.
+  const baked = new Uint8Array([0x62, 0x76, 0x68, 0x03]);
+  _setBuildToolsLoader(async () => ({
+    build_bvh_from_glb: () => baked,
+  }));
+  const root = project({ "src/game.ts": PRELOAD, "src/x.glb": GLB });
+  const name = assetName(baked);
+  let code = "";
+  let status = 0;
+  let body = new Uint8Array();
+  await withServer(root, [physics3dVitePlugin({ bvhPrebake: true })], async (server) => {
+    code = (await server.transformRequest("/src/game.ts"))?.code ?? "";
+    await withHttp(server, async (port) => {
+      const response = await getPath(port, `/${name}`);
+      status = response.status;
+      body = response.body;
+    });
+  });
+  expect(code).toContain(preloadCall(name));
+  expect(status).toBe(200);
+  expect(sameBytes(body, baked)).toBe(true);
 });
 
 it("the dev middleware serves only names it baked", async () => {
@@ -609,6 +658,30 @@ export const anchor = useMeshCollider("./x.glb");
     }),
   );
   expect(built.assets.filter((asset) => asset.fileName === assetName(BAKED))).toHaveLength(1);
+});
+
+it("preloadMeshCollider and useMeshCollider on one glb emit one asset and name the same url", async () => {
+  let bakes = 0;
+  _setBuildToolsLoader(async () => ({
+    build_bvh_from_glb: () => {
+      bakes += 1;
+      return BAKED;
+    },
+  }));
+  const source = `import { preloadMeshCollider, useMeshCollider } from "${SPECIFIER}";
+export const mesh = useMeshCollider("./x.glb");
+export const url = preloadMeshCollider("./x.glb");
+`;
+  const root = project({ "src/game.ts": source, "src/x.glb": GLB });
+  const name = assetName(BAKED);
+  const built = bundleParts(
+    await buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
+  );
+  expect(built.code).toContain(preloadCall(name));
+  expect(built.code).toContain(bvhCall(name));
+  expect(built.code.split(name).length - 1).toBe(2);
+  expect(built.assets.filter((asset) => asset.fileName === name)).toHaveLength(1);
+  expect(bakes).toBe(1);
 });
 
 it("registers gwen:bvh-prebake only when bvhPrebake is true", async () => {
