@@ -1,5 +1,5 @@
 {
-  "light": { "jsGzipBytes": 55596, "wasmGzipBytes": 40402 },
+  "light": { "jsGzipBytes": 55685, "wasmGzipBytes": 40402 },
   "physics2d": { "jsGzipBytes": 65770, "wasmGzipBytes": 427153 },
-  "physics3d": { "jsGzipBytes": 81690, "wasmGzipBytes": 1240217 }
+  "physics3d": { "jsGzipBytes": 81705, "wasmGzipBytes": 1240217 }
 }
