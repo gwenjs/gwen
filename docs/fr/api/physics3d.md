@@ -126,6 +126,7 @@ Ajoute un corps fixe. `StaticBodyOptions3D` liste `isSensor`, `layer`, `mask` et
 ```ts
 import { useStaticBody, useMeshCollider } from '@gwenjs/physics3d'
 
+// La forme chemin demande vite.bvhPrebake: true. Sans cela l'appel lève PHYSICS3D:INVALID_SHAPE.
 export const TerrainActor = defineActor(TerrainPrefab, () => {
   useStaticBody()
   useMeshCollider('./terrain.glb')
@@ -193,6 +194,8 @@ useCapsuleCollider({ radius: 0.4, height: 1.2 })
 #### useMeshCollider(path | options)
 
 ```ts
+function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
+
 function useMeshCollider(options: {
   vertices?: Float32Array
   indices?: Uint32Array
@@ -206,9 +209,14 @@ function useMeshCollider(options: {
   friction?: number
   restitution?: number
 }): MeshColliderHandle3D
+
+// GlbPath : un littéral de chaîne, relatif, qui se termine par .glb
+type GlbPath = `./${string}.glb` | `../${string}.glb`
+// GlbMeshColliderOptions : les options ci-dessus sans vertices ni indices, plus
+// mesh?: string (le nom du mesh à pré-calculer, lu au build : un littéral de chaîne dans un objet écrit dans l'appel)
 ```
 
-Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites. Quand le pré-calcul BVH est activé, un chemin `.glb` relatif en premier argument est réécrit au moment du build. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
+Ajoute un collider de maillage triangulé (maille polygonale arbitraire). Destiné à la géométrie statique uniquement. Prend des données de sommets/indices explicites, ou un chemin `.glb` relatif en premier argument. La forme chemin demande `vite.bvhPrebake: true` : le build pré-calcule le fichier et réécrit l'appel en gardant les autres options. `mesh` nomme le mesh à pré-calculer : le mesh de ce nom, ou un mesh dont le nom finit par `_col`, `_collision` ou `_phys`. Sans `mesh`, le build pré-calcule le premier mesh en triangles du fichier. Le build ne réécrit un appel que si le chemin est un littéral de chaîne, si les options (quand il y en a) sont un littéral d'objet écrit dans l'appel, sans spread ni clé calculée, et si `mesh` (quand il est donné) est un littéral de chaîne écrit une seule fois. Un chemin qui arrive au runtime sans être réécrit lève `PHYSICS3D:INVALID_SHAPE`, avec une ligne de correction en dev : l'option est désactivée, le chemin est tenu dans une variable, les options sont une variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), les options contiennent un spread ou une clé calculée, ou `mesh` n'est pas un littéral de chaîne ou est répété. Un chemin dans une variable `let` ou de type `string` ne passe pas le typage. Une liaison `const` d'un chemin littéral (`const path = "./terrain.glb"`) et une variable d'options typée passent le typage, mais le build ne réécrit ni l'une ni l'autre : écrivez les littéraux dans l'appel. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 // Basé sur un chemin (déclenche le pré-calcul BVH quand vite.bvhPrebake est true)
@@ -443,7 +451,7 @@ interface GwenPhysics3DPluginOptions {
 Le plugin fait deux travaux au moment du build :
 
 1. **Intégration des calques** — enregistre `gwen:layer-inline` sur `gwen:transform-pipeline`. `Layers.player` devient son masque de bits. Une config Vite manuelle exige `gwen()` dans la config Vite.
-2. **Pré-calcul BVH** (opt-in) — `useMeshCollider('./terrain.glb')` (un chemin `../` aussi) est réécrit en `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. Les autres clés du second argument sont conservées ; `mesh` est consommé. Le build émet ce fichier. En dev, les mêmes octets sont servis en mémoire. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` n'est pas réécrit.
+2. **Pré-calcul BVH** (opt-in) — `useMeshCollider('./terrain.glb')` (un chemin `../` aussi) est réécrit en `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. Les autres clés du second argument sont conservées ; `mesh` est consommé. Le build émet ce fichier. En dev, les mêmes octets sont servis en mémoire. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. Un appel que la transformation ne réécrit pas (option désactivée, chemin variable, options variables, spread, clé calculée, `mesh` qui n'est pas un littéral de chaîne ou qui est répété) reste dans le code et lève à l'exécution, comme décrit sous `useMeshCollider`. `useConvexCollider` n'est pas réécrit.
 
 :::tip Flux de travail BVH pre-bake
 Activez `bvhPrebake: true` (via `vite.bvhPrebake` dans la configuration du module) pour les grands maillages de terrain. Le BVH est compilé une seule fois au moment du build et servi sous forme d'asset binaire, de sorte que l'initialisation du raycast à l'exécution est quasi instantanée — sans coût de reconstruction BVH par frame.
