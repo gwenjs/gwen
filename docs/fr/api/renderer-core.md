@@ -504,7 +504,7 @@ function screenToRay(px: number, py: number, viewportId?: string): { origin: Vec
 ```
 
 Convertit une coordonnée pixel en rayon monde pour les caméras en perspective.
-Utilisez `origin` et `direction` retournés avec `useRaycast()` de `@gwenjs/physics3d`.
+Utilisez `origin` et `direction` retournés avec `usePhysics3D().castRay()` de `@gwenjs/physics3d`.
 
 ::: info Pourquoi deux fonctions ?
 En projection orthographique, chaque pixel correspond à exactement un point monde.

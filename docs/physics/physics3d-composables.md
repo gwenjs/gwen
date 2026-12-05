@@ -38,7 +38,7 @@ Declare 3D physics inside `defineActor()` — once per actor type:
 ```ts
 import { defineActor, definePrefab } from '@gwenjs/core/actor'
 import { onUpdate } from '@gwenjs/core/system'
-import { onContact, useDynamicBody, useSphereCollider, useRaycast } from '@gwenjs/physics3d'
+import { onContact, useDynamicBody, useSphereCollider } from '@gwenjs/physics3d'
 
 const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0, z: 0 } }])
 
@@ -62,7 +62,6 @@ The plugin automatically:
 - Registers the body with the 3D physics simulation
 - Syncs collider shapes and transforms
 - Dispatches collision events
-- Manages raycasts, shape casts, and overlaps per-frame
 - Cleans up when the actor is despawned
 
 `maxLinearVelocity` (default `400` m/s) sets GWEN's scale cap and Rapier's per-substep cap. A faster dynamic body is scaled and stays enabled. After a step that disables a body, the plugin emits `physics3d:body-disabled` with `{ entity, reason }`. That includes a dynamic body past the world and a body Rapier quarantines (`crates/gwen-core/src/physics3d/world.rs:1021`). `reason` is `non-finite`, `out-of-bounds`, or `velocity`. A step delta above 1 s is refused with `PHYSICS3D:INVALID_STEP_DELTA`. A query coordinate outside ±1e7 is refused with `PHYSICS3D:INVALID_QUERY`.
@@ -256,62 +255,53 @@ onSensorExit(sensor.colliderId, (entityId) => {
 
 ## Queries
 
+Query the physics world through `usePhysics3D()`. Each call answers now, so call it every frame for a per-frame check. In local-simulation mode `castRay` and `castShape` return `null` and `overlapShape` returns `[]`.
+
+::: warning Slot composables
+`useRaycast`, `useShapeCast` and `useOverlap` return a handle that the physics step does not fill today: no physics3d build exports a slot, so `hit` stays `false` and `count` stays `0`. Use the calls below.
+:::
+
 ### Raycasts
 
 Cast rays for hit detection (ground checks, line-of-sight, etc.):
 
 ```ts
-const groundRay = useRaycast({
-  origin: () => ({ x: player.x, y: player.y + 0.1, z: player.z }),
-  direction: { x: 0, y: -1, z: 0 },
-  maxDist: 0.5,
-  layer: Layers.player,
-  mask: Layers.terrain
-})
+const physics = usePhysics3D()
 
 onUpdate(() => {
-  if (groundRay.hit) {
-    console.log('On ground, distance:', groundRay.distance)
-    console.log('Hit point:', groundRay.point)
+  const hit = physics.castRay(
+    { x: player.x, y: player.y + 0.1, z: player.z },
+    { x: 0, y: -1, z: 0 },
+    0.5,
+    { layer: Layers.player, mask: Layers.terrain },
+  )
+  if (hit) {
+    console.log('On ground, distance:', hit.distance)
+    console.log('Hit point:', hit.point)
   }
-  
-  // Call dispose() when done (if the raycast was temporary)
-  // groundRay.dispose()
 })
 ```
 
-Raycast options:
-- `origin?: () => Vec3` — Origin function (updated each frame)
-- `direction: Vec3` — Ray direction (normalized)
-- `maxDist: number` — Max distance to search
-- `layer?: number` — Membership layer
-- `mask?: number` — Filter mask
-- `solid?: boolean` — Skip sensors (default: false)
-
-Raycast handle:
-- `get hit(): boolean` — Whether the ray hit something
-- `get entity(): bigint | null` — Hit entity ID
-- `get distance(): number` — Distance to hit point
-- `get point(): Vec3` — Hit point in world space
-- `get normal(): Vec3` — Surface normal at hit point
-- `dispose(): void` — Unregister the raycast slot
+`castRay(origin, direction, maxDist, opts?)` returns the nearest `RayHit` (`entity`, `distance`, `normal`, `point`) or `null`. `opts` takes `layer`, `mask` and `solid`.
 
 ### Shape Casts
 
 Cast a shape (box, sphere, capsule) to check for collisions along a path:
 
 ```ts
-const sweep = useShapeCast({
-  shape: { type: 'sphere', radius: 0.5 },
-  origin: { x: 0, y: 1, z: 0 },
-  direction: { x: 1, y: 0, z: 0 },
-  maxDist: 10,
-  mask: Layers.terrain | Layers.enemy
-})
+const physics = usePhysics3D()
 
 onUpdate(() => {
-  if (sweep.hit) {
-    console.log('Obstacle ahead at distance:', sweep.distance)
+  const hit = physics.castShape(
+    { x: 0, y: 1, z: 0 },
+    { x: 0, y: 0, z: 0, w: 1 },
+    { x: 1, y: 0, z: 0 },
+    { type: 'sphere', radius: 0.5 },
+    10,
+    { mask: Layers.terrain | Layers.enemy },
+  )
+  if (hit) {
+    console.log('Obstacle ahead at distance:', hit.distance)
   }
 })
 ```
@@ -321,15 +311,16 @@ onUpdate(() => {
 Check what's currently overlapping a shape:
 
 ```ts
-const explosionZone = useOverlap({
-  shape: { type: 'sphere', radius: 5 },
-  position: explosionPos,
-  layer: Layers.projectile,
-  mask: Layers.enemy | Layers.player
-})
+const physics = usePhysics3D()
 
 onUpdate(() => {
-  explosionZone.entities.forEach((entityId) => {
+  const inBlast = physics.overlapShape(
+    explosionPos,
+    { x: 0, y: 0, z: 0, w: 1 },
+    { type: 'sphere', radius: 5 },
+    { layer: Layers.projectile, mask: Layers.enemy | Layers.player },
+  )
+  inBlast.forEach((entityId) => {
     console.log('Entity in blast radius:', entityId)
   })
 })
@@ -414,7 +405,7 @@ import { defineActor } from '@gwenjs/core/actor'
 import { useComponent } from '@gwenjs/core/system'
 import { useService } from '@gwenjs/core/system'
 import { onUpdate } from '@gwenjs/core/system'
-import { useDynamicBody, useCapsuleCollider, useRaycast } from '@gwenjs/physics3d'
+import { useDynamicBody, useCapsuleCollider, usePhysics3D } from '@gwenjs/physics3d'
 import { Position } from './components'
 import { Layers } from './layers'
 
@@ -435,16 +426,14 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
     mask: Layers.terrain | Layers.enemy,
   })
 
-  // Ground detection: origin tracks the entity's feet each frame
-  const groundRay = useRaycast({
-    origin: () => ({ x: pos.x, y: pos.y - 0.9, z: pos.z }),
-    direction: { x: 0, y: -1, z: 0 },
-    maxDist: 0.1,
-    mask: Layers.terrain,
-  })
+  const physics = usePhysics3D()
 
   onUpdate((dt) => {
-    const grounded = groundRay.hit
+    // Ground detection: cast from the entity's feet each frame
+    const grounded =
+      physics.castRay({ x: pos.x, y: pos.y - 0.9, z: pos.z }, { x: 0, y: -1, z: 0 }, 0.1, {
+        mask: Layers.terrain,
+      }) !== null
 
     const forward = input.axis('forward') ?? 0  // W/S
     const right = input.axis('right') ?? 0      // A/D
@@ -567,9 +556,9 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 | `useCompoundCollider(opts)` | `CompoundColliderHandle3D` | Multiple shapes combined. |
 | `useMeshCollider(opts)` | `MeshColliderHandle3D` | Triangle mesh collider. |
 | `useHeightfieldCollider(opts)` | `HeightfieldColliderHandle3D` | Heightfield collider. |
-| `useRaycast(opts)` | `UseRaycastHandle` | Per-frame raycast query. |
-| `useShapeCast(opts)` | `UseShapeCastHandle` | Per-frame shape sweep. |
-| `useOverlap(opts)` | `UseOverlapHandle` | Per-frame overlap check. |
+| `useRaycast(opts)` | `UseRaycastHandle` | Raycast slot. The physics step does not fill it today: use `castRay`. |
+| `useShapeCast(opts)` | `UseShapeCastHandle` | Shape-cast slot. The physics step does not fill it today: use `castShape`. |
+| `useOverlap(opts)` | `UseOverlapHandle` | Overlap slot. The physics step does not fill it today: use `overlapShape`. |
 | `useJoint(opts)` | `UseJointHandle` | Physics constraint joint. |
 | `defineLayers(def)` | `Record<string, number>` | Named collision layers. |
 

@@ -605,7 +605,7 @@ function screenToRay(px: number, py: number, viewportId?: string): { origin: Vec
 ```
 
 Converts a screen-space pixel coordinate to a world-space ray for perspective cameras.
-Use the returned `origin` and `direction` with `useRaycast()` from `@gwenjs/physics3d`.
+Use the returned `origin` and `direction` with `usePhysics3D().castRay()` from `@gwenjs/physics3d`.
 
 ::: info Why two functions?
 In an orthographic projection every screen pixel maps to exactly one world point.
