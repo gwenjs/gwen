@@ -44,10 +44,19 @@ const snippets = {
     ["export const overlapSlot = bridge.physics3d_add_overlap_slot;", 2339],
     ["export const memory = bridge.memory;", 2339],
   ],
+  // 2353: object literal may only specify known properties. The Rust export takes no cone limit.
+  ballJointOpts: [
+    ['import type { JointOptsBase, Physics3DAPI } from "../../src/types/index.js";'],
+    ["declare const physics: Physics3DAPI;"],
+    ['declare const bodyA: JointOptsBase["bodyA"];'],
+    ['declare const bodyB: JointOptsBase["bodyB"];'],
+    ["physics.addBallJoint({ bodyA, bodyB });"],
+    ["physics.addBallJoint({ bodyA, bodyB, coneAngle: 1 });", 2353],
+  ],
 } satisfies Record<string, SnippetLine[]>;
 
 type SnippetName = keyof typeof snippets;
-const names: SnippetName[] = ["slotRegistration", "bridgeMembers"];
+const names: SnippetName[] = ["slotRegistration", "bridgeMembers", "ballJointOpts"];
 const snippetPath = (name: SnippetName): string =>
   `${packageDir}/tests/types/__removed-surface-${name}.ts`;
 
@@ -125,5 +134,9 @@ describe("physics3d surface that no build implements, compiled against the physi
 
   it("Physics3DWasmBridge has no slot export and no memory property, with the exact diagnostic per line", () => {
     expect(reported.get("bridgeMembers")).toEqual(expectedOf("bridgeMembers"));
+  });
+
+  it("BallJointOpts has no coneAngle, with the exact diagnostic per line", () => {
+    expect(reported.get("ballJointOpts")).toEqual(expectedOf("ballJointOpts"));
   });
 });

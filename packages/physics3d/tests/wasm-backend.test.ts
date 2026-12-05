@@ -766,27 +766,19 @@ describe("Group B — RFC-08: joints", () => {
     );
   });
 
-  it("addBallJoint delegates with cone limit when coneAngle is provided", () => {
+  it("addBallJoint calls physics3d_add_ball_joint with the eight arguments the export takes", () => {
     const { service } = setupWithBody(10);
     service.createBody(11n);
 
-    service.addBallJoint({ bodyA: 10n, bodyB: 11n, coneAngle: Math.PI / 4 });
+    service.addBallJoint({
+      bodyA: 10n,
+      bodyB: 11n,
+      anchorA: { x: 1, y: 2, z: 3 },
+      anchorB: { x: 4, y: 5, z: 6 },
+    });
 
     expect(physics3dAddBallJoint).toHaveBeenCalledOnce();
-    expect(physics3dAddBallJoint).toHaveBeenCalledWith(10, 11, 0, 0, 0, 0, 0, 0, true, Math.PI / 4);
-  });
-
-  it("addBallJoint without coneAngle passes useConeLimit=false and coneAngle=0", () => {
-    const { service } = setupWithBody(10);
-    service.createBody(11n);
-
-    service.addBallJoint({ bodyA: 10n, bodyB: 11n });
-
-    expect(physics3dAddBallJoint).toHaveBeenCalledOnce();
-    const args = physics3dAddBallJoint.mock.calls[0];
-    // useConeLimit is argument index 8, coneAngle is 9
-    expect(args[8]).toBe(false);
-    expect(args[9]).toBe(0);
+    expect(physics3dAddBallJoint.mock.calls[0]).toEqual([10, 11, 1, 2, 3, 4, 5, 6]);
   });
 
   it("addSpringJoint delegates with restLength stiffness damping", () => {
