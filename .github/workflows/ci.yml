@@ -36,6 +36,7 @@ jobs:
       rust: ${{ steps.mode.outputs.rust }}
       root: ${{ steps.mode.outputs.root }}
       stack: ${{ steps.mode.outputs.stack }}
+      alloc: ${{ steps.mode.outputs.alloc }}
       miri_full: ${{ steps.mode.outputs.miri_full }}
       miri_only: ${{ steps.mode.outputs.miri_only }}
     steps:
@@ -80,6 +81,17 @@ jobs:
               - '.oxfmtrc.json'
               - 'scripts/**'
               - '.github/**'
+      # Core TS paths that move the Allocation gate (packages/core/bench/alloc).
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        id: filter_alloc
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: some
+          filters: |
+            alloc:
+              - 'packages/core/src/**'
+              - 'packages/core/bench/alloc/**'
+              - 'packages/core/vitest.alloc.config.ts'
       - name: Resolve mode
         id: mode
         env:
@@ -88,6 +100,7 @@ jobs:
           RUST: ${{ steps.filter_some.outputs.rust }}
           ROOT: ${{ steps.filter_some.outputs.root }}
           STACK: ${{ steps.filter_every.outputs.stack }}
+          ALLOC: ${{ steps.filter_alloc.outputs.alloc }}
           MIRI_FULL: ${{ github.event.inputs.miri_full }}
         run: |
           if [ "$EVENT" = "schedule" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$MIRI_FULL" = "true" ]; }; then
@@ -96,6 +109,7 @@ jobs:
             echo "rust=false" >> "$GITHUB_OUTPUT"
             echo "root=false" >> "$GITHUB_OUTPUT"
             echo "stack=false" >> "$GITHUB_OUTPUT"
+            echo "alloc=false" >> "$GITHUB_OUTPUT"
             echo "miri_full=true" >> "$GITHUB_OUTPUT"
             echo "miri_only=true" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT" != "pull_request" ]; then
@@ -104,6 +118,7 @@ jobs:
             echo "rust=true" >> "$GITHUB_OUTPUT"
             echo "root=true" >> "$GITHUB_OUTPUT"
             echo "stack=true" >> "$GITHUB_OUTPUT"
+            echo "alloc=true" >> "$GITHUB_OUTPUT"
             echo "miri_full=false" >> "$GITHUB_OUTPUT"
             echo "miri_only=false" >> "$GITHUB_OUTPUT"
           else
@@ -112,6 +127,12 @@ jobs:
             echo "rust=$RUST" >> "$GITHUB_OUTPUT"
             echo "root=$ROOT" >> "$GITHUB_OUTPUT"
             echo "stack=$STACK" >> "$GITHUB_OUTPUT"
+            # The Allocation gate runs on a Rust change and on a core TS change.
+            if [ "$RUST" = "true" ] || [ "$ALLOC" = "true" ]; then
+              echo "alloc=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "alloc=false" >> "$GITHUB_OUTPUT"
+            fi
             echo "miri_full=false" >> "$GITHUB_OUTPUT"
             echo "miri_only=false" >> "$GITHUB_OUTPUT"
           fi
@@ -463,7 +484,8 @@ jobs:
     name: Allocation gate
     runs-on: ubuntu-latest
     needs: [changes, rust]
-    if: needs.changes.outputs.rust == 'true'
+    # `alloc` is true on a push, or on a PR that touches Rust or core TS (packages/core/src).
+    if: needs.changes.outputs.alloc == 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: ./.github/actions/setup-node-pnpm
