@@ -208,6 +208,8 @@ export function defineActorPool<Props, PublicAPI>(
 
   let peakActive = 0;
   let acquireCount = 0;
+  // Dev only: set at the first warning, reset by teardown. Once per pool and per engine.
+  let warnedNoComponent = false;
 
   const hooks = createHooks<PoolHooks>();
   const listeners: ListenerLists = {
@@ -417,6 +419,18 @@ export function defineActorPool<Props, PublicAPI>(
     }
   }
 
+  // Dev only: called from inside `if (__GWEN_DEV__)`, so the minifier drops it in production.
+  function warnNoComponent(engine: GwenEngine, id: EntityId): void {
+    if (warnedNoComponent) return;
+    warnedNoComponent = true;
+    engine.logger
+      .child(`pool:${actorName}`)
+      .warn(
+        `[CORE:ACTOR_POOL_NO_COMPONENT] Pool "${actorName}" released entity ${id}, which has no component, so the pool cannot mark it dormant: queries, hooks and the transform readers still see it. Give the prefab at least one component.`,
+        { actorName, entityId: id },
+      );
+  }
+
   // A nested function in rewriteRows is allocated on every acquire.
   // Bind the bridge, the staging view, and the layouts once.
   let rowReal: GwenEngine | null = null;
@@ -561,7 +575,12 @@ export function defineActorPool<Props, PublicAPI>(
     inst._scope.forgetIsolation();
     inst._scope.pause();
 
-    const stillAlive = setEntityDormant(_engine, id, true) || _engine.isAlive(id);
+    // A live entity with no component row cannot be marked dormant. A dead one is not warned.
+    const dormant = setEntityDormant(_engine, id, true);
+    const stillAlive = dormant || _engine.isAlive(id);
+    if (__GWEN_DEV__) {
+      if (!dormant && stillAlive) warnNoComponent(_engine, id);
+    }
     deactivate(id);
     if (stillAlive) {
       available[availableCount] = id;
@@ -605,6 +624,7 @@ export function defineActorPool<Props, PublicAPI>(
       activeCount = 0;
       peakActive = 0;
       acquireCount = 0;
+      warnedNoComponent = false;
       activeFlag?.fill(0);
       activeSlot?.fill(-1);
       pendingRelease.reset();
