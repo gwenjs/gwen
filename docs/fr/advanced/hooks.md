@@ -130,7 +130,7 @@ Ce sont les événements du cycle de vie du moteur auxquels vous pouvez vous abo
 
 `useHook()` utilise `onCleanup()` sous le capot. `onCleanup()` est la primitive sous-jacente pour toute logique de nettoyage — pas seulement les hooks.
 
-Utilisez `onCleanup()` pour enregistrer un callback de nettoyage qui se déclenche quand le contexte de cycle de vie actuel se termine :
+Utilisez `onCleanup()` pour enregistrer un callback de nettoyage qui se déclenche quand le contexte de cycle de vie actuel se termine. Dans une factory `defineScene`, ce contexte est l'enregistrement de la scène : le callback s'exécute à `engine.stop()`, après le hook `engine:stop` et après le teardown de chaque plugin, pas quand le routeur quitte la scène. Les services des plugins sont déjà retirés. `onExit` s'exécute à chaque sortie du routeur. Il ne s'exécute jamais à `engine.stop()`. Utilisez un handler `useHook("engine:stop", ...)` pour le travail d'arrêt qui a besoin d'un service encore vivant.
 
 ```typescript
 import { onCleanup } from '@gwenjs/core'

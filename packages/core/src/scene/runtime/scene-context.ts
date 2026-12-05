@@ -21,6 +21,7 @@ import { readMember } from "./read-member";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar";
 import type { SceneRegistrar } from "./scene-registrar";
 import { GwenScope } from "../../context/scope.js";
+import { createDisposable } from "../../disposable.js";
 import { rememberSceneScope } from "../../hmr/scene-installs.js";
 
 // ─── Internal context type ────────────────────────────────────────────────────
@@ -76,9 +77,18 @@ export function _withSceneContext(factory: () => void, owner?: object): SceneSet
   const engine = engineContext.tryUse();
   if (engine) engine.provide(SCENE_REGISTRAR_KEY, registrar);
 
-  // Phase 4: Create a GwenScope for the scene factory
+  // The scope lives as long as the scene stays registered on this engine: hooks the factory
+  // opened (useActor, useActorPool, useHook) must fire on every leave, so a leave keeps it.
+  // engine.stop() disposes it; createDisposable and GwenScope.dispose make a second call a no-op.
+  // Dev only: each hotReplaceScene adds one more scene-scope disposable; the old entry stays until stop(), bounded by the swap count, with no second cleanup run.
   const sceneScope = engine ? new GwenScope(engine, { type: "scene" }) : null;
-  // Dev only: a swap disposes this scope. A production build stores nothing.
+  if (sceneScope) {
+    sceneScope.engine.disposables.add(
+      "scene-scope",
+      createDisposable(() => sceneScope.dispose()),
+    );
+  }
+  // Dev only: a swap also disposes this scope, before stop(). A production build stores nothing.
   if (__GWEN_DEV__) {
     if (owner !== undefined && sceneScope !== null) rememberSceneScope(owner, sceneScope);
   }

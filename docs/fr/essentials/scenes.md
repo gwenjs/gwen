@@ -38,6 +38,8 @@ export const GameScene = defineScene('game', () => {
 
 Les handles capturés dans le setup (`player`, `move`) sont disponibles en closure dans les callbacks d'exécution. Ce pattern déclarer-puis-utiliser est cohérent dans les scènes, acteurs, systèmes et layouts.
 
+Ce que la factory enregistre vit tant que la scène reste enregistrée sur le moteur qui a construit la scène en premier. Un handler `useHook` se déclenche à chaque navigation. Un callback `onCleanup` s'exécute une seule fois, à `engine.stop()`, après le hook `engine:stop` et après le teardown de chaque plugin, pas quand le routeur quitte la scène. Les services des plugins sont déjà retirés. `onExit` s'exécute à chaque sortie du routeur. Il ne s'exécute jamais à `engine.stop()`. Utilisez un handler `useHook("engine:stop", ...)` pour le travail d'arrêt qui a besoin d'un service encore vivant. Quand plusieurs cleanups lèvent une erreur, tous s'exécutent et `engine.stop()` est rejeté avec la première erreur.
+
 ::: info L'isolation des scènes est automatique
 Tous les systèmes de toutes les scènes sont installés au bootstrap, mais le framework **met en pause** automatiquement les systèmes de chaque scène qui n'est pas la scène initiale. Quand `scene:enter` se déclenche, les systèmes de cette scène reprennent. Quand `scene:beforeLeave` se déclenche, ils se remettent en pause. Vous n'avez pas à gérer cela — `onEnter` / `onExit` gèrent les acteurs et le DOM ; le framework gère les ticks système.
 :::
