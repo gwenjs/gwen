@@ -12,8 +12,10 @@ import { useService } from "@gwenjs/core/system";
 import {
   useBoxCollider,
   useCapsuleCollider,
+  preloadMeshCollider,
   useDynamicBody,
   useKinematicBody,
+  useMeshCollider,
   usePhysics3D,
   useSphereCollider,
   useStaticBody,
@@ -25,6 +27,7 @@ import type {
   CompoundColliderOptions3D,
   DynamicBodyHandle3D,
   KinematicBodyHandle3D,
+  MeshColliderHandle3D,
   Physics3DAPI,
   Physics3DConfig,
   Physics3DPluginHooks,
@@ -92,5 +95,31 @@ describe("physics3d composable inference", () => {
       expectTypeOf(state).toEqualTypeOf<SensorState>();
     });
     expectTypeOf<keyof Physics3DPluginHooks>().toEqualTypeOf<"physics3d:body-disabled">();
+  });
+
+  it("useMeshCollider takes a relative glb path with options and refuses what the build cannot bake", () => {
+    // A call-signature check: `true` when some overload of useMeshCollider takes these arguments.
+    type Takes<Args extends unknown[]> = typeof useMeshCollider extends (
+      ...args: Args
+    ) => MeshColliderHandle3D
+      ? true
+      : false;
+    const vertices = new Float32Array(0);
+    const handle = preloadMeshCollider("bvh-1.bin");
+    expectTypeOf(useMeshCollider).returns.toEqualTypeOf<MeshColliderHandle3D>();
+    useMeshCollider("./a.glb");
+    useMeshCollider("../maps/a.glb");
+    useMeshCollider("./a.glb", { mesh: "T", friction: 1, isSensor: true, layer: "ground" });
+    useMeshCollider({ vertices });
+    useMeshCollider(handle);
+    // The build reads only a literal that starts with ./ or ../ and ends in .glb.
+    expectTypeOf<Takes<["./a.glb"]>>().toEqualTypeOf<true>();
+    expectTypeOf<Takes<["./a.gltf"]>>().toEqualTypeOf<false>();
+    expectTypeOf<Takes<["a.glb"]>>().toEqualTypeOf<false>();
+    // A `string` variable cannot be resolved at build time.
+    expectTypeOf<Takes<[string]>>().toEqualTypeOf<false>();
+    // The path form bakes the file: vertices are refused, and so is the url the build writes.
+    expectTypeOf<Takes<["./a.glb", { vertices: Float32Array }]>>().toEqualTypeOf<false>();
+    expectTypeOf<Takes<["./a.glb", { __bvhUrl: string }]>>().toEqualTypeOf<false>();
   });
 });
