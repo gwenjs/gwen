@@ -28,7 +28,7 @@ fn world() -> Result<Engine, Physics2DError> {
 
 fn at(e: &mut Engine, x: f32, y: f32, rot: f32) -> Result<u32, Physics2DError> {
     let id = e.create_entity().map_err(Physics2DError::Core)?;
-    e.add_entity_transform(id.index(), x, y, rot, 1.0, 1.0);
+    e.add_entity_transform(id.index(), x, y, rot, 1.0, 1.0)?;
     Ok(id.index())
 }
 
@@ -41,7 +41,7 @@ fn body(e: &mut Engine, slot: u32, pose: (Option<f32>, Option<f32>), kind: u8, v
 /// A parent at `parent` (x, y, rotation) with `scale`, and a child at local `(0, 1)`.
 fn parent_and_child(e: &mut Engine, parent: (f32, f32, f32), scale: f32) -> Pair {
     let p = e.create_entity().map_err(Physics2DError::Core)?.index();
-    e.add_entity_transform(p, parent.0, parent.1, parent.2, scale, scale);
+    e.add_entity_transform(p, parent.0, parent.1, parent.2, scale, scale)?;
     let c = at(e, 0.0, 1.0, 0.0)?;
     e.set_entity_parent(c, p, false)
         .map_err(Physics2DError::Core)?;
@@ -435,7 +435,7 @@ fn a_recycled_slot_takes_the_pose_of_its_new_entity() -> Test {
     e.physics_set_transform_checks(1);
     let first = e.create_entity().map_err(Physics2DError::Core)?;
     let slot = first.index();
-    e.add_entity_transform(slot, 1.0, 1.0, 0.0, 1.0, 1.0);
+    e.add_entity_transform(slot, 1.0, 1.0, 0.0, 1.0, 1.0)?;
     body(&mut e, slot, NONE, DYNAMIC, 0.0)?;
     e.physics_step(DT)?;
     e.set_entity_local_position(slot, 50.0, 50.0);
@@ -477,7 +477,7 @@ fn a_mirrored_root_gives_its_body_the_node_rotation_and_keeps_its_scale() -> Tes
     for given in [NONE, (Some(2.0), Some(3.0))] {
         let mut e = world()?;
         let slot = e.create_entity().map_err(Physics2DError::Core)?.index();
-        e.add_entity_transform(slot, 1.0, 1.0, 0.3, -1.0, 1.0);
+        e.add_entity_transform(slot, 1.0, 1.0, 0.3, -1.0, 1.0)?;
         let kid = at(&mut e, 1.0, 0.0, 0.0)?;
         e.set_entity_parent(kid, slot, false)
             .map_err(Physics2DError::Core)?;

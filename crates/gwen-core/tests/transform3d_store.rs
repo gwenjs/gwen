@@ -32,7 +32,10 @@ fn add_at(
     sy: f32,
     sz: f32,
 ) {
-    engine.transform3d_add(index, x, y, z, qx, qy, qz, qw, sx, sy, sz);
+    assert_eq!(
+        engine.transform3d_add(index, x, y, z, qx, qy, qz, qw, sx, sy, sz),
+        Ok(())
+    );
 }
 
 fn scaled(value: f32) -> i32 {
@@ -572,7 +575,7 @@ fn no_3d_history_buffer_exists_until_the_first_3d_commit() -> Result<(), CoreErr
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
     add_node(&mut engine, id.index(), 1.0, 0.0, 0.0);
-    engine.add_entity_transform(id.index(), 2.0, 0.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(id.index(), 2.0, 0.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     assert_eq!(engine.transform3d_history_ptr(0), 0);
     assert_eq!(engine.transform3d_history_ptr(1), 0);
@@ -608,7 +611,7 @@ fn the_last_slot_max_entities_minus_one_is_packed() -> Result<(), CoreError> {
 fn the_2d_store_and_the_3d_store_are_independent() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let flat = engine.create_entity()?;
-    engine.add_entity_transform(flat.index(), 3.0, 4.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(flat.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     assert_eq!(engine.get_entity_world_x(flat.index()), 3.0);
     assert_eq!(world_scaled(&mut engine, flat.index())?, None);
@@ -813,9 +816,11 @@ fn a_three_level_cycle_is_refused_and_the_hierarchy_is_unchanged() -> Result<(),
 }
 
 #[test]
-fn a_never_created_slot_packs_the_snap_flag() -> Result<(), CoreError> {
+fn the_last_live_slot_packs_the_snap_flag() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
-    let _live = engine.create_entity()?;
+    for _ in 0..4 {
+        engine.create_entity()?;
+    }
     add_node(&mut engine, 3, 2.0, 0.0, 0.0);
     engine.update_transforms();
     let parity = engine.transform3d_history_commit()?;
@@ -833,7 +838,10 @@ fn a_node_added_after_delete_leaves_a_zero_slot() -> Result<(), CoreError> {
     let id = engine.create_entity()?;
     let deleted = engine.delete_entity(id.index(), id.generation())?;
     assert_eq!(u32::from(deleted), 1);
-    add_node(&mut engine, id.index(), 3.0, 4.0, 5.0);
+    assert_eq!(
+        engine.transform3d_add(id.index(), 3.0, 4.0, 5.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0),
+        Err(CoreError::EntityNotAlive { index: id.index() })
+    );
     engine.update_transforms();
     let parity = engine.transform3d_history_commit()?;
     assert_eq!(slot(&engine, parity, id.index()), [0u8; SLOT_BYTES]);
@@ -844,17 +852,14 @@ fn a_node_added_after_delete_leaves_a_zero_slot() -> Result<(), CoreError> {
 fn an_index_at_max_entities_or_u32_max_does_not_panic_or_fill_a_slot() -> Result<(), CoreError> {
     let mut engine = Engine::new(2)?;
     // Index 2 is `max_entities`. `get_entity_generation` returns `u32::MAX`
-    // when the slot has no record, and both add and read use that generation.
-    add_node(&mut engine, 2, 4.0, 5.0, 6.0);
-    assert_eq!(
-        world_scaled(&mut engine, 2)?,
-        Some([40_000, 50_000, 60_000, 0, 0, 0, 10_000, 10_000, 10_000, 10_000])
-    );
-    add_node(&mut engine, u32::MAX, 8.0, 0.0, 0.0);
-    assert_eq!(
-        world_scaled(&mut engine, u32::MAX)?,
-        Some([80_000, 0, 0, 0, 0, 0, 10_000, 10_000, 10_000, 10_000])
-    );
+    // when the slot has no record: the add is refused and no node is stored.
+    for index in [2, u32::MAX] {
+        assert_eq!(
+            engine.transform3d_add(index, 4.0, 5.0, 6.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0),
+            Err(CoreError::EntityNotAlive { index })
+        );
+        assert_eq!(world_scaled(&mut engine, index)?, None);
+    }
 
     let parity = engine.transform3d_history_commit()?;
     assert_eq!(parity, 0);

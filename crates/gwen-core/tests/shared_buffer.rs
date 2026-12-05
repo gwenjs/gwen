@@ -103,8 +103,14 @@ fn packed_values_match_world_transforms_including_a_parented_child() {
     };
     assert_eq!(parent.index(), 0);
     assert_eq!(child.index(), 1);
-    engine.add_entity_transform(parent.index(), 10.0, 0.0, 0.0, 2.0, 2.0);
-    engine.add_entity_transform(child.index(), 3.0, 4.0, 0.0, 1.0, 1.0);
+    assert_eq!(
+        engine.add_entity_transform(parent.index(), 10.0, 0.0, 0.0, 2.0, 2.0),
+        Ok(())
+    );
+    assert_eq!(
+        engine.add_entity_transform(child.index(), 3.0, 4.0, 0.0, 1.0, 1.0),
+        Ok(())
+    );
     match engine.set_entity_parent(child.index(), parent.index(), false) {
         Ok(()) => {}
         Err(err) => {

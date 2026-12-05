@@ -30,8 +30,8 @@ fn stepped_body_moves_its_child() -> Result<(), Physics2DError> {
     let child = engine.create_entity().map_err(Physics2DError::Core)?;
     let parent_index = parent.index();
     let child_index = child.index();
-    engine.add_entity_transform(parent_index, 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child_index, 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent_index, 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child_index, 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.physics_add_rigid_body(
         parent_index,
         Some(0.0),

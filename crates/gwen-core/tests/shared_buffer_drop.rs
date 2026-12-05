@@ -138,7 +138,7 @@ fn dropping_one_engine_keeps_the_other_engines_buffer_usable() -> Result<(), Cor
     assert_ne!(ptr_b, 0);
     let id = engine_b.create_entity()?;
     assert_eq!(id.index(), 0);
-    engine_b.add_entity_transform(id.index(), 10.0, 4.0, 0.0, 2.0, 3.0);
+    engine_b.add_entity_transform(id.index(), 10.0, 4.0, 0.0, 2.0, 3.0)?;
     engine_b.sync_transforms_to_buffer(ptr_b, 1)?;
     drop(engine_a);
     assert_eq!(read_slot(ptr_b), written_slot(10.0, 4.0, 0.0, 2.0, 3.0));

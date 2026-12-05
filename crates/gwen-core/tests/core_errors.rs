@@ -74,6 +74,9 @@ fn assert_known_code(err: &CoreError) {
         CoreError::QueryInvalid { .. } => {
             assert_eq!(err.code(), "CORE:QUERY_INVALID");
         }
+        CoreError::EntityNotAlive { .. } => {
+            assert_eq!(err.code(), "CORE:ENTITY_NOT_ALIVE");
+        }
         CoreError::StorageInconsistent { .. } => {
             assert_eq!(err.code(), "CORE:STORAGE_INCONSISTENT");
         }
@@ -288,11 +291,11 @@ fn transform_is_refused_after_128_user_types() {
     clippy::bool_assert_comparison,
     reason = "diff hygiene rejects a new assert! line"
 )]
-fn invalid_parent_leaves_the_hierarchy_unchanged() {
+fn invalid_parent_leaves_the_hierarchy_unchanged() -> Result<(), CoreError> {
     let mut engine = engine(8);
     for i in 0..4 {
         let id = engine.create_entity().expect("slot");
-        engine.add_entity_transform(id.index(), i as f32, 0.0, 0.0, 1.0, 1.0);
+        engine.add_entity_transform(id.index(), i as f32, 0.0, 0.0, 1.0, 1.0)?;
         if i > 0 {
             engine.set_entity_parent(i, i - 1, false).expect("link");
         }
@@ -328,15 +331,16 @@ fn invalid_parent_leaves_the_hierarchy_unchanged() {
     assert!(!engine.has_entity_parent(2));
     assert!(engine.has_entity_parent(1));
     assert!(engine.has_entity_parent(3));
+    Ok(())
 }
 
 #[test]
-fn deep_chain_self_and_cycle_do_not_overflow() {
+fn deep_chain_self_and_cycle_do_not_overflow() -> Result<(), CoreError> {
     const N: u32 = if cfg!(miri) { 1_001 } else { 100_000 };
     let mut engine = engine(N);
     for i in 0..N {
         let id = engine.create_entity().expect("slot");
-        engine.add_entity_transform(id.index(), 1.0, 0.0, 0.0, 1.0, 1.0);
+        engine.add_entity_transform(id.index(), 1.0, 0.0, 0.0, 1.0, 1.0)?;
         if i > 0 {
             engine.set_entity_parent(i, i - 1, false).expect("link");
         }
@@ -353,6 +357,7 @@ fn deep_chain_self_and_cycle_do_not_overflow() {
     assert_eq!(cycle.code(), "CORE:INVALID_PARENT");
     assert!(!engine.has_entity_parent(0));
     assert_eq!(engine.count_entities(), N - 1);
+    Ok(())
 }
 
 #[test]

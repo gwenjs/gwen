@@ -26,8 +26,8 @@ fn moved_parent_moves_its_child() -> Result<(), CoreError> {
     let mut engine = engine(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
 
     engine.update_transforms();
@@ -46,10 +46,10 @@ fn moved_root_moves_a_three_level_chain() -> Result<(), CoreError> {
     let above = engine.create_entity()?;
     let middle = engine.create_entity()?;
     let leaf = engine.create_entity()?;
-    engine.add_entity_transform(root.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(above.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(middle.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(leaf.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(root.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(above.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(middle.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(leaf.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(above.index(), root.index(), false)?;
     engine.set_entity_parent(middle.index(), above.index(), false)?;
     engine.set_entity_parent(leaf.index(), middle.index(), false)?;
@@ -70,8 +70,8 @@ fn rotated_parent_rotates_child_offset() -> Result<(), CoreError> {
     let mut engine = engine(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 0.0, 0.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 0.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
     engine.update_transforms();
 
@@ -96,8 +96,8 @@ fn unchanged_parent_leaves_child_untouched() -> Result<(), CoreError> {
     let mut engine = engine(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
     engine.update_transforms();
 

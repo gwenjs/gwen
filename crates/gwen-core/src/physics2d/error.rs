@@ -185,6 +185,12 @@ impl fmt::Display for Physics2DError {
 
 impl std::error::Error for Physics2DError {}
 
+impl From<CoreError> for Physics2DError {
+    fn from(err: CoreError) -> Self {
+        Self::Core(err)
+    }
+}
+
 impl From<Physics2DError> for wasm_bindgen::JsValue {
     fn from(err: Physics2DError) -> Self {
         let js_error = js_sys::Error::new(&err.to_string());

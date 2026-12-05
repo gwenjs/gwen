@@ -184,7 +184,7 @@ fn an_existing_3d_node_is_left_unchanged_by_a_body() -> Result<(), Physics3DErro
     let mut engine = engine_with_world()?;
     let id = engine.create_entity().map_err(Physics3DError::Core)?;
     let index = id.index();
-    engine.transform3d_add(index, 7.0, 7.0, 7.0, 0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0);
+    engine.transform3d_add(index, 7.0, 7.0, 7.0, 0.0, 0.0, 0.0, 1.0, 2.0, 2.0, 2.0)?;
     add_body(&mut engine, index, 1.0, 2.0, 3.0, DYNAMIC)?;
 
     let parity = commit(&mut engine)?;
@@ -212,7 +212,7 @@ fn a_body_child_keeps_its_parent_and_only_its_local_pose_moves() -> Result<(), P
         1.0,
         1.0,
         1.0,
-    );
+    )?;
     add_body(&mut engine, child.index(), 0.0, 10.0, 0.0, DYNAMIC)?;
     engine
         .transform3d_set_parent(child.index(), parent.index())
@@ -335,7 +335,7 @@ fn a_root_body_step_moves_its_clean_child() -> Result<(), Physics3DError> {
         1.0,
         1.0,
         1.0,
-    );
+    )?;
     engine
         .transform3d_set_parent(child.index(), parent.index())
         .map_err(Physics3DError::Core)?;

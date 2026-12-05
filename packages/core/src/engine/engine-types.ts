@@ -193,6 +193,8 @@ export interface PlacementBridge {
   /**
    * Attach a transform component to an entity (position, rotation, scale).
    * Must be called before any other transform operations on this entity.
+   * Throws an `Error` whose `code` is `CORE:ENTITY_NOT_ALIVE` when `index` has no live entity
+   * (raw export; `toGwenWasmError` maps it).
    */
   add_entity_transform(
     index: number,

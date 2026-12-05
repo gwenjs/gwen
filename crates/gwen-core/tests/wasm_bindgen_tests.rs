@@ -380,7 +380,7 @@ fn wasm_err_is_a_js_error_with_a_core_code() {
     let mut parents = Engine::new(4).expect("max entities");
     for i in 0..3 {
         let created = parents.create_entity().expect("entity limit");
-        parents.add_entity_transform(created.index(), 0.0, 0.0, 0.0, 1.0, 1.0);
+        must_ok(parents.add_entity_transform(created.index(), 0.0, 0.0, 0.0, 1.0, 1.0));
         if i > 0 {
             parents.set_entity_parent(i, i - 1, false).expect("link");
         }
@@ -502,7 +502,7 @@ fn wasm_deep_chain_and_cycle_do_not_trap() {
     let mut engine = Engine::new(N).expect("max entities");
     for i in 0..N {
         let id = engine.create_entity().expect("entity limit");
-        engine.add_entity_transform(id.index(), 1.0, 0.0, 0.0, 1.0, 1.0);
+        must_ok(engine.add_entity_transform(id.index(), 1.0, 0.0, 0.0, 1.0, 1.0));
         if i > 0 {
             engine.set_entity_parent(i, i - 1, false).expect("link");
         }
@@ -570,7 +570,7 @@ fn wasm_history_commit_alternates_zero_and_one() {
             return;
         }
     };
-    engine.add_entity_transform(id.index(), 2.0, 0.0, 0.0, 1.0, 1.0);
+    must_ok(engine.add_entity_transform(id.index(), 2.0, 0.0, 0.0, 1.0, 1.0));
     engine.update_transforms();
     let first = committed(&mut engine);
     assert_eq!(first, 0);

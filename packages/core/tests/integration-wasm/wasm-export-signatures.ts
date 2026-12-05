@@ -202,7 +202,7 @@ export const PHYSICS3D_JS_EXTRA = [
 
 export const LIGHT_WASM = [
   "engine_add_component (i32,i32,i32,i32,i32,i32,i32)->()",
-  "engine_add_entity_transform (i32,i32,f32,f32,f32,f32,f32)->()",
+  "engine_add_entity_transform (i32,i32,i32,f32,f32,f32,f32,f32)->()",
   "engine_alloc_shared_buffer (i32,i32)->(i32)",
   "engine_bulk_destroy (i32,i32,i32,i32)->()",
   "engine_bulk_spawn_with_transforms (i32,i32,i32,i32,i32,i32)->()",
@@ -250,7 +250,7 @@ export const LIGHT_WASM = [
   "engine_stats (i32,i32)->()",
   "engine_storage_generation (i32)->(i32)",
   "engine_sync_transforms_to_buffer (i32,i32,i32,i32)->()",
-  "engine_transform3d_add (i32,i32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32)->()",
+  "engine_transform3d_add (i32,i32,i32,f32,f32,f32,f32,f32,f32,f32,f32,f32,f32)->()",
   "engine_transform3d_has (i32,i32)->(i32)",
   "engine_transform3d_history_commit (i32,i32)->()",
   "engine_transform3d_history_ptr (i32,i32)->(i32)",

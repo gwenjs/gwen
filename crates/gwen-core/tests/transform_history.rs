@@ -56,8 +56,8 @@ fn commit_packs_world_values_and_alternates_buffers() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 10.0, 0.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 5.0, 0.0, 0.4, 2.0, 3.0);
+    engine.add_entity_transform(parent.index(), 10.0, 0.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 5.0, 0.0, 0.4, 2.0, 3.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
     engine.update_transforms();
 
@@ -95,7 +95,7 @@ fn slots_without_a_transform_are_32_zero_bytes() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let with = engine.create_entity()?;
     let without = engine.create_entity()?;
-    engine.add_entity_transform(with.index(), 3.0, 4.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(with.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     let buffer = engine.transform_history_commit()?;
     assert_ne!(slot(&engine, buffer, with.index()), [0u8; SLOT_BYTES]);
@@ -108,7 +108,7 @@ fn slots_without_a_transform_are_32_zero_bytes() -> Result<(), CoreError> {
 fn spawn_sets_the_teleport_bit_on_one_commit_only() -> Result<(), CoreError> {
     let mut engine = Engine::new(8)?;
     let spawned = engine.create_entity()?;
-    engine.add_entity_transform(spawned.index(), 1.0, 2.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(spawned.index(), 1.0, 2.0, 0.0, 1.0, 1.0)?;
     let bulk = engine.bulk_spawn_with_transforms(&[4.0, 5.0], &[0.0])?;
     assert_eq!(bulk.len(), 1);
     let bulk_index = bulk[0];
@@ -141,8 +141,8 @@ fn reparent_sets_the_teleport_bit_on_one_commit_only() -> Result<(), CoreError> 
     let mut engine = Engine::new(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 0.0, 0.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 1.0, 0.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 0.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 1.0, 0.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     let _ = engine.transform_history_commit()?;
     let cleared = engine.transform_history_commit()?;
@@ -177,7 +177,7 @@ fn reparent_sets_the_teleport_bit_on_one_commit_only() -> Result<(), CoreError> 
 fn mark_entity_teleport_sets_the_bit_on_one_commit_only() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
-    engine.add_entity_transform(id.index(), 1.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(id.index(), 1.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     let _ = engine.transform_history_commit()?;
     let cleared = engine.transform_history_commit()?;
@@ -244,7 +244,7 @@ fn commit_before_any_transform_zeroes_every_slot() -> Result<(), CoreError> {
 fn destroy_zeroes_the_slot_on_the_next_commit() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
     let id = engine.create_entity()?;
-    engine.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     let written = engine.transform_history_commit()?;
     assert_eq!(f32_at(&slot(&engine, written, id.index()), 0), 3.0);
@@ -259,9 +259,10 @@ fn destroy_zeroes_the_slot_on_the_next_commit() -> Result<(), CoreError> {
 }
 
 #[test]
-fn commit_packs_a_transform_on_a_slot_with_no_wasm_entity() -> Result<(), CoreError> {
+fn commit_packs_a_transform_on_a_live_slot() -> Result<(), CoreError> {
     let mut engine = Engine::new(4)?;
-    engine.add_entity_transform(0, 3.0, 4.0, 0.0, 1.0, 1.0);
+    let id = engine.create_entity()?;
+    engine.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     let written = engine.transform_history_commit()?;
     let packed = slot(&engine, written, 0);

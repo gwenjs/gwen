@@ -16,7 +16,7 @@ fn deleting_1000_entities_removes_their_transform_nodes() -> Result<(), CoreErro
     let mut ids = Vec::with_capacity(1000);
     for _ in 0..1000 {
         let id = engine.create_entity()?;
-        engine.add_entity_transform(id.index(), 0.0, 0.0, 0.0, 1.0, 1.0);
+        engine.add_entity_transform(id.index(), 0.0, 0.0, 0.0, 1.0, 1.0)?;
         ids.push(id);
     }
     assert_eq!(engine.stats(), "{\"entities\":1000,\"transforms\":1000}");
@@ -32,7 +32,7 @@ fn deleting_1000_entities_removes_their_transform_nodes() -> Result<(), CoreErro
 fn delete_of_a_stale_handle_keeps_the_node() -> Result<(), CoreError> {
     let mut engine = engine(4)?;
     let id = engine.create_entity()?;
-    engine.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(id.index(), 3.0, 4.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     assert_eq!(engine.get_entity_world_y(id.index()), 4.0);
     let deleted = engine.delete_entity(id.index(), id.generation().wrapping_add(1))?;
@@ -47,8 +47,8 @@ fn children_of_a_deleted_parent_keep_their_world_position() -> Result<(), CoreEr
     let mut engine = engine(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
     engine.update_transforms();
     assert_eq!(engine.get_entity_world_y(child.index()), 11.0);
@@ -107,8 +107,8 @@ fn children_of_a_deleted_parent_keep_their_world_rotation() -> Result<(), CoreEr
     let child = engine.create_entity()?;
     let parent_rotation = std::f32::consts::FRAC_PI_2;
     let child_rotation = 0.3;
-    engine.add_entity_transform(parent.index(), 0.0, 10.0, parent_rotation, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 0.0, 1.0, child_rotation, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 10.0, parent_rotation, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 0.0, 1.0, child_rotation, 1.0, 1.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
     engine.update_transforms();
 
@@ -142,8 +142,8 @@ fn slot_reuse_after_delete_starts_without_a_parent() -> Result<(), CoreError> {
     let mut engine = engine(4)?;
     let parent = engine.create_entity()?;
     let child = engine.create_entity()?;
-    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(parent.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(child.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(child.index(), parent.index(), false)?;
     engine.update_transforms();
     assert_eq!(engine.get_entity_world_y(child.index()), 11.0);
@@ -153,7 +153,7 @@ fn slot_reuse_after_delete_starts_without_a_parent() -> Result<(), CoreError> {
     let reused = engine.create_entity()?;
     assert_eq!(reused.index(), parent.index());
     assert_ne!(reused.generation(), parent.generation());
-    engine.add_entity_transform(reused.index(), 0.0, 100.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(reused.index(), 0.0, 100.0, 0.0, 1.0, 1.0)?;
     engine.update_transforms();
     // World y stays 11 either way (the generation differs). has_entity_parent
     // shows the child no longer stores the deleted parent.
@@ -169,10 +169,10 @@ fn deleting_a_middle_node_keeps_the_grandchild_under_the_detached_child() -> Res
     let b = engine.create_entity()?;
     let c = engine.create_entity()?;
     let d = engine.create_entity()?;
-    engine.add_entity_transform(a.index(), 0.0, 10.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(b.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(c.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
-    engine.add_entity_transform(d.index(), 0.0, 1.0, 0.0, 1.0, 1.0);
+    engine.add_entity_transform(a.index(), 0.0, 10.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(b.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(c.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
+    engine.add_entity_transform(d.index(), 0.0, 1.0, 0.0, 1.0, 1.0)?;
     engine.set_entity_parent(b.index(), a.index(), false)?;
     engine.set_entity_parent(c.index(), b.index(), false)?;
     engine.set_entity_parent(d.index(), c.index(), false)?;
