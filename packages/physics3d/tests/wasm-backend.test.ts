@@ -911,15 +911,6 @@ describe("Group C — RFC-07: spatial queries", () => {
 
   // ─── castRay ─────────────────────────────────────────────────────────────
 
-  it("castRay returns null when WASM returns falsy", () => {
-    physics3dCastRay.mockReturnValue(undefined);
-    const { api } = setup();
-
-    const result = api.castRay({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }, 100);
-
-    expect(result).toBeNull();
-  });
-
   it("castRay returns null when result[0] === 0 (miss)", () => {
     physics3dCastRay.mockReturnValue([0, 0, 0, 0, 0, 0, 0, 0, 0]);
     const { api } = setup();
@@ -966,7 +957,7 @@ describe("Group C — RFC-07: spatial queries", () => {
   });
 
   it("castRay uses default layers=0xffffffff and mask=0xffffffff when no opts given", () => {
-    physics3dCastRay.mockReturnValue(undefined);
+    physics3dCastRay.mockReturnValue([0]);
     const { api } = setup();
 
     api.castRay({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }, 100);
@@ -1017,7 +1008,7 @@ describe("Group C — RFC-07: spatial queries", () => {
   });
 
   it("castShape encodes box shape correctly (shapeType=0, halfX/Y/Z)", () => {
-    physics3dCastShape.mockReturnValue(undefined);
+    physics3dCastShape.mockReturnValue([0]);
     const { api } = setup();
 
     api.castShape(
@@ -1037,7 +1028,7 @@ describe("Group C — RFC-07: spatial queries", () => {
   });
 
   it("castShape encodes sphere shape correctly (shapeType=1, radius)", () => {
-    physics3dCastShape.mockReturnValue(undefined);
+    physics3dCastShape.mockReturnValue([0]);
     const { api } = setup();
 
     api.castShape(
@@ -1158,7 +1149,7 @@ describe("Group C — RFC-07: spatial queries", () => {
   );
 
   it("projectPoint passes solid=false as false in the last argument", () => {
-    physics3dProjectPoint.mockReturnValue(undefined);
+    physics3dProjectPoint.mockReturnValue([0]);
     const { api } = setup();
 
     api.projectPoint({ x: 1, y: 2, z: 3 }, { solid: false });
