@@ -417,6 +417,16 @@ test('counts a bench/alloc gate file as a changed test file', () => {
   assert.equal(isTest('packages/core/bench/storage/x.gate.ts', ''), false);
 });
 
+test('counts a Playwright *.pw.ts file as a changed test file', () => {
+  assert.equal(typeof contract.isChangedTestFile, 'function');
+  const isTest = contract.isChangedTestFile;
+  assert.equal(isTest('packages/core/tests/browser/capacity.pw.ts'), true);
+  assert.equal(isTest('examples/platformer-2d/e2e/frame-time.pw.ts'), true);
+  assert.equal(isTest('packages/vite/tests/browser/hmr.pw.ts'), true);
+  assert.equal(isTest('packages/core/src/pw.ts'), false);
+  assert.equal(isTest('packages/core/tests/browser/capacity.ts'), false);
+});
+
 test('accepts a Rust-only fix shaped like PR #157 when its Red proof has the row', () => {
   assert.equal(typeof contract.isChangedTestFile, 'function');
   const changedFiles = [rustFile];
