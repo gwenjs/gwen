@@ -1,5 +1,5 @@
 /**
- * @file useShapeCast() — registers a persistent per-frame shape-cast slot for the scene.
+ * @file useShapeCast() — registers a shape-cast slot for the scene.
  */
 import { usePhysics3D } from "../composables";
 import type { ShapeCastOpts, ShapeCastHandle } from "../types";
@@ -16,19 +16,19 @@ export interface UseShapeCastHandle extends ShapeCastHandle {
 }
 
 /**
- * Registers a persistent per-frame shape-cast (swept-shape) slot.
+ * Registers a shape-cast (swept-shape) slot.
  *
- * The returned handle's properties (`hit`, `entity`, `distance`, `normal`,
- * `point`, `witnessA`, `witnessB`) are updated in-place after every physics
- * step — no allocation occurs on hot paths. Call `handle.dispose()` when the
- * slot is no longer needed.
+ * The physics step does not write the returned handle's properties today:
+ * no physics3d build exports a slot, so the handle keeps its initial values.
+ * Call `usePhysics3D().castShape()` each frame for a working shape cast.
+ * Call `handle.dispose()` when the slot is no longer needed.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param opts - Cast shape, direction, max distance, layer masks, and optional
  *   per-frame origin/rotation callbacks.
- * @returns A {@link UseShapeCastHandle} with reactive hit properties and a
+ * @returns A {@link UseShapeCastHandle} with the hit properties and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
  *
