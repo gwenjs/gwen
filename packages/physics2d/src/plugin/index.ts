@@ -183,6 +183,8 @@ function makeAdapter(
     entityCollisionCallbacks: Map<number, NonNullable<Physics2DPrefabExtension["onCollision"]>>;
     ownerBySlot: Map<number, EntityId>;
     ownerByHandle: Map<number, EntityId>;
+    /** Dev only, made on the first add. The kind of the body of a slot, read by the ownership warning. */
+    kindBySlot?: Map<number, BodyKind>;
     handleBySlot: Map<number, number>;
     /** Chunk body handles. Absent from `ownerBySlot`, so contacts with a chunk are dropped. */
     tilemapHandleBySlot: Map<number, number>;
@@ -531,6 +533,36 @@ function makeAdapter(
   }
 
   /**
+   * Dev only. Warns once per body whose transform was written after the body started.
+   * The world reports each body once and forgets it when the body goes. A slot with no kind
+   * here is not a body of this plugin (a tilemap chunk, for one) and stays silent.
+   */
+  function warnTransformOwned(stepBridge: WasmEnginePhysics2D): void {
+    if (__GWEN_DEV__) {
+      const raw = stepBridge.physics_take_transform_conflicts();
+      for (let index = 0; index < raw.length; index += 1) {
+        const slot = raw[index];
+        if (slot === undefined) continue;
+        const kind = st.kindBySlot?.get(slot);
+        if (kind === undefined) continue;
+        const effect =
+          kind === "fixed"
+            ? "its fixed body does not follow it, so the write stays and the body and the node now disagree"
+            : `its ${kind} body owns it, so the write is overwritten at the next step`;
+        const fix =
+          kind === "kinematic"
+            ? "teleport(x, y) moves the body at once, moveTo(x, y) aims it for the next step"
+            : "teleport(x, y) moves the body at once";
+        st.log.warn(
+          `[PHYSICS2D:TRANSFORM_OWNED_BY_BODY] The transform of entity ${slot} was written, but ${effect}. ` +
+            `Move the body instead: ${fix} (teleportBody(entityId, x, y) on the service). ` +
+            `Set suspectWarnings: false to silence this warning.`,
+        );
+      }
+    }
+  }
+
+  /**
    * Build the public Physics2DAPI.
    * `coreSlot.bridge` is this engine's WasmBridgeImpl. `dispose` does not clear it.
    * Every method reads the glue first: `dispose` clears `ownerBySlot`, so `guard()`
@@ -580,6 +612,7 @@ function makeAdapter(
             `addRigidBody entity=${s} type=${type}${x === undefined || y === undefined ? "" : ` x=${x.toFixed(3)} y=${y.toFixed(3)}`} -> handle=${handle}`,
           );
         setOwner(s, entityId, handle);
+        if (__GWEN_DEV__) (st.kindBySlot ??= new Map()).set(s, type);
         return handle;
       },
       addBoxCollider: (entityId, hw, hh, opts = {}) => {
@@ -911,6 +944,7 @@ function makeAdapter(
     );
     pb.physics_set_event_coalescing(cfg.coalesceEvents ? 1 : 0);
     pb.physics_set_global_ccd_enabled(resolveGlobalCcdEnabled(cfg) ? 1 : 0);
+    if (__GWEN_DEV__ && cfg.suspectWarnings) pb.physics_set_transform_checks(1);
   };
   initPhysicsWorld(st.bridge);
   warnSuspectGravity();
@@ -936,6 +970,7 @@ function makeAdapter(
       if (stepBridge !== undefined) {
         callPhysicsExport("physics_step", () => stepBridge.physics_step(dt));
         emitDisabledBodies(stepBridge);
+        if (__GWEN_DEV__ && cfg.suspectWarnings) warnTransformOwned(stepBridge);
       }
       st.ownerChangedSinceStep.clear();
     },

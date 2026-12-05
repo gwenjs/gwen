@@ -115,7 +115,10 @@ export type NormalizedPhysics2DConfig = {
   eventMode: "pull" | "hybrid";
   debug: boolean;
   coalesceEvents: boolean;
-  /** `false` turns off the two dev warnings `SUSPECT_COLLIDER_SIZE` and `SUSPECT_GRAVITY`. */
+  /**
+   * `false` turns off the three dev warnings `SUSPECT_COLLIDER_SIZE`, `SUSPECT_GRAVITY` and
+   * `TRANSFORM_OWNED_BY_BODY`.
+   */
   suspectWarnings: boolean;
   ccdEnabled?: boolean;
   layers: Record<string, number>;
