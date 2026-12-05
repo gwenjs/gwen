@@ -797,6 +797,19 @@ describe("Physics2DPlugin", () => {
     );
   });
 
+  it("getCollisionEventsBatch throws when the bridge lacks physics_consume_event_metrics, never reports zero drops", async () => {
+    Reflect.deleteProperty(mockWasmPlugin, "physics_consume_event_metrics");
+    const plugin = Physics2DPlugin();
+    await initPlugin(plugin, mockBridge, mockEngine);
+    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
+    try {
+      expect(() => physics.getCollisionEventsBatch()).toThrow(TypeError);
+      expect(() => physics.getCollisionEventsBatch()).toThrow(/physics_consume_event_metrics/);
+    } finally {
+      plugin.teardown?.();
+    }
+  });
+
   it("getCollisionEvents reads events from binary ring buffer", async () => {
     const memory = mockBridge.getLinearMemory();
     const eb = memory.buffer;
@@ -2038,11 +2051,20 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     expect((mockWasmPlugin as any).physics_set_linear_damping).toHaveBeenCalledWith(10, 0.3);
   });
 
-  it("setLinearDamping is a no-op when WASM method is absent", async () => {
+  // The default mock defines none of the four exports below. No real build can lack them
+  // (they sit under the same cfg as `physics_init`), so a mock is the only way to reach the
+  // absent side: the plugin must fail loudly, never answer empty or do nothing.
+  it("setLinearDamping throws when the bridge lacks physics_set_linear_damping", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    expect(() => physics.setLinearDamping(slotId(10), 0.3)).not.toThrow();
+    try {
+      physics.addRigidBody(slotId(10), "dynamic", 0, 0);
+      expect(() => physics.setLinearDamping(slotId(10), 0.3)).toThrow(TypeError);
+      expect(() => physics.setLinearDamping(slotId(10), 0.3)).toThrow(/physics_set_linear_damping/);
+    } finally {
+      plugin.teardown?.();
+    }
   });
 
   // ── Physics2DAPI — queryRadius ────────────────────────────────────────────
@@ -2064,11 +2086,16 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     expect(result).toEqual([createEntityId(42, 0), createEntityId(7, 0)]);
   });
 
-  it("queryRadius returns empty array when WASM method is absent", async () => {
+  it("queryRadius throws when the bridge lacks physics_query_radius, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    expect(physics.queryRadius(0, 0, 1.0)).toEqual([]);
+    try {
+      expect(() => physics.queryRadius(0, 0, 1.0)).toThrow(TypeError);
+      expect(() => physics.queryRadius(0, 0, 1.0)).toThrow(/physics_query_radius/);
+    } finally {
+      plugin.teardown?.();
+    }
   });
 
   it("queryRadius forwards numeric layer filters to WASM", async () => {
@@ -2117,11 +2144,16 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     expect(result).toEqual([createEntityId(5, 0)]);
   });
 
-  it("queryRect returns empty array when WASM method is absent", async () => {
+  it("queryRect throws when the bridge lacks physics_query_rect, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    expect(physics.queryRect(0, 0, 1.0, 1.0)).toEqual([]);
+    try {
+      expect(() => physics.queryRect(0, 0, 1.0, 1.0)).toThrow(TypeError);
+      expect(() => physics.queryRect(0, 0, 1.0, 1.0)).toThrow(/physics_query_rect/);
+    } finally {
+      plugin.teardown?.();
+    }
   });
 
   it("queryRect forwards named layer filters via layerRegistry", async () => {
@@ -2158,11 +2190,16 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     expect(result).toEqual([createEntityId(3, 0), createEntityId(8, 0)]);
   });
 
-  it("pointQuery returns empty array when WASM method is absent", async () => {
+  it("pointQuery throws when the bridge lacks physics_point_query, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
-    expect(physics.pointQuery(0, 0)).toEqual([]);
+    try {
+      expect(() => physics.pointQuery(0, 0)).toThrow(TypeError);
+      expect(() => physics.pointQuery(0, 0)).toThrow(/physics_point_query/);
+    } finally {
+      plugin.teardown?.();
+    }
   });
 
   it("pointQuery forwards named layer filters via layerRegistry", async () => {
