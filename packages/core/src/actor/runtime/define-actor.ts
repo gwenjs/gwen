@@ -6,7 +6,8 @@
  * Architecture:
  * - `defineActor(prefab, factory)` → `ActorDefinition` (plugin + instance registry)
  * - `spawn(props?)` creates an entity, runs the factory inside both the actor
- *   context and the system context, then calls `_start` callbacks immediately.
+ *   context and the system context, then calls `_start` callbacks. Inside an
+ *   open chunk loop both wait until the loop ends and the entity exists.
  * - `despawn(entityId)` calls `_destroy`, runs event cleanups, then destroys the entity.
  * - Lifecycle composables (`onStart`, `onDestroy`) read from the
  *   module-level actor context set during `spawn`.
@@ -39,6 +40,8 @@ import {
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "../../internal/unchecked.js";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
+import { afterPendingEntityOps } from "../../engine/engine-entities.js";
+import { isChunkLoopOpen } from "../../engine/engine-internals.js";
 import { createDisposable } from "../../disposable.js";
 import type { GwenEngine } from "../../engine/engine-types";
 import type { GwenEngineBase } from "@gwenjs/schema";
@@ -331,7 +334,8 @@ export function _getActorEngine(composable: string): GwenEngine {
 // ─── Actor-level lifecycle composables ────────────────────────────────────────
 
 /**
- * Registers a callback to run **once**, immediately after the actor is spawned.
+ * Registers a callback to run **once**, right after the factory. Inside an open
+ * chunk loop it runs when the outermost loop closes.
  *
  * Must be called synchronously inside a {@link defineActor} factory function.
  *
@@ -633,6 +637,56 @@ export function defineActor<Props, PublicAPI>(
   /** Logger scoped to this actor — set in `setup()`, used for cleanup error reporting. */
   let _log: IGwenLogger | null = null;
 
+  /** Register the instance on this engine only. */
+  function registerInstance(engine: GwenEngine, instance: ActorInstance<PublicAPI>): void {
+    const { entityId } = instance;
+    bucketFor(engine).set(entityId, instance);
+
+    // Per-engine lookup tables for useChildren() cascade.
+    // A freshly spawned entity is never owned or pooled on this engine.
+    // A caller such as useChildren().add() sets the owner right after spawn returns.
+    const tables = actorTablesFor(engine);
+    tables.owners.delete(entityId);
+    tables.poolRelease.delete(entityId);
+    tables.actors.set(entityId, _plugin as ActorPlugin<unknown>); // boundary: the per-engine tables erase the Props and PublicAPI types
+    tables.instances.set(entityId, instance as ActorInstance<unknown>); // boundary: the per-engine tables erase the Props and PublicAPI types
+  }
+
+  /**
+   * Run the factory with this actor's engine current, even when another engine
+   * is already current, then fire the `_start` callbacks.
+   * A deferred factory that throws despawns its actor before the error goes on.
+   */
+  function startInstance(
+    engine: GwenEngine,
+    instance: ActorInstance<PublicAPI>,
+    actorScope: GwenScope,
+    props: Props | undefined,
+    deferred: boolean,
+  ): void {
+    let api: PublicAPI | undefined;
+    const previousEngine = pushEngine(engine);
+    try {
+      _actorCtx.run({ entityId: instance.entityId, instance, engine }, () => {
+        actorScope.run(() => {
+          api = (factory as (props?: Props) => PublicAPI)(props); // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express
+        });
+      });
+    } catch (error) {
+      if (deferred) despawn(instance.entityId);
+      throw error;
+    } finally {
+      popEngine(engine, previousEngine);
+    }
+
+    instance.api = api;
+
+    for (let i = 0; i < instance._start.length; i++) {
+      uncheckedAt(instance._start, i)();
+    }
+    instance._start = [];
+  }
+
   // ─── spawn ───────────────────────────────────────────────────────────────
 
   function spawn(props?: Props): EntityId {
@@ -679,38 +733,19 @@ export function defineActor<Props, PublicAPI>(
     );
     _actorScopes.set(instance, actorScope);
 
-    // 5. Run the factory with this actor's engine current, even when another
-    //    engine is already current. Restore that engine afterwards.
-    let api: PublicAPI | undefined;
-    const previousEngine = pushEngine(engine);
-    try {
-      _actorCtx.run({ entityId: instance.entityId, instance, engine }, () => {
-        actorScope.run(() => {
-          api = (factory as (props?: Props) => PublicAPI)(props); // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express
-        });
+    // 5. Inside an open chunk loop the entity exists only once the loop ends.
+    //    Register now so despawn and count() see the actor, run the factory later.
+    if (isChunkLoopOpen(engine)) {
+      registerInstance(engine, instance);
+      afterPendingEntityOps(engine, () => {
+        // Despawned before the loop ended: no factory, no onStart.
+        if (bucketFor(engine).get(entityId) !== instance) return;
+        startInstance(engine, instance, actorScope, props, true);
       });
-    } finally {
-      popEngine(engine, previousEngine);
+      return entityId;
     }
-
-    instance.api = api;
-
-    // 6. Register instance on this engine only.
-    bucketFor(engine).set(entityId, instance);
-
-    // Per-engine lookup tables for useChildren() cascade.
-    // A freshly spawned entity is never owned or pooled on this engine.
-    const tables = actorTablesFor(engine);
-    tables.owners.delete(entityId);
-    tables.poolRelease.delete(entityId);
-    tables.actors.set(entityId, _plugin as ActorPlugin<unknown>); // boundary: the per-engine tables erase the Props and PublicAPI types
-    tables.instances.set(entityId, instance as ActorInstance<unknown>); // boundary: the per-engine tables erase the Props and PublicAPI types
-
-    // 7. Fire _start callbacks immediately after setup.
-    for (let i = 0; i < instance._start.length; i++) {
-      uncheckedAt(instance._start, i)();
-    }
-    instance._start = [];
+    startInstance(engine, instance, actorScope, props, false);
+    registerInstance(engine, instance);
 
     return entityId;
   }

@@ -19,7 +19,7 @@ import { onRelease, onReset } from '@gwenjs/core/actor' // pool hooks only
 
 ## Setup vs Runtime
 
-Like scenes, actors follow a **declare-then-use** pattern. The factory body is the *setup phase* — it runs once per spawn, synchronously. Frame callbacks (`onUpdate`, etc.) are the *runtime phase* — they run every frame while the actor is alive.
+Like scenes, actors follow a **declare-then-use** pattern. The factory body is the *setup phase* — it runs once per spawn, synchronously. Inside an open chunk loop, the factory and its `onStart` run when the outermost loop closes, once the entity exists: `spawn()` returns the id first, and the new instance has no api until then (`get()` returns `undefined` when it is the only instance). A factory that throws there does not throw from `spawn()`, so a `try`/`catch` around `spawn()` does not catch it: the actor is despawned and the error is thrown from the `for...of` when the outermost loop closes. Several failures become one `AggregateError` with the message `Several deferred ops failed`. Frame callbacks (`onUpdate`, etc.) are the *runtime phase* — they run every frame while the actor is alive.
 
 ```ts
 export const EnemyActor = defineActor(EnemyPrefab, () => {

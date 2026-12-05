@@ -41,7 +41,8 @@ export type RenderFn = (alpha: number) => void;
  * General-purpose no-argument, no-return callback.
  *
  * Used for actor lifecycle hooks that require no parameters, such as `onStart`
- * (called once immediately after spawn) and `onDestroy` (called once before
+ * (called once, right after the factory; inside an open chunk loop, when the
+ * outermost loop closes) and `onDestroy` (called once before
  * the actor's entity is removed from the ECS).
  */
 export type VoidFn = () => void;
@@ -59,7 +60,7 @@ export type VoidFn = () => void;
 export interface ActorInstance<PublicAPI> {
   /** ECS entity ID assigned to this instance at spawn time. */
   entityId: EntityId;
-  /** Callbacks registered via `onStart()` — fired once immediately after spawn. */
+  /** Callbacks registered via `onStart()` — fired once, right after the factory; inside an open chunk loop, when the outermost loop closes. */
   _start: VoidFn[];
   /**
    * The `ScopedHookable` that owns all frame-phase subscriptions for this instance.

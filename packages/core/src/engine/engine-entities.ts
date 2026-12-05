@@ -19,6 +19,9 @@ import { stringPoolFor } from "../utils/string-pool.js";
 import { unwrapEngine } from "./engine-local.js";
 import { uncheckedAt } from "../internal/unchecked.js";
 
+/** ES2021 global. The core `lib` is ES2020, so its type is declared here. */
+declare const AggregateError: new (errors: readonly unknown[], message: string) => Error;
+
 /**
  * `createEntity`, `addComponent`, `removeComponent`, and `destroyEntity` call
  * `assertState` before they change storage. The facade passes `_assertNotFaulted`.
@@ -283,8 +286,12 @@ export class EngineEntities {
     }
   }
 
+  /**
+   * A destroy hook or a deferred callback that throws does not stop the flush.
+   * One failure is rethrown as is, several as one `AggregateError`.
+   */
   private flush(): void {
-    let failure: unknown;
+    let failures: unknown[] | undefined;
     let cursor = 0;
     while (cursor < this.opCount) {
       const kind = this.opKinds[cursor] ?? 0;
@@ -297,14 +304,22 @@ export class EngineEntities {
       if (kind === OP_CREATE) this.applyCreate(index, generation);
       else if (kind === OP_DESTROY) {
         const error = this.applyDestroy(index, generation);
-        if (failure === undefined && error !== undefined) failure = error;
+        if (error !== undefined) (failures ??= []).push(error);
       } else if (kind === OP_ADD) this.applyAdd(slot, index, generation, typeId);
       else if (kind === OP_REMOVE) this.applyRemove(index, generation, typeId);
       else if (kind === OP_DORMANT) this.applyDormant(index, generation, flag === 1);
       else if (kind === OP_BULK_SPAWN) this.applyBulkSpawn(slot);
-      else if (kind === OP_CALLBACK) this.applyCallback(slot);
+      else if (kind === OP_CALLBACK) {
+        try {
+          this.applyCallback(slot);
+        } catch (error) {
+          (failures ??= []).push(error);
+        }
+      }
     }
-    if (failure !== undefined) throw failure;
+    if (failures === undefined) return;
+    if (failures.length === 1) throw failures[0];
+    throw new AggregateError(failures, "Several deferred ops failed");
   }
 
   /** A dormancy-only queue stays off the general decoder so the steady state allocates nothing. */

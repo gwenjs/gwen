@@ -282,7 +282,7 @@ Dans `onUpdate` :
 
 - Lisez et écrivez les colonnes dans la boucle de chunks.
 - Pas de `await`. Le callback est synchrone.
-- L'ajout, le retrait et la destruction structurels dans une boucle de chunks ouverte attendent la fermeture de la boucle.
+- L'ajout, le retrait et la destruction structurels dans une boucle de chunks ouverte attendent la fermeture de la boucle. Une factory d'acteur et son `onStart` aussi.
 - Ne construisez pas un objet à chaque ligne.
 
 ## Résumé
@@ -293,7 +293,7 @@ Dans `onUpdate` :
 | Logique pure partagée | Une fonction simple |
 | État runtime partagé | `engine.provide` et `useService` dans la factory |
 | Itération en masse | `for (const chunk of query)` et `chunk.get(Def)` |
-| Dans `onUpdate` | Pas de `await`. Les changements structurels dans une boucle de chunks ouverte attendent sa fermeture. |
+| Dans `onUpdate` | Pas de `await`. Les changements structurels, une factory d'acteur et son `onStart` dans une boucle de chunks ouverte attendent sa fermeture. |
 
 ## Capacité d'instances Node
 

@@ -57,6 +57,11 @@ export function readLoopDepth(engine: GwenEngine): number {
   return ops.loopDepth();
 }
 
+/** True while a chunk loop is open on this engine: structural ops wait for its end. @internal */
+export function isChunkLoopOpen(engine: GwenEngine): boolean {
+  return (engineInternals.get(engine)?.loopDepth() ?? 0) > 0;
+}
+
 /** True while a frame is running. A hot swap waits for it. False for a non-engine. @internal */
 export function readInFrame(engine: GwenEngine): boolean {
   return engineInternals.get(engine)?.inFrame() ?? false;

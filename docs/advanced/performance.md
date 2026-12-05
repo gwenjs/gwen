@@ -282,7 +282,7 @@ Inside `onUpdate`:
 
 - Read and write columns in the chunk loop.
 - Do not `await`. The callback is synchronous.
-- Structural add, remove, and destroy inside an open chunk loop wait until the loop closes.
+- Structural add, remove, and destroy inside an open chunk loop wait until the loop closes. So do an actor factory and its `onStart`.
 - Do not construct an object on each row.
 
 ## Summary
@@ -293,7 +293,7 @@ Inside `onUpdate`:
 | Shared pure logic | A plain function |
 | Shared runtime state | `engine.provide` and `useService` in the factory |
 | Bulk iteration | `for (const chunk of query)` and `chunk.get(Def)` |
-| In `onUpdate` | No `await`. Structural changes in an open chunk loop wait until it closes. |
+| In `onUpdate` | No `await`. Structural changes, an actor factory and its `onStart` in an open chunk loop wait until it closes. |
 
 ## Node instance capacity
 
