@@ -237,6 +237,7 @@ Il vérifie dans cet ordre, et n'écrit rien quand une vérification échoue :
 | `CAMERA:NOT_A_CAMERA` | `camId` est détruit ou n'a pas de composant `Camera` |
 | `CAMERA:FOLLOW_TARGET_DEAD` | La cible est détruite, ou son slot a été réutilisé par une autre entité |
 | `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` | La cible est vivante et n'a pas de transform du type voulu. Un composant `Camera` sur la cible n'est pas lu |
+| `CAMERA:FOLLOW_TARGET_DORMANT` | La cible est un acteur de pool que son pool a libéré. Une cible libérée sans transform du type voulu reçoit `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`. Le pool libère en fin de frame : un suivi demandé dans la frame du `release()` est accepté |
 
 `clearCameraFollow` lève `CAMERA:NOT_A_CAMERA` pour un id qui n'est pas une caméra vivante. Une caméra sans suivi est laissée telle quelle. Une caméra qui suivait reste où elle est.
 
@@ -361,6 +362,7 @@ const CameraErrorCodes = {
   EMPTY_PATH:           'CAMERA:EMPTY_PATH',
   INVALID_SHAKE_OPTIONS: 'CAMERA:INVALID_SHAKE_OPTIONS',
   FOLLOW_TARGET_DEAD:   'CAMERA:FOLLOW_TARGET_DEAD',
+  FOLLOW_TARGET_DORMANT: 'CAMERA:FOLLOW_TARGET_DORMANT',
   FOLLOW_TARGET_NO_TRANSFORM: 'CAMERA:FOLLOW_TARGET_NO_TRANSFORM',
   INVALID_FOLLOW_OPTIONS: 'CAMERA:INVALID_FOLLOW_OPTIONS',
   NOT_A_CAMERA:         'CAMERA:NOT_A_CAMERA',

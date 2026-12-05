@@ -633,6 +633,10 @@ Cause. `playPath()` a été appelé sans waypoint. Fix. Passez un tableau de way
 
 Cause. `setCameraFollow` a reçu une cible détruite ou dont le slot a été réutilisé. Rien n'est écrit. Fix. Suivez une entité vivante, et appelez `clearCameraFollow` ou écoutez `camera:follow-lost` quand la cible peut être détruite.
 
+### CAMERA:FOLLOW_TARGET_DORMANT {#camera-follow-target-dormant}
+
+Cause. `setCameraFollow` a reçu un acteur de pool que son pool a libéré, et qui a le transform que lit la caméra. Une cible libérée sans ce transform reçoit d'abord `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`. Le pool libère en fin de frame : un suivi demandé dans la frame du `release()` est accepté, et la frame suivante émet `camera:follow-lost` avec la raison `dormant`. Rien n'est écrit. Fix. Reprenez l'acteur du pool avant de le suivre, ou écoutez `camera:follow-lost`.
+
 ### CAMERA:FOLLOW_TARGET_NO_TRANSFORM {#camera-follow-target-no-transform}
 
 Cause. La cible est vivante mais n'a pas le transform que lit la caméra (2D pour une caméra orthographique, 3D pour une caméra perspective, ou l'option `source`). `setCameraFollow` le lève. Pour un suivi ajouté à la main, ou une cible qui a perdu son transform plus tard, `CameraSystem` l'écrit une fois dans le log et émet `camera:follow-lost` avec la raison `no-transform`. Un composant `Camera` sur la cible n'est jamais lu. Fix. Appelez `useTransform()` ou `useTransform3D()` dans l'acteur cible, ou donnez-lui un corps physique.

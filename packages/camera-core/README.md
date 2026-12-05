@@ -228,12 +228,13 @@ clearCameraFollow(engine, camId); // the camera stays where it is
 
 It checks in this order, and writes nothing when a check fails:
 
-| Code                                | When                                                                                                                                                   |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `CAMERA:INVALID_FOLLOW_OPTIONS`     | `lerp` is not a number from 0 to 1, an `offset` axis is not finite, `source` is not `"2d"` or `"3d"`, or `offsetSpace` is not `"world"` or `"heading"` |
-| `CAMERA:NOT_A_CAMERA`               | `camId` is destroyed or has no `Camera` component                                                                                                      |
-| `CAMERA:FOLLOW_TARGET_DEAD`         | The target is destroyed, or its slot was reused by another entity                                                                                      |
-| `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` | The target is alive and has no transform of the wanted kind. A `Camera` component on the target is not read                                            |
+| Code                                | When                                                                                                                                                                                                                                                           |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CAMERA:INVALID_FOLLOW_OPTIONS`     | `lerp` is not a number from 0 to 1, an `offset` axis is not finite, `source` is not `"2d"` or `"3d"`, or `offsetSpace` is not `"world"` or `"heading"`                                                                                                         |
+| `CAMERA:NOT_A_CAMERA`               | `camId` is destroyed or has no `Camera` component                                                                                                                                                                                                              |
+| `CAMERA:FOLLOW_TARGET_DEAD`         | The target is destroyed, or its slot was reused by another entity                                                                                                                                                                                              |
+| `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` | The target is alive and has no transform of the wanted kind. A `Camera` component on the target is not read                                                                                                                                                    |
+| `CAMERA:FOLLOW_TARGET_DORMANT`      | The target is a pooled actor that its pool released. A released target with no transform of the wanted kind gets `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`. The pool releases at the end of the frame, so a follow asked in the frame of the `release()` is accepted |
 
 `clearCameraFollow` throws `CAMERA:NOT_A_CAMERA` for an id that is not a live camera. A camera with no follow is left as it is. A camera that follows stays where it is.
 
@@ -346,7 +347,7 @@ const MyRenderSystem = defineSystem("MyRenderSystem", () => {
 
 ### `.`
 
-Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraFollowTargetDeadError`, `CameraFollowTargetNoTransformError`, `CameraInvalidFollowOptionsError`, `CameraInvalidShakeOptionsError`, `CameraNotACameraError`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraTargetStatus`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `addCameraShake`, `clearCameraFollow`, `clearCameraPath`, `clearCameraShake`, `getCameraFollow`, `getCameraPath`, `getCameraTargetReader`, `getCameraViewport`, `setCameraFollow`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
+Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraFollowTargetDeadError`, `CameraFollowTargetDormantError`, `CameraFollowTargetNoTransformError`, `CameraInvalidFollowOptionsError`, `CameraInvalidShakeOptionsError`, `CameraNotACameraError`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraTargetStatus`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `addCameraShake`, `clearCameraFollow`, `clearCameraPath`, `clearCameraShake`, `getCameraFollow`, `getCameraPath`, `getCameraTargetReader`, `getCameraViewport`, `setCameraFollow`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
 
 Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraFollowInfo`, `CameraHandleBase`, `CameraPathData`, `CameraTargetReader`, `CameraTargetSource`, `CameraWaypoint`, `EasingName`, `FollowOffsetSpace`, `FollowOpts`, `PathOpts`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
 

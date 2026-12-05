@@ -633,6 +633,10 @@ Cause. `playPath()` was called with no waypoints. Fix. Pass a non-empty waypoint
 
 Cause. `setCameraFollow` got a target that is destroyed or whose slot was reused. Nothing is written. Fix. Follow a live entity, and call `clearCameraFollow` or listen to `camera:follow-lost` when the target can be destroyed.
 
+### CAMERA:FOLLOW_TARGET_DORMANT {#camera-follow-target-dormant}
+
+Cause. `setCameraFollow` got a pooled actor that its pool released, and that has a transform of the kind the camera reads. A released target with no such transform gets `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` first. The pool releases at the end of the frame: a follow asked in the frame of the `release()` is accepted, and the next frame fires `camera:follow-lost` with reason `dormant`. Nothing is written. Fix. Acquire the pooled actor before following it, or listen to `camera:follow-lost`.
+
 ### CAMERA:FOLLOW_TARGET_NO_TRANSFORM {#camera-follow-target-no-transform}
 
 Cause. The target is alive but has no transform of the kind the camera reads (2D for an orthographic camera, 3D for a perspective one, or the `source` option). `setCameraFollow` throws it. For a follow added by hand, or a target that lost its transform later, `CameraSystem` logs it once and fires `camera:follow-lost` with reason `no-transform`. A `Camera` component on the target is never read. Fix. Call `useTransform()` or `useTransform3D()` in the target actor, or give it a physics body.
