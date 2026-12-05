@@ -142,6 +142,23 @@ describe("errors pages", () => {
     },
   );
 
+  it.each([
+    ["docs/api/errors.md", "Dev builds only, a warning"],
+    ["docs/fr/api/errors.md", "Builds dev seulement, un avertissement"],
+  ])(
+    "%s documents CORE:ACTOR_POOL_NO_COMPONENT as a dev warning with Cause and Fix",
+    (rel, dev) => {
+      const page = text(rel);
+      const head = "### CORE:ACTOR_POOL_NO_COMPONENT {#core-actor-pool-no-component}";
+      expect(page).toContain(head);
+      const section = page.slice(page.indexOf(head)).split("\n### ")[0] ?? "";
+      expect(section).toContain(`Cause. ${dev}`);
+      expect(section).toContain("`pool:<actorName>`");
+      expect(section).toContain("`engine.errors`");
+      expect(section).toContain("Fix. ");
+    },
+  );
+
   it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
     "%s names offsetSpace in the Cause of CAMERA:INVALID_FOLLOW_OPTIONS",
     (rel) => {
