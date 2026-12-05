@@ -10,12 +10,15 @@ resolver = "2"
 version = "0.1.0"
 edition = "2021"
 
+# No `panic` key here. `cargo test --release` builds the `bench_solver_presets` bin with this
+# profile and the test harness with unwind, so a `panic = "abort"` makes two `gwen_core` lib units
+# write one file name (cargo#6313) and `release-fast` fails to link. `scripts/build-wasm.sh` and
+# `scripts/build-wasm-tools.sh` pin `CARGO_PROFILE_RELEASE_PANIC=abort` for their wasm builds.
 [profile.release]
 opt-level = "z"
 lto = true
 codegen-units = 1
 strip = true
-panic = "abort"
 
 # `cargo bench` inherits release. Release is tuned for WASM size (opt-level "z",
 # fat LTO). Storage benches need a speed profile or the ranking is meaningless.

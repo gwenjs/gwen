@@ -30,8 +30,8 @@ What did not change:
 
 - `default-features = false`, `f32` and `dim2` or `dim3` (`crates/gwen-core/Cargo.toml:18-22`, `:24-28`; `git show 5c1d9fe6~1:crates/gwen-core/Cargo.toml`, lines 18-21 and 23-26).
 - The 3D build enables `rapier3d/serde-serialize` (`crates/gwen-core/Cargo.toml:54`; `git show 5c1d9fe6~1:crates/gwen-core/Cargo.toml`, line 52).
-- The release profile is tuned for size: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true`, `panic = "abort"` (`Cargo.toml:14-18`).
-- `wasm-opt` runs as `-Oz`, without `--converge` (`scripts/build-wasm.sh:135`).
+- The release profile is tuned for size: `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `strip = true` (`Cargo.toml:17-21`). `panic = "abort"` is pinned by the wasm build scripts (`scripts/build-wasm.sh:214`).
+- `wasm-opt` runs as `-Oz`, without `--converge` (`scripts/build-wasm.sh:226`).
 
 The budget of a variant is its baseline plus 5 %, at least 2048 bytes (`wasm-size.json:22-23`, `scripts/check-wasm-size.mjs:15-16`). A binary that doubles is far outside it.
 
@@ -110,7 +110,7 @@ Measured in gzip by the same research agent, same date. Not re-run in this PR.
 | `block-solver` | +0.68 % in 2D, +0.43 % in 3D | stays off: measured +0.68 % / +0.43 %, a cost with no measured gain (D-RAP-5, `DECISIONS-BINDING.md:32`, outside this repo) |
 | `opt-level = "s"` | +18.4 % in 2D, +25.7 % in 3D | rejected, keep `z` |
 | `opt-level = 3` | +33.2 % in 2D | rejected, keep `z` |
-| `lto`, `strip`, `panic` | already tuned (`Cargo.toml:15`, `:17`, `:18`) | nothing to gain |
+| `lto`, `strip` | already tuned (`Cargo.toml:19`, `:21`) | nothing to gain |
 | avoid `wide` | impossible without a fork: Rapier requires `simba` with `wide` (`rapier2d-0.36.1/Cargo.toml:339-341`) | rejected |
 | `wasm-opt -Oz --converge` | -0.3 %: 2D -1 346 bytes gzip, 3D -1 528 | possible later, see Follow-ups |
 
@@ -138,7 +138,7 @@ The threshold in the code today:
 
 - The 2D test asserts `allocations <= 1` and `max_layout <= 64` after one warm-up step (`crates/gwen-core/tests/physics_step_alloc.rs:126-141`). The 3D test asserts the same (`crates/gwen-core/tests/physics3d_step_alloc.rs:125-140`).
 - Debug builds ignore the test (`crates/gwen-core/tests/physics_step_alloc.rs:118-121`, `crates/gwen-core/tests/physics3d_step_alloc.rs:117-120`). The test runs only on a release build (`cargo test --release`).
-- No CI job runs it in release. `.github/workflows/ci.yml:158-170` runs `cargo test -p gwen-core` with and without `--features physics2d` or `physics3d`, never with `--release`. No profile turns `debug_assertions` off for those runs (`Cargo.toml:13-27`). So in CI the test is always ignored, and CI does not enforce the threshold.
+- No CI job runs it in release. `.github/workflows/ci.yml:158-170` runs `cargo test -p gwen-core` with and without `--features physics2d` or `physics3d`, never with `--release`. No profile turns `debug_assertions` off for those runs (`Cargo.toml:17-30`). So in CI the test is always ignored, and CI does not enforce the threshold.
 - The rule D-RAP-3 is: at most 1 allocation of 64 bytes per worker per step, release builds only (`DECISIONS-BINDING.md:32`, outside this repo). The code matches it. Without `parallel` there is one worker (`crates/gwen-core/tests/physics_step_alloc.rs:102-105`).
 
 ## Follow-ups
