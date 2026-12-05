@@ -202,16 +202,6 @@ export interface MeshColliderOptions {
    * @internal
    */
   __bvhUrl?: string;
-  /**
-   * Fallback box collider dimensions active while the BVH loads asynchronously.
-   * If omitted, no collision response until load completes.
-   */
-  placeholder?: { halfX: number; halfY: number; halfZ: number };
-  /**
-   * Set to `false` to force synchronous runtime BVH construction.
-   * @default true
-   */
-  prebake?: boolean;
   /** Mark as sensor — generates events but no physical response. @default false */
   isSensor?: boolean;
   /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
@@ -248,12 +238,11 @@ export interface MeshColliderOptions {
  * {@link useMeshCollider}, and the base of {@link GlbMeshColliderOptions}.
  *
  * The geometry is in the baked file and the url comes from the handle or the build, so
- * `vertices`, `indices` and `__bvhUrl` are not options here. Neither are `placeholder` and
- * `prebake`.
+ * `vertices`, `indices` and `__bvhUrl` are not options here.
  */
 export type BakedMeshColliderOptions = Omit<
   MeshColliderOptions,
-  "vertices" | "indices" | "__bvhUrl" | "placeholder" | "prebake"
+  "vertices" | "indices" | "__bvhUrl"
 >;
 
 /**
