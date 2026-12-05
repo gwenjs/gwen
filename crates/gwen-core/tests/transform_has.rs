@@ -52,3 +52,16 @@ fn has_entity_transform_ignores_a_3d_only_node() -> Result<(), CoreError> {
     assert_eq!(answers, vec![true, false]);
     Ok(())
 }
+
+#[test]
+fn has_entity_transform_is_false_for_the_first_index_past_the_entities() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    for _ in 0..4 {
+        let id = engine.create_entity()?;
+        engine.add_entity_transform(id.index(), 1.0, 2.0, 0.0, 1.0, 1.0)?;
+    }
+    let inside = [0, 1, 2, 3].map(|index| engine.has_entity_transform(index));
+    let past = [4, 5, u32::MAX].map(|index| engine.has_entity_transform(index));
+    assert_eq!((inside, past), ([true; 4], [false; 3]));
+    Ok(())
+}

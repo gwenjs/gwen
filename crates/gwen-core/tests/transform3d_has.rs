@@ -52,3 +52,16 @@ fn transform3d_has_ignores_a_2d_only_node() -> Result<(), CoreError> {
     assert_eq!(answers, vec![true, false]);
     Ok(())
 }
+
+#[test]
+fn transform3d_has_is_false_for_the_first_index_past_the_entities() -> Result<(), CoreError> {
+    let mut engine = Engine::new(4)?;
+    for _ in 0..4 {
+        let id = engine.create_entity()?;
+        engine.transform3d_add(id.index(), 1.0, 2.0, 3.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0)?;
+    }
+    let inside = [0, 1, 2, 3].map(|index| engine.transform3d_has(index));
+    let past = [4, 5, u32::MAX].map(|index| engine.transform3d_has(index));
+    assert_eq!((inside, past), ([true; 4], [false; 3]));
+    Ok(())
+}
