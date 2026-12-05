@@ -391,7 +391,7 @@ Cause. That tilemap chunk id is not loaded. Fix. Load it before unloading.
 
 ### PHYSICS2D:INVALID_PATH_REQUEST {#physics2d-invalid-path-request}
 
-Cause. A path coordinate or distance is out of bounds. Fix. Send a finite in-range request.
+Cause. A path coordinate, distance or cell size is refused (`crates/gwen-core/src/physics2d/error.rs#InvalidCellSize` for the cell size). A coordinate is not finite or is past 16777215 cells, the distance is over 255 cells, or the `cellSize` of `findPath` is not finite or not above 0. Bounds are counted in cells of `cellSize`, which defaults to `pixelsPerMeter`. Fix. Send a finite in-range request and a finite `cellSize` above 0. See [findPath](/api/physics2d#find-path).
 
 ### PHYSICS2D:INVALID_QUERY {#physics2d-invalid-query}
 

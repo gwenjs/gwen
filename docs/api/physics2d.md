@@ -79,7 +79,7 @@ export default defineConfig({
 });
 ```
 
-### World units
+### World units {#world-units}
 
 `physics2d` takes and returns world units (pixels at zoom 1), not metres. `pixelsPerMeter` is the number of world units in one metre. It is set per world, the default is 50, and `usePhysics2D().pixelsPerMeter` reads it (read-only). It is also Rapier's length unit (`packages/physics2d/src/plugin/index.ts:880`). Defaults follow it: gravity `-490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), and a body or collider with no shape is a one-metre box, half-extent 25 world units (`packages/physics2d/src/composables/use-dynamic-body.ts:53`).
 
@@ -456,6 +456,36 @@ const inZone = physics.queryRect(doorX, doorY, 100, 50, {
 
 // What is at the cursor position?
 const underCursor = physics.pointQuery(worldX, worldY)
+```
+
+### findPath(from, to, opts?) {#find-path}
+
+**Signature:**
+```ts
+findPath?(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  opts?: FindPathOptions,
+): Array<{ x: number; y: number }>
+```
+
+**Description.** `findPath` returns a 4-connected path on a grid. `from`, `to` and every returned point are world units, so a point can be drawn or followed as it is. The grid is made of square cells `cellSize` world units wide, anchored at the origin. A point goes to the cell `round(coord / cellSize)` (ties away from zero), and each returned point is `cell * cellSize`. `cellSize` defaults to `pixelsPerMeter`: at the default 50, a line of 250 world units is six points, 50 apart.
+
+- The bounds are counted in cells, not in world units: at most 255 cells of Manhattan distance (256 points) and at most 16777215 cells for a coordinate. A smaller `cellSize` reaches fewer world units.
+- A grid whose tiles span `[0, cellSize)` is shifted by half a cell: subtract half a cell from `from` and `to`, and add half a cell to each returned point.
+- `cellSize` is read as an `f32`. A value that is not finite, not above 0, or that rounds to 0 or to infinity as an `f32`, throws [`PHYSICS2D:INVALID_PATH_REQUEST`](/api/errors#physics2d-invalid-path-request), like a coordinate that is not finite or is out of bounds. The world keeps working after a refusal.
+
+**Example:**
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+const physics = usePhysics2D();
+
+// Default cell: pixelsPerMeter. At 50, the points are 0, 50, 100, 150, 200 and 250.
+const line = physics.findPath?.({ x: 0, y: 0 }, { x: 250, y: 0 });
+
+// A grid of 32 world units: every point is a multiple of 32.
+const fine = physics.findPath?.({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 });
 ```
 
 ### setLinearDamping
