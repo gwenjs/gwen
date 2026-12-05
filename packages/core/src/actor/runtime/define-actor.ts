@@ -383,7 +383,8 @@ export function onDestroy(fn: VoidFn): void {
 /**
  * Registers a callback invoked when this actor instance is returned to a pool
  * via `pool.release(id)`. Use it to clean up external state such as physics
- * bodies, audio, or tweens. Not called by `despawn()`.
+ * bodies, audio, or tweens. Not called by `despawn()`. Also called, after
+ * `onDisable`, when a reuse fails because an `onReset` or `onEnable` callback threw.
  *
  * Must be called synchronously inside a `defineActor()` factory function.
  *
@@ -403,6 +404,8 @@ export function onRelease(fn: VoidFn): void {
  * pool via `pool.acquire(props)`. Use it to reset component data and any
  * internal state using the new props. Called after component defaults, then
  * prefab defaults, are written into the existing components automatically.
+ * If it throws, `acquire()` runs `onDisable` then `onRelease`, puts the slot back
+ * dormant and rethrows the error.
  *
  * Must be called synchronously inside a `defineActor()` factory function.
  *
@@ -424,7 +427,9 @@ export function onReset<Props = unknown>(fn: (props: Props) => void): void {
  * because `scope.resume()` was called explicitly.
  *
  * Use this to reset visual or audio state when a pooled actor becomes active
- * again. Called after `onReset` when re-acquiring from a pool.
+ * again. Called after `onReset` when re-acquiring from a pool. If it throws,
+ * `acquire()` runs `onDisable` then `onRelease`, puts the slot back dormant and
+ * rethrows the error.
  *
  * Must be called synchronously inside a `defineActor()` factory function.
  *
@@ -445,7 +450,8 @@ export function onEnable(fn: VoidFn): void {
  * `scope.pause()` was called explicitly.
  *
  * Use this to clean up or hide visual state when a pooled actor becomes
- * dormant. Called before `onRelease` when releasing to a pool.
+ * dormant. Called before `onRelease` when releasing to a pool, and when a reuse
+ * fails because an `onReset` or `onEnable` callback threw.
  *
  * Must be called synchronously inside a `defineActor()` factory function.
  *

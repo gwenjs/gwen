@@ -54,9 +54,9 @@ export interface CustomScope {
  * Observable events emitted by an `ActorPool`.
  */
 export interface PoolHooks {
-  /** Fired just before the acquired slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws. */
+  /** Fired just before the acquired slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws. Never fires for a reuse whose `onReset` or `onEnable` throws. */
   "pool:acquire": (payload: { id: EntityId; props: unknown }) => void;
-  /** Fired just after a slot is marked dormant by `release()`. */
+  /** Fired just after a slot is marked dormant by `release()`. Never fires for a reuse whose `onReset` or `onEnable` throws. */
   "pool:release": (payload: { id: EntityId }) => void;
   /** Fired when active slots exceed `warnThreshold`. */
   "pool:warn": (payload: { active: number; size: number; ratio: number }) => void;
@@ -78,7 +78,7 @@ export interface PoolStats {
   available: number;
   /** Historical peak of simultaneously active slots. */
   peakActive: number;
-  /** Number of completed `acquire()` calls since pool creation. A first acquire inside an open chunk loop counts at once and is uncounted at the loop end if its factory throws. */
+  /** Number of completed `acquire()` calls since pool creation. A first acquire inside an open chunk loop counts at once and is uncounted at the loop end if its factory throws. A reuse that throws is never counted. */
   acquireCount: number;
 }
 
@@ -97,17 +97,21 @@ export interface ActorPool<Props, _PublicAPI> {
    * Acquires a slot from the pool.
    *
    * - Reuses a dormant slot when one is available. After warm-up, reuse keeps the entity. It still allocates.
+   *   If an `onReset` or `onEnable` callback throws, `onDisable` then `onRelease` run, the slot goes
+   *   back dormant and available, and the error is rethrown.
    * - Creates a new entity lazily when `size` has not been reached yet.
    * - Throws `PoolExhaustedError` when all slots are active.
    *
    * @param props - Forwarded to `onReset()` and used to override prefab defaults.
    * @throws {PoolExhaustedError} When all slots are active and the pool cannot grow.
+   * @throws The error of an `onReset` or `onEnable` callback, unchanged; the slot stays available.
    */
   acquire(...args: Props extends void ? [] : [props: Props]): EntityId;
   /**
    * Returns a slot to the pool (deferred to end of frame for mid-frame safety).
    * Calls `onRelease()` callbacks and marks the instance dormant.
-   * `onRelease` also runs inside `acquire()` when a new id replaces the id in that slot.
+   * `onRelease` also runs inside `acquire()` when a new id replaces the id in that slot,
+   * and when a reuse fails because an `onReset` or `onEnable` callback threw.
    * No-op if the id is unknown or already released.
    */
   release(id: EntityId): void;

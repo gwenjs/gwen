@@ -64,7 +64,8 @@ export interface ActorInstance<PublicAPI> {
   _start: VoidFn[];
   /**
    * The `ScopedHookable` that owns all frame-phase subscriptions for this instance.
-   * Paused by the pool on release; resumed on acquire; disposed on despawn.
+   * Paused by the pool on release; resumed on acquire, and paused again if that reuse throws;
+   * disposed on despawn.
    * @internal
    */
   _scope: ScopedHookable;
@@ -73,22 +74,25 @@ export interface ActorInstance<PublicAPI> {
   /**
    * Callbacks registered via `onEnable()` — fired when the actor's scope is resumed
    * (pool re-acquire or explicit enable). Not called on initial spawn.
+   * A throw on pool re-acquire puts the slot back dormant.
    * @internal
    */
   _enable: VoidFn[];
   /**
    * Callbacks registered via `onDisable()` — fired when the actor's scope is paused
-   * (pool release or explicit disable).
+   * (pool release or explicit disable), and when a pool re-acquire throws.
    * @internal
    */
   _disable: VoidFn[];
   /**
-   * Callbacks registered via `onRelease()` — fired on pool release. Not called by `despawn()`.
+   * Callbacks registered via `onRelease()` — fired on pool release, and after `_disable`
+   * when a pool re-acquire throws. Not called by `despawn()`.
    * @internal
    */
   _release: VoidFn[];
   /**
    * Callbacks registered via `onReset()` — fired on pool re-acquire with new props.
+   * A throw puts the slot back dormant.
    * @internal
    */
   _reset: ((props: unknown) => void)[];

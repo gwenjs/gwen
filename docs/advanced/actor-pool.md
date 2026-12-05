@@ -202,6 +202,8 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Every `pool.acquire(props)` on a reused slot |
 | `onDestroy` | `pool.destroyAll()` or engine shutdown |
 
+If an `onReset` or `onEnable` callback throws during `acquire()`, `onDisable` then `onRelease` run to undo what the acquire started, the slot goes back to the pool dormant and available, and `acquire()` rethrows the original error. `stats()` does not change and `pool:acquire` does not fire.
+
 ## Releasing from Within the Actor
 
 An actor can release itself back to the pool by calling `pool.release()` — for example when
@@ -295,7 +297,7 @@ bulletPool.hooks.hook('pool:release',  ({ id }) => analytics.track('bullet-relea
 
 | Hook | Fires when |
 |---|---|
-| `pool:acquire` | Just before a slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws |
+| `pool:acquire` | Just before a slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws, nor for a reuse whose `onReset` or `onEnable` throws |
 | `pool:release` | After a slot is marked dormant |
 | `pool:warn` | Active slots cross `warnThreshold` (default 80%) |
 | `pool:critical` | Active slots cross `criticalThreshold` (default 95%) |
