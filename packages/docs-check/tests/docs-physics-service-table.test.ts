@@ -15,7 +15,7 @@ const INTERFACE = "Physics2DAPI";
 const API_PAGES = ["docs/api/physics2d.md", "docs/fr/api/physics2d.md"];
 
 interface Member {
-  /** The name, with a `?` when the member is optional: `findPath?`. */
+  /** The name, with a `?` when the member is optional. */
   name: string;
   /** The parameter names of each overload, an optional one with a `?`. Empty for a property. */
   signatures: string[][];
@@ -99,7 +99,13 @@ describe("physics2d service table", () => {
     (rel) => {
       const members = sourceMembers().map((member) => member.name);
       expect(members, "the parser read the interface").toEqual(
-        expect.arrayContaining(["addRigidBody", "teleportBody", "findPath?", "pixelsPerMeter"]),
+        expect.arrayContaining([
+          "addRigidBody",
+          "teleportBody",
+          "findPath",
+          "isDebugEnabled",
+          "pixelsPerMeter",
+        ]),
       );
       const rows = serviceRows(read(rel));
       const named = rows.map((row) => row.name);
@@ -109,6 +115,17 @@ describe("physics2d service table", () => {
         repeated: named.filter((name, index) => named.indexOf(name) !== index),
         undescribed: rows.filter((row) => row.description.length < 8).map((row) => row.name),
       }).toEqual({ missing: [], extra: [], repeated: [], undescribed: [] });
+    },
+  );
+
+  it.each(API_PAGES)(
+    "api page %s writes findPath and isDebugEnabled in the service table with no question mark",
+    (rel) => {
+      const required = new Set(["findPath", "isDebugEnabled"]);
+      const names = serviceRows(read(rel))
+        .map((row) => row.name)
+        .filter((name) => required.has(name.replace(/\?$/, "")));
+      expect(names).toEqual(["isDebugEnabled", "findPath"]);
     },
   );
 
