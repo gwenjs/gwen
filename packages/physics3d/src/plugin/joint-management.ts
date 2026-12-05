@@ -191,8 +191,6 @@ export function createJointMethods(
       const { slotA, slotB } = ends;
       const a = opts.anchorA ?? {};
       const b = opts.anchorB ?? {};
-      const useConeLimit = opts.coneAngle !== undefined;
-      const coneAngle = opts.coneAngle ?? 0;
 
       if (ctx.backendMode === "wasm") {
         // Rust rejects a missing body or a non-finite value: the typed error propagates.
@@ -206,8 +204,6 @@ export function createJointMethods(
             b.x ?? 0,
             b.y ?? 0,
             b.z ?? 0,
-            useConeLimit,
-            coneAngle,
           ),
         );
       }

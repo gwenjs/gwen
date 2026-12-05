@@ -389,8 +389,6 @@ export interface Physics3DWasmBridge {
     anchorBx: number,
     anchorBy: number,
     anchorBz: number,
-    useConeLimit: boolean,
-    coneAngle: number,
   ) => number;
 
   /** Create a spring joint. Returns the joint id. Throws `PHYSICS3D:BODY_NOT_FOUND` or `PHYSICS3D:INVALID_JOINT`. */

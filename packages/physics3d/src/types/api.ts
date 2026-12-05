@@ -550,7 +550,7 @@ export interface Physics3DAPI {
   /**
    * Create a **ball (spherical)** joint that allows unrestricted rotation.
    *
-   * @param opts - Joint options; includes optional cone-angle limit.
+   * @param opts - Joint options including the two body identifiers and optional anchors.
    * @returns An opaque joint handle.
    */
   addBallJoint(opts: BallJointOpts): JointHandle3D;
