@@ -661,3 +661,35 @@ it("a changed glb is baked again on the next transform", async () => {
     });
   });
 });
+
+it("a glb call keeps its options in the built bundle", async () => {
+  fixedLoader();
+  const source = `import { useMeshCollider } from "@gwenjs/physics3d";
+export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, isSensor: true });
+`;
+  const root = project({ "src/game.ts": source, "src/x.glb": GLB });
+  const built = bundleParts(
+    await buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
+  );
+  const flat = built.code.replace(/\s+/g, " ");
+  expect(flat).toContain(
+    `useMeshCollider({ __bvhUrl: "${assetName(BAKED)}", friction: 2, isSensor: true`,
+  );
+  expect(flat).not.toContain("mesh:");
+});
+
+it("a named layer in the options is inlined next to the baked url in dev", async () => {
+  fixedLoader();
+  const source = `import { defineLayers, useMeshCollider } from "@gwenjs/physics3d";
+const Layers = defineLayers({ ground: 1, player: 2 });
+export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.ground });
+`;
+  const root = project({ "src/game.ts": source, "src/x.glb": GLB });
+  await withServer(root, [physics3dVitePlugin({ bvhPrebake: true })], async (server) => {
+    const code = server
+      .transformRequest("/src/game.ts")
+      .then((result) => (result?.code ?? "").replace(/\s+/g, " "));
+    await expect(code).resolves.toContain(`__bvhUrl: "${assetName(BAKED)}", friction: 2, layer: 1`);
+    await expect(code).resolves.not.toContain("Layers.");
+  });
+});
