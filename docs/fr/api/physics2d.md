@@ -406,7 +406,7 @@ physics.applyImpulse(entityId, 10, 0);
 | Membre | Signature | Description |
 |---|---|---|
 | `pixelsPerMeter` | `readonly number` | Unités monde dans un mètre de ce monde. Voir [Unités du monde](#world-units) |
-| `isDebugEnabled?` | `() => boolean` | Dit si l'option `debug` du plugin est active. Optionnel : appelez-le avec `physics.isDebugEnabled?.()` |
+| `isDebugEnabled` | `() => boolean` | Dit si l'option `debug` du plugin est active |
 | `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Applique une impulsion linéaire instantanée |
 | `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Remplace la vélocité linéaire (unités monde par seconde) |
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Change l'amortissement linéaire à l'exécution (≥ 0) |
@@ -427,7 +427,7 @@ physics.applyImpulse(entityId, 10, 0);
 | `queryRadius` | `(x, y, radius, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider coupe un cercle |
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider coupe un rectangle aligné sur les axes |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider contient un point |
-| `findPath?` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Trouve un chemin à 4 voisins sur une grille, en unités monde. Voir [findPath](#find-path) |
+| `findPath` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Trouve un chemin à 4 voisins sur une grille, en unités monde. Voir [findPath](#find-path) |
 | `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Charge un chunk de tilemap pré-calculé au décalage `x`, `y`. Un chunk de même `key` et même `checksum` est gardé. La même `key` avec un autre `checksum` le remplace |
 | `unloadTilemapPhysicsChunk` | `(key: string) => void` | Décharge le chunk chargé sous `key`. Une clé inconnue ne fait rien |
 | `patchTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Décharge le chunk de même `key`, puis charge `chunk`. À ne pas confondre avec la fonction `patchTilemapPhysicsChunk(opts)` de la section Support Tilemap, qui ne fait que pré-calculer un chunk |
@@ -475,7 +475,7 @@ const underCursor = physics.pointQuery(worldX, worldY)
 
 **Signature :**
 ```ts
-findPath?(
+findPath(
   from: { x: number; y: number },
   to: { x: number; y: number },
   opts?: FindPathOptions,
@@ -495,10 +495,10 @@ import { usePhysics2D } from "@gwenjs/physics2d";
 const physics = usePhysics2D();
 
 // Default cell: pixelsPerMeter. At 50, the points are 0, 50, 100, 150, 200 and 250.
-const line = physics.findPath?.({ x: 0, y: 0 }, { x: 250, y: 0 });
+const line = physics.findPath({ x: 0, y: 0 }, { x: 250, y: 0 });
 
 // A grid of 32 world units: every point is a multiple of 32.
-const fine = physics.findPath?.({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 });
+const fine = physics.findPath({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 });
 ```
 
 ### setLinearDamping

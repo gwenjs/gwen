@@ -40,9 +40,7 @@ async function open(
 }
 
 function find(physics: Physics2DAPI, from: Point, to: Point, opts?: FindPathOptions): Point[] {
-  const findPath = physics.findPath;
-  if (findPath === undefined) throw new Error("findPath is missing");
-  return findPath(from, to, opts);
+  return physics.findPath(from, to, opts);
 }
 
 function capture(run: () => unknown): unknown {
