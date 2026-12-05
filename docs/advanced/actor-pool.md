@@ -36,7 +36,9 @@ instead of being destroyed. The next `acquire()` call reuses a dormant slot. Aft
 that reuse keeps the entity. It still allocates. `useQuery` skips dormant pooled entities.
 `isEntityDormant(engine, id)` from `@gwenjs/core` tells whether an entity is dormant. It turns
 `true` at the end of the frame of the `release()`. A pooled actor needs at least one component
-for the pool to mark it dormant.
+for the pool to mark it dormant. A dev build logs
+[`CORE:ACTOR_POOL_NO_COMPONENT`](/api/errors#core-actor-pool-no-component) once per pool, when
+that pool releases an actor with no component.
 
 ```ts
 // pools/BulletPool.ts
