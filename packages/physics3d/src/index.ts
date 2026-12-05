@@ -90,6 +90,8 @@ export type {
   CapsuleColliderHandle3D,
   MeshColliderHandle3D,
   MeshColliderOptions,
+  GlbPath,
+  GlbMeshColliderOptions,
   ConvexColliderHandle3D,
   HeightfieldColliderHandle3D,
   CompoundColliderHandle3D,

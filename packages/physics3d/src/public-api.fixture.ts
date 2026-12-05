@@ -19,6 +19,8 @@ type _0 = [
   Root.ConvexColliderOptions,
   Root.DynamicBodyHandle3D,
   Root.DynamicBodyOptions3D,
+  Root.GlbMeshColliderOptions,
+  Root.GlbPath,
   Root.HeightfieldColliderHandle3D,
   Root.HeightfieldColliderOptions,
   Root.KinematicBodyHandle3D,

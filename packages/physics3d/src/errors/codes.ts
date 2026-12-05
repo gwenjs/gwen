@@ -39,7 +39,7 @@ export const Physics3DErrorCodes = {
   COLLIDER_NOT_FOUND: "PHYSICS3D:COLLIDER_NOT_FOUND",
   /** An add-collider export refused an id that is already registered for the slot. */
   COLLIDER_ALREADY_EXISTS: "PHYSICS3D:COLLIDER_ALREADY_EXISTS",
-  /** Shape data cannot build a collider (heightfield size, mesh index, convex points). */
+  /** Shape data cannot build a collider (heightfield size, mesh index, convex points), or a `.glb` path left in the source reached `useMeshCollider`. */
   INVALID_SHAPE: "PHYSICS3D:INVALID_SHAPE",
   /** No joint is registered for the joint id. */
   JOINT_NOT_FOUND: "PHYSICS3D:JOINT_NOT_FOUND",
