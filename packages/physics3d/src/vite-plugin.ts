@@ -11,7 +11,7 @@ import { Physics3DErrorCodes } from "./errors/codes";
  */
 export interface GwenPhysics3DPluginOptions {
   /**
-   * Enable BVH pre-baking for `useMeshCollider('./file.glb')` patterns.
+   * Enable BVH pre-baking for `useMeshCollider('./file.glb')` and `preloadMeshCollider('./file.glb')`.
    * Requires the `physics3d/build-tools` Node.js WASM to be built first.
    * @default false
    */
@@ -133,8 +133,8 @@ function pipelineApi(
  * - **Layer inlining**: registers `gwen:layer-inline` on `gwen:transform-pipeline`.
  *   `gwen()` must be in the Vite config.
  * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): registers `gwen:bvh-prebake`.
- *   A relative `useMeshCollider("./f.glb", options?)` becomes `{ __bvhUrl, ...options }` (no `mesh`).
- *   Dev serves that asset from memory.
+ *   A relative `useMeshCollider("./f.glb", options?)` becomes `{ __bvhUrl, ...options }` (no `mesh`);
+ *   `preloadMeshCollider("./f.glb", { mesh: "<name>" }?)` becomes the url string. Dev serves that asset from memory.
  *
  * Registered automatically by the `physics3dModule` when added to the GWEN config.
  * Can also be added manually to a plain Vite config:
