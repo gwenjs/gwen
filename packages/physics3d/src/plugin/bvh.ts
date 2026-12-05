@@ -4,6 +4,7 @@ import { createEngineLocal, useEngine } from "@gwenjs/core";
 import { GwenContextError } from "@gwenjs/kit";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { GwenError } from "@gwenjs/schema";
+import type { GlbPath } from "../types";
 
 /**
  * Cache mapping BVH asset URL to its in-flight or resolved fetch Promise.
@@ -193,17 +194,26 @@ export interface PreloadedBvhHandle {
  * collider fetches the url again through the same per-engine cache, so a preloaded file
  * costs no second network round-trip.
  *
- * @param url - URL of a baked `.bin` BVH file that you serve (for example from `public/`).
- *   The build names the files it bakes from a `.glb` path `bvh-<hash>.bin`; that hash is not
- *   known in the source, so a build output is not a url to write here. A `.glb` is not a
- *   BVH file.
+ * @param path - A relative `.glb` path, as a string literal (`./` or `../`). With
+ *   `vite.bvhPrebake` on, the build bakes the file and replaces the path with the url of the
+ *   baked `.bin`: the call that runs is the url form.
+ * @param options - `mesh` names the mesh to bake (omitted: the first triangle mesh of the
+ *   file). It is the only option, and only the path form takes it.
+ * @param url - URL of a baked `.bin` BVH file that you serve (for example from `public/`). A url
+ *   whose path ends with `.glb` is refused.
  * @returns A {@link PreloadedBvhHandle} whose `ready` Promise resolves once the
  *   binary is in memory.
+ * @throws {GwenError} `PHYSICS3D:INVALID_SHAPE` when a url whose path (before any `?` or `#`)
+ *   ends with `.glb` reaches the call: the build did not rewrite it. This check runs first,
+ *   so it throws with no engine current and starts no fetch.
  * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
  *
  * @example
  * ```typescript
  * // The call needs a current engine. `engine.run` or a `defineActor` factory.
+ * // The build bakes the .glb (vite.bvhPrebake) and replaces the path with the baked url.
+ * const zone1Bvh = engine.run(() => preloadMeshCollider('./models/zone1.glb', { mesh: 'Ground' }))
+ * // A baked file that you serve.
  * const zone2Bvh = engine.run(() => preloadMeshCollider('/bvh/zone2.bin'))
  *
  * // Later, when the player approaches Zone 2
@@ -215,7 +225,24 @@ export interface PreloadedBvhHandle {
  *
  * @since 2.0.0
  */
-export function preloadMeshCollider(url: string): PreloadedBvhHandle {
+export function preloadMeshCollider(path: GlbPath, options?: { mesh?: string }): PreloadedBvhHandle;
+export function preloadMeshCollider(url: string): PreloadedBvhHandle;
+export function preloadMeshCollider(url: string, _options?: { mesh?: string }): PreloadedBvhHandle {
+  // A url whose path ends with .glb reaches this line when the build did not rewrite a relative path,
+  // or when the caller wrote a .glb url the build never rewrites (absolute, remote, uppercase).
+  // This guard comes first: it must throw before useEngine and before any fetch.
+  if (/\.glb$/i.test(url.replace(/[?#].*$/s, ""))) {
+    throw new GwenError(
+      Physics3DErrorCodes.INVALID_SHAPE,
+      `A .glb path reached preloadMeshCollider at run time: "${url}". Only the build turns a relative .glb path into a baked url.`,
+      {
+        composable: "preloadMeshCollider",
+        hint: __GWEN_DEV__
+          ? "Set vite.bvhPrebake to true in the physics3d module options and pass a relative string literal path, or pass the url of a baked .bin you serve."
+          : undefined,
+      },
+    );
+  }
   useEngine("preloadMeshCollider");
   const handle: PreloadedBvhHandle = {
     status: "loading",
