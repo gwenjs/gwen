@@ -133,7 +133,7 @@ function pipelineApi(
  * - **Layer inlining**: registers `gwen:layer-inline` on `gwen:transform-pipeline`.
  *   `gwen()` must be in the Vite config.
  * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): registers `gwen:bvh-prebake`.
- *   A relative `useMeshCollider("./file.glb")` becomes `{ __bvhUrl: "bvh-<hash>.bin" }`.
+ *   A relative `useMeshCollider("./f.glb", options?)` becomes `{ __bvhUrl, ...options }` (no `mesh`).
  *   Dev serves that asset from memory.
  *
  * Registered automatically by the `physics3dModule` when added to the GWEN config.
