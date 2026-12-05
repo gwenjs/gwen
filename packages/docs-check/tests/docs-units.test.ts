@@ -252,7 +252,7 @@ describe("2D unit contract docs", () => {
       const find = part(read(rel), "find-path");
       expect(find, `${rel} lacks the findPath section`).not.toBe("");
       expect(find).toContain("```ts check");
-      expect(find).toContain("physics.findPath?.(");
+      expect(find).toContain("physics.findPath(");
       expect(find).toContain("{ cellSize: 32 }");
     },
   );
