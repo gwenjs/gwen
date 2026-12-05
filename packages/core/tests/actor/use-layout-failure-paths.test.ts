@@ -9,10 +9,14 @@ import { defineActor } from "../../src/actor/runtime/define-actor";
 import { placeActor, placeGroup } from "../../src/actor/runtime/place";
 import type { LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import { onCleanup } from "../../src/index";
 import { createMockWasmEngine, mockEntitySurface } from "../helpers/mock-wasm-engine";
 
 /** Makes the mock `bulk_destroy` throw: on every call (`all`) or only on call number `onCall`. */
 const bulkDestroyFault = { all: false, onCall: 0, calls: 0 };
+
+/** Makes the mock `delete_entity` throw on call number `onCall`, before it removes the entity. */
+const deleteFault = { onCall: 0, calls: 0 };
 
 /** Placement mock whose entity table is real: `bulk_destroy` removes what `create_entity` added. */
 function makePlacementMock() {
@@ -31,7 +35,11 @@ function makePlacementMock() {
       },
       count_entities: () => live.size,
       is_alive: (index: number) => live.has(index),
-      delete_entity: (index: number) => live.delete(index),
+      delete_entity: (index: number) => {
+        deleteFault.calls += 1;
+        if (deleteFault.calls === deleteFault.onCall) throw new Error("delete_entity fault");
+        return live.delete(index);
+      },
       add_entity_transform: () => {},
       set_entity_parent: () => {},
       set_entity_local_position: () => {},
@@ -78,6 +86,8 @@ afterEach(async () => {
   bulkDestroyFault.all = false;
   bulkDestroyFault.onCall = 0;
   bulkDestroyFault.calls = 0;
+  deleteFault.onCall = 0;
+  deleteFault.calls = 0;
   while (engines.length > 0) await engines.pop()?.stop();
 });
 
@@ -123,13 +133,15 @@ describe("useLayout failure paths", () => {
       const self = useLayout(layout, { lazy: true, chunkSize: 5 });
       slot.self = self;
       const loading = self.load();
-      // dispose() inside the second spawn destroys with call 1; the cleanup after the loop is call 2.
-      bulkDestroyFault.onCall = 2;
+      // Each placed actor is despawned on its own: dispose() inside the second spawn deletes the
+      // first actor (call 1); the cleanup after the loop deletes the second one (call 2).
+      deleteFault.onCall = 2;
       await engine.advance(FRAME);
       await loading;
       expect(events.map((event) => event.code)).toEqual(["CORE:LAYOUT_DISPOSE_FAILED"]);
       expect(events[0]?.level).toBe("error");
       expect(self.active).toBe(false);
+      // The first actor is gone; the fault fired before the second one's entity was removed.
       expect(engine.getStats().entityCount - base).toBe(1);
     });
   });
@@ -216,6 +228,29 @@ describe("useLayout failure paths", () => {
       expect(error).toMatchObject({ message: "factory boom" });
       expect(handle.active).toBe(false);
       // The destroy was attempted (and failed): the spawned entity is not silently abandoned.
+      expect(bulkDestroyFault.calls).toBe(1);
+    });
+  });
+
+  it("dispose rejects with a placed actor's cleanup error when bulk_destroy throws after it", async () => {
+    const engine = await newEngine();
+    const error = new Error("cleanup boom");
+    const Actor = defineActor(SimplePrefab, () => {
+      onCleanup(() => {
+        throw error;
+      });
+      return {};
+    });
+    await engine.use(Actor._plugin);
+    await engine.run(async () => {
+      const layout = defineLayout(() => ({ a: placeActor(Actor, {}), group: placeGroup({}) }));
+      const handle = useLayout(layout, { lazy: true });
+      await handle.load();
+      bulkDestroyFault.all = true;
+      const outcome = await rejection(handle.dispose());
+      bulkDestroyFault.all = false;
+      expect(outcome).toBe(error);
+      // The group was still handed to bulk_destroy after the cleanup threw.
       expect(bulkDestroyFault.calls).toBe(1);
     });
   });
