@@ -403,7 +403,7 @@ async function openServer(
     appType: "custom",
     // A pending optimized-dependency request makes server.close() wait forever (a hang, not a slow run).
     optimizeDeps: { noDiscovery: true },
-    plugins,
+    plugins: [...plugins, withoutPrebundle()],
     // No watcher: the gwen plugin restarts on a gwen.config.ts event, at a time that depends on the load.
     server: { middlewareMode: true, hmr: false, watch: null, fs: { strict: false } },
     ...(logger === undefined ? {} : { customLogger: logger }),

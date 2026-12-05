@@ -49,7 +49,7 @@ async function openServer(root: string, plugins: PluginOption[] = gwen()): Promi
     logLevel: "silent",
     appType: "custom",
     optimizeDeps: { noDiscovery: true },
-    plugins,
+    plugins: [...plugins, withoutPrebundle()],
     // No watcher: the gwen plugin restarts on a gwen.config.ts event, at a time that depends on the load.
     server: { middlewareMode: true, hmr: false, watch: null, fs: { strict: false } },
   });

@@ -203,13 +203,7 @@ describe("isolated vite test servers", () => {
     expect(readOrElse(() => readFileSync(join(missing, "gone.ts"), "utf8"), "fallback")).toBe(
       "fallback",
     );
-    let code: unknown;
-    try {
-      testSources(regularFile);
-    } catch (error) {
-      code = error instanceof Error && "code" in error ? error.code : undefined;
-    }
-    expect(code).toBe("ENOTDIR");
+    expect(() => testSources(regularFile)).toThrow(expect.objectContaining({ code: "ENOTDIR" }));
   });
 
   it("withoutPrebundle empties the optimizer include list of every environment", async () => {
@@ -219,11 +213,13 @@ describe("isolated vite test servers", () => {
         root: fixtureRoot,
         logLevel: "silent",
         plugins: [...gwen(), withoutPrebundle()],
+        environments: { extra: { optimizeDeps: { include: ["not-a-gwen-entry"] } } },
       },
       "serve",
     );
     expect(config.optimizeDeps.include).toEqual([]);
     expect(config.environments.client?.optimizeDeps.include).toEqual([]);
+    expect(config.environments.extra?.optimizeDeps.include).toEqual([]);
   });
 
   it("the Playwright app server opens on a cache folder of its own", () => {
@@ -261,7 +257,10 @@ describe("isolated vite test servers", () => {
           mentionsRoot(property.initializer),
       ),
     );
-    expect(calls.length, "tests/browser/support.ts opens no createServer({...}) call").toBeGreaterThan(0);
+    expect(
+      calls.length,
+      "tests/browser/support.ts opens no createServer({...}) call",
+    ).toBeGreaterThan(0);
     expect(
       withCacheDir.length,
       "tests/browser/support.ts: pass cacheDir: join(root, 'node_modules', '.vite') (a path built from root) to createServer, so the cache folder is the fixture's own whatever its package.json",
