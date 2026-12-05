@@ -290,7 +290,7 @@ export const MovementSystem = defineSystem(() => {
 function useQuery<const C extends readonly ComponentDef[]>(components: C): Query<C>
 ```
 
-**Description.** Crée une requête qui itère les chunks d'entités ayant les composants spécifiés. Un changement structurel pendant une boucle de chunks (création, destruction, ajout, retrait, ou bascule de dormance) s'applique à la fermeture de la boucle la plus extérieure. Une factory d'acteur et son `onStart` l'attendent aussi, comme la transformation d'un appel `place*` ou de `useChildren().add` (`at`, `rotation`, `scale`, `parent`) et un `moveTo` sur une entité qui n'existe pas encore ; d'ici là, `api` du handle vaut `undefined`. Les écritures de champs et un ajout sur place d'un composant déjà présent s'appliquent tout de suite. `each()` reste immédiat et itère un accesseur par entité correspondante.
+**Description.** Crée une requête qui itère les chunks d'entités ayant les composants spécifiés. Un changement structurel pendant une boucle de chunks (création, destruction, ajout, retrait, ou bascule de dormance) s'applique à la fermeture de la boucle la plus extérieure. Une factory d'acteur et son `onStart` l'attendent aussi, comme la transformation d'un appel `place*` ou de `useChildren().add` (`at`, `rotation`, `scale`, `parent`) et un `moveTo` sur une entité qui n'existe pas encore ; d'ici là, lire `api` d'un handle `placeActor` ou `useChildren().add` lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending). Les écritures de champs et un ajout sur place d'un composant déjà présent s'appliquent tout de suite. `each()` reste immédiat et itère un accesseur par entité correspondante.
 
 L'itération saute les entités dormantes d'un pool d'acteurs (relâchées et pas encore réacquises). Leurs composants restent attachés.
 
@@ -704,7 +704,7 @@ defineSystem(() => {
 
 **Retourne:** `Iterable<A>` — paresseux. Les entités présentes dans `query` sans instance d'acteur vivante sont silencieusement ignorées.
 
-**Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useActorQuery`, quand aucun contexte moteur n'est actif.
+**Lève:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, au nom de `useActorQuery`, quand aucun contexte moteur n'est actif. `GwenActorError` [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) pendant le parcours, pour une instance dont la factory attend tant qu'une boucle de chunks est ouverte dans votre code. Pendant que la boucle la plus externe exécute les factories différées, cette instance est sautée à la place.
 
 ::: tip Pourquoi accepter une query plutôt que des définitions de composants ?
 `useActorQuery` appartient à `@gwenjs/core/actor` et ne dépend pas de la couche système. Accepter `query.each()` découple les deux couches et rend la fonction composable avec tout itérable exposant un `id`.
