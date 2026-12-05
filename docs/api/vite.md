@@ -131,7 +131,7 @@ export default defineConfig({
 Build-time Vite plugin for 3D physics support. Provides two features:
 
 1. **Layer inlining** — the `gwen:layer-inline` unit, registered on `gwen:transform-pipeline`. Named layer references become their numeric values. Manual usage needs `gwen()` in the Vite config.
-2. **BVH pre-baking** — when `bvhPrebake: true`, the `gwen:bvh-prebake` unit rewrites `useMeshCollider` when its first argument is a relative `.glb` string (`./` or `../`). The arguments become `{ __bvhUrl: "bvh-<hash>.bin" }`. A build emits that file name. Dev serves the same bytes from memory at `GET <base><name>`. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` is not rewritten. Other keys of the second argument are dropped.
+2. **BVH pre-baking** — when `bvhPrebake: true`, the `gwen:bvh-prebake` unit rewrites `useMeshCollider` when its first argument is a relative `.glb` string (`./` or `../`). The arguments become `{ __bvhUrl: "bvh-<hash>.bin" }` followed by the other keys of the second argument, in order. `mesh` is read at build time and is not kept. A call the unit cannot read (a spread, a computed key, a non-literal `mesh`, a repeated `mesh`, or a variable path) stays as written and is not baked (`readCandidate` in `packages/vite/src/transforms/bvh-prebake.ts`). A build emits that file name. Dev serves the same bytes from memory at `GET <base><name>`. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` is not rewritten.
 
 :::tip Auto-registered
 When you use the `@gwenjs/physics3d` module in `gwen.config.ts`, this plugin is registered automatically. You do not need to add it manually in most cases.

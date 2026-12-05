@@ -443,7 +443,7 @@ interface GwenPhysics3DPluginOptions {
 The plugin does two build-time jobs:
 
 1. **Layer inlining** — registers `gwen:layer-inline` on `gwen:transform-pipeline`. `Layers.player` becomes its bitmask. A manual Vite config needs `gwen()` in the Vite config.
-2. **BVH pre-baking** (opt-in) — `useMeshCollider('./terrain.glb')` (a `../` path too) is rewritten to `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. The build emits that file. Dev serves the same bytes from memory. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` is not rewritten.
+2. **BVH pre-baking** (opt-in) — `useMeshCollider('./terrain.glb')` (a `../` path too) is rewritten to `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. The other keys of the second argument are kept; `mesh` is consumed. The build emits that file. Dev serves the same bytes from memory. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` is not rewritten.
 
 :::tip BVH pre-bake workflow
 Enable `bvhPrebake: true` (via `vite.bvhPrebake` in module config) for large terrain meshes. The BVH is compiled once at build time and served as a binary asset, so raycast initialisation at runtime is nearly instant — no per-frame BVH rebuild cost.
