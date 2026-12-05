@@ -36,6 +36,20 @@ function declaredMembers(file: string, name: string): string[] {
   return names;
 }
 
+/** The names declared with a `?` (optional) directly in `name` of `file`. */
+function optionalMembers(file: string, name: string): string[] {
+  const source = ts.createSourceFile(file, read(file), ts.ScriptTarget.Latest, true);
+  const names: string[] = [];
+  for (const statement of source.statements) {
+    if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== name) continue;
+    for (const member of statement.members) {
+      if (member.name === undefined || !ts.isIdentifier(member.name)) continue;
+      if (member.questionToken !== undefined) names.push(member.name.text);
+    }
+  }
+  return names;
+}
+
 /**
  * The `pub fn` names of the `#[wasm_bindgen]` `impl Engine {` block of the bindings, `//` comments
  * removed. `undefined` when the block, or its column-0 `}`, is not found.
@@ -84,5 +98,30 @@ describe("bridge types of the physics3d variant", () => {
       coreUndeclared: coreMembers.filter((name) => !rustExports.includes(name)),
       pluginUndeclared: pluginMembers.filter((name) => !rustExports.includes(name)),
     }).toEqual({ coreUndeclared: [], pluginUndeclared: [] });
+  });
+
+  it("WasmEnginePhysics3D declares no optional member", () => {
+    expect(
+      declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D"),
+      "the parser read the core interface",
+    ).toEqual(expect.arrayContaining(["physics3d_step", "physics3d_cast_ray"]));
+    expect({ optionalMembers: optionalMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D") }).toEqual({
+      optionalMembers: [],
+    });
+  });
+
+  it("Physics3DWasmBridge declares no optional member and the same exports as WasmEnginePhysics3D", () => {
+    const coreMembers = declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D");
+    const pluginMembers = declaredMembers(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge");
+    expect(pluginMembers, "the parser read the plugin interface").toEqual(
+      expect.arrayContaining(["physics3d_step", "physics3d_cast_ray"]),
+    );
+    expect({
+      optionalMembers: optionalMembers(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge"),
+      exportsOnlyInOne: [
+        ...coreMembers.filter((name) => !pluginMembers.includes(name)),
+        ...pluginMembers.filter((name) => !coreMembers.includes(name)),
+      ],
+    }).toEqual({ optionalMembers: [], exportsOnlyInOne: [] });
   });
 });
