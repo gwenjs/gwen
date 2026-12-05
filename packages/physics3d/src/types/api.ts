@@ -723,7 +723,8 @@ export interface Physics3DAPI {
    * Returns an ordered list of waypoints from `from` to `to`.
    * Returns an empty array when no path exists or the grid is not initialized.
    * @throws {GwenWasmError} `PHYSICS3D:INVALID_PATH_REQUEST` for a coordinate that is not finite
-   *   or lies past the accepted bound (WASM mode).
+   *   or lies past the accepted bound, or when the cell size or origin puts a waypoint past f32
+   *   (WASM mode).
    *
    * @param from - Start position in world space.
    * @param to   - End position in world space.

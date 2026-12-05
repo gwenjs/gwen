@@ -215,6 +215,27 @@ fn check_axis_cell(cell: f32) -> Result<(), Physics3DError> {
     Ok(())
 }
 
+/// A node is `origin + cell * cell_size` in `f32`. A search visits the cells of the grid and the
+/// two end cells, so on each axis the nodes lie between the lowest and the highest of those
+/// cells. The sum is monotonic in the cell, so the two extremes are the largest nodes.
+fn nodes_fit_f32(grid: &NavGrid3D, from: (f32, f32, f32), to: (f32, f32, f32)) -> bool {
+    let axes = [
+        (grid.origin_x, grid.width, from.0, to.0),
+        (grid.origin_y, grid.height, from.1, to.1),
+        (grid.origin_z, grid.depth, from.2, to.2),
+    ];
+    axes.into_iter().all(|(origin, len, a, b)| {
+        let (a, b) = (
+            axis_cell(a, origin, grid.cell_size),
+            axis_cell(b, origin, grid.cell_size),
+        );
+        let first = a.min(b);
+        let last = a.max(b).max(len.saturating_sub(1) as f32);
+        (origin + first * grid.cell_size).is_finite()
+            && (origin + last * grid.cell_size).is_finite()
+    })
+}
+
 /// Find a path on `grid` after checking the grid exists and the request is in range.
 ///
 /// The checked request is searched with [`find_path_on_grid`], so an accepted request gives the
@@ -223,8 +244,9 @@ fn check_axis_cell(cell: f32) -> Result<(), Physics3DError> {
 /// # Errors
 /// Returns [`Physics3DError::NavGridNotInitialized`] when `grid` is `None`, and
 /// [`Physics3DError::InvalidPathRequest`] when a rounded cell coordinate of `from` or `to` is
-/// not finite or is past [`MAX_PATH_COORD`]. That covers NaN or infinite coordinates, a zero or
-/// NaN cell size, and a non-finite origin. A refusal does not write the path buffer.
+/// not finite or is past [`MAX_PATH_COORD`], or when a node the search can write is not a finite
+/// `f32`. That covers NaN or infinite coordinates, a zero or NaN cell size, a non-finite origin,
+/// and a cell size or origin too large for a waypoint. A refusal does not write the path buffer.
 pub(crate) fn find_path_checked(
     grid: Option<&NavGrid3D>,
     buffer: &mut [f32; MAX_PATH_NODES_3D * 3],
@@ -236,6 +258,11 @@ pub(crate) fn find_path_checked(
         check_axis_cell(axis_cell(x, grid.origin_x, grid.cell_size))?;
         check_axis_cell(axis_cell(y, grid.origin_y, grid.cell_size))?;
         check_axis_cell(axis_cell(z, grid.origin_z, grid.cell_size))?;
+    }
+    if !nodes_fit_f32(grid, from, to) {
+        return Err(Physics3DError::InvalidPathRequest {
+            reason: PathRequestReject::CoordOutOfRange,
+        });
     }
     Ok(find_path_on_grid(Some(grid), buffer, from, to))
 }
