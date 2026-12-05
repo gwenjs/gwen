@@ -56,7 +56,6 @@ function makeMockPhysics(): Physics2DAPI {
       events: [],
     }),
     getCollisionContacts: () => [],
-    buildNavmesh: () => undefined,
     findPath: () => [],
     loadTilemapPhysicsChunk: (_chunk: TilemapPhysicsChunk) => undefined,
     unloadTilemapPhysicsChunk: () => undefined,

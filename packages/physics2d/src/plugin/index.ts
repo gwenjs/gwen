@@ -841,16 +841,6 @@ function makeAdapter(
           return id !== undefined ? [id] : [];
         });
       },
-      buildNavmesh: () => {
-        const pb = live();
-        const build = pb.physics_build_navmesh;
-        if (build !== undefined) {
-          callPhysicsExport("physics_build_navmesh", () => build());
-          return;
-        }
-        const legacy = pb.build_navmesh;
-        if (legacy !== undefined) callPhysicsExport("build_navmesh", () => legacy());
-      },
       findPath: (from, to, opts) => {
         const pb = live();
         const cellSize = opts?.cellSize ?? cfg.pixelsPerMeter;

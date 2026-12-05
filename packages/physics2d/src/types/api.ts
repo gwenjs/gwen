@@ -193,7 +193,6 @@ export interface Physics2DAPI {
   getPosition(entityId: EntityId): { x: number; y: number; rotation: number } | null;
   getSensorState(entityId: EntityId, sensorId: number): SensorState;
   updateSensorState(entityId: EntityId, sensorId: number, started: boolean): void;
-  buildNavmesh?(): void;
   /**
    * Find a 4-connected grid path from `from` to `to`, in world units.
    *

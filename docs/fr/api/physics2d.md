@@ -427,7 +427,6 @@ physics.applyImpulse(entityId, 10, 0);
 | `queryRadius` | `(x, y, radius, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider coupe un cercle |
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider coupe un rectangle aligné sur les axes |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Renvoie toutes les entités dont un collider contient un point |
-| `buildNavmesh?` | `() => void` | Appelle l'export navmesh de la glue WASM quand la glue en a un. La glue du core de cette version n'en a pas : l'appel ne fait rien. Optionnel : appelez-le avec `physics.buildNavmesh?.()` |
 | `findPath?` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Trouve un chemin à 4 voisins sur une grille, en unités monde. Voir [findPath](#find-path) |
 | `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Charge un chunk de tilemap pré-calculé au décalage `x`, `y`. Un chunk de même `key` et même `checksum` est gardé. La même `key` avec un autre `checksum` le remplace |
 | `unloadTilemapPhysicsChunk` | `(key: string) => void` | Décharge le chunk chargé sous `key`. Une clé inconnue ne fait rien |
