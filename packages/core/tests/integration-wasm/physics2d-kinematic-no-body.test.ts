@@ -117,11 +117,9 @@ function expectNoBody(world: World, command: Kinematic, id: EntityId, x = 0): vo
   expect(error.message).toContain(`${command} rejected an entity with no rigid body.`);
 }
 
-/** The `hasBody` of the service, read without a type so the file runs on a base that lacks it. */
+/** The `hasBody` of the service. */
 function owns(world: World, id: EntityId): boolean {
-  const fn: unknown = Reflect.get(world.physics, "hasBody");
-  if (typeof fn !== "function") expect.fail("the physics2d service has no hasBody");
-  return Reflect.apply(fn, world.physics, [id]) === true;
+  return world.physics.hasBody(id);
 }
 
 function bodyAt(world: World, id: EntityId): { x: number; y: number } {
@@ -222,6 +220,18 @@ describe("physics2d kinematic commands and the sync system on an entity with no 
     const other = b.handle.engine.createEntity();
     expect(entityIndex(other)).toBe(entityIndex(second));
     expect(owns(b, other)).toBe(false);
+  });
+
+  it("a held physics2d hasBody throws CORE:ENGINE_DISPOSED from its disposed bridge after stop()", async () => {
+    const world = await openWorld();
+    const id = kinematicBody(world);
+    // Stops the engine, then disposes the bridge the harness owns.
+    await world.handle.dispose();
+    for (let call = 0; call < 2; call += 1) {
+      const error = gwenError(capture(() => owns(world, id)));
+      expect(error.code).toBe("CORE:ENGINE_DISPOSED");
+      expect(error.message).toContain("The WASM bridge was disposed by engine.stop().");
+    }
   });
 
   it("createPhysicsKinematicSyncSystem moves every kinematic body in a frame that holds Position entities with no body, and publishes no engine error", async () => {

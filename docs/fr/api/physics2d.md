@@ -415,8 +415,9 @@ physics.applyImpulse(entityId, 10, 0);
 | `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Ajoute un collider boîte de demi-tailles `hw` et `hh` au corps d'une entité. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps. `opts.oneWay` fait une plate-forme à sens unique |
 | `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Ajoute un collider cercle au corps d'une entité. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
 | `removeBody` | `(entityId: EntityId) => void` | Retire le corps d'une entité. Rien ne se passe si l'entité n'a pas de corps |
-| `setKinematicPosition` | `(entityId: EntityId, x: number, y: number) => void` | Vise une position avec l'angle 0 pour un corps cinématique. Le corps l'atteint au pas suivant. Utilisez `setKinematicPositionWithAngle` pour choisir l'angle |
-| `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => boolean` | Vise une position et un angle en radians pour un corps cinématique. Renvoie `true` si le corps existe |
+| `hasBody` | `(entityId: EntityId) => boolean` | `true` si l'entité a un corps dans ce monde. `false` pour une entité vivante sans corps et pour une entité morte, sans lever d'erreur. Utilisez-la pour éviter `PHYSICS2D:BODY_NOT_FOUND` |
+| `setKinematicPosition` | `(entityId: EntityId, x: number, y: number) => void` | Vise une position avec l'angle 0 pour un corps cinématique. Le corps l'atteint au pas suivant. Utilisez `setKinematicPositionWithAngle` pour choisir l'angle. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
+| `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => void` | Vise une position et un angle en radians pour un corps cinématique. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
 | `teleportBody` | `(entityId: EntityId, x: number, y: number) => void` | Déplace un corps tout de suite. Voir [teleport](#teleport) |
 | `bulkStepKinematics` | `(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number) => number` | Vise plusieurs corps cinématiques, donnés par indice de slot d'entité, à leur position plus leur vitesse multipliée par `dt`, en un seul appel. Ils l'atteignent au pas suivant. Garde chaque angle. Renvoie le nombre de slots qui ont un corps |
 | `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Lit la position et l'angle du corps |
@@ -535,7 +536,7 @@ function createPhysicsKinematicSyncSystem(
 ): GwenPlugin
 ```
 
-**Description.** Renvoie l'objet plugin de `definePlugin`. À chaque frame il copie la position ECS dans le corps cinématique. `positionComponent` est requis à l'exécution. Sans lui, l'appel lève `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. Le paramètre est typé optionnel. Il écrit la valeur de `Position` telle quelle, en unités monde. `pixelsPerMeter` n'est plus une option : réglez-le sur `Physics2DPlugin`.
+**Description.** Renvoie l'objet plugin de `definePlugin`. À chaque frame il copie la position ECS dans le corps cinématique. Il ignore une entité sans corps. `positionComponent` est requis à l'exécution. Sans lui, l'appel lève `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. Le paramètre est typé optionnel. Il écrit la valeur de `Position` telle quelle, en unités monde. `pixelsPerMeter` n'est plus une option : réglez-le sur `Physics2DPlugin`.
 
 `Physics2DPlugin` doit être installé d'abord. Sinon `engine.use` rejette `CORE:PLUGIN_DEPENDENCY_MISSING`.
 

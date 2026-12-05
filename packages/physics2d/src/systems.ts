@@ -5,6 +5,7 @@ import type { Physics2DAPI, SensorState } from "./types";
 import type {} from "./augment";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
+import { bodyOwnerCheckOf, type BodyOwnerCheck } from "./internal/body-owner";
 
 /**
  * A minimal 2D vector with `x` and `y` numeric coordinates.
@@ -48,7 +49,7 @@ export interface PhysicsKinematicSyncSystemOptions {
  *
  * The plugin subscribes to the ECS world via `engine.createLiveQuery` during `setup`,
  * so only entities that carry the configured position component are ever visited —
- * O(matched) instead of O(all entities).
+ * O(matched) instead of O(all entities). It skips an entity that has no body.
  *
  * Body and collider lifecycle is managed separately by the prefab
  * `extensions.physics2d` block inside the `Physics2DPlugin`.
@@ -97,6 +98,7 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
 
   return definePlugin(() => {
     let _physics: Physics2DAPI | null = null;
+    let _hasBody: BodyOwnerCheck | null = null;
     let _liveQuery: LiveQuery<EntityAccessor<readonly ComponentDef[]>> | null = null;
     let _offBeforeUpdate: (() => void) | null = null;
 
@@ -112,15 +114,19 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
        * @param engine - The running GWEN engine instance.
        */
       setup(engine: GwenEngine): void {
-        _physics = engine.inject("physics2d");
+        const physics = engine.inject("physics2d");
+        _physics = physics;
+        // The plugin's check reads its body map. A service it did not make answers `hasBody`.
+        _hasBody = bodyOwnerCheckOf(physics) ?? ((id: EntityId) => physics.hasBody(id));
 
         const queried = _positionComponent;
         _liveQuery = engine.createLiveQuery([queried]);
 
         _offBeforeUpdate = engine.hooks.hook("engine:before-update", (_dt: number): void => {
-          if (!_physics || !_liveQuery) return;
+          if (!_physics || !_liveQuery || !_hasBody) return;
 
           for (const entity of _liveQuery) {
+            if (!_hasBody(entity.id)) continue;
             const rawPos: unknown = entity.get(queried);
             if (!isVec2(rawPos)) continue;
 
@@ -139,6 +145,7 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
           _offBeforeUpdate = null;
         }
         _physics = null;
+        _hasBody = null;
         _liveQuery = null;
       },
     };
