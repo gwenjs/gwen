@@ -116,7 +116,7 @@ function useDynamicBody(options?: DynamicBodyOptions): DynamicBodyHandle
 
 **Description.** Adds a dynamic rigid body. Fields: `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` adds a ball. Any other shape adds a box. Both use half-extent `pixelsPerMeter / 2` (25 world units at 50). There is no `restitution` field. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
 
-**Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`).
+**Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). While the body is disabled, `applyImpulse` and `setVelocity` do nothing.
 
 **Example:**
 ```ts
@@ -407,9 +407,9 @@ physics.applyImpulse(entityId, 10, 0);
 |---|---|---|
 | `pixelsPerMeter` | `readonly number` | World units in one metre of this world. See [World units](#world-units) |
 | `isDebugEnabled` | `() => boolean` | Whether the `debug` option of the plugin is on |
-| `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Apply an instantaneous linear impulse |
-| `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (world units per second) |
-| `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0) |
+| `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Apply an instantaneous linear impulse. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
+| `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (world units per second). Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
+| `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0). Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
 | `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Read current linear velocity |
 | `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, or `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` with no `x`, `y` | Add a body. With `x` and `y` it starts there. Without them it starts at the pose of the transform |
 | `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Add a box collider of half-sizes `hw` and `hh` to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. `opts.oneWay` makes a one-way platform |
@@ -503,7 +503,7 @@ const fine = physics.findPath({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 }
 
 ### setLinearDamping
 
-Adjust linear damping on a live dynamic body without removing and re-adding it. Useful for ice/water surface transitions.
+Adjust linear damping on a live dynamic body without removing and re-adding it. Useful for ice/water surface transitions. It throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body.
 
 ```ts
 const physics = usePhysics2D();

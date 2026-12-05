@@ -186,7 +186,27 @@ export interface Physics2DAPI {
    * @returns Number of bodies updated.
    */
   bulkStepKinematics(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number): number;
+  /**
+   * Apply an instantaneous linear impulse to the body of an entity.
+   *
+   * @param entityId - Packed entity id.
+   * @param x - Impulse X component.
+   * @param y - Impulse Y component.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body. The
+   * value itself is not checked.
+   */
   applyImpulse(entityId: EntityId, x: number, y: number): void;
+  /**
+   * Override the linear velocity of the body of an entity.
+   *
+   * @param entityId - Packed entity id.
+   * @param vx - X velocity in world units per second.
+   * @param vy - Y velocity in world units per second.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body. The
+   * value itself is not checked.
+   */
   setLinearVelocity(entityId: EntityId, vx: number, vy: number): void;
   getLinearVelocity(entityId: EntityId): { x: number; y: number } | null;
   getCollisionEventsBatch(opts?: { max?: number; coalesced?: boolean }): CollisionEventsBatch;
@@ -194,6 +214,15 @@ export interface Physics2DAPI {
   queryRadius(x: number, y: number, radius: number, opts?: QueryFilterOpts): EntityId[];
   queryRect(x: number, y: number, hw: number, hh: number, opts?: QueryFilterOpts): EntityId[];
   pointQuery(x: number, y: number, opts?: QueryFilterOpts): EntityId[];
+  /**
+   * Update the linear damping coefficient of the body of an entity at runtime.
+   *
+   * @param entityId - Packed entity id.
+   * @param damping - New damping value ≥ 0. 0 = no damping.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body. The
+   * value itself is not checked.
+   */
   setLinearDamping(entityId: EntityId, damping: number): void;
   getPosition(entityId: EntityId): { x: number; y: number; rotation: number } | null;
   getSensorState(entityId: EntityId, sensorId: number): SensorState;

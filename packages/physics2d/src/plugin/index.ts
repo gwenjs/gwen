@@ -298,6 +298,14 @@ function makeAdapter(
     return null;
   }
 
+  /** The `PHYSICS2D:BODY_NOT_FOUND` error of `operation` on a live entity with no rigid body. */
+  function noBodyError(operation: string): GwenError {
+    return new GwenError(
+      Physics2DErrorCodes.BODY_NOT_FOUND,
+      `${operation} rejected an entity with no rigid body.`,
+    );
+  }
+
   function colliderHandle(
     entityId: EntityId,
     operation: "addBoxCollider" | "addBallCollider",
@@ -306,19 +314,9 @@ function makeAdapter(
     const tilemapHandle = st.tilemapHandleBySlot.get(slot);
     if (tilemapHandle !== undefined && entityId === createEntityId(slot, 0)) return tilemapHandle;
     const owned = guard(entityId, operation);
-    if (owned === null) {
-      throw new GwenError(
-        Physics2DErrorCodes.BODY_NOT_FOUND,
-        `${operation} rejected an entity with no rigid body.`,
-      );
-    }
+    if (owned === null) throw noBodyError(operation);
     const handle = st.handleBySlot.get(owned.slot);
-    if (handle === undefined) {
-      throw new GwenError(
-        Physics2DErrorCodes.BODY_NOT_FOUND,
-        `${operation} rejected an entity with no rigid body.`,
-      );
-    }
+    if (handle === undefined) throw noBodyError(operation);
     return handle;
   }
 
@@ -687,12 +685,7 @@ function makeAdapter(
       teleportBody: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "teleportBody");
-        if (!owned) {
-          throw new GwenError(
-            Physics2DErrorCodes.BODY_NOT_FOUND,
-            "teleportBody rejected an entity with no rigid body.",
-          );
-        }
+        if (owned === null) throw noBodyError("teleportBody");
         callPhysicsExport("physics_teleport_body", () =>
           pb.physics_teleport_body(owned.slot, x, y),
         );
@@ -706,7 +699,7 @@ function makeAdapter(
       applyImpulse: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "applyImpulse");
-        if (!owned) return;
+        if (owned === null) throw noBodyError("applyImpulse");
         callPhysicsExport("physics_apply_impulse", () =>
           pb.physics_apply_impulse(owned.slot, x, y),
         );
@@ -714,7 +707,7 @@ function makeAdapter(
       setLinearVelocity: (entityId, vx, vy) => {
         const pb = live();
         const owned = guard(entityId, "setLinearVelocity");
-        if (!owned) return;
+        if (owned === null) throw noBodyError("setLinearVelocity");
         callPhysicsExport("physics_set_linear_velocity", () =>
           pb.physics_set_linear_velocity(owned.slot, vx, vy),
         );
@@ -764,11 +757,12 @@ function makeAdapter(
        * Update the linear damping coefficient of a dynamic body at runtime.
        * @param entityId - The entity whose body to update.
        * @param damping  - New damping value ≥ 0. 0 = no damping.
+       * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
        */
       setLinearDamping: (entityId, damping) => {
         const pb = live();
         const owned = guard(entityId, "setLinearDamping");
-        if (!owned) return;
+        if (owned === null) throw noBodyError("setLinearDamping");
         callPhysicsExport("physics_set_linear_damping", () => {
           pb.physics_set_linear_damping(owned.slot, damping);
         });

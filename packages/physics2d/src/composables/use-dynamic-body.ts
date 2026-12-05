@@ -94,9 +94,11 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
       _accFy += fy;
     },
     applyImpulse(ix: number, iy: number) {
+      if (!_active) return;
       physics.applyImpulse(entityId, ix, iy);
     },
     setVelocity(vx: number, vy: number) {
+      if (!_active) return;
       physics.setLinearVelocity(entityId, vx, vy);
     },
     enable() {
