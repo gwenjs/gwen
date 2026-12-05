@@ -30,6 +30,8 @@ if [ "$pack_got" != "$pack_pin" ]; then
 fi
 
 echo "ℹ Building gwen-core build-tools (Node.js target)..."
+# The release profile has no `panic` key (see Cargo.toml): pin abort here, as build-wasm.sh does.
+export CARGO_PROFILE_RELEASE_PANIC=abort
 wasm-pack build "$CRATE_DIR" \
   --target nodejs \
   --release \

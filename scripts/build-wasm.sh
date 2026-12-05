@@ -83,8 +83,9 @@ run() {
     printf ' %q' "$arg"
   done
   printf '\n'
-  printf 'run env: RUSTFLAGS=%q CARGO_PROFILE_RELEASE_OPT_LEVEL=%q CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=%q CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=%q CARGO_TARGET_DIR=%q\n' \
+  printf 'run env: RUSTFLAGS=%q CARGO_PROFILE_RELEASE_PANIC=%q CARGO_PROFILE_RELEASE_OPT_LEVEL=%q CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=%q CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=%q CARGO_TARGET_DIR=%q\n' \
     "${RUSTFLAGS-}" \
+    "${CARGO_PROFILE_RELEASE_PANIC-}" \
     "${CARGO_PROFILE_RELEASE_OPT_LEVEL-}" \
     "${CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS-}" \
     "${CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS-}" \
@@ -210,6 +211,7 @@ pack_wasm() {
     unset CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS
     unset CARGO_TARGET_DIR
     export RUSTFLAGS="$rustflags"
+    export CARGO_PROFILE_RELEASE_PANIC=abort
     if [ -n "$opt_level" ]; then export CARGO_PROFILE_RELEASE_OPT_LEVEL="$opt_level"; fi
     if [ -n "$debug_assertions" ]; then export CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS="$debug_assertions"; fi
     if [ -n "$overflow_checks" ]; then export CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS="$overflow_checks"; fi
