@@ -431,7 +431,7 @@ export interface WasmEngineBase {
 
 // ─── Physics 2D variant ─────────────────────────────────────────────────────
 
-/** Exports additional for the physics2d variant (Rapier2D + NavMesh) */
+/** Exports additional for the physics2d variant (Rapier2D) */
 export interface WasmEnginePhysics2D extends WasmEngineBase {
   // ── Physics ──────────────────────────────────────────────────────────────
 
@@ -619,21 +619,6 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
    * Each node is 8 bytes: `[x: f32, y: f32]`.
    */
   path_get_result_ptr(): number;
-
-  // ── NavMesh (optional — present only in navmesh-enabled WASM builds) ────
-
-  /**
-   * Build the navigation mesh from the current collider geometry.
-   * Present in newer WASM builds as `physics_build_navmesh`.
-   * @optional
-   */
-  physics_build_navmesh?(): void;
-  /**
-   * Build the navigation mesh (legacy name, superseded by `physics_build_navmesh`).
-   * @optional
-   * @deprecated Use `physics_build_navmesh` instead.
-   */
-  build_navmesh?(): void;
 }
 
 // ─── Physics 3D variant ─────────────────────────────────────────────────────

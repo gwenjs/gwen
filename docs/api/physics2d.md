@@ -427,7 +427,6 @@ physics.applyImpulse(entityId, 10, 0);
 | `queryRadius` | `(x, y, radius, opts?) => EntityId[]` | Return all entities whose colliders intersect a circle |
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Return all entities whose colliders intersect an AABB |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Return all entities whose colliders contain a point |
-| `buildNavmesh?` | `() => void` | Call the navmesh export of the WASM glue when the glue has one. The core glue of this version has none, so the call does nothing. Optional: call it as `physics.buildNavmesh?.()` |
 | `findPath?` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Find a 4-connected grid path in world units. See [findPath](#find-path) |
 | `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Load a baked tilemap chunk at the offset `x`, `y`. A chunk with the same `key` and `checksum` is kept. The same `key` with another `checksum` replaces it |
 | `unloadTilemapPhysicsChunk` | `(key: string) => void` | Unload the chunk loaded under `key`. An unknown key does nothing |
