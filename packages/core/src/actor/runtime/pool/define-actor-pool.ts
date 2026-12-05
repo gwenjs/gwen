@@ -206,6 +206,10 @@ function listOf(lists: ListenerLists, name: keyof PoolHooks): PoolListener[] {
  *   available, and fires `pool:release`. The first error goes on the engine error bus
  *   (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<actorName>`, no target), later ones
  *   are logged, and the pool keeps flushing on the next frame.
+ * - A child (`useChildren()`) that throws stops neither the other children nor its parent's
+ *   release, and its error follows the callback rule. A release that `acquire()` runs when a new
+ *   id replaces the id in that slot finishes the same way, emits its first error on the bus (hook
+ *   `pool:acquire`), and `acquire()` still returns the new id.
  * - `onReset` callbacks fire when the slot is re-acquired with `acquire()`.
  *   A reuse whose `onReset` or `onEnable` throws runs `onDisable` then `onRelease`,
  *   puts the slot back dormant and rethrows the original error.
@@ -342,29 +346,21 @@ export function defineActorPool<Props, PublicAPI>(
     return slot >= 0 && slot < activeCount && activeIds[slot] === id;
   }
 
-  function releaseSuperseded(id: EntityId): void {
+  // The release of a destroyed id whose slot `acquire()` just gave to a new id. The caller asked
+  // for the new actor, so this release finishes and never throws: its first error goes on the bus.
+  function releaseSuperseded(engine: GwenEngine, id: EntityId): void {
     const inst = actor._instances.get(id);
     if (!inst) return;
 
-    for (let i = 0; i < inst._disable.length; i += 1) uncheckedAt(inst._disable, i)();
-    const releaseEngine = _engine;
-    if (releaseEngine) emitActorDisable(releaseEngine, id);
-    for (let i = 0; i < inst._release.length; i += 1) uncheckedAt(inst._release, i)();
-
+    let failure = runReleaseCallbacks(engine, id, inst);
     if (inst._children && inst._children.size > 0) {
-      const childIds = [...inst._children];
-      inst._children.clear();
-      const tables = _engine ? actorTablesFor(_engine) : undefined;
-      for (const childId of childIds) {
-        const childRelease = tables?.poolRelease.get(childId);
-        if (childRelease) childRelease(childId);
-        else tables?.actors.get(childId)?.despawn(childId);
-      }
+      failure = releaseChildren(engine, id, inst, failure);
     }
 
     inst._scope.forgetIsolation();
     inst._scope.pause();
     callRelease(id);
+    if (failure) emitHookFailure(engine, hookSource, "pool:acquire", failure.error);
   }
 
   // A reuse whose onReset or onEnable threw: undo it and put the slot back on top of
@@ -422,6 +418,34 @@ export function defineActorPool<Props, PublicAPI>(
     return failure;
   }
 
+  // Each child in its own try: a pooled child goes back to its pool, a plain one is despawned, so a
+  // throw stops neither the other children nor the parent's release. Returns `failure` when set,
+  // else the first child error; the later ones are logged.
+  function releaseChildren(
+    engine: GwenEngine,
+    id: EntityId,
+    inst: ActorInstance<PublicAPI>,
+    failure: ReleaseFailure | undefined,
+  ): ReleaseFailure | undefined {
+    const children = inst._children;
+    if (!children) return failure;
+    const childIds = [...children];
+    children.clear();
+    const tables = actorTablesFor(engine);
+    for (let i = 0; i < childIds.length; i += 1) {
+      const childId = uncheckedAt(childIds, i);
+      try {
+        const childRelease = tables.poolRelease.get(childId);
+        if (childRelease) childRelease(childId);
+        else tables.actors.get(childId)?.despawn(childId);
+      } catch (error) {
+        if (failure) logCallbackError(engine, id, "pool release callback threw", error);
+        else failure = { error };
+      }
+    }
+    return failure;
+  }
+
   function logCallbackError(
     engine: GwenEngine,
     id: EntityId,
@@ -435,7 +459,7 @@ export function defineActorPool<Props, PublicAPI>(
     });
   }
 
-  function activate(id: EntityId): void {
+  function activate(engine: GwenEngine, id: EntityId): void {
     const flags = activeFlag;
     const slots = activeSlot;
     if (!flags || !slots) return;
@@ -446,7 +470,7 @@ export function defineActorPool<Props, PublicAPI>(
         const previous = activeIds[slot];
         if (previous !== undefined && previous !== id) {
           activeIds[slot] = id;
-          releaseSuperseded(previous);
+          releaseSuperseded(engine, previous);
         }
       }
       return;
@@ -643,7 +667,7 @@ export function defineActorPool<Props, PublicAPI>(
       }
     }
 
-    activate(id);
+    activate(engine, id);
     acquireCount += 1;
     if (activeCount > peakActive) peakActive = activeCount;
     _checkThresholds(engine);
@@ -665,17 +689,9 @@ export function defineActorPool<Props, PublicAPI>(
       return;
     }
 
-    const failure = runReleaseCallbacks(_engine, id, inst);
-
+    let failure = runReleaseCallbacks(_engine, id, inst);
     if (inst._children && inst._children.size > 0) {
-      const childIds = [...inst._children];
-      inst._children.clear();
-      const tables = _engine ? actorTablesFor(_engine) : undefined;
-      for (const childId of childIds) {
-        const childRelease = tables?.poolRelease.get(childId);
-        if (childRelease) childRelease(childId);
-        else tables?.actors.get(childId)?.despawn(childId);
-      }
+      failure = releaseChildren(_engine, id, inst, failure);
     }
 
     inst._scope.forgetIsolation();

@@ -209,6 +209,8 @@ Si un callback `onReset` ou `onEnable` lève une erreur pendant `acquire()`, `on
 
 Si un callback `onDisable` ou `onRelease` lève une erreur pendant un release appliqué en fin de frame, les autres callbacks s'exécutent quand même, le slot retourne au pool dormant et disponible, et `pool:release` se déclenche. L'erreur est émise sur le bus d'erreurs du moteur (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) et le pool continue de libérer à la frame suivante.
 
+Si un enfant lève une erreur pendant le release de son parent, les autres enfants sont quand même relâchés ou détruits, le slot du parent retourne au pool dormant et disponible, et l'erreur suit la même règle qu'une erreur de callback. Si un callback lève une erreur pendant que `acquire()` remplace un id détruit dans son slot, le nouvel acteur est quand même acquis et l'erreur est émise sur le bus d'erreurs du moteur.
+
 ## Se relâcher soi-même depuis l'acteur
 
 Un acteur peut se relâcher lui-même dans le pool en appelant `pool.release()` — par exemple
