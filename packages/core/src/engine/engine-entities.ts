@@ -991,6 +991,11 @@ export class EngineEntities {
     return this.depth;
   }
 
+  /** True while the outermost loop applies its queue and runs the deferred callbacks. @internal */
+  readFlushing(): boolean {
+    return this.flushing;
+  }
+
   /** Drop every component-query handle. Called from `engine:stop` while WASM is alive. */
   releaseQueries(): void {
     if (!this.flushing) {

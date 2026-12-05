@@ -21,7 +21,7 @@ import { SCENE_REGISTRAR_KEY } from "../../scene/runtime/scene-registrar";
 import { GwenScope } from "../../context/scope.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { trackActorHandle } from "../../hmr/actor-installs.js";
-import { instanceApi } from "./instance-api";
+import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { spawnActor } from "./spawn-tuple";
@@ -81,10 +81,15 @@ export interface ActorHandle<Props, PublicAPI> {
   /**
    * Returns the public APIs of **all** live instances.
    *
+   * While the outermost chunk loop runs the deferred factories, an instance whose
+   * factory has not returned is skipped, as on the sync path.
+   *
    * @returns Array of public API objects (empty if no instances exist).
    * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is
    *   current and the actor is installed on two or more engines (same rule as
    *   `ActorDefinition._instances`).
+   * @throws {GwenActorError} `CORE:ACTOR_SPAWN_PENDING` while a chunk loop is open
+   *   and an instance waits for it to run its factory.
    */
   getAll(): PublicAPI[];
 
@@ -106,6 +111,7 @@ export interface ActorHandle<Props, PublicAPI> {
    * at the time of the loop, not at the time the handle was obtained.
    *
    * @returns An iterator over the public APIs of all live instances.
+   * @throws {GwenActorError} `CORE:ACTOR_SPAWN_PENDING` in the same case as `getAll()`.
    *
    * @example
    * ```ts
@@ -171,6 +177,12 @@ const _HANDLE_OWN_KEYS = new Set<string>([
  * **Priority rule:** `ActorHandle` methods (`spawn`, `despawn`, `despawnAll`,
  * `count`, `get`, `getAll`, `spawnOnce`) take precedence over any `PublicAPI`
  * method with the same name. If a collision exists, rename the `PublicAPI` method.
+ *
+ * A `PublicAPI` method throws `CORE:ACTOR_SPAWN_PENDING` when the first instance
+ * waits for an open chunk loop to run its factory. It reads the first instance when
+ * it is called, so a method read inside the loop reaches the api after the loop.
+ * `getAll()` and the iterator skip a waiting instance while the outermost loop runs
+ * the deferred factories.
  *
  * Must be called inside an active engine context (e.g. `engine.run()`, a plugin
  * `setup()` callback, or a `defineSystem()` factory).
@@ -266,7 +278,8 @@ export function useActor<Props, PublicAPI>(
       return countOnOwnEngine(() => {
         const result: PublicAPI[] = [];
         for (const instance of actorDef._instances.values()) {
-          result.push(instanceApi(instance));
+          if (isPendingSkipped(instance, engine)) continue;
+          result.push(pendingSafeApi(instance, actorDef.__actorName__, "useActor"));
         }
         return result;
       });
@@ -326,7 +339,14 @@ export function useActor<Props, PublicAPI>(
 
         const api: unknown = baseHandle.get();
         if (!api) {
-          return () => {
+          return (...args: unknown[]): unknown => {
+            // Read at call time: a factory deferred by an open chunk loop may have run since.
+            // Throws while that factory still waits; calls the api once it exists.
+            const first = onOwnEngine(() => actorDef._instances.values().next().value);
+            if (pendingSafeApi(first, actorDef.__actorName__, "useActor")) {
+              const method: unknown = Reflect.get(handle, prop);
+              if (typeof method === "function") return Reflect.apply(method, undefined, args);
+            }
             throw new GwenActorError(
               ActorErrorCodes.NO_LIVE_INSTANCE,
               `No live instance of "${actorDef.__actorName__}".`,

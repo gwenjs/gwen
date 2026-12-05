@@ -105,6 +105,13 @@ export interface ActorInstance<PublicAPI> {
    */
   _props?: unknown;
   /**
+   * `true` while the factory waits for the outermost open chunk loop to close. `false` once the
+   * factory has run and once the instance is despawned. Readers that promise the API throw
+   * `CORE:ACTOR_SPAWN_PENDING` while it is `true`.
+   * @internal
+   */
+  _pending: boolean;
+  /**
    * Public API returned by the factory.
    * `undefined` until the factory returns, including while the factory itself runs.
    */
@@ -184,6 +191,8 @@ export interface PlaceHandle<API> {
   /**
    * Public API returned by the actor factory.
    * `void` for groups and prefabs.
+   * @throws {GwenActorError} `CORE:ACTOR_SPAWN_PENDING` when read inside an open chunk loop
+   *   before the actor factory ran. Read it after the loop.
    */
   readonly api: API;
   /**

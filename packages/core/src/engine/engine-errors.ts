@@ -643,6 +643,8 @@ export const ActorErrorCodes = {
   NO_LIVE_INSTANCE: "CORE:ACTOR_NO_LIVE_INSTANCE",
   /** Circular actor ownership detected via `useChildren()`. */
   CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
+  /** An api was read before the factory ran: an open chunk loop deferred it. */
+  SPAWN_PENDING: "CORE:ACTOR_SPAWN_PENDING",
 } as const;
 
 /**

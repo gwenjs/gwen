@@ -17,7 +17,7 @@
  */
 
 import type { ActorDefinition, PlaceHandle } from "./types";
-import { instanceApi } from "./instance-api";
+import { pendingSafeApi } from "./instance-api";
 import type { EntityId } from "../../engine/engine-api";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { GwenActorError, ActorErrorCodes } from "../../engine/engine-errors";
@@ -174,7 +174,7 @@ export function useChildren(): ChildrenHandle {
         entityId,
         // Read through the instance: a factory deferred by an open chunk loop sets it at the loop end.
         get api() {
-          return instanceApi(inst);
+          return pendingSafeApi(inst, def.__actorName__, "useChildren().add");
         },
         moveTo(pos) {
           _moveEntity(engine, engine.getPlacementBridge(), entityId, pos);

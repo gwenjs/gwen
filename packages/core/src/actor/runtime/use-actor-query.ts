@@ -1,5 +1,5 @@
 import type { ActorDefinition } from "./types";
-import { instanceApi } from "./instance-api";
+import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { EntityId } from "../../engine/engine-api";
 import type { GwenEngine } from "../../engine/engine-types";
 import type { Query } from "../../engine/chunk-query";
@@ -21,8 +21,12 @@ import { useEngine } from "../../engine/context";
  *
  * @param def - The actor definition produced by {@link defineActor}.
  * @param query - A chunk {@link Query}, or an iterable of objects with an `id`.
- * @returns A lazy iterable of the public APIs. Entities with no live instance are skipped.
+ * @returns A lazy iterable of the public APIs. Entities with no live instance are skipped, and so is
+ *   an instance whose factory has not returned while the outermost chunk loop runs the deferred
+ *   factories.
  * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` naming `useActorQuery` when no engine is current.
+ * @throws {GwenActorError} `CORE:ACTOR_SPAWN_PENDING` during the walk, for an instance whose factory
+ *   waits for an open chunk loop.
  *
  * @example
  * ```ts
@@ -43,7 +47,7 @@ export function useActorQuery<
   A,
   const C extends readonly ComponentDef[] = readonly ComponentDef[],
 >(def: ActorDefinition<P, A>, query: Query<C> | Iterable<{ readonly id: EntityId }>): Iterable<A> {
-  useEngine("useActorQuery");
+  const current = useEngine("useActorQuery");
   return {
     [Symbol.iterator](): Iterator<A> {
       return (function* (): Generator<A> {
@@ -52,14 +56,16 @@ export function useActorQuery<
           if (engine !== undefined) {
             for (const entry of suppressedEach(query, engine)) {
               const instance = def._instances.get(entry.id);
-              if (instance !== undefined) yield instanceApi(instance);
+              if (instance !== undefined && !isPendingSkipped(instance, engine))
+                yield pendingSafeApi(instance, def.__actorName__, "useActorQuery");
             }
           }
           return;
         }
         for (const entry of query) {
           const instance = def._instances.get(entry.id);
-          if (instance !== undefined) yield instanceApi(instance);
+          if (instance !== undefined && !isPendingSkipped(instance, current))
+            yield pendingSafeApi(instance, def.__actorName__, "useActorQuery");
         }
       })();
     },

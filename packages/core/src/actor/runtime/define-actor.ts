@@ -680,6 +680,7 @@ export function defineActor<Props, PublicAPI>(
     }
 
     instance.api = api;
+    instance._pending = false;
 
     for (let i = 0; i < instance._start.length; i++) {
       uncheckedAt(instance._start, i)();
@@ -713,6 +714,7 @@ export function defineActor<Props, PublicAPI>(
       _disable: [],
       _release: [],
       _reset: [],
+      _pending: false,
       api: undefined,
     };
     // Dev only: a hot swap runs the new factory with these props.
@@ -736,6 +738,7 @@ export function defineActor<Props, PublicAPI>(
     // 5. Inside an open chunk loop the entity exists only once the loop ends.
     //    Register now so despawn and count() see the actor, run the factory later.
     if (isChunkLoopOpen(engine)) {
+      instance._pending = true;
       registerInstance(engine, instance);
       afterPendingEntityOps(engine, () => {
         // Despawned before the loop ended: no factory, no onStart.
@@ -770,6 +773,7 @@ export function defineActor<Props, PublicAPI>(
 
     // 1. Remove from registries FIRST (re-entrancy guard).
     _buckets.get(engine)?.delete(entityId);
+    instance._pending = false;
 
     // 2. Call onDestroy callbacks.
     for (let i = 0; i < instance._destroy.length; i++) {
