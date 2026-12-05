@@ -210,7 +210,7 @@ export const moveSystem = defineSystem(() => {
 function useQuery<const C extends readonly ComponentDef[]>(components: C): Query<C>
 ```
 
-**Description.** Creates a query that iterates chunks of entities with the specified components. A structural change made inside an open chunk loop (create, destroy, add, remove, or a dormancy toggle) applies when the outermost loop closes. An actor factory and its `onStart` wait for it too. So do the transform of a `place*` call or of `useChildren().add` (`at`, `rotation`, `scale`, `parent`) and a `moveTo` on an entity that does not exist yet; until then the handle's `api` reads `undefined`. Field writes, and an in-place add of a component the entity already has, apply at once. `each()` stays immediate and iterates one accessor per matching entity.
+**Description.** Creates a query that iterates chunks of entities with the specified components. A structural change made inside an open chunk loop (create, destroy, add, remove, or a dormancy toggle) applies when the outermost loop closes. An actor factory and its `onStart` wait for it too. So do the transform of a `place*` call or of `useChildren().add` (`at`, `rotation`, `scale`, `parent`) and a `moveTo` on an entity that does not exist yet; until then reading the `api` of a `placeActor` or `useChildren().add` handle throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending). Field writes, and an in-place add of a component the entity already has, apply at once. `each()` stays immediate and iterates one accessor per matching entity.
 
 Iteration skips dormant pooled entities (released by an actor pool and not yet acquired again). Their components stay attached.
 
@@ -495,7 +495,7 @@ defineSystem(() => {
 
 **Returns:** `Iterable<A>` — lazy. Entities in `query` with no live actor instance are silently skipped.
 
-**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useActorQuery`, when no engine context is active.
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`, naming `useActorQuery`, when no engine context is active. `GwenActorError` [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending) during the walk, for an instance whose factory waits while a chunk loop is open in your code. While the outermost loop runs the deferred factories, that instance is skipped instead.
 
 ::: tip Why does it accept a query instead of component definitions?
 `useActorQuery` lives in `@gwenjs/core/actor` and does not depend on the system layer. Accepting `query.each()` keeps the two layers decoupled and makes the function composable with any iterable that exposes an `id`.

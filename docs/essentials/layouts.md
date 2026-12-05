@@ -34,7 +34,7 @@ The object returned by the factory becomes `layout.refs` — a typed record of `
 
 | Property / Method | Description |
 |---|---|
-| `handle.api` | The actor's public API (return value of the actor factory) |
+| `handle.api` | The actor's public API (return value of the actor factory). Inside an open chunk loop, read before the factory ran, it throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending): read it after the loop |
 | `handle.entityId` | The entity's `bigint` ID |
 | `handle.moveTo([x, y])` | Reposition the entity in world space |
 | `handle.despawn()` | Despawn this entity immediately |
@@ -268,7 +268,7 @@ layout.refs.hud.api.setScore(newScore)
 | `layout.dispose()` | Deactivate the layout (`Promise<void>`) |
 | `layout.active` | `true` if layout is loaded |
 | `layout.refs` | Typed record of placed handles |
-| `handle.api` | Actor's public API |
+| `handle.api` | Actor's public API. Throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending) when read in an open chunk loop before the factory ran |
 | `handle.moveTo([x, y])` | Reposition the entity |
 | `handle.despawn()` | Despawn this entity |
 

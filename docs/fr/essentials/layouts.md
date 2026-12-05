@@ -34,7 +34,7 @@ L'objet retourné par la factory devient `layout.refs` — un record typé de va
 
 | Propriété / Méthode | Description |
 |---|---|
-| `handle.api` | L'API publique de l'acteur (valeur de retour de la factory d'acteur) |
+| `handle.api` | L'API publique de l'acteur (valeur de retour de la factory d'acteur). Dans une boucle de chunks ouverte, lue avant que la factory ne s'exécute, elle lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) : lisez-la après la boucle |
 | `handle.entityId` | L'ID `bigint` de l'entité |
 | `handle.moveTo([x, y])` | Repositionner l'entité en espace monde |
 | `handle.despawn()` | Despawner cette entité immédiatement |
@@ -268,7 +268,7 @@ layout.refs.hud.api.setScore(newScore)
 | `layout.dispose()` | Désactiver le layout (`Promise<void>`) |
 | `layout.active` | `true` si le layout est chargé |
 | `layout.refs` | Record typé des handles placés |
-| `handle.api` | API publique de l'acteur |
+| `handle.api` | API publique de l'acteur. Lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) quand elle est lue dans une boucle de chunks ouverte avant que la factory ne s'exécute |
 | `handle.moveTo([x, y])` | Repositionner l'entité |
 | `handle.despawn()` | Despawner cette entité |
 
