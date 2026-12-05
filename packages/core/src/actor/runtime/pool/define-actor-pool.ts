@@ -486,11 +486,17 @@ export function defineActorPool<Props, PublicAPI>(
     }
   }
 
-  // A deferred factory that throws despawns the actor: free its slot. Not inlined in acquire(),
-  // where a closure over `engine` would allocate a context on every call.
-  function freeSlotIfDespawned(engine: GwenEngine, id: EntityId): void {
+  // A deferred factory runs when the chunk loop closes: fire `pool:acquire` after it. A factory
+  // that throws despawns the actor: free its slot and uncount the acquire. Not inlined in
+  // acquire(), where a closure over `engine` would allocate a context on every call.
+  function settleDeferredAcquire(engine: GwenEngine, id: EntityId, props: unknown): void {
     afterPendingEntityOps(engine, () => {
-      if (!actorTablesFor(engine).instances.has(id)) deactivate(id);
+      if (actorTablesFor(engine).instances.has(id)) {
+        callAcquire(id, props);
+        return;
+      }
+      deactivate(id);
+      acquireCount -= 1;
     });
   }
 
@@ -498,6 +504,7 @@ export function defineActorPool<Props, PublicAPI>(
   function acquire(props?: Props): EntityId {
     const engine = _getEngine();
     let id: EntityId | undefined;
+    let deferredSpawn = false;
 
     while (availableCount > 0) {
       availableCount -= 1;
@@ -527,7 +534,7 @@ export function defineActorPool<Props, PublicAPI>(
         actorTablesFor(engine).poolRelease.set(spawned, (childId: EntityId) => {
           if (isActive(childId)) _doRelease(childId);
         });
-        if (isChunkLoopOpen(engine)) freeSlotIfDespawned(engine, spawned);
+        deferredSpawn = isChunkLoopOpen(engine);
       } else {
         const log = engine.logger.child(`pool:${actorName}`);
         log.error(`pool exhausted — all ${size} slots are active`, { actorName, size });
@@ -540,7 +547,8 @@ export function defineActorPool<Props, PublicAPI>(
     acquireCount += 1;
     if (activeCount > peakActive) peakActive = activeCount;
     _checkThresholds(engine);
-    callAcquire(id, props);
+    if (deferredSpawn) settleDeferredAcquire(engine, id, props);
+    else callAcquire(id, props);
     return id;
   }
 

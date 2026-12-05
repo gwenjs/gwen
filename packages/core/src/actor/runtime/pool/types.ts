@@ -54,7 +54,7 @@ export interface CustomScope {
  * Observable events emitted by an `ActorPool`.
  */
 export interface PoolHooks {
-  /** Fired just before the acquired slot is returned to the caller. */
+  /** Fired just before the acquired slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws. */
   "pool:acquire": (payload: { id: EntityId; props: unknown }) => void;
   /** Fired just after a slot is marked dormant by `release()`. */
   "pool:release": (payload: { id: EntityId }) => void;
@@ -78,7 +78,7 @@ export interface PoolStats {
   available: number;
   /** Historical peak of simultaneously active slots. */
   peakActive: number;
-  /** Total number of `acquire()` calls since pool creation. */
+  /** Number of completed `acquire()` calls since pool creation. A first acquire inside an open chunk loop counts at once and is uncounted at the loop end if its factory throws. */
   acquireCount: number;
 }
 

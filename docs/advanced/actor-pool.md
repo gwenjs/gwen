@@ -254,7 +254,7 @@ bulletPool.stats()
 //   active: 47,       — currently acquired
 //   available: 153,   — dormant slots ready for reuse
 //   peakActive: 91,   — historical peak (useful for sizing)
-//   acquireCount: 842 — total acquires since pool creation
+//   acquireCount: 842 — completed acquires since pool creation
 // }
 ```
 
@@ -295,11 +295,13 @@ bulletPool.hooks.hook('pool:release',  ({ id }) => analytics.track('bullet-relea
 
 | Hook | Fires when |
 |---|---|
-| `pool:acquire` | Just before a slot is returned to the caller |
+| `pool:acquire` | Just before a slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws |
 | `pool:release` | After a slot is marked dormant |
 | `pool:warn` | Active slots cross `warnThreshold` (default 80%) |
 | `pool:critical` | Active slots cross `criticalThreshold` (default 95%) |
 | `pool:exhausted` | All slots are active — immediately before the throw |
+
+`stats().acquireCount` counts completed acquires and is reverted for a failed deferred one, while `peakActive` and the pressure hooks (`pool:warn`, `pool:critical`) count the reserved slot.
 
 ## Pool Exhaustion
 
