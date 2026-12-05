@@ -11,10 +11,25 @@
 
 import { mkdtempSync } from "node:fs";
 import { join } from "node:path";
-import { createServer as createViteServer, type InlineConfig, type ViteDevServer } from "vite";
+import {
+  createServer as createViteServer,
+  type InlineConfig,
+  type Plugin,
+  type ViteDevServer,
+} from "vite";
 import { inject } from "vitest";
 
 export function createServer(config: InlineConfig): Promise<ViteDevServer> {
   const cacheDir = join(mkdtempSync(join(inject("viteCacheRoot"), "server-")), ".vite");
   return createViteServer({ ...config, cacheDir: config.cacheDir ?? cacheDir });
+}
+
+/**
+ * A test server that restarts does not test Vite's dependency optimizer, and a cold pre-bundle is the
+ * only load-sensitive step of `createServer` and `close()` that these tests do not test.
+ * `gwen()` adds its `@gwenjs/*` entries to `optimizeDeps.include` in its own `config` hook, and arrays
+ * concatenate on merge, so only a plugin that runs after the merge can empty them. Put it last.
+ */
+export function withoutPrebundle(): Plugin {
+  return { name: "test:no-prebundle" };
 }

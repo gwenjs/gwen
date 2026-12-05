@@ -28,7 +28,7 @@ import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { extractFences } from "../../../docs-check/src/fences.js";
 import { ViteErrorCodes } from "../../src/error-codes.js";
-import { createServer } from "../isolated-server.js";
+import { createServer, withoutPrebundle } from "../isolated-server.js";
 import { gwen } from "../../src/index.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
@@ -443,6 +443,12 @@ function recordingLogger(warnings: string[]): Logger {
   };
 }
 
+function expectNoPrebundle(server: ViteDevServer): void {
+  expect(existsSync(join(server.config.cacheDir, "deps"))).toBe(false);
+  const optimizer = server.environments.client.depsOptimizer;
+  expect(Object.keys(optimizer?.metadata.optimized ?? {})).toEqual([]);
+}
+
 describe("kit source transforms", () => {
   it("a restart test server has no file watcher, so only the test restarts it", async () => {
     await withFixtureRoot(async (root) => {
@@ -451,6 +457,21 @@ describe("kit source transforms", () => {
       try {
         server = await openServer(root, [await loadProject(root)]);
         expect(server.config.server.watch).toBeNull();
+      } finally {
+        await server?.close();
+      }
+    });
+  });
+
+  it("a restart test server runs no dependency pre-bundling", async () => {
+    await withFixtureRoot(async (root) => {
+      writeConfig(root, []);
+      let server: ViteDevServer | undefined;
+      try {
+        server = await openServer(root, gwen());
+        expectNoPrebundle(server);
+        await server.restart();
+        expectNoPrebundle(server);
       } finally {
         await server?.close();
       }
