@@ -29,6 +29,7 @@ describe("the follow verbs in the camera-core pages", () => {
       }
       for (const code of [
         "CAMERA:FOLLOW_TARGET_DEAD",
+        "CAMERA:FOLLOW_TARGET_DORMANT",
         "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
         "CAMERA:INVALID_FOLLOW_OPTIONS",
         "CAMERA:NOT_A_CAMERA",
@@ -64,6 +65,20 @@ describe("the follow verbs in the camera-core pages", () => {
       expect(section).toContain(only);
       expect(section).toContain("`setCameraFollow`");
       expect(section).toMatch(/offsetSpace: ['"]heading['"]/);
+    },
+  );
+
+  it.each(PAGES)(
+    "$file says setCameraFollow refuses a released pooled target with CAMERA:FOLLOW_TARGET_DORMANT",
+    ({ file, heading }) => {
+      const released = file.startsWith("docs/fr/") ? "son pool a libéré" : "its pool released";
+      // the row of the setCameraFollow error table (the README pads its cells)
+      const row = chapterOf(file, heading)
+        .split("\n")
+        .filter((line) => line.startsWith("| `CAMERA:FOLLOW_TARGET_DORMANT`"));
+      expect(row).toHaveLength(1);
+      expect(row[0]).toContain(released);
+      expect(row[0]).toContain("`CAMERA:FOLLOW_TARGET_NO_TRANSFORM`");
     },
   );
 

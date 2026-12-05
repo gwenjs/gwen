@@ -131,9 +131,39 @@ describe("the follow errors", () => {
     expect(Reflect.get(string, "received")).toBe("4d");
   });
 
-  it("CameraErrorCodes lists the three follow codes", () => {
+  it("CameraFollowTargetDormantError names the camera and the target and says the pool released it", () => {
+    const error = made("CameraFollowTargetDormantError", [CAMERA, TARGET]);
+
+    expect(error.code).toBe("CAMERA:FOLLOW_TARGET_DORMANT");
+    expect(error.name).toBe("CameraFollowTargetDormantError");
+    expect(error.message).toContain("Camera 7 cannot follow entity 9: its pool released it.");
+    expect(error.docsUrl).toBe(
+      "https://gwenjs.github.io/gwen/api/errors#camera-follow-target-dormant",
+    );
+    expect(Reflect.get(error, "cameraId")).toBe(CAMERA);
+    expect(Reflect.get(error, "targetId")).toBe(TARGET);
+  });
+
+  it.runIf(__GWEN_DEV__)("CameraFollowTargetDormantError keeps its hint in dev", () => {
+    const error = made("CameraFollowTargetDormantError", [CAMERA, TARGET]);
+
+    expect(error.hint).toBe(
+      "Acquire the pooled actor before following it, or listen to camera:follow-lost.",
+    );
+    expect(error.message).toContain(`\nFix: ${String(error.hint)}`);
+  });
+
+  it.runIf(!__GWEN_DEV__)("CameraFollowTargetDormantError has no hint in prod", () => {
+    const error = made("CameraFollowTargetDormantError", [CAMERA, TARGET]);
+
+    expect(error.hint).toBeUndefined();
+    expect(error.message).not.toContain("Fix:");
+  });
+
+  it("CameraErrorCodes lists the four follow codes", () => {
     expect(CameraErrorCodes).toMatchObject({
       FOLLOW_TARGET_DEAD: "CAMERA:FOLLOW_TARGET_DEAD",
+      FOLLOW_TARGET_DORMANT: "CAMERA:FOLLOW_TARGET_DORMANT",
       FOLLOW_TARGET_NO_TRANSFORM: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
       INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
     });
