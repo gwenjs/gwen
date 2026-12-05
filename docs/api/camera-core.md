@@ -97,9 +97,12 @@ A follow reads the pose of its target through `transform:2d` (orthographic camer
 (perspective camera), never its `Camera` component. `source` forces 1 = 2D or 2 = 3D; a 2D pose has
 z = 0. A frame covers `1 - (1 - lerp) ** (dt * 60)` of the distance, `lerp` clamped to [0, 1]. The
 camera stays put while the history of its target is not committed, and when the target is destroyed,
-recycled or has no such transform. A dormant pooled target is still followed. The pose is one step
-behind the target. `offsetSpace` 0 adds the offset on the world axes and 1 turns it with the heading
-of the target (see Heading offset); any other stored value follows as world.
+recycled or has no such transform. A pooled target that its pool released is lost: the camera keeps
+its last position, `camera:follow-lost` fires with reason `"dormant"`, and the camera follows it
+again once the pool acquires it. A pooled actor needs at least one component for the pool to mark it
+dormant. The pose is one step behind the target. `offsetSpace` 0 adds the offset on the world axes
+and 1 turns it with the heading of the target (see Heading offset); any other stored value follows
+as world.
 
 ### `CameraBounds` fields
 
@@ -191,7 +194,7 @@ if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
 }
 ```
 
-`read2D(index, generation, out)` reads `transform:2d` and `read3D(index, generation, out)` reads `transform:3d`. Neither takes a bigint. Each returns one of four statuses:
+`read2D(index, generation, out)` reads `transform:2d` and `read3D(index, generation, out)` reads `transform:3d`. Neither takes a bigint. Each returns one of five statuses:
 
 | Status | Meaning |
 |---|---|
@@ -199,6 +202,7 @@ if (reader.read2D(index, generation, pose) === CameraTargetStatus.Ok) {
 | `CameraTargetStatus.Pending` (1) | The target has a transform but its history is not committed yet. `out` is untouched: read again next frame |
 | `CameraTargetStatus.NoTransform` (2) | The target is alive and has no transform of that kind |
 | `CameraTargetStatus.Gone` (3) | The target is destroyed, or its slot was recycled for another entity |
+| `CameraTargetStatus.Dormant` (4) | The target is a pooled actor that its pool released. `out` is untouched. It wins over `NoTransform`, and the slot reads `Ok` again once the pool acquires it |
 
 The reader owns the lifetime of the refs it tracks. A ref goes back after two update ticks without a read, whichever phase the readers run in, and when the engine stops. Read every frame, or the next read starts at `Pending`. A `FollowTarget` with no `entityId` is not a target: do not read it.
 
@@ -266,15 +270,16 @@ When a camera loses the target it follows, `CameraSystem` fires `camera:follow-l
 |---|---|---|
 | `"destroyed"` | `Gone`: the target is destroyed or its slot was recycled | Nothing: the hook is the only report. Nothing goes on `engine.errors` |
 | `"no-transform"` | `NoTransform`: the target is alive with no transform of the kind the camera reads | `CameraSystem` logs `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` once with `engine.logger.error`, next to the hook. Nothing goes on `engine.errors` |
+| `"dormant"` | `Dormant`: the target is a pooled actor that its pool released | Nothing: the hook is the only report. No log, nothing goes on `engine.errors`. The camera follows the slot again once the pool acquires it |
 
 ```ts
 engine.hooks.hook('camera:follow-lost', ({ cameraId, targetId, reason }) => {
-  // reason is "destroyed" or "no-transform"
+  // reason is "destroyed", "no-transform" or "dormant"
   console.log(`camera ${cameraId} lost ${targetId}: ${reason}`)
 })
 ```
 
-The hook fires again for the same camera only after it followed a target again (`Ok`), points at another one, or comes back after a pass in which it was inactive or had no viewport. A `Pending` read fires nothing. A `FollowTarget` with no `entityId` follows nothing and fires nothing. A target with no transform that is then destroyed is reported once, for the lost transform. A handler of the hook can call `setCameraFollow` to follow another target.
+The hook fires again for the same camera only after it followed a target again (`Ok`), points at another one, or comes back after a pass in which it was inactive or had no viewport. A `Pending` read fires nothing. A `FollowTarget` with no `entityId` follows nothing and fires nothing. A target with no transform that is then destroyed is reported once, for the lost transform. A pooled target that its pool released and that is then destroyed is reported once, as `"dormant"`. A handler of the hook can call `setCameraFollow` to follow another target.
 
 ## Side-car stores
 
@@ -289,7 +294,7 @@ Strings and complex objects cannot be stored in SoA buffers. The maps (`viewport
 | `camera:activate` | `{ viewportId: string, entityId: EntityId }` | First time a camera becomes active on a viewport |
 | `camera:deactivate` | `{ viewportId: string }` | Active camera deactivated with no replacement |
 | `camera:switch` | `{ viewportId: string, from: EntityId, to: EntityId }` | Active camera changes from one entity to another |
-| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" }` | A camera loses the target it follows, once; the camera keeps its last position (see [Follow](#follow)) |
+| `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" \| "dormant" }` | A camera loses the target it follows, once; the camera keeps its last position (see [Follow](#follow)) |
 
 ```ts
 engine.hooks.hook('camera:activate', ({ viewportId, entityId }) => {
