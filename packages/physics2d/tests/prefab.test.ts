@@ -27,6 +27,8 @@ function boot(): {
     physics_set_quality() {},
     physics_set_event_coalescing() {},
     physics_set_global_ccd_enabled() {},
+    physics_set_transform_checks() {},
+    physics_take_transform_conflicts: () => new Uint32Array(),
     physics_add_rigid_body(...args: number[]) {
       bodies.push(args);
       return 42;

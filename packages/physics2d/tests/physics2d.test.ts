@@ -13,8 +13,19 @@ import { checkPhysics2DConfig } from "../src/config";
 
 function makeMockWasmPlugin() {
   const sensorCounts = new Map<string, number>();
+  const transformChecks: number[] = [];
+  const conflictQueue: Uint32Array[] = [];
+  let conflictTakes = 0;
 
   return {
+    /** Every value the plugin passed to `physics_set_transform_checks`, in order. */
+    transformChecks,
+    /** One list per step: `physics_take_transform_conflicts` shifts the first, else empty. */
+    conflictQueue,
+    /** How many times the plugin read the transform conflicts. */
+    get conflictTakes() {
+      return conflictTakes;
+    },
     physics_init: vi.fn(),
     physics_add_rigid_body: vi.fn().mockReturnValue(42),
     physics_add_box_collider: vi.fn(),
@@ -29,6 +40,13 @@ function makeMockWasmPlugin() {
     physics_set_quality: vi.fn(),
     physics_set_max_linear_velocity: () => 1,
     physics_take_disabled_slots: () => new Uint32Array(),
+    physics_set_transform_checks: (on: number) => {
+      transformChecks.push(on);
+    },
+    physics_take_transform_conflicts: () => {
+      conflictTakes++;
+      return conflictQueue.shift() ?? new Uint32Array();
+    },
     physics_set_global_ccd_enabled: vi.fn(),
     physics_consume_event_metrics: vi.fn().mockReturnValue([1, 0, 0, 1]),
     physics_get_linear_velocity: vi.fn().mockReturnValue([]),
@@ -314,6 +332,62 @@ describe("Physics2DPlugin", () => {
     await mockEngine.hooks._trigger("engine:before-update", Number.NaN);
     expect(mockWasmPlugin.physics_step).toHaveBeenCalledTimes(0);
   });
+
+  // ── transform ownership warning ───────────────────────────────────────────
+
+  it.runIf(__GWEN_DEV__)(
+    "init turns the transform checks on, and only when suspectWarnings is true",
+    async () => {
+      await initPlugin(Physics2DPlugin(), mockBridge, mockEngine);
+      expect(mockWasmPlugin.transformChecks).toEqual([1]);
+      const quietWasm = makeMockWasmPlugin();
+      await initPlugin(
+        Physics2DPlugin({ suspectWarnings: false }),
+        makeMockBridge(quietWasm),
+        makeMockEngine(quietWasm),
+      );
+      expect(quietWasm.transformChecks).toEqual([]);
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "step logs one warn line per slot the world reports, each naming its own body kind",
+    async () => {
+      const lines: string[] = [];
+      Object.assign(mockEngine, {
+        logger: createLogger("test", {
+          providers: [{ handle: (entry: GwenLogEntry) => void lines.push(entry.message) }],
+        }),
+      });
+      await initPlugin(Physics2DPlugin(), mockBridge, mockEngine);
+      const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
+      physics.addRigidBody(slotId(3), "dynamic");
+      physics.addRigidBody(slotId(4), "kinematic");
+      physics.addRigidBody(slotId(5), "fixed");
+      // Slot 6 has no body of this plugin: the world reports it, the plugin stays silent.
+      mockWasmPlugin.conflictQueue.push(new Uint32Array([3, 4, 5, 6]));
+      await mockEngine.hooks._trigger("engine:before-update", 0.016);
+      const owned = lines.filter((line) => line.startsWith("[PHYSICS2D:TRANSFORM_OWNED_BY_BODY]"));
+      expect(owned).toHaveLength(3);
+      expect(owned[0]).toContain("entity 3");
+      expect(owned[0]).toContain("dynamic body");
+      expect(owned[1]).toContain("entity 4");
+      expect(owned[1]).toContain("kinematic body");
+      expect(owned[2]).toContain("entity 5");
+      expect(owned[2]).toContain("fixed body");
+      // With suspectWarnings false the step never reads the list: the checks are off.
+      const quietWasm = makeMockWasmPlugin();
+      const quietEngine = makeMockEngine(quietWasm);
+      await initPlugin(
+        Physics2DPlugin({ suspectWarnings: false }),
+        makeMockBridge(quietWasm),
+        quietEngine,
+      );
+      await quietEngine.hooks._trigger("engine:before-update", 0.016);
+      expect(quietWasm.physics_step).toHaveBeenCalledTimes(1);
+      expect(quietWasm.conflictTakes).toBe(0);
+    },
+  );
 
   // ── teardown ──────────────────────────────────────────────────────────────
 
