@@ -20,7 +20,7 @@ export function createGetSensorState(
     const owned = guardOwned(ctx, entityId, "getSensorState");
     if (!owned) return { contactCount: 0, isActive: false };
     const slot = owned.slot;
-    if (ctx.backendMode === "wasm" && liveWasmBridge(ctx.wasmBridge).physics3d_get_sensor_state) {
+    if (ctx.backendMode === "wasm") {
       // Packed by Rust: bits 0-31 are the contact count, bit 32 is the active flag.
       // `0n` is a registered body with no recorded state, not a failure.
       // Rust is authoritative here. The tracker is not written.
@@ -44,10 +44,7 @@ export function createUpdateSensorState(
     if (!owned) return;
     const slot = owned.slot;
     // Rust first: a rejected call leaves the tracker as it was.
-    if (
-      ctx.backendMode === "wasm" &&
-      liveWasmBridge(ctx.wasmBridge).physics3d_update_sensor_state
-    ) {
+    if (ctx.backendMode === "wasm") {
       callPhysics3DExport(ctx, "physics3d_update_sensor_state", () =>
         liveWasmBridge(ctx.wasmBridge).physics3d_update_sensor_state(
           slot,

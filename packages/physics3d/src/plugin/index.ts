@@ -270,19 +270,15 @@ function makeAdapter(
     bulkStepKinematics: (slots, vx, vy, vz, dt) => {
       const pb = physicsForCall();
       if (pb === null || ctx.wasmBridge === null) return 0;
-      return callPhysics3DExport(
-        ctx,
-        "physics3d_bulk_step_kinematics",
-        () => pb.physics3d_bulk_step_kinematics?.(slots, vx, vy, vz, dt) ?? 0,
+      return callPhysics3DExport(ctx, "physics3d_bulk_step_kinematics", () =>
+        pb.physics3d_bulk_step_kinematics(slots, vx, vy, vz, dt),
       );
     },
     bulkStepKinematicRotations: (slots, wx, wy, wz, dt) => {
       const pb = physicsForCall();
       if (pb === null || ctx.wasmBridge === null) return 0;
-      return callPhysics3DExport(
-        ctx,
-        "physics3d_bulk_step_kinematic_rotations",
-        () => pb.physics3d_bulk_step_kinematic_rotations?.(slots, wx, wy, wz, dt) ?? 0,
+      return callPhysics3DExport(ctx, "physics3d_bulk_step_kinematic_rotations", () =>
+        pb.physics3d_bulk_step_kinematic_rotations(slots, wx, wy, wz, dt),
       );
     },
     addCollider: _addCollider,
@@ -427,17 +423,14 @@ function makeAdapter(
     ctx.backendMode = "wasm";
     ctx.wasmBridge = pb;
 
-    const ccSabPtr = pb.physics3d_get_cc_sab_ptr?.() ?? 0;
+    const ccSabPtr = pb.physics3d_get_cc_sab_ptr();
     if (ccSabPtr > 0) {
       ctx.ccState = engine.memory.view({
         name: "physics3d:cc-state",
         type: "f32",
-        ptr: () => ctx.coreBridge?.getPhysicsBridge().physics3d_get_cc_sab_ptr?.() ?? 0,
-        length: () => {
-          const live = ctx.coreBridge?.getPhysicsBridge();
-          const maxCC = live?.physics3d_get_max_cc_entities?.() ?? 32;
-          return maxCC * ctx.CC_STATE_STRIDE;
-        },
+        ptr: () => ctx.coreBridge?.getPhysicsBridge().physics3d_get_cc_sab_ptr() ?? 0,
+        // `pb` is the core's glue engine: one object from init to dispose.
+        length: () => pb.physics3d_get_max_cc_entities() * ctx.CC_STATE_STRIDE,
       });
     }
   }
@@ -475,7 +468,7 @@ function makeAdapter(
         copyWasmEvents(staged, read.view, read.count);
         const live = ctx.coreBridge?.getPhysicsBridge();
         try {
-          live?.physics3d_consume_events?.();
+          live?.physics3d_consume_events();
         } catch (err: unknown) {
           throw mapPhysics3DError(ctx, err, "physics3d_consume_events");
         }
