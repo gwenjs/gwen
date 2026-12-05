@@ -210,9 +210,9 @@ export function useTransform(): TransformHandle {
  * Provides ergonomic access to entity transform operations via the WASM bridge.
  */
 export interface TransformHandle {
-  /** Move entity by (dx, dy) — single WASM call. */
+  /** Move entity by (dx, dy) world units — single WASM call. */
   translate(dx: number, dy: number): void;
-  /** Set local position to absolute (x, y). */
+  /** Set local position to absolute (x, y), in world units. */
   setPosition(x: number, y: number): void;
   /** Set local rotation to `angle` radians. */
   rotateTo(angle: number): void;

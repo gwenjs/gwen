@@ -74,7 +74,7 @@ export const GameScene = defineScene('game', () => {
 | `projection` | `'orthographic'` | requis | Sélectionne la projection orthographique. |
 | `viewport` | `string` | `'main'` | Viewport cible. |
 | `priority` | `number` | `0` | La valeur la plus haute gagne quand plusieurs caméras ciblent le même viewport. |
-| `zoom` | `number` | `1` | Facteur de zoom. Au-dessus de 1 = zoom avant, en-dessous = zoom arrière. |
+| `zoom` | `number` | `1` | Pixels par unité monde. Au-dessus de 1 = zoom avant, en-dessous = zoom arrière. |
 | `near` | `number` | `0.1` | Plan de clipping proche. |
 | `far` | `number` | `1000` | Plan de clipping lointain. |
 

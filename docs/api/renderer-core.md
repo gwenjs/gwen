@@ -372,7 +372,7 @@ viewport pixel dimensions at render time — never stored here.
 
 | Field | Orthographic | Perspective |
 |---|---|---|
-| `zoom` | World units per pixel — `1` = 1 unit/px | — |
+| `zoom` | Pixels per world unit. `1` draws one world unit as one pixel, `2` draws it as two pixels | — |
 | `fov` | — | Vertical FOV in radians |
 | `near` | Near clip plane (default `-1`) | Near clip plane (default `0.1`) |
 | `far` | Far clip plane (default `1`) | Far clip plane (default `1000`) |
@@ -563,11 +563,11 @@ function screenToWorld(px: number, py: number, viewportId?: string): Vec3
 
 Converts a screen-space pixel coordinate to a world-space position.
 
-The center of the viewport maps exactly to the camera's world position. Pixel
-offsets are scaled by the camera's `zoom` factor.
+The center of the viewport maps exactly to the camera's world position. A pixel
+offset of `d` from the center is `d / zoom` world units.
 
 **Only orthographic cameras are supported.** For perspective cameras, use
-[`screenToRay()`](#screentoway) instead — a perspective pixel maps to a ray, not
+[`screenToRay()`](#screentoray) instead — a perspective pixel maps to a ray, not
 a unique world point.
 
 | Parameter | Type | Description |

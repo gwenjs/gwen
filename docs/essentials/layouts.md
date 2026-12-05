@@ -56,11 +56,13 @@ All `place*` composables accept a second argument with placement options:
 
 | Option | Type | Description |
 |---|---|---|
-| `at` | `[x, y]` | Local position. Default `[0, 0]` |
+| `at` | `[x, y]` | Local position, in world units. Default `[0, 0]` |
 | `rotation` | `number` | Local rotation in radians. Default `0` |
 | `scale` | `number \| [sx, sy]` | Uniform or per-axis scale. Default `1` |
 | `parent` | `PlaceHandle` | Parent handle — position is relative to parent |
 | `props` | `object` | Props forwarded to the actor at spawn time |
+
+Positions are world units: in 2D one world unit is one CSS pixel at camera zoom 1. See [Units](/essentials/engine#units).
 
 ```ts
 export const GameLayout = defineLayout(() => {

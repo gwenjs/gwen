@@ -219,7 +219,7 @@ export function _moveEntity(
  * Options shared by all placement composables.
  */
 export interface PlaceOptions<Props> {
-  /** Local position `[x, y]` or `[x, y, z]`. @default [0, 0] */
+  /** Local position `[x, y]` or `[x, y, z]`, in world units. @default [0, 0] */
   at?: [number, number] | [number, number, number];
   /** Local rotation in radians. @default 0 */
   rotation?: number;
