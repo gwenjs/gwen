@@ -267,7 +267,7 @@ function applyWasmBodyOptions(
 
   if (options.fixedRotation) {
     callPhysics3DExport(ctx, "physics3d_lock_rotations", () =>
-      liveWasmBridge(ctx.wasmBridge).physics3d_lock_rotations?.(idx, true, true, true),
+      liveWasmBridge(ctx.wasmBridge).physics3d_lock_rotations(idx, true, true, true),
     );
   }
 
@@ -281,7 +281,7 @@ function applyWasmBodyOptions(
     const iters = QUALITY_ITER_MAP[options.quality] ?? 0;
     if (iters > 0) {
       callPhysics3DExport(ctx, "physics3d_set_body_solver_iterations", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_body_solver_iterations?.(idx, iters),
+        liveWasmBridge(ctx.wasmBridge).physics3d_set_body_solver_iterations(idx, iters),
       );
     }
   }
@@ -296,7 +296,7 @@ function releaseCharacterControllerWasm(ctx: PluginContext, slot: number): void 
   if (!ctx.ccRegistrations.has(slot)) return;
   try {
     callPhysics3DExport(ctx, "physics3d_remove_character_controller", () =>
-      ctx.wasmBridge?.physics3d_remove_character_controller?.(slot),
+      liveWasmBridge(ctx.wasmBridge).physics3d_remove_character_controller(slot),
     );
   } catch (err: unknown) {
     if (!hasPhysics3DCode(err, Physics3DErrorCodes.CHARACTER_CONTROLLER_NOT_FOUND)) throw err;
