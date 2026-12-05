@@ -41,6 +41,7 @@
       "useStaticBody"
     ],
     "types": [
+      "BakedMeshColliderOptions",
       "BodyKind",
       "BoxColliderHandle3D",
       "BoxColliderOptions3D",

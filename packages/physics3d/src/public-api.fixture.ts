@@ -3,6 +3,7 @@
 import type * as Root from "@gwenjs/physics3d";
 
 type _0 = [
+  Root.BakedMeshColliderOptions,
   Root.BodyKind,
   Root.BoxColliderHandle3D,
   Root.BoxColliderOptions3D,

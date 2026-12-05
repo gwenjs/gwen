@@ -182,7 +182,8 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
  *
  * Either provide `vertices` + `indices` for synchronous construction, or pass a relative
  * `.glb` path as the first argument (see {@link GlbPath}) and let the `gwen:physics3d` Vite
- * plugin populate `__bvhUrl` at build time.
+ * plugin populate `__bvhUrl` at build time. A handle from `preloadMeshCollider` takes
+ * {@link BakedMeshColliderOptions} as its second argument instead.
  */
 export interface MeshColliderOptions {
   /**
@@ -243,6 +244,19 @@ export interface MeshColliderOptions {
 }
 
 /**
+ * Options of a baked mesh: the handle form `useMeshCollider(handle, options)` of
+ * {@link useMeshCollider}, and the base of {@link GlbMeshColliderOptions}.
+ *
+ * The geometry is in the baked file and the url comes from the handle or the build, so
+ * `vertices`, `indices` and `__bvhUrl` are not options here. Neither are `placeholder` and
+ * `prebake`.
+ */
+export type BakedMeshColliderOptions = Omit<
+  MeshColliderOptions,
+  "vertices" | "indices" | "__bvhUrl" | "placeholder" | "prebake"
+>;
+
+/**
  * A relative `.glb` path the `gwen:physics3d` Vite plugin can bake at build time:
  * a string literal that starts with `./` or `../` and ends with `.glb`.
  * A `const` binding of such a literal type-checks, but the build does not rewrite it.
@@ -259,10 +273,7 @@ export type GlbPath = `./${string}.glb` | `../${string}.glb`;
  * variable such as `const opts: GlbMeshColliderOptions = { friction: 1 }` type-checks but is not
  * baked, so the call throws `PHYSICS3D:INVALID_SHAPE` at run time.
  */
-export type GlbMeshColliderOptions = Omit<
-  MeshColliderOptions,
-  "vertices" | "indices" | "__bvhUrl" | "placeholder" | "prebake"
-> & {
+export type GlbMeshColliderOptions = BakedMeshColliderOptions & {
   /**
    * Name of the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`,
    * `_collision` or `_phys`. The first of these meshes in file order that holds a triangle

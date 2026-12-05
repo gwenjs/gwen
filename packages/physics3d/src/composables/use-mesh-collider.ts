@@ -14,6 +14,7 @@
  * track and control the load.
  */
 import type {
+  BakedMeshColliderOptions,
   GlbMeshColliderOptions,
   GlbPath,
   MeshColliderHandle3D,
@@ -54,18 +55,21 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * static bodies only; using them on dynamic bodies incurs significant performance
  * overhead in the Rapier3D solver.
  *
- * Two forms. `useMeshCollider(path, options?)` takes a relative `.glb` path that the
+ * Three forms. `useMeshCollider(path, options?)` takes a relative `.glb` path that the
  * `gwen:physics3d` Vite plugin rewrites at build time when `vite.bvhPrebake` is `true`.
+ * `useMeshCollider(handle, options?)` takes the handle `preloadMeshCollider(url)` returned.
  * `useMeshCollider(options)` takes the geometry or a baked url.
  *
  * @param path - A string literal that starts with `./` or `../` and ends with `.glb`
  *   ({@link GlbPath}). It is replaced at build time: it must not reach the runtime.
+ * @param handle - A {@link PreloadedBvhHandle} returned by `preloadMeshCollider(url)`. Its url
+ *   is the baked file the collider loads.
  * @param options - With a `path`: {@link GlbMeshColliderOptions} (`mesh` names the mesh to bake),
  *   written as an object literal in the call, `mesh` as a string literal. A variable is not baked.
- *   Alone: vertex/index arrays, a pre-baked BVH URL, or a {@link PreloadedBvhHandle} returned by
- *   `preloadMeshCollider`. Also `isSensor`, `layer`, `mask`, the offsets, `material`, `friction`
- *   and `restitution`: an explicit `friction` or `restitution` (`0` included) overrides that one
- *   field of the `material` preset.
+ *   With a `handle`: {@link BakedMeshColliderOptions}, kept by `rebuild()`.
+ *   Alone: vertex/index arrays or a pre-baked BVH URL. Every form takes `isSensor`, `layer`,
+ *   `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
+ *   `restitution` (`0` included) overrides that one field of the `material` preset.
  * @returns A {@link MeshColliderHandle3D} with `colliderId`, `remove()`,
  *   `status`, `ready`, and `abort()`.
  * @throws {GwenError} `PHYSICS3D:INVALID_SHAPE` when a string reaches the runtime: the build did
@@ -98,20 +102,23 @@ export function useMeshCollider(
   options?: GlbMeshColliderOptions,
 ): MeshColliderHandle3D;
 export function useMeshCollider(
-  options: MeshColliderOptions | PreloadedBvhHandle,
+  handle: PreloadedBvhHandle,
+  options?: BakedMeshColliderOptions,
 ): MeshColliderHandle3D;
+export function useMeshCollider(options: MeshColliderOptions): MeshColliderHandle3D;
 export function useMeshCollider(
-  options: GlbPath | MeshColliderOptions | PreloadedBvhHandle,
+  first: GlbPath | PreloadedBvhHandle | MeshColliderOptions,
+  second?: GlbMeshColliderOptions | BakedMeshColliderOptions,
 ): MeshColliderHandle3D {
   // A string only reaches this line when the build did not rewrite the call: the plugin is off,
   // or the call is one the transform does not read (readCandidate in packages/vite/src/transforms/
   // bvh-prebake.ts): a variable path, options that are not an inline object literal (a variable,
   // a spread, a computed key), or a `mesh` that is not a string literal or is repeated.
   // This guard comes first: it must throw before usePhysics3D() and nextColliderId() run.
-  if (typeof options === "string") {
+  if (typeof first === "string") {
     throw new GwenError(
       Physics3DErrorCodes.INVALID_SHAPE,
-      `A path reached useMeshCollider at run time: "${options}". Only the build turns a relative .glb path into a baked collider.`,
+      `A path reached useMeshCollider at run time: "${first}". Only the build turns a relative .glb path into a baked collider.`,
       {
         composable: "useMeshCollider",
         hint: __GWEN_DEV__
@@ -124,10 +131,11 @@ export function useMeshCollider(
   const entityId = _getActorEntityId("useMeshCollider");
   const colliderId = nextColliderId();
 
-  // Normalise: PreloadedBvhHandle → MeshColliderOptions
-  const opts: MeshColliderOptions = isPreloadedBvhHandle(options)
-    ? { __bvhUrl: options.url }
-    : options;
+  // Normalise: PreloadedBvhHandle + its options → MeshColliderOptions. The url comes last: the
+  // handle names the baked file.
+  const opts: MeshColliderOptions = isPreloadedBvhHandle(first)
+    ? { ...second, __bvhUrl: first.url }
+    : first;
 
   // Tracks the current collider options. rebuild() hands friction, restitution, material, the
   // offsets, isSensor, layer and mask of these options back to the plugin; the geometry is its own.
