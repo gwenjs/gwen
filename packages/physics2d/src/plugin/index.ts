@@ -944,7 +944,9 @@ function makeAdapter(
     );
     pb.physics_set_event_coalescing(cfg.coalesceEvents ? 1 : 0);
     pb.physics_set_global_ccd_enabled(resolveGlobalCcdEnabled(cfg) ? 1 : 0);
-    if (__GWEN_DEV__ && cfg.suspectWarnings) pb.physics_set_transform_checks(1);
+    if (__GWEN_DEV__) {
+      if (cfg.suspectWarnings) pb.physics_set_transform_checks(1);
+    }
   };
   initPhysicsWorld(st.bridge);
   warnSuspectGravity();
@@ -970,7 +972,9 @@ function makeAdapter(
       if (stepBridge !== undefined) {
         callPhysicsExport("physics_step", () => stepBridge.physics_step(dt));
         emitDisabledBodies(stepBridge);
-        if (__GWEN_DEV__ && cfg.suspectWarnings) warnTransformOwned(stepBridge);
+        if (__GWEN_DEV__) {
+          if (cfg.suspectWarnings) warnTransformOwned(stepBridge);
+        }
       }
       st.ownerChangedSinceStep.clear();
     },
