@@ -879,7 +879,7 @@ export function defineActor<Props, PublicAPI>(
       // 3. Dispose the scope — unregisters all engine:update/render/etc handlers.
       instance._scope.dispose();
 
-      // 4. Dispose the GwenScope (Phase 4). An onCleanup that throws stops it.
+      // 4. Dispose the GwenScope (Phase 4). A cleanup that throws stops nothing: the first error is rethrown by dispose.
       actorScope?.dispose();
     } catch (error) {
       // Logged when a child error came first, else this one is rethrown.
