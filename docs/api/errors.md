@@ -119,6 +119,7 @@ Cause. The `transform:2d` or `transform:3d` reader rejected a call. `GwenTransfo
 - `CORE:WASM_MODULE_REGION_TOO_SMALL` {#core-wasm-module-region-too-small}
 - `CORE:WASM_MODULE_REGION_INVALID` {#core-wasm-module-region-invalid}
 - `CORE:INVALID_SHARED_BUFFER` {#core-invalid-shared-buffer}
+- `CORE:ENTITY_NOT_ALIVE` {#core-entity-not-alive} — `add_entity_transform` or `transform3d_add` got an index with no live entity. No node is stored.
 - `CORE:COMPONENT_WRITE_REJECTED` {#core-component-write-rejected}
 - `CORE:UNCAUGHT_ERROR` {#core-uncaught-error}
 - `CORE:UNHANDLED_REJECTION` {#core-unhandled-rejection}
@@ -764,7 +765,7 @@ Cause. A function export of the built root entry whose name matches `use` or `on
 
 ### CONFORMANCE:RUNTIME_DEV_WARNING {#conformance-runtime-dev-warning}
 
-Cause. The engine logger recorded an entry at level `warn` or `error` during the run (`packages/schema/src/logger-structured.ts:2`). The message names that entry. `debug` and `info` are not reported. The engine copies a bus event onto the logger (`packages/core/src/engine/engine-error-policy.ts:408`) with the same message and `payload.code` set to the event code. That copy is not a second finding. Fix. Remove the `warn` or `error` call.
+Cause. The engine logger recorded an entry at level `warn` or `error` during the run (`packages/schema/src/logger-structured.ts:2`). The message names that entry. `debug` and `info` are not reported. The engine's frame-budget warning is not counted: it reads the wall clock. The engine copies a bus event onto the logger (`packages/core/src/engine/engine-error-policy.ts:408`) with the same message and `payload.code` set to the event code. That copy is not a second finding. Fix. Remove the `warn` or `error` call.
 
 ### CONFORMANCE:RUNTIME_EXTENSION {#conformance-runtime-extension}
 
