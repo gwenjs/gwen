@@ -32,14 +32,27 @@ export function reportRejectedHook(
 ): void {
   if (engine === null || !isThenable(result)) return;
   void Promise.resolve(result).catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
-    engine.errors.emit({
-      level: "error",
-      code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
-      message,
-      source,
-      error,
-      context: { frame: engine.frameCount, hook },
-    });
+    emitHookFailure(engine, source, hook, error);
+  });
+}
+
+/**
+ * Publish `error`, thrown or rejected by `hook`, once on the error bus: level `error`,
+ * `CORE:PLUGIN_RUNTIME_ERROR`, no `target` (nothing is isolated), the original `error` object.
+ */
+export function emitHookFailure(
+  engine: RejectedHookHost,
+  source: string,
+  hook: string,
+  error: unknown,
+): void {
+  const message = error instanceof Error ? error.message : String(error);
+  engine.errors.emit({
+    level: "error",
+    code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
+    message,
+    source,
+    error,
+    context: { frame: engine.frameCount, hook },
   });
 }

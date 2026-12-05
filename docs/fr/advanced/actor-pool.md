@@ -207,6 +207,8 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 
 Si un callback `onReset` ou `onEnable` lève une erreur pendant `acquire()`, `onDisable` puis `onRelease` s'exécutent pour défaire ce que l'acquire avait commencé, le slot retourne au pool dormant et disponible, et `acquire()` relance l'erreur d'origine. `stats()` ne change pas et `pool:acquire` ne se déclenche pas.
 
+Si un callback `onDisable` ou `onRelease` lève une erreur pendant un release appliqué en fin de frame, les autres callbacks s'exécutent quand même, le slot retourne au pool dormant et disponible, et `pool:release` se déclenche. L'erreur est émise sur le bus d'erreurs du moteur (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) et le pool continue de libérer à la frame suivante.
+
 ## Se relâcher soi-même depuis l'acteur
 
 Un acteur peut se relâcher lui-même dans le pool en appelant `pool.release()` — par exemple

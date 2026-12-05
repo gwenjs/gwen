@@ -81,12 +81,14 @@ export interface ActorInstance<PublicAPI> {
   /**
    * Callbacks registered via `onDisable()` — fired when the actor's scope is paused
    * (pool release or explicit disable), and when a pool re-acquire throws.
+   * A release flushed by `pool.release()` runs each one in its own `try`.
    * @internal
    */
   _disable: VoidFn[];
   /**
    * Callbacks registered via `onRelease()` — fired on pool release, and after `_disable`
-   * when a pool re-acquire throws. Not called by `despawn()`.
+   * when a pool re-acquire throws. Not called by `despawn()`. A release flushed by
+   * `pool.release()` runs each one in its own `try`.
    * @internal
    */
   _release: VoidFn[];
