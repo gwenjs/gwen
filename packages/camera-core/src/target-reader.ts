@@ -6,10 +6,11 @@
  * of its refs: a clock on `engine:before-update` gives back the ref of a target that no consumer
  * read for two update ticks, whichever phase the consumers read in. A pose is one step behind the
  * target (docs/essentials/engine.md:304); `read` is false until the history is committed and `has`
- * ignores dormancy (docs/essentials/engine.md:294, :298).
+ * ignores dormancy (docs/essentials/engine.md:294, :298): the reader asks `isEntityDormant` before
+ * it reads a pose.
  */
 
-import { createEngineLocal } from "@gwenjs/core";
+import { createEngineLocal, isEntityDormant } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
 import {
   createEntityId,
@@ -29,8 +30,16 @@ import {
  * - `Pending`: the target has a transform but its history is not committed yet; `out` is untouched.
  * - `NoTransform`: the target is alive and has no transform of the wanted kind.
  * - `Gone`: the target is destroyed, or its slot was recycled for another entity.
+ * - `Dormant`: the target is a pooled actor that its pool released; `out` is untouched. It wins
+ *   over `NoTransform`, and the slot reads `Ok` again once the pool acquires it.
  */
-export const CameraTargetStatus = { Ok: 0, Pending: 1, NoTransform: 2, Gone: 3 } as const;
+export const CameraTargetStatus = {
+  Ok: 0,
+  Pending: 1,
+  NoTransform: 2,
+  Gone: 3,
+  Dormant: 4,
+} as const;
 export type CameraTargetStatus = (typeof CameraTargetStatus)[keyof typeof CameraTargetStatus];
 
 /**
@@ -84,6 +93,7 @@ class TargetReader implements CameraTargetReader {
   read2D(index: number, generation: number, out: TransformSample2D): CameraTargetStatus {
     const slot = this.slotOf(index, generation);
     if (slot === undefined || slot.dead) return CameraTargetStatus.Gone;
+    if (isEntityDormant(this.engine, slot.id)) return CameraTargetStatus.Dormant;
     const reader = this.reader2D;
     slot.ref2D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
     if (slot.ref2D === undefined) return this.lost(slot);
@@ -94,6 +104,7 @@ class TargetReader implements CameraTargetReader {
   read3D(index: number, generation: number, out: TransformSample3D): CameraTargetStatus {
     const slot = this.slotOf(index, generation);
     if (slot === undefined || slot.dead) return CameraTargetStatus.Gone;
+    if (isEntityDormant(this.engine, slot.id)) return CameraTargetStatus.Dormant;
     const reader = this.reader3D;
     slot.ref3D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
     if (slot.ref3D === undefined) return this.lost(slot);

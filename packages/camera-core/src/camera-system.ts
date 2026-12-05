@@ -65,7 +65,14 @@ interface FollowLoss {
 interface FollowLostEvent {
   cameraId: EntityId;
   targetId: EntityId;
-  reason: "destroyed" | "no-transform";
+  reason: "destroyed" | "no-transform" | "dormant";
+}
+
+/** The `camera:follow-lost` reason of a status that lost the target. */
+function lostReason(status: CameraTargetStatus): FollowLostEvent["reason"] {
+  if (status === CameraTargetStatus.Gone) return "destroyed";
+  if (status === CameraTargetStatus.Dormant) return "dormant";
+  return "no-transform";
 }
 
 export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem", () => {
@@ -136,7 +143,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     const record = losses.get(cameraId);
     if (record !== undefined) record.frame = _frame;
     if (status === CameraTargetStatus.Pending) return;
-    // The same target is told once, whatever the status it moves through (`NoTransform`, then `Gone`).
+    // The same target is told once, whatever the status it moves through (`NoTransform` or
+    // `Dormant`, then `Gone`).
     if (record !== undefined && record.index === index && record.generation === generation) return;
     if (record === undefined) losses.set(cameraId, { index, generation, frame: _frame });
     else {
@@ -144,7 +152,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       record.generation = generation;
     }
     const targetId = createEntityId(index, generation);
-    const reason = status === CameraTargetStatus.Gone ? "destroyed" : "no-transform";
+    const reason = lostReason(status);
     lostEvents.push({ cameraId, targetId, reason });
     if (reason === "no-transform") {
       const error = new CameraFollowTargetNoTransformError(

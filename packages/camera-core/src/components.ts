@@ -52,9 +52,10 @@ export const Camera = defineComponent({
  * - `lerp` in [0, 1]: a frame covers `1 - (1 - lerp) ** (dt * 60)` of the distance.
  *
  * The camera stays put while the history of the target is not committed yet, and when the target
- * is destroyed, recycled or has no such transform. A dormant pooled target is still followed.
- * A camera that loses its target this way fires `camera:follow-lost` once and keeps its last
- * position.
+ * is destroyed, recycled or has no such transform, or is a pooled target that its pool released
+ * (the actor needs at least one component row for the pool to mark it dormant). A camera that
+ * loses its target this way fires `camera:follow-lost` once and keeps its last position. A
+ * released pooled target is followed again once the pool acquires it.
  *
  * A camera that holds both follows its target: the frame ignores the path. Only `setCameraFollow`
  * removes the stored path and the `CameraPath` component; adding a `FollowTarget` by hand does not.

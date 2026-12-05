@@ -112,15 +112,16 @@ declare module "@gwenjs/schema" {
     /**
      * Fired once, after the camera loop of a frame, when a camera loses the target it follows:
      * `"destroyed"` for a destroyed target or a recycled slot, `"no-transform"` for a live target
-     * with no transform of the wanted kind (`CameraSystem` also logs that one, once).
-     * The camera keeps its last position. Fired again only after the camera followed a target
-     * again, or points at another one, or came back after a pass in which it was inactive or had
-     * no viewport. Never fired for a `FollowTarget` with no `entityId`.
+     * with no transform of the wanted kind (`CameraSystem` also logs that one, once), `"dormant"`
+     * for a pooled target that its pool released (no log). The camera keeps its last position, and
+     * follows a dormant slot again once the pool acquires it. Fired again only after the camera
+     * followed a target again, or points at another one, or came back after a pass in which it was
+     * inactive or had no viewport. Never fired for a `FollowTarget` with no `entityId`.
      */
     "camera:follow-lost": (payload: {
       cameraId: EntityId;
       targetId: EntityId;
-      reason: "destroyed" | "no-transform";
+      reason: "destroyed" | "no-transform" | "dormant";
     }) => void;
   }
 }
