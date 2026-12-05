@@ -119,6 +119,7 @@ Cause. Le lecteur `transform:2d` ou `transform:3d` a rejeté un appel. `GwenTran
 - `CORE:WASM_MODULE_REGION_TOO_SMALL` {#core-wasm-module-region-too-small}
 - `CORE:WASM_MODULE_REGION_INVALID` {#core-wasm-module-region-invalid}
 - `CORE:INVALID_SHARED_BUFFER` {#core-invalid-shared-buffer}
+- `CORE:ENTITY_NOT_ALIVE` {#core-entity-not-alive} — `add_entity_transform` ou `transform3d_add` a reçu un index sans entité vivante. Aucun nœud n'est stocké.
 - `CORE:COMPONENT_WRITE_REJECTED` {#core-component-write-rejected}
 - `CORE:UNCAUGHT_ERROR` {#core-uncaught-error}
 - `CORE:UNHANDLED_REJECTION` {#core-unhandled-rejection}
@@ -764,7 +765,7 @@ Cause. Un export fonction de l'entrée racine construite, dont le nom commence p
 
 ### CONFORMANCE:RUNTIME_DEV_WARNING {#conformance-runtime-dev-warning}
 
-Cause. Le journal du moteur a enregistré une entrée de niveau `warn` ou `error` pendant l'exécution (`packages/schema/src/logger-structured.ts:2`). Le message nomme cette entrée. `debug` et `info` ne sont pas signalés. Le moteur copie un événement du bus dans ce journal (`packages/core/src/engine/engine-error-policy.ts:408`) avec le même message et `payload.code` égal au code de l'événement. Cette copie n'est pas un second constat. Fix. Retirez l'appel `warn` ou `error`.
+Cause. Le journal du moteur a enregistré une entrée de niveau `warn` ou `error` pendant l'exécution (`packages/schema/src/logger-structured.ts:2`). Le message nomme cette entrée. `debug` et `info` ne sont pas signalés. L'avertissement de budget de frame du moteur n'est pas compté : il lit l'horloge. Le moteur copie un événement du bus dans ce journal (`packages/core/src/engine/engine-error-policy.ts:408`) avec le même message et `payload.code` égal au code de l'événement. Cette copie n'est pas un second constat. Fix. Retirez l'appel `warn` ou `error`.
 
 ### CONFORMANCE:RUNTIME_EXTENSION {#conformance-runtime-extension}
 
