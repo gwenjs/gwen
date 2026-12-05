@@ -391,7 +391,7 @@ Cause. Ce chunk de tilemap n'est pas chargé. Fix. Chargez-le avant de le décha
 
 ### PHYSICS2D:INVALID_PATH_REQUEST {#physics2d-invalid-path-request}
 
-Cause. Une coordonnée ou une distance de chemin sort des limites. Fix. Envoyez une requête finie et valide.
+Cause. Une coordonnée, une distance ou une taille de cellule de chemin est refusée (`crates/gwen-core/src/physics2d/error.rs#InvalidCellSize` pour la taille de cellule). Une coordonnée n'est pas finie ou dépasse 16777215 cellules, la distance dépasse 255 cellules, ou le `cellSize` de `findPath` n'est pas fini ou pas strictement supérieur à 0. Les bornes se comptent en cellules de `cellSize`, qui vaut `pixelsPerMeter` par défaut. Fix. Envoyez une requête finie et valide et un `cellSize` fini et supérieur à 0. Voir [findPath](/fr/api/physics2d#find-path).
 
 ### PHYSICS2D:INVALID_QUERY {#physics2d-invalid-query}
 

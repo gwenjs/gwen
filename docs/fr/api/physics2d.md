@@ -79,7 +79,7 @@ export default defineConfig({
 });
 ```
 
-### Unités du monde
+### Unités du monde {#world-units}
 
 `physics2d` prend et renvoie des unités monde (pixels à zoom 1), pas des mètres. `pixelsPerMeter` est le nombre d'unités monde dans un mètre. Il se règle par monde, le défaut est 50, et `usePhysics2D().pixelsPerMeter` le lit (lecture seule). C'est aussi l'unité de longueur de Rapier (`packages/physics2d/src/plugin/index.ts:880`). Les défauts le suivent : gravité `-490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), et un corps ou un collider sans forme est une boîte d'un mètre, de demi-étendue 25 unités monde (`packages/physics2d/src/composables/use-dynamic-body.ts:53`).
 
@@ -452,6 +452,36 @@ const inZone = physics.queryRect(doorX, doorY, 100, 50, {
 
 // Qu'y a-t-il à la position du curseur ?
 const underCursor = physics.pointQuery(worldX, worldY)
+```
+
+### findPath(from, to, opts?) {#find-path}
+
+**Signature :**
+```ts
+findPath?(
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  opts?: FindPathOptions,
+): Array<{ x: number; y: number }>
+```
+
+**Description.** `findPath` renvoie un chemin à 4 voisins sur une grille. `from`, `to` et chaque point renvoyé sont en unités monde : un point se dessine ou se suit tel quel. La grille est faite de cellules carrées de `cellSize` unités monde de large, ancrées à l'origine. Un point va dans la cellule `round(coord / cellSize)` (une valeur à mi-chemin s'arrondit en s'éloignant de zéro), et chaque point renvoyé vaut `cell * cellSize`. `cellSize` vaut `pixelsPerMeter` par défaut : à 50, une ligne de 250 unités monde donne six points espacés de 50.
+
+- Les bornes se comptent en cellules, pas en unités monde : au plus 255 cellules de distance de Manhattan (256 points) et au plus 16777215 cellules pour une coordonnée. Un `cellSize` plus petit couvre moins d'unités monde.
+- Une grille dont les tuiles couvrent `[0, cellSize)` est décalée d'une demi-cellule : retirez une demi-cellule de `from` et `to`, et ajoutez une demi-cellule à chaque point renvoyé.
+- `cellSize` est lu comme un `f32`. Une valeur qui n'est pas finie, pas strictement supérieure à 0, ou qui s'arrondit à 0 ou à l'infini en `f32`, lève [`PHYSICS2D:INVALID_PATH_REQUEST`](/fr/api/errors#physics2d-invalid-path-request), comme une coordonnée qui n'est pas finie ou sort des bornes. Le monde continue de fonctionner après un refus.
+
+**Exemple :**
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+const physics = usePhysics2D();
+
+// Default cell: pixelsPerMeter. At 50, the points are 0, 50, 100, 150, 200 and 250.
+const line = physics.findPath?.({ x: 0, y: 0 }, { x: 250, y: 0 });
+
+// A grid of 32 world units: every point is a multiple of 32.
+const fine = physics.findPath?.({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 });
 ```
 
 ### setLinearDamping
