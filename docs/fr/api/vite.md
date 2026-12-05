@@ -131,7 +131,7 @@ export default defineConfig({
 Plugin Vite de build pour le support de la physique 3D. Fournit deux fonctionnalités :
 
 1. **Inlining des layers** — l'unité `gwen:layer-inline`, enregistrée sur `gwen:transform-pipeline`. Les références de layers nommés deviennent leurs valeurs numériques. L'usage manuel exige que `gwen()` soit dans la config Vite.
-2. **Pré-baking BVH** — lorsque `bvhPrebake: true`, l'unité `gwen:bvh-prebake` réécrit `useMeshCollider` quand son premier argument est une chaîne `.glb` relative (`./` ou `../`). Les arguments deviennent `{ __bvhUrl: "bvh-<hash>.bin" }` suivis des autres clés du second argument, dans l'ordre. `mesh` est lu au build et n'est pas conservé. Un appel que l'unité ne sait pas lire (un spread, une clé calculée, un `mesh` non littéral, un `mesh` répété ou un chemin variable) reste tel qu'écrit et n'est pas pré-calculé (`readCandidate` dans `packages/vite/src/transforms/bvh-prebake.ts`). Un build émet ce nom de fichier. En dev, les mêmes octets sont servis en mémoire sur `GET <base><name>`. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` n'est pas réécrit.
+2. **Pré-baking BVH** — lorsque `bvhPrebake: true`, l'unité `gwen:bvh-prebake` réécrit `useMeshCollider` quand son premier argument est une chaîne `.glb` relative (`./` ou `../`). Les arguments deviennent `{ __bvhUrl: "bvh-<hash>.bin" }` suivis des autres clés du second argument, dans l'ordre. `mesh` est lu au build et n'est pas conservé. Un appel que l'unité ne sait pas lire (un spread, une clé calculée, un `mesh` non littéral, un `mesh` répété ou un chemin variable) reste tel qu'écrit et n'est pas pré-calculé (`readCandidate` dans `packages/vite/src/transforms/bvh-prebake.ts`). L'unité réécrit aussi `preloadMeshCollider("./x.glb"[, { mesh: "<name>" }])` en la chaîne d'url `"bvh-<hash>.bin"` ; un appel de preload avec une autre option reste tel qu'écrit. Un build émet ce nom de fichier. En dev, les mêmes octets sont servis en mémoire sur `GET <base><name>`. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` n'est pas réécrit.
 
 :::tip Enregistrement automatique
 Lorsque vous utilisez le module `@gwenjs/physics3d` dans `gwen.config.ts`, ce plugin est enregistré automatiquement. Vous n'avez pas besoin de l'ajouter manuellement dans la plupart des cas.
@@ -171,7 +171,7 @@ export default defineConfig({
 
 | Option | Type | Défaut | Description |
 |---|---|---|---|
-| `bvhPrebake` | `boolean` | `false` | Réécrit un chemin `.glb` relatif de `useMeshCollider`. En dev, l'asset calculé est servi depuis la mémoire. |
+| `bvhPrebake` | `boolean` | `false` | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. En dev, l'asset calculé est servi depuis la mémoire. |
 
 ---
 

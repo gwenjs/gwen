@@ -35,7 +35,7 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 | Unité | Enregistrée par | Rôle |
 |---|---|---|
 | `gwen:layer-inline` | `physics2d` et `physics3d` (`packages/physics2d/src/vite-plugin.ts:68`, `packages/physics3d/src/vite-plugin.ts:181`) | Remplace `L.name`, issu de `const L = defineLayers({ ... })`, par sa valeur numérique. |
-| `gwen:bvh-prebake` | `physics3d`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/vite-plugin.ts:182`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider`. |
+| `gwen:bvh-prebake` | `physics3d`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/vite-plugin.ts:182`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
 | `gwen:variant-guard` | `gwen()`, une fois la config résolue (`packages/vite/src/index.ts:208-214`) | Lève `VITE:VARIANT_REQUIRED` pour un import par valeur de `@gwenjs/physics2d` ou `@gwenjs/physics3d` que le variant résolu ou `modules` n'autorise pas. Elle n'édite jamais. |
 
 `gwenVitePlugin()` n'a pas de config résolue : il n'exécute pas la garde (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:275`). Seuls les modules sous la racine du projet sont vérifiés.
