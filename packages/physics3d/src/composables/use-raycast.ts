@@ -1,5 +1,5 @@
 /**
- * @file useRaycast() — registers a persistent per-frame raycast slot for the scene.
+ * @file useRaycast() — registers a raycast slot for the scene.
  */
 import { usePhysics3D } from "../composables";
 import type { RaycastOpts, RaycastHandle } from "../types";
@@ -16,19 +16,19 @@ export interface UseRaycastHandle extends RaycastHandle {
 }
 
 /**
- * Registers a persistent per-frame raycast slot.
+ * Registers a raycast slot.
  *
- * The returned handle's properties (`hit`, `entity`, `distance`, `normal`,
- * `point`) are updated in-place after every physics step — no allocation
- * occurs on hot paths. Call `handle.dispose()` when the slot is no longer
- * needed.
+ * The physics step does not write the returned handle's properties today:
+ * no physics3d build exports a slot, so the handle keeps its initial values.
+ * Call `usePhysics3D().castRay()` each frame for a working raycast.
+ * Call `handle.dispose()` when the slot is no longer needed.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param opts - Ray direction, max distance, layer masks, solid flag, and
  *   optional per-frame origin callback.
- * @returns A {@link UseRaycastHandle} with reactive hit properties and a
+ * @returns A {@link UseRaycastHandle} with the hit properties and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
  *

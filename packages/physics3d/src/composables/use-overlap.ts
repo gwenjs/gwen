@@ -1,5 +1,5 @@
 /**
- * @file useOverlap() — registers a persistent per-frame overlap query slot for the scene.
+ * @file useOverlap() — registers an overlap query slot for the scene.
  */
 import { usePhysics3D } from "../composables";
 import type { OverlapOpts, OverlapHandle } from "../types";
@@ -16,18 +16,19 @@ export interface UseOverlapHandle extends OverlapHandle {
 }
 
 /**
- * Registers a persistent per-frame overlap (intersection) query slot.
+ * Registers an overlap (intersection) query slot.
  *
- * The returned handle's properties (`count`, `entities`) are updated in-place
- * after every physics step — no allocation occurs beyond the initial slot
- * setup. Call `handle.dispose()` when the slot is no longer needed.
+ * The physics step does not write the returned handle's properties today:
+ * no physics3d build exports a slot, so the handle keeps its initial values.
+ * Call `usePhysics3D().overlapShape()` each frame for a working overlap query.
+ * Call `handle.dispose()` when the slot is no longer needed.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param opts - Query shape, layer masks, max results, and per-frame origin
  *   callback (required). An optional rotation callback may also be supplied.
- * @returns A {@link UseOverlapHandle} with a reactive entity list and a
+ * @returns A {@link UseOverlapHandle} with the entity list and a
  *   `dispose()` method.
  * @throws {GwenPluginNotFoundError} If `physics3dPlugin()` is not registered.
  *

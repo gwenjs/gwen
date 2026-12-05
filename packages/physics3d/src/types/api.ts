@@ -836,13 +836,14 @@ export interface Physics3DAPI {
   // ─── RFC-07: Composable slot registration ────────────────────────────────────
 
   /**
-   * Register a persistent per-frame raycast slot.
+   * Register a raycast slot.
    *
-   * The slot is evaluated once per physics step and its result is accessible
-   * through the returned handle without any allocation.
+   * The physics step does not write the handle's result today: no physics3d
+   * build exports a slot, so `hit` stays `false`. Call {@link castRay} each
+   * frame for a working raycast.
    *
    * @param opts - Raycast configuration.
-   * @returns A {@link RaycastHandle} whose properties reflect the latest result.
+   * @returns A {@link RaycastHandle} that keeps its initial values.
    */
   registerRaycastSlot(opts: RaycastOpts): RaycastHandle;
 
@@ -854,10 +855,14 @@ export interface Physics3DAPI {
   unregisterRaycastSlot(handle: RaycastHandle): void;
 
   /**
-   * Register a persistent per-frame shape-cast slot.
+   * Register a shape-cast slot.
+   *
+   * The physics step does not write the handle's result today: no physics3d
+   * build exports a slot, so `hit` stays `false`. Call {@link castShape} each
+   * frame for a working shape cast.
    *
    * @param opts - Shape-cast configuration.
-   * @returns A {@link ShapeCastHandle} whose properties reflect the latest result.
+   * @returns A {@link ShapeCastHandle} that keeps its initial values.
    */
   registerShapeCastSlot(opts: ShapeCastOpts): ShapeCastHandle;
 
@@ -869,10 +874,14 @@ export interface Physics3DAPI {
   unregisterShapeCastSlot(handle: ShapeCastHandle): void;
 
   /**
-   * Register a persistent per-frame overlap slot.
+   * Register an overlap slot.
+   *
+   * The physics step does not write the handle's result today: no physics3d
+   * build exports a slot, so `count` stays `0`. Call {@link overlapShape} each
+   * frame for a working overlap query.
    *
    * @param opts - Overlap configuration.
-   * @returns An {@link OverlapHandle} whose properties reflect the latest result.
+   * @returns An {@link OverlapHandle} that keeps its initial values.
    */
   registerOverlapSlot(opts: OverlapOpts): OverlapHandle;
 

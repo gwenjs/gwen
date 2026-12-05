@@ -328,8 +328,8 @@ export interface RaycastSlotResult {
 /**
  * Handle returned by `registerRaycastSlot`.
  *
- * Read its properties each frame — they are updated in-place after each
- * physics step so no allocation occurs.
+ * The physics step does not write these properties today: no physics3d build
+ * exports a slot. Use `castRay` for a working raycast.
  */
 export interface RaycastHandle {
   /** `true` when the last step produced a hit. */
@@ -406,7 +406,8 @@ export interface ShapeCastSlotResult {
 /**
  * Handle returned by `registerShapeCastSlot`.
  *
- * Read its properties each frame — they are updated in-place after each step.
+ * The physics step does not write these properties today: no physics3d build
+ * exports a slot. Use `castShape` for a working query.
  */
 export interface ShapeCastHandle {
   /** `true` when the last step produced a hit. */
@@ -472,7 +473,8 @@ export interface OverlapSlotResult {
 /**
  * Handle returned by `registerOverlapSlot`.
  *
- * Read its properties each frame — they are updated in-place after each step.
+ * The physics step does not write these properties today: no physics3d build
+ * exports a slot. Use `overlapShape` for a working query.
  */
 export interface OverlapHandle {
   /** Number of overlapping entities from the last step. */
