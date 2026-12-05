@@ -14,9 +14,10 @@ import {
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import type { ViteDevServer } from "vite";
+import { resolveConfig, type ViteDevServer } from "vite";
 import { describe, expect, inject, it } from "vitest";
-import { createServer } from "./isolated-server.js";
+import { gwen } from "../src/index.js";
+import { createServer, withoutPrebundle } from "./isolated-server.js";
 import setup from "./vite-cache-root.setup.js";
 
 const testsDir = fileURLToPath(new URL("./", import.meta.url));
@@ -209,5 +210,61 @@ describe("isolated vite test servers", () => {
       code = error instanceof Error && "code" in error ? error.code : undefined;
     }
     expect(code).toBe("ENOTDIR");
+  });
+
+  it("withoutPrebundle empties the optimizer include list of every environment", async () => {
+    const config = await resolveConfig(
+      {
+        configFile: false,
+        root: fixtureRoot,
+        logLevel: "silent",
+        plugins: [...gwen(), withoutPrebundle()],
+      },
+      "serve",
+    );
+    expect(config.optimizeDeps.include).toEqual([]);
+    expect(config.environments.client?.optimizeDeps.include).toEqual([]);
+  });
+
+  it("the Playwright app server opens on a cache folder of its own", () => {
+    const file = join(testsDir, "browser", "support.ts");
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(file, "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const calls: ts.ObjectLiteralExpression[] = [];
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        const options = node.arguments[0];
+        if (
+          node.expression.text === "createServer" &&
+          options !== undefined &&
+          ts.isObjectLiteralExpression(options)
+        ) {
+          calls.push(options);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+    const mentionsRoot = (node: ts.Node): boolean =>
+      (ts.isIdentifier(node) && node.text === "root") ||
+      ts.forEachChild(node, mentionsRoot) === true;
+    const withCacheDir = calls.filter((options) =>
+      options.properties.some(
+        (property) =>
+          ts.isPropertyAssignment(property) &&
+          ts.isIdentifier(property.name) &&
+          property.name.text === "cacheDir" &&
+          mentionsRoot(property.initializer),
+      ),
+    );
+    expect(calls.length, "tests/browser/support.ts opens no createServer({...}) call").toBeGreaterThan(0);
+    expect(
+      withCacheDir.length,
+      "tests/browser/support.ts: pass cacheDir: join(root, 'node_modules', '.vite') (a path built from root) to createServer, so the cache folder is the fixture's own whatever its package.json",
+    ).toBe(calls.length);
   });
 });

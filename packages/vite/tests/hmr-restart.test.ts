@@ -3,13 +3,13 @@
  * The entry must show the config that is on disk after the restart.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { PluginOption, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
-import { createServer } from "./isolated-server.js";
+import { createServer, withoutPrebundle } from "./isolated-server.js";
 
 const ENTRY_ID = "\0/@gwenjs/gwen-entry";
 
@@ -67,6 +67,12 @@ async function entrySource(server: ViteDevServer | undefined): Promise<string> {
   return textOf(await server.pluginContainer.load(ENTRY_ID));
 }
 
+function expectNoPrebundle(server: ViteDevServer): void {
+  expect(existsSync(join(server.config.cacheDir, "deps"))).toBe(false);
+  const optimizer = server.environments.client.depsOptimizer;
+  expect(Object.keys(optimizer?.metadata.optimized ?? {})).toEqual([]);
+}
+
 describe("a real server.restart() on the same plugin instances", () => {
   it("a restart test server has no file watcher, so only the test restarts it", async () => {
     await withRoots(async (left) => {
@@ -75,6 +81,21 @@ describe("a real server.restart() on the same plugin instances", () => {
       try {
         server = await openServer(left);
         expect(server.config.server.watch).toBeNull();
+      } finally {
+        await server?.close();
+      }
+    });
+  });
+
+  it("a restart test server runs no dependency pre-bundling", async () => {
+    await withRoots(async (left) => {
+      writeConfig(left, 1000);
+      let server: ViteDevServer | undefined;
+      try {
+        server = await openServer(left);
+        expectNoPrebundle(server);
+        await server.restart();
+        expectNoPrebundle(server);
       } finally {
         await server?.close();
       }
