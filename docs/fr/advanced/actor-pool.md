@@ -37,7 +37,9 @@ Après préchauffage, cette réutilisation garde l'entité. Elle alloue encore.
 `useQuery` ignore les entités dormantes du pool.
 `isEntityDormant(engine, id)` de `@gwenjs/core` indique si une entité est dormante. Elle passe
 à `true` à la fin de la frame du `release()`. Un acteur de pool a besoin d'au moins un
-composant pour que le pool le marque dormant.
+composant pour que le pool le marque dormant. Un build dev journalise
+[`CORE:ACTOR_POOL_NO_COMPONENT`](/fr/api/errors#core-actor-pool-no-component) une fois par pool,
+quand ce pool relâche un acteur sans composant.
 
 ```ts
 // pools/BulletPool.ts

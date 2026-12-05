@@ -57,6 +57,10 @@ Cause. Builds dev seulement. `lookup.columns` d'un `useComponentLookup` a été 
 
 Cause. L'api d'un acteur a été lue dans une boucle de chunks ouverte avant que sa factory ne s'exécute. Un acteur créé dans une boucle de chunks ouverte exécute sa factory et son `onStart` à la fermeture de la boucle la plus externe. D'ici là, ces lecteurs lèvent, et le message nomme l'acteur : l'`api` d'un handle `placeActor` ou `useChildren().add`, une méthode publique appelée via `useActor`, `useActor(Def).getAll()` et `[...useActor(Def)]`, et `useActorQuery`. `useActor(Def).get()` retourne `undefined` à la place. Pendant que la boucle la plus externe exécute les factories différées, `getAll()`, l'itérateur et `useActorQuery` sautent une instance dont la factory n'a pas encore retourné : une factory différée ou un `onStart` ne lève pas là, il ne liste ni sa propre instance ni un frère plus récent. Fix. Lisez l'api après la fermeture de la boucle. `moveTo()` et `despawn()` du handle fonctionnent avant. Un acteur despawné, ou dont la factory différée a levé, ne lève plus : son api vaut `undefined`.
 
+### CORE:ACTOR_POOL_NO_COMPONENT {#core-actor-pool-no-component}
+
+Cause. Builds dev seulement, un avertissement sur le logger `pool:<actorName>`, pas sur `engine.errors`. Un pool a relâché un acteur dont le prefab n'a aucun composant, donc le pool ne peut pas le marquer dormant. L'avertissement est journalisé une fois par pool et par moteur, au premier relâchement de ce type. L'entité relâchée reste vivante et réutilisable, mais les requêtes, les hooks et les lectures de transform la voient encore. Fix. Donnez au prefab au moins un composant. Les builds prod ne vérifient pas.
+
 ### CORE:OUTSIDE_ENGINE_CONTEXT {#core-outside-engine-context}
 
 Cause. L'appel est hors de `defineSystem()`, `defineActor()`, `defineScene()`, `plugin setup()` ou `engine.run()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.

@@ -57,6 +57,10 @@ Cause. Dev builds only. `lookup.columns` of `useComponentLookup` was read after 
 
 Cause. An actor api was read inside an open chunk loop before its factory ran. An actor spawned in an open chunk loop runs its factory and `onStart` when the outermost loop closes. Until then these readers throw, and the message names the actor: the `api` of a `placeActor` or `useChildren().add` handle, a public method called through `useActor`, `useActor(Def).getAll()` and `[...useActor(Def)]`, and `useActorQuery`. `useActor(Def).get()` returns `undefined` instead. While the outermost loop runs the deferred factories, `getAll()`, the iterator and `useActorQuery` skip an instance whose factory has not returned: a deferred factory or an `onStart` does not throw there, it does not list its own instance or a later sibling. Fix. Read the api after the loop closes. `moveTo()` and `despawn()` of the handle work before. A despawned actor, or one whose deferred factory threw, no longer throws: its api reads `undefined`.
 
+### CORE:ACTOR_POOL_NO_COMPONENT {#core-actor-pool-no-component}
+
+Cause. Dev builds only, a warning on the `pool:<actorName>` logger, not on `engine.errors`. A pool released an actor whose prefab has no component, so the pool cannot mark it dormant. The warning is logged once per pool and per engine, at the first such release. The released entity stays alive and reusable, but queries, hooks and the transform readers still see it. Fix. Give the prefab at least one component. Prod builds do not check.
+
 ### CORE:OUTSIDE_ENGINE_CONTEXT {#core-outside-engine-context}
 
 Cause. The call is outside `defineSystem()`, `defineActor()`, `defineScene()`, `plugin setup()`, or `engine.run()`. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
