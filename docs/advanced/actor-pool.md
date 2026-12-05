@@ -204,6 +204,8 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 
 If an `onReset` or `onEnable` callback throws during `acquire()`, `onDisable` then `onRelease` run to undo what the acquire started, the slot goes back to the pool dormant and available, and `acquire()` rethrows the original error. `stats()` does not change and `pool:acquire` does not fire.
 
+If an `onDisable` or `onRelease` callback throws during a release flushed at the end of the frame, the other callbacks still run, the slot still goes back to the pool dormant and available, and `pool:release` still fires. The error is emitted on the engine error bus (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<name>`) and the pool keeps releasing on the next frame.
+
 ## Releasing from Within the Actor
 
 An actor can release itself back to the pool by calling `pool.release()` — for example when

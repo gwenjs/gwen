@@ -56,7 +56,7 @@ export interface CustomScope {
 export interface PoolHooks {
   /** Fired just before the acquired slot is returned to the caller. A first acquire inside an open chunk loop fires it when the loop ends, after the factory ran, and never for an actor whose factory throws. Never fires for a reuse whose `onReset` or `onEnable` throws. */
   "pool:acquire": (payload: { id: EntityId; props: unknown }) => void;
-  /** Fired just after a slot is marked dormant by `release()`. Never fires for a reuse whose `onReset` or `onEnable` throws. */
+  /** Fired just after a slot is marked dormant by `release()`, also when an `onDisable` or `onRelease` callback of that release threw. Never fires for a reuse whose `onReset` or `onEnable` throws. */
   "pool:release": (payload: { id: EntityId }) => void;
   /** Fired when active slots exceed `warnThreshold`. */
   "pool:warn": (payload: { active: number; size: number; ratio: number }) => void;
@@ -109,7 +109,11 @@ export interface ActorPool<Props, _PublicAPI> {
   acquire(...args: Props extends void ? [] : [props: Props]): EntityId;
   /**
    * Returns a slot to the pool (deferred to end of frame for mid-frame safety).
-   * Calls `onRelease()` callbacks and marks the instance dormant.
+   * Calls `onDisable()` then `onRelease()` callbacks and marks the instance dormant.
+   * A callback that throws stops neither the others nor the release, and later errors are
+   * logged. At the end of the frame, the first error is emitted on the engine error bus
+   * (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<actorName>`, no target); when `destroyAll()`
+   * flushes the release, it rethrows the first error and stops.
    * `onRelease` also runs inside `acquire()` when a new id replaces the id in that slot,
    * and when a reuse fails because an `onReset` or `onEnable` callback threw.
    * No-op if the id is unknown or already released.

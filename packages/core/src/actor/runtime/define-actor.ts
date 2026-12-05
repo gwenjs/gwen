@@ -385,6 +385,8 @@ export function onDestroy(fn: VoidFn): void {
  * via `pool.release(id)`. Use it to clean up external state such as physics
  * bodies, audio, or tweens. Not called by `despawn()`. Also called, after
  * `onDisable`, when a reuse fails because an `onReset` or `onEnable` callback threw.
+ * One that throws during a release flushed by `pool.release()` stops neither the other
+ * callbacks nor that release.
  *
  * Must be called synchronously inside a `defineActor()` factory function.
  *
@@ -451,7 +453,8 @@ export function onEnable(fn: VoidFn): void {
  *
  * Use this to clean up or hide visual state when a pooled actor becomes
  * dormant. Called before `onRelease` when releasing to a pool, and when a reuse
- * fails because an `onReset` or `onEnable` callback threw.
+ * fails because an `onReset` or `onEnable` callback threw. One that throws during
+ * a release flushed by `pool.release()` stops neither the other callbacks nor that release.
  *
  * Must be called synchronously inside a `defineActor()` factory function.
  *

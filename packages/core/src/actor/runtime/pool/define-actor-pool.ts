@@ -19,7 +19,7 @@ import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { ownedPluginName, uncheckedAt } from "../../../internal/unchecked.js";
 import { ActorErrorCodes, GwenActorError } from "../../../engine/engine-errors";
-import { reportRejectedHook } from "../../../hooks/report-rejected-hook.js";
+import { emitHookFailure, reportRejectedHook } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
 
 /**
@@ -79,10 +79,12 @@ class DeferredReleaseQueue {
   }
 
   /**
-   * Swap buffers, clear dedup flags, then call `releaseFn`.
+   * Swap buffers, clear dedup flags, then call `releaseFn` for each id.
    * A release() from inside `releaseFn` is processed on the next flush.
+   * Each id runs in its own `try`: a throw goes to `onFailure`, and the batch drains unless
+   * `onFailure` throws.
    */
-  flush(releaseFn: (id: EntityId) => void): void {
+  flush(releaseFn: (id: EntityId) => void, onFailure: (error: unknown) => void): void {
     if (this._fillCount === 0) return;
     const flags = this._flags;
     const draining = this._fill;
@@ -98,7 +100,13 @@ class DeferredReleaseQueue {
         if (pos) pos[index] = -1;
       }
     }
-    for (let i = 0; i < count; i += 1) releaseFn(uncheckedAt(draining, i));
+    for (let i = 0; i < count; i += 1) {
+      try {
+        releaseFn(uncheckedAt(draining, i));
+      } catch (error) {
+        onFailure(error);
+      }
+    }
   }
 
   reset(): void {
@@ -106,6 +114,16 @@ class DeferredReleaseQueue {
     this._flags?.fill(0);
     this._pos?.fill(-1);
   }
+}
+
+/** The first error of a release, wrapped so that `undefined` can still be thrown. Built only on a throw. */
+interface ReleaseFailure {
+  error: unknown;
+}
+
+/** `destroyAll` stops at the first release that throws. */
+function rethrow(error: unknown): never {
+  throw error;
 }
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
@@ -183,6 +201,11 @@ function listOf(lists: ListenerLists, name: keyof PoolHooks): PoolListener[] {
  * - `onRelease` callbacks fire when `release()` is flushed, and inside
  *   `acquire()` when a new id replaces the id stored in that slot, and when a reuse
  *   whose `onReset` or `onEnable` throws is undone.
+ * - A release flushed at the end of the frame whose `onDisable` or `onRelease` throws
+ *   still runs the other callbacks, emits `actor:disable`, parks the slot dormant and
+ *   available, and fires `pool:release`. The first error goes on the engine error bus
+ *   (`CORE:PLUGIN_RUNTIME_ERROR`, source `pool:<actorName>`, no target), later ones
+ *   are logged, and the pool keeps flushing on the next frame.
  * - `onReset` callbacks fire when the slot is re-acquired with `acquire()`.
  *   A reuse whose `onReset` or `onEnable` throws runs `onDisable` then `onRelease`,
  *   puts the slot back dormant and rethrows the original error.
@@ -352,14 +375,14 @@ export function defineActorPool<Props, PublicAPI>(
       try {
         uncheckedAt(inst._disable, i)();
       } catch (error) {
-        logRollbackError(engine, id, error);
+        logCallbackError(engine, id, "pool reuse rollback threw", error);
       }
     }
     for (let i = 0; i < inst._release.length; i += 1) {
       try {
         uncheckedAt(inst._release, i)();
       } catch (error) {
-        logRollbackError(engine, id, error);
+        logCallbackError(engine, id, "pool reuse rollback threw", error);
       }
     }
     inst._scope.forgetIsolation();
@@ -370,8 +393,42 @@ export function defineActorPool<Props, PublicAPI>(
     }
   }
 
-  function logRollbackError(engine: GwenEngine, id: EntityId, error: unknown): void {
-    engine.logger.child(hookSource).error("pool reuse rollback threw", {
+  // A release runs onDisable, actor:disable, then onRelease, each callback in its own try, so a
+  // throw stops neither the others nor the release. Returns the first error only when one threw;
+  // the later ones are logged.
+  function runReleaseCallbacks(
+    engine: GwenEngine,
+    id: EntityId,
+    inst: ActorInstance<PublicAPI>,
+  ): ReleaseFailure | undefined {
+    let failure: ReleaseFailure | undefined;
+    for (let i = 0; i < inst._disable.length; i += 1) {
+      try {
+        uncheckedAt(inst._disable, i)();
+      } catch (error) {
+        if (failure) logCallbackError(engine, id, "pool release callback threw", error);
+        else failure = { error };
+      }
+    }
+    emitActorDisable(engine, id);
+    for (let i = 0; i < inst._release.length; i += 1) {
+      try {
+        uncheckedAt(inst._release, i)();
+      } catch (error) {
+        if (failure) logCallbackError(engine, id, "pool release callback threw", error);
+        else failure = { error };
+      }
+    }
+    return failure;
+  }
+
+  function logCallbackError(
+    engine: GwenEngine,
+    id: EntityId,
+    message: string,
+    error: unknown,
+  ): void {
+    engine.logger.child(hookSource).error(message, {
       actorName,
       entityId: String(id),
       error: String(error),
@@ -608,9 +665,7 @@ export function defineActorPool<Props, PublicAPI>(
       return;
     }
 
-    for (let i = 0; i < inst._disable.length; i += 1) uncheckedAt(inst._disable, i)();
-    emitActorDisable(_engine, id);
-    for (let i = 0; i < inst._release.length; i += 1) uncheckedAt(inst._release, i)();
+    const failure = runReleaseCallbacks(_engine, id, inst);
 
     if (inst._children && inst._children.size > 0) {
       const childIds = [...inst._children];
@@ -638,10 +693,17 @@ export function defineActorPool<Props, PublicAPI>(
       availableCount += 1;
     }
     callRelease(id);
+    if (failure) throw failure.error;
+  }
+
+  // The afterTick flush has no caller to throw to: one bus event per failing id, with no target,
+  // so the pool plugin is not isolated and flushes again on the next frame.
+  function reportReleaseFailure(error: unknown): void {
+    if (_engine) emitHookFailure(_engine, hookSource, "engine:afterTick", error);
   }
 
   function destroyAll(): void {
-    pendingRelease.flush(_doRelease);
+    pendingRelease.flush(_doRelease, rethrow);
     for (let i = 0; i < availableCount; i += 1) {
       const id = uncheckedAt(available, i);
       const inst = actor._instances.get(id);
@@ -689,7 +751,7 @@ export function defineActorPool<Props, PublicAPI>(
       pendingRelease.bind(maxEntities);
 
       useHook("engine:afterTick", () => {
-        pendingRelease.flush(_doRelease);
+        pendingRelease.flush(_doRelease, reportReleaseFailure);
       });
 
       if (options.scope === "global") {
