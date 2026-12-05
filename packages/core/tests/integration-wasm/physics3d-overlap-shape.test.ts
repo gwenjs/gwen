@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
 import { defineComponent, Types } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
+import { createRealEngine, type RealEngineHandle } from "./harness.js";
 import "../../../physics3d/src/augment";
 import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
 import { useStaticBody } from "../../../physics3d/src/composables/use-static-body";
@@ -63,6 +63,30 @@ function caught(run: () => unknown): unknown {
 }
 
 const ORIGIN = { x: 0, y: 0, z: 0 };
+
+/** Every error the engine publishes from now on, on the engine bus and the plugin bus. */
+function recordErrors(engine: RealEngineHandle["engine"]): string[] {
+  const seen: string[] = [];
+  engine.hooks.hook("engine:error", (payload) => {
+    seen.push(`engine:error ${payload.code} ${payload.message}`);
+  });
+  engine.hooks.hook("plugin:error", (payload) => {
+    seen.push(`plugin:error ${payload.pluginName} ${String(payload.error)}`);
+  });
+  return seen;
+}
+
+/** Wrap the bridge allocator and return the pointer of every scratch-sized allocation after this. */
+function recordScratchAllocations(bridge: RealEngineHandle["bridge"]): number[] {
+  const ptrs: number[] = [];
+  const alloc = bridge.allocSharedBuffer.bind(bridge);
+  bridge.allocSharedBuffer = (bytes) => {
+    const ptr = alloc(bytes);
+    if (bytes === CAP * 4) ptrs.push(ptr);
+    return ptr;
+  };
+  return ptrs;
+}
 
 describe("physics3d overlapShape on the real engine", () => {
   it("answers the entity whose collider the shape touches, and nothing when none is touched", async () => {
@@ -121,34 +145,36 @@ describe("physics3d overlapShape on the real engine", () => {
     }
   });
 
-  it("teardown frees the scratch the first call allocated, once, with its length", async () => {
-    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+  it("teardown frees the scratch the first call allocated, once, with its length, and an engine with no call allocates none", async () => {
+    const used = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+    const idle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
     try {
-      const { bridge, engine } = handle;
-      const sizes = new Map<number, number>();
-      const alloc = bridge.allocSharedBuffer.bind(bridge);
-      bridge.allocSharedBuffer = (bytes) => {
-        const ptr = alloc(bytes);
-        sizes.set(ptr, bytes);
-        return ptr;
+      const boot = async (handle: RealEngineHandle) => {
+        const scratch = recordScratchAllocations(handle.bridge);
+        const errors = recordErrors(handle.engine);
+        await handle.engine.use(Physics3DPlugin({ gravity: ORIGIN, layers: { wall: 0 } }));
+        await handle.engine.use(WallActor._plugin);
+        handle.engine.run(() => WallActor._plugin.spawn({ x: 0 }));
+        await handle.advance(1, DT);
+        return { scratch, errors };
       };
-      await engine.use(Physics3DPlugin({ gravity: ORIGIN, layers: { wall: 0 } }));
-      await engine.use(WallActor._plugin);
-      engine.run(() => WallActor._plugin.spawn({ x: 0 }));
-      await handle.advance(1, DT);
-      expect(engine.inject("physics3d").overlapShape(ORIGIN, IDENTITY, BALL)).toHaveLength(1);
-      const scratch = [...sizes].filter(([, bytes]) => bytes === CAP * 4);
-      expect(scratch).toHaveLength(1);
+      const a = await boot(used);
+      const b = await boot(idle);
+      expect(a.scratch).toEqual([]);
+      expect(used.engine.inject("physics3d").overlapShape(ORIGIN, IDENTITY, BALL)).toHaveLength(1);
+      expect(a.scratch).toHaveLength(1);
 
-      await engine.stop();
+      await used.engine.stop();
+      await idle.engine.stop();
 
-      const first = scratch[0];
-      if (first === undefined) throw new Error("expected one overlap scratch allocation");
-      const [ptr, bytes] = first;
-      const again = caught(() => bridge.freeSharedBuffer(ptr, bytes));
+      // A free that throws inside teardown is reported on the error hooks, not by stop().
+      expect([...a.errors, ...b.errors]).toEqual([]);
+      expect(b.scratch).toEqual([]);
+      const again = caught(() => used.bridge.freeSharedBuffer(a.scratch[0] ?? 0, CAP * 4));
       expect(again).toMatchObject({ code: "CORE:INVALID_SHARED_BUFFER" });
     } finally {
-      await handle.dispose();
+      await idle.dispose();
+      await used.dispose();
     }
   });
 });
