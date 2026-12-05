@@ -78,10 +78,37 @@ const snippets = {
     ['useMeshCollider("./a.glb", { mesh: "T" });'],
     ["export const options: MeshColliderOptions = { vertices };"],
   ],
+  // placeholder and prebake were options nothing read. The options form and a direct
+  // assignment refuse them. The handle and path forms already did.
+  deadOptions: [
+    ...header,
+    ["useMeshCollider({ vertices, indices, prebake: false });", 2769],
+    [
+      "useMeshCollider({ vertices, indices, placeholder: { halfX: 1, halfY: 1, halfZ: 1 } });",
+      2769,
+    ],
+    ["export const withPrebake: MeshColliderOptions = { vertices, prebake: false };", 2353],
+    [
+      "export const withPlaceholder: MeshColliderOptions = { vertices, placeholder: { halfX: 1, halfY: 1, halfZ: 1 } };",
+      2353,
+    ],
+    ["useMeshCollider(handle, { prebake: false });", 2769],
+    ['useMeshCollider("./a.glb", { placeholder: { halfX: 1, halfY: 1, halfZ: 1 } });', 2769],
+    // Every other option of the options form stays accepted, an explicit 0 included.
+    [
+      'useMeshCollider({ vertices, indices, isSensor: true, layer: "ground", mask: [1, "wall"], offsetX: 0, offsetY: 0, offsetZ: 0, friction: 0, restitution: 0, material: "ice" });',
+    ],
+  ],
 } satisfies Record<string, SnippetLine[]>;
 
 type SnippetName = keyof typeof snippets;
-const names: SnippetName[] = ["refused", "accepted", "preloadRefused", "preloadAccepted"];
+const names: SnippetName[] = [
+  "refused",
+  "accepted",
+  "preloadRefused",
+  "preloadAccepted",
+  "deadOptions",
+];
 const snippetPath = (name: SnippetName): string =>
   `${packageDir}/tests/types/__mesh-collider-${name}.ts`;
 
@@ -167,5 +194,9 @@ describe("useMeshCollider refusals, compiled against the physics3d sources", () 
 
   it("the preloadMeshCollider path and url forms compile with no diagnostic", () => {
     expect(reported.get("preloadAccepted")).toEqual([]);
+  });
+
+  it("MeshColliderOptions has no placeholder and no prebake: every form refuses both, with the exact diagnostic per line", () => {
+    expect(reported.get("deadOptions")).toEqual(expectedOf("deadOptions"));
   });
 });
