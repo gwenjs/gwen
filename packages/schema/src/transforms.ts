@@ -12,7 +12,11 @@ import type { EntityId } from "./entity.js";
 /** Service key of the 2D transform reader. Engine-owned: provided by every core engine. */
 export const TRANSFORM_2D_SERVICE = "transform:2d" as const;
 
-/** Caller-owned. `read` writes every field and allocates nothing. */
+/**
+ * Caller-owned. `read` writes every field and allocates nothing.
+ * `x` and `y` are world units: in 2D, one world unit is one CSS pixel at camera zoom 1.
+ * `rotation` is in radians.
+ */
 export interface TransformSample2D {
   x: number;
   y: number;
@@ -60,7 +64,10 @@ export interface TransformReader2D {
 /** Service key of the 3D transform reader. Engine-owned: provided by every core engine. */
 export const TRANSFORM_3D_SERVICE = "transform:3d" as const;
 
-/** Caller-owned. `read` writes every field and allocates nothing. */
+/**
+ * Caller-owned. `read` writes every field and allocates nothing.
+ * `x`, `y` and `z` are world units: in 3D, one world unit is one metre.
+ */
 export interface TransformSample3D {
   x: number;
   y: number;

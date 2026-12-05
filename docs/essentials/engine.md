@@ -217,6 +217,16 @@ For external loop mode (`engine.loop: 'external'`), advance frames manually with
 engine.advance(delta)  // tick one frame with the given delta (seconds)
 ```
 
+## Units {#units}
+
+A transform is in world units. Angles are radians. Time is seconds.
+
+In 2D, one world unit is one CSS pixel when the camera zoom is 1. At zoom `z`, one world unit is `z` pixels. `zoom` is pixels per world unit, so a camera at zoom 2 shows half as many world units across the viewport. A pixel offset of `d` from the centre of the viewport is `d / zoom` world units: [`screenToWorld`](/api/renderer-core#screentoworld) does that conversion.
+
+In 3D, one world unit is one metre.
+
+A plugin that reads or writes a transform uses world units. A plugin whose library works in another unit converts inside itself and never exposes that unit. `physics2d` is the example: it simulates in world units, never converts a value you pass or read, and its `pixelsPerMeter` option (default 50) tells the solver how many world units are one metre. See [World units](/api/physics2d#world-units).
+
 ## Loop Modes
 
 GWEN supports three loop configurations, set via `engine.loop` and `engine.physicsHz` in `gwen.config.ts`.

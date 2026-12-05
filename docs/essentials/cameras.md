@@ -74,7 +74,7 @@ export const GameScene = defineScene('game', () => {
 | `projection` | `'orthographic'` | required | Selects orthographic projection. |
 | `viewport` | `string` | `'main'` | Viewport to render to. |
 | `priority` | `number` | `0` | Higher value wins when multiple cameras target the same viewport. |
-| `zoom` | `number` | `1` | Zoom factor. Values above 1 zoom in, below 1 zoom out. |
+| `zoom` | `number` | `1` | Pixels per world unit. Values above 1 zoom in, below 1 zoom out. |
 | `near` | `number` | `0.1` | Near clipping plane. |
 | `far` | `number` | `1000` | Far clipping plane. |
 

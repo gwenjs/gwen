@@ -271,7 +271,7 @@ pixel du viewport au moment du rendu — jamais stocké ici.
 
 | Champ | Orthographique | Perspective |
 |---|---|---|
-| `zoom` | Unités monde par pixel — `1` = 1 unité/px | — |
+| `zoom` | Pixels par unité monde. `1` dessine une unité monde sur un pixel, `2` la dessine sur deux pixels | — |
 | `fov` | — | FOV vertical en radians |
 | `near` | Plan de découpe proche (défaut `-1`) | Plan de découpe proche (défaut `0.1`) |
 | `far` | Plan de découpe loin (défaut `1`) | Plan de découpe loin (défaut `1000`) |
@@ -462,11 +462,11 @@ function screenToWorld(px: number, py: number, viewportId?: string): Vec3
 
 Convertit une coordonnée pixel (espace écran) en position monde.
 
-Le centre du viewport correspond exactement à la position monde de la caméra. Les
-offsets en pixels sont mis à l'échelle par le facteur `zoom` de la caméra.
+Le centre du viewport correspond exactement à la position monde de la caméra. Un
+décalage de `d` pixels depuis le centre vaut `d / zoom` unités monde.
 
 **Uniquement les caméras orthographiques sont supportées.** Pour les caméras en
-perspective, utilisez [`screenToRay()`](#screentoway) — un pixel en perspective
+perspective, utilisez [`screenToRay()`](#screentoray) — un pixel en perspective
 correspond à un rayon, pas à un point unique dans le monde.
 
 | Paramètre | Type | Description |

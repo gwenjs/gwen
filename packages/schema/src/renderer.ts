@@ -270,7 +270,7 @@ export interface WorldTransform {
 export type CameraProjection =
   | {
       type: "orthographic";
-      /** World units per pixel. 1 = 1 unit per pixel. @default 1 */
+      /** Pixels per world unit. `1` draws one world unit as one pixel, `2` draws it as two pixels. @default 1 */
       zoom: number;
       /** Near clip plane. @default -1 */
       near: number;

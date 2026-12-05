@@ -11,8 +11,8 @@
  * ```
  * slot_offset = entity_index * TRANSFORM_STRIDE
  *
- * slot_offset +  0 : pos_x    (f32, 4 B) — world X position in metres
- * slot_offset +  4 : pos_y    (f32, 4 B) — world Y position in metres
+ * slot_offset +  0 : pos_x    (f32, 4 B) — world X position in world units
+ * slot_offset +  4 : pos_y    (f32, 4 B) — world Y position in world units
  * slot_offset +  8 : rotation (f32, 4 B) — angle in radians
  * slot_offset + 12 : scale_x  (f32, 4 B)
  * slot_offset + 16 : scale_y  (f32, 4 B)

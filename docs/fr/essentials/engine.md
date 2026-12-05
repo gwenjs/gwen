@@ -203,6 +203,16 @@ En mode boucle externe (`engine.loop: 'external'`), avancez les frames manuellem
 engine.advance(delta)  // exécuter une frame avec le delta donné (en secondes)
 ```
 
+## Unités {#units}
+
+Un transform est en unités monde. Les angles sont en radians. Le temps est en secondes.
+
+En 2D, une unité monde vaut un pixel CSS quand le zoom de la caméra est 1. À un zoom `z`, une unité monde vaut `z` pixels. `zoom` est un nombre de pixels par unité monde, donc une caméra à zoom 2 montre deux fois moins d'unités monde sur la largeur du viewport. Un décalage de `d` pixels depuis le centre du viewport vaut `d / zoom` unités monde : [`screenToWorld`](/fr/api/renderer-core#screentoworld) fait cette conversion.
+
+En 3D, une unité monde vaut un mètre.
+
+Un plugin qui lit ou écrit un transform utilise des unités monde. Un plugin dont la bibliothèque travaille dans une autre unité convertit en interne et n'expose jamais cette unité. `physics2d` en est l'exemple : il simule en unités monde, ne convertit jamais une valeur que vous passez ou lisez, et son option `pixelsPerMeter` (50 par défaut) dit au solveur combien d'unités monde font un mètre. Voir [Unités du monde](/fr/api/physics2d#world-units).
+
 ## Modes de boucle
 
 GWEN supporte trois configurations de boucle, définies via `engine.loop` et `engine.physicsHz` dans `gwen.config.ts`.
