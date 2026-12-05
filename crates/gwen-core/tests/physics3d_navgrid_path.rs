@@ -388,6 +388,100 @@ fn non_finite_origin_is_refused_when_the_search_runs() -> Outcome {
     Ok(())
 }
 
+// --- node bounds ---
+
+/// Uploads an open grid, primes a path, refuses `from` to `to` as a coordinate, and checks the
+/// buffer kept the primed path.
+fn refuse_node(
+    dims: [u32; 3],
+    cell_size: f32,
+    origin: [f32; 3],
+    from: [f32; 3],
+    to: [f32; 3],
+) -> Outcome {
+    let mut e = primed()?;
+    upload_open(&mut e, dims, cell_size, origin)?;
+    assert_eq!(
+        find(&mut e, from, to),
+        Err(bad_request(PathRequestReject::CoordOutOfRange))
+    );
+    assert_eq!(path(&e, 3)?, PRIMED_PATH);
+    Ok(())
+}
+
+#[test]
+fn a_node_that_overflows_f32_is_refused_before_the_write() -> Outcome {
+    // At cell size 2e38 on a 2x1x2 grid, 2.9e38 is cell 1 (node 2e38, fits) and 3.3e38 is cell 2
+    // (node 4e38, past f32::MAX).
+    let mut e = engine()?;
+    upload_open(&mut e, [2, 1, 2], 2.0e38, [0.0; 3])?;
+    assert_eq!(find(&mut e, [2.9e38, 0.0, 0.0], [2.9e38, 0.0, 0.0]), Ok(1));
+    assert_eq!(path(&e, 1)?, vec![2.0e38, 0.0, 0.0]);
+    // Each refusal puts exactly one end coordinate past f32: every axis, both ends, both signs.
+    for axis in 0..3 {
+        for sign in [1.0, -1.0] {
+            let mut far = [0.0; 3];
+            far[axis] = 3.3e38 * sign;
+            refuse_node([2, 1, 2], 2.0e38, [0.0; 3], far, [0.0; 3])?;
+            refuse_node([2, 1, 2], 2.0e38, [0.0; 3], [0.0; 3], far)?;
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn a_grid_cell_that_overflows_f32_is_refused_even_when_both_end_cells_fit() -> Outcome {
+    // Cell size 1e37: cell 34 is 3.4e38 and fits, cell 35 is 3.5e38 and is past f32::MAX
+    // (3.4028e38). The wall of the z = 1 row leaves a gap only in the last three cells, so the
+    // route runs through the far end of the grid although the end cells are at x = 0.
+    let walled = |width: u32| -> Result<Engine, Physics3DError> {
+        let mut e = engine()?;
+        let mut cells = vec![0u8; width as usize * 3];
+        for x in 0..width as usize - 3 {
+            cells[x + width as usize] = 1;
+        }
+        upload_cells(&mut e, &cells, width, 1, 3, 1.0e37, [0.0; 3])?;
+        Ok(e)
+    };
+    let mut fits = walled(35)?;
+    assert_eq!(find(&mut fits, [0.0; 3], [0.0, 0.0, 2.0e37]), Ok(67));
+    let mut over = walled(36)?;
+    assert_eq!(
+        find(&mut over, [0.0; 3], [0.0, 0.0, 2.0e37]),
+        Err(bad_request(PathRequestReject::CoordOutOfRange))
+    );
+    Ok(())
+}
+
+#[test]
+fn an_origin_that_pushes_a_node_past_f32_is_refused() -> Outcome {
+    // Origin 2e38, cell size 2e38: 2.9e38 is cell 0 (node 2e38, fits), 3.3e38 is cell 1 (node 4e38).
+    let mut e = engine()?;
+    upload_open(&mut e, [1, 1, 1], 2.0e38, [2.0e38, 0.0, 0.0])?;
+    assert_eq!(find(&mut e, [2.9e38, 0.0, 0.0], [2.9e38, 0.0, 0.0]), Ok(1));
+    refuse_node(
+        [1, 1, 1],
+        2.0e38,
+        [2.0e38, 0.0, 0.0],
+        [3.3e38, 0.0, 0.0],
+        [2.0e38, 0.0, 0.0],
+    )
+}
+
+#[test]
+fn two_engines_keep_their_own_path_when_one_cell_size_overflows() -> Outcome {
+    let mut safe = primed()?;
+    let mut huge = engine()?;
+    upload_open(&mut huge, [2, 1, 2], 2.0e38, [0.0; 3])?;
+    assert_eq!(
+        find(&mut huge, [3.3e38, 0.0, 0.0], [0.0; 3]),
+        Err(bad_request(PathRequestReject::CoordOutOfRange))
+    );
+    assert_eq!(path(&safe, 3)?, PRIMED_PATH);
+    assert_eq!(find(&mut safe, [1.0, 0.0, 0.0], [1.0, 0.0, 2.0]), Ok(3));
+    Ok(())
+}
+
 #[test]
 fn max_path_coord_is_the_last_exact_cell_below_two_to_the_24() {
     assert_eq!(MAX_PATH_COORD, (1 << 24) - 1);
