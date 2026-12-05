@@ -1709,6 +1709,64 @@ test("Resolve mode runs only the Miri job for a schedule and a miri dispatch", (
   }
 });
 
+test("Resolve mode runs the Allocation gate on a pull request that touches core TS or Rust", () => {
+  const yaml = readCi();
+  const script = resolveModeScript(yaml);
+  const pull = (rust, alloc) =>
+    runResolveMode(script, {
+      EVENT: "pull_request",
+      CODE: "true",
+      RUST: rust,
+      ROOT: "false",
+      STACK: "false",
+      ALLOC: alloc,
+      MIRI_FULL: "",
+    }).alloc;
+  assert.equal(pull("false", "true"), "true", "core TS only");
+  assert.equal(pull("true", "false"), "true", "Rust only");
+  assert.equal(pull("false", "false"), "false", "neither");
+  const run = (EVENT, MIRI_FULL) =>
+    runResolveMode(script, {
+      EVENT,
+      CODE: "false",
+      RUST: "false",
+      ROOT: "false",
+      STACK: "false",
+      ALLOC: "false",
+      MIRI_FULL,
+    }).alloc;
+  assert.equal(run("push", ""), "true", "push");
+  assert.equal(run("schedule", ""), "false", "schedule");
+  assert.equal(run("workflow_dispatch", "true"), "false", "miri dispatch");
+  const changes = jobBlock(yaml, "changes");
+  const owner = filterOwner(changes, "alloc");
+  assert.equal(owner.quantifier, "some");
+  assert.ok((owner.filters.alloc ?? []).includes("packages/core/src/**"));
+  assert.ok(
+    resolveModeEnv(yaml).includes(`          ALLOC: \${{ steps.${owner.id}.outputs.alloc }}`),
+  );
+  if (picomatch) {
+    // The rust job the gate needs runs on `code`: a core TS file must select both.
+    const file = ["packages/core/src/actor/runtime/place.ts"];
+    assert.equal(matches("alloc", file), true);
+    assert.equal(matches("code", file), true);
+  }
+  const lines = jobBlock(yaml, "alloc-gate").split("\n");
+  assert.equal(
+    lines.find((line) => /^ {4}if:/.test(line)),
+    "    if: needs.changes.outputs.alloc == 'true'",
+  );
+  assert.ok(lines.includes("    needs: [changes, rust]"));
+  assert.deepEqual(
+    lines.filter((line) => /^ {8}if:/.test(line)),
+    [],
+    "the job gates itself, not each step",
+  );
+  assert.ok(
+    jobBlock(yaml, "rust").split("\n").includes("    if: needs.changes.outputs.code == 'true'"),
+  );
+});
+
 test("rust-miri-full is skipped unless the mode selects it and runs the lib and integration tests", () => {
   const job = jobBlock(readCi(), "rust-miri-full");
   assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
@@ -1732,7 +1790,7 @@ test("no other job can start in a miri-only run", () => {
   const exempt = new Set(["changes", "rust-miri-full", "ci-status", "agent-hygiene"]);
   const ids = jobIds(yaml).filter((id) => !exempt.has(id));
   assert.ok(ids.includes("lint"));
-  const gate = /^if: needs\.changes\.outputs\.(code|rust|root|full|stack) == 'true'$/;
+  const gate = /^if: needs\.changes\.outputs\.(code|rust|root|full|stack|alloc) == 'true'$/;
   // The matrix narrows the stack gate: a push run must not wait for a plugin repository.
   const matrixGate = "if: needs.changes.outputs.stack == 'true' && github.event_name != 'push'";
   for (const id of ids) {
