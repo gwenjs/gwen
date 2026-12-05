@@ -191,10 +191,12 @@ Attaches a capsule to the body already registered on this entity. `height` is th
 useCapsuleCollider({ radius: 0.4, height: 1.2 })
 ```
 
-#### useMeshCollider(path | options)
+#### useMeshCollider(path | handle | options)
 
 ```ts
 function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
+
+function useMeshCollider(handle: PreloadedBvhHandle, options?: BakedMeshColliderOptions): MeshColliderHandle3D
 
 function useMeshCollider(options: {
   vertices?: Float32Array
@@ -212,19 +214,37 @@ function useMeshCollider(options: {
 
 // GlbPath: a string literal, relative, ending in .glb
 type GlbPath = `./${string}.glb` | `../${string}.glb`
-// GlbMeshColliderOptions: the options above without vertices and indices, plus
+// BakedMeshColliderOptions: the options above without vertices and indices
+// GlbMeshColliderOptions: BakedMeshColliderOptions plus
 // mesh?: string (the name of the mesh to bake, read at build time: a string literal in an inline object)
 ```
 
-Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data, or a relative `.glb` path as first argument. The path form needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call, keeping the other options. `mesh` names the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`, `_collision` or `_phys`. Omit `mesh` and the build bakes the first triangle mesh of the file. The build rewrites a call only when the path is a string literal, the options (if any) are an inline object literal with no spread and no computed key, and `mesh` (if any) is a string literal written once. A path that reaches the runtime without being rewritten throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev: the option is off, the path is held in a variable, the options are a variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), the options hold a spread or a computed key, or `mesh` is not a string literal or is repeated. A path in a `let` or `string`-typed variable does not type-check. A `const` binding of a literal path (`const path = "./terrain.glb"`) and a typed options variable do type-check, but the build rewrites neither, so write the literals in the call. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
+Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data, a relative `.glb` path, or a handle from `preloadMeshCollider(url)` as first argument. The path form needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call, keeping the other options. `mesh` names the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`, `_collision` or `_phys`. Omit `mesh` and the build bakes the first triangle mesh of the file. The build rewrites a call only when the path is a string literal, the options (if any) are an inline object literal with no spread and no computed key, and `mesh` (if any) is a string literal written once. A path that reaches the runtime without being rewritten throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev: the option is off, the path is held in a variable, the options are a variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), the options hold a spread or a computed key, or `mesh` is not a string literal or is repeated. A path in a `let` or `string`-typed variable does not type-check. A `const` binding of a literal path (`const path = "./terrain.glb"`) and a typed options variable do type-check, but the build rewrites neither, so write the literals in the call. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included. The handle form takes the handle `preloadMeshCollider(url)` returned, and the same options without `mesh`: the mesh was chosen when the file was baked. `rebuild()` keeps them.
 
 ```ts
 // Path-based (triggers BVH pre-bake when vite.bvhPrebake is true)
 useMeshCollider('./terrain.glb')
 
+// Preloaded handle (see preloadMeshCollider below)
+useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })
+
 // Manual vertex data
 useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.5, restitution: 0.7 })
 ```
+
+#### preloadMeshCollider(url)
+
+```ts
+function preloadMeshCollider(url: string): PreloadedBvhHandle
+
+interface PreloadedBvhHandle {
+  status: 'loading' | 'ready' | 'error'
+  url: string
+  ready: Promise<void>
+}
+```
+
+Starts the fetch of a baked BVH file before the actor that needs it spawns. Pass the handle to `useMeshCollider(handle, options?)`: the collider reads the file from the same per-engine cache, so it costs no second fetch. `url` is a `.bin` BVH file that you serve. The build names the files it bakes from a `.glb` path `bvh-<hash>.bin`, and that hash is not known in the source, so a `.glb` path is not accepted here. The call needs a current engine (`engine.run`, or an actor, system or scene factory); outside one it throws `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` always resolves: a failed fetch sets `status` to `'error'`.
 
 #### useConvexCollider(options)
 

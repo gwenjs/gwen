@@ -207,6 +207,7 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 - `indices?: Uint32Array` — Indices de triangles
 - `__bvhUrl?: string` — URL du BVH pré-balisé, posée par le build à partir d'un chemin `.glb` (asynchrone, recommandé). Ne l'écrivez pas à la main.
 - La forme chemin `useMeshCollider('./terrain.glb', options?)` prend les options du **Mesh** listées ici, sans `vertices`, `indices` ni `__bvhUrl`, plus `mesh?: string`, le nom du mesh à pré-calculer (omis : le premier mesh en triangles du fichier). Elle demande `vite.bvhPrebake: true`, un chemin littéral de chaîne, des options écrites comme un littéral d'objet dans l'appel et un littéral de chaîne pour `mesh`. Un appel que le build n'a pas réécrit lève une erreur : voir Colliders de mesh avec BVH plus bas.
+- La forme handle `useMeshCollider(handle, options?)` prend le handle renvoyé par `preloadMeshCollider(url)` et les mêmes options sans `mesh` : voir Préchargement des colliders de mesh plus bas.
 - `material?: string` — Nom de preset : `default`, `ice`, `rubber` ou `metal`. Un nom inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`.
 - `friction?: number` — Frottement de surface, 0 ou plus. Un nombre explicite remplace le frottement du preset.
 - `restitution?: number` — Rebond, `0` pour aucun, par exemple `0.7`. Un nombre explicite remplace la restitution du preset.
@@ -530,20 +531,20 @@ const angVel = body.angularVelocity
 
 ### Préchargement des colliders de mesh
 
-Pour les grands colliders de mesh, préchargez le BVH pour éviter les saccades pendant le jeu :
+Pour les grands colliders de mesh, préchargez le BVH pour éviter les saccades pendant le jeu. L'url est un fichier `.bin` pré-calculé que vous servez. Le build nomme `bvh-<hash>.bin` les fichiers qu'il pré-calcule : un chemin `.glb` n'est donc pas accepté ici.
 
 ```ts
 import { preloadMeshCollider } from '@gwenjs/physics3d'
 
 // L'appel exige un moteur courant. Sinon il lève
-// GwenContextError OUTSIDE_ENGINE.
-const terrainBvh = engine.run(() => preloadMeshCollider('./models/terrain.glb'))
+// GwenContextError CORE:OUTSIDE_ENGINE_CONTEXT.
+const terrainBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
 await terrainBvh.ready
 
 // Plus tard, dans un acteur :
 const TerrainActor = defineActor(TerrainPrefab, () => {
   useStaticBody()
-  useMeshCollider(terrainBvh)  // Pas d'attente asynchrone nécessaire
+  useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })  // Pas de second téléchargement
 })
 ```
 
