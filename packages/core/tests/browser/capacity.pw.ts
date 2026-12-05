@@ -130,8 +130,8 @@ test.describe("chromium", () => {
   test("chromium: isolated engines exhaust at or before 125 with CORE:WASM_CAPACITY_EXHAUSTED", async ({
     page,
   }) => {
-    // CI run 41059346720, chromium: 229 ms. Timeout is 2x.
-    test.setTimeout(460);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 289 ms, run 47470412124.
+    test.setTimeout(580);
     await openIsolated(page);
     const result = await exhaustShared(page, 200);
     logExhausted("chromium", result);
@@ -139,8 +139,8 @@ test.describe("chromium", () => {
   });
 
   test("auto: past the cap new engines join the pool and advance", async ({ page }) => {
-    // CI run 41332186332 attempts 1 to 3, chromium: 1.3 s, 1.6 s and 1.6 s. Timeout is 2x the slowest.
-    test.setTimeout(3_200);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 2500 ms, run 47470412124.
+    test.setTimeout(5_000);
     await openIsolated(page);
     const result = await autoPastCap(page, 200);
     logAuto("chromium", result);
@@ -154,8 +154,8 @@ test.describe("firefox", () => {
   test("firefox: isolated engines exhaust at or before 1000 with CORE:WASM_CAPACITY_EXHAUSTED", async ({
     page,
   }) => {
-    // CI run 41059346720, firefox: 5.2 s. Timeout is 2x.
-    test.setTimeout(10_400);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 6300 ms, run 47472121749 (tie: 47478678613).
+    test.setTimeout(12_600);
     await openIsolated(page);
     const result = await exhaustShared(page, 1100);
     logExhausted("firefox", result);
@@ -163,8 +163,8 @@ test.describe("firefox", () => {
   });
 
   test("auto: past the cap new engines join the pool and advance", async ({ page }) => {
-    // CI run 41332186332 attempts 1 to 3, firefox: 8.7 s, 10.1 s and 10.1 s. Timeout is 2x the slowest.
-    test.setTimeout(20_200);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 14000 ms, run 47460494169.
+    test.setTimeout(28_000);
     await openIsolated(page);
     const result = await autoPastCap(page, 1100);
     logAuto("firefox", result);
@@ -176,8 +176,8 @@ test.describe("webkit", () => {
   test.skip(({ browserName }) => browserName !== "webkit");
 
   test("webkit: 500 isolated engines, no crash, independent counts", async ({ page }) => {
-    // CI runs 41059346720 and 41061066282, webkit: 3.5 s and 8.3 s. Timeout is 2x the slower.
-    test.setTimeout(16_600);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 9300 ms, run 47451882095 (tie: 47470412124).
+    test.setTimeout(18_600);
     await openIsolated(page);
     const opened: IsolatedBatch = await page.evaluate(async () => {
       const gwen: GwenHarness = window.__gwen;
@@ -194,8 +194,9 @@ test.describe("webkit", () => {
   });
 
   test("auto: WebKit 500 engines, budget default, all advance", async ({ page }) => {
-    // CI run 41332186332 attempts 1 to 3, webkit: 0.36 s, 0.44 s and 0.43 s. Timeout is 2x the slowest.
-    test.setTimeout(900);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 1900 ms, run 47470412124
+    // (a lower bound: the old 900 ms timeout cut 3 of 39 runs, this one the longest).
+    test.setTimeout(3_800);
     await openIsolated(page);
     const result: AutoBatch = await page.evaluate(async () => {
       const gwen: GwenHarness = window.__gwen;
@@ -216,8 +217,8 @@ test.describe("webkit", () => {
   test("webkit: per-tick step time of isolated engines 9-16 against 1-8", async ({
     page,
   }, testInfo) => {
-    // CI run 41059346720, webkit: 1.2 s. Timeout is 2x.
-    test.setTimeout(2_400);
+    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 1900 ms, run 47471838798.
+    test.setTimeout(3_800);
     await openIsolated(page);
     const result = await page.evaluate(async () => {
       const gwen: GwenHarness = window.__gwen;
