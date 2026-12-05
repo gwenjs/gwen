@@ -36,7 +36,7 @@ function createInertCharacterControllerHandle(): CharacterControllerHandle {
       return zero;
     },
     move(_desiredVelocity: Vec3, _dt: number) {
-      // Pool exhausted — intentional no-op.
+      // The entity owns no body: nothing to move.
     },
   } satisfies CharacterControllerHandle;
 }

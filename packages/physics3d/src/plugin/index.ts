@@ -535,6 +535,7 @@ function makeAdapter(
       ctx.ccState?.dispose();
       ctx.ccState = null;
       ctx.bodyByEntity.clear();
+      ctx.ccRegistrations.clear();
       ctx.stateByEntity.clear();
       ctx.localColliders.clear();
       ctx.activeSensors.clear();
