@@ -33,8 +33,7 @@
  *
  * // Called for each WASM plugin before onInit()
  * const region = sharedMemory.allocateRegion('physics2d', 10_000 * TRANSFORM_STRIDE);
- * // region.ptr is passed directly to the Rust constructor:
- * //   new WasmPhysics2DPlugin(gravity, region.ptr, maxEntities)
+ * // region.ptr is a raw address in WASM linear memory
  * ```
  */
 

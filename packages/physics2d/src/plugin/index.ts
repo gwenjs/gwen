@@ -460,9 +460,7 @@ function makeAdapter(
       st.pooledCollisionEvents.length = visibleCount;
     }
 
-    const metrics = pb.physics_consume_event_metrics
-      ? pb.physics_consume_event_metrics()
-      : [0, 0, 0, 0];
+    const metrics = pb.physics_consume_event_metrics();
     const batch: InternalCollisionEventsBatch = {
       frame: metrics[0] ?? 0,
       count: visibleCount,
@@ -772,7 +770,7 @@ function makeAdapter(
         const owned = guard(entityId, "setLinearDamping");
         if (!owned) return;
         callPhysicsExport("physics_set_linear_damping", () => {
-          pb.physics_set_linear_damping?.(owned.slot, damping);
+          pb.physics_set_linear_damping(owned.slot, damping);
         });
       },
 
@@ -788,9 +786,8 @@ function makeAdapter(
         const membership = maskOf(opts?.layer, "layer");
         const filter = maskOf(opts?.mask, "mask");
         return Array.from(
-          callPhysicsExport(
-            "physics_query_radius",
-            () => pb.physics_query_radius?.(x, y, radius, membership, filter) ?? [],
+          callPhysicsExport("physics_query_radius", () =>
+            pb.physics_query_radius(x, y, radius, membership, filter),
           ),
         ).flatMap((s) => {
           const id = resolveOwner(s);
@@ -811,9 +808,8 @@ function makeAdapter(
         const membership = maskOf(opts?.layer, "layer");
         const filter = maskOf(opts?.mask, "mask");
         return Array.from(
-          callPhysicsExport(
-            "physics_query_rect",
-            () => pb.physics_query_rect?.(x, y, hw, hh, membership, filter) ?? [],
+          callPhysicsExport("physics_query_rect", () =>
+            pb.physics_query_rect(x, y, hw, hh, membership, filter),
           ),
         ).flatMap((s) => {
           const id = resolveOwner(s);
@@ -832,9 +828,8 @@ function makeAdapter(
         const membership = maskOf(opts?.layer, "layer");
         const filter = maskOf(opts?.mask, "mask");
         return Array.from(
-          callPhysicsExport(
-            "physics_point_query",
-            () => pb.physics_point_query?.(x, y, membership, filter) ?? [],
+          callPhysicsExport("physics_point_query", () =>
+            pb.physics_point_query(x, y, membership, filter),
           ),
         ).flatMap((s) => {
           const id = resolveOwner(s);
