@@ -5,6 +5,7 @@
 
 import { spawnSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
+import { connect } from "node:net";
 import { join } from "node:path";
 import { cleanGitEnv } from "./version.mjs";
 
@@ -161,15 +162,21 @@ export function satisfiesCaret(text, base) {
 
 /**
  * What a check for "the registry is gone" sees at `url`: the error code, or "CONNECTED".
+ * A fresh socket cannot be reset: a connect() to a closed loopback port can only be refused.
+ * fetch reuses a keep-alive socket the dead server left in its pool, and that one answers ECONNRESET.
  * @param {string} url
  * @returns {Promise<unknown>}
  */
-export async function pingOutcome(url) {
-  try {
-    await fetch(`${url.replace(/\/$/, "")}/-/ping`);
-    return "CONNECTED";
-  } catch (error) {
-    const cause = error instanceof Error ? error.cause : undefined;
-    return cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
-  }
+export function pingOutcome(url) {
+  const { hostname, port } = new URL(url);
+  return new Promise((resolve) => {
+    const socket = connect({ host: hostname, port: Number(port) });
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve("CONNECTED");
+    });
+    socket.once("error", (error) => {
+      resolve("code" in error ? error.code : undefined);
+    });
+  });
 }
