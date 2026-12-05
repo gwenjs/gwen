@@ -180,9 +180,9 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
 /**
  * Options for {@link useMeshCollider}.
  *
- * Either provide `vertices` + `indices` for synchronous construction, or let
- * the `gwen:physics3d` Vite plugin populate `__bvhUrl` automatically from a
- * static GLB path string argument.
+ * Either provide `vertices` + `indices` for synchronous construction, or pass a relative
+ * `.glb` path as the first argument (see {@link GlbPath}) and let the `gwen:physics3d` Vite
+ * plugin populate `__bvhUrl` at build time.
  */
 export interface MeshColliderOptions {
   /**
@@ -241,6 +241,36 @@ export interface MeshColliderOptions {
    */
   material?: string;
 }
+
+/**
+ * A relative `.glb` path the `gwen:physics3d` Vite plugin can bake at build time:
+ * a string literal that starts with `./` or `../` and ends with `.glb`.
+ * A `const` binding of such a literal type-checks, but the build does not rewrite it.
+ * The same goes for the options: the build rewrites only an inline object literal.
+ */
+export type GlbPath = `./${string}.glb` | `../${string}.glb`;
+
+/**
+ * Options of the `.glb` form of {@link useMeshCollider}, `useMeshCollider(path, options)`.
+ *
+ * The build bakes the file, so the geometry and the baked url are not options here. `mesh`
+ * names the mesh to bake and is read at build time. Write the options as an object literal in
+ * the call, with no spread and no computed key, and `mesh` as a string literal written once. A
+ * variable such as `const opts: GlbMeshColliderOptions = { friction: 1 }` type-checks but is not
+ * baked, so the call throws `PHYSICS3D:INVALID_SHAPE` at run time.
+ */
+export type GlbMeshColliderOptions = Omit<
+  MeshColliderOptions,
+  "vertices" | "indices" | "__bvhUrl" | "placeholder" | "prebake"
+> & {
+  /**
+   * Name of the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`,
+   * `_collision` or `_phys`. The first of these meshes in file order that holds a triangle
+   * primitive wins. Omit it to bake the first triangle mesh of the file. It must be a string
+   * literal written once in an inline object: the build reads it from the source.
+   */
+  mesh?: string;
+};
 
 /** Handle returned by {@link useConvexCollider}. */
 export type ConvexColliderHandle3D = ColliderHandle3D;

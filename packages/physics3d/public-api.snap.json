@@ -57,6 +57,8 @@
       "ConvexColliderOptions",
       "DynamicBodyHandle3D",
       "DynamicBodyOptions3D",
+      "GlbMeshColliderOptions",
+      "GlbPath",
       "HeightfieldColliderHandle3D",
       "HeightfieldColliderOptions",
       "KinematicBodyHandle3D",

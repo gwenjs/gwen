@@ -13,7 +13,13 @@
  * is performed asynchronously. The returned handle exposes `status`, `ready`, and `abort()` to
  * track and control the load.
  */
-import type { MeshColliderHandle3D, MeshColliderOptions, Physics3DColliderOptions } from "../types";
+import type {
+  GlbMeshColliderOptions,
+  GlbPath,
+  MeshColliderHandle3D,
+  MeshColliderOptions,
+  Physics3DColliderOptions,
+} from "../types";
 import { usePhysics3D } from "../composables";
 import { _getActorEntityId } from "@gwenjs/core/internal";
 import { nextColliderId } from "./collider-id";
@@ -48,12 +54,24 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * static bodies only; using them on dynamic bodies incurs significant performance
  * overhead in the Rapier3D solver.
  *
- * @param options - Vertex/index arrays, a pre-baked BVH URL, or a
- *   {@link PreloadedBvhHandle} returned by `preloadMeshCollider`. Also `isSensor`, `layer`,
- *   `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
- *   `restitution` (`0` included) overrides that one field of the `material` preset.
+ * Two forms. `useMeshCollider(path, options?)` takes a relative `.glb` path that the
+ * `gwen:physics3d` Vite plugin rewrites at build time when `vite.bvhPrebake` is `true`.
+ * `useMeshCollider(options)` takes the geometry or a baked url.
+ *
+ * @param path - A string literal that starts with `./` or `../` and ends with `.glb`
+ *   ({@link GlbPath}). It is replaced at build time: it must not reach the runtime.
+ * @param options - With a `path`: {@link GlbMeshColliderOptions} (`mesh` names the mesh to bake),
+ *   written as an object literal in the call, `mesh` as a string literal. A variable is not baked.
+ *   Alone: vertex/index arrays, a pre-baked BVH URL, or a {@link PreloadedBvhHandle} returned by
+ *   `preloadMeshCollider`. Also `isSensor`, `layer`, `mask`, the offsets, `material`, `friction`
+ *   and `restitution`: an explicit `friction` or `restitution` (`0` included) overrides that one
+ *   field of the `material` preset.
  * @returns A {@link MeshColliderHandle3D} with `colliderId`, `remove()`,
  *   `status`, `ready`, and `abort()`.
+ * @throws {GwenError} `PHYSICS3D:INVALID_SHAPE` when a string reaches the runtime: the build did
+ *   not rewrite the path (`vite.bvhPrebake` is off, or the call is not one the transform reads:
+ *   the path is a variable, the options are a variable or hold a spread or a computed key, or
+ *   `mesh` is not a string literal or is repeated). Nothing is registered.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -64,7 +82,7 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  *   useMeshCollider({ vertices: terrainVerts, indices: terrainIndices })
  * })
  *
- * // Async — pre-baked BVH (Vite plugin rewrites the string argument automatically)
+ * // Async — pre-baked BVH (needs `vite.bvhPrebake: true`: the Vite plugin rewrites the literal path)
  * const TerrainActor = defineActor(TerrainPrefab, () => {
  *   useStaticBody()
  *   const { ready } = useMeshCollider('./terrain.glb')
@@ -76,8 +94,32 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * @since 1.0.0
  */
 export function useMeshCollider(
+  path: GlbPath,
+  options?: GlbMeshColliderOptions,
+): MeshColliderHandle3D;
+export function useMeshCollider(
   options: MeshColliderOptions | PreloadedBvhHandle,
+): MeshColliderHandle3D;
+export function useMeshCollider(
+  options: GlbPath | MeshColliderOptions | PreloadedBvhHandle,
 ): MeshColliderHandle3D {
+  // A string only reaches this line when the build did not rewrite the call: the plugin is off,
+  // or the call is one the transform does not read (readCandidate in packages/vite/src/transforms/
+  // bvh-prebake.ts): a variable path, options that are not an inline object literal (a variable,
+  // a spread, a computed key), or a `mesh` that is not a string literal or is repeated.
+  // This guard comes first: it must throw before usePhysics3D() and nextColliderId() run.
+  if (typeof options === "string") {
+    throw new GwenError(
+      Physics3DErrorCodes.INVALID_SHAPE,
+      `A path reached useMeshCollider at run time: "${options}". Only the build turns a relative .glb path into a baked collider.`,
+      {
+        composable: "useMeshCollider",
+        hint: __GWEN_DEV__
+          ? "Set vite.bvhPrebake to true in the physics3d module options and pass a string literal path, or pass { vertices, indices }."
+          : undefined,
+      },
+    );
+  }
   const physics = usePhysics3D();
   const entityId = _getActorEntityId("useMeshCollider");
   const colliderId = nextColliderId();
