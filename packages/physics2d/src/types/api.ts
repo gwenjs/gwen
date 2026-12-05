@@ -142,6 +142,25 @@ export interface Physics2DAPI {
   addBoxCollider(entityId: EntityId, hw: number, hh: number, opts?: ColliderOptions): void;
   addBallCollider(entityId: EntityId, radius: number, opts?: ColliderOptions): void;
   removeBody(entityId: EntityId): void;
+  /**
+   * `true` when the entity owns a body in this world. `false` for a live entity with no body,
+   * for a dead entity, and for a tilemap chunk id. Never throws for a dead entity. Use it to
+   * avoid `PHYSICS2D:BODY_NOT_FOUND`.
+   *
+   * @param entityId - Packed entity id.
+   * @returns `true` when the entity owns a body in this world.
+   */
+  hasBody(entityId: EntityId): boolean;
+  /**
+   * Aim a 2D kinematic body at the given world-space position. The body reaches it at the next
+   * step. Use {@link teleportBody} for an instant move.
+   *
+   * @param entityId - Packed entity id.
+   * @param x - Target X position in world units.
+   * @param y - Target Y position in world units.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
+   */
   setKinematicPosition(entityId: EntityId, x: number, y: number): void;
   /**
    * Aim a 2D kinematic body at the given world-space position and angle. The body reaches
@@ -151,9 +170,10 @@ export interface Physics2DAPI {
    * @param x - Target X position in world units.
    * @param y - Target Y position in world units.
    * @param angle - Target orientation in radians.
-   * @returns `true` if the body was found.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
    */
-  setKinematicPositionWithAngle(entityId: EntityId, x: number, y: number, angle: number): boolean;
+  setKinematicPositionWithAngle(entityId: EntityId, x: number, y: number, angle: number): void;
   /**
    * Move a body to a world-space position at once. The body and its transform are there when
    * the call returns. The collider and the scene queries follow at the next step. Rotation and

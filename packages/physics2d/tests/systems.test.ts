@@ -9,7 +9,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import type { Mock } from "vitest";
-import type { EntityId } from "@gwenjs/core";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { createEngine } from "@gwenjs/core/node";
 import type { ComponentDef } from "@gwenjs/core/system";
 import {
   createPhysicsKinematicSyncSystem,
@@ -20,18 +21,19 @@ import type {
   PhysicsKinematicSyncSystemOptions,
   PlatformerGroundedSystemOptions,
 } from "../src/systems";
+import { Physics2DPlugin } from "../src/index.js";
 import type { Physics2DAPI, SensorState } from "../src/types";
 
 // ─── Mock factories ───────────────────────────────────────────────────────────
 
-/** Creates a minimal Physics2DAPI mock. */
-function makePhysicsMock(): Pick<
-  Physics2DAPI,
-  "setKinematicPosition" | "getSensorState" | "updateSensorState"
-> & { hasBody: Mock<(id: EntityId) => boolean> } & Record<string, Mock> {
+type MockedMember = "setKinematicPosition" | "getSensorState" | "updateSensorState";
+
+/** Creates a minimal Physics2DAPI mock. `hasBody` is a plain function: every entity owns a body. */
+function makePhysicsMock(): Pick<Physics2DAPI, MockedMember | "hasBody"> &
+  Record<MockedMember, Mock> {
   return {
     setKinematicPosition: vi.fn(),
-    hasBody: vi.fn((_id: EntityId): boolean => true),
+    hasBody: (_id: EntityId): boolean => true,
     getSensorState: vi.fn(
       (_id: EntityId, _colliderId: number): SensorState => ({
         contactCount: 0,
@@ -175,23 +177,40 @@ describe("Physics2DKinematicSyncSystem", () => {
       expect(physics.setKinematicPosition).toHaveBeenCalledWith(6n as EntityId, 30, 40);
     });
 
-    it("skips an entity for which hasBody is false and still syncs the next one", () => {
-      const physics = makePhysicsMock();
-      physics.hasBody.mockImplementation((id: EntityId): boolean => id === (2n as EntityId));
-      const { engine, hookMap } = makeEngineMock(physics);
+    it("skips an entity for which hasBody is false and still syncs the next one", async () => {
+      const Position2D = defineComponent({
+        name: "SystemsTestPosition",
+        schema: { x: Types.f32, y: Types.f32 },
+        defaults: { x: 0, y: 0 },
+      });
+      const engine = await createEngine({ variant: "physics2d", maxEntities: 8 });
+      try {
+        await engine.use(Physics2DPlugin());
+        const first = engine.createEntity();
+        const second = engine.createEntity();
+        engine.addComponent(first, Position2D, { x: 10, y: 20 });
+        engine.addComponent(second, Position2D, { x: 30, y: 40 });
+        const asked: EntityId[] = [];
+        const synced: [EntityId, number, number][] = [];
+        // Physics2DPlugin registered no check for this service: the system asks its hasBody.
+        engine.provide("physics2d", {
+          ...engine.inject("physics2d"),
+          hasBody: (id: EntityId): boolean => {
+            asked.push(id);
+            return id === second;
+          },
+          setKinematicPosition: (id: EntityId, x: number, y: number): void => {
+            synced.push([id, x, y]);
+          },
+        });
+        await engine.use(createPhysicsKinematicSyncSystem({ positionComponent: Position2D }));
+        await engine.advance(1 / 60);
 
-      // No Physics2DPlugin registered a predicate: the system asks the service.
-      engine._addEntity(1n as EntityId, { x: 10, y: 20 });
-      engine._addEntity(2n as EntityId, { x: 30, y: 40 });
-
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-      hookMap.get("engine:before-update")?.(0);
-
-      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(2n as EntityId, 30, 40);
-      expect(physics.hasBody).toHaveBeenCalledWith(1n as EntityId);
-      expect(physics.hasBody).toHaveBeenCalledWith(2n as EntityId);
+        expect(synced).toEqual([[second, 30, 40]]);
+        expect(asked).toEqual(expect.arrayContaining([first, second]));
+      } finally {
+        await engine.stop();
+      }
     });
   });
 

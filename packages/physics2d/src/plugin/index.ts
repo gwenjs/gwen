@@ -27,6 +27,7 @@ import {
 } from "@gwenjs/physics-core";
 import type {} from "../augment";
 import { uncheckedAt } from "../internal/unchecked.js";
+import { registerBodyOwnerCheck } from "../internal/body-owner.js";
 
 import type {
   BodyKind,
@@ -664,10 +665,14 @@ function makeAdapter(
         callPhysicsExport("physics_remove_rigid_body", () => pb.physics_remove_rigid_body(slot));
         clearOwner(slot);
       },
+      hasBody: (entityId) => {
+        live();
+        return st.ownerBySlot.get(entityIndex(entityId)) === entityId;
+      },
       setKinematicPosition: (entityId, x, y) => {
         const pb = live();
         const owned = guard(entityId, "setKinematicPosition");
-        if (!owned) return;
+        if (owned === null) throw noBodyError("setKinematicPosition");
         callPhysicsExport("physics_set_kinematic_position", () =>
           pb.physics_set_kinematic_position(owned.slot, x, y, 0),
         );
@@ -675,11 +680,9 @@ function makeAdapter(
       setKinematicPositionWithAngle: (entityId, x, y, angle) => {
         const pb = live();
         const owned = guard(entityId, "setKinematicPositionWithAngle");
-        if (!owned) return false;
-        return (
-          callPhysicsExport("physics_set_kinematic_position", () =>
-            pb.physics_set_kinematic_position(owned.slot, x, y, angle),
-          ) === 1
+        if (owned === null) throw noBodyError("setKinematicPositionWithAngle");
+        callPhysicsExport("physics_set_kinematic_position", () =>
+          pb.physics_set_kinematic_position(owned.slot, x, y, angle),
         );
       },
       teleportBody: (entityId, x, y) => {
@@ -932,6 +935,10 @@ function makeAdapter(
 
   const api = bindToEngine(host, createAPI(coreSlot));
   st.physicsService = api;
+  // The sync system's check: one Map read, no service call. This engine's state is made once
+  // and `dispose` only clears this map, so the map read here is the one `st` reads.
+  const owners = p2States.get(host).ownerBySlot;
+  registerBodyOwnerCheck(api, (entityId) => owners.get(entityIndex(entityId)) === entityId);
 
   // Reused every frame. Assigning the fields does not allocate another object.
   const packedEvents: { view: DataView; count: number } = {

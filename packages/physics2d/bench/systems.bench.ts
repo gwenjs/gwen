@@ -13,7 +13,7 @@
  *   - 10000 bodies: ~1 ms
  */
 
-import { describe, bench, vi, beforeAll } from "vitest";
+import { describe, bench, beforeAll } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import type { ComponentDef } from "@gwenjs/core/system";
 import { createPhysicsKinematicSyncSystem } from "../src/systems";
@@ -24,11 +24,11 @@ import type { Physics2DAPI } from "../src/types";
 // ─── Minimal stubs ─────────────────────────────────────────────────────────────
 
 /**
- * Returns a no-op Physics2DAPI stub — only `setKinematicPosition` is needed
- * for the sync system hot path.
+ * Returns a no-op Physics2DAPI stub — only `setKinematicPosition` and `hasBody` are needed
+ * for the sync system hot path. Every entity owns a body.
  */
-function makePhysicsStub(): Pick<Physics2DAPI, "setKinematicPosition"> {
-  return { setKinematicPosition: vi.fn() };
+function makePhysicsStub(): Pick<Physics2DAPI, "setKinematicPosition" | "hasBody"> {
+  return { setKinematicPosition: () => {}, hasBody: () => true };
 }
 
 /**
