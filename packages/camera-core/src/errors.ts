@@ -12,6 +12,7 @@ export const CameraErrorCodes = {
   EMPTY_PATH: "CAMERA:EMPTY_PATH",
   INVALID_SHAKE_OPTIONS: "CAMERA:INVALID_SHAKE_OPTIONS",
   FOLLOW_TARGET_DEAD: "CAMERA:FOLLOW_TARGET_DEAD",
+  FOLLOW_TARGET_DORMANT: "CAMERA:FOLLOW_TARGET_DORMANT",
   FOLLOW_TARGET_NO_TRANSFORM: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
   INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
   NOT_A_CAMERA: "CAMERA:NOT_A_CAMERA",
@@ -155,6 +156,40 @@ export class CameraFollowTargetDeadError extends GwenError {
       },
     );
     this.name = "CameraFollowTargetDeadError";
+    this.cameraId = cameraId;
+    this.targetId = targetId;
+  }
+}
+
+/**
+ * Thrown by `setCameraFollow` when the target is a pooled actor that its pool released, and it has
+ * a transform of the kind the camera reads. The pool releases at the end of the frame: a follow
+ * asked in the frame of the `release()` is accepted. Nothing is written.
+ *
+ * @example
+ * ```ts
+ * pool.release(bullet) // flushed at the end of the frame
+ * setCameraFollow(engine, cameraId, bullet) // next frame: throws
+ * ```
+ */
+export class CameraFollowTargetDormantError extends GwenError {
+  override readonly code = CameraErrorCodes.FOLLOW_TARGET_DORMANT;
+  /** The camera that was to follow. */
+  readonly cameraId: EntityId;
+  /** The pooled target that its pool released. */
+  readonly targetId: EntityId;
+
+  constructor(cameraId: EntityId, targetId: EntityId) {
+    super(
+      CameraErrorCodes.FOLLOW_TARGET_DORMANT,
+      `Camera ${String(cameraId)} cannot follow entity ${String(targetId)}: its pool released it.`,
+      {
+        hint: __GWEN_DEV__
+          ? "Acquire the pooled actor before following it, or listen to camera:follow-lost."
+          : undefined,
+      },
+    );
+    this.name = "CameraFollowTargetDormantError";
     this.cameraId = cameraId;
     this.targetId = targetId;
   }
