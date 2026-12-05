@@ -31,7 +31,7 @@ import type { ComponentDef } from "../../system/runtime/define-system";
 import type { EntityId } from "../../engine/engine-api";
 import { entityIndex } from "../../engine/engine-api";
 import { spawnActor } from "./spawn-tuple";
-import { instanceApi } from "./instance-api";
+import { pendingSafeApi } from "./instance-api";
 import type { GwenEngine, PlacementBridge } from "../../engine/engine-types";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
@@ -304,7 +304,7 @@ export function placeActor<Props, API>(
       entityId,
       // Read through the instance: a factory deferred by an open chunk loop sets it at the loop end.
       get api() {
-        return instanceApi(instance);
+        return pendingSafeApi(instance, actorDef.__actorName__, "placeActor");
       },
       moveTo(pos) {
         _moveEntity(engine, bridge, entityId, pos);

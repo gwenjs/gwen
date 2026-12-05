@@ -8,6 +8,7 @@ interface EngineInternalOps {
   queryIds(components: readonly ComponentDef[]): readonly EntityId[];
   structuralCompares(): number;
   loopDepth(): number;
+  flushing(): boolean;
   inFrame(): boolean;
   whenIdle(): Promise<void>;
 }
@@ -60,6 +61,14 @@ export function readLoopDepth(engine: GwenEngine): number {
 /** True while a chunk loop is open on this engine: structural ops wait for its end. @internal */
 export function isChunkLoopOpen(engine: GwenEngine): boolean {
   return (engineInternals.get(engine)?.loopDepth() ?? 0) > 0;
+}
+
+/**
+ * True while the outermost chunk loop of this engine applies its queue and runs the callbacks
+ * deferred by it. False for a non-engine. @internal
+ */
+export function isChunkLoopFlushing(engine: GwenEngine): boolean {
+  return engineInternals.get(engine)?.flushing() ?? false;
 }
 
 /** True while a frame is running. A hot swap waits for it. False for a non-engine. @internal */
