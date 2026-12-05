@@ -26,6 +26,7 @@ if [ "$1" = "--version" ]; then
   echo "wasm-pack ${version}"
   exit 0
 fi
+printf 'panic=%s\\n' "\${CARGO_PROFILE_RELEASE_PANIC-unset}" >> ${JSON.stringify(log)}
 exit ${buildStatus}
 `,
   );
@@ -35,12 +36,13 @@ exit ${buildStatus}
 
 /**
  * @param {string} binDir
+ * @param {Record<string, string>} [extraEnv]
  */
-function runTools(binDir) {
+function runTools(binDir, extraEnv = {}) {
   return spawnSync("bash", ["scripts/build-wasm-tools.sh"], {
     cwd: repoRoot,
     encoding: "utf8",
-    env: { ...process.env, PATH: `${binDir}:/usr/bin:/bin` },
+    env: { ...process.env, ...extraEnv, PATH: `${binDir}:/usr/bin:/bin` },
   });
 }
 
@@ -68,6 +70,20 @@ test("build-wasm-tools.sh reaches wasm-pack build with the pinned version", () =
     assert.equal(
       lines.some((line) => line.startsWith("build")),
       true,
+    );
+  } finally {
+    rmSync(matched.dir, { recursive: true, force: true });
+  }
+});
+
+test("build-wasm-tools.sh pins CARGO_PROFILE_RELEASE_PANIC=abort for wasm-pack build", () => {
+  const matched = fakeWasmPack(pin, 0);
+  try {
+    runTools(matched.dir, { CARGO_PROFILE_RELEASE_PANIC: "unwind" });
+    const lines = readFileSync(matched.log, "utf8").trim().split("\n");
+    assert.deepEqual(
+      lines.filter((line) => line.startsWith("panic=")),
+      ["panic=abort"],
     );
   } finally {
     rmSync(matched.dir, { recursive: true, force: true });

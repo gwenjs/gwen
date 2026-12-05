@@ -174,3 +174,19 @@ test("no binary contains the absolute repo path", (t) => {
     assert.deepEqual([bytes.includes(repo), bytes.includes(cargo)], [false, false], file);
   }
 });
+
+test("every wasm-pack build pins CARGO_PROFILE_RELEASE_PANIC=abort", () => {
+  const result = dryRun([]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const packs = runsOf(result.stdout).filter(isPack);
+  assert.equal(packs.length > 0, true);
+  const unpinned = packs.filter((run) => !run.env.includes("CARGO_PROFILE_RELEASE_PANIC=abort"));
+  assert.deepEqual(unpinned, []);
+});
+
+test("the release profile sets no panic key, so a native release test builds one gwen_core lib", () => {
+  const manifest = fs.readFileSync(join(root, "Cargo.toml"), "utf8");
+  const release = /^\[profile\.release\]\n([\s\S]*?)(?=^\[|$(?![\s\S]))/m.exec(manifest);
+  assert.notEqual(release, null);
+  assert.deepEqual(release?.[1].match(/^panic\s*=.*$/gm) ?? [], []);
+});
