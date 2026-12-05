@@ -401,23 +401,37 @@ physics.applyImpulse(entityId, 10, 0);
 
 ### Physics2DAPI
 
-**Methods:**
+**Members:**
 
-| Method | Signature | Description |
+| Member | Signature | Description |
 |---|---|---|
+| `pixelsPerMeter` | `readonly number` | World units in one metre of this world. See [World units](#world-units) |
+| `isDebugEnabled?` | `() => boolean` | Whether the `debug` option of the plugin is on. Optional: call it as `physics.isDebugEnabled?.()` |
 | `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Apply an instantaneous linear impulse |
 | `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (world units per second) |
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0) |
 | `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Read current linear velocity |
 | `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, or `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` with no `x`, `y` | Add a body. With `x` and `y` it starts there. Without them it starts at the pose of the transform |
+| `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Add a box collider of half-sizes `hw` and `hh` to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. `opts.oneWay` makes a one-way platform |
+| `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Add a circle collider to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
+| `removeBody` | `(entityId: EntityId) => void` | Remove the body of an entity. Nothing happens when the entity owns no body |
+| `setKinematicPosition` | `(entityId: EntityId, x: number, y: number) => void` | Aim a kinematic body at a position with angle 0. The body reaches it at the next step. Use `setKinematicPositionWithAngle` to choose the angle |
+| `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => boolean` | Aim a kinematic body at a position and an angle in radians. Returns `true` when the body was found |
 | `teleportBody` | `(entityId: EntityId, x: number, y: number) => void` | Move a body at once. See [teleport](#teleport) |
+| `bulkStepKinematics` | `(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number) => number` | Aim many kinematic bodies, given by entity slot index, at their position plus velocity times `dt`, in one call. They reach it at the next step. Keeps each angle. Returns the number of slots that have a body |
 | `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Read body position and angle |
 | `getCollisionEventsBatch` | `(opts?) => CollisionEventsBatch` | Pull all collision events for this frame |
 | `getCollisionContacts` | `(opts?) => ReadonlyArray<ResolvedCollisionContact>` | Read active contact pairs |
 | `getSensorState` | `(entityId: EntityId, sensorId: number) => SensorState` | Read sensor overlap state |
+| `updateSensorState` | `(entityId: EntityId, sensorId: number, started: boolean) => void` | Count one overlap start (`started: true`) or end (`false`) for a sensor, on the state `getSensorState` reads. It emits no sensor callback and no hook |
 | `queryRadius` | `(x, y, radius, opts?) => EntityId[]` | Return all entities whose colliders intersect a circle |
 | `queryRect` | `(x, y, hw, hh, opts?) => EntityId[]` | Return all entities whose colliders intersect an AABB |
 | `pointQuery` | `(x, y, opts?) => EntityId[]` | Return all entities whose colliders contain a point |
+| `buildNavmesh?` | `() => void` | Call the navmesh export of the WASM glue when the glue has one. The core glue of this version has none, so the call does nothing. Optional: call it as `physics.buildNavmesh?.()` |
+| `findPath?` | `(from: { x: number; y: number }, to: { x: number; y: number }, opts?: FindPathOptions) => Array<{ x: number; y: number }>` | Find a 4-connected grid path in world units. See [findPath](#find-path) |
+| `loadTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Load a baked tilemap chunk at the offset `x`, `y`. A chunk with the same `key` and `checksum` is kept. The same `key` with another `checksum` replaces it |
+| `unloadTilemapPhysicsChunk` | `(key: string) => void` | Unload the chunk loaded under `key`. An unknown key does nothing |
+| `patchTilemapPhysicsChunk` | `(chunk: TilemapPhysicsChunk, x: number, y: number, opts?) => void` | Unload the chunk with the same `key`, then load `chunk`. Not to be confused with the `patchTilemapPhysicsChunk(opts)` function of Tilemap Support, which only bakes a chunk |
 
 :::tip
 Most body manipulation (forces, velocities, impulses) is done through the handle returned by `useDynamicBody()` — not through `usePhysics2D()` directly. The service API is primarily used for collision event polling and spatial queries.
