@@ -49,6 +49,8 @@
 # browser. It is routed to Vitest like any .spec.ts, which finds no test in it:
 # the check exits 2 (not verifiable, "no test results"). A PR that changes one
 # needs the label no-red-check.
+# A Playwright *.pw.* file is not routed here (the file filter lists only
+# *.test.* and *.spec.*); its Red proof row in the PR body is written by hand.
 # node:test files only need node. Skip when the PR has the label no-red-check.
 
 set -u
