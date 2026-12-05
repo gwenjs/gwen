@@ -49,7 +49,7 @@
     "physics2d-factory": {
       "path": "packages/core/wasm/physics2d/gwen_core_factory.js",
       "raw": 95267,
-      "gzip": { "baseline": 16578, "budget": 18626 },
+      "gzip": { "baseline": 16646, "budget": 18694 },
       "brotli": { "baseline": 13636, "budget": 15684 }
     },
     "physics3d-factory": {
