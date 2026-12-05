@@ -11,7 +11,7 @@ import { componentStaging } from "../../../engine/chunk-lanes";
 import type { WasmBridgeImpl } from "../../../engine/wasm-bridge";
 import { computeSchemaLayout } from "../../../schema.js";
 import { stringPoolFor } from "../../../utils/string-pool.js";
-import type { ActorDefinition } from "../types";
+import type { ActorDefinition, ActorInstance } from "../types";
 import { PoolExhaustedError } from "./errors";
 import type { ActorPool, ActorPoolDefinition, PoolHooks, PoolOptions, PoolStats } from "./types";
 import { useHook } from "../../../hooks/use-hook";
@@ -181,8 +181,11 @@ function listOf(lists: ListenerLists, name: keyof PoolHooks): PoolListener[] {
  * - {@link useHook} handlers are **silently skipped**.
  * - ECS queries skip the entity. The component set is unchanged.
  * - `onRelease` callbacks fire when `release()` is flushed, and inside
- *   `acquire()` when a new id replaces the id stored in that slot.
+ *   `acquire()` when a new id replaces the id stored in that slot, and when a reuse
+ *   whose `onReset` or `onEnable` throws is undone.
  * - `onReset` callbacks fire when the slot is re-acquired with `acquire()`.
+ *   A reuse whose `onReset` or `onEnable` throws runs `onDisable` then `onRelease`,
+ *   puts the slot back dormant and rethrows the original error.
  * - `isEntityDormant(engine, id)` reads the flag. A pooled actor needs at least
  *   one component for the pool to mark it dormant.
  */
@@ -339,6 +342,40 @@ export function defineActorPool<Props, PublicAPI>(
     inst._scope.forgetIsolation();
     inst._scope.pause();
     callRelease(id);
+  }
+
+  // A reuse whose onReset or onEnable threw: undo it and put the slot back on top of
+  // `available`. No actor:disable and no pool:release, since neither enable nor acquire fired.
+  // An undo callback that throws is logged, so the caller still gets the original error.
+  function rollbackReuse(engine: GwenEngine, id: EntityId, inst: ActorInstance<PublicAPI>): void {
+    for (let i = 0; i < inst._disable.length; i += 1) {
+      try {
+        uncheckedAt(inst._disable, i)();
+      } catch (error) {
+        logRollbackError(engine, id, error);
+      }
+    }
+    for (let i = 0; i < inst._release.length; i += 1) {
+      try {
+        uncheckedAt(inst._release, i)();
+      } catch (error) {
+        logRollbackError(engine, id, error);
+      }
+    }
+    inst._scope.forgetIsolation();
+    inst._scope.pause();
+    if (setEntityDormant(engine, id, true) || engine.isAlive(id)) {
+      available[availableCount] = id;
+      availableCount += 1;
+    }
+  }
+
+  function logRollbackError(engine: GwenEngine, id: EntityId, error: unknown): void {
+    engine.logger.child(hookSource).error("pool reuse rollback threw", {
+      actorName,
+      entityId: String(id),
+      error: String(error),
+    });
   }
 
   function activate(id: EntityId): void {
@@ -514,14 +551,20 @@ export function defineActorPool<Props, PublicAPI>(
       if (!setEntityDormant(engine, candidate, true) && !engine.isAlive(candidate)) continue;
       const inst = actor._instances.get(candidate);
       if (!inst) continue;
-      rewriteRows(engine, candidate);
-      if (!setEntityDormant(engine, candidate, false) && !engine.isAlive(candidate)) continue;
-      // Dev only: a hot swap runs the new factory with the props of the last acquire.
-      if (__GWEN_DEV__) inst._props = props;
-      inst._scope.resume();
-      for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
-      for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
-      emitActorEnable(engine, candidate);
+      try {
+        rewriteRows(engine, candidate);
+        if (!setEntityDormant(engine, candidate, false) && !engine.isAlive(candidate)) continue;
+        // Dev only: a hot swap runs the new factory with the props of the last acquire.
+        if (__GWEN_DEV__) inst._props = props;
+        inst._scope.resume();
+        for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
+        for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
+        emitActorEnable(engine, candidate);
+      } catch (error) {
+        // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
+        rollbackReuse(engine, candidate, inst);
+        throw error;
+      }
       id = candidate;
       break;
     }

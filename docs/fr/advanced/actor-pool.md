@@ -205,6 +205,8 @@ export const BulletActor = defineActor(BulletPrefab, (props: BulletProps) => {
 | `onReset` | Chaque `pool.acquire(props)` sur un slot réutilisé |
 | `onDestroy` | `pool.destroyAll()` ou arrêt du moteur |
 
+Si un callback `onReset` ou `onEnable` lève une erreur pendant `acquire()`, `onDisable` puis `onRelease` s'exécutent pour défaire ce que l'acquire avait commencé, le slot retourne au pool dormant et disponible, et `acquire()` relance l'erreur d'origine. `stats()` ne change pas et `pool:acquire` ne se déclenche pas.
+
 ## Se relâcher soi-même depuis l'acteur
 
 Un acteur peut se relâcher lui-même dans le pool en appelant `pool.release()` — par exemple
@@ -299,7 +301,7 @@ bulletPool.hooks.hook('pool:release',  ({ id }) => analytics.track('bullet-relea
 
 | Hook | Se déclenche quand |
 |---|---|
-| `pool:acquire` | Juste avant qu'un slot soit retourné à l'appelant. Un premier acquire dans une boucle de chunks ouverte le déclenche à la fin de la boucle, après la factory, et jamais pour un acteur dont la factory lève une erreur |
+| `pool:acquire` | Juste avant qu'un slot soit retourné à l'appelant. Un premier acquire dans une boucle de chunks ouverte le déclenche à la fin de la boucle, après la factory, et jamais pour un acteur dont la factory lève une erreur, ni pour une réutilisation dont `onReset` ou `onEnable` lève une erreur |
 | `pool:release` | Après qu'un slot soit mis en état dormant |
 | `pool:warn` | Les slots actifs dépassent `warnThreshold` (défaut 80%) |
 | `pool:critical` | Les slots actifs dépassent `criticalThreshold` (défaut 95%) |
