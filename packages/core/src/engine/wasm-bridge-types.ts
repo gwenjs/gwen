@@ -557,6 +557,23 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
   physics_get_linear_velocity(slot: number): Float32Array;
   /** Get position and rotation. Returns [x, y, rotation]. */
   physics_get_position(slot: number): Float32Array;
+  /**
+   * Write `[x, y, rotation]` of the body in `slot` into the read scratch. Allocates nothing.
+   * Returns `false` without a body, and the scratch keeps its last values.
+   * @throws `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
+   */
+  physics_read_position(slot: number): boolean;
+  /**
+   * Write `[vx, vy]` of the body in `slot` into the first two cells of the read scratch.
+   * Returns `false` without a body, and the scratch keeps its last values.
+   * @throws `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
+   */
+  physics_read_linear_velocity(slot: number): boolean;
+  /**
+   * Pointer to this engine's read scratch: three `f32`, allocated once when the engine is
+   * created. A growth of linear memory keeps the pointer and replaces the buffer.
+   */
+  physics_get_read_scratch_ptr(): number;
   /** Get sensor state. Returns [contactCount, isActive]. */
   physics_get_sensor_state(slot: number, sensorId: number): Uint32Array;
   /** Set linear damping coefficient of a dynamic body at runtime. */
