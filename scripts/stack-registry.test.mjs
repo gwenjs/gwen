@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -20,7 +21,7 @@ import {
   withRegistry,
   withRepoCheckout,
 } from "./stack/registry.mjs";
-import { git, initRepo, writeWorkspace } from "./stack/test-support.mjs";
+import { git, initRepo, pingOutcome, writeWorkspace } from "./stack/test-support.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const registryScript = join(repoRoot, "scripts/stack/registry.mjs");
@@ -40,15 +41,7 @@ function registryPath(registry, path) {
  * @param {string} url
  */
 async function assertPingRefused(url) {
-  await assert.rejects(
-    () => fetch(registryPath(url, "-/ping")),
-    (error) => {
-      const cause = error instanceof Error ? error.cause : undefined;
-      const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
-      assert.equal(code, "ECONNREFUSED");
-      return true;
-    },
-  );
+  assert.equal(await pingOutcome(url), "ECONNREFUSED");
 }
 
 /**
@@ -621,6 +614,88 @@ setInterval(() => {}, 1000);
     killPidFile(leaderPid);
     killPidFile(serverPid);
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/**
+ * @returns {Promise<number>}
+ */
+function freeLoopbackPort() {
+  return new Promise((resolve, reject) => {
+    const server = createNetServer();
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      if (!address || typeof address === "string") {
+        server.close();
+        reject(new Error("no loopback port"));
+        return;
+      }
+      const { port } = address;
+      server.close((error) => (error ? reject(error) : resolve(port)));
+    });
+  });
+}
+
+test("the refused-registry check does not reuse a socket the dead server left in the pool", async () => {
+  const port = await freeLoopbackPort();
+  const url = `http://127.0.0.1:${port}/`;
+  const child = spawn(
+    process.execPath,
+    [
+      "-e",
+      `require("node:http").createServer((q, r) => r.end("{}")).listen(${port}, "127.0.0.1", () => console.log("ready"))`,
+    ],
+    { stdio: ["ignore", "pipe", "ignore"] },
+  );
+  try {
+    await new Promise((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", () =>
+        reject(new Error("the stand-in registry exited before it listened")),
+      );
+      child.stdout.once("data", resolve);
+    });
+    for (let ping = 0; ping < 2; ping += 1) {
+      const response = await fetch(registryPath(url, "-/ping"));
+      assert.equal(await response.text(), "{}");
+    }
+    child.kill("SIGKILL");
+    // Block the loop until the child is a zombie: its FIN is queued and this process has not read it,
+    // as when the event loop was busy at the moment the server died.
+    const deadline = Date.now() + 5000;
+    let state = "alive";
+    while (Date.now() < deadline) {
+      state = spawnSync("ps", ["-o", "stat=", "-p", String(child.pid)], {
+        encoding: "utf8",
+      }).stdout.trim();
+      if (state === "" || state.startsWith("Z")) break;
+    }
+    assert.ok(
+      state === "" || state.startsWith("Z"),
+      `the stand-in registry is still alive: ${state}`,
+    );
+    await assertPingRefused(url);
+    await assertPingRefused(url);
+  } finally {
+    child.kill("SIGKILL");
+  }
+});
+
+test("assertPingRefused fails with CONNECTED when something still listens", async () => {
+  const listener = createNetServer((socket) => {
+    socket.destroy();
+  });
+  try {
+    await new Promise((resolve, reject) => {
+      listener.once("error", reject);
+      listener.listen(0, "127.0.0.1", resolve);
+    });
+    const address = listener.address();
+    assert.ok(address && typeof address !== "string", "the live listener has no port");
+    await assert.rejects(() => assertPingRefused(`http://127.0.0.1:${address.port}/`), /CONNECTED/);
+  } finally {
+    await new Promise((resolve) => listener.close(resolve));
   }
 });
 

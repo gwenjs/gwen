@@ -158,3 +158,18 @@ export function satisfiesCaret(text, base) {
   if (version.minor !== 0 || version.patch !== 0) return false;
   return comparePrerelease(version.prerelease, ["alpha", "0"]) >= 0;
 }
+
+/**
+ * What a check for "the registry is gone" sees at `url`: the error code, or "CONNECTED".
+ * @param {string} url
+ * @returns {Promise<unknown>}
+ */
+export async function pingOutcome(url) {
+  try {
+    await fetch(`${url.replace(/\/$/, "")}/-/ping`);
+    return "CONNECTED";
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    return cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
+  }
+}
