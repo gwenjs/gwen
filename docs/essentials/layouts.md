@@ -155,7 +155,7 @@ If a `parent` is placed after its child, the child's spawn throws the same error
 
 ### When a spawn fails
 
-If a `place*` call or the factory throws, the load stops, every entity the layout created is destroyed (including the one that was half built when the error was thrown), and `load()` rejects with that error. This holds with and without `chunkSize`. If destroying also fails, `load()` still rejects with the original error. After a failed load `layout.active` is `false`, `layout.refs` is `{}`, and a later `load()` runs the factory again.
+If a `place*` call or the factory throws, the load stops, every entity the layout created is destroyed (including the one that was half built when the error was thrown), and `load()` rejects with that error. A placed actor is despawned, not only destroyed: its `onDestroy` and `onCleanup` run. `dispose()` despawns the placed actors the same way. If a cleanup throws, the other actors are still despawned, and `dispose()` rejects with the first error once every entity is handled. This holds with and without `chunkSize`. If destroying also fails, `load()` still rejects with the original error. After a failed load `layout.active` is `false`, `layout.refs` is `{}`, and a later `load()` runs the factory again.
 
 With `lazy: false`, nothing awaits `load()`. A failure, chunked or not, is emitted on the engine error bus (`engine.errors`) with level `error`, code `CORE:LAYOUT_LOAD_FAILED`, and the original error in `error`. Use `lazy: true` and await `load()` if you want to handle it yourself.
 

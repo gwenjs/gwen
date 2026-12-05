@@ -3,7 +3,8 @@
  *
  * A layout is loaded by executing its factory function inside both the engine context
  * and a layout context (`_withLayoutContext`). The resulting entity IDs are stored so
- * `dispose()` can call `bulk_destroy` in a single WASM call.
+ * `dispose()` can despawn the placed actors (their `onDestroy` and `onCleanup` run) and destroy
+ * the other entities in a single `bulk_destroy` WASM call.
  *
  * With `chunkSize: n` the factory still runs once, but the `place*` calls only record
  * their spawn. `load()` then spawns at most `n` of them per frame, on `engine:before-update`,
@@ -22,6 +23,7 @@ import { useEngine } from "../../engine/context";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { toGwenWasmError } from "../../engine/wasm-bridge";
 import { _withLayoutContext } from "./place";
+import { actorTablesFor } from "./define-actor";
 import { GwenError } from "@gwenjs/schema";
 import { trackLayout } from "../../hmr/layout-installs.js";
 import { CoreErrorCodes } from "../../engine/engine-errors";
@@ -220,12 +222,12 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
     });
   }
 
-  /** Bulk-destroy every entity spawned so far and forget them. */
+  /** Destroy every entity spawned so far (see `destroyList`) and forget them. */
   function destroyOwned(): void {
     destroyIds(_entityIds);
   }
 
-  /** Bulk-destroy `ids` and empty the array in place, even if destroying throws. */
+  /** Destroy `ids` (see `destroyList`) and empty the array in place, even if destroying throws. */
   function destroyIds(ids: EntityId[]): void {
     try {
       destroyList(ids);
@@ -234,11 +236,67 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
     }
   }
 
+  /**
+   * Despawn the placed actors among `ids`, then bulk-destroy the other entities, even when a
+   * despawn threw. Throws the first error once every id is handled.
+   */
   function destroyList(ids: EntityId[]): void {
-    if (ids.length > 0) {
+    if (ids.length === 0) return;
+    const plain: EntityId[] = [];
+    const failure = despawnActors(ids, plain);
+    if (failure === undefined) {
+      bulkDestroy(plain);
+      return;
+    }
+    try {
+      bulkDestroy(plain);
+    } catch {
+      /* keep the despawn error: it is the first failure */
+    }
+    throw failure.error;
+  }
+
+  /**
+   * Despawn each actor among `ids` that is still registered on this engine (its `onDestroy` and
+   * `onCleanup` run) and push the other ids to `plain`. Each despawn runs in its own try, so a
+   * cleanup that throws leaves no other actor alive. The engine is current meanwhile: `despawn`
+   * finds the actor's engine even with several engines and none current.
+   * @returns The first despawn error, or `undefined` when none threw.
+   */
+  function despawnActors(ids: EntityId[], plain: EntityId[]): { error: unknown } | undefined {
+    const actors = actorTablesFor(engine).actors;
+    let failure: { error: unknown } | undefined;
+    const outer = pushEngine(engine);
+    try {
+      for (const id of ids) {
+        const actor = actors.get(id);
+        if (actor === undefined) {
+          plain.push(id);
+          continue;
+        }
+        try {
+          actor.despawn(id);
+        } catch (error: unknown) {
+          failure ??= { error };
+        }
+      }
+    } finally {
+      popEngine(engine, outer);
+    }
+    return failure;
+  }
+
+  /**
+   * Destroy the ids among `ids` that are still alive in a single `bulk_destroy` WASM call, or one
+   * by one without it. A dead id is skipped: `bulk_destroy` takes indices only, and an `onDestroy`
+   * that spawned may have been given the index of an id despawned before.
+   */
+  function bulkDestroy(ids: EntityId[]): void {
+    const alive = ids.filter((id) => engine.isAlive(id));
+    if (alive.length > 0) {
       const bridge = engine.getPlacementBridge();
       if (bridge?.bulk_destroy) {
-        const indices = new Uint32Array(ids.map((id) => entityIndex(id)));
+        const indices = new Uint32Array(alive.map((id) => entityIndex(id)));
         const impl = engine.tryInject("wasm:bridge");
         if (impl) {
           impl.bulkDestroy(indices);
@@ -251,7 +309,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
         }
       } else {
         // Fallback: destroy entities one-by-one if bulk_destroy is not available
-        for (const id of ids) {
+        for (const id of alive) {
           try {
             engine.destroyEntity(id);
           } catch {
@@ -263,9 +321,10 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   }
 
   /**
-   * Dispose the layout by bulk-destroying all owned entities.
+   * Dispose the layout: despawn the placed actors and bulk-destroy the other owned entities.
    * During a progressive load: stops further spawns, destroys what exists, and resolves
    * the pending `load()` with the layout inactive.
+   * Rejects with the first error a cleanup threw, after every entity is handled.
    * Idempotent — safe to call on an already-inactive layout.
    */
   async function dispose(): Promise<void> {
@@ -293,11 +352,8 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   // Dev only: a hot swap reloads this handle when its layout changes.
   if (__GWEN_DEV__) {
     trackLayout(layoutDef, engine, {
-      owned: () => _entityIds,
       async reload() {
         if (!_active && _cancel === undefined) return false;
-        // A swap despawns the actors first: only the entities still alive are destroyed here.
-        _entityIds = _entityIds.filter((id) => engine.isAlive(id));
         await dispose();
         try {
           await load();

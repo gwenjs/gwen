@@ -3,7 +3,7 @@
  *
  * These composables are only valid inside a `defineLayout()` factory. They register
  * each placed entity with the active layout context so `LayoutHandle.dispose()` can
- * bulk-destroy all owned entities in a single WASM call.
+ * despawn the placed actors and destroy the other entities in one `bulk_destroy` WASM call.
  *
  * Architecture:
  * - `_withLayoutContext(fn)` sets a module-level context used by all composables.

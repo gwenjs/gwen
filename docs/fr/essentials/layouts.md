@@ -155,7 +155,7 @@ Si un `parent` est placé après son enfant, le spawn de l'enfant lève la même
 
 ### Quand un spawn échoue
 
-Si un appel `place*` ou la factory lève une erreur, le chargement s'arrête, toutes les entités créées par le layout sont détruites (y compris celle qui était à moitié construite au moment de l'erreur), et `load()` est rejeté avec cette erreur. Cela vaut avec et sans `chunkSize`. Si la destruction échoue aussi, `load()` est quand même rejeté avec l'erreur d'origine. Après un chargement en échec, `layout.active` vaut `false`, `layout.refs` vaut `{}`, et un `load()` ultérieur relance la factory.
+Si un appel `place*` ou la factory lève une erreur, le chargement s'arrête, toutes les entités créées par le layout sont détruites (y compris celle qui était à moitié construite au moment de l'erreur), et `load()` est rejeté avec cette erreur. Un acteur placé est despawné, pas seulement détruit : ses `onDestroy` et `onCleanup` s'exécutent. `dispose()` despawne les acteurs placés de la même façon. Si un nettoyage lève une erreur, les autres acteurs sont quand même despawnés, et `dispose()` est rejeté avec la première erreur une fois toutes les entités traitées. Cela vaut avec et sans `chunkSize`. Si la destruction échoue aussi, `load()` est quand même rejeté avec l'erreur d'origine. Après un chargement en échec, `layout.active` vaut `false`, `layout.refs` vaut `{}`, et un `load()` ultérieur relance la factory.
 
 Avec `lazy: false`, personne n'attend `load()`. Un échec, progressif ou non, est émis sur le bus d'erreurs du moteur (`engine.errors`) avec le niveau `error`, le code `CORE:LAYOUT_LOAD_FAILED` et l'erreur d'origine dans `error`. Utilisez `lazy: true` et attendez `load()` si vous voulez la gérer vous-même.
 
