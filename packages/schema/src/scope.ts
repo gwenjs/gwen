@@ -55,6 +55,10 @@ export interface IGwenScope {
   pause(): void;
   /** Re-enable all hook callbacks. */
   resume(): void;
-  /** Dispose this scope and all children, run cleanups LIFO. Idempotent. */
+  /**
+   * Dispose this scope and all children, run cleanups LIFO. Idempotent.
+   * A child or a cleanup that throws stops nothing: every other one still runs, the first error
+   * in execution order is rethrown at the end, later ones are logged.
+   */
   dispose(): void;
 }

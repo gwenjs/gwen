@@ -153,9 +153,17 @@ export class GwenScope implements IGwenScope {
     if (this._disposed) return;
     this._disposed = true;
 
-    // Dispose children first (FIFO order)
+    // A throw stops nothing: the first error in execution order is rethrown at the end.
+    let failure: { error: unknown } | undefined;
+
+    // Dispose children first (last registered first)
     for (let i = this._children.length - 1; i >= 0; i--) {
-      this._children[i]?.dispose();
+      try {
+        this._children[i]?.dispose();
+      } catch (error) {
+        if (failure) this._logFailure(error);
+        else failure = { error };
+      }
     }
     this._children = [];
 
@@ -163,16 +171,31 @@ export class GwenScope implements IGwenScope {
     this._hookable.dispose();
 
     // Run cleanups in LIFO order
-    for (let i = this._cleanups.length - 1; i >= 0; i--) {
-      this._cleanups[i]?.();
-    }
+    const cleanups = this._cleanups;
     this._cleanups = [];
+    for (let i = cleanups.length - 1; i >= 0; i--) {
+      try {
+        cleanups[i]?.();
+      } catch (error) {
+        if (failure) this._logFailure(error);
+        else failure = { error };
+      }
+    }
 
     // Unregister from parent
     if (this.parent) {
       const idx = this.parent._children.indexOf(this);
       if (idx !== -1) this.parent._children.splice(idx, 1);
     }
+
+    if (failure) throw failure.error;
+  }
+
+  private _logFailure(error: unknown): void {
+    this.engine.logger.child(`scope:${this.meta.id}`).error("cleanup threw during scope dispose", {
+      scopeType: this.meta.type,
+      error: String(error),
+    });
   }
 }
 
