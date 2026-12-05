@@ -116,7 +116,7 @@ function useDynamicBody(options?: DynamicBodyOptions): DynamicBodyHandle
 
 **Description.** Ajoute un corps rigide dynamique. Champs : `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` ajoute une balle. Toute autre forme ajoute une boîte. Les deux utilisent une demi-étendue de `pixelsPerMeter / 2` (25 unités monde à 50). Il n'y a pas de champ `restitution`. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
 
-**Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`).
+**Retourne :** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`). Tant que le corps est désactivé, `applyImpulse` et `setVelocity` ne font rien.
 
 **Exemple :**
 ```ts
@@ -407,9 +407,9 @@ physics.applyImpulse(entityId, 10, 0);
 |---|---|---|
 | `pixelsPerMeter` | `readonly number` | Unités monde dans un mètre de ce monde. Voir [Unités du monde](#world-units) |
 | `isDebugEnabled` | `() => boolean` | Dit si l'option `debug` du plugin est active |
-| `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Applique une impulsion linéaire instantanée |
-| `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Remplace la vélocité linéaire (unités monde par seconde) |
-| `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Change l'amortissement linéaire à l'exécution (≥ 0) |
+| `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Applique une impulsion linéaire instantanée. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
+| `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Remplace la vélocité linéaire (unités monde par seconde). Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
+| `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Change l'amortissement linéaire à l'exécution (≥ 0). Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
 | `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Lit la vélocité linéaire actuelle |
 | `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, ou `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` sans `x`, `y` | Ajoute un corps. Avec `x` et `y`, il démarre là. Sans eux, il démarre à la pose du transform |
 | `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Ajoute un collider boîte de demi-tailles `hw` et `hh` au corps d'une entité. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps. `opts.oneWay` fait une plate-forme à sens unique |
@@ -503,7 +503,7 @@ const fine = physics.findPath({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 }
 
 ### setLinearDamping
 
-Règle l'amortissement linéaire d'un corps dynamique déjà créé, sans le retirer ni le recréer. Utile au passage glace / eau.
+Règle l'amortissement linéaire d'un corps dynamique déjà créé, sans le retirer ni le recréer. Utile au passage glace / eau. Elle lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps.
 
 ```ts
 const physics = usePhysics2D();

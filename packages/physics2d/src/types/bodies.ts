@@ -115,11 +115,11 @@ export interface DynamicBodyHandle {
    * constant force; the accumulator resets to zero after each flush.
    */
   applyForce(fx: number, fy: number): void;
-  /** Apply an impulse to the body. */
+  /** Apply an impulse to the body. A no-op while the body is disabled. */
   applyImpulse(ix: number, iy: number): void;
   /** Apply a torque to the body (optional). */
   applyTorque?(t: number): void;
-  /** Set the linear velocity of the body. */
+  /** Set the linear velocity of the body. A no-op while the body is disabled. */
   setVelocity(vx: number, vy: number): void;
   /** Current velocity of the body. */
   readonly velocity: { x: number; y: number };

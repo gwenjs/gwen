@@ -46,6 +46,9 @@ export function moveKinematicByVelocity(
  * - `magnitude` is `0` or non-finite
  * - `direction` components are non-finite
  *
+ * Outside the no-op conditions, throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no
+ * rigid body, as `Physics2DAPI.applyImpulse` does.
+ *
  * @param physics - Physics2D service instance.
  * @param entityId - Packed EntityId of the entity.
  * @param direction - Direction vector. Will be normalized. Zero vector is ignored.
