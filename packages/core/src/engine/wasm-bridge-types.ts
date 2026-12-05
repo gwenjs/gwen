@@ -995,8 +995,6 @@ export interface WasmEnginePhysics3D extends WasmEngineBase {
     bx: number,
     by: number,
     bz: number,
-    useConeLimit: boolean,
-    coneAngle: number,
   ): number;
   physics3d_add_spring_joint(
     entityA: number,

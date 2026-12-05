@@ -83,16 +83,9 @@ export interface PrismaticJointOpts extends JointOptsBase {
 /**
  * Options for a **ball (spherical)** joint.
  *
- * Allows unrestricted rotation around the anchor point; optionally limited
- * by a cone angle.
+ * Allows unrestricted rotation around the anchor point.
  */
-export interface BallJointOpts extends JointOptsBase {
-  /**
-   * Optional half-angle cone limit in radians.
-   * Omit to allow full spherical rotation.
-   */
-  coneAngle?: number;
-}
+export interface BallJointOpts extends JointOptsBase {}
 
 /**
  * Options for a **spring** joint.
