@@ -173,7 +173,7 @@ assert.equal(order.join(","), "tick,before-update,update,after-update,render,aft
 
 `useHook()` uses `onCleanup()` under the hood. `onCleanup()` is the underlying primitive for any cleanup logic—not just hooks.
 
-Use `onCleanup()` to register a cleanup callback that fires when the current lifecycle context ends:
+Use `onCleanup()` to register a cleanup callback that fires when the current lifecycle context ends. In a `defineScene` factory, that context is the scene registration: the callback runs at `engine.stop()`, after the `engine:stop` hook and after every plugin teardown, not when the router leaves the scene. Plugin services are already released. `onExit` runs on every router leave. It never runs at `engine.stop()`. Use a `useHook("engine:stop", ...)` handler for shutdown work that needs a live service.
 
 ```typescript
 import { onCleanup } from '@gwenjs/core'

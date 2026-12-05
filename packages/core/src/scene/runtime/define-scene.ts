@@ -104,6 +104,13 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  *
  * The factory result is **cached** — the function is only executed once
  * regardless of how many times the returned `SceneFactory` is called.
+ * Its scope belongs to the engine of that first call. A scene leave keeps it, so
+ * `useHook` handlers fire on every leave. `engine.stop()` disposes it after the
+ * `engine:stop` hook and after every plugin teardown, when plugin services are
+ * already released. `onExit` runs on every router leave. It never runs at
+ * `engine.stop()`. Use a `useHook("engine:stop", ...)` handler for shutdown work
+ * that needs a live service. Every `onCleanup` runs once, and the first
+ * error is rethrown by `stop()`.
  *
  * Lifecycle wiring (decoupled from router): when `SceneEnginePlugin` is installed
  * and an engine context is active, `onEnter` / `onExit` / `onPreload` are wired

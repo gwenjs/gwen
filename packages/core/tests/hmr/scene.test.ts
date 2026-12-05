@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { useActor } from "../../src/actor/runtime/use-actor";
+import { onCleanup } from "../../src/cleanup-context";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
 import { useHook } from "../../src/hooks/use-hook";
 import { hotReplaceScene, registerSceneHandles, type GwenHotReport } from "../../src/internal.js";
@@ -419,6 +420,28 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     const report = await hotReplaceScene(Menu, Menu2);
 
     expect(report).toEqual({ status: "applied", kind: "scene", name: "Menu", count: 0 });
+  });
+
+  it("a swap disposes the old scene scope once and stop disposes the new one once", async () => {
+    const engine = await boot();
+    const log: string[] = [];
+    const Menu = defineScene("Menu", () => {
+      onCleanup(() => {
+        log.push("old");
+      });
+    });
+    const Menu2 = defineScene("Menu", () => {
+      onCleanup(() => {
+        log.push("new");
+      });
+    });
+    await install(engine, Menu);
+
+    await hotReplaceScene(Menu, Menu2);
+    const afterSwap = [...log];
+    await engine.stop();
+
+    expect([afterSwap, log]).toEqual([["old"], ["old", "new"]]);
   });
 
   it("a swap requested inside onUpdate applies only after the frame", async () => {
