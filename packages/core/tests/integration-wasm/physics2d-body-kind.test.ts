@@ -102,10 +102,8 @@ function send(world: World, command: Kinematic, id: EntityId, x: number): void {
 }
 
 /** The `getBodyKind` of the service. */
-function kindOf(world: World, id: EntityId): unknown {
-  const fn: unknown = Reflect.get(world.physics, "getBodyKind");
-  if (typeof fn !== "function") expect.fail("the physics2d service has no getBodyKind");
-  return Reflect.apply(fn, world.physics, [id]);
+function kindOf(world: World, id: EntityId): BodyKind | undefined {
+  return world.physics.getBodyKind(id);
 }
 
 function capture(run: () => unknown): unknown {

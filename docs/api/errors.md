@@ -377,6 +377,10 @@ Cause. An export ran before physics_init. Fix. Set up the physics2d plugin first
 
 Cause. No rigid body is registered for the slot. Fix. Add a body before the call.
 
+### PHYSICS2D:BODY_NOT_KINEMATIC {#physics2d-body-not-kinematic}
+
+Cause. `setKinematicPosition` or `setKinematicPositionWithAngle` targets a fixed or dynamic body (`packages/physics2d/src/plugin/index.ts#notKinematicError`). Only a kinematic body can be aimed, so the body stays where it is. The message names the operation, the entity and the kind. `moveKinematicByVelocity` calls `setKinematicPosition`, so it throws the same code. `createPhysicsKinematicSyncSystem` skips such a body. Fix. Add the body as `kinematic`, or move a fixed or dynamic body with `teleportBody`. Check the kind first with `getBodyKind`.
+
 ### PHYSICS2D:BODY_ALREADY_EXISTS {#physics2d-body-already-exists}
 
 Cause. The slot already has a rigid body. Fix. Remove it before adding another.

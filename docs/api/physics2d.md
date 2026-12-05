@@ -416,8 +416,9 @@ physics.applyImpulse(entityId, 10, 0);
 | `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Add a circle collider to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
 | `removeBody` | `(entityId: EntityId) => void` | Remove the body of an entity. Nothing happens when the entity owns no body |
 | `hasBody` | `(entityId: EntityId) => boolean` | `true` when the entity owns a body in this world. `false` for a live entity with no body and for a dead entity, with no throw. Use it to avoid `PHYSICS2D:BODY_NOT_FOUND` |
-| `setKinematicPosition` | `(entityId: EntityId, x: number, y: number) => void` | Aim a kinematic body at a position with angle 0. The body reaches it at the next step. Use `setKinematicPositionWithAngle` to choose the angle. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
-| `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => void` | Aim a kinematic body at a position and an angle in radians. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
+| `getBodyKind` | `(entityId: EntityId) => BodyKind \| undefined` | The kind of the body the entity owns: `"fixed"`, `"dynamic"` or `"kinematic"`. `undefined` for a live entity with no body. Throws `PHYSICS2D:STALE_ENTITY` for a dead entity |
+| `setKinematicPosition` | `(entityId: EntityId, x: number, y: number) => void` | Aim a kinematic body at a position with angle 0. The body reaches it at the next step. Use `setKinematicPositionWithAngle` to choose the angle. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. Throws `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic |
+| `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => void` | Aim a kinematic body at a position and an angle in radians. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. Throws `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic |
 | `teleportBody` | `(entityId: EntityId, x: number, y: number) => void` | Move a body at once. See [teleport](#teleport) |
 | `bulkStepKinematics` | `(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number) => number` | Aim many kinematic bodies, given by entity slot index, at their position plus velocity times `dt`, in one call. They reach it at the next step. Keeps each angle. Returns the number of slots that have a body |
 | `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Read body position and angle |
@@ -536,7 +537,7 @@ function createPhysicsKinematicSyncSystem(
 ): GwenPlugin
 ```
 
-**Description.** Returns the plugin object from `definePlugin`. Each frame it copies the ECS position into the kinematic body. It skips an entity that has no body. `positionComponent` is required at runtime. Without it the call throws `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. The parameter is typed optional. It writes the `Position` value as it is, in world units. `pixelsPerMeter` is no longer an option: set it on `Physics2DPlugin`.
+**Description.** Returns the plugin object from `definePlugin`. Each frame it copies the ECS position into the kinematic body. It skips an entity that has no body. It also skips a body that is not kinematic (fixed or dynamic). `positionComponent` is required at runtime. Without it the call throws `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. The parameter is typed optional. It writes the `Position` value as it is, in world units. `pixelsPerMeter` is no longer an option: set it on `Physics2DPlugin`.
 
 `Physics2DPlugin` must be installed first. Otherwise `engine.use` rejects `CORE:PLUGIN_DEPENDENCY_MISSING`.
 
