@@ -634,10 +634,19 @@ test("judge reads colored Cargo test result lines", () => {
  * Run `vitest-config` on a fixture tree: `tree/examples/demo` is the package,
  * `tree/examples/_harness/vitest.config.mjs` the config its script names.
  *
- * @param {{ scripts: Record<string, string>, packageFiles?: Record<string, string>, harness?: boolean }} input
- * @returns {{ status: number | null, output: string, wrapper: string | null, harnessPath: string, aliasesPath: string }}
+ * @param {{ scripts: Record<string, string>, packageFiles?: Record<string, string>, harness?: boolean | string, aliases?: boolean, evaluate?: boolean | Record<string, unknown> }} input
+ * `harness` may hold the config source; `aliases: false` leaves `vitest.aliases.ts` out of the tree;
+ * `evaluate` imports the wrapper against a stub `vitest/config` and returns the JSON of `await config(env)`,
+ * where `env` is the `evaluate` object, or `{}` when `evaluate` is `true`.
+ * @returns {{ status: number | null, output: string, wrapper: string | null, evaluated: { status: number | null, output: string, value: string } | null, harnessPath: string, aliasesPath: string }}
  */
-function vitestConfig({ scripts, packageFiles = {}, harness = true }) {
+function vitestConfig({
+  scripts,
+  packageFiles = {},
+  harness = true,
+  aliases = true,
+  evaluate = false,
+}) {
   const dir = mkdtempSync(join(tmpdir(), "gwen-judge-vc-"));
   try {
     const tree = join(dir, "tree");
@@ -647,8 +656,11 @@ function vitestConfig({ scripts, packageFiles = {}, harness = true }) {
     mkdirSync(pkg, { recursive: true });
     mkdirSync(join(tree, "examples", "_harness"), { recursive: true });
     writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "demo", scripts }));
-    writeFileSync(aliasesPath, "export function gwenSourceAliases() { return []; }\n");
-    if (harness) writeFileSync(harnessPath, "export default { test: {} };\n");
+    if (aliases) writeFileSync(aliasesPath, "export function gwenSourceAliases() { return []; }\n");
+    if (harness) {
+      const source = typeof harness === "string" ? harness : "export default { test: {} };\n";
+      writeFileSync(harnessPath, source);
+    }
     writeFileSync(join(tree, "examples", "_harness", "other.config.mjs"), "export default {};\n");
     for (const [name, content] of Object.entries(packageFiles)) writeFileSync(join(pkg, name), content);
     const out = join(dir, "wrapper.mjs");
@@ -657,10 +669,24 @@ function vitestConfig({ scripts, packageFiles = {}, harness = true }) {
       [judgePath, "vitest-config", "--package", pkg, "--tree", tree, "--out", out],
       { encoding: "utf8" },
     );
+    let evaluated = null;
+    if (evaluate && result.status === 0) {
+      const stub = join(dir, "node_modules", "vitest");
+      mkdirSync(stub, { recursive: true });
+      writeFileSync(join(stub, "package.json"), JSON.stringify({ name: "vitest", exports: { "./config": "./config.mjs" } }));
+      writeFileSync(join(stub, "config.mjs"), "export const mergeConfig = (a, b) => ({ ...a, ...b });\n");
+      const run = spawnSync(
+        "node",
+        ["--input-type=module", "-e", `const c = (await import(${JSON.stringify(out)})).default; console.log(JSON.stringify(await c(${JSON.stringify(evaluate === true ? {} : evaluate)})));`],
+        { encoding: "utf8", cwd: dir },
+      );
+      evaluated = { status: run.status, output: `${run.stdout}\n${run.stderr}`, value: run.stdout.trim() };
+    }
     return {
       status: result.status,
       output: `${result.stdout}\n${result.stderr}`,
       wrapper: existsSync(out) ? readFileSync(out, "utf8") : null,
+      evaluated,
       harnessPath,
       aliasesPath,
     };
@@ -785,4 +811,49 @@ test("vitest-config exits 2 when --package is not a directory", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("vitest-config reads the test script when example:test is absent", () => {
+  const { status, output, wrapper, harnessPath } = vitestConfig({
+    scripts: { test: "vitest run --config ../_harness/vitest.config.mjs" },
+  });
+  assert.equal(status, 0, output);
+  assert.ok(wrapper !== null && wrapper.includes(JSON.stringify(harnessPath)), String(wrapper));
+});
+
+test("vitest-config prefers example:test over test", () => {
+  const { status, output, wrapper, harnessPath } = vitestConfig({
+    scripts: {
+      "example:test": "vitest run --config ../_harness/vitest.config.mjs",
+      test: "vitest run --config ../_harness/other.config.mjs",
+    },
+  });
+  assert.equal(status, 0, output);
+  assert.ok(wrapper !== null && wrapper.includes(JSON.stringify(harnessPath)), String(wrapper));
+  assert.ok(!wrapper.includes("other.config.mjs"), wrapper);
+});
+
+test("vitest-config merges without aliases when the tree has no vitest.aliases.ts", () => {
+  const { status, output, wrapper, aliasesPath } = vitestConfig({
+    scripts: { "example:test": "vitest run --config ../_harness/vitest.config.mjs" },
+    aliases: false,
+  });
+  assert.equal(status, 0, output);
+  assert.ok(wrapper !== null, "no wrapper written");
+  assert.ok(!wrapper.includes("gwenSourceAliases"), wrapper);
+  assert.ok(!wrapper.includes(JSON.stringify(aliasesPath)), wrapper);
+  assert.match(wrapper, /mergeConfig/);
+});
+
+test("vitest-config accepts a config exported as a function", () => {
+  const { status, output, evaluated } = vitestConfig({
+    scripts: { "example:test": "vitest run --config ../_harness/vitest.config.mjs" },
+    harness: "export default (env) => ({ test: { name: env.mode } });\n",
+    aliases: false,
+    evaluate: { mode: "from a function" },
+  });
+  assert.equal(status, 0, output);
+  assert.ok(evaluated !== null, "the wrapper was not evaluated");
+  assert.equal(evaluated.status, 0, evaluated.output);
+  assert.deepEqual(JSON.parse(evaluated.value), { test: { name: "from a function" } });
 });
