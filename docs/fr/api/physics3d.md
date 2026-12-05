@@ -443,7 +443,7 @@ interface GwenPhysics3DPluginOptions {
 Le plugin fait deux travaux au moment du build :
 
 1. **Intégration des calques** — enregistre `gwen:layer-inline` sur `gwen:transform-pipeline`. `Layers.player` devient son masque de bits. Une config Vite manuelle exige `gwen()` dans la config Vite.
-2. **Pré-calcul BVH** (opt-in) — `useMeshCollider('./terrain.glb')` (un chemin `../` aussi) est réécrit en `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. Le build émet ce fichier. En dev, les mêmes octets sont servis en mémoire. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` n'est pas réécrit.
+2. **Pré-calcul BVH** (opt-in) — `useMeshCollider('./terrain.glb')` (un chemin `../` aussi) est réécrit en `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. Les autres clés du second argument sont conservées ; `mesh` est consommé. Le build émet ce fichier. En dev, les mêmes octets sont servis en mémoire. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` n'est pas réécrit.
 
 :::tip Flux de travail BVH pre-bake
 Activez `bvhPrebake: true` (via `vite.bvhPrebake` dans la configuration du module) pour les grands maillages de terrain. Le BVH est compilé une seule fois au moment du build et servi sous forme d'asset binaire, de sorte que l'initialisation du raycast à l'exécution est quasi instantanée — sans coût de reconstruction BVH par frame.
