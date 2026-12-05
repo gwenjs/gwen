@@ -38,6 +38,8 @@ export const GameScene = defineScene('game', () => {
 
 The handles captured in setup (`player`, `move`) are available as closures in the runtime callbacks. This declare-then-use pattern is consistent across scenes, actors, systems, and layouts.
 
+What the factory registers lives as long as the scene stays registered on the engine that first built the scene. A `useHook` handler fires on every navigation. An `onCleanup` callback runs once, at `engine.stop()`, after the `engine:stop` hook and after every plugin teardown, not when the router leaves the scene. Plugin services are already released. `onExit` runs on every router leave. It never runs at `engine.stop()`. Use a `useHook("engine:stop", ...)` handler for shutdown work that needs a live service. When several cleanups throw, all of them run and `engine.stop()` rejects with the first error.
+
 ::: info Scene isolation is automatic
 All scene systems are installed at bootstrap time, but the framework automatically **pauses** the systems of every scene that is not the initial one. When `scene:enter` fires, that scene's systems resume. When `scene:beforeLeave` fires, they pause again. You never manage this yourself — `onEnter` / `onExit` handle actors and DOM; the framework handles system ticking.
 :::
