@@ -265,18 +265,21 @@ export interface LayoutHandle<Refs> {
    * If `dispose()` or `engine.stop()` runs during a progressive load, the promise
    * resolves and `active` stays `false`, whoever called `dispose()` (another frame hook, or
    * a spawn in progress), and everything spawned, including the entity being built, is
-   * destroyed. If the factory or a `place*` call throws (with or without `chunkSize`), the promise rejects
-   * with that error and every entity the layout created, including a half-built one, is destroyed;
-   * a failure while destroying does not replace the original error. `active` stays `false`,
-   * `refs` stays `{}` and a later `load()` runs the factory again. With `lazy: false` nobody awaits
-   * `load()`, so a failure is emitted on the engine error bus (`engine.errors`) with code
-   * `CORE:LAYOUT_LOAD_FAILED` and the original error in `error`. `engine.stop()` never
-   * rejects because of a layout: a cleanup failure there, or in a frame hook, is emitted with code
-   * `CORE:LAYOUT_DISPOSE_FAILED`.
+   * destroyed: a placed actor is despawned, so its `onDestroy` and `onCleanup` run. If the
+   * factory or a `place*` call throws (with or without `chunkSize`), the promise rejects with
+   * that error and every entity the layout created, including a half-built one, is destroyed
+   * (placed actors are despawned the same way); a failure while destroying does not replace
+   * the original error. `active` stays `false`, `refs` stays `{}` and a later `load()` runs the
+   * factory again. With `lazy: false` nobody awaits `load()`, so a failure is emitted on the
+   * engine error bus (`engine.errors`) with code `CORE:LAYOUT_LOAD_FAILED` and the original error
+   * in `error`. `engine.stop()` never rejects because of a layout: a cleanup failure there, or in
+   * a frame hook, is emitted with code `CORE:LAYOUT_DISPOSE_FAILED`.
    */
   load(): Promise<void>;
   /**
-   * Despawn all entities owned by this layout via a single `bulk_destroy` WASM call.
+   * Despawn the actors this layout placed (their `onDestroy` and `onCleanup` run), then destroy
+   * its other entities in a single `bulk_destroy` WASM call. A cleanup that throws does not stop
+   * the others: once every entity is handled, the promise rejects with the first error.
    * Idempotent — safe to call on an inactive layout.
    */
   dispose(): Promise<void>;

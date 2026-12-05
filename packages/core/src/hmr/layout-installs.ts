@@ -7,7 +7,6 @@
 
 import { createDisposable } from "../disposable.js";
 import type { LayoutDefinition, PlaceHandle } from "../actor/runtime/types.js";
-import type { EntityId } from "../engine/engine-api";
 import type { GwenEngine } from "../engine/engine-types.js";
 
 /** Key of the {@link LayoutRecord} on a layout definition. */
@@ -16,8 +15,6 @@ export const HOT_LAYOUT: unique symbol = Symbol("gwen.hot.layout");
 /** One `useLayout` handle of one engine. */
 export interface LayoutInstall {
   readonly engine: GwenEngine;
-  /** Entities the handle owns now: the ones its layout factory placed. */
-  owned(): readonly EntityId[];
   /**
    * Dispose the handle and load it again with the factory its definition holds now.
    * @returns false when the handle was not loaded, or the load failed.
