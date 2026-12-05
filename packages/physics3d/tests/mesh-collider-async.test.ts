@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { type GwenEngine } from "@gwenjs/core";
+import { GwenError } from "@gwenjs/schema";
 import { preloadMeshCollider } from "../src/index.js";
 import { _clearBvhCache } from "../src/plugin/bvh.js";
 
@@ -169,4 +170,88 @@ describe("preloadMeshCollider", () => {
     await Promise.all([h1.ready, h2.ready]);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
+
+  it("throws PHYSICS3D:INVALID_SHAPE for a relative glb path and starts no fetch", async () => {
+    await withFetchStub((urls) => {
+      const path: string = "./a.glb";
+      const error = thrownBy(() => preloadMeshCollider(path));
+
+      expect(error).toBeInstanceOf(GwenError);
+      if (!(error instanceof GwenError)) return;
+      expect(error.code).toBe("PHYSICS3D:INVALID_SHAPE");
+      expect(error.composable).toBe("preloadMeshCollider");
+      expect(error.message.split("\n")[0]).toContain('"./a.glb"');
+      expect(urls).toEqual([]);
+    });
+  });
+
+  it("refuses a glb url whatever its form and lets every other url through", async () => {
+    const refused: string[] = [
+      "/models/a.glb",
+      "https://cdn.test/a.glb?v=2",
+      "A.GLB",
+      "../maps/b.glb",
+      "/m/a.glb#frag",
+      "/x.glb?f=a.bin",
+    ];
+    const served: string[] = [
+      "/bvh/glb-terrain.bin",
+      "a.glb.bin",
+      "/bvh/a.bin?src=a.glb",
+      "/bvh/a.bin?x\ny.glb",
+      "/assets/bvh-1.bin",
+    ];
+    await withFetchStub(async (urls) => {
+      for (const url of refused) {
+        const error = thrownBy(() => preloadMeshCollider(url));
+        expect(error, url).toBeInstanceOf(GwenError);
+        if (!(error instanceof GwenError)) return;
+        expect(error.code, url).toBe("PHYSICS3D:INVALID_SHAPE");
+      }
+      expect(urls).toEqual([]);
+
+      const handles = served.map((url) => preloadMeshCollider(url));
+      await Promise.all(handles.map((handle) => handle.ready));
+      expect(urls).toEqual(served);
+    });
+  });
+
+  it("the guard hint names vite.bvhPrebake in dev and is absent in prod", async () => {
+    await withFetchStub(() => {
+      const path: string = "./a.glb";
+      const error = thrownBy(() => preloadMeshCollider(path));
+
+      expect(error).toBeInstanceOf(GwenError);
+      if (!(error instanceof GwenError)) return;
+      if (__GWEN_DEV__) {
+        expect(error.hint).toContain("bvhPrebake");
+      } else {
+        expect(error.hint).toBeUndefined();
+      }
+    });
+  });
 });
+
+/** Runs `run` with a fetch that records the urls it is asked for, then puts the real fetch back. */
+async function withFetchStub(run: (urls: string[]) => Promise<void> | void): Promise<void> {
+  const original = globalThis.fetch;
+  const urls: string[] = [];
+  globalThis.fetch = async (input) => {
+    urls.push(String(input));
+    return new Response(new ArrayBuffer(64));
+  };
+  try {
+    await run(urls);
+  } finally {
+    globalThis.fetch = original;
+  }
+}
+
+function thrownBy(run: () => unknown): unknown {
+  try {
+    run();
+  } catch (error) {
+    return error;
+  }
+  return undefined;
+}
