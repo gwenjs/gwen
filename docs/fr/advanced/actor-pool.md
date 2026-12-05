@@ -211,6 +211,8 @@ Si un callback `onDisable` ou `onRelease` lève une erreur pendant un release ap
 
 Si un enfant lève une erreur pendant le release de son parent, les autres enfants sont quand même relâchés ou détruits, le slot du parent retourne au pool dormant et disponible, et l'erreur suit la même règle qu'une erreur de callback. Si un callback lève une erreur pendant que `acquire()` remplace un id détruit dans son slot, le nouvel acteur est quand même acquis et l'erreur est émise sur le bus d'erreurs du moteur.
 
+Si un release ou un despawn lève une erreur pendant `destroyAll()`, tous les autres slots sont quand même détruits, les compteurs du pool sont remis à zéro, et `destroyAll()` relance la première erreur. Quand le pool appelle lui-même `destroyAll()` (`engine:stop`, sortie de scène), l'erreur est émise sur le bus d'erreurs du moteur.
+
 ## Se relâcher soi-même depuis l'acteur
 
 Un acteur peut se relâcher lui-même dans le pool en appelant `pool.release()` — par exemple

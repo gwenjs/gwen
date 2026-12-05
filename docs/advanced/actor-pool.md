@@ -208,6 +208,8 @@ If an `onDisable` or `onRelease` callback throws during a release flushed at the
 
 If a child throws while its parent is released, the other children are still released or despawned, the parent slot still goes back to the pool dormant and available, and the error follows the same rule as a callback error. If a callback throws while `acquire()` replaces a destroyed id in its slot, the new actor is still acquired and the error is emitted on the engine error bus.
 
+If a release or a despawn throws during `destroyAll()`, every other slot is still despawned, the pool counters are reset, and `destroyAll()` rethrows the first error. When the pool calls `destroyAll()` itself (`engine:stop`, scene exit), the error is emitted on the engine error bus instead.
+
 ## Releasing from Within the Actor
 
 An actor can release itself back to the pool by calling `pool.release()` — for example when
