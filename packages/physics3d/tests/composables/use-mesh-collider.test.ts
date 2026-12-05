@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { Physics3DBodyHandle } from "../../src/types.js";
+import type { PreloadedBvhHandle } from "../../src/index.js";
 
 vi.mock("@gwenjs/core/internal", () => ({
   _getActorEntityId: vi.fn(() => 1n),
@@ -374,5 +375,94 @@ describe("useMeshCollider glb path left in the source", () => {
     expect(usePhysics).not.toHaveBeenCalled();
     expect(_getActorEntityId).not.toHaveBeenCalled();
     expect(nextColliderId).not.toHaveBeenCalled();
+  });
+});
+
+describe("useMeshCollider with a preloaded handle", () => {
+  const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  const indices = new Uint32Array([0, 1, 2]);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPhysics3D.addCollider.mockReturnValue(true);
+    mockPhysics3D.rebuildMeshCollider.mockReturnValue(true);
+    mockPhysics3D._getBvhLoadState.mockReturnValue(null);
+  });
+
+  /** A handle as `preloadMeshCollider(url)` returns it once the file is in memory. */
+  function preloaded(url: string): PreloadedBvhHandle {
+    return { status: "ready", url, ready: Promise.resolve() };
+  }
+
+  /** The collider (second argument) of addCollider call `n`. */
+  function added(n: number): unknown {
+    const call = mockPhysics3D.addCollider.mock.calls[n];
+    if (call === undefined) throw new Error(`expected addCollider call ${n}`);
+    return Reflect.get(call, 1);
+  }
+
+  it("forwards the handle url and every option to addCollider", () => {
+    useMeshCollider(preloaded("/bvh/z.bin"), {
+      friction: 2,
+      restitution: 0.3,
+      material: "ice",
+      isSensor: true,
+      layer: 4,
+      mask: 2,
+      offsetX: 1,
+      offsetY: 2,
+      offsetZ: 3,
+    });
+
+    expect(added(0)).toMatchObject({
+      __bvhUrl: "/bvh/z.bin",
+      friction: 2,
+      restitution: 0.3,
+      material: "ice",
+      isSensor: true,
+      layer: 4,
+      mask: 2,
+      offsetX: 1,
+      offsetY: 2,
+      offsetZ: 3,
+    });
+  });
+
+  it("keeps an explicit 0 and sends only the url for an empty options object", () => {
+    useMeshCollider(preloaded("/bvh/z.bin"), { friction: 0, restitution: 0 });
+    useMeshCollider(preloaded("/bvh/z.bin"), {});
+
+    expect(added(0)).toMatchObject({ __bvhUrl: "/bvh/z.bin", friction: 0, restitution: 0 });
+    const empty = added(1);
+    expect(typeof empty === "object" && empty !== null ? Object.keys(empty).sort() : []).toEqual([
+      "__bvhUrl",
+      "colliderId",
+      "shape",
+    ]);
+  });
+
+  it("the same handle used twice keeps each call's own options", () => {
+    vi.mocked(nextColliderId).mockReturnValueOnce(1).mockReturnValueOnce(2);
+    const handle = preloaded("/bvh/twice.bin");
+
+    const first = useMeshCollider(handle, { friction: 1 });
+    const second = useMeshCollider(handle, { friction: 3 });
+
+    expect(mockPhysics3D.addCollider).toHaveBeenCalledTimes(2);
+    expect(added(0)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 1, colliderId: 1 });
+    expect(added(1)).toMatchObject({ __bvhUrl: "/bvh/twice.bin", friction: 3, colliderId: 2 });
+    expect(second.colliderId).not.toBe(first.colliderId);
+  });
+
+  it("rebuild keeps the options given with the handle", async () => {
+    const mesh = useMeshCollider(preloaded("/bvh/z.bin"), {
+      friction: 2,
+      material: "ice",
+      offsetY: 1,
+    });
+
+    await mesh.rebuild(vertices, indices);
+
+    expect(lastRebuildOptions()).toEqual({ friction: 2, material: "ice", offsetY: 1 });
   });
 });

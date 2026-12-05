@@ -28,6 +28,15 @@ function declaredPathOverload(): string {
   return `function useMeshCollider(${match?.[1]}, ${match?.[2]}): ${match?.[3]}`;
 }
 
+/** The preloaded handle overload the source declares, on one line the way a docs block writes it. */
+function declaredHandleOverload(): string {
+  const match = pageText(SOURCE).match(
+    /export function useMeshCollider\(\s*(handle: \w+),\s*(options\?: \w+),?\s*\): (\w+);/,
+  );
+  expect(match, `${SOURCE} declares the handle overload`).not.toBeNull();
+  return `function useMeshCollider(${match?.[1]}, ${match?.[2]}): ${match?.[3]}`;
+}
+
 describe("physics3d glb mesh collider docs", () => {
   it.each(["docs/api/physics3d.md", "docs/fr/api/physics3d.md"])(
     "%s shows the glb path overload the source declares",
@@ -47,6 +56,34 @@ describe("physics3d glb mesh collider docs", () => {
     const section = block(pageText(file), start, end, file);
     expect(section, file).toContain("`PHYSICS3D:INVALID_SHAPE`");
     expect(section, file).toContain("bvhPrebake");
+  });
+
+  it.each(["docs/api/physics3d.md", "docs/fr/api/physics3d.md"])(
+    "%s shows the handle overload the source declares",
+    (file) => {
+      const section = block(pageText(file), "#### useMeshCollider", "#### useConvexCollider", file);
+      expect(section, file).toContain(declaredHandleOverload());
+      expect(section, file).toContain("BakedMeshColliderOptions");
+    },
+  );
+
+  it.each(["docs/api/physics3d.md", "docs/fr/api/physics3d.md"])(
+    "%s documents preloadMeshCollider next to the handle form",
+    (file) => {
+      const text = pageText(file);
+      expect(text, file).toContain("#### preloadMeshCollider(url)");
+      const section = block(text, "#### preloadMeshCollider(url)", "\n#### ", file);
+      expect(section, file).toContain("PreloadedBvhHandle");
+    },
+  );
+
+  it.each([
+    ["docs/physics/physics3d-composables.md", "### Preloading Mesh Colliders"],
+    ["docs/fr/physics/physics3d-composables.md", "### Préchargement des colliders de mesh"],
+  ])("%s preloads a baked url and passes options with the handle", (file, start) => {
+    const section = block(pageText(file), start, "\n## ", file);
+    expect(section, file).not.toMatch(/preloadMeshCollider\(\s*['"][^'"]*\.glb['"]/);
+    expect(section, file).toContain("useMeshCollider(terrainBvh, {");
   });
 });
 
