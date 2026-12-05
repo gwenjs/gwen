@@ -55,7 +55,7 @@ export function createSpatialQueryMethods(
         const { layer = 0xffffffff, mask = 0xffffffff, solid = true } = opts;
         // A miss is `[0]`. A missing world or a Rapier trap is not a miss: it throws.
         const result = callPhysics3DExport(ctx, "physics3d_cast_ray", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_cast_ray?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_cast_ray(
             origin.x,
             origin.y,
             origin.z,
@@ -68,7 +68,7 @@ export function createSpatialQueryMethods(
             solid,
           ),
         );
-        if (!result || result.length < 9 || result[0] === 0) return null;
+        if (result.length < 9 || result[0] === 0) return null;
         const entityIndex = uncheckedAt(result, 1);
         const entity = entityIndexToId(ctx, entityIndex);
         if (entity === undefined) return null;
@@ -105,7 +105,7 @@ export function createSpatialQueryMethods(
         const { layer = 0xffffffff, mask = 0xffffffff } = opts;
         const [shapeType, p0, p1, p2] = encodeShape(shape);
         const result = callPhysics3DExport(ctx, "physics3d_cast_shape", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_cast_shape?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_cast_shape(
             pos.x,
             pos.y,
             pos.z,
@@ -125,7 +125,7 @@ export function createSpatialQueryMethods(
             mask,
           ),
         );
-        if (!result || result.length < 15 || result[0] === 0) return null;
+        if (result.length < 15 || result[0] === 0) return null;
         const entityIndex = uncheckedAt(result, 1);
         const entity = entityIndexToId(ctx, entityIndex);
         if (entity === undefined) return null;
@@ -234,7 +234,7 @@ export function createSpatialQueryMethods(
       if (ctx.backendMode === "wasm") {
         const { layer = 0xffffffff, mask = 0xffffffff, solid = true } = opts;
         const result = callPhysics3DExport(ctx, "physics3d_project_point", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_project_point?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_project_point(
             point.x,
             point.y,
             point.z,
@@ -243,7 +243,7 @@ export function createSpatialQueryMethods(
             solid,
           ),
         );
-        if (!result || result.length < 6 || result[0] === 0) return null;
+        if (result.length < 6 || result[0] === 0) return null;
         const entityIndex = uncheckedAt(result, 1);
         const entity = entityIndexToId(ctx, entityIndex);
         if (entity === undefined) return null;

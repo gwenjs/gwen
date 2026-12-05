@@ -41,20 +41,15 @@ function jointEnds(
 }
 
 /**
- * Create one joint in Rust. An absent export is the local-mode answer (warning, dummy joint).
- * A rejected call throws `GwenWasmError`; there is no sentinel id.
+ * Create one joint in Rust. A rejected call throws `GwenWasmError`; there is no sentinel id.
+ * A bridge that lacks the export throws a `TypeError` that names it.
  */
 function wasmJointHandle(
   ctx: PluginContext,
   exportName: string,
-  create: () => number | undefined,
+  create: () => number,
 ): JointHandle3D {
-  const id = callPhysics3DExport(ctx, exportName, create);
-  if (id === undefined) {
-    emitLocalJointWarning(ctx.log);
-    return makeDummyJoint();
-  }
-  return makeJointHandle(id);
+  return makeJointHandle(callPhysics3DExport(ctx, exportName, create));
 }
 
 export function createJointMethods(
@@ -85,7 +80,7 @@ export function createJointMethods(
       if (ctx.backendMode === "wasm") {
         // Rust rejects a missing body or a non-finite value: the typed error propagates.
         return wasmJointHandle(ctx, "physics3d_add_fixed_joint", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_fixed_joint?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_fixed_joint(
             slotA,
             slotB,
             a.x ?? 0,
@@ -119,7 +114,7 @@ export function createJointMethods(
       if (ctx.backendMode === "wasm") {
         // Rust rejects a missing body or a non-finite value: the typed error propagates.
         return wasmJointHandle(ctx, "physics3d_add_revolute_joint", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_revolute_joint?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_revolute_joint(
             slotA,
             slotB,
             a.x ?? 0,
@@ -159,7 +154,7 @@ export function createJointMethods(
       if (ctx.backendMode === "wasm") {
         // Rust rejects a missing body or a non-finite value: the typed error propagates.
         return wasmJointHandle(ctx, "physics3d_add_prismatic_joint", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_prismatic_joint?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_prismatic_joint(
             slotA,
             slotB,
             a.x ?? 0,
@@ -195,7 +190,7 @@ export function createJointMethods(
       if (ctx.backendMode === "wasm") {
         // Rust rejects a missing body or a non-finite value: the typed error propagates.
         return wasmJointHandle(ctx, "physics3d_add_ball_joint", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_ball_joint?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_ball_joint(
             slotA,
             slotB,
             a.x ?? 0,
@@ -225,7 +220,7 @@ export function createJointMethods(
       if (ctx.backendMode === "wasm") {
         // Rust rejects a missing body or a non-finite value: the typed error propagates.
         return wasmJointHandle(ctx, "physics3d_add_spring_joint", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_spring_joint?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_spring_joint(
             slotA,
             slotB,
             a.x ?? 0,
@@ -251,7 +246,7 @@ export function createJointMethods(
       // id registry would go stale. A joint that is already gone satisfies the call.
       try {
         callPhysics3DExport(ctx, "physics3d_remove_joint", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_remove_joint?.(id),
+          liveWasmBridge(ctx.wasmBridge).physics3d_remove_joint(id),
         );
       } catch (err: unknown) {
         if (hasPhysics3DCode(err, Physics3DErrorCodes.JOINT_NOT_FOUND)) return;
@@ -262,14 +257,14 @@ export function createJointMethods(
     setJointMotorVelocity(id: JointId, velocity: number, maxForce: number): void {
       if (ctx.backendMode !== "wasm") return;
       callPhysics3DExport(ctx, "physics3d_set_joint_motor_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_joint_motor_velocity?.(id, velocity, maxForce),
+        liveWasmBridge(ctx.wasmBridge).physics3d_set_joint_motor_velocity(id, velocity, maxForce),
       );
     },
 
     setJointMotorPosition(id: JointId, target: number, stiffness: number, damping: number): void {
       if (ctx.backendMode !== "wasm") return;
       callPhysics3DExport(ctx, "physics3d_set_joint_motor_position", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_joint_motor_position?.(
+        liveWasmBridge(ctx.wasmBridge).physics3d_set_joint_motor_position(
           id,
           target,
           stiffness,
@@ -281,7 +276,7 @@ export function createJointMethods(
     setJointEnabled(id: JointId, enabled: boolean): void {
       if (ctx.backendMode !== "wasm") return;
       callPhysics3DExport(ctx, "physics3d_set_joint_enabled", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_joint_enabled?.(id, enabled),
+        liveWasmBridge(ctx.wasmBridge).physics3d_set_joint_enabled(id, enabled),
       );
     },
   };

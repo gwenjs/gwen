@@ -27,7 +27,8 @@ export const emitMissingBodyWarning = (log: GwenLogger): void => {
 };
 
 /**
- * Create a no-op dummy joint handle for use in local mode or WASM failure paths.
+ * Create a no-op dummy joint handle for local mode and for a joint whose owner body is missing
+ * (no WASM call is made).
  */
 export const makeDummyJoint = (): JointHandle3D => 0xffffffff;
 

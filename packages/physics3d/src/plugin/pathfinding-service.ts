@@ -18,7 +18,7 @@ export function createPathfindingMethods(
       if (ctx.backendMode === "wasm") {
         const pb = liveWasmBridge(ctx.wasmBridge);
         callPhysics3DExport(ctx, "physics3d_init_navgrid_3d", () =>
-          pb.physics3d_init_navgrid_3d?.(
+          pb.physics3d_init_navgrid_3d(
             opts.grid,
             opts.width,
             opts.height,
@@ -37,10 +37,10 @@ export function createPathfindingMethods(
 
     findPath3D(from: Vec3, to: Vec3): PathWaypoint3D[] {
       if (ctx.backendMode === "wasm") {
-        let count: number | undefined;
+        let count: number;
         try {
           count = callPhysics3DExport(ctx, "physics3d_find_path_3d", () =>
-            liveWasmBridge(ctx.wasmBridge).physics3d_find_path_3d?.(
+            liveWasmBridge(ctx.wasmBridge).physics3d_find_path_3d(
               from.x,
               from.y,
               from.z,
@@ -54,8 +54,8 @@ export function createPathfindingMethods(
           if (hasPhysics3DCode(err, Physics3DErrorCodes.NAVGRID_NOT_INITIALIZED)) return [];
           throw err;
         }
-        if (!count || count === 0) return [];
-        const ptr = liveWasmBridge(ctx.wasmBridge).physics3d_get_path_buffer_ptr_3d?.();
+        if (count === 0) return [];
+        const ptr = liveWasmBridge(ctx.wasmBridge).physics3d_get_path_buffer_ptr_3d();
         if (!ptr) return [];
         const wasmMem = ctx.bridgeRuntime?.getLinearMemory();
         if (!wasmMem) return [];
