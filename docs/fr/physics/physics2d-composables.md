@@ -54,7 +54,7 @@ export default defineConfig({
 | `pixelsPerMeter` | `number` | `50` | Unités monde dans un mètre, par monde. Toute longueur, vitesse et force est en unités monde (pixels à zoom 1), pas en mètres. Fini et supérieur à 0. `usePhysics2D().pixelsPerMeter` le lit, en lecture seule |
 | `gravity` | `{ x?: number; y?: number }` | `{ x: 0, y: -490.5 }` | Gravité en unités monde par seconde carrée : 9.81 × `pixelsPerMeter` en Y. Un axe absent vaut 0 en X |
 | `maxLinearVelocity` | `number` | `20000` | Plafond de vitesse linéaire en unités monde par seconde (400 × `pixelsPerMeter`). Aussi le plafond Rapier après chaque sous-pas. Un corps dynamique plus rapide est ramené à ce plafond et reste actif |
-| `suspectWarnings` | `boolean` | `true` | `false` coupe les avertissements dev `PHYSICS2D:SUSPECT_COLLIDER_SIZE` et `PHYSICS2D:SUSPECT_GRAVITY` pour ce monde. Voir [unités du monde](/fr/api/physics2d#unites-du-monde) |
+| `suspectWarnings` | `boolean` | `true` | `false` coupe les avertissements dev `PHYSICS2D:SUSPECT_COLLIDER_SIZE`, `PHYSICS2D:SUSPECT_GRAVITY` et `PHYSICS2D:TRANSFORM_OWNED_BY_BODY` pour ce monde. Voir [unités du monde](/fr/api/physics2d#unites-du-monde) |
 | `maxEntities` | `number` | `10_000` | Nombre max d'entités physiques |
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Préréglage de qualité physique |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Mode de lecture des événements de collision |
@@ -142,6 +142,8 @@ Chaque acteur a besoin d'exactement un composable de corps. Choisissez selon la 
 | `useKinematicBody(opts?)` | Piloté manuellement : se déplace sur commande, pousse les corps dynamiques. À utiliser pour les plateformes, les ascenseurs, les portes coulissantes. |
 | `useStaticBody()` | Ne bouge jamais : ancré dans l'espace. À utiliser pour le terrain, les murs, les obstacles immobiles. |
 
+Un corps démarre à la pose du transform de l'acteur, et un corps `dynamic` ou `kinematic` possède cette pose ensuite. Déplacez un corps avec `teleport(x, y)`, pas en écrivant le transform. Voir [pose et possession](/fr/api/physics2d#pose-and-ownership).
+
 ```ts
 // Caisse en chute libre entièrement simulée
 const CrateActor = defineActor(CratePrefab, () => {
@@ -187,12 +189,14 @@ const BallActor = defineActor(BallPrefab, () => {
 ### Options des colliders
 
 **Tous les colliders acceptent :**
-- `offsetX?: number` — Décalage X local par rapport à l'origine de l'acteur (défaut: 0)
-- `offsetY?: number` — Décalage Y local par rapport à l'origine de l'acteur (défaut: 0)
+- `offsetX?: number` — Décalage X local du collider par rapport au corps (défaut: 0)
+- `offsetY?: number` — Décalage Y local du collider par rapport au corps (défaut: 0)
 - `isSensor?: boolean` — Génère des événements de chevauchement sans réponse physique (défaut: false)
 - `layer?` — Un nom, un nombre, ou une liste des deux
 - `mask?` — Mêmes formes que `layer`
 - `material?: string` — Accepté par le type partagé et non appliqué par physics2d
+
+`offsetX` et `offsetY` déplacent le collider par rapport au corps, en unités monde. Ils ne déplacent pas le corps, qui démarre à la pose du transform de l'acteur.
 
 **Collider de boîte :**
 - `w: number` — Largeur en unités du monde
@@ -339,7 +343,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `layer?`, `mask?` — Copiés sur cette boîte ou cette balle
 
 **Options du corps cinématique :**
-- `initialPosition?` — Position de départ
+- `initialPosition?` — Position de départ. Elle l'emporte sur la pose du transform
 - `initialRotation?` — Angle de départ
 - `fixedRotation?` — Verrouiller la rotation
 
@@ -418,7 +422,7 @@ onUpdate(() => {
 | `onSensorEnter(sensorId, callback)` | `(entityId: bigint) => void` | Se déclenche lorsqu'une entité entre dans un collider capteur. |
 | `onSensorExit(sensorId, callback)` | `(entityId: bigint) => void` | Se déclenche lorsqu'une entité quitte un collider capteur. |
 
-### Méthodes du handle de corps
+### Méthodes du handle de corps {#body-handle-methods}
 
 **DynamicBodyHandle :**
 - `get velocity(): { x: number, y: number }` — Vélocité linéaire actuelle.
@@ -429,8 +433,15 @@ onUpdate(() => {
 - `disable(): void` — Supprimer le corps de la simulation.
 - `get active(): boolean` — Si le corps est actuellement dans la simulation.
 - `get bodyId(): number` — Identifiant unique du corps.
+- `teleport(x: number, y: number): void` — Déplacer le corps à une position monde tout de suite. La rotation et la vitesse sont conservées.
 
-**KinematicBodyHandle :** Similaire à `DynamicBodyHandle`, mais sans les méthodes d'impulsion/force.
+**KinematicBodyHandle :** Similaire à `DynamicBodyHandle`, mais sans les méthodes d'impulsion/force, et avec :
+- `moveTo(x: number, y: number, angle?: number): void` — Viser le corps pour le pas suivant. L'angle est en radians, 0 par défaut. Avec `fixedRotation`, l'angle vaut toujours 0.
+- `teleport(x: number, y: number): void` — Déplacer le corps tout de suite. Elle ne fixe pas l'angle.
+
+**StaticBodyHandle :**
+- `teleport(x: number, y: number): void` — Déplacer le corps à une position monde tout de suite.
+- `enable(): void`, `disable(): void`, `get active(): boolean`, `get bodyId(): number`.
 
 ### Types
 
