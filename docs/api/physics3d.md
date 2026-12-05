@@ -126,6 +126,7 @@ Adds a fixed body. `StaticBodyOptions3D` lists `isSensor`, `layer`, `mask` and `
 ```ts
 import { useStaticBody, useMeshCollider } from '@gwenjs/physics3d'
 
+// The path form needs vite.bvhPrebake: true. Without it the call throws PHYSICS3D:INVALID_SHAPE.
 export const TerrainActor = defineActor(TerrainPrefab, () => {
   useStaticBody()
   useMeshCollider('./terrain.glb')
@@ -193,6 +194,8 @@ useCapsuleCollider({ radius: 0.4, height: 1.2 })
 #### useMeshCollider(path | options)
 
 ```ts
+function useMeshCollider(path: GlbPath, options?: GlbMeshColliderOptions): MeshColliderHandle3D
+
 function useMeshCollider(options: {
   vertices?: Float32Array
   indices?: Uint32Array
@@ -206,9 +209,14 @@ function useMeshCollider(options: {
   friction?: number
   restitution?: number
 }): MeshColliderHandle3D
+
+// GlbPath: a string literal, relative, ending in .glb
+type GlbPath = `./${string}.glb` | `../${string}.glb`
+// GlbMeshColliderOptions: the options above without vertices and indices, plus
+// mesh?: string (the name of the mesh to bake, read at build time: a string literal in an inline object)
 ```
 
-Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data. When BVH pre-baking is enabled, a relative `.glb` path as first argument is rewritten at build time. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
+Adds a trimesh (arbitrary polygon mesh) collider. Intended for static geometry only. Takes explicit vertex/index data, or a relative `.glb` path as first argument. The path form needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call, keeping the other options. `mesh` names the mesh to bake: the mesh of that name, or a mesh whose name ends in `_col`, `_collision` or `_phys`. Omit `mesh` and the build bakes the first triangle mesh of the file. The build rewrites a call only when the path is a string literal, the options (if any) are an inline object literal with no spread and no computed key, and `mesh` (if any) is a string literal written once. A path that reaches the runtime without being rewritten throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev: the option is off, the path is held in a variable, the options are a variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`), the options hold a spread or a computed key, or `mesh` is not a string literal or is repeated. A path in a `let` or `string`-typed variable does not type-check. A `const` binding of a literal path (`const path = "./terrain.glb"`) and a typed options variable do type-check, but the build rewrites neither, so write the literals in the call. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
 
 ```ts
 // Path-based (triggers BVH pre-bake when vite.bvhPrebake is true)
@@ -443,7 +451,7 @@ interface GwenPhysics3DPluginOptions {
 The plugin does two build-time jobs:
 
 1. **Layer inlining** — registers `gwen:layer-inline` on `gwen:transform-pipeline`. `Layers.player` becomes its bitmask. A manual Vite config needs `gwen()` in the Vite config.
-2. **BVH pre-baking** (opt-in) — `useMeshCollider('./terrain.glb')` (a `../` path too) is rewritten to `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. The other keys of the second argument are kept; `mesh` is consumed. The build emits that file. Dev serves the same bytes from memory. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. `useConvexCollider` is not rewritten.
+2. **BVH pre-baking** (opt-in) — `useMeshCollider('./terrain.glb')` (a `../` path too) is rewritten to `useMeshCollider({ __bvhUrl: "bvh-<hash>.bin" })`. The other keys of the second argument are kept; `mesh` is consumed. The build emits that file. Dev serves the same bytes from memory. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. A call the transform does not rewrite (the option is off, a variable path, variable options, a spread, a computed key, a `mesh` that is not a string literal or is repeated) stays in the code and throws when it runs, as described under `useMeshCollider`. `useConvexCollider` is not rewritten.
 
 :::tip BVH pre-bake workflow
 Enable `bvhPrebake: true` (via `vite.bvhPrebake` in module config) for large terrain meshes. The BVH is compiled once at build time and served as a binary asset, so raycast initialisation at runtime is nearly instant — no per-frame BVH rebuild cost.

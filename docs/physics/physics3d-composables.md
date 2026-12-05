@@ -156,7 +156,7 @@ const RobotActor = defineActor(RobotPrefab, () => {
   })
 })
 
-// Terrain with mesh collider (preloaded BVH for efficiency)
+// Terrain with mesh collider (BVH baked at build time: needs vite.bvhPrebake: true)
 const TerrainActor = defineActor(TerrainPrefab, () => {
   useStaticBody()
   const mesh = useMeshCollider('./terrain.glb')
@@ -205,7 +205,8 @@ An explicit `friction` or `restitution` overrides that one field of the `materia
 **Mesh collider (concave):**
 - `vertices?: Float32Array` — Vertex positions
 - `indices?: Uint32Array` — Triangle indices
-- `__bvhUrl?: string` — URL to pre-baked BVH (async, recommended)
+- `__bvhUrl?: string` — URL to pre-baked BVH, set by the build from a `.glb` path (async, recommended). Do not write it by hand.
+- Path form `useMeshCollider('./terrain.glb', options?)` takes the **Mesh** options listed here, without `vertices`, `indices` and `__bvhUrl`, plus `mesh?: string`, the name of the mesh to bake (omitted: the first triangle mesh of the file). It needs `vite.bvhPrebake: true`, a string literal path, options written as an object literal in the call, and a string literal for `mesh`. A call the build did not rewrite throws: see Mesh Colliders with BVH below.
 - `material?: string` — Preset name: `default`, `ice`, `rubber`, or `metal`. An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`.
 - `friction?: number` — Surface friction, 0 or more. An explicit number replaces the preset friction.
 - `restitution?: number` — Bounciness, `0` for none, for example `0.7`. An explicit number replaces the preset restitution.
@@ -474,6 +475,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
   useMeshCollider('./models/terrain.glb')  // path is replaced by the Vite plugin
 })
 ```
+
+The path must be a string literal in the call, the options (if any) an object literal written in the call with no spread and no computed key, and `mesh` (if any) a string literal. Without `vite.bvhPrebake: true`, or with a variable path, a `const` binding, a variable options object (`const opts: GlbMeshColliderOptions = { friction: 1 }`) or a `mesh` that is not a string literal, the path stays in the code and the call throws `PHYSICS3D:INVALID_SHAPE`.
 
 ## Deep Dive
 
