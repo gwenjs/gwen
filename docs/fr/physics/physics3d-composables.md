@@ -531,14 +531,17 @@ const angVel = body.angularVelocity
 
 ### Préchargement des colliders de mesh
 
-Pour les grands colliders de mesh, préchargez le BVH pour éviter les saccades pendant le jeu. L'url est un fichier `.bin` pré-calculé que vous servez. Le build nomme `bvh-<hash>.bin` les fichiers qu'il pré-calcule : un chemin `.glb` n'est donc pas accepté ici.
+Pour les grands colliders de mesh, préchargez le BVH pour éviter les saccades pendant le jeu. Avec `vite.bvhPrebake: true`, passez un chemin `.glb` relatif écrit comme littéral de chaîne : le build pré-calcule le fichier et réécrit l'appel avec l'url du `.bin` obtenu (`mesh` est la seule option, comme dans `useMeshCollider`). Sinon, passez l'url d'un fichier `.bin` pré-calculé que vous servez. Un chemin `.glb` que le build n'a pas réécrit lève `PHYSICS3D:INVALID_SHAPE`.
 
 ```ts
 import { preloadMeshCollider } from '@gwenjs/physics3d'
 
 // L'appel exige un moteur courant. Sinon il lève
 // GwenContextError CORE:OUTSIDE_ENGINE_CONTEXT.
-const terrainBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
+// Un chemin .glb est pré-calculé par le build (vite.bvhPrebake) et devient l'url du .bin.
+const terrainBvh = engine.run(() => preloadMeshCollider('./models/terrain.glb'))
+// Ou l'url d'un .bin pré-calculé que vous servez :
+const servedBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
 await terrainBvh.ready
 
 // Plus tard, dans un acteur :

@@ -77,7 +77,7 @@ export default defineConfig({
 | `maxLinearVelocity` | `number` | `400` | Linear speed cap (m/s). Also Rapier's per-substep cap. A faster dynamic body is scaled and stays enabled |
 | `layers` | `Record<string, number>` | `{}` | Layer name to bit index, integers `0..31`, at most 32 |
 | `vite` | `object` | — | Build-time Vite plugin options (see below) |
-| `vite.bvhPrebake` | `boolean` | `false` | Pre-bake BVH for `useMeshCollider('./x.glb')` at build time |
+| `vite.bvhPrebake` | `boolean` | `false` | Pre-bake BVH for `useMeshCollider('./x.glb')` and `preloadMeshCollider('./x.glb')` at build time |
 
 ## Rapier 0.36
 
@@ -232,9 +232,10 @@ useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })
 useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.5, restitution: 0.7 })
 ```
 
-#### preloadMeshCollider(url)
+#### preloadMeshCollider(path | url)
 
 ```ts
+function preloadMeshCollider(path: GlbPath, options?: { mesh?: string }): PreloadedBvhHandle
 function preloadMeshCollider(url: string): PreloadedBvhHandle
 
 interface PreloadedBvhHandle {
@@ -244,7 +245,7 @@ interface PreloadedBvhHandle {
 }
 ```
 
-Starts the fetch of a baked BVH file before the actor that needs it spawns. Pass the handle to `useMeshCollider(handle, options?)`: the collider reads the file from the same per-engine cache, so it costs no second fetch. `url` is a `.bin` BVH file that you serve. The build names the files it bakes from a `.glb` path `bvh-<hash>.bin`, and that hash is not known in the source, so a `.glb` path is not accepted here. The call needs a current engine (`engine.run`, or an actor, system or scene factory); outside one it throws `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` always resolves: a failed fetch sets `status` to `'error'`.
+Starts the fetch of a baked BVH file before the actor that needs it spawns. Pass the handle to `useMeshCollider(handle, options?)`: the collider reads the file from the same per-engine cache, so it costs no second fetch. Two forms. The path form takes a relative `.glb` path (`GlbPath`) written as a string literal, and `mesh` as its only option (same meaning as in `useMeshCollider`). It needs `vite.bvhPrebake: true`: the build bakes the file and rewrites the call to the url form, `preloadMeshCollider("bvh-<hash>.bin")`. The url form takes a `.bin` BVH file that you serve and takes no options. A `.glb` path that reaches the runtime, whether the build did not rewrite it (the option is off, the path is held in a variable, the options are a variable, hold a spread or a computed key, hold more than `mesh`, or give `mesh` as something other than a string literal written once) or you wrote a url whose path ends with `.glb`, throws `PHYSICS3D:INVALID_SHAPE`, with a fix line in dev. That check runs first: it needs no engine and starts no fetch. The call needs a current engine (`engine.run`, or an actor, system or scene factory); outside one it throws `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` always resolves: a failed fetch sets `status` to `'error'`.
 
 #### useConvexCollider(options)
 

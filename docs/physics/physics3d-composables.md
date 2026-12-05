@@ -531,14 +531,17 @@ const angVel = body.angularVelocity
 
 ### Preloading Mesh Colliders
 
-For large mesh colliders, preload the BVH to avoid stutters during gameplay. The url is a baked `.bin` file that you serve. The build names the files it bakes `bvh-<hash>.bin`, so a `.glb` path is not accepted here.
+For large mesh colliders, preload the BVH to avoid stutters during gameplay. With `vite.bvhPrebake: true`, pass a relative `.glb` path as a string literal: the build bakes the file and rewrites the call to the url of the baked `.bin` (`mesh` is the only option, as in `useMeshCollider`). Otherwise pass the url of a baked `.bin` file that you serve. A `.glb` path the build did not rewrite throws `PHYSICS3D:INVALID_SHAPE`.
 
 ```ts
 import { preloadMeshCollider } from '@gwenjs/physics3d'
 
 // The call needs a current engine. Outside one it throws
 // GwenContextError CORE:OUTSIDE_ENGINE_CONTEXT.
-const terrainBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
+// A .glb path is baked by the build (vite.bvhPrebake) and becomes the url of the .bin.
+const terrainBvh = engine.run(() => preloadMeshCollider('./models/terrain.glb'))
+// Or the url of a baked .bin that you serve:
+const servedBvh = engine.run(() => preloadMeshCollider('/bvh/terrain.bin'))
 await terrainBvh.ready
 
 // Later, in an actor:
