@@ -129,8 +129,8 @@ describe("camera:follow-lost and the target reader in the camera-core pages", ()
         .split("\n")
         .filter((line) => /^\| `"dormant"` +\| `Dormant`/.test(line));
       expect(dormantRow).toHaveLength(1);
-      // the binding: no error code for a dormant target, setCameraFollow is not documented as throwing
-      expect(chapter).not.toContain("FOLLOW_TARGET_DORMANT");
+      // the binding: the frame reports a dormant target through the hook only, with no error code
+      expect(dormantRow[0]).not.toContain("FOLLOW_TARGET_DORMANT");
       // a released pooled target that is then destroyed is reported once, as "dormant"
       const releasedThenDestroyed = fr
         ? "Une cible de pool libérée puis détruite n'est signalée qu'une fois, avec la raison `\"dormant\"`."

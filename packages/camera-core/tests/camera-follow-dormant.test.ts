@@ -2,6 +2,8 @@
 /**
  * @file A follow target that its pool released: the camera holds its last position, says so once
  * through `camera:follow-lost` with reason `"dormant"`, and follows the slot again once acquired.
+ * `setCameraFollow` refuses such a target with `CAMERA:FOLLOW_TARGET_DORMANT`, or with
+ * `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` when it has no transform of the kind the camera reads.
  *
  * Real engine, real `CameraSystem`, real pool, real `advance`. A release is flushed at the end of
  * its frame, after the camera pass: the frame after it is the first that sees the dormant slot.
@@ -13,6 +15,7 @@ import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraSystem } from "../src/camera-system.js";
 import { addFollower } from "./helpers/follow-target.js";
+import { addCamera, codeOf, followOf, setFollowError } from "./helpers/follow-verbs.js";
 import { readerOf, recordFollowLost, sample2D, sample3D } from "./helpers/follow-lost.js";
 import { makePooledTargets } from "./helpers/pooled-target.js";
 
@@ -297,5 +300,104 @@ describe("getCameraTargetReader — a released pooled target", () => {
     await advance(engine, 1);
 
     expect(reader.read2D(index, generation, sample2D())).toBe(4);
+  });
+});
+
+describe("setCameraFollow — a released pooled target", () => {
+  it("setCameraFollow throws CAMERA:FOLLOW_TARGET_DORMANT for a released pooled target, writes nothing, and accepts it once the slot is acquired again", async () => {
+    const engine = await makeEngine();
+    const targets = await makePooledTargets(engine, 1);
+    const target = targets.acquire(100);
+    targets.pool.release(target);
+    await advance(engine, 1); // the slot is dormant from the end of this frame
+    const cam = addCamera(engine);
+
+    expect(codeOf(setFollowError(engine, cam, target, { lerp: 1 }))).toBe(
+      "CAMERA:FOLLOW_TARGET_DORMANT",
+    );
+    expect(followOf(engine, cam)).toBeUndefined();
+
+    const xr = addCamera(engine, { projectionType: 2, viewport: "minimap" }); // reads no transform
+    expect(setFollowError(engine, xr, target)).toBeUndefined();
+    expect(followOf(engine, xr)?.targetId).toBe(target);
+
+    expect(targets.acquire(300)).toBe(target);
+    expect(setFollowError(engine, cam, target, { lerp: 1 })).toBeUndefined();
+    expect(followOf(engine, cam)?.targetId).toBe(target);
+  });
+
+  it("setCameraFollow keeps throwing CAMERA:FOLLOW_TARGET_NO_TRANSFORM for a released pooled target that has no transform of the wanted kind", async () => {
+    const engine = await makeEngine();
+    const targets = await makePooledTargets(engine, 1, "none");
+    const target = targets.acquire(0);
+    const cam = addCamera(engine);
+    expect(codeOf(setFollowError(engine, cam, target))).toBe("CAMERA:FOLLOW_TARGET_NO_TRANSFORM");
+    targets.pool.release(target);
+    await advance(engine, 1);
+
+    expect(codeOf(setFollowError(engine, cam, target))).toBe("CAMERA:FOLLOW_TARGET_NO_TRANSFORM");
+    expect(followOf(engine, cam)).toBeUndefined();
+  });
+
+  it("a perspective camera gets CAMERA:FOLLOW_TARGET_NO_TRANSFORM for a released pooled target that has only a 2D transform", async () => {
+    const engine = await makeEngine();
+    const targets = await makePooledTargets(engine, 1, "2d");
+    const target = targets.acquire(100);
+    targets.pool.release(target);
+    await advance(engine, 1);
+    const cam = addCamera(engine, { projectionType: 1 });
+
+    expect(codeOf(setFollowError(engine, cam, target))).toBe("CAMERA:FOLLOW_TARGET_NO_TRANSFORM");
+    expect(followOf(engine, cam)).toBeUndefined();
+  });
+
+  it("a follow requested in the frame of the release is accepted, and the same request after the flush throws and keeps that follow", async () => {
+    const engine = await makeEngine();
+    const targets = await makePooledTargets(engine, 1);
+    const target = targets.acquire(100);
+    await advance(engine, 2);
+    const cam = addCamera(engine);
+
+    targets.pool.release(target);
+    expect(setFollowError(engine, cam, target, { lerp: 1 })).toBeUndefined(); // release is deferred
+    await advance(engine, 1);
+
+    expect(codeOf(setFollowError(engine, cam, target, { lerp: 0.5 }))).toBe(
+      "CAMERA:FOLLOW_TARGET_DORMANT",
+    );
+    expect(followOf(engine, cam)).toMatchObject({ targetId: target, lerp: 1 });
+  });
+
+  it("a perspective camera cannot follow a released pooled 3D target", async () => {
+    const engine = await makeEngine();
+    const targets = await makePooledTargets(engine, 1, "3d");
+    const target = targets.acquire(100, 0, 40);
+    targets.pool.release(target);
+    await advance(engine, 1);
+    const cam = addCamera(engine, { projectionType: 1 });
+
+    expect(codeOf(setFollowError(engine, cam, target))).toBe("CAMERA:FOLLOW_TARGET_DORMANT");
+    expect(followOf(engine, cam)).toBeUndefined();
+  });
+
+  it("two engines refuse a released target for their own pool only", async () => {
+    const first = await makeEngine();
+    const second = await makeEngine();
+    const firstTargets = await makePooledTargets(first, 1);
+    const secondTargets = await makePooledTargets(second, 1);
+    const firstTarget = firstTargets.acquire(100);
+    const secondTarget = secondTargets.acquire(100);
+    expect(secondTarget).toBe(firstTarget);
+    firstTargets.pool.release(firstTarget);
+    await advanceBoth(first, second, 1);
+    const firstCam = addCamera(first);
+    const secondCam = addCamera(second);
+
+    expect(codeOf(setFollowError(first, firstCam, firstTarget))).toBe(
+      "CAMERA:FOLLOW_TARGET_DORMANT",
+    );
+    expect(setFollowError(second, secondCam, secondTarget)).toBeUndefined();
+    expect(followOf(first, firstCam)).toBeUndefined();
+    expect(followOf(second, secondCam)?.targetId).toBe(secondTarget);
   });
 });
