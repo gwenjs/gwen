@@ -32,7 +32,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_add_force", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_force?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_force(
             slot,
             force.x ?? 0,
             force.y ?? 0,
@@ -55,7 +55,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_add_torque", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_torque?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(
             slot,
             torque.x ?? 0,
             torque.y ?? 0,
@@ -78,7 +78,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_add_force_at_point", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_add_force_at_point?.(
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_force_at_point(
             slot,
             force.x ?? 0,
             force.y ?? 0,
@@ -104,7 +104,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_set_gravity_scale", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_set_gravity_scale?.(slot, scale),
+          liveWasmBridge(ctx.wasmBridge).physics3d_set_gravity_scale(slot, scale),
         );
         return;
       }
@@ -129,7 +129,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_lock_translations", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_lock_translations?.(slot, x, y, z),
+          liveWasmBridge(ctx.wasmBridge).physics3d_lock_translations(slot, x, y, z),
         );
         return;
       }
@@ -155,7 +155,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_lock_rotations", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_lock_rotations?.(slot, x, y, z),
+          liveWasmBridge(ctx.wasmBridge).physics3d_lock_rotations(slot, x, y, z),
         );
         return;
       }
@@ -181,7 +181,7 @@ export function createForcesAndConstraints(
       const slot = owned.slot;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_set_body_sleeping", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_set_body_sleeping?.(slot, sleeping),
+          liveWasmBridge(ctx.wasmBridge).physics3d_set_body_sleeping(slot, sleeping),
         );
         return;
       }
@@ -207,7 +207,7 @@ export function createForcesAndConstraints(
     wakeAll(): void {
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_wake_all", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_wake_all?.(),
+          liveWasmBridge(ctx.wasmBridge).physics3d_wake_all(),
         );
         return;
       }

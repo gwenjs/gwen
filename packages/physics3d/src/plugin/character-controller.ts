@@ -11,13 +11,14 @@ import { guardOwned, ownedSlot } from "./entity-owner";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport, mapPhysics3DError } from "./wasm-errors";
-import { uncheckedAt } from "../internal/unchecked";
+import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
 
 /**
  * Returns a {@link CharacterControllerHandle} whose `move()` is a no-op and
  * all state properties return safe defaults. Used when the entity owns no body
- * (the TypeScript registry check, before any WASM call) or the export is absent.
- * A full controller pool is not this case: it throws.
+ * (the TypeScript registry check, before any WASM call). A full controller pool is not
+ * this case: it throws. A bridge that lacks `physics3d_add_character_controller` is not
+ * this case either: the call throws a `TypeError` that names it.
  */
 function createInertCharacterControllerHandle(): CharacterControllerHandle {
   const zero: Vec3 = { x: 0, y: 0, z: 0 };
@@ -78,16 +79,10 @@ export function createCharacterControllerMethods(
       const entityIndex = owned.slot;
 
       if (ctx.backendMode === "wasm") {
-        const bridge = ctx.wasmBridge;
-        const addController = bridge?.physics3d_add_character_controller;
-        if (bridge === null || addController === undefined) {
-          return createInertCharacterControllerHandle();
-        }
         // A full pool throws PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED. Rust checks
         // before it inserts, so the pool is unchanged and nothing is registered here.
         const slotIndex = callPhysics3DExport(ctx, "physics3d_add_character_controller", () =>
-          addController.call(
-            bridge,
+          liveWasmBridge(ctx.wasmBridge).physics3d_add_character_controller(
             entityIndex,
             stepHeight,
             slopeLimit,
@@ -141,7 +136,7 @@ export function createCharacterControllerMethods(
             // skipped, as before; a registered one that Rust rejects throws.
             if (ctx.ccRegistrations.get(entityIndex)?.slotIndex === slotIndex) {
               try {
-                ctx.wasmBridge?.physics3d_character_controller_move?.(
+                liveWasmBridge(ctx.wasmBridge).physics3d_character_controller_move(
                   entityIndex,
                   desiredVelocity.x,
                   desiredVelocity.y,
@@ -231,7 +226,7 @@ export function createCharacterControllerMethods(
       if (!ctx.ccRegistrations.has(entityIndex)) return;
       if (ctx.backendMode === "wasm") {
         callPhysics3DExport(ctx, "physics3d_remove_character_controller", () =>
-          ctx.wasmBridge?.physics3d_remove_character_controller?.(entityIndex),
+          liveWasmBridge(ctx.wasmBridge).physics3d_remove_character_controller(entityIndex),
         );
       }
       ctx.ccRegistrations.delete(entityIndex);
