@@ -61,11 +61,6 @@ function openEngineContext(): void {
   engineContext.set(fakeEngine({}), true);
 }
 
-/** Record a controller registration, as a successful `addCharacterController` leaves it. */
-function registerController(ctx: PluginContext): void {
-  ctx.ccRegistrations.set(SLOT, { slotIndex: 0, entityIndex: SLOT });
-}
-
 type Row = {
   label: string;
   exportName: string;
@@ -137,9 +132,13 @@ const rows: Row[] = [
   {
     label: "removeBody of a body that owns a character controller",
     exportName: "physics3d_remove_character_controller",
-    exports: { physics3d_remove_body: () => true },
+    exports: {
+      physics3d_remove_body: () => true,
+      physics3d_add_character_controller: () => 0,
+    },
     run: (ctx) => {
-      registerController(ctx);
+      openEngineContext();
+      createCharacterControllerMethods(ctx).addCharacterController(ENTITY);
       return removeBody(ctx, ENTITY);
     },
   },
@@ -165,9 +164,10 @@ const rows: Row[] = [
   {
     label: "removeCharacterController",
     exportName: "physics3d_remove_character_controller",
-    exports: {},
+    exports: { physics3d_add_character_controller: () => 0 },
     run: (ctx) => {
-      registerController(ctx);
+      openEngineContext();
+      createCharacterControllerMethods(ctx).addCharacterController(ENTITY);
       return createCharacterControllerMethods(ctx).removeCharacterController(ENTITY);
     },
   },
