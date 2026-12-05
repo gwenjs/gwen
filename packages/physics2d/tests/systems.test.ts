@@ -28,10 +28,10 @@ import type { Physics2DAPI, SensorState } from "../src/types";
 function makePhysicsMock(): Pick<
   Physics2DAPI,
   "setKinematicPosition" | "getSensorState" | "updateSensorState"
-> &
-  Record<string, Mock> {
+> & { hasBody: Mock<(id: EntityId) => boolean> } & Record<string, Mock> {
   return {
     setKinematicPosition: vi.fn(),
+    hasBody: vi.fn((_id: EntityId): boolean => true),
     getSensorState: vi.fn(
       (_id: EntityId, _colliderId: number): SensorState => ({
         contactCount: 0,
@@ -173,6 +173,25 @@ describe("Physics2DKinematicSyncSystem", () => {
 
       expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
       expect(physics.setKinematicPosition).toHaveBeenCalledWith(6n as EntityId, 30, 40);
+    });
+
+    it("skips an entity for which hasBody is false and still syncs the next one", () => {
+      const physics = makePhysicsMock();
+      physics.hasBody.mockImplementation((id: EntityId): boolean => id === (2n as EntityId));
+      const { engine, hookMap } = makeEngineMock(physics);
+
+      // No Physics2DPlugin registered a predicate: the system asks the service.
+      engine._addEntity(1n as EntityId, { x: 10, y: 20 });
+      engine._addEntity(2n as EntityId, { x: 30, y: 40 });
+
+      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
+      system.setup(engine as Parameters<typeof system.setup>[0]);
+      hookMap.get("engine:before-update")?.(0);
+
+      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
+      expect(physics.setKinematicPosition).toHaveBeenCalledWith(2n as EntityId, 30, 40);
+      expect(physics.hasBody).toHaveBeenCalledWith(1n as EntityId);
+      expect(physics.hasBody).toHaveBeenCalledWith(2n as EntityId);
     });
   });
 

@@ -169,6 +169,32 @@ describe("physics2d service table", () => {
   );
 
   it.each(API_PAGES)(
+    "api page %s says setKinematicPosition and setKinematicPositionWithAngle throw PHYSICS2D:BODY_NOT_FOUND for a live entity with no body",
+    (rel) => {
+      const sentence = rel.startsWith("docs/fr/")
+        ? "Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps"
+        : "Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body";
+      const rows = new Map(serviceRows(read(rel)).map((row) => [row.name, row.description]));
+      const commands = ["setKinematicPosition", "setKinematicPositionWithAngle"];
+      expect(commands.filter((name) => !(rows.get(name) ?? "").includes(sentence))).toEqual([]);
+    },
+  );
+
+  it.each(API_PAGES)(
+    "api page %s says the sync system skips an entity with no body, and the service table lists hasBody",
+    (rel) => {
+      const fr = rel.startsWith("docs/fr/");
+      const description = sectionLines(read(rel), "### createPhysicsKinematicSyncSystem(options)")
+        .filter((line) => line.startsWith("**Description.**"))
+        .join("\n");
+      expect(description).toContain(
+        fr ? "Il ignore une entité sans corps." : "It skips an entity that has no body.",
+      );
+      expect(serviceRows(read(rel)).map((row) => row.name)).toContain("hasBody");
+    },
+  );
+
+  it.each(API_PAGES)(
     "api page %s says on the useDynamicBody Returns line that a disabled body ignores applyImpulse and setVelocity",
     (rel) => {
       const fr = rel.startsWith("docs/fr/");
