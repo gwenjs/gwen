@@ -177,7 +177,8 @@ export interface PreloadedBvhHandle {
    */
   ready: Promise<void>;
   /**
-   * Cached `ArrayBuffer` once loaded — consumed by `useMeshCollider`.
+   * Cached `ArrayBuffer` once loaded. `useMeshCollider` does not read it: the collider takes
+   * the same bytes from the per-engine fetch cache.
    * @internal
    */
   _buffer?: ArrayBuffer;
@@ -187,12 +188,15 @@ export interface PreloadedBvhHandle {
  * Start fetching a pre-baked BVH binary before the actor that needs it is spawned.
  *
  * Useful for open-world streaming: preload Zone 2 while the player is still in Zone 1.
- * The returned handle can be passed directly to `useMeshCollider(handle)` — if the
- * binary is already in memory, collider creation is effectively synchronous (no extra
- * network round-trip).
+ * The returned handle can be passed directly to `useMeshCollider(handle, options?)`, with the
+ * friction, restitution, material, sensor, layer, mask and offsets of the collider. The
+ * collider fetches the url again through the same per-engine cache, so a preloaded file
+ * costs no second network round-trip.
  *
- * @param url - Absolute or root-relative URL to the `.bin` BVH asset emitted by
- *   the `gwen:physics3d` Vite plugin (e.g. `'/assets/bvh-terrain-abc12345.bin'`).
+ * @param url - URL of a baked `.bin` BVH file that you serve (for example from `public/`).
+ *   The build names the files it bakes from a `.glb` path `bvh-<hash>.bin`; that hash is not
+ *   known in the source, so a build output is not a url to write here. A `.glb` is not a
+ *   BVH file.
  * @returns A {@link PreloadedBvhHandle} whose `ready` Promise resolves once the
  *   binary is in memory.
  * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
@@ -200,12 +204,12 @@ export interface PreloadedBvhHandle {
  * @example
  * ```typescript
  * // The call needs a current engine. `engine.run` or a `defineActor` factory.
- * const zone2Bvh = engine.run(() => preloadMeshCollider('/assets/bvh-zone2.bin'))
+ * const zone2Bvh = engine.run(() => preloadMeshCollider('/bvh/zone2.bin'))
  *
  * // Later, when the player approaches Zone 2
  * const Zone2Terrain = defineActor(Zone2Prefab, () => {
  *   useStaticBody()
- *   useMeshCollider(zone2Bvh) // instant if already loaded
+ *   useMeshCollider(zone2Bvh, { friction: 0.8, layer: 'ground' }) // no second fetch
  * })
  * ```
  *
