@@ -661,17 +661,18 @@ export function addsRustTest(diff) {
 }
 
 /**
- * A changed file that needs a Red proof row: a JS/TS test file, a Cargo
- * integration test (`crates/<crate>/tests/<name>.rs`), a `*_test.rs` file, an
- * allocation gate (`bench/alloc/<name>.gate.ts`), or any `.rs` file whose diff
- * adds a `#[test]` function (inline tests).
+ * A changed file that needs a Red proof row: a JS/TS test file (`*.test.*`,
+ * `*.spec.*` or a Playwright `*.pw.*` file), a Cargo integration test
+ * (`crates/<crate>/tests/<name>.rs`), a `*_test.rs` file, an allocation gate
+ * (`bench/alloc/<name>.gate.ts`), or any `.rs` file whose diff adds a `#[test]`
+ * function (inline tests).
  *
  * @param {string} file
  * @param {string} [diff] the file's diff, read for `.rs` files
  * @returns {boolean}
  */
 export function isChangedTestFile(file, diff = '') {
-  if (/\.(?:test|spec)\.(?:mjs|cjs|js|ts|tsx|mts)$/.test(file) || /(?:_test|\.test)\.rs$/.test(file)) return true;
+  if (/\.(?:test|spec|pw)\.(?:mjs|cjs|js|ts|tsx|mts)$/.test(file) || /(?:_test|\.test)\.rs$/.test(file)) return true;
   if (/^crates\/[^/]+\/tests\/[^/]+\.rs$/.test(file)) return true;
   if (/(?:^|\/)bench\/alloc\/[^/]+\.gate\.ts$/.test(file)) return true;
   return file.endsWith('.rs') && addsRustTest(diff);
