@@ -83,7 +83,7 @@ export default defineConfig({
 
 `physics2d` takes and returns world units (pixels at zoom 1), not metres. `pixelsPerMeter` is the number of world units in one metre. It is set per world, the default is 50, and `usePhysics2D().pixelsPerMeter` reads it (read-only). It is also Rapier's length unit (`packages/physics2d/src/plugin/index.ts:880`). Defaults follow it: gravity `-490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), and a body or collider with no shape is a one-metre box, half-extent 25 world units (`packages/physics2d/src/composables/use-dynamic-body.ts:53`).
 
-In dev, two warnings catch a metre value. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` fires when the smallest dimension of a collider (the smaller box side, or a ball's diameter) is under `0.04 * pixelsPerMeter` (2 at 50) or over `200 * pixelsPerMeter`. `PHYSICS2D:SUSPECT_GRAVITY` fires at init when the gravity magnitude is not 0 and is under `2 * pixelsPerMeter`. Each logs once per engine. Production logs nothing. `suspectWarnings: false` turns both off for that world. A value that is not a boolean is refused in development builds only, because production never reads the option. Measured on the real WASM at 60 Hz (`packages/physics2d/src/plugin/index.ts:108-117`): a 3-box stack of 0.04 m boxes errs by about 10 % of the half-extent and one of 0.02 m by about 20 %. Two probes disagree on the upper side (no jitter up to 10000 m in one, jitter at 1000 m in the other), so 200 is the design value, kept on purpose. Under the bound the fix is to multiply by `pixelsPerMeter` or set `pixelsPerMeter: 1`; over it, raise `pixelsPerMeter` or shrink the collider.
+In dev, `suspectWarnings` controls three warnings. Two of them catch a metre value. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` fires when the smallest dimension of a collider (the smaller box side, or a ball's diameter) is under `0.04 * pixelsPerMeter` (2 at 50) or over `200 * pixelsPerMeter`. `PHYSICS2D:SUSPECT_GRAVITY` fires at init when the gravity magnitude is not 0 and is under `2 * pixelsPerMeter`. Each of these two logs once per engine. The third, `PHYSICS2D:TRANSFORM_OWNED_BY_BODY`, is not about units: it logs once per body when other code writes the transform of that body (see [Pose and ownership](#pose-and-ownership)). Production logs nothing. `suspectWarnings: false` turns all three off for that world. A value that is not a boolean is refused in development builds only, because production never reads the option. Measured on the real WASM at 60 Hz (`packages/physics2d/src/plugin/index.ts:108-117`): a 3-box stack of 0.04 m boxes errs by about 10 % of the half-extent and one of 0.02 m by about 20 %. Two probes disagree on the upper side (no jitter up to 10000 m in one, jitter at 1000 m in the other), so 200 is the design value, kept on purpose. Under the bound the fix is to multiply by `pixelsPerMeter` or set `pixelsPerMeter: 1`; over it, raise `pixelsPerMeter` or shrink the collider.
 
 **Migrating from metres.**
 1. Easiest: set `physics2d: { pixelsPerMeter: 1 }`. The old numbers keep their meaning.
@@ -114,9 +114,9 @@ function useShape(options: ShapeOptions): void
 function useDynamicBody(options?: DynamicBodyOptions): DynamicBodyHandle
 ```
 
-**Description.** Adds a dynamic rigid body. Fields: `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` adds a ball. Any other shape adds a box. Both use half-extent `pixelsPerMeter / 2` (25 world units at 50). There is no `restitution` field.
+**Description.** Adds a dynamic rigid body. Fields: `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` adds a ball. Any other shape adds a box. Both use half-extent `pixelsPerMeter / 2` (25 world units at 50). There is no `restitution` field. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
 
-**Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`).
+**Returns:** `DynamicBodyHandle` (`bodyId`, `active`, `velocity`, `applyForce`, `applyImpulse`, `setVelocity`, `enable`, `disable`, `teleport`).
 
 **Example:**
 ```ts
@@ -135,9 +135,9 @@ export const BallActor = defineActor(BallPrefab, () => {
 function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHandle
 ```
 
-**Description.** Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it. Drive it with `setVelocity` or `moveTo`.
+**Description.** Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it. Drive it with `setVelocity` or `moveTo`. Without `initialPosition` the body starts at the pose of the actor's transform. With it, that position wins.
 
-**Returns:** `KinematicBodyHandle`
+**Returns:** `KinematicBodyHandle` (`bodyId`, `active`, `moveTo`, `setVelocity`, `setAngularVelocity`, `velocity`, `angularVelocity`, `enable`, `disable`, `teleport`)
 
 ### useStaticBody(options?)
 
@@ -146,9 +146,9 @@ function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHa
 function useStaticBody(options?: StaticBodyOptions): StaticBodyHandle
 ```
 
-**Description.** Adds a static body. Fields: `shape?`, `layer?`, `mask?`, `isSensor?`. When a shape component is present, a ball uses its `radius` and a box uses `w / 2` and `h / 2`. Otherwise the half-extent is `pixelsPerMeter / 2` (25 world units at 50).
+**Description.** Adds a static body. Fields: `shape?`, `layer?`, `mask?`, `isSensor?`. When a shape component is present, a ball uses its `radius` and a box uses `w / 2` and `h / 2`. Otherwise the half-extent is `pixelsPerMeter / 2` (25 world units at 50). The body starts at the pose of the actor's transform.
 
-**Returns:** `StaticBodyHandle`
+**Returns:** `StaticBodyHandle` (`bodyId`, `active`, `enable`, `disable`, `teleport`)
 
 **Example:**
 ```ts
@@ -169,7 +169,7 @@ export const GroundActor = defineActor(GroundPrefab, () => {
 function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHandle
 ```
 
-**Description.** Registers a fixed body and a box collider on the actor entity. It does not attach a shape to `useDynamicBody`. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material`. `material` is accepted and not applied. `oneWay` is not a field of this options type.
+**Description.** Registers a fixed body and a box collider on the actor entity. It does not attach a shape to `useDynamicBody`. `w` and `h` are full sizes. The collider half-extents are `w / 2` and `h / 2`. Optional fields: `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material`. `material` is accepted and not applied. `oneWay` is not a field of this options type. `offsetX` and `offsetY` move the collider from the body. They do not move the body.
 
 **Returns:** `BoxColliderHandle` (`colliderId`, `isSensor`)
 
@@ -199,6 +199,75 @@ function useCapsuleCollider(options: CapsuleColliderOptions<"2d">): CapsuleColli
 **Description.** Registers a fixed body. The API has no capsule primitive, so this stores a box. The half-width is `radius`. The half-height is `height / 2`. Optional fields match the box filter fields. `material` is accepted and not applied.
 
 **Returns:** `CapsuleColliderHandle` (`colliderId`, `isSensor`)
+
+## Pose and ownership {#pose-and-ownership}
+
+A 2D body and the transform of its actor hold one pose. The body takes its start pose from the transform. After the start, a `dynamic` or `kinematic` body is the only writer of that pose.
+
+### Start pose {#start-pose}
+
+`useDynamicBody`, `useStaticBody`, `useKinematicBody`, `useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` start the body at the world pose of the actor's transform: position and rotation. The pose is read at the first physics step, not when the composable runs, so a transform set after the factory counts, `placeActor({ at })` for one. `getPosition` returns it before that step. A body on a child entity starts at its world pose, computed from its parents. `disable()` then `enable()` puts the body back at the pose of the transform.
+
+An explicit position wins. `useKinematicBody({ initialPosition })` starts there, the transform follows the body from the first step, and `enable()` goes back to that position. `initialRotation` with no `initialPosition` is aimed in the first frame after the body is created or enabled, from the position the body has then. `usePhysics2D().addRigidBody(entityId, type, x, y)` with both coordinates is explicit too. `addRigidBody(entityId, type)` takes the pose from the transform. A call with one coordinate is a type error.
+
+`offsetX` and `offsetY` of the three collider composables move the collider from the body, in world units. They do not move the body, which starts at the pose of the transform. To migrate, stop passing the position of the actor as `offsetX` and `offsetY`, and place the actor with `placeActor({ at })`.
+
+### Ownership {#ownership}
+
+After every step the pose of a `dynamic` or `kinematic` body is written to its transform: position and rotation. A child gets the local pose that keeps the world pose of the body. A write to that transform (`setPosition`, `translate`, `rotateTo`, `rotate` or `teleport` of `useTransform()`) is overwritten at the next step, in dev and in production. Without an explicit position, a write before the first step is the start pose. In a dev build a later write logs `PHYSICS2D:TRANSFORM_OWNED_BY_BODY`, once per body. `suspectWarnings: false` turns that warning off. See [the errors page](/api/errors#physics2d-transform-owned-by-body).
+
+A `fixed` body does not follow its transform, and the body does not overwrite it. A write to the transform of a fixed body stays, and the body stays where it was: the two disagree. The dev warning reports that too. Move a fixed body with `teleport`.
+
+A body never reads or writes the scale of its own node.
+
+### teleport(x, y) {#teleport}
+
+**Signature:**
+```ts
+teleport(x: number, y: number): void
+teleportBody(entityId: EntityId, x: number, y: number): void
+```
+
+**Description.** `teleport(x, y)` moves a body to a world position, in world units. It exists on `StaticBodyHandle`, `DynamicBodyHandle` and `KinematicBodyHandle`. `usePhysics2D().teleportBody(entityId, x, y)` does the same for an entity id. It is the way to move a body: a write to its transform is overwritten.
+
+- The body and its transform are at the new place when the call returns. The collider and the scene queries follow at the next step.
+- Rotation and linear velocity are kept.
+- The history of the transform is marked, so a renderer does not interpolate across the jump.
+- Before the first step it sets the start pose.
+- On a `kinematic` body it is instant. `moveTo(x, y, angle)` aims the body for the next step and sets its angle, which defaults to 0. With `fixedRotation`, the angle is always 0. `teleport` leaves the angle alone and drops a `moveTo` or a velocity step set earlier in the same frame.
+- On a disabled body the handle method does nothing.
+- An `x` or a `y` that is not finite, or is above 1e7 in absolute value, throws `PHYSICS2D:INVALID_POSITION`, and the body stays. A despawned actor throws `PHYSICS2D:STALE_ENTITY`. `teleportBody` throws `PHYSICS2D:BODY_NOT_FOUND` for a live entity with no body, before it checks the position.
+
+`useTransform().teleport(x, y)` is for an entity with no body: it sets the local position, and the next rendered sample jumps to the new position with no interpolation. On the transform of a body it is a write like `setPosition`, and the next step overwrites it.
+
+**Example:**
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { useDynamicBody, useKinematicBody } from "@gwenjs/physics2d";
+
+const Position = defineComponent({
+  name: "DocsPhysics2dPose",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const Prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+
+export const CrateActor = defineActor(Prefab, () => {
+  const crate = useDynamicBody();
+  crate.teleport(400, 300);
+});
+
+export const LiftActor = defineActor(Prefab, () => {
+  const lift = useKinematicBody();
+  lift.moveTo(0, 200);
+});
+```
+
+### Limits {#pose-limits}
+
+A parent with a non-uniform or mirrored scale is not accounted for in the rotation of a child body. The world rotation of a parent is the angle of its matrix, so at the start and in the write-back the child rotation can come out negated (`crates/gwen-core/src/physics2d/pose.rs#follow`). Keep the scale of the parents of a body uniform and positive. A body on a root entity is not affected. In the write-back, a parent whose matrix has no inverse (scale 0) leaves the local pose of the child as it was.
 
 ## Events
 
@@ -340,6 +409,8 @@ physics.applyImpulse(entityId, 10, 0);
 | `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (world units per second) |
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0) |
 | `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Read current linear velocity |
+| `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, or `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` with no `x`, `y` | Add a body. With `x` and `y` it starts there. Without them it starts at the pose of the transform |
+| `teleportBody` | `(entityId: EntityId, x: number, y: number) => void` | Move a body at once. See [teleport](#teleport) |
 | `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Read body position and angle |
 | `getCollisionEventsBatch` | `(opts?) => CollisionEventsBatch` | Pull all collision events for this frame |
 | `getCollisionContacts` | `(opts?) => ReadonlyArray<ResolvedCollisionContact>` | Read active contact pairs |

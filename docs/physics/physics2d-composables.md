@@ -54,7 +54,7 @@ export default defineConfig({
 | `pixelsPerMeter` | `number` | `50` | World units in one metre, per world. Every length, speed and force is in world units (pixels at zoom 1), not metres. Finite and above 0. `usePhysics2D().pixelsPerMeter` reads it, read-only |
 | `gravity` | `{ x?: number; y?: number }` | `{ x: 0, y: -490.5 }` | Gravity in world units per second squared: 9.81 × `pixelsPerMeter` on Y. An axis left out is 0 on X |
 | `maxLinearVelocity` | `number` | `20000` | Linear speed cap in world units per second (400 × `pixelsPerMeter`). Also Rapier's per-substep cap. A faster dynamic body is scaled and stays enabled |
-| `suspectWarnings` | `boolean` | `true` | `false` turns off the dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE` and `PHYSICS2D:SUSPECT_GRAVITY` for this world. See [world units](/api/physics2d#world-units) |
+| `suspectWarnings` | `boolean` | `true` | `false` turns off the dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE`, `PHYSICS2D:SUSPECT_GRAVITY` and `PHYSICS2D:TRANSFORM_OWNED_BY_BODY` for this world. See [world units](/api/physics2d#world-units) |
 | `maxEntities` | `number` | `10_000` | Max physics entities |
 | `qualityPreset` | `'low' \| 'medium' \| 'high' \| 'esport'` | `'medium'` | Physics quality preset |
 | `eventMode` | `'pull' \| 'hybrid'` | `'pull'` | Collision event read mode |
@@ -142,6 +142,8 @@ Each actor needs exactly one body composable. Choose based on how the body shoul
 | `useKinematicBody(opts?)` | Manually driven: moves on command, pushing dynamic bodies. Use for platforms, elevators, sliding doors. |
 | `useStaticBody()` | Never moves: anchored in space. Use for terrain, walls, immovable obstacles. |
 
+A body starts at the pose of the actor's transform, and a `dynamic` or `kinematic` body owns that pose afterwards. Move a body with `teleport(x, y)`, not by writing the transform. See [pose and ownership](/api/physics2d#pose-and-ownership).
+
 ```ts
 // Fully simulated falling crate
 const CrateActor = defineActor(CratePrefab, () => {
@@ -187,12 +189,14 @@ const BallActor = defineActor(BallPrefab, () => {
 ### Collider Options
 
 **All colliders accept:**
-- `offsetX?: number` — Local X offset from actor origin (default: 0)
-- `offsetY?: number` — Local Y offset from actor origin (default: 0)
+- `offsetX?: number` — Local X offset of the collider from the body (default: 0)
+- `offsetY?: number` — Local Y offset of the collider from the body (default: 0)
 - `isSensor?: boolean` — Generates overlap events with no physical response (default: false)
 - `layer?` — A name, a number, or a list of either
 - `mask?` — Same shapes as `layer`
 - `material?: string` — Accepted by the shared type and not applied by physics2d
+
+`offsetX` and `offsetY` move the collider from the body, in world units. They do not move the body, which starts at the pose of the actor's transform.
 
 **Box collider:**
 - `w: number` — Width in world units
@@ -339,7 +343,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 - `layer?`, `mask?` — Copied onto that box or ball
 
 **Kinematic body options:**
-- `initialPosition?` — Starting position
+- `initialPosition?` — Starting position. It wins over the pose of the transform
 - `initialRotation?` — Starting angle
 - `fixedRotation?` — Lock rotation
 
@@ -418,7 +422,7 @@ onUpdate(() => {
 | `onSensorEnter(sensorId, callback)` | `(entityId: bigint) => void` | Fires when an entity enters a sensor collider. |
 | `onSensorExit(sensorId, callback)` | `(entityId: bigint) => void` | Fires when an entity leaves a sensor collider. |
 
-### Body Handle Methods
+### Body Handle Methods {#body-handle-methods}
 
 **DynamicBodyHandle:**
 - `get velocity(): { x: number, y: number }` — Current linear velocity.
@@ -429,8 +433,15 @@ onUpdate(() => {
 - `disable(): void` — Remove the body from simulation.
 - `get active(): boolean` — Whether the body is currently in the simulation.
 - `get bodyId(): number` — Unique body identifier.
+- `teleport(x: number, y: number): void` — Move the body to a world position at once. Rotation and velocity are kept.
 
-**KinematicBodyHandle:** Similar to `DynamicBodyHandle`, but without impulse/force methods.
+**KinematicBodyHandle:** Similar to `DynamicBodyHandle`, but without impulse/force methods, and with:
+- `moveTo(x: number, y: number, angle?: number): void` — Aim the body for the next step. The angle is in radians and defaults to 0. With `fixedRotation`, the angle is always 0.
+- `teleport(x: number, y: number): void` — Move the body at once. It does not set the angle.
+
+**StaticBodyHandle:**
+- `teleport(x: number, y: number): void` — Move the body to a world position at once.
+- `enable(): void`, `disable(): void`, `get active(): boolean`, `get bodyId(): number`.
 
 ### Types
 
