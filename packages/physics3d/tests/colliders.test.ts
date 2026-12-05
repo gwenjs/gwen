@@ -197,6 +197,7 @@ describe("Physics3D colliders — local mode", () => {
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
+      physics3d_get_cc_sab_ptr: () => 0,
       physics3d_add_box_collider: (
         _idx: number,
         _halfX: number,
@@ -242,6 +243,7 @@ describe("Physics3D colliders — local mode", () => {
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
+      physics3d_get_cc_sab_ptr: () => 0,
       physics3d_add_box_collider: (
         _idx: number,
         _halfX: number,
@@ -289,6 +291,7 @@ describe("Physics3D colliders — local mode", () => {
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
+      physics3d_get_cc_sab_ptr: () => 0,
       physics3d_add_mesh_collider: () => true,
       physics3d_rebuild_mesh_collider: (
         _slot: number,
@@ -340,6 +343,7 @@ describe("Physics3D colliders — local mode", () => {
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
+      physics3d_get_cc_sab_ptr: () => 0,
       physics3d_add_mesh_collider: () => true,
       physics3d_rebuild_mesh_collider: (
         _slot: number,
