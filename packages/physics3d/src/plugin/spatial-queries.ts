@@ -265,8 +265,8 @@ export function createSpatialQueryMethods(
 
     // ─── Slot registration ───────────────────────────────────────────────────
 
-    registerRaycastSlot(opts: RaycastOpts, staticSlotIdx?: number): RaycastHandle {
-      const id = staticSlotIdx ?? ctx.nextRaycastSlotId++;
+    registerRaycastSlot(opts: RaycastOpts): RaycastHandle {
+      const id = ctx.nextRaycastSlotId++;
       if (ctx.raycastSlots.size >= ctx.MAX_RAYCAST_SLOTS) {
         ctx.log.warn(`Maximum raycast slot count (${ctx.MAX_RAYCAST_SLOTS}) reached`);
       }
@@ -308,22 +308,6 @@ export function createSpatialQueryMethods(
           (opts.solid ?? true) ? 1.0 : 0.0,
         ]),
       });
-      if (staticSlotIdx !== undefined && ctx.backendMode === "wasm" && ctx.wasmBridge) {
-        const slotPtr = ctx._raycastOutputSABPtr + staticSlotIdx * 9 * 4;
-        ctx.wasmBridge.physics3d_add_raycast_slot?.(
-          slotPtr,
-          0,
-          0,
-          0,
-          opts.direction.x,
-          opts.direction.y,
-          opts.direction.z,
-          opts.maxDist ?? 100,
-          opts.layer ?? 0xffffffff,
-          opts.mask ?? 0xffffffff,
-          opts.solid ?? true,
-        );
-      }
       return handle;
     },
 
@@ -331,8 +315,8 @@ export function createSpatialQueryMethods(
       ctx.raycastSlots.delete(handle._id);
     },
 
-    registerShapeCastSlot(opts: ShapeCastOpts, staticSlotIdx?: number): ShapeCastHandle {
-      const id = staticSlotIdx ?? ctx.nextShapeCastSlotId++;
+    registerShapeCastSlot(opts: ShapeCastOpts): ShapeCastHandle {
+      const id = ctx.nextShapeCastSlotId++;
       if (ctx.shapeCastSlots.size >= ctx.MAX_SHAPECAST_SLOTS) {
         ctx.log.warn(`Maximum shape cast slot count (${ctx.MAX_SHAPECAST_SLOTS}) reached`);
       }
@@ -386,31 +370,6 @@ export function createSpatialQueryMethods(
           u32ToF32(ctx, opts.mask ?? 0xffffffff),
         ]),
       });
-      if (staticSlotIdx !== undefined && ctx.backendMode === "wasm" && ctx.wasmBridge) {
-        const slotPtr = ctx._shapecastOutputSABPtr + staticSlotIdx * 15 * 4;
-        const origin = opts.origin?.() ?? ctx.ZERO_VEC3;
-        const rotation = opts.rotation?.() ?? { x: 0, y: 0, z: 0, w: 1 };
-        ctx.wasmBridge.physics3d_add_shapecast_slot?.(
-          slotPtr,
-          shapeType,
-          p0,
-          p1,
-          p2,
-          origin.x,
-          origin.y,
-          origin.z,
-          rotation.x,
-          rotation.y,
-          rotation.z,
-          rotation.w,
-          opts.direction.x,
-          opts.direction.y,
-          opts.direction.z,
-          opts.maxDist ?? 100,
-          opts.layer ?? 0xffffffff,
-          opts.mask ?? 0xffffffff,
-        );
-      }
       return handle;
     },
 
@@ -418,8 +377,8 @@ export function createSpatialQueryMethods(
       ctx.shapeCastSlots.delete(handle._id);
     },
 
-    registerOverlapSlot(opts: OverlapOpts, staticSlotIdx?: number): OverlapHandle {
-      const id = staticSlotIdx ?? ctx.nextOverlapSlotId++;
+    registerOverlapSlot(opts: OverlapOpts): OverlapHandle {
+      const id = ctx.nextOverlapSlotId++;
       if (ctx.overlapSlots.size >= ctx.MAX_OVERLAP_SLOTS) {
         ctx.log.warn(`Maximum overlap slot count (${ctx.MAX_OVERLAP_SLOTS}) reached`);
       }
@@ -445,29 +404,6 @@ export function createSpatialQueryMethods(
           opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
         ]),
       });
-      if (staticSlotIdx !== undefined && ctx.backendMode === "wasm" && ctx.wasmBridge) {
-        const ovStride = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS + 1;
-        const slotPtr = ctx._overlapOutputSABPtr + staticSlotIdx * ovStride * 4;
-        const origin = opts.origin();
-        const rotation = opts.rotation?.() ?? { x: 0, y: 0, z: 0, w: 1 };
-        ctx.wasmBridge.physics3d_add_overlap_slot?.(
-          slotPtr,
-          shapeType,
-          p0,
-          p1,
-          p2,
-          origin.x,
-          origin.y,
-          origin.z,
-          rotation.x,
-          rotation.y,
-          rotation.z,
-          rotation.w,
-          opts.layer ?? 0xffffffff,
-          opts.mask ?? 0xffffffff,
-          opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
-        );
-      }
       return handle;
     },
 

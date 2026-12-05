@@ -841,11 +841,10 @@ export interface Physics3DAPI {
    * The slot is evaluated once per physics step and its result is accessible
    * through the returned handle without any allocation.
    *
-   * @param opts          - Raycast configuration.
-   * @param staticSlotIdx - Optional pre-assigned slot index for SAB-backed casts.
+   * @param opts - Raycast configuration.
    * @returns A {@link RaycastHandle} whose properties reflect the latest result.
    */
-  registerRaycastSlot(opts: RaycastOpts, staticSlotIdx?: number): RaycastHandle;
+  registerRaycastSlot(opts: RaycastOpts): RaycastHandle;
 
   /**
    * Remove a previously registered raycast slot.
@@ -857,11 +856,10 @@ export interface Physics3DAPI {
   /**
    * Register a persistent per-frame shape-cast slot.
    *
-   * @param opts          - Shape-cast configuration.
-   * @param staticSlotIdx - Optional pre-assigned slot index.
+   * @param opts - Shape-cast configuration.
    * @returns A {@link ShapeCastHandle} whose properties reflect the latest result.
    */
-  registerShapeCastSlot(opts: ShapeCastOpts, staticSlotIdx?: number): ShapeCastHandle;
+  registerShapeCastSlot(opts: ShapeCastOpts): ShapeCastHandle;
 
   /**
    * Remove a previously registered shape-cast slot.
@@ -873,11 +871,10 @@ export interface Physics3DAPI {
   /**
    * Register a persistent per-frame overlap slot.
    *
-   * @param opts          - Overlap configuration.
-   * @param staticSlotIdx - Optional pre-assigned slot index.
+   * @param opts - Overlap configuration.
    * @returns An {@link OverlapHandle} whose properties reflect the latest result.
    */
-  registerOverlapSlot(opts: OverlapOpts, staticSlotIdx?: number): OverlapHandle;
+  registerOverlapSlot(opts: OverlapOpts): OverlapHandle;
 
   /**
    * Remove a previously registered overlap slot.

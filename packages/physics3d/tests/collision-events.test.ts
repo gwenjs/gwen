@@ -45,9 +45,6 @@ const mockBridge = {
     physics3d_get_collision_events_ptr: physics3dGetCollisionEventsPtr,
     physics3d_get_collision_event_count: physics3dGetCollisionEventCount,
     physics3d_consume_events: physics3dConsumeEvents,
-    get memory() {
-      return mockMemoryBuffer ? { buffer: mockMemoryBuffer } : undefined;
-    },
   })),
   getLinearMemory: vi.fn(() => (mockMemoryBuffer ? { buffer: mockMemoryBuffer } : null)),
   getEntityGeneration: vi.fn((_slot: number) => 0),

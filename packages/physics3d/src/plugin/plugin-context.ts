@@ -120,7 +120,6 @@ export interface PluginContext {
   // ── Raycast slots ──────────────────────────────────────────────────────────
   nextRaycastSlotId: number;
   raycastSlots: Map<number, { opts: RaycastOpts; result: RaycastSlotResult; _si: Float32Array }>;
-  _raycastOutputSABPtr: number;
 
   // ── Shape-cast slots ───────────────────────────────────────────────────────
   nextShapeCastSlotId: number;
@@ -128,12 +127,10 @@ export interface PluginContext {
     number,
     { opts: ShapeCastOpts; result: ShapeCastSlotResult; _si: Float32Array }
   >;
-  _shapecastOutputSABPtr: number;
 
   // ── Overlap slots ──────────────────────────────────────────────────────────
   nextOverlapSlotId: number;
   overlapSlots: Map<number, { opts: OverlapOpts; result: OverlapSlotResult; _si: Float32Array }>;
-  _overlapOutputSABPtr: number;
   overlapScratch: MemoryView<"u32"> | null;
   overlapScratchPtr: number;
 
@@ -217,15 +214,12 @@ export function createPluginContext(
 
     nextRaycastSlotId: 0,
     raycastSlots: new Map(),
-    _raycastOutputSABPtr: 0,
 
     nextShapeCastSlotId: 0,
     shapeCastSlots: new Map(),
-    _shapecastOutputSABPtr: 0,
 
     nextOverlapSlotId: 0,
     overlapSlots: new Map(),
-    _overlapOutputSABPtr: 0,
     overlapScratch: null,
     overlapScratchPtr: 0,
 

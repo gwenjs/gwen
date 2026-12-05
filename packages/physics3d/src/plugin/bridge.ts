@@ -329,9 +329,6 @@ export interface Physics3DWasmBridge {
   /** Throws `PHYSICS3D:NOT_INITIALIZED` before `physics3d_init`. */
   physics3d_consume_events?: () => void;
 
-  // Memory
-  memory?: WebAssembly.Memory;
-
   // ─── RFC-08: Joints ──────────────────────────────────────────────────────────
 
   /** Create a fixed (weld) joint. Returns the joint id. Throws `PHYSICS3D:BODY_NOT_FOUND` or `PHYSICS3D:INVALID_JOINT`. */
@@ -658,66 +655,6 @@ export interface Physics3DWasmBridge {
 
   /** Returns the maximum number of concurrent character controllers (default: 32). */
   physics3d_get_max_cc_entities?: () => number;
-
-  // ─── RFC-07: Composable persistent slots ─────────────────────────────────────
-
-  /**
-   * Pre-register a raycast slot so Rust writes results to `slotPtr` each step.
-   */
-  physics3d_add_raycast_slot?: (
-    slotPtr: number,
-    originX: number,
-    originY: number,
-    originZ: number,
-    dirX: number,
-    dirY: number,
-    dirZ: number,
-    maxDist: number,
-    layers: number,
-    mask: number,
-    solid: boolean,
-  ) => void;
-
-  /** Pre-register a shape-cast slot so Rust writes results to `slotPtr` each step. */
-  physics3d_add_shapecast_slot?: (
-    slotPtr: number,
-    shapeType: number,
-    p0: number,
-    p1: number,
-    p2: number,
-    originX: number,
-    originY: number,
-    originZ: number,
-    rotX: number,
-    rotY: number,
-    rotZ: number,
-    rotW: number,
-    dirX: number,
-    dirY: number,
-    dirZ: number,
-    maxDist: number,
-    layers: number,
-    mask: number,
-  ) => void;
-
-  /** Pre-register an overlap slot so Rust writes results to `slotPtr` each step. */
-  physics3d_add_overlap_slot?: (
-    slotPtr: number,
-    shapeType: number,
-    p0: number,
-    p1: number,
-    p2: number,
-    originX: number,
-    originY: number,
-    originZ: number,
-    rotX: number,
-    rotY: number,
-    rotZ: number,
-    rotW: number,
-    layers: number,
-    mask: number,
-    maxResults: number,
-  ) => void;
 }
 
 /** Minimal bridge runtime shape returned by getWasmBridge(). */
