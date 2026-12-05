@@ -46,6 +46,29 @@ const snippets = {
     // Each form is its own overload: none takes the union.
     ["useMeshCollider(either);", 2769],
   ],
+  // preloadMeshCollider takes a GlbPath with an optional mesh, or a plain url with no options.
+  preloadRefused: [
+    ...header,
+    ["declare const path: string;"],
+    // A plain url has no mesh to choose.
+    ['preloadMeshCollider("/bvh/a.bin", { mesh: "T" });', 2345],
+    // The mesh is the only option.
+    ['preloadMeshCollider("./a.glb", { friction: 1 });', 2353],
+    ['preloadMeshCollider("./a.glb", "x");', 2559],
+    ['preloadMeshCollider("./a.glb", { mesh: 1 });', 2322],
+    // A string variable is a plain url.
+    ['preloadMeshCollider(path, { mesh: "T" });', 2345],
+  ],
+  preloadAccepted: [
+    ...header,
+    ["declare const path: string;"],
+    ['preloadMeshCollider("./a.glb");'],
+    ['preloadMeshCollider("../a.glb", { mesh: "T" });'],
+    ['preloadMeshCollider("./a.glb", {});'],
+    ['preloadMeshCollider("/bvh/a.bin");'],
+    ["preloadMeshCollider(path);"],
+    ['useMeshCollider(preloadMeshCollider("./a.glb"));'],
+  ],
   accepted: [
     ...header,
     ["useMeshCollider(handle);"],
@@ -58,7 +81,7 @@ const snippets = {
 } satisfies Record<string, SnippetLine[]>;
 
 type SnippetName = keyof typeof snippets;
-const names: SnippetName[] = ["refused", "accepted"];
+const names: SnippetName[] = ["refused", "accepted", "preloadRefused", "preloadAccepted"];
 const snippetPath = (name: SnippetName): string =>
   `${packageDir}/tests/types/__mesh-collider-${name}.ts`;
 
@@ -136,5 +159,13 @@ describe("useMeshCollider refusals, compiled against the physics3d sources", () 
 
   it("useMeshCollider refuses what a baked mesh cannot take, with the exact diagnostic per line", () => {
     expect(reported.get("refused")).toEqual(expectedOf("refused"));
+  });
+
+  it("preloadMeshCollider refuses a mesh option on a plain url and any other option, with the exact diagnostic per line", () => {
+    expect(reported.get("preloadRefused")).toEqual(expectedOf("preloadRefused"));
+  });
+
+  it("the preloadMeshCollider path and url forms compile with no diagnostic", () => {
+    expect(reported.get("preloadAccepted")).toEqual([]);
   });
 });

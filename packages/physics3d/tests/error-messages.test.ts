@@ -188,6 +188,13 @@ describe("physics3d error messages", () => {
     expect(error.message.startsWith(`[${name}()]`)).toBe(true);
   });
 
+  it("preloadMeshCollider with a glb path throws INVALID_SHAPE outside an engine, before the engine lookup", () => {
+    const path: string = "./a.glb";
+    const error = gwen(() => preloadMeshCollider(path));
+    expect(error.code).toBe(Physics3DErrorCodes.INVALID_SHAPE);
+    expect(error.composable).toBe("preloadMeshCollider");
+  });
+
   it("physics3dVitePlugin without the pipeline names the composable and carries the hint only in dev", async () => {
     const code = "PHYSICS3D:VITE_PIPELINE_" + "MISSING";
     const line = "[physics3dVitePlugin()] gwen:transform-pipeline is not in the Vite config.";
