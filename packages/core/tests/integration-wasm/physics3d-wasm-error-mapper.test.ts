@@ -74,7 +74,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
    */
   function uploadGrid(handle: RealEngineHandle, width: number): void {
     const raw = rawPhysics(handle);
-    raw.physics3d_init_navgrid_3d?.(new Uint8Array(width), width, 1, 1, 1, 0, 0, 0);
+    raw.physics3d_init_navgrid_3d(new Uint8Array(width), width, 1, 1, 1, 0, 0, 0);
   }
 
   function mapped<T>(exportName: string, run: () => T): T {
@@ -93,17 +93,17 @@ describe("physics3d WASM errors through the plugin mapper", () => {
       const physics = await startPhysics(handle);
       const raw = rawPhysics(handle);
       uploadGrid(handle, 4);
-      const before = raw.physics3d_find_path_3d?.(0.5, 0.5, 0.5, 3.5, 0.5, 0.5);
+      const before = raw.physics3d_find_path_3d(0.5, 0.5, 0.5, 3.5, 0.5, 0.5);
       expect(before).toBeGreaterThan(0);
 
       const err = caught(() =>
         mapped("physics3d_init_navgrid_3d", () =>
-          raw.physics3d_init_navgrid_3d?.(new Uint8Array(1), 0, 1, 1, 1, 0, 0, 0),
+          raw.physics3d_init_navgrid_3d(new Uint8Array(1), 0, 1, 1, 1, 0, 0, 0),
         ),
       );
 
       requireWasmError(err, "PHYSICS3D:INVALID_NAVGRID", "physics3d_init_navgrid_3d");
-      expect(raw.physics3d_find_path_3d?.(0.5, 0.5, 0.5, 3.5, 0.5, 0.5)).toBe(before);
+      expect(raw.physics3d_find_path_3d(0.5, 0.5, 0.5, 3.5, 0.5, 0.5)).toBe(before);
       await expectStepMovesABody(handle, physics);
     } finally {
       await handle.dispose();
@@ -119,7 +119,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
 
       const err = caught(() =>
         mapped("physics3d_find_path_3d", () =>
-          raw.physics3d_find_path_3d?.(Number.NaN, 0, 0, 1, 0, 0),
+          raw.physics3d_find_path_3d(Number.NaN, 0, 0, 1, 0, 0),
         ),
       );
 
@@ -139,7 +139,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
       // The plugin never sets its scratch pointer, so the plugin cannot reach this export.
       const err = caught(() =>
         mapped("physics3d_overlap_shape", () =>
-          raw.physics3d_overlap_shape?.(
+          raw.physics3d_overlap_shape(
             0,
             0,
             0,

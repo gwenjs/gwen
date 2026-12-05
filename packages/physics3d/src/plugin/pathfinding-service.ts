@@ -57,7 +57,7 @@ export function createPathfindingMethods(
         if (!count || count === 0) return [];
         const ptr = liveWasmBridge(ctx.wasmBridge).physics3d_get_path_buffer_ptr_3d?.();
         if (!ptr) return [];
-        const wasmMem = ctx.bridgeRuntime?.getLinearMemory?.();
+        const wasmMem = ctx.bridgeRuntime?.getLinearMemory();
         if (!wasmMem) return [];
         const floats = new Float32Array(wasmMem.buffer, ptr, count * 3);
         const path: PathWaypoint3D[] = [];

@@ -14,7 +14,8 @@ import { Physics3DErrorCodes } from "../src/errors/codes";
 import { copyForTransfer, isArrayBuffer } from "../src/internal/array-buffer";
 import { addColliderImpl } from "../src/plugin/collider-management";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import type { Physics3DBridgeRuntime } from "../src/plugin/bridge";
+import { partialBridge } from "./support/partial-bridge";
 import type { Physics3DBodyHandle } from "../src/types";
 
 const SLOT = 5;
@@ -44,12 +45,12 @@ class StandInWorker {
 }
 
 function makeContext(): PluginContext {
-  const bridge: Physics3DWasmBridge = {
+  const bridge = partialBridge({
     physics3d_load_bvh_collider: (_slot, bvhBytes) => {
       loaded.push(bvhBytes);
       return true;
     },
-  };
+  });
   const cfg = normalizePhysics3DConfig({});
   const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
   const memory = new WebAssembly.Memory({ initial: 1 });
@@ -57,6 +58,7 @@ function makeContext(): PluginContext {
     variant: "physics3d",
     getPhysicsBridge: () => bridge,
     getLinearMemory: () => memory,
+    getEntityGeneration: () => 0,
   };
   ctx.backendMode = "wasm";
   ctx.wasmBridge = bridge;

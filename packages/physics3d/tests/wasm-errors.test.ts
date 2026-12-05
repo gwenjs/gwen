@@ -1,7 +1,7 @@
 /**
  * The physics3d plugin maps a rejected WASM export to a typed error and keeps its own
- * registry consistent. These tests drive the plugin sub-modules through a typed fake of
- * `Physics3DWasmBridge`: no cast, no mock module. The real-WASM proof is
+ * registry consistent. These tests drive the plugin sub-modules through a fake of
+ * `Physics3DWasmBridge` built with `partialBridge`: no mock module. The real-WASM proof is
  * `packages/core/tests/integration-wasm/physics3d-wasm-errors.test.ts`.
  */
 import { describe, expect, it } from "vitest";
@@ -24,6 +24,7 @@ import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import { partialBridge } from "./support/partial-bridge";
 import { createSensorTracker } from "../../physics-core/src/sensor-tracker.ts";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import type { Physics3DBodyHandle } from "../src/types";
@@ -33,7 +34,8 @@ function codedError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
 }
 
-function makeContext(bridge: Physics3DWasmBridge): PluginContext {
+function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
+  const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
   const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
   const memory = new WebAssembly.Memory({ initial: 1 });
@@ -41,6 +43,7 @@ function makeContext(bridge: Physics3DWasmBridge): PluginContext {
     variant: "physics3d",
     getPhysicsBridge: () => bridge,
     getLinearMemory: () => memory,
+    getEntityGeneration: () => 0,
   };
   ctx.backendMode = "wasm";
   ctx.wasmBridge = bridge;
@@ -328,7 +331,7 @@ describe("colliders", () => {
 });
 
 describe("joints", () => {
-  function twoBodies(bridge: Physics3DWasmBridge): PluginContext {
+  function twoBodies(bridge: Partial<Physics3DWasmBridge>): PluginContext {
     const ctx = makeContext(bridge);
     ownBody(ctx, ENTITY_A, SLOT_A);
     ownBody(ctx, ENTITY_B, SLOT_B);

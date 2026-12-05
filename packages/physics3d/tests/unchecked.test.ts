@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { liveWasmBridge, uncheckedAt } from "../src/internal/unchecked";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
+import { partialBridge } from "./support/partial-bridge";
 
 describe("uncheckedAt", () => {
   it("reads an element of an array at its index", () => {
@@ -18,11 +19,11 @@ describe("uncheckedAt", () => {
 
 describe("liveWasmBridge", () => {
   it("returns the very bridge it is given, so exports keep their receiver", () => {
-    const bridge: Physics3DWasmBridge = {
+    const bridge: Physics3DWasmBridge = partialBridge({
       physics3d_has_body(this: Physics3DWasmBridge) {
         return this === bridge;
       },
-    };
+    });
     expect(liveWasmBridge(bridge)).toBe(bridge);
     expect(liveWasmBridge(bridge).physics3d_has_body(0)).toBe(true);
   });
