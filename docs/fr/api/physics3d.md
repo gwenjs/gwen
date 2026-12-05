@@ -77,7 +77,7 @@ export default defineConfig({
 | `maxLinearVelocity` | `number` | `400` | Plafond de vitesse linéaire (m/s). Aussi le plafond Rapier après chaque sous-pas. Un corps dynamique plus rapide est ramené à ce plafond et reste actif |
 | `layers` | `Record<string, number>` | `{}` | Nom de calque vers un indice de bit, entiers `0..31`, 32 au plus |
 | `vite` | `object` | — | Options du plugin Vite au moment du build (voir ci-dessous) |
-| `vite.bvhPrebake` | `boolean` | `false` | Pré-compile le BVH pour `useMeshCollider('./x.glb')` au moment du build |
+| `vite.bvhPrebake` | `boolean` | `false` | Pré-compile le BVH pour `useMeshCollider('./x.glb')` et `preloadMeshCollider('./x.glb')` au moment du build |
 
 ## Comportement Rapier 0.36
 
@@ -232,9 +232,10 @@ useMeshCollider(terrainBvh, { friction: 0.8, layer: 'ground' })
 useMeshCollider({ vertices: myFloat32Array, indices: myUint32Array, friction: 0.5, restitution: 0.7 })
 ```
 
-#### preloadMeshCollider(url)
+#### preloadMeshCollider(path | url)
 
 ```ts
+function preloadMeshCollider(path: GlbPath, options?: { mesh?: string }): PreloadedBvhHandle
 function preloadMeshCollider(url: string): PreloadedBvhHandle
 
 interface PreloadedBvhHandle {
@@ -244,7 +245,7 @@ interface PreloadedBvhHandle {
 }
 ```
 
-Lance le téléchargement d'un fichier BVH pré-calculé avant l'apparition de l'acteur qui en a besoin. Passez le handle à `useMeshCollider(handle, options?)` : le collider lit le fichier dans le même cache par moteur, donc sans second téléchargement. `url` est un fichier BVH `.bin` que vous servez. Le build nomme `bvh-<hash>.bin` les fichiers qu'il pré-calcule à partir d'un chemin `.glb`, et ce hash n'est pas connu dans le source : un chemin `.glb` n'est donc pas accepté ici. L'appel exige un moteur courant (`engine.run`, ou une factory d'acteur, de système ou de scène) ; sinon il lève `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` se résout toujours : un téléchargement en échec met `status` à `'error'`.
+Lance le téléchargement d'un fichier BVH pré-calculé avant l'apparition de l'acteur qui en a besoin. Passez le handle à `useMeshCollider(handle, options?)` : le collider lit le fichier dans le même cache par moteur, donc sans second téléchargement. Deux formes. La forme chemin prend un chemin `.glb` relatif (`GlbPath`) écrit comme littéral de chaîne, et `mesh` pour seule option (même sens que dans `useMeshCollider`). Elle demande `vite.bvhPrebake: true` : le build pré-calcule le fichier et réécrit l'appel en forme url, `preloadMeshCollider("bvh-<hash>.bin")`. La forme url prend un fichier BVH `.bin` que vous servez, sans option. Un chemin `.glb` qui arrive au runtime lève `PHYSICS3D:INVALID_SHAPE`, avec une ligne de correction en dev, que le build ne l'ait pas réécrit (option désactivée, chemin tenu dans une variable, options en variable, avec un spread ou une clé calculée, autres que `mesh`, ou `mesh` qui n'est pas un littéral de chaîne écrit une seule fois) ou que vous ayez écrit une url dont le chemin finit par `.glb`. Ce contrôle passe en premier : il n'exige pas de moteur et ne lance aucun téléchargement. L'appel exige un moteur courant (`engine.run`, ou une factory d'acteur, de système ou de scène) ; sinon il lève `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT`. `ready` se résout toujours : un téléchargement en échec met `status` à `'error'`.
 
 #### useConvexCollider(options)
 

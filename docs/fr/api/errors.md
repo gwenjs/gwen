@@ -525,7 +525,7 @@ Cause. Cet id de collider est déjà enregistré sur le slot. Fix. Choisissez un
 
 ### PHYSICS3D:INVALID_SHAPE {#physics3d-invalid-shape}
 
-Cause. Les données de forme ne peuvent pas bâtir un collider, ou un chemin `.glb` est arrivé à `useMeshCollider` sans être pré-calculé. Fix. Vérifiez heightfield, mesh ou points. Pour un chemin `.glb`, mettez `vite.bvhPrebake` à `true` et passez un chemin littéral.
+Cause. Les données de forme ne peuvent pas bâtir un collider, ou un chemin `.glb` est arrivé à `useMeshCollider` ou `preloadMeshCollider` sans être pré-calculé. Fix. Vérifiez heightfield, mesh ou points. Pour un chemin `.glb`, mettez `vite.bvhPrebake` à `true` et passez un chemin littéral relatif (`./` ou `../`), ou, pour `preloadMeshCollider`, l'url d'un `.bin` pré-calculé que vous servez.
 
 ### PHYSICS3D:JOINT_NOT_FOUND {#physics3d-joint-not-found}
 
