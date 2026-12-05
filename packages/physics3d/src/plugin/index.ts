@@ -534,7 +534,6 @@ function makeAdapter(
       ctx.collisionEvents = null;
       ctx.ccState?.dispose();
       ctx.ccState = null;
-      releaseOverlapScratch(ctx);
       ctx.bodyByEntity.clear();
       ctx.stateByEntity.clear();
       ctx.localColliders.clear();
@@ -548,6 +547,8 @@ function makeAdapter(
       // Drop the per-call cache: the next call resolves the engine again.
       cachedEngine = null;
       cachedContext = null;
+      // Last: freeing the buffer can throw, and nothing above may be skipped by it.
+      releaseOverlapScratch(ctx);
     },
   };
 }
