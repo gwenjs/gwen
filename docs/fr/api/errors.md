@@ -536,7 +536,7 @@ Cause. Les dimensions de grille sont nulles, débordent ou passent la limite. Fi
 
 ### PHYSICS3D:INVALID_PATH_REQUEST {#physics3d-invalid-path-request}
 
-Cause. Une coordonnée de chemin n'est pas finie ou dépasse la cellule. Fix. Utilisez une cellule valide.
+Cause. Une coordonnée de chemin n'est pas finie ou dépasse la cellule, ou la taille de cellule ou l'origine place un point de passage au-delà de f32. Fix. Utilisez une cellule valide, ou une taille de cellule ou une origine plus petite.
 
 ### PHYSICS3D:INVALID_COLLIDER {#physics3d-invalid-collider}
 

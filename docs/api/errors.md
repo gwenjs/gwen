@@ -536,7 +536,7 @@ Cause. Grid dimensions are zero, overflow, or pass the cell limit. Fix. Use a sm
 
 ### PHYSICS3D:INVALID_PATH_REQUEST {#physics3d-invalid-path-request}
 
-Cause. A path coordinate is not finite or is past the cell bound. Fix. Use an in-range cell.
+Cause. A path coordinate is not finite or is past the cell bound, or the cell size or origin puts a waypoint past f32. Fix. Use an in-range cell, or a smaller cell size or origin.
 
 ### PHYSICS3D:INVALID_COLLIDER {#physics3d-invalid-collider}
 

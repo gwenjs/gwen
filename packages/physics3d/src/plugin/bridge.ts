@@ -495,7 +495,8 @@ export interface Physics3DWasmBridge {
    * Find a path from `from` to `to` using the uploaded navigation grid.
    * Returns the number of waypoints written to the path buffer.
    * Throws `PHYSICS3D:NAVGRID_NOT_INITIALIZED` before the grid upload and
-   * `PHYSICS3D:INVALID_PATH_REQUEST` for a coordinate that is not finite or too large.
+   * `PHYSICS3D:INVALID_PATH_REQUEST` for a coordinate that is not finite or too large, or when
+   * the cell size or origin puts a waypoint past f32.
    */
   physics3d_find_path_3d?: (
     fromX: number,
