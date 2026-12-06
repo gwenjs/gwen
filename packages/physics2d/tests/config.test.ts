@@ -174,6 +174,12 @@ describe("normalizeConfig", () => {
     expect(config.normalizeConfig({ pixelsPerMeter: 1 }).gravity).toEqual({ x: 0, y: -9.81 });
   });
 
+  it("gravity defaults to positive 9.81 times pixelsPerMeter on y", () => {
+    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: 490.5 });
+    expect(config.normalizeConfig({ pixelsPerMeter: 1 }).gravity).toEqual({ x: 0, y: 9.81 });
+    expect(config.normalizeConfig({ pixelsPerMeter: 100 }).gravity).toEqual({ x: 0, y: 981 });
+  });
+
   it("an explicit gravity of 0 is kept at any pixelsPerMeter", () => {
     for (const pixelsPerMeter of [1, 50, 100]) {
       const normalized = config.normalizeConfig({ pixelsPerMeter, gravity: { x: 0, y: 0 } });
