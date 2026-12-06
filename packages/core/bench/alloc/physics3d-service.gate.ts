@@ -19,21 +19,56 @@ const WARMUP_LOOPS = 10;
  *
  * Measured on Node 22, real `physics3d` WASM, median of 15 GC-free samples, identical in three
  * runs: 1.26 B per call (the empty loop) with no allocation in the call. On the base, a call cost
- * 49.56 B (`applyTorque`) to 201.56 B (`addForce`), `hasBody` 97.56 B: each went through the Proxy
- * wrapper that `bindToEngine` put around the service; `addForce` also made an export closure. Lower it from measured runs only.
+ * 49.56 B (`applyTorque`) to 249.56 B (`setKinematicPosition`) and `setLinearVelocity` 673.58 B:
+ * each made a rest array, a `{ eid, slot, handle }` guard object and an export closure. One of
+ * them alone is over this limit. Lower it from measured runs only.
  */
 const MAX_BYTES_PER_COMMAND = 16;
+
+/**
+ * Highest accepted heap bytes per `setLinearVelocity` call with a vector that lacks an axis: the
+ * service reads the current velocity, and wasm-bindgen copies it into a new `Float32Array`.
+ * Measured the same way: 313.26 B per call. With the three axes the read is skipped (a command row).
+ */
+const MAX_BYTES_PER_PARTIAL_VELOCITY = 329;
+
+/**
+ * Highest accepted heap bytes per `getLinearVelocity` or `getAngularVelocity` call: the result
+ * object and the `Float32Array` copy of wasm-bindgen. Measured: 409.26 B per call.
+ */
+const MAX_BYTES_PER_GET_VELOCITY = 425;
+
+/** Same for `getBodyState`: the parsed object graph and the copy. Measured: 817.96 B per call. */
+const MAX_BYTES_PER_GET_BODY_STATE = 834;
 
 /** Same for `getSensorState`: the result object and the BigInt unpacking. Measured: 89.26 B per call. */
 const MAX_BYTES_PER_GET_SENSOR_STATE = 105;
 
+/**
+ * `getBodyState` then `setKinematicPosition` on one kinematic body, in that group's own engine.
+ *
+ * Measured on Node v22.23.3, median of 15 GC-free samples.
+ * Three runs of this file: 937.3 B per call, identical. Limit is that median plus 16,
+ * rounded up to 954. This file is what CI runs.
+ * The same row alone (`-t "getBodyState then setKinematicPosition"`): 937.8 B once, then
+ * 817.42 B on five runs. `getBodyState` in this file: 817.96 B on the three runs. Alone
+ * (`-t "getBodyState' stays"`, so the pair row is not selected): 817.42 B on three runs.
+ * Follow-up row PHY3D-KINEMATIC-PAIR-ALLOC (requested).
+ */
+const MAX_BYTES_PER_STATE_THEN_KINEMATIC = 954;
+
 type Id = Parameters<Physics3DAPI["hasBody"]>[0];
 
 /** Caller arguments, made once: a command that reads them allocates nothing. */
+const POSITION = { x: 1, y: 2, z: 3 };
+const ROTATION = { x: 0, y: 0, z: 0, w: 1 };
 const VECTOR = { x: 0.01, y: 0.01, z: 0.01 };
+/** A partial vector: the service reads the current velocity for the missing axes. */
+const PARTIAL = { x: 0.01 };
 
 interface Context {
   readonly physics: Physics3DAPI;
+  readonly kinematic: Id;
   readonly dynamic: Id;
   readonly slots: Uint32Array;
   readonly vx: Float32Array;
@@ -50,9 +85,44 @@ interface Row {
 const COMMANDS: readonly Row[] = [
   { name: "hasBody", limit: MAX_BYTES_PER_COMMAND, call: (c) => c.physics.hasBody(c.dynamic) },
   {
+    name: "getBodyKind",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.getBodyKind(c.dynamic),
+  },
+  {
+    name: "setKinematicPosition",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setKinematicPosition(c.kinematic, POSITION),
+  },
+  {
+    name: "setKinematicPosition with rotation",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setKinematicPosition(c.kinematic, POSITION, ROTATION),
+  },
+  {
+    name: "applyImpulse",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyImpulse(c.dynamic, VECTOR),
+  },
+  {
+    name: "applyAngularImpulse",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.applyAngularImpulse(c.dynamic, VECTOR),
+  },
+  {
     name: "applyTorque",
     limit: MAX_BYTES_PER_COMMAND,
     call: (c) => c.physics.applyTorque(c.dynamic, VECTOR),
+  },
+  {
+    name: "setLinearVelocity",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setLinearVelocity(c.dynamic, VECTOR),
+  },
+  {
+    name: "setAngularVelocity",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.setAngularVelocity(c.dynamic, VECTOR),
   },
   {
     name: "addForce",
@@ -68,9 +138,42 @@ const COMMANDS: readonly Row[] = [
 
 const READS: readonly Row[] = [
   {
+    name: "setLinearVelocity with a partial vector",
+    limit: MAX_BYTES_PER_PARTIAL_VELOCITY,
+    call: (c) => c.physics.setLinearVelocity(c.dynamic, PARTIAL),
+  },
+  {
+    name: "getLinearVelocity",
+    limit: MAX_BYTES_PER_GET_VELOCITY,
+    call: (c) => c.physics.getLinearVelocity(c.dynamic),
+  },
+  {
+    name: "getAngularVelocity",
+    limit: MAX_BYTES_PER_GET_VELOCITY,
+    call: (c) => c.physics.getAngularVelocity(c.dynamic),
+  },
+  {
+    name: "getBodyState",
+    limit: MAX_BYTES_PER_GET_BODY_STATE,
+    call: (c) => c.physics.getBodyState(c.dynamic),
+  },
+  {
     name: "getSensorState",
     limit: MAX_BYTES_PER_GET_SENSOR_STATE,
     call: (c) => c.physics.getSensorState(c.dynamic, 1),
+  },
+];
+
+/** One engine, the frame `useKinematicBody` actually runs: read the state, then aim the body. */
+const OWN_ENGINE: readonly Row[] = [
+  {
+    name: "getBodyState then setKinematicPosition",
+    limit: MAX_BYTES_PER_STATE_THEN_KINEMATIC,
+    call: (c) => {
+      const state = c.physics.getBodyState(c.kinematic);
+      c.physics.setKinematicPosition(c.kinematic, POSITION);
+      return state;
+    },
   },
 ];
 
@@ -79,7 +182,13 @@ let sink: unknown;
 
 let context: Context;
 
-/** One group per engine. */
+/**
+ * One group per engine. Three runs of this file measure
+ * `getBodyState then setKinematicPosition` at 937.3 B per call. Alone, that row measured
+ * 817.42 B on five runs and 937.8 B on one. Its limit is the full-file median plus 16,
+ * rounded up. This file is what CI runs.
+ * Follow-up row PHY3D-KINEMATIC-PAIR-ALLOC (requested).
+ */
 function defineGroup(title: string, rows: readonly Row[]): void {
   describe(title, () => {
     let handle: RealEngineHandle | undefined;
@@ -98,6 +207,7 @@ function defineGroup(title: string, rows: readonly Row[]): void {
       });
       context = {
         physics,
+        kinematic,
         dynamic,
         slots: new Uint32Array([entityIndex(kinematic)]),
         vx: new Float32Array([1]),
@@ -141,6 +251,7 @@ function defineGroup(title: string, rows: readonly Row[]): void {
 
 defineGroup("physics3d commands", COMMANDS);
 defineGroup("physics3d reads", READS);
+defineGroup("physics3d own engine", OWN_ENGINE);
 
 /** One loop shape, shared by the pre-pass and the samples, so its call site is megamorphic like a game loop. */
 function driveCalls(call: Row["call"]): void {
