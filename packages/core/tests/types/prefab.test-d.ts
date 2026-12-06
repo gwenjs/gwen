@@ -68,6 +68,16 @@ it("definePrefab accepts typed extensions as 2nd argument", () => {
 
 type Accepts<T> = typeof definePrefab extends (entries: T) => unknown ? true : false;
 
+it("definePrefab infers a component array that is not a tuple", () => {
+  const slots: { def: typeof Position; defaults: { x?: number; y?: number } }[] = [
+    { def: Position, defaults: { x: 0, y: 0 } },
+  ];
+  const listed = definePrefab(slots);
+  type Listed = typeof listed extends PrefabDefinition<infer E> ? E : never;
+  expectTypeOf<Listed["length"]>().toEqualTypeOf<number>();
+  expectTypeOf<Listed[number]>().toEqualTypeOf<typeof Position>();
+});
+
 it("definePrefab infers a mixed list, refuses others", () => {
   const base = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
   const mixed = definePrefab([Health, { def: Position, defaults: { x: 1, y: 2 } }, base]);
