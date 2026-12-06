@@ -14,6 +14,11 @@ use gwen_core::physics2d::{
     BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsMaterial, PhysicsWorld,
 };
 
+#[path = "support/pose.rs"]
+mod pose;
+#[path = "support/velocity.rs"]
+mod velocity;
+
 const DT: f32 = 1.0 / 60.0;
 const GROUND_SLOT: u32 = 0;
 const BODY_SLOT: u32 = 1;
@@ -165,7 +170,7 @@ fn engine_fall_vy(engine: &mut Engine) -> Result<f32, Physics2DError> {
     for _ in 0..60 {
         engine.physics_step(DT)?;
     }
-    let velocity = engine.physics_get_linear_velocity(BODY_SLOT)?;
+    let velocity = velocity::of(engine, BODY_SLOT)?;
     velocity
         .get(1)
         .copied()
@@ -323,7 +328,7 @@ fn a_refused_physics_init_keeps_the_previous_world() -> Result<(), Physics2DErro
     engine.physics_add_rigid_body(BODY_SLOT, x, y, 1, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, None, None)?;
     let refused = engine.physics_init(0.0, 0.0, 8, Some(0.0));
     assert_eq!(refused.err().map(|err| err.code()), Some(INVALID_CODE));
-    assert_eq!(engine.physics_get_position(BODY_SLOT)?, vec![3.0, 4.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, BODY_SLOT)?, vec![3.0, 4.0, 0.0]);
     Ok(())
 }
 

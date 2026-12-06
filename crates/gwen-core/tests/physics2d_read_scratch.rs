@@ -57,10 +57,6 @@ fn scratch(e: &Engine) -> Vec<f32> {
     cells.iter().copied().map(r4).collect()
 }
 
-fn vec_pose(e: &Engine, slot: u32) -> Result<Vec<f32>, Physics2DError> {
-    Ok(e.physics_get_position(slot)?.into_iter().map(r4).collect())
-}
-
 /// The status of a pose read of `slot`, then the scratch `[x, y, rotation]`.
 fn pose_of(e: &mut Engine, slot: u32) -> Result<(bool, Vec<f32>), Physics2DError> {
     let found = e.physics_read_position(slot)?;
@@ -80,7 +76,6 @@ fn read_position_writes_x_y_rotation() -> Test {
     e.physics_set_kinematic_position(1, 3.0, -4.0, 0.5)?;
     e.physics_step(DT)?;
     assert_eq!(pose_of(&mut e, 1)?, (true, vec![3.0, -4.0, 0.5]));
-    assert_eq!(scratch(&e), vec_pose(&e, 1)?);
     Ok(())
 }
 
@@ -93,9 +88,7 @@ fn read_position_takes_the_node_pose_while_the_body_is_pending() -> Test {
     add(&mut e, explicit, (Some(7.0), Some(8.0)), DYNAMIC)?;
     e.set_entity_local_position(from_node, 2.0, 5.0);
     assert_eq!(pose_of(&mut e, from_node)?, (true, vec![2.0, 5.0, 0.25]));
-    assert_eq!(scratch(&e), vec_pose(&e, from_node)?);
     assert_eq!(pose_of(&mut e, explicit)?, (true, vec![7.0, 8.0, 0.25]));
-    assert_eq!(scratch(&e), vec_pose(&e, explicit)?);
     Ok(())
 }
 

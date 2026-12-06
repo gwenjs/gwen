@@ -59,8 +59,9 @@ type LengthUnitEngine = {
   ) => void;
   physics_apply_impulse: (slot: number, ix: number, iy: number) => void;
   physics_step: (delta: number) => void;
-  physics_get_position: (slot: number) => Float32Array;
-  physics_get_linear_velocity: (slot: number) => Float32Array;
+  physics_read_position: (slot: number) => boolean;
+  physics_read_linear_velocity: (slot: number) => boolean;
+  physics_get_read_scratch_ptr: () => number;
 };
 
 type EngineCtor = new (maxEntities: number) => LengthUnitEngine;
@@ -70,6 +71,9 @@ type Physics2dGlue = {
   initSync: (input: { module: Uint8Array }) => unknown;
 };
 
+/** The linear memory each engine of the glue lives in, to view its read scratch. */
+const memoryOf = new WeakMap<LengthUnitEngine, WebAssembly.Memory>();
+
 const METHODS = [
   "free",
   "physics_init",
@@ -78,8 +82,9 @@ const METHODS = [
   "physics_add_box_collider",
   "physics_apply_impulse",
   "physics_step",
-  "physics_get_position",
-  "physics_get_linear_velocity",
+  "physics_read_position",
+  "physics_read_linear_velocity",
+  "physics_get_read_scratch_ptr",
 ];
 
 function isEngineCtor(value: unknown): value is EngineCtor {
@@ -107,19 +112,28 @@ function wasmBytes(): Uint8Array<ArrayBuffer> {
   return bytes;
 }
 
-async function loadGlue(): Promise<Physics2dGlue> {
+function memoryExport(exports: unknown): WebAssembly.Memory {
+  const memory: unknown =
+    typeof exports === "object" && exports !== null ? Reflect.get(exports, "memory") : null;
+  if (!(memory instanceof WebAssembly.Memory)) {
+    throw new Error("physics2d glue has no memory export");
+  }
+  return memory;
+}
+
+async function loadGlue(): Promise<{ glue: Physics2dGlue; memory: WebAssembly.Memory }> {
   const jsPath = fileURLToPath(new URL("../../wasm/physics2d/gwen_core.js", import.meta.url));
   const loaded: unknown = await import(pathToFileURL(jsPath).href);
   if (!isGlue(loaded)) {
     throw new Error("physics2d glue is missing Engine");
   }
-  loaded.initSync({ module: wasmBytes() });
-  return loaded;
+  return { glue: loaded, memory: memoryExport(loaded.initSync({ module: wasmBytes() })) };
 }
 
 async function withEngine<T>(run: (engine: LengthUnitEngine) => T | Promise<T>): Promise<T> {
-  const glue = await loadGlue();
+  const { glue, memory } = await loadGlue();
   const engine = new glue.Engine(32);
+  memoryOf.set(engine, memory);
   try {
     return await run(engine);
   } finally {
@@ -127,9 +141,32 @@ async function withEngine<T>(run: (engine: LengthUnitEngine) => T | Promise<T>):
   }
 }
 
-function pair(values: Float32Array): [number, number] {
-  const [x = Number.NaN, y = Number.NaN] = values;
-  return [x, y];
+/** The three `f32` of the engine's read scratch, copied out of its linear memory. */
+function scratchOf(engine: LengthUnitEngine): [number, number, number] {
+  const memory = memoryOf.get(engine);
+  if (memory === undefined) {
+    throw new Error("engine was not opened by withEngine");
+  }
+  const view = new Float32Array(memory.buffer, engine.physics_get_read_scratch_ptr() >>> 0, 3);
+  const [x = Number.NaN, y = Number.NaN, z = Number.NaN] = view;
+  return [x, y, z];
+}
+
+/** `[x, y, rotation]` of the body in `SLOT`. */
+function poseOf(engine: LengthUnitEngine): [number, number, number] {
+  if (!engine.physics_read_position(SLOT)) {
+    throw new Error(`slot ${SLOT} has no body`);
+  }
+  return scratchOf(engine);
+}
+
+/** `[vx, vy]` of the body in `SLOT`. */
+function velocityOf(engine: LengthUnitEngine): [number, number] {
+  if (!engine.physics_read_linear_velocity(SLOT)) {
+    throw new Error(`slot ${SLOT} has no body`);
+  }
+  const [vx, vy] = scratchOf(engine);
+  return [vx, vy];
 }
 
 function dynamicBall(engine: LengthUnitEngine, x: number, y: number, radius: number): number {
@@ -143,8 +180,8 @@ function fall(engine: LengthUnitEngine, radius: number, steps: number): { y: num
   dynamicBall(engine, 0, 0, radius);
   for (let i = 0; i < steps; i++) engine.physics_step(STEP);
   return {
-    y: pair(engine.physics_get_position(SLOT))[1],
-    vy: pair(engine.physics_get_linear_velocity(SLOT))[1],
+    y: poseOf(engine)[1],
+    vy: velocityOf(engine)[1],
   };
 }
 
@@ -177,7 +214,7 @@ function firstAtRestStep(engine: LengthUnitEngine, unit: number, steps: number):
   let rest = -1;
   for (let step = 1; step <= steps; step++) {
     engine.physics_step(STEP);
-    const [vx, vy] = pair(engine.physics_get_linear_velocity(SLOT));
+    const [vx, vy] = velocityOf(engine);
     if (vx === 0 && vy === 0) {
       if (rest < 0) rest = step;
     } else {
@@ -203,7 +240,7 @@ function impulseSpeed(engine: LengthUnitEngine, unit: number, impulse: number): 
   );
   engine.physics_apply_impulse(SLOT, impulse, 0);
   engine.physics_step(STEP);
-  return pair(engine.physics_get_linear_velocity(SLOT))[0];
+  return velocityOf(engine)[0];
 }
 
 type Thrown = { code: unknown; message: unknown };
@@ -272,7 +309,7 @@ describe("physics2d length unit through the real WASM", () => {
       engine.physics_init(0, 0, 32, 50);
       engine.physics_add_rigid_body(SLOT, 0, 0, BODY_DYNAMIC, 1, 0, 0, 0, 30000, 0);
       engine.physics_step(STEP);
-      return pair(engine.physics_get_linear_velocity(SLOT))[0];
+      return velocityOf(engine)[0];
     });
     expect(vx).toBeCloseTo(20000, 0);
   });
@@ -321,7 +358,7 @@ describe("physics2d length unit through the real WASM", () => {
         engine.physics_init(0, 0, 32, 50);
         engine.physics_add_rigid_body(SLOT, 0, 0, BODY_DYNAMIC, 1, 0, 0, 0, 0, 0);
         const error = thrown(() => engine.physics_init(0, 0, 32, value));
-        return { error, position: Array.from(engine.physics_get_position(SLOT)) };
+        return { error, position: poseOf(engine) };
       });
       expect(outcome.error.code).toBe(INVALID_CODE);
       expect(outcome.error.message).toBe(

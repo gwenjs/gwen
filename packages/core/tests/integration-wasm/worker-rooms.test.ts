@@ -32,6 +32,7 @@ const FNV_PRIME = 0x01000193;
 interface Room {
   readonly engine: GwenEngine;
   readonly physics: WasmEnginePhysics2D;
+  readonly memory: WebAssembly.Memory;
   readonly slot: number;
 }
 
@@ -181,6 +182,14 @@ function mixPosition(hash: number, position: Float32Array): number {
   return next;
 }
 
+/** `[x, y, rotation]` of the room's body, a view on the engine's read scratch. */
+function poseOf(room: Room): Float32Array {
+  if (!room.physics.physics_read_position(room.slot)) {
+    throw new Error(`room body ${room.slot} has no pose`);
+  }
+  return new Float32Array(room.memory.buffer, room.physics.physics_get_read_scratch_ptr() >>> 0, 3);
+}
+
 async function openRoom(
   wasmModule: WebAssembly.Module,
   r: number,
@@ -201,6 +210,10 @@ async function openRoom(
   if (!isPhysics2d(physics)) {
     throw new Error("physics bridge is not physics2d");
   }
+  const memory = bridge.getLinearMemory();
+  if (memory === null) {
+    throw new Error("physics bridge has no linear memory");
+  }
   physics.physics_init(0, -9.81, 64);
   const slot = bridge.createEntity().index;
   // Same handle/slot split as the worker (crates/gwen-core/src/physics2d/world.rs:413-422).
@@ -210,7 +223,7 @@ async function openRoom(
     physics.physics_step(dt);
   });
   await engine.startExternal();
-  return { engine, physics, slot };
+  return { engine, physics, memory, slot };
 }
 
 async function refHash(roomCount: number, steps: number): Promise<number> {
@@ -228,7 +241,7 @@ async function refHash(roomCount: number, steps: number): Promise<number> {
     }
     let hash = FNV_OFFSET;
     for (const room of opened) {
-      hash = mixPosition(hash, room.physics.physics_get_position(room.slot));
+      hash = mixPosition(hash, poseOf(room));
     }
     return hash >>> 0;
   } finally {

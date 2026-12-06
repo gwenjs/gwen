@@ -46,7 +46,8 @@ interface Engine2d {
   free(): void;
   physics_init(gravityX: number, gravityY: number, maxEntities: number): void;
   physics_step(dt: number): void;
-  physics_get_position(slot: number): ArrayLike<number>;
+  physics_read_position(slot: number): boolean;
+  physics_get_read_scratch_ptr(): number;
   physics_set_fixed_rotation(slot: number, locked: boolean): void;
   physics_set_kinematic_position(slot: number, x: number, y: number, angle: number): void;
   physics_add_rigid_body(
@@ -121,7 +122,7 @@ interface Engine3d {
 }
 
 interface Glue {
-  initSync(options: { module: Buffer }): void;
+  initSync(options: { module: Buffer }): { readonly memory: WebAssembly.Memory };
   Engine: new (capacity: number) => Engine2d & Engine3d;
 }
 
@@ -138,6 +139,8 @@ export interface Scene2d {
   readonly engine: Engine2d;
   readonly firstDynamicSlot: number;
   readonly sampleSlots: readonly number[];
+  /** `[x, y, rotation]` of the body in `slot`, copied out of the engine's read scratch. */
+  position(slot: number): readonly number[];
   free(): void;
 }
 
@@ -246,17 +249,17 @@ function addFixed3d(
 
 async function build2d(count: number): Promise<Scene2d> {
   const glue = await loadGlue("physics2d");
-  glue.initSync({ module: wasmBytes("physics2d") });
+  const { memory } = glue.initSync({ module: wasmBytes("physics2d") });
   const engine = new glue.Engine(Math.max(count, 1));
   try {
-    return build2dWith(engine, count);
+    return build2dWith(engine, memory, count);
   } catch (error) {
     engine.free();
     throw error;
   }
 }
 
-function build2dWith(engine: Engine2d, count: number): Scene2d {
+function build2dWith(engine: Engine2d, memory: WebAssembly.Memory, count: number): Scene2d {
   engine.physics_init(0, -9.81, count);
   const columns = columnsOf("physics2d", count);
   const rows = Math.ceil(count / columns);
@@ -289,6 +292,15 @@ function build2dWith(engine: Engine2d, count: number): Scene2d {
     engine,
     firstDynamicSlot,
     sampleSlots,
+    position(slot) {
+      if (!engine.physics_read_position(slot)) {
+        throw new Error(`body ${slot} has no pose`);
+      }
+      // A grown memory replaces its buffer, so the view is rebuilt on each read.
+      return Array.from(
+        new Float32Array(memory.buffer, engine.physics_get_read_scratch_ptr() >>> 0, 3),
+      );
+    },
     free() {
       engine.free();
     },

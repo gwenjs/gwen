@@ -12,6 +12,11 @@
 use gwen_core::bindings::Engine;
 use gwen_core::physics2d::Physics2DError;
 
+#[path = "support/pose.rs"]
+mod pose;
+#[path = "support/velocity.rs"]
+mod velocity;
+
 const ALL: u32 = 0xFFFF_FFFF;
 const MAX_WORLD_EXTENT: f32 = 1.0e7;
 const MAX_LINEAR_VELOCITY: f32 = 400.0;
@@ -63,20 +68,20 @@ fn with_body() -> Result<Engine, Physics2DError> {
     Ok(engine)
 }
 
-fn position_x(engine: &Engine, slot: u32) -> Result<f32, Physics2DError> {
-    let pose = engine.physics_get_position(slot)?;
+fn position_x(engine: &mut Engine, slot: u32) -> Result<f32, Physics2DError> {
+    let pose = pose::of(engine, slot)?;
     assert_eq!(pose.len(), 3, "position for slot {slot}");
     Ok(pose[0])
 }
 
-fn position_y(engine: &Engine, slot: u32) -> Result<f32, Physics2DError> {
-    let pose = engine.physics_get_position(slot)?;
+fn position_y(engine: &mut Engine, slot: u32) -> Result<f32, Physics2DError> {
+    let pose = pose::of(engine, slot)?;
     assert_eq!(pose.len(), 3, "position for slot {slot}");
     Ok(pose[1])
 }
 
-fn speed(engine: &Engine, slot: u32) -> Result<f32, Physics2DError> {
-    let velocity = engine.physics_get_linear_velocity(slot)?;
+fn speed(engine: &mut Engine, slot: u32) -> Result<f32, Physics2DError> {
+    let velocity = velocity::of(engine, slot)?;
     assert_eq!(velocity.len(), 2, "velocity for slot {slot}");
     Ok((velocity[0] * velocity[0] + velocity[1] * velocity[1]).sqrt())
 }
@@ -186,10 +191,10 @@ fn step_delta_above_one_returns_invalid_step_delta() -> Result<(), Physics2DErro
 #[test]
 fn step_zero_delta_is_accepted() -> Result<(), Physics2DError> {
     let mut engine = with_body()?;
-    let before = position_y(&engine, 0)?;
+    let before = position_y(&mut engine, 0)?;
     let stepped = engine.physics_step(0.0);
     assert_eq!(code_of(&stepped), "", "physics_step refused a zero delta");
-    assert_eq!(position_y(&engine, 0)?, before);
+    assert_eq!(position_y(&mut engine, 0)?, before);
     Ok(())
 }
 
@@ -227,7 +232,7 @@ fn step_after_restitution_1e9_stays_bounded_and_keeps_stepping() -> Result<(), P
     add_box(&mut engine, GROUND, 0.0, 0.0, 0, (20.0, 0.5), 1.0e9)?;
     add_box(&mut engine, OFFENDER, 0.0, 2.0, 1, (0.5, 0.5), 1.0e9)?;
     add_box(&mut engine, OTHER, 40.0, 8.0, 1, (0.5, 0.5), 0.0)?;
-    let before = position_y(&engine, OTHER)?;
+    let before = position_y(&mut engine, OTHER)?;
 
     let mut offender_enabled = true;
     let mut max_abs_y = 0.0f32;
@@ -239,8 +244,8 @@ fn step_after_restitution_1e9_stays_bounded_and_keeps_stepping() -> Result<(), P
         if !engine.is_body_enabled(OFFENDER) {
             offender_enabled = false;
         }
-        let pose = engine.physics_get_position(OFFENDER)?;
-        let velocity = engine.physics_get_linear_velocity(OFFENDER)?;
+        let pose = pose::of(&mut engine, OFFENDER)?;
+        let velocity = velocity::of(&mut engine, OFFENDER)?;
         if !pose.iter().copied().all(f32::is_finite)
             || !velocity.iter().copied().all(f32::is_finite)
         {
@@ -273,8 +278,8 @@ fn step_after_restitution_1e9_stays_bounded_and_keeps_stepping() -> Result<(), P
         Vec::<u32>::new(),
         "restitution 1e9 disabled a body"
     );
-    let after = position_y(&engine, OTHER)?;
-    let other_velocity = engine.physics_get_linear_velocity(OTHER)?;
+    let after = position_y(&mut engine, OTHER)?;
+    let other_velocity = velocity::of(&mut engine, OTHER)?;
     assert_ne!(after, before, "the other body's y did not change");
     assert_eq!(
         after.is_finite() && other_velocity.iter().copied().all(f32::is_finite),
@@ -282,7 +287,7 @@ fn step_after_restitution_1e9_stays_bounded_and_keeps_stepping() -> Result<(), P
         "the other body is not finite: y={after} vel={other_velocity:?}"
     );
     engine.physics_step(DT)?;
-    assert_ne!(position_y(&engine, OTHER)?, after);
+    assert_ne!(position_y(&mut engine, OTHER)?, after);
     Ok(())
 }
 
@@ -291,7 +296,7 @@ fn clamp_does_not_disable_the_body() -> Result<(), Physics2DError> {
     let mut engine = with_body()?;
     engine.physics_set_linear_velocity(0, 500.0, 0.0)?;
     engine.physics_step(DT)?;
-    assert_eq!(speed(&engine, 0)?, MAX_LINEAR_VELOCITY);
+    assert_eq!(speed(&mut engine, 0)?, MAX_LINEAR_VELOCITY);
     assert_eq!(
         enabled_label(&engine, 0),
         "enabled",
@@ -387,7 +392,7 @@ fn disabled_body_stays_registered_and_is_not_reported_twice() -> Result<(), Phys
         0.0,
     )?;
     engine.physics_step(DT)?;
-    let pose = engine.physics_get_position(0)?;
+    let pose = pose::of(&mut engine, 0)?;
     assert_eq!(pose.len(), 3, "disabled body dropped its position");
     let queried = engine.physics_point_query(0.0, 0.0, ALL, ALL);
     assert_eq!(
@@ -408,16 +413,16 @@ fn disabled_body_stays_registered_and_is_not_reported_twice() -> Result<(), Phys
 fn step_non_finite_delta_leaves_the_body_unmoved() -> Result<(), Physics2DError> {
     let mut engine = with_body()?;
     engine.physics_set_linear_velocity(0, 10.0, 0.0)?;
-    let before_x = position_x(&engine, 0)?;
-    let before_y = position_y(&engine, 0)?;
+    let before_x = position_x(&mut engine, 0)?;
+    let before_y = position_y(&mut engine, 0)?;
     let nan = engine.physics_step(f32::NAN);
     assert_eq!(code_of(&nan), "PHYSICS2D:INVALID_STEP_DELTA", "{nan:?}");
-    assert_eq!(position_x(&engine, 0)?, before_x);
-    assert_eq!(position_y(&engine, 0)?, before_y);
+    assert_eq!(position_x(&mut engine, 0)?, before_x);
+    assert_eq!(position_y(&mut engine, 0)?, before_y);
     let inf = engine.physics_step(f32::INFINITY);
     assert_eq!(code_of(&inf), "PHYSICS2D:INVALID_STEP_DELTA", "{inf:?}");
-    assert_eq!(position_x(&engine, 0)?, before_x);
-    assert_eq!(position_y(&engine, 0)?, before_y);
+    assert_eq!(position_x(&mut engine, 0)?, before_x);
+    assert_eq!(position_y(&mut engine, 0)?, before_y);
     Ok(())
 }
 
@@ -425,12 +430,12 @@ fn step_non_finite_delta_leaves_the_body_unmoved() -> Result<(), Physics2DError>
 fn point_query_nan_leaves_the_body_unmoved() -> Result<(), Physics2DError> {
     let mut engine = with_body()?;
     engine.physics_set_linear_velocity(0, 10.0, 0.0)?;
-    let before_x = position_x(&engine, 0)?;
-    let before_y = position_y(&engine, 0)?;
+    let before_x = position_x(&mut engine, 0)?;
+    let before_y = position_y(&mut engine, 0)?;
     let result = engine.physics_point_query(f32::NAN, 0.0, ALL, ALL);
     assert_eq!(code_of(&result), "PHYSICS2D:INVALID_QUERY", "{result:?}");
-    assert_eq!(position_x(&engine, 0)?, before_x);
-    assert_eq!(position_y(&engine, 0)?, before_y);
+    assert_eq!(position_x(&mut engine, 0)?, before_x);
+    assert_eq!(position_y(&mut engine, 0)?, before_y);
     Ok(())
 }
 
@@ -489,22 +494,22 @@ fn velocity_far_above_the_clamp_keeps_speed_and_direction() -> Result<(), Physic
     let mut diagonal = with_body()?;
     diagonal.physics_set_linear_velocity(0, 1.0e20, 1.0e20)?;
     diagonal.physics_step(DT)?;
-    let diagonal_velocity = diagonal.physics_get_linear_velocity(0)?;
+    let diagonal_velocity = velocity::of(&mut diagonal, 0)?;
     assert_eq!(diagonal_velocity.len(), 2, "velocity for slot 0");
     assert_eq!(
         diagonal_velocity[0], diagonal_velocity[1],
         "equal components lost their direction"
     );
-    assert_eq!(speed(&diagonal, 0)?, MAX_LINEAR_VELOCITY);
+    assert_eq!(speed(&mut diagonal, 0)?, MAX_LINEAR_VELOCITY);
 
     let mut axis = with_body()?;
     axis.physics_set_linear_velocity(0, 1.0e30, 0.0)?;
     axis.physics_step(DT)?;
-    let axis_velocity = axis.physics_get_linear_velocity(0)?;
+    let axis_velocity = velocity::of(&mut axis, 0)?;
     assert_eq!(axis_velocity.len(), 2, "velocity for slot 0");
     assert_eq!(axis_velocity[0], MAX_LINEAR_VELOCITY);
     assert_eq!(axis_velocity[1], 0.0);
-    assert_eq!(speed(&axis, 0)?, MAX_LINEAR_VELOCITY);
+    assert_eq!(speed(&mut axis, 0)?, MAX_LINEAR_VELOCITY);
     Ok(())
 }
 
@@ -595,17 +600,17 @@ fn a_rapier_quarantined_body_is_reported_once() -> Result<(), Physics2DError> {
     add_box(&mut engine, SLOT, 0.0, 0.0, 2, (0.5, 0.5), 0.0)?;
     add_box(&mut engine, WITNESS, 4.0, 8.0, 1, (0.5, 0.5), 0.0)?;
     engine.physics_set_kinematic_position(SLOT, f32::NAN, 0.0, 0.0)?;
-    let before = position_y(&engine, WITNESS)?;
+    let before = position_y(&mut engine, WITNESS)?;
     engine.physics_step(DT)?;
     assert_eq!(engine.physics_take_disabled_slots(), vec![SLOT, 0]);
     assert_eq!(enabled_label(&engine, SLOT), "disabled");
-    let pose = engine.physics_get_position(SLOT)?;
+    let pose = pose::of(&mut engine, SLOT)?;
     assert_eq!(
         pose.iter().copied().all(f32::is_finite),
         true,
         "quarantined pose {pose:?}"
     );
-    let after = position_y(&engine, WITNESS)?;
+    let after = position_y(&mut engine, WITNESS)?;
     assert_ne!(after, before, "witness did not move");
     assert_eq!(after.is_finite(), true, "witness y {after}");
     engine.physics_step(DT)?;

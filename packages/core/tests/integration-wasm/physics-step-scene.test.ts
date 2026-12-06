@@ -17,7 +17,7 @@ function sampleCoordinates(scene: PhysicsScene): number[] {
   const coordinates: number[] = [];
   for (const slot of scene.sampleSlots) {
     if (scene.variant === "physics2d") {
-      const position = scene.engine.physics_get_position(slot);
+      const position = scene.position(slot);
       coordinates.push(position[0] ?? 0, position[1] ?? 0);
     } else {
       const state = scene.engine.physics3d_get_body_state(slot);
@@ -41,7 +41,7 @@ function motionAfterWarmup(scene: PhysicsScene): number {
 
 function yOf(scene: PhysicsScene): number {
   if (scene.variant === "physics2d") {
-    return scene.engine.physics_get_position(scene.firstDynamicSlot)[1] ?? Number.NaN;
+    return scene.position(scene.firstDynamicSlot)[1] ?? Number.NaN;
   }
   return scene.engine.physics3d_get_body_state(scene.firstDynamicSlot)[1] ?? Number.NaN;
 }

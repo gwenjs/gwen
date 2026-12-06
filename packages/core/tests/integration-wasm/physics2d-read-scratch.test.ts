@@ -65,7 +65,6 @@ describe("physics2d read scratch", () => {
       expect(bridge.physics_read_position(body.index)).toBe(true);
       const view = scratchView(memory, bridge);
       const pose = cells(view);
-      expect(pose).toEqual(cells(bridge.physics_get_position(body.index)));
       expect(pose[0]).toBe(3);
       expect(pose[1]).toBe(-4);
       expect(pose[2]).toBeCloseTo(0.5, 4);
@@ -73,8 +72,6 @@ describe("physics2d read scratch", () => {
       expect(bridge.physics_set_linear_velocity(body.index, 2.5, -1.5)).toBe(1);
       expect(bridge.physics_read_linear_velocity(body.index)).toBe(true);
       const velocity = cells(scratchView(linearMemory(handle), bridge));
-      const reported = bridge.physics_get_linear_velocity(body.index);
-      expect([velocity[0], velocity[1]]).toEqual([reported[0], reported[1]]);
       expect(velocity[0]).toBe(2.5);
       expect(velocity[1]).toBe(-1.5);
       expect(velocity[2]).toBe(pose[2]);

@@ -9,6 +9,9 @@ use gwen_core::bindings::Engine;
 use gwen_core::physics2d::{PathRequestReject, Physics2DError, MAX_PATH_NODES};
 use gwen_core::CoreError;
 
+#[path = "support/pose.rs"]
+mod pose;
+
 fn engine() -> Result<Engine, Physics2DError> {
     Engine::new(8).map_err(Physics2DError::Core)
 }
@@ -93,8 +96,8 @@ fn mismatched_bulk_step_leaves_both_kinematic_positions() -> Result<(), Physics2
         })
     );
     first.physics_step(1.0 / 60.0)?;
-    assert_eq!(first.physics_get_position(0)?, vec![0.0, 0.0, 0.0]);
-    assert_eq!(first.physics_get_position(1)?, vec![4.0, 6.0, 0.0]);
+    assert_eq!(pose::of(&mut first, 0)?, vec![0.0, 0.0, 0.0]);
+    assert_eq!(pose::of(&mut first, 1)?, vec![4.0, 6.0, 0.0]);
 
     let mut second = engine()?;
     init(&mut second)?;
@@ -109,8 +112,8 @@ fn mismatched_bulk_step_leaves_both_kinematic_positions() -> Result<(), Physics2
         })
     );
     second.physics_step(1.0 / 60.0)?;
-    assert_eq!(second.physics_get_position(0)?, vec![3.0, 5.0, 0.0]);
-    assert_eq!(second.physics_get_position(1)?, vec![8.0, 1.0, 0.0]);
+    assert_eq!(pose::of(&mut second, 0)?, vec![3.0, 5.0, 0.0]);
+    assert_eq!(pose::of(&mut second, 1)?, vec![8.0, 1.0, 0.0]);
     Ok(())
 }
 
