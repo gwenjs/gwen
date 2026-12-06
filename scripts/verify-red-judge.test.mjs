@@ -600,6 +600,41 @@ test("judge reads a colored Cargo compile error as a base load failure", () => {
   }
 });
 
+test("judge reads a cargo error that follows a progress carriage return", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-judge-rs-"));
+  try {
+    writeFileSync(join(dir, "head.rs"), "#[test]\nfn two_is_two() {}\n");
+    writeFileSync(join(dir, "base.rs"), "");
+    writeFileSync(
+      join(dir, "report.txt"),
+      "    Building [                             ] 0/2: verify-red-demo             \rerror[E0425]: cannot find function `two` in crate `verify_red_demo`\nerror: could not compile `verify-red-demo` (test \"added\") due to 1 previous error\n",
+    );
+    const result = spawnSync(
+      "node",
+      [
+        judgePath,
+        "judge",
+        "--source",
+        join(dir, "head.rs"),
+        "--base",
+        join(dir, "base.rs"),
+        "--format",
+        "cargo",
+        "--report",
+        join(dir, "report.txt"),
+      ],
+      { encoding: "utf8" },
+    );
+    const output = `${result.stdout}\n${result.stderr}`;
+    assert.match(
+      output,
+      /LOAD-ERROR error\[E0425\]: cannot find function `two` in crate `verify_red_demo`/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("judge reads colored Cargo test result lines", () => {
   const dir = mkdtempSync(join(tmpdir(), "gwen-judge-rs-"));
   try {
