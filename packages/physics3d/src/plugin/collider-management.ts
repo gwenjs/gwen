@@ -106,18 +106,11 @@ function trackLocalCollider(
   };
 }
 
-/** The error a BVH load reports when the export is absent: Rust never answers `false`. */
-function bvhExportMissing(): GwenError {
-  return new GwenError(
-    Physics3DErrorCodes.BVH_LOAD_FAILED,
-    "This WASM build does not export physics3d_load_bvh_collider.",
-  );
-}
-
 /**
- * Add one collider through Rust.
- * A bridge that lacks one of the six direct shape exports throws a `TypeError` that names it at the call.
- * A mesh with a BVH (baked url or worker) returns `true` at once. Its `ready` promise settles when that load ends.
+ * Add one collider through Rust. Every shape export returns `true` or throws a typed error.
+ * A bridge that lacks a shape export throws a `TypeError` that names it at the call.
+ * A mesh with a BVH (baked url or worker) returns `true` at once.
+ * A lacking `physics3d_load_bvh_collider` rejects its `ready` with that `TypeError`.
  */
 function addColliderWasm(
   ctx: PluginContext,
@@ -225,26 +218,22 @@ function addColliderWasm(
       _fetchBvhBuffer(bvhUrl)
         .then((ab) => {
           if (ac.signal.aborted) return;
-          const ok = callPhysics3DExport(
-            own,
-            "physics3d_load_bvh_collider",
-            () =>
-              liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider?.(
-                idx,
-                new Uint8Array(ab),
-                ox,
-                oy,
-                oz,
-                isSensor,
-                friction,
-                restitution,
-                membership,
-                filter,
-                colliderId,
-              ) ?? false,
+          callPhysics3DExport(own, "physics3d_load_bvh_collider", () =>
+            liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider(
+              idx,
+              new Uint8Array(ab),
+              ox,
+              oy,
+              oz,
+              isSensor,
+              friction,
+              restitution,
+              membership,
+              filter,
+              colliderId,
+            ),
           );
-          if (ok) resolveReady();
-          else rejectReady(bvhExportMissing());
+          resolveReady();
         })
         .catch(rejectReady);
 
@@ -270,26 +259,22 @@ function addColliderWasm(
           // The worker calls this from `onmessage`: a throw here would be lost and `ready`
           // would never settle. Reject `ready` with the typed error instead.
           try {
-            const ok = callPhysics3DExport(
-              own,
-              "physics3d_load_bvh_collider",
-              () =>
-                liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider?.(
-                  idx,
-                  bvhBytes,
-                  ox,
-                  oy,
-                  oz,
-                  isSensor,
-                  friction,
-                  restitution,
-                  membership,
-                  filter,
-                  colliderId,
-                ) ?? false,
+            callPhysics3DExport(own, "physics3d_load_bvh_collider", () =>
+              liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider(
+                idx,
+                bvhBytes,
+                ox,
+                oy,
+                oz,
+                isSensor,
+                friction,
+                restitution,
+                membership,
+                filter,
+                colliderId,
+              ),
             );
-            if (ok) resolveReady();
-            else rejectReady(bvhExportMissing());
+            resolveReady();
           } catch (err: unknown) {
             rejectReady(err);
           }
@@ -430,11 +415,8 @@ export function createRemoveCollider(ctx: PluginContext): Physics3DAPI["removeCo
       }
       // Rust first: a rejected call leaves the registry as it was.
       try {
-        removed = callPhysics3DExport(
-          ctx,
-          "physics3d_remove_collider",
-          () =>
-            liveWasmBridge(ctx.wasmBridge).physics3d_remove_collider?.(slot, colliderId) ?? false,
+        removed = callPhysics3DExport(ctx, "physics3d_remove_collider", () =>
+          liveWasmBridge(ctx.wasmBridge).physics3d_remove_collider(slot, colliderId),
         );
       } catch (err: unknown) {
         if (!pending || !hasPhysics3DCode(err, Physics3DErrorCodes.COLLIDER_NOT_FOUND)) throw err;
@@ -463,26 +445,22 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
       const filter = resolveLayerBits(options?.mask, ctx.layerRegistry, "mask");
 
       // Rust first: a rejected rebuild leaves the registry geometry as it was.
-      const rebuilt = callPhysics3DExport(
-        ctx,
-        "physics3d_rebuild_mesh_collider",
-        () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_rebuild_mesh_collider?.(
-            slot,
-            colliderId,
-            vertices,
-            indices,
-            options?.offsetX ?? 0,
-            options?.offsetY ?? 0,
-            options?.offsetZ ?? 0,
-            isSensor,
-            friction,
-            restitution,
-            membership,
-            filter,
-          ) ?? false,
+      callPhysics3DExport(ctx, "physics3d_rebuild_mesh_collider", () =>
+        liveWasmBridge(ctx.wasmBridge).physics3d_rebuild_mesh_collider(
+          slot,
+          colliderId,
+          vertices,
+          indices,
+          options?.offsetX ?? 0,
+          options?.offsetY ?? 0,
+          options?.offsetZ ?? 0,
+          isSensor,
+          friction,
+          restitution,
+          membership,
+          filter,
+        ),
       );
-      if (!rebuilt) return false;
     }
 
     if (entry && entry.shape.type === "mesh") {
@@ -523,9 +501,7 @@ export function createBulkSpawnStaticBoxes(
 
     const entityIds: EntityId[] = [];
     const entityIndices = new Uint32Array(n);
-    const wasmBulk =
-      ctx.backendMode === "wasm" &&
-      liveWasmBridge(ctx.wasmBridge).physics3d_bulk_spawn_static_boxes;
+    const wasmBulk = ctx.backendMode === "wasm";
     // An empty `positions` never needs the engine: it is read once, before the first box.
     const engine = n > 0 ? requireBulkEngine(ctx) : undefined;
 
@@ -625,7 +601,7 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
     const { shapes, layer, mask } = options;
     const colliderIds = shapes.map(() => nextColliderId());
 
-    if (ctx.backendMode === "wasm" && ctx.wasmBridge?.physics3d_add_compound_collider) {
+    if (ctx.backendMode === "wasm") {
       const layerBits = resolveLayerBits(layer, ctx.layerRegistry);
       const maskBits = resolveLayerBits(mask, ctx.layerRegistry, "mask");
       const buf = encodeCompoundShapes(shapes, colliderIds);

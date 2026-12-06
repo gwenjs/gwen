@@ -5,8 +5,8 @@ import type { Physics3DWasmBridge } from "../../src/plugin/bridge";
  *
  * Every export is required on `Physics3DWasmBridge`, as on the real glue, so a literal that
  * lists a few of them does not compile. A real build never lacks an export; this helper is the
- * one place where a test says "this bridge has only these". An unguarded call to an export it
- * left out throws a `TypeError`; a caller in `src` that still reads it with `?.` skips it.
+ * one place where a test says "this bridge has only these". A call to an export it left out
+ * throws a `TypeError`.
  *
  * @param exports - The exports the fake provides.
  * @returns The same object, typed as the full bridge.
