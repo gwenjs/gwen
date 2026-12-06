@@ -2010,9 +2010,11 @@ impl Engine {
     ///
     /// Each body `i` is moved by `(vx[i], vy[i]) * dt`.
     /// Preserves the current rotation angle of each body.
+    /// The count is the number of slots that hold a kinematic body.
+    /// Fixed, dynamic and empty slots are skipped.
     ///
     /// # Returns
-    /// Number of bodies updated.
+    /// Number of slots that hold a kinematic body.
     ///
     /// # Errors
     /// Returns [`Physics2DError::WorldNotInitialized`] when `physics_init` has

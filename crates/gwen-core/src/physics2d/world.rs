@@ -535,10 +535,11 @@ impl PhysicsWorld {
     /// and calls [`set_next_kinematic_position`] with the preserved current angle.
     ///
     /// Lengths of `slots`, `vx`, and `vy` must be equal. A mismatch returns
-    /// before any body moves. Bodies not found by their slot are skipped.
+    /// before any body moves. The count is the number of slots that hold a
+    /// kinematic body. Fixed, dynamic and empty slots are skipped.
     ///
     /// # Returns
-    /// Number of bodies actually updated.
+    /// Number of slots that hold a kinematic body.
     ///
     /// # Errors
     /// Returns [`Physics2DError::BufferLengthMismatch`] when `vx` or `vy`
@@ -572,6 +573,9 @@ impl PhysicsWorld {
             let Some(body) = self.rigid_body_set.get_mut(handle) else {
                 continue;
             };
+            if !body.is_kinematic() {
+                continue;
+            }
             let pos = *body.position();
             let new_x = pos.translation.x + vx[i] * dt;
             let new_y = pos.translation.y + vy[i] * dt;

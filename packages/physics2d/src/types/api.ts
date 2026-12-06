@@ -236,7 +236,7 @@ export interface Physics2DAPI {
    * @param vx - Float32Array of X velocity components in world units per second.
    * @param vy - Float32Array of Y velocity components in world units per second.
    * @param dt - Delta time in seconds.
-   * @returns Number of bodies updated.
+   * @returns Number of slots that hold a kinematic body. Fixed, dynamic and empty slots are skipped.
    */
   bulkStepKinematics(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number): number;
   /**
