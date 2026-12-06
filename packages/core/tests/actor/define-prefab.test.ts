@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { GwenError } from "@gwenjs/schema";
 import { stubComponent, stubHealth } from "../helpers/stub-component";
 import { describe, it, expect } from "vitest";
@@ -180,6 +181,18 @@ describe("definePrefab", () => {
     if (!(error instanceof GwenError)) throw new Error("missing GwenError");
     expect(error.code).toBe(CoreErrorCodes.INVALID_COMPONENT_TYPE);
     expect(error.message).toContain("definePrefab entry 0 ");
+  });
+
+  it("documents CORE:INVALID_COMPONENT_TYPE on a bad entry", () => {
+    const source = readFileSync(
+      new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url),
+      "utf8",
+    );
+    const at = source.indexOf("export function definePrefab");
+    const doc = source.slice(source.lastIndexOf("/**", at), at);
+    expect(doc).toContain(
+      "@throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.",
+    );
   });
 });
 
