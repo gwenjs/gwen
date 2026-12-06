@@ -3,6 +3,7 @@
  * updates, and per-entity callbacks.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 
 // ─── Mock WASM bridge ────────────────────────────────────────────────────────
 
@@ -29,6 +30,7 @@ const physics3dSetBodyKind = vi.fn(() => true);
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -628,6 +630,7 @@ describe("Physics3D collision events — local mode", () => {
     // Override the mock bridge for this test to remove physics3d_add_body,
     // which forces the plugin into local simulation mode.
     mockBridge.getPhysicsBridge.mockReturnValueOnce({
+      ...withSetupExports({}),
       physics3d_init: vi.fn(),
       physics3d_step: vi.fn(),
       // Intentionally no physics3d_add_body — forces local backend mode

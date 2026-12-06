@@ -3,6 +3,7 @@
  * in local simulation mode.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
@@ -10,6 +11,7 @@ const physics3dStep = vi.fn();
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     // No physics3d_add_body — forces local mode
@@ -194,6 +196,7 @@ describe("Physics3D colliders — local mode", () => {
   it("accepts material on collider options", () => {
     const frictions: number[] = [];
     mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
@@ -240,6 +243,7 @@ describe("Physics3D colliders — local mode", () => {
     const memberships: number[] = [];
     const filters: number[] = [];
     mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
@@ -288,6 +292,7 @@ describe("Physics3D colliders — local mode", () => {
   it("rebuildMeshCollider applies the layer and mask bits", () => {
     const bits: number[] = [];
     mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,
@@ -340,6 +345,7 @@ describe("Physics3D colliders — local mode", () => {
   it("rebuildMeshCollider hands the offsets to physics3d_rebuild_mesh_collider", () => {
     const offsets: number[][] = [];
     mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: () => true,

@@ -6,6 +6,7 @@
  * and does NOT run the local TS simulation in that mode.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
@@ -117,6 +118,7 @@ const mockBridge = {
     byteLength: 65536,
   })),
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -245,6 +247,7 @@ describe("Physics3D plugin — WASM backend mode", () => {
   it("setup passes the event coalescing flag to physics3d_set_event_coalescing as a boolean", () => {
     const coalescing: boolean[] = [];
     mockBridge.getPhysicsBridge.mockReturnValueOnce({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: physics3dAddBody,

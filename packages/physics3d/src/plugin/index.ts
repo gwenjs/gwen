@@ -88,9 +88,7 @@ function emitDisabledBodies(ctx: PluginContext): void {
   const core = ctx.coreBridge;
   if (core === null) return;
   const bridge = core.getPhysicsBridge();
-  const take = bridge.physics3d_take_disabled_slots;
-  if (typeof take !== "function") return;
-  const raw = take.call(bridge);
+  const raw = bridge.physics3d_take_disabled_slots();
   const engine = ctx._engine;
   if (engine === null) return;
   for (let index = 0; index + 1 < raw.length; index += 2) {
@@ -342,19 +340,13 @@ function makeAdapter(
     }
   }
 
-  if (typeof pb.physics3d_set_quality === "function") {
-    const setQuality = pb.physics3d_set_quality;
-    callPhysics3DExport(ctx, "physics3d_set_quality", () =>
-      setQuality.call(pb, QUALITY_PRESET_CODE[ctx.cfg.qualityPreset]),
-    );
-  }
+  callPhysics3DExport(ctx, "physics3d_set_quality", () =>
+    pb.physics3d_set_quality(QUALITY_PRESET_CODE[ctx.cfg.qualityPreset]),
+  );
 
-  if (typeof pb.physics3d_set_event_coalescing === "function") {
-    const setCoalescing = pb.physics3d_set_event_coalescing;
-    callPhysics3DExport(ctx, "physics3d_set_event_coalescing", () =>
-      setCoalescing.call(pb, ctx.cfg.coalesceEvents),
-    );
-  }
+  callPhysics3DExport(ctx, "physics3d_set_event_coalescing", () =>
+    pb.physics3d_set_event_coalescing(ctx.cfg.coalesceEvents),
+  );
 
   // One step per frame: read the glue here, no closure over it. A rejected step leaves
   // `engine:before-update` through the existing hook-error path.

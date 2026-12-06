@@ -2,6 +2,7 @@
  * Tests for Physics3DAPI.bulkSpawnStaticBoxes — local and WASM modes.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 import { GwenError } from "@gwenjs/schema";
 
 // ── WASM bridge mock (physics3d variant, with bulk spawn) ─────────────────────
@@ -17,6 +18,7 @@ let entityCounter = 0;
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -96,6 +98,7 @@ describe("bulkSpawnStaticBoxes — local mode (no bulk WASM call)", () => {
     const plugin = Physics3DPlugin();
     // Remove bulk spawn from bridge to force local mode behaviour
     mockBridge.getPhysicsBridge.mockReturnValue({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       // NO physics3d_add_body → local mode
@@ -184,6 +187,7 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
     const { engine, services } = makeEngine();
     // Restore full bridge with bulk spawn
     mockBridge.getPhysicsBridge.mockReturnValue({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
       physics3d_add_body: physics3dAddBody,
@@ -317,6 +321,7 @@ describe("bulkSpawnStaticBoxes — after teardown", () => {
   it("returns nothing for an empty request and throws PHYSICS3D:NOT_INITIALIZED naming bulkSpawnStaticBoxes for a box when the plugin has no engine", () => {
     const { engine, services } = makeEngine();
     mockBridge.getPhysicsBridge.mockReturnValue({
+      ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
     });

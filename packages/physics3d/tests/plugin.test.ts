@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 import { createLogger, type GwenEngine } from "@gwenjs/core";
 import type { Physics3DAPI } from "../src/index";
 import type { GwenLogEntry } from "@gwenjs/schema";
@@ -28,6 +29,7 @@ describe("Physics3DPlugin foundation", () => {
       variant: "physics3d" as const,
       getPhysicsBridge() {
         return {
+          ...withSetupExports({}),
           physics3d_init() {},
           physics3d_step(delta: number) {
             stepped.push(delta);
@@ -107,6 +109,7 @@ describe("Physics3DPlugin foundation", () => {
       variant: "physics3d" as const,
       getPhysicsBridge() {
         return {
+          ...withSetupExports({}),
           physics3d_init() {},
           physics3d_set_max_linear_velocity(value: number) {
             seen.push(value);

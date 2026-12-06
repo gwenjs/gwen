@@ -6,6 +6,7 @@
  * `wasm-backend.test.ts`, `collision-events.test.ts` and the real-WASM files named in the PR.
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 import { createEntityId } from "@gwenjs/core";
 import type { EntityId } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
@@ -45,6 +46,7 @@ function expectNamedTypeError(err: unknown, exportName: string): void {
 
 /** The exports a physics3d plugin needs to reach wasm mode. */
 const BASE_EXPORTS: Partial<Physics3DWasmBridge> = {
+  ...withSetupExports({}),
   physics3d_init: () => undefined,
   physics3d_step: () => undefined,
   physics3d_add_body: () => true,
