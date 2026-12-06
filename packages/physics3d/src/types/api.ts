@@ -280,11 +280,16 @@ export interface Physics3DAPI {
   setAngularVelocity(entityId: EntityId, velocity: Partial<Vec3>): boolean;
 
   /**
-   * Teleport a kinematic body to an exact world-space position and optional rotation.
+   * Aim a kinematic body at a world-space position and optional rotation. The body reaches the
+   * target at the next step.
    *
    * @param entityId - Target entity.
    * @param position - Target world-space position.
    * @param rotation - Optional target rotation. Identity quaternion is used when omitted.
+   * @returns `true` when applied; `false` when the entity has no body.
+   * @throws {Physics3DStaleEntityError} `PHYSICS3D:STALE_ENTITY` when the entity is not alive.
+   * @throws {Physics3DBodyNotKinematicError} `PHYSICS3D:BODY_NOT_KINEMATIC` when the body is fixed
+   * or dynamic. The body stays where it is.
    */
   setKinematicPosition(entityId: EntityId, position: Vec3, rotation?: Quat): boolean;
 

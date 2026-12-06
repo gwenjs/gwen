@@ -16,7 +16,14 @@ import type { PluginContext } from "./plugin-context";
 import { readGravityAxis } from "../config";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
-import { entitySlot, guardAlive, guardOwned, noteOwnerChange, ownedSlot } from "./entity-owner";
+import {
+  entitySlot,
+  guardAlive,
+  guardOwned,
+  noteOwnerChange,
+  ownedSlot,
+  Physics3DBodyNotKinematicError,
+} from "./entity-owner";
 import { vec3, quat, kindToU8, kindFromU8, parseBodyState, cloneState } from "./physics3d-utils";
 import { liveWasmBridge } from "../internal/unchecked";
 
@@ -673,6 +680,10 @@ export function createSetKinematicPosition(
   return (entityId, position, rotation) => {
     const owned = guardOwned(ctx, entityId, "setKinematicPosition");
     if (!owned) return false;
+    // The registry kind: `setBodyKind` changes it only after Rust accepted the new kind.
+    if (owned.handle.kind !== "kinematic") {
+      throw new Physics3DBodyNotKinematicError(entityId, "setKinematicPosition", owned.handle.kind);
+    }
     const slot = owned.slot;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;

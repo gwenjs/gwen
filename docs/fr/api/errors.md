@@ -507,6 +507,10 @@ Cause. La reconstruction du collider mesh a échoué. Fix. Vérifiez sommets, in
 
 Cause. Un export WASM n'a pas trouvé de corps pour ce slot. Fix. Ajoutez le corps d'abord.
 
+### PHYSICS3D:BODY_NOT_KINEMATIC {#physics3d-body-not-kinematic}
+
+Cause. `setKinematicPosition` vise un corps fixe ou dynamique (`packages/physics3d/src/plugin/entity-owner.ts#Physics3DBodyNotKinematicError`). Seul un corps cinématique peut être visé, donc le corps reste où il est. Le message nomme l'opération, l'entité et le type. `moveKinematicByVelocity` appelle `setKinematicPosition`, donc il lève le même code. `createPhysicsKinematicSyncSystem` ignore ce corps. `useKinematicBody` appelle `setKinematicPosition` depuis son intégration par frame (`packages/physics3d/src/composables/use-kinematic-body.ts:61-90`) et depuis `moveTo` (`packages/physics3d/src/composables/use-kinematic-body.ts:107-109`), donc les deux lèvent le même code après `setBodyKind`. Fix. Créez le corps en `kinematic`, ou changez-le avec `setBodyKind`. Vérifiez d'abord le type avec `getBodyKind`. Appelez `disable` sur la poignée pour arrêter l'appel par frame (`packages/physics3d/src/composables/use-kinematic-body.ts:131-135`). `setVelocity(0, 0, 0)` ne l'arrête pas (`packages/physics3d/src/composables/use-kinematic-body.ts:112-116`).
+
 ### PHYSICS3D:BODY_ALREADY_EXISTS {#physics3d-body-already-exists}
 
 Cause. Ce slot a déjà un corps rigide. Fix. Retirez-le avant d'en ajouter un.

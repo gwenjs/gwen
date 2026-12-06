@@ -61,7 +61,8 @@ function readQuat(value: unknown): Quat | null {
  * into Rapier3D kinematic body positions each frame.
  *
  * Only entities that have both a registered kinematic body AND the configured
- * position component are affected.
+ * position component are affected. It skips a fixed or dynamic body: physics drives those, so
+ * no error is published.
  *
  * Register `Physics3DPlugin` first. `setup` resolves `physics3d` with
  * `engine.inject`, and Rapier applies a kinematic target on the next step.

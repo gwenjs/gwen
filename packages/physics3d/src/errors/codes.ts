@@ -6,6 +6,8 @@ export const Physics3DErrorCodes = {
   CONVEX_FALLBACK: "PHYSICS3D:CONVEX_FALLBACK",
   /** Entity id is not alive. */
   STALE_ENTITY: "PHYSICS3D:STALE_ENTITY",
+  /** A kinematic command targets a fixed or dynamic body. Thrown by the plugin, not by WASM. */
+  BODY_NOT_KINEMATIC: "PHYSICS3D:BODY_NOT_KINEMATIC",
   UNKNOWN_LAYER: "PHYSICS3D:UNKNOWN_LAYER",
   /** The material name is not an own key of the preset table. */
   UNKNOWN_MATERIAL: "PHYSICS3D:UNKNOWN_MATERIAL",

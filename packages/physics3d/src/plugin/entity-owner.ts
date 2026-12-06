@@ -2,7 +2,7 @@ import type { GwenEngine } from "@gwenjs/core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes } from "../errors/codes";
-import type { Physics3DBodyHandle } from "../types";
+import type { BodyKind, Physics3DBodyHandle } from "../types";
 import type { PluginContext } from "./plugin-context";
 
 /** Thrown when a Physics3D call targets an entity that is not alive. */
@@ -15,6 +15,25 @@ export class Physics3DStaleEntityError extends GwenError {
     this.name = "Physics3DStaleEntityError";
     this.entityId = entityId;
     this.operation = operation;
+  }
+}
+
+/** Thrown when a kinematic command targets a fixed or dynamic body. The body stays where it is. */
+export class Physics3DBodyNotKinematicError extends GwenError {
+  readonly entityId: EntityId;
+  readonly operation: string;
+  /** The kind the body has: `"fixed"` or `"dynamic"`. */
+  readonly kind: Exclude<BodyKind, "kinematic">;
+
+  constructor(entityId: EntityId, operation: string, kind: Exclude<BodyKind, "kinematic">) {
+    super(
+      Physics3DErrorCodes.BODY_NOT_KINEMATIC,
+      `${operation} rejected a ${kind} body of entity ${entityId}: only a kinematic body can be aimed.`,
+    );
+    this.name = "Physics3DBodyNotKinematicError";
+    this.entityId = entityId;
+    this.operation = operation;
+    this.kind = kind;
   }
 }
 
