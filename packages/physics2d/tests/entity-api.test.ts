@@ -150,6 +150,9 @@ function teleportExport(): TeleportExport {
   return fake;
 }
 
+/** Byte offset of the fake read scratch in the mock memory, clear of the collision ring at 0. */
+const READ_SCRATCH_PTR = 60_000;
+
 function mockPhysicsWasm() {
   return {
     physics_init: vi.fn(),
@@ -161,8 +164,9 @@ function mockPhysicsWasm() {
     physics_teleport_body: teleportExport(),
     physics_apply_impulse: vi.fn(),
     physics_set_linear_velocity: vi.fn(),
-    physics_get_linear_velocity: vi.fn().mockReturnValue([0, 0]),
-    physics_get_position: vi.fn().mockReturnValue([0, 0, 0]),
+    physics_read_linear_velocity: () => true,
+    physics_read_position: () => true,
+    physics_get_read_scratch_ptr: () => READ_SCRATCH_PTR,
     physics_set_linear_damping: vi.fn(),
     physics_set_quality: vi.fn(),
     physics_set_max_linear_velocity: () => 1,
