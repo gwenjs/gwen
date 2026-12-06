@@ -7,6 +7,11 @@
 use gwen_core::bindings::Engine;
 use gwen_core::physics2d::Physics2DError;
 
+#[path = "support/pose.rs"]
+mod pose;
+#[path = "support/velocity.rs"]
+mod velocity;
+
 type Test = Result<(), Physics2DError>;
 type Refusal = Option<(&'static str, String)>;
 type Pair = Result<(u32, u32), Physics2DError>;
@@ -57,8 +62,8 @@ fn r4(value: f32) -> f32 {
     (value * 1e4).round() / 1e4
 }
 
-fn pose(e: &Engine, slot: u32) -> Result<Vec<f32>, Physics2DError> {
-    Ok(e.physics_get_position(slot)?.into_iter().map(r4).collect())
+fn pose(e: &mut Engine, slot: u32) -> Result<Vec<f32>, Physics2DError> {
+    Ok(pose::of(e, slot)?.into_iter().map(r4).collect())
 }
 
 fn conflicts(e: &mut Engine) -> Vec<u32> {
@@ -119,7 +124,7 @@ fn a_body_added_without_a_pose_takes_the_node_pose_at_the_first_step() -> Test {
         // The transform is written after the body is added, as `placeActor` does.
         e.set_entity_local_position(slot, 300.0, 100.0);
         e.physics_step(DT)?;
-        assert_eq!(pose(&e, slot)?, vec![300.0, 100.0, 0.0], "kind {kind}");
+        assert_eq!(pose(&mut e, slot)?, vec![300.0, 100.0, 0.0], "kind {kind}");
     }
     Ok(())
 }
@@ -129,10 +134,10 @@ fn a_body_added_without_a_pose_reports_the_pending_pose_before_the_first_step() 
     let mut e = world()?;
     let slot = at(&mut e, 300.0, 100.0, 0.5)?;
     body(&mut e, slot, NONE, DYNAMIC, 0.0)?;
-    assert_eq!(pose(&e, slot)?, vec![300.0, 100.0, 0.5]);
+    assert_eq!(pose(&mut e, slot)?, vec![300.0, 100.0, 0.5]);
     // The read does not take the pose: a later node write is still read.
     e.set_entity_local_position(slot, 5.0, 6.0);
-    assert_eq!(pose(&e, slot)?, vec![5.0, 6.0, 0.5]);
+    assert_eq!(pose(&mut e, slot)?, vec![5.0, 6.0, 0.5]);
     Ok(())
 }
 
@@ -145,7 +150,7 @@ fn a_body_added_with_a_pose_moves_the_node_to_it_at_the_first_step() -> Test {
         assert_eq!(local(&e, slot), (1.0, 1.0), "before the step, kind {kind}");
         e.physics_step(DT)?;
         assert_eq!(local(&e, slot), (7.0, 7.0), "kind {kind}");
-        assert_eq!(pose(&e, slot)?, vec![7.0, 7.0, 0.5], "kind {kind}");
+        assert_eq!(pose(&mut e, slot)?, vec![7.0, 7.0, 0.5], "kind {kind}");
     }
     Ok(())
 }
@@ -157,7 +162,7 @@ fn a_body_added_with_one_coordinate_only_takes_the_pose_of_its_node() -> Test {
         let slot = at(&mut e, 1.0, 2.0, 0.0)?;
         body(&mut e, slot, given, DYNAMIC, 0.0)?;
         e.physics_step(DT)?;
-        assert_eq!(pose(&e, slot)?, vec![1.0, 2.0, 0.0], "{given:?}");
+        assert_eq!(pose(&mut e, slot)?, vec![1.0, 2.0, 0.0], "{given:?}");
         assert_eq!(local(&e, slot), (1.0, 2.0), "{given:?}");
     }
     Ok(())
@@ -179,11 +184,11 @@ fn a_pose_is_taken_once() -> Test {
     e.set_entity_local_position(from_node, 50.0, 50.0);
     e.set_entity_local_position(explicit, 60.0, 60.0);
     // Read between the two steps: a body that took its pose no longer reads its node.
-    assert_eq!(pose(&e, from_node)?, vec![2.0, 2.0, 0.0]);
-    assert_eq!(pose(&e, explicit)?, vec![7.0, 7.0, 0.0]);
+    assert_eq!(pose(&mut e, from_node)?, vec![2.0, 2.0, 0.0]);
+    assert_eq!(pose(&mut e, explicit)?, vec![7.0, 7.0, 0.0]);
     e.physics_step(DT)?;
-    assert_eq!(pose(&e, from_node)?, vec![2.0, 2.0, 0.0]);
-    assert_eq!(pose(&e, explicit)?, vec![7.0, 7.0, 0.0]);
+    assert_eq!(pose(&mut e, from_node)?, vec![2.0, 2.0, 0.0]);
+    assert_eq!(pose(&mut e, explicit)?, vec![7.0, 7.0, 0.0]);
     assert_eq!(conflicts(&mut e), vec![from_node, explicit]);
     Ok(())
 }
@@ -198,8 +203,8 @@ fn a_child_body_starts_at_the_world_pose_of_its_node() -> Test {
     body(&mut e, turned, NONE, DYNAMIC, 0.0)?;
     // No `update_transforms`: the world cache of the nodes is stale.
     e.physics_step(DT)?;
-    assert_eq!(pose(&e, moved)?, vec![0.0, 11.0, 0.0]);
-    assert_eq!(pose(&e, turned)?, vec![-1.0, 10.0, r4(turn)]);
+    assert_eq!(pose(&mut e, moved)?, vec![0.0, 11.0, 0.0]);
+    assert_eq!(pose(&mut e, turned)?, vec![-1.0, 10.0, r4(turn)]);
     Ok(())
 }
 
@@ -215,7 +220,7 @@ fn a_grandchild_body_starts_at_the_world_pose_of_its_node() -> Test {
     body(&mut e, child, NONE, DYNAMIC, 0.0)?;
     // No `update_transforms`. Parent world: (9, 20). Child: turn (5, 1) by pi/2 -> (-1, 5), then (10, 20).
     e.physics_step(DT)?;
-    assert_eq!(pose(&e, child)?, vec![9.0, 25.0, r4(turn + 0.5)]);
+    assert_eq!(pose(&mut e, child)?, vec![9.0, 25.0, r4(turn + 0.5)]);
     Ok(())
 }
 
@@ -229,7 +234,7 @@ fn a_dynamic_child_body_writes_back_a_local_pose_that_keeps_its_world_pose() -> 
     e.set_entity_local_position(parent, 5.0, 10.0);
     e.physics_step(0.5)?;
     e.update_transforms();
-    assert_eq!(pose(&e, child)?, vec![2.0, 11.0, 0.0]);
+    assert_eq!(pose(&mut e, child)?, vec![2.0, 11.0, 0.0]);
     assert_eq!(local(&e, child), (-3.0, 1.0));
     assert_eq!(r4(e.get_entity_world_x(child)), 2.0);
     // A parent of scale 0 has no inverse: the local pose stays, and nothing is NaN.
@@ -237,7 +242,7 @@ fn a_dynamic_child_body_writes_back_a_local_pose_that_keeps_its_world_pose() -> 
     body(&mut e, flat, NONE, DYNAMIC, 2.0)?;
     e.physics_step(0.5)?;
     assert_eq!(local(&e, flat), (0.0, 1.0));
-    assert_eq!(pose(&e, flat)?, vec![1.0, 10.0, 0.0]);
+    assert_eq!(pose(&mut e, flat)?, vec![1.0, 10.0, 0.0]);
     Ok(())
 }
 
@@ -334,9 +339,9 @@ fn teleport_moves_the_body_and_its_node_and_marks_the_snap() -> Test {
     e.transform_history_commit().map_err(Physics2DError::Core)?;
     e.physics_teleport_body(slot, 100.0, 200.0)?;
     // The body and the node move at once, with no step in between. Velocity is kept.
-    assert_eq!(pose(&e, slot)?, vec![100.0, 200.0, 0.5]);
+    assert_eq!(pose(&mut e, slot)?, vec![100.0, 200.0, 0.5]);
     assert_eq!(local(&e, slot), (100.0, 200.0));
-    assert_eq!(e.physics_get_linear_velocity(slot)?, vec![3.0, 0.0]);
+    assert_eq!(velocity::of(&mut e, slot)?, vec![3.0, 0.0]);
     e.update_transforms();
     let after = e.transform_history_commit().map_err(Physics2DError::Core)?;
     assert_eq!(flags_of(&e, after, slot), 0b001 | 0b100);
@@ -353,7 +358,7 @@ fn teleport_before_the_first_step_sets_the_start_pose_and_reports_no_conflict() 
     assert_eq!(local(&e, slot), (100.0, 200.0));
     e.physics_step(0.5)?;
     // The teleport is the start pose: rotation and velocity are kept, the node follows.
-    assert_eq!(pose(&e, slot)?, vec![101.5, 200.0, 0.5]);
+    assert_eq!(pose(&mut e, slot)?, vec![101.5, 200.0, 0.5]);
     assert_eq!(local(&e, slot), (101.5, 200.0));
     assert_eq!(conflicts(&mut e), Vec::<u32>::new());
     Ok(())
@@ -375,14 +380,14 @@ fn teleport_refuses_a_non_finite_or_out_of_world_position_with_its_code_and_mess
     ];
     for (x, y, expected) in refused {
         assert_eq!(refusal(e.physics_teleport_body(slot, x, y)), expected);
-        assert_eq!(pose(&e, slot)?, vec![4.0, 5.0, 0.0]);
+        assert_eq!(pose(&mut e, slot)?, vec![4.0, 5.0, 0.0]);
         assert_eq!(local(&e, slot), (4.0, 5.0));
     }
     assert_eq!(
         refusal(e.physics_teleport_body(slot, EXTENT, -EXTENT)),
         None
     );
-    assert_eq!(pose(&e, slot)?, vec![EXTENT, -EXTENT, 0.0]);
+    assert_eq!(pose(&mut e, slot)?, vec![EXTENT, -EXTENT, 0.0]);
     Ok(())
 }
 
@@ -446,9 +451,9 @@ fn a_recycled_slot_takes_the_pose_of_its_new_entity() -> Test {
         .map_err(Physics2DError::Core)?;
     assert_eq!(at(&mut e, 30.0, 40.0, 0.0)?, slot);
     body(&mut e, slot, NONE, DYNAMIC, 0.0)?;
-    assert_eq!(pose(&e, slot)?, vec![30.0, 40.0, 0.0]);
+    assert_eq!(pose(&mut e, slot)?, vec![30.0, 40.0, 0.0]);
     e.physics_step(DT)?;
-    assert_eq!(pose(&e, slot)?, vec![30.0, 40.0, 0.0]);
+    assert_eq!(pose(&mut e, slot)?, vec![30.0, 40.0, 0.0]);
     e.set_entity_local_position(slot, 60.0, 60.0);
     e.physics_step(DT)?;
     assert_eq!(conflicts(&mut e), vec![slot]);
@@ -462,13 +467,13 @@ fn two_engines_keep_their_own_pending_poses() -> Test {
     assert_eq!(ia, ib);
     body(&mut a, ia, NONE, DYNAMIC, 0.0)?;
     body(&mut b, ib, NONE, DYNAMIC, 0.0)?;
-    assert_eq!(pose(&a, ia)?, vec![3.0, 4.0, 0.0]);
-    assert_eq!(pose(&b, ib)?, vec![8.0, 9.0, 0.0]);
+    assert_eq!(pose(&mut a, ia)?, vec![3.0, 4.0, 0.0]);
+    assert_eq!(pose(&mut b, ib)?, vec![8.0, 9.0, 0.0]);
     b.physics_step(DT)?;
     a.set_entity_local_position(ia, 5.0, 5.0);
     a.physics_step(DT)?;
-    assert_eq!(pose(&a, ia)?, vec![5.0, 5.0, 0.0]);
-    assert_eq!(pose(&b, ib)?, vec![8.0, 9.0, 0.0]);
+    assert_eq!(pose(&mut a, ia)?, vec![5.0, 5.0, 0.0]);
+    assert_eq!(pose(&mut b, ib)?, vec![8.0, 9.0, 0.0]);
     Ok(())
 }
 
@@ -483,9 +488,9 @@ fn a_mirrored_root_gives_its_body_the_node_rotation_and_keeps_its_scale() -> Tes
             .map_err(Physics2DError::Core)?;
         body(&mut e, slot, given, DYNAMIC, 0.0)?;
         let start = vec![given.0.unwrap_or(1.0), given.1.unwrap_or(1.0), 0.3];
-        assert_eq!(pose(&e, slot)?, start, "before the step, {given:?}");
+        assert_eq!(pose(&mut e, slot)?, start, "before the step, {given:?}");
         e.physics_step(DT)?;
-        assert_eq!(pose(&e, slot)?, start, "{given:?}");
+        assert_eq!(pose(&mut e, slot)?, start, "{given:?}");
         assert_eq!(r4(e.get_entity_local_rotation(slot)), 0.3, "{given:?}");
         // The scale is still (-1, 1): a child at local (1, 0) lands at x - cos 0.3.
         e.update_transforms();
@@ -522,7 +527,7 @@ fn a_child_body_is_written_after_its_parent_body() -> Test {
             e.physics_step(0.5)?;
         }
         e.update_transforms();
-        assert_eq!(pose(&e, child)?, vec![4.5, 11.0, 0.0], "skip {skip}");
+        assert_eq!(pose(&mut e, child)?, vec![4.5, 11.0, 0.0], "skip {skip}");
         assert_eq!(world_at(&e, child), (4.5, 11.0), "skip {skip}");
         assert_eq!(world_at(&e, parent), (3.0, 10.0), "skip {skip}");
     }
@@ -557,7 +562,7 @@ fn a_refused_step_does_not_give_a_pending_body_its_pose() -> Test {
         assert_eq!(local(&e, explicit), (2.0, 2.0), "{delta}");
         e.set_entity_local_position(from_node, 5.0, 5.0);
         e.physics_step(DT)?;
-        assert_eq!(pose(&e, from_node)?, vec![5.0, 5.0, 0.0], "{delta}");
+        assert_eq!(pose(&mut e, from_node)?, vec![5.0, 5.0, 0.0], "{delta}");
         assert_eq!(local(&e, explicit), (7.0, 7.0), "{delta}");
     }
     Ok(())

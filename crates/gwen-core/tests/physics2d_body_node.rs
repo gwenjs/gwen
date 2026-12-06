@@ -7,6 +7,9 @@
 use gwen_core::bindings::Engine;
 use gwen_core::physics2d::Physics2DError;
 
+#[path = "support/pose.rs"]
+mod pose;
+
 const SLOT_BYTES: usize = 32;
 const FLAG_HAS_TRANSFORM: u32 = 0b001;
 const FLAG_TELEPORT: u32 = 0b100;
@@ -95,7 +98,7 @@ fn dynamic_body_without_a_node_follows_rapier_after_a_step() -> Result<(), Physi
 
     engine.physics_step(0.1)?;
 
-    let pose = engine.physics_get_position(index)?;
+    let pose = pose::of(&mut engine, index)?;
     assert_eq!(pose.len(), 3);
     assert_eq!(pose[1].partial_cmp(&10.0), Some(std::cmp::Ordering::Less));
     assert_eq!(engine.get_entity_world_y(index), pose[1]);

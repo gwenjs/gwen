@@ -39,11 +39,18 @@ function mixPosition(hash, position) {
   return next;
 }
 
+// physics_read_position(slot) writes [x, y, rot] into the engine's read scratch.
+function poseOf(room) {
+  if (!room.physics.physics_read_position(room.slot)) {
+    throw new Error(`room body ${room.slot} has no pose`);
+  }
+  return new Float32Array(room.memory.buffer, room.physics.physics_get_read_scratch_ptr() >>> 0, 3);
+}
+
 function hashRooms() {
-  // physics_get_position(slot) returns [x, y, rot] (crates/gwen-core/src/bindings.rs:1468).
   let hash = FNV_OFFSET;
   for (const room of opened) {
-    hash = mixPosition(hash, room.physics.physics_get_position(room.slot));
+    hash = mixPosition(hash, poseOf(room));
   }
   return hash >>> 0;
 }
@@ -62,6 +69,10 @@ async function boot(wasmModule, rooms) {
       throw new Error('tryInject("wasm:bridge") returned undefined');
     }
     const physics = bridge.getPhysicsBridge();
+    const memory = bridge.getLinearMemory();
+    if (memory === null) {
+      throw new Error("physics bridge has no linear memory");
+    }
     physics.physics_init(0, -9.81, 64);
     const slot = bridge.createEntity().index;
     // Collider key is the raw handle from physics_add_rigid_body, not the entity slot
@@ -79,7 +90,7 @@ async function boot(wasmModule, rooms) {
       physics.physics_step(dt);
     });
     await engine.startExternal();
-    next.push({ engine, physics, slot });
+    next.push({ engine, physics, memory, slot });
   }
   opened = next;
 }

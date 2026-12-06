@@ -17,6 +17,9 @@
 use gwen_core::bindings::Engine;
 use gwen_core::physics2d::Physics2DError;
 
+#[path = "support/pose.rs"]
+mod pose;
+
 /// After one `physics_step`, world x, y, and rotation equal the Rapier pose.
 #[test]
 fn dynamic_body_hierarchy_world_matches_rapier_and_the_column_keeps_the_pose(
@@ -31,7 +34,7 @@ fn dynamic_body_hierarchy_world_matches_rapier_and_the_column_keeps_the_pose(
 
     engine.physics_step(0.1)?;
 
-    let pose = engine.physics_get_position(index)?;
+    let pose = pose::of(&mut engine, index)?;
     assert_eq!(pose.len(), 3);
     assert_eq!(pose[1].partial_cmp(&10.0), Some(std::cmp::Ordering::Less));
     assert_eq!(engine.get_entity_world_x(index), pose[0]);
