@@ -485,7 +485,7 @@ Cause. Le fetch BVH a répondu avec un statut HTTP d'erreur, le worker a signal�
 
 ### PHYSICS3D:NOT_INITIALIZED {#physics3d-not-initialized}
 
-Cause. step() a tourné avant l'initialisation, ou bulkSpawnStaticBoxes() a tourné alors que le plugin n'a plus de moteur (après le teardown). Fix. Appelez setup avant step, et n'utilisez pas un service conservé après le teardown.
+Cause. step() a tourné avant l'initialisation, ou bulkSpawnStaticBoxes() ou le move() d'un handle de character controller a tourné alors que le plugin n'a plus de moteur (après le teardown). Fix. Appelez setup avant step, et n'utilisez pas un service ou un handle conservé après le teardown.
 
 ### PHYSICS3D:WASM_VARIANT_MISMATCH {#physics3d-wasm-variant-mismatch}
 

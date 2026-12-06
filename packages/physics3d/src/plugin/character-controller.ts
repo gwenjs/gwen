@@ -4,8 +4,9 @@
 
 import { useEngine } from "@gwenjs/core";
 import type { Vec3 } from "@gwenjs/math";
-import type { EntityId } from "@gwenjs/schema";
+import { GwenError, type EntityId } from "@gwenjs/schema";
 import { engineContext } from "@gwenjs/core/internal";
+import { Physics3DErrorCodes } from "../errors/codes";
 import type { Physics3DAPI, CharacterControllerOpts, CharacterControllerHandle } from "../types";
 import { guardOwned, ownedSlot } from "./entity-owner";
 import { entityIndexToId } from "./plugin-helpers";
@@ -39,6 +40,23 @@ function createInertCharacterControllerHandle(): CharacterControllerHandle {
       // The entity owns no body: nothing to move.
     },
   } satisfies CharacterControllerHandle;
+}
+
+/**
+ * Throws before `move()` writes anything when the plugin was torn down.
+ *
+ * A context is built once per `setup()` and never revived: teardown sets its engine to `null`,
+ * and a second `setup()` builds a new context. A handle kept from the old world therefore keeps
+ * reading `null` here.
+ *
+ * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` when the plugin has no engine.
+ */
+function requireLiveController(ctx: PluginContext, entityId: EntityId): void {
+  if (ctx._engine !== null) return;
+  throw new GwenError(
+    Physics3DErrorCodes.NOT_INITIALIZED,
+    `CharacterControllerHandle.move() for entity ${String(entityId)} needs a live physics3d engine; the plugin was torn down.`,
+  );
 }
 
 export function createCharacterControllerMethods(
@@ -115,6 +133,7 @@ export function createCharacterControllerMethods(
             return lastTranslation;
           },
           move: withThisEngine((desiredVelocity: Vec3, dt: number) => {
+            requireLiveController(ctx, entityId);
             let myDescSlot = -1;
             let _ccSlotIdx = 0;
             for (const _ccEntry of ctx.ccRegistrations.values()) {
@@ -198,6 +217,7 @@ export function createCharacterControllerMethods(
           return lastTranslation;
         },
         move: withThisEngine((v: Vec3, dt: number) => {
+          requireLiveController(ctx, entityId);
           if (__GWEN_DEV__) {
             if (!ctx._emittedCCLocalWarning) {
               ctx.log.warn("CharacterController uses local fallback — step-up/slope not supported");

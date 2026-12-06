@@ -157,6 +157,8 @@ const rows: Row[] = [
     exports: { physics3d_add_character_controller: () => 0 },
     run: (ctx) => {
       openEngineContext();
+      // A set-up plugin holds its engine; a torn-down one refuses `move()` before the bridge.
+      ctx._engine = fakeEngine({});
       const handle = createCharacterControllerMethods(ctx).addCharacterController(ENTITY);
       return handle.move({ x: 1, y: 0, z: 0 }, 1 / 60);
     },
