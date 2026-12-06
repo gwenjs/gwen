@@ -49,23 +49,13 @@ describe("composed prefab on a real engine", () => {
       const prefab = composed();
       const Actor = defineActor("compose-spawn", prefab, () => {});
       await engine.use(Actor._plugin);
-      expect(
+      const at = (def: typeof Pos | typeof Hp) =>
         readAfter(
           () => Actor._plugin.spawn(),
-          (id) => engine.getComponent(id, Pos),
-        ),
-      ).toEqual({
-        x: 2,
-        y: 3,
-      });
-      expect(
-        readAfter(
-          () => Actor._plugin.spawn(),
-          (id) => engine.getComponent(id, Hp),
-        ),
-      ).toEqual({
-        hp: 9,
-      });
+          (id) => engine.getComponent(id, def),
+        );
+      expect(at(Pos)).toEqual({ x: 2, y: 3 });
+      expect(at(Hp)).toEqual({ hp: 9 });
     });
   });
 
@@ -73,18 +63,9 @@ describe("composed prefab on a real engine", () => {
     await withLight(async (handle) => {
       const { engine } = handle;
       const prefab = composed();
-      expect(
-        readAfter(
-          () => engine.run(() => usePrefab(prefab).spawn({ x: 8 })),
-          (id) => engine.getComponent(id, Pos),
-        ),
-      ).toEqual({ x: 8, y: 3 });
-      expect(
-        readAfter(
-          () => engine.run(() => usePrefab(prefab).spawn({ x: 8 })),
-          (id) => engine.getComponent(id, Hp),
-        ),
-      ).toEqual({ hp: 9 });
+      const spawn = () => engine.run(() => usePrefab(prefab).spawn({ x: 8 }));
+      expect(readAfter(spawn, (id) => engine.getComponent(id, Pos))).toEqual({ x: 8, y: 3 });
+      expect(readAfter(spawn, (id) => engine.getComponent(id, Hp))).toEqual({ hp: 9 });
     });
   });
 
@@ -120,18 +101,13 @@ describe("composed prefab on a real engine", () => {
     const right = await createRealEngine({ variant: "light", maxEntities: 16 });
     try {
       const prefab = composed();
-      expect(
+      const read = (side: RealEngineHandle, x: number) =>
         readAfter(
-          () => left.engine.run(() => usePrefab(prefab).spawn({ x: 1 })),
-          (id) => left.engine.getComponent(id, Pos),
-        ),
-      ).toEqual({ x: 1, y: 3 });
-      expect(
-        readAfter(
-          () => right.engine.run(() => usePrefab(prefab).spawn({ x: 5 })),
-          (id) => right.engine.getComponent(id, Pos),
-        ),
-      ).toEqual({ x: 5, y: 3 });
+          () => side.engine.run(() => usePrefab(prefab).spawn({ x })),
+          (id) => side.engine.getComponent(id, Pos),
+        );
+      expect(read(left, 1)).toEqual({ x: 1, y: 3 });
+      expect(read(right, 5)).toEqual({ x: 5, y: 3 });
     } finally {
       await left.dispose();
       await right.dispose();
@@ -155,7 +131,7 @@ describe("composed prefab on a real engine", () => {
           usePrefab(prefab).spawn();
         });
       } catch {
-        // The unmerged prefab throws before the hook. The length assertion is the failure.
+        /* length below is the failure when spawn throws first */
       }
       expect(seen).toHaveLength(2);
       expect(seen[0]).toEqual({ label: "from-base", mark: "own" });

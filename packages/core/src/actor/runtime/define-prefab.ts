@@ -172,17 +172,13 @@ function mergeExtensions(
 ): Readonly<Partial<GwenPrefabExtensions>> {
   const unique: Readonly<Partial<GwenPrefabExtensions>>[] = [];
   for (const source of sources) {
-    if (Object.keys(source).length === 0) continue;
-    if (unique.indexOf(source) !== -1) continue;
-    unique.push(source);
+    if (Object.keys(source).length > 0 && unique.indexOf(source) === -1) unique.push(source);
   }
   const only = unique[0];
   if (only === undefined) return EMPTY_PREFAB_EXTENSIONS;
   if (unique.length === 1) return only;
   const merged: Partial<GwenPrefabExtensions> = {};
-  for (const source of sources) {
-    for (const key of Object.keys(source)) merged[key] = Reflect.get(source, key);
-  }
+  for (const source of sources) Object.assign(merged, source);
   return Object.freeze(merged);
 }
 
@@ -196,6 +192,7 @@ function mergeExtensions(
  *
  * @param entries - Bare components, slots, or prefabs.
  * @param options - Optional `extensions` carried into `prefab:instantiate`. Own keys win.
+ * @throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.
  *
  * @example
  * ```typescript
