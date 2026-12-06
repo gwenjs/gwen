@@ -6,6 +6,8 @@ import {
   GwenWasmError,
   GwenWasmPanicError,
   Types,
+  type ComponentDefinition,
+  type ComponentSchema,
   type GwenEngine,
 } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
@@ -231,7 +233,8 @@ describe("wasm and query error grammar", () => {
     let caught: unknown;
     for (const chunk of query) {
       saw += 1;
-      caught = thrown(() => chunk.get(Spare as typeof Mark));
+      const loose: ComponentDefinition<ComponentSchema> = Spare;
+      caught = thrown(() => chunk.get(loose as typeof Mark));
     }
     expect(saw).toBe(1);
     invalid(caught, "QueryChunk.get");

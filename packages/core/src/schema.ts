@@ -506,8 +506,8 @@ function _validateComponentSchema(componentName: string, schema: ComponentSchema
  * });
  * ```
  */
-export interface ComponentDefinition<S extends ComponentSchema> {
-  readonly name: string;
+export interface ComponentDefinition<S extends ComponentSchema, Name extends string = string> {
+  readonly name: Name;
   readonly schema: S;
   /**
    * Optional default field values applied by `api.component.set()` when the
@@ -611,22 +611,22 @@ function missingFactory(): never {
  * type HealthData = InferComponent<typeof Health>;
  * ```
  */
-export function defineComponent<S extends ComponentSchema>(
-  config: Omit<ComponentDefinition<S>, "_typeId" | "_byteSize" | "_f32Stride" | "_fields">,
-): ComponentDefinition<S>;
+export function defineComponent<const N extends string, S extends ComponentSchema>(
+  config: Omit<ComponentDefinition<S, N>, "_typeId" | "_byteSize" | "_f32Stride" | "_fields">,
+): ComponentDefinition<S, N>;
 
-export function defineComponent<S extends ComponentSchema>(
-  name: string,
+export function defineComponent<const N extends string, S extends ComponentSchema>(
+  name: N,
   factory: () => ComponentBody<S>,
-): ComponentDefinition<S>;
+): ComponentDefinition<S, N>;
 
-export function defineComponent<S extends ComponentSchema>(
+export function defineComponent<const N extends string, S extends ComponentSchema>(
   nameOrConfig:
-    | string
-    | Omit<ComponentDefinition<S>, "_typeId" | "_byteSize" | "_f32Stride" | "_fields">,
+    | N
+    | Omit<ComponentDefinition<S, N>, "_typeId" | "_byteSize" | "_f32Stride" | "_fields">,
   factory?: () => ComponentBody<S>,
-): ComponentDefinition<S> {
-  let config: Omit<ComponentDefinition<S>, "_typeId" | "_byteSize" | "_f32Stride" | "_fields">;
+): ComponentDefinition<S, N> {
+  let config: Omit<ComponentDefinition<S, N>, "_typeId" | "_byteSize" | "_f32Stride" | "_fields">;
   if (typeof nameOrConfig === "string") {
     config = { name: nameOrConfig, ...(factory ?? missingFactory)() };
   } else {

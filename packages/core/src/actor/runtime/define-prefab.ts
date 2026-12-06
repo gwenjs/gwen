@@ -96,10 +96,13 @@ type Flatten<T extends readonly unknown[]> = T extends readonly [infer H, ...inf
 type Dedupe<
   T extends readonly ComponentDef[],
   Seen extends readonly ComponentDef[] = [],
+  Names = never,
 > = T extends readonly [infer H extends ComponentDef, ...infer R extends readonly ComponentDef[]]
-  ? [H] extends [Seen[number]]
-    ? Dedupe<R, Seen>
-    : Dedupe<R, [...Seen, H]>
+  ? string extends H["name"]
+    ? Dedupe<R, [...Seen, H], Names>
+    : H["name"] extends Names
+      ? Dedupe<R, Seen, Names>
+      : Dedupe<R, [...Seen, H], Names | H["name"]>
   : Seen;
 
 type Resolved<T extends readonly unknown[]> = Dedupe<Flatten<T>>;
