@@ -596,10 +596,25 @@ export const anchor = useMeshCollider("./anchor.glb");
   });
 });
 
+it("a const string path is baked through the dev server", async () => {
+  fixedLoader();
+  const source = `import { useMeshCollider } from "@gwenjs/physics3d";
+const path = "./x.glb";
+export const viaConst = useMeshCollider(path);
+`;
+  const root = project({ "src/game.ts": source, "src/x.glb": GLB });
+  await withServer(root, [physics3dVitePlugin({ bvhPrebake: true })], async (server) => {
+    const result = await server.transformRequest("/src/game.ts");
+    const code = result?.code ?? "";
+    expect(code).toContain(bvhCall(assetName(BAKED)));
+    expect(code).not.toContain("useMeshCollider(path)");
+  });
+});
+
 it("a non-literal path is untouched and the literal call next to it is rewritten", async () => {
   fixedLoader();
   const source = `import { useMeshCollider } from "@gwenjs/physics3d";
-const path = "./v.glb";
+let path = "./v.glb";
 export const dynamic = useMeshCollider(path);
 export const anchor = useMeshCollider("./x.glb");
 `;

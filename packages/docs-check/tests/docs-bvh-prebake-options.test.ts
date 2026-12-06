@@ -27,7 +27,7 @@ describe("glb prebake docs", () => {
       kept: [
         "followed by the other keys of the second argument, in order",
         "`mesh` is read at build time and is not kept",
-        "a non-literal `mesh`, a repeated `mesh`, or a variable path) stays as written and is not baked",
+        "a non-literal `mesh`, a repeated `mesh`, or a path that is neither a literal nor a `const` string binding) stays as written and is not baked",
       ],
     },
     {
@@ -36,7 +36,7 @@ describe("glb prebake docs", () => {
       kept: [
         "suivis des autres clés du second argument, dans l'ordre",
         "`mesh` est lu au build et n'est pas conservé",
-        "un `mesh` non littéral, un `mesh` répété ou un chemin variable) reste tel qu'écrit et n'est pas pré-calculé",
+        "un `mesh` non littéral, un `mesh` répété ou un chemin qui n'est ni un littéral ni une liaison `const` de chaîne) reste tel qu'écrit et n'est pas pré-calculé",
       ],
     },
   ])("$file says the glb prebake keeps the options of the second argument", (page) => {
@@ -84,4 +84,33 @@ describe("glb prebake docs", () => {
       expect(row, file).toContain("preloadMeshCollider");
     },
   );
+
+  it.each([
+    {
+      file: "docs/api/physics3d.md",
+      followed: "A `const` binding of a literal path type-checks and the build follows it.",
+      dropped: "the build rewrites neither",
+    },
+    {
+      file: "docs/fr/api/physics3d.md",
+      followed: "Une liaison `const` d'un chemin littéral passe le typage et le build la suit.",
+      dropped: "le build ne réécrit ni l'une ni l'autre",
+    },
+    {
+      file: "docs/physics/physics3d-composables.md",
+      followed:
+        "an identifier bound by `const` to one visible at the call (the same or an enclosing scope of the same module",
+      dropped: "a variable path, a `const` binding",
+    },
+    {
+      file: "docs/fr/physics/physics3d-composables.md",
+      followed:
+        "un identifiant lié par `const` à un tel littéral visible à l'appel (la même portée ou une portée englobante du même module",
+      dropped: "un chemin variable, une constante `const`",
+    },
+  ])("$file says the build follows a const string path", (page) => {
+    const text = pageText(page.file);
+    expect(text, page.file).toContain(page.followed);
+    expect(text, page.file).not.toContain(page.dropped);
+  });
 });

@@ -1,5 +1,6 @@
 import { useMeshCollider } from "@gwenjs/physics3d";
-const path = "./v.glb";
+let path = "./v.glb";
+path = "./w.glb";
 export const fromVar = useMeshCollider(path);
 export const fromTpl = useMeshCollider(`./v-${"x"}.glb`);
 export const gltf = useMeshCollider("./x.gltf");
