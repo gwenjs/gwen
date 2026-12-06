@@ -1,13 +1,14 @@
 /**
  * The kinematic sync reads chunk columns. A WASM call can grow linear memory and detach those
- * views. This case runs on the real physics2d engine and grows memory inside the service the
- * sync calls.
+ * views. These cases run on the real physics2d engine: one grows memory inside the service the
+ * sync calls, the other checks the chunk query is released on `unuse`.
  */
 import { afterEach, describe, expect, it } from "vitest";
 
 import { type EntityId } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/index.js";
+import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 import "../../../physics2d/src/augment";
 import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
@@ -58,6 +59,15 @@ async function openWorld(): Promise<World> {
   }
 }
 
+/** The handle the next wasm query gets. A live query holds one, so the value moves by one. */
+function lowestFree({ engine, bridge }: RealEngineHandle): number {
+  const probe = bridge.registerQuery(
+    Uint32Array.of(componentRegistryFor(engine).getOrRegister(Position2D)),
+  );
+  bridge.releaseQuery(probe);
+  return probe;
+}
+
 function bodyAt(physics: Physics2DAPI, id: EntityId): [number, number] {
   const pose = physics.getPosition(id);
   return [pose?.x ?? Number.NaN, pose?.y ?? Number.NaN];
@@ -99,5 +109,28 @@ describe("physics2d kinematic sync across a linear memory growth (real wasm)", (
       [11, 21],
       [12, 22],
     ]);
+  });
+});
+
+describe("physics2d kinematic sync query release (real wasm)", () => {
+  it("unuse releases the query and a second use moves a kinematic body to its Position", async () => {
+    const world = await openWorld();
+    const { handle, physics } = world;
+    const { engine } = handle;
+    const base = lowestFree(handle);
+
+    await engine.use(createPhysicsKinematicSyncSystem({ positionComponent: Position2D }));
+    expect(lowestFree(handle)).toBe(base + 1);
+
+    await engine.unuse("PhysicsKinematicSyncSystem");
+    expect(lowestFree(handle)).toBe(base);
+
+    await engine.use(createPhysicsKinematicSyncSystem({ positionComponent: Position2D }));
+    const id = engine.createEntity();
+    physics.addRigidBody(id, "kinematic", 0, 0);
+    engine.addComponent(id, Position2D, { x: 5, y: 6 });
+    await handle.advance(2, STEP);
+
+    expect(bodyAt(physics, id)).toEqual([5, 6]);
   });
 });

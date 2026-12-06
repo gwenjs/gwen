@@ -55,7 +55,7 @@ it("::physics2d and physics3d install and run one frame with no hook-name error"
 });
 
 it.runIf(__GWEN_DEV__)(
-  "kinematic sync of physics2d and physics3d raises one per-entity warning per engine in dev",
+  "kinematic sync of physics2d raises no per-entity warning and physics3d raises one per engine in dev",
   async () => {
     const plane = await createRealEngine({ variant: "physics2d", maxEntities: 32 });
     try {
@@ -76,11 +76,10 @@ it.runIf(__GWEN_DEV__)(
           await space.engine.use(Physics3DPlugin());
           await space.engine.use(createSync3d({ positionComponent: Position3D })());
           await space.advance(3, 1 / 60);
-          for (const events of [events2, events3]) {
-            expect(events).toHaveLength(1);
-            expect(events[0]?.context?.["api"]).toBe("createLiveQuery");
-            expect(events[0]?.context?.["phase"]).toBe("engine:before-update");
-          }
+          expect(events2).toHaveLength(0);
+          expect(events3).toHaveLength(1);
+          expect(events3[0]?.context?.["api"]).toBe("createLiveQuery");
+          expect(events3[0]?.context?.["phase"]).toBe("engine:before-update");
         } finally {
           off2();
           off3();
