@@ -75,6 +75,19 @@ it("definePrefab infers a mixed list, refuses others", () => {
   expectTypeOf<Defs[0]>().toEqualTypeOf<typeof Health>();
   expectTypeOf<Defs[1]>().toEqualTypeOf<typeof Position>();
   expectTypeOf<Defs["length"]>().toEqualTypeOf<2>();
+  const Pos = defineComponent({
+    name: "Pos",
+    schema: { x: Types.f32, y: Types.f32 },
+  });
+  const Vel = defineComponent({
+    name: "Vel",
+    schema: { x: Types.f32, y: Types.f32 },
+  });
+  const pair = definePrefab([Pos, Vel]);
+  type Pair = typeof pair extends PrefabDefinition<infer E> ? E : never;
+  expectTypeOf<Pair["length"]>().toEqualTypeOf<2>();
+  expectTypeOf<Pair[0]>().toEqualTypeOf<typeof Pos>();
+  expectTypeOf<Pair[1]>().toEqualTypeOf<typeof Vel>();
   expectTypeOf<Accepts<readonly [undefined]>>().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly [null]>>().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly [42]>>().toEqualTypeOf<false>();
