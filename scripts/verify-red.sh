@@ -32,9 +32,14 @@
 # A package with no vitest config of its own whose script has --config X (an
 # examples/* example:test) runs with X and the @gwenjs/* source aliases.
 #
+# A dedicated config (vitest.<name>.config.*) runs a file the default excludes.
+# select-config decides. The default wins when it selects the file too.
+# Two selectors, a config Vitest cannot load, or a missing file, exit 2.
+#
 # Cost: an extra git worktree. A Vitest file also runs
-# `pnpm install --frozen-lockfile` once in that worktree. Nothing is built:
-# the Vitest configs alias @gwenjs/* to their sources (vitest.aliases.ts).
+# `pnpm install --frozen-lockfile` once in that worktree. A default-config
+# run is not built. Each dedicated-config run builds the base, then drops
+# packages/*/dist. A failed build exits 2. This checkout is never built here.
 # A Cargo integration test (crates/<crate>/tests/<stem>.rs) runs
 # `cargo test -p <crate> --test <stem>`; when it does not compile on the base
 # (it uses an API the PR adds) it is a load error, run on the head as above.
@@ -137,7 +142,20 @@ WT=$(mktemp -d /tmp/gwen-verify-red.XXXXXX)
 rmdir "$WT"
 # Config files written into a checkout that is not removed on exit (the head).
 tmp_configs=()
+tmp_log=$(mktemp)
+# Dists from the base build. Removed after a dedicated-config run.
+base_build=0
+clear_base_dists() {
+  [ "$base_build" -eq 1 ] || return 0
+  local dist
+  for dist in "$WT"/packages/*/dist; do
+    [ -d "$dist" ] || continue
+    rm -rf "$dist"
+  done
+  base_build=0
+}
 cleanup() {
+  rm -f "$tmp_log"
   git -C "$ROOT" worktree remove --force "$WT" >/dev/null 2>&1 || true
   rm -rf "$WT"
   if [ "${#tmp_configs[@]}" -gt 0 ]; then rm -f "${tmp_configs[@]}"; fi
@@ -243,6 +261,30 @@ ensure_js() {
     echo 'verify-red: install failed' >&2
     exit 2
   fi
+}
+
+# ensure_built <tree>: build the base before every dedicated-config run.
+# A dedicated config may not alias every @gwenjs/* package. The dist is removed
+# afterwards, so the next run builds again. A failed build exits 2.
+ensure_built() {
+  [ "$1" = "$WT" ] || return 0
+  base_build=1
+  echo "verify-red: pnpm build:ts in $1"
+  if ! (cd "$1" && pnpm build:ts) >"$tmp_log" 2>&1; then
+    tail -n 30 "$tmp_log"
+    echo 'verify-red: not verifiable (pnpm build:ts failed on the base)' >&2
+    exit 2
+  fi
+}
+
+# dedicated_config <package dir> <path in the package>: sets $sel to the
+# dedicated vitest.<name>.config.* that selects the file when the default
+# config does not. Returns 1 when none does. Exits 2 when Vitest cannot tell.
+dedicated_config() {
+  local code=0
+  sel=$(node "$JUDGE" select-config --package "$1" --file "$2") || code=$?
+  [ "$code" -le 1 ] || exit 2
+  return "$code"
 }
 
 # A .mjs/.js file is Vitest when it imports vitest at the top level, not when
@@ -360,6 +402,11 @@ export default defineConfig({
 CFG
     (cd "$tree/$pkg" && pnpm exec vitest run --config "$cfg" --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
     rm -f "$cfg"
+  elif dedicated_config "$tree/$pkg" "$rel"; then
+    ensure_built "$tree"
+    echo "verify-red: $f runs with $pkg/$sel"
+    (cd "$tree/$pkg" && pnpm exec vitest run --config "$sel" --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
+    if [ "$tree" = "$WT" ]; then clear_base_dists; fi
   else
     # A package with no vitest config of its own whose script names one
     # (examples/*: example:test) runs with that config, merged with the
