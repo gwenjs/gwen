@@ -861,17 +861,16 @@ export interface Physics3DAPI {
   /**
    * Register a shape-cast slot.
    *
-   * The physics step does not write the handle's result today: no physics3d
-   * build exports a slot, so `hit` stays `false`. Call {@link castShape} each
-   * frame for a working shape cast.
+   * After each physics step the plugin runs the sweep, as {@link castShape} does, and writes
+   * the handle's result in place. Local-simulation mode never writes it.
    *
    * @param opts - Shape-cast configuration.
-   * @returns A {@link ShapeCastHandle} that keeps its initial values.
+   * @returns A {@link ShapeCastHandle} that reads the last step's result.
    */
   registerShapeCastSlot(opts: ShapeCastOpts): ShapeCastHandle;
 
   /**
-   * Remove a previously registered shape-cast slot.
+   * Remove a previously registered shape-cast slot and reset its handle. A second call does nothing.
    *
    * @param handle - The handle returned by `registerShapeCastSlot`.
    */
@@ -880,17 +879,16 @@ export interface Physics3DAPI {
   /**
    * Register an overlap slot.
    *
-   * The physics step does not write the handle's result today: no physics3d
-   * build exports a slot, so `count` stays `0`. Call {@link overlapShape} each
-   * frame for a working overlap query.
+   * After each physics step the plugin runs the query, as {@link overlapShape} does, and
+   * writes the handle's result in place. Local-simulation mode never writes it.
    *
    * @param opts - Overlap configuration.
-   * @returns An {@link OverlapHandle} that keeps its initial values.
+   * @returns An {@link OverlapHandle} that reads the last step's result.
    */
   registerOverlapSlot(opts: OverlapOpts): OverlapHandle;
 
   /**
-   * Remove a previously registered overlap slot.
+   * Remove a previously registered overlap slot and reset its handle. A second call does nothing.
    *
    * @param handle - The handle returned by `registerOverlapSlot`.
    */

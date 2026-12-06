@@ -1,18 +1,26 @@
 /**
- * @fileoverview Per-step evaluation of the raycast slots.
+ * @fileoverview Per-step evaluation of the raycast, shape-cast and overlap slots.
  *
- * `useRaycast` registers a slot. After each physics step the plugin runs the same WASM query as
- * `castRay` and writes the answer into the slot's own result object, so the handle that reads
- * it allocates nothing.
+ * `useRaycast`, `useShapeCast` and `useOverlap` register a slot. After each physics step the
+ * plugin runs the same WASM query as `castRay`, `castShape` and `overlapShape` and writes the
+ * answer into the slot's own result object, so the handle that reads it never allocates.
  */
 
-import type { Vec3 } from "@gwenjs/math";
-import type { RaycastSlotResult } from "../types";
+import type { Quat, Vec3 } from "@gwenjs/math";
+import type { OverlapSlotResult, RaycastSlotResult, ShapeCastSlotResult } from "../types";
 import type { PluginContext } from "./plugin-context";
-import { callCastRay, NO_ENTITY, writeRayHit } from "./spatial-calls";
+import {
+  callCastRay,
+  callCastShape,
+  NO_ENTITY,
+  overlapInto,
+  writeRayHit,
+  writeShapeHit,
+} from "./spatial-calls";
 
 const ALL_BITS = 0xffffffff;
 const DEFAULT_MAX_DIST = 100;
+const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
 
 function zero(v: Vec3): void {
   v.x = 0;
@@ -27,6 +35,23 @@ export function clearRaycastResult(result: RaycastSlotResult): void {
   result.distance = 0;
   zero(result.normal);
   zero(result.point);
+}
+
+/** Same for a shape-cast slot. */
+export function clearShapeCastResult(result: ShapeCastSlotResult): void {
+  result.hit = false;
+  result.entity = NO_ENTITY;
+  result.distance = 0;
+  zero(result.normal);
+  zero(result.point);
+  zero(result.witnessA);
+  zero(result.witnessB);
+}
+
+/** Same for an overlap slot. The `entities` array keeps its identity. */
+export function clearOverlapResult(result: OverlapSlotResult): void {
+  result.count = 0;
+  result.entities.length = 0;
 }
 
 /**
@@ -50,10 +75,44 @@ export function evaluateQuerySlots(ctx: PluginContext): void {
     if (writeRayHit(ctx, raw, result)) result.hit = true;
     else clearRaycastResult(result);
   }
+  for (const { opts, result, shape } of ctx.shapeCastSlots.values()) {
+    const raw = callCastShape(
+      ctx,
+      opts.origin?.() ?? ctx.ZERO_VEC3,
+      opts.rotation?.() ?? IDENTITY,
+      opts.direction,
+      shape,
+      opts.maxDist ?? DEFAULT_MAX_DIST,
+      opts.layer ?? ALL_BITS,
+      opts.mask ?? ALL_BITS,
+    );
+    if (writeShapeHit(ctx, raw, result)) result.hit = true;
+    else clearShapeCastResult(result);
+  }
+  for (const { opts, result, shape } of ctx.overlapSlots.values()) {
+    overlapInto(
+      ctx,
+      opts.origin(),
+      opts.rotation?.() ?? IDENTITY,
+      shape,
+      opts.layer ?? ALL_BITS,
+      opts.mask ?? ALL_BITS,
+      Math.min(
+        opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
+        ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
+      ),
+      result.entities,
+    );
+    result.count = result.entities.length;
+  }
 }
 
 /** Reset every handle and forget every slot. Called at teardown. */
 export function resetQuerySlots(ctx: PluginContext): void {
   for (const { result } of ctx.raycastSlots.values()) clearRaycastResult(result);
+  for (const { result } of ctx.shapeCastSlots.values()) clearShapeCastResult(result);
+  for (const { result } of ctx.overlapSlots.values()) clearOverlapResult(result);
   ctx.raycastSlots.clear();
+  ctx.shapeCastSlots.clear();
+  ctx.overlapSlots.clear();
 }
