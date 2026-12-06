@@ -122,7 +122,7 @@ The namespaces `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, and `se
 | `engine:render` | `alpha: number` | Once per display frame |
 | `engine:memory-grow` | `{ epoch, byteLength, frame }` | Linear memory grew, before the next phase |
 | `entity:spawn` | `id` | `createEntity` or `bulkSpawnWithTransforms` created that id |
-| `entity:destroy` | `id: EntityId` | `destroyEntity` destroyed that id |
+| `entity:destroy` | `id: EntityId` | `destroyEntity` or `layout.dispose()` destroyed that id |
 | `scene:enter` | `name, params?` | Scene activated |
 | `scene:beforeLeave` | `name` | Before scene deactivation |
 | `scene:leave` | `name` | Scene deactivated |

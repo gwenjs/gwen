@@ -198,7 +198,7 @@ API `LayoutHandle` :
 | | |
 |---|---|
 | `layout.load()` | Activer — spawne tous les acteurs placés. Retourne `Promise<void>`, résolu quand toutes les entités sont vivantes |
-| `layout.dispose()` | Désactiver — despawne tous les acteurs placés. Retourne `Promise<void>` |
+| `layout.dispose()` | Désactiver — despawne tous les acteurs placés et détruit les entités qui ne sont pas des acteurs. Déclenche `entity:destroy` pour chacune, ce qui libère leurs corps physiques. Retourne `Promise<void>` |
 | `layout.active` | `true` si le layout est chargé |
 | `layout.refs` | Record typé de valeurs `PlaceHandle`. `{}` jusqu'à la résolution de `load()` |
 

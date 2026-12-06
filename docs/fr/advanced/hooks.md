@@ -117,7 +117,7 @@ Ce sont les événements du cycle de vie du moteur auxquels vous pouvez vous abo
 | `engine:afterTick` | `(dt: number) => void` | Après chaque pas de simulation. Après le rendu quand `physicsHz` vaut 0. Avant le rendu d'affichage en mode fixe. |
 | `engine:error` | `(payload: EngineErrorPayload) => void` | La boucle de frames capture une erreur non gérée |
 | `entity:spawn` | `(id: EntityId) => void` | `createEntity` ou `bulkSpawnWithTransforms` a créé cet id |
-| `entity:destroy` | `(id: EntityId) => void` | Entité supprimée |
+| `entity:destroy` | `(id: EntityId) => void` | `destroyEntity` ou `layout.dispose()` a supprimé cet id |
 | `actor:enable` | `(entityId: bigint) => void` | Un acteur du pool est acquis à nouveau. La première acquisition ne le déclenche pas |
 | `actor:disable` | `(entityId: bigint) => void` | Un acteur du pool est relâché |
 | `plugin:registered` | `(pluginName: string) => void` | La configuration du plugin se termine et s'enregistre |

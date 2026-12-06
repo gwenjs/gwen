@@ -35,6 +35,7 @@ import {
   deferEntityCreate,
   deferEntityDestroy,
   hasEntityTrace,
+  noteBulkDestroyed,
   noteBulkSpawned,
   noteEntityAllocated,
   noteEntityDeallocated,
@@ -883,6 +884,7 @@ export class WasmBridgeImpl implements WasmBridge {
       if (live[index] !== 1) continue;
       noteEntityDeallocated(this, indices[index] ?? 0, generations[index] ?? 0);
     }
+    noteBulkDestroyed(this, indices, generations, live);
   }
 
   isAlive(index: number, generation: number): boolean {

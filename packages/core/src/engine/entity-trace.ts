@@ -19,6 +19,12 @@ export interface EntityTrace {
   bulkSpawned?(spawned: Uint32Array): void;
   /** `true` means the destroy was queued. `undefined` means call WASM. */
   deferBulkDestroy?(indices: Uint32Array): true | undefined;
+  /**
+   * An immediate bulk destroy ran. `live[i]` is 1 when `indices[i]` was alive at `generations[i]`
+   * and is now destroyed. Not called while a chunk loop defers the call: each queued destroy fires
+   * its own hook when the loop closes.
+   */
+  bulkDestroyed?(indices: Uint32Array, generations: Uint32Array, live: Uint8Array): void;
 }
 
 const traces = new WeakMap<object, EntityTrace>();
@@ -68,4 +74,14 @@ export function noteBulkSpawned(bridge: object, spawned: Uint32Array): void {
 
 export function deferBulkDestroy(bridge: object, indices: Uint32Array): true | undefined {
   return traces.get(bridge)?.deferBulkDestroy?.(indices);
+}
+
+/** The immediate bulk destroy path. A deferred call does not notify here. */
+export function noteBulkDestroyed(
+  bridge: object,
+  indices: Uint32Array,
+  generations: Uint32Array,
+  live: Uint8Array,
+): void {
+  traces.get(bridge)?.bulkDestroyed?.(indices, generations, live);
 }
