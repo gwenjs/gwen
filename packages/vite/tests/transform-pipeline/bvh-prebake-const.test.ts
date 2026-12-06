@@ -19,6 +19,8 @@ const importer = join(
 );
 const BAKED = new Uint8Array([0x62, 0x76, 0x68, 0x01]);
 const NAME = `bvh-${createHash("md5").update(BAKED).digest("hex").slice(0, 8)}.bin`;
+/** What the unit writes where the url goes: Vite replaces `import.meta.env.BASE_URL` with `base`. */
+const URL_EXPR = `import.meta.env.BASE_URL + "${NAME}"`;
 const IMPORT = `import { preloadMeshCollider, useMeshCollider } from "@gwenjs/physics3d";\n`;
 
 interface Run {
@@ -59,7 +61,7 @@ export const a = useMeshCollider(p, { mesh: "T", friction: 2 });
     const { code, meshes, emitted } = await run(source);
     expect(bodyLines(code).slice(0, 2)).toEqual([
       `const p = "./a.glb";`,
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}", friction: 2 });`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 2 });`,
     ]);
     expect(meshes).toEqual(["T"]);
     expect(emitted).toEqual([NAME]);
@@ -72,7 +74,7 @@ export const a = preloadMeshCollider(p);
     const { code, emitted } = await run(source);
     expect(bodyLines(code).slice(0, 2)).toEqual([
       `export const p = "../mesh-option/a.glb";`,
-      `export const a = preloadMeshCollider("${NAME}");`,
+      `export const a = preloadMeshCollider(${URL_EXPR});`,
     ]);
     expect(emitted).toEqual([NAME]);
   });
@@ -85,7 +87,7 @@ export function load() {
 }
 `;
     const { code } = await run(source);
-    expect(bodyLines(code)[3]).toBe(`  return useMeshCollider({ __bvhUrl: "${NAME}" });`);
+    expect(bodyLines(code)[3]).toBe(`  return useMeshCollider({ __bvhUrl: ${URL_EXPR} });`);
   });
 
   it("useMeshCollider(p) follows a const in an enclosing scope of the same module", async () => {
@@ -95,7 +97,7 @@ export function f() {
 }
 `;
     const { code } = await run(source);
-    expect(bodyLines(code)[2]).toBe(`  return useMeshCollider({ __bvhUrl: "${NAME}" });`);
+    expect(bodyLines(code)[2]).toBe(`  return useMeshCollider({ __bvhUrl: ${URL_EXPR} });`);
   });
 
   it("the declarator of the name is read, not its neighbour", async () => {
@@ -103,7 +105,7 @@ export function f() {
 export const a = useMeshCollider(p);
 `;
     const { code } = await run(source);
-    expect(bodyLines(code)[1]).toBe(`export const a = useMeshCollider({ __bvhUrl: "${NAME}" });`);
+    expect(bodyLines(code)[1]).toBe(`export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR} });`);
   });
 
   it.each([
@@ -174,7 +176,7 @@ export const a = useMeshCollider(p);
     const { code, meshes, emitted } = await run(`${anchor}${negative}`);
     const baked = anchor.replace(
       "useMeshCollider(anchor)",
-      `useMeshCollider({ __bvhUrl: "${NAME}" })`,
+      `useMeshCollider({ __bvhUrl: ${URL_EXPR} })`,
     );
     expect(code).toBe(`${IMPORT}${baked}${negative}`);
     expect(meshes).toEqual([undefined]);

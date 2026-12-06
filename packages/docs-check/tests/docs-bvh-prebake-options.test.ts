@@ -69,6 +69,26 @@ describe("glb prebake docs", () => {
     },
   );
 
+  it.each([
+    ["docs/api/vite.md", "**BVH pre-baking**"],
+    ["docs/fr/api/vite.md", "**Pré-baking BVH**"],
+    ["docs/api/physics3d.md", "**BVH pre-baking** (opt-in)"],
+    ["docs/fr/api/physics3d.md", "**Pré-calcul BVH** (opt-in)"],
+  ])("%s writes the baked url as BASE_URL plus the asset name", (file, start) => {
+    const item = block(pageText(file), start, "\n", file);
+    expect(item, file).toContain('{ __bvhUrl: import.meta.env.BASE_URL + "bvh-<hash>.bin" }');
+    expect(item, file).not.toContain('__bvhUrl: "bvh-<hash>.bin"');
+  });
+
+  it.each([
+    ["docs/api/physics3d.md", "preloadMeshCollider(import.meta.env.BASE_URL"],
+    ["docs/fr/api/physics3d.md", "preloadMeshCollider(import.meta.env.BASE_URL"],
+  ])("%s writes the preload url like the collider url", (file, written) => {
+    const section = block(pageText(file), "#### preloadMeshCollider", "\n#### ", file);
+    expect(section, file).toContain(`${written} + "bvh-<hash>.bin")`);
+    expect(section, file).not.toContain('preloadMeshCollider("bvh-<hash>.bin")');
+  });
+
   it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
     "%s names preloadMeshCollider in the prebake failure cause",
     (file) => {

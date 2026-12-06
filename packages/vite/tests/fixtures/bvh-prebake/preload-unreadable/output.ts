@@ -9,5 +9,5 @@ export const named = preloadMeshCollider("./a.glb", { mesh: name });
 export const spread = preloadMeshCollider(...args);
 export const viaVar = preloadMeshCollider(path);
 export const outside = foreign("./anchor.glb");
-export const anchor = preloadMeshCollider("bvh-d2cbac40.bin");
+export const anchor = preloadMeshCollider(import.meta.env.BASE_URL + "bvh-d2cbac40.bin");
 export const value = 1 + /*@map*/ kept;

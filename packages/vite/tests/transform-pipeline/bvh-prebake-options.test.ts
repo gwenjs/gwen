@@ -19,6 +19,8 @@ const importer = join(
 );
 const BAKED = new Uint8Array([0x62, 0x76, 0x68, 0x01]);
 const NAME = `bvh-${createHash("md5").update(BAKED).digest("hex").slice(0, 8)}.bin`;
+/** What the unit writes where the url goes: Vite replaces `import.meta.env.BASE_URL` with `base`. */
+const URL_EXPR = `import.meta.env.BASE_URL + "${NAME}"`;
 const IMPORT = `import { defineLayers, useMeshCollider } from "@gwenjs/physics3d";\n`;
 
 interface Run {
@@ -53,7 +55,7 @@ async function lineOfA(options: string): Promise<string | undefined> {
 describe("bvh-prebake options", () => {
   it("keeps friction next to the baked url", async () => {
     expect(await lineOfA("{ friction: 2 }")).toBe(
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}", friction: 2 });`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 2 });`,
     );
   });
 
@@ -61,20 +63,20 @@ describe("bvh-prebake options", () => {
     const source = `export const a = useMeshCollider("./a.glb", { mesh: "T", friction: 2, isSensor: true });\n`;
     const { code, meshes } = await run(source);
     expect(code?.split("\n")[1]).toBe(
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}", friction: 2, isSensor: true });`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 2, isSensor: true });`,
     );
     expect(meshes).toEqual(["T"]);
   });
 
   it("drops mesh when mesh is last", async () => {
     expect(await lineOfA(`{ friction: 2, mesh: "T" }`)).toBe(
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}", friction: 2 });`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 2 });`,
     );
   });
 
   it("drops mesh when mesh sits between two keys", async () => {
     expect(await lineOfA(`{ friction: 2, mesh: "T", isSensor: true }`)).toBe(
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}", friction: 2, isSensor: true });`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 2, isSensor: true });`,
     );
   });
 
@@ -83,7 +85,7 @@ describe("bvh-prebake options", () => {
 export const a = useMeshCollider("./a.glb", { mesh: "T", layer: Layers.ground, mask: Layers.player });
 `;
     const code = run(source).then((result) => result.code ?? "");
-    await expect(code).resolves.toContain(`useMeshCollider({ __bvhUrl: "${NAME}", layer: `);
+    await expect(code).resolves.toContain(`useMeshCollider({ __bvhUrl: ${URL_EXPR}, layer: `);
     await expect(code).resolves.not.toContain("Layers.");
     await expect(code).resolves.not.toContain("mesh:");
   });
@@ -95,10 +97,10 @@ export const b = useMeshCollider("./a.glb", { friction: 2 });
     const { code, meshes } = await run(source);
     const lines = code?.split("\n") ?? [];
     expect(lines[1]).toBe(
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}", friction: 1 });`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 1 });`,
     );
     expect(lines[2]).toBe(
-      `export const b = useMeshCollider({ __bvhUrl: "${NAME}", friction: 2 });`,
+      `export const b = useMeshCollider({ __bvhUrl: ${URL_EXPR}, friction: 2 });`,
     );
     expect(meshes).toHaveLength(1);
   });
