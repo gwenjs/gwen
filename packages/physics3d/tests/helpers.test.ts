@@ -177,7 +177,20 @@ describe("applyDirectionalImpulse", () => {
   it("handles diagonal directions correctly", () => {
     const physics = makePhysics();
     applyDirectionalImpulse(physics, e1, { x: 1, y: 0, z: 1 }, Math.sqrt(2));
-    const impulse = (physics.applyImpulse as ReturnType<typeof vi.fn>).mock.calls[0]?.[1];
+    const apply: object = physics.applyImpulse;
+    if (!("mock" in apply)) throw new Error("applyImpulse is not a mock");
+    const mock: unknown = apply.mock;
+    if (
+      typeof mock !== "object" ||
+      mock === null ||
+      !("calls" in mock) ||
+      !Array.isArray(mock.calls)
+    ) {
+      throw new Error("applyImpulse is not a mock");
+    }
+    const first: unknown = mock.calls[0];
+    if (!Array.isArray(first)) throw new Error("applyImpulse was not called");
+    const impulse: unknown = first[1];
     if (typeof impulse !== "object" || impulse === null || !("x" in impulse) || !("z" in impulse)) {
       throw new Error("applyImpulse was not called with a vector");
     }

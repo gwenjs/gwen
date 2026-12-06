@@ -26,16 +26,8 @@ const mockPhysics3D = {
   applyAngularImpulse: vi.fn(() => true),
   applyTorque: vi.fn(() => true),
   setLinearVelocity: vi.fn(() => true),
-  getLinearVelocity: vi.fn((): { x: number; y: number; z: number } | undefined => ({
-    x: 1,
-    y: 2,
-    z: 3,
-  })),
-  getAngularVelocity: vi.fn((): { x: number; y: number; z: number } | undefined => ({
-    x: 0.1,
-    y: 0.2,
-    z: 0.3,
-  })),
+  getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
+  getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
   addCollider: vi.fn(() => true),
   removeCollider: vi.fn(() => true),
 };
@@ -129,13 +121,21 @@ describe("useDynamicBody", () => {
   it("velocity returns zero vector when body is inactive", async () => {
     const handle = await mount(() => useDynamicBody());
     handle.disable();
-    mockPhysics3D.getLinearVelocity.mockReturnValue(undefined);
+    Reflect.apply(
+      mockPhysics3D.getLinearVelocity.mockReturnValue,
+      mockPhysics3D.getLinearVelocity,
+      [undefined],
+    );
     expect(handle.velocity).toEqual({ x: 0, y: 0, z: 0 });
   });
 
   it("angularVelocity returns zero vector when getAngularVelocity returns undefined", async () => {
     const handle = await mount(() => useDynamicBody());
-    mockPhysics3D.getAngularVelocity.mockReturnValue(undefined);
+    Reflect.apply(
+      mockPhysics3D.getAngularVelocity.mockReturnValue,
+      mockPhysics3D.getAngularVelocity,
+      [undefined],
+    );
     expect(handle.angularVelocity).toEqual({ x: 0, y: 0, z: 0 });
   });
 
