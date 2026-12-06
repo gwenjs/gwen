@@ -41,7 +41,8 @@ const POSE_OUT = { x: 0, y: 0, rotation: 0 };
 const VELOCITY_OUT = { x: 0, y: 0 };
 /**
  * One world-unit per frame at 60 Hz. The step is the integer 1, so the sample counts the pose
- * and not a fresh number from a fractional sum.
+ * and not a fresh number from a fractional sum. A fractional step allocates that number on every
+ * call (17.26 B measured, with or without `out`): this row does not measure it.
  */
 const VEL = { x: 60, y: 0 };
 

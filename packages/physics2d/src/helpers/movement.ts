@@ -5,7 +5,7 @@ import type { Physics2DAPI, Physics2DPose } from "../types";
  * Scratch pose for {@link moveKinematicByVelocity}, shared by every engine and call.
  * `pos.x` and `pos.y` are read into the arguments before `setKinematicPosition` runs.
  * `pose` is passed only to `getPosition`, so no call sees a pose another one left.
- * The limit is a `Physics2DAPI` implementation that keeps `out` after it returns.
+ * It would break only with a `Physics2DAPI` implementation that keeps `out` after it returns.
  */
 const pose: Physics2DPose = { x: 0, y: 0, rotation: 0 };
 
