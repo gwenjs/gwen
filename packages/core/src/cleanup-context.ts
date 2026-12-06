@@ -14,6 +14,7 @@
 
 import { GwenScope } from "./context/scope.js";
 import { GwenContextError, GwenContextErrorCodes } from "./engine/context.js";
+import { createLogger } from "./logger/gwen-logger.js";
 
 /**
  * Module-level stack of cleanup callback arrays.
@@ -34,7 +35,9 @@ const _cleanupStack: Array<(() => void)[]> = [];
  * @param fn - Function to execute within the cleanup context
  * @returns Tuple of [result, dispose] where result is the function's return value
  *   and dispose is a function that executes all collected cleanup callbacks in
- *   reverse order (LIFO).
+ *   reverse order (LIFO). When a callback throws, `dispose` still runs the others,
+ *   then rethrows the first error in execution order. Each later error is logged
+ *   under the tag `withCleanup`.
  *
  * @example
  * ```typescript
@@ -59,7 +62,21 @@ export function withCleanup<T>(fn: () => T): [result: T, dispose: () => void] {
   return [
     result,
     () => {
-      for (const f of fns) f();
+      let failure: { error: unknown } | undefined;
+      for (let i = fns.length - 1; i >= 0; i--) {
+        try {
+          fns[i]?.();
+        } catch (error) {
+          if (failure) {
+            createLogger("withCleanup").error("cleanup threw during withCleanup dispose", {
+              error: String(error),
+            });
+          } else {
+            failure = { error }; // wrapped so that a thrown `undefined` is still rethrown
+          }
+        }
+      }
+      if (failure) throw failure.error;
     },
   ];
 }

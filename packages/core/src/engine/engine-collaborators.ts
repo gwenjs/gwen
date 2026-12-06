@@ -62,7 +62,7 @@ export abstract class EngineCollaborators {
   physicsHz: number;
   maxCatchupSteps: number;
 
-  readonly disposables = new DisposableRegistry();
+  readonly disposables: DisposableRegistry;
 
   protected readonly _pluginRegistry: PluginRegistry;
   protected readonly _serviceContainer: ServiceContainer;
@@ -119,6 +119,7 @@ export abstract class EngineCollaborators {
       undefined,
       () => this._stats.frameCount,
     );
+    this.disposables = new DisposableRegistry(this.logger);
     // `provide` calls `assert` immediately. The machine exists before the first one.
     this._stateMachine = new EngineStateMachine({
       hooks: this.hooks,

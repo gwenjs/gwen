@@ -517,7 +517,7 @@ export function useParticles(): ParticleHandle {
 | `definePlugin()` setup | On `engine.unuse(name)` or `engine.stop()` (LIFO) |
 | `withCleanup(() => { ... })` | Manual `dispose()` call |
 
-If a cleanup of an actor or plugin scope throws, the other cleanups still run, and so does the rest of the dispose. The first error is rethrown (a plugin reports it as a teardown error, an actor despawn rethrows it). Later errors are logged, not rethrown. A `withCleanup` disposer still stops at the first cleanup that throws.
+If a cleanup of an actor or plugin scope throws, the other cleanups still run, and so does the rest of the dispose. The first error is rethrown (a plugin reports it as a teardown error, an actor despawn rethrows it). Later errors are logged, not rethrown. A `withCleanup` disposer follows the same rule: it runs every cleanup in LIFO order, then rethrows the first error and logs the later ones under the tag `withCleanup`.
 
 If no cleanup context is active, `onCleanup` is a **silent no-op** — safe to call unconditionally.
 
