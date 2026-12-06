@@ -5,11 +5,14 @@
   "description": "GWEN - Composable Web Game Engine",
   "license": "MPL-2.0",
   "author": "Jonathan Moutier <djo.moutier@gmail.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/gwenjs/gwen"
   },
-  "type": "module",
   "scripts": {
     "prepare": "husky",
     "install:all": "pnpm install && rustup target add wasm32-unknown-unknown && pnpm build:wasm",
