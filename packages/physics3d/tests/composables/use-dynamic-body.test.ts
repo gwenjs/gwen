@@ -2,17 +2,8 @@ import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { defineSystem } from "@gwenjs/core/system";
-import type { Vec3 } from "@gwenjs/math";
 import type { Physics3DBodyHandle } from "../../src/types.js";
-
-/** No stored velocity: the composable maps this to the zero vector. */
-function unreadVelocity(): Vec3 | undefined {
-  return undefined;
-}
-
-function noStoredVelocity(): Vec3 {
-  return unreadVelocity() as Vec3; // boundary: an inactive body has no stored velocity; the composable maps that to zero
-}
+import { noStoredVelocity } from "../support/no-stored-velocity";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
