@@ -114,5 +114,12 @@ describe("physics3d tests typecheck", () => {
     const errors = `${stdout}\n${stderr}`.split("\n").filter((line) => line.includes("error TS"));
     expect(errors).toEqual([]);
     expect(result.status).toBe(0);
+
+    const helperPath = join(packageDir, "tests/support/no-stored-velocity.ts");
+    const helper = existsSync(helperPath) ? readFileSync(helperPath, "utf8") : "";
+    expect(helper).toContain("as Vec3");
+    expect(helper).toContain(
+      "// boundary: an inactive body has no stored velocity; the composable maps that to zero",
+    );
   }, 180_000);
 });

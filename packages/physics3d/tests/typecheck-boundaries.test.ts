@@ -21,12 +21,4 @@ describe("typecheck boundaries", () => {
     expect(bvh).toContain("localVitePlugin");
     expect(pipeline).toContain("localVitePlugin");
   });
-
-  it("an inactive velocity is an explicit undefined cast", () => {
-    const helper = source(join(testsDir, "support/no-stored-velocity.ts"));
-    expect(helper).toContain("as Vec3");
-    expect(helper).toContain(
-      "// boundary: an inactive body has no stored velocity; the composable maps that to zero",
-    );
-  });
 });
