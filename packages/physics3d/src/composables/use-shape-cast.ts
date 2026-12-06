@@ -2,6 +2,7 @@
  * @file useShapeCast() — registers a shape-cast slot for the scene.
  */
 import { usePhysics3D } from "../composables";
+import { disposeWithContext } from "./dispose-with-context";
 import type { ShapeCastOpts, ShapeCastHandle } from "../types";
 
 /**
@@ -18,10 +19,13 @@ export interface UseShapeCastHandle extends ShapeCastHandle {
 /**
  * Registers a shape-cast (swept-shape) slot.
  *
- * The physics step does not write the returned handle's properties today:
- * no physics3d build exports a slot, so the handle keeps its initial values.
- * Call `usePhysics3D().castShape()` each frame for a working shape cast.
- * Call `handle.dispose()` when the slot is no longer needed.
+ * After each physics step the plugin runs the sweep, as `castShape()` does, and writes
+ * the answer into the handle: `hit`, `entity`, `distance`, `normal`, `point`, `witnessA`
+ * and `witnessB`. A miss, a destroyed hit entity, `dispose()` and the engine teardown reset
+ * the handle (`hit` is `false`, `entity` is the zero id). The vectors are reused: copy a value
+ * you keep past the frame. In local-simulation mode the handle stays reset.
+ * Inside an actor, system or plugin scope the slot is released when that scope ends;
+ * call `handle.dispose()` to release it earlier, or when you called this inside `engine.run()`.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
@@ -52,6 +56,7 @@ export interface UseShapeCastHandle extends ShapeCastHandle {
 export function useShapeCast(opts: ShapeCastOpts): UseShapeCastHandle {
   const physics = usePhysics3D();
   const handle = physics.registerShapeCastSlot(opts);
+  disposeWithContext(() => physics.unregisterShapeCastSlot(handle));
 
   return {
     get hit() {

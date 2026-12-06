@@ -2,6 +2,7 @@
  * @file useOverlap() — registers an overlap query slot for the scene.
  */
 import { usePhysics3D } from "../composables";
+import { disposeWithContext } from "./dispose-with-context";
 import type { OverlapOpts, OverlapHandle } from "../types";
 
 /**
@@ -18,10 +19,13 @@ export interface UseOverlapHandle extends OverlapHandle {
 /**
  * Registers an overlap (intersection) query slot.
  *
- * The physics step does not write the returned handle's properties today:
- * no physics3d build exports a slot, so the handle keeps its initial values.
- * Call `usePhysics3D().overlapShape()` each frame for a working overlap query.
- * Call `handle.dispose()` when the slot is no longer needed.
+ * After each physics step the plugin runs the query, as `overlapShape()` does, and writes
+ * the answer into the handle: `count` and `entities`. The `entities` array is the same object
+ * every step, cleared and refilled: copy it to keep a value past the frame. A destroyed entity
+ * leaves the next result, and `dispose()` and the engine teardown reset the handle
+ * (`count` is `0`). In local-simulation mode the handle stays reset.
+ * Inside an actor, system or plugin scope the slot is released when that scope ends;
+ * call `handle.dispose()` to release it earlier, or when you called this inside `engine.run()`.
  *
  * Must be called inside an active engine context (inside `defineSystem()`,
  * `engine.run()`, or a plugin lifecycle hook).
@@ -51,6 +55,7 @@ export interface UseOverlapHandle extends OverlapHandle {
 export function useOverlap(opts: OverlapOpts): UseOverlapHandle {
   const physics = usePhysics3D();
   const handle = physics.registerOverlapSlot(opts);
+  disposeWithContext(() => physics.unregisterOverlapSlot(handle));
 
   return {
     get count() {
