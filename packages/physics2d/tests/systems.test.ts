@@ -1,15 +1,15 @@
 /**
  * Tests for @gwenjs/physics2d — systems.ts
  *
- * Strategy: mock the engine and Physics2D API entirely so tests run in Node.js
- * without a real WASM module. The live-query integration is verified by
- * controlling what `engine.createLiveQuery` returns on each call.
+ * Strategy: the kinematic sync runs on a real `physics2d` engine and each case reads the body
+ * position back from the service. The platformer helper runs on a mocked service.
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import type { Mock } from "vitest";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import type { ComponentSchema, EntityId, GwenEngine } from "@gwenjs/core";
+import { defineComponent, Types } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
 import type { ComponentDef } from "@gwenjs/core/system";
 import {
@@ -17,10 +17,7 @@ import {
   createPlatformerGroundedSystem,
   SENSOR_ID_FOOT,
 } from "../src/systems";
-import type {
-  PhysicsKinematicSyncSystemOptions,
-  PlatformerGroundedSystemOptions,
-} from "../src/systems";
+import type { PlatformerGroundedSystemOptions } from "../src/systems";
 import { Physics2DPlugin } from "../src/index.js";
 import type { BodyKind, Physics2DAPI, SensorState } from "../src/types";
 
@@ -44,145 +41,106 @@ function makePhysicsMock(): Pick<Physics2DAPI, MockedMember | "getBodyKind"> &
   };
 }
 
-/**
- * Creates a minimal engine mock that simulates `engine.inject` and
- * `engine.createLiveQuery`. The live query is backed by an in-memory array
- * that can be swapped between test steps.
- */
-function makeEngineMock(physicsMock: ReturnType<typeof makePhysicsMock>) {
-  /**
-   * The current set of entity accessors the live query will yield.
-   * Tests manipulate this array directly to simulate add/remove.
-   */
-  const entityAccessors: Array<{
-    id: EntityId;
-    get: Mock;
-  }> = [];
+// ─── Physics2DKinematicSyncSystem — chunk query on a real engine ────────────────────
 
-  const hookMap = new Map<string, (dt: number) => void>();
+const STEP = 1 / 60;
+const Position2D = defineComponent({
+  name: "SystemsTestPosition",
+  schema: { x: Types.f32, y: Types.f32 },
+});
 
-  const engine = {
-    inject: vi.fn((_key: string) => physicsMock),
-    hooks: {
-      hook(name: string, callback: (dt: number) => void): () => void {
-        hookMap.set(name, callback);
-        return () => {
-          if (hookMap.get(name) === callback) hookMap.delete(name);
-        };
-      },
-    },
-    createLiveQuery: vi.fn(() => ({
-      [Symbol.iterator]() {
-        // Re-read the array on every iteration to simulate a live query.
-        let index = 0;
-        return {
-          next() {
-            if (index < entityAccessors.length) {
-              return { done: false as const, value: entityAccessors[index++]! };
-            }
-            return { done: true as const, value: undefined };
-          },
-        };
-      },
-    })),
-    /** Test helper — add an entity to the live query results. */
-    _addEntity(id: EntityId, position: { x: number; y: number } | null) {
-      entityAccessors.push({
-        id,
-        get: vi.fn(() => position),
-      });
-    },
-    /** Test helper — remove an entity from the live query results by ID. */
-    _removeEntity(id: EntityId) {
-      const idx = entityAccessors.findIndex((e) => e.id === id);
-      if (idx !== -1) entityAccessors.splice(idx, 1);
-    },
-    /** Test helper — update the position returned for an existing entity. */
-    _setPosition(id: EntityId, position: { x: number; y: number } | null) {
-      const accessor = entityAccessors.find((e) => e.id === id);
-      if (accessor) accessor.get.mockReturnValue(position);
-    },
-  };
-
-  return { engine, entityAccessors, hookMap };
+/** Runs `run` on a real physics2d engine that has the sync system on `def`, then stops it. */
+async function withSyncWorld(
+  def: ComponentDef,
+  run: (engine: GwenEngine) => Promise<void>,
+): Promise<void> {
+  const engine = await createEngine({ variant: "physics2d", maxEntities: 8 });
+  try {
+    await engine.use(Physics2DPlugin({ gravity: { x: 0, y: 0 } }));
+    await engine.use(createPhysicsKinematicSyncSystem({ positionComponent: def }));
+    const errors: string[] = [];
+    engine.errors.on((event) => {
+      if (event.level === "error" || event.level === "fatal") errors.push(event.code);
+    });
+    await run(engine);
+    expect(errors).toEqual([]);
+  } finally {
+    await engine.stop();
+  }
 }
 
-// ─── Physics2DKinematicSyncSystem — live query integration ────────────────────
+function kinematic(engine: GwenEngine, x: number, y: number): EntityId {
+  const id = engine.createEntity();
+  engine.inject("physics2d").addRigidBody(id, "kinematic", x, y);
+  return id;
+}
+
+function bodyAt(engine: GwenEngine, id: EntityId): [number, number] {
+  const pose = engine.inject("physics2d").getPosition(id);
+  return [pose?.x ?? Number.NaN, pose?.y ?? Number.NaN];
+}
 
 describe("Physics2DKinematicSyncSystem", () => {
   const position = { name: "position" } as ComponentDef;
-  describe("live query integration", () => {
-    it("only iterates entities with both required components", () => {
-      const physics = makePhysicsMock();
-      const { engine, hookMap } = makeEngineMock(physics);
+  describe("chunk query integration", () => {
+    async function syncsBody(
+      label: string,
+      schema: ComponentSchema,
+      data: Record<string, unknown>,
+      expected: [number, number],
+    ): Promise<void> {
+      const def = defineComponent({ name: `SystemsTest ${label}`, schema, defaults: data });
+      await withSyncWorld(def, async (engine) => {
+        const id = kinematic(engine, 3, 4);
+        const bare = kinematic(engine, 5, 6);
+        engine.addComponent(id, def, data);
+        await engine.advance(STEP);
+        await engine.advance(STEP);
+        expect(bodyAt(engine, id)).toEqual(expected);
+        expect(bodyAt(engine, bare)).toEqual([5, 6]);
+      });
+    }
 
-      // One entity with a valid position, one with null (missing component).
-      engine._addEntity(1n as EntityId, { x: 100, y: 200 });
-      engine._addEntity(2n as EntityId, null);
+    it.each<[string, ComponentSchema, Record<string, unknown>, [number, number]]>([
+      ["f64 x and i32 y", { x: Types.f64, y: Types.i32 }, { x: 1.5, y: -7 }, [1.5, -7]],
+      ["f32 x and u32 y", { x: Types.f32, y: Types.u32 }, { x: 2, y: 7 }, [2, 7]],
+    ])(
+      "moves a kinematic body from a position component with %s",
+      async (label, schema, data, expected) => {
+        await syncsBody(label, schema, data, expected);
+      },
+    );
 
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-      hookMap.get("engine:before-update")?.(0);
+    it.each<[string, ComponentSchema, Record<string, unknown>, [number, number]]>([
+      ["a string x", { x: Types.string, y: Types.f32 }, { x: "s", y: 9 }, [3, 4]],
+      ["a bool x", { x: Types.bool, y: Types.f32 }, { x: true, y: 9 }, [3, 4]],
+      ["an i64 y", { x: Types.f32, y: Types.i64 }, { x: 9, y: 9n }, [3, 4]],
+      ["no y", { x: Types.f32 }, { x: 9 }, [3, 4]],
+    ])(
+      "leaves the kinematic body in place for a position component with %s",
+      async (label, schema, data, expected) => {
+        await syncsBody(label, schema, data, expected);
+      },
+    );
 
-      // Only entity 1 has a valid Vec2 position — entity 2 returns null.
-      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 100, 200);
-    });
-
-    it("picks up newly added entities on the next frame", () => {
-      const physics = makePhysicsMock();
-      const { engine, hookMap } = makeEngineMock(physics);
-
-      engine._addEntity(10n as EntityId, { x: 50, y: 50 });
-
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-
-      // Frame 1 — only entity 10.
-      hookMap.get("engine:before-update")?.(0);
-      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
-
-      vi.clearAllMocks();
-
-      // Add a second entity and advance one more frame.
-      engine._addEntity(20n as EntityId, { x: 150, y: 75 });
-      hookMap.get("engine:before-update")?.(0);
-
-      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(2);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(10n as EntityId, 50, 50);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(20n as EntityId, 150, 75);
-    });
-
-    it("drops removed entities from the query on the next frame", () => {
-      const physics = makePhysicsMock();
-      const { engine, hookMap } = makeEngineMock(physics);
-
-      engine._addEntity(5n as EntityId, { x: 10, y: 20 });
-      engine._addEntity(6n as EntityId, { x: 30, y: 40 });
-
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-
-      // Frame 1 — both entities synced.
-      hookMap.get("engine:before-update")?.(0);
-      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(2);
-
-      vi.clearAllMocks();
-
-      // Remove entity 5; only entity 6 should be synced next frame.
-      engine._removeEntity(5n as EntityId);
-      hookMap.get("engine:before-update")?.(0);
-
-      expect(physics.setKinematicPosition).toHaveBeenCalledTimes(1);
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(6n as EntityId, 30, 40);
+    it("keeps one world per engine when two engines share the position component", async () => {
+      await withSyncWorld(Position2D, async (left) => {
+        await withSyncWorld(Position2D, async (right) => {
+          const onLeft = kinematic(left, 0, 0);
+          const onRight = kinematic(right, 0, 0);
+          left.addComponent(onLeft, Position2D, { x: 11, y: 12 });
+          right.addComponent(onRight, Position2D, { x: 21, y: 22 });
+          for (const engine of [left, right]) await engine.advance(STEP);
+          for (const engine of [left, right]) await engine.advance(STEP);
+          expect([bodyAt(left, onLeft), bodyAt(right, onRight)]).toEqual([
+            [11, 12],
+            [21, 22],
+          ]);
+        });
+      });
     });
 
     it("skips an entity whose getBodyKind is not kinematic and still syncs the next one", async () => {
-      const Position2D = defineComponent({
-        name: "SystemsTestPosition",
-        schema: { x: Types.f32, y: Types.f32 },
-        defaults: { x: 0, y: 0 },
-      });
       const engine = await createEngine({ variant: "physics2d", maxEntities: 8 });
       try {
         await engine.use(Physics2DPlugin());
@@ -223,22 +181,6 @@ describe("Physics2DKinematicSyncSystem", () => {
   // ─── Options & defaults ─────────────────────────────────────────────────────
 
   describe("options", () => {
-    beforeEach(() => {
-      vi.clearAllMocks();
-    });
-
-    it("writes the Position value as it is, in world units", () => {
-      const physics = makePhysicsMock();
-      const { engine, hookMap } = makeEngineMock(physics);
-      engine._addEntity(1n as EntityId, { x: 100, y: 200 });
-
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-      hookMap.get("engine:before-update")?.(0);
-
-      expect(physics.setKinematicPosition).toHaveBeenCalledWith(1n as EntityId, 100, 200);
-    });
-
     it("refuses a pixelsPerMeter option with PHYSICS2D:INVALID_OPTION", () => {
       let caught: unknown;
       try {
@@ -261,44 +203,23 @@ describe("Physics2DKinematicSyncSystem", () => {
     it("does not query a component by the string name position", () => {
       expect(() => createPhysicsKinematicSyncSystem()).toThrow(GwenError);
     });
-
-    it("passes the configured position component to createLiveQuery", () => {
-      const physics = makePhysicsMock();
-      const { engine } = makeEngineMock(physics);
-
-      const transform2d = { name: "transform2d" } as ComponentDef;
-      const opts: PhysicsKinematicSyncSystemOptions = { positionComponent: transform2d };
-      const system = createPhysicsKinematicSyncSystem(opts);
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-
-      expect(engine.createLiveQuery).toHaveBeenCalledWith([transform2d]);
-    });
   });
 
   // ─── Lifecycle ──────────────────────────────────────────────────────────────
 
   describe("lifecycle", () => {
-    it("does not sync when engine:before-update fires before setup", () => {
-      const physics = makePhysicsMock();
-      const { hookMap } = makeEngineMock(physics);
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      // The hook is not registered until setup.
-      hookMap.get("engine:before-update")?.(0);
-      expect(system.name).toBe("PhysicsKinematicSyncSystem");
-      expect(physics.setKinematicPosition).not.toHaveBeenCalled();
-    });
-
-    it("stops syncing after teardown", () => {
-      const physics = makePhysicsMock();
-      const { engine, hookMap } = makeEngineMock(physics);
-      engine._addEntity(1n as EntityId, { x: 10, y: 20 });
-
-      const system = createPhysicsKinematicSyncSystem({ positionComponent: position });
-      system.setup(engine as Parameters<typeof system.setup>[0]);
-      system.teardown();
-      hookMap.get("engine:before-update")?.(0);
-
-      expect(physics.setKinematicPosition).not.toHaveBeenCalled();
+    it("stops syncing after the plugin is removed", async () => {
+      await withSyncWorld(Position2D, async (engine) => {
+        const id = kinematic(engine, 0, 0);
+        engine.addComponent(id, Position2D, { x: 10, y: 20 });
+        await engine.advance(STEP);
+        await engine.advance(STEP);
+        await engine.unuse("PhysicsKinematicSyncSystem");
+        engine.addComponent(id, Position2D, { x: 70, y: 80 });
+        await engine.advance(STEP);
+        await engine.advance(STEP);
+        expect(bodyAt(engine, id)).toEqual([10, 20]);
+      });
     });
 
     it('has the plugin name "PhysicsKinematicSyncSystem"', () => {
