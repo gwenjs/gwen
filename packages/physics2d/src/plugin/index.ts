@@ -544,6 +544,17 @@ function makeAdapter(
    */
   function createAPI(coreSlot: { readonly bridge: WasmBridge }): Physics2DAPI {
     const live = (): WasmEnginePhysics2D => physics2dExports(coreSlot.bridge);
+    /** View over this engine's read scratch. A growth of linear memory replaces the buffer it reads. */
+    let readView: Float32Array | null = null;
+    /** Scratch the last read wrote. Only a bridge without linear memory (a unit-test fake) gets `null`, and the read then answers null. */
+    const readScratch = (pb: WasmEnginePhysics2D): Float32Array | null => {
+      const memory = coreSlot.bridge.getLinearMemory();
+      if (memory === null) return null;
+      if (readView === null || readView.buffer !== memory.buffer) {
+        readView = new Float32Array(memory.buffer, pb.physics_get_read_scratch_ptr(), 3);
+      }
+      return readView;
+    };
     const api: Physics2DAPI = {
       pixelsPerMeter: cfg.pixelsPerMeter,
       isDebugEnabled: () => {
@@ -713,31 +724,45 @@ function makeAdapter(
           failExport("physics_set_linear_velocity", err);
         }
       },
-      getLinearVelocity: (entityId) => {
+      getLinearVelocity: (entityId, out) => {
         const pb = live();
         const owned = guard(entityId, "getLinearVelocity");
         if (owned === undefined) return null;
-        let res: ReturnType<typeof pb.physics_get_linear_velocity>;
+        let found: boolean;
         try {
-          res = pb.physics_get_linear_velocity(owned);
+          found = pb.physics_read_linear_velocity(owned);
         } catch (err) {
-          return failExport("physics_get_linear_velocity", err);
+          return failExport("physics_read_linear_velocity", err);
         }
-        if (!res || res.length < 2) return null;
-        return { x: uncheckedAt(res, 0), y: uncheckedAt(res, 1) };
+        const cells = found ? readScratch(pb) : null;
+        if (cells === null) return null;
+        const x = uncheckedAt(cells, 0);
+        const y = uncheckedAt(cells, 1);
+        if (out === undefined) return { x, y };
+        out.x = x;
+        out.y = y;
+        return out;
       },
-      getPosition: (entityId) => {
+      getPosition: (entityId, out) => {
         const pb = live();
         const owned = guard(entityId, "getPosition");
         if (owned === undefined) return null;
-        let res: ReturnType<typeof pb.physics_get_position>;
+        let found: boolean;
         try {
-          res = pb.physics_get_position(owned);
+          found = pb.physics_read_position(owned);
         } catch (err) {
-          return failExport("physics_get_position", err);
+          return failExport("physics_read_position", err);
         }
-        if (!res || res.length < 3) return null;
-        return { x: uncheckedAt(res, 0), y: uncheckedAt(res, 1), rotation: uncheckedAt(res, 2) };
+        const cells = found ? readScratch(pb) : null;
+        if (cells === null) return null;
+        const x = uncheckedAt(cells, 0);
+        const y = uncheckedAt(cells, 1);
+        const rotation = uncheckedAt(cells, 2);
+        if (out === undefined) return { x, y, rotation };
+        out.x = x;
+        out.y = y;
+        out.rotation = rotation;
+        return out;
       },
       getSensorState: (entityId, colliderId) => {
         live();

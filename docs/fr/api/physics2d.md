@@ -410,7 +410,7 @@ physics.applyImpulse(entityId, 10, 0);
 | `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Applique une impulsion linéaire instantanée. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
 | `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Remplace la vélocité linéaire (unités monde par seconde). Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Change l'amortissement linéaire à l'exécution (≥ 0). Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
-| `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Lit la vélocité linéaire actuelle |
+| `getLinearVelocity` | `(entityId: EntityId, out?: Physics2DVelocity) => Physics2DVelocity \| null` | Lit la vélocité linéaire actuelle. Avec `out`, le remplit et le renvoie : aucune allocation. Sans lui, renvoie un nouvel objet. `null` sans corps, `out` inchangé |
 | `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, ou `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` sans `x`, `y` | Ajoute un corps. Avec `x` et `y`, il démarre là. Sans eux, il démarre à la pose du transform |
 | `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Ajoute un collider boîte de demi-tailles `hw` et `hh` au corps d'une entité. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps. `opts.oneWay` fait une plate-forme à sens unique |
 | `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Ajoute un collider cercle au corps d'une entité. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps |
@@ -421,7 +421,7 @@ physics.applyImpulse(entityId, 10, 0);
 | `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => void` | Vise une position et un angle en radians pour un corps cinématique. Lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps. Lève `PHYSICS2D:BODY_NOT_KINEMATIC` si le corps est fixe ou dynamique |
 | `teleportBody` | `(entityId: EntityId, x: number, y: number) => void` | Déplace un corps tout de suite. Voir [teleport](#teleport) |
 | `bulkStepKinematics` | `(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number) => number` | Vise plusieurs corps cinématiques, donnés par indice de slot d'entité, à leur position plus leur vitesse multipliée par `dt`, en un seul appel. Ils l'atteignent au pas suivant. Garde chaque angle. Renvoie le nombre de slots qui ont un corps |
-| `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Lit la position et l'angle du corps |
+| `getPosition` | `(entityId: EntityId, out?: Physics2DPose) => Physics2DPose \| null` | Lit la position et l'angle du corps. Avec `out`, le remplit et le renvoie : aucune allocation. Sans lui, renvoie un nouvel objet. `null` sans corps, `out` inchangé |
 | `getCollisionEventsBatch` | `(opts?) => CollisionEventsBatch` | Récupère tous les événements de collision de cette frame |
 | `getCollisionContacts` | `(opts?) => ReadonlyArray<ResolvedCollisionContact>` | Lit les paires de contact actives |
 | `getSensorState` | `(entityId: EntityId, sensorId: number) => SensorState` | Lit l'état de chevauchement d'un sensor |

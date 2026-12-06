@@ -62,6 +62,8 @@ export type { PhysicsKinematicSyncSystemOptions, PlatformerGroundedSystemOptions
 export type {
   Physics2DConfig,
   Physics2DAPI,
+  Physics2DPose,
+  Physics2DVelocity,
   CollisionEvent,
   CollisionEventsBatch,
   InternalCollisionEventsBatch,

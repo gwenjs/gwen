@@ -50,6 +50,25 @@ export function readCollisionEventsFromBuffer(bufOrView: ArrayBuffer | DataView)
   return events;
 }
 
+/**
+ * Pose of a 2D body: position in world units, rotation in radians.
+ * `Physics2DAPI.getPosition` fills one the caller passes, so a frame loop can reuse it.
+ */
+export interface Physics2DPose {
+  x: number;
+  y: number;
+  rotation: number;
+}
+
+/**
+ * Linear velocity of a 2D body, in world units per second.
+ * `Physics2DAPI.getLinearVelocity` fills one the caller passes, so a frame loop can reuse it.
+ */
+export interface Physics2DVelocity {
+  x: number;
+  y: number;
+}
+
 export interface QueryFilterOpts {
   layer?: LayerSelector;
   mask?: LayerSelector;
@@ -242,7 +261,17 @@ export interface Physics2DAPI {
    * value itself is not checked.
    */
   setLinearVelocity(entityId: EntityId, vx: number, vy: number): void;
-  getLinearVelocity(entityId: EntityId): { x: number; y: number } | null;
+  /**
+   * Read the linear velocity of the body of an entity.
+   *
+   * @param entityId - Packed entity id.
+   * @param out - Filled and returned when given: the read allocates nothing. Without it, each
+   * call returns a new object that nothing else holds.
+   * @returns The velocity, or `null` when a live entity has no rigid body. `out` is then left
+   * as it was.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   */
+  getLinearVelocity(entityId: EntityId, out?: Physics2DVelocity): Physics2DVelocity | null;
   getCollisionEventsBatch(opts?: { max?: number; coalesced?: boolean }): CollisionEventsBatch;
   getCollisionContacts(opts?: { max?: number }): ReadonlyArray<ResolvedCollisionContact>;
   queryRadius(x: number, y: number, radius: number, opts?: QueryFilterOpts): EntityId[];
@@ -258,7 +287,18 @@ export interface Physics2DAPI {
    * value itself is not checked.
    */
   setLinearDamping(entityId: EntityId, damping: number): void;
-  getPosition(entityId: EntityId): { x: number; y: number; rotation: number } | null;
+  /**
+   * Read the pose of the body of an entity. Before the body's first step, it is the start pose
+   * the body takes from its transform.
+   *
+   * @param entityId - Packed entity id.
+   * @param out - Filled and returned when given: the read allocates nothing. Without it, each
+   * call returns a new object that nothing else holds.
+   * @returns The pose, or `null` when a live entity has no rigid body. `out` is then left as it
+   * was.
+   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   */
+  getPosition(entityId: EntityId, out?: Physics2DPose): Physics2DPose | null;
   getSensorState(entityId: EntityId, sensorId: number): SensorState;
   updateSensorState(entityId: EntityId, sensorId: number, started: boolean): void;
   /**

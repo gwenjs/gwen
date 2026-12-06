@@ -410,7 +410,7 @@ physics.applyImpulse(entityId, 10, 0);
 | `applyImpulse` | `(entityId: EntityId, x: number, y: number) => void` | Apply an instantaneous linear impulse. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
 | `setLinearVelocity` | `(entityId: EntityId, vx: number, vy: number) => void` | Override linear velocity (world units per second). Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
 | `setLinearDamping` | `(entityId: EntityId, damping: number) => void` | Update linear damping coefficient at runtime (≥ 0). Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
-| `getLinearVelocity` | `(entityId: EntityId) => { x: number; y: number } \| null` | Read current linear velocity |
+| `getLinearVelocity` | `(entityId: EntityId, out?: Physics2DVelocity) => Physics2DVelocity \| null` | Read current linear velocity. With `out`, fills and returns it: no allocation. Without it, returns a new object. `null` without a body, `out` unchanged |
 | `addRigidBody` | `(entityId: EntityId, type: BodyKind, x: number, y: number, opts?) => number`, or `(entityId: EntityId, type: BodyKind, x?: undefined, y?: undefined, opts?) => number` with no `x`, `y` | Add a body. With `x` and `y` it starts there. Without them it starts at the pose of the transform |
 | `addBoxCollider` | `(entityId: EntityId, hw: number, hh: number, opts?) => void` | Add a box collider of half-sizes `hw` and `hh` to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. `opts.oneWay` makes a one-way platform |
 | `addBallCollider` | `(entityId: EntityId, radius: number, opts?) => void` | Add a circle collider to the body of an entity. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body |
@@ -421,7 +421,7 @@ physics.applyImpulse(entityId, 10, 0);
 | `setKinematicPositionWithAngle` | `(entityId: EntityId, x: number, y: number, angle: number) => void` | Aim a kinematic body at a position and an angle in radians. Throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body. Throws `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic |
 | `teleportBody` | `(entityId: EntityId, x: number, y: number) => void` | Move a body at once. See [teleport](#teleport) |
 | `bulkStepKinematics` | `(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number) => number` | Aim many kinematic bodies, given by entity slot index, at their position plus velocity times `dt`, in one call. They reach it at the next step. Keeps each angle. Returns the number of slots that have a body |
-| `getPosition` | `(entityId: EntityId) => { x: number; y: number; rotation: number } \| null` | Read body position and angle |
+| `getPosition` | `(entityId: EntityId, out?: Physics2DPose) => Physics2DPose \| null` | Read body position and angle. With `out`, fills and returns it: no allocation. Without it, returns a new object. `null` without a body, `out` unchanged |
 | `getCollisionEventsBatch` | `(opts?) => CollisionEventsBatch` | Pull all collision events for this frame |
 | `getCollisionContacts` | `(opts?) => ReadonlyArray<ResolvedCollisionContact>` | Read active contact pairs |
 | `getSensorState` | `(entityId: EntityId, sensorId: number) => SensorState` | Read sensor overlap state |

@@ -11,11 +11,15 @@ import { checkPhysics2DConfig } from "../src/config";
 
 // ─── Helpers & mocks ─────────────────────────────────────────────────────────
 
+/** Byte offset of the fake read scratch in the mock memory, clear of the collision ring at 0. */
+const READ_SCRATCH_PTR = 60_000;
+
 function makeMockWasmPlugin() {
   const sensorCounts = new Map<string, number>();
   const transformChecks: number[] = [];
   const conflictQueue: Uint32Array[] = [];
   let conflictTakes = 0;
+  const readFound = { position: true };
 
   return {
     /** Every value the plugin passed to `physics_set_transform_checks`, in order. */
@@ -26,6 +30,8 @@ function makeMockWasmPlugin() {
     get conflictTakes() {
       return conflictTakes;
     },
+    /** Set `position` false so `physics_read_position` answers that the slot has no body. */
+    readFound,
     physics_init: vi.fn(),
     physics_add_rigid_body: vi.fn().mockReturnValue(42),
     physics_add_box_collider: vi.fn(),
@@ -49,7 +55,7 @@ function makeMockWasmPlugin() {
     },
     physics_set_global_ccd_enabled: vi.fn(),
     physics_consume_event_metrics: vi.fn().mockReturnValue([1, 0, 0, 1]),
-    physics_get_linear_velocity: vi.fn().mockReturnValue([]),
+    physics_read_linear_velocity: () => true,
     physics_get_sensor_state: vi.fn((entityIndex: number, sensorId: number) => {
       const key = `${entityIndex}:${sensorId}`;
       const count = sensorCounts.get(key) ?? 0;
@@ -62,7 +68,8 @@ function makeMockWasmPlugin() {
       sensorCounts.set(key, next);
     }),
     physics_step: vi.fn(),
-    physics_get_position: vi.fn().mockReturnValue([]),
+    physics_read_position: () => readFound.position,
+    physics_get_read_scratch_ptr: () => READ_SCRATCH_PTR,
     physics_get_collision_events_ptr: vi.fn().mockReturnValue(0),
     physics_get_collision_event_count: vi.fn().mockReturnValue(0),
     stats: vi.fn().mockReturnValue('{"bodies":0,"colliders":0}'),
@@ -930,23 +937,25 @@ describe("Physics2DPlugin", () => {
 
   // ── Physics2DAPI — getPosition ────────────────────────────────────────────
 
-  it("getPosition returns null for unknown entity (empty array)", async () => {
-    mockWasmPlugin.physics_get_position.mockReturnValue([]);
-    const plugin = Physics2DPlugin();
-    await initPlugin(plugin, mockBridge, mockEngine);
-    const physics = mockEngine._provided["physics2d"] as {
-      getPosition: (...a: unknown[]) => unknown;
-    };
-    expect(physics.getPosition(slotId(999))).toBeNull();
-  });
-
-  it("getPosition returns { x, y, rotation } when found", async () => {
-    mockWasmPlugin.physics_get_position.mockReturnValue([3.0, 7.5, 1.57]);
+  it("getPosition returns null and leaves out unchanged when the read export finds no body", async () => {
+    mockWasmPlugin.readFound.position = false;
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     physics.addRigidBody(slotId(0), "dynamic", 0, 0);
-    expect(physics.getPosition(slotId(0))).toEqual({ x: 3.0, y: 7.5, rotation: 1.57 });
+    const out = { x: 9, y: 8, rotation: 7 };
+    expect(physics.getPosition(slotId(0), out)).toBeNull();
+    expect(out).toEqual({ x: 9, y: 8, rotation: 7 });
+  });
+
+  it("getPosition returns { x, y, rotation } when found", async () => {
+    const plugin = Physics2DPlugin();
+    await initPlugin(plugin, mockBridge, mockEngine);
+    const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
+    physics.addRigidBody(slotId(0), "dynamic", 0, 0);
+    const memory = mockBridge.getLinearMemory();
+    new Float32Array(memory.buffer, READ_SCRATCH_PTR, 3).set([3.0, 7.5, 1.5]);
+    expect(physics.getPosition(slotId(0))).toEqual({ x: 3.0, y: 7.5, rotation: 1.5 });
   });
 });
 
