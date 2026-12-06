@@ -261,6 +261,8 @@ export interface CharacterControllerHandle {
    *
    * @param desiredVelocity - Desired velocity in m/s.
    * @param dt - Frame delta time in seconds.
+   * @throws {GwenError} `PHYSICS3D:NOT_INITIALIZED` when the physics3d plugin was torn down.
+   *   The handle keeps its last `lastTranslation`. A handle returned for an entity the plugin does not own stays a no-op.
    */
   move(desiredVelocity: Vec3, dt: number): void;
 }
