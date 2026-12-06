@@ -180,7 +180,7 @@ function writePerspective(
   out[15] = 0;
 }
 
-/** Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. */
+/** Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. World +y maps to screen down. */
 function writeOrtho(
   cssW: number,
   cssH: number,
@@ -193,8 +193,8 @@ function writeOrtho(
   const halfH = cssH / zoom / 2;
   const left = -halfW;
   const right = halfW;
-  const bottom = -halfH;
-  const top = halfH;
+  const bottom = halfH;
+  const top = -halfH;
   const rl = 1 / (right - left);
   const tb = 1 / (top - bottom);
   const fn = 1 / (far - near);
