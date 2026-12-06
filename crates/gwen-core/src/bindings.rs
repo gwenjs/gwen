@@ -1812,24 +1812,7 @@ impl Engine {
         world.add_ball_collider(handle, radius, opts)
     }
 
-    /// `[x, y, rotation]` of the body in `slot` (its start pose while pending), empty without one.
-    #[cfg(feature = "physics2d")]
-    pub fn physics_get_position(&self, slot: u32) -> Result<Vec<f32>, Physics2DError> {
-        Ok(match self.body_pose(slot)? {
-            Some((x, y, rot)) => vec![x, y, rot],
-            None => Vec::new(),
-        })
-    }
-
-    #[cfg(feature = "physics2d")]
-    pub fn physics_get_linear_velocity(&self, slot: u32) -> Result<Vec<f32>, Physics2DError> {
-        Ok(match self.body_velocity(slot)? {
-            Some((vx, vy)) => vec![vx, vy],
-            None => Vec::new(),
-        })
-    }
-
-    // Same values as `physics_get_position`. A miss leaves every cell as it was.
+    // A miss leaves every cell as it was.
     /// Writes `[x, y, rotation]` into this engine's read scratch.
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
     #[cfg(feature = "physics2d")]
