@@ -79,6 +79,31 @@ function devUrl(name: string): string {
   return `import.meta.env.BASE_URL + "${name}"`;
 }
 
+/**
+ * The browser transform prepends `import.meta.env = {...}` and keeps the url expression.
+ * A script context cannot parse `import.meta`, so that prefix becomes a plain object.
+ * Shaped on the Vite 8 client output (the env prefix plus the module body): a new `import.meta.*`
+ * use there needs a field on `clientMeta`.
+ */
+function urlsFromClient(code: string): string[] {
+  const urls: string[] = [];
+  const body = code
+    .replace(/\bimport\s+(?:\{[^}]*\}|\*\s+as\s+\w+|\w+)\s+from\s+["'][^"']+["'];?/g, "")
+    .replace(/\bimport\s+["'][^"']+["'];?/g, "")
+    .replaceAll("import.meta", "clientMeta");
+  runInNewContext(body, {
+    clientMeta: { env: {} },
+    useMeshCollider(options: unknown) {
+      if (!isRecord(options)) return;
+      urls.push(String(options["__bvhUrl"]));
+    },
+    preloadMeshCollider(url: unknown) {
+      urls.push(String(url));
+    },
+  });
+  return urls;
+}
+
 /** What a build bundles: Vite replaces `import.meta.env.BASE_URL` with the literal `base`. */
 function builtUrl(name: string, base = "/"): string {
   return JSON.stringify(`${base}${name}`);
@@ -811,13 +836,34 @@ export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.gr
 });
 
 it.each([
-  { base: "/game/", page: "https://app.test/game/level/1", hosted: "https://app.test/game/" },
-  { base: "/", page: "https://app.test/level/1", hosted: "https://app.test/" },
-  { base: "./", page: "https://app.test/game/index.html", hosted: "https://app.test/game/" },
-  { base: "https://cdn.test/g/", page: "https://app.test/level/1", hosted: "https://cdn.test/g/" },
+  {
+    base: "/game/",
+    expected: "/game/",
+    page: "https://app.test/game/level/1",
+    hosted: "https://app.test/game/",
+  },
+  { base: "/", expected: "/", page: "https://app.test/level/1", hosted: "https://app.test/" },
+  {
+    base: "./",
+    expected: "./",
+    page: "https://app.test/game/index.html",
+    hosted: "https://app.test/game/",
+  },
+  {
+    base: "https://cdn.test/g/",
+    expected: "https://cdn.test/g/",
+    page: "https://app.test/level/1",
+    hosted: "https://cdn.test/g/",
+  },
+  {
+    base: "",
+    expected: "./",
+    page: "https://app.test/game/index.html",
+    hosted: "https://app.test/game/",
+  },
 ])(
   "build with base $base: both forms fetch the one asset the build emits, under the base",
-  async ({ base, page, hosted }) => {
+  async ({ base, expected, page, hosted }) => {
     fixedLoader();
     const root = project({
       "src/game.ts": BOTH,
@@ -840,7 +886,7 @@ it.each([
     );
     const urls: string[] = [];
     runInNewContext(built.code, { __bvhUrls: urls });
-    expect(urls).toEqual([`${base}${name}`, `${base}${name}`]);
+    expect(urls).toEqual([`${expected}${name}`, `${expected}${name}`]);
     expect(urls.map((url) => new URL(url, page).href)).toEqual([
       `${hosted}${name}`,
       `${hosted}${name}`,
@@ -852,6 +898,8 @@ it.each([
 it.each([
   { base: "/game/", served: "/game/" },
   { base: "./", served: "/" },
+  { base: "", served: "/" },
+  { base: "https://cdn.test/g/", served: "/g/" },
 ])(
   "dev with base $base: both forms fetch the url the middleware serves",
   async ({ base, served }) => {
@@ -866,6 +914,11 @@ it.each([
       root,
       [physics3dVitePlugin({ bvhPrebake: true })],
       async (server) => {
+        const client = await server.transformRequest("/src/game.ts");
+        const clientCode = client?.code ?? "";
+        expect(clientCode).toContain(`"BASE_URL": "${served}"`);
+        expect(clientCode).toContain(devUrl(name));
+        expect(urlsFromClient(clientCode)).toEqual([`${served}${name}`, `${served}${name}`]);
         const urls: string[] = [];
         Reflect.set(globalThis, "__bvhUrls", urls);
         try {
