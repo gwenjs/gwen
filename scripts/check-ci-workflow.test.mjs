@@ -811,6 +811,123 @@ test("verify-red runs a real Vitest file without WASM or a build", () => {
   assert.match(output, /verify-red: RED packages\/core\/tests\/verify-red-fixture\.test\.ts/);
 });
 
+const demoRoot = '{"private":true,"scripts":{"build:ts":"node build-ts.mjs"}}\n';
+const demoPkg = `${JSON.stringify({ name: "demo", private: true, type: "module", devDependencies: { vitest: "4.1.2" } })}\n`;
+const demoWs = 'packages:\n  - "packages/*"\n';
+const demoCfg = (body) =>
+  `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { ${body} } });\n`;
+const passDist = `import { expect, it } from "vitest";\nimport { existsSync } from "node:fs";\nit("passes on the base when dist exists", () => { expect(existsSync("dist/built.js")).toBe(true); });\n`;
+const failBase = `import { expect, it } from "vitest";\nit("fails on the base", () => { expect(1).toBe(2); });\n`;
+const noDist = `import { expect, it } from "vitest";\nimport { existsSync } from "node:fs";\nit("sees no package dist", () => { expect(existsSync("dist")).toBe(false); });\n`;
+const passBuild = `import { mkdirSync, writeFileSync } from "node:fs";\nmkdirSync("packages/demo/dist", { recursive: true });\nwriteFileSync("packages/demo/dist/built.js", "");\n`;
+let demoLockText = null;
+
+function demoLock() {
+  if (demoLockText !== null) return demoLockText;
+  const dir = mkdtempSync(join(tmpdir(), "gwen-vr-lock-"));
+  try {
+    mkdirSync(join(dir, "packages/demo"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), demoRoot);
+    writeFileSync(join(dir, "pnpm-workspace.yaml"), demoWs);
+    writeFileSync(join(dir, "packages/demo/package.json"), demoPkg);
+    // The repo lock gives pnpm its versions: the fixture installs from the repo store.
+    writeFileSync(join(dir, "pnpm-lock.yaml"), readFileSync(join(root, "pnpm-lock.yaml"), "utf8"));
+    const ran = spawnSync("pnpm", ["install", "--lockfile-only", "--ignore-scripts", "--prefer-offline"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: withoutGitHookEnv(process.env),
+    });
+    assert.equal(ran.status, 0, `${ran.stdout}\n${ran.stderr}`);
+    demoLockText = readFileSync(join(dir, "pnpm-lock.yaml"), "utf8");
+    return demoLockText;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function runDedicated(build, files) {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-vr-ded-"));
+  const env0 = withoutGitHookEnv(process.env);
+  try {
+    git(dir, ["init", "-b", "base"]);
+    mkdirSync(join(dir, "packages/demo"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), demoRoot);
+    writeFileSync(join(dir, "pnpm-workspace.yaml"), demoWs);
+    writeFileSync(join(dir, "pnpm-lock.yaml"), demoLock());
+    writeFileSync(join(dir, "build-ts.mjs"), build);
+    writeFileSync(join(dir, "packages/demo/package.json"), demoPkg);
+    writeFileSync(join(dir, "packages/demo/vitest.config.ts"), demoCfg('include: ["tests/**/*.test.ts"], exclude: ["tests/bundle.test.ts", "tests/bundle-again.test.ts"]'));
+    writeFileSync(join(dir, "packages/demo/vitest.bundle.config.ts"), demoCfg('name: "bundle", include: ["tests/bundle.test.ts", "tests/bundle-again.test.ts"]'));
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "--no-verify", "-m", "base"]);
+    const base = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", env: env0 });
+    assert.equal(base.status, 0, base.stderr);
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), content);
+    }
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "--no-verify", "-m", "fixture"]);
+    const env = { ...env0, HYGIENE_BASE: base.stdout.trim(), GH_TOKEN: "", GITHUB_TOKEN: "", PR_NUMBER: "", PR_REPO: "" };
+    for (const key of Object.keys(env)) {
+      if (key.startsWith("NODE_TEST") || key.startsWith("VITEST") || key === "NODE_CHANNEL_FD") delete env[key];
+    }
+    const result = spawnSync("bash", [join(root, "scripts/verify-red.sh")], {
+      cwd: dir,
+      encoding: "utf8",
+      env,
+      maxBuffer: 64 * 1024 * 1024,
+    });
+    return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+  } finally {
+    const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd: dir, encoding: "utf8", env: env0 });
+    for (const line of (listed.stdout ?? "").split("\n")) {
+      if (!line.startsWith("worktree ") || line.slice("worktree ".length) === dir) continue;
+      const wt = line.slice("worktree ".length);
+      spawnSync("git", ["worktree", "remove", "--force", wt], { cwd: dir, env: env0 });
+      rmSync(wt, { recursive: true, force: true });
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+function buildHits(output) {
+  const hits = output.match(/verify-red: pnpm build:ts in /g);
+  return hits ? hits.length : 0;
+}
+
+test("verify-red runs a dedicated-config file after one build of the base and keeps a test that passes there not red", () => {
+  const { status, output } = runDedicated(passBuild, { "packages/demo/tests/bundle.test.ts": passDist });
+  assert.match(output, /runs with packages\/demo\/vitest\.bundle\.config\.ts/);
+  assert.match(output, /NOT RED packages\/demo\/tests\/bundle\.test\.ts :: passes on the base when dist exists/);
+  assert.equal(buildHits(output), 1, output);
+  assert.equal(status, 1, output);
+});
+
+test("verify-red judges a dedicated-config test that fails on the base red", () => {
+  const { status, output } = runDedicated(passBuild, { "packages/demo/tests/bundle.test.ts": failBase });
+  assert.match(output, /verify-red: RED packages\/demo\/tests\/bundle\.test\.ts/);
+  assert.equal(status, 0, output);
+});
+
+test("verify-red exits 2 when the base build fails", () => {
+  const { status, output } = runDedicated("process.exit(1);\n", { "packages/demo/tests/bundle.test.ts": failBase });
+  assert.match(output, /pnpm build:ts failed on the base/);
+  assert.equal(status, 2, output);
+});
+
+test("verify-red removes the base dist after a dedicated-config group", () => {
+  const { status, output } = runDedicated(passBuild, {
+    "packages/demo/tests/bundle-again.test.ts": passDist,
+    "packages/demo/tests/bundle.test.ts": passDist,
+    "packages/demo/tests/plain.test.ts": noDist,
+  });
+  assert.match(output, /NOT RED packages\/demo\/tests\/plain\.test\.ts :: sees no package dist/);
+  assert.match(output, /NOT RED packages\/demo\/tests\/bundle\.test\.ts :: passes on the base when dist exists/);
+  assert.equal(buildHits(output), 2, output);
+  assert.equal(status, 1, output);
+});
+
 test("verify-red counts a real Vitest file red when it imports a module the PR adds", () => {
   // A production module (under src/): never copied onto the base.
   const { status, output } = runVerifyRedOnRepo({
