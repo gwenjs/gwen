@@ -4,6 +4,7 @@
  * live in `bench/timing-gate.test.ts`.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { createEntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { defineSystem } from "@gwenjs/core/system";
 
@@ -89,8 +90,8 @@ describe("physics3d bulk operations", () => {
       });
 
       const event: CollisionContact = {
-        entityA: 1n,
-        entityB: 2n,
+        entityA: createEntityId(1, 0),
+        entityB: createEntityId(2, 0),
         started: true,
       };
 

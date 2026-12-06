@@ -177,8 +177,15 @@ describe("applyDirectionalImpulse", () => {
   it("handles diagonal directions correctly", () => {
     const physics = makePhysics();
     applyDirectionalImpulse(physics, e1, { x: 1, y: 0, z: 1 }, Math.sqrt(2));
-    expect((physics.applyImpulse as ReturnType<typeof vi.fn>).mock.calls[0][1].x).toBeCloseTo(1, 5);
-    expect((physics.applyImpulse as ReturnType<typeof vi.fn>).mock.calls[0][1].z).toBeCloseTo(1, 5);
+    const impulse = (physics.applyImpulse as ReturnType<typeof vi.fn>).mock.calls[0]?.[1];
+    if (typeof impulse !== "object" || impulse === null || !("x" in impulse) || !("z" in impulse)) {
+      throw new Error("applyImpulse was not called with a vector");
+    }
+    expect(typeof impulse.x).toBe("number");
+    expect(typeof impulse.z).toBe("number");
+    if (typeof impulse.x !== "number" || typeof impulse.z !== "number") return;
+    expect(impulse.x).toBeCloseTo(1, 5);
+    expect(impulse.z).toBeCloseTo(1, 5);
   });
 
   it("is a no-op for zero direction vector", () => {

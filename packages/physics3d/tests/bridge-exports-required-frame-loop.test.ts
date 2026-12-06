@@ -62,6 +62,8 @@ function startPlugin(exports: Partial<Physics3DWasmBridge>) {
     variant: "physics3d",
     getPhysicsBridge: () => bridge,
     getLinearMemory: () => memory,
+    allocSharedBuffer: () => 0,
+    freeSharedBuffer: () => {},
     getEntityGeneration: () => 0,
   };
   const services = new Map<string, unknown>();

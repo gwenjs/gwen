@@ -117,10 +117,16 @@ function preloadCall(name: string, url: string = devUrl(name)): string {
   return `preloadMeshCollider(${url})`;
 }
 
+function isLocalPlugin(plugin: { readonly name: string }): plugin is Plugin {
+  return plugin.name.length > 0;
+}
+
 function pipelineOf(): Plugin {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
-  if (pipeline === undefined) throw new Error("gwen:transform-pipeline is absent");
+  if (pipeline === undefined || !isLocalPlugin(pipeline)) {
+    throw new Error("gwen:transform-pipeline is absent");
+  }
   return pipeline;
 }
 
@@ -206,8 +212,9 @@ function errorCode(error: unknown): string | undefined {
 function causeReaches(error: unknown, target: Error): boolean {
   const seen = new Set<unknown>();
   let current: unknown = error;
-  while (isRecord(current) && !seen.has(current)) {
+  while (!seen.has(current)) {
     if (current === target) return true;
+    if (!isRecord(current)) return false;
     seen.add(current);
     current = current["cause"];
   }
@@ -512,7 +519,7 @@ it("dev serves the baked asset from memory with the same bytes as the build asse
       await withHttp(server, async (port) => {
         const response = await getPath(port, `/${name}`);
         status = response.status;
-        body = response.body;
+        body = new Uint8Array(response.body);
       });
     },
   );
@@ -548,7 +555,7 @@ it("dev serves the asset a preloadMeshCollider call names", async () => {
     await withHttp(server, async (port) => {
       const response = await getPath(port, `/${name}`);
       status = response.status;
-      body = response.body;
+      body = new Uint8Array(response.body);
     });
   });
   expect(code).toContain(preloadCall(name));

@@ -1,0 +1,30 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": ["src", "tests"],
+  "exclude": [
+    "tests/types-compat",
+    "tests/types/**/*.test-d.ts",
+    "tests/entity-api.test.ts",
+    "tests/fallback.test.ts",
+    "tests/wasm-backend.test.ts",
+    "tests/collision-events.test.ts",
+    "tests/colliders.test.ts",
+    "tests/gaps.test.ts",
+    "tests/compound-collider.test.ts",
+    "tests/bulk-spawn.test.ts",
+    "tests/composables/use-joint.test.ts",
+    "tests/composables/on-sensor.test.ts",
+    "tests/composables/use-mesh-collider.test.ts",
+    "tests/composables/use-kinematic-body.test.ts",
+    "tests/composables/use-convex-collider.test.ts"
+  ]
+}

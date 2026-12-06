@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
+import { createEntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { defineSystem } from "@gwenjs/core/system";
 import type { Physics3DBodyHandle } from "../../src/types.js";
@@ -11,7 +12,7 @@ vi.mock("@gwenjs/core/internal", () => ({
 
 const mockBodyHandle: Physics3DBodyHandle = {
   bodyId: 42,
-  entityId: 0,
+  entityId: createEntityId(0, 0),
   kind: "dynamic",
   mass: 1,
   linearDamping: 0,
@@ -25,8 +26,16 @@ const mockPhysics3D = {
   applyAngularImpulse: vi.fn(() => true),
   applyTorque: vi.fn(() => true),
   setLinearVelocity: vi.fn(() => true),
-  getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
-  getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
+  getLinearVelocity: vi.fn((): { x: number; y: number; z: number } | undefined => ({
+    x: 1,
+    y: 2,
+    z: 3,
+  })),
+  getAngularVelocity: vi.fn((): { x: number; y: number; z: number } | undefined => ({
+    x: 0.1,
+    y: 0.2,
+    z: 0.3,
+  })),
   addCollider: vi.fn(() => true),
   removeCollider: vi.fn(() => true),
 };
@@ -242,7 +251,9 @@ describe("useDynamicBody", () => {
   });
 
   it("two bodies keep separate accumulators", async () => {
-    vi.mocked(_getActorEntityId).mockReturnValueOnce(1n).mockReturnValueOnce(2n);
+    vi.mocked(_getActorEntityId)
+      .mockReturnValueOnce(createEntityId(1, 0))
+      .mockReturnValueOnce(createEntityId(2, 0));
     const [first, second] = await mount(() => [useDynamicBody(), useDynamicBody()]);
     first.applyForce(100, 0, 0);
     second.applyForce(0, 40, 0);

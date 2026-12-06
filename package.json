@@ -5,14 +5,11 @@
   "description": "GWEN - Composable Web Game Engine",
   "license": "MPL-2.0",
   "author": "Jonathan Moutier <djo.moutier@gmail.com>",
-  "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/gwenjs/gwen"
   },
+  "type": "module",
   "scripts": {
     "prepare": "husky",
     "install:all": "pnpm install && rustup target add wasm32-unknown-unknown && pnpm build:wasm",
@@ -44,7 +41,7 @@
     "lint:fix": "oxlint --config oxlint.json --fix examples/ packages/",
     "format": "oxfmt examples/ packages/",
     "format:check": "oxfmt --check examples/ packages/",
-    "typecheck": "pnpm --filter '@gwenjs/*' exec tsc --noEmit && pnpm --filter @gwenjs/core --filter @gwenjs/renderer-core --filter @gwenjs/camera-core exec tsc --noEmit -p tsconfig.test.json && pnpm --filter 'example-*' example:typecheck",
+    "typecheck": "pnpm --filter '@gwenjs/*' exec tsc --noEmit && pnpm --filter @gwenjs/core --filter @gwenjs/renderer-core --filter @gwenjs/camera-core exec tsc --noEmit -p tsconfig.test.json && pnpm --filter @gwenjs/physics3d exec tsc --noEmit -p tsconfig.tests.json && pnpm --filter 'example-*' example:typecheck",
     "docs:dev": "vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",

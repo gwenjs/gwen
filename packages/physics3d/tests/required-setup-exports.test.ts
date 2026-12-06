@@ -46,6 +46,8 @@ function startPlugin(missing: keyof Physics3DWasmBridge) {
     variant: "physics3d",
     getPhysicsBridge: () => bridge,
     getLinearMemory: () => memory,
+    allocSharedBuffer: () => 0,
+    freeSharedBuffer: () => {},
     getEntityGeneration: () => 0,
   };
   const hookMap = new Map<string, (dt?: number) => void>();

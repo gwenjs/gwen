@@ -9,6 +9,10 @@ import { physics3dVitePlugin } from "../src/vite-plugin.js";
 const MODULE_ID = "/src/layers.ts";
 const SPECIFIER = "@gwenjs/physics3d";
 
+function isLocalPlugin(plugin: { readonly name: string }): plugin is Plugin {
+  return plugin.name.length > 0;
+}
+
 function virtualSource(id: string, source: string): Plugin {
   return {
     name: "test:virtual-source",
@@ -158,7 +162,7 @@ async function withServer(
 ): Promise<void> {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
-  if (pipeline === undefined) return;
+  if (pipeline === undefined || !isLocalPlugin(pipeline)) return;
   const physics: Plugin[] = [];
   for (let index = 0; index < copies; index += 1) physics.push(physics3dVitePlugin());
   let server: ViteDevServer | undefined;

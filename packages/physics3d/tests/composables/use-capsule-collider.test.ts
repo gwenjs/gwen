@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import { createEntityId } from "@gwenjs/schema";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 
 vi.mock("@gwenjs/core/internal", () => ({
@@ -11,7 +12,7 @@ vi.mock("../../src/composables/collider-id.js", () => ({
 
 const mockBodyHandle: Physics3DBodyHandle = {
   bodyId: 1,
-  entityId: 0,
+  entityId: createEntityId(0, 0),
   kind: "fixed",
   mass: 1,
   linearDamping: 0,
@@ -27,7 +28,7 @@ const mockPhysics3D = {
   setLinearVelocity: vi.fn(() => true),
   getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
   getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
-  addCollider: vi.fn(() => true),
+  addCollider: vi.fn((_entityId: bigint, _options: object) => true),
   removeCollider: vi.fn(() => true),
 };
 
@@ -92,7 +93,7 @@ describe("useCapsuleCollider", () => {
     );
     mockPhysics3D.addCollider.mockClear();
     useCapsuleCollider({ radius: 0.5, height: 2 });
-    const passed = mockPhysics3D.addCollider.mock.calls[0][1];
+    const passed = mockPhysics3D.addCollider.mock.calls[0]?.[1];
     expect(passed).not.toHaveProperty("layer");
     expect(passed).not.toHaveProperty("mask");
   });
@@ -130,7 +131,7 @@ describe("useCapsuleCollider", () => {
     );
     mockPhysics3D.addCollider.mockClear();
     useCapsuleCollider({ radius: 0.5, height: 1 });
-    const passed = mockPhysics3D.addCollider.mock.calls[0][1];
+    const passed = mockPhysics3D.addCollider.mock.calls[0]?.[1];
     expect(passed).not.toHaveProperty("restitution");
     expect(passed).not.toHaveProperty("friction");
   });
