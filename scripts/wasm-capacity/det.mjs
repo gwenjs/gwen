@@ -36,9 +36,11 @@ function room2d(G) {
       // The reads write [x, y, rotation] / [vx, vy] into the engine's three-f32 scratch.
       const cells = new Float32Array(ex.memory.buffer, e.physics_get_read_scratch_ptr(), 3);
       const parts = s.flatMap((id) => {
-        e.physics_read_position(id);
+        if (!e.physics_read_position(id)) throw new Error(`det: no physics2d body in slot ${id}`);
         const pose = cells.slice();
-        e.physics_read_linear_velocity(id);
+        if (!e.physics_read_linear_velocity(id)) {
+          throw new Error(`det: no physics2d body in slot ${id}`);
+        }
         return [pose, cells.slice(0, 2)];
       });
       return Buffer.concat(parts.map((f) => Buffer.from(f.buffer, f.byteOffset, f.byteLength)));
