@@ -727,12 +727,19 @@ function writeSelectingPnpm() {
       'label="${config:-default}"',
       'case "$*" in',
       "  *list*)",
+      '    if [ "$VR_MODE" = "list-fail" ]; then',
+      "      echo 'config failed to load' >&2",
+      "      exit 1",
+      "    fi",
       '    printf \'LIST config=%s file=%s\\n\' "$label" "$file" >&2',
       "    chosen=0",
       '    if [ -z "$config" ] && [ "$file" != "tests/bundle-size.test.ts" ]; then',
       "      chosen=1",
       "    fi",
       '    if [ "$config" = "vitest.bundle.config.ts" ] && [ "$file" = "tests/bundle-size.test.ts" ]; then',
+      "      chosen=1",
+      "    fi",
+      '    if [ "$VR_MODE" = "two-select" ] && [ -n "$config" ]; then',
       "      chosen=1",
       "    fi",
       '    if [ "$chosen" -eq 1 ]; then',
@@ -905,6 +912,69 @@ test("verify-red uses the bundle config on the head run", () => {
   assert.doesNotMatch(output, /RUN config=default file=tests\/bundle-size\.test\.ts/);
   assert.equal(result.status, 0, output);
   assert.match(output, /verify-red: RED packages\/vite\/tests\/bundle-size\.test\.ts/);
+});
+
+test("verify-red exits 2 when two dedicated configs select the file", () => {
+  const title = "bundle gate fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/vite/tests/bundle-size.test.ts",
+    seed(repo) {
+      seedViteConfigs(repo);
+      writeFileSync(join(repo, "packages/vite/vitest.alt.config.ts"), "export default {};\n");
+    },
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "two-select", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.equal(result.status, 2, output);
+  assert.match(
+    output,
+    /verify-red: not verifiable \(tests\/bundle-size\.test\.ts is selected by vitest\.alt\.config\.ts and vitest\.bundle\.config\.ts\)/,
+  );
+});
+
+test("verify-red exits 2 when vitest list fails", () => {
+  const title = "bundle gate fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/vite/tests/bundle-size.test.ts",
+    seed: seedViteConfigs,
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "list-fail", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.equal(result.status, 2, output);
+  assert.match(
+    output,
+    /verify-red: not verifiable \(vitest list failed for the default config: config failed to load\)/,
+  );
+});
+
+test("verify-red exits 2 when select-config cannot read the file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-select-missing-"));
+  try {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "vitest.bundle.config.ts"), "export default {};\n");
+    const result = spawnSync(
+      "node",
+      [
+        join(root, "scripts/verify-red-judge.mjs"),
+        "select-config",
+        "--package",
+        dir,
+        "--file",
+        "tests/missing.test.ts",
+      ],
+      { encoding: "utf8" },
+    );
+    const output = `${result.stdout}\n${result.stderr}`;
+    assert.equal(result.status, 2, output);
+    assert.match(
+      output,
+      /verify-red: not verifiable \(file .*\/tests\/missing\.test\.ts does not exist\)/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("verify-red does not count a passing wasm test as red", () => {
