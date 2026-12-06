@@ -614,6 +614,13 @@ describe("Physics3D TypeScript fallback", () => {
       expect(state.linearVelocity.y).toBeCloseTo(-9.8 / 60, 5);
     });
 
+    it("a raycast slot registered in local mode keeps its reset state across a step", () => {
+      const { service, hookMap } = setup({ gravity: { x: 0, y: 0, z: 0 } });
+      const ray = service.registerRaycastSlot({ direction: { x: 1, y: 0, z: 0 } });
+      runFrame(hookMap, 1 / 60);
+      expect([ray.hit, ray.entity]).toEqual([false, 0n]);
+    });
+
     it("removeBody cleans up force/torque/lock/sleep state", () => {
       const { service } = setup({ gravity: { x: 0, y: 0, z: 0 } });
       service.createBody(11n, { kind: "dynamic", mass: 1 });
