@@ -218,7 +218,7 @@ mod physics3d_extended {
         );
         // First remove succeeds.
         assert_eq!(engine.physics3d_remove_collider(0, 10), Ok(true));
-        // Second remove on the same ID returns false — already gone.
+        // Second remove on the same ID is ColliderNotFound — already gone.
         assert_eq!(
             engine.physics3d_remove_collider(0, 10),
             Err(Physics3DError::ColliderNotFound {
