@@ -69,7 +69,7 @@ export default defineConfig({
 
 | Champ | Type | Défaut | Description |
 |---|---|---|---|
-| `gravity` | `Partial<Vec3>` | `{ x: 0, y: -9.81, z: 0 }` | Vecteur de gravité. Un composant manquant utilise le composant par défaut (x 0, y -9.81, z 0) (`packages/physics3d/src/config.ts:21`). |
+| `gravity` | `Partial<Vec3>` | `{ x: 0, y: -9.81, z: 0 }` | Vecteur de gravité. Un composant manquant utilise le composant par défaut (x 0, y -9.81, z 0) (`readGravityAxis` dans `packages/physics3d/src/config.ts`). |
 | `maxEntities` | `number` | `10_000` | Nombre maximum d'entités physiques |
 | `qualityPreset` | `QualityPreset` | `'medium'` | Qualité du solveur : `'low'`, `'medium'`, `'high'` ou `'esport'` |
 | `debug` | `boolean` | `false` | Active les journaux de débogage physique à l'exécution |
@@ -81,13 +81,13 @@ export default defineConfig({
 
 ## Comportement Rapier 0.36
 
-Rapier limite la vitesse linéaire après chaque sous-pas du solveur. Le plafond par défaut est 400 m/s. `maxLinearVelocity` règle le plafond de GWEN et ce plafond Rapier (`crates/gwen-core/src/physics2d/world.rs:777-778`, `crates/gwen-core/src/physics3d/world.rs:809-810`). Un nouveau monde 2D part de 400 fois son unité de longueur (20000 au défaut de 50), un nouveau monde 3D de 400 (`crates/gwen-core/src/physics2d/world.rs:222`, `crates/gwen-core/src/physics3d/world.rs:714`). Une valeur non finie, nulle ou négative est refusée et les deux plafonds restent.
+Rapier limite la vitesse linéaire après chaque sous-pas du solveur. Le plafond par défaut est 400 m/s. `maxLinearVelocity` règle le plafond de GWEN et ce plafond Rapier (`set_max_linear_velocity` dans `crates/gwen-core/src/physics2d/world.rs` et `crates/gwen-core/src/physics3d/world.rs`). Un nouveau monde 2D part de 400 fois son unité de longueur (20000 au défaut de 50), un nouveau monde 3D de 400 (`DEFAULT_MAX_LINEAR_VELOCITY` dans `crates/gwen-core/src/physics2d/world.rs` et `crates/gwen-core/src/physics3d/world.rs`). Une valeur non finie, nulle ou négative est refusée et les deux plafonds restent.
 
-Un corps s'endort après une demi-seconde sous le seuil de sommeil (`rapier3d-0.36.1/src/dynamics/rigid_body_components.rs:1375`, `crates/gwen-core/tests/physics3d_rapier_036.rs:333`). Une île s'endort une fois que chaque corps qui la compose est éligible (`crates/gwen-core/tests/physics3d_rapier_036.rs:356`).
+Un corps s'endort après une demi-seconde sous le seuil de sommeil (`default_time_until_sleep` dans `rapier3d-0.36.1/src/dynamics/rigid_body_components.rs`, le test `a_resting_box_sleeps_after_half_a_second` dans `crates/gwen-core/tests/physics3d_rapier_036.rs`). Une île s'endort une fois que chaque corps qui la compose est éligible (le test `an_island_sleeps_only_when_every_body_is_eligible` dans `crates/gwen-core/tests/physics3d_rapier_036.rs`).
 
-Avec un sous-pas de CCD, une boîte dynamique rapide ne traverse pas un mur fixe mince, même si son propre drapeau CCD est éteint (`crates/gwen-core/tests/physics2d_rapier_036.rs:241`). Le préréglage Low garde ce sous-pas (`crates/gwen-core/src/physics_common/quality.rs:43-47`). Zéro sous-pas coupe cette CCD, et la même boîte traverse le mur (`crates/gwen-core/src/physics2d/world.rs:1736`).
+Avec un sous-pas de CCD, une boîte dynamique rapide ne traverse pas un mur fixe mince, même si son propre drapeau CCD est éteint (le test `low_preset_does_not_tunnel_a_fast_box` dans `crates/gwen-core/tests/physics2d_rapier_036.rs`). Le préréglage Low garde ce sous-pas (`solver_config` dans `crates/gwen-core/src/physics_common/quality.rs`). Zéro sous-pas coupe cette CCD, et la même boîte traverse le mur (le test `ccd_off_with_zero_substeps_tunnels` dans `crates/gwen-core/src/physics2d/world.rs`).
 
-Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui contient le corps. En 2D, `additionalSolverIterations` est stocké à 16 au plus (`packages/physics2d/src/types/api.ts:77`, `crates/gwen-core/src/physics2d/world.rs:19`, `crates/gwen-core/src/physics2d/world.rs:276`). En 3D, `set_body_solver_iterations` utilise le même plafond 0–16 (`crates/gwen-core/src/physics3d/world.rs:341`, `crates/gwen-core/src/physics3d/world.rs:2805-2807`). 0 n'ajoute aucun sous-pas. 17 et au-dessus sont stockés comme 16. Le plugin physics3d invoque `physics3d_set_body_solver_iterations` seulement quand le nombre choisi est supérieur à 0 (`packages/physics3d/src/plugin/body-management.ts:277-280`).
+Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui contient le corps. En 2D, `additionalSolverIterations` est stocké à 16 au plus (`additionalSolverIterations` dans `packages/physics2d/src/types/api.ts`, `MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS` dans `crates/gwen-core/src/physics2d/world.rs`). En 3D, `set_body_solver_iterations` utilise le même plafond 0–16 (`MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS` et `set_body_solver_iterations` dans `crates/gwen-core/src/physics3d/world.rs`). 0 n'ajoute aucun sous-pas. 17 et au-dessus sont stockés comme 16. Le plugin physics3d invoque `physics3d_set_body_solver_iterations` seulement quand le nombre choisi est supérieur à 0 (`QUALITY_ITER_MAP` dans `packages/physics3d/src/plugin/body-management.ts`).
 
 ## Composables
 
@@ -261,7 +261,7 @@ function useConvexCollider(options: {
 }): { colliderId: number; remove(): void }
 ```
 
-Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`packages/physics3d/src/composables/use-convex-collider.ts:21`). Plus rapide qu'un trimesh ; adapté aux corps dynamiques. Un chemin `.glb` n'est pas accepté. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
+Ajoute un collider d'enveloppe convexe à partir d'un nuage de sommets (`useConvexCollider` dans `packages/physics3d/src/composables/use-convex-collider.ts`). Plus rapide qu'un trimesh ; adapté aux corps dynamiques. Un chemin `.glb` n'est pas accepté. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
 
 ```ts
 useConvexCollider({ vertices: new Float32Array(12) })
@@ -395,7 +395,7 @@ const isGrounded = hit !== null
 
 ### physics3d:body-disabled
 
-Le plugin émet ce hook après un pas qui a désactivé un corps. La charge est `{ entity, reason }`. `reason` vaut `non-finite`, `out-of-bounds` ou `velocity`. Le corps reste enregistré. Une requête ou `getBodyState` répond encore. Un corps dynamique et un corps mis en quarantaine par Rapier sont tous les deux inclus (`crates/gwen-core/src/physics3d/world.rs:1021`).
+Le plugin émet ce hook après un pas qui a désactivé un corps. La charge est `{ entity, reason }`. `reason` vaut `non-finite`, `out-of-bounds` ou `velocity`. Le corps reste enregistré. Une requête ou `getBodyState` répond encore. Un corps dynamique et un corps mis en quarantaine par Rapier sont tous les deux inclus (`record_rapier_quarantine` dans `crates/gwen-core/src/physics3d/world.rs`).
 
 ```ts
 engine.hooks.hook("physics3d:body-disabled", ({ entity, reason }) => {
