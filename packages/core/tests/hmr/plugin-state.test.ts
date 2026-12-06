@@ -786,11 +786,13 @@ describe.runIf(__GWEN_DEV__)("readers of a swapped plugin's service", () => {
     const notes = watch(engine);
     const removed: string[] = [];
     let setups = 0;
+    let throwerSetups = 0;
     const Keeper = defineSystem("Keeper", () => {
       setups++;
       useService("p783c:svc");
     });
     const Thrower = defineSystem("Thrower", () => {
+      throwerSetups++;
       useService("p783c:svc");
       onCleanup(() => {
         throw new Error("cleanup failed");
@@ -815,9 +817,12 @@ describe.runIf(__GWEN_DEV__)("readers of a swapped plugin's service", () => {
       report = undefined;
     }
 
-    expect(notes).toEqual([{ code: "CORE:PLUGIN_RUNTIME_ERROR", kind: "system", name: "Thrower" }]);
+    expect(notes).toEqual([
+      { code: "CORE:PLUGIN_RUNTIME_ERROR", kind: undefined, name: undefined },
+    ]);
     expect(report).toEqual(applied(1));
     expect(setups).toBe(2);
+    expect(throwerSetups).toBe(2);
     expect(engine.inject("p783c:svc")).toEqual({ n: 2 });
     removed.length = 0;
 

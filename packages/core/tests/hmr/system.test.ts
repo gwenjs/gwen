@@ -25,6 +25,15 @@ afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
 });
 
+/** The value `promise` resolves to, or what it rejects with. */
+async function settled(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    return await promise;
+  } catch (error) {
+    return error;
+  }
+}
+
 /** One system whose update body pushes `tag` into `order`. */
 function pusher(name: string, tag: string, order: string[]) {
   return defineSystem(name, () => {
@@ -258,6 +267,77 @@ describe.runIf(__GWEN_DEV__)("hotReplaceSystem", () => {
     expect(engine.isolated().map((target) => target.name)).toEqual(["Counter"]);
     expect(a).toBe(1);
     expect(other).toBe(2);
+  });
+
+  it("a throwing onCleanup in the old body does not stop the swap and is reported once", async () => {
+    const engine = await boot();
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target, event.context?.hook, event.source]);
+    });
+    const boom = new Error("boom");
+    const runs: string[] = [];
+    const body = (tag: string, fails: boolean) =>
+      defineSystem("Counter", () => {
+        onCleanup(() => {
+          if (fails) throw boom;
+        });
+        onUpdate(() => {
+          runs.push(tag);
+        });
+      });
+    const Sys = body("old", true);
+    const Sys2 = body("new", false);
+    const Sys3 = body("third", false);
+    await engine.use(Sys());
+    await engine.advance(0.016);
+
+    const first = await settled(hotReplaceSystem(Sys, Sys2));
+    await engine.advance(0.016);
+    const second = await settled(hotReplaceSystem(Sys2, Sys3));
+    await engine.advance(0.016);
+
+    expect({ first, events, second, runs }).toEqual({
+      first: { status: "applied", kind: "system", name: "Counter", count: 1 },
+      events: [[boom, undefined, "hot-replace", "system:Counter"]],
+      second: { status: "applied", kind: "system", name: "Counter", count: 1 },
+      runs: ["old", "new", "third"],
+    });
+  });
+
+  it("a new body that throws after a throwing onCleanup keeps the setup error and reports the cleanup error apart", async () => {
+    const engine = await boot();
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target?.kind, event.context?.hook, event.source]);
+    });
+    const setupError = new Error("setup boom");
+    const cleanupError = new Error("cleanup boom");
+    const runs: string[] = [];
+    const Sys = pusher("Counter", "old", runs);
+    const Broken = defineSystem("Counter", () => {
+      onCleanup(() => {
+        throw cleanupError;
+      });
+      throw setupError;
+    });
+    const Fixed = pusher("Counter", "fixed", runs);
+    await engine.use(Sys());
+
+    const failed = await settled(hotReplaceSystem(Sys, Broken));
+    const eventsAfterFailure = [...events];
+    const fixed = await settled(hotReplaceSystem(Broken, Fixed));
+    await engine.advance(0.016);
+
+    expect({ failed, eventsAfterFailure, fixed, runs }).toEqual({
+      failed: { status: "applied", kind: "system", name: "Counter", count: 0 },
+      eventsAfterFailure: [
+        [cleanupError, undefined, "hot-replace", "system:Counter"],
+        [setupError, "system", undefined, "Counter"],
+      ],
+      fixed: { status: "applied", kind: "system", name: "Counter", count: 1 },
+      runs: ["fixed"],
+    });
   });
 
   it("a non-running state returns reload engine-not-running", async () => {
