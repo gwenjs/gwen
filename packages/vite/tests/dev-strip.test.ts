@@ -150,6 +150,7 @@ function gwenAlias(mode: "src" | "dist"): Plugin {
   GwenConfigError,
   GwenContextError,
   GwenWasmAbiError,
+  onCleanup,
   useEngine,
 } from ${JSON.stringify(dist)};
 export { GwenPluginNotFoundError, GwenPluginDependencyError, GwenPluginShapeError, GwenPluginExtensionApiError } from ${JSON.stringify(errors)};

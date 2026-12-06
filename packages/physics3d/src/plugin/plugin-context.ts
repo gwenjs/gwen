@@ -113,7 +113,7 @@ export interface PluginContext {
 
   // ── Raycast slots ──────────────────────────────────────────────────────────
   nextRaycastSlotId: number;
-  raycastSlots: Map<number, { opts: RaycastOpts; result: RaycastSlotResult; _si: Float32Array }>;
+  raycastSlots: Map<number, { opts: RaycastOpts; result: RaycastSlotResult }>;
 
   // ── Shape-cast slots ───────────────────────────────────────────────────────
   nextShapeCastSlotId: number;

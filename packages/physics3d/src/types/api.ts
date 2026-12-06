@@ -843,17 +843,16 @@ export interface Physics3DAPI {
   /**
    * Register a raycast slot.
    *
-   * The physics step does not write the handle's result today: no physics3d
-   * build exports a slot, so `hit` stays `false`. Call {@link castRay} each
-   * frame for a working raycast.
+   * After each physics step the plugin runs the ray, as {@link castRay} does, and writes the
+   * handle's result in place. Local-simulation mode never writes it.
    *
    * @param opts - Raycast configuration.
-   * @returns A {@link RaycastHandle} that keeps its initial values.
+   * @returns A {@link RaycastHandle} that reads the last step's result.
    */
   registerRaycastSlot(opts: RaycastOpts): RaycastHandle;
 
   /**
-   * Remove a previously registered raycast slot.
+   * Remove a previously registered raycast slot and reset its handle. A second call does nothing.
    *
    * @param handle - The handle returned by `registerRaycastSlot`.
    */

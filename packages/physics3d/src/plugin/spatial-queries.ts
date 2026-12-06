@@ -26,6 +26,8 @@ import { entityIndexToId, encodeShape, u32ToF32 } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { openOverlapScratch } from "./overlap-scratch";
 import { callPhysics3DExport } from "./wasm-errors";
+import { callCastRay, isRayHit, NO_ENTITY, writeRayHit } from "./spatial-calls";
+import { clearRaycastResult } from "./slot-queries";
 import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
 
 export function createSpatialQueryMethods(
@@ -54,39 +56,15 @@ export function createSpatialQueryMethods(
     ): RayHit | null {
       if (ctx.backendMode === "wasm") {
         const { layer = 0xffffffff, mask = 0xffffffff, solid = true } = opts;
-        // A miss is `[0]`. A missing world or a Rapier trap is not a miss: it throws.
-        const result = callPhysics3DExport(ctx, "physics3d_cast_ray", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_cast_ray(
-            origin.x,
-            origin.y,
-            origin.z,
-            direction.x,
-            direction.y,
-            direction.z,
-            maxDist,
-            layer,
-            mask,
-            solid,
-          ),
-        );
-        if (result.length < 9 || result[0] === 0) return null;
-        const entityIndex = uncheckedAt(result, 1);
-        const entity = entityIndexToId(ctx, entityIndex);
-        if (entity === undefined) return null;
-        return {
-          entity,
-          distance: uncheckedAt(result, 2),
-          normal: {
-            x: uncheckedAt(result, 3),
-            y: uncheckedAt(result, 4),
-            z: uncheckedAt(result, 5),
-          },
-          point: {
-            x: uncheckedAt(result, 6),
-            y: uncheckedAt(result, 7),
-            z: uncheckedAt(result, 8),
-          },
+        const raw = callCastRay(ctx, origin, direction, maxDist, layer, mask, solid);
+        if (!isRayHit(raw)) return null;
+        const hit: RayHit = {
+          entity: NO_ENTITY,
+          distance: 0,
+          normal: { x: 0, y: 0, z: 0 },
+          point: { x: 0, y: 0, z: 0 },
         };
+        return writeRayHit(ctx, raw, hit) ? hit : null;
       }
       if (__GWEN_DEV__) {
         ctx.log.warn("castRay() not available in local mode");
@@ -256,7 +234,7 @@ export function createSpatialQueryMethods(
       }
       const result: RaycastSlotResult = {
         hit: false,
-        entity: createEntityId(0, 0),
+        entity: NO_ENTITY,
         distance: 0,
         normal: { x: 0, y: 0, z: 0 },
         point: { x: 0, y: 0, z: 0 },
@@ -279,23 +257,14 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      ctx.raycastSlots.set(id, {
-        opts,
-        result,
-        _si: new Float32Array([
-          opts.direction.x,
-          opts.direction.y,
-          opts.direction.z,
-          opts.maxDist ?? 100,
-          u32ToF32(ctx, opts.layer ?? 0xffffffff),
-          u32ToF32(ctx, opts.mask ?? 0xffffffff),
-          (opts.solid ?? true) ? 1.0 : 0.0,
-        ]),
-      });
+      ctx.raycastSlots.set(id, { opts, result });
       return handle;
     },
 
     unregisterRaycastSlot(handle: RaycastHandle): void {
+      const slot = ctx.raycastSlots.get(handle._id);
+      if (slot === undefined) return;
+      clearRaycastResult(slot.result);
       ctx.raycastSlots.delete(handle._id);
     },
 

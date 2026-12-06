@@ -298,7 +298,7 @@ export interface RaycastOpts {
   solid?: boolean;
   /**
    * Callback returning the ray origin each frame.
-   * When omitted the slot's pre-registered origin is used.
+   * @default () => \{ x: 0, y: 0, z: 0 \}
    */
   origin?: () => Vec3;
 }
@@ -323,8 +323,8 @@ export interface RaycastSlotResult {
 /**
  * Handle returned by `registerRaycastSlot`.
  *
- * The physics step does not write these properties today: no physics3d build
- * exports a slot. Use `castRay` for a working raycast.
+ * The physics step writes these properties after each step, with the answer of
+ * `castRay`. A miss or an unregistered slot leaves the reset state.
  */
 export interface RaycastHandle {
   /** `true` when the last step produced a hit. */

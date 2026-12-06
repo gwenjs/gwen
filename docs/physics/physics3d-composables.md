@@ -258,7 +258,7 @@ onSensorExit(sensor.colliderId, (entityId) => {
 Query the physics world through `usePhysics3D()`. Each call answers now, so call it every frame for a per-frame check. In local-simulation mode `castRay` and `castShape` return `null` and `overlapShape` returns `[]`.
 
 ::: warning Slot composables
-`useRaycast`, `useShapeCast` and `useOverlap` return a handle that the physics step does not fill today: no physics3d build exports a slot, so `hit` stays `false` and `count` stays `0`. Use the calls below.
+`useRaycast` returns a handle that the physics step fills after each step with the answer of `castRay`. See [Per-step slots](#per-step-slots). `useShapeCast` and `useOverlap` return a handle that the physics step does not fill today: no physics3d build exports a slot, so `hit` stays `false` and `count` stays `0`. Use `castShape` and `overlapShape`. In local-simulation mode every handle stays empty.
 :::
 
 ### Raycasts
@@ -325,6 +325,32 @@ onUpdate(() => {
   })
 })
 ```
+
+### Per-step slots
+
+`useRaycast` registers a ray once. The plugin runs it after every physics step and writes the answer into the handle, so `onUpdate` only reads it:
+
+```ts
+const GroundSensor = defineActor(PlayerPrefab, () => {
+  const transform = useTransform()
+  const origin = { x: 0, y: 0, z: 0 }
+  const ground = useRaycast({
+    origin: () => {
+      origin.x = transform.world.x
+      origin.y = transform.world.y + 0.1
+      origin.z = transform.world.z
+      return origin
+    },
+    direction: { x: 0, y: -1, z: 0 },
+    maxDist: 0.5,
+  })
+  onUpdate(() => {
+    if (ground.hit) console.log('On ground, distance:', ground.distance)
+  })
+})
+```
+
+The handle reports `hit`, `entity`, `distance`, `normal` and `point`. A miss, a destroyed hit entity, `dispose()` and the engine teardown reset it: `hit` is `false`. The `normal` and `point` objects are reused each step: copy what you keep. A slot made in an actor, a system or a plugin is released when that scope ends. Inside `engine.run()`, call `dispose()`.
 
 ## Joints
 
@@ -556,7 +582,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 | `useCompoundCollider(opts)` | `CompoundColliderHandle3D` | Multiple shapes combined. |
 | `useMeshCollider(opts)` | `MeshColliderHandle3D` | Triangle mesh collider. |
 | `useHeightfieldCollider(opts)` | `HeightfieldColliderHandle3D` | Heightfield collider. |
-| `useRaycast(opts)` | `UseRaycastHandle` | Raycast slot. The physics step does not fill it today: use `castRay`. |
+| `useRaycast(opts)` | `UseRaycastHandle` | Raycast slot. The physics step writes the handle after each step, with the answer of `castRay`. |
 | `useShapeCast(opts)` | `UseShapeCastHandle` | Shape-cast slot. The physics step does not fill it today: use `castShape`. |
 | `useOverlap(opts)` | `UseOverlapHandle` | Overlap slot. The physics step does not fill it today: use `overlapShape`. |
 | `useJoint(opts)` | `UseJointHandle` | Physics constraint joint. |
