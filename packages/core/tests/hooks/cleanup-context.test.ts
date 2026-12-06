@@ -5,7 +5,8 @@
  * - onCleanup() throws when called outside any cleanup context
  * - onCleanupIfActive() silently no-ops outside context (safe for dual-context composables)
  * - withCleanup() establishes a context and returns [result, dispose]
- * - dispose fires registered callbacks in FIFO order
+ * - dispose fires registered callbacks in LIFO order
+ * - dispose runs every callback when one throws, rethrows the first error (including undefined), logs the others
  * - dispose cleans up context even when fn throws
  * - nested withCleanup() isolates inner and outer contexts
  * - onCleanup() registers in the innermost context
@@ -13,6 +14,38 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { onCleanup, onCleanupIfActive, withCleanup } from "../../src/cleanup-context";
+import { recordConsoleErrors } from "../support/record-console-errors";
+
+const LOG_MESSAGE = "cleanup threw during withCleanup dispose";
+
+/**
+ * What `fn` returns, or what it throws.
+ * `threw` is set in the catch, so a throw of `undefined` is not a normal return.
+ */
+function attempt(fn: () => unknown): { value: unknown; threw: boolean } {
+  try {
+    return { value: fn(), threw: false };
+  } catch (error) {
+    return { value: error, threw: true };
+  }
+}
+
+/**
+ * A context with the cleanups `a`, `b`, `c` (run in the order `c`, `b`, `a`).
+ * A name present in `fail` is thrown, including `undefined`.
+ */
+function disposerOf(order: string[], fail: Record<string, unknown>): () => void {
+  const [, dispose] = withCleanup(() => {
+    for (const step of ["a", "b", "c"]) {
+      onCleanup(() => {
+        order.push(step);
+        if (Object.hasOwn(fail, step)) throw fail[step];
+      });
+    }
+    return null;
+  });
+  return dispose;
+}
 
 // ── onCleanup() outside context — strict variant ─────────────────────────────
 
@@ -74,7 +107,7 @@ describe("withCleanup()", () => {
     expect(callback).toHaveBeenCalledOnce();
   });
 
-  it("dispose fires callbacks in FIFO order", () => {
+  it("dispose fires callbacks in LIFO order", () => {
     const order: number[] = [];
     const [_result, dispose] = withCleanup(() => {
       onCleanup(() => order.push(1));
@@ -83,7 +116,7 @@ describe("withCleanup()", () => {
       return null;
     });
     dispose();
-    expect(order).toEqual([1, 2, 3]);
+    expect(order).toEqual([3, 2, 1]);
   });
 
   it("cleans up context even when fn throws", () => {
@@ -181,5 +214,46 @@ describe("nested withCleanup()", () => {
     expect(order).toEqual(["inner"]);
     outerDispose();
     expect(order).toEqual(["inner", "outer"]);
+  });
+});
+
+// ── withCleanup() dispose when a cleanup throws ──────────────────────────────
+
+describe("withCleanup() dispose when a cleanup throws", () => {
+  const boomA = new Error("boom a");
+  const boomB = new Error("boom b");
+  const boomC = new Error("boom c");
+
+  it("runs every cleanup in LIFO order when the middle one throws, and rethrows its error", () => {
+    const order: string[] = [];
+    const dispose = disposerOf(order, { b: boomB });
+    const { result, calls } = recordConsoleErrors(() => attempt(dispose));
+    expect(order).toEqual(["c", "b", "a"]);
+    expect(result.threw).toBe(true);
+    expect(result.value).toBe(boomB);
+    expect(calls).toEqual([]);
+  });
+
+  it("rethrows the first error in execution order and logs each later one", () => {
+    const order: string[] = [];
+    const dispose = disposerOf(order, { a: boomA, b: boomB, c: boomC });
+    const { result, calls } = recordConsoleErrors(() => attempt(dispose));
+    expect(order).toEqual(["c", "b", "a"]);
+    expect(result.threw).toBe(true);
+    expect(result.value).toBe(boomC);
+    expect(calls).toEqual([
+      ["[withCleanup]", LOG_MESSAGE, { error: String(boomB) }],
+      ["[withCleanup]", LOG_MESSAGE, { error: String(boomA) }],
+    ]);
+  });
+
+  it("rethrows a thrown undefined and logs each later error", () => {
+    const order: string[] = [];
+    const dispose = disposerOf(order, { c: undefined, a: boomA });
+    const { result, calls } = recordConsoleErrors(() => attempt(dispose));
+    expect(order).toEqual(["c", "b", "a"]);
+    expect(result.threw).toBe(true);
+    expect(result.value).toBeUndefined();
+    expect(calls).toEqual([["[withCleanup]", LOG_MESSAGE, { error: String(boomA) }]]);
   });
 });
