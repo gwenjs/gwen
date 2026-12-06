@@ -18,13 +18,12 @@ describe("composed prefab physics extension", () => {
     try {
       const { engine } = handle;
       await engine.use(Physics2DPlugin({ gravity: { y: -10 } }));
+      const ball = {
+        bodyType: "dynamic" as const,
+        colliders: [{ shape: "ball" as const, radius: 1 }],
+      };
       const base = definePrefab([{ def: Marker, defaults: { v: 1 } }], {
-        extensions: {
-          physics2d: {
-            bodyType: "dynamic",
-            colliders: [{ shape: "ball", radius: 1 }],
-          },
-        },
+        extensions: { physics2d: ball },
       });
       const prefab = definePrefab([base], {
         extensions: { physics2d: { bodyType: "fixed" } },
@@ -42,15 +41,13 @@ describe("composed prefab physics extension", () => {
       try {
         Actor._plugin.spawn();
       } catch {
-        // The unmerged prefab throws before the hook. The payload assertion is the failure.
+        /* spawn can throw before the hook; the payload assertion is the failure */
       }
       expect(payloads[0]).toEqual({ physics2d: { bodyType: "fixed" } });
+      const code = "PHYSICS2D:INVALID_PREFAB_EXTENSION";
       const hit = events.find((event) => {
         const cause = event.error instanceof GwenError ? event.error.code : "";
-        return (
-          event.message.includes("PHYSICS2D:INVALID_PREFAB_EXTENSION") ||
-          cause === "PHYSICS2D:INVALID_PREFAB_EXTENSION"
-        );
+        return event.message.includes(code) || cause === code;
       });
       expect(hit?.code).toBe(CoreErrorCodes.PLUGIN_RUNTIME_ERROR);
     } finally {

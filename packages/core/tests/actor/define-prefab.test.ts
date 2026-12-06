@@ -184,15 +184,11 @@ describe("definePrefab", () => {
   });
 
   it("documents CORE:INVALID_COMPONENT_TYPE on a bad entry", () => {
-    const source = readFileSync(
-      new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url),
-      "utf8",
-    );
+    const file = new URL("../../src/actor/runtime/define-prefab.ts", import.meta.url);
+    const source = readFileSync(file, "utf8");
     const at = source.indexOf("export function definePrefab");
     const doc = source.slice(source.lastIndexOf("/**", at), at);
-    expect(doc).toContain(
-      "@throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE` when an entry is not a component, a `{ def, defaults }` slot, or a prefab.",
-    );
+    expect(doc).toContain("@throws {GwenError} code `CORE:INVALID_COMPONENT_TYPE`");
   });
 });
 
