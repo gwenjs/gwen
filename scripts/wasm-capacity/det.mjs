@@ -33,10 +33,14 @@ function room2d(G) {
       e.physics_step(DT);
     },
     state() {
-      const parts = s.flatMap((id) => [
-        e.physics_get_position(id),
-        e.physics_get_linear_velocity(id),
-      ]);
+      // The reads write [x, y, rotation] / [vx, vy] into the engine's three-f32 scratch.
+      const cells = new Float32Array(ex.memory.buffer, e.physics_get_read_scratch_ptr(), 3);
+      const parts = s.flatMap((id) => {
+        e.physics_read_position(id);
+        const pose = cells.slice();
+        e.physics_read_linear_velocity(id);
+        return [pose, cells.slice(0, 2)];
+      });
       return Buffer.concat(parts.map((f) => Buffer.from(f.buffer, f.byteOffset, f.byteLength)));
     },
   };
