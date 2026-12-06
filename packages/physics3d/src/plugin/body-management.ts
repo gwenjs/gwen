@@ -15,7 +15,7 @@ import type {
 import type { PluginContext } from "./plugin-context";
 import { readGravityAxis } from "../config";
 import { Physics3DErrorCodes } from "../errors/codes";
-import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
+import { callPhysics3DExport, hasPhysics3DCode, mapPhysics3DError } from "./wasm-errors";
 import {
   entitySlot,
   guardAlive,
@@ -392,11 +392,13 @@ export function getBodyKind(ctx: PluginContext): Physics3DAPI["getBodyKind"] {
     if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
-      return kindFromU8(
-        callPhysics3DExport(ctx, "physics3d_get_body_kind", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_get_body_kind(slot),
-        ),
-      );
+      let code: number;
+      try {
+        code = liveWasmBridge(ctx.wasmBridge).physics3d_get_body_kind(slot);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_get_body_kind");
+      }
+      return kindFromU8(code);
     }
     return ctx.bodyByEntity.get(slot)?.kind;
   };
@@ -410,9 +412,12 @@ export function setBodyKind(ctx: PluginContext): Physics3DAPI["setBodyKind"] {
     if (!handle) return false;
     if (ctx.backendMode === "wasm") {
       // Rust first: a rejected call leaves the registry kind as it was.
-      const done = callPhysics3DExport(ctx, "physics3d_set_body_kind", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_body_kind(slot, kindToU8(kind)),
-      );
+      let done: boolean;
+      try {
+        done = liveWasmBridge(ctx.wasmBridge).physics3d_set_body_kind(slot, kindToU8(kind));
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_set_body_kind");
+      }
       if (done) handle.kind = kind;
       return done;
     }
@@ -427,9 +432,12 @@ export function getBodyState(ctx: PluginContext): Physics3DAPI["getBodyState"] {
     if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
-      const arr = callPhysics3DExport(ctx, "physics3d_get_body_state", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_get_body_state(slot),
-      );
+      let arr: Float32Array;
+      try {
+        arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_body_state(slot);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_get_body_state");
+      }
       if (arr.length < 13) return undefined;
       return parseBodyState(arr);
     }
@@ -444,10 +452,12 @@ export function setBodyState(ctx: PluginContext): Physics3DAPI["setBodyState"] {
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      const idx = slot;
-      const arr = callPhysics3DExport(ctx, "physics3d_get_body_state", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_get_body_state(idx),
-      );
+      let arr: Float32Array;
+      try {
+        arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_body_state(slot);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_get_body_state");
+      }
       if (arr.length < 13) return false;
       const cur = parseBodyState(arr);
       const p = patch.position ? { ...cur.position, ...patch.position } : cur.position;
@@ -458,9 +468,9 @@ export function setBodyState(ctx: PluginContext): Physics3DAPI["setBodyState"] {
       const av = patch.angularVelocity
         ? { ...cur.angularVelocity, ...patch.angularVelocity }
         : cur.angularVelocity;
-      return callPhysics3DExport(ctx, "physics3d_set_body_state", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_body_state(
-          idx,
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_set_body_state(
+          slot,
           p.x,
           p.y,
           p.z,
@@ -474,8 +484,10 @@ export function setBodyState(ctx: PluginContext): Physics3DAPI["setBodyState"] {
           av.x,
           av.y,
           av.z,
-        ),
-      );
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_set_body_state");
+      }
     }
     const current = ctx.stateByEntity.get(slot);
     if (!current) return false;
@@ -497,14 +509,16 @@ export function createApplyImpulse(ctx: PluginContext): Physics3DAPI["applyImpul
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      return callPhysics3DExport(ctx, "physics3d_apply_impulse", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_apply_impulse(
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_apply_impulse(
           slot,
           impulse.x ?? 0,
           impulse.y ?? 0,
           impulse.z ?? 0,
-        ),
-      );
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_apply_impulse");
+      }
     }
     const state = ctx.stateByEntity.get(slot);
     const handle = ctx.bodyByEntity.get(slot);
@@ -525,14 +539,16 @@ export function createApplyAngularImpulse(ctx: PluginContext): Physics3DAPI["app
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      return callPhysics3DExport(ctx, "physics3d_apply_angular_impulse", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_apply_angular_impulse(
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_apply_angular_impulse(
           slot,
           impulse.x ?? 0,
           impulse.y ?? 0,
           impulse.z ?? 0,
-        ),
-      );
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_apply_angular_impulse");
+      }
     }
     const state = ctx.stateByEntity.get(slot);
     const handle = ctx.bodyByEntity.get(slot);
@@ -572,9 +588,12 @@ export function createGetLinearVelocity(ctx: PluginContext): Physics3DAPI["getLi
     if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
-      const arr = callPhysics3DExport(ctx, "physics3d_get_linear_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_get_linear_velocity(slot),
-      );
+      let arr: Float32Array;
+      try {
+        arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_linear_velocity(slot);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_get_linear_velocity");
+      }
       if (arr.length < 3) return undefined;
       return { x: arr[0] ?? 0, y: arr[1] ?? 0, z: arr[2] ?? 0 };
     }
@@ -589,20 +608,31 @@ export function createSetLinearVelocity(ctx: PluginContext): Physics3DAPI["setLi
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      const arr = callPhysics3DExport(ctx, "physics3d_get_linear_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_get_linear_velocity(slot),
-      );
-      const cx = arr[0] ?? 0;
-      const cy = arr[1] ?? 0;
-      const cz = arr[2] ?? 0;
-      return callPhysics3DExport(ctx, "physics3d_set_linear_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_linear_velocity(
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      // The current velocity is read for an axis the caller leaves out only: the read copies it out of WASM into a new array.
+      if (velocity.x === undefined || velocity.y === undefined || velocity.z === undefined) {
+        let arr: Float32Array;
+        try {
+          arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_linear_velocity(slot);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_get_linear_velocity");
+        }
+        cx = arr[0] ?? 0;
+        cy = arr[1] ?? 0;
+        cz = arr[2] ?? 0;
+      }
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_set_linear_velocity(
           slot,
           velocity.x ?? cx,
           velocity.y ?? cy,
           velocity.z ?? cz,
-        ),
-      );
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_set_linear_velocity");
+      }
     }
     const state = ctx.stateByEntity.get(slot);
     if (!state) return false;
@@ -621,9 +651,12 @@ export function createGetAngularVelocity(ctx: PluginContext): Physics3DAPI["getA
     if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
-      const arr = callPhysics3DExport(ctx, "physics3d_get_angular_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_get_angular_velocity(slot),
-      );
+      let arr: Float32Array;
+      try {
+        arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_angular_velocity(slot);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_get_angular_velocity");
+      }
       if (arr.length < 3) return undefined;
       return { x: arr[0] ?? 0, y: arr[1] ?? 0, z: arr[2] ?? 0 };
     }
@@ -638,20 +671,31 @@ export function createSetAngularVelocity(ctx: PluginContext): Physics3DAPI["setA
     if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
-      const arr = callPhysics3DExport(ctx, "physics3d_get_angular_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_get_angular_velocity(slot),
-      );
-      const cx = arr[0] ?? 0;
-      const cy = arr[1] ?? 0;
-      const cz = arr[2] ?? 0;
-      return callPhysics3DExport(ctx, "physics3d_set_angular_velocity", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_angular_velocity(
+      let cx = 0;
+      let cy = 0;
+      let cz = 0;
+      // The current velocity is read for an axis the caller leaves out only: the read copies it out of WASM into a new array.
+      if (velocity.x === undefined || velocity.y === undefined || velocity.z === undefined) {
+        let arr: Float32Array;
+        try {
+          arr = liveWasmBridge(ctx.wasmBridge).physics3d_get_angular_velocity(slot);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_get_angular_velocity");
+        }
+        cx = arr[0] ?? 0;
+        cy = arr[1] ?? 0;
+        cz = arr[2] ?? 0;
+      }
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_set_angular_velocity(
           slot,
           velocity.x ?? cx,
           velocity.y ?? cy,
           velocity.z ?? cz,
-        ),
-      );
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_set_angular_velocity");
+      }
     }
     const state = ctx.stateByEntity.get(slot);
     if (!state) return false;
@@ -671,15 +715,15 @@ export function createSetKinematicPosition(
     const slot = guardOwned(ctx, entityId, "setKinematicPosition");
     if (slot === undefined) return false;
     // The registry kind: `setBodyKind` changes it only after Rust accepted the new kind.
-    const kind = ctx.bodyByEntity.get(slot)?.kind;
-    if (kind === "fixed" || kind === "dynamic") {
-      throw new Physics3DBodyNotKinematicError(entityId, "setKinematicPosition", kind);
+    const handle = ctx.bodyByEntity.get(slot);
+    if (handle === undefined) return false;
+    if (handle.kind !== "kinematic") {
+      throw new Physics3DBodyNotKinematicError(entityId, "setKinematicPosition", handle.kind);
     }
     if (ctx.backendMode === "wasm") {
-      if (!ctx.bodyByEntity.has(slot)) return false;
       const r = rotation ?? { x: 0, y: 0, z: 0, w: 1 };
-      return callPhysics3DExport(ctx, "physics3d_set_kinematic_position", () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_set_kinematic_position(
+      try {
+        return liveWasmBridge(ctx.wasmBridge).physics3d_set_kinematic_position(
           slot,
           position.x,
           position.y,
@@ -688,8 +732,10 @@ export function createSetKinematicPosition(
           r.y,
           r.z,
           r.w,
-        ),
-      );
+        );
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_set_kinematic_position");
+      }
     }
     const state = ctx.stateByEntity.get(slot);
     if (!state) return false;
