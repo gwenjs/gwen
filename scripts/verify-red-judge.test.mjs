@@ -862,13 +862,10 @@ test("vitest-config accepts a config exported as a function", () => {
 const configSource = (include, exclude = []) =>
   `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ${JSON.stringify(include)}, exclude: ${JSON.stringify(exclude)} } });\n`;
 
-// The Agent hygiene job has no node_modules: a test that starts Vitest skips there.
-const fixtureVitest = join(dirname(judgePath), "..", "packages", "vite", "node_modules", ".bin", "vitest");
+// The agent-hygiene job installs no node_modules: a test that starts Vitest skips
+// there only. Elsewhere (verify-red on the base included) a missing Vitest fails it.
 const withVitest = {
-  skip:
-    process.env.GITHUB_ACTIONS === "true" && !existsSync(fixtureVitest)
-      ? "packages/vite/node_modules/.bin/vitest is not present in this CI job"
-      : false,
+  skip: process.env.GITHUB_JOB === "agent-hygiene" ? "the agent-hygiene job has no node_modules" : false,
 };
 
 /**
@@ -1021,7 +1018,6 @@ test("select-config reads the project prefix of a dedicated config", withVitest,
   assert.equal(stdout, "vitest.bundle.config.ts");
 });
 
-// Without the `[project]` strip, `[dev]` / `[prod]` miss and the bare-path bundle config wins.
 test("select-config keeps a default config whose projects select the file", withVitest, () => {
   const projects =
     'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { projects: [{ test: { name: "dev", include: ["tests/b.test.ts"] } }, { test: { name: "prod", include: ["tests/b.test.ts"] } }] } });\n';
