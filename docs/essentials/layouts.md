@@ -198,7 +198,7 @@ Without `{ lazy: true }`, `useLayout` calls `load()` immediately during the fact
 | | |
 |---|---|
 | `layout.load()` | Activate — spawns all placed actors. Returns `Promise<void>`, resolved when every entity is alive |
-| `layout.dispose()` | Deactivate — despawns all placed actors. Returns `Promise<void>` |
+| `layout.dispose()` | Deactivate — despawns all placed actors and destroys the non-actor entities. Fires `entity:destroy` for each, which frees their physics bodies. Returns `Promise<void>` |
 | `layout.active` | `true` if the layout is currently loaded |
 | `layout.refs` | Typed record of `PlaceHandle` values. `{}` until `load()` resolves |
 

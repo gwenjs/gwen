@@ -184,6 +184,8 @@ export class EngineEntities {
       deferDestroy: (index, generation) => this.reserveDestroy(index, generation),
       deferBulkSpawn: (positions, rotations) => this.reserveBulkSpawn(positions, rotations),
       deferBulkDestroy: (indices) => this.reserveBulkDestroy(indices),
+      bulkDestroyed: (indices, generations, live) =>
+        this.afterBulkDestroy(indices, generations, live),
       bulkSpawned: (spawned) => {
         if (this.wasmDirect > 0 || spawned.length === 0) return;
         if (this.hookCounts.entitySpawn === 0) return;
@@ -252,6 +254,30 @@ export class EngineEntities {
     this.aliveEpoch += 1;
     this.deps.emitDestroy(id);
     return true;
+  }
+
+  /**
+   * After an immediate bulk destroy, match `destroyNow` then emit `entity:destroy`.
+   * Each live slot gets `clearRows`. When at least one slot was live, `membership` and
+   * `aliveEpoch` bump once. That happens before the first hook, so a handler's live query
+   * no longer lists the freed ids. A chunk loop does not call this: each queued destroy
+   * emits on its own when the loop closes.
+   */
+  private afterBulkDestroy(indices: Uint32Array, generations: Uint32Array, live: Uint8Array): void {
+    let freed = 0;
+    for (let cursor = 0; cursor < indices.length; cursor += 1) {
+      if (live[cursor] !== 1) continue;
+      this.clearRows(indices[cursor] ?? 0);
+      freed += 1;
+    }
+    if (freed > 0) {
+      this.membership += 1;
+      this.aliveEpoch += 1;
+    }
+    for (let cursor = 0; cursor < indices.length; cursor += 1) {
+      if (live[cursor] !== 1) continue;
+      this.deps.emitDestroy(createEntityId(indices[cursor] ?? 0, generations[cursor] ?? 0));
+    }
   }
 
   private enterLoop(): void {

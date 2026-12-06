@@ -132,7 +132,7 @@ These are the engine lifecycle events you can subscribe to. All fire automatical
 | `engine:memory-grow` | `(info: { epoch, byteLength, frame }) => void` | Linear memory grew, before the next phase |
 | `engine:error` | `(payload: EngineErrorPayload) => void` | Frame loop catches an unhandled error |
 | `entity:spawn` | `(id: EntityId) => void` | `createEntity` or `bulkSpawnWithTransforms` created that id |
-| `entity:destroy` | `(id: EntityId) => void` | `destroyEntity` removed that id |
+| `entity:destroy` | `(id: EntityId) => void` | `destroyEntity` or `layout.dispose()` removed that id |
 | `actor:enable` | `(entityId: bigint) => void` | A pooled actor is acquired again. The first acquire does not fire it |
 | `actor:disable` | `(entityId: bigint) => void` | A pooled actor is released |
 | `plugin:registered` | `(pluginName: string) => void` | Plugin setup completes and registers |

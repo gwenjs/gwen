@@ -121,7 +121,7 @@ Les espaces de noms `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab` et 
 | `engine:after-update` | `dt: number` | Après la phase de mise à jour |
 | `engine:render` | `alpha: number` | Une fois par frame d'affichage |
 | `entity:spawn` | `id` | `createEntity` ou `bulkSpawnWithTransforms` a créé cet id |
-| `entity:destroy` | `id: EntityId` | Entité détruite |
+| `entity:destroy` | `id: EntityId` | `destroyEntity` ou `layout.dispose()` a détruit cet id |
 | `scene:enter` | `name, params?` | Scène activée |
 | `scene:beforeLeave` | `name` | Avant la désactivation de la scène |
 | `scene:leave` | `name` | Scène désactivée |
