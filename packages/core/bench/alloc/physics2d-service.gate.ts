@@ -23,16 +23,21 @@ const WARMUP_LOOPS = 10;
 const MAX_BYTES_PER_COMMAND = 16;
 
 /**
- * Highest accepted heap bytes per `getPosition` call. It returns a fresh result object, and
- * wasm-bindgen copies the answer into a new `Float32Array`. Measured the same way: 409.26 B per
- * call without the three allocations above, 601.56 B on the base. One of them alone is over this limit.
+ * Highest accepted heap bytes per `getPosition` call with no `out`: the fresh result object only,
+ * the pose is read from the engine's WASM scratch. Measured the same way: 97.26 B per call,
+ * 409.26 B when wasm-bindgen copied the pose into a new `Float32Array`. With `out`, a read is a
+ * command (`into out` rows). Lower it from measured runs only.
  */
-const MAX_BYTES_PER_GET_POSITION = 425;
+const MAX_BYTES_PER_GET_POSITION = 113;
 
-/** Same for `getLinearVelocity`: 377.26 B per call with the fix, 569.56 B on the base. */
-const MAX_BYTES_PER_GET_VELOCITY = 393;
+/** Same for `getLinearVelocity`: 73.26 B per call, 377.26 B with the `Float32Array` copy. */
+const MAX_BYTES_PER_GET_VELOCITY = 89;
 
 type Id = Parameters<Physics2DAPI["hasBody"]>[0];
+
+/** Caller targets of the `into out` rows, made once: a read that fills them allocates nothing. */
+const POSE_OUT = { x: 0, y: 0, rotation: 0 };
+const VELOCITY_OUT = { x: 0, y: 0 };
 
 interface Row {
   readonly name: string;
@@ -77,6 +82,16 @@ const ROWS: readonly Row[] = [
     name: "getLinearVelocity",
     limit: MAX_BYTES_PER_GET_VELOCITY,
     call: (p, _k, d) => p.getLinearVelocity(d),
+  },
+  {
+    name: "getPosition into out",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (p, _k, d) => p.getPosition(d, POSE_OUT),
+  },
+  {
+    name: "getLinearVelocity into out",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (p, _k, d) => p.getLinearVelocity(d, VELOCITY_OUT),
   },
 ];
 
