@@ -5,7 +5,7 @@ import { asFullEngine } from "../../../engine/context";
 import { unwrapEngine } from "../../../engine/engine-local";
 import type { GwenEngine, GwenPlugin } from "../../../engine/engine-types";
 import type { GwenEngineBase } from "@gwenjs/schema";
-import { entityGeneration, entityIndex } from "../../../types/entity";
+import { createEntityId, entityGeneration, entityIndex } from "../../../types/entity";
 import { componentRegistryFor } from "../../../engine/engine-component-registry";
 import { componentStaging } from "../../../engine/chunk-lanes";
 import type { WasmBridgeImpl } from "../../../engine/wasm-bridge";
@@ -78,6 +78,19 @@ class DeferredReleaseQueue {
     return true;
   }
 
+  cancel(id: EntityId): void {
+    const flags = this._flags;
+    const pos = this._pos;
+    if (!flags || !pos) return;
+    const index = entityIndex(id);
+    const at = pos[index] ?? -1;
+    if (index >= flags.length || flags[index] !== 1 || at < 0 || at >= this._fillCount) return;
+    if (this._fill[at] !== id) return;
+    this._fill[at] = RELEASE_CANCELLED;
+    flags[index] = 0;
+    pos[index] = -1;
+  }
+
   /**
    * Swap buffers, clear dedup flags, then call `releaseFn` for each id.
    * A release() from inside `releaseFn` is processed on the next flush.
@@ -98,13 +111,16 @@ class DeferredReleaseQueue {
     if (flags) {
       const pos = this._pos;
       for (let i = 0; i < count; i += 1) {
-        const index = entityIndex(uncheckedAt(draining, i));
+        const id = uncheckedAt(draining, i);
+        if (id === RELEASE_CANCELLED) continue;
+        const index = entityIndex(id);
         flags[index] = 0;
         if (pos) pos[index] = -1;
       }
     }
     for (let i = 0; i < count; i += 1) {
       const id = uncheckedAt(draining, i);
+      if (id === RELEASE_CANCELLED) continue;
       try {
         releaseFn(id);
       } catch (error) {
@@ -124,6 +140,8 @@ class DeferredReleaseQueue {
 interface ReleaseFailure {
   error: unknown;
 }
+
+const RELEASE_CANCELLED = createEntityId(0xffffffff, 0xffffffff);
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
 
@@ -241,6 +259,7 @@ export function defineActorPool<Props, PublicAPI>(
 
   let peakActive = 0;
   let acquireCount = 0;
+  let destroying = false;
   // Dev only: set at the first warning, reset by teardown. Once per pool and per engine.
   let warnedNoComponent = false;
 
@@ -659,7 +678,10 @@ export function defineActorPool<Props, PublicAPI>(
         id = spawnActor(props);
         const spawned = id;
         actorTablesFor(engine).poolRelease.set(spawned, (childId: EntityId) => {
-          if (isActive(childId)) _doRelease(childId);
+          // During destroyAll a release would move an active id mid-walk,
+          // so the child is despawned.
+          if (destroying) actor._plugin.despawn(childId);
+          else if (isActive(childId)) _doRelease(childId);
         });
         deferredSpawn = isChunkLoopOpen(engine);
       } else {
@@ -685,6 +707,7 @@ export function defineActorPool<Props, PublicAPI>(
   }
 
   function _doRelease(id: EntityId): void {
+    pendingRelease.cancel(id);
     if (!isActive(id)) return;
     const inst = actor._instances.get(id);
     if (!inst || !_engine) {
@@ -729,6 +752,7 @@ export function defineActorPool<Props, PublicAPI>(
       if (!failure) failure = { error };
       else if (_engine) logCallbackError(_engine, id, "pool release callback threw", error);
     });
+    destroying = true;
     for (let i = 0; i < availableCount; i += 1) {
       failure = despawnSlot(uncheckedAt(available, i), true, failure);
     }
@@ -736,6 +760,7 @@ export function defineActorPool<Props, PublicAPI>(
     for (let i = 0; i < activeCount; i += 1) {
       failure = despawnSlot(uncheckedAt(activeIds, i), false, failure);
     }
+    destroying = false;
     activeCount = 0;
     activeFlag?.fill(0);
     activeSlot?.fill(-1);
@@ -774,7 +799,13 @@ export function defineActorPool<Props, PublicAPI>(
     name: hookSource,
     requires: { plugins: [ownedPluginName(actor._plugin)] },
     teardown(): void {
+      const engine = _engine;
       _engine = null;
+      if (engine) {
+        const releases = actorTablesFor(engine).poolRelease;
+        for (let i = 0; i < activeCount; i += 1) releases.delete(uncheckedAt(activeIds, i));
+        for (let i = 0; i < availableCount; i += 1) releases.delete(uncheckedAt(available, i));
+      }
       availableCount = 0;
       activeCount = 0;
       peakActive = 0;

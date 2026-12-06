@@ -19,7 +19,7 @@ import { onRelease, onReset } from '@gwenjs/core/actor' // pool hooks only
 
 ## Setup vs Runtime
 
-Like scenes, actors follow a **declare-then-use** pattern. The factory body is the *setup phase* — it runs once per spawn, synchronously. A factory or an `onStart` that throws leaves nothing behind: the entity is destroyed, `onDestroy` then `onCleanup` run for what the factory registered, the children it added are despawned, and `spawn()` throws the original error. Inside an open chunk loop, the factory and its `onStart` run when the outermost loop closes, once the entity exists: `spawn()` returns the id first, and the new instance has no api until then. `get()` returns `undefined` when that instance is the first one. Every reader whose type promises the api throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending): the `api` of a `placeActor` or `useChildren().add` handle, a method called through `useActor`, `getAll()`, the iterator and `useActorQuery`. Read the api after the loop. While the outermost loop runs the deferred factories, `getAll()`, the iterator and `useActorQuery` skip an instance whose factory has not returned, as on the sync path: a factory or an `onStart` never lists its own instance or a later sibling of the same loop. A `place*` or `useChildren().add` position is applied once the entity exists. A factory or an `onStart` that throws there does not throw from `spawn()`, so a `try`/`catch` around `spawn()` does not catch it: the actor is despawned and the error is thrown from the `for...of` when the outermost loop closes. Several failures become one `AggregateError` with the message `Several deferred ops failed`. Frame callbacks (`onUpdate`, etc.) are the *runtime phase* — they run every frame while the actor is alive.
+Like scenes, actors follow a **declare-then-use** pattern. The factory body is the *setup phase* — it runs once per spawn, synchronously. A factory or an `onStart` that throws leaves nothing behind: the entity is destroyed, `onDestroy` then `onCleanup` run for what the factory registered, the children it added are despawned (or released if pooled), and `spawn()` throws the original error. Inside an open chunk loop, the factory and its `onStart` run when the outermost loop closes, once the entity exists: `spawn()` returns the id first, and the new instance has no api until then. `get()` returns `undefined` when that instance is the first one. Every reader whose type promises the api throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending): the `api` of a `placeActor` or `useChildren().add` handle, a method called through `useActor`, `getAll()`, the iterator and `useActorQuery`. Read the api after the loop. While the outermost loop runs the deferred factories, `getAll()`, the iterator and `useActorQuery` skip an instance whose factory has not returned, as on the sync path: a factory or an `onStart` never lists its own instance or a later sibling of the same loop. A `place*` or `useChildren().add` position is applied once the entity exists. A factory or an `onStart` that throws there does not throw from `spawn()`, so a `try`/`catch` around `spawn()` does not catch it: the actor is despawned and the error is thrown from the `for...of` when the outermost loop closes. Several failures become one `AggregateError` with the message `Several deferred ops failed`. Frame callbacks (`onUpdate`, etc.) are the *runtime phase* — they run every frame while the actor is alive.
 
 ```ts
 export const EnemyActor = defineActor(EnemyPrefab, () => {
@@ -257,16 +257,16 @@ onStart(() => {
 
 | Parent event | Child is pooled | Child is not pooled |
 |---|---|---|
-| `despawn()` | `despawn()` | `despawn()` |
+| `despawn()` | `release()` | `despawn()` |
 | `release()` (pool) | `release()` | `despawn()` |
 | `detach(child)` | nothing | nothing |
 
 Cascade is recursive: if a child also calls `useChildren()`, its own children are cascaded too.
 
-If a child throws while its parent is despawned, the other children are still despawned, the
-parent still runs `onDestroy`, disposes its scope and is destroyed, and the first error is
-rethrown. Later errors are logged. When the scene exit despawns the instances of `useActor()`,
-the first error is emitted on the engine error bus instead.
+If a child throws while its parent is despawned, the other children are still despawned (or
+released if pooled), the parent still runs `onDestroy`, disposes its scope and is destroyed, and
+the first error is rethrown. Later errors are logged. When the scene exit despawns the instances
+of `useActor()`, the first error is emitted on the engine error bus instead.
 
 ::: info Ownership vs transform parent
 `useChildren()` and `useTransform().setParent()` are independent. Ownership governs

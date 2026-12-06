@@ -19,7 +19,7 @@ import { onRelease, onReset } from '@gwenjs/core/actor' // hooks de pool uniquem
 
 ## Setup vs Runtime
 
-Comme les scènes, les acteurs suivent un pattern **déclarer-puis-utiliser**. Le corps de la factory est la *phase de setup* — elle s'exécute une fois par spawn, de manière synchrone. Une factory ou un `onStart` qui lève ne laisse rien derrière lui : l'entité est détruite, `onDestroy` puis `onCleanup` s'exécutent pour ce que la factory a enregistré, les enfants qu'elle a ajoutés sont despawnés, et `spawn()` lève l'erreur d'origine. Dans une boucle de chunks ouverte, la factory et son `onStart` s'exécutent à la fermeture de la boucle la plus externe, quand l'entité existe : `spawn()` retourne l'id d'abord, et la nouvelle instance n'a pas d'api d'ici là. `get()` retourne `undefined` quand cette instance est la première. Chaque lecteur dont le type promet l'api lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) : l'`api` d'un handle `placeActor` ou `useChildren().add`, une méthode appelée via `useActor`, `getAll()`, l'itérateur et `useActorQuery`. Lisez l'api après la boucle. Pendant que la boucle la plus externe exécute les factories différées, `getAll()`, l'itérateur et `useActorQuery` sautent une instance dont la factory n'a pas encore retourné, comme sur le chemin synchrone : une factory ou un `onStart` ne liste jamais sa propre instance ni un frère plus récent de la même boucle. La position d'un `place*` ou d'un `useChildren().add` est appliquée une fois l'entité créée. Une factory ou un `onStart` qui lève là ne lève pas depuis `spawn()`, donc un `try`/`catch` autour de `spawn()` ne l'attrape pas : l'acteur est despawné et l'erreur est levée depuis le `for...of` à la fermeture de la boucle la plus externe. Plusieurs échecs deviennent une seule `AggregateError` avec le message `Several deferred ops failed`. Les callbacks de frame (`onUpdate`, etc.) sont la *phase d'exécution* — ils s'exécutent à chaque frame tant que l'acteur est vivant.
+Comme les scènes, les acteurs suivent un pattern **déclarer-puis-utiliser**. Le corps de la factory est la *phase de setup* — elle s'exécute une fois par spawn, de manière synchrone. Une factory ou un `onStart` qui lève ne laisse rien derrière lui : l'entité est détruite, `onDestroy` puis `onCleanup` s'exécutent pour ce que la factory a enregistré, les enfants qu'elle a ajoutés sont despawnés (ou rendus à leur pool s'ils sont poolés), et `spawn()` lève l'erreur d'origine. Dans une boucle de chunks ouverte, la factory et son `onStart` s'exécutent à la fermeture de la boucle la plus externe, quand l'entité existe : `spawn()` retourne l'id d'abord, et la nouvelle instance n'a pas d'api d'ici là. `get()` retourne `undefined` quand cette instance est la première. Chaque lecteur dont le type promet l'api lève [`CORE:ACTOR_SPAWN_PENDING`](/fr/api/errors#core-actor-spawn-pending) : l'`api` d'un handle `placeActor` ou `useChildren().add`, une méthode appelée via `useActor`, `getAll()`, l'itérateur et `useActorQuery`. Lisez l'api après la boucle. Pendant que la boucle la plus externe exécute les factories différées, `getAll()`, l'itérateur et `useActorQuery` sautent une instance dont la factory n'a pas encore retourné, comme sur le chemin synchrone : une factory ou un `onStart` ne liste jamais sa propre instance ni un frère plus récent de la même boucle. La position d'un `place*` ou d'un `useChildren().add` est appliquée une fois l'entité créée. Une factory ou un `onStart` qui lève là ne lève pas depuis `spawn()`, donc un `try`/`catch` autour de `spawn()` ne l'attrape pas : l'acteur est despawné et l'erreur est levée depuis le `for...of` à la fermeture de la boucle la plus externe. Plusieurs échecs deviennent une seule `AggregateError` avec le message `Several deferred ops failed`. Les callbacks de frame (`onUpdate`, etc.) sont la *phase d'exécution* — ils s'exécutent à chaque frame tant que l'acteur est vivant.
 
 ```ts
 export const EnemyActor = defineActor(EnemyPrefab, () => {
@@ -258,7 +258,7 @@ onStart(() => {
 
 | Événement parent | Enfant poolé | Enfant non-poolé |
 |---|---|---|
-| `despawn()` | `despawn()` | `despawn()` |
+| `despawn()` | `release()` | `despawn()` |
 | `release()` (pool) | `release()` | `despawn()` |
 | `detach(child)` | rien | rien |
 
@@ -266,10 +266,10 @@ La cascade est récursive : si un enfant utilise aussi `useChildren()`, ses prop
 sont également cascadés.
 
 Si un enfant lève une erreur pendant le despawn de son parent, les autres enfants sont quand
-même détruits, le parent exécute quand même `onDestroy`, libère son scope et est détruit, et la
-première erreur est relancée. Les erreurs suivantes sont journalisées. Quand la sortie de scène
-détruit les instances de `useActor()`, la première erreur est émise sur le bus d'erreurs du
-moteur.
+même détruits (ou rendus à leur pool s'ils sont poolés), le parent exécute quand même
+`onDestroy`, libère son scope et est détruit, et la première erreur est relancée. Les erreurs
+suivantes sont journalisées. Quand la sortie de scène détruit les instances de `useActor()`, la
+première erreur est émise sur le bus d'erreurs du moteur.
 
 ::: info Ownership vs parent transform
 `useChildren()` et `useTransform().setParent()` sont indépendants. L'ownership gouverne le

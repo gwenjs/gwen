@@ -725,8 +725,8 @@ export function defineActor<Props, PublicAPI>(
 
   /**
    * Despawn every child of `instance`, each in its own try, so a throw stops neither the other
-   * children nor the parent. Returns the first error only when one threw (wrapped so that
-   * `undefined` can still be thrown); the later ones are logged with `message`.
+   * children nor the parent. A pooled child is released, unless its factory is still deferred.
+   * Returns the first error only when one threw; the later ones are logged with `message`.
    */
   function despawnChildren(
     engine: GwenEngine,
@@ -737,12 +737,17 @@ export function defineActor<Props, PublicAPI>(
     if (children === undefined) return undefined;
     const childIds = [...children];
     children.clear(); // relinquish ownership before children despawn
-    const { actors } = actorTablesFor(engine);
+    const { actors, owners, poolRelease, instances } = actorTablesFor(engine);
     let failure: { error: unknown } | undefined;
     for (let i = 0; i < childIds.length; i++) {
       const childId = uncheckedAt(childIds, i);
       try {
-        actors.get(childId)?.despawn(childId);
+        const release = poolRelease.get(childId);
+        if (release && instances.get(childId)?._pending !== true) {
+          // A released child lives on: the next owner must not see this parent as its owner.
+          owners.delete(childId);
+          release(childId);
+        } else actors.get(childId)?.despawn(childId);
       } catch (error) {
         if (failure) logDespawnError(instance, message, error);
         else failure = { error };
@@ -852,8 +857,8 @@ export function defineActor<Props, PublicAPI>(
     const { entityId } = instance;
 
     // ── Children cascade ────────────────────────────────────────────────────
-    // Cascade despawn to all owned children before removing from registries.
-    // Always full despawn (not pool release) because the parent is being destroyed.
+    // Cascade to all owned children before removing from registries: a plain child is despawned,
+    // a pooled child goes back to its pool.
     let failure =
       instance._children !== undefined && instance._children.size > 0
         ? despawnChildren(engine, instance, "child despawn threw during despawn")
@@ -950,7 +955,8 @@ export function defineActor<Props, PublicAPI>(
   if (__GWEN_DEV__) {
     Object.defineProperty(_plugin, HOT_ACTOR_OWNER, { value: definition });
     /**
-     * Retire a live instance: despawn its children, run `onDestroy`, drop its scope.
+     * Retire a live instance: release a pooled child, despawn the others,
+     * run `onDestroy`, drop its scope.
      * The entity and its components stay. The returned function builds the instance again.
      */
     const retire = (
@@ -963,7 +969,7 @@ export function defineActor<Props, PublicAPI>(
       // Child despawn reads the current engine. With two engines and none current it does nothing.
       const previousEngine = pushEngine(engine);
       try {
-        // The children are despawned as `despawn` does: the new factory spawns its own.
+        // Pooled children are released and the others despawned, as `despawn` does.
         // A child that throws stops nothing: its error goes on the bus, the swap goes on.
         if (instance._children !== undefined && instance._children.size > 0) {
           const failure = despawnChildren(engine, instance, "child despawn threw during hot swap");
