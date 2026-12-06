@@ -16,7 +16,7 @@ import type { GwenEngine } from "@gwenjs/core";
 import type { LayerSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";
 import { encodeCompoundShapes } from "../helpers/compound";
-import { nextColliderId } from "../composables/collider-id";
+import { nextColliderIdFor } from "../composables/collider-id";
 import {
   _fetchBvhBuffer,
   getBvhWorker,
@@ -29,7 +29,7 @@ import { resolveColliderMaterial } from "./physics3d-utils";
 import { guardOwned, noteOwnerChange, ownedSlot } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
 import { createBodyLocal } from "./body-management";
-import { ownContext, type PluginContext } from "./plugin-context";
+import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
@@ -201,8 +201,6 @@ function addColliderWasm(
     );
   }
   if (shape.type === "mesh") {
-    // The callbacks below run later, with no engine or another engine current: read this engine's context, not `ctx`.
-    const own = ownContext(ctx);
     // ── Async path: pre-baked BVH URL ───────────────────────────────────
     if (finalOptions.__bvhUrl) {
       const bvhUrl = finalOptions.__bvhUrl;
@@ -215,11 +213,11 @@ function addColliderWasm(
       });
 
       // A throw inside `then` reaches `catch`, which rejects `ready`.
-      _fetchBvhBuffer(bvhUrl)
+      _fetchBvhBuffer(bvhUrl, ctx.serviceEngine)
         .then((ab) => {
           if (ac.signal.aborted) return;
-          callPhysics3DExport(own, "physics3d_load_bvh_collider", () =>
-            liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider(
+          callPhysics3DExport(ctx, "physics3d_load_bvh_collider", () =>
+            liveWasmBridge(ctx.wasmBridge).physics3d_load_bvh_collider(
               idx,
               new Uint8Array(ab),
               ox,
@@ -259,8 +257,8 @@ function addColliderWasm(
           // The worker calls this from `onmessage`: a throw here would be lost and `ready`
           // would never settle. Reject `ready` with the typed error instead.
           try {
-            callPhysics3DExport(own, "physics3d_load_bvh_collider", () =>
-              liveWasmBridge(own.wasmBridge).physics3d_load_bvh_collider(
+            callPhysics3DExport(ctx, "physics3d_load_bvh_collider", () =>
+              liveWasmBridge(ctx.wasmBridge).physics3d_load_bvh_collider(
                 idx,
                 bvhBytes,
                 ox,
@@ -599,7 +597,8 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
     const slot = owned.slot;
 
     const { shapes, layer, mask } = options;
-    const colliderIds = shapes.map(() => nextColliderId());
+    const engine = ctx.serviceEngine;
+    const colliderIds = shapes.map(() => nextColliderIdFor(engine));
 
     if (ctx.backendMode === "wasm") {
       const layerBits = resolveLayerBits(layer, ctx.layerRegistry);

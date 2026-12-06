@@ -1,6 +1,6 @@
 // ─── BVH fetch cache (one map per engine) ───────────────────────────────────────
 
-import { createEngineLocal, useEngine } from "@gwenjs/core";
+import { createEngineLocal, useEngine, type GwenEngine } from "@gwenjs/core";
 import { GwenContextError } from "@gwenjs/kit";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { GwenError } from "@gwenjs/schema";
@@ -16,13 +16,17 @@ const bvhCaches = createEngineLocal(() => new Map<string, Promise<ArrayBuffer>>(
  * Fetch a pre-baked BVH binary, deduplicating concurrent requests for the same URL.
  *
  * @param url - Absolute or relative URL to the `.bin` BVH asset.
+ * @param engine - The engine whose cache to use. A service call passes its own engine.
+ *   `preloadMeshCollider` passes the engine from `useEngine`.
  * @returns A Promise that resolves with the raw `ArrayBuffer`.
  * @throws {GwenError} When the HTTP response status is not OK.
+ * @throws {GwenError} `CORE:ENGINE_DISPOSED` — `packages/core/src/engine/engine-local.ts:75` throws it when `disposables.closed` is true.
+ * @throws {GwenError} `CORE:INVALID_ENGINE` — `packages/core/src/engine/engine-local.ts:63` throws it when `disposables.add` is not a function.
  *
  * @internal
  */
-export function _fetchBvhBuffer(url: string): Promise<ArrayBuffer> {
-  const cache = bvhCaches.use();
+export function _fetchBvhBuffer(url: string, engine: GwenEngine): Promise<ArrayBuffer> {
+  const cache = bvhCaches.get(engine);
   const existing = cache.get(url);
   if (existing) return existing;
   const pending = fetch(url).then((r) => {
@@ -243,14 +247,14 @@ export function preloadMeshCollider(url: string, _options?: { mesh?: string }): 
       },
     );
   }
-  useEngine("preloadMeshCollider");
+  const engine = useEngine("preloadMeshCollider");
   const handle: PreloadedBvhHandle = {
     status: "loading",
     url,
     ready: Promise.resolve(),
   };
 
-  handle.ready = _fetchBvhBuffer(url)
+  handle.ready = _fetchBvhBuffer(url, engine)
     .then((ab) => {
       handle._buffer = ab;
       handle.status = "ready";

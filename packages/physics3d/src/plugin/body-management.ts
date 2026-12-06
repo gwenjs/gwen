@@ -22,6 +22,7 @@ import {
   guardOwned,
   noteOwnerChange,
   ownedSlot,
+  ownsBody,
   Physics3DBodyNotKinematicError,
 } from "./entity-owner";
 import { vec3, quat, kindToU8, kindFromU8, parseBodyState, cloneState } from "./physics3d-utils";
@@ -380,7 +381,7 @@ export function removeBody(ctx: PluginContext, entityId: EntityId): boolean {
 }
 
 export function hasBody(ctx: PluginContext, entityId: EntityId): boolean {
-  return ownedSlot(ctx, entityId) !== null;
+  return ownsBody(ctx, entityId);
 }
 
 // ─── Body state getters/setters ────────────────────────────────────────────────

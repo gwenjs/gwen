@@ -3,7 +3,7 @@ import {
   type PhysicsAdapter,
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
-import { engineContext, getWasmBridge, reportRejectedHook } from "@gwenjs/core/internal";
+import { getWasmBridge, reportRejectedHook } from "@gwenjs/core/internal";
 import { createEngineLocal, useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
 
@@ -124,77 +124,26 @@ function makeAdapter(
 ): PhysicsAdapter<"3d", Physics3DAPI> {
   const real = useEngine("Physics3DPlugin.setup");
   const sensors = adapterCtx.sensors;
-  /** One core bridge per engine. Teardown does not delete the entry. */
-  const coreByEngine = new WeakMap<GwenEngine, Physics3DBridgeRuntime>();
+  const contexts = createEngineLocal(() => {
+    const cfg = normalizePhysics3DConfig(config);
+    const layerRegistry = buildLayerRegistry(cfg.layers);
+    return createPluginContext(cfg, layerRegistry, real);
+  });
+  /**
+   * This engine's context, resolved once. A service call must not read the ambient engine: two
+   * engines, or none, may be current when it runs. `dispose` clears the maps this context holds
+   * and keeps the object, so a held service still reads the one `ctx`.
+   */
+  const ctx = contexts.get(real);
 
   /**
    * Glue for this call, or null when this engine has no core bridge yet.
    * A disposed bridge throws `CORE:ENGINE_DISPOSED` instead of returning null.
    */
   function physicsForCall(): Physics3DWasmBridge | null {
-    const engine = engineContext.tryUse();
-    if (engine === undefined || engine === null) return null;
-    const core = coreByEngine.get(engine);
-    if (core === undefined) return null;
+    const core = ctx.coreBridge;
+    if (core === null) return null;
     return core.getPhysicsBridge();
-  }
-
-  const contexts = createEngineLocal(() => {
-    const cfg = normalizePhysics3DConfig(config);
-    const layerRegistry = buildLayerRegistry(cfg.layers);
-    return createPluginContext(cfg, layerRegistry);
-  });
-  // One adapter per engine (`packages/physics-core/src/plugin.ts:89`). Weak so this
-  // lookup does not keep that engine after teardown drops the adapter
-  // (`packages/physics-core/src/plugin.ts:173`).
-  let cachedEngine: WeakRef<GwenEngine> | null = null;
-  let cachedContext: WeakRef<PluginContext> | null = null;
-  function contextNow(): PluginContext {
-    const current = engineContext.tryUse() ?? null;
-    const hit = cachedContext?.deref();
-    if (hit && current !== null && current === cachedEngine?.deref()) return hit;
-    const next = contexts.use();
-    const owner = engineContext.tryUse() ?? null;
-    cachedContext = new WeakRef(next);
-    cachedEngine = owner ? new WeakRef(owner) : null;
-    return next;
-  }
-  const target = {} as PluginContext; // boundary: the proxy target is an empty placeholder; every get and set below goes to the context of the current engine, so no field of the target is ever read
-  const ctx = new Proxy<PluginContext>(target, {
-    get(_target, prop) {
-      if (prop === "_own") return contextNow;
-      return Reflect.get(contextNow(), prop);
-    },
-    set(_target, prop, value) {
-      return Reflect.set(contextNow(), prop, value);
-    },
-  });
-
-  /** Service calls keep this engine current, even when the caller is outside `run`. */
-  function bindToEngine<T extends object>(engine: GwenEngine, api: T): T {
-    const bound = new Map<PropertyKey, unknown>();
-    return new Proxy(api, {
-      get(target, prop, receiver) {
-        const hit = bound.get(prop);
-        if (hit !== undefined) return hit;
-        const value: unknown = Reflect.get(target, prop, receiver);
-        if (typeof value !== "function") return value;
-        const fn = (...args: unknown[]): unknown => {
-          const previous = engineContext.tryUse() ?? undefined;
-          engineContext.set(engine, true);
-          try {
-            return Reflect.apply(value, target, args);
-          } finally {
-            if (engineContext.tryUse() === engine) {
-              if (previous !== undefined) engineContext.set(previous, true);
-              else engineContext.unset();
-            }
-          }
-        };
-        bound.set(prop, fn);
-        return fn;
-      },
-    });
   }
 
   // ─── Build bound API methods from sub-modules ──────────────────────────────
@@ -271,16 +220,20 @@ function makeAdapter(
     bulkStepKinematics: (slots, vx, vy, vz, dt) => {
       const pb = physicsForCall();
       if (pb === null || ctx.wasmBridge === null) return 0;
-      return callPhysics3DExport(ctx, "physics3d_bulk_step_kinematics", () =>
-        pb.physics3d_bulk_step_kinematics(slots, vx, vy, vz, dt),
-      );
+      try {
+        return pb.physics3d_bulk_step_kinematics(slots, vx, vy, vz, dt);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_bulk_step_kinematics");
+      }
     },
     bulkStepKinematicRotations: (slots, wx, wy, wz, dt) => {
       const pb = physicsForCall();
       if (pb === null || ctx.wasmBridge === null) return 0;
-      return callPhysics3DExport(ctx, "physics3d_bulk_step_kinematic_rotations", () =>
-        pb.physics3d_bulk_step_kinematic_rotations(slots, wx, wy, wz, dt),
-      );
+      try {
+        return pb.physics3d_bulk_step_kinematic_rotations(slots, wx, wy, wz, dt);
+      } catch (err: unknown) {
+        throw mapPhysics3DError(ctx, err, "physics3d_bulk_step_kinematic_rotations");
+      }
     },
     addCollider: _addCollider,
     removeCollider: _removeCollider,
@@ -361,7 +314,6 @@ function makeAdapter(
   }
 
   ctx.coreBridge = bridge;
-  coreByEngine.set(real, bridge);
 
   const pb = bridge.getPhysicsBridge();
 
@@ -443,11 +395,10 @@ function makeAdapter(
   }
 
   const staged = createStagedEventBuffer();
-  const api = bindToEngine(real, service);
 
   return {
     dim: "3d",
-    api,
+    api: service,
     eventLayout: { stride: 16, idWidth: 2 },
     step(dt: number): void {
       if (!ctx.ready || !ctx.stepFn) return;
@@ -529,6 +480,8 @@ function makeAdapter(
       ctx.backendMode = "local";
       ctx.wasmBridge = null;
       ctx.bridgeRuntime = null;
+      // `serviceEngine` stays. A collider id or BVH read still names this engine.
+      // packages/core/src/engine/engine-local.ts:75 throws `CORE:ENGINE_DISPOSED` when `disposables.closed` is true.
       ctx._engine = null;
       ctx.collisionEvents?.dispose();
       ctx.collisionEvents = null;
@@ -545,9 +498,6 @@ function makeAdapter(
       ctx.previousLocalContactKeys.clear();
       ctx.ownerChangedSinceStep.clear();
       staged.count = 0;
-      // Drop the per-call cache: the next call resolves the engine again.
-      cachedEngine = null;
-      cachedContext = null;
       // Last: freeing the buffer can throw, and nothing above may be skipped by it.
       releaseOverlapScratch(ctx);
     },

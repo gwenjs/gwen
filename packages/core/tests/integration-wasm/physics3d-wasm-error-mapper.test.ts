@@ -6,6 +6,7 @@ import "../../../physics3d/src/augment";
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../../../physics3d/src/config";
 import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
 import { createPluginContext } from "../../../physics3d/src/plugin/plugin-context";
+import { fakeEngine } from "../../../physics3d/tests/support/fake-engine";
 import { mapPhysics3DError } from "../../../physics3d/src/plugin/wasm-errors";
 import type { Physics3DAPI } from "../../../physics3d/src/types";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
@@ -79,7 +80,7 @@ describe("physics3d WASM errors through the plugin mapper", () => {
 
   function mapped<T>(exportName: string, run: () => T): T {
     const cfg = normalizePhysics3DConfig({});
-    const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+    const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
     try {
       return run();
     } catch (thrown: unknown) {
