@@ -20,6 +20,16 @@
  *   Exit 2 when X does not exist, when package.json is not valid JSON or when
  *   --package is not a readable directory.
  *
+ * select-config --package <dir> --file <path relative to the package>
+ *   For a package with a dedicated config (`vitest.<name>.config.<ext>`, such
+ *   as vitest.bundle.config.ts): ask Vitest (`vitest list --filesOnly`) which
+ *   config selects the file. The package default config wins when it selects
+ *   the file. Otherwise print the one dedicated config that does and exit 0.
+ *   Exit 1 (nothing printed) when the default config selects the file, when no
+ *   dedicated config does, or when the package has none. Exit 2 when Vitest
+ *   fails on a config, when two dedicated configs select the file, or when
+ *   the package directory or the file cannot be read.
+ *
  * classify --source <head> [--base <base copy>]
  *   Prints `NEW <name>`, `NEW-WASM <name>` (a new Rust test that only runs on
  *   wasm32) or `OLD <name>`. Exit 2 when the source has no test names.
@@ -47,7 +57,8 @@
  *   path (`check('A')` next to `describe('A', …)`) is a test.
  */
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 /** @typedef {'pass' | 'fail' | 'skip'} Status */
@@ -747,6 +758,61 @@ if (mode === 'vitest-config') {
   );
   process.exit(0);
 }
+
+/**
+ * True when `vitest list` for `config` (the default config when null) lists
+ * `file`. Exits 2 when Vitest fails: a config that cannot load is not "none".
+ *
+ * @param {string} packageDir
+ * @param {string} file path relative to the package
+ * @param {string | null} config
+ * @returns {boolean}
+ */
+function listsFile(packageDir, file, config) {
+  const args = ['exec', 'vitest', 'list', '--filesOnly', ...(config ? ['--config', config] : []), file];
+  const run = spawnSync('pnpm', args, { cwd: packageDir, encoding: 'utf8' });
+  if (run.stderr) process.stderr.write(run.stderr);
+  if (run.status !== 0) {
+    const detail = (run.stderr || run.error?.message || '').trim().split('\n')[0];
+    return failClosed(`vitest list failed for ${config ?? 'the default config'}: ${detail}`);
+  }
+  const wanted = realpathSync(resolve(packageDir, file));
+  return (run.stdout ?? '').split('\n').some((line) => {
+    const listed = resolve(packageDir, line.replace(/^\[[^\]]*\]\s+/, '').trim());
+    return existsSync(listed) && realpathSync(listed) === wanted;
+  });
+}
+
+if (mode === 'select-config') {
+  const packageArg = arg('--package');
+  const file = arg('--file');
+  if (!packageArg || !file) failClosed('missing --package or --file');
+  const packageDir = resolve(packageArg);
+  let entries;
+  try {
+    entries = readdirSync(packageDir);
+  } catch {
+    failClosed(`--package ${packageDir} is not a readable directory`);
+  }
+  const filePath = resolve(packageDir, file);
+  if (!existsSync(filePath)) failClosed(`file ${filePath} does not exist`);
+  /** @type {string[]} */
+  let selecting;
+  try {
+    const dedicated = entries
+      .filter((name) => /^vitest\.[^.]+\.config\.(?:ts|mts|cts|js|mjs|cjs)$/.test(name))
+      .sort();
+    if (dedicated.length === 0 || listsFile(packageDir, file, null)) process.exit(1);
+    selecting = dedicated.filter((name) => listsFile(packageDir, file, name));
+  } catch (error) {
+    failClosed(error instanceof Error ? error.message : String(error));
+  }
+  if (selecting.length > 1) failClosed(`${file} is selected by ${selecting.join(' and ')}`);
+  if (selecting.length === 0) process.exit(1);
+  console.log(selecting[0]);
+  process.exit(0);
+}
+
 const sourcePath = arg('--source');
 if (mode === 'is-vitest') {
   if (!sourcePath) failClosed('missing --source');

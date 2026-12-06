@@ -32,6 +32,10 @@
 # A package with no vitest config of its own whose script has --config X (an
 # examples/* example:test) runs with X and the @gwenjs/* source aliases.
 #
+# A dedicated config (vitest.<name>.config.*) runs a file the default excludes.
+# select-config decides. The default wins when it selects the file too.
+# Two selectors, a config Vitest cannot load, or a missing file, exit 2.
+#
 # Cost: an extra git worktree. A Vitest file also runs
 # `pnpm install --frozen-lockfile` once in that worktree. Nothing is built:
 # the Vitest configs alias @gwenjs/* to their sources (vitest.aliases.ts).
@@ -245,6 +249,16 @@ ensure_js() {
   fi
 }
 
+# dedicated_config <package dir> <path in the package>: sets $sel to the
+# dedicated vitest.<name>.config.* that selects the file when the default
+# config does not. Returns 1 when none does. Exits 2 when Vitest cannot tell.
+dedicated_config() {
+  local code=0
+  sel=$(node "$JUDGE" select-config --package "$1" --file "$2") || code=$?
+  [ "$code" -le 1 ] || exit 2
+  return "$code"
+}
+
 # A .mjs/.js file is Vitest when it imports vitest at the top level, not when
 # a string inside it mentions vitest.
 is_vitest_file() {
@@ -360,6 +374,8 @@ export default defineConfig({
 CFG
     (cd "$tree/$pkg" && pnpm exec vitest run --config "$cfg" --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
     rm -f "$cfg"
+  elif dedicated_config "$tree/$pkg" "$rel"; then
+    (cd "$tree/$pkg" && pnpm exec vitest run --config "$sel" --reporter=json --outputFile "$out" "$rel") >"$log" 2>&1 || true
   else
     # A package with no vitest config of its own whose script names one
     # (examples/*: example:test) runs with that config, merged with the
