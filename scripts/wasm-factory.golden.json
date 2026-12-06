@@ -147,8 +147,6 @@
         "engine_physics_consume_event_metrics",
         "engine_physics_get_collision_event_count",
         "engine_physics_get_collision_events_ptr",
-        "engine_physics_get_linear_velocity",
-        "engine_physics_get_position",
         "engine_physics_get_read_scratch_ptr",
         "engine_physics_get_sensor_state",
         "engine_physics_init",

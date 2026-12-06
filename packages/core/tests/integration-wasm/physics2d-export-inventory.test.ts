@@ -46,8 +46,6 @@ const PHYSICS2D: Record<string, ExportRow> = {
   physics_get_collision_events_ptr: infallible(
     "returns the event buffer pointer, or null when the world is absent",
   ),
-  physics_get_linear_velocity: result(),
-  physics_get_position: result(),
   physics_get_read_scratch_ptr: infallible(
     "returns the address of the scratch boxed in Engine::new, and reads no world",
   ),
