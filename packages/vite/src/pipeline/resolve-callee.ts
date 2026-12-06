@@ -4,7 +4,14 @@
  */
 
 import type { AutoImport } from "@gwenjs/kit";
-import type { Argument, CallExpression, MemberExpression, Node, Program } from "oxc-parser";
+import type {
+  Argument,
+  BindingPattern,
+  CallExpression,
+  MemberExpression,
+  Node,
+  Program,
+} from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import { calleeFor, isVirtualSource } from "./canonical.js";
 import { buildImportTable, type ImportBinding } from "./import-table.js";
@@ -31,11 +38,68 @@ export interface ModuleResolver {
   resolveImport(node: Node): GwenImportBinding | null;
   calls(): readonly GwenCallSite[];
   isModuleScopeBinding(name: string, at: number): boolean;
+  resolveConstString(node: NamedStart): string | undefined;
 }
 
 interface NamedStart {
   readonly name: string;
   readonly start: number;
+}
+
+/** Binding names of a `var` pattern, including a destructuring pattern. */
+function addPatternNames(pattern: BindingPattern, names: Set<string>): void {
+  if (pattern.type === "Identifier") {
+    names.add(pattern.name);
+    return;
+  }
+  if (pattern.type === "AssignmentPattern") {
+    addPatternNames(pattern.left, names);
+    return;
+  }
+  if (pattern.type === "ObjectPattern") {
+    for (const property of pattern.properties) {
+      if (property.type === "RestElement") {
+        addPatternNames(property.argument, names);
+        continue;
+      }
+      addPatternNames(property.value, names);
+    }
+    return;
+  }
+  for (const element of pattern.elements) {
+    if (element === null) continue;
+    if (element.type === "RestElement") {
+      addPatternNames(element.argument, names);
+      continue;
+    }
+    addPatternNames(element, names);
+  }
+}
+
+/**
+ * Names ScopeTracker 0.7 does not bind (`var` in a nested block, `enum`, `namespace`,
+ * `import name = …`). A const of that name is not followed, or the outer string would be baked.
+ */
+function collectUnseenName(node: Node, names: Set<string>): void {
+  if (node.type === "VariableDeclaration" && node.kind === "var") {
+    for (const declarator of node.declarations) addPatternNames(declarator.id, names);
+    return;
+  }
+  if (node.type === "TSEnumDeclaration") {
+    names.add(node.id.name);
+    return;
+  }
+  if (node.type === "TSModuleDeclaration" || node.type === "TSImportEqualsDeclaration") {
+    const id = node.id;
+    if (id.type === "Identifier") {
+      names.add(id.name);
+      return;
+    }
+    if (id.type !== "TSQualifiedName") return;
+    let left = id.left;
+    while (left.type === "TSQualifiedName") left = left.left;
+    if (left.type === "Identifier") names.add(left.name);
+  }
 }
 
 /** True when `value` has the public node fields. No cast: the predicate is the narrowing. */
@@ -87,6 +151,19 @@ export function createModuleResolver(input: ModuleResolverInput): ModuleResolver
   const scope: ScopeIndex = createScopeIndex(program);
   let table: Map<string, ImportBinding> | undefined;
   let cachedCalls: readonly GwenCallSite[] | undefined;
+  let unseen: ReadonlySet<string> | undefined;
+
+  function loadUnseen(): ReadonlySet<string> {
+    if (unseen !== undefined) return unseen;
+    const names = new Set<string>();
+    walk(program, {
+      enter(node) {
+        collectUnseenName(node, names);
+      },
+    });
+    unseen = names;
+    return unseen;
+  }
 
   function imports(): Map<string, ImportBinding> {
     if (table === undefined) table = buildImportTable(program);
@@ -195,5 +272,21 @@ export function createModuleResolver(input: ModuleResolverInput): ModuleResolver
     return declaredName(declaration) === name;
   }
 
-  return { resolveCallee, resolveImport, calls, isModuleScopeBinding };
+  function resolveConstString(node: NamedStart): string | undefined {
+    const names = loadUnseen();
+    if (names.has(node.name)) return undefined;
+    const declaration = scope.declarationAt(node.start);
+    if (declaration === undefined || declaration === null) return undefined;
+    if (declaration.type !== "Variable") return undefined;
+    if (declaration.variableNode.kind !== "const") return undefined;
+    for (const declarator of declaration.variableNode.declarations) {
+      if (declarator.id.type !== "Identifier" || declarator.id.name !== node.name) continue;
+      const init = declarator.init;
+      if (init === null || init.type !== "Literal") return undefined;
+      return typeof init.value === "string" ? init.value : undefined;
+    }
+    return undefined;
+  }
+
+  return { resolveCallee, resolveImport, calls, isModuleScopeBinding, resolveConstString };
 }

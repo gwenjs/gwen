@@ -60,12 +60,12 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  * `useMeshCollider(handle, options?)` takes the handle `preloadMeshCollider(url)` returned.
  * `useMeshCollider(options)` takes the geometry or a baked url.
  *
- * @param path - A string literal that starts with `./` or `../` and ends with `.glb`
- *   ({@link GlbPath}). It is replaced at build time: it must not reach the runtime.
+ * @param path - A string literal, or a `const` binding of one, that starts with `./` or `../` and
+ *   ends with `.glb` ({@link GlbPath}). It is replaced at build time: it must not reach the runtime.
  * @param handle - A {@link PreloadedBvhHandle} returned by `preloadMeshCollider(url)`. Its url
  *   is the baked file the collider loads.
  * @param options - With a `path`: {@link GlbMeshColliderOptions} (`mesh` names the mesh to bake),
- *   written as an object literal in the call, `mesh` as a string literal. A variable is not baked.
+ *   written as an object literal in the call, `mesh` as a string literal. A variable that holds the options is not baked.
  *   With a `handle`: {@link BakedMeshColliderOptions}, kept by `rebuild()`.
  *   Alone: vertex/index arrays or a pre-baked BVH URL. Every form takes `isSensor`, `layer`,
  *   `mask`, the offsets, `material`, `friction` and `restitution`: an explicit `friction` or
@@ -74,7 +74,7 @@ function isRejectionOf(err: unknown, exportName: string): err is GwenError {
  *   `status`, `ready`, and `abort()`.
  * @throws {GwenError} `PHYSICS3D:INVALID_SHAPE` when a string reaches the runtime: the build did
  *   not rewrite the path (`vite.bvhPrebake` is off, or the call is not one the transform reads:
- *   the path is a variable, the options are a variable or hold a spread or a computed key, or
+ *   the path is held in anything but a literal or a `const` string binding, the options are a variable or hold a spread or a computed key, or
  *   `mesh` is not a string literal or is repeated). Nothing is registered.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
@@ -112,7 +112,7 @@ export function useMeshCollider(
 ): MeshColliderHandle3D {
   // A string only reaches this line when the build did not rewrite the call: the plugin is off,
   // or the call is one the transform does not read (readCandidate in packages/vite/src/transforms/
-  // bvh-prebake.ts): a variable path, options that are not an inline object literal (a variable,
+  // bvh-prebake.ts): a path that is neither a literal nor a `const` string binding, options that are not an inline object literal (a variable,
   // a spread, a computed key), or a `mesh` that is not a string literal or is repeated.
   // This guard comes first: it must throw before usePhysics3D() and nextColliderId() run.
   if (typeof first === "string") {

@@ -1,7 +1,11 @@
 /**
  * `gwen:bvh-prebake` rewrites the arguments of `useMeshCollider` and `preloadMeshCollider` when
- * arg 0 is a relative `.glb` literal (`./` or `../`). The callee text stays. One bake per
- * distinct content and mesh name during a run, whichever callee names it.
+ * arg 0 is a relative `.glb` literal (`./` or `../`), or an identifier bound by `const` to one
+ * visible at the call, in the same or an enclosing scope of the same module
+ * (`const p = "./a.glb"`: the declaration stays, only the argument changes). A `let`, a
+ * parameter, an import, a destructured name, and a name also declared with `var`, `enum`,
+ * `namespace` or `import name =` in the module are not followed. The callee text stays.
+ * One bake per distinct content and mesh name during a run, whichever callee names it.
  */
 
 import { createHash } from "node:crypto";
@@ -93,8 +97,15 @@ function readMeshOptions(argument: Argument): MeshOptions | null {
   return { mesh, keepsOptions, meshProperty: { start: previous.end, end: property.end } };
 }
 
-/** The relative `.glb` literal of arg 0, for every callee. One place to widen the accepted shapes. */
-function readGlbPath(first: Argument): string | undefined {
+/**
+ * The relative `.glb` path of arg 0, for every callee: a string literal, or an identifier that
+ * the scope resolves to a `const` holding one. One place to widen the accepted shapes.
+ */
+function readGlbPath(first: Argument, ctx: TransformContext): string | undefined {
+  if (first.type === "Identifier") {
+    const bound = ctx.resolveConstString(first);
+    return bound !== undefined && isRelativeGlb(bound) ? bound : undefined;
+  }
   if (first.type !== "Literal") return undefined;
   if (typeof first.value !== "string") return undefined;
   return isRelativeGlb(first.value) ? first.value : undefined;
@@ -115,7 +126,7 @@ function readCandidate(node: CallExpression, ctx: TransformContext): Candidate |
   }
   const first = node.arguments[0];
   if (first === undefined) return undefined;
-  const literal = readGlbPath(first);
+  const literal = readGlbPath(first, ctx);
   if (literal === undefined) return undefined;
   const second = node.arguments[1];
   const whole = { call: node, form, rel: literal, keepsOptions: false, meshProperty: undefined };

@@ -205,7 +205,7 @@ Un `friction` ou `restitution` explicite remplace ce seul champ du preset `mater
 - `vertices?: Float32Array` — Positions des sommets
 - `indices?: Uint32Array` — Indices de triangles
 - `__bvhUrl?: string` — URL du BVH pré-balisé, posée par le build à partir d'un chemin `.glb` (asynchrone, recommandé). Ne l'écrivez pas à la main.
-- La forme chemin `useMeshCollider('./terrain.glb', options?)` prend les options du **Mesh** listées ici, sans `vertices`, `indices` ni `__bvhUrl`, plus `mesh?: string`, le nom du mesh à pré-calculer (omis : le premier mesh en triangles du fichier). Elle demande `vite.bvhPrebake: true`, un chemin littéral de chaîne, des options écrites comme un littéral d'objet dans l'appel et un littéral de chaîne pour `mesh`. Un appel que le build n'a pas réécrit lève une erreur : voir Colliders de mesh avec BVH plus bas.
+- La forme chemin `useMeshCollider('./terrain.glb', options?)` prend les options du **Mesh** listées ici, sans `vertices`, `indices` ni `__bvhUrl`, plus `mesh?: string`, le nom du mesh à pré-calculer (omis : le premier mesh en triangles du fichier). Elle demande `vite.bvhPrebake: true`, un chemin littéral de chaîne (ou une liaison `const` d'un tel littéral), des options écrites comme un littéral d'objet dans l'appel et un littéral de chaîne pour `mesh`. Un appel que le build n'a pas réécrit lève une erreur : voir Colliders de mesh avec BVH plus bas.
 - La forme handle `useMeshCollider(handle, options?)` prend le handle renvoyé par `preloadMeshCollider(url)` et les mêmes options sans `mesh` : voir Préchargement des colliders de mesh plus bas.
 - `material?: string` — Nom de preset : `default`, `ice`, `rubber` ou `metal`. Un nom inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`.
 - `friction?: number` — Frottement de surface, 0 ou plus. Un nombre explicite remplace le frottement du preset.
@@ -466,7 +466,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 })
 ```
 
-Le chemin doit être un littéral de chaîne dans l'appel, les options (s'il y en a) un littéral d'objet écrit dans l'appel sans spread ni clé calculée, et `mesh` (s'il y en a) un littéral de chaîne. Sans `vite.bvhPrebake: true`, ou avec un chemin variable, une constante `const`, un objet d'options variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`) ou un `mesh` qui n'est pas un littéral de chaîne, le chemin reste dans le code et l'appel lève `PHYSICS3D:INVALID_SHAPE`.
+Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant lié par `const` à un tel littéral visible à l'appel (la même portée ou une portée englobante du même module ; un nom aussi déclaré avec `var`, `enum`, `namespace` ou `import name =` n'est pas suivi), les options (s'il y en a) un littéral d'objet écrit dans l'appel sans spread ni clé calculée, et `mesh` (s'il y en a) un littéral de chaîne. Sans `vite.bvhPrebake: true`, ou avec un chemin tenu dans un `let`, un paramètre ou un import, un objet d'options variable (`const opts: GlbMeshColliderOptions = { friction: 1 }`) ou un `mesh` qui n'est pas un littéral de chaîne, le chemin reste dans le code et l'appel lève `PHYSICS3D:INVALID_SHAPE`.
 
 ## Sous le capot
 
