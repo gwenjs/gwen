@@ -401,8 +401,8 @@ export interface ShapeCastSlotResult {
 /**
  * Handle returned by `registerShapeCastSlot`.
  *
- * The physics step does not write these properties today: no physics3d build
- * exports a slot. Use `castShape` for a working query.
+ * The physics step writes these properties after each step, with the answer of
+ * `castShape`. A miss or an unregistered slot leaves the reset state.
  */
 export interface ShapeCastHandle {
   /** `true` when the last step produced a hit. */
@@ -441,7 +441,7 @@ export interface OverlapOpts {
    */
   mask?: number;
   /**
-   * Maximum number of overlapping entities returned per step.
+   * Maximum number of overlapping entities returned per step. Values above 16 are capped at 16.
    * @default 16
    */
   maxResults?: number;
@@ -468,8 +468,9 @@ export interface OverlapSlotResult {
 /**
  * Handle returned by `registerOverlapSlot`.
  *
- * The physics step does not write these properties today: no physics3d build
- * exports a slot. Use `overlapShape` for a working query.
+ * The physics step writes these properties after each step, with the answer of
+ * `overlapShape`. `entities` is one array, cleared and refilled each step.
+ * An unregistered slot leaves the reset state.
  */
 export interface OverlapHandle {
   /** Number of overlapping entities from the last step. */

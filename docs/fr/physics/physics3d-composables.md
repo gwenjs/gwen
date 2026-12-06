@@ -257,8 +257,8 @@ onSensorExit(sensor.colliderId, (entityId) => {
 
 Interrogez le monde physique avec `usePhysics3D()`. Chaque appel répond tout de suite : appelez-le à chaque image pour un test par image. En mode simulation locale, `castRay` et `castShape` renvoient `null` et `overlapShape` renvoie `[]`.
 
-::: warning Composables à slot
-`useRaycast` renvoie un handle que le pas physique remplit après chaque pas avec la réponse de `castRay`. Voir [Slots par pas](#slots-par-pas). `useShapeCast` et `useOverlap` renvoient un handle que le pas physique ne remplit pas aujourd'hui : aucun build physics3d n'exporte de slot, donc `hit` reste `false` et `count` reste `0`. Utilisez `castShape` et `overlapShape`. En mode simulation locale, chaque handle reste vide.
+::: tip Composables à slot
+`useRaycast`, `useShapeCast` et `useOverlap` renvoient un handle que le pas physique remplit après chaque pas avec la réponse de `castRay`, `castShape` et `overlapShape`. Voir [Slots par pas](#slots-par-pas). En mode simulation locale, le handle reste vide.
 :::
 
 ### Raycasts
@@ -328,7 +328,7 @@ onUpdate(() => {
 
 ### Slots par pas
 
-`useRaycast` enregistre un rayon une seule fois. Le plugin l'exécute après chaque pas physique et écrit la réponse dans le handle : `onUpdate` n'a plus qu'à le lire :
+`useRaycast`, `useShapeCast` et `useOverlap` enregistrent une requête une seule fois. Le plugin l'exécute après chaque pas physique et écrit la réponse dans le handle : `onUpdate` n'a plus qu'à le lire :
 
 ```ts
 const GroundSensor = defineActor(PlayerPrefab, () => {
@@ -350,7 +350,7 @@ const GroundSensor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-Le handle expose `hit`, `entity`, `distance`, `normal` et `point`. Un tir manqué, une entité touchée détruite, `dispose()` et l'arrêt du moteur le remettent à zéro : `hit` vaut `false`. Les objets `normal` et `point` sont réutilisés à chaque pas : copiez ce que vous gardez. Un slot créé dans un acteur, un système ou un plugin est libéré à la fin de cette portée. Dans `engine.run()`, appelez `dispose()`.
+Le handle expose `hit`, `entity`, `distance`, `normal` et `point` (`useShapeCast` ajoute `witnessA` et `witnessB` ; `useOverlap` expose `count` et `entities`). Un tir manqué, une entité touchée détruite, `dispose()` et l'arrêt du moteur le remettent à zéro : `hit` vaut `false` et `count` vaut `0`. Les vecteurs et le tableau `entities` sont réutilisés à chaque pas : copiez ce que vous gardez. Un slot créé dans un acteur, un système ou un plugin est libéré à la fin de cette portée. Dans `engine.run()`, appelez `dispose()`.
 
 ## Articulations
 
@@ -583,8 +583,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 | `useMeshCollider(opts)` | `MeshColliderHandle3D` | Collider de mesh triangulaire. |
 | `useHeightfieldCollider(opts)` | `HeightfieldColliderHandle3D` | Collider heightfield. |
 | `useRaycast(opts)` | `UseRaycastHandle` | Slot de raycast. Le pas physique écrit le handle après chaque pas, avec la réponse de `castRay`. |
-| `useShapeCast(opts)` | `UseShapeCastHandle` | Slot de shape cast. Le pas physique ne le remplit pas aujourd'hui : utilisez `castShape`. |
-| `useOverlap(opts)` | `UseOverlapHandle` | Slot de chevauchement. Le pas physique ne le remplit pas aujourd'hui : utilisez `overlapShape`. |
+| `useShapeCast(opts)` | `UseShapeCastHandle` | Slot de shape cast. Le pas physique écrit le handle après chaque pas, avec la réponse de `castShape`. |
+| `useOverlap(opts)` | `UseOverlapHandle` | Slot de chevauchement. Le pas physique écrit le handle après chaque pas, avec la réponse de `overlapShape`. |
 | `useJoint(opts)` | `UseJointHandle` | Articulation de contrainte physique. |
 | `defineLayers(def)` | `Record<string, number>` | Couches de collision nommées. |
 
