@@ -146,7 +146,7 @@ describe("physics2d path cell size through the real WASM", () => {
     const id = handle.engine.createEntity();
     physics.addRigidBody(id, "dynamic", 0, 5, { gravityScale: 1, linearDamping: 0 });
     await handle.engine.advance(1 / 60);
-    expect(physics.getLinearVelocity(id)?.y).toBeLessThan(0);
+    expect(physics.getLinearVelocity(id)?.y).toBeGreaterThan(0);
   });
 
   it("findPath refuses a coordinate past 16777215 cells and accepts 16777215 cells", async () => {

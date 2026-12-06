@@ -28,7 +28,7 @@ import type {
   StaticBodyOptions,
 } from "@gwenjs/physics2d";
 
-const options: Physics2DConfig = { gravity: { y: -490.5 } };
+const options: Physics2DConfig = { gravity: { y: +490.5 } };
 const plugin = Physics2DPlugin(options);
 
 const Position = defineComponent({
@@ -75,19 +75,19 @@ void plugin;
 **Example:**
 ```ts
 export default defineConfig({
-  plugins: [Physics2DPlugin({ gravity: { y: -490.5 } })],
+  plugins: [Physics2DPlugin({ gravity: { y: +490.5 } })],
 });
 ```
 
 ### World units {#world-units}
 
-`physics2d` takes and returns world units (pixels at zoom 1), not metres. `pixelsPerMeter` is the number of world units in one metre. It is set per world, the default is 50, and `usePhysics2D().pixelsPerMeter` reads it (read-only). It is also Rapier's length unit (`physics_init` in `packages/physics2d/src/plugin/index.ts`). Defaults follow it: gravity `-490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), and a body or collider with no shape is a one-metre box, half-extent 25 world units (`physics.pixelsPerMeter / 2` in `packages/physics2d/src/composables/use-dynamic-body.ts`).
+`physics2d` takes and returns world units (pixels at zoom 1), not metres. `pixelsPerMeter` is the number of world units in one metre. It is set per world, the default is 50, and `usePhysics2D().pixelsPerMeter` reads it (read-only). It is also Rapier's length unit (`physics_init` in `packages/physics2d/src/plugin/index.ts`). Defaults follow it: gravity `+490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), and a body or collider with no shape is a one-metre box, half-extent 25 world units (`physics.pixelsPerMeter / 2` in `packages/physics2d/src/composables/use-dynamic-body.ts`).
 
 In dev, `suspectWarnings` controls three warnings. Two of them catch a metre value. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` fires when the smallest dimension of a collider (the smaller box side, or a ball's diameter) is under `0.04 * pixelsPerMeter` (2 at 50) or over `200 * pixelsPerMeter`. `PHYSICS2D:SUSPECT_GRAVITY` fires at init when the gravity magnitude is not 0 and is under `2 * pixelsPerMeter`. Each of these two logs once per engine. The third, `PHYSICS2D:TRANSFORM_OWNED_BY_BODY`, is not about units: it logs once per body when other code writes the transform of that body (see [Pose and ownership](#pose-and-ownership)). Production logs nothing. `suspectWarnings: false` turns all three off for that world. A value that is not a boolean is refused in development builds only, because production never reads the option. Measured on the real WASM at 60 Hz (`SUSPECT_COLLIDER_MIN_METRES` in `packages/physics2d/src/plugin/index.ts`): a 3-box stack of 0.04 m boxes errs by about 10 % of the half-extent and one of 0.02 m by about 20 %. Two probes disagree on the upper side (no jitter up to 10000 m in one, jitter at 1000 m in the other), so 200 is the design value, kept on purpose. Under the bound the fix is to multiply by `pixelsPerMeter` or set `pixelsPerMeter: 1`; over it, raise `pixelsPerMeter` or shrink the collider.
 
 **Migrating from metres.**
 1. Easiest: set `physics2d: { pixelsPerMeter: 1 }`. The old numbers keep their meaning.
-2. Proper: stay at 50 and multiply every length by 50: `w`, `h`, offsets, radii, `setVelocity`, impulses, `initialLinearVelocity`, `initialPosition`, tile and chunk sizes, `maxLinearVelocity`, and `gravity` (-9.81 becomes -490.5, or omit it).
+2. Proper: stay at 50 and multiply every length by 50: `w`, `h`, offsets, radii, `setVelocity`, impulses, `initialLinearVelocity`, `initialPosition`, tile and chunk sizes, `maxLinearVelocity`, and `gravity` (9.81 becomes +490.5, or omit it).
 3. Remove `pixelsPerMeter` from each `createPhysicsKinematicSyncSystem(...)` call (it throws `PHYSICS2D:INVALID_OPTION`), and the removed `PIXELS_PER_METER` import. Read `usePhysics2D().pixelsPerMeter`.
 4. Delete your own `* 50` and `/ 50` between physics and the DOM: positions are already pixels.
 5. Fix the cause of a `PHYSICS2D:SUSPECT_*` warning. `suspectWarnings: false` only hides it.
@@ -621,7 +621,7 @@ function physics2dVitePlugin(options?: Physics2DVitePluginOptions): Plugin
 > export default defineConfig({
 >   modules: ['@gwenjs/physics2d'],
 >   physics2d: {
->     gravity: { y: -490.5 },
+>     gravity: { y: +490.5 },
 >     maxLinearVelocity: 20000, // world units per second; also Rapier's per-substep cap
 >   },
 > })

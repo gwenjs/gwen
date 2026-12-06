@@ -266,21 +266,21 @@ describe("physics2d body handle teleport through the real WASM", () => {
     // One step puts the collider in the scene queries at the old place.
     await world.handle.advance(1, STEP);
     expect(hit(world, floor.entityId, 0, 0)).toBe(true);
-    teleport(floor.api.body, 400, 300);
-    expect(position(world, floor.entityId)).toEqual({ x: 400, y: 300, rotation: 0 });
-    expect(node(world, floor.entityId)).toEqual({ x: 400, y: 300 });
+    teleport(floor.api.body, 400, -300);
+    expect(position(world, floor.entityId)).toEqual({ x: 400, y: -300, rotation: 0 });
+    expect(node(world, floor.entityId)).toEqual({ x: 400, y: -300 });
     // The collider is still at the old place until the step.
     expect(hit(world, floor.entityId, 0, 0)).toBe(true);
-    expect(hit(world, floor.entityId, 400, 300)).toBe(false);
+    expect(hit(world, floor.entityId, 400, -300)).toBe(false);
     const probe = world.handle.engine.createEntity();
-    world.physics.addRigidBody(probe, "dynamic", 400, 500, { fixedRotation: true });
+    world.physics.addRigidBody(probe, "dynamic", 400, -500, { fixedRotation: true });
     world.physics.addBoxCollider(probe, 25, 25);
     await world.handle.advance(1, STEP);
-    expect(hit(world, floor.entityId, 400, 300)).toBe(true);
+    expect(hit(world, floor.entityId, 400, -300)).toBe(true);
     expect(hit(world, floor.entityId, 0, 0)).toBe(false);
     await world.handle.advance(179, STEP);
-    // The floor is a one-metre box centred at 300: its top is at 325, the probe centre 25 above.
-    expect(position(world, probe).y).toBeCloseTo(350, 0);
+    // The floor is a one-metre box centred at -300: the face toward screen-up is at -325, the probe centre 25 above.
+    expect(position(world, probe).y).toBeCloseTo(-350, 0);
     expect(position(world, probe).x).toBeCloseTo(400, 0);
   });
 

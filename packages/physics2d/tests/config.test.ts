@@ -42,7 +42,7 @@ describe("checkPhysics2DConfig", () => {
     expect(layers).toEqual({ bad: 32 });
 
     const normalized = config.normalizeConfig({});
-    expect(normalized.gravity).toEqual({ x: 0, y: -490.5 });
+    expect(normalized.gravity).toEqual({ x: 0, y: 490.5 });
     expect(normalized.pixelsPerMeter).toBe(50);
     expect(normalized.pixelsPerMeter).toBe(defaults.pixelsPerMeter);
     expect(normalized.maxEntities).toBe(10_000);
@@ -83,7 +83,7 @@ describe("checkPhysics2DConfig", () => {
   });
 
   it("normalizeConfig gravity is a Vec2 and the horizontal key is absent", () => {
-    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: -490.5 });
+    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: 490.5 });
     expect(config.normalizeConfig({ gravity: { y: -1 } }).gravity).toEqual({ x: 0, y: -1 });
     expect("gravityX" in config.normalizeConfig({})).toBe(false);
     expect("gravityX" in config.PHYSICS2D_DEFAULTS).toBe(false);
@@ -168,10 +168,10 @@ describe("normalizeConfig", () => {
     expect(config.normalizeConfig({ pixelsPerMeter: 1 }).pixelsPerMeter).toBe(1);
   });
 
-  it("gravity defaults to -9.81 times pixelsPerMeter on y", () => {
-    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: -490.5 });
-    expect(config.normalizeConfig({ pixelsPerMeter: 100 }).gravity).toEqual({ x: 0, y: -981 });
-    expect(config.normalizeConfig({ pixelsPerMeter: 1 }).gravity).toEqual({ x: 0, y: -9.81 });
+  it("gravity defaults to +9.81 times pixelsPerMeter on y", () => {
+    expect(config.normalizeConfig({}).gravity).toEqual({ x: 0, y: 490.5 });
+    expect(config.normalizeConfig({ pixelsPerMeter: 100 }).gravity).toEqual({ x: 0, y: 981 });
+    expect(config.normalizeConfig({ pixelsPerMeter: 1 }).gravity).toEqual({ x: 0, y: 9.81 });
   });
 
   it("gravity defaults to positive 9.81 times pixelsPerMeter on y", () => {
