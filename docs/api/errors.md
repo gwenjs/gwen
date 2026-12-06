@@ -481,7 +481,7 @@ Cause. Shape ids differ in length, a shape was not inserted, the Rust buffer len
 
 ### PHYSICS3D:BVH_LOAD_FAILED {#physics3d-bvh-load-failed}
 
-Cause. The BVH fetch, worker, or export failed, or a mesh buffer is shared memory, which cannot be transferred to the worker. Rust also rejects a short buffer, a magic other than GBVH, another Rapier version, or a payload that is not a valid mesh. Fix. Check the URL, worker, and WASM build.
+Cause. The BVH fetch answered with an HTTP error status, the worker reported an error or an empty result, or a mesh buffer is shared memory, which cannot be transferred to the worker. Rust also rejects a short buffer, a magic other than GBVH, another Rapier version, or a payload that is not a valid mesh. A bridge with no `physics3d_load_bvh_collider` export rejects the collider `ready` with a `TypeError` that names the export, not with this code. Fix. Check the URL, worker, and WASM build.
 
 ### PHYSICS3D:NOT_INITIALIZED {#physics3d-not-initialized}
 
