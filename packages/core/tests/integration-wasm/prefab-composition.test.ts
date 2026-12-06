@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types } from "../../src/index.js";
+import { defineComponent, Types, type EntityId } from "../../src/index.js";
 import { defineActor, definePrefab, usePrefab } from "../../src/actor/index.js";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool.js";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool.js";
@@ -34,7 +34,7 @@ async function withLight(run: (handle: RealEngineHandle) => Promise<void>): Prom
   }
 }
 
-function readAfter(run: () => bigint, read: (id: bigint) => unknown): unknown {
+function readAfter(run: () => EntityId, read: (id: EntityId) => unknown): unknown {
   try {
     return read(run());
   } catch {
@@ -49,11 +49,21 @@ describe("composed prefab on a real engine", () => {
       const prefab = composed();
       const Actor = defineActor("compose-spawn", prefab, () => {});
       await engine.use(Actor._plugin);
-      expect(readAfter(() => Actor._plugin.spawn(), (id) => engine.getComponent(id, Pos))).toEqual({
+      expect(
+        readAfter(
+          () => Actor._plugin.spawn(),
+          (id) => engine.getComponent(id, Pos),
+        ),
+      ).toEqual({
         x: 2,
         y: 3,
       });
-      expect(readAfter(() => Actor._plugin.spawn(), (id) => engine.getComponent(id, Hp))).toEqual({
+      expect(
+        readAfter(
+          () => Actor._plugin.spawn(),
+          (id) => engine.getComponent(id, Hp),
+        ),
+      ).toEqual({
         hp: 9,
       });
     });
@@ -87,7 +97,7 @@ describe("composed prefab on a real engine", () => {
       const poolDef = defineActorPool(Actor, { size: 1 });
       await engine.use(poolDef.plugin);
       const pool = engine.run(() => useActorPool(poolDef));
-      let id: bigint | undefined;
+      let id: EntityId | undefined;
       let hp: unknown;
       try {
         id = pool.acquire();

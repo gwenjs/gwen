@@ -18,8 +18,10 @@
  * ```
  */
 
-import type { GwenPrefabExtensions } from "@gwenjs/schema";
+import { GwenError, type GwenPrefabExtensions } from "@gwenjs/schema";
 
+import { isComponentDefinition } from "../../core/component-type-normalizer";
+import { CoreErrorCodes } from "../../engine/engine-errors";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
 
@@ -63,17 +65,130 @@ export interface PrefabDefinition<E extends readonly ComponentDef[]> {
 /** One frozen object for every prefab that declares no extensions. */
 const EMPTY_PREFAB_EXTENSIONS: Readonly<Partial<GwenPrefabExtensions>> = Object.freeze({});
 
+type SlotOf<T> = T extends { def: infer D extends ComponentDef }
+  ? { def: D; defaults: Partial<InferComponent<D>> }
+  : never;
+
+type EntryInput<T> =
+  T extends PrefabDefinition<readonly ComponentDef[]>
+    ? T
+    : T extends SlotOf<T>
+      ? SlotOf<T>
+      : T extends ComponentDef
+        ? T
+        : never;
+
+type EntriesInput<T extends readonly unknown[]> = { [I in keyof T]: EntryInput<T[I]> };
+
+type DefsOf<T> =
+  T extends PrefabDefinition<infer E>
+    ? E
+    : T extends { def: infer D extends ComponentDef }
+      ? readonly [D]
+      : T extends ComponentDef
+        ? readonly [T]
+        : readonly [];
+
+type Flatten<T extends readonly unknown[]> = T extends readonly [infer H, ...infer R]
+  ? [...DefsOf<H>, ...Flatten<R>]
+  : readonly [];
+
+type Dedupe<
+  T extends readonly ComponentDef[],
+  Seen extends readonly ComponentDef[] = [],
+> = T extends readonly [infer H extends ComponentDef, ...infer R extends readonly ComponentDef[]]
+  ? [H] extends [Seen[number]]
+    ? Dedupe<R, Seen>
+    : Dedupe<R, [...Seen, H]>
+  : Seen;
+
+type Resolved<T extends readonly unknown[]> = Dedupe<Flatten<T>>;
+
+interface BuiltSlot {
+  def: ComponentDef;
+  defaults: Record<string, unknown>;
+}
+
+function plainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isPrefabValue(value: object): value is PrefabDefinition<readonly ComponentDef[]> {
+  return (
+    Array.isArray(Reflect.get(value, "components")) && plainObject(Reflect.get(value, "extensions"))
+  );
+}
+
+function isSlotValue(
+  value: object,
+): value is { def: ComponentDef; defaults: Record<string, unknown> } {
+  return (
+    isComponentDefinition(Reflect.get(value, "def")) && plainObject(Reflect.get(value, "defaults"))
+  );
+}
+
+function copyDefaults(defaults: object): Record<string, unknown> {
+  const copy: Record<string, unknown> = {};
+  for (const key of Object.keys(defaults)) copy[key] = Reflect.get(defaults, key);
+  return copy;
+}
+
+function addSlot(
+  slots: BuiltSlot[],
+  indexByName: Map<string, number>,
+  def: ComponentDef,
+  defaults: object,
+): void {
+  const copy = copyDefaults(defaults);
+  const found = indexByName.get(def.name);
+  if (found === undefined) {
+    indexByName.set(def.name, slots.length);
+    slots.push({ def, defaults: copy });
+    return;
+  }
+  const current = slots[found];
+  if (current === undefined) return;
+  current.def = def;
+  current.defaults = { ...current.defaults, ...copy };
+}
+
+function invalidEntry(index: number): never {
+  throw new GwenError(
+    CoreErrorCodes.INVALID_COMPONENT_TYPE,
+    `definePrefab entry ${index} is not a component, a { def, defaults } slot, or a prefab.`,
+    { composable: "definePrefab" },
+  );
+}
+
+function mergeExtensions(
+  sources: readonly Readonly<Partial<GwenPrefabExtensions>>[],
+): Readonly<Partial<GwenPrefabExtensions>> {
+  const unique: Readonly<Partial<GwenPrefabExtensions>>[] = [];
+  for (const source of sources) {
+    if (Object.keys(source).length === 0) continue;
+    if (unique.indexOf(source) !== -1) continue;
+    unique.push(source);
+  }
+  const only = unique[0];
+  if (only === undefined) return EMPTY_PREFAB_EXTENSIONS;
+  if (unique.length === 1) return only;
+  const merged: Partial<GwenPrefabExtensions> = {};
+  for (const source of sources) {
+    for (const key of Object.keys(source)) merged[key] = Reflect.get(source, key);
+  }
+  return Object.freeze(merged);
+}
+
 // ─── Implementation ───────────────────────────────────────────────────────────
 
 /**
  * Declares the ECS component layout for an entity or actor.
  *
- * Providing a prefab lets GWEN know the component layout at setup time,
- * enabling batched ECS processing (cache-friendly SoA iteration) instead
- * of per-instance tracking.
+ * Each entry is a bare component, a `{ def, defaults }` slot, or a prefab.
+ * Prefabs expand in order. The same component name keeps its first slot.
  *
- * @param components - Component definitions with their default values.
- * @param options - Optional `extensions` carried into `prefab:instantiate`.
+ * @param entries - Bare components, slots, or prefabs.
+ * @param options - Optional `extensions` carried into `prefab:instantiate`. Own keys win.
  *
  * @example
  * ```typescript
@@ -83,14 +198,40 @@ const EMPTY_PREFAB_EXTENSIONS: Readonly<Partial<GwenPrefabExtensions>> = Object.
  * ])
  * ```
  */
-export function definePrefab<const E extends readonly ComponentDef[]>(
-  components: PrefabEntries<E>,
+export function definePrefab<const In extends readonly unknown[]>(
+  entries: In & EntriesInput<In>,
   options?: { readonly extensions?: Readonly<Partial<GwenPrefabExtensions>> },
-): PrefabDefinition<E> {
-  const extensions = options?.extensions ?? EMPTY_PREFAB_EXTENSIONS;
+): PrefabDefinition<Resolved<In>> {
+  const slots: BuiltSlot[] = [];
+  const indexByName = new Map<string, number>();
+  const extensionSources: Readonly<Partial<GwenPrefabExtensions>>[] = [];
+
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry: unknown = entries[index];
+    if (typeof entry === "object" && entry !== null) {
+      if (isPrefabValue(entry)) {
+        for (const slot of entry.components) addSlot(slots, indexByName, slot.def, slot.defaults);
+        extensionSources.push(entry.extensions);
+        continue;
+      }
+      if (isSlotValue(entry)) {
+        addSlot(slots, indexByName, entry.def, entry.defaults);
+        continue;
+      }
+    }
+    if (isComponentDefinition(entry)) {
+      addSlot(slots, indexByName, entry, {});
+      continue;
+    }
+    invalidEntry(index);
+  }
+
+  if (options?.extensions !== undefined) extensionSources.push(options.extensions);
+
   return Object.freeze({
     __prefabName__: "anonymous",
-    components: [...components] as PrefabEntries<E>, // boundary: the spread gives a plain array, and PrefabEntries<E> is the mapped tuple type of the same entries
-    extensions,
+    // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
+    components: slots as PrefabEntries<Resolved<In>>,
+    extensions: mergeExtensions(extensionSources),
   });
 }
