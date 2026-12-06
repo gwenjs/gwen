@@ -9,8 +9,10 @@
  */
 
 import type { ActorDefinition } from "../actor/runtime/types.js";
+import type { GwenScope } from "../context/scope.js";
 import { CoreErrorCodes, GwenPluginDependencyError } from "../engine/engine-errors.js";
 import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
+import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import { hotReplaceActor } from "./hot-replace-actor.js";
 import { isLive, settle } from "./frame.js";
 import { hotReplaceSystem } from "./hot-replace-system.js";
@@ -98,23 +100,32 @@ function actorSlots(def: SceneDefinition): ActorSlot[] {
 }
 
 /** Drop the scope a throwing factory left on `next`, never the one `prev` still uses. */
-function dropPartialScope(next: SceneFactory, prev: SceneFactory): void {
+function dropPartialScope(next: SceneFactory, prev: SceneFactory, engine: GwenEngine): void {
   const partial = sceneRecordOf(next)?.scope;
   const kept = sceneRecordOf(prev)?.scope;
   if (partial === undefined || partial === kept) return;
-  partial.dispose();
   const record = sceneRecordOf(next);
   if (record !== undefined && record.scope === partial) delete record.scope;
+  disposeScope(partial, next.sceneName, engine);
 }
 
 /** Dispose the scope `prev` held, once. The scope `next` just opened stays. */
-function retireScope(prev: SceneFactory, next: SceneFactory): void {
+function retireScope(prev: SceneFactory, next: SceneFactory, engine: GwenEngine): void {
   const from = sceneRecordOf(prev);
   if (from === undefined) return;
   const oldScope = from.scope;
   if (oldScope === undefined || oldScope === sceneRecordOf(next)?.scope) return;
-  oldScope.dispose();
   delete from.scope;
+  disposeScope(oldScope, prev.sceneName, engine);
+}
+
+/** Dispose `scope`. A cleanup that throws stops nothing: its error goes on the bus, the swap goes on. */
+function disposeScope(scope: GwenScope, name: string, engine: GwenEngine): void {
+  try {
+    scope.dispose();
+  } catch (error) {
+    emitHookFailure(engine, `scene:${name}`, "hot-replace", error);
+  }
 }
 
 function moveEngine(prev: SceneFactory, next: SceneFactory, engine: GwenEngine): void {
@@ -232,7 +243,9 @@ async function diffScene(
  * it keeps no control of the installed system until the next page reload.
  *
  * A renamed scene reloads with `scene-set-changed`. A throwing `next` keeps `prev`
- * and emits `CORE:PLUGIN_RUNTIME_ERROR`. A scene nothing installed, and a production
+ * and emits `CORE:PLUGIN_RUNTIME_ERROR`. An `onCleanup` of the old scope, or of the scope a
+ * throwing `next` leaves, that throws does not stop the swap: it is emitted once with the hook
+ * `hot-replace`, source `scene:<name>`. A scene nothing installed, and a production
  * build, apply with count 0.
  *
  * @param prev - The factory `defineScene` returned before the edit.
@@ -261,7 +274,7 @@ export async function hotReplaceScene(
     try {
       nextDef = engine.run(() => next(emptyRegistry));
     } catch (error: unknown) {
-      dropPartialScope(next, prev);
+      dropPartialScope(next, prev, engine);
       emitSetupFailure(engine, name, error);
       continue;
     }
@@ -269,7 +282,7 @@ export async function hotReplaceScene(
     const active = registry !== undefined && sceneIsEntered(registry, name);
     if (registry !== undefined) registry.unhookScene(name);
     if (!retiredScope) {
-      retireScope(prev, next);
+      retireScope(prev, next, engine);
       retiredScope = true;
     }
     if (registry !== undefined) registry.hookScene(engine, nextDef);

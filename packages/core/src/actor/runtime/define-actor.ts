@@ -976,8 +976,13 @@ export function defineActor<Props, PublicAPI>(
             _log?.error("onDestroy threw during hot swap", { error: String(e) });
           }
         }
-        instance._scope.dispose();
-        previous?.dispose();
+        // A cleanup that throws stops nothing: the swap goes on and the error goes on the bus.
+        try {
+          instance._scope.dispose();
+          previous?.dispose();
+        } catch (error) {
+          emitHookFailure(engine, `actor:${pluginName}`, "hot-replace", error);
+        }
         instance._start = [];
         instance._destroy = [];
         instance._enable = [];
@@ -1021,7 +1026,12 @@ export function defineActor<Props, PublicAPI>(
             }
             instance._start = [];
           } catch (error) {
-            actorScope.dispose();
+            // The factory error stays the result: a cleanup that throws here goes on the bus.
+            try {
+              actorScope.dispose();
+            } catch (cleanupError) {
+              emitHookFailure(engine, `actor:${pluginName}`, "hot-replace", cleanupError);
+            }
             return { ok: false, error, target: targetFromScopeMeta(actorScope.meta) };
           }
           return { ok: true };

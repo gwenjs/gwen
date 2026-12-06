@@ -69,7 +69,10 @@ function adopt<Props, PublicAPI>(
  * A swap asked during a frame applies after that frame.
  *
  * A factory or onStart that throws leaves that instance isolated and without handlers, emits
- * `CORE:PLUGIN_RUNTIME_ERROR` with its target and is not counted; the others continue. Another
+ * `CORE:PLUGIN_RUNTIME_ERROR` with its target and is not counted; the others continue. An
+ * `onCleanup` that throws, in the old instance or in the scope a failed factory leaves, does not
+ * stop the swap and does not replace that factory error: it is emitted once with the hook
+ * `hot-replace`, without a target. Another
  * actor name, an actor nothing installed and a production build apply with count 0.
  *
  * @param prev - The definition `defineActor` returned before the edit.
