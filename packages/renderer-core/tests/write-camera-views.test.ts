@@ -167,6 +167,42 @@ describe("writeCameraViews", () => {
     expect(p[15]).toBe(1);
   });
 
+  it("writes a y-down orthographic projection at zoom 2", () => {
+    const engine = makeEngine();
+    declareManagers(engine);
+    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
+    engine.inject("screenService").setContainerSize(100, 50, 1);
+    engine.inject("cameraManager").set(
+      "main",
+      camera({
+        projection: { type: "orthographic", zoom: 2, near: -1, far: 1 },
+      }),
+    );
+    const slot = makeSlot();
+    writeCameraViews(engine, [slot]);
+    const p = slot.projectionMatrix;
+    expect(p[5]).toBeCloseTo(-0.08);
+    expect(p[0]).toBeCloseTo(0.04);
+    expect(p[13]).toBeCloseTo(0);
+  });
+
+  it("an orthographic camera puts world y 10 below the centre", () => {
+    const engine = makeEngine();
+    declareManagers(engine);
+    engine.inject("viewportManager").set("main", { x: 0, y: 0, width: 1, height: 1 });
+    engine.inject("screenService").setContainerSize(100, 50, 1);
+    engine.inject("cameraManager").set(
+      "main",
+      camera({
+        projection: { type: "orthographic", zoom: 2, near: -1, far: 1 },
+      }),
+    );
+    const slot = makeSlot();
+    writeCameraViews(engine, [slot]);
+    const p = slot.projectionMatrix;
+    expect(p[5] * 10 + p[13]).toBeCloseTo(-0.8);
+  });
+
   it("places a right-half viewport in device pixels", () => {
     const engine = makeEngine();
     declareManagers(engine);
