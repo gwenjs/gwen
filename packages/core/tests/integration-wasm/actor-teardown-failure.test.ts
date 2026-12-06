@@ -12,6 +12,7 @@ import {
   defineActorPool,
   definePrefab,
   onDestroy,
+  onRelease,
   useActor,
   useActorPool,
   useChildren,
@@ -44,8 +45,8 @@ function failIn(mode: Mode, n: number): void {
 }
 
 /**
- * Install `Plain` (props `{ n }`, its cleanup logs `child n` then may throw) and `Parent` (keeps its
- * `useChildren()` handle, counts `onDestroy` and `engine:before-update` ticks, its cleanup may throw).
+ * Install `Plain` (`{ n }`: cleanup logs `child n`, release logs `release n`, either may throw)
+ * and `Parent` (keeps `useChildren()`, counts `onDestroy` and ticks, its cleanup may throw).
  */
 async function familyOf(engine: GwenEngine, mode: Mode) {
   const log: string[] = [];
@@ -54,6 +55,10 @@ async function familyOf(engine: GwenEngine, mode: Mode) {
   const Plain = defineActor(prefab, (props: { n: number }) => {
     onCleanup(() => {
       log.push(`child ${props.n}`);
+      failIn(mode, props.n);
+    });
+    onRelease(() => {
+      log.push(`release ${props.n}`);
       failIn(mode, props.n);
     });
     return {};
@@ -170,9 +175,9 @@ describe("an actor despawn whose child throws", () => {
       ]).toEqual([1, 0, false, false]);
     }));
 
-  it("despawn despawns the other pooled children when one pooled child cleanup throws", () =>
+  it("despawn releases the other pooled children when one pooled child release throws", () =>
     withEngine(async (engine, { mode }) => {
-      const { Plain, Parent, parent, handleOf } = await familyOf(engine, mode);
+      const { log, Plain, Parent, parent, handleOf } = await familyOf(engine, mode);
       const PlainPool = defineActorPool(Plain, { size: 2 });
       await engine.use(PlainPool.plugin);
       const pool = engine.run(() => useActorPool(PlainPool));
@@ -183,7 +188,12 @@ describe("an actor despawn whose child throws", () => {
       });
       mode.fail.set(1, boom);
       const thrown = attempt(() => engine.run(() => Parent._plugin.despawn(parent)));
-      expect([thrown, children.map((id) => engine.isAlive(id))]).toEqual([boom, [false, false]]);
+      expect([thrown, children.map((id) => engine.isAlive(id)), pool.stats().active, log]).toEqual([
+        boom,
+        [true, true],
+        0,
+        ["release 1", "release 2"],
+      ]);
     }));
 
   it("a second child that throws is logged and the first error is rethrown", () =>
