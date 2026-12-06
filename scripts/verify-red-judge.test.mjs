@@ -862,6 +862,15 @@ test("vitest-config accepts a config exported as a function", () => {
 const configSource = (include, exclude = []) =>
   `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ${JSON.stringify(include)}, exclude: ${JSON.stringify(exclude)} } });\n`;
 
+// The Agent hygiene job has no node_modules: a test that starts Vitest skips there.
+const fixtureVitest = join(dirname(judgePath), "..", "packages", "vite", "node_modules", ".bin", "vitest");
+const withVitest = {
+  skip:
+    process.env.GITHUB_ACTIONS === "true" && !existsSync(fixtureVitest)
+      ? "packages/vite/node_modules/.bin/vitest is not present in this CI job"
+      : false,
+};
+
 /**
  * Run `select-config` on a fixture package. The package links the `node_modules` of
  * packages/vite, so the judge starts the real Vitest `list` on real config files.
@@ -903,7 +912,7 @@ function selectConfig({ configs, files, file, modules = true }) {
 
 const tests = ["tests/a.test.ts", "tests/b.test.ts"];
 
-test("select-config picks the dedicated config that selects a file the default config excludes", () => {
+test("select-config picks the dedicated config that selects a file the default config excludes", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/**/*.test.ts"], ["tests/b.test.ts"]),
@@ -916,7 +925,7 @@ test("select-config picks the dedicated config that selects a file the default c
   assert.equal(stdout, "vitest.bundle.config.ts");
 });
 
-test("select-config keeps the default config when it selects the file too", () => {
+test("select-config keeps the default config when it selects the file too", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/**/*.test.ts"]),
@@ -929,7 +938,7 @@ test("select-config keeps the default config when it selects the file too", () =
   assert.equal(stdout, "");
 });
 
-test("select-config answers none when no config selects the file", () => {
+test("select-config answers none when no config selects the file", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/**/*.test.ts"], ["tests/b.test.ts"]),
@@ -942,7 +951,7 @@ test("select-config answers none when no config selects the file", () => {
   assert.equal(stdout, "");
 });
 
-test("select-config does not take another path that ends with the file path", () => {
+test("select-config does not take another path that ends with the file path", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/other.test.ts"]),
@@ -955,7 +964,7 @@ test("select-config does not take another path that ends with the file path", ()
   assert.equal(stdout, "");
 });
 
-test("select-config exits 2 when two dedicated configs select the file", () => {
+test("select-config exits 2 when two dedicated configs select the file", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/a.test.ts"]),
@@ -971,7 +980,7 @@ test("select-config exits 2 when two dedicated configs select the file", () => {
   assert.match(output, /vitest\.two\.config\.ts/);
 });
 
-test("select-config exits 2 when Vitest cannot load a dedicated config", () => {
+test("select-config exits 2 when Vitest cannot load a dedicated config", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/a.test.ts"]),
@@ -999,7 +1008,7 @@ test("select-config does not start Vitest for a package without a dedicated conf
 const namedConfig = (name, include) =>
   `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { name: ${JSON.stringify(name)}, include: ${JSON.stringify(include)} } });\n`;
 
-test("select-config reads the project prefix of a dedicated config", () => {
+test("select-config reads the project prefix of a dedicated config", withVitest, () => {
   const { status, stdout, output } = selectConfig({
     configs: {
       "vitest.config.ts": configSource(["tests/**/*.test.ts"], ["tests/b.test.ts"]),
@@ -1013,7 +1022,7 @@ test("select-config reads the project prefix of a dedicated config", () => {
 });
 
 // Without the `[project]` strip, `[dev]` / `[prod]` miss and the bare-path bundle config wins.
-test("select-config keeps a default config whose projects select the file", () => {
+test("select-config keeps a default config whose projects select the file", withVitest, () => {
   const projects =
     'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { projects: [{ test: { name: "dev", include: ["tests/b.test.ts"] } }, { test: { name: "prod", include: ["tests/b.test.ts"] } }] } });\n';
   const { status, stdout, output } = selectConfig({
@@ -1028,7 +1037,7 @@ test("select-config keeps a default config whose projects select the file", () =
   assert.equal(stdout, "");
 });
 
-test("select-config exits 2 when Vitest cannot load the default config", () => {
+test("select-config exits 2 when Vitest cannot load the default config", withVitest, () => {
   const { status, output } = selectConfig({
     configs: {
       "vitest.config.ts": 'throw new Error("default boom");\n',
