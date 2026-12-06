@@ -553,10 +553,6 @@ export interface WasmEnginePhysics2D extends WasmEngineBase {
     transform_type_id: number,
     data: Uint8Array,
   ): void;
-  /** Get linear velocity. Returns [vx, vy]. */
-  physics_get_linear_velocity(slot: number): Float32Array;
-  /** Get position and rotation. Returns [x, y, rotation]. */
-  physics_get_position(slot: number): Float32Array;
   /**
    * Write `[x, y, rotation]` of the body in `slot` into the read scratch. Allocates nothing.
    * Returns `false` without a body, and the scratch keeps its last values.
