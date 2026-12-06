@@ -87,7 +87,7 @@ import { preloadMeshCollider as foreign } from "other-lib";
 `;
     const untouched = `const name = "T";
 const args = ["./a.glb"];
-const path = "./a.glb";
+let path = "./a.glb";
 export const extra = pre("./a.glb", { mesh: "T", friction: 1 });
 export const named = pre("./a.glb", { mesh: name });
 export const spread = pre(...args);
