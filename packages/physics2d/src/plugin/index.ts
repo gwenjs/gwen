@@ -871,7 +871,7 @@ function makeAdapter(
           pb.path_find_2d(from.x, from.y, to.x, to.y, cellSize),
         );
         const ptr = pb.path_get_result_ptr();
-        const memory = coreSlot.bridge.getLinearMemory() as WebAssembly.Memory; // the physics2d variant guard (A3) guarantees a linear memory on a real engine
+        const memory = coreSlot.bridge.getLinearMemory() as WebAssembly.Memory; // boundary: the physics2d variant guard in setup guarantees a linear memory on a real engine
         const view = new Float32Array(memory.buffer, ptr, count * 2);
         const path: Array<{ x: number; y: number }> = [];
         for (let i = 0; i < count; i++) {
@@ -1118,6 +1118,8 @@ function makeAdapter(
 
 /**
  * GWEN plugin providing 2D rigid-body physics via Rapier2D integrated in the core WASM.
+ *
+ * @throws {GwenError} PHYSICS2D:WASM_VARIANT_MISMATCH
  */
 export const Physics2DPlugin = createPhysicsPlugin("@gwenjs/physics2d", "physics2d", makeAdapter, {
   defaults: physics2dDefaults,
