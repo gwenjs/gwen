@@ -19,11 +19,13 @@ const WARMUP_LOOPS = 10;
  *
  * Measured on Node 22, real `physics3d` WASM, median of 15 GC-free samples, identical in three
  * runs: 1.26 B per call (the empty loop) with no allocation in the call. On the base, a call cost
- * 49.56 B (`applyTorque`) to 185.56 B (`bulkStepKinematics`), `hasBody` 97.56 B: each went through
- * the Proxy wrapper that `bindToEngine` put around the service, and found its context through the
- * ambient engine. Lower it from measured runs only.
+ * 49.56 B (`applyTorque`) to 201.56 B (`addForce`), `hasBody` 97.56 B: each went through the Proxy
+ * wrapper that `bindToEngine` put around the service; `addForce` also made an export closure. Lower it from measured runs only.
  */
 const MAX_BYTES_PER_COMMAND = 16;
+
+/** Same for `getSensorState`: the result object and the BigInt unpacking. Measured: 89.26 B per call. */
+const MAX_BYTES_PER_GET_SENSOR_STATE = 105;
 
 type Id = Parameters<Physics3DAPI["hasBody"]>[0];
 
@@ -53,9 +55,22 @@ const COMMANDS: readonly Row[] = [
     call: (c) => c.physics.applyTorque(c.dynamic, VECTOR),
   },
   {
+    name: "addForce",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.addForce(c.dynamic, VECTOR),
+  },
+  {
     name: "bulkStepKinematics",
     limit: MAX_BYTES_PER_COMMAND,
     call: (c) => c.physics.bulkStepKinematics(c.slots, c.vx, c.vy, c.vz, 1 / 60),
+  },
+];
+
+const READS: readonly Row[] = [
+  {
+    name: "getSensorState",
+    limit: MAX_BYTES_PER_GET_SENSOR_STATE,
+    call: (c) => c.physics.getSensorState(c.dynamic, 1),
   },
 ];
 
@@ -125,6 +140,7 @@ function defineGroup(title: string, rows: readonly Row[]): void {
 }
 
 defineGroup("physics3d commands", COMMANDS);
+defineGroup("physics3d reads", READS);
 
 /** One loop shape, shared by the pre-pass and the samples, so its call site is megamorphic like a game loop. */
 function driveCalls(call: Row["call"]): void {
