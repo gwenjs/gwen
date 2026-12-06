@@ -6,19 +6,24 @@
  * allocates no result object.
  */
 
-import type { Vec3 } from "@gwenjs/math";
+import type { Quat, Vec3 } from "@gwenjs/math";
 import { createEntityId, type EntityId } from "@gwenjs/schema";
-import type { RayHit } from "../types";
+import type { RayHit, ShapeHit } from "../types";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
+import { openOverlapScratch } from "./overlap-scratch";
 import { mapPhysics3DError } from "./wasm-errors";
 import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
 
 /** The id a handle reads when it holds no hit. */
 export const NO_ENTITY: EntityId = createEntityId(0, 0);
 
-/** Values of a `physics3d_cast_ray` hit row. */
+/** `[shapeType, p0, p1, p2]`, the output of `encodeShape`. */
+export type EncodedShape = readonly [number, number, number, number];
+
+/** Values of a `physics3d_cast_ray` hit row, and of a `physics3d_cast_shape` hit row. */
 const RAY_ROW = 9;
+const SHAPE_ROW = 15;
 
 /** Run `physics3d_cast_ray`. A miss is `[0]`. A missing world or a Rapier trap throws. */
 export function callCastRay(
@@ -67,6 +72,111 @@ export function writeRayHit(ctx: PluginContext, raw: Float32Array, out: RayHit):
   copyVec3(raw, 3, out.normal);
   copyVec3(raw, 6, out.point);
   return true;
+}
+
+/** Run `physics3d_cast_shape`. A miss is `[0]`. A missing world or a Rapier trap throws. */
+export function callCastShape(
+  ctx: PluginContext,
+  pos: Vec3,
+  rot: Quat,
+  direction: Vec3,
+  shape: EncodedShape,
+  maxDist: number,
+  layer: number,
+  mask: number,
+): Float32Array {
+  try {
+    return liveWasmBridge(ctx.wasmBridge).physics3d_cast_shape(
+      pos.x,
+      pos.y,
+      pos.z,
+      rot.x,
+      rot.y,
+      rot.z,
+      rot.w,
+      direction.x,
+      direction.y,
+      direction.z,
+      shape[0],
+      shape[1],
+      shape[2],
+      shape[3],
+      maxDist,
+      layer,
+      mask,
+    );
+  } catch (err: unknown) {
+    throw mapPhysics3DError(ctx, err, "physics3d_cast_shape");
+  }
+}
+
+/** True when a `physics3d_cast_shape` answer is a hit. A miss is `[0]`. */
+export function isShapeHit(raw: Float32Array): boolean {
+  return raw.length >= SHAPE_ROW && raw[0] !== 0;
+}
+
+/**
+ * Copy a shape-cast row into `out`.
+ *
+ * @returns `false`, with `out` untouched, when the row is a miss or its entity is not owned.
+ */
+export function writeShapeHit(ctx: PluginContext, raw: Float32Array, out: ShapeHit): boolean {
+  if (!isShapeHit(raw)) return false;
+  const entity = entityIndexToId(ctx, uncheckedAt(raw, 1));
+  if (entity === undefined) return false;
+  out.entity = entity;
+  out.distance = uncheckedAt(raw, 2);
+  copyVec3(raw, 3, out.normal);
+  copyVec3(raw, 6, out.point);
+  copyVec3(raw, 9, out.witnessA);
+  copyVec3(raw, 12, out.witnessB);
+  return true;
+}
+
+/**
+ * Run `physics3d_overlap_shape` and replace the content of `out` with the owned entities found.
+ * The export writes into the plugin's overlap scratch; `out` is reused, never reallocated.
+ */
+export function overlapInto(
+  ctx: PluginContext,
+  pos: Vec3,
+  rot: Quat,
+  shape: EncodedShape,
+  layer: number,
+  mask: number,
+  maxResults: number,
+  out: EntityId[],
+): void {
+  const scratch = openOverlapScratch(ctx);
+  let count: number;
+  try {
+    count = liveWasmBridge(ctx.wasmBridge).physics3d_overlap_shape(
+      pos.x,
+      pos.y,
+      pos.z,
+      rot.x,
+      rot.y,
+      rot.z,
+      rot.w,
+      shape[0],
+      shape[1],
+      shape[2],
+      shape[3],
+      layer,
+      mask,
+      ctx.overlapScratchPtr,
+      maxResults,
+    );
+  } catch (err: unknown) {
+    throw mapPhysics3DError(ctx, err, "physics3d_overlap_shape");
+  }
+  const view = scratch.array;
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    const id = entityIndexToId(ctx, uncheckedAt(view, i));
+    if (id !== undefined) out[n++] = id;
+  }
+  out.length = n;
 }
 
 function copyVec3(raw: Float32Array, at: number, out: Vec3): void {

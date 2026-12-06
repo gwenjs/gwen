@@ -24,6 +24,7 @@ import type {
   CollisionContact,
 } from "../types";
 import type { Physics3DWasmBridge, Physics3DBridgeRuntime } from "./bridge";
+import type { EncodedShape } from "./spatial-calls";
 
 /** Layer registry type returned by `buildLayerRegistry`. */
 export type LayerRegistry = ReturnType<typeof import("../config").buildLayerRegistry>;
@@ -119,12 +120,12 @@ export interface PluginContext {
   nextShapeCastSlotId: number;
   shapeCastSlots: Map<
     number,
-    { opts: ShapeCastOpts; result: ShapeCastSlotResult; _si: Float32Array }
+    { opts: ShapeCastOpts; result: ShapeCastSlotResult; shape: EncodedShape }
   >;
 
   // ── Overlap slots ──────────────────────────────────────────────────────────
   nextOverlapSlotId: number;
-  overlapSlots: Map<number, { opts: OverlapOpts; result: OverlapSlotResult; _si: Float32Array }>;
+  overlapSlots: Map<number, { opts: OverlapOpts; result: OverlapSlotResult; shape: EncodedShape }>;
   overlapScratch: MemoryView<"u32"> | null;
   overlapScratchPtr: number;
 

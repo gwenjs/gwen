@@ -257,8 +257,8 @@ onSensorExit(sensor.colliderId, (entityId) => {
 
 Query the physics world through `usePhysics3D()`. Each call answers now, so call it every frame for a per-frame check. In local-simulation mode `castRay` and `castShape` return `null` and `overlapShape` returns `[]`.
 
-::: warning Slot composables
-`useRaycast` returns a handle that the physics step fills after each step with the answer of `castRay`. See [Per-step slots](#per-step-slots). `useShapeCast` and `useOverlap` return a handle that the physics step does not fill today: no physics3d build exports a slot, so `hit` stays `false` and `count` stays `0`. Use `castShape` and `overlapShape`. In local-simulation mode every handle stays empty.
+::: tip Slot composables
+`useRaycast`, `useShapeCast` and `useOverlap` return a handle that the physics step fills after each step with the answer of `castRay`, `castShape` and `overlapShape`. See [Per-step slots](#per-step-slots). In local-simulation mode the handle stays empty.
 :::
 
 ### Raycasts
@@ -328,7 +328,7 @@ onUpdate(() => {
 
 ### Per-step slots
 
-`useRaycast` registers a ray once. The plugin runs it after every physics step and writes the answer into the handle, so `onUpdate` only reads it:
+`useRaycast`, `useShapeCast` and `useOverlap` register a query once. The plugin runs it after every physics step and writes the answer into the handle, so `onUpdate` only reads it:
 
 ```ts
 const GroundSensor = defineActor(PlayerPrefab, () => {
@@ -350,7 +350,7 @@ const GroundSensor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-The handle reports `hit`, `entity`, `distance`, `normal` and `point`. A miss, a destroyed hit entity, `dispose()` and the engine teardown reset it: `hit` is `false`. The `normal` and `point` objects are reused each step: copy what you keep. A slot made in an actor, a system or a plugin is released when that scope ends. Inside `engine.run()`, call `dispose()`.
+The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeCast` adds `witnessA` and `witnessB`; `useOverlap` reports `count` and `entities`). A miss, a destroyed hit entity, `dispose()` and the engine teardown reset it: `hit` is `false` and `count` is `0`. The vectors and the `entities` array are reused each step: copy what you keep. A slot made in an actor, a system or a plugin is released when that scope ends. Inside `engine.run()`, call `dispose()`.
 
 ## Joints
 
@@ -583,8 +583,8 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 | `useMeshCollider(opts)` | `MeshColliderHandle3D` | Triangle mesh collider. |
 | `useHeightfieldCollider(opts)` | `HeightfieldColliderHandle3D` | Heightfield collider. |
 | `useRaycast(opts)` | `UseRaycastHandle` | Raycast slot. The physics step writes the handle after each step, with the answer of `castRay`. |
-| `useShapeCast(opts)` | `UseShapeCastHandle` | Shape-cast slot. The physics step does not fill it today: use `castShape`. |
-| `useOverlap(opts)` | `UseOverlapHandle` | Overlap slot. The physics step does not fill it today: use `overlapShape`. |
+| `useShapeCast(opts)` | `UseShapeCastHandle` | Shape-cast slot. The physics step writes the handle after each step, with the answer of `castShape`. |
+| `useOverlap(opts)` | `UseOverlapHandle` | Overlap slot. The physics step writes the handle after each step, with the answer of `overlapShape`. |
 | `useJoint(opts)` | `UseJointHandle` | Physics constraint joint. |
 | `defineLayers(def)` | `Record<string, number>` | Named collision layers. |
 

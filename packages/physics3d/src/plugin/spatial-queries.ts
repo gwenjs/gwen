@@ -5,7 +5,7 @@
  */
 
 import type { Quat, Vec3 } from "@gwenjs/math";
-import { createEntityId, type EntityId } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
 import type {
   Physics3DAPI,
   Physics3DColliderShape,
@@ -22,12 +22,20 @@ import type {
   OverlapHandle,
   OverlapSlotResult,
 } from "../types";
-import { entityIndexToId, encodeShape, u32ToF32 } from "./plugin-helpers";
+import { entityIndexToId, encodeShape } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
-import { openOverlapScratch } from "./overlap-scratch";
 import { callPhysics3DExport } from "./wasm-errors";
-import { callCastRay, isRayHit, NO_ENTITY, writeRayHit } from "./spatial-calls";
-import { clearRaycastResult } from "./slot-queries";
+import {
+  callCastRay,
+  callCastShape,
+  isRayHit,
+  isShapeHit,
+  NO_ENTITY,
+  overlapInto,
+  writeRayHit,
+  writeShapeHit,
+} from "./spatial-calls";
+import { clearOverlapResult, clearRaycastResult, clearShapeCastResult } from "./slot-queries";
 import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
 
 export function createSpatialQueryMethods(
@@ -82,56 +90,17 @@ export function createSpatialQueryMethods(
     ): ShapeHit | null {
       if (ctx.backendMode === "wasm") {
         const { layer = 0xffffffff, mask = 0xffffffff } = opts;
-        const [shapeType, p0, p1, p2] = encodeShape(shape);
-        const result = callPhysics3DExport(ctx, "physics3d_cast_shape", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_cast_shape(
-            pos.x,
-            pos.y,
-            pos.z,
-            rot.x,
-            rot.y,
-            rot.z,
-            rot.w,
-            dir.x,
-            dir.y,
-            dir.z,
-            shapeType,
-            p0,
-            p1,
-            p2,
-            maxDist,
-            layer,
-            mask,
-          ),
-        );
-        if (result.length < 15 || result[0] === 0) return null;
-        const entityIndex = uncheckedAt(result, 1);
-        const entity = entityIndexToId(ctx, entityIndex);
-        if (entity === undefined) return null;
-        return {
-          entity,
-          distance: uncheckedAt(result, 2),
-          normal: {
-            x: uncheckedAt(result, 3),
-            y: uncheckedAt(result, 4),
-            z: uncheckedAt(result, 5),
-          },
-          point: {
-            x: uncheckedAt(result, 6),
-            y: uncheckedAt(result, 7),
-            z: uncheckedAt(result, 8),
-          },
-          witnessA: {
-            x: uncheckedAt(result, 9),
-            y: uncheckedAt(result, 10),
-            z: uncheckedAt(result, 11),
-          },
-          witnessB: {
-            x: uncheckedAt(result, 12),
-            y: uncheckedAt(result, 13),
-            z: uncheckedAt(result, 14),
-          },
+        const raw = callCastShape(ctx, pos, rot, dir, encodeShape(shape), maxDist, layer, mask);
+        if (!isShapeHit(raw)) return null;
+        const hit: ShapeHit = {
+          entity: NO_ENTITY,
+          distance: 0,
+          normal: { x: 0, y: 0, z: 0 },
+          point: { x: 0, y: 0, z: 0 },
+          witnessA: { x: 0, y: 0, z: 0 },
+          witnessB: { x: 0, y: 0, z: 0 },
         };
+        return writeShapeHit(ctx, raw, hit) ? hit : null;
       }
       if (__GWEN_DEV__) {
         ctx.log.warn("castShape() not available in local mode");
@@ -151,36 +120,9 @@ export function createSpatialQueryMethods(
           mask = 0xffffffff,
           maxResults = ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
         } = opts;
-        const [shapeType, p0, p1, p2] = encodeShape(shape);
         const safeMax = Math.min(maxResults, ctx.MAX_COMPOSABLE_OVERLAP_RESULTS);
-
-        const scratch = openOverlapScratch(ctx);
-        const count = callPhysics3DExport(ctx, "physics3d_overlap_shape", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_overlap_shape(
-            pos.x,
-            pos.y,
-            pos.z,
-            rot.x,
-            rot.y,
-            rot.z,
-            rot.w,
-            shapeType,
-            p0,
-            p1,
-            p2,
-            layer,
-            mask,
-            ctx.overlapScratchPtr,
-            safeMax,
-          ),
-        );
-
-        const scratchView = scratch.array;
         const entities: EntityId[] = [];
-        for (let i = 0; i < count; i++) {
-          const id = entityIndexToId(ctx, uncheckedAt(scratchView, i));
-          if (id !== undefined) entities.push(id);
-        }
+        overlapInto(ctx, pos, rot, encodeShape(shape), layer, mask, safeMax, entities);
         return entities;
       }
       if (__GWEN_DEV__) {
@@ -275,7 +217,7 @@ export function createSpatialQueryMethods(
       }
       const result: ShapeCastSlotResult = {
         hit: false,
-        entity: createEntityId(0, 0),
+        entity: NO_ENTITY,
         distance: 0,
         normal: { x: 0, y: 0, z: 0 },
         point: { x: 0, y: 0, z: 0 },
@@ -306,27 +248,14 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      const [shapeType, p0, p1, p2] = encodeShape(opts.shape);
-      ctx.shapeCastSlots.set(id, {
-        opts,
-        result,
-        _si: new Float32Array([
-          opts.direction.x,
-          opts.direction.y,
-          opts.direction.z,
-          shapeType,
-          p0,
-          p1,
-          p2,
-          opts.maxDist ?? 100,
-          u32ToF32(ctx, opts.layer ?? 0xffffffff),
-          u32ToF32(ctx, opts.mask ?? 0xffffffff),
-        ]),
-      });
+      ctx.shapeCastSlots.set(id, { opts, result, shape: encodeShape(opts.shape) });
       return handle;
     },
 
     unregisterShapeCastSlot(handle: ShapeCastHandle): void {
+      const slot = ctx.shapeCastSlots.get(handle._id);
+      if (slot === undefined) return;
+      clearShapeCastResult(slot.result);
       ctx.shapeCastSlots.delete(handle._id);
     },
 
@@ -345,22 +274,14 @@ export function createSpatialQueryMethods(
         },
         _id: id,
       };
-      const [shapeType, p0, p1, p2] = encodeShape(opts.shape);
-      ctx.overlapSlots.set(id, {
-        opts,
-        result,
-        _si: new Float32Array([
-          shapeType,
-          p0,
-          p1,
-          p2,
-          opts.maxResults ?? ctx.MAX_COMPOSABLE_OVERLAP_RESULTS,
-        ]),
-      });
+      ctx.overlapSlots.set(id, { opts, result, shape: encodeShape(opts.shape) });
       return handle;
     },
 
     unregisterOverlapSlot(handle: OverlapHandle): void {
+      const slot = ctx.overlapSlots.get(handle._id);
+      if (slot === undefined) return;
+      clearOverlapResult(slot.result);
       ctx.overlapSlots.delete(handle._id);
     },
   };
