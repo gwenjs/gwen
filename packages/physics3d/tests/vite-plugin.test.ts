@@ -5,13 +5,10 @@ import { createServer, resolveConfig, type Plugin, type ViteDevServer } from "vi
 import { describe, it, expect } from "vitest";
 import { gwen } from "@gwenjs/vite";
 import { physics3dVitePlugin } from "../src/vite-plugin.js";
+import { localVitePlugin } from "./support/local-vite-plugin";
 
 const MODULE_ID = "/src/layers.ts";
 const SPECIFIER = "@gwenjs/physics3d";
-
-function isLocalPlugin(plugin: { readonly name: string }): plugin is Plugin {
-  return plugin.name.length > 0;
-}
 
 function virtualSource(id: string, source: string): Plugin {
   return {
@@ -162,18 +159,19 @@ async function withServer(
 ): Promise<void> {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
-  if (pipeline === undefined || !isLocalPlugin(pipeline)) return;
+  if (pipeline === undefined) return;
+  const localPipeline = localVitePlugin(pipeline);
   const physics: Plugin[] = [];
   for (let index = 0; index < copies; index += 1) physics.push(physics3dVitePlugin());
   let server: ViteDevServer | undefined;
   try {
     server = await createServer({
       configFile: false,
-      plugins: [virtualSource(MODULE_ID, source), pipeline, ...physics],
+      plugins: [virtualSource(MODULE_ID, source), localPipeline, ...physics],
       server: { middlewareMode: true, hmr: false },
       logLevel: "silent",
     });
-    await run(server, pipeline);
+    await run(server, localPipeline);
   } finally {
     await server?.close();
   }

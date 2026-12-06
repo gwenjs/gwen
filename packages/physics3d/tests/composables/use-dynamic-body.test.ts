@@ -2,7 +2,17 @@ import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { defineSystem } from "@gwenjs/core/system";
+import type { Vec3 } from "@gwenjs/math";
 import type { Physics3DBodyHandle } from "../../src/types.js";
+
+/** No stored velocity: the composable maps this to the zero vector. */
+function unreadVelocity(): Vec3 | undefined {
+  return undefined;
+}
+
+function noStoredVelocity(): Vec3 {
+  return unreadVelocity() as Vec3; // boundary: an inactive body has no stored velocity; the composable maps that to zero
+}
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
@@ -121,21 +131,13 @@ describe("useDynamicBody", () => {
   it("velocity returns zero vector when body is inactive", async () => {
     const handle = await mount(() => useDynamicBody());
     handle.disable();
-    Reflect.apply(
-      mockPhysics3D.getLinearVelocity.mockReturnValue,
-      mockPhysics3D.getLinearVelocity,
-      [undefined],
-    );
+    mockPhysics3D.getLinearVelocity.mockReturnValue(noStoredVelocity());
     expect(handle.velocity).toEqual({ x: 0, y: 0, z: 0 });
   });
 
   it("angularVelocity returns zero vector when getAngularVelocity returns undefined", async () => {
     const handle = await mount(() => useDynamicBody());
-    Reflect.apply(
-      mockPhysics3D.getAngularVelocity.mockReturnValue,
-      mockPhysics3D.getAngularVelocity,
-      [undefined],
-    );
+    mockPhysics3D.getAngularVelocity.mockReturnValue(noStoredVelocity());
     expect(handle.angularVelocity).toEqual({ x: 0, y: 0, z: 0 });
   });
 
