@@ -56,12 +56,12 @@ export class Engine {
   physics_read_position() {
     this.m("physics_read_position");
     new Float32Array(this.memory.buffer, 4, 3).set(floats(this.steps).subarray(0, 3));
-    return true;
+    return process.env.DET_STUB_MISS !== "position";
   }
   physics_read_linear_velocity() {
     this.m("physics_read_linear_velocity");
     new Float32Array(this.memory.buffer, 4, 3).set(floats(this.steps).subarray(0, 2));
-    return true;
+    return process.env.DET_STUB_MISS !== "velocity";
   }
   physics3d_init() { this.m("physics3d_init"); }
   physics3d_add_body() { this.m("physics3d_add_body"); }
@@ -221,5 +221,22 @@ test("det.mjs gives instances A and B the same call sequence (physics2d and phys
     release(sameDir);
     release(extraDir);
     release(diffDir);
+  }
+});
+
+test("det.mjs fails when a physics2d pose or velocity read finds no body", () => {
+  for (const read of ["position", "velocity"]) {
+    const dir = stage();
+    try {
+      const result = spawnSync(process.execPath, ["det.mjs"], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...process.env, DET_CALL_LOG: join(dir, "calls.log"), DET_STUB_MISS: read },
+      });
+      assert.notEqual(result.status, 0, read);
+      assert.match(result.stderr, /det: no physics2d body in slot \d+/, read);
+    } finally {
+      release(dir);
+    }
   }
 });
