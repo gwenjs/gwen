@@ -28,6 +28,7 @@ import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
 import { useEngine, GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import type {
+  GwenEngine,
   GwenPlugin,
   GwenProvides,
   GwenWasmModules,
@@ -50,6 +51,7 @@ import {
 import { HOT_FACTORY } from "../../hmr/scene-installs.js";
 import { noteServiceReader } from "../../hmr/service-readers.js";
 import { GwenScope } from "../../context/scope.js";
+import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { dropTiming, timingFor } from "../../introspection/timing-store.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
 
@@ -200,6 +202,18 @@ function missingSetup(): never {
 }
 
 /**
+ * Dev only. Dispose a retired scope. A cleanup that throws stops nothing: the swap goes on and
+ * the first error goes on the bus, once.
+ */
+function disposeOrReport(scope: GwenScope | null, engine: GwenEngine | null, name: string): void {
+  try {
+    scope?.dispose();
+  } catch (error) {
+    if (engine !== null) emitHookFailure(engine, `system:${name}`, "hot-replace", error);
+  }
+}
+
+/**
  * Defines a game system using the composable pattern.
  *
  * Returns a **factory function** that, when called with its dependency arguments,
@@ -276,7 +290,7 @@ export function defineSystem<Args extends unknown[]>(
   const factory = (...args: Args): DiscoverablePlugin => {
     let _scope: ScopedHookable | null = null;
     let _gwenScope: GwenScope | null = null;
-    let _engine: object | null = null;
+    let _engine: GwenEngine | null = null;
     let _discovered = false;
     // Dev only: what a hot swap needs. Unused in a production build.
     let _install: SystemInstall<Args> | null = null;
@@ -361,8 +375,9 @@ export function defineSystem<Args extends unknown[]>(
               id: _gwenScope?.meta.id,
             };
             _scope = null;
-            _gwenScope?.dispose();
+            const gwenScope = _gwenScope;
             _gwenScope = null;
+            disposeOrReport(gwenScope, _engine, pluginName);
             return retired;
           },
 
@@ -375,7 +390,7 @@ export function defineSystem<Args extends unknown[]>(
               // The scope may hold a half-run setup. Park every slot and dispose the rest.
               _parked = { slots: _scope?.park() ?? from.slots, paused: from.paused, id: from.id };
               _scope = null;
-              _gwenScope?.dispose();
+              disposeOrReport(_gwenScope, _engine, pluginName);
               track();
               const meta = _gwenScope?.meta;
               if (meta === undefined) throw error;

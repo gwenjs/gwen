@@ -64,6 +64,8 @@ function swapInstall<Args extends unknown[]>(
  * A swap asked during a frame applies after that frame.
  *
  * A body whose setup throws stays isolated, emits `CORE:PLUGIN_RUNTIME_ERROR` and is not counted.
+ * An `onCleanup` of the old body, or of the scope a throwing setup leaves, that throws does not
+ * stop the swap: it is emitted once with the hook `hot-replace`, source `system:<name>`.
  * Another definition name, a definition nothing installed and a production build apply with
  * count 0.
  *

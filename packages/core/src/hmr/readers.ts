@@ -65,7 +65,7 @@ export function unsupportedReaders(
   return found;
 }
 
-/** One reader's cleanup threw. Isolate that reader and keep retiring the others. */
+/** One reader could not be retired. Isolate that reader and keep retiring the others. */
 function reportRetiredReader(engine: GwenEngine, reader: ServiceReader, error: unknown): void {
   if (reader.type !== "system" && reader.type !== "actor") return;
   const detail = error instanceof Error ? error.message : String(error);
@@ -75,7 +75,7 @@ function reportRetiredReader(engine: GwenEngine, reader: ServiceReader, error: u
   engine.errors.emit({
     level: "error",
     code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
-    message: `[${reader.name}] cleanup threw: ${detail}`,
+    message: `[${reader.name}] retire threw: ${detail}`,
     source: reader.name,
     error,
     target,
@@ -85,7 +85,8 @@ function reportRetiredReader(engine: GwenEngine, reader: ServiceReader, error: u
 
 /**
  * Retire the system and actor readers of any of `keys`: their handlers leave the bus, in place.
- * A throwing cleanup is isolated and reported. The readers already retired are still rebuilt.
+ * A cleanup that throws is reported on the bus (`hot-replace`) and its reader is still rebuilt.
+ * Any other throw isolates that reader. The readers already retired are still rebuilt.
  * @param engine - The engine that swaps the provider.
  * @param keys - The service keys the old provider owned.
  */
