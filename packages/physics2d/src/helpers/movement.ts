@@ -1,11 +1,18 @@
 import type { EntityId } from "@gwenjs/schema";
-import type { Physics2DAPI } from "../types";
+import type { Physics2DAPI, Physics2DPose } from "../types";
+
+/**
+ * Target of the pose read of {@link moveKinematicByVelocity}, shared by every engine and call.
+ * Safe because the read is consumed in the same synchronous call, before `setKinematicPosition`,
+ * which never calls this helper back: no call sees the pose another one left.
+ */
+const pose: Physics2DPose = { x: 0, y: 0, rotation: 0 };
 
 /**
  * Move a kinematic body by integrating velocity over delta time.
  *
- * Reads the current position via `getPosition`, computes the new position as
- * `pos + velocity * dt`, then calls `setKinematicPosition`. This is a
+ * Reads the current position via `getPosition` into a reused object, so a call allocates no pose,
+ * computes the new position as `pos + velocity * dt`, then calls `setKinematicPosition`. This is a
  * genre-agnostic primitive usable for top-down, shmup, or any other actor style.
  *
  * **No-op conditions:**
@@ -33,7 +40,7 @@ export function moveKinematicByVelocity(
   dt: number,
 ): void {
   if (!Number.isFinite(dt) || dt <= 0) return;
-  const pos = physics.getPosition(entityId);
+  const pos = physics.getPosition(entityId, pose);
   if (!pos) return;
   physics.setKinematicPosition(entityId, pos.x + velocity.x * dt, pos.y + velocity.y * dt);
 }
