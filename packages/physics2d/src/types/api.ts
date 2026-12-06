@@ -231,12 +231,13 @@ export interface Physics2DAPI {
    * Integrate N kinematic body positions in one WASM call.
    *
    * Each body `i` is moved by `(vx[i], vy[i]) * dt`. Preserves current angle.
+   * A slot with no body, and a body that is fixed or dynamic, is skipped and left untouched.
    *
    * @param slots - Uint32Array of entity slot indices.
    * @param vx - Float32Array of X velocity components in world units per second.
    * @param vy - Float32Array of Y velocity components in world units per second.
    * @param dt - Delta time in seconds.
-   * @returns Number of bodies updated.
+   * @returns Number of kinematic bodies aimed.
    */
   bulkStepKinematics(slots: Uint32Array, vx: Float32Array, vy: Float32Array, dt: number): number;
   /**
