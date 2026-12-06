@@ -92,12 +92,12 @@ export default definePlugin(
           context.clearRect(0, 0, options.width, options.height);
           for (const item of drawn) {
             if (!transforms.read(item.ref, sample)) continue;
-            // World units are pixels at zoom 1: a pose and a size are drawn as they are.
+            // World units are pixels at zoom 1. World +y maps to canvas down.
             const { w, h } = item.shape;
             context.fillStyle = item.shape.color;
             context.fillRect(
               options.width / 2 + sample.x - w / 2,
-              options.height - GROUND_MARGIN - sample.y - h / 2,
+              options.height - GROUND_MARGIN + sample.y - h / 2,
               w,
               h,
             );
