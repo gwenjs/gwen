@@ -372,10 +372,10 @@ export interface Physics3DAPI {
    *   Defaults: `friction` and `restitution` from the `default` material preset (`0.5` and `0`)
    *   or from `material` when given, `isSensor` `false`, `layer` and `mask` `0xFFFFFFFF`
    *   (every layer), `offsetX`, `offsetY` and `offsetZ` `0`.
-   * @returns `true` on success; `false` if the entity has no body or the
-   *   `physics3d_rebuild_mesh_collider` export is absent from the bridge.
+   * @returns `true` on success; `false` if the entity has no body.
    * @throws {GwenWasmError} A typed error when Rust rejects the rebuild. The registry geometry is
    *   left as it was.
+   * @throws {TypeError} Naming `physics3d_rebuild_mesh_collider` when the bridge lacks it.
    * @throws {GwenError} `PHYSICS3D:UNKNOWN_MATERIAL` when `material` is not a known preset, and
    *   `PHYSICS3D:UNKNOWN_LAYER` when `layer` or `mask` names an undeclared layer.
    */

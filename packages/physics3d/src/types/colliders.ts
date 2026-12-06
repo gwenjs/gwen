@@ -144,8 +144,9 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
   /**
    * Resolves when the collider becomes active in Rapier.
    * Already resolved when the mesh is built on the main thread.
-   * Rejects with `PHYSICS3D:BVH_LOAD_FAILED` when the BVH load fails, and with
-   * `PHYSICS3D:NOT_INITIALIZED` when the engine is disposed before the load ends.
+   * Rejects with `PHYSICS3D:BVH_LOAD_FAILED` when the BVH load fails, with
+   * `PHYSICS3D:NOT_INITIALIZED` when the engine is disposed before the load ends, and with a
+   * `TypeError` that names `physics3d_load_bvh_collider` when the bridge lacks it.
    */
   ready: Promise<void>;
   /**
@@ -171,8 +172,10 @@ export interface MeshColliderHandle3D extends ColliderHandle3D {
    * @param indices  - New triangle indices `[a0,b0,c0, ...]`.
    * @returns A promise that resolves once the WASM swap is complete.
    * @throws {GwenError} `PHYSICS3D:MESH_REBUILD_FAILED` when `physics3d_rebuild_mesh_collider`
-   *   rejects the rebuild (the typed WASM error is the `cause`), when the entity has no body,
-   *   or when the export is absent from the bridge. `status` is `'error'` then.
+   *   rejects the rebuild (the typed WASM error is the `cause`) or when the entity has no body.
+   *   `status` is `'error'` then.
+   * @throws {TypeError} Naming `physics3d_rebuild_mesh_collider` when the bridge lacks it.
+   *   `status` is `'error'` then.
    */
   rebuild(vertices: Float32Array, indices: Uint32Array): Promise<void>;
 }

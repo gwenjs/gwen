@@ -27,10 +27,8 @@ export function uncheckedAt<T>(array: ArrayLike<T>, index: number): T {
  *
  * @param bridge - The bridge stored on the plugin context.
  * @returns The same bridge, with the `null` removed from its type. Every export is required
- *   on `Physics3DWasmBridge`, so the table needs no widening: a caller that reads an export
- *   unguarded fails at the call with a `TypeError` when a build lacks it. A caller that still
- *   reads it with `?.`, or tests its presence (`wasmBulk` in collider-management.ts), skips it
- *   instead, until those guards are removed.
+ *   on `Physics3DWasmBridge`, so the table needs no widening: a caller reads an export
+ *   unguarded and fails at the call with a `TypeError` when a build lacks it.
  * @internal
  */
 export function liveWasmBridge(bridge: Physics3DWasmBridge | null): Physics3DWasmBridge {
