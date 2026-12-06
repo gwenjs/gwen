@@ -1231,10 +1231,8 @@ mod tests {
         assert_eq!(unknown, 0);
         let empty = world.bulk_step_kinematics(&[], &[], &[], 1.0)?;
         assert_eq!(empty, 0);
-        let pos0_after = world.get_position(0).unwrap();
-        let pos1_after = world.get_position(1).unwrap();
-        assert!((pos0_after.0 - 1.0).abs() < 0.01);
-        assert!((pos1_after.1 - 2.0).abs() < 0.01);
+        assert_eq!(world.get_position(0).map(|(x, _, _)| x), Some(1.0));
+        assert_eq!(world.get_position(1).map(|(_, y, _)| y), Some(2.0));
         Ok(())
     }
 
