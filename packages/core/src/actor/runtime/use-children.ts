@@ -42,6 +42,8 @@ export interface ChildrenHandle {
    * @param def - The actor definition to spawn.
    * @param opts - Optional placement options (position, rotation, scale, parent transform, props).
    * @returns A typed PlaceHandle for the spawned child.
+   * @throws The error of a placement that failed (for example `CORE:INVALID_PARENT`). The child is
+   * despawned first; a failure of that despawn is logged and does not replace the error.
    */
   add<Props, API>(def: ActorDefinition<Props, API>, opts?: PlaceOptions<Props>): PlaceHandle<API>;
 
@@ -167,7 +169,14 @@ export function useChildren(): ChildrenHandle {
         try {
           _applyTransformOpts(engine, engine.getPlacementBridge(), entityId, opts);
         } catch (error) {
-          def._plugin.despawn(entityId);
+          // A failure of the rollback is logged, so the caller still gets the placement error.
+          try {
+            def._plugin.despawn(entityId);
+          } catch (rollbackError) {
+            engine.logger
+              .child("gwen:children")
+              .error("children.add rollback threw", { error: String(rollbackError) });
+          }
           throw error;
         }
       }
