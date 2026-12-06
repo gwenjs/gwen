@@ -2008,11 +2008,12 @@ impl Engine {
 
     /// Integrate N kinematic body positions in one WASM call.
     ///
-    /// Each body `i` is moved by `(vx[i], vy[i]) * dt`.
-    /// Preserves the current rotation angle of each body.
+    /// Each kinematic body `i` is moved by `(vx[i], vy[i]) * dt`.
+    /// A fixed or dynamic body is skipped and not counted.
+    /// Preserves the current rotation angle of each kinematic body.
     ///
     /// # Returns
-    /// Number of bodies updated.
+    /// Number of kinematic bodies updated.
     ///
     /// # Errors
     /// Returns [`Physics2DError::WorldNotInitialized`] when `physics_init` has
