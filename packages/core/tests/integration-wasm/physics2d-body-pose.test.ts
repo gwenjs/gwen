@@ -168,18 +168,18 @@ describe("physics2d body pose through the real WASM", () => {
     expect(position(world, anchor).y).toBeCloseTo(0, 3);
   });
 
-  it("a fixed body of an actor placed at [400, 300] stops a box dropped on it", async () => {
+  it("a fixed body of an actor placed at [400, -300] stops a box dropped on it", async () => {
     const world = await openWorld();
     const Floor = actor(() => useStaticBody());
     await world.handle.engine.use(Floor._plugin);
     await load(
       world,
-      defineLayout(() => ({ floor: placeActor(Floor, { at: [400, 300] }) })),
+      defineLayout(() => ({ floor: placeActor(Floor, { at: [400, -300] }) })),
     );
-    const probe = dropBox(world, 400, 500, 25, 25);
+    const probe = dropBox(world, 400, -500, 25, 25);
     await world.handle.advance(180, STEP);
-    // The floor is a one-metre box centred at 300: its top is at 325, the probe centre 25 above.
-    expect(position(world, probe).y).toBeCloseTo(350, 0);
+    // The floor is a one-metre box centred at -300: the face toward screen-up is at -325, the probe centre 25 above.
+    expect(position(world, probe).y).toBeCloseTo(-350, 0);
     expect(position(world, probe).x).toBeCloseTo(400, 0);
   });
 
@@ -297,50 +297,50 @@ describe("physics2d body pose through the real WASM", () => {
     expect(position(world, mover.entityId).y).toBeCloseTo(20, 3);
   });
 
-  it("useBoxCollider with offsetY -50 on an actor placed at [400, 300] holds a box with its centre at 250", async () => {
+  it("useBoxCollider with offsetY 50 on an actor placed at [400, -300] holds a box with its centre at -250", async () => {
     const world = await openWorld();
-    const Offset = actor(() => useBoxCollider({ w: 100, h: 20, offsetY: -50 }));
+    const Offset = actor(() => useBoxCollider({ w: 100, h: 20, offsetY: 50 }));
     const Plain = actor(() => useBoxCollider({ w: 100, h: 20 }));
     await world.handle.engine.use(Offset._plugin);
     await world.handle.engine.use(Plain._plugin);
     await load(
       world,
       defineLayout(() => ({
-        offset: placeActor(Offset, { at: [400, 300] }),
-        plain: placeActor(Plain, { at: [1000, 300] }),
+        offset: placeActor(Offset, { at: [400, -300] }),
+        plain: placeActor(Plain, { at: [1000, -300] }),
       })),
     );
-    const onOffset = dropBox(world, 400, 600, 25, 25);
-    const onPlain = dropBox(world, 1000, 600, 25, 25);
+    const onOffset = dropBox(world, 400, -600, 25, 25);
+    const onPlain = dropBox(world, 1000, -600, 25, 25);
     await world.handle.advance(240, STEP);
-    // The collider is centred at (400, 250) and 20 high: its top is 260, so the probe centre is 285.
-    expect(position(world, onOffset).y).toBeCloseTo(285, 0);
-    // Zero: with no offset the collider is centred on the body at (1000, 300): top 310, probe 335.
-    expect(position(world, onPlain).y).toBeCloseTo(335, 0);
+    // The collider is centred at (400, -250) and 20 high: the face toward screen-up is -260, so the probe centre is -285.
+    expect(position(world, onOffset).y).toBeCloseTo(-285, 0);
+    // Zero: with no offset the collider is centred on the body at (1000, -300): face -310, probe -335.
+    expect(position(world, onPlain).y).toBeCloseTo(-335, 0);
   });
 
   it("useSphereCollider and useCapsuleCollider offsets are collider offsets from the placed pose", async () => {
     const world = await openWorld();
-    const Ball = actor(() => useSphereCollider({ radius: 40, offsetX: 100, offsetY: -50 }));
+    const Ball = actor(() => useSphereCollider({ radius: 40, offsetX: 100, offsetY: 50 }));
     const Capsule = actor(() =>
-      useCapsuleCollider({ radius: 40, height: 40, offsetX: -100, offsetY: -50 }),
+      useCapsuleCollider({ radius: 40, height: 40, offsetX: -100, offsetY: 50 }),
     );
     await world.handle.engine.use(Ball._plugin);
     await world.handle.engine.use(Capsule._plugin);
     await load(
       world,
       defineLayout(() => ({
-        ball: placeActor(Ball, { at: [400, 300] }),
-        capsule: placeActor(Capsule, { at: [1000, 300] }),
+        ball: placeActor(Ball, { at: [400, -300] }),
+        capsule: placeActor(Capsule, { at: [1000, -300] }),
       })),
     );
-    const onBall = dropBox(world, 500, 600, 25, 25);
-    const onCapsule = dropBox(world, 900, 600, 25, 25);
+    const onBall = dropBox(world, 500, -600, 25, 25);
+    const onCapsule = dropBox(world, 900, -600, 25, 25);
     await world.handle.advance(240, STEP);
-    // Ball centred at (500, 250), radius 40: its top is 290, so the probe centre is 315.
-    expect(position(world, onBall).y).toBeCloseTo(315, 0);
-    // Capsule box centred at (900, 250), half height 20: its top is 270, so the probe centre is 295.
-    expect(position(world, onCapsule).y).toBeCloseTo(295, 0);
+    // Ball centred at (500, -250), radius 40: the face toward screen-up is -290, so the probe centre is -315.
+    expect(position(world, onBall).y).toBeCloseTo(-315, 0);
+    // Capsule box centred at (900, -250), half height 20: the face toward screen-up is -270, so the probe centre is -295.
+    expect(position(world, onCapsule).y).toBeCloseTo(-295, 0);
   });
 
   it("a prefab body of a prefab placed at [300, 100] starts at 300, 100", async () => {

@@ -78,8 +78,8 @@ describe("physics2d service and the current engine (real wasm)", () => {
   });
 
   it("works when a method is taken off the service", async () => {
-    // Default gravity (-9.81 * 50). The same floor then holds a box at y 24.
-    const { handle, physics } = await openWorld({ x: 0, y: -9.81 * 50 });
+    // Default gravity (+9.81 * 50). The same floor then holds a box at y -8.
+    const { handle, physics } = await openWorld({ x: 0, y: 9.81 * 50 });
     const {
       addRigidBody,
       addBoxCollider,
@@ -118,10 +118,10 @@ describe("physics2d service and the current engine (real wasm)", () => {
     if (floor === undefined) throw new Error("expected one chunk");
     loadTilemapPhysicsChunk(floor, 0, 0);
     const probe = handle.engine.createEntity();
-    addRigidBody(probe, "dynamic", 32, 200);
+    addRigidBody(probe, "dynamic", 32, -200);
     addBoxCollider(probe, 8, 8);
     await handle.advance(180, 1 / 60);
-    expect(getPosition(probe)?.y).toBeCloseTo(24, 0);
+    expect(getPosition(probe)?.y).toBeCloseTo(-8, 0);
 
     patchTilemapPhysicsChunk(
       {
@@ -136,9 +136,9 @@ describe("physics2d service and the current engine (real wasm)", () => {
       0,
     );
     const dropped = handle.engine.createEntity();
-    addRigidBody(dropped, "dynamic", 8, 200);
+    addRigidBody(dropped, "dynamic", 8, -200);
     addBoxCollider(dropped, 8, 8);
     await handle.advance(180, 1 / 60);
-    expect(getPosition(dropped)?.y).toBeLessThan(0);
+    expect(getPosition(dropped)?.y).toBeGreaterThan(0);
   });
 });

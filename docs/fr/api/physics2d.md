@@ -28,7 +28,7 @@ import type {
   StaticBodyOptions,
 } from "@gwenjs/physics2d";
 
-const options: Physics2DConfig = { gravity: { y: -490.5 } };
+const options: Physics2DConfig = { gravity: { y: +490.5 } };
 const plugin = Physics2DPlugin(options);
 
 const Position = defineComponent({
@@ -75,19 +75,19 @@ void plugin;
 **Exemple :**
 ```ts
 export default defineConfig({
-  plugins: [Physics2DPlugin({ gravity: { y: -490.5 } })],
+  plugins: [Physics2DPlugin({ gravity: { y: +490.5 } })],
 });
 ```
 
 ### Unités du monde {#world-units}
 
-`physics2d` prend et renvoie des unités monde (pixels à zoom 1), pas des mètres. `pixelsPerMeter` est le nombre d'unités monde dans un mètre. Il se règle par monde, le défaut est 50, et `usePhysics2D().pixelsPerMeter` le lit (lecture seule). C'est aussi l'unité de longueur de Rapier (`physics_init` dans `packages/physics2d/src/plugin/index.ts`). Les défauts le suivent : gravité `-490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), et un corps ou un collider sans forme est une boîte d'un mètre, de demi-étendue 25 unités monde (`physics.pixelsPerMeter / 2` dans `packages/physics2d/src/composables/use-dynamic-body.ts`).
+`physics2d` prend et renvoie des unités monde (pixels à zoom 1), pas des mètres. `pixelsPerMeter` est le nombre d'unités monde dans un mètre. Il se règle par monde, le défaut est 50, et `usePhysics2D().pixelsPerMeter` le lit (lecture seule). C'est aussi l'unité de longueur de Rapier (`physics_init` dans `packages/physics2d/src/plugin/index.ts`). Les défauts le suivent : gravité `+490.5` (9.81 × `pixelsPerMeter`), `maxLinearVelocity` `20000` (400 × `pixelsPerMeter`), et un corps ou un collider sans forme est une boîte d'un mètre, de demi-étendue 25 unités monde (`physics.pixelsPerMeter / 2` dans `packages/physics2d/src/composables/use-dynamic-body.ts`).
 
 En dev, `suspectWarnings` pilote trois avertissements. Deux repèrent une valeur en mètres. `PHYSICS2D:SUSPECT_COLLIDER_SIZE` part quand la plus petite dimension d'un collider (le plus petit côté d'une boîte, ou le diamètre d'une balle) est sous `0.04 * pixelsPerMeter` (2 à 50) ou au-dessus de `200 * pixelsPerMeter`. `PHYSICS2D:SUSPECT_GRAVITY` part à l'init quand la norme de la gravité n'est pas 0 et reste sous `2 * pixelsPerMeter`. Chacun de ces deux s'écrit une fois par moteur. Le troisième, `PHYSICS2D:TRANSFORM_OWNED_BY_BODY`, ne concerne pas les unités : il s'écrit une fois par corps quand un autre code écrit le transform de ce corps (voir [Pose et possession](#pose-and-ownership)). La production n'écrit rien. `suspectWarnings: false` coupe les trois pour ce monde. Une valeur qui n'est pas un booléen est refusée dans les builds de développement seulement, car la production ne lit jamais l'option. Mesuré sur le vrai WASM à 60 Hz (`SUSPECT_COLLIDER_MIN_METRES` dans `packages/physics2d/src/plugin/index.ts`) : une pile de 3 boîtes de 0,04 m dérive d'environ 10 % de la demi-étendue, une de 0,02 m d'environ 20 %. Deux sondes divergent sur le côté haut (aucun tremblement jusqu'à 10000 m pour l'une, tremblement à 1000 m pour l'autre), donc 200 est la valeur de conception, gardée volontairement. Sous la borne, la correction est de multiplier par `pixelsPerMeter` ou de mettre `pixelsPerMeter: 1` ; au-dessus, il faut augmenter `pixelsPerMeter` ou réduire le collider.
 
 **Migrer depuis les mètres.**
 1. Le plus simple : `physics2d: { pixelsPerMeter: 1 }`. Les anciens nombres gardent leur sens.
-2. Le plus propre : rester à 50 et multiplier chaque longueur par 50 : `w`, `h`, décalages, rayons, `setVelocity`, impulsions, `initialLinearVelocity`, `initialPosition`, tailles de tuiles et de chunks, `maxLinearVelocity`, et `gravity` (-9.81 devient -490.5, ou l'omettre).
+2. Le plus propre : rester à 50 et multiplier chaque longueur par 50 : `w`, `h`, décalages, rayons, `setVelocity`, impulsions, `initialLinearVelocity`, `initialPosition`, tailles de tuiles et de chunks, `maxLinearVelocity`, et `gravity` (9.81 devient +490.5, ou l'omettre).
 3. Retirer `pixelsPerMeter` de chaque appel `createPhysicsKinematicSyncSystem(...)` (il lève `PHYSICS2D:INVALID_OPTION`), et l'import `PIXELS_PER_METER`, supprimé. Lire `usePhysics2D().pixelsPerMeter`.
 4. Supprimer vos propres `* 50` et `/ 50` entre la physique et le DOM : les positions sont déjà en pixels.
 5. Corriger la cause d'un avertissement `PHYSICS2D:SUSPECT_*`. `suspectWarnings: false` ne fait que le masquer.
@@ -621,7 +621,7 @@ function physics2dVitePlugin(options?: Physics2DVitePluginOptions): Plugin
 > export default defineConfig({
 >   modules: ['@gwenjs/physics2d'],
 >   physics2d: {
->     gravity: { y: -490.5 },
+>     gravity: { y: +490.5 },
 >     maxLinearVelocity: 20000, // unités monde par seconde ; aussi le plafond Rapier après chaque sous-pas
 >   },
 > })

@@ -127,11 +127,11 @@ describe("physics2d teleportBody through the real WASM", () => {
   it("teleportBody moves a fixed body and its collider: a box dropped on the new place lands on it", async () => {
     const world = await openWorld();
     const floor = bodyAt(world, "fixed", 0, 0);
-    teleport(world, floor, 400, 300);
-    const probe = bodyAt(world, "dynamic", 400, 500);
+    teleport(world, floor, 400, -300);
+    const probe = bodyAt(world, "dynamic", 400, -500);
     await world.handle.advance(180, STEP);
-    // The floor is a one-unit box centred at 300 and the probe is a one-unit box.
-    expect(position(world, probe).y).toBeCloseTo(301, 0);
+    // The floor is a one-unit box centred at -300 and the probe is a one-unit box.
+    expect(position(world, probe).y).toBeCloseTo(-301, 0);
     expect(node(world, floor).x).toBeCloseTo(400, 3);
   });
 

@@ -10,7 +10,7 @@ export type PhysicsEventMode = "pull" | "hybrid";
 /**
  * 2D plugin options. Gravity, layers, quality and the speed cap come from
  * {@link PhysicsConfigBase}. Every length is in world units (the pixel at zoom 1).
- * Gravity defaults to `{ x: 0, y: -9.81 * pixelsPerMeter }` and the speed cap to
+ * Gravity defaults to `{ x: 0, y: 9.81 * pixelsPerMeter }` and the speed cap to
  * `400 * pixelsPerMeter`.
  */
 export interface Physics2DConfig extends PhysicsConfigBase<"2d"> {
