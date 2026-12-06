@@ -114,6 +114,20 @@ fn mismatched_bulk_step_leaves_both_kinematic_positions() -> Result<(), Physics2
     second.physics_step(1.0 / 60.0)?;
     assert_eq!(pose::of(&mut second, 0)?, vec![3.0, 5.0, 0.0]);
     assert_eq!(pose::of(&mut second, 1)?, vec![8.0, 1.0, 0.0]);
+
+    let mut fixed = engine()?;
+    init(&mut fixed)?;
+    add(&mut fixed, 0, 1.0, 2.0, 0)?;
+    assert_eq!(
+        fixed.physics_bulk_step_kinematics(&[0], &[1.0, 2.0], &[], 1.0),
+        Err(Physics2DError::BufferLengthMismatch {
+            buffer: "vx",
+            expected: 1,
+            actual: 2,
+        })
+    );
+    fixed.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut fixed, 0)?, vec![1.0, 2.0, 0.0]);
     Ok(())
 }
 
@@ -128,6 +142,97 @@ fn bulk_step_without_a_world_is_not_a_zero_success() -> Result<(), Physics2DErro
         engine.physics_bulk_step_kinematics(&[0, 1], &[1.0], &[1.0], 1.0),
         Err(Physics2DError::WorldNotInitialized)
     );
+    Ok(())
+}
+
+#[test]
+fn bulk_step_counts_only_the_kinematic_among_mixed_kinds() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    init(&mut engine)?;
+    add(&mut engine, 0, 1.0, 2.0, 0)?;
+    add(&mut engine, 1, 3.0, 4.0, 1)?;
+    add(&mut engine, 2, 5.0, 6.0, 2)?;
+    assert_eq!(
+        engine.physics_bulk_step_kinematics(
+            &[0, 1, 2],
+            &[9.0, 9.0, 3.0],
+            &[9.0, 9.0, -2.0],
+            1.0,
+        )?,
+        1
+    );
+    Ok(())
+}
+
+#[test]
+fn kinematic_moves_by_velocity_times_dt_while_fixed_and_dynamic_stay() -> Result<(), Physics2DError>
+{
+    let mut engine = engine()?;
+    init(&mut engine)?;
+    add(&mut engine, 0, 1.0, 2.0, 0)?;
+    add(&mut engine, 1, 3.0, 4.0, 1)?;
+    add(&mut engine, 2, 5.0, 6.0, 2)?;
+    let updated = engine.physics_bulk_step_kinematics(
+        &[0, 1, 2],
+        &[9.0, 9.0, 3.0],
+        &[9.0, 9.0, -2.0],
+        1.0,
+    )?;
+    assert_eq!(updated, 1);
+    engine.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut engine, 0)?, vec![1.0, 2.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 1)?, vec![3.0, 4.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 2)?, vec![8.0, 4.0, 0.0]);
+    let again = engine.physics_bulk_step_kinematics(
+        &[0, 1, 2],
+        &[9.0, 9.0, 3.0],
+        &[9.0, 9.0, -2.0],
+        1.0,
+    )?;
+    assert_eq!(again, 1);
+    engine.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut engine, 0)?, vec![1.0, 2.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 1)?, vec![3.0, 4.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 2)?, vec![11.0, 2.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn bulk_step_over_only_fixed_and_dynamic_counts_zero() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    init(&mut engine)?;
+    add(&mut engine, 0, 1.0, 2.0, 0)?;
+    add(&mut engine, 1, 3.0, 4.0, 1)?;
+    assert_eq!(
+        engine.physics_bulk_step_kinematics(&[0, 1], &[8.0, 8.0], &[7.0, 7.0], 1.0)?,
+        0
+    );
+    engine.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut engine, 0)?, vec![1.0, 2.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 1)?, vec![3.0, 4.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn two_engines_count_the_same_slot_by_their_own_body_kind() -> Result<(), Physics2DError> {
+    let mut kinematic = engine()?;
+    init(&mut kinematic)?;
+    add(&mut kinematic, 4, 0.0, 0.0, 2)?;
+    let mut fixed = engine()?;
+    init(&mut fixed)?;
+    add(&mut fixed, 4, 1.0, 2.0, 0)?;
+    assert_eq!(
+        kinematic.physics_bulk_step_kinematics(&[4], &[3.0], &[0.0], 1.0)?,
+        1
+    );
+    assert_eq!(
+        fixed.physics_bulk_step_kinematics(&[4], &[3.0], &[0.0], 1.0)?,
+        0
+    );
+    kinematic.physics_step(1.0 / 60.0)?;
+    fixed.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut kinematic, 4)?, vec![3.0, 0.0, 0.0]);
+    assert_eq!(pose::of(&mut fixed, 4)?, vec![1.0, 2.0, 0.0]);
     Ok(())
 }
 

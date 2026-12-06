@@ -1223,6 +1223,14 @@ mod tests {
         let pos1 = world.get_position(1).unwrap();
         assert!((pos0.0 - 1.0).abs() < 0.01, "slot 0 x should be ~1.0");
         assert!((pos1.1 - 2.0).abs() < 0.01, "slot 1 y should be ~2.0");
+        let unknown = world.bulk_step_kinematics(&[9, 8], &[1.0, 4.0], &[2.0, 5.0], 1.0)?;
+        assert_eq!(unknown, 0);
+        let empty = world.bulk_step_kinematics(&[], &[], &[], 1.0)?;
+        assert_eq!(empty, 0);
+        let pos0_after = world.get_position(0).unwrap();
+        let pos1_after = world.get_position(1).unwrap();
+        assert!((pos0_after.0 - 1.0).abs() < 0.01);
+        assert!((pos1_after.1 - 2.0).abs() < 0.01);
         Ok(())
     }
 
