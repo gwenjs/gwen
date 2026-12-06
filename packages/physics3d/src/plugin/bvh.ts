@@ -215,7 +215,7 @@ export interface PreloadedBvhHandle {
  * @example
  * ```typescript
  * // The call needs a current engine. `engine.run` or a `defineActor` factory.
- * // The build bakes the .glb (vite.bvhPrebake) and replaces the path with the baked url.
+ * // The build bakes the .glb (vite.bvhPrebake) and replaces the path with the baked url, under Vite `base`.
  * const zone1Bvh = engine.run(() => preloadMeshCollider('./models/zone1.glb', { mesh: 'Ground' }))
  * // A baked file that you serve.
  * const zone2Bvh = engine.run(() => preloadMeshCollider('/bvh/zone2.bin'))
