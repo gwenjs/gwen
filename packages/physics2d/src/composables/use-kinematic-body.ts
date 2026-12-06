@@ -9,7 +9,7 @@
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
 import { _getActorEntityId } from "@gwenjs/core/internal";
-import type { KinematicBodyOptions, KinematicBodyHandle } from "../types";
+import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types";
 import { usePhysics2D } from "../composables";
 
 /**
@@ -48,6 +48,9 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
   const _initPos = options.initialPosition;
   // `initialRotation` with no `initialPosition`: the angle waits here for the first frame.
   let _aimAngle: number | undefined;
+  // Target of the per-frame pose read: one object per actor, so a frame allocates no pose. Each
+  // read is consumed before the next one fills it, and `getPosition` leaves it alone with no body.
+  const _pose: Physics2DPose = { x: 0, y: 0, rotation: 0 };
 
   function _createBody(): number {
     if (_initPos === undefined) {
@@ -77,12 +80,12 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
     // with an active body may do it. It runs once, and `enable()` arms it again.
     const aimed = _aimAngle;
     if (aimed !== undefined) {
-      const at = physics.getPosition(entityId);
+      const at = physics.getPosition(entityId, _pose);
       if (at) physics.setKinematicPositionWithAngle(entityId, at.x, at.y, aimed);
       _aimAngle = undefined;
     }
     if (!Number.isFinite(dt) || dt <= 0) return;
-    const pos = physics.getPosition(entityId);
+    const pos = physics.getPosition(entityId, _pose);
     if (!pos) return;
     // In the aim frame the integration starts from the aimed angle, so it does not undo the aim.
     const angle = aimed ?? pos.rotation;
