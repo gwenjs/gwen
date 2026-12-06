@@ -168,6 +168,22 @@ describe("physics3d error messages", () => {
     expect(error.message.split("\n").at(-1)).toMatch(/\(PHYSICS3D:STALE_ENTITY\)$/);
   });
 
+  it.each(["dynamic", "fixed"] as const)(
+    "setKinematicPosition on a %s body throws PHYSICS3D:BODY_NOT_KINEMATIC in the local backend and leaves the body",
+    async (kind) => {
+      const engine = await open();
+      const physics = engine.inject("physics3d");
+      const id = engine.createEntity();
+      physics.createBody(id, { kind });
+      const error = gwen(() => physics.setKinematicPosition(id, { x: 4, y: 0, z: 0 }));
+      expect(error.code).toBe("PHYSICS3D:BODY_NOT_KINEMATIC");
+      expect(head(error)).toBe(
+        `[GWEN] setKinematicPosition rejected a ${kind} body of entity ${id}: only a kinematic body can be aimed.`,
+      );
+      expect(physics.getBodyState(id)?.position.x).toBe(0);
+    },
+  );
+
   it.each([
     ["usePhysics3D", () => usePhysics3D()],
     ["preloadMeshCollider", () => preloadMeshCollider("/assets/x.bin")],
