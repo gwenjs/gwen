@@ -293,7 +293,8 @@ export interface Physics2DAPI {
    *
    * @param entityId - Packed entity id.
    * @param out - Filled and returned when given: the read allocates nothing. Without it, each
-   * call returns a new object that nothing else holds.
+   * call returns a new object that nothing else holds. The implementation does not keep `out`
+   * after it returns.
    * @returns The pose, or `null` when a live entity has no rigid body. `out` is then left as it
    * was.
    * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.

@@ -2,9 +2,10 @@ import type { EntityId } from "@gwenjs/schema";
 import type { Physics2DAPI, Physics2DPose } from "../types";
 
 /**
- * Target of the pose read of {@link moveKinematicByVelocity}, shared by every engine and call.
- * Safe because the read is consumed in the same synchronous call, before `setKinematicPosition`,
- * which never calls this helper back: no call sees the pose another one left.
+ * Scratch pose for {@link moveKinematicByVelocity}, shared by every engine and call.
+ * `pos.x` and `pos.y` are read into the arguments before `setKinematicPosition` runs.
+ * `pose` is passed only to `getPosition`, so no call sees a pose another one left.
+ * The limit is a `Physics2DAPI` implementation that keeps `out` after it returns.
  */
 const pose: Physics2DPose = { x: 0, y: 0, rotation: 0 };
 
