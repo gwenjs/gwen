@@ -260,11 +260,10 @@ function makeAdapter(
     getCollisionEventMetrics: () => ({ eventCount: ctx.lastFrameEventCount }),
 
     getBodySnapshot: (entityId) => {
-      const owned = guardOwned(ctx, entityId, "getBodySnapshot");
-      if (!owned) return undefined;
+      if (guardOwned(ctx, entityId, "getBodySnapshot") === undefined) return undefined;
       const state = _getBodyState(entityId);
       return {
-        entityId: owned.eid,
+        entityId,
         position: state?.position ?? null,
         rotation: state?.rotation ?? null,
         linearVelocity: state?.linearVelocity ?? null,
