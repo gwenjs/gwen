@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 
 import "../../../physics2d/src/augment";
+import { moveKinematicByVelocity } from "../../../physics2d/src/helpers/movement";
 import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
 import type { Physics2DAPI } from "../../../physics2d/src/types";
 import { createRealEngine, type RealEngineHandle } from "../../tests/integration-wasm/harness";
@@ -38,6 +39,11 @@ type Id = Parameters<Physics2DAPI["hasBody"]>[0];
 /** Caller targets of the `into out` rows, made once: a read that fills them allocates nothing. */
 const POSE_OUT = { x: 0, y: 0, rotation: 0 };
 const VELOCITY_OUT = { x: 0, y: 0 };
+/**
+ * One world-unit per frame at 60 Hz. The step is the integer 1, so the sample counts the pose
+ * and not a fresh number from a fractional sum.
+ */
+const VEL = { x: 60, y: 0 };
 
 interface Row {
   readonly name: string;
@@ -56,6 +62,11 @@ const ROWS: readonly Row[] = [
     name: "setKinematicPositionWithAngle",
     limit: MAX_BYTES_PER_COMMAND,
     call: (p, k) => p.setKinematicPositionWithAngle(k, 1, 2, 0.1),
+  },
+  {
+    name: "moveKinematicByVelocity",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (p, k) => moveKinematicByVelocity(p, k, VEL, 1 / 60),
   },
   {
     name: "setLinearVelocity",
