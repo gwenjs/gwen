@@ -33,22 +33,26 @@ function tsFences(page: string): string[] {
 
 describe("physics3d slot composables in the docs", () => {
   it.each(COMPOSABLE_PAGES)(
-    "composables page %s warns in the queries section that the physics step does not fill the slot handles",
+    "composables page %s says in the queries section that useRaycast is filled and the other slots are not",
     (rel) => {
       const heading = isFrench(rel) ? "## Requêtes" : "## Queries";
       const sentence = isFrench(rel)
-        ? "renvoient un handle que le pas physique ne remplit pas aujourd'hui : aucun build physics3d n'exporte de slot"
-        : "return a handle that the physics step does not fill today: no physics3d build exports a slot";
+        ? "`useRaycast` renvoie un handle que le pas physique remplit après chaque pas avec la réponse de `castRay`"
+        : "`useRaycast` returns a handle that the physics step fills after each step with the answer of `castRay`";
       expect(sectionText(read(rel), heading)).toContain(sentence);
     },
   );
 
   it.each(COMPOSABLE_PAGES)(
-    "composables page %s shows no ts example that uses useRaycast, useShapeCast or useOverlap",
+    "composables page %s shows a ts example that reads a useRaycast handle and no example for useShapeCast or useOverlap",
     (rel) => {
       const fences = tsFences(read(rel));
-      expect(fences.length).toBeGreaterThan(0);
-      const used = SLOT_COMPOSABLES.filter((name) => fences.some((body) => body.includes(name)));
+      expect(
+        fences.some((body) => body.includes("useRaycast(") && body.includes("ground.hit")),
+      ).toBe(true);
+      const used = ["useShapeCast", "useOverlap"].filter((name) =>
+        fences.some((body) => body.includes(name)),
+      );
       expect(used).toEqual([]);
     },
   );
@@ -57,11 +61,12 @@ describe("physics3d slot composables in the docs", () => {
     "composables page %s points each slot composable row to castRay, castShape or overlapShape",
     (rel) => {
       const fix = isFrench(rel) ? "utilisez" : "use";
+      const answer = isFrench(rel) ? "la réponse de" : "the answer of";
       const rows = read(rel)
         .split("\n")
         .filter((line) => SLOT_COMPOSABLES.some((name) => line.startsWith(`| \`${name}(opts)\``)));
       expect(rows).toEqual([
-        expect.stringContaining(`${fix} \`castRay\``),
+        expect.stringContaining(`${answer} \`castRay\``),
         expect.stringContaining(`${fix} \`castShape\``),
         expect.stringContaining(`${fix} \`overlapShape\``),
       ]);
