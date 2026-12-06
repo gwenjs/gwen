@@ -2011,8 +2011,11 @@ impl Engine {
     /// Each body `i` is moved by `(vx[i], vy[i]) * dt`.
     /// Preserves the current rotation angle of each body.
     ///
+    /// A slot with no body, and a body that is fixed or dynamic, is skipped and
+    /// left untouched.
+    ///
     /// # Returns
-    /// Number of bodies updated.
+    /// Number of kinematic bodies aimed.
     ///
     /// # Errors
     /// Returns [`Physics2DError::WorldNotInitialized`] when `physics_init` has
