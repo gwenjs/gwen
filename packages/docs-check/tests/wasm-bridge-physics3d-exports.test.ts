@@ -278,4 +278,30 @@ describe("bridge types of the physics3d variant", () => {
       uncompared: [...core.uncompared, ...plugin.uncompared],
     }).toEqual({ signatureDrift: [], uncompared: [] });
   });
+
+  it("every physics3d export of the Engine impl block is declared by WasmEnginePhysics3D", () => {
+    const declared = declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D");
+    expect(declared, "the parser read WasmEnginePhysics3D").toEqual(
+      expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
+    );
+    const block = wasmBindgenEngineExports(read(BINDINGS_RS));
+    expect(
+      block,
+      `${BINDINGS_RS} has a "#[wasm_bindgen]" "impl Engine {" block closed by a column-0 "}"`,
+    ).toBeDefined();
+    const rustExports = block ?? [];
+    const physics3d = rustExports.filter((name) => name.startsWith("physics3d_"));
+    expect(physics3d, "the block scan reached the physics3d exports").toEqual(
+      expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
+    );
+    const removed = [
+      "physics3d_bulk_sync_from_rapier",
+      "physics3d_bulk_sync_to_rapier",
+      "physics3d_bulk_apply_impulse",
+    ];
+    expect({
+      stillExported: removed.filter((name) => rustExports.includes(name)),
+      undeclared: physics3d.filter((name) => !declared.includes(name)),
+    }).toEqual({ stillExported: [], undeclared: [] });
+  });
 });
