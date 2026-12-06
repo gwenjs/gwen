@@ -272,3 +272,18 @@ fn bulk_apply_impulse_writes_the_component() -> Result<(), CoreError> {
     );
     Ok(())
 }
+
+#[test]
+fn bulk_module_doc_names_physics2d_and_drops_the_3d_strides() {
+    let source = include_str!("../src/physics_common/bulk.rs");
+    let doc_end = source.find("\nuse ").unwrap_or(0);
+    let doc = &source[..doc_end];
+    assert_eq!(
+        (
+            u8::from(doc.contains("physics2d")),
+            u8::from(doc.contains("28")),
+            u8::from(doc.contains("8 or 12")),
+        ),
+        (1, 0, 0),
+    );
+}
