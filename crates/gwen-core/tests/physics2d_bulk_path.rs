@@ -586,3 +586,84 @@ fn a_cell_size_so_small_that_the_quotient_overflows_is_refused_as_a_coordinate(
     );
     Ok(())
 }
+
+#[test]
+fn bulk_step_counts_only_the_kinematic_bodies() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    init(&mut engine)?;
+    add(&mut engine, 0, 0.0, 0.0, 0)?;
+    add(&mut engine, 1, 1.0, 0.0, 1)?;
+    add(&mut engine, 2, 2.0, 0.0, 2)?;
+    add(&mut engine, 3, 3.0, 0.0, 2)?;
+    assert_eq!(
+        engine.physics_bulk_step_kinematics(
+            &[0, 1, 2, 3, 4],
+            &[1.0, 1.0, 1.0, 1.0, 1.0],
+            &[0.0, 0.0, 0.0, 0.0, 0.0],
+            1.0,
+        ),
+        Ok(2)
+    );
+    Ok(())
+}
+
+#[test]
+fn bulk_step_of_fixed_and_dynamic_bodies_counts_zero() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    init(&mut engine)?;
+    add(&mut engine, 0, 0.0, 0.0, 0)?;
+    add(&mut engine, 1, 1.0, 0.0, 1)?;
+    assert_eq!(
+        engine.physics_bulk_step_kinematics(&[0, 1], &[3.0, 4.0], &[5.0, 6.0], 1.0),
+        Ok(0)
+    );
+    assert_eq!(
+        engine.physics_bulk_step_kinematics(&[], &[], &[], 1.0),
+        Ok(0)
+    );
+    Ok(())
+}
+
+#[test]
+fn bulk_step_moves_the_kinematic_bodies_and_leaves_the_others() -> Result<(), Physics2DError> {
+    let mut engine = engine()?;
+    init(&mut engine)?;
+    add(&mut engine, 0, 1.0, 2.0, 0)?;
+    add(&mut engine, 1, 3.0, 4.0, 1)?;
+    add(&mut engine, 2, 0.0, 0.0, 2)?;
+    add(&mut engine, 3, 5.0, 5.0, 2)?;
+    assert_eq!(
+        engine.physics_bulk_step_kinematics(
+            &[0, 1, 2, 3],
+            &[10.0, 10.0, 2.0, 0.0],
+            &[10.0, 10.0, 0.0, 4.0],
+            0.5,
+        ),
+        Ok(2)
+    );
+    engine.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut engine, 0)?, vec![1.0, 2.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 1)?, vec![3.0, 4.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 2)?, vec![1.0, 0.0, 0.0]);
+    assert_eq!(pose::of(&mut engine, 3)?, vec![5.0, 7.0, 0.0]);
+    Ok(())
+}
+
+#[test]
+fn two_engines_count_their_own_kinematic_bodies() -> Result<(), Physics2DError> {
+    let mut first = engine()?;
+    let mut second = engine()?;
+    init(&mut first)?;
+    init(&mut second)?;
+    add(&mut first, 0, 0.0, 0.0, 2)?;
+    add(&mut first, 1, 1.0, 0.0, 1)?;
+    add(&mut second, 0, 0.0, 0.0, 0)?;
+    add(&mut second, 1, 1.0, 0.0, 2)?;
+    add(&mut second, 2, 2.0, 0.0, 2)?;
+    let first_count = first.physics_bulk_step_kinematics(&[0, 1], &[1.0, 1.0], &[0.0, 0.0], 1.0)?;
+    let second_count =
+        second.physics_bulk_step_kinematics(&[0, 1, 2], &[1.0, 1.0, 1.0], &[0.0, 0.0, 0.0], 1.0)?;
+    assert_eq!(first_count, 1);
+    assert_eq!(second_count, 2);
+    Ok(())
+}
