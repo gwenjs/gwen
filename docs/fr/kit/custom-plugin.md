@@ -514,7 +514,7 @@ export function useParticles(): ParticleHandle {
 | Setup `definePlugin()` | Lors de `engine.unuse(name)` ou `engine.stop()` (LIFO) |
 | `withCleanup(() => { ... })` | Appel manuel à `dispose()` |
 
-Si un cleanup d'un scope d'acteur ou de plugin lève une erreur, les autres cleanups s'exécutent quand même, ainsi que le reste de la libération. La première erreur est relancée (un plugin la signale comme erreur de teardown, le despawn d'un acteur la relance). Les erreurs suivantes sont journalisées, pas relancées. Un disposer `withCleanup` s'arrête toujours au premier cleanup qui lève une erreur.
+Si un cleanup d'un scope d'acteur ou de plugin lève une erreur, les autres cleanups s'exécutent quand même, ainsi que le reste de la libération. La première erreur est relancée (un plugin la signale comme erreur de teardown, le despawn d'un acteur la relance). Les erreurs suivantes sont journalisées, pas relancées. Un disposer `withCleanup` suit la même règle : il exécute chaque cleanup en ordre LIFO, puis relance la première erreur et journalise les suivantes sous le tag `withCleanup`.
 
 Si aucun contexte de cleanup n'est actif, `onCleanup` est un **no-op silencieux** — sûr à appeler sans condition.
 

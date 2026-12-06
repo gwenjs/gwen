@@ -8,7 +8,8 @@
  * @module
  */
 
-import type { GwenDisposable, DisposableRegistryBase } from "@gwenjs/schema";
+import type { GwenDisposable, DisposableRegistryBase, IGwenLogger } from "@gwenjs/schema";
+import { createLogger } from "./logger/gwen-logger.js";
 
 /**
  * Wrap a cleanup function in a one-shot, idempotent {@link GwenDisposable}.
@@ -76,6 +77,12 @@ export class DisposableRegistry implements DisposableRegistryBase {
   private _closed = false;
 
   /**
+   * @param _logger - Receives the errors of {@link disposeAll} that are not rethrown, under the
+   *   tag `disposables`. The engine passes its own logger. Without one, a console logger is used.
+   */
+  constructor(private readonly _logger?: IGwenLogger) {}
+
+  /**
    * True once {@link disposeAll} has started. A later `add` is not disposed by
    * that run (`engine.stop()` disposes once).
    */
@@ -101,7 +108,8 @@ export class DisposableRegistry implements DisposableRegistryBase {
    *
    * The stack is copied and cleared before any `dispose()` runs, so a second
    * call does not retry. Every entry still runs when an earlier one throws.
-   * The first error is rethrown after the loop.
+   * The first error in execution order is rethrown after the loop. Each later
+   * error is logged with the entry name (`disposable threw during disposeAll`).
    */
   disposeAll(): void {
     this._closed = true;
@@ -117,6 +125,12 @@ export class DisposableRegistry implements DisposableRegistryBase {
         if (!failed) {
           firstError = error;
           failed = true;
+        } else {
+          const log = this._logger?.child("disposables") ?? createLogger("disposables");
+          log.error("disposable threw during disposeAll", {
+            name: entry.name,
+            error: String(error),
+          });
         }
       }
     }

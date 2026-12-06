@@ -84,7 +84,9 @@ export interface DisposableRegistryBase {
 
   /**
    * Dispose all registered disposables in LIFO order, then clear the registry.
-   * Safe to call on an empty registry.
+   * Safe to call on an empty registry. Every entry runs even when one throws:
+   * the first error in execution order is rethrown at the end and each later
+   * error is logged under the tag `disposables`.
    */
   disposeAll(): void;
 
