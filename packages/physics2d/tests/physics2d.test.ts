@@ -266,6 +266,11 @@ describe("Physics2DPlugin", () => {
     expect(mockWasmPlugin.physics_init).toHaveBeenCalledWith(0, -490.5, 10_000, 50);
   });
 
+  it("setup passes a positive y-down default gravity to physics_init", async () => {
+    await initPlugin(Physics2DPlugin(), mockBridge, mockEngine);
+    expect(mockWasmPlugin.physics_init).toHaveBeenCalledWith(0, 490.5, 10_000, 50);
+  });
+
   it("setup passes a configured pixelsPerMeter to physics_init and reads it back from the service", async () => {
     const plugin = Physics2DPlugin({ pixelsPerMeter: 100, maxEntities: 500 });
     await initPlugin(plugin, mockBridge, mockEngine);
