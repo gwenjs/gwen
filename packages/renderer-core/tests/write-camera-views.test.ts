@@ -162,7 +162,7 @@ describe("writeCameraViews", () => {
     expect(slot.pixelRect).toEqual({ x: 0, y: 0, width: 200, height: 100 });
     const p = Array.from(slot.projectionMatrix);
     expect(p[0]).toBeCloseTo(0.02);
-    expect(p[5]).toBeCloseTo(0.04);
+    expect(p[5]).toBeCloseTo(-0.04);
     expect(p[10]).toBeCloseTo(-1);
     expect(p[15]).toBe(1);
   });
