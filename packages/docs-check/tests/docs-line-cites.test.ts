@@ -32,7 +32,7 @@ type Pin = readonly [file: string | null, symbol: string, named?: string];
  */
 const SOURCE_DEF: Readonly<Record<string, string>> = {
   set_max_linear_velocity: "pub fn set_max_linear_velocity(",
-  DEFAULT_MAX_LINEAR_VELOCITY: "pub const DEFAULT_MAX_LINEAR_VELOCITY",
+  DEFAULT_MAX_LINEAR_VELOCITY: "pub const DEFAULT_MAX_LINEAR_VELOCITY:",
   a_resting_box_sleeps_after_half_a_second: "fn a_resting_box_sleeps_after_half_a_second(",
   an_island_sleeps_only_when_every_body_is_eligible:
     "fn an_island_sleeps_only_when_every_body_is_eligible(",
@@ -40,11 +40,11 @@ const SOURCE_DEF: Readonly<Record<string, string>> = {
   solver_config: "pub fn solver_config(",
   ccd_off_with_zero_substeps_tunnels: "fn ccd_off_with_zero_substeps_tunnels(",
   additionalSolverIterations: "additionalSolverIterations?:",
-  MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS: "const MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS",
+  MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS: "const MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS:",
   set_body_solver_iterations: "pub fn set_body_solver_iterations(",
-  QUALITY_ITER_MAP: "const QUALITY_ITER_MAP",
+  QUALITY_ITER_MAP: "const QUALITY_ITER_MAP:",
   physics_init: "pb.physics_init(",
-  SUSPECT_COLLIDER_MIN_METRES: "const SUSPECT_COLLIDER_MIN_METRES",
+  SUSPECT_COLLIDER_MIN_METRES: "const SUSPECT_COLLIDER_MIN_METRES =",
   record_rapier_quarantine: "fn record_rapier_quarantine(",
   readGravityAxis: "export function readGravityAxis(",
   useConvexCollider: "export function useConvexCollider(",
