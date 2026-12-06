@@ -785,13 +785,17 @@ if (!reportPath) failClosed('missing --report');
 
 /**
  * A runner report without ANSI escape sequences: Cargo colors its output when
- * CARGO_TERM_COLOR=always (set by the CI toolchain step).
+ * CARGO_TERM_COLOR=always (set by the CI toolchain step). A progress bar ends
+ * with a carriage return, so that return becomes a line break before the error is read.
  *
  * @param {string} path
  * @returns {string}
  */
 function readReport(path) {
-  return readFileSync(path, 'utf8').replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '');
+  return readFileSync(path, 'utf8')
+    .replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n');
 }
 
 /**

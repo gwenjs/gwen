@@ -15,7 +15,7 @@ const wasmMagic = Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]);
 function childEnv() {
   const env = { ...process.env };
   for (const key of Object.keys(env)) {
-    if (key.startsWith("GIT_")) delete env[key];
+    if (key.startsWith("GIT_") || key === "FORCE_COLOR" || key === "NO_COLOR") delete env[key];
   }
   return env;
 }

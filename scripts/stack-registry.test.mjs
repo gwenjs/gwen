@@ -693,7 +693,13 @@ test("assertPingRefused fails with CONNECTED when something still listens", asyn
     });
     const address = listener.address();
     assert.ok(address && typeof address !== "string", "the live listener has no port");
-    await assert.rejects(() => assertPingRefused(`http://127.0.0.1:${address.port}/`), /CONNECTED/);
+    await assert.rejects(
+      () => assertPingRefused(`http://127.0.0.1:${address.port}/`),
+      (error) => {
+        assert.equal(error.actual, "CONNECTED");
+        return true;
+      },
+    );
   } finally {
     await new Promise((resolve) => listener.close(resolve));
   }
