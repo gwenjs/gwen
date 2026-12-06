@@ -359,7 +359,7 @@ Cause. Un collider de prefab n'a pas le rayon, la taille ou une forme connue. Fi
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
-Cause. Le WASM du core n'a pas la physique. Fix. Chargez une variante qui l'inclut.
+Cause. La variante active n'est pas physics2d. Fix. Passez variant physics2d.
 
 ### PHYSICS2D:INVALID_PREFAB_EXTENSION {#physics2d-invalid-prefab-extension}
 
