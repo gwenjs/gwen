@@ -60,11 +60,16 @@ function bodyLines(code: string | undefined): readonly string[] {
 }
 
 const NAME = nameOf(BAKED);
+/** What the unit writes where the url goes: Vite replaces `import.meta.env.BASE_URL` with `base`. */
+function urlExpr(name: string): string {
+  return `import.meta.env.BASE_URL + "${name}"`;
+}
+const URL_EXPR = urlExpr(NAME);
 
 describe("bvh-prebake preloadMeshCollider", () => {
   it("rewrites the path to the baked url string", async () => {
     const { code } = await run(`export const h = preloadMeshCollider("./a.glb");\n`);
-    expect(bodyLines(code)[0]).toBe(`export const h = preloadMeshCollider("${NAME}");`);
+    expect(bodyLines(code)[0]).toBe(`export const h = preloadMeshCollider(${URL_EXPR});`);
   });
 
   it("bakes the named mesh and drops the options object", async () => {
@@ -75,9 +80,9 @@ export const c = preloadMeshCollider("./a.glb", { mesh: "T" },);
     const { code, meshes } = await run(source);
     expect(meshes).toEqual(["Terrain", undefined, "T"]);
     expect(bodyLines(code).slice(0, 3)).toEqual([
-      `export const a = preloadMeshCollider("${NAME}");`,
-      `export const b = preloadMeshCollider("${NAME}");`,
-      `export const c = preloadMeshCollider("${NAME}",);`,
+      `export const a = preloadMeshCollider(${URL_EXPR});`,
+      `export const b = preloadMeshCollider(${URL_EXPR});`,
+      `export const c = preloadMeshCollider(${URL_EXPR},);`,
     ]);
   });
 
@@ -98,7 +103,7 @@ export const convex = useConvexCollider("./a.glb");
     const { code, meshes } = await run(`export const anchor = pre("./a.glb");\n${untouched}`, head);
     expect(meshes).toEqual([undefined]);
     expect(code?.split("\n").slice(2).join("\n")).toBe(
-      `export const anchor = pre("${NAME}");\n${untouched}`,
+      `export const anchor = pre(${URL_EXPR});\n${untouched}`,
     );
   });
 
@@ -108,8 +113,8 @@ export const b = preloadMeshCollider("./a.glb");
 `;
     const { code, meshes } = await run(source);
     expect(bodyLines(code).slice(0, 2)).toEqual([
-      `export const a = useMeshCollider({ __bvhUrl: "${NAME}" });`,
-      `export const b = preloadMeshCollider("${NAME}");`,
+      `export const a = useMeshCollider({ __bvhUrl: ${URL_EXPR} });`,
+      `export const b = preloadMeshCollider(${URL_EXPR});`,
     ]);
     expect(meshes).toHaveLength(1);
   });
@@ -124,8 +129,8 @@ export const b = preloadMeshCollider("./a.glb", { mesh: "T" });
     expect(meshes).toEqual([undefined, "T"]);
     expect(named).not.toBe(whole);
     expect(bodyLines(code).slice(0, 2)).toEqual([
-      `export const a = preloadMeshCollider("${whole}");`,
-      `export const b = preloadMeshCollider("${named}");`,
+      `export const a = preloadMeshCollider(${urlExpr(whole)});`,
+      `export const b = preloadMeshCollider(${urlExpr(named)});`,
     ]);
   });
 

@@ -2,10 +2,11 @@
  * @file gwen:bvh-prebake through the real Vite pipeline.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, request as httpRequest, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runInNewContext } from "node:vm";
 import { build, createServer, type Plugin, type ViteDevServer } from "vite";
 import { afterEach, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
@@ -25,6 +26,20 @@ export const value = 1 + /*@map*/ kept;
 const PRELOAD = `import { preloadMeshCollider } from "${SPECIFIER}";
 export const anchor = preloadMeshCollider("./x.glb");
 export const value = 1 + /*@map*/ kept;
+`;
+
+/** Records the url each call receives, so a test reads the string the browser would fetch. */
+const RECORDER = `export function useMeshCollider(options) {
+  Reflect.get(globalThis, "__bvhUrls").push(String(options.__bvhUrl));
+}
+export function preloadMeshCollider(url) {
+  Reflect.get(globalThis, "__bvhUrls").push(String(url));
+}
+`;
+
+const BOTH = `import { preloadMeshCollider, useMeshCollider } from "${SPECIFIER}";
+useMeshCollider("./x.glb");
+preloadMeshCollider("./x.glb");
 `;
 
 const roots: string[] = [];
@@ -50,7 +65,8 @@ function project(files: Record<string, string | Uint8Array>): string {
     mkdirSync(dirname(full), { recursive: true });
     writeFileSync(full, data);
   }
-  writeFileSync(join(root, "src", "physics-stub.ts"), STUB);
+  const stub = join(root, "src", "physics-stub.ts");
+  if (!existsSync(stub)) writeFileSync(stub, STUB);
   return root;
 }
 
@@ -58,12 +74,22 @@ function assetName(bytes: Uint8Array): string {
   return `bvh-${createHash("md5").update(bytes).digest("hex").slice(0, 8)}.bin`;
 }
 
-function bvhCall(name: string): string {
-  return `useMeshCollider({ __bvhUrl: "${name}" })`;
+/** What the transform writes, and what the dev server serves: Vite fills `BASE_URL` at run time. */
+function devUrl(name: string): string {
+  return `import.meta.env.BASE_URL + "${name}"`;
 }
 
-function preloadCall(name: string): string {
-  return `preloadMeshCollider("${name}")`;
+/** What a build bundles: Vite replaces `import.meta.env.BASE_URL` with the literal `base`. */
+function builtUrl(name: string, base = "/"): string {
+  return JSON.stringify(`${base}${name}`);
+}
+
+function bvhCall(name: string, url: string = devUrl(name)): string {
+  return `useMeshCollider({ __bvhUrl: ${url} })`;
+}
+
+function preloadCall(name: string, url: string = devUrl(name)): string {
+  return `preloadMeshCollider(${url})`;
 }
 
 function pipelineOf(): Plugin {
@@ -353,7 +379,7 @@ it('build rewrites useMeshCollider("./x.glb") to a __bvhUrl call and emits that 
     await buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
   );
   const matches = built.assets.filter((asset) => asset.fileName === name);
-  expect(built.code).toContain(bvhCall(name));
+  expect(built.code).toContain(bvhCall(name, builtUrl(name)));
   expect(matches).toHaveLength(1);
   const asset = matches[0];
   expect(asset !== undefined && sameBytes(asset.source, BAKED)).toBe(true);
@@ -367,7 +393,7 @@ it('build rewrites preloadMeshCollider("./x.glb") to the baked url string and em
     await buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
   );
   const matches = built.assets.filter((asset) => asset.fileName === name);
-  expect(built.code).toContain(preloadCall(name));
+  expect(built.code).toContain(preloadCall(name, builtUrl(name)));
   expect(matches).toHaveLength(1);
   const asset = matches[0];
   expect(asset !== undefined && sameBytes(asset.source, BAKED)).toBe(true);
@@ -692,8 +718,8 @@ export const url = preloadMeshCollider("./x.glb");
   const built = bundleParts(
     await buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
   );
-  expect(built.code).toContain(preloadCall(name));
-  expect(built.code).toContain(bvhCall(name));
+  expect(built.code).toContain(preloadCall(name, builtUrl(name)));
+  expect(built.code).toContain(bvhCall(name, builtUrl(name)));
   expect(built.code.split(name).length - 1).toBe(2);
   expect(built.assets.filter((asset) => asset.fileName === name)).toHaveLength(1);
   expect(bakes).toBe(1);
@@ -761,7 +787,7 @@ export const anchor = useMeshCollider("./x.glb", { mesh: "T", friction: 2, isSen
   );
   const flat = built.code.replace(/\s+/g, " ");
   expect(flat).toContain(
-    `useMeshCollider({ __bvhUrl: "${assetName(BAKED)}", friction: 2, isSensor: true`,
+    `useMeshCollider({ __bvhUrl: ${builtUrl(assetName(BAKED))}, friction: 2, isSensor: true`,
   );
   expect(flat).not.toContain("mesh:");
 });
@@ -777,7 +803,84 @@ export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.gr
     const code = server
       .transformRequest("/src/game.ts")
       .then((result) => (result?.code ?? "").replace(/\s+/g, " "));
-    await expect(code).resolves.toContain(`__bvhUrl: "${assetName(BAKED)}", friction: 2, layer: 1`);
+    await expect(code).resolves.toContain(
+      `__bvhUrl: ${devUrl(assetName(BAKED))}, friction: 2, layer: 1`,
+    );
     await expect(code).resolves.not.toContain("Layers.");
   });
 });
+
+it.each([
+  { base: "/game/", page: "https://app.test/game/level/1", hosted: "https://app.test/game/" },
+  { base: "/", page: "https://app.test/level/1", hosted: "https://app.test/" },
+  { base: "./", page: "https://app.test/game/index.html", hosted: "https://app.test/game/" },
+  { base: "https://cdn.test/g/", page: "https://app.test/level/1", hosted: "https://cdn.test/g/" },
+])(
+  "build with base $base: both forms fetch the one asset the build emits, under the base",
+  async ({ base, page, hosted }) => {
+    fixedLoader();
+    const root = project({
+      "src/game.ts": BOTH,
+      "src/x.glb": GLB,
+      "src/physics-stub.ts": RECORDER,
+    });
+    const name = assetName(BAKED);
+    const built = bundleParts(
+      await build({
+        configFile: false,
+        root,
+        base,
+        logLevel: "silent",
+        plugins: [pipelineOf(), physics3dVitePlugin({ bvhPrebake: true })],
+        resolve: {
+          alias: [{ find: SPECIFIER, replacement: join(root, "src", "physics-stub.ts") }],
+        },
+        build: { write: false, minify: false, rollupOptions: { input: join(root, "src/game.ts") } },
+      }),
+    );
+    const urls: string[] = [];
+    runInNewContext(built.code, { __bvhUrls: urls });
+    expect(urls).toEqual([`${base}${name}`, `${base}${name}`]);
+    expect(urls.map((url) => new URL(url, page).href)).toEqual([
+      `${hosted}${name}`,
+      `${hosted}${name}`,
+    ]);
+    expect(built.assets.filter((asset) => asset.fileName === name)).toHaveLength(1);
+  },
+);
+
+it.each([
+  { base: "/game/", served: "/game/" },
+  { base: "./", served: "/" },
+])(
+  "dev with base $base: both forms fetch the url the middleware serves",
+  async ({ base, served }) => {
+    fixedLoader();
+    const root = project({
+      "src/game.ts": BOTH,
+      "src/x.glb": GLB,
+      "src/physics-stub.ts": RECORDER,
+    });
+    const name = assetName(BAKED);
+    await withServer(
+      root,
+      [physics3dVitePlugin({ bvhPrebake: true })],
+      async (server) => {
+        const urls: string[] = [];
+        Reflect.set(globalThis, "__bvhUrls", urls);
+        try {
+          await server.ssrLoadModule("/src/game.ts");
+        } finally {
+          Reflect.deleteProperty(globalThis, "__bvhUrls");
+        }
+        expect(urls).toEqual([`${served}${name}`, `${served}${name}`]);
+        await withHttp(server, async (port) => {
+          const response = await getPath(port, urls[0] ?? "");
+          expect(response.status).toBe(200);
+          expect(sameBytes(response.body, BAKED)).toBe(true);
+        });
+      },
+      { base },
+    );
+  },
+);
