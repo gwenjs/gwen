@@ -41,6 +41,7 @@ function boot(): {
     },
   };
   const bridge = {
+    variant: "physics2d",
     hasPhysics: () => true,
     getPhysicsBridge: () => wasm,
     getLinearMemory: () => ({ buffer: new ArrayBuffer(8) }),

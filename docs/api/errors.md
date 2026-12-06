@@ -359,7 +359,7 @@ Cause. A prefab collider lacks radius, size, or a known shape. Fix. Pass those f
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
-Cause. The core WASM build has no physics. Fix. Load a variant that includes it.
+Cause. The active variant is not physics2d. Fix. Pass variant physics2d.
 
 ### PHYSICS2D:INVALID_PREFAB_EXTENSION {#physics2d-invalid-prefab-extension}
 

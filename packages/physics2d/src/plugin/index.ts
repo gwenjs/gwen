@@ -871,8 +871,7 @@ function makeAdapter(
           pb.path_find_2d(from.x, from.y, to.x, to.y, cellSize),
         );
         const ptr = pb.path_get_result_ptr();
-        const memory = coreSlot.bridge.getLinearMemory();
-        if (!memory) return [];
+        const memory = coreSlot.bridge.getLinearMemory() as WebAssembly.Memory; // the physics2d variant guard (A3) guarantees a linear memory on a real engine
         const view = new Float32Array(memory.buffer, ptr, count * 2);
         const path: Array<{ x: number; y: number }> = [];
         for (let i = 0; i < count; i++) {
@@ -930,10 +929,15 @@ function makeAdapter(
   st.log = host.logger?.child("@gwenjs/physics2d") ?? st.log;
   st.bridge = getWasmBridge();
 
-  if (!st.bridge.hasPhysics()) {
+  if (st.bridge.variant !== "physics2d") {
     throw new GwenError(
       Physics2DErrorCodes.WASM_VARIANT_MISMATCH,
-      "Core WASM variant does not include physics.",
+      `Active core variant is "${st.bridge.variant}".`,
+      {
+        hint: __GWEN_DEV__
+          ? 'Pass variant: "physics2d" when initialising WasmBridgeImpl.'
+          : undefined,
+      },
     );
   }
 

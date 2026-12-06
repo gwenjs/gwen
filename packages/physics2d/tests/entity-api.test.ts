@@ -192,6 +192,7 @@ afterEach(() => {
 /** A plugin set up on a fake engine, with the engine context set. Released in `afterEach`. */
 function installPhysics2D(wasm = mockPhysicsWasm()) {
   (getWasmBridge as Mock).mockReturnValue({
+    variant: "physics2d",
     hasPhysics: () => true,
     getPhysicsBridge: () => wasm,
     getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
@@ -440,6 +441,7 @@ describe("Physics2D stale entity guards", () => {
   it("clears sensor contacts when engine.destroyEntity runs", async () => {
     const wasm = mockPhysicsWasm();
     (getWasmBridge as Mock).mockReturnValue({
+      variant: "physics2d",
       hasPhysics: () => true,
       getPhysicsBridge: () => wasm,
       getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
@@ -470,6 +472,7 @@ describe("Physics2D stale entity guards", () => {
   it("unhooks every registered hook on teardown", async () => {
     const wasm = mockPhysicsWasm();
     (getWasmBridge as Mock).mockReturnValue({
+      variant: "physics2d",
       hasPhysics: () => true,
       getPhysicsBridge: () => wasm,
       getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
