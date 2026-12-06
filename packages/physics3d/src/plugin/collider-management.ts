@@ -115,8 +115,9 @@ function bvhExportMissing(): GwenError {
 }
 
 /**
- * Add one collider through Rust. Every shape export returns `true` or throws a typed
- * error; `false` only means the export is absent from the bridge.
+ * Add one collider through Rust.
+ * A bridge that lacks one of the six direct shape exports throws a `TypeError` that names it at the call.
+ * A mesh with a BVH (baked url or worker) returns `true` at once. Its `ready` promise settles when that load ends.
  */
 function addColliderWasm(
   ctx: PluginContext,
@@ -135,87 +136,75 @@ function addColliderWasm(
   const shape = finalOptions.shape;
 
   if (shape.type === "box") {
-    return callPhysics3DExport(
-      ctx,
-      "physics3d_add_box_collider",
-      () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_box_collider?.(
-          idx,
-          shape.halfX,
-          shape.halfY,
-          shape.halfZ,
-          ox,
-          oy,
-          oz,
-          isSensor,
-          friction,
-          restitution,
-          membership,
-          filter,
-          colliderId,
-        ) ?? false,
+    return callPhysics3DExport(ctx, "physics3d_add_box_collider", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_add_box_collider(
+        idx,
+        shape.halfX,
+        shape.halfY,
+        shape.halfZ,
+        ox,
+        oy,
+        oz,
+        isSensor,
+        friction,
+        restitution,
+        membership,
+        filter,
+        colliderId,
+      ),
     );
   }
   if (shape.type === "sphere") {
-    return callPhysics3DExport(
-      ctx,
-      "physics3d_add_sphere_collider",
-      () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_sphere_collider?.(
-          idx,
-          shape.radius,
-          ox,
-          oy,
-          oz,
-          isSensor,
-          friction,
-          restitution,
-          membership,
-          filter,
-          colliderId,
-        ) ?? false,
+    return callPhysics3DExport(ctx, "physics3d_add_sphere_collider", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_add_sphere_collider(
+        idx,
+        shape.radius,
+        ox,
+        oy,
+        oz,
+        isSensor,
+        friction,
+        restitution,
+        membership,
+        filter,
+        colliderId,
+      ),
     );
   }
   if (shape.type === "capsule") {
-    return callPhysics3DExport(
-      ctx,
-      "physics3d_add_capsule_collider",
-      () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_capsule_collider?.(
-          idx,
-          shape.radius,
-          shape.halfHeight,
-          ox,
-          oy,
-          oz,
-          isSensor,
-          friction,
-          restitution,
-          membership,
-          filter,
-          colliderId,
-        ) ?? false,
+    return callPhysics3DExport(ctx, "physics3d_add_capsule_collider", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_add_capsule_collider(
+        idx,
+        shape.radius,
+        shape.halfHeight,
+        ox,
+        oy,
+        oz,
+        isSensor,
+        friction,
+        restitution,
+        membership,
+        filter,
+        colliderId,
+      ),
     );
   }
   if (shape.type === "heightfield") {
-    return callPhysics3DExport(
-      ctx,
-      "physics3d_add_heightfield_collider",
-      () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_heightfield_collider?.(
-          idx,
-          shape.heights,
-          shape.rows,
-          shape.cols,
-          shape.scaleX ?? 1,
-          shape.scaleY ?? 1,
-          shape.scaleZ ?? 1,
-          friction,
-          restitution,
-          membership,
-          filter,
-          colliderId,
-        ) ?? false,
+    return callPhysics3DExport(ctx, "physics3d_add_heightfield_collider", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_add_heightfield_collider(
+        idx,
+        shape.heights,
+        shape.rows,
+        shape.cols,
+        shape.scaleX ?? 1,
+        shape.scaleY ?? 1,
+        shape.scaleZ ?? 1,
+        friction,
+        restitution,
+        membership,
+        filter,
+        colliderId,
+      ),
     );
   }
   if (shape.type === "mesh") {
@@ -328,45 +317,39 @@ function addColliderWasm(
       return true;
     }
 
-    return callPhysics3DExport(
-      ctx,
-      "physics3d_add_mesh_collider",
-      () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_mesh_collider?.(
-          idx,
-          shape.vertices,
-          shape.indices,
-          ox,
-          oy,
-          oz,
-          isSensor,
-          friction,
-          restitution,
-          membership,
-          filter,
-          colliderId,
-        ) ?? false,
+    return callPhysics3DExport(ctx, "physics3d_add_mesh_collider", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_add_mesh_collider(
+        idx,
+        shape.vertices,
+        shape.indices,
+        ox,
+        oy,
+        oz,
+        isSensor,
+        friction,
+        restitution,
+        membership,
+        filter,
+        colliderId,
+      ),
     );
   }
   if (shape.type === "convex") {
-    return callPhysics3DExport(
-      ctx,
-      "physics3d_add_convex_collider",
-      () =>
-        liveWasmBridge(ctx.wasmBridge).physics3d_add_convex_collider?.(
-          idx,
-          shape.vertices,
-          ox,
-          oy,
-          oz,
-          isSensor,
-          friction,
-          restitution,
-          density,
-          membership,
-          filter,
-          colliderId,
-        ) ?? false,
+    return callPhysics3DExport(ctx, "physics3d_add_convex_collider", () =>
+      liveWasmBridge(ctx.wasmBridge).physics3d_add_convex_collider(
+        idx,
+        shape.vertices,
+        ox,
+        oy,
+        oz,
+        isSensor,
+        friction,
+        restitution,
+        density,
+        membership,
+        filter,
+        colliderId,
+      ),
     );
   }
   return true;
