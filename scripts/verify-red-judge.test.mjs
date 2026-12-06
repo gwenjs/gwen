@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -856,4 +856,207 @@ test("vitest-config accepts a config exported as a function", () => {
   assert.ok(evaluated !== null, "the wrapper was not evaluated");
   assert.equal(evaluated.status, 0, evaluated.output);
   assert.deepEqual(JSON.parse(evaluated.value), { test: { name: "from a function" } });
+});
+
+/** A Vitest config that selects `include` and drops `exclude` (the default `exclude` is replaced). */
+const configSource = (include, exclude = []) =>
+  `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { include: ${JSON.stringify(include)}, exclude: ${JSON.stringify(exclude)} } });\n`;
+
+/**
+ * Run `select-config` on a fixture package. The package links the `node_modules` of
+ * packages/vite, so the judge starts the real Vitest `list` on real config files.
+ *
+ * @param {{ configs: Record<string, string>, files: string[], file: string, modules?: boolean }} input
+ * @returns {{ status: number | null, stdout: string, output: string }}
+ */
+function selectConfig({ configs, files, file, modules = true }) {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-judge-sc-"));
+  try {
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ name: "demo" }));
+    if (modules) {
+      symlinkSync(
+        join(dirname(judgePath), "..", "packages", "vite", "node_modules"),
+        join(dir, "node_modules"),
+      );
+    }
+    for (const [name, source] of Object.entries(configs)) writeFileSync(join(dir, name), source);
+    for (const name of files) {
+      mkdirSync(dirname(join(dir, name)), { recursive: true });
+      writeFileSync(join(dir, name), "");
+    }
+    const result = spawnSync(
+      "node",
+      [judgePath, "select-config", "--package", dir, "--file", file],
+      {
+        encoding: "utf8",
+      },
+    );
+    return {
+      status: result.status,
+      stdout: result.stdout.trim(),
+      output: `${result.stdout}\n${result.stderr}`,
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const tests = ["tests/a.test.ts", "tests/b.test.ts"];
+
+test("select-config picks the dedicated config that selects a file the default config excludes", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/**/*.test.ts"], ["tests/b.test.ts"]),
+      "vitest.bundle.config.ts": configSource(["tests/b.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 0, output);
+  assert.equal(stdout, "vitest.bundle.config.ts");
+});
+
+test("select-config keeps the default config when it selects the file too", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/**/*.test.ts"]),
+      "vitest.bundle.config.ts": configSource(["tests/b.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 1, output);
+  assert.equal(stdout, "");
+});
+
+test("select-config answers none when no config selects the file", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/**/*.test.ts"], ["tests/b.test.ts"]),
+      "vitest.bundle.config.ts": configSource(["tests/a.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 1, output);
+  assert.equal(stdout, "");
+});
+
+test("select-config does not take another path that ends with the file path", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/other.test.ts"]),
+      "vitest.deep.config.ts": configSource(["deep/tests/a.test.ts"]),
+    },
+    files: ["tests/other.test.ts", "tests/a.test.ts", "deep/tests/a.test.ts"],
+    file: "tests/a.test.ts",
+  });
+  assert.equal(status, 1, output);
+  assert.equal(stdout, "");
+});
+
+test("select-config exits 2 when two dedicated configs select the file", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/a.test.ts"]),
+      "vitest.one.config.ts": configSource(["tests/b.test.ts"]),
+      "vitest.two.config.ts": configSource(["tests/b.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 2, output);
+  assert.equal(stdout, "");
+  assert.match(output, /vitest\.one\.config\.ts/);
+  assert.match(output, /vitest\.two\.config\.ts/);
+});
+
+test("select-config exits 2 when Vitest cannot load a dedicated config", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/a.test.ts"]),
+      "vitest.broken.config.ts": 'throw new Error("config boom");\n',
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 2, output);
+  assert.equal(stdout, "");
+  assert.match(output, /vitest\.broken\.config\.ts/);
+});
+
+test("select-config does not start Vitest for a package without a dedicated config", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: { "vitest.config.ts": configSource(["tests/a.test.ts"]) },
+    files: tests,
+    file: "tests/b.test.ts",
+    modules: false,
+  });
+  assert.equal(status, 1, output);
+  assert.equal(stdout, "");
+});
+
+const namedConfig = (name, include) =>
+  `import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { name: ${JSON.stringify(name)}, include: ${JSON.stringify(include)} } });\n`;
+
+test("select-config reads the project prefix of a dedicated config", () => {
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": configSource(["tests/**/*.test.ts"], ["tests/b.test.ts"]),
+      "vitest.bundle.config.ts": namedConfig("bundle", ["tests/b.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 0, output);
+  assert.equal(stdout, "vitest.bundle.config.ts");
+});
+
+// Without the `[project]` strip, `[dev]` / `[prod]` miss and the bare-path bundle config wins.
+test("select-config keeps a default config whose projects select the file", () => {
+  const projects =
+    'import { defineConfig } from "vitest/config";\nexport default defineConfig({ test: { projects: [{ test: { name: "dev", include: ["tests/b.test.ts"] } }, { test: { name: "prod", include: ["tests/b.test.ts"] } }] } });\n';
+  const { status, stdout, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": projects,
+      "vitest.bundle.config.ts": configSource(["tests/b.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 1, output);
+  assert.equal(stdout, "");
+});
+
+test("select-config exits 2 when Vitest cannot load the default config", () => {
+  const { status, output } = selectConfig({
+    configs: {
+      "vitest.config.ts": 'throw new Error("default boom");\n',
+      "vitest.bundle.config.ts": configSource(["tests/b.test.ts"]),
+    },
+    files: tests,
+    file: "tests/b.test.ts",
+  });
+  assert.equal(status, 2, output);
+  assert.match(output, /the default config/);
+});
+
+test("select-config exits 2 when the package directory is missing", () => {
+  const missing = join(tmpdir(), "gwen-judge-missing-pkg");
+  rmSync(missing, { recursive: true, force: true });
+  const result = spawnSync("node", [judgePath, "select-config", "--package", missing, "--file", "tests/a.test.ts"], {
+    encoding: "utf8",
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.equal(result.status, 2, output);
+  assert.match(output, /not a readable directory/);
+});
+
+test("select-config exits 2 when the file does not exist", () => {
+  const { status, output } = selectConfig({
+    configs: { "vitest.config.ts": configSource(["tests/a.test.ts"]) },
+    files: ["tests/a.test.ts"], file: "tests/none.test.ts", modules: false,
+  });
+  assert.equal(status, 2, output);
+  assert.match(output, /does not exist/);
 });
