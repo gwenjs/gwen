@@ -537,7 +537,7 @@ function createPhysicsKinematicSyncSystem(
 ): GwenPlugin
 ```
 
-**Description.** Renvoie l'objet plugin de `definePlugin`. À chaque frame il copie la position ECS dans le corps cinématique. Il ignore une entité sans corps. Il ignore aussi un corps qui n'est pas cinématique (fixe ou dynamique). `positionComponent` est requis à l'exécution. Sans lui, l'appel lève `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. Le paramètre est typé optionnel. Il écrit la valeur de `Position` telle quelle, en unités monde. `pixelsPerMeter` n'est plus une option : réglez-le sur `Physics2DPlugin`.
+**Description.** Renvoie l'objet plugin de `definePlugin`. À chaque frame il copie la position ECS dans le corps cinématique. Il ignore une entité sans corps. Il ignore aussi un corps qui n'est pas cinématique (fixe ou dynamique). Il lit les colonnes `x` et `y` du composant de position, donc il n'alloue rien par corps dans une frame sans création ni destruction. Un composant dont `x` ou `y` n'est pas un champ `f32`, `f64`, `i32` ou `u32` (une chaîne, un entier 64 bits, un booléen ou un vecteur) ne déplace aucun corps. `positionComponent` est requis à l'exécution. Sans lui, l'appel lève `Physics2DErrorCodes.POSITION_COMPONENT_REQUIRED`. Le paramètre est typé optionnel. Il écrit la valeur de `Position` telle quelle, en unités monde. `pixelsPerMeter` n'est plus une option : réglez-le sur `Physics2DPlugin`.
 
 `Physics2DPlugin` doit être installé d'abord. Sinon `engine.use` rejette `CORE:PLUGIN_DEPENDENCY_MISSING`.
 

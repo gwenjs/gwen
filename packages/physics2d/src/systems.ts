@@ -1,34 +1,30 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenEngine } from "@gwenjs/core";
-import type { ComponentDef, LiveQuery, EntityAccessor } from "@gwenjs/core/system";
+import { useQuery, type ComponentDef } from "@gwenjs/core/system";
 import type { Physics2DAPI, SensorState } from "./types";
 import type {} from "./augment";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
-import { kinematicBodyCheckOf, type KinematicBodyCheck } from "./internal/body-owner";
+import { kinematicBodyCheckOf } from "./internal/body-owner";
+import { uncheckedAt } from "./internal/unchecked";
+
+type NumberColumn = Float32Array | Float64Array | Int32Array | Uint32Array;
 
 /**
- * A minimal 2D vector with `x` and `y` numeric coordinates.
- * Used when reading position data from the ECS component store.
- */
-interface Vec2 {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * Narrows an `unknown` value to {@link Vec2}.
+ * Narrows a chunk column to an `f32`, `f64`, `i32` or `u32` column. A string or 64-bit field has
+ * no column and a vector field is a group of columns, so the sync skips a chunk where `x` or `y`
+ * is one of them.
  *
- * @param v - The value to test.
- * @returns `true` when `v` is a non-null object that has numeric `x` and `y` fields.
+ * @param column - The `x` or `y` entry of a chunk's columns.
+ * @returns `true` when `column` is an `f32`, `f64`, `i32` or `u32` column.
  * @internal
  */
-function isVec2(v: unknown): v is Vec2 {
+function isNumberColumn(column: unknown): column is NumberColumn {
   return (
-    typeof v === "object" &&
-    v !== null &&
-    typeof Reflect.get(v, "x") === "number" &&
-    typeof Reflect.get(v, "y") === "number"
+    column instanceof Float32Array ||
+    column instanceof Float64Array ||
+    column instanceof Int32Array ||
+    column instanceof Uint32Array
   );
 }
 
@@ -45,12 +41,14 @@ export interface PhysicsKinematicSyncSystemOptions {
 
 /**
  * Creates a reusable plugin that syncs ECS 2D positions into Rapier kinematic bodies
- * every frame via a live entity query.
+ * every frame.
  *
- * The plugin subscribes to the ECS world via `engine.createLiveQuery` during `setup`,
- * so only entities that carry the configured position component are ever visited —
- * O(matched) instead of O(all entities). It skips an entity that has no body. It also skips a
- * body that is not kinematic (fixed or dynamic): physics drives those, so no error is published.
+ * The plugin makes one chunk query with `useQuery` during `setup` and reads the `x` and `y`
+ * columns of each chunk, so only entities that carry the configured position component are
+ * visited. It allocates nothing per body in a frame where no body was spawned or despawned.
+ * It skips a chunk whose `x` or `y` is not an `f32`, `f64`, `i32` or `u32` column, and an entity
+ * that has no body. It also skips a body that is not kinematic (fixed or dynamic): physics drives
+ * those, so no error is published.
  *
  * Body and collider lifecycle is managed separately by the prefab
  * `extensions.physics2d` block inside the `Physics2DPlugin`.
@@ -98,9 +96,6 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
   const _positionComponent = options.positionComponent;
 
   return definePlugin(() => {
-    let _physics: Physics2DAPI | null = null;
-    let _isKinematic: KinematicBodyCheck | null = null;
-    let _liveQuery: LiveQuery<EntityAccessor<readonly ComponentDef[]>> | null = null;
     let _offBeforeUpdate: (() => void) | null = null;
 
     return {
@@ -109,32 +104,41 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
       requires: { services: ["physics2d"] },
 
       /**
-       * Initialises the plugin: resolves the Physics2D service and registers a
-       * live query so only matching entities are visited each frame.
+       * Initialises the plugin: resolves the Physics2D service and makes the chunk query.
        *
        * @param engine - The running GWEN engine instance.
        */
       setup(engine: GwenEngine): void {
         const physics = engine.inject("physics2d");
-        _physics = physics;
         // The plugin's check reads its body and kind maps. A service it did not make answers
         // `getBodyKind`, which is `undefined` for an entity with no body.
-        _isKinematic =
+        const isKinematic =
           kinematicBodyCheckOf(physics) ??
           ((id: EntityId) => physics.getBodyKind(id) === "kinematic");
 
         const queried = _positionComponent;
-        _liveQuery = engine.createLiveQuery([queried]);
+        const query = useQuery([queried]);
 
         _offBeforeUpdate = engine.hooks.hook("engine:before-update", (_dt: number): void => {
-          if (!_physics || !_liveQuery || !_isKinematic) return;
-
-          for (const entity of _liveQuery) {
-            if (!_isKinematic(entity.id)) continue;
-            const rawPos: unknown = entity.get(queried);
-            if (!isVec2(rawPos)) continue;
-
-            _physics.setKinematicPosition(entity.id, rawPos.x, rawPos.y);
+          for (const chunk of query) {
+            const columns = chunk.get(queried);
+            let xs = columns.x;
+            let ys = columns.y;
+            if (!isNumberColumn(xs) || !isNumberColumn(ys)) continue;
+            for (let row = 0; row < chunk.count; row++) {
+              // A body call can grow linear memory and detach the column views held above.
+              if (xs.length === 0 || ys.length === 0) {
+                const fresh = chunk.get(queried);
+                const nextX = fresh.x;
+                const nextY = fresh.y;
+                if (!isNumberColumn(nextX) || !isNumberColumn(nextY)) break;
+                xs = nextX;
+                ys = nextY;
+              }
+              const id = chunk.entityId(row);
+              if (!isKinematic(id)) continue;
+              physics.setKinematicPosition(id, uncheckedAt(xs, row), uncheckedAt(ys, row));
+            }
           }
         });
       },
@@ -148,9 +152,6 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
           _offBeforeUpdate();
           _offBeforeUpdate = null;
         }
-        _physics = null;
-        _isKinematic = null;
-        _liveQuery = null;
       },
     };
   })();
