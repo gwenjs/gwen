@@ -134,7 +134,7 @@ function pipelineApi(
  *   `gwen()` must be in the Vite config.
  * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): registers `gwen:bvh-prebake`.
  *   A relative `useMeshCollider("./f.glb", options?)` becomes `{ __bvhUrl, ...options }` (no `mesh`);
- *   `preloadMeshCollider("./f.glb", { mesh: "<name>" }?)` becomes the url string. Dev serves that asset from memory.
+ *   `preloadMeshCollider("./f.glb", { mesh: "<name>" }?)` becomes the url. Both write `import.meta.env.BASE_URL` plus the asset name, so they honour Vite `base`. Dev serves that asset from memory.
  *
  * Registered automatically by the `physics3dModule` when added to the GWEN config.
  * Can also be added manually to a plain Vite config:
