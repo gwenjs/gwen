@@ -34,6 +34,7 @@ const mockBridge = {
     physics3d_add_body: physics3dAddBody,
     physics3d_get_cc_sab_ptr: () => 0,
     physics3d_remove_body: physics3dRemoveBody,
+    physics3d_add_box_collider: () => true,
     physics3d_get_body_state: physics3dGetBodyState,
     physics3d_set_body_state: physics3dSetBodyState,
     physics3d_get_linear_velocity: physics3dGetLinearVelocity,

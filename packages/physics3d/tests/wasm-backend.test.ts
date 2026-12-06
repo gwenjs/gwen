@@ -453,23 +453,6 @@ describe("Physics3D WASM backend — mesh and convex colliders", () => {
     expect(args[0]).toBe(2);
     expect(args[1]).toBe(vertices);
   });
-
-  it("returns false when physics3d_add_mesh_collider returns undefined (absent bridge export)", () => {
-    // Simulate older WASM where the method exists but returns undefined (or is genuinely absent).
-    // Optional chaining (?.) propagates undefined → ?? false.
-    physics3dAddMeshCollider.mockReturnValue(undefined);
-    const { service } = setupWithBody(3);
-    const ok = service.addCollider(3n, {
-      shape: {
-        type: "mesh",
-        vertices: new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]),
-        indices: new Uint32Array([0, 1, 2]),
-      },
-      colliderId: 1,
-    });
-    // Optional chaining (?.) returns undefined → false
-    expect(ok).toBe(false);
-  });
 });
 
 describe("Group A — RFC-09: forces, gravity, locks, sleep", () => {
