@@ -11,6 +11,7 @@ import { build, createServer, type Plugin, type ViteDevServer } from "vite";
 import { afterEach, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
 import { _setBuildToolsLoader, physics3dVitePlugin } from "../src/vite-plugin.js";
+import { localVitePlugin } from "./support/local-vite-plugin";
 
 const BAKED = new Uint8Array([0x62, 0x76, 0x68, 0x01]);
 const GLB = new Uint8Array([1, 2, 3, 4]);
@@ -117,17 +118,11 @@ function preloadCall(name: string, url: string = devUrl(name)): string {
   return `preloadMeshCollider(${url})`;
 }
 
-function isLocalPlugin(plugin: { readonly name: string }): plugin is Plugin {
-  return plugin.name.length > 0;
-}
-
 function pipelineOf(): Plugin {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
-  if (pipeline === undefined || !isLocalPlugin(pipeline)) {
-    throw new Error("gwen:transform-pipeline is absent");
-  }
-  return pipeline;
+  if (pipeline === undefined) throw new Error("gwen:transform-pipeline is absent");
+  return localVitePlugin(pipeline);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
