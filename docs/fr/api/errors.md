@@ -481,7 +481,7 @@ Cause. Les ids de formes diffèrent, une forme n'a pas été insérée, la longu
 
 ### PHYSICS3D:BVH_LOAD_FAILED {#physics3d-bvh-load-failed}
 
-Cause. Le fetch BVH, le worker ou l'export a échoué, ou un tampon de mesh est en mémoire partagée, qui ne peut pas être transféré au worker. Rust refuse aussi un tampon trop court, une magie autre que GBVH, une autre version de Rapier, ou une charge qui n'est pas un mesh valide. Fix. Vérifiez l'URL, le worker et le WASM.
+Cause. Le fetch BVH a répondu avec un statut HTTP d'erreur, le worker a signalé une erreur ou un résultat vide, ou un tampon de mesh est en mémoire partagée, qui ne peut pas être transféré au worker. Rust refuse aussi un tampon trop court, une magie autre que GBVH, une autre version de Rapier, ou une charge qui n'est pas un mesh valide. Un pont sans l'export `physics3d_load_bvh_collider` rejette le `ready` du collider avec un `TypeError` qui nomme l'export, pas avec ce code. Fix. Vérifiez l'URL, le worker et le WASM.
 
 ### PHYSICS3D:NOT_INITIALIZED {#physics3d-not-initialized}
 
