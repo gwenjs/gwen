@@ -3223,8 +3223,8 @@ impl Engine {
 
     /// Remove a specific collider from a 3D body.
     ///
-    /// Returns `false` if the collider was not found or the world is not
-    /// initialised.
+    /// Returns `Ok(true)` once the collider is removed. It never returns `Ok(false)`:
+    /// a missing collider or an uninitialised world is an error, listed below.
     ///
     /// # Arguments
     /// * `entity_index` — ECS entity slot index.
