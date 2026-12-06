@@ -163,7 +163,9 @@ describe("definePrefab", () => {
   ];
 
   it.each(badAtIndexOne)("an entry that is %s throws with its index", (_label, entry) => {
-    const error = catchError(() => definePrefab([{ def: Position, defaults: {} }, entry]));
+    const error = catchError(() => {
+      defineRaw([{ def: Position, defaults: {} }, entry]);
+    });
     expect(error).toBeInstanceOf(GwenError);
     if (!(error instanceof GwenError)) throw new Error("missing GwenError");
     expect(error.code).toBe(CoreErrorCodes.INVALID_COMPONENT_TYPE);
@@ -171,13 +173,19 @@ describe("definePrefab", () => {
   });
 
   it("a bad first entry reports index 0", () => {
-    const error = catchError(() => definePrefab([undefined]));
+    const error = catchError(() => {
+      defineRaw([undefined]);
+    });
     expect(error).toBeInstanceOf(GwenError);
     if (!(error instanceof GwenError)) throw new Error("missing GwenError");
     expect(error.code).toBe(CoreErrorCodes.INVALID_COMPONENT_TYPE);
     expect(error.message).toContain("definePrefab entry 0 ");
   });
 });
+
+function defineRaw(entries: readonly unknown[]): void {
+  Reflect.apply(definePrefab, undefined, [entries]);
+}
 
 function catchError(run: () => void): unknown {
   try {

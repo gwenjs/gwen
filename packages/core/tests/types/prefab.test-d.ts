@@ -2,10 +2,7 @@ import type { GwenPrefabExtensions } from "@gwenjs/schema";
 import { expectTypeOf, it } from "vitest";
 
 import { defineComponent, Types } from "../../src/schema";
-import {
-  definePrefab,
-  type PrefabDefinition,
-} from "../../src/actor/runtime/define-prefab";
+import { definePrefab, type PrefabDefinition } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { usePrefab } from "../../src/actor/runtime/use-actor";
 import { placeActor, placePrefab } from "../../src/actor/runtime/place";
@@ -71,25 +68,20 @@ it("definePrefab accepts typed extensions as 2nd argument", () => {
 
 type Accepts<T> = typeof definePrefab extends (entries: T) => unknown ? true : false;
 
-type Mixed = readonly [
-  typeof Health,
-  { def: typeof Position; defaults: { x: number; y: number } },
-  PrefabDefinition<readonly [typeof Position]>,
-];
-
-type Out<T> = typeof definePrefab extends (entries: T) => infer R ? R : never;
-type Defs<T> = Out<T> extends PrefabDefinition<infer E> ? E : never;
-
 it("definePrefab infers a mixed list, refuses others", () => {
-  expectTypeOf<Accepts<Mixed>>().toEqualTypeOf<true>();
-  expectTypeOf<Defs<Mixed>>().toEqualTypeOf<readonly [typeof Health, typeof Position]>();
+  const base = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+  const mixed = definePrefab([Health, { def: Position, defaults: { x: 1, y: 2 } }, base]);
+  type Defs = typeof mixed extends PrefabDefinition<infer E> ? E : never;
+  expectTypeOf<Defs[0]>().toEqualTypeOf<typeof Health>();
+  expectTypeOf<Defs[1]>().toEqualTypeOf<typeof Position>();
+  expectTypeOf<Defs["length"]>().toEqualTypeOf<2>();
   expectTypeOf<Accepts<readonly [undefined]>>().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly [null]>>().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly [42]>>().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly ["x"]>>().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly [{}]>>().toEqualTypeOf<false>();
-  expectTypeOf<Accepts<readonly [{ def: { name: number }; defaults: Record<string, never> }]>>().toEqualTypeOf<
-    false
-  >();
+  expectTypeOf<
+    Accepts<readonly [{ def: { name: number }; defaults: Record<string, never> }]>
+  >().toEqualTypeOf<false>();
   expectTypeOf<Accepts<readonly [{ components: readonly [] }]>>().toEqualTypeOf<false>();
 });

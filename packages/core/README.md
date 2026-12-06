@@ -323,7 +323,7 @@ Values: `PoolExhaustedError`, `defineActor`, `defineActorPool`, `defineLayout`, 
 
 Types: `ActorDefinition`, `ActorHandle`, `ActorInstance`, `ActorPlugin`, `ActorPool`, `ActorPoolDefinition`, `ChildrenHandle`, `CustomScope`, `LayoutDefinition`, `LayoutHandle`, `PlaceHandle`, `PoolHooks`, `PoolOptions`, `PoolStats`, `PrefabComponentEntry`, `PrefabDefinition`, `PrefabEntries`, `PrefabHandle`, `PrefabOverrides`, `RenderFn`, `Transform3DHandle`, `TransformHandle`, `UpdateFn`, `UseLayoutOptions`, `VoidFn`, `WatchActorLeaksOptions`
 
-`PrefabEntries` — One prefab slot per component.
+`PrefabEntries` — One prefab slot per component. `definePrefab` also accepts a bare component or a prefab in that list.
 
 `PrefabOverrides` — Flat field bag merged into every component at spawn.
 
