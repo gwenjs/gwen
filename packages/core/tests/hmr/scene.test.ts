@@ -29,6 +29,15 @@ afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
 });
 
+/** The value `promise` resolves to, or what it rejects with. */
+async function settled(promise: Promise<unknown>): Promise<unknown> {
+  try {
+    return await promise;
+  } catch (error) {
+    return error;
+  }
+}
+
 /** What the generated entry does for one scene: build it, record its handles, install its plugins. */
 async function install(
   engine: GwenEngine,
@@ -406,6 +415,88 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
 
     expect(emitted).toEqual(["CORE:PLUGIN_RUNTIME_ERROR"]);
     expect(log).toEqual(["old"]);
+  });
+
+  it("a throwing onCleanup in the old scene scope does not stop the swap and is reported once", async () => {
+    const engine = await boot();
+    const log: string[] = [];
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target, event.context?.hook, event.source]);
+    });
+    const boom = new Error("boom");
+    const Menu = defineScene("Menu", () => {
+      onCleanup(() => {
+        throw boom;
+      });
+    });
+    const scene = (tag: string) =>
+      defineScene("Menu", () => {
+        onEnter(() => {
+          log.push(tag);
+        });
+        onCleanup(() => {
+          log.push(`${tag} cleanup`);
+        });
+      });
+    const Menu2 = scene("new");
+    const Menu3 = scene("third");
+    await install(engine, Menu);
+
+    const first = await settled(hotReplaceScene(Menu, Menu2));
+    await engine.hooks.callHook("scene:enter", "Menu");
+    const second = await settled(hotReplaceScene(Menu2, Menu3));
+    await engine.hooks.callHook("scene:enter", "Menu");
+
+    expect({ first, events, second, log }).toEqual({
+      first: { status: "applied", kind: "scene", name: "Menu", count: 1 },
+      events: [[boom, undefined, "hot-replace", "scene:Menu"]],
+      second: { status: "applied", kind: "scene", name: "Menu", count: 1 },
+      log: ["new", "new cleanup", "third"],
+    });
+  });
+
+  it("a new factory that throws after a throwing onCleanup keeps the factory error and reports the cleanup error apart", async () => {
+    const engine = await boot();
+    const log: string[] = [];
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.context?.hook, event.source, event.context?.phase]);
+    });
+    const factoryError = new Error("factory boom");
+    const cleanupError = new Error("cleanup boom");
+    const Menu = defineScene("Menu", () => {
+      onEnter(() => {
+        log.push("old");
+      });
+    });
+    const Broken = defineScene("Menu", () => {
+      onCleanup(() => {
+        throw cleanupError;
+      });
+      throw factoryError;
+    });
+    const Fixed = defineScene("Menu", () => {
+      onEnter(() => {
+        log.push("fixed");
+      });
+    });
+    await install(engine, Menu);
+
+    const report = await settled(hotReplaceScene(Menu, Broken));
+    await engine.hooks.callHook("scene:enter", "Menu");
+    const fixed = await settled(hotReplaceScene(Menu, Fixed));
+    await engine.hooks.callHook("scene:enter", "Menu");
+
+    expect({ report, events, fixed, log }).toEqual({
+      report: { status: "applied", kind: "scene", name: "Menu", count: 0 },
+      events: [
+        [cleanupError, "hot-replace", "scene:Menu", undefined],
+        [factoryError, undefined, "Menu", "setup"],
+      ],
+      fixed: { status: "applied", kind: "scene", name: "Menu", count: 1 },
+      log: ["old", "fixed"],
+    });
   });
 
   it("after stop() the scene has no install and a swap applies with count 0", async () => {

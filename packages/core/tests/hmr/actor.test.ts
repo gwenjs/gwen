@@ -167,6 +167,82 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
     ]);
   });
 
+  it("a throwing onCleanup does not stop the swap: every instance runs the new code and each error is reported once", async () => {
+    const engine = await boot();
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target, event.context?.hook, event.source]);
+    });
+    const errors = [new Error("boom 0"), new Error("boom 1")];
+    const unit = (tag: string, fails: boolean) =>
+      defineActor("Unit", HpPrefab, (props: { n: number }): Tagged => {
+        onCleanup(() => {
+          if (fails) throw errors[props.n];
+        });
+        return { tag };
+      });
+    const Unit = unit("old", true);
+    const Unit2 = unit("new", false);
+    const Unit3 = unit("third", false);
+    await engine.use(Unit._plugin);
+    const ids = [Unit._plugin.spawn({ n: 0 }), Unit._plugin.spawn({ n: 1 })];
+
+    const report = await settled(hotReplaceActor(Unit, Unit2));
+    const apis = ids.map((id) => Unit._instances.get(id)?.api);
+    const second = await settled(hotReplaceActor(Unit2, Unit3));
+
+    expect({
+      report,
+      apis,
+      events,
+      second,
+      thirdApis: ids.map((id) => Unit._instances.get(id)?.api),
+    }).toEqual({
+      report: { status: "applied", kind: "actor", name: "Unit", count: 2 },
+      apis: [{ tag: "new" }, { tag: "new" }],
+      events: [
+        [errors[0], undefined, "hot-replace", "actor:Unit"],
+        [errors[1], undefined, "hot-replace", "actor:Unit"],
+      ],
+      second: { status: "applied", kind: "actor", name: "Unit", count: 2 },
+      thirdApis: [{ tag: "third" }, { tag: "third" }],
+    });
+  });
+
+  it("a factory that throws after a throwing onCleanup keeps the factory error and reports the cleanup error apart", async () => {
+    const engine = await boot();
+    const events: unknown[] = [];
+    engine.errors.on((event) => {
+      events.push([event.error, event.target?.kind, event.context?.hook, event.source]);
+    });
+    const factoryError = new Error("factory boom");
+    const cleanupError = new Error("cleanup boom");
+    const Unit = tagged("Unit", "old");
+    const Broken = defineActor("Unit", HpPrefab, (): Tagged => {
+      onCleanup(() => {
+        throw cleanupError;
+      });
+      throw factoryError;
+    });
+    const Fixed = tagged("Unit", "fixed");
+    await engine.use(Unit._plugin);
+    const id = Unit._plugin.spawn();
+
+    const failed = await settled(hotReplaceActor(Unit, Broken));
+    const eventsAfterFailure = [...events];
+    const fixed = await settled(hotReplaceActor(Broken, Fixed));
+
+    expect({ failed, eventsAfterFailure, fixed, api: Unit._instances.get(id)?.api }).toEqual({
+      failed: { status: "applied", kind: "actor", name: "Unit", count: 0 },
+      eventsAfterFailure: [
+        [cleanupError, undefined, "hot-replace", "actor:Unit"],
+        [factoryError, "actor", undefined, "Unit"],
+      ],
+      fixed: { status: "applied", kind: "actor", name: "Unit", count: 1 },
+      api: { tag: "fixed" },
+    });
+  });
+
   it("children are not duplicated on every engine when two engines are swapped", async () => {
     const first = await boot();
     const second = await boot();
