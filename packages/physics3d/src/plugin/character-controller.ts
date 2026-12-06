@@ -74,9 +74,8 @@ export function createCharacterControllerMethods(
         applyImpulsesToDynamic = true,
       } = opts;
 
-      const owned = guardOwned(ctx, entityId, "addCharacterController");
-      if (!owned) return createInertCharacterControllerHandle();
-      const entityIndex = owned.slot;
+      const entityIndex = guardOwned(ctx, entityId, "addCharacterController");
+      if (entityIndex === undefined) return createInertCharacterControllerHandle();
 
       if (ctx.backendMode === "wasm") {
         // A full pool throws PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED. Rust checks

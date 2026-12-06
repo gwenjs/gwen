@@ -349,9 +349,8 @@ export function addColliderImpl(
   entityId: EntityId,
   options: Physics3DColliderOptions,
 ): boolean {
-  const owned = guardOwned(ctx, entityId, "addCollider");
-  if (!owned) return false;
-  const slot = owned.slot;
+  const slot = guardOwned(ctx, entityId, "addCollider");
+  if (slot === undefined) return false;
 
   const colliderId = options.colliderId ?? nextColliderIdForEntity(ctx, slot);
   const finalOptions: Physics3DColliderOptions = { ...options, colliderId };
@@ -429,9 +428,8 @@ export function createRemoveCollider(ctx: PluginContext): Physics3DAPI["removeCo
 
 export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["rebuildMeshCollider"] {
   return (entityId, colliderId, vertices, indices, options) => {
-    const owned = guardOwned(ctx, entityId, "rebuildMeshCollider");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "rebuildMeshCollider");
+    if (slot === undefined) return false;
 
     const colliders = ctx.localColliders.get(slot);
     const entry = colliders?.find((c) => c.colliderId === colliderId);
@@ -592,9 +590,8 @@ export function createAddCompoundCollider(ctx: PluginContext): Physics3DAPI["add
   const removeCollider = createRemoveCollider(ctx);
 
   return (entityId, options) => {
-    const owned = guardOwned(ctx, entityId, "addCompoundCollider");
-    if (!owned) return null;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "addCompoundCollider");
+    if (slot === undefined) return null;
 
     const { shapes, layer, mask } = options;
     const engine = ctx.serviceEngine;

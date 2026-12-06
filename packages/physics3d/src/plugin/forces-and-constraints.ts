@@ -7,7 +7,7 @@ import type { EntityId } from "@gwenjs/schema";
 import type { Physics3DAPI } from "../types";
 import { guardOwned } from "./entity-owner";
 import type { PluginContext } from "./plugin-context";
-import { callPhysics3DExport } from "./wasm-errors";
+import { mapPhysics3DError } from "./wasm-errors";
 import { liveWasmBridge } from "../internal/unchecked";
 
 export function createForcesAndConstraints(
@@ -27,18 +27,19 @@ export function createForcesAndConstraints(
 > {
   return {
     addForce(entityId: EntityId, force: Partial<Vec3>): void {
-      const owned = guardOwned(ctx, entityId, "addForce");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "addForce");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_add_force", () =>
+        try {
           liveWasmBridge(ctx.wasmBridge).physics3d_add_force(
             slot,
             force.x ?? 0,
             force.y ?? 0,
             force.z ?? 0,
-          ),
-        );
+          );
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_add_force");
+        }
         return;
       }
       const acc = ctx.localForces.get(slot) ?? { x: 0, y: 0, z: 0 };
@@ -50,18 +51,19 @@ export function createForcesAndConstraints(
     },
 
     addTorque(entityId: EntityId, torque: Partial<Vec3>): void {
-      const owned = guardOwned(ctx, entityId, "addTorque");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "addTorque");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_add_torque", () =>
+        try {
           liveWasmBridge(ctx.wasmBridge).physics3d_add_torque(
             slot,
             torque.x ?? 0,
             torque.y ?? 0,
             torque.z ?? 0,
-          ),
-        );
+          );
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_add_torque");
+        }
         return;
       }
       const acc = ctx.localTorques.get(slot) ?? { x: 0, y: 0, z: 0 };
@@ -73,11 +75,10 @@ export function createForcesAndConstraints(
     },
 
     addForceAtPoint(entityId: EntityId, force: Partial<Vec3>, point: Partial<Vec3>): void {
-      const owned = guardOwned(ctx, entityId, "addForceAtPoint");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "addForceAtPoint");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_add_force_at_point", () =>
+        try {
           liveWasmBridge(ctx.wasmBridge).physics3d_add_force_at_point(
             slot,
             force.x ?? 0,
@@ -86,8 +87,10 @@ export function createForcesAndConstraints(
             point.x ?? 0,
             point.y ?? 0,
             point.z ?? 0,
-          ),
-        );
+          );
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_add_force_at_point");
+        }
         return;
       }
       const acc = ctx.localForces.get(slot) ?? { x: 0, y: 0, z: 0 };
@@ -99,38 +102,41 @@ export function createForcesAndConstraints(
     },
 
     setGravityScale(entityId: EntityId, scale: number): void {
-      const owned = guardOwned(ctx, entityId, "setGravityScale");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "setGravityScale");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_set_gravity_scale", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_set_gravity_scale(slot, scale),
-        );
+        try {
+          liveWasmBridge(ctx.wasmBridge).physics3d_set_gravity_scale(slot, scale);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_set_gravity_scale");
+        }
         return;
       }
       ctx.localGravityScales.set(slot, scale);
     },
 
     getGravityScale(entityId: EntityId): number {
-      const owned = guardOwned(ctx, entityId, "getGravityScale");
-      if (!owned) return 1;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "getGravityScale");
+      if (slot === undefined) return 1;
       if (ctx.backendMode === "wasm") {
-        return callPhysics3DExport(ctx, "physics3d_get_gravity_scale", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_get_gravity_scale(slot),
-        );
+        try {
+          return liveWasmBridge(ctx.wasmBridge).physics3d_get_gravity_scale(slot);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_get_gravity_scale");
+        }
       }
       return ctx.localGravityScales.get(slot) ?? 1.0;
     },
 
     lockTranslations(entityId: EntityId, x: boolean, y: boolean, z: boolean): void {
-      const owned = guardOwned(ctx, entityId, "lockTranslations");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "lockTranslations");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_lock_translations", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_lock_translations(slot, x, y, z),
-        );
+        try {
+          liveWasmBridge(ctx.wasmBridge).physics3d_lock_translations(slot, x, y, z);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_lock_translations");
+        }
         return;
       }
       const cur = ctx.localAxisLocks.get(slot) ?? {
@@ -150,13 +156,14 @@ export function createForcesAndConstraints(
     },
 
     lockRotations(entityId: EntityId, x: boolean, y: boolean, z: boolean): void {
-      const owned = guardOwned(ctx, entityId, "lockRotations");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "lockRotations");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_lock_rotations", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_lock_rotations(slot, x, y, z),
-        );
+        try {
+          liveWasmBridge(ctx.wasmBridge).physics3d_lock_rotations(slot, x, y, z);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_lock_rotations");
+        }
         return;
       }
       const cur = ctx.localAxisLocks.get(slot) ?? {
@@ -176,13 +183,14 @@ export function createForcesAndConstraints(
     },
 
     setBodySleeping(entityId: EntityId, sleeping: boolean): void {
-      const owned = guardOwned(ctx, entityId, "setBodySleeping");
-      if (!owned) return;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "setBodySleeping");
+      if (slot === undefined) return;
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_set_body_sleeping", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_set_body_sleeping(slot, sleeping),
-        );
+        try {
+          liveWasmBridge(ctx.wasmBridge).physics3d_set_body_sleeping(slot, sleeping);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_set_body_sleeping");
+        }
         return;
       }
       if (sleeping) {
@@ -193,22 +201,25 @@ export function createForcesAndConstraints(
     },
 
     isBodySleeping(entityId: EntityId): boolean {
-      const owned = guardOwned(ctx, entityId, "isBodySleeping");
-      if (!owned) return false;
-      const slot = owned.slot;
+      const slot = guardOwned(ctx, entityId, "isBodySleeping");
+      if (slot === undefined) return false;
       if (ctx.backendMode === "wasm") {
-        return callPhysics3DExport(ctx, "physics3d_is_body_sleeping", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_is_body_sleeping(slot),
-        );
+        try {
+          return liveWasmBridge(ctx.wasmBridge).physics3d_is_body_sleeping(slot);
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_is_body_sleeping");
+        }
       }
       return ctx.localSleeping.has(slot);
     },
 
     wakeAll(): void {
       if (ctx.backendMode === "wasm") {
-        callPhysics3DExport(ctx, "physics3d_wake_all", () =>
-          liveWasmBridge(ctx.wasmBridge).physics3d_wake_all(),
-        );
+        try {
+          liveWasmBridge(ctx.wasmBridge).physics3d_wake_all();
+        } catch (err: unknown) {
+          throw mapPhysics3DError(ctx, err, "physics3d_wake_all");
+        }
         return;
       }
       ctx.localSleeping.clear();

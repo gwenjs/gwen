@@ -388,9 +388,8 @@ export function hasBody(ctx: PluginContext, entityId: EntityId): boolean {
 
 export function getBodyKind(ctx: PluginContext): Physics3DAPI["getBodyKind"] {
   return (entityId) => {
-    const owned = guardOwned(ctx, entityId, "getBodyKind");
-    if (!owned) return undefined;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "getBodyKind");
+    if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
       return kindFromU8(
@@ -405,9 +404,8 @@ export function getBodyKind(ctx: PluginContext): Physics3DAPI["getBodyKind"] {
 
 export function setBodyKind(ctx: PluginContext): Physics3DAPI["setBodyKind"] {
   return (entityId, kind) => {
-    const owned = guardOwned(ctx, entityId, "setBodyKind");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "setBodyKind");
+    if (slot === undefined) return false;
     const handle = ctx.bodyByEntity.get(slot);
     if (!handle) return false;
     if (ctx.backendMode === "wasm") {
@@ -425,9 +423,8 @@ export function setBodyKind(ctx: PluginContext): Physics3DAPI["setBodyKind"] {
 
 export function getBodyState(ctx: PluginContext): Physics3DAPI["getBodyState"] {
   return (entityId) => {
-    const owned = guardOwned(ctx, entityId, "getBodyState");
-    if (!owned) return undefined;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "getBodyState");
+    if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
       const arr = callPhysics3DExport(ctx, "physics3d_get_body_state", () =>
@@ -443,9 +440,8 @@ export function getBodyState(ctx: PluginContext): Physics3DAPI["getBodyState"] {
 
 export function setBodyState(ctx: PluginContext): Physics3DAPI["setBodyState"] {
   return (entityId, patch) => {
-    const owned = guardOwned(ctx, entityId, "setBodyState");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "setBodyState");
+    if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       const idx = slot;
@@ -497,9 +493,8 @@ export function setBodyState(ctx: PluginContext): Physics3DAPI["setBodyState"] {
 
 export function createApplyImpulse(ctx: PluginContext): Physics3DAPI["applyImpulse"] {
   return (entityId, impulse) => {
-    const owned = guardOwned(ctx, entityId, "applyImpulse");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "applyImpulse");
+    if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       return callPhysics3DExport(ctx, "physics3d_apply_impulse", () =>
@@ -526,9 +521,8 @@ export function createApplyImpulse(ctx: PluginContext): Physics3DAPI["applyImpul
 
 export function createApplyAngularImpulse(ctx: PluginContext): Physics3DAPI["applyAngularImpulse"] {
   return (entityId, impulse) => {
-    const owned = guardOwned(ctx, entityId, "applyAngularImpulse");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "applyAngularImpulse");
+    if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       return callPhysics3DExport(ctx, "physics3d_apply_angular_impulse", () =>
@@ -555,9 +549,8 @@ export function createApplyAngularImpulse(ctx: PluginContext): Physics3DAPI["app
 
 export function createApplyTorque(ctx: PluginContext): Physics3DAPI["applyTorque"] {
   return (entityId, torque) => {
-    const owned = guardOwned(ctx, entityId, "applyTorque");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "applyTorque");
+    if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") return false;
     const state = ctx.stateByEntity.get(slot);
     const handle = ctx.bodyByEntity.get(slot);
@@ -575,9 +568,8 @@ export function createApplyTorque(ctx: PluginContext): Physics3DAPI["applyTorque
 
 export function createGetLinearVelocity(ctx: PluginContext): Physics3DAPI["getLinearVelocity"] {
   return (entityId) => {
-    const owned = guardOwned(ctx, entityId, "getLinearVelocity");
-    if (!owned) return undefined;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "getLinearVelocity");
+    if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
       const arr = callPhysics3DExport(ctx, "physics3d_get_linear_velocity", () =>
@@ -593,9 +585,8 @@ export function createGetLinearVelocity(ctx: PluginContext): Physics3DAPI["getLi
 
 export function createSetLinearVelocity(ctx: PluginContext): Physics3DAPI["setLinearVelocity"] {
   return (entityId, velocity) => {
-    const owned = guardOwned(ctx, entityId, "setLinearVelocity");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "setLinearVelocity");
+    if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       const arr = callPhysics3DExport(ctx, "physics3d_get_linear_velocity", () =>
@@ -626,9 +617,8 @@ export function createSetLinearVelocity(ctx: PluginContext): Physics3DAPI["setLi
 
 export function createGetAngularVelocity(ctx: PluginContext): Physics3DAPI["getAngularVelocity"] {
   return (entityId) => {
-    const owned = guardOwned(ctx, entityId, "getAngularVelocity");
-    if (!owned) return undefined;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "getAngularVelocity");
+    if (slot === undefined) return undefined;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return undefined;
       const arr = callPhysics3DExport(ctx, "physics3d_get_angular_velocity", () =>
@@ -644,9 +634,8 @@ export function createGetAngularVelocity(ctx: PluginContext): Physics3DAPI["getA
 
 export function createSetAngularVelocity(ctx: PluginContext): Physics3DAPI["setAngularVelocity"] {
   return (entityId, velocity) => {
-    const owned = guardOwned(ctx, entityId, "setAngularVelocity");
-    if (!owned) return false;
-    const slot = owned.slot;
+    const slot = guardOwned(ctx, entityId, "setAngularVelocity");
+    if (slot === undefined) return false;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       const arr = callPhysics3DExport(ctx, "physics3d_get_angular_velocity", () =>
@@ -679,13 +668,13 @@ export function createSetKinematicPosition(
   ctx: PluginContext,
 ): Physics3DAPI["setKinematicPosition"] {
   return (entityId, position, rotation) => {
-    const owned = guardOwned(ctx, entityId, "setKinematicPosition");
-    if (!owned) return false;
+    const slot = guardOwned(ctx, entityId, "setKinematicPosition");
+    if (slot === undefined) return false;
     // The registry kind: `setBodyKind` changes it only after Rust accepted the new kind.
-    if (owned.handle.kind !== "kinematic") {
-      throw new Physics3DBodyNotKinematicError(entityId, "setKinematicPosition", owned.handle.kind);
+    const kind = ctx.bodyByEntity.get(slot)?.kind;
+    if (kind === "fixed" || kind === "dynamic") {
+      throw new Physics3DBodyNotKinematicError(entityId, "setKinematicPosition", kind);
     }
-    const slot = owned.slot;
     if (ctx.backendMode === "wasm") {
       if (!ctx.bodyByEntity.has(slot)) return false;
       const r = rotation ?? { x: 0, y: 0, z: 0, w: 1 };

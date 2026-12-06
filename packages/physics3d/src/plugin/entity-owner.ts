@@ -84,19 +84,20 @@ export function ownsBody(ctx: PluginContext, id: EntityId): boolean {
 }
 
 /**
- * Fast path when `id` owns the slot.
- * Throws when the id is dead. Returns null when it is alive but has no body.
+ * The slot `id` owns.
+ * Throws when the id is dead. Returns `undefined` when it is alive but has no body: slot 0 is a
+ * valid slot, so test the result against `undefined`. Allocates nothing.
  */
 export function guardOwned(
   ctx: PluginContext,
   id: EntityId,
   operation: string,
-): { eid: EntityId; slot: number; handle: Physics3DBodyHandle } | null {
+): number | undefined {
   const slot = entitySlot(id);
   const handle = ctx.bodyByEntity.get(slot);
-  if (handle && sameEntity(handle.entityId, id)) return { eid: id, slot, handle };
+  if (handle !== undefined && sameEntity(handle.entityId, id)) return slot;
   if (isDeadEntity(ctx._engine, id)) throw new Physics3DStaleEntityError(id, operation);
-  return null;
+  return undefined;
 }
 
 /** Throws when `id` is dead. Does not require a body. */

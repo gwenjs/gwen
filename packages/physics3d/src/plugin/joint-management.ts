@@ -36,8 +36,8 @@ function jointEnds(
 ): { slotA: number; slotB: number } | null {
   const a = guardOwned(ctx, bodyA, operation);
   const b = guardOwned(ctx, bodyB, operation);
-  if (!a || !b) return null;
-  return { slotA: a.slot, slotB: b.slot };
+  if (a === undefined || b === undefined) return null;
+  return { slotA: a, slotB: b };
 }
 
 /**
