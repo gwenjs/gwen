@@ -28,7 +28,7 @@ const mockPhysics3D = {
   setLinearVelocity: vi.fn(() => true),
   getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
   getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
-  addCollider: vi.fn((_entityId: bigint, _options: object) => true),
+  addCollider: vi.fn(() => true),
   removeCollider: vi.fn(() => true),
 };
 
@@ -93,7 +93,10 @@ describe("useCapsuleCollider", () => {
     );
     mockPhysics3D.addCollider.mockClear();
     useCapsuleCollider({ radius: 0.5, height: 2 });
-    const passed = mockPhysics3D.addCollider.mock.calls[0]?.[1];
+    const calls: readonly unknown[] = mockPhysics3D.addCollider.mock.calls;
+    const first = calls[0];
+    if (!Array.isArray(first)) throw new Error("addCollider was not called");
+    const passed: unknown = first[1];
     expect(passed).not.toHaveProperty("layer");
     expect(passed).not.toHaveProperty("mask");
   });
@@ -131,7 +134,10 @@ describe("useCapsuleCollider", () => {
     );
     mockPhysics3D.addCollider.mockClear();
     useCapsuleCollider({ radius: 0.5, height: 1 });
-    const passed = mockPhysics3D.addCollider.mock.calls[0]?.[1];
+    const calls: readonly unknown[] = mockPhysics3D.addCollider.mock.calls;
+    const first = calls[0];
+    if (!Array.isArray(first)) throw new Error("addCollider was not called");
+    const passed: unknown = first[1];
     expect(passed).not.toHaveProperty("restitution");
     expect(passed).not.toHaveProperty("friction");
   });
