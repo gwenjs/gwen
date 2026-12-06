@@ -69,6 +69,7 @@ import { createCharacterControllerMethods } from "./character-controller";
 
 import { releaseOverlapScratch } from "./overlap-scratch";
 import { createSpatialQueryMethods } from "./spatial-queries";
+import { evaluateQuerySlots, resetQuerySlots } from "./slot-queries";
 
 import { createPathfindingMethods } from "./pathfinding-service";
 import { callPhysics3DExport, mapPhysics3DError } from "./wasm-errors";
@@ -200,6 +201,7 @@ function makeAdapter(
         advanceLocalState(ctx, deltaSeconds);
       }
       clearOwnerChanges(ctx);
+      evaluateQuerySlots(ctx);
     },
 
     createBody: _createBody,
@@ -407,6 +409,7 @@ function makeAdapter(
         advanceLocalState(ctx, dt);
       }
       clearOwnerChanges(ctx);
+      evaluateQuerySlots(ctx);
     },
     eventView(): { readonly view: DataView; readonly count: number } {
       ctx.currentFrameContacts = [];
@@ -497,6 +500,7 @@ function makeAdapter(
       ctx.previousLocalContactKeys.clear();
       ctx.ownerChangedSinceStep.clear();
       staged.count = 0;
+      resetQuerySlots(ctx);
       // Last: freeing the buffer can throw, and nothing above may be skipped by it.
       releaseOverlapScratch(ctx);
     },
