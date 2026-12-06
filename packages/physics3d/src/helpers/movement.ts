@@ -20,6 +20,9 @@ import type { Physics3DAPI } from "../types";
  * - `dt <= 0` or non-finite `dt`
  * - No body registered for the entity
  *
+ * @throws {Physics3DBodyNotKinematicError} `PHYSICS3D:BODY_NOT_KINEMATIC` from
+ * `setKinematicPosition` when the body is fixed or dynamic.
+ *
  * @param physics   - Physics3D service instance.
  * @param entityId  - Packed EntityId of the entity to move.
  * @param currentPos - Current world-space position in metres.

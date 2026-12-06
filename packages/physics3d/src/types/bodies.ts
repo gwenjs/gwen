@@ -252,6 +252,18 @@ export interface KinematicBodyOptions3D {
  *
  * Move the body each frame via {@link setVelocity}; the engine integrates
  * `pos += vel * dt` in `onBeforeUpdate`. Use {@link moveTo} for instant teleports.
+ *
+ * Once `setBodyKind` switches the body away from kinematic, that per-frame call
+ * (`packages/physics3d/src/composables/use-kinematic-body.ts:61-90`) and {@link moveTo}
+ * (`packages/physics3d/src/composables/use-kinematic-body.ts:107-109`) throw
+ * `PHYSICS3D:BODY_NOT_KINEMATIC`. `setVelocity(0, 0, 0)` only stores the numbers
+ * (`packages/physics3d/src/composables/use-kinematic-body.ts:112-116`); the call still
+ * runs while the handle is active (`packages/physics3d/src/composables/use-kinematic-body.ts:62`).
+ * {@link disable} (`packages/physics3d/src/composables/use-kinematic-body.ts:131-135`) sets
+ * `active` to false and removes the body, so the call stops. The handle has no `deactivate`.
+ *
+ * @throws {Physics3DBodyNotKinematicError} `PHYSICS3D:BODY_NOT_KINEMATIC` from the per-frame
+ * integration and from {@link moveTo} after the body is no longer kinematic.
  */
 export interface KinematicBodyHandle3D {
   /** Opaque numeric body id assigned by the physics engine. */
@@ -270,12 +282,18 @@ export interface KinematicBodyHandle3D {
    * @param qw - Quaternion W component. Defaults to 1 (identity).
    * @note `fixedRotation` only prevents velocity-driven angular integration.
    *   Explicit rotation arguments passed to `moveTo` are always applied.
+   * @throws {Physics3DBodyNotKinematicError} `PHYSICS3D:BODY_NOT_KINEMATIC` when `setBodyKind`
+   * has switched the body away from kinematic
+   * (`packages/physics3d/src/composables/use-kinematic-body.ts:107-109`). The body stays where it is.
    */
   moveTo(x: number, y: number, z: number, qx?: number, qy?: number, qz?: number, qw?: number): void;
   /**
    * Set the desired linear velocity in m/s.
    *
-   * The engine integrates `pos += vel * dt` each `onBeforeUpdate` tick.
+   * The engine integrates `pos += vel * dt` each `onBeforeUpdate` tick
+   * (`packages/physics3d/src/composables/use-kinematic-body.ts:61-90`), including when
+   * the velocity is zero. After `setBodyKind` leaves kinematic, that call throws
+   * `PHYSICS3D:BODY_NOT_KINEMATIC`. {@link disable} stops it.
    */
   setVelocity(vx: number, vy: number, vz: number): void;
   /**

@@ -2,6 +2,7 @@
   ".": {
     "values": [
       "BODY_KIND_CODE",
+      "Physics3DBodyNotKinematicError",
       "Physics3DErrorCodes",
       "Physics3DPlugin",
       "Physics3DStaleEntityError",

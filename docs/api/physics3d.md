@@ -373,6 +373,7 @@ physics.applyImpulse(entityId, { x: 0, y: 500, z: 0 })
 | `getAngularVelocity` | `(entityId: EntityId) => Vec3 \| undefined` | Read current angular velocity |
 | `setGravityScale` | `(entityId: EntityId, scale: number) => void` | Override per-body gravity scale (`0` disables, `1` is normal) |
 | `getGravityScale` | `(entityId: EntityId) => number` | Read current gravity scale for a body |
+| `setKinematicPosition` | `(entityId: EntityId, position: Vec3, rotation?: Quat) => boolean` | Aim a kinematic body at a position. The body reaches it at the next step. Returns `false` when the entity has no body. Throws `PHYSICS3D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic |
 | `castRay` | `(origin: Vec3, direction: Vec3, maxDist: number, opts?) => RayHit \| null` | Cast a ray, returns nearest hit or `null` |
 
 ```ts

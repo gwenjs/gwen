@@ -507,6 +507,10 @@ Cause. Rebuilding the mesh collider failed. Fix. Check the vertices, indices, an
 
 Cause. A WASM export found no rigid body for the slot. Fix. Add the body first.
 
+### PHYSICS3D:BODY_NOT_KINEMATIC {#physics3d-body-not-kinematic}
+
+Cause. `setKinematicPosition` targets a fixed or dynamic body (`packages/physics3d/src/plugin/entity-owner.ts#Physics3DBodyNotKinematicError`). Only a kinematic body can be aimed, so the body stays where it is. The message names the operation, the entity and the kind. `moveKinematicByVelocity` calls `setKinematicPosition`, so it throws the same code. `createPhysicsKinematicSyncSystem` skips such a body. `useKinematicBody` calls `setKinematicPosition` from its per-frame integration (`packages/physics3d/src/composables/use-kinematic-body.ts:61-90`) and from `moveTo` (`packages/physics3d/src/composables/use-kinematic-body.ts:107-109`), so both throw the same code after `setBodyKind`. Fix. Create the body as `kinematic`, or switch it with `setBodyKind`. Check the kind first with `getBodyKind`. Call `disable` on the handle to stop the per-frame call (`packages/physics3d/src/composables/use-kinematic-body.ts:131-135`). `setVelocity(0, 0, 0)` does not (`packages/physics3d/src/composables/use-kinematic-body.ts:112-116`).
+
 ### PHYSICS3D:BODY_ALREADY_EXISTS {#physics3d-body-already-exists}
 
 Cause. The slot already has a rigid body. Fix. Remove it before adding another.
