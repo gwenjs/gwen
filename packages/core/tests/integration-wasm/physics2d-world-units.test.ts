@@ -132,13 +132,14 @@ function codeOf(error: unknown): string | undefined {
   return error instanceof GwenError ? error.code : undefined;
 }
 
-/** How far a free-falling body at the origin has dropped after `frames` steps. */
+/** How far a free-falling body has dropped after `frames` steps. Screen down is +y. */
 async function fallAfter(world: World, frames: number): Promise<number> {
   const id = world.handle.engine.createEntity();
-  world.physics.addRigidBody(id, "dynamic", 0, 1e5);
+  const startY = -1e5;
+  world.physics.addRigidBody(id, "dynamic", 0, startY);
   world.physics.addBoxCollider(id, 25, 25);
   await world.handle.advance(frames, STEP);
-  return 1e5 - position(world, id).y;
+  return position(world, id).y - startY;
 }
 
 describe("physics2d world units through the real WASM", () => {
@@ -151,19 +152,19 @@ describe("physics2d world units through the real WASM", () => {
   it("the default gravity is 490.5 world units per second squared", async () => {
     const world = await openWorld();
     const id = world.handle.engine.createEntity();
-    world.physics.addRigidBody(id, "dynamic", 0, 1e5);
+    world.physics.addRigidBody(id, "dynamic", 0, -1e5);
     world.physics.addBoxCollider(id, 25, 25);
     await world.handle.advance(60, STEP);
     const velocity = world.physics.getLinearVelocity(id);
-    expect(velocity?.y).toBeCloseTo(-490.5, 0);
+    expect(velocity?.y).toBeCloseTo(490.5, 0);
   });
 
   it("a 50-unit box rests on a 50-unit floor with its centre 50 units above the floor centre", async () => {
     const world = await openWorld();
     fixedBox(world, 0, 0, 500, 25);
-    const box = dropBox(world, 0, 300, 25, 25);
+    const box = dropBox(world, 0, -300, 25, 25);
     await world.handle.advance(180, STEP);
-    expect(position(world, box).y).toBeCloseTo(50, 0);
+    expect(position(world, box).y).toBeCloseTo(-50, 0);
   });
 
   it("a 50 x 50 box is one square metre of default density: an impulse of 1 gives it a speed of 1", async () => {
@@ -269,7 +270,7 @@ describe("physics2d world units through the real WASM", () => {
 
   it("a prefab box of hw 25 and hh 25 rests with its centre 25 units above a floor top", async () => {
     const world = await openWorld();
-    fixedBox(world, 0, -100, 500, 25);
+    fixedBox(world, 0, 100, 500, 25);
     const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }], {
       extensions: {
         physics2d: {
@@ -282,7 +283,7 @@ describe("physics2d world units through the real WASM", () => {
     await world.handle.engine.use(Crate._plugin);
     const id = world.handle.engine.run(() => useActor(Crate).spawn());
     await world.handle.advance(120, STEP);
-    expect(position(world, id).y).toBeCloseTo(-50, 0);
+    expect(position(world, id).y).toBeCloseTo(50, 0);
   });
 
   it("a prefab initialLinearVelocity of 100 moves the body 100 units in 1 s without gravity", async () => {
@@ -306,7 +307,7 @@ describe("physics2d world units through the real WASM", () => {
 
   it("useDynamicBody with no shape is a one-metre box: it rests 25 units above a floor top", async () => {
     const world = await openWorld();
-    fixedBox(world, 0, -100, 500, 25);
+    fixedBox(world, 0, 100, 500, 25);
     const prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
     const Crate = defineActor(prefab, () => {
       useDynamicBody();
@@ -315,7 +316,7 @@ describe("physics2d world units through the real WASM", () => {
     await world.handle.engine.use(Crate._plugin);
     const id = world.handle.engine.run(() => useActor(Crate).spawn());
     await world.handle.advance(120, STEP);
-    expect(position(world, id).y).toBeCloseTo(-50, 0);
+    expect(position(world, id).y).toBeCloseTo(50, 0);
   });
 
   it("useBoxCollider of w 100 and h 20 holds a 50-unit box with its centre 35 units above", async () => {
@@ -327,9 +328,9 @@ describe("physics2d world units through the real WASM", () => {
     });
     await world.handle.engine.use(Floor._plugin);
     world.handle.engine.run(() => useActor(Floor).spawn());
-    const box = dropBox(world, 0, 200, 25, 25);
+    const box = dropBox(world, 0, -200, 25, 25);
     await world.handle.advance(180, STEP);
-    expect(position(world, box).y).toBeCloseTo(35, 0);
+    expect(position(world, box).y).toBeCloseTo(-35, 0);
   });
 
   it("createPhysicsKinematicSyncSystem moves the body to the Position value: 300 for 300", async () => {
@@ -374,9 +375,9 @@ describe("physics2d world units through the real WASM", () => {
     const chunk = map.chunks[0];
     if (chunk === undefined) throw new Error("expected one chunk");
     world.physics.loadTilemapPhysicsChunk(chunk, 0, 0);
-    const probe = dropBox(world, 32, 200, 8, 8);
+    const probe = dropBox(world, 32, -200, 8, 8);
     await world.handle.advance(180, STEP);
-    expect(position(world, probe).y).toBeCloseTo(24, 0);
+    expect(position(world, probe).y).toBeCloseTo(-8, 0);
   });
 
   it("a tilemap chunk next to the origin chunk is placed one chunk of world units away", async () => {
@@ -391,13 +392,13 @@ describe("physics2d world units through the real WASM", () => {
       },
     });
     orchestrator.syncVisibleChunks([{ chunkX: 1, chunkY: 0 }]);
-    const over = dropBox(world, 96, 200, 8, 8);
-    const beside = dropBox(world, 32, 200, 8, 8);
+    const over = dropBox(world, 96, -200, 8, 8);
+    const beside = dropBox(world, 32, -200, 8, 8);
     await world.handle.advance(180, STEP);
-    expect(position(world, over).y).toBeCloseTo(24, 0);
+    expect(position(world, over).y).toBeCloseTo(-8, 0);
     expect(position(world, over).x).toBeCloseTo(96, 0);
     // Only chunk (1, 0) is loaded: a box over chunk (0, 0) is not held.
-    expect(position(world, beside).y).toBeLessThan(0);
+    expect(position(world, beside).y).toBeGreaterThan(0);
     orchestrator.dispose();
   });
 });

@@ -19,7 +19,7 @@ import { Physics2DPlugin } from "@gwenjs/physics2d";
 export default defineConfig({
   plugins: [
     Physics2DPlugin({
-      gravity: { x: 0, y: -490.5 },
+      gravity: { x: 0, y: +490.5 },
       maxEntities: 10000,
       qualityPreset: "medium",
       eventMode: "pull",

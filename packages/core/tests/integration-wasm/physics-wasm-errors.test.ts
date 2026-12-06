@@ -39,7 +39,7 @@ describe("physics2d WASM errors", () => {
     if (velocity === null) {
       throw new Error("expected a velocity after advance");
     }
-    expect(velocity.y).toBeLessThan(0);
+    expect(velocity.y).toBeGreaterThan(0);
   }
 
   it("a second addRigidBody throws PHYSICS2D:BODY_ALREADY_EXISTS and the next advance still steps", async () => {

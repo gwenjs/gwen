@@ -52,7 +52,7 @@ export default defineConfig({
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `pixelsPerMeter` | `number` | `50` | World units in one metre, per world. Every length, speed and force is in world units (pixels at zoom 1), not metres. Finite and above 0. `usePhysics2D().pixelsPerMeter` reads it, read-only |
-| `gravity` | `{ x?: number; y?: number }` | `{ x: 0, y: -490.5 }` | Gravity in world units per second squared: 9.81 × `pixelsPerMeter` on Y. An axis left out is 0 on X |
+| `gravity` | `{ x?: number; y?: number }` | `{ x: 0, y: +490.5 }` | Gravity in world units per second squared: 9.81 × `pixelsPerMeter` on Y. An axis left out is 0 on X |
 | `maxLinearVelocity` | `number` | `20000` | Linear speed cap in world units per second (400 × `pixelsPerMeter`). Also Rapier's per-substep cap. A faster dynamic body is scaled and stays enabled |
 | `suspectWarnings` | `boolean` | `true` | `false` turns off the dev warnings `PHYSICS2D:SUSPECT_COLLIDER_SIZE`, `PHYSICS2D:SUSPECT_GRAVITY` and `PHYSICS2D:TRANSFORM_OWNED_BY_BODY` for this world. See [world units](/api/physics2d#world-units) |
 | `maxEntities` | `number` | `10_000` | Max physics entities |

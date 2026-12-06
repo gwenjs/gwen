@@ -127,7 +127,7 @@ export type NormalizedPhysics2DConfig = {
 /**
  * Normalizes user-provided configuration.
  * Layer bits are copied as given. {@link checkPhysics2DConfig} reports bad bits and counts.
- * Gravity defaults to `-9.81 * pixelsPerMeter` on y and `maxLinearVelocity` to
+ * Gravity defaults to `+9.81 * pixelsPerMeter` on y and `maxLinearVelocity` to
  * `400 * pixelsPerMeter`, both in world units.
  * @throws {GwenConfigError} If `pixelsPerMeter` or `maxLinearVelocity` is not finite or not positive.
  */
@@ -157,7 +157,7 @@ export function normalizeConfig(config: Physics2DConfig): NormalizedPhysics2DCon
   }
   const gravity = {
     x: config.gravity?.x ?? 0,
-    y: config.gravity?.y ?? -9.81 * pixelsPerMeter,
+    y: config.gravity?.y ?? 9.81 * pixelsPerMeter,
   };
   return {
     pixelsPerMeter,

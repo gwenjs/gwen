@@ -52,7 +52,7 @@ export default defineConfig({
 | Option | Type | Défaut | Description |
 |---|---|---|---|
 | `pixelsPerMeter` | `number` | `50` | Unités monde dans un mètre, par monde. Toute longueur, vitesse et force est en unités monde (pixels à zoom 1), pas en mètres. Fini et supérieur à 0. `usePhysics2D().pixelsPerMeter` le lit, en lecture seule |
-| `gravity` | `{ x?: number; y?: number }` | `{ x: 0, y: -490.5 }` | Gravité en unités monde par seconde carrée : 9.81 × `pixelsPerMeter` en Y. Un axe absent vaut 0 en X |
+| `gravity` | `{ x?: number; y?: number }` | `{ x: 0, y: +490.5 }` | Gravité en unités monde par seconde carrée : 9.81 × `pixelsPerMeter` en Y. Un axe absent vaut 0 en X |
 | `maxLinearVelocity` | `number` | `20000` | Plafond de vitesse linéaire en unités monde par seconde (400 × `pixelsPerMeter`). Aussi le plafond Rapier après chaque sous-pas. Un corps dynamique plus rapide est ramené à ce plafond et reste actif |
 | `suspectWarnings` | `boolean` | `true` | `false` coupe les avertissements dev `PHYSICS2D:SUSPECT_COLLIDER_SIZE`, `PHYSICS2D:SUSPECT_GRAVITY` et `PHYSICS2D:TRANSFORM_OWNED_BY_BODY` pour ce monde. Voir [unités du monde](/fr/api/physics2d#unites-du-monde) |
 | `maxEntities` | `number` | `10_000` | Nombre max d'entités physiques |
