@@ -8,6 +8,7 @@
  * 5. Local-mode 3D A* pathfinding via initNavGrid3D + findPath3D
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 
 // ─── WASM mock setup ─────────────────────────────────────────────────────────
 
@@ -40,6 +41,7 @@ const mockBridge = {
     byteLength: 65536,
   })),
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -65,6 +67,7 @@ const _mockLocalBridge = {
   variant: "physics3d" as const,
   getLinearMemory: vi.fn(() => null),
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     // No physics3d_add_body → triggers local mode
@@ -158,6 +161,7 @@ function makeEngine() {
  */
 function setupWasm(): { service: Physics3DAPI } {
   mockBridge.getPhysicsBridge.mockReturnValue({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -194,6 +198,7 @@ function setupWasmWithCcSab(): { service: Physics3DAPI; ccView: Float32Array } {
   physics3dGetCcSabPtr.mockReturnValue(CC_SAB_TEST_OFFSET);
   physics3dGetMaxCcEntities.mockReturnValue(32);
   mockBridge.getPhysicsBridge.mockReturnValue({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -223,6 +228,7 @@ function setupWasmWithCcSab(): { service: Physics3DAPI; ccView: Float32Array } {
  */
 function setupLocal(): { service: Physics3DAPI } {
   mockBridge.getPhysicsBridge.mockReturnValue({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     // No physics3d_add_body → triggers local simulation mode

@@ -7,6 +7,7 @@
  * available (same approach as colliders.test.ts).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 
 // ─── Minimal mock — forces local-mode by omitting physics3d_add_body ──────────
 const physics3dInit = vi.fn();
@@ -15,6 +16,7 @@ const physics3dStep = vi.fn();
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     // Intentionally no physics3d_add_body → local mode
@@ -223,6 +225,7 @@ describe("addCompoundCollider — WASM batch mode", () => {
     const wasmBridgeMock = {
       variant: "physics3d" as const,
       getPhysicsBridge: vi.fn(() => ({
+        ...withSetupExports({}),
         physics3d_init: vi.fn(),
         physics3d_step: vi.fn(),
         physics3d_add_body: addBodyMock,

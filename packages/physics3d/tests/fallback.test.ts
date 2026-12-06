@@ -7,6 +7,7 @@
  * and setAngularVelocity. No WASM module is required.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 
 // ─── Mock WASM bridge in local (non-physics3d) fallback mode ───────────────────
 // Omitting `physics3d_add_body` forces the plugin into local simulation mode.
@@ -17,6 +18,7 @@ const physics3dStep = vi.fn();
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     // No physics3d_add_body → triggers fallback / local mode

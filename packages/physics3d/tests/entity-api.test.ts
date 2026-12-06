@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 import { GwenError } from "@gwenjs/schema";
 
 const physics3dInit = vi.fn();
@@ -7,6 +8,7 @@ const physics3dStep = vi.fn();
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
   })),

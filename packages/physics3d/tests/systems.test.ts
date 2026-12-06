@@ -2,6 +2,7 @@
  * Tests for Physics3D systems.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 import { GwenError } from "@gwenjs/schema";
 import { createHooks } from "hookable";
 
@@ -11,6 +12,7 @@ const physics3dStep = vi.fn();
 const mockBridge = {
   variant: "physics3d" as const,
   getPhysicsBridge: vi.fn(() => ({
+    ...withSetupExports({}),
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     // No physics3d_add_body — local mode

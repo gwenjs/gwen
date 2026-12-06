@@ -6,6 +6,7 @@
  * `physics3d_character_controller_move` call in a plain array.
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { withSetupExports } from "./support/complete-bridge";
 import { createEntityId } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
 import { GwenError } from "@gwenjs/schema";
@@ -45,6 +46,7 @@ function thrownBy(call: () => void): unknown {
  */
 function openPhysicsPlugin(moves: number[][], opts: { readonly local?: boolean } = {}) {
   const exports = {
+    ...withSetupExports({}),
     physics3d_init: () => undefined,
     physics3d_step: () => undefined,
     physics3d_get_cc_sab_ptr: () => 0,
