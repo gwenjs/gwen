@@ -152,10 +152,11 @@ function readCandidate(node: CallExpression, ctx: TransformContext): Candidate |
 }
 
 /**
- * The url the runtime fetches: Vite's `base` plus the file name. `import.meta.env.BASE_URL` is the
- * resolved `base`: a build replaces it with that literal, the dev server sets it, so the url
- * reaches the asset from any page and `base` of a build (`/game/`, a CDN url, `./`). Both forms
- * write this same text, so one baked file is one cache key in `bvhCaches`.
+ * The url the runtime fetches: Vite's `base` plus the file name. A build replaces
+ * `import.meta.env.BASE_URL` with the resolved `base` literal and the dev server defines it, so
+ * the url honours `base` (`/game/`, a CDN url, `./`). An absolute `base` reaches the asset from
+ * any page; a relative `base` (`./`, `""`) resolves against the page. Both forms write this same
+ * text, so one baked file is one cache key in `bvhCaches`.
  */
 function urlExpression(name: string): string {
   return `import.meta.env.BASE_URL + ${JSON.stringify(name)}`;
