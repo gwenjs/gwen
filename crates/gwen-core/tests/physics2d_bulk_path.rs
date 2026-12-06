@@ -132,6 +132,43 @@ fn bulk_step_without_a_world_is_not_a_zero_success() -> Result<(), Physics2DErro
 }
 
 #[test]
+fn bulk_step_counts_and_moves_only_kinematic_bodies() -> Result<(), Physics2DError> {
+    let mut first = engine()?;
+    init(&mut first)?;
+    add(&mut first, 0, 1.0, 1.0, 0)?;
+    add(&mut first, 1, 5.0, 5.0, 1)?;
+    add(&mut first, 2, 0.0, 0.0, 2)?;
+    // Slot 3 holds no body: it is not counted either.
+    assert_eq!(
+        first.physics_bulk_step_kinematics(&[0, 1, 2, 3], &[10.0; 4], &[4.0; 4], 0.5),
+        Ok(1)
+    );
+    first.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut first, 0)?, vec![1.0, 1.0, 0.0]);
+    assert_eq!(pose::of(&mut first, 1)?, vec![5.0, 5.0, 0.0]);
+    assert_eq!(pose::of(&mut first, 2)?, vec![5.0, 2.0, 0.0]);
+
+    // Another engine holding only non-kinematic bodies counts none of them.
+    let mut second = engine()?;
+    init(&mut second)?;
+    add(&mut second, 0, 2.0, 3.0, 0)?;
+    add(&mut second, 1, 7.0, 8.0, 1)?;
+    assert_eq!(
+        second.physics_bulk_step_kinematics(&[0, 1], &[10.0; 2], &[4.0; 2], 0.5),
+        Ok(0)
+    );
+    second.physics_step(1.0 / 60.0)?;
+    assert_eq!(pose::of(&mut second, 0)?, vec![2.0, 3.0, 0.0]);
+    assert_eq!(pose::of(&mut second, 1)?, vec![7.0, 8.0, 0.0]);
+    // An empty call aims nothing.
+    assert_eq!(
+        second.physics_bulk_step_kinematics(&[], &[], &[], 0.5),
+        Ok(0)
+    );
+    Ok(())
+}
+
+#[test]
 fn sync_from_rapier_mismatch_is_not_an_empty_read() -> Result<(), CoreError> {
     let mut engine = Engine::new(8)?;
     let type_id = engine.register_component(&[0])?;
