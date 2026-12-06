@@ -2,10 +2,8 @@
  * @fileoverview Character controller creation and management.
  */
 
-import { useEngine } from "@gwenjs/core";
 import type { Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
-import { engineContext } from "@gwenjs/core/internal";
 import { Physics3DErrorCodes } from "../errors/codes";
 import type { Physics3DAPI, CharacterControllerOpts, CharacterControllerHandle } from "../types";
 import { guardOwned, ownedSlot } from "./entity-owner";
@@ -76,22 +74,6 @@ export function createCharacterControllerMethods(
         applyImpulsesToDynamic = true,
       } = opts;
 
-      const engine = useEngine("addCharacterController");
-      const withThisEngine = <A extends unknown[], R>(fn: (...args: A) => R) => {
-        return (...args: A): R => {
-          const previous = engineContext.tryUse() ?? undefined;
-          engineContext.set(engine, true);
-          try {
-            return fn(...args);
-          } finally {
-            if (engineContext.tryUse() === engine) {
-              if (previous !== undefined) engineContext.set(previous, true);
-              else engineContext.unset();
-            }
-          }
-        };
-      };
-
       const owned = guardOwned(ctx, entityId, "addCharacterController");
       if (!owned) return createInertCharacterControllerHandle();
       const entityIndex = owned.slot;
@@ -132,7 +114,7 @@ export function createCharacterControllerMethods(
           get lastTranslation() {
             return lastTranslation;
           },
-          move: withThisEngine((desiredVelocity: Vec3, dt: number) => {
+          move: (desiredVelocity: Vec3, dt: number) => {
             requireLiveController(ctx, entityId);
             let myDescSlot = -1;
             let _ccSlotIdx = 0;
@@ -196,7 +178,7 @@ export function createCharacterControllerMethods(
               y: desiredVelocity.y * dt,
               z: desiredVelocity.z * dt,
             };
-          }),
+          },
         };
         return handle;
       }
@@ -216,7 +198,7 @@ export function createCharacterControllerMethods(
         get lastTranslation() {
           return lastTranslation;
         },
-        move: withThisEngine((v: Vec3, dt: number) => {
+        move: (v: Vec3, dt: number) => {
           requireLiveController(ctx, entityId);
           if (__GWEN_DEV__) {
             if (!ctx._emittedCCLocalWarning) {
@@ -233,7 +215,7 @@ export function createCharacterControllerMethods(
             };
           }
           lastTranslation = { x: v.x * dt, y: v.y * dt, z: v.z * dt };
-        }),
+        },
       } satisfies CharacterControllerHandle;
     },
 

@@ -22,7 +22,7 @@ const SCRATCH_BYTES = 64;
 function overlapFixture(engine: GwenEngine | null) {
   const bridge = partialBridge({});
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const frees: Array<[number, number]> = [];
   const runtime: Physics3DBridgeRuntime = {
     variant: "physics3d",

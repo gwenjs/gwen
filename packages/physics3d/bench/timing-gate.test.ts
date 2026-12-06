@@ -21,6 +21,7 @@ import { createRealEngine } from "../../core/tests/integration-wasm/harness.js";
 import "../src/augment.js";
 import { Physics3DPlugin } from "../src/plugin/index.js";
 import { createPluginContext } from "../src/plugin/plugin-context.js";
+import { fakeEngine } from "../tests/support/fake-engine.js";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service.js";
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config.js";
 import {
@@ -94,7 +95,11 @@ describe.skipIf(!BENCH_SLOW)("physics3d timing gates", () => {
   });
 
   it("finds a path across a 30x1x30 open grid in < 50ms (median)", () => {
-    const ctx = createPluginContext(normalizePhysics3DConfig(), buildLayerRegistry([]));
+    const ctx = createPluginContext(
+      normalizePhysics3DConfig(),
+      buildLayerRegistry([]),
+      fakeEngine({}),
+    );
     const pathfinding = createPathfindingMethods(ctx);
     pathfinding.initNavGrid3D({
       grid: new Uint8Array(30 * 1 * 30),

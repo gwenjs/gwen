@@ -32,15 +32,6 @@ export type LayerRegistry = ReturnType<typeof import("../config").buildLayerRegi
 export type NormalisedConfig = ReturnType<typeof import("../config").normalizePhysics3DConfig>;
 
 /**
- * The plain context of the engine that is current now. Call it where an engine is current and
- * keep the result for an async callback: a read through the proxy there finds no engine.
- * A plain context (a unit test) answers itself.
- */
-export function ownContext(ctx: PluginContext): PluginContext {
-  return ctx._own?.() ?? ctx;
-}
-
-/**
  * Shared mutable state for the Physics3D plugin.
  *
  * Fields are public so sub-modules can read/write them freely. This is an
@@ -68,8 +59,11 @@ export interface PluginContext {
   coreBridge: Physics3DBridgeRuntime | null;
   bridgeRuntime: Physics3DBridgeRuntime | null;
   _engine: GwenEngine | null;
-  /** Only the per-engine proxy answers it: the plain context of the current engine. */
-  _own?: () => PluginContext;
+  /**
+   * The engine this adapter was built for. Collider ids and the BVH cache read it.
+   * Set by {@link createPluginContext}. Never absent.
+   */
+  readonly serviceEngine: GwenEngine;
   log: GwenLogger;
 
   // ── Body registry ──────────────────────────────────────────────────────────
@@ -157,6 +151,7 @@ export interface PluginContext {
 export function createPluginContext(
   cfg: NormalisedConfig,
   layerRegistry: LayerRegistry,
+  engine: GwenEngine,
 ): PluginContext {
   const _castU32 = new Uint32Array(1);
   const _castF32 = new Float32Array(_castU32.buffer);
@@ -174,6 +169,7 @@ export function createPluginContext(
     coreBridge: null,
     bridgeRuntime: null,
     _engine: null,
+    serviceEngine: engine,
     log: {
       debug: () => {},
       info: () => {},

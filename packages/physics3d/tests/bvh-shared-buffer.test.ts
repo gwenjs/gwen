@@ -15,6 +15,7 @@ import { copyForTransfer, isArrayBuffer } from "../src/internal/array-buffer";
 import { addColliderImpl } from "../src/plugin/collider-management";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DBridgeRuntime } from "../src/plugin/bridge";
+import { fakeEngine } from "./support/fake-engine";
 import { partialBridge } from "./support/partial-bridge";
 import type { Physics3DBodyHandle } from "../src/types";
 
@@ -52,7 +53,7 @@ function makeContext(): PluginContext {
     },
   });
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime: Physics3DBridgeRuntime = {
     variant: "physics3d",

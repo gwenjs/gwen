@@ -77,6 +77,12 @@ export function ownedSlot(
   return { eid: id, slot, handle };
 }
 
+/** True when `id` owns its slot. Allocates nothing. */
+export function ownsBody(ctx: PluginContext, id: EntityId): boolean {
+  const handle = ctx.bodyByEntity.get(entitySlot(id));
+  return handle !== undefined && sameEntity(handle.entityId, id);
+}
+
 /**
  * Fast path when `id` owns the slot.
  * Throws when the id is dead. Returns null when it is alive but has no body.

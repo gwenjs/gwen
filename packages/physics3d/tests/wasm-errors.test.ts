@@ -24,6 +24,7 @@ import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import { fakeEngine } from "./support/fake-engine";
 import { partialBridge } from "./support/partial-bridge";
 import { createSensorTracker } from "../../physics-core/src/sensor-tracker.ts";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
@@ -37,7 +38,7 @@ function codedError(code: string, message: string): Error {
 function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
   const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime: Physics3DBridgeRuntime = {
     variant: "physics3d",

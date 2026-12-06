@@ -8,6 +8,7 @@ import { GwenWasmError, GwenWasmPanicError } from "@gwenjs/core";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
+import { fakeEngine } from "./support/fake-engine";
 import { callPhysics3DExport, mapPhysics3DError } from "../src/plugin/wasm-errors";
 
 /** An `Error` with the `code` property a wasm-bindgen `Result` throw carries. */
@@ -17,7 +18,7 @@ function codedError(code: string, message: string): Error {
 
 function makeContext(): PluginContext {
   const cfg = normalizePhysics3DConfig({});
-  return createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+  return createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
 }
 
 function caught(run: () => unknown): unknown {

@@ -261,7 +261,7 @@ describe("a bridge that lacks a sensor export", () => {
   function sensorContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
     const bridge = partialBridge(exports);
     const cfg = normalizePhysics3DConfig({});
-    const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+    const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
     ctx.backendMode = "wasm";
     ctx.wasmBridge = bridge;
     const handle: Physics3DBodyHandle = {

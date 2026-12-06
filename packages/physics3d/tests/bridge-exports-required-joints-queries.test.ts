@@ -18,6 +18,7 @@ import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
 import { createPluginContext } from "../src/plugin/plugin-context";
 import { createSpatialQueryMethods } from "../src/plugin/spatial-queries";
 import type { Physics3DBodyHandle } from "../src/types";
+import { fakeEngine } from "./support/fake-engine";
 import { partialBridge } from "./support/partial-bridge";
 
 const SLOT_A = 5;
@@ -33,7 +34,7 @@ const BALL = { type: "sphere", radius: 1 } as const;
 function makeContext(exports: Partial<Physics3DWasmBridge>) {
   const bridge = partialBridge(exports);
   const cfg = normalizePhysics3DConfig({});
-  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers));
+  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
   const runtime: Physics3DBridgeRuntime = {
     variant: "physics3d",
