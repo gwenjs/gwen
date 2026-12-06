@@ -683,6 +683,230 @@ test("verify-red bench config aliases workspace packages to source", () => {
   assert.equal(result.status, 0, output);
 });
 
+/**
+ * Fake pnpm. `vitest list` answers like the vite package: the default config
+ * selects every file except tests/bundle-size.test.ts, and
+ * vitest.bundle.config.ts selects only that file. A run prints
+ * `RUN config=<name|default> file=<path>` and writes a report only for the
+ * route named by VR_MODE.
+ * @returns {string} directory to put on PATH
+ */
+function writeSelectingPnpm() {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-fake-pnpm-"));
+  fakePnpmDirs.push(dir);
+  const bin = join(dir, "pnpm");
+  writeFileSync(
+    bin,
+    [
+      "#!/bin/sh",
+      'out=""',
+      'config=""',
+      'file=""',
+      'prev=""',
+      'for arg in "$@"; do',
+      '  if [ "$prev" = "--outputFile" ]; then',
+      '    out="$arg"',
+      '    prev=""',
+      "    continue",
+      "  fi",
+      '  if [ "$prev" = "--config" ]; then',
+      '    config="$arg"',
+      '    prev=""',
+      "    continue",
+      "  fi",
+      '  case "$arg" in',
+      '    --outputFile|--config) prev="$arg" ;;',
+      "    --*) ;;",
+      '    *) file="$arg" ;;',
+      "  esac",
+      "done",
+      'case "$*" in',
+      "  *vitest*) ;;",
+      "  *) exit 0 ;;",
+      "esac",
+      'label="${config:-default}"',
+      'case "$*" in',
+      "  *list*)",
+      '    printf \'LIST config=%s file=%s\\n\' "$label" "$file" >&2',
+      "    chosen=0",
+      '    if [ -z "$config" ] && [ "$file" != "tests/bundle-size.test.ts" ]; then',
+      "      chosen=1",
+      "    fi",
+      '    if [ "$config" = "vitest.bundle.config.ts" ] && [ "$file" = "tests/bundle-size.test.ts" ]; then',
+      "      chosen=1",
+      "    fi",
+      '    if [ "$chosen" -eq 1 ]; then',
+      "      printf '%s\\n' \"$file\"",
+      "    fi",
+      "    exit 0",
+      "    ;;",
+      "esac",
+      'printf \'RUN config=%s file=%s\\n\' "$label" "$file" >&2',
+      'title="${VR_TITLE:-gate}"',
+      "report_status() {",
+      '  printf \'%s\\n\' "{\\"testResults\\":[{\\"assertionResults\\":[{\\"fullName\\":\\"$title\\",\\"title\\":\\"$title\\",\\"status\\":\\"$1\\"}]}]}" > "$out"',
+      "  exit 0",
+      "}",
+      "load_error() {",
+      '  printf \'%s\\n\' \'{"testResults":[{"status":"failed","message":"Cannot find module","assertionResults":[]}]}\' > "$out"',
+      "  exit 0",
+      "}",
+      "miss() {",
+      "  echo 'No test files found' >&2",
+      "  exit 1",
+      "}",
+      'case "$VR_MODE" in',
+      "  fail-bundle)",
+      '    if [ "$config" = "vitest.bundle.config.ts" ]; then report_status failed; fi',
+      "    ;;",
+      "  pass-bundle)",
+      '    if [ "$config" = "vitest.bundle.config.ts" ]; then report_status passed; fi',
+      "    ;;",
+      "  head-bundle)",
+      '    if [ "$config" = "vitest.bundle.config.ts" ]; then',
+      '      case "$PWD" in',
+      "        *gwen-verify-red.*) load_error ;;",
+      "      esac",
+      "      report_status failed",
+      "    fi",
+      "    ;;",
+      "  fail-default)",
+      '    if [ -z "$config" ]; then report_status failed; fi',
+      "    ;;",
+      "esac",
+      "miss",
+      "",
+    ].join("\n"),
+  );
+  chmodSync(bin, 0o755);
+  return dir;
+}
+
+/**
+ * @param {string} title
+ * @param {boolean} fails
+ */
+function vitestFile(title, fails) {
+  return [
+    "import { test } from 'vitest';",
+    `test('${title}', () => {`,
+    fails ? "  throw new Error('red');" : "",
+    "});",
+    "",
+  ].join("\n");
+}
+
+/**
+ * @param {string} repo
+ */
+function seedViteConfigs(repo) {
+  mkdirSync(join(repo, "packages/vite"), { recursive: true });
+  writeFileSync(join(repo, "packages/vite/package.json"), '{"name":"@gwenjs/vite"}\n');
+  writeFileSync(join(repo, "packages/vite/vitest.config.ts"), "export default {};\n");
+  writeFileSync(
+    join(repo, "packages/vite/vitest.bundle.config.ts"),
+    "export default { test: { include: ['tests/bundle-size.test.ts'] } };\n",
+  );
+}
+
+test("verify-red runs bundle-size.test.ts with vitest.bundle.config.ts", () => {
+  const title = "bundle gate fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/vite/tests/bundle-size.test.ts",
+    seed: seedViteConfigs,
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "fail-bundle", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.match(output, /RUN config=vitest\.bundle\.config\.ts file=tests\/bundle-size\.test\.ts/);
+  assert.doesNotMatch(output, /RUN config=default file=tests\/bundle-size\.test\.ts/);
+});
+
+test("verify-red reports a failing bundle-size test red", () => {
+  const title = "bundle gate fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/vite/tests/bundle-size.test.ts",
+    seed: seedViteConfigs,
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "fail-bundle", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.equal(result.status, 0, output);
+  assert.match(output, /verify-red: RED packages\/vite\/tests\/bundle-size\.test\.ts/);
+  assert.doesNotMatch(output, /no test results/);
+});
+
+test("verify-red does not count a passing bundle-size test red", () => {
+  const title = "bundle gate passes on the base";
+  const result = runVerifyRed(vitestFile(title, false), "base", {
+    file: "packages/vite/tests/bundle-size.test.ts",
+    seed: seedViteConfigs,
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "pass-bundle", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.equal(result.status, 1, output);
+  assert.match(
+    output,
+    /NOT RED packages\/vite\/tests\/bundle-size\.test\.ts :: bundle gate passes on the base/,
+  );
+  assert.doesNotMatch(output, /verify-red: RED /);
+});
+
+test("verify-red runs a file the bundle config does not select with the default config", () => {
+  const title = "other fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/vite/tests/other.test.ts",
+    seed: seedViteConfigs,
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "fail-default", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.match(output, /LIST config=default file=tests\/other\.test\.ts/);
+  assert.match(output, /RUN config=default file=tests\/other\.test\.ts/);
+  assert.doesNotMatch(output, /vitest\.bundle\.config\.ts/);
+  assert.equal(result.status, 0, output);
+});
+
+test("verify-red runs a core test with no config when the package has no bundle config", () => {
+  const title = "core fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/core/tests/x.test.ts",
+    seed(repo) {
+      // core ships vitest.wasm.config.ts. A normal test must stay on the default route.
+      mkdirSync(join(repo, "packages/core"), { recursive: true });
+      writeFileSync(join(repo, "packages/core/package.json"), '{"name":"@gwenjs/core"}\n');
+      writeFileSync(join(repo, "packages/core/vitest.config.ts"), "export default {};\n");
+      writeFileSync(join(repo, "packages/core/vitest.wasm.config.ts"), "export default {};\n");
+    },
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "fail-default", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.match(output, /LIST config=default file=tests\/x\.test\.ts/);
+  assert.match(output, /RUN config=default file=tests\/x\.test\.ts/);
+  assert.doesNotMatch(output, /--config/);
+  assert.equal(result.status, 0, output);
+});
+
+test("verify-red uses the bundle config on the head run", () => {
+  const title = "bundle gate fails on the base";
+  const result = runVerifyRed(vitestFile(title, true), "base", {
+    file: "packages/vite/tests/bundle-size.test.ts",
+    seed: seedViteConfigs,
+    pathPrefix: writeSelectingPnpm(),
+    env: { VR_MODE: "head-bundle", VR_TITLE: title },
+  });
+  const output = `${result.stdout}\n${result.stderr}`;
+  const runs =
+    output.match(/RUN config=vitest\.bundle\.config\.ts file=tests\/bundle-size\.test\.ts/g) ?? [];
+  assert.equal(runs.length, 2, output);
+  assert.match(output, /running it on the head/);
+  assert.doesNotMatch(output, /RUN config=default file=tests\/bundle-size\.test\.ts/);
+  assert.equal(result.status, 0, output);
+  assert.match(output, /verify-red: RED packages\/vite\/tests\/bundle-size\.test\.ts/);
+});
+
 test("verify-red does not count a passing wasm test as red", () => {
   const wasmFile = "packages/core/tests/integration-wasm/added.test.ts";
   const result = runVerifyRed(
@@ -871,7 +1095,10 @@ test("verify-red runs an example test with its example:test config and counts it
     ].join("\n"),
   });
   assert.equal(status, 0, output);
-  assert.match(output, /verify-red: RED examples\/platformer-2d\/tests\/verify-red-fixture\.test\.ts/);
+  assert.match(
+    output,
+    /verify-red: RED examples\/platformer-2d\/tests\/verify-red-fixture\.test\.ts/,
+  );
   assert.match(output, /FAIL reads core from source/);
   assert.match(output, /FAIL runs with the example:test config/);
   assert.match(output, /FAIL runs in the example directory/);
@@ -3042,7 +3269,10 @@ test("plugin-conformance.yml checks out the repository and the ref its caller na
     (step) => step.includes("actions/checkout@") && !step.includes("path: .gwen-stack"),
   );
   assert.equal(caller.length, 1);
-  assert.match(caller[0] ?? "", /^ {10}repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}$/m);
+  assert.match(
+    caller[0] ?? "",
+    /^ {10}repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}$/m,
+  );
   assert.match(caller[0] ?? "", /^ {10}ref: \$\{\{ inputs\.ref \}\}$/m);
   const scripts = steps.filter((step) => step.includes("path: .gwen-stack"));
   assert.equal(scripts.length, 1);
