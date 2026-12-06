@@ -151,6 +151,16 @@ function readCandidate(node: CallExpression, ctx: TransformContext): Candidate |
   };
 }
 
+/**
+ * The url the runtime fetches: Vite's `base` plus the file name. `import.meta.env.BASE_URL` is the
+ * resolved `base`: a build replaces it with that literal, the dev server sets it, so the url
+ * reaches the asset from any page and `base` of a build (`/game/`, a CDN url, `./`). Both forms
+ * write this same text, so one baked file is one cache key in `bvhCaches`.
+ */
+function urlExpression(name: string): string {
+  return `import.meta.env.BASE_URL + ${JSON.stringify(name)}`;
+}
+
 function assetFileName(bytes: Uint8Array): string {
   return `bvh-${createHash("md5").update(bytes).digest("hex").slice(0, 8)}.bin`;
 }
@@ -162,10 +172,10 @@ function assetFileName(bytes: Uint8Array): string {
  */
 function editsFor(candidate: Candidate, name: string): TransformEdit[] {
   if (candidate.form === "preload") {
-    const text = JSON.stringify(name);
+    const text = urlExpression(name);
     return [{ kind: "overwrite", start: candidate.start, end: candidate.end, text }];
   }
-  const url = `__bvhUrl: ${JSON.stringify(name)}`;
+  const url = `__bvhUrl: ${urlExpression(name)}`;
   if (!candidate.keepsOptions) {
     return [{ kind: "overwrite", start: candidate.start, end: candidate.end, text: `{ ${url} }` }];
   }
