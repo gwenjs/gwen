@@ -95,7 +95,7 @@ describe("useShapeCast", () => {
 
   it("registerShapeCastSlot is called exactly once per useShapeCast call", () => {
     useShapeCast({
-      shape: { type: "box" as const, hx: 1, hy: 1, hz: 1 },
+      shape: { type: "box" as const, halfX: 1, halfY: 1, halfZ: 1 },
       direction: { x: 0, y: 0, z: -1 },
     });
     expect(mockPhysics3D.registerShapeCastSlot).toHaveBeenCalledTimes(1);

@@ -1,9 +1,10 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { withSetupExports } from "./support/complete-bridge";
-import { createLogger, type GwenEngine } from "@gwenjs/core";
+import { createEntityId, createLogger } from "@gwenjs/core";
 import type { Physics3DAPI } from "../src/index";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { engineContext } from "@gwenjs/core/internal";
+import { fakeEngine } from "./support/fake-engine";
 import Physics3DPlugin, { Physics3DPlugin as NamedPhysics3DPlugin } from "../src/index";
 
 afterEach(() => {
@@ -17,7 +18,7 @@ describe("Physics3DPlugin foundation", () => {
   });
 
   it("instantiates with expected plugin name", () => {
-    const plugin = new Physics3DPlugin();
+    const plugin = Physics3DPlugin();
     expect(plugin.name).toBe("@gwenjs/physics3d");
   });
 
@@ -37,7 +38,7 @@ describe("Physics3DPlugin foundation", () => {
         };
       },
     };
-    const engine = {
+    const engine = fakeEngine({
       logger: createLogger("test"),
       provide(name: string, value: unknown) {
         services.set(name, value);
@@ -54,14 +55,14 @@ describe("Physics3DPlugin foundation", () => {
       },
       isAlive: () => true,
       disposables: { add() {} },
-    } as GwenEngine;
+    });
     engineContext.set(engine, true);
     try {
       const plugin = Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
       await plugin.setup(engine);
       const service = services.get("physics3d");
       if (!isPhysicsService(service)) throw new Error("physics3d service missing");
-      service.createBody(1n, {
+      service.createBody(createEntityId(1, 0), {
         kind: "kinematic",
         initialPosition: { x: 0, y: 0, z: 0 },
         initialLinearVelocity: { x: 10, y: 0, z: 0 },
@@ -87,7 +88,7 @@ describe("Physics3DPlugin foundation", () => {
       if (before === undefined) throw new Error("engine:before-update missing");
       before(1 / 60);
       expect(stepped).toEqual([1 / 60]);
-      expect(service.getBodyState(1n)?.position.x).toBeCloseTo(10 / 60, 6);
+      expect(service.getBodyState(createEntityId(1, 0))?.position.x).toBeCloseTo(10 / 60, 6);
     } finally {
       engineContext.unset();
     }
@@ -118,7 +119,7 @@ describe("Physics3DPlugin foundation", () => {
         };
       },
     };
-    const engine = {
+    const engine = fakeEngine({
       logger,
       provide() {},
       hooks: { hook: () => () => {} },
@@ -128,7 +129,7 @@ describe("Physics3DPlugin foundation", () => {
       },
       isAlive: () => true,
       disposables: { add() {} },
-    } as GwenEngine;
+    });
     engineContext.set(engine, true);
     const plugin = Physics3DPlugin({ maxLinearVelocity: 50 });
     await plugin.setup(engine);

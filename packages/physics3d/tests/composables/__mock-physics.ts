@@ -2,11 +2,12 @@
  * @file Shared mock for usePhysics3D() used across composable tests.
  */
 import { vi } from "vitest";
+import { createEntityId } from "@gwenjs/schema";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 
 export const mockBodyHandle: Physics3DBodyHandle = {
   bodyId: 99,
-  entityId: 0,
+  entityId: createEntityId(0, 0),
   kind: "fixed",
   mass: 1,
   linearDamping: 0,

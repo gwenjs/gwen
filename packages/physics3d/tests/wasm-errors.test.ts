@@ -26,7 +26,7 @@ import { createPluginContext, type PluginContext } from "../src/plugin/plugin-co
 import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
 import { fakeEngine } from "./support/fake-engine";
 import { partialBridge } from "./support/partial-bridge";
-import { createSensorTracker } from "../../physics-core/src/sensor-tracker.ts";
+import { createSensorTracker } from "../../physics-core/src/sensor-tracker";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import type { Physics3DBodyHandle } from "../src/types";
 
@@ -44,6 +44,8 @@ function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
     variant: "physics3d",
     getPhysicsBridge: () => bridge,
     getLinearMemory: () => memory,
+    allocSharedBuffer: () => 0,
+    freeSharedBuffer: () => {},
     getEntityGeneration: () => 0,
   };
   ctx.backendMode = "wasm";

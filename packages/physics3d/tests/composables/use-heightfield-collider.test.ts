@@ -1,4 +1,5 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import { createEntityId } from "@gwenjs/schema";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 
 vi.mock("@gwenjs/core/internal", () => ({
@@ -11,7 +12,7 @@ vi.mock("../../src/composables/collider-id.js", () => ({
 
 const mockBodyHandle: Physics3DBodyHandle = {
   bodyId: 1,
-  entityId: 0,
+  entityId: createEntityId(0, 0),
   kind: "fixed",
   mass: 1,
   linearDamping: 0,

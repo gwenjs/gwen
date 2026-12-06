@@ -44,6 +44,7 @@
     "@gwenjs/vite": "workspace:^"
   },
   "devDependencies": {
+    "@types/node": "^25.6.0",
     "hookable": "^6.0.1",
     "magic-string": "^0.30.21",
     "typescript": "^6.0.2",

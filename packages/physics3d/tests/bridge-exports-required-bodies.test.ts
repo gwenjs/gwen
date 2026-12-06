@@ -39,6 +39,8 @@ function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
     variant: "physics3d",
     getPhysicsBridge: () => bridge,
     getLinearMemory: () => memory,
+    allocSharedBuffer: () => 0,
+    freeSharedBuffer: () => {},
     getEntityGeneration: () => 0,
   };
   ctx.backendMode = "wasm";

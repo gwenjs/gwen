@@ -34,7 +34,7 @@ describe("useOverlap", () => {
   it("calls registerOverlapSlot with the provided opts", () => {
     const origin = () => ({ x: 0, y: 0, z: 0 });
     const opts = {
-      shape: { type: "box" as const, hx: 2, hy: 1, hz: 2 },
+      shape: { type: "box" as const, halfX: 2, halfY: 1, halfZ: 2 },
       origin,
       maxResults: 8,
     };
@@ -68,7 +68,7 @@ describe("useOverlap", () => {
 
   it("dispose() calls unregisterOverlapSlot with the underlying handle", () => {
     const handle = useOverlap({
-      shape: { type: "box" as const, hx: 1, hy: 1, hz: 1 },
+      shape: { type: "box" as const, halfX: 1, halfY: 1, halfZ: 1 },
       origin: () => ({ x: 1, y: 0, z: 1 }),
     });
     handle.dispose();

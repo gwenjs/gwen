@@ -22,7 +22,10 @@ const mockBridge = {
 vi.mock("@gwenjs/core/internal", async (importOriginal) => {
   const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
   const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
+  const fromCore = Reflect.get(core, "getWasmBridge");
+  const getWasmBridge =
+    typeof fromCore === "function" ? fromCore.bind(core) : original.getWasmBridge;
+  return { ...original, getWasmBridge };
 });
 
 vi.mock("@gwenjs/core", () => ({
@@ -246,7 +249,8 @@ describe("createPhysicsKinematicSyncSystem", () => {
   });
 
   it("does not query a component by the string name transform3d", () => {
-    expect(() => createPhysicsKinematicSyncSystem()).toThrow(TypeError);
+    const create: (...args: never[]) => unknown = createPhysicsKinematicSyncSystem;
+    expect(() => create()).toThrow(TypeError);
   });
 
   it("clears physics reference on teardown", () => {
