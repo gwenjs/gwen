@@ -34,6 +34,7 @@ function stubJs(variant) {
 const V = ${JSON.stringify(variant)};
 const ordKey = "__detOrd_" + V;
 let inits = 0;
+let memory = null;
 const log = (o, m) => fs.appendFileSync(process.env.DET_CALL_LOG, V + "\\t" + o + "\\t" + m + "\\n");
 const floats = (steps) => new Float32Array([steps, steps, 0, 0]);
 export class Engine {
@@ -41,6 +42,7 @@ export class Engine {
     this.o = globalThis[ordKey] = (globalThis[ordKey] ?? 0) + 1;
     this.steps = 0;
     this.n = 0;
+    this.memory = memory;
   }
   m(name) { log(this.o, name); }
   create_entity() { this.m("create_entity"); return { index: ++this.n }; }
@@ -50,8 +52,17 @@ export class Engine {
   physics_add_ball_collider() { this.m("physics_add_ball_collider"); }
   physics_apply_impulse() { this.m("physics_apply_impulse"); }
   physics_step() { this.m("physics_step"); this.steps += 1; }
-  physics_get_position() { this.m("physics_get_position"); return floats(this.steps); }
-  physics_get_linear_velocity() { this.m("physics_get_linear_velocity"); return floats(this.steps); }
+  physics_get_read_scratch_ptr() { this.m("physics_get_read_scratch_ptr"); return 4; }
+  physics_read_position() {
+    this.m("physics_read_position");
+    new Float32Array(this.memory.buffer, 4, 3).set(floats(this.steps).subarray(0, 3));
+    return true;
+  }
+  physics_read_linear_velocity() {
+    this.m("physics_read_linear_velocity");
+    new Float32Array(this.memory.buffer, 4, 3).set(floats(this.steps).subarray(0, 2));
+    return true;
+  }
   physics3d_init() { this.m("physics3d_init"); }
   physics3d_add_body() { this.m("physics3d_add_body"); }
   physics3d_add_box_collider() { this.m("physics3d_add_box_collider"); }
@@ -64,7 +75,8 @@ export function initSync() {
   inits += 1;
   const buf = new ArrayBuffer(16);
   if (process.env.DET_DIVERGE_MEM === "1" && inits === 2) new Uint8Array(buf)[0] = 1;
-  return { memory: { buffer: buf } };
+  memory = { buffer: buf };
+  return { memory };
 }
 export function createGlue() {
   return { initSync, Engine };
@@ -156,12 +168,12 @@ function stateHashes(block) {
 }
 
 const EXTRA_STATE_FIRST = {
-  physics2d: "index 244: A physics_get_position vs B physics_apply_impulse",
+  physics2d: "index 245: A physics_get_read_scratch_ptr vs B physics_apply_impulse",
   physics3d: "index 196: A physics3d_get_body_state vs B physics3d_set_linear_velocity",
 };
 
 test("det.mjs gives instances A and B the same call sequence (physics2d and physics3d)", () => {
-  const repeated = ["physics_get_position", "physics_step"];
+  const repeated = ["physics_read_position", "physics_step"];
   assert.deepEqual(asymmetries([], []), [], "case (c) zero calls before simulation on both sides");
   assert.deepEqual(asymmetries(repeated, repeated), [], "case (c) identical non-empty sequences");
 
