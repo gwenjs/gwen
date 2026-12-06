@@ -72,6 +72,17 @@ export interface TransformContext {
   calls(): readonly GwenCallSite[];
   resolveImport(node: Node): GwenImportBinding | null;
   isModuleScopeBinding(name: string, at: number): boolean;
+  /**
+   * The string a `const` binding holds, when the identifier refers to `const name = "<text>"`
+   * visible at the call (the same or an enclosing scope of the same module).
+   * `undefined` when that name is also declared anywhere in the module with `var` (any position,
+   * including a destructuring pattern), `enum`, `namespace`, or `import name = …`.
+   * `undefined` for every other binding (`let`, a parameter, an import, a destructured name),
+   * for an init that is not a string literal (a template, another identifier), and for a name no
+   * scope declares. A shadowing binding the scope index sees wins.
+   * A use in the temporal dead zone of the const is followed too: that module throws a ReferenceError at runtime anyway.
+   */
+  resolveConstString(node: { readonly name: string; readonly start: number }): string | undefined;
   emitFile?(asset: { type: "asset"; fileName: string; source: Uint8Array }): string;
   raise(
     code: ViteErrorCode,

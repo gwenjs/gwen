@@ -198,7 +198,7 @@ export interface PreloadedBvhHandle {
  * collider fetches the url again through the same per-engine cache, so a preloaded file
  * costs no second network round-trip.
  *
- * @param path - A relative `.glb` path, as a string literal (`./` or `../`). With
+ * @param path - A relative `.glb` path, as a string literal or a `const` binding of one (`./` or `../`). With
  *   `vite.bvhPrebake` on, the build bakes the file and replaces the path with the url of the
  *   baked `.bin`: the call that runs is the url form.
  * @param options - `mesh` names the mesh to bake (omitted: the first triangle mesh of the

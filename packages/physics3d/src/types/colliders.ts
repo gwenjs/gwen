@@ -251,8 +251,10 @@ export type BakedMeshColliderOptions = Omit<
 /**
  * A relative `.glb` path the `gwen:physics3d` Vite plugin can bake at build time:
  * a string literal that starts with `./` or `../` and ends with `.glb`.
- * A `const` binding of such a literal type-checks, but the build does not rewrite it.
- * The same goes for the options: the build rewrites only an inline object literal.
+ * A `const` binding of such a literal has the same type and the build follows it when the name is
+ * visible at the call (the same or an enclosing scope of the same module). A name also declared
+ * with `var`, `enum` or `namespace` in the module is not followed. The options differ: the build
+ * rewrites only an inline object literal.
  */
 export type GlbPath = `./${string}.glb` | `../${string}.glb`;
 
