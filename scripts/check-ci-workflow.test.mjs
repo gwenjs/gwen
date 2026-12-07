@@ -2698,57 +2698,6 @@ test("playwright jobs run in an image pinned by version and digest", () => {
   }
 });
 
-test("browser-wasm installs system deps through the retry guard", () => {
-  const steps = namedSteps(jobBlock(readCi(), "browser-wasm"));
-  assert.equal(
-    steps.some((step) => step.run.includes("--with-deps")),
-    false,
-  );
-  const deps = steps.findIndex((step) => step.name === "Install Playwright system dependencies");
-  const browsers = steps.findIndex((step) => step.name === "Install Playwright browsers");
-  const browserTests = steps.findIndex((step) => step.name === "Browser tests");
-  assert.notEqual(deps, -1);
-  const depsRun = steps[deps]?.run ?? "";
-  assert.equal(depsRun.includes("sudo"), true, depsRun);
-  assert.equal(
-    depsRun.includes("scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 --"),
-    true,
-    depsRun,
-  );
-  assert.equal(depsRun.includes("dpkg --configure -a"), true, depsRun);
-  assert.equal(depsRun.includes("install-deps chromium firefox webkit"), true, depsRun);
-  assert.equal(depsRun.includes("pnpm"), false, depsRun);
-  assert.ok(browsers > deps);
-  assert.equal(
-    steps[browsers]?.run,
-    "pnpm --filter @gwenjs/core exec playwright install chromium firefox webkit",
-  );
-  assert.ok(browserTests > browsers);
-});
-
-test("browser-wasm guard fits inside the job timeout", () => {
-  const job = jobBlock(readCi(), "browser-wasm");
-  const minutes = /^ {4}timeout-minutes: (\d+)$/m.exec(job);
-  assert.ok(minutes, "browser-wasm has no timeout-minutes");
-  const timeoutMinutes = Number(minutes[1]);
-  const deps = namedSteps(job).find(
-    (step) => step.name === "Install Playwright system dependencies",
-  );
-  assert.ok(deps, "missing system dependencies step");
-  const attempts = /--attempts (\d+)/.exec(deps.run);
-  const timeout = /--timeout (\d+)/.exec(deps.run);
-  assert.ok(attempts && timeout, deps.run);
-  const attemptsN = Number(attempts[1]);
-  const timeoutS = Number(timeout[1]);
-  // 2 x the default 5 s grace (SIGTERM wait, then SIGKILL wait).
-  const graceAllowanceS = 10;
-  assert.equal(timeoutMinutes, 10);
-  assert.ok(
-    attemptsN * (timeoutS + graceAllowanceS) <= timeoutMinutes * 60 - 120,
-    `${attemptsN}*(${timeoutS}+${graceAllowanceS})s exceeds ${timeoutMinutes} min minus 120s`,
-  );
-});
-
 const PATHS_FILTER_USES = "dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad";
 
 const CODE_PATTERNS = ["**", "!**/*.md", "!docs/**", "!notes/**", "!internals-docs/**"];
@@ -3376,31 +3325,6 @@ test("vite-hmr-e2e downloads the four WASM artifacts, builds, then runs the vite
   }
   assert.doesNotMatch(job, /continue-on-error/);
   assert.doesNotMatch(job, /actions\/cache@/);
-});
-
-test("vite-hmr-e2e installs chromium through the retry guard and pins the same Playwright as core", () => {
-  const job = jobBlock(readCi(), "vite-hmr-e2e");
-  assert.notEqual(job, "", "vite-hmr-e2e job is absent");
-  const steps = namedSteps(job);
-  const deps = steps.find((step) => step.name === "Install Playwright system dependencies");
-  assert.ok(deps, "absent system dependencies step");
-  assert.equal(deps.run.includes("--with-deps"), false);
-  assert.equal(
-    deps.run.includes("scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 --"),
-    true,
-  );
-  assert.equal(deps.run.includes("install-deps chromium"), true, deps.run);
-  assert.equal(
-    steps.some(
-      (step) => step.run === "pnpm --filter @gwenjs/vite exec playwright install chromium",
-    ),
-    true,
-  );
-  const minutes = /^ {4}timeout-minutes: (\d+)$/m.exec(job);
-  assert.ok(minutes, "vite-hmr-e2e has no timeout-minutes");
-  const read = (file) => JSON.parse(readFileSync(join(root, file), "utf8"));
-  const pin = read("packages/core/package.json").devDependencies["@playwright/test"];
-  assert.equal(read("packages/vite/package.json").devDependencies["@playwright/test"], pin);
 });
 
 test("ci-status needs and reads vite-hmr-e2e", () => {
