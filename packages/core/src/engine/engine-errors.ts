@@ -525,7 +525,7 @@ export class GwenCoreAbiError extends GwenError {
   constructor(expected: number, actual: number | null) {
     const code = CoreErrorCodes.WASM_ABI_MISMATCH;
     const shown = actual === null ? "null" : String(actual);
-    super(code, `The core binary ABI is ${shown}, expected ${expected}.`, {
+    super(code, `abi ${shown}, expected ${expected}.`, {
       composable: "initWasm",
       hint: __GWEN_DEV__
         ? "Rebuild the core WASM so its abi matches this package (pnpm build:wasm)."

@@ -76,21 +76,11 @@ function mismatchWhat(
 
 /** One `abi` field, digits only, in range, matching Rust `try_parse_u32`. */
 function coreAbi(text: string): number | null {
-  let raw: string | undefined;
-  for (const field of text.split(";")) {
-    if (!field.startsWith("abi=")) continue;
-    if (raw !== undefined) return null;
-    raw = field.slice(4);
-  }
-  if (raw === undefined || raw.length === 0) return null;
-  let n = 0;
-  for (let i = 0; i < raw.length; i += 1) {
-    const digit = raw.charCodeAt(i) - 48;
-    if (digit < 0 || digit > 9) return null;
-    n = n * 10 + digit;
-    if (n > 0xffffffff) return null;
-  }
-  return n;
+  const hits = text.split(";").filter((field) => field.startsWith("abi="));
+  const raw = hits.length === 1 ? hits[0] : undefined;
+  if (raw === undefined || !/^\d+$/.test(raw.slice(4))) return null;
+  const n = Number(raw.slice(4));
+  return n <= 0xffffffff ? n : null;
 }
 
 function sectionTexts(module: WebAssembly.Module, name: string): string[] {
