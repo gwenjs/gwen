@@ -74,8 +74,6 @@
         "@gwenjs/kit",
         "@gwenjs/math",
         "@gwenjs/physics-core",
-        "@gwenjs/physics2d",
-        "@gwenjs/physics3d",
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
@@ -140,7 +138,8 @@
         "@gwenjs/math",
         "@gwenjs/physics-core",
         "@gwenjs/renderer-core",
-        "@gwenjs/schema"
+        "@gwenjs/schema",
+        "@gwenjs/vite"
       ],
       "record": "0008"
     },
@@ -155,7 +154,8 @@
         "@gwenjs/math",
         "@gwenjs/physics-core",
         "@gwenjs/renderer-core",
-        "@gwenjs/schema"
+        "@gwenjs/schema",
+        "@gwenjs/vite"
       ],
       "record": "0008"
     },
@@ -204,8 +204,6 @@
         "@gwenjs/kit",
         "@gwenjs/math",
         "@gwenjs/physics-core",
-        "@gwenjs/physics2d",
-        "@gwenjs/physics3d",
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
