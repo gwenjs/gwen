@@ -37,6 +37,13 @@ jobs:
       root: ${{ steps.mode.outputs.root }}
       stack: ${{ steps.mode.outputs.stack }}
       alloc: ${{ steps.mode.outputs.alloc }}
+      scripts: ${{ steps.mode.outputs.scripts }}
+      bench: ${{ steps.mode.outputs.bench }}
+      bench_core: ${{ steps.mode.outputs.bench_core }}
+      bench_physics2d: ${{ steps.mode.outputs.bench_physics2d }}
+      bench_physics3d: ${{ steps.mode.outputs.bench_physics3d }}
+      capacity: ${{ steps.mode.outputs.capacity }}
+      storage: ${{ steps.mode.outputs.storage }}
       miri_full: ${{ steps.mode.outputs.miri_full }}
       miri_only: ${{ steps.mode.outputs.miri_only }}
     steps:
@@ -94,6 +101,41 @@ jobs:
               - 'packages/core/vitest.alloc.config.ts'
               - 'packages/physics2d/src/**'
               - 'packages/physics3d/src/**'
+      # Script tests, package benches, WASM capacity and the storage bench.
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
+        id: filter_select
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: some
+          filters: |
+            scripts:
+              - 'packages/*/src/**'
+              - 'packages/*/package.json'
+              - 'packages/*/tsconfig.test.json'
+              - 'verdaccio.yaml'
+              - 'examples/**'
+            bench_core:
+              - 'packages/core/src/**'
+              - 'packages/core/bench/**'
+            bench_physics2d:
+              - 'packages/physics2d/src/**'
+              - 'packages/physics2d/bench/**'
+            bench_physics3d:
+              - 'packages/physics3d/src/**'
+              - 'packages/physics3d/bench/**'
+            capacity:
+              - 'packages/schema/src/**'
+              - 'packages/math/src/**'
+              - 'packages/kit/src/**'
+              - 'packages/core/src/**'
+            storage:
+              - 'crates/gwen-core/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - 'packages/core/src/**'
+              - 'packages/core/bench/storage-models*'
+              - 'packages/core/bench/storage-models/**'
+              - 'scripts/storage-bench-report.mjs'
       - name: Resolve mode
         id: mode
         env:
@@ -103,8 +145,20 @@ jobs:
           ROOT: ${{ steps.filter_some.outputs.root }}
           STACK: ${{ steps.filter_every.outputs.stack }}
           ALLOC: ${{ steps.filter_alloc.outputs.alloc }}
+          SCRIPTS: ${{ steps.filter_select.outputs.scripts }}
+          BENCH_CORE: ${{ steps.filter_select.outputs.bench_core }}
+          BENCH_PHYSICS2D: ${{ steps.filter_select.outputs.bench_physics2d }}
+          BENCH_PHYSICS3D: ${{ steps.filter_select.outputs.bench_physics3d }}
+          CAPACITY: ${{ steps.filter_select.outputs.capacity }}
+          STORAGE: ${{ steps.filter_select.outputs.storage }}
           MIRI_FULL: ${{ github.event.inputs.miri_full }}
         run: |
+          scripts=false
+          bench_core=false
+          bench_physics2d=false
+          bench_physics3d=false
+          capacity=false
+          storage=false
           if [ "$EVENT" = "schedule" ] || { [ "$EVENT" = "workflow_dispatch" ] && [ "$MIRI_FULL" = "true" ]; }; then
             echo "full=false" >> "$GITHUB_OUTPUT"
             echo "code=false" >> "$GITHUB_OUTPUT"
@@ -123,6 +177,12 @@ jobs:
             echo "alloc=true" >> "$GITHUB_OUTPUT"
             echo "miri_full=false" >> "$GITHUB_OUTPUT"
             echo "miri_only=false" >> "$GITHUB_OUTPUT"
+            scripts=true
+            bench_core=true
+            bench_physics2d=true
+            bench_physics3d=true
+            capacity=true
+            storage=true
           else
             echo "full=false" >> "$GITHUB_OUTPUT"
             echo "code=$CODE" >> "$GITHUB_OUTPUT"
@@ -137,7 +197,39 @@ jobs:
             fi
             echo "miri_full=false" >> "$GITHUB_OUTPUT"
             echo "miri_only=false" >> "$GITHUB_OUTPUT"
+            # Script tests also run for a package source, manifest, test tsconfig or example.
+            if [ "$RUST" = "true" ] || [ "$ROOT" = "true" ] || [ "$SCRIPTS" = "true" ]; then
+              scripts=true
+            fi
+            # Every bench loads the wasm built from the crates, so a Rust change runs all three.
+            if [ "$RUST" = "true" ] || [ "$BENCH_CORE" = "true" ]; then
+              bench_core=true
+            fi
+            if [ "$RUST" = "true" ] || [ "$BENCH_PHYSICS2D" = "true" ]; then
+              bench_physics2d=true
+            fi
+            if [ "$RUST" = "true" ] || [ "$BENCH_PHYSICS3D" = "true" ]; then
+              bench_physics3d=true
+            fi
+            if [ "$RUST" = "true" ] || [ "$CAPACITY" = "true" ]; then
+              capacity=true
+            fi
+            # Storage bench reads the core TypeScript models, not every Rust crate.
+            if [ "$STORAGE" = "true" ]; then
+              storage=true
+            fi
           fi
+          echo "scripts=$scripts" >> "$GITHUB_OUTPUT"
+          echo "bench_core=$bench_core" >> "$GITHUB_OUTPUT"
+          echo "bench_physics2d=$bench_physics2d" >> "$GITHUB_OUTPUT"
+          echo "bench_physics3d=$bench_physics3d" >> "$GITHUB_OUTPUT"
+          if [ "$bench_core" = "true" ] || [ "$bench_physics2d" = "true" ] || [ "$bench_physics3d" = "true" ]; then
+            echo "bench=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bench=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "capacity=$capacity" >> "$GITHUB_OUTPUT"
+          echo "storage=$storage" >> "$GITHUB_OUTPUT"
   lint:
     name: Lint & Format
     runs-on: ubuntu-latest
@@ -336,7 +428,7 @@ jobs:
     name: Benchmarks
     runs-on: ubuntu-latest
     needs: [changes, typescript]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.bench == 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
@@ -363,12 +455,16 @@ jobs:
       - name: Build packages
         run: pnpm build:ts
       - name: Core perf gates
+        if: needs.changes.outputs.bench_core == 'true'
         run: pnpm --filter @gwenjs/core exec vitest run --dir bench
       - name: ECS benchmarks — core
+        if: needs.changes.outputs.bench_core == 'true'
         run: pnpm bench:core:ci
       - name: Physics2D benchmarks
+        if: needs.changes.outputs.bench_physics2d == 'true'
         run: pnpm bench:physics:ci
       - name: Physics3D timing gates
+        if: needs.changes.outputs.bench_physics3d == 'true'
         run: pnpm bench:physics3d:ci
 
   api-surface:
@@ -434,7 +530,7 @@ jobs:
     name: Storage bench
     runs-on: ubuntu-latest
     needs: [changes, rust]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.storage == 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
@@ -545,8 +641,19 @@ jobs:
       - name: Clippy gwen-core wasm32 physics3d
         run: cargo clippy -p gwen-core --lib --target wasm32-unknown-unknown --features physics3d -- -D warnings
       - uses: ./.github/actions/setup-node-pnpm
-      - name: Unsafe audit and script tests
-        run: pnpm check:unsafe && pnpm test:scripts
+      - name: Unsafe audit
+        run: pnpm check:unsafe
+
+  script-tests:
+    name: Script tests
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.scripts == 'true'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Script tests
+        run: pnpm test:scripts
 
   rust-miri:
     name: Miri
@@ -954,7 +1061,7 @@ jobs:
   wasm-capacity:
     name: WASM capacity (${{ matrix.arch }})
     needs: [changes, rust]
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.capacity == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -1072,10 +1179,10 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix]
     if: always()
     steps:
-      # A skipped job (draft, docs only, no Rust change, bench outside a full run) is not a failure.
+      # A skipped job (draft, or a path this run did not select) is not a failure.
       - name: Check all jobs
         run: |
           for result in \
@@ -1083,6 +1190,7 @@ jobs:
             "${{ needs.lint.result }}" \
             "${{ needs.rust.result }}" \
             "${{ needs['rust-lint'].result }}" \
+            "${{ needs['script-tests'].result }}" \
             "${{ needs.typescript.result }}" \
             "${{ needs.bench.result }}" \
             "${{ needs['api-surface'].result }}" \
