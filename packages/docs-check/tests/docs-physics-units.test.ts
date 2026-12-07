@@ -1,14 +1,14 @@
 /**
  * physics2d takes and returns world units. The pages state it, the errors page
- * documents the four codes of the unit contract, and it cites the real lines of `world.rs`.
+ * documents the four codes of the unit contract, and it cites `world.rs` by symbol.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { findRustPin } from "../src/rust-pin.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const WORLD_RS = "crates/gwen-core/src/physics2d/world.rs";
 
 function pageText(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -35,22 +35,12 @@ const UNIT_CODES: readonly (readonly [string, string])[] = [
   ["PHYSICS2D:SUSPECT_GRAVITY", "physics2d-suspect-gravity"],
 ];
 
-/** 1-based lines of `world.rs` that return `StaleBodyHandle`, read at run time. */
-function staleBodyHandleLines(): number[] {
-  const lines = readFileSync(path.join(repoRoot, WORLD_RS), "utf8").split("\n");
-  const found: number[] = [];
-  for (const [index, line] of lines.entries()) {
-    if (line.includes("Physics2DError::StaleBodyHandle")) found.push(index + 1);
-  }
-  return found;
-}
-
 const INVALID_POSITION_MESSAGE =
   "physics2d teleport field x is NaN; it must be finite and within ±MAX_WORLD_EXTENT";
 
 /** A cite by symbol, `path#Symbol`: it survives a moved line. */
 const SYMBOL_CITE = /`((?:packages|crates)\/[\w./-]+)#(\w+)`/g;
-/** A cite by line, `path:12` or `path:12-20`: only the two `world.rs` lines are pinned that way. */
+/** A cite by line, `path:12` or `path:12-20`. The physics2d block pins none. */
 const LINE_CITE = /`(?:packages|crates)\/[\w./-]+:\d+(?:-\d+)?`/g;
 
 /**
@@ -87,18 +77,15 @@ describe("physics2d unit docs", () => {
   );
 
   it.each(ERRORS_PAGES)(
-    "errors page %s cites world.rs lines where StaleBodyHandle is returned",
+    "errors page %s cites add_box_collider and add_ball_collider by symbol",
     (rel) => {
-      const expected = staleBodyHandleLines();
-      expect(expected).toHaveLength(2);
       const body = section(
         pageText(rel),
         "### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}",
       );
-      const cited = [...body.matchAll(/physics2d\/world\.rs:(\d+)/g)].flatMap((match) =>
-        match[1] === undefined ? [] : [Number(match[1])],
-      );
-      expect(cited).toEqual(expected);
+      expect(body).toContain("physics2d/world.rs#add_box_collider");
+      expect(body).toContain("physics2d/world.rs#add_ball_collider");
+      expect(body).not.toMatch(/world\.rs:\d+/);
     },
   );
 
@@ -148,7 +135,7 @@ describe("physics2d unit docs", () => {
   );
 
   it.each(ERRORS_PAGES)(
-    "errors page %s cites the physics2d sources by file#symbol, and by line only for world.rs",
+    "errors page %s cites physics2d sources by file#symbol, no line",
     (rel) => {
       const page = pageText(rel);
       const start = page.indexOf("## @gwenjs/physics2d");
@@ -156,16 +143,22 @@ describe("physics2d unit docs", () => {
       const cites = [...block.matchAll(SYMBOL_CITE)];
       // Positive control: the block carries cites, so the checks below cannot pass on nothing.
       expect(cites.length, `${rel} has no file#symbol cite`).toBeGreaterThanOrEqual(17);
+      const byLine = [...block.matchAll(LINE_CITE)].map(([cite]) => cite);
+      expect(byLine).toEqual([]);
       const gone = cites.filter(([, file, symbol]) => {
-        const source = readFileSync(path.join(repoRoot, file ?? ""), "utf8");
-        return !declares(file ?? "", source, symbol ?? "");
+        const relPath = file ?? "";
+        const name = symbol ?? "";
+        if (relPath.endsWith(".rs")) {
+          const pin = findRustPin({
+            dir: path.join(repoRoot, path.dirname(relPath)),
+            symbol: name,
+          });
+          return pin.count === 0;
+        }
+        const source = readFileSync(path.join(repoRoot, relPath), "utf8");
+        return !declares(relPath, source, name);
       });
       expect(gone.map(([cite]) => cite)).toEqual([]);
-      const byLine = [...block.matchAll(LINE_CITE)].map(([cite]) => cite);
-      expect(byLine).toEqual([
-        "`crates/gwen-core/src/physics2d/world.rs:305`",
-        "`crates/gwen-core/src/physics2d/world.rs:394`",
-      ]);
     },
   );
 
