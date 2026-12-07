@@ -35,13 +35,6 @@
     "test": "vitest run",
     "bench:ci": "BENCH_SLOW=1 vitest run --reporter=verbose bench/timing-gate.test.ts"
   },
-  "peerDependencies": {
-    "@gwenjs/core": "workspace:^",
-    "@gwenjs/kit": "workspace:^",
-    "@gwenjs/math": "workspace:^",
-    "@gwenjs/physics-core": "workspace:^",
-    "@gwenjs/schema": "workspace:^"
-  },
   "devDependencies": {
     "@gwenjs/core": "workspace:^",
     "@gwenjs/kit": "workspace:^",
@@ -56,5 +49,12 @@
     "vite": "^8.0.3",
     "vite-plugin-dts": "^4.5.4",
     "vitest": "^4.1.2"
+  },
+  "peerDependencies": {
+    "@gwenjs/core": "workspace:^",
+    "@gwenjs/kit": "workspace:^",
+    "@gwenjs/math": "workspace:^",
+    "@gwenjs/physics-core": "workspace:^",
+    "@gwenjs/schema": "workspace:^"
   }
 }

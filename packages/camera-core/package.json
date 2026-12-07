@@ -31,13 +31,6 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run"
   },
-  "peerDependencies": {
-    "@gwenjs/core": "workspace:^",
-    "@gwenjs/kit": "workspace:^",
-    "@gwenjs/math": "workspace:^",
-    "@gwenjs/renderer-core": "workspace:^",
-    "@gwenjs/schema": "workspace:^"
-  },
   "devDependencies": {
     "@gwenjs/core": "workspace:^",
     "@gwenjs/kit": "workspace:^",
@@ -49,5 +42,12 @@
     "vite": "^8.0.3",
     "vite-plugin-dts": "^4.5.4",
     "vitest": "^4.1.2"
+  },
+  "peerDependencies": {
+    "@gwenjs/core": "workspace:^",
+    "@gwenjs/kit": "workspace:^",
+    "@gwenjs/math": "workspace:^",
+    "@gwenjs/renderer-core": "workspace:^",
+    "@gwenjs/schema": "workspace:^"
   }
 }
