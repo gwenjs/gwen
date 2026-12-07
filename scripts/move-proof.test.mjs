@@ -137,15 +137,16 @@ test("empty diff and pure rename pass", () => {
 });
 
 test("renamed file with one edit", () => {
-  const removed = rustFn("1");
-  const added = rustFn("2");
+  const marker = `// eslint-${lintDisable}-next-line no-console`;
+  const removed = ["function f() {", marker, "  const n = 1;", "}"];
+  const added = ["function f() {", marker, "  const n = 2;", "}"];
   const diff = [
-    "diff --git a/src/a.rs b/src/b.rs",
+    "diff --git a/src/a.ts b/src/b.ts",
     "similarity index 80%",
-    "rename from src/a.rs",
-    "rename to src/b.rs",
-    "--- a/src/a.rs",
-    "+++ b/src/b.rs",
+    "rename from src/a.ts",
+    "rename to src/b.ts",
+    "--- a/src/a.ts",
+    "+++ b/src/b.ts",
     "@@ -1,4 +10,4 @@",
     ...removed.map((line) => `-${line}`),
     ...added.map((line) => `+${line}`),
@@ -155,11 +156,11 @@ test("renamed file with one edit", () => {
   assert.equal(result?.failures?.length, 1);
   assert.equal(result?.failures?.[0]?.reason, "changed");
   assert.equal(result?.failures?.[0]?.side, "added");
-  assert.equal(result?.failures?.[0]?.file, "src/b.rs");
+  assert.equal(result?.failures?.[0]?.file, "src/b.ts");
   assert.equal(result?.failures?.[0]?.line, 12);
   const hits = hygiene.findDiffViolations(diff);
   assert.equal(
-    hits.some((hit) => hit.rule === "unwrap" && hit.file === "src/b.rs"),
+    hits.some((hit) => hit.rule === lintDisable && hit.file === "src/b.ts"),
     true,
   );
 });
