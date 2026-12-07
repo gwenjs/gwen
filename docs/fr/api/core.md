@@ -1257,6 +1257,10 @@ await engine.stop()
 
 Bun et Deno avec la compatibilité Node ne sont pas testés.
 
+## GwenCoreAbiError
+
+`GwenCoreAbiError` est l'erreur publique quand l'`abi` d'un binaire du noyau est absent ou n'est pas le nombre attendu par ce paquet (`CORE:WASM_ABI_MISMATCH`). `expected` est ce nombre. `actual` est le nombre, ou `null`. `init` la lève avant toute instance (#712).
+
 ## GwenWasmMismatchError
 
 `GwenWasmMismatchError` est l'erreur publique d'un écart entre la glue et le binaire (`CORE:WASM_GLUE_MISMATCH`). `reason` vaut `build`, `fingerprint`, `exports` ou `imports`. `expected` et `actual` nomment les deux côtés. `checkGwenModule` (internal, non exporté depuis `@gwenjs/core` ; `packages/core/src/engine/wasm-contract.ts:3`) la lève sur le module compilé, avant toute instance. `init` appelle ce contrôle avant d'acquérir une instance (#263).

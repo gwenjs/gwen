@@ -124,6 +124,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "generate": "node scripts/generate-expected-abi.mjs",
+    "prebuild": "node scripts/generate-expected-abi.mjs --check",
     "build": "vite build",
     "postbuild": "node ../../scripts/fix-dts-extensions.mjs .",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",

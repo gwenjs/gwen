@@ -397,6 +397,7 @@ export class WasmBridgeImpl implements WasmBridge {
    *   from `WebAssembly.compile(wasmBytes)`, use this code. For `wasmBytes` that do not compile, `cause` is
    *   `WebAssembly.CompileError`.
    * @throws {GwenError} `CORE:WASM_VARIANT_MISMATCH` when `glue` names a different variant.
+   * @throws {GwenCoreAbiError} `CORE:WASM_ABI_MISMATCH` when the binary has no single `abi` number, or not the one this package expects. Thrown before any instance.
    * @throws {GwenError} `CORE:WASM_CAPACITY_EXHAUSTED` when `initSync` throws a `RangeError`
    *   or a value that is not an `Error`. In `"auto"`, that throw joins the pool once the pool
    *   exists, and still rejects when the pool itself cannot be created. The dev hint names the fallbacks.

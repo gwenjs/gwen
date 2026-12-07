@@ -377,6 +377,8 @@ export const CoreErrorCodes = {
   TWEEN_POOL_EXHAUSTED: "CORE:TWEEN_POOL_EXHAUSTED",
   /** Thrown by `init` when the compiled module does not match its glue contract (#260). */
   WASM_GLUE_MISMATCH: "CORE:WASM_GLUE_MISMATCH",
+  /** Thrown by `GwenCoreAbiError` when the core binary abi is missing or unexpected (#712). */
+  WASM_ABI_MISMATCH: "CORE:WASM_ABI_MISMATCH",
   /**
    * Thrown by `createEngineLocal().get()` when it would create a value after
    * `engine.stop()` began disposing, and by engine dispose (#261).
@@ -508,6 +510,31 @@ export class GwenComponentLimitError extends GwenError {
     this.max = init.max;
     this.used = init.used;
     this.cause = init.cause;
+  }
+}
+
+/**
+ * The core binary's `gwen.fingerprint` has no single `abi` number, or not the
+ * number this package expects. Thrown by `init` before any instance (#712).
+ */
+export class GwenCoreAbiError extends GwenError {
+  override readonly code: typeof CoreErrorCodes.WASM_ABI_MISMATCH;
+  readonly expected: number;
+  readonly actual: number | null;
+
+  constructor(expected: number, actual: number | null) {
+    const code = CoreErrorCodes.WASM_ABI_MISMATCH;
+    const shown = actual === null ? "null" : String(actual);
+    super(code, `The core binary ABI is ${shown}, expected ${expected}.`, {
+      composable: "initWasm",
+      hint: __GWEN_DEV__
+        ? "Rebuild the core WASM so its abi matches this package (pnpm build:wasm)."
+        : undefined,
+    });
+    this.name = "GwenCoreAbiError";
+    this.code = code;
+    this.expected = expected;
+    this.actual = actual;
   }
 }
 
