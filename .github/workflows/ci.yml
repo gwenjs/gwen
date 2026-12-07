@@ -1225,10 +1225,49 @@ jobs:
       gwen-ref: ${{ github.sha }}
       stack-from-current-run: true
 
+  stack-one-copy:
+    name: Stack one copy
+    runs-on: ubuntu-latest
+    needs: [changes, stack-pack]
+    if: needs.changes.outputs.stack == 'true'
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Download build-tools artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-build-tools
+          path: packages/physics3d/build-tools/
+      - name: Download physics3d wasm/bvh artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-wasm-bvh
+          path: packages/physics3d/wasm/bvh/
+      - name: Download physics3d-fracture wasm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-fracture-wasm
+          path: packages/physics3d-fracture/wasm/
+      - name: Download core wasm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: core-wasm
+          path: packages/core/wasm/
+      - name: Download stack tarballs
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: stack-tarballs
+          path: stack/
+      - name: Build packages
+        run: pnpm build:ts
+      - name: Pack the second stamp
+        run: node scripts/stack/one-copy.mjs --earlier stack --out stack-later
+
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, stack-one-copy]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1263,7 +1302,8 @@ jobs:
             "${{ needs['wasm-capacity'].result }}" \
             "${{ needs['stack-pack'].result }}" \
             "${{ needs['plugin-conformance-selftest'].result }}" \
-            "${{ needs['plugin-conformance-matrix'].result }}"; do
+            "${{ needs['plugin-conformance-matrix'].result }}" \
+            "${{ needs['stack-one-copy'].result }}"; do
             case "$result" in
               success|skipped) ;;
               *) echo "❌ CI failed"; exit 1 ;;

@@ -449,31 +449,38 @@ function runChecked(command, options) {
 
 /**
  * Pin every @gwenjs/* range of dependencies and devDependencies. A name found in `versions` (a satellite
- * published into this registry) takes its own version; any other @gwenjs/* name takes the stack version.
- * peerDependencies stay as the package declares them.
+ * published into this registry) takes its own version. `@gwenjs/vite` takes `earlier` when that stamp
+ * is set. Any other @gwenjs/* name takes the stack version. peerDependencies stay as declared.
  * @param {{ dependencies?: Record<string, string>, devDependencies?: Record<string, string> }} json
- * @param {{ version: string, versions?: Record<string, string> }} options
+ * @param {{ version: string, versions?: Record<string, string>, earlier?: string }} options
  * @returns {typeof json}
  */
-export function pinGwenjsRanges(json, { version, versions = {} }) {
+export function pinGwenjsRanges(json, { version, versions = {}, earlier }) {
   for (const sectionName of ["dependencies", "devDependencies"]) {
     const section = json[sectionName];
     if (!section || typeof section !== "object") continue;
     for (const name of Object.keys(section)) {
-      if (name.startsWith("@gwenjs/")) section[name] = versions[name] ?? version;
+      if (!name.startsWith("@gwenjs/")) continue;
+      if (versions[name] !== undefined) section[name] = versions[name];
+      else if (name === "@gwenjs/vite" && earlier !== undefined) section[name] = earlier;
+      else section[name] = version;
     }
   }
   return json;
 }
 
 /**
- * @param {{ dir: string, url: string, version: string, versions?: Record<string, string>, command?: string | string[] }} options
+ * @param {{ dir: string, url: string, version: string, versions?: Record<string, string>, earlier?: string, command?: string | string[] }} options
  */
-export async function installSatellite({ dir, url, version, versions, command }) {
+export async function installSatellite({ dir, url, version, versions, earlier, command }) {
   const registry = withSlash(url);
   writeFileSync(path.join(dir, ".npmrc"), `@gwenjs:registry=${registry}\n`);
   const file = path.join(dir, "package.json");
-  const json = pinGwenjsRanges(JSON.parse(readFileSync(file, "utf8")), { version, versions });
+  const json = pinGwenjsRanges(JSON.parse(readFileSync(file, "utf8")), {
+    version,
+    versions,
+    earlier,
+  });
   writeFileSync(file, `${JSON.stringify(json, null, 2)}\n`);
   const env = {
     ...cleanGitEnv(),

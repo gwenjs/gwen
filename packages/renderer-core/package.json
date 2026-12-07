@@ -35,13 +35,17 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run"
   },
-  "dependencies": {
+  "peerDependencies": {
     "@gwenjs/core": "workspace:^",
     "@gwenjs/kit": "workspace:^",
     "@gwenjs/math": "workspace:^",
     "@gwenjs/schema": "workspace:^"
   },
   "devDependencies": {
+    "@gwenjs/core": "workspace:^",
+    "@gwenjs/kit": "workspace:^",
+    "@gwenjs/math": "workspace:^",
+    "@gwenjs/schema": "workspace:^",
     "happy-dom": "^18.0.0",
     "typescript": "^6.0.2",
     "vite": "^8.0.3",
