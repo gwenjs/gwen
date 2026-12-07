@@ -18,8 +18,9 @@ const DIFFERS =
   /internals-docs\/structure\.md differs from the render; run node scripts\/arch-map\.mjs --write/;
 const MISSING = /internals-docs\/structure\.md is missing; run node scripts\/arch-map\.mjs --write/;
 
-function map(units) {
-  return `${JSON.stringify({ units })}\n`;
+function map(units, rules) {
+  const body = rules === undefined ? { units } : { units, rules };
+  return `${JSON.stringify(body)}\n`;
 }
 function unit(id, path, role, kind = "package") {
   return { id, kind, path, role };
@@ -41,20 +42,28 @@ function withTree(files, fn) {
   }
 }
 const listed = {
-  "architecture/map.json": map([unit("@gwenjs/app", "packages/app", "tooling")]),
+  "architecture/map.json": map(
+    [unit("@gwenjs/app", "packages/app", "tooling")],
+    [edge("app", "@gwenjs/app", [])],
+  ),
   "packages/app/package.json": "{}\n",
   "Cargo.toml": "[workspace]\nmembers = []\n",
+  "internals-docs/adr/0008-package-layering.md": "layering\n",
 };
 
 test("a package covered twice is an error naming it", () => {
   withTree(
     {
-      "architecture/map.json": map([
-        unit("same", "packages/a", "core"),
-        unit("same", "packages/b", "core"),
-        unit("one", "packages/c", "core"),
-        unit("two", "packages/c", "plugin"),
-      ]),
+      "architecture/map.json": map(
+        [
+          unit("same", "packages/a", "core"),
+          unit("same", "packages/b", "core"),
+          unit("one", "packages/c", "core"),
+          unit("two", "packages/c", "plugin"),
+        ],
+        [edge("same", "same", []), edge("one", "one", []), edge("two", "two", [])],
+      ),
+      "internals-docs/adr/0008-package-layering.md": "layering\n",
       "packages/a/package.json": "{}\n",
       "packages/b/package.json": "{}\n",
       "packages/c/package.json": "{}\n",
@@ -118,10 +127,11 @@ test("an empty map reports every listed unit", () => {
 test("a unit on a missing or empty path is an error naming it", () => {
   withTree(
     {
-      "architecture/map.json": map([
-        unit("gone", "packages/gone", "core"),
-        unit("empty", "crates/empty", "bridge", "crate"),
-      ]),
+      "architecture/map.json": map(
+        [unit("gone", "packages/gone", "core"), unit("empty", "crates/empty", "bridge", "crate")],
+        [edge("gone", "gone", [])],
+      ),
+      "internals-docs/adr/0008-package-layering.md": "layering\n",
     },
     (dir) => {
       mkdirSync(join(dir, "crates/empty"), { recursive: true });
