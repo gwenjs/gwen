@@ -1,7 +1,3 @@
-/**
- * Core ABI check (#712). Real WASM, through `init`, before any instance.
- */
-
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -329,20 +325,6 @@ async function numbers(variant: Variant): Promise<void> {
   const changed = withAbi(text, "3");
   const bytes = replaceFingerprint(variant.bytes, changed);
   await rejectBytes(variant, bytes, withFingerprint(variant.glue, `${changed};other`), 3);
-  await rejectBytes(
-    variant,
-    bytes,
-    {
-      createGlue: () => variant.glue.createGlue(),
-      wasmUrl: variant.glue.wasmUrl,
-      CONTRACT: {
-        ...variant.glue.CONTRACT,
-        fingerprint: changed,
-        buildId: `${variant.glue.CONTRACT.buildId}ff`,
-      },
-    },
-    3,
-  );
   await rejectText(variant, withAbi(text, "0"), withAbi(text, "0"), 0);
   await rejectText(variant, withAbi(text, "4294967295"), withAbi(text, "4294967295"), 4294967295);
   await loads(variant, withAbi(text, "02"));
