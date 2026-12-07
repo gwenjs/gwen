@@ -233,3 +233,174 @@ test("ADR 0007 names the map as authority and the index links it", () => {
   assert.equal((adr.match(CITE) ?? []).length, 0);
   assert.match(readFileSync(join(root, "internals-docs/README.md"), "utf8"), /adr\/0007-/);
 });
+
+function edge(id, from, allow, extra = {}) {
+  return { id, kind: "edge", from, allow, record: "0008", ...extra };
+}
+function rulesMap(units, rules) {
+  return `${JSON.stringify({ units, rules })}\n`;
+}
+const ADR = "internals-docs/adr/0008-package-layering.md";
+const adrFile = { [ADR]: "layering\n" };
+const cargo = { "Cargo.toml": "[workspace]\nmembers = []\n" };
+
+test("A1 map rejects unknown rule unit, missing or doubled edge rule", () => {
+  withTree(
+    {
+      "architecture/map.json": rulesMap(
+        [
+          unit("@gwenjs/app", "packages/app", "tooling"),
+          unit("@gwenjs/kit", "packages/kit", "tooling"),
+          unit("@gwenjs/schema", "packages/schema", "schema"),
+        ],
+        [
+          edge("bad-from", "@gwenjs/nope", ["@gwenjs/app"]),
+          edge("bad-allow", "@gwenjs/app", ["@gwenjs/missing"]),
+          edge("kit-a", "@gwenjs/kit", []),
+          edge("kit-b", "@gwenjs/kit", []),
+        ],
+      ),
+      "packages/app/package.json": "{}\n",
+      "packages/kit/package.json": "{}\n",
+      "packages/schema/package.json": "{}\n",
+      ...adrFile,
+      ...cargo,
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /rule bad-from: unknown unit @gwenjs\/nope/);
+      assert.match(result.stderr, /rule bad-allow: unknown unit @gwenjs\/missing/);
+      assert.match(result.stderr, /unit @gwenjs\/schema: no edge rule/);
+      assert.match(result.stderr, /unit @gwenjs\/kit: 2 edge rules/);
+    },
+  );
+});
+
+test("A2 map rejects a record matching no file or two", () => {
+  withTree(
+    {
+      "architecture/map.json": rulesMap(
+        [unit("@gwenjs/app", "packages/app", "tooling")],
+        [
+          edge("no-file", "@gwenjs/app", [], { record: "9999" }),
+          { id: "two-files", kind: "relative-import", record: "0001" },
+        ],
+      ),
+      "packages/app/package.json": "{}\n",
+      "internals-docs/adr/0001-a.md": "\n",
+      "internals-docs/adr/0001-b.md": "\n",
+      ...cargo,
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /rule no-file: record 9999 matches no file/);
+      assert.match(result.stderr, /rule two-files: record 0001 matches two files/);
+    },
+  );
+});
+
+test("A3 cycle names both units, test scope not counted", () => {
+  const units = [unit("@gwenjs/a", "packages/a", "core"), unit("@gwenjs/b", "packages/b", "core")];
+  const tree = {
+    "packages/a/package.json": "{}\n",
+    "packages/b/package.json": "{}\n",
+    ...adrFile,
+    ...cargo,
+  };
+  withTree(
+    {
+      ...tree,
+      "architecture/map.json": rulesMap(units, [
+        edge("a", "@gwenjs/a", ["@gwenjs/b"]),
+        edge("b", "@gwenjs/b", ["@gwenjs/a"]),
+      ]),
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /allow cycle:/);
+      assert.match(result.stderr, /@gwenjs\/a/);
+      assert.match(result.stderr, /@gwenjs\/b/);
+    },
+  );
+  withTree(
+    {
+      ...tree,
+      "architecture/map.json": rulesMap(units, [
+        edge("a", "@gwenjs/a", ["@gwenjs/b"]),
+        edge("b", "@gwenjs/b", ["@gwenjs/a"], { scope: "test" }),
+      ]),
+    },
+    (dir) => {
+      assert.equal(run(dir, ["--write"]).status, 0);
+      const checked = run(dir, ["--check"]);
+      assert.equal(checked.status, 0, checked.stderr);
+      assert.doesNotMatch(checked.stderr, /allow cycle:/);
+    },
+  );
+});
+
+test("A4 page renders each allow set", () => {
+  withTree(
+    {
+      "architecture/map.json": rulesMap(
+        [
+          unit("@gwenjs/schema", "packages/schema", "schema"),
+          unit("@gwenjs/kit", "packages/kit", "tooling"),
+          unit("gwen-core", "crates/gwen-core", "core", "crate"),
+        ],
+        [edge("schema", "@gwenjs/schema", []), edge("kit", "@gwenjs/kit", ["@gwenjs/schema"])],
+      ),
+      "packages/schema/package.json": "{}\n",
+      "packages/kit/package.json": "{}\n",
+      "crates/gwen-core/src/lib.rs": "\n",
+      ...adrFile,
+      ...cargo,
+    },
+    (dir) => {
+      assert.equal(run(dir, ["--write"]).status, 0);
+      const page = readFileSync(join(dir, PAGE), "utf8");
+      assert.match(page, /`@gwenjs\/kit` `packages\/kit` tooling allows `@gwenjs\/schema`/);
+      assert.match(page, /`@gwenjs\/schema` `packages\/schema` schema allows$/m);
+      assert.match(page, /`gwen-core` `crates\/gwen-core` core allows$/m);
+    },
+  );
+});
+
+test("A5 unitOfFile whole segments, none outside units", async () => {
+  const mod = await import(pathToFileURL(script).href);
+  const fn = typeof mod.unitOfFile === "function" ? mod.unitOfFile : () => null;
+  const mapped = {
+    units: [
+      { id: "@gwenjs/physics3d", path: "packages/physics3d" },
+      { id: "@gwenjs/physics3d-fracture", path: "packages/physics3d-fracture" },
+    ],
+  };
+  assert.equal(fn(mapped, "packages/physics3d-fracture/x.ts"), "@gwenjs/physics3d-fracture");
+  assert.equal(fn(mapped, "packages/physics3d/src/x.ts"), "@gwenjs/physics3d");
+  assert.equal(fn(mapped, "packages/other/x.ts"), null);
+});
+
+test("A6 real map has the rules, ADR 0008 and its index link", () => {
+  const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  const rules = Array.isArray(parsed.rules) ? parsed.rules : [];
+  const edges = rules.filter((rule) => rule.kind === "edge");
+  const relative = rules.filter((rule) => rule.kind === "relative-import");
+  assert.equal(relative.length, 1);
+  for (const item of parsed.units.filter((item) => item.kind === "package")) {
+    assert.equal(edges.filter((rule) => rule.from === item.id).length, 1);
+  }
+  const kit = edges.find((rule) => rule.from === "@gwenjs/kit");
+  assert.equal((kit?.allow ?? []).includes("@gwenjs/core"), false);
+  for (const rule of rules) assert.equal(rule.record, "0008");
+  const names = readdirSync(join(root, "internals-docs/adr")).filter((name) =>
+    name.startsWith("0008-"),
+  );
+  assert.equal(names.length, 1);
+  const adr = readFileSync(join(root, "internals-docs/adr", names[0] ?? ""), "utf8");
+  assert.match(adr, /layering/);
+  assert.equal((adr.match(CITE) ?? []).length, 0);
+  assert.match(readFileSync(join(root, "internals-docs/README.md"), "utf8"), /adr\/0008-/);
+});
