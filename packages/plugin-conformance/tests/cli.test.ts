@@ -12,6 +12,7 @@ import {
   SLOW_TEST_MS,
   SNAPSHOT_FILE,
   stripPluginManifest,
+  writeManifestText,
   writeSource,
 } from "./helpers/fixture.js";
 import { commitLockfile, initGitRepo, lockfileText, writeLockfile } from "./helpers/lockfile.js";
@@ -135,6 +136,20 @@ describe("gwen-conformance", () => {
     const code = await runCli(["check", "--profile"], captured.io);
     expect(code).toBe(2);
     expect(captured.stdout()).toBe("");
+  });
+
+  it("cli accepts --profile framework", async () => {
+    const fixture = await createFixture();
+    cleanups.push(fixture.cleanup);
+    await writeManifestText(
+      fixture.root,
+      `${JSON.stringify({ name: "@gwenjs/physics2d", license: "MPL-2.0" }, null, 2)}\n`,
+    );
+    const captured = capture(fixture.root);
+
+    const code = await runCli(["check", "--profile", "framework"], captured.io);
+    expect(code).toBe(0);
+    expect(captured.stderr()).toBe("");
   });
 
   it("returns 2 when --profile is not plugin or package", async () => {

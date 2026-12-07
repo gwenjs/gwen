@@ -1,0 +1,13 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { checkPluginPackage } from "@gwenjs/plugin-conformance";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+describe("framework conformance", () => {
+  it("manifest passes framework", async () => {
+    const report = await checkPluginPackage({ root, profile: "framework" });
+    expect(report.findings).toEqual([]);
+  });
+});
