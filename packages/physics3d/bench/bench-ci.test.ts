@@ -69,4 +69,12 @@ describe("physics3d bench wiring", () => {
     expect(bench.length).toBeGreaterThan(0);
     expect(stepRun(bench, "Physics3D timing gates")).toBe("pnpm bench:physics3d:ci");
   });
+
+  it("reads the Physics3D timing gates command when an if line sits above run", () => {
+    const workflow = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8");
+    const bench = jobLines(workflow, "bench");
+    const at = bench.findIndex((line) => line.trim() === "- name: Physics3D timing gates");
+    expect(bench[at + 1]?.trim().startsWith("if:")).toBe(true);
+    expect(stepRun(bench, "Physics3D timing gates")).toBe("pnpm bench:physics3d:ci");
+  });
 });
