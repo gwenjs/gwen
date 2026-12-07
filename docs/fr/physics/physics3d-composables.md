@@ -356,27 +356,29 @@ Le handle expose `hit`, `entity`, `distance`, `normal` et `point` (`useShapeCast
 
 Connectez deux corps avec des contraintes physiques :
 
-```ts
-const anchorBody = useDynamicBody()
-const swingBody = useDynamicBody()
+```ts check
+import { useJoint } from "@gwenjs/physics3d";
+import type { EntityId } from "@gwenjs/schema";
+
+declare const frame: EntityId;
+declare const panel: EntityId;
 
 useJoint({
-  bodyA: anchorBody.bodyId,
-  bodyB: swingBody.bodyId,
-  type: 'revolute',  // revolute, spherical, prismatic, fixed, rope, etc.
+  bodyA: frame,
+  bodyB: panel,
+  type: "revolute", // fixed, revolute, prismatic, ball, spring
   anchorA: { x: 0, y: 1, z: 0 },
   anchorB: { x: 0, y: -1, z: 0 },
-  limits: { min: -Math.PI / 2, max: Math.PI / 2 }
-})
+  limits: [-Math.PI / 2, Math.PI / 2],
+});
 ```
 
 Types d'articulations :
-- `'fixed'` — Connecter rigidement deux corps
-- `'revolute'` — Articulation à charnière (rotation autour d'un axe)
-- `'spherical'` — Articulation sphérique (rotation libre)
-- `'prismatic'` — Articulation curseur (mouvement linéaire)
-- `'rope'` — Contrainte de distance
-- etc.
+- `'fixed'` — Soudure rigide, aucun mouvement relatif
+- `'revolute'` — Charnière, rotation autour d'un axe
+- `'prismatic'` — Glissière, mouvement le long d'un axe
+- `'ball'` — Rotation libre autour de l'ancrage
+- `'spring'` — Lien élastique avec une longueur au repos
 
 Une articulation dont un ancrage, un axe, un ressort, une valeur de moteur ou une limite est NaN ou infini lève `PHYSICS3D:INVALID_JOINT`. Voir [Erreurs](/fr/api/physics3d#erreurs).
 

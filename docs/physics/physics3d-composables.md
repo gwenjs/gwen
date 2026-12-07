@@ -356,27 +356,29 @@ The handle reports `hit`, `entity`, `distance`, `normal` and `point` (`useShapeC
 
 Connect two bodies with physics constraints:
 
-```ts
-const anchorBody = useDynamicBody()
-const swingBody = useDynamicBody()
+```ts check
+import { useJoint } from "@gwenjs/physics3d";
+import type { EntityId } from "@gwenjs/schema";
+
+declare const frame: EntityId;
+declare const panel: EntityId;
 
 useJoint({
-  bodyA: anchorBody.bodyId,
-  bodyB: swingBody.bodyId,
-  type: 'revolute',  // revolute, spherical, prismatic, fixed, rope, etc.
+  bodyA: frame,
+  bodyB: panel,
+  type: "revolute", // fixed, revolute, prismatic, ball, spring
   anchorA: { x: 0, y: 1, z: 0 },
   anchorB: { x: 0, y: -1, z: 0 },
-  limits: { min: -Math.PI / 2, max: Math.PI / 2 }
-})
+  limits: [-Math.PI / 2, Math.PI / 2],
+});
 ```
 
 Joint types:
-- `'fixed'` — Rigidly connect two bodies
-- `'revolute'` — Hinge joint (rotation around axis)
-- `'spherical'` — Ball joint (free rotation)
-- `'prismatic'` — Slider joint (linear motion)
-- `'rope'` — Distance constraint
-- etc.
+- `'fixed'` — Rigid weld, no relative movement
+- `'revolute'` — Hinge, rotation around one axis
+- `'prismatic'` — Slider, motion along one axis
+- `'ball'` — Free rotation around the anchor
+- `'spring'` — Elastic link with a rest length
 
 A joint with a NaN or infinite anchor, axis, spring, motor value or limit throws `PHYSICS3D:INVALID_JOINT`. See [Errors](/api/physics3d#errors).
 
