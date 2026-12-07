@@ -931,6 +931,9 @@ jobs:
   example-smoke:
     name: Example smoke (${{ matrix.example }})
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --ipc=host
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
     timeout-minutes: 10
@@ -969,14 +972,6 @@ jobs:
         run: pnpm --filter example-${{ matrix.example }} example:build
       - name: Check the build output
         run: pnpm --filter example-${{ matrix.example }} example:test
-      - name: Install Playwright system dependencies
-        if: matrix.example == 'platformer-2d'
-        run: |
-          PLAYWRIGHT_CLI="$(cd examples/platformer-2d && node -p "require.resolve('@playwright/test/cli')")"
-          sudo "$(command -v node)" scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 -- sh -c 'dpkg --configure -a; exec "$@"' sh "$(command -v node)" "$PLAYWRIGHT_CLI" install-deps chromium
-      - name: Install Playwright browser
-        if: matrix.example == 'platformer-2d'
-        run: pnpm --filter example-platformer-2d exec playwright install chromium
       - name: Play the example
         if: matrix.example == 'platformer-2d'
         run: pnpm --filter example-platformer-2d example:e2e
@@ -1003,16 +998,12 @@ jobs:
   browser-wasm:
     name: Browser WASM (Playwright)
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --ipc=host
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
-    # 14 of 153 browser-wasm jobs between 2026-10-21 and 2026-10-26 hit the
-    # 10 min ceiling. In the logs of all 14 the last install output is an apt
-    # `Get:` from azure.archive.ubuntu.com (for example runs 40373323747,
-    # 39927221011, 39761622691); the browser download is never reached.
-    # Healthy jobs finish the install step in a median 47 s. The system-deps
-    # step now has 3 attempts of 120 s, run as root so the whole apt process
-    # group can be killed. This is a mitigation: the slow mirror itself is
-    # not fixed. The ceiling stays 10.
+    # Browsers and their system libraries come from the pinned Playwright image.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -1022,12 +1013,6 @@ jobs:
         with:
           name: core-wasm
           path: packages/core/wasm/
-      - name: Install Playwright system dependencies
-        run: |
-          PLAYWRIGHT_CLI="$(cd packages/core && node -p "require.resolve('@playwright/test/cli')")"
-          sudo "$(command -v node)" scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 -- sh -c 'dpkg --configure -a; exec "$@"' sh "$(command -v node)" "$PLAYWRIGHT_CLI" install-deps chromium firefox webkit
-      - name: Install Playwright browsers
-        run: pnpm --filter @gwenjs/core exec playwright install chromium firefox webkit
       - name: Browser tests
         run: pnpm --filter @gwenjs/core test:browser
       - name: Upload Playwright results
@@ -1041,10 +1026,12 @@ jobs:
   vite-hmr-e2e:
     name: Vite HMR e2e (Playwright)
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+      options: --ipc=host
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
-    # Same ceiling as browser-wasm and example-smoke: the slow apt mirror, not the tests, is what
-    # can stall this job (the system-deps step has 3 attempts of 120 s). The tests take a few seconds.
+    # Browsers and their system libraries come from the pinned Playwright image.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -1071,12 +1058,6 @@ jobs:
           path: packages/core/wasm/
       - name: Build packages
         run: pnpm build:ts
-      - name: Install Playwright system dependencies
-        run: |
-          PLAYWRIGHT_CLI="$(cd packages/vite && node -p "require.resolve('@playwright/test/cli')")"
-          sudo "$(command -v node)" scripts/retry-with-timeout.mjs --attempts 3 --timeout 120 -- sh -c 'dpkg --configure -a; exec "$@"' sh "$(command -v node)" "$PLAYWRIGHT_CLI" install-deps chromium
-      - name: Install Playwright browser
-        run: pnpm --filter @gwenjs/vite exec playwright install chromium
       - name: HMR end-to-end tests
         run: pnpm --filter @gwenjs/vite test:browser
       - name: Upload Playwright results
