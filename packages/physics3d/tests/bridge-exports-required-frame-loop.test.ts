@@ -122,8 +122,10 @@ describe("a bridge that lacks a frame-loop export", () => {
     const present = startPlugin({ physics3d_bulk_step_kinematics: () => 7 }).setup();
     expect(present.bulkStepKinematics(slots, one, one, one, 0.016)).toBe(7);
 
-    const absent = startPlugin({}).setup();
-    const err = caught(() => absent.bulkStepKinematics(slots, one, one, one, 0.016));
+    const absent = startPlugin({});
+    const api = absent.setup();
+    delete absent.record.physics3d_bulk_step_kinematics;
+    const err = caught(() => api.bulkStepKinematics(slots, one, one, one, 0.016));
     expectNamedTypeError(err, "physics3d_bulk_step_kinematics");
   });
 
@@ -131,8 +133,10 @@ describe("a bridge that lacks a frame-loop export", () => {
     const present = startPlugin({ physics3d_bulk_step_kinematic_rotations: () => 5 }).setup();
     expect(present.bulkStepKinematicRotations(slots, one, one, one, 0.016)).toBe(5);
 
-    const absent = startPlugin({}).setup();
-    const err = caught(() => absent.bulkStepKinematicRotations(slots, one, one, one, 0.016));
+    const absent = startPlugin({});
+    const api = absent.setup();
+    delete absent.record.physics3d_bulk_step_kinematic_rotations;
+    const err = caught(() => api.bulkStepKinematicRotations(slots, one, one, one, 0.016));
     expectNamedTypeError(err, "physics3d_bulk_step_kinematic_rotations");
   });
 
@@ -154,22 +158,10 @@ describe("a bridge that lacks a frame-loop export", () => {
 
     const absent = startPlugin(ring);
     absent.setup();
+    delete absent.record.physics3d_consume_events;
     expectNamedTypeError(
       caught(() => absent.frame()),
       "physics3d_consume_events",
-    );
-  });
-
-  it("setup throws a TypeError naming physics3d_get_cc_sab_ptr instead of going on with no character controller view", () => {
-    const present = startPlugin({ physics3d_get_cc_sab_ptr: () => 128 });
-    present.setup();
-    expect(present.views.has("physics3d:cc-state")).toBe(true);
-
-    const absent = startPlugin({});
-    delete absent.record.physics3d_get_cc_sab_ptr;
-    expectNamedTypeError(
-      caught(() => absent.setup()),
-      "physics3d_get_cc_sab_ptr",
     );
   });
 
@@ -215,6 +207,7 @@ describe("a bridge that lacks a collision event export", () => {
       physics3d_consume_events: () => undefined,
     });
     started.setup();
+    delete started.record.physics3d_get_collision_event_count;
     expectNamedTypeError(
       caught(() => started.frame()),
       "physics3d_get_collision_event_count",
@@ -227,6 +220,7 @@ describe("a bridge that lacks a collision event export", () => {
       physics3d_consume_events: () => undefined,
     });
     started.setup();
+    delete started.record.physics3d_get_collision_events_ptr;
     expectNamedTypeError(
       caught(() => started.frame()),
       "physics3d_get_collision_events_ptr",

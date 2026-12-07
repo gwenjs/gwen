@@ -31,7 +31,10 @@ function caught(run: () => void): unknown {
 }
 
 /** True when `name` is an own export of the typed full bridge. */
-function isExportName(name: string, bridge: Physics3DWasmBridge): name is keyof Physics3DWasmBridge {
+function isExportName(
+  name: string,
+  bridge: Physics3DWasmBridge,
+): name is keyof Physics3DWasmBridge {
   return Object.prototype.hasOwnProperty.call(bridge, name);
 }
 
@@ -42,14 +45,20 @@ function bridgeMissing(absent: readonly (keyof Physics3DWasmBridge)[]): Physics3
   return partialBridge(record);
 }
 
-/** Names parsed from `Missing WASM exports: a, b, c.` */
+/**
+ * Names parsed from the sentence `Missing WASM exports: a, b, c.`
+ * GwenError renders that sentence after `[GWEN] `.
+ */
 function listedExports(err: unknown): string[] {
   expect(err).toBeInstanceOf(GwenError);
   if (!(err instanceof GwenError)) return [];
   expect(err.code).toBe(Physics3DErrorCodes.WASM_VARIANT_MISMATCH);
-  expect(err.message.startsWith(PREFIX)).toBe(true);
-  expect(err.message.endsWith(".")).toBe(true);
-  const body = err.message.slice(PREFIX.length, -1);
+  const start = err.message.indexOf(PREFIX);
+  expect(start).toBeGreaterThanOrEqual(0);
+  const tail = err.message.slice(start + PREFIX.length);
+  const end = tail.indexOf(".");
+  expect(end).toBeGreaterThanOrEqual(0);
+  const body = tail.slice(0, end);
   return body === "" ? [] : body.split(", ");
 }
 
