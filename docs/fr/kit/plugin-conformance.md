@@ -105,7 +105,7 @@ Ajoutez `conformance` aux `needs` du job `ci-status` de votre dépôt. gwen fait
 ## La commande gwen-conformance {#cli}
 
 ```sh
-pnpm exec gwen-conformance check [--profile plugin|package] [--write] [--lockfile-base <ref>]
+pnpm exec gwen-conformance check [--profile plugin|package|framework] [--write] [--lockfile-base <ref>]
 ```
 
 Le profil par défaut est `plugin`. Chaque option peut être donnée une fois, dans n'importe quel ordre. `--write` réécrit `public-api.snap.json` depuis le build avant que les vérifications le comparent. `--lockfile-base` prend une ref git. La valeur est obligatoire, elle ne doit pas être vide ni commencer par `-`.
@@ -120,6 +120,8 @@ CONFORMANCE: <n> findings (<k> checks)
 Le fichier et la ligne sont omis quand un constat n'en a pas. Le code de sortie est 0 quand `n` vaut 0 et 1 quand `n` est supérieur à 0. Il vaut 2 pour une commande inconnue, une option inconnue, une option répétée, une valeur de `--profile` invalide, ou une valeur de `--lockfile-base` invalide. Une ref `--lockfile-base` qui ne se résout pas n'est pas une erreur d'usage : c'est un constat `INVALID_SPEC`, et le code de sortie est 1.
 
 Le profil `package` sert à un paquet qui n'est pas un plugin. Il exécute `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` et `lockfile` quand `--lockfile-base` est défini. Le profil `package` ignore `imports`, `augment`, `hooks`, `test-mocks` et `peers`, qui sont les règles d'un plugin. Le workflow ne lance pas `pnpm test` pour le profil `package`. `gwenjs/cli` l'utilise.
+
+Le profil `framework` n'exécute que `peers`. Sur `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/physics-core`, `@gwenjs/renderer-core` et `@gwenjs/camera-core`, un paquet du framework dans `dependencies` ou `optionalDependencies` est `CONFORMANCE:PEER_RANGE`, sauf `@gwenjs/math`. Sur un paquet qui n'est pas privé, une épingle exacte (`workspace:*` ou une version fixe) d'un paquet du framework a le même code. `workspace:^` et une plage semver passent. Un peer n'a pas besoin d'une devDependency.
 
 ## Vérifications statiques {#static-checks}
 

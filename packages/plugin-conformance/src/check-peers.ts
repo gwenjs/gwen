@@ -15,7 +15,23 @@ const EXACT_VERSION =
 
 const MATH_PACKAGE = "@gwenjs/math";
 
+/** Manifest names that must place framework packages in peerDependencies. */
+const PLACEMENT_PACKAGES: ReadonlySet<string> = new Set([
+  "@gwenjs/camera-core",
+  "@gwenjs/physics-core",
+  "@gwenjs/physics2d",
+  "@gwenjs/physics3d",
+  "@gwenjs/renderer-core",
+]);
+
 const DEPENDENCY_SECTIONS = ["dependencies", "optionalDependencies"] as const;
+
+const PIN_SECTIONS = [
+  "dependencies",
+  "optionalDependencies",
+  "peerDependencies",
+  "devDependencies",
+] as const;
 
 /** Specs semver will not treat as a range for a base peer. */
 const RANGE_PROTOCOLS = ["workspace:", "file:", "link:", "npm:"] as const;
@@ -82,6 +98,64 @@ function pinFits(pin: string, range: string): boolean {
   if (!EXACT_VERSION.test(pin)) return false;
   if (valid(pin) === null) return false;
   return satisfies(pin, range, { includePrerelease: true });
+}
+
+/** `workspace:*`, a fixed version, or `workspace:` plus a fixed version. A range is not exact. */
+function isExactPin(spec: unknown): boolean {
+  if (typeof spec !== "string") return false;
+  const bare = spec.startsWith("workspace:") ? spec.slice("workspace:".length) : spec;
+  return bare === "*" || EXACT_VERSION.test(bare);
+}
+
+/**
+ * Profile `framework`. The five packages may not list a framework package in
+ * `dependencies` or `optionalDependencies`, except `@gwenjs/math`. Every other
+ * non-private package may not pin a framework package exactly. `workspace:^` passes.
+ */
+function frameworkFindings(
+  manifest: Record<string, unknown>,
+  index: JsonIndex,
+): ConformanceFinding[] {
+  const findings: ConformanceFinding[] = [];
+  const placed = new Set<string>();
+  const ownName = typeof manifest.name === "string" ? manifest.name : "";
+  if (PLACEMENT_PACKAGES.has(ownName)) {
+    for (const section of DEPENDENCY_SECTIONS) {
+      const block = sectionRecord(manifest[section]);
+      if (block === undefined) continue;
+      for (const name of Object.keys(block)) {
+        if (frameworkRange(name) === undefined || name === MATH_PACKAGE) continue;
+        placed.add(`${section}\0${name}`);
+        findings.push(
+          finding(
+            ConformanceErrorCodes.PEER_RANGE,
+            `${name} is declared in ${section}, not in peerDependencies`,
+            `Move ${JSON.stringify(name)} to peerDependencies on "workspace:^" and repeat it in devDependencies.`,
+            keyLine(index, section, name),
+          ),
+        );
+      }
+    }
+  }
+  if (manifest.private === true) return findings;
+  for (const section of PIN_SECTIONS) {
+    const block = sectionRecord(manifest[section]);
+    if (block === undefined) continue;
+    for (const name of Object.keys(block)) {
+      if (frameworkRange(name) === undefined || name === MATH_PACKAGE) continue;
+      if (placed.has(`${section}\0${name}`)) continue;
+      if (!isExactPin(block[name])) continue;
+      findings.push(
+        finding(
+          ConformanceErrorCodes.PEER_RANGE,
+          `${name} is pinned exactly in ${section}`,
+          `Depend on ${JSON.stringify(name)} with a range, for example "workspace:^".`,
+          keyLine(index, section, name),
+        ),
+      );
+    }
+  }
+  return findings;
 }
 
 function dependencyFindings(
@@ -277,6 +351,7 @@ export async function checkPeers(context: PackageContext): Promise<readonly Conf
   const manifest = context.manifest;
   if (!isRecord(manifest)) return [];
   const index = indexJson(context.text);
+  if (context.profile === "framework") return frameworkFindings(manifest, index);
   const bases = readExtensionManifest(context).bases;
   return [
     ...dependencyFindings(manifest, index),

@@ -8,6 +8,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 describe("framework conformance", () => {
   it("manifest passes framework", async () => {
     const report = await checkPluginPackage({ root, profile: "framework" });
+    expect(report.checks).toEqual(["peers"]);
     expect(report.findings).toEqual([]);
   });
 });

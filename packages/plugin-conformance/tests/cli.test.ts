@@ -20,7 +20,7 @@ import { commitLockfile, initGitRepo, lockfileText, writeLockfile } from "./help
 const cleanups: Array<() => Promise<void>> = [];
 
 const CHECK_USAGE =
-  "Usage: gwen-conformance check [--profile plugin|package] [--write] [--lockfile-base <ref>]\n";
+  "Usage: gwen-conformance check [--profile plugin|package|framework] [--write] [--lockfile-base <ref>]\n";
 
 const THIRTEEN_CLEAN = "CONFORMANCE: 0 findings (13 checks)\n";
 const PACKAGE_CLEAN_WITH_LOCKFILE = "CONFORMANCE: 0 findings (8 checks)\n";

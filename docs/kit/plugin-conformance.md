@@ -105,7 +105,7 @@ Add `conformance` to the `needs` of the `ci-status` job of your repository. gwen
 ## The gwen-conformance command {#cli}
 
 ```sh
-pnpm exec gwen-conformance check [--profile plugin|package] [--write] [--lockfile-base <ref>]
+pnpm exec gwen-conformance check [--profile plugin|package|framework] [--write] [--lockfile-base <ref>]
 ```
 
 The default profile is `plugin`. Each option may be given once, in any order. `--write` rewrites `public-api.snap.json` from the build before the checks compare it. `--lockfile-base` takes a git ref. The value is required, and it must not be empty or start with `-`.
@@ -120,6 +120,8 @@ CONFORMANCE: <n> findings (<k> checks)
 The file and the line are left out when a finding has none. The exit code is 0 when `n` is 0 and 1 when `n` is above 0. It is 2 for an unknown command, an unknown option, a repeated option, a bad `--profile` value, or a bad `--lockfile-base` value. A `--lockfile-base` ref that does not resolve is not a usage error: it is an `INVALID_SPEC` finding, and the exit code is 1.
 
 Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `test-mocks` and `peers`, which are the rules of a plugin. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
+
+Profile `framework` runs `peers` only. On `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/physics-core`, `@gwenjs/renderer-core` and `@gwenjs/camera-core`, a framework package in `dependencies` or `optionalDependencies` is `CONFORMANCE:PEER_RANGE`, except `@gwenjs/math`. On a package that is not private, an exact pin (`workspace:*` or a fixed version) of a framework package is the same code. `workspace:^` and a semver range pass. A peer does not need a devDependency.
 
 ## Static checks {#static-checks}
 

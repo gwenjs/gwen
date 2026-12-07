@@ -12,24 +12,24 @@ export interface CliIo {
 }
 
 const USAGE =
-  "Usage: gwen-conformance check [--profile plugin|package] [--write] [--lockfile-base <ref>]\n";
+  "Usage: gwen-conformance check [--profile plugin|package|framework] [--write] [--lockfile-base <ref>]\n";
 
 type Parsed =
   | { readonly kind: "usage" }
   | {
       readonly kind: "check";
-      readonly profile: "plugin" | "package";
+      readonly profile: "plugin" | "package" | "framework";
       readonly write: boolean;
       readonly lockfileBase: string | undefined;
     };
 
-function isProfile(value: string | undefined): value is "plugin" | "package" {
-  return value === "plugin" || value === "package";
+function isProfile(value: string | undefined): value is "plugin" | "package" | "framework" {
+  return value === "plugin" || value === "package" || value === "framework";
 }
 
 function parseArgv(argv: readonly string[]): Parsed {
   if (argv[0] !== "check") return { kind: "usage" };
-  let profile: "plugin" | "package" = "plugin";
+  let profile: "plugin" | "package" | "framework" = "plugin";
   let seenProfile = false;
   let write = false;
   let seenLockfileBase = false;

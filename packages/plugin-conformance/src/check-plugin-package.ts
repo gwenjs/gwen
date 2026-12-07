@@ -26,7 +26,7 @@ import type {
 type FindingsById = Partial<Record<ConformanceCheckId, readonly ConformanceFinding[]>>;
 
 function isProfile(profile: string): profile is CheckPluginPackageOptions["profile"] {
-  return profile === "plugin" || profile === "package";
+  return profile === "plugin" || profile === "package" || profile === "framework";
 }
 
 function invalidProfileReport(profile: string): ConformanceReport {
@@ -35,8 +35,8 @@ function invalidProfileReport(profile: string): ConformanceReport {
     findings: [
       {
         code: ConformanceErrorCodes.INVALID_SPEC,
-        message: `profile ${JSON.stringify(profile)} is not valid. Allowed values: "plugin", "package"`,
-        hint: 'Pass profile "plugin" or "package".',
+        message: `profile ${JSON.stringify(profile)} is not valid. Allowed values: "plugin", "package", "framework"`,
+        hint: 'Pass profile "plugin", "package", or "framework".',
       },
     ],
   };
@@ -83,6 +83,10 @@ export async function checkPluginPackage(
     text: loaded.text,
     manifest: loaded.manifest,
   };
+  if (opts.profile === "framework") {
+    const peers = await checkPeers(context);
+    return { checks: ["peers"], findings: [...peers].sort(compareFindings) };
+  }
   const pluginRules = opts.profile === "plugin";
   const [exportsFindings, manifestFindings, rules] = await Promise.all([
     checkExports(context),

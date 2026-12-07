@@ -27,6 +27,8 @@ pnpm add @gwenjs/core @gwenjs/app @gwenjs/kit @gwenjs/schema
 - **`@gwenjs/kit`** — Système de plugins et modules pour étendre GWEN
 - **`@gwenjs/schema`** — Types des contrats partagés ; les plugins et modules les augmentent avec `declare module "@gwenjs/schema"`
 
+Dépendez de chaque paquet du framework une seule fois, avec une plage (`workspace:^` dans ce dépôt, une plage semver dans une app). Une version exacte ou `workspace:*` peut installer une seconde copie.
+
 ## Optionnel : Physique
 
 Si votre jeu a besoin de physique, installez les modules de physique :

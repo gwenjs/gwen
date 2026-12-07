@@ -27,8 +27,9 @@ export interface CheckPluginPackageOptions {
   /**
    * `plugin` requires `.` and `./module` and also runs `imports`, `augment`, `hooks`,
    * `test-mocks` and `peers`. `package` does not: it skips those five.
+   * `framework` runs `peers` only: placement for the five packages, and no exact pin.
    */
-  readonly profile: "plugin" | "package";
+  readonly profile: "plugin" | "package" | "framework";
   /** Rewrite `public-api.snap.json` from the build before the snapshot checks compare it. */
   readonly write?: boolean;
   /** Git ref of the lockfile to compare with; the `lockfile` check runs only when it is set. */

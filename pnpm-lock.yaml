@@ -151,19 +151,19 @@ importers:
   packages/app:
     dependencies:
       '@gwenjs/camera-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../camera-core
       '@gwenjs/core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../core
       '@gwenjs/kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../kit
       '@gwenjs/renderer-core':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../renderer-core
       '@gwenjs/schema':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../schema
       c12:
         specifier: 4.0.0-beta.3
@@ -195,7 +195,7 @@ importers:
         version: 4.1.2(@types/node@20.19.39)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@20.19.39)(jiti@2.6.1))
 
   packages/camera-core:
-    dependencies:
+    devDependencies:
       '@gwenjs/core':
         specifier: workspace:^
         version: link:../core
@@ -211,7 +211,6 @@ importers:
       '@gwenjs/schema':
         specifier: workspace:^
         version: link:../schema
-    devDependencies:
       '@types/node':
         specifier: ^25.6.0
         version: 25.6.0
@@ -315,7 +314,7 @@ importers:
         version: 4.1.2(@types/node@25.6.0)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@25.6.0)(jiti@2.6.1))
 
   packages/physics-core:
-    dependencies:
+    devDependencies:
       '@gwenjs/core':
         specifier: workspace:^
         version: link:../core
@@ -328,7 +327,6 @@ importers:
       '@gwenjs/schema':
         specifier: workspace:^
         version: link:../schema
-    devDependencies:
       '@types/node':
         specifier: ^20.19.37
         version: 20.19.39
@@ -352,7 +350,7 @@ importers:
         version: 4.1.2(@types/node@20.19.39)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@20.19.39)(jiti@2.6.1))
 
   packages/physics2d:
-    dependencies:
+    devDependencies:
       '@gwenjs/core':
         specifier: workspace:^
         version: link:../core
@@ -368,7 +366,6 @@ importers:
       '@gwenjs/vite':
         specifier: workspace:^
         version: link:../vite
-    devDependencies:
       '@types/node':
         specifier: ^20.19.37
         version: 20.19.39
@@ -392,7 +389,7 @@ importers:
         version: 4.1.2(@types/node@20.19.39)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@20.19.39)(jiti@2.6.1))
 
   packages/physics3d:
-    dependencies:
+    devDependencies:
       '@gwenjs/core':
         specifier: workspace:^
         version: link:../core
@@ -411,7 +408,6 @@ importers:
       '@gwenjs/vite':
         specifier: workspace:^
         version: link:../vite
-    devDependencies:
       '@types/node':
         specifier: ^25.6.0
         version: 25.6.0
@@ -496,7 +492,7 @@ importers:
         version: 4.1.2(@types/node@25.6.0)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@25.6.0)(jiti@2.6.1))
 
   packages/renderer-core:
-    dependencies:
+    devDependencies:
       '@gwenjs/core':
         specifier: workspace:^
         version: link:../core
@@ -509,7 +505,6 @@ importers:
       '@gwenjs/schema':
         specifier: workspace:^
         version: link:../schema
-    devDependencies:
       happy-dom:
         specifier: ^18.0.0
         version: 18.0.1
@@ -544,13 +539,13 @@ importers:
   packages/vite:
     dependencies:
       '@gwenjs/app':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../app
       '@gwenjs/kit':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../kit
       '@gwenjs/schema':
-        specifier: workspace:*
+        specifier: workspace:^
         version: link:../schema
       magic-string:
         specifier: ^0.30.21
