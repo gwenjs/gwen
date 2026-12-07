@@ -52,10 +52,7 @@ function workspacePackages() {
   return packages;
 }
 
-/**
- * @param {string[]} argv
- * @returns {{ mode: string, selected: string, count: number }}
- */
+/** @param {string[]} argv */
 function parseArgs(argv) {
   let mode = "";
   let selected = "";
@@ -86,28 +83,16 @@ function parseArgs(argv) {
   return { mode, selected, count };
 }
 
-/**
- * @param {string} name
- * @returns {number}
- */
+/** @param {string} name */
 function secondsOf(name) {
   return SECONDS[name] ?? DEFAULT_SECONDS;
 }
 
-/**
- * @param {string[]} projects
- * @returns {number}
- */
+/** @param {string[]} projects */
 function binSeconds(projects) {
   return projects.reduce((sum, name) => sum + secondsOf(name), 0);
 }
 
-/**
- * @param {number} shard
- * @param {string[]} projects
- * @param {string} vitestShard
- * @returns {{ shard: number, projects: string[], filters: string, vitest_shard: string }}
- */
 function entry(shard, projects, vitestShard) {
   return {
     shard,
@@ -117,11 +102,6 @@ function entry(shard, projects, vitestShard) {
   };
 }
 
-/**
- * @param {string[]} names
- * @param {number} count
- * @returns {{ include: { shard: number, projects: string[], filters: string, vitest_shard: string }[] }}
- */
 function plan(names, count) {
   /** @type {{ projects: string[], vitest_shard: string }[]} */
   const splits = [];
@@ -138,6 +118,10 @@ function plan(names, count) {
     }
   }
   const binCount = Math.max(0, count - splits.length);
+  if (rest.length > 0 && binCount === 0) {
+    console.error(`not enough runners for ${rest.join(", ")} after ${splits.length} split entries`);
+    process.exit(1);
+  }
   /** @type {string[][]} */
   const bins = [];
   for (let i = 0; i < binCount; i++) bins.push([]);
