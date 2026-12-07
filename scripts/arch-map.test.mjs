@@ -245,7 +245,15 @@ test("ADR 0007 names the map as authority and the index links it", () => {
 });
 
 function edge(id, from, allow, extra = {}) {
-  return { id, kind: "edge", from, allow, record: "0008", ...extra };
+  return {
+    id,
+    kind: "edge",
+    from,
+    allow,
+    record: "0008",
+    fix: "import only an allowed unit",
+    ...extra,
+  };
 }
 function rulesMap(units, rules) {
   return `${JSON.stringify({ units, rules })}\n`;
@@ -294,7 +302,12 @@ test("A2 map rejects a record matching no file or two", () => {
         [unit("@gwenjs/app", "packages/app", "tooling")],
         [
           edge("no-file", "@gwenjs/app", [], { record: "9999" }),
-          { id: "two-files", kind: "relative-import", record: "0001" },
+          {
+            id: "two-files",
+            kind: "relative-import",
+            record: "0001",
+            fix: "keep the relative import inside the unit",
+          },
         ],
       ),
       "packages/app/package.json": "{}\n",
@@ -429,4 +442,42 @@ test("physics2d and physics3d may import vite, vite may not import them", () => 
   assert.equal(allow("@gwenjs/app").includes("@gwenjs/physics3d"), false);
   const adr = readFileSync(join(root, "internals-docs/adr/0008-package-layering.md"), "utf8");
   assert.match(adr, /physics2d and physics3d may import vite/);
+});
+
+test("A3 map rejects a rule without fix", () => {
+  withTree(
+    {
+      "architecture/map.json": rulesMap(
+        [
+          unit("@gwenjs/app", "packages/app", "tooling"),
+          unit("@gwenjs/kit", "packages/kit", "tooling"),
+          unit("@gwenjs/schema", "packages/schema", "schema"),
+        ],
+        [
+          { id: "bare", kind: "edge", from: "@gwenjs/app", allow: [], record: "0008" },
+          edge("kit", "@gwenjs/kit", []),
+          {
+            id: "blank",
+            kind: "edge",
+            from: "@gwenjs/schema",
+            allow: [],
+            record: "0008",
+            fix: "",
+          },
+        ],
+      ),
+      "packages/app/package.json": "{}\n",
+      "packages/kit/package.json": "{}\n",
+      "packages/schema/package.json": "{}\n",
+      ...adrFile,
+      ...cargo,
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /rule bare: missing fix/);
+      assert.match(result.stderr, /rule blank: missing fix/);
+      assert.doesNotMatch(result.stderr, /rule kit: missing fix/);
+    },
+  );
 });
