@@ -57,6 +57,10 @@
 # A Playwright *.pw.* file is not routed here (the file filter lists only
 # *.test.* and *.spec.*); its Red proof row in the PR body is written by hand.
 # node:test files only need node. Skip when the PR has the label no-red-check.
+#
+# A test file that git records as a rename of at least 90 % (-M90%) follows
+# its previous path. The base copy is that file. The same names print
+# KEEP-ONLY and the file is not run on the base. Below 90 % the file is new.
 
 set -u
 
@@ -105,12 +109,42 @@ is_cargo_test() {
 }
 
 files=()
-names=$(git diff --name-only --diff-filter=AMR "$BASE...HEAD") || {
+rename_to=()
+rename_from=()
+# Previous path of a test file git renamed at 90 % or more.
+base_of() {
+  local i=0
+  local n=${#rename_to[@]}
+  while [ "$i" -lt "$n" ]; do
+    if [ "${rename_to[$i]}" = "$1" ]; then
+      printf '%s' "${rename_from[$i]}"
+      return 0
+    fi
+    i=$((i + 1))
+  done
+  return 1
+}
+diff_lines=$(git diff --no-color --name-status -M90% --diff-filter=AMR "$BASE...HEAD") || {
   echo 'verify-red: git diff failed' >&2
   exit 2
 }
-while IFS= read -r f; do
-  [ -n "$f" ] || continue
+while IFS= read -r line; do
+  [ -n "$line" ] || continue
+  status=${line%%$'\t'*}
+  rest=${line#*$'\t'}
+  case "$status" in
+    A|M)
+      f=$rest
+      ;;
+    R*)
+      f=${rest#*$'\t'}
+      rename_to+=("$f")
+      rename_from+=("${rest%%$'\t'*}")
+      ;;
+    *)
+      continue
+      ;;
+  esac
   case "$f" in
     *.test.mjs | *.test.js | *.test.cjs | *.test.ts | *.test.tsx | *.test.mts | *.spec.ts | *.spec.tsx | *.spec.mjs | *.spec.js)
       if [ -f "$ROOT/$f" ]; then
@@ -128,7 +162,7 @@ while IFS= read -r f; do
       ;;
   esac
 done <<EOF
-$names
+$diff_lines
 EOF
 
 if [ "${#files[@]}" -eq 0 ]; then
@@ -514,11 +548,15 @@ for f in "${files[@]}"; do
       ;;
   esac
   base_snapshot=""
-  if [ -f "$WT/$f" ]; then
+  base_file=$f
+  if old=$(base_of "$f"); then
+    base_file=$old
+  fi
+  if [ -f "$WT/$base_file" ]; then
     # Keep the file name: the judge picks its scanner from the extension.
     snap_dir=$(mktemp -d "${TMPDIR:-/tmp}/vr-base.XXXXXX")
     base_snapshot="$snap_dir/$(basename "$f")"
-    cp "$WT/$f" "$base_snapshot"
+    cp "$WT/$base_file" "$base_snapshot"
   fi
   if ! classified=$(node "$JUDGE" classify --source "$ROOT/$f" ${base_snapshot:+--base "$base_snapshot"} 2>&1); then
     # No describe/it/test call in the file: its tests come from a helper,
@@ -538,6 +576,13 @@ for f in "${files[@]}"; do
     # a native cargo run never reports it.
     echo "::warning::verify-red: $f adds wasm-only Rust tests; not verifiable natively"
     echo "verify-red: KEEP-ONLY $f (wasm-only Rust tests: not verifiable natively)"
+    keep_only=$((keep_only + 1))
+    [ -n "$base_snapshot" ] && rm -rf "$(dirname "$base_snapshot")"
+    continue
+  fi
+  if [ "$has_new" -eq 0 ] && base_of "$f" >/dev/null; then
+    # Same names as the previous path: nothing new to prove, so do not run.
+    echo "verify-red: KEEP-ONLY $f"
     keep_only=$((keep_only + 1))
     [ -n "$base_snapshot" ] && rm -rf "$(dirname "$base_snapshot")"
     continue
