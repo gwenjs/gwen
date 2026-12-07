@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -244,12 +244,14 @@ test("A6 untracked file is not scanned", () => {
       [ignored]: 'import "@gwenjs/core";\n',
     },
     (dir) => {
-      const gitfile = readFileSync(join(root, ".git"), "utf8");
-      const gitDir = gitfile.startsWith("gitdir: ")
-        ? gitfile.slice("gitdir: ".length).trim()
-        : join(root, ".git");
+      const resolved = spawnSync("git", ["rev-parse", "--absolute-git-dir"], {
+        cwd: root,
+        encoding: "utf8",
+        env: gitEnv(),
+      });
+      if ((resolved.status ?? 1) !== 0) throw new Error(resolved.stderr || "git dir");
       const prev = process.env.GIT_DIR;
-      process.env.GIT_DIR = gitDir;
+      process.env.GIT_DIR = resolved.stdout.trim();
       try {
         assert.deepEqual(
           findViolations(kitMap, dir).map((item) => item.file),
