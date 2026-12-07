@@ -3098,6 +3098,21 @@ test("ts-test-shards splits plugin-conformance and packs the other selected pack
   );
 });
 
+test("ts-test-shards exits when the runner count cannot hold the packages left after a split", () => {
+  const selected = "@gwenjs/plugin-conformance,@gwenjs/math,@gwenjs/core";
+  const tight = spawnSync(
+    process.execPath,
+    [join(root, "scripts/ts-test-shards.mjs"), "--selected", selected, "--count", "2"],
+    { cwd: root, encoding: "utf8", env: withoutGitHookEnv(process.env) },
+  );
+  assert.equal(tight.status, 1, tight.stdout);
+  assert.match(tight.stderr, /@gwenjs\/core/);
+  assert.match(tight.stderr, /@gwenjs\/math/);
+  assert.doesNotMatch(tight.stdout, /@gwenjs\/math/);
+  const room = shardPlan(["--selected", selected, "--count", "3"]);
+  assert.deepEqual(room.include[2]?.projects, ["@gwenjs/core", "@gwenjs/math"]);
+});
+
 test("the typescript-tests job runs one vitest per runner after ts-plan", () => {
   const typescript = jobBlock(readCi(), "typescript");
   assert.equal(stepText(typescript, "Test packages"), "");
@@ -3139,7 +3154,8 @@ test("the typescript-tests job runs one vitest per runner after ts-plan", () => 
   assert.ok(buildAt < job.indexOf("- name: Test packages"));
   assert.match(step, /pnpm \$FILTERS --workspace-concurrency=1 test/);
   assert.match(step, /matrix\.vitest_shard/);
-  assert.match(step, /--shard/);
+  assert.match(step, /pnpm \$FILTERS --workspace-concurrency=1 test --shard="\$VITEST_SHARD"/);
+  assert.doesNotMatch(step, / -- --shard/);
   const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
   assert.match(
     pkg.scripts["test:ts"],
