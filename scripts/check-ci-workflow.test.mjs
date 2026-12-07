@@ -3965,6 +3965,28 @@ test("verify-red matches a move at R090 and treats R089 as new", () => {
   assert.match(fresh.output, /verify-red: NOT RED packages\/beta\/kept\.test\.mjs :: kept two/);
 });
 
+test("verify-red runs a moved file that adds a passing test through an aliased runner", () => {
+  const baseLines = [
+    "import test from 'node:test';",
+    "test('kept', () => {});",
+    ...commentLines(96, "S"),
+  ];
+  const { status, output } = runVerifyRedMoves([
+    {
+      from: "packages/alpha/x.test.mjs",
+      to: "packages/beta/x.test.mjs",
+      base: moveSource(baseLines),
+      head: moveSource([...baseLines, "const t = test; t('sneaky passes', () => {});"]),
+      score: "R098",
+    },
+  ]);
+  assert.equal(status, 1, output);
+  assert.match(
+    output,
+    /verify-red: NOT RED packages\/beta\/x\.test\.mjs :: sneaky passes \(runner name not in source\)/,
+  );
+});
+
 test("verify-red does not accept a rewritten test file as a move", () => {
   const rewriteShared = commentLines(58, "R");
   const rewriteBase = moveSource([
