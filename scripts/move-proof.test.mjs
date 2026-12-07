@@ -428,3 +428,35 @@ test("three changed lines pair in order", () => {
   assert.equal(result?.failures[0]?.reason, "different-symbol");
   assert.equal(result?.failures.filter((failure) => failure.side === "removed").length, 0);
 });
+
+test("a same-file move stays in the scan", () => {
+  const body = rustFn("1");
+  const diff = [
+    "diff --git a/src/a.rs b/src/a.rs",
+    "--- a/src/a.rs",
+    "+++ b/src/a.rs",
+    `@@ -1,${body.length + 1} +1,${body.length + 1} @@`,
+    ...body.map((line) => `-${line}`),
+    " fn g() {}",
+    ...body.map((line) => `+${line}`),
+  ].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.pass, true);
+  assert.equal(result?.moved, body.length);
+  assert.deepEqual(result?.exempt, []);
+  assert.equal(hygiene.findDiffViolations(diff).some((hit) => hit.rule === "unwrap"), true);
+  const header = readFileSync(new URL("./check-diff-hygiene.mjs", import.meta.url), "utf8").slice(0, 1200);
+  assert.match(header, /same-file match stays in the scan/);
+});
+
+test("a test title is not a lint bypass", () => {
+  const title = ['test("a moved lint-', 'disable passes", () => {'].join("");
+  const titled = [
+    "diff --git a/scripts/move-proof.test.mjs b/scripts/move-proof.test.mjs",
+    "--- /dev/null",
+    "+++ b/scripts/move-proof.test.mjs",
+    "@@ -0,0 +1,1 @@",
+    "+" + title,
+  ].join("\n");
+  assert.equal(hygiene.findDiffViolations(titled).some((hit) => hit.rule === lintDisable), true);
+});
