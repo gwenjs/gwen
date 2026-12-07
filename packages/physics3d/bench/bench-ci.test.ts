@@ -42,8 +42,12 @@ function jobLines(workflow: string, job: string): string[] {
 function stepRun(lines: string[], name: string): string | undefined {
   const at = lines.findIndex((line) => line.trim() === `- name: ${name}`);
   if (at === -1) return undefined;
-  const next = lines[at + 1]?.trim() ?? "";
-  return next.startsWith("run: ") ? next.slice("run: ".length).trim() : undefined;
+  for (let index = at + 1; index < lines.length; index += 1) {
+    const line = lines[index]?.trim() ?? "";
+    if (line.startsWith("- name:")) return undefined;
+    if (line.startsWith("run: ")) return line.slice("run: ".length).trim();
+  }
+  return undefined;
 }
 
 describe("physics3d bench wiring", () => {
