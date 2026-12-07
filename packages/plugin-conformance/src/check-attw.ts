@@ -22,19 +22,6 @@ interface Run {
 }
 
 /**
- * `ChildProcess` only gains `on` through `@types/node` globals. A test project that
- * lists `types: ["vitest/globals"]` still typechecks this file, and those globals are absent.
- */
-interface SpawnEvents {
-  on(event: "error", listener: (error: NodeJS.ErrnoException) => void): void;
-  on(event: "close", listener: (code: number | null) => void): void;
-}
-
-function isSpawnEvents(child: object): child is SpawnEvents {
-  return "on" in child && typeof child.on === "function";
-}
-
-/**
  * Runs a command with its stdout in the file `name` of `scratch`, not in a pipe: attw calls
  * `process.exit` right after it writes, and a pipe drops what is still buffered (macOS cuts
  * stdout at 64 KiB).
@@ -56,14 +43,10 @@ async function run(
       child.stderr?.on("data", (chunk: string) => {
         stderr += chunk;
       });
-      if (!isSpawnEvents(child)) {
-        resolve({ code: null, stderr, spawnError: "spawn did not return an event emitter" });
-        return;
-      }
       child.on("error", (error: NodeJS.ErrnoException) => {
         resolve({ code: null, stderr, spawnError: error.code ?? error.message });
       });
-      child.on("close", (code: number | null) => {
+      child.on("close", (code) => {
         resolve({ code, stderr, spawnError: undefined });
       });
     });
