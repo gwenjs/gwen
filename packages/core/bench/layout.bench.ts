@@ -12,9 +12,14 @@ import { bench, describe } from "vitest";
 import { defineLayout } from "../src/actor/runtime/define-layout.js";
 import { defineActor } from "../src/actor/runtime/define-actor.js";
 import { definePrefab } from "../src/actor/runtime/define-prefab";
+import type { PlaceHandle } from "../src/actor/runtime/types";
+import { defineComponent, Types } from "../src/schema";
+import { createEntityId } from "../src/types/entity";
 
-// Define a minimal prefab with one component
-const Position = { __name__: "Position" };
+const Position = defineComponent({
+  name: "Position",
+  schema: { x: Types.f32, y: Types.f32 },
+});
 const SimpleActor = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 describe("Layout System — Layout definition creation", () => {
@@ -33,9 +38,14 @@ describe("Layout System — Layout definition creation", () => {
       defineActor(SimpleActor, () => ({ id: i })),
     );
     const _Layout = defineLayout(() => {
-      const refs: Record<string, unknown> = {};
+      const refs: Record<string, PlaceHandle<unknown>> = {};
       for (let i = 0; i < 50; i++) {
-        refs[`actor${i}`] = { entityId: BigInt(i + 1) };
+        refs[`actor${i}`] = {
+          entityId: createEntityId(i + 1, 1),
+          api: undefined,
+          moveTo() {},
+          despawn() {},
+        };
       }
       return refs;
     });
