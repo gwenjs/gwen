@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
@@ -1034,4 +1037,122 @@ test('accepts an engine created in beforeEach and released in afterEach of the s
   assert.ok(!disposeHit(nested), nested.join('\n'));
   const leaked = lines.slice(0, 4);
   assert.ok(disposeHit(leaked), leaked.join('\n'));
+});
+
+const hygieneScript = fileURLToPath(new URL('./check-diff-hygiene.mjs', import.meta.url));
+
+/**
+ * @param {Record<string, string>} [extra]
+ */
+function childEnv(extra = {}) {
+  /** @type {Record<string, string | undefined>} */
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('GIT_')) continue;
+    if (key === 'GITHUB_STEP_SUMMARY') continue;
+    env[key] = value;
+  }
+  return { ...env, ...extra };
+}
+
+/**
+ * @param {string} dir
+ * @param {string[]} args
+ * @param {Record<string, string | undefined>} env
+ */
+function gitFixture(dir, args, env) {
+  const result = spawnSync('git', args, { cwd: dir, env, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`${args.join(' ')}\n${result.stderr}`);
+  return (result.stdout ?? '').trim();
+}
+
+function initFixture() {
+  const dir = mkdtempSync(path.join(tmpdir(), 'hygiene-'));
+  const env = childEnv();
+  gitFixture(dir, ['init', '-b', 'main'], env);
+  gitFixture(dir, ['config', 'user.email', 'move-proof@example.com'], env);
+  gitFixture(dir, ['config', 'user.name', 'move-proof'], env);
+  gitFixture(dir, ['config', 'commit.gpgsign', 'false'], env);
+  gitFixture(dir, ['config', 'core.hooksPath', '/dev/null'], env);
+  gitFixture(dir, ['config', 'diff.renames', 'false'], env);
+  return { dir, env };
+}
+
+/**
+ * @param {string} dir
+ * @param {Record<string, string | undefined>} env
+ */
+function runHygiene(dir, env) {
+  return spawnSync(process.execPath, [hygieneScript], { cwd: dir, env, encoding: 'utf8' });
+}
+
+test('a renamed file is read as a rename', () => {
+  const { dir, env } = initFixture();
+  try {
+    const lines = [
+      'fn f() {',
+      '    let a = 1;',
+      '    let b = 1;',
+      '    let c = 1;',
+      '    let d = 1;',
+      '    let e = 1;',
+      '}',
+    ];
+    mkdirSync(path.join(dir, 'src'));
+    writeFileSync(path.join(dir, 'src/a.rs'), `${lines.join('\n')}\n`);
+    gitFixture(dir, ['add', '.'], env);
+    gitFixture(dir, ['commit', '-m', 'add a'], env);
+    const base = gitFixture(dir, ['rev-parse', 'HEAD'], env);
+    const changed = lines.map((line) => (line === '    let c = 1;' ? '    let c = 2;' : line));
+    writeFileSync(path.join(dir, 'src/b.rs'), `${changed.join('\n')}\n`);
+    rmSync(path.join(dir, 'src/a.rs'));
+    gitFixture(dir, ['add', '-A'], env);
+    gitFixture(dir, ['commit', '-m', 'rename a'], env);
+    const result = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout ?? '', /moved 0 glue 0 edited 1/, result.stdout ?? '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the summary gets the counts on the ok path only when set', () => {
+  const { dir, env } = initFixture();
+  try {
+    gitFixture(dir, ['commit', '--allow-empty', '-m', 'empty'], env);
+    const base = gitFixture(dir, ['rev-parse', 'HEAD'], env);
+    const summary = path.join(dir, 'summary.txt');
+    writeFileSync(summary, 'pre\n');
+    const ok = runHygiene(dir, childEnv({ HYGIENE_BASE: base, GITHUB_STEP_SUMMARY: summary }));
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(readFileSync(summary, 'utf8'), 'pre\nmoved 0 glue 0 edited 0\n');
+    const names = readdirSync(dir).sort();
+    const unset = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(unset.status, 0, unset.stderr);
+    assert.deepEqual(readdirSync(dir).sort(), names);
+    assert.equal(readFileSync(summary, 'utf8'), 'pre\nmoved 0 glue 0 edited 0\n');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the summary gets the counts when hits fail the scan', () => {
+  const { dir, env } = initFixture();
+  try {
+    mkdirSync(path.join(dir, 'src'));
+    writeFileSync(path.join(dir, 'src/a.rs'), 'fn f() {}\n');
+    gitFixture(dir, ['add', '.'], env);
+    gitFixture(dir, ['commit', '-m', 'base'], env);
+    const base = gitFixture(dir, ['rev-parse', 'HEAD'], env);
+    writeFileSync(path.join(dir, 'src/a.rs'), `fn f() { item${unwrap}); }\n`);
+    gitFixture(dir, ['add', '.'], env);
+    gitFixture(dir, ['commit', '-m', 'hit'], env);
+    const summary = path.join(dir, 'summary.txt');
+    writeFileSync(summary, 'pre\n');
+    const result = runHygiene(dir, childEnv({ HYGIENE_BASE: base, GITHUB_STEP_SUMMARY: summary }));
+    assert.equal(result.status, 1);
+    assert.match(readFileSync(summary, 'utf8'), /moved 0 glue 0 edited 1/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
