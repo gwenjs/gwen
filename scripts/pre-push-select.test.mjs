@@ -308,6 +308,31 @@ test("the core wasm run covers every package the integration-wasm tests import",
   });
 });
 
+test("a cast exemption edit keeps the pre-push plan selective", () => {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  const extended = config.extends;
+  assert.ok(
+    Array.isArray(extended) &&
+      extended.length === 1 &&
+      typeof extended[0] === "string" &&
+      extended[0].startsWith("scripts/") &&
+      extended[0].endsWith(".json"),
+    `oxlint.json extends one scripts/*.json list, got ${JSON.stringify(extended)}`,
+  );
+  const listPath = extended[0];
+  withFixture((cwd) => {
+    change(cwd, listPath);
+    change(cwd, LEAF);
+    const result = plan(cwd);
+    assert.equal(result.mode, "mode: selective");
+    assert.equal(result.runs.includes("pnpm test"), false, result.runs.join("\n"));
+    change(cwd, "oxlint.json");
+    const full = plan(cwd);
+    assert.ok(full.mode.startsWith("mode: full ("), full.mode);
+    assert.equal(full.runs.includes("pnpm test"), true, full.runs.join("\n"));
+  });
+});
+
 test("a root config change runs the full suite", () => {
   const files = [
     "package.json",
