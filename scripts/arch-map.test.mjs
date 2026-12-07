@@ -456,14 +456,7 @@ test("A3 map rejects a rule without fix", () => {
         [
           { id: "bare", kind: "edge", from: "@gwenjs/app", allow: [], record: "0008" },
           edge("kit", "@gwenjs/kit", []),
-          {
-            id: "blank",
-            kind: "edge",
-            from: "@gwenjs/schema",
-            allow: [],
-            record: "0008",
-            fix: "",
-          },
+          { id: "blank", kind: "edge", from: "@gwenjs/schema", allow: [], record: "0008", fix: "" },
         ],
       ),
       "packages/app/package.json": "{}\n",
