@@ -1,4 +1,4 @@
-/** Stub so the dependency tests fail on their assertions. The check replaces it. */
-export function DependencyCheck() {
-  return { violations: [], stale: [] };
+/** Stub. The scanner replaces it. Importing this module does nothing. */
+export function findViolations() {
+  return [];
 }
