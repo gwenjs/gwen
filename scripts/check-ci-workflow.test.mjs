@@ -1884,6 +1884,17 @@ test("Resolve mode runs the Allocation gate on a pull request that touches core 
   );
 });
 
+test("the Allocation gate filter lists physics3d source", () => {
+  const changes = jobBlock(readCi(), "changes");
+  const owner = filterOwner(changes, "alloc");
+  assert.ok((owner.filters.alloc ?? []).includes("packages/physics3d/src/**"));
+  if (picomatch) {
+    const file = ["packages/physics3d/src/plugin/index.ts"];
+    assert.equal(matches("alloc", file), true);
+    assert.equal(matches("code", file), true);
+  }
+});
+
 test("rust-miri-full is skipped unless the mode selects it and runs the lib and integration tests", () => {
   const job = jobBlock(readCi(), "rust-miri-full");
   assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
