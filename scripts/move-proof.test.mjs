@@ -345,10 +345,36 @@ test("export with no import from the former file is visibility-widened", () => {
   assert.equal(result?.edited, 1);
   assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
 });
-test("pub(super) into a sibling is visibility-widened", () => {
+test("pub(super) into a sibling passes", () => {
   const result = proof(move("src/a.rs", ["fn f() {}"], "src/b.rs", ["pub(super) fn f() {}"]));
+  assert.equal(result?.moved, 1);
+  assert.equal(result?.edited, 0);
+  assert.equal(result?.pass, true);
+});
+test("pub(crate) into a sibling is visibility-widened", () => {
+  const result = proof(move("src/a.rs", ["fn f() {}"], "src/b.rs", ["pub(crate) fn f() {}"]));
   assert.equal(result?.edited, 1);
   assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
+});
+test("a same-file import swap with no move is changed", () => {
+  const swapped = proof(
+    replace("src/c.ts", ['import { x } from "./safe";'], ['import { x } from "./other";']),
+  );
+  assert.equal(swapped?.glue, 0);
+  assert.equal(swapped?.edited, 1);
+  assert.equal(swapped?.pass, false);
+  assert.equal(swapped?.failures?.[0]?.reason, "changed");
+  const linked = proof(
+    move(
+      "src/a.ts",
+      ['import { x } from "./old";', "function f() { return x; }"],
+      "src/b.ts",
+      ['import { x } from "./new";', "function f() { return x; }"],
+    ),
+  );
+  assert.equal(linked?.glue, 1);
+  assert.equal(linked?.edited, 0);
+  assert.equal(linked?.pass, true);
 });
 test("pub(crate) into a child is visibility-widened", () => {
   const result = proof(move("src/a.rs", ["fn f() {}"], "src/a/b.rs", ["pub(crate) fn f() {}"]));
