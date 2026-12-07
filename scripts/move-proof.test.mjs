@@ -124,7 +124,7 @@ test("counts match the fixture", () => {
   assert.equal(result?.pass, false);
   assert.deepEqual(again, result);
 });
-test("a same-file visibility change is changed", () => {
+test("a visibility change is changed", () => {
   const result = proof(replace("src/a.rs", ["fn f() {}"], ["pub fn f() {}"]));
   assert.equal(result?.moved, 0);
   assert.equal(result?.glue, 0);
