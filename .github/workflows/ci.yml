@@ -349,10 +349,62 @@ jobs:
           path: packages/core/wasm/
           retention-days: 1
 
+  ts-plan:
+    name: TypeScript plan
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.code == 'true'
+    outputs:
+      full: ${{ steps.select.outputs.full }}
+      filters: ${{ steps.select.outputs.filters }}
+      core: ${{ steps.select.outputs.core }}
+      plan: ${{ steps.select.outputs.plan }}
+      shards: ${{ steps.select.outputs.shards }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-node-pnpm
+      # On a PR: the packages the diff touches and their dependents.
+      # Full run on push, workflow_dispatch, or a root-level change (lockfile, tsconfig, scripts).
+      - name: Select packages
+        id: select
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          ROOT: ${{ needs.changes.outputs.root }}
+          RUST: ${{ needs.changes.outputs.rust }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "$FULL" = "true" ] || [ "$ROOT" = "true" ]; then
+            echo "full=true" >> "$GITHUB_OUTPUT"
+            plan=$(node scripts/ts-test-shards.mjs --all --count 5)
+          else
+            git fetch --no-tags origin "$BASE"
+            # pnpm gives every file outside a package (docs/**) to the root project, gwen. Its test
+            # script reruns Rust, every package and WASM, so the root project stays out of the filter.
+            filters="--filter ...[origin/$BASE...HEAD] --filter !gwen"
+            # crates/** belongs to no pnpm package, but core and its dependents consume it.
+            if [ "$RUST" = "true" ]; then filters="$filters --filter ...@gwenjs/core"; fi
+            echo "full=false" >> "$GITHUB_OUTPUT"
+            echo "filters=$filters" >> "$GITHUB_OUTPUT"
+            if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/core)" ]; then
+              echo "core=true" >> "$GITHUB_OUTPUT"
+            fi
+            FILTERS=$filters
+            names=$(pnpm $FILTERS list --depth -1 --json | node -e 'let raw="";process.stdin.on("data",(chunk)=>{raw+=chunk});process.stdin.on("end",()=>{process.stdout.write(JSON.parse(raw).map((row)=>row.name).join(","))})')
+            plan=$(node scripts/ts-test-shards.mjs --selected "$names" --count 5)
+          fi
+          echo "plan<<EOF_PLAN" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "$plan" >> "$GITHUB_OUTPUT"
+          echo "EOF_PLAN" >> "$GITHUB_OUTPUT"
+          shards=$(node -e 'process.stdout.write(String(JSON.parse(process.argv[1]).include.length))' "$plan")
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
   typescript:
     name: TypeScript
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust]
+    needs: [changes, lint, rust, ts-plan]
     if: needs.changes.outputs.code == 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -381,48 +433,61 @@ jobs:
           path: packages/core/wasm/
       - name: Build packages
         run: pnpm build:ts
-      # On a PR: typecheck and test the packages the diff touches and their dependents.
-      # Full run on push, workflow_dispatch, or a root-level change (lockfile, tsconfig, scripts).
-      - name: Select packages
-        id: select
-        env:
-          FULL: ${{ needs.changes.outputs.full }}
-          ROOT: ${{ needs.changes.outputs.root }}
-          RUST: ${{ needs.changes.outputs.rust }}
-          BASE: ${{ github.base_ref }}
-        run: |
-          if [ "$FULL" = "true" ] || [ "$ROOT" = "true" ]; then
-            echo "full=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git fetch --no-tags origin "$BASE"
-          # pnpm gives every file outside a package (docs/**) to the root project, gwen. Its test
-          # script reruns Rust, every package and WASM, so the root project stays out of the filter.
-          filters="--filter ...[origin/$BASE...HEAD] --filter !gwen"
-          # crates/** belongs to no pnpm package, but core and its dependents consume it.
-          if [ "$RUST" = "true" ]; then filters="$filters --filter ...@gwenjs/core"; fi
-          echo "full=false" >> "$GITHUB_OUTPUT"
-          echo "filters=$filters" >> "$GITHUB_OUTPUT"
-          if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/core)" ]; then
-            echo "core=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Typecheck
         env:
-          FULL: ${{ steps.select.outputs.full }}
-          FILTERS: ${{ steps.select.outputs.filters }}
+          FULL: ${{ needs.ts-plan.outputs.full }}
+          FILTERS: ${{ needs.ts-plan.outputs.filters }}
         run: |
           if [ "$FULL" = "true" ]; then pnpm typecheck; else pnpm $FILTERS exec tsc --noEmit; fi
+      - name: Test WASM
+        if: needs.ts-plan.outputs.full == 'true' || needs.ts-plan.outputs.core == 'true' || needs.changes.outputs.rust == 'true'
+        run: pnpm test:wasm
+
+  typescript-tests:
+    name: TypeScript tests (${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    needs: [changes, lint, rust, ts-plan]
+    if: needs.changes.outputs.code == 'true' && needs.ts-plan.outputs.shards != '0'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.ts-plan.outputs.plan) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/setup-node-pnpm
+      - name: Download build-tools artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-build-tools
+          path: packages/physics3d/build-tools/
+      - name: Download physics3d wasm/bvh artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-wasm-bvh
+          path: packages/physics3d/wasm/bvh/
+      - name: Download physics3d-fracture wasm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: physics3d-fracture-wasm
+          path: packages/physics3d-fracture/wasm/
+      - name: Download core wasm artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: core-wasm
+          path: packages/core/wasm/
+      - name: Build packages
+        run: pnpm build:ts
       # One vitest at a time: the runner has two cores, and four suites at once starve
       # the tests that have a 5 s timeout.
       - name: Test packages
         env:
-          FULL: ${{ steps.select.outputs.full }}
-          FILTERS: ${{ steps.select.outputs.filters }}
+          FILTERS: ${{ matrix.filters }}
+          VITEST_SHARD: ${{ matrix.vitest_shard }}
         run: |
-          if [ "$FULL" = "true" ]; then pnpm test:ts; else pnpm $FILTERS --workspace-concurrency=1 --if-present test; fi
-      - name: Test WASM
-        if: steps.select.outputs.full == 'true' || steps.select.outputs.core == 'true' || needs.changes.outputs.rust == 'true'
-        run: pnpm test:wasm
+          if [ -n "$VITEST_SHARD" ]; then
+            pnpm $FILTERS --workspace-concurrency=1 test -- --shard="$VITEST_SHARD"
+          else
+            pnpm $FILTERS --workspace-concurrency=1 test
+          fi
 
   bench:
     name: Benchmarks
@@ -1179,7 +1244,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1192,6 +1257,8 @@ jobs:
             "${{ needs['rust-lint'].result }}" \
             "${{ needs['script-tests'].result }}" \
             "${{ needs.typescript.result }}" \
+            "${{ needs['ts-plan'].result }}" \
+            "${{ needs['typescript-tests'].result }}" \
             "${{ needs.bench.result }}" \
             "${{ needs['api-surface'].result }}" \
             "${{ needs['storage-bench'].result }}" \
