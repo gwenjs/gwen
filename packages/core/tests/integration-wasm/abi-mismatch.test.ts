@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { GwenError } from "@gwenjs/schema";
-import * as light from "@gwenjs/core/wasm/light/factory";
+import * as lightGlue from "@gwenjs/core/wasm/light/factory";
 import * as physics2d from "@gwenjs/core/wasm/physics2d/factory";
 import * as physics3d from "@gwenjs/core/wasm/physics3d/factory";
 import { expect, it } from "vitest";
@@ -47,10 +47,12 @@ function readWasm(variant: CoreVariant): Uint8Array<ArrayBuffer> {
 }
 
 const VARIANTS: readonly Variant[] = [
-  { name: "light", glue: openGlue(light), bytes: readWasm("light") },
+  { name: "light", glue: openGlue(lightGlue), bytes: readWasm("light") },
   { name: "physics2d", glue: openGlue(physics2d), bytes: readWasm("physics2d") },
   { name: "physics3d", glue: openGlue(physics3d), bytes: readWasm("physics3d") },
 ];
+const light = VARIANTS[0];
+if (light === undefined) throw new Error("missing light");
 
 function indexOfBytes(bytes: Uint8Array, needle: Uint8Array): number {
   return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).indexOf(Buffer.from(needle));
@@ -94,10 +96,6 @@ function duplicateSection(bytes: Uint8Array, name: string): Uint8Array<ArrayBuff
   out.set(bytes, 0);
   out.set(bytes.subarray(span.start, span.end), bytes.length);
   return out;
-}
-
-function fingerprintText(bytes: Uint8Array): string {
-  return fingerprintSpan(bytes).text;
 }
 
 function replaceFingerprint(bytes: Uint8Array, text: string): Uint8Array<ArrayBuffer> {
@@ -182,41 +180,40 @@ function expectAbi(error: unknown, actual: number | null): void {
   expect(error.message).toContain("2");
 }
 
+function load(
+  bridge: WasmBridgeImpl,
+  variant: Variant,
+  glue: GwenCoreGlueFactoryModule,
+  bytes: Uint8Array<ArrayBuffer>,
+): Promise<void> {
+  return bridge.init(variant.name, {
+    glue,
+    wasmBytes: bytes,
+    maxEntities: 32,
+    wasmInstance: "shared",
+  });
+}
+
 async function boot(
   variant: Variant,
   glue: GwenCoreGlueFactoryModule,
   bytes: Uint8Array<ArrayBuffer>,
 ): Promise<WasmBridgeImpl> {
   const bridge = new WasmBridgeImpl();
-  await bridge.init(variant.name, {
-    glue,
-    wasmBytes: bytes,
-    maxEntities: 32,
-    wasmInstance: "shared",
-  });
+  await load(bridge, variant, glue, bytes);
   return bridge;
 }
 
 async function rejectThenReload(variant: Variant, raw: string): Promise<void> {
-  const text = withAbi(fingerprintText(variant.bytes), raw);
+  const text = withAbi(fingerprintSpan(variant.bytes).text, raw);
   const bytes = replaceFingerprint(variant.bytes, text);
   const bridge = new WasmBridgeImpl();
   try {
     const error = await counted(() =>
-      bridge.init(variant.name, {
-        glue: withFingerprint(variant.glue, text),
-        wasmBytes: bytes,
-        maxEntities: 32,
-        wasmInstance: "shared",
-      }),
+      load(bridge, variant, withFingerprint(variant.glue, text), bytes),
     );
     expectAbi(error, Number(raw));
-    await bridge.init(variant.name, {
-      glue: variant.glue,
-      wasmBytes: variant.bytes,
-      maxEntities: 32,
-      wasmInstance: "shared",
-    });
+    await load(bridge, variant, variant.glue, variant.bytes);
     bridge.createEntity();
     expect(bridge.countEntities()).toBe(1);
   } finally {
@@ -232,17 +229,7 @@ async function rejectBytes(
 ): Promise<void> {
   const bridge = new WasmBridgeImpl();
   try {
-    expectAbi(
-      await counted(() =>
-        bridge.init(variant.name, {
-          glue,
-          wasmBytes: bytes,
-          maxEntities: 32,
-          wasmInstance: "shared",
-        }),
-      ),
-      actual,
-    );
+    expectAbi(await counted(() => load(bridge, variant, glue, bytes)), actual);
   } finally {
     bridge.dispose();
   }
@@ -254,12 +241,7 @@ it("each shipped binary loads through init and steps", async () => {
     const bridge = new WasmBridgeImpl();
     let engine: GwenEngine | undefined;
     try {
-      await bridge.init(variant.name, {
-        glue: variant.glue,
-        wasmBytes: variant.bytes,
-        maxEntities: 32,
-        wasmInstance: "shared",
-      });
+      await load(bridge, variant, variant.glue, variant.bytes);
       engine = await createEngine({
         variant: variant.name,
         maxEntities: 32,
@@ -278,12 +260,6 @@ it("each shipped binary loads through init and steps", async () => {
     }
   }
 }, 120_000);
-
-function lightVariant(): Variant {
-  const found = VARIANTS[0];
-  if (found === undefined) throw new Error("missing light");
-  return found;
-}
 
 function dropAbi(text: string): string {
   return text
@@ -321,7 +297,7 @@ async function loads(variant: Variant, text: string): Promise<void> {
 }
 
 async function numbers(variant: Variant): Promise<void> {
-  const text = fingerprintText(variant.bytes);
+  const text = fingerprintSpan(variant.bytes).text;
   const changed = withAbi(text, "3");
   const bytes = replaceFingerprint(variant.bytes, changed);
   await rejectBytes(variant, bytes, withFingerprint(variant.glue, `${changed};other`), 3);
@@ -332,7 +308,7 @@ async function numbers(variant: Variant): Promise<void> {
 }
 
 async function missing(variant: Variant): Promise<void> {
-  const text = fingerprintText(variant.bytes);
+  const text = fingerprintSpan(variant.bytes).text;
   const dropped = dropAbi(text);
   await rejectBytes(variant, withoutSection(variant.bytes, "gwen.fingerprint"), variant.glue, null);
   await rejectBytes(
@@ -355,17 +331,16 @@ async function missing(variant: Variant): Promise<void> {
 }
 
 it("abi=3 and abi=1 are rejected with CORE:WASM_ABI_MISMATCH and the bridge reloads", async () => {
-  const light = lightVariant();
   await rejectThenReload(light, "3");
   await rejectThenReload(light, "1");
 }, 120_000);
 
 it("the error carries expected 2 and actual 3 in the message, also when the glue differs; 0, u32 max and 02 parse", async () => {
-  await numbers(lightVariant());
+  await numbers(light);
 }, 120_000);
 
 it("a missing, malformed, out of range or repeated abi gives actual null", async () => {
-  await missing(lightVariant());
+  await missing(light);
 }, 120_000);
 
 it("the check holds for light, physics2d and physics3d", async () => {
