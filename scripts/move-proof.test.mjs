@@ -110,12 +110,21 @@ test("a moved unwrap fn passes", () => {
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
 });
 
-test(`a moved lint-${lintDisable.slice(5)} passes`, () => {
+test("a moved lint-disable passes", () => {
   const line = `// eslint-${lintDisable}-next-line no-console`;
   const diff = move("src/a.ts", [line], "src/b.ts", [line]);
   const result = proof(diff);
   assert.equal(result?.pass, true);
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
+  const title = ['test("a moved lint-', 'disable passes", () => {'].join('');
+  const titled = [
+    'diff --git a/scripts/move-proof.test.mjs b/scripts/move-proof.test.mjs',
+    '--- /dev/null',
+    '+++ b/scripts/move-proof.test.mjs',
+    '@@ -0,0 +1,1 @@',
+    '+' + title,
+  ].join('\n');
+  assert.equal(hygiene.findDiffViolations(titled).length, 0);
 });
 
 test("empty diff and pure rename pass", () => {
