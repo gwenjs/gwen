@@ -18,6 +18,8 @@
     "tests",
     "bench/alloc",
     "bench/system-iteration.bench.ts",
+    "bench/layout.bench.ts",
+    "bench/layout-bench.test.ts",
     "bench/fixtures",
     "vitest.alloc.config.ts"
   ],

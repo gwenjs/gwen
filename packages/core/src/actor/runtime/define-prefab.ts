@@ -234,8 +234,7 @@ export function definePrefab<const In extends readonly unknown[]>(
 
   return Object.freeze({
     __prefabName__: "anonymous",
-    // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
-    components: slots as PrefabEntries<Resolved<In>>,
+    components: slots as PrefabEntries<Resolved<In>>, // boundary: the built list is a plain array; PrefabEntries<E> is the mapped tuple of the same slots
     extensions: mergeExtensions(extensionSources),
   });
 }
