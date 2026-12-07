@@ -2698,6 +2698,17 @@ test("playwright jobs run in an image pinned by version and digest", () => {
   }
 });
 
+test("browser-wasm sets HOME to /root at job level", () => {
+  const job = jobBlock(readCi(), "browser-wasm");
+  assert.notEqual(job, "", "browser-wasm job is absent");
+  const env = childLines(job, "    env:");
+  assert.match(env, /^ {6}HOME: \/root$/m);
+  assert.equal(
+    namedSteps(job).some((step) => step.run === "pnpm --filter @gwenjs/core test:browser"),
+    true,
+  );
+});
+
 const PATHS_FILTER_USES = "dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad";
 
 const CODE_PATTERNS = ["**", "!**/*.md", "!docs/**", "!notes/**", "!internals-docs/**"];
