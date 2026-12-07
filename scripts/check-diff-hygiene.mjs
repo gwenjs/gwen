@@ -59,7 +59,6 @@ const ASSERT = re(['assert!', '\\s*\\(']);
 const SPY_ON = /\bspyOn\s*\(/;
 const ALLOWLIST_COMMENT = re(['//\\s*', 'allowlist:']);
 const RULE_LINT = ['lint', 'disable'].join('-');
-const MOVED_LINT_TITLE = ['a moved lint-', 'disable passes'].join('');
 const RULE_MOCK = ['vi', 'mock'].join('.');
 const RULE_FN = ['vi', 'fn'].join('.');
 
@@ -105,7 +104,7 @@ export function matchAddedLine(text, file) {
   if (hasAnyType(text)) rules.push('any');
   if (TS_IGNORE.test(text)) rules.push('ts-ignore');
   if (TS_EXPECT_ERROR.test(text)) rules.push('ts-expect-error');
-  if (LINT_DISABLE.test(text) && !(text.includes(MOVED_LINT_TITLE) && /^\s*test\(/.test(text))) rules.push(RULE_LINT);
+  if (LINT_DISABLE.test(text)) rules.push(RULE_LINT);
   if (VI_MOCK.test(text)) rules.push(RULE_MOCK);
   if (VI_FN.test(text)) rules.push(RULE_FN);
   if (file.endsWith('.rs')) {
