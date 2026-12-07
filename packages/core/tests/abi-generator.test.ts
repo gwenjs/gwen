@@ -59,5 +59,6 @@ it("package.json wires generate and prebuild --check to the generated file", () 
   if (typeof scripts !== "object" || scripts === null) throw new Error("scripts is not an object");
   expect(Reflect.get(scripts, "generate")).toBe("node scripts/generate-expected-abi.mjs");
   expect(Reflect.get(scripts, "prebuild")).toBe("node scripts/generate-expected-abi.mjs --check");
+  expect(Reflect.get(scripts, "postbuild")).toBe("node ../../scripts/fix-dts-extensions.mjs .");
   expect(readFileSync(generated, "utf8")).toContain("export const EXPECTED_CORE_ABI = 2;");
 });
