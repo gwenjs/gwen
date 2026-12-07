@@ -13,6 +13,7 @@ import {
   assertPnpmMajor,
   countCopies,
   fixtureManifest,
+  readFrameworkNames,
   REQUIRED_PACKAGES,
   restampStack,
 } from "./stack/one-copy.mjs";
@@ -29,17 +30,6 @@ function messageOf(fn) {
   } catch (error) {
     return error instanceof Error ? error.message : "";
   }
-}
-function frameworkNames() {
-  const source = readFileSync(
-    join(root, "packages/schema/src/framework-ranges.generated.ts"),
-    "utf8",
-  );
-  const names = [];
-  for (const match of source.matchAll(/"(@gwenjs\/[^"]+)"/g)) {
-    if (match[1] !== "@gwenjs/math") names.push(match[1]);
-  }
-  return names;
 }
 function materialise(projectDir, listing) {
   const pnpm = join(projectDir, "node_modules", ".pnpm");
@@ -155,7 +145,9 @@ test("fails when no framework package is installed", () => {
   });
 });
 test("old manifests listing gives two copies of core and kit", () => {
-  const names = frameworkNames();
+  const names = readFrameworkNames(
+    readFileSync(join(root, "packages/schema/src/framework-ranges.generated.ts"), "utf8"),
+  );
   withDir((dir) => {
     materialise(dir, listed(join(oneCopy, "listing-5c187f0e2.txt")));
     const counts = countCopies(dir, names);
@@ -164,7 +156,9 @@ test("old manifests listing gives two copies of core and kit", () => {
   });
 });
 test("current manifests listing gives one copy of each", () => {
-  const names = frameworkNames();
+  const names = readFrameworkNames(
+    readFileSync(join(root, "packages/schema/src/framework-ranges.generated.ts"), "utf8"),
+  );
   assert.equal(names.includes("@gwenjs/math"), false);
   assert.equal(names.includes("@gwenjs/core"), true);
   withDir((dir) => {
