@@ -76,12 +76,6 @@
     "bench:fast": "vitest bench --run bench/tilemap.bench.ts bench/helpers.bench.ts bench/integration.bench.ts",
     "bench:ci": "BENCH_SLOW=1 vitest bench --run && BENCH_SLOW=1 vitest run bench/solver.test.ts bench/bundle-size.test.ts bench/perf-gate.test.ts && BENCH_SLOW=1 vitest run --reporter=verbose bench/timing-gate.test.ts"
   },
-  "peerDependencies": {
-    "@gwenjs/core": "workspace:^",
-    "@gwenjs/kit": "workspace:^",
-    "@gwenjs/physics-core": "workspace:^",
-    "@gwenjs/schema": "workspace:^"
-  },
   "devDependencies": {
     "@gwenjs/core": "workspace:^",
     "@gwenjs/kit": "workspace:^",
@@ -95,5 +89,11 @@
     "vite": "^8.0.3",
     "vite-plugin-dts": "^4.5.4",
     "vitest": "^4.1.2"
+  },
+  "peerDependencies": {
+    "@gwenjs/core": "workspace:^",
+    "@gwenjs/kit": "workspace:^",
+    "@gwenjs/physics-core": "workspace:^",
+    "@gwenjs/schema": "workspace:^"
   }
 }
