@@ -3724,3 +3724,346 @@ test("plugin-conformance.yml checks out the repository and the ref its caller na
   assert.equal(scripts.length, 1);
   assert.match(scripts[0] ?? "", /^ {10}repository: gwenjs\/gwen$/m);
 });
+
+// Every line of a move fixture has this width, so a git similarity score is a
+// line ratio: 90 shared lines and 10 changed lines are R090.
+const MOVE_WIDTH = 64;
+
+/**
+ * @param {string} text
+ */
+function moveLine(text) {
+  assert.ok(text.length <= MOVE_WIDTH, `${text.length}: ${text}`);
+  return text + " ".repeat(MOVE_WIDTH - text.length);
+}
+
+/**
+ * @param {number} count
+ * @param {string} tag
+ * @returns {string[]}
+ */
+function commentLines(count, tag) {
+  /** @type {string[]} */
+  const lines = [];
+  for (let i = 0; i < count; i += 1) lines.push(`// ${tag}${String(i).padStart(4, "0")} pad`);
+  return lines;
+}
+
+/**
+ * @param {string[]} lines
+ */
+function moveSource(lines) {
+  return `${lines.map(moveLine).join("\n")}\n`;
+}
+
+/**
+ * @param {string} text
+ */
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Move each pair, assert `git diff --name-status -M` shows `score`, then run
+ * verify-red.sh. `score` is the token git prints (R090, R100).
+ *
+ * @param {Array<{ from: string, to: string, base: string, head: string, score: string }>} moves
+ * @param {(dir: string) => void} [seed]
+ */
+function runVerifyRedMoves(moves, seed) {
+  const dir = mkdtempSync(join(tmpdir(), "gwen-verify-red-move-"));
+  try {
+    git(dir, ["init", "-b", "base"]);
+    git(dir, ["config", "core.autocrlf", "false"]);
+    writeFileSync(join(dir, "README.md"), "base\n");
+    if (seed) seed(dir);
+    for (const move of moves) {
+      const dest = join(dir, move.from);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, move.base);
+    }
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-m", "base"]);
+    git(dir, ["checkout", "-b", "change"]);
+    for (const move of moves) {
+      rmSync(join(dir, move.from));
+      const dest = join(dir, move.to);
+      mkdirSync(dirname(dest), { recursive: true });
+      writeFileSync(dest, move.head);
+    }
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-m", "move"]);
+    const scored = spawnSync("git", ["diff", "--name-status", "-M", "base...HEAD"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: withoutGitHookEnv(process.env),
+    });
+    assert.equal(scored.status, 0, scored.stderr);
+    for (const move of moves) {
+      assert.match(
+        scored.stdout,
+        new RegExp(`^${move.score}\\t${escapeRegExp(move.from)}\\t${escapeRegExp(move.to)}$`, "m"),
+        scored.stdout,
+      );
+    }
+    const env = {
+      ...process.env,
+      HYGIENE_BASE: "base",
+      GH_TOKEN: "",
+      GITHUB_TOKEN: "",
+      PR_NUMBER: "",
+      PR_REPO: "",
+    };
+    for (const key of Object.keys(env)) {
+      if (key.startsWith("NODE_TEST") || key === "NODE_CHANNEL_FD") delete env[key];
+    }
+    const result = spawnSync("bash", [join(root, "scripts/verify-red.sh")], {
+      cwd: dir,
+      encoding: "utf8",
+      env: withoutGitHookEnv(env),
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const keptMove = [
+  "import test from 'node:test';",
+  "test('kept name', () => {});",
+  ...commentLines(8, "S"),
+];
+const plainMove = moveSource(keptMove);
+
+test("verify-red follows a test file moved to another package", () => {
+  const { status, output } = runVerifyRedMoves([
+    {
+      from: "packages/alpha/kept.test.mjs",
+      to: "packages/beta/kept.test.mjs",
+      base: plainMove,
+      head: plainMove,
+      score: "R100",
+    },
+  ]);
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: KEEP-ONLY packages\/beta\/kept\.test\.mjs/);
+  assert.doesNotMatch(output, /(?:ℹ|#) pass /);
+});
+
+test("verify-red follows a test file moved inside one package", () => {
+  const { status, output } = runVerifyRedMoves([
+    {
+      from: "packages/alpha/kept.test.mjs",
+      to: "packages/alpha/moved.test.mjs",
+      base: plainMove,
+      head: plainMove,
+      score: "R100",
+    },
+  ]);
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: KEEP-ONLY packages\/alpha\/moved\.test\.mjs/);
+  assert.doesNotMatch(output, /(?:ℹ|#) pass /);
+});
+
+/**
+ * 100 equal lines on the base, plus one new test line on the head: R099.
+ *
+ * @param {string} added
+ */
+function movedWithNewName(added) {
+  const shared = [
+    "import test from 'node:test';",
+    "test('kept name', () => {});",
+    ...commentLines(88, "S"),
+    ...commentLines(10, "X"),
+  ];
+  return {
+    base: moveSource(shared),
+    head: moveSource([shared[0] ?? "", shared[1] ?? "", added, ...shared.slice(2)]),
+  };
+}
+
+test("verify-red checks only the new name of a moved test file", () => {
+  const file = movedWithNewName("test('new name', () => {});");
+  const { status, output } = runVerifyRedMoves([
+    {
+      from: "packages/alpha/kept.test.mjs",
+      to: "packages/beta/kept.test.mjs",
+      base: file.base,
+      head: file.head,
+      score: "R099",
+    },
+  ]);
+  assert.equal(status, 1, output);
+  assert.match(output, /verify-red: NOT RED packages\/beta\/kept\.test\.mjs :: new name/);
+  assert.doesNotMatch(output, /verify-red: NOT RED packages\/beta\/kept\.test\.mjs :: kept name/);
+});
+
+test("verify-red counts red a new name of a moved file that fails on the base", () => {
+  const file = movedWithNewName("test('new name', () => { throw 0; });");
+  const { status, output } = runVerifyRedMoves([
+    {
+      from: "packages/alpha/kept.test.mjs",
+      to: "packages/beta/kept.test.mjs",
+      base: file.base,
+      head: file.head,
+      score: "R099",
+    },
+  ]);
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: RED packages\/beta\/kept\.test\.mjs/);
+  assert.doesNotMatch(output, /verify-red: NOT RED /);
+});
+
+const twoKept = [
+  "import test from 'node:test';",
+  "test('kept one', () => {});",
+  "test('kept two', () => {});",
+];
+
+/**
+ * @param {number} same
+ * @param {number} changed
+ * @param {string} fromTag
+ * @param {string} toTag
+ */
+function scoredSameNames(same, changed, fromTag, toTag) {
+  const shared = [...twoKept, ...commentLines(same - twoKept.length, "S")];
+  return {
+    base: moveSource([...shared, ...commentLines(changed, fromTag)]),
+    head: moveSource([...shared, ...commentLines(changed, toTag)]),
+  };
+}
+
+test("verify-red matches a move at R090 and treats R089 as new", () => {
+  const at90 = scoredSameNames(90, 10, "A", "B");
+  const kept = runVerifyRedMoves([
+    {
+      from: "packages/alpha/kept.test.mjs",
+      to: "packages/beta/kept.test.mjs",
+      base: at90.base,
+      head: at90.head,
+      score: "R090",
+    },
+  ]);
+  assert.equal(kept.status, 0, kept.output);
+  assert.match(kept.output, /verify-red: KEEP-ONLY packages\/beta\/kept\.test\.mjs/);
+  assert.doesNotMatch(kept.output, /verify-red: NOT RED /);
+  const at89 = scoredSameNames(89, 11, "A", "B");
+  const fresh = runVerifyRedMoves([
+    {
+      from: "packages/alpha/kept.test.mjs",
+      to: "packages/beta/kept.test.mjs",
+      base: at89.base,
+      head: at89.head,
+      score: "R089",
+    },
+  ]);
+  assert.equal(fresh.status, 1, fresh.output);
+  assert.match(fresh.output, /verify-red: NOT RED packages\/beta\/kept\.test\.mjs :: kept one/);
+  assert.match(fresh.output, /verify-red: NOT RED packages\/beta\/kept\.test\.mjs :: kept two/);
+});
+
+test("verify-red does not accept a rewritten test file as a move", () => {
+  const rewriteShared = commentLines(58, "R");
+  const rewriteBase = moveSource([
+    "import test from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    ...rewriteShared,
+    "test('kept one', () => { assert.equal(1, 1); });",
+    "test('kept two', () => { assert.equal(2, 2); });",
+    ...commentLines(38, "A"),
+  ]);
+  const rewriteHead = moveSource([
+    "import test from 'node:test';",
+    "import assert from 'node:assert/strict';",
+    ...rewriteShared,
+    "test('kept one', () => { assert.equal(3, 3); });",
+    "test('kept two', () => { assert.equal(4, 4); });",
+    ...commentLines(38, "B"),
+  ]);
+  const control = scoredSameNames(90, 10, "C", "D");
+  const { status, output } = runVerifyRedMoves([
+    {
+      from: "packages/old/body.test.mjs",
+      to: "packages/new/body.test.mjs",
+      base: rewriteBase,
+      head: rewriteHead,
+      score: "R060",
+    },
+    {
+      from: "packages/old/control.test.mjs",
+      to: "packages/new/control.test.mjs",
+      base: control.base,
+      head: control.head,
+      score: "R090",
+    },
+  ]);
+  assert.match(output, /verify-red: NOT RED packages\/new\/body\.test\.mjs :: kept one/);
+  assert.match(output, /verify-red: NOT RED packages\/new\/body\.test\.mjs :: kept two/);
+  assert.match(output, /verify-red: KEEP-ONLY packages\/new\/control\.test\.mjs/);
+  assert.equal(status, 1, output);
+});
+
+/**
+ * @param {string} dir
+ */
+function writeMoveWorkspace(dir) {
+  writeFileSync(
+    join(dir, "Cargo.toml"),
+    ["[workspace]", 'members = ["crates/demo", "crates/other"]', 'resolver = "2"', ""].join("\n"),
+  );
+  for (const [crate, name] of [
+    ["demo", "verify-red-demo"],
+    ["other", "verify-red-other"],
+  ]) {
+    mkdirSync(join(dir, "crates", crate, "src"), { recursive: true });
+    writeFileSync(
+      join(dir, "crates", crate, "Cargo.toml"),
+      ["[package]", `name = "${name}"`, 'version = "0.1.0"', 'edition = "2021"', ""].join("\n"),
+    );
+    writeFileSync(join(dir, "crates", crate, "src", "lib.rs"), "pub fn one() -> i32 {\n    1\n}\n");
+  }
+}
+
+test("verify-red follows a Cargo integration test moved between crates", () => {
+  const source = [
+    "#[test]",
+    "fn moved_one() {",
+    "    assert_eq!(1, 1);",
+    "}",
+    ...commentLines(8, "S"),
+    "",
+  ].join("\n");
+  const { status, output } = runVerifyRedMoves(
+    [
+      {
+        from: "crates/demo/tests/moved.rs",
+        to: "crates/other/tests/moved.rs",
+        base: source,
+        head: source,
+        score: "R100",
+      },
+    ],
+    writeMoveWorkspace,
+  );
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: KEEP-ONLY crates\/other\/tests\/moved\.rs/);
+  assert.doesNotMatch(output, /running \d+ test/);
+});
+
+test("verify-red documents in the header that a moved test file follows its previous path", () => {
+  const script = readFileSync(join(root, "scripts/verify-red.sh"), "utf8");
+  const header = script.split("\nset -u")[0] ?? "";
+  assert.match(header, /90 %/);
+  assert.match(header, /previous path/);
+  assert.match(header, /KEEP-ONLY/);
+});
+
+test("CLAUDE.md documents that the red check follows a moved test file", () => {
+  const doc = readFileSync(join(root, "CLAUDE.md"), "utf8");
+  assert.match(doc, /90 %/);
+  assert.match(doc, /previous path/);
+  assert.match(doc, /KEEP-ONLY/);
+});
