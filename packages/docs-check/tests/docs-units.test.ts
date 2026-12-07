@@ -8,6 +8,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { findRustPin, readRustFiles } from "../src/rust-pin.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const ENGINE_PAGES = ["docs/essentials/engine.md", "docs/fr/essentials/engine.md"];
@@ -67,9 +68,18 @@ function docBefore(source: string, marker: string): string {
 }
 
 /** A number declared as `pub const NAME: type = 1_234;` in a Rust file, without the underscores. */
+/** A `pub const` number under the directory of `file`, underscores removed. */
 function rustConst(file: string, name: string): string {
-  const match = new RegExp(`pub const ${name}: \\w+ = ([\\d_]+);`).exec(read(file));
-  const value = (match?.[1] ?? "").replaceAll("_", "");
+  const pattern = new RegExp(`pub const ${name}: \\w+ = ([\\d_]+);`);
+  let raw = "";
+  for (const item of readRustFiles(path.join(repoRoot, path.dirname(file)))) {
+    const match = pattern.exec(item.text);
+    if (match?.[1] !== undefined) {
+      raw = match[1];
+      break;
+    }
+  }
+  const value = raw.replaceAll("_", "");
   expect(value, `${name} is not a plain number in ${file}`).toMatch(/^\d+$/);
   return value;
 }
@@ -185,7 +195,13 @@ describe("2D unit contract docs", () => {
   it.each(ERRORS_PAGES)(
     "errors page %s names the cell size and the bounds in cells in the INVALID_PATH_REQUEST cause",
     (rel) => {
-      expect(read(ERROR_RS), "Rust reason").toContain("InvalidCellSize");
+      expect(
+        findRustPin({
+          dir: path.join(repoRoot, path.dirname(ERROR_RS)),
+          text: "InvalidCellSize",
+        }).count,
+        "Rust reason",
+      ).toBeGreaterThan(0);
       const cause = part(read(rel), "physics2d-invalid-path-request");
       expect(cause, `${rel} lacks the section`).not.toBe("");
       const french = isFrench(rel);

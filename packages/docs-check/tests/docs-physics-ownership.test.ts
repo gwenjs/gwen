@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { extractFences } from "../src/fences.js";
+import { findRustPin, readRustFiles } from "../src/rust-pin.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const BODIES_TS = "packages/physics2d/src/types/bodies.ts";
@@ -185,7 +186,9 @@ describe("physics2d pose, ownership and teleport docs", () => {
         "KinematicBodyHandle",
         "StaticBodyHandle",
       ]);
-      const limit = /pub const MAX_WORLD_EXTENT: f32 = ([\d.e+]+);/.exec(read(WORLD_RS))?.[1];
+      const limit = readRustFiles(path.join(repoRoot, path.dirname(WORLD_RS)))
+        .map((file) => /pub const MAX_WORLD_EXTENT: f32 = ([\d.e+]+);/.exec(file.text)?.[1])
+        .find((value) => value !== undefined);
       expect(Number(limit)).toBe(1e7);
       const body = part(read(rel), "teleport");
       expect(body, `${rel} lacks the teleport section`).not.toBe("");
@@ -291,7 +294,10 @@ describe("physics2d pose, ownership and teleport docs", () => {
   it.each(API_PAGES)(
     "api page %s states the non-uniform parent scale limit of the pose of a child body",
     (rel) => {
-      expect(read(POSE_RS)).toContain("non-uniform or mirrored PARENT scale");
+      const pose = readRustFiles(path.join(repoRoot, path.dirname(POSE_RS)))
+        .map((file) => file.text)
+        .join("\n");
+      expect(pose).toContain("non-uniform or mirrored PARENT scale");
       const limits = part(read(rel), "pose-limits");
       expect(limits, `${rel} lacks the limits section`).not.toBe("");
       expect(limits).toMatch(isFrench(rel) ? /non uniforme/ : /non-uniform/);
@@ -300,7 +306,16 @@ describe("physics2d pose, ownership and teleport docs", () => {
       const cites = [...limits.matchAll(/`(crates\/[\w./-]+)#(\w+)`/g)];
       expect(cites.length).toBeGreaterThan(0);
       for (const [, file, symbol] of cites) {
-        expect(read(file ?? ""), `${file}#${symbol}`).toMatch(new RegExp(`\\bfn ${symbol}\\b`));
+        const relPath = file ?? "";
+        const name = symbol ?? "";
+        if (relPath.endsWith(".rs")) {
+          expect(
+            findRustPin({ dir: path.join(repoRoot, path.dirname(relPath)), symbol: name }).count,
+            `${relPath}#${name}`,
+          ).toBeGreaterThan(0);
+        } else {
+          expect(read(relPath), `${relPath}#${name}`).toMatch(new RegExp(`\\bfn ${name}\\b`));
+        }
       }
     },
   );

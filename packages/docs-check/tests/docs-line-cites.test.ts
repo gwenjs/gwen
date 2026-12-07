@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { findRustPin } from "../src/rust-pin.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 /**
@@ -125,7 +126,7 @@ const BASELINE: Readonly<Record<string, number>> = {
   "docs/api/app.md": 8,
   "docs/api/camera-core.md": 4,
   "docs/api/core.md": 1,
-  "docs/api/errors.md": 121,
+  "docs/api/errors.md": 119,
   "docs/api/vite.md": 35,
   "docs/essentials/engine.md": 93,
   "docs/essentials/scenes.md": 11,
@@ -183,12 +184,21 @@ describe("doc cites name a symbol, not a line", () => {
         expect(text, `${file} does not name ${symbol}`).toMatch(word(symbol));
         if (source === null) continue;
         expect(existsSync(path.join(repoRoot, source)), `${source} is gone`).toBe(true);
-        const sourceText = read(source);
         const def = SOURCE_DEF[symbol];
-        if (def !== undefined) {
-          expect(sourceText, `${source} lost ${symbol}`).toContain(def);
+        if (source.endsWith(".rs")) {
+          const dir = path.join(repoRoot, path.dirname(source));
+          const needle = def ?? symbol;
+          expect(
+            findRustPin({ dir, text: needle }).count,
+            `${source} lost ${symbol}`,
+          ).toBeGreaterThan(0);
         } else {
-          expect(sourceText, `${source} lost ${symbol}`).toContain(symbol);
+          const sourceText = read(source);
+          if (def !== undefined) {
+            expect(sourceText, `${source} lost ${symbol}`).toContain(def);
+          } else {
+            expect(sourceText, `${source} lost ${symbol}`).toContain(symbol);
+          }
         }
       }
     },

@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { findRustPin, readRustFiles } from "../src/rust-pin.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const ADR = "internals-docs/adr/0006-wasm-size-baselines-rapier-0-36.md";
@@ -32,16 +33,22 @@ describe("ADR 0006 soft body sites", () => {
     );
     for (const world of WORLDS) {
       expect(bullet, `the bullet does not name ${world}`).toContain(world);
-      const source = read(world);
+      const dir = path.join(repoRoot, path.dirname(world));
       for (const symbol of SYMBOLS) {
-        expect(source, `${world} lost ${symbol}`).toContain(symbol);
+        expect(findRustPin({ dir, text: symbol }).count, `${world} lost ${symbol}`).toBeGreaterThan(
+          0,
+        );
         expect(bullet, `the bullet does not name ${symbol}`).toContain(symbol.replace(/,$/, ""));
       }
       // `&mut self.soft_bodies` also feeds `rigid_body_set.remove(...)`: the ADR claim is the step call.
-      const step = source.indexOf("self.pipeline.step(");
-      const call = source.slice(step, source.indexOf(");", step));
-      expect(call, `${world}: pipeline.step no longer takes the soft body set`).toContain(
-        "&mut self.soft_bodies",
+      const callHoldsSoftBodies = readRustFiles(dir).some((file) => {
+        const step = file.text.indexOf("self.pipeline.step(");
+        if (step === -1) return false;
+        const call = file.text.slice(step, file.text.indexOf(");", step));
+        return call.includes("&mut self.soft_bodies");
+      });
+      expect(callHoldsSoftBodies, `${world}: pipeline.step no longer takes the soft body set`).toBe(
+        true,
       );
     }
   });

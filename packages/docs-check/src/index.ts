@@ -5,3 +5,6 @@ export type { SnippetFailure } from "./snippets.js";
 export { runSnippet } from "./run.js";
 export type { RunHooks } from "./run.js";
 export { findInertPhrases } from "./inert.js";
+export { assertRustPin, findRustPin, readRustFiles } from "./rust-pin.js";
+export type { PinResult, RustFile, RustPin } from "./rust-pin.js";
+export { wasmBindgenEngineExports } from "./rust-exports.js";
