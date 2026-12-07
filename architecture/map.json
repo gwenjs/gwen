@@ -77,8 +77,7 @@
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/camera-core",
@@ -91,48 +90,42 @@
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/core",
       "kind": "edge",
       "from": "@gwenjs/core",
       "allow": ["@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/docs-check",
       "kind": "edge",
       "from": "@gwenjs/docs-check",
       "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/schema"],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/kit",
       "kind": "edge",
       "from": "@gwenjs/kit",
       "allow": ["@gwenjs/math", "@gwenjs/schema"],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/math",
       "kind": "edge",
       "from": "@gwenjs/math",
       "allow": [],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/physics-core",
       "kind": "edge",
       "from": "@gwenjs/physics-core",
       "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/physics2d",
@@ -148,8 +141,7 @@
         "@gwenjs/schema",
         "@gwenjs/vite"
       ],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/physics3d",
@@ -165,16 +157,14 @@
         "@gwenjs/schema",
         "@gwenjs/vite"
       ],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/physics3d-fracture",
       "kind": "edge",
       "from": "@gwenjs/physics3d-fracture",
       "allow": [],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/plugin-conformance",
@@ -187,24 +177,21 @@
         "@gwenjs/kit",
         "@gwenjs/schema"
       ],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/renderer-core",
       "kind": "edge",
       "from": "@gwenjs/renderer-core",
       "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/schema",
       "kind": "edge",
       "from": "@gwenjs/schema",
       "allow": [],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "edge:@gwenjs/vite",
@@ -220,14 +207,12 @@
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
-      "record": "0008",
-      "fix": "import only an allowed unit"
+      "record": "0008", "fix": "import only an allowed unit"
     },
     {
       "id": "relative-import",
       "kind": "relative-import",
-      "record": "0008",
-      "fix": "keep the relative import inside the unit"
+      "record": "0008", "fix": "keep the relative import inside the unit"
     }
   ]
 }

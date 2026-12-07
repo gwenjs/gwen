@@ -63,47 +63,37 @@ function importSpecifiers(text) {
   const n = text.length;
   let i = 0;
   let line = 1;
-  const wordAt = (at) => {
+  const quote = (at) => text[at] === "'" || text[at] === '"' || text[at] === "`";
+  const word = (at) => {
     let end = at;
     while (end < n && /[A-Za-z0-9_$]/.test(text[end])) end += 1;
     return text.slice(at, end);
   };
-  const isQuote = (at) => text[at] === "'" || text[at] === '"' || text[at] === "`";
-  const skipSpace = (at, ln) => {
+  const space = (at, ln) => {
     while (at < n) {
       const ch = text[at];
-      if (ch === " " || ch === "\t" || ch === "\r") {
-        at += 1;
-        continue;
-      }
-      if (ch === "\n") {
+      if (ch === " " || ch === "\t" || ch === "\r") at += 1;
+      else if (ch === "\n") {
         ln += 1;
         at += 1;
-        continue;
-      }
-      if (ch === "/" && text[at + 1] === "/") {
-        while (at < n && text[at] !== "\n") at += 1;
-        continue;
-      }
-      if (ch === "/" && text[at + 1] === "*") {
+      } else if (ch === "/" && text[at + 1] === "/") while (at < n && text[at] !== "\n") at += 1;
+      else if (ch === "/" && text[at + 1] === "*") {
         at += 2;
         while (at < n && !(text[at] === "*" && text[at + 1] === "/")) {
           if (text[at] === "\n") ln += 1;
           at += 1;
         }
         at = Math.min(n, at + 2);
-        continue;
-      }
-      break;
+      } else break;
     }
     return [at, ln];
   };
-  const readString = (at, ln) => {
-    const quote = text[at];
-    const start = ln;
+  const stringAt = (at, ln) => {
+    const q = text[at];
+    const startLine = ln;
     let value = "";
     at += 1;
-    while (at < n && text[at] !== quote) {
+    while (at < n && text[at] !== q) {
       if (text[at] === "\\" && at + 1 < n) {
         value += text[at + 1];
         if (text[at + 1] === "\n") ln += 1;
@@ -114,56 +104,27 @@ function importSpecifiers(text) {
       value += text[at];
       at += 1;
     }
-    return { value, index: Math.min(n, at + 1), line: start, lineAt: ln };
+    return { value, index: Math.min(n, at + 1), line: startLine, lineAt: ln };
   };
-  const take = (str) => {
-    found.push({ line: str.line, specifier: str.value });
-    i = str.index;
-    line = str.lineAt;
-  };
-  const fromString = (at, ln) => {
+  const fromClause = (at, ln) => {
     let depth = 0;
     while (at < n) {
+      [at, ln] = space(at, ln);
+      if (at >= n) return null;
       const ch = text[at];
-      if (ch === " " || ch === "\t" || ch === "\r") {
-        at += 1;
-        continue;
-      }
-      if (ch === "\n") {
-        ln += 1;
-        at += 1;
-        continue;
-      }
-      if (ch === "/" && (text[at + 1] === "/" || text[at + 1] === "*")) {
-        [at, ln] = skipSpace(at, ln);
-        continue;
-      }
-      if (isQuote(at)) {
-        const str = readString(at, ln);
-        at = str.index;
-        ln = str.lineAt;
-        continue;
-      }
-      if (ch === "{" || ch === "(" || ch === "[") {
-        depth += 1;
-        at += 1;
-        continue;
-      }
-      if (ch === "}" || ch === ")" || ch === "]") {
-        depth = Math.max(0, depth - 1);
-        at += 1;
-        continue;
-      }
+      if (quote(at)) { const str = stringAt(at, ln); at = str.index; ln = str.lineAt; continue; }
+      if ("{[(".includes(ch)) { depth += 1; at += 1; continue; }
+      if ("}])".includes(ch)) { depth = Math.max(0, depth - 1); at += 1; continue; }
       if (ch === ";" && depth === 0) return null;
       if (depth === 0 && /[A-Za-z_$]/.test(ch)) {
-        const word = wordAt(at);
-        if (word === "from") {
-          [at, ln] = skipSpace(at + word.length, ln);
-          if (!isQuote(at)) return null;
-          const str = readString(at, ln);
+        const name = word(at);
+        if (name === "from") {
+          [at, ln] = space(at + name.length, ln);
+          if (!quote(at)) return null;
+          const str = stringAt(at, ln);
           return { specifier: str.value, line: str.line, index: str.index, lineAt: str.lineAt };
         }
-        at += word.length;
+        at += name.length;
         continue;
       }
       at += 1;
@@ -171,54 +132,28 @@ function importSpecifiers(text) {
     return null;
   };
   while (i < n) {
-    [i, line] = skipSpace(i, line);
+    [i, line] = space(i, line);
     if (i >= n) break;
-    if (isQuote(i)) {
-      const str = readString(i, line);
-      i = str.index;
-      line = str.lineAt;
-      continue;
-    }
-    if (!/[A-Za-z_$]/.test(text[i]) || (i > 0 && /[A-Za-z0-9_$]/.test(text[i - 1]))) {
-      i += 1;
-      continue;
-    }
-    const word = wordAt(i);
-    const after = i + word.length;
-    if (word !== "import" && word !== "export") {
-      i = after;
-      continue;
-    }
-    let [at, ln] = skipSpace(after, line);
-    if (word === "import" && text[at] === ".") {
-      i = after;
-      continue;
-    }
-    if (word === "import" && text[at] === "(") {
-      [at, ln] = skipSpace(at + 1, ln);
-      if (isQuote(at)) {
-        take(readString(at, ln));
-        continue;
-      }
+    if (quote(i)) { const str = stringAt(i, line); i = str.index; line = str.lineAt; continue; }
+    if (!/[A-Za-z_$]/.test(text[i]) || (i > 0 && /[A-Za-z0-9_$]/.test(text[i - 1]))) { i += 1; continue; }
+    const name = word(i);
+    const after = i + name.length;
+    if (name !== "import" && name !== "export") { i = after; continue; }
+    let [at, ln] = space(after, line);
+    if (name === "import" && text[at] === ".") { i = after; continue; }
+    if (name === "import" && (text[at] === "(" || quote(at))) {
+      if (text[at] === "(") [at, ln] = space(at + 1, ln);
+      if (quote(at)) { const str = stringAt(at, ln); found.push({ line: str.line, specifier: str.value }); i = str.index; line = str.lineAt; continue; }
       i = at;
       line = ln;
       continue;
     }
-    if (word === "import" && isQuote(at)) {
-      take(readString(at, ln));
-      continue;
-    }
-    if (word === "export" && wordAt(at) === "type") [at, ln] = skipSpace(at + 4, ln);
-    if (word === "export" && text[at] !== "{" && text[at] !== "*") {
-      i = after;
-      continue;
-    }
-    const hit = fromString(at, ln);
+    if (name === "export" && word(at) === "type") [at, ln] = space(at + 4, ln);
+    if (name === "export" && text[at] !== "{" && text[at] !== "*") { i = after; continue; }
+    const hit = fromClause(at, ln);
     if (hit?.specifier) found.push({ line: hit.line, specifier: hit.specifier });
-    if (hit) {
-      i = hit.index;
-      line = hit.lineAt;
-    } else i = after;
+    if (hit) { i = hit.index; line = hit.lineAt; }
+    else i = after;
   }
   return found;
 }
@@ -232,6 +167,7 @@ function relativeRule(map) {
 }
 
 function asViolation(rule, file, line, specifier, from, to) {
+  const allowed = Array.isArray(rule.allow) ? rule.allow.slice() : [];
   return {
     rule: rule.id,
     file,
@@ -239,7 +175,7 @@ function asViolation(rule, file, line, specifier, from, to) {
     specifier,
     from,
     to,
-    allowed: Array.isArray(rule.allow) ? rule.allow.slice() : [],
+    allowed,
     fix: typeof rule.fix === "string" ? rule.fix : "",
   };
 }
@@ -265,7 +201,13 @@ export function findViolations(map, root) {
   for (const file of trackedSources(root)) {
     const from = unitOfFile(map, file);
     if (from === null) continue;
-    const text = readFileSync(join(root, file), "utf8");
+    let text;
+    try {
+      text = readFileSync(join(root, file), "utf8");
+    } catch (error) {
+      if (error && error.code === "ENOENT") continue;
+      throw error;
+    }
     for (const hit of importSpecifiers(text)) {
       const item = classify(map, names, file, from, hit);
       if (item) found.push(item);
