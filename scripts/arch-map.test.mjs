@@ -245,15 +245,7 @@ test("ADR 0007 names the map as authority and the index links it", () => {
 });
 
 function edge(id, from, allow, extra = {}) {
-  return {
-    id,
-    kind: "edge",
-    from,
-    allow,
-    record: "0008",
-    fix: "import only an allowed unit",
-    ...extra,
-  };
+  return { id, kind: "edge", from, allow, record: "0008", fix: "import only an allowed unit", ...extra };
 }
 function rulesMap(units, rules) {
   return `${JSON.stringify({ units, rules })}\n`;
@@ -302,12 +294,7 @@ test("A2 map rejects a record matching no file or two", () => {
         [unit("@gwenjs/app", "packages/app", "tooling")],
         [
           edge("no-file", "@gwenjs/app", [], { record: "9999" }),
-          {
-            id: "two-files",
-            kind: "relative-import",
-            record: "0001",
-            fix: "keep the relative import inside the unit",
-          },
+          { id: "two-files", kind: "relative-import", record: "0001", fix: "keep the relative import inside the unit" },
         ],
       ),
       "packages/app/package.json": "{}\n",
