@@ -2,10 +2,10 @@
  * @file gwen:bvh-prebake through the real Vite pipeline.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, request as httpRequest, type Server } from "node:http";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { build, createServer, type Plugin, type ViteDevServer } from "vite";
 import { afterEach, expect, it } from "vitest";
@@ -45,11 +45,15 @@ preloadMeshCollider("./x.glb");
 
 const roots: string[] = [];
 
+function removeFreshParents(): void {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+}
+
 afterEach(() => {
   _setBuildToolsLoader(async () => ({
     build_bvh_from_glb: () => new Uint8Array([0]),
   }));
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  removeFreshParents();
 });
 
 function fixedLoader(): void {
@@ -220,7 +224,10 @@ async function withServer(
   root: string,
   plugins: Plugin[],
   run: (server: ViteDevServer, pipeline: Plugin) => Promise<void>,
-  config?: { readonly base: string },
+  config?: {
+    readonly base?: string;
+    readonly fs?: { readonly strict: true; readonly allow: readonly string[] };
+  },
 ): Promise<void> {
   const pipeline = pipelineOf();
   let server: ViteDevServer | undefined;
@@ -233,7 +240,7 @@ async function withServer(
       plugins: [pipeline, ...plugins],
       resolve: { alias: [{ find: SPECIFIER, replacement: join(root, "src", "physics-stub.ts") }] },
       server: { middlewareMode: true, hmr: false, fs: { strict: false } },
-      ...(config === undefined ? {} : { base: config.base }),
+      ...(config?.base === undefined ? {} : { base: config.base }),
     });
     await run(server, pipeline);
   } finally {
@@ -579,6 +586,66 @@ it("the dev middleware serves only names it baked", async () => {
       expect(encoded.status).not.toBe(200);
     });
   });
+});
+
+it("project roots do not share a parent directory", () => {
+  const first = dirname(project({ "src/keep.ts": "export {}\n" }));
+  const second = dirname(project({ "src/keep.ts": "export {}\n" }));
+  expect(first).not.toBe(second);
+  expect(first).not.toBe(tmpdir());
+  expect(second).not.toBe(tmpdir());
+});
+
+it("the dev middleware refuses a path above the root while a known file lies there", async () => {
+  const baked = new Uint8Array([0x62, 0x76, 0x68, 0x02]);
+  _setBuildToolsLoader(async () => ({
+    build_bvh_from_glb: () => baked,
+  }));
+  const root = project({ "src/game.ts": MESH, "src/x.glb": GLB });
+  const parent = dirname(root);
+  const marker = new Uint8Array([0x78, 0x78, 0x78, 0x78]);
+  const markerPath = join(parent, "x");
+  writeFileSync(markerPath, marker);
+  try {
+    await withServer(
+      root,
+      [physics3dVitePlugin({ bvhPrebake: true })],
+      async (server) => {
+        await server.transformRequest("/src/game.ts");
+        await withHttp(server, async (port) => {
+          const above = await getPath(port, "/../x");
+          const encoded = await getPath(port, "/%2e%2e/x");
+          expect(above.status).not.toBe(200);
+          expect(encoded.status).not.toBe(200);
+          expect(sameBytes(above.body, marker)).toBe(false);
+          expect(sameBytes(encoded.body, marker)).toBe(false);
+          expect(readdirSync(parent).sort(), "the parent holds only the root and x").toEqual(
+            [basename(root), "x"].sort(),
+          );
+        });
+      },
+      { fs: { strict: true, allow: [root] } },
+    );
+  } finally {
+    if (existsSync(markerPath)) rmSync(markerPath);
+  }
+});
+
+it("the teardown removes every fresh parent directory", () => {
+  const root = project({ "src/keep.ts": "export {}\n" });
+  const holding = dirname(root);
+  writeFileSync(join(holding, "x"), "x");
+  const other = dirname(project({ "src/keep.ts": "export {}\n" }));
+  const recorded = [holding, other];
+  try {
+    removeFreshParents();
+    for (const parent of recorded) expect(existsSync(parent)).toBe(false);
+  } finally {
+    for (const parent of recorded) {
+      const stray = join(parent, "x");
+      if (existsSync(stray)) rmSync(stray);
+    }
+  }
 });
 
 it("the dev middleware strips the query string and honours config.base", async () => {
