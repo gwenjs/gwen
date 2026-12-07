@@ -1957,7 +1957,8 @@ test("no other job can start in a miri-only run", () => {
   const exempt = new Set(["changes", "rust-miri-full", "ci-status", "agent-hygiene"]);
   const ids = jobIds(yaml).filter((id) => !exempt.has(id));
   assert.ok(ids.includes("lint"));
-  const gate = /^if: needs\.changes\.outputs\.(code|rust|root|full|stack|alloc) == 'true'$/;
+  const gate =
+    /^if: needs\.changes\.outputs\.(code|rust|root|full|stack|alloc|scripts|bench|capacity|storage) == 'true'$/;
   // The matrix narrows the stack gate: a push run must not wait for a plugin repository.
   const matrixGate = "if: needs.changes.outputs.stack == 'true' && github.event_name != 'push'";
   for (const id of ids) {
