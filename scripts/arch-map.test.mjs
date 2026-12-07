@@ -11,52 +11,49 @@ const script = join(root, "scripts/arch-map.mjs");
 const PAGE = "internals-docs/structure.md";
 const CITE =
   /[\w./-]+\.(?:rs|tsx?|mts|cjs|mjs|js|jsonc?|wgsl|css|html|py|toml|md|sh|ya?ml|vue)(?::\d+|#L\d+)/;
-
 const env = { ...process.env };
 delete env.NO_COLOR;
 delete env.FORCE_COLOR;
+const DIFFERS =
+  /internals-docs\/structure\.md differs from the render; run node scripts\/arch-map\.mjs --write/;
+const MISSING = /internals-docs\/structure\.md is missing; run node scripts\/arch-map\.mjs --write/;
 
 function map(units) {
   return `${JSON.stringify({ units })}\n`;
 }
-
+function unit(id, path, role, kind = "package") {
+  return { id, kind, path, role };
+}
 function run(cwd, args) {
   return spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8", env });
 }
-
 function withTree(files, fn) {
   const dir = join(tmpdir(), `arch-map-${process.pid}-${Math.random().toString(16).slice(2)}`);
   mkdirSync(dir, { recursive: true });
   try {
     for (const [rel, text] of Object.entries(files)) {
-      const abs = join(dir, rel);
-      mkdirSync(dirname(abs), { recursive: true });
-      writeFileSync(abs, text);
+      mkdirSync(join(dir, dirname(rel)), { recursive: true });
+      writeFileSync(join(dir, rel), text);
     }
     fn(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-
-const one = map([{ id: "@gwenjs/app", kind: "package", path: "packages/app", role: "tooling" }]);
-
-function listed() {
-  return {
-    "architecture/map.json": one,
-    "packages/app/package.json": '{"name":"@gwenjs/app"}\n',
-    "Cargo.toml": "[workspace]\nmembers = []\n",
-  };
-}
+const listed = {
+  "architecture/map.json": map([unit("@gwenjs/app", "packages/app", "tooling")]),
+  "packages/app/package.json": "{}\n",
+  "Cargo.toml": "[workspace]\nmembers = []\n",
+};
 
 test("a package covered twice is an error naming it", () => {
   withTree(
     {
       "architecture/map.json": map([
-        { id: "same", kind: "package", path: "packages/a", role: "core" },
-        { id: "same", kind: "package", path: "packages/b", role: "core" },
-        { id: "one", kind: "package", path: "packages/c", role: "core" },
-        { id: "two", kind: "package", path: "packages/c", role: "plugin" },
+        unit("same", "packages/a", "core"),
+        unit("same", "packages/b", "core"),
+        unit("one", "packages/c", "core"),
+        unit("two", "packages/c", "plugin"),
       ]),
       "packages/a/package.json": "{}\n",
       "packages/b/package.json": "{}\n",
@@ -73,8 +70,7 @@ test("a package covered twice is an error naming it", () => {
 
 test("zero units and an empty listing give no error", () => {
   withTree({ "architecture/map.json": map([]) }, (dir) => {
-    const wrote = run(dir, ["--write"]);
-    assert.equal(wrote.status, 0, wrote.stderr);
+    assert.equal(run(dir, ["--write"]).status, 0);
     const checked = run(dir, ["--check"]);
     assert.equal(checked.status, 0, checked.stderr);
     assert.equal(checked.stderr, "");
@@ -109,8 +105,7 @@ test("an empty map reports every listed unit", () => {
       "crates/z/src/lib.rs": "\n",
     },
     (dir) => {
-      const result = run(dir, ["--check"]);
-      assert.deepEqual(result.stderr.trim().split("\n"), [
+      assert.deepEqual(run(dir, ["--check"]).stderr.trim().split("\n"), [
         "unlisted package: packages/a",
         "unlisted package: packages/b",
         "unlisted crate: crates/a",
@@ -124,8 +119,8 @@ test("a unit on a missing or empty path is an error naming it", () => {
   withTree(
     {
       "architecture/map.json": map([
-        { id: "gone", kind: "package", path: "packages/gone", role: "core" },
-        { id: "empty", kind: "crate", path: "crates/empty", role: "bridge" },
+        unit("gone", "packages/gone", "core"),
+        unit("empty", "crates/empty", "bridge", "crate"),
       ]),
     },
     (dir) => {
@@ -139,9 +134,8 @@ test("a unit on a missing or empty path is an error naming it", () => {
 });
 
 test("check exits 1 after one changed character and names file and command", () => {
-  withTree(listed(), (dir) => {
-    const wrote = run(dir, ["--write"]);
-    assert.equal(wrote.status, 0, wrote.stderr);
+  withTree(listed, (dir) => {
+    assert.equal(run(dir, ["--write"]).status, 0);
     const page = join(dir, PAGE);
     const text = readFileSync(page, "utf8");
     const at = text.indexOf("tooling");
@@ -149,21 +143,15 @@ test("check exits 1 after one changed character and names file and command", () 
     writeFileSync(page, `${text.slice(0, at)}X${text.slice(at + 1)}`);
     const checked = run(dir, ["--check"]);
     assert.equal(checked.status, 1);
-    assert.match(
-      checked.stderr,
-      /internals-docs\/structure\.md differs from the render; run node scripts\/arch-map\.mjs --write/,
-    );
+    assert.match(checked.stderr, DIFFERS);
   });
 });
 
 test("check exits 1 when the page file is missing", () => {
-  withTree(listed(), (dir) => {
+  withTree(listed, (dir) => {
     const checked = run(dir, ["--check"]);
     assert.equal(checked.status, 1);
-    assert.match(
-      checked.stderr,
-      /internals-docs\/structure\.md is missing; run node scripts\/arch-map\.mjs --write/,
-    );
+    assert.match(checked.stderr, MISSING);
   });
 });
 
@@ -171,15 +159,13 @@ test("the committed page passes check and a second render is identical", () => {
   const page = join(root, PAGE);
   const before = existsSync(page) ? readFileSync(page) : null;
   try {
-    const checked = run(root, ["--check"]);
-    assert.equal(checked.status, 0, checked.stderr);
+    assert.equal(run(root, ["--check"]).status, 0);
     const first = readFileSync(page);
     assert.equal(run(root, ["--write"]).status, 0);
     assert.equal(readFileSync(page).equals(first), true);
   } finally {
-    if (before === null) {
-      if (existsSync(page)) rmSync(page);
-    } else writeFileSync(page, before);
+    if (before === null && existsSync(page)) rmSync(page);
+    else if (before !== null) writeFileSync(page, before);
   }
 });
 
@@ -189,52 +175,43 @@ test("the real repository page matches the map", () => {
 });
 
 test("the four structure descriptions are pointers to the map", () => {
-  const readme = readFileSync(join(root, "README.md"), "utf8");
-  const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
-  const architecture = readFileSync(join(root, "internals-docs/architecture.md"), "utf8");
-  const core = readFileSync(join(root, "packages/core/src/README.md"), "utf8");
-  const structure = join(root, PAGE);
-  assert.equal(existsSync(structure), true);
-  for (const text of [readme, claude, architecture, core, readFileSync(structure, "utf8")]) {
+  const read = (rel) => readFileSync(join(root, rel), "utf8");
+  const readme = read("README.md");
+  const claude = read("CLAUDE.md");
+  const architecture = read("internals-docs/architecture.md");
+  const core = read("packages/core/src/README.md");
+  const structure = read(PAGE);
+  for (const text of [readme, claude, architecture, core, structure])
     assert.match(text, /architecture\/map\.json/);
-  }
   assert.match(readme, /### Repository Structure/);
   assert.doesNotMatch(readme, /(?<![A-Za-z])crate\//);
   assert.match(claude, /## Repository structure/);
   assert.match(claude, /allocation-free on the `\*Mut` path/);
-  assert.doesNotMatch(architecture, /## Package Structure/);
-  assert.doesNotMatch(architecture, /### TypeScript Packages/);
-  assert.doesNotMatch(architecture, /### Rust Crates/);
+  assert.doesNotMatch(architecture, /## Package Structure|### TypeScript Packages|### Rust Crates/);
   assert.doesNotMatch(core, /## Folder Structure/);
   assert.match(core, /setupGwen\(\)/);
   assert.equal((claude.match(CITE) ?? []).length, 0);
-  assert.equal((readFileSync(structure, "utf8").match(CITE) ?? []).length, 0);
+  assert.equal((structure.match(CITE) ?? []).length, 0);
 });
 
 test("lint runs the registered checks first and ends with both folders", () => {
-  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const lint = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).scripts.lint;
   assert.equal(
-    pkg.scripts.lint,
+    lint,
     "node scripts/repo-checks.mjs && oxlint --config oxlint.json examples/ packages/",
   );
   const marker = join(tmpdir(), `arch-map-second-${process.pid}`);
   const probe = join(tmpdir(), `arch-map-probe-${process.pid}.mjs`);
-  rmSync(marker, { force: true });
   const href = pathToFileURL(join(root, "scripts/repo-checks.mjs")).href;
-  const second = "node -e \"require('node:fs').writeFileSync(process.env.MARKER,'x')\"";
+  rmSync(marker, { force: true });
   writeFileSync(
     probe,
-    [
-      `import { checks, runChecks } from ${JSON.stringify(href)};`,
-      'if (!checks.includes("node scripts/arch-map.mjs --check")) process.exit(2);',
-      `process.env.MARKER = ${JSON.stringify(marker)};`,
-      "const code = runChecks([",
-      '  "node -e process.exit(1)",',
-      `  ${JSON.stringify(second)},`,
-      "], process.cwd());",
-      "if (code !== 1) process.exit(3);",
-      "",
-    ].join("\n"),
+    `import { checks, runChecks } from ${JSON.stringify(href)};
+if (!checks.includes("node scripts/arch-map.mjs --check")) process.exit(2);
+process.env.MARKER = ${JSON.stringify(marker)};
+const code = runChecks([${JSON.stringify("node -e 'process.exit(1)'")}, ${JSON.stringify("node -e \"require('node:fs').writeFileSync(process.env.MARKER,'x')\"")}], process.cwd());
+if (code !== 1) process.exit(3);
+`,
   );
   try {
     const result = spawnSync(process.execPath, [probe], { cwd: root, encoding: "utf8", env });
@@ -247,12 +224,12 @@ test("lint runs the registered checks first and ends with both folders", () => {
 });
 
 test("ADR 0007 names the map as authority and the index links it", () => {
-  const dir = join(root, "internals-docs/adr");
-  const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith("0007-")) : [];
+  const names = readdirSync(join(root, "internals-docs/adr")).filter((name) =>
+    name.startsWith("0007-"),
+  );
   assert.equal(names.length, 1);
-  const adr = readFileSync(join(dir, names[0] ?? ""), "utf8");
+  const adr = readFileSync(join(root, "internals-docs/adr", names[0] ?? ""), "utf8");
   assert.match(adr, /architecture\/map\.json is the authority/);
   assert.equal((adr.match(CITE) ?? []).length, 0);
-  const index = readFileSync(join(root, "internals-docs/README.md"), "utf8");
-  assert.match(index, /adr\/0007-/);
+  assert.match(readFileSync(join(root, "internals-docs/README.md"), "utf8"), /adr\/0007-/);
 });

@@ -10,53 +10,7 @@ The `engine-core/src` folder is now organized into **logical domains** instead o
 **Before:** 14 files flat (3453 lines)
 **After:** 19 files in 6 folders (3453 lines)
 
-## Folder Structure
-
-```
-src/
-├── core/                          # ECS Fundamentals
-│   ├── ecs.ts                     # Entity/Component/Query management
-│   ├── prefab.ts                  # Prefab system
-│   └── (schema.ts is at root)
-│
-├── config/                        # Configuration System
-│   └── config.ts                  # defineConfig, merging, validation
-│
-├── plugin-system/                 # Plugin Infrastructure
-│   ├── plugin.ts                  # GwenPlugin type system, createPlugin()
-│   └── plugin-manager.ts          # Plugin lifecycle management
-│
-├── engine/                        # Engine Orchestration (Main Cluster)
-│   ├── engine.ts                  # Main Engine class (550L)
-│   │                              # - Entity/component management
-│   │                              # - Query system
-│   │                              # - Plugin registration
-│   │                              # - Stats & debug
-│   │                              # - Event system
-│   ├── engine-api.ts              # Shims & utilities (170L)
-│   │                              # - packId/unpackId helpers
-│   │                              # - createShims() factory
-│   ├── engine-global.ts           # Global singleton (30L)
-│   │                              # - getEngine(), useEngine(), resetEngine()
-│   ├── engine-lifecycle.ts        # Lifecycle helpers (30L) [for future]
-│   │                              # - start(), stop() delegators
-│   └── wasm-bridge.ts             # WASM integration (361L)
-│                                  # - WasmBridge interface
-│                                  # - setupGwen(), getWasmBridge()
-│
-├── api/                           # High-Level APIs
-│   ├── scene.ts                   # SceneManager, defineScene()
-│   └── ui.ts                      # UIManager, defineUI()
-│
-├── utils/                         # Utilities
-│   └── string-pool.ts             # String interning for performance
-│
-└── Root Level (Shared)
-    ├── index.ts                   # Central export barrel
-    ├── types.ts                   # Shared type definitions
-    ├── schema.ts                  # Component schema DSL
-    └── README.md                  # This file
-```
+`setupGwen()` starts the engine. The repository map is `architecture/map.json`.
 
 ## File Responsibilities
 

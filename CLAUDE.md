@@ -27,21 +27,9 @@ Never declare a task done before all 4 pass.
 
 ## Repository structure
 
-```
-packages/           @gwenjs/* TypeScript packages
-  core/             ECS engine: components, systems, actors, scenes, router
-  app/              defineConfig() + engine bootstrap
-  kit/              Plugin and module authoring (definePlugin, defineGwenModule)
-  schema/           Shared types (internal / plugin authors)
-  math/             Vec2, Vec3, Quat, Color, Spring — pure; allocation-free on the `*Mut` path
-  physics2d/        Rapier 2D WASM wrapper + actor composables
-  physics3d/        Rapier 3D WASM wrapper + actor composables
-  vite/             Vite plugin — transforms, auto-imports, virtual modules
-crates/             Rust source
-  gwen-core/        ECS engine in Rust
-  gwen-wasm-utils/  WASM build utilities
-docs/               VitePress — full API reference
-```
+The package and crate list is `architecture/map.json`.
+
+Math is pure and allocation-free on the `*Mut` path.
 
 ## Dev commands
 

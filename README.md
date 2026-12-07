@@ -152,20 +152,7 @@ pnpm docs:dev      # start documentation site
 
 ### Repository Structure
 
-```
-packages/
-├── core/            # @gwenjs/core
-├── app/             # @gwenjs/app
-├── kit/             # @gwenjs/kit
-├── math/            # @gwenjs/math
-├── schema/          # @gwenjs/schema
-├── physics2d/       # @gwenjs/physics2d
-├── physics3d/       # @gwenjs/physics3d
-├── physics3d-fracture/
-└── vite/            # @gwenjs/vite
-crate/               # Rust source (ECS + physics WASM)
-docs/                # VitePress documentation site
-```
+The package and crate list is `architecture/map.json`.
 
 ---
 
