@@ -4,6 +4,8 @@
  * in origin/v1-alpha..HEAD, mock helpers or spyOn under tests/integration-wasm,
  * a createRealEngine call whose variable is not disposed or stopped in finally
  * or afterEach, and an added expect( inside finally.
+ * When the move proof passes, added lines that only relocate production code
+ * are skipped before the allowlist, beside a rustfmt reflow.
  *
  * A flagged line is skipped only when scripts/agent-hygiene/allowlist.json
  * has an entry for that file and rule. A same-line allowlist comment grants
@@ -18,6 +20,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { hasAttribution } from './commitlint-gwen.mjs';
+import { formatMoveSummary, isProductionPath, moveProof, writeMoveSummary } from './move-proof.mjs';
+
+export { formatMoveSummary, isProductionPath, moveProof, writeMoveSummary };
 
 const GIT_MAX = 50 * 1024 * 1024;
 const ALLOWLIST_PATH = 'scripts/agent-hygiene/allowlist.json';
@@ -899,11 +904,11 @@ function rustfmtReflowAdded(removed, added) {
  * @param {AllowEntry[]} entries
  * @param {Hit[]} hits
  */
-function recordHunk(file, removed, added, entries, hits) {
+function recordHunk(file, removed, added, entries, hits, skip = new Set()) {
   const reflow = file.endsWith('.rs') ? rustfmtReflowAdded(removed, added) : new Set();
   for (let index = 0; index < added.length; index += 1) {
     const text = added[index] ?? '';
-    if (!reflow.has(index)) {
+    if (!reflow.has(index) && !skip.has(index)) {
       for (const rule of matchAddedLine(text, file)) {
         if (isAllowlisted(entries, file, rule)) continue;
         hits.push({ file, rule, text });
@@ -924,23 +929,41 @@ function recordHunk(file, removed, added, entries, hits) {
 export function findDiffViolations(diffText, entries = [], contents = null) {
   /** @type {Hit[]} */
   const hits = [];
+  const proof = moveProof(diffText);
+  const exempt = new Set(proof.pass ? proof.exempt.map((line) => `${line.file}:${line.line}`) : []);
   let file = '';
   let binary = false;
+  let inHunk = false;
+  let newLine = 1;
   /** @type {string[]} */
   let removed = [];
   /** @type {string[]} */
   let added = [];
+  /** @type {boolean[]} */
+  let skipped = [];
   const flush = () => {
-    if (!binary) recordHunk(file, removed, added, entries, hits);
+    if (!binary) {
+      const skip = new Set();
+      skipped.forEach((flag, index) => {
+        if (flag) skip.add(index);
+      });
+      recordHunk(file, removed, added, entries, hits, skip);
+    }
     removed = [];
     added = [];
+    skipped = [];
   };
   for (const line of diffText.split('\n')) {
     if (line.startsWith('diff --git ')) {
       flush();
       binary = false;
+      inHunk = false;
       const match = line.match(/^diff --git a\/(.+) b\/(.+)$/);
       file = match ? match[2] : '';
+      continue;
+    }
+    if (line.startsWith('rename to ')) {
+      file = line.slice('rename to '.length).trim();
       continue;
     }
     if (line.startsWith('Binary files ') || line.startsWith('GIT binary patch')) {
@@ -955,11 +978,16 @@ export function findDiffViolations(diffText, entries = [], contents = null) {
     }
     if (line.startsWith('@@')) {
       flush();
+      const match = line.match(/\+(\d+)/);
+      newLine = match ? Number(match[1]) : 1;
+      inHunk = true;
       continue;
     }
     if (binary) continue;
     if (line.startsWith('+')) {
       added.push(line.slice(1));
+      skipped.push(inHunk && exempt.has(`${file}:${newLine}`));
+      if (inHunk) newLine += 1;
       continue;
     }
     if (line.startsWith('-') && !line.startsWith('---')) {
@@ -969,7 +997,10 @@ export function findDiffViolations(diffText, entries = [], contents = null) {
     // A context line splits the change. Removed text on one side of it must
     // not exempt added text on the other side. A file line that starts with
     // `++` is an added line (`+++text`), not the `+++ ` header, so it is scanned.
-    if (line.startsWith(' ')) flush();
+    if (line.startsWith(' ')) {
+      flush();
+      if (inHunk) newLine += 1;
+    }
   }
   flush();
   hits.push(...wasmTeardownHits(diffText, entries, contents));
@@ -1161,7 +1192,7 @@ function resolveAllowlistApproved() {
 function main() {
   const base = process.env.HYGIENE_BASE ?? 'origin/v1-alpha';
   ensureBase(base);
-  const diff = git(['diff', `${base}...HEAD`]);
+  const diff = git(['diff', '-M', `${base}...HEAD`]);
   const log = git(['log', `${base}..HEAD`, '--format=%B%x1e']);
   const headEntries = loadAllowlistEntries();
   const hits = [...findDiffViolations(diff, headEntries, readWasmContents(diff)), ...findLogViolations(log)];
@@ -1171,7 +1202,11 @@ function main() {
     (baseEntries === null || addedAllowlistEntries(baseEntries, headEntries).length > 0);
   const approved = needsLabel ? resolveAllowlistApproved() : false;
   const allowErrors = reviewAllowlistChange(diff, approved, baseEntries, headEntries);
+  const proof = moveProof(diff);
+  const summary = formatMoveSummary(proof);
+  writeMoveSummary(proof, process.env.GITHUB_STEP_SUMMARY, process.env);
   if (hits.length === 0 && allowErrors.length === 0) {
+    console.log(summary);
     console.log('diff hygiene ok');
     return;
   }
@@ -1182,6 +1217,7 @@ function main() {
     }
     console.error(`${hit.file}: ${hit.rule}: ${hit.text}`);
   }
+  console.error(summary);
   for (const error of allowErrors) console.error(error);
   process.exit(1);
 }
