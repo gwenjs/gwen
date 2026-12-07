@@ -484,7 +484,7 @@ jobs:
           VITEST_SHARD: ${{ matrix.vitest_shard }}
         run: |
           if [ -n "$VITEST_SHARD" ]; then
-            pnpm $FILTERS --workspace-concurrency=1 test -- --shard="$VITEST_SHARD"
+            pnpm $FILTERS --workspace-concurrency=1 test --shard="$VITEST_SHARD"
           else
             pnpm $FILTERS --workspace-concurrency=1 test
           fi
