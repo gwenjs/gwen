@@ -23,6 +23,7 @@ import {
 } from "../config";
 
 import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "./bridge";
+import { PHYSICS3D_WASM_EXPORTS } from "./wasm-export-names";
 import { clearOwnerChanges, entitySlot, guardOwned, ownerEntityId } from "./entity-owner";
 import { createPluginContext, type PluginContext } from "./plugin-context";
 
@@ -315,6 +316,24 @@ function makeAdapter(
   ctx.coreBridge = bridge;
 
   const pb = bridge.getPhysicsBridge();
+
+  // Wasm mode is `physics3d_add_body`. One pass, before init, so a missing
+  // `physics3d_init` is the same error as any other absent export.
+  if (typeof pb.physics3d_add_body === "function") {
+    let missing: string[] | undefined;
+    for (const name of PHYSICS3D_WASM_EXPORTS) {
+      if (typeof pb[name] !== "function") {
+        if (missing === undefined) missing = [];
+        missing.push(name);
+      }
+    }
+    if (missing !== undefined) {
+      throw new GwenError(
+        Physics3DErrorCodes.WASM_VARIANT_MISMATCH,
+        `Missing WASM exports: ${missing.join(", ")}.`,
+      );
+    }
+  }
 
   if (typeof pb.physics3d_init !== "function") {
     throw new GwenError(
