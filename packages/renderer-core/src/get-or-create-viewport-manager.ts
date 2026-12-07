@@ -3,8 +3,8 @@
  * @file createViewportManager — build the viewport manager of the render host.
  *
  * The render host (`gwen:viewports`) creates the manager. Plugin setup code reads it with
- * `engine.inject('viewportManager')`. The file keeps its name because `oxlint.json`
- * allow-lists this exact path for the `callHook` cast below.
+ * `engine.inject('viewportManager')`. The file keeps its name because
+ * `scripts/oxlint/cast-exemptions.json` lists this exact path for the `callHook` cast below.
  */
 
 import type { GwenEngine } from "@gwenjs/core";

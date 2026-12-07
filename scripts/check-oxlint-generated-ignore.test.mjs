@@ -57,15 +57,30 @@ const live = {
 const VIOLATION = "var generated = 1;\nexport { generated };\n";
 
 /**
- * Copies the repo `oxlint.json` into a scratch directory that has no `.git` and no `.gitignore`,
- * so the config `ignorePatterns` (oxlint.json:27-33) is the only ignore source. Writes `files`
+ * Copies the repo `oxlint.json` and the list it extends into a scratch directory that has no
+ * `.git` and no `.gitignore`, so the config `ignorePatterns` (oxlint.json:28-35) is the only
+ * ignore source. Writes `files`
  * (path -> source), lints `packages/` as `package.json:40` does, and returns the set of linted
  * files that carry a diagnostic.
  */
+/** Copies `rel` and, one level at a time, every config it extends. */
+function copyConfig(dir, rel) {
+  const text = readFileSync(join(root, rel), "utf8");
+  mkdirSync(dirname(join(dir, rel)), { recursive: true });
+  writeFileSync(join(dir, rel), text);
+  const extended = JSON.parse(text).extends;
+  if (!Array.isArray(extended)) return;
+  for (const entry of extended) {
+    if (typeof entry === "string" && !entry.startsWith("/") && !entry.includes("://")) {
+      copyConfig(dir, entry);
+    }
+  }
+}
+
 function lintedFiles(files) {
   const dir = mkdtempSync(join(tmpdir(), "gwen-oxlint-ignore-"));
   try {
-    writeFileSync(join(dir, "oxlint.json"), readFileSync(join(root, "oxlint.json"), "utf8"));
+    copyConfig(dir, "oxlint.json");
     for (const [rel, source] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, rel)), { recursive: true });
       writeFileSync(join(dir, rel), source);
@@ -81,8 +96,13 @@ function lintedFiles(files) {
     } catch (error) {
       stdout = String(error.stdout);
     }
-    const report = JSON.parse(stdout);
-    return new Set(report.diagnostics.map((d) => d.filename));
+    let diagnostics = [];
+    try {
+      diagnostics = JSON.parse(stdout).diagnostics ?? [];
+    } catch {
+      diagnostics = [];
+    }
+    return new Set(diagnostics.map((d) => d.filename));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
