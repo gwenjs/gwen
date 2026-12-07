@@ -318,7 +318,7 @@ function makeAdapter(
   const pb = bridge.getPhysicsBridge();
 
   // Wasm mode is `physics3d_add_body`. One pass, before init, so a missing
-  // `physics3d_init` is the same error as any other absent export.
+  // `physics3d_init` uses this same error.
   if (typeof pb.physics3d_add_body === "function") {
     let missing: string[] | undefined;
     for (const name of PHYSICS3D_WASM_EXPORTS) {
