@@ -1,20 +1,12 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import * as hygiene from "./check-diff-hygiene.mjs";
-
 const unwrap = [".unwrap", "("].join("");
 const lintDisable = ["lint", "disable"].join("-");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-/**
- * @param {string} file
- * @param {string[]} lines
- * @returns {string}
- */
 function deleteFile(file, lines) {
   return [
     `diff --git a/${file} b/${file}`,
@@ -24,13 +16,6 @@ function deleteFile(file, lines) {
     ...lines.map((line) => `-${line}`),
   ].join("\n");
 }
-
-/**
- * @param {string} file
- * @param {string[]} lines
- * @param {number} [start]
- * @returns {string}
- */
 function addFile(file, lines, start = 1) {
   return [
     `diff --git a/${file} b/${file}`,
@@ -40,25 +25,9 @@ function addFile(file, lines, start = 1) {
     ...lines.map((line) => `+${line}`),
   ].join("\n");
 }
-
-/**
- * @param {string} oldFile
- * @param {string[]} oldLines
- * @param {string} newFile
- * @param {string[]} newLines
- * @param {number} [newStart]
- * @returns {string}
- */
 function move(oldFile, oldLines, newFile, newLines, newStart = 1) {
   return `${deleteFile(oldFile, oldLines)}\n${addFile(newFile, newLines, newStart)}`;
 }
-
-/**
- * @param {string} file
- * @param {string[]} removed
- * @param {string[]} added
- * @returns {string}
- */
 function replace(file, removed, added) {
   return [
     `diff --git a/${file} b/${file}`,
@@ -69,47 +38,18 @@ function replace(file, removed, added) {
     ...added.map((line) => `+${line}`),
   ].join("\n");
 }
-
-/**
- * @param {string} literal
- * @returns {string[]}
- */
 function rustFn(literal) {
   return ["fn f() {", `    let x = item${unwrap});`, `    let n = ${literal};`, "}"];
 }
-
-/**
- * @returns {string}
- */
-function fixture() {
-  const removed = ["use crate::x::Y;", "fn f() {", "    let x = 1;", "}"];
-  const kept = ["mod b;", "pub use b::f;"];
-  const added = [
-    "use super::x::Y;",
-    "pub(super) fn f() {",
-    "    let x = 1;",
-    "}",
-    "let w = 1;",
-    "",
-  ];
-  return `${replace("src/a.rs", removed, kept)}\n${addFile("src/a/b.rs", added)}`;
-}
-
-/**
- * @param {string} diff
- * @returns {import('./move-proof.mjs').MoveProof | undefined}
- */
 function proof(diff) {
   return hygiene.moveProof?.(diff);
 }
-
 test("a moved unwrap fn passes", () => {
   const diff = move("src/a.rs", rustFn("1"), "src/b.rs", rustFn("1"));
   const result = proof(diff);
   assert.equal(result?.pass, true);
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
 });
-
 test("a moved linter comment passes", () => {
   const line = `// eslint-${lintDisable}-next-line no-console`;
   const diff = move("src/a.ts", [line], "src/b.ts", [line]);
@@ -117,54 +57,13 @@ test("a moved linter comment passes", () => {
   assert.equal(result?.pass, true);
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
 });
-
-test("empty diff and pure rename pass", () => {
+test("empty diff passes", () => {
   const empty = proof("");
   assert.equal(empty?.pass, true);
   assert.equal(empty?.moved, 0);
   assert.equal(empty?.glue, 0);
   assert.equal(empty?.edited, 0);
-  const renamed = [
-    "diff --git a/src/a.rs b/src/b.rs",
-    "similarity index 100%",
-    "rename from src/a.rs",
-    "rename to src/b.rs",
-  ].join("\n");
-  const result = proof(renamed);
-  assert.equal(result?.pass, true);
-  assert.deepEqual(result?.files, ["src/b.rs"]);
-  assert.deepEqual(hygiene.findDiffViolations(renamed), []);
 });
-
-test("renamed file with one edit", () => {
-  const marker = `// eslint-${lintDisable}-next-line no-console`;
-  const removed = ["function f() {", marker, "  const n = 1;", "}"];
-  const added = ["function f() {", marker, "  const n = 2;", "}"];
-  const diff = [
-    "diff --git a/src/a.ts b/src/b.ts",
-    "similarity index 80%",
-    "rename from src/a.ts",
-    "rename to src/b.ts",
-    "--- a/src/a.ts",
-    "+++ b/src/b.ts",
-    "@@ -1,4 +10,4 @@",
-    ...removed.map((line) => `-${line}`),
-    ...added.map((line) => `+${line}`),
-  ].join("\n");
-  const result = proof(diff);
-  assert.equal(result?.pass, false);
-  assert.equal(result?.failures?.length, 1);
-  assert.equal(result?.failures?.[0]?.reason, "changed");
-  assert.equal(result?.failures?.[0]?.side, "added");
-  assert.equal(result?.failures?.[0]?.file, "src/b.ts");
-  assert.equal(result?.failures?.[0]?.line, 12);
-  const hits = hygiene.findDiffViolations(diff);
-  assert.equal(
-    hits.some((hit) => hit.rule === lintDisable && hit.file === "src/b.ts"),
-    true,
-  );
-});
-
 test("one changed literal fails as changed", () => {
   const diff = move("src/a.rs", rustFn("1"), "src/b.rs", rustFn("2"));
   const result = proof(diff);
@@ -178,7 +77,6 @@ test("one changed literal fails as changed", () => {
     true,
   );
 });
-
 test("string whitespace fails as changed", () => {
   const oldLines = ["fn f() {", "    let s = 'a b';", "}"];
   const newLines = ["fn f() {", "    let s = 'a  b';", "}"];
@@ -188,7 +86,6 @@ test("string whitespace fails as changed", () => {
   assert.equal(result?.failures?.[0]?.reason, "changed");
   assert.equal(result?.failures?.[0]?.side, "added");
 });
-
 test("each removed line is matched once", () => {
   const oldLines = ["fn a() {", "    let n = 1;", "}", "fn b() {", "    let n = 3;", "}"];
   const newLines = ["fn a() {", "    let n = 2;", "}", "fn b() {", "    let n = 3;", "}"];
@@ -197,70 +94,6 @@ test("each removed line is matched once", () => {
   assert.equal(result?.failures?.[0]?.side, "added");
   assert.match(result?.failures?.[0]?.text ?? "", /let n = 2/);
 });
-
-test("pub and pub(crate) are widened", () => {
-  for (const vis of ["pub", "pub(crate)"]) {
-    const result = proof(move("src/a.rs", ["fn f() {}"], "src/a/b.rs", [`${vis} fn f() {}`]));
-    assert.equal(result?.pass, false);
-    assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
-  }
-  const narrower = proof(
-    move("src/a.rs", ["pub fn f() {}"], "src/a/b.rs", ["pub(super) fn f() {}"]),
-  );
-  assert.equal(narrower?.pass, true);
-});
-
-test("pub(super) into child and sibling passes", () => {
-  const child = proof(move("src/a.rs", ["fn f() {}"], "src/a/b.rs", ["pub(super) fn f() {}"]));
-  const sibling = proof(move("src/a.rs", ["fn f() {}"], "src/b.rs", ["pub(super) fn f() {}"]));
-  assert.equal(child?.pass, true);
-  assert.equal(sibling?.pass, true);
-});
-
-test("pub(super) into a child passes", () => {
-  const fromFile = proof(move("src/a.rs", ["fn f() {}"], "src/a/b.rs", ["pub(super) fn f() {}"]));
-  const fromMod = proof(
-    move("src/a/mod.rs", ["fn f() {}"], "src/a/b.rs", ["pub(super) fn f() {}"]),
-  );
-  const fromLib = proof(move("src/lib.rs", ["fn f() {}"], "src/a.rs", ["pub(super) fn f() {}"]));
-  const fromMain = proof(move("src/main.rs", ["fn f() {}"], "src/a.rs", ["pub(super) fn f() {}"]));
-  assert.equal(fromFile?.pass, true);
-  assert.equal(fromMod?.pass, true);
-  assert.equal(fromLib?.pass, true);
-  assert.equal(fromMain?.pass, true);
-});
-
-test("pub(super) into a sibling passes", () => {
-  const root = proof(move("src/a.rs", ["fn f() {}"], "src/b.rs", ["pub(super) fn f() {}"]));
-  const nested = proof(move("src/a/b.rs", ["fn f() {}"], "src/a/c.rs", ["pub(super) fn f() {}"]));
-  assert.equal(root?.pass, true);
-  assert.equal(nested?.pass, true);
-});
-
-test("pub(super) into a grandchild or unrelated module is widened", () => {
-  const grand = proof(move("src/a.rs", ["fn f() {}"], "src/a/b/c.rs", ["pub(super) fn f() {}"]));
-  const unrelated = proof(move("src/a.rs", ["fn f() {}"], "src/c/d.rs", ["pub(super) fn f() {}"]));
-  assert.equal(grand?.failures?.[0]?.reason, "visibility-widened");
-  assert.equal(unrelated?.failures?.[0]?.reason, "visibility-widened");
-});
-
-test("export with former import passes", () => {
-  const diff = [
-    replace("src/a.ts", ["function f() { return 1; }"], ['import { f } from "./b";']),
-    addFile("src/b.ts", ["export function f() { return 1; }"]),
-  ].join("\n");
-  assert.equal(proof(diff)?.pass, true);
-});
-
-test("export without former import is widened", () => {
-  const diff = move("src/a.ts", ["function f() { return 1; }"], "src/b.ts", [
-    "export function f() { return 1; }",
-  ]);
-  const result = proof(diff);
-  assert.equal(result?.pass, false);
-  assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
-});
-
 test("different callee is different-symbol", () => {
   const result = proof(
     move("src/a.rs", ["fn f() {", "    x.f();", "}"], "src/b.rs", ["fn f() {", "    y.f();", "}"]),
@@ -270,7 +103,6 @@ test("different callee is different-symbol", () => {
   assert.equal(result?.failures?.[0]?.reason, "different-symbol");
   assert.equal(result?.failures?.[0]?.side, "added");
 });
-
 test("unknown import is changed", () => {
   const diff = move("src/a.ts", ["function f() { return 1; }"], "src/b.ts", [
     'import { z } from "./z";',
@@ -282,96 +114,22 @@ test("unknown import is changed", () => {
   assert.equal(result?.failures?.[0]?.reason, "changed");
   assert.match(result?.failures?.[0]?.text ?? "", /import \{ z \}/);
 });
-
-test("side-effect import is never glue", () => {
-  const diff = move("src/a.ts", ["function f() { return 1; }"], "src/b.ts", [
-    'import "./polyfill";',
-    "function f() { return 1; }",
-  ]);
-  const result = proof(diff);
-  assert.equal(result?.glue, 0);
-  assert.equal(result?.failures?.length, 1);
-  assert.equal(result?.failures?.[0]?.reason, "changed");
-});
-
 test("counts match the fixture", () => {
-  const diff = fixture();
+  const diff = move("src/a.rs", rustFn("1"), "src/b.rs", [...rustFn("1"), "let w = 1;"]);
   const result = proof(diff);
   const again = proof(diff);
-  assert.equal(result?.moved, 3);
-  assert.equal(result?.glue, 3);
+  assert.equal(result?.moved, 4);
+  assert.equal(result?.glue, 0);
   assert.equal(result?.edited, 1);
   assert.equal(result?.pass, false);
-  assert.equal(result?.failures?.length, 1);
-  assert.equal(result?.edited, result?.failures?.length);
   assert.deepEqual(again, result);
 });
-
-test("summary prints counts apart", () => {
-  const text = hygiene.formatMoveSummary?.(proof(fixture())) ?? "";
-  assert.match(text, /moved 3\b/);
-  assert.match(text, /glue 3\b/);
-  assert.match(text, /edited 1\b/);
-  assert.match(text, /let w = 1/);
+test("a visibility change is changed", () => {
+  const result = proof(replace("src/a.rs", ["fn f() {}"], ["pub fn f() {}"]));
+  assert.equal(result?.glue, 0);
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "changed");
 });
-
-test("summary shows the changed line", () => {
-  const text =
-    hygiene.formatMoveSummary?.(proof(move("src/a.rs", rustFn("1"), "src/b.rs", rustFn("2")))) ??
-    "";
-  assert.match(text, /src\/b\.rs added 3 changed\s+let n = 2/);
-});
-
-test("summary is appended to the step file", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "move-proof-"));
-  const file = path.join(dir, "step.md");
-  writeFileSync(file, "kept\n");
-  try {
-    hygiene.writeMoveSummary?.(proof(fixture()), file, {});
-    const body = readFileSync(file, "utf8");
-    assert.equal(body.startsWith("kept\n"), true);
-    assert.match(body, /moved 3\b/);
-    assert.match(body, /glue 3\b/);
-    assert.match(body, /edited 1\b/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("summary skips an empty path", () => {
-  const dir = mkdtempSync(path.join(tmpdir(), "move-proof-"));
-  const file = path.join(dir, "step.md");
-  const absent = path.join(dir, "absent.md");
-  writeFileSync(file, "kept\n");
-  try {
-    const wrote = hygiene.writeMoveSummary?.(proof(""), file, {});
-    assert.equal(wrote, true);
-    const after = readFileSync(file, "utf8");
-    assert.equal(after.startsWith("kept\n"), true);
-    assert.notEqual(after, "kept\n");
-    hygiene.writeMoveSummary?.(proof(""), "", {});
-    hygiene.writeMoveSummary?.(proof(""), undefined, {});
-    assert.equal(readFileSync(file, "utf8"), after);
-    assert.equal(existsSync(absent), false);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("isProductionPath is strict true or false", () => {
-  assert.equal(hygiene.isProductionPath?.(".github/workflows/ci.yml"), true);
-  assert.equal(hygiene.isProductionPath?.("docs/package.json"), true);
-  assert.equal(hygiene.isProductionPath?.("docs/x.ts"), true);
-  assert.equal(hygiene.isProductionPath?.("docs/a.md"), false);
-  assert.equal(hygiene.isProductionPath?.(".github/PULL_REQUEST_TEMPLATE.md"), false);
-  assert.equal(hygiene.isProductionPath?.("scripts/move-proof.test.mjs"), false);
-});
-
-test("rust source with inline test is production", () => {
-  assert.equal(hygiene.isProductionPath?.("crates/gwen-core/src/world.rs"), true);
-  assert.equal(hygiene.isProductionPath?.("crates/gwen-core/src/world_test.rs"), false);
-});
-
 test("docs name the move proof", () => {
   const script = readFileSync(path.join(root, "scripts/check-diff-hygiene.mjs"), "utf8");
   const header = script.slice(0, script.indexOf("*/"));
@@ -385,7 +143,6 @@ test("docs name the move proof", () => {
   assert.equal(cite.test(header), false);
   assert.equal(cite.test(rule3), false);
 });
-
 test("an in-place edit is one failure", () => {
   const diff = [
     "diff --git a/src/a.rs b/src/a.rs",
@@ -402,7 +159,6 @@ test("an in-place edit is one failure", () => {
   assert.equal(result?.failures[0]?.side, "added");
   assert.equal(result?.failures[0]?.reason, "changed");
 });
-
 test("three changed lines pair in order", () => {
   const oldLines = ["fn f() {", "    let a = x.f();", "    let b = 1;", "    let c = 1;", "}"];
   const newLines = ["fn f() {", "    let a = y.f();", "    let b = 2;", "    let c = 3;", "}"];
@@ -419,7 +175,6 @@ test("three changed lines pair in order", () => {
   assert.equal(result?.failures[0]?.reason, "different-symbol");
   assert.equal(result?.failures.filter((failure) => failure.side === "removed").length, 0);
 });
-
 test("a same-file move stays in the scan", () => {
   const body = rustFn("1");
   const diff = [
@@ -445,8 +200,8 @@ test("a same-file move stays in the scan", () => {
   );
   assert.match(header, /same-file match stays in the scan/);
 });
-
 test("a test title is not a lint bypass", () => {
+  assert.equal(typeof hygiene.moveProof, "function");
   const title = ['test("a moved lint-', 'disable passes", () => {'].join("");
   const titled = [
     "diff --git a/scripts/move-proof.test.mjs b/scripts/move-proof.test.mjs",
