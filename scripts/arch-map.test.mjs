@@ -1,0 +1,258 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const script = join(root, "scripts/arch-map.mjs");
+const PAGE = "internals-docs/structure.md";
+const CITE =
+  /[\w./-]+\.(?:rs|tsx?|mts|cjs|mjs|js|jsonc?|wgsl|css|html|py|toml|md|sh|ya?ml|vue)(?::\d+|#L\d+)/;
+
+const env = { ...process.env };
+delete env.NO_COLOR;
+delete env.FORCE_COLOR;
+
+function map(units) {
+  return `${JSON.stringify({ units })}\n`;
+}
+
+function run(cwd, args) {
+  return spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8", env });
+}
+
+function withTree(files, fn) {
+  const dir = join(tmpdir(), `arch-map-${process.pid}-${Math.random().toString(16).slice(2)}`);
+  mkdirSync(dir, { recursive: true });
+  try {
+    for (const [rel, text] of Object.entries(files)) {
+      const abs = join(dir, rel);
+      mkdirSync(dirname(abs), { recursive: true });
+      writeFileSync(abs, text);
+    }
+    fn(dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const one = map([{ id: "@gwenjs/app", kind: "package", path: "packages/app", role: "tooling" }]);
+
+function listed() {
+  return {
+    "architecture/map.json": one,
+    "packages/app/package.json": '{"name":"@gwenjs/app"}\n',
+    "Cargo.toml": "[workspace]\nmembers = []\n",
+  };
+}
+
+test("a package covered twice is an error naming it", () => {
+  withTree(
+    {
+      "architecture/map.json": map([
+        { id: "same", kind: "package", path: "packages/a", role: "core" },
+        { id: "same", kind: "package", path: "packages/b", role: "core" },
+        { id: "one", kind: "package", path: "packages/c", role: "core" },
+        { id: "two", kind: "package", path: "packages/c", role: "plugin" },
+      ]),
+      "packages/a/package.json": "{}\n",
+      "packages/b/package.json": "{}\n",
+      "packages/c/package.json": "{}\n",
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /duplicate unit id same/);
+      assert.match(result.stderr, /packages\/c is covered by more than one unit: one, two/);
+    },
+  );
+});
+
+test("zero units and an empty listing give no error", () => {
+  withTree({ "architecture/map.json": map([]) }, (dir) => {
+    const wrote = run(dir, ["--write"]);
+    assert.equal(wrote.status, 0, wrote.stderr);
+    const checked = run(dir, ["--check"]);
+    assert.equal(checked.status, 0, checked.stderr);
+    assert.equal(checked.stderr, "");
+  });
+});
+
+test("a package or crate missing from the map is an error naming it", () => {
+  withTree(
+    {
+      "architecture/map.json": map([]),
+      "packages/app/package.json": "{}\n",
+      "Cargo.toml": '[workspace]\nmembers = ["crates/gwen-core"]\n',
+      "crates/gwen-core/src/lib.rs": "\n",
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /unlisted package: packages\/app/);
+      assert.match(result.stderr, /unlisted crate: crates\/gwen-core/);
+    },
+  );
+});
+
+test("an empty map reports every listed unit", () => {
+  withTree(
+    {
+      "architecture/map.json": map([]),
+      "packages/a/package.json": "{}\n",
+      "packages/b/package.json": "{}\n",
+      "Cargo.toml": '[workspace]\nmembers = ["crates/z", "crates/a"]\n',
+      "crates/a/src/lib.rs": "\n",
+      "crates/z/src/lib.rs": "\n",
+    },
+    (dir) => {
+      const result = run(dir, ["--check"]);
+      assert.deepEqual(result.stderr.trim().split("\n"), [
+        "unlisted package: packages/a",
+        "unlisted package: packages/b",
+        "unlisted crate: crates/a",
+        "unlisted crate: crates/z",
+      ]);
+    },
+  );
+});
+
+test("a unit on a missing or empty path is an error naming it", () => {
+  withTree(
+    {
+      "architecture/map.json": map([
+        { id: "gone", kind: "package", path: "packages/gone", role: "core" },
+        { id: "empty", kind: "crate", path: "crates/empty", role: "bridge" },
+      ]),
+    },
+    (dir) => {
+      mkdirSync(join(dir, "crates/empty"), { recursive: true });
+      const result = run(dir, ["--check"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /unit gone: path packages\/gone contains no file/);
+      assert.match(result.stderr, /unit empty: path crates\/empty contains no file/);
+    },
+  );
+});
+
+test("check exits 1 after one changed character and names file and command", () => {
+  withTree(listed(), (dir) => {
+    const wrote = run(dir, ["--write"]);
+    assert.equal(wrote.status, 0, wrote.stderr);
+    const page = join(dir, PAGE);
+    const text = readFileSync(page, "utf8");
+    const at = text.indexOf("tooling");
+    assert.notEqual(at, -1);
+    writeFileSync(page, `${text.slice(0, at)}X${text.slice(at + 1)}`);
+    const checked = run(dir, ["--check"]);
+    assert.equal(checked.status, 1);
+    assert.match(
+      checked.stderr,
+      /internals-docs\/structure\.md differs from the render; run node scripts\/arch-map\.mjs --write/,
+    );
+  });
+});
+
+test("check exits 1 when the page file is missing", () => {
+  withTree(listed(), (dir) => {
+    const checked = run(dir, ["--check"]);
+    assert.equal(checked.status, 1);
+    assert.match(
+      checked.stderr,
+      /internals-docs\/structure\.md is missing; run node scripts\/arch-map\.mjs --write/,
+    );
+  });
+});
+
+test("the committed page passes check and a second render is identical", () => {
+  const page = join(root, PAGE);
+  const before = existsSync(page) ? readFileSync(page) : null;
+  try {
+    const checked = run(root, ["--check"]);
+    assert.equal(checked.status, 0, checked.stderr);
+    const first = readFileSync(page);
+    assert.equal(run(root, ["--write"]).status, 0);
+    assert.equal(readFileSync(page).equals(first), true);
+  } finally {
+    if (before === null) {
+      if (existsSync(page)) rmSync(page);
+    } else writeFileSync(page, before);
+  }
+});
+
+test("the real repository page matches the map", () => {
+  const checked = run(root, ["--check"]);
+  assert.equal(checked.status, 0, checked.stderr);
+});
+
+test("the four structure descriptions are pointers to the map", () => {
+  const readme = readFileSync(join(root, "README.md"), "utf8");
+  const claude = readFileSync(join(root, "CLAUDE.md"), "utf8");
+  const architecture = readFileSync(join(root, "internals-docs/architecture.md"), "utf8");
+  const core = readFileSync(join(root, "packages/core/src/README.md"), "utf8");
+  const structure = join(root, PAGE);
+  assert.equal(existsSync(structure), true);
+  for (const text of [readme, claude, architecture, core, readFileSync(structure, "utf8")]) {
+    assert.match(text, /architecture\/map\.json/);
+  }
+  assert.match(readme, /### Repository Structure/);
+  assert.doesNotMatch(readme, /(?<![A-Za-z])crate\//);
+  assert.match(claude, /## Repository structure/);
+  assert.match(claude, /allocation-free on the `\*Mut` path/);
+  assert.doesNotMatch(architecture, /## Package Structure/);
+  assert.doesNotMatch(architecture, /### TypeScript Packages/);
+  assert.doesNotMatch(architecture, /### Rust Crates/);
+  assert.doesNotMatch(core, /## Folder Structure/);
+  assert.match(core, /setupGwen\(\)/);
+  assert.equal((claude.match(CITE) ?? []).length, 0);
+  assert.equal((readFileSync(structure, "utf8").match(CITE) ?? []).length, 0);
+});
+
+test("lint runs the registered checks first and ends with both folders", () => {
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.equal(
+    pkg.scripts.lint,
+    "node scripts/repo-checks.mjs && oxlint --config oxlint.json examples/ packages/",
+  );
+  const marker = join(tmpdir(), `arch-map-second-${process.pid}`);
+  const probe = join(tmpdir(), `arch-map-probe-${process.pid}.mjs`);
+  rmSync(marker, { force: true });
+  const href = pathToFileURL(join(root, "scripts/repo-checks.mjs")).href;
+  const second = "node -e \"require('node:fs').writeFileSync(process.env.MARKER,'x')\"";
+  writeFileSync(
+    probe,
+    [
+      `import { checks, runChecks } from ${JSON.stringify(href)};`,
+      'if (!checks.includes("node scripts/arch-map.mjs --check")) process.exit(2);',
+      `process.env.MARKER = ${JSON.stringify(marker)};`,
+      "const code = runChecks([",
+      '  "node -e process.exit(1)",',
+      `  ${JSON.stringify(second)},`,
+      "], process.cwd());",
+      "if (code !== 1) process.exit(3);",
+      "",
+    ].join("\n"),
+  );
+  try {
+    const result = spawnSync(process.execPath, [probe], { cwd: root, encoding: "utf8", env });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(marker), false);
+  } finally {
+    rmSync(probe, { force: true });
+    rmSync(marker, { force: true });
+  }
+});
+
+test("ADR 0007 names the map as authority and the index links it", () => {
+  const dir = join(root, "internals-docs/adr");
+  const names = existsSync(dir) ? readdirSync(dir).filter((name) => name.startsWith("0007-")) : [];
+  assert.equal(names.length, 1);
+  const adr = readFileSync(join(dir, names[0] ?? ""), "utf8");
+  assert.match(adr, /architecture\/map\.json is the authority/);
+  assert.equal((adr.match(CITE) ?? []).length, 0);
+  const index = readFileSync(join(root, "internals-docs/README.md"), "utf8");
+  assert.match(index, /adr\/0007-/);
+});
