@@ -45,6 +45,7 @@ export {
   CoreErrorCodes,
   GwenWasmError,
   GwenWasmAbiError,
+  GwenCoreAbiError,
   GwenWasmPanicError,
   GwenEngineStateError,
   GwenHookNameError,

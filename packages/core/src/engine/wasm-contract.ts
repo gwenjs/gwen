@@ -4,7 +4,8 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes, GwenCoreAbiError } from "./engine-errors.js";
+import { EXPECTED_CORE_ABI } from "./expected-abi.generated.js";
 
 export interface GlueContract {
   readonly buildId: string;
@@ -73,6 +74,25 @@ function mismatchWhat(
   return `The WASM binary imports ${actual}, which is outside its glue contract.`;
 }
 
+/** One `abi` field, digits only, in range, matching Rust `try_parse_u32`. */
+function coreAbi(text: string): number | null {
+  let raw: string | undefined;
+  for (const field of text.split(";")) {
+    if (!field.startsWith("abi=")) continue;
+    if (raw !== undefined) return null;
+    raw = field.slice(4);
+  }
+  if (raw === undefined || raw.length === 0) return null;
+  let n = 0;
+  for (let i = 0; i < raw.length; i += 1) {
+    const digit = raw.charCodeAt(i) - 48;
+    if (digit < 0 || digit > 9) return null;
+    n = n * 10 + digit;
+    if (n > 0xffffffff) return null;
+  }
+  return n;
+}
+
 function sectionTexts(module: WebAssembly.Module, name: string): string[] {
   return WebAssembly.Module.customSections(module, name).map((section) =>
     new TextDecoder().decode(section),
@@ -84,7 +104,7 @@ const checked = new WeakMap<WebAssembly.Module, GlueContract>();
 
 /**
  * Reject a module that is not the binary this glue was built with.
- * Order: build, fingerprint, exports, imports. No instance.
+ * Order: abi, build, fingerprint, exports, imports. No instance.
  */
 export function checkGwenModule(module: WebAssembly.Module, contract: GlueContract): void {
   if (checked.get(module) === contract) return;
@@ -92,6 +112,10 @@ export function checkGwenModule(module: WebAssembly.Module, contract: GlueContra
   const buildSections = sectionTexts(module, "gwen.build");
   const fingerprintSections = sectionTexts(module, "gwen.fingerprint");
   const fingerprintText = fingerprintSections.length === 1 ? fingerprintSections[0] : undefined;
+  const actualAbi = fingerprintText === undefined ? null : coreAbi(fingerprintText);
+  if (actualAbi !== EXPECTED_CORE_ABI) {
+    throw new GwenCoreAbiError(EXPECTED_CORE_ABI, actualAbi);
+  }
   const actualFingerprint =
     fingerprintText ??
     (fingerprintSections.length === 0

@@ -36,6 +36,7 @@ type _0 = [
   Root.GwenEngineState,
   Root.GwenEngineStateChangeReason,
   Root.GwenComponentLimitError,
+  Root.GwenCoreAbiError,
   Root.EngineStats,
   Root.EntityId,
   Root.GwenDisposable,
