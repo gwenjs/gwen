@@ -109,6 +109,8 @@ function errorsFor(root, units, rules = []) {
   const ids = new Set(units.map((unit) => unit.id));
   const edgeCount = new Map();
   for (const rule of rules) {
+    if (typeof rule.fix !== "string" || rule.fix.length === 0)
+      errors.push(`rule ${rule.id}: missing fix`);
     if (rule.kind === "edge") {
       edgeCount.set(rule.from, (edgeCount.get(rule.from) ?? 0) + 1);
       if (!ids.has(rule.from)) errors.push(`rule ${rule.id}: unknown unit ${rule.from}`);
