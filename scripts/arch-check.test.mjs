@@ -511,7 +511,7 @@ function runGate(dir, command) {
   const probe = join(dir, "run-gate.mjs");
   writeFileSync(
     probe,
-    `import { runChecks } from ${JSON.stringify(href)};\nprocess.exit(runChecks([process.argv[1]], process.cwd()));\n`,
+    `import { runChecks } from ${JSON.stringify(href)};\nprocess.exit(runChecks([${JSON.stringify(command)}], process.cwd()));\n`,
   );
   return spawnSync(process.execPath, [probe, command], {
     cwd: dir,
