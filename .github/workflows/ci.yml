@@ -492,7 +492,7 @@ jobs:
   bench:
     name: Benchmarks
     runs-on: ubuntu-latest
-    needs: [changes, typescript]
+    needs: [changes, rust]
     if: needs.changes.outputs.bench == 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
