@@ -116,6 +116,8 @@ describe("physics3d useJoint docs", () => {
     expect({
       tag: en?.tag ?? null,
       language: en?.language ?? "",
+      frTag: fr?.tag ?? null,
+      frLanguage: fr?.language,
       same: en !== undefined && en.code === fr?.code,
       imports: /^import /m.test(en?.code ?? ""),
       entityId: /\bEntityId\b/.test(en?.code ?? ""),
@@ -124,6 +126,8 @@ describe("physics3d useJoint docs", () => {
     }).toEqual({
       tag: "check",
       language: "ts",
+      frTag: "check",
+      frLanguage: "ts",
       same: true,
       imports: true,
       entityId: true,
