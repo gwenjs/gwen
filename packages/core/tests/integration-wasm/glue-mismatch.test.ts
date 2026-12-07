@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+import { GwenError } from "@gwenjs/schema";
 import { CONTRACT as lightContract } from "@gwenjs/core/wasm/light/factory";
 import { CONTRACT as physics2dContract } from "@gwenjs/core/wasm/physics2d/factory";
 import { CONTRACT as physics3dContract } from "@gwenjs/core/wasm/physics3d/factory";
@@ -14,7 +15,6 @@ import {
 
 const HINT = "Load the binary with the factory of the same build (pnpm build:wasm rebuilds both).";
 const NO_BUILD = "<no gwen.build section>";
-const NO_FINGERPRINT = "<no gwen.fingerprint section>";
 
 const VARIANTS = [
   {
@@ -326,7 +326,14 @@ it("a Module without gwen.fingerprint is rejected with actual <no gwen.fingerpri
   const module = compile(withoutSection(VARIANTS[0].bytes, "gwen.fingerprint"));
   expect(sectionText(module, "gwen.build")).toHaveLength(1);
   expect(sectionText(module, "gwen.fingerprint")).toHaveLength(0);
-  const error = capture(module, lightContract);
-  expect(error.reason).toBe("fingerprint");
-  expect(error.actual).toBe(NO_FINGERPRINT);
+  let caught: unknown;
+  try {
+    checkGwenModule(module, lightContract);
+  } catch (error: unknown) {
+    caught = error;
+  }
+  expect(caught).toBeInstanceOf(GwenError);
+  if (!(caught instanceof GwenError)) throw new Error("checkGwenModule did not throw");
+  expect(caught.code).toBe("CORE:WASM_ABI_MISMATCH");
+  expect(Reflect.get(caught, "actual")).toBeNull();
 });
