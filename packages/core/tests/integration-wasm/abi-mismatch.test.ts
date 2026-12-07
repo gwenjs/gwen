@@ -56,131 +56,67 @@ const VARIANTS: readonly Variant[] = [
   { name: "physics3d", glue: openGlue(physics3d), bytes: readWasm("physics3d") },
 ];
 
-function readLeb(bytes: Uint8Array, offset: number): { value: number; next: number } {
-  let value = 0;
-  let shift = 0;
-  let pos = offset;
-  for (;;) {
-    const byte = bytes[pos];
-    if (byte === undefined) throw new Error("wasm LEB128 ran past the binary");
-    pos += 1;
-    value += (byte & 0x7f) * 2 ** shift;
-    if ((byte & 0x80) === 0) return { value, next: pos };
-    shift += 7;
-  }
+function indexOfBytes(bytes: Uint8Array, needle: Uint8Array): number {
+  return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength).indexOf(Buffer.from(needle));
 }
 
-interface WasmSlice {
-  readonly name: string;
-  readonly start: number;
-  readonly end: number;
-}
-
-function wasmSlices(bytes: Uint8Array): WasmSlice[] {
+/** One `gwen.fingerprint` section. Its size and name LEB are one byte on the shipped binaries. */
+function fingerprintSpan(bytes: Uint8Array): { start: number; end: number; text: string } {
+  const name = new TextEncoder().encode("gwen.fingerprint");
+  const nameAt = indexOfBytes(bytes, name);
+  const size = bytes[nameAt - 2];
   if (
-    bytes.length < 8 ||
-    bytes[0] !== 0x00 ||
-    bytes[1] !== 0x61 ||
-    bytes[2] !== 0x73 ||
-    bytes[3] !== 0x6d
+    nameAt < 3 ||
+    bytes[nameAt - 3] !== 0 ||
+    bytes[nameAt - 1] !== name.length ||
+    size === undefined ||
+    size > 127
   ) {
-    throw new Error("not a wasm binary");
+    throw new Error("fingerprint section is not a one-byte custom section");
   }
-  const slices: WasmSlice[] = [];
-  let offset = 8;
-  const decoder = new TextDecoder();
-  while (offset < bytes.length) {
-    const id = bytes[offset];
-    if (id === undefined) break;
-    const size = readLeb(bytes, offset + 1);
-    const end = size.next + size.value;
-    if (end > bytes.length) throw new Error("wasm section exceeds the binary");
-    let name = "";
-    if (id === 0) {
-      const nameLen = readLeb(bytes, size.next);
-      name = decoder.decode(bytes.subarray(nameLen.next, nameLen.next + nameLen.value));
-    }
-    slices.push({ name, start: offset, end });
-    offset = end;
-  }
-  if (offset !== bytes.length) throw new Error("wasm section walk stopped early");
-  return slices;
-}
-
-function encodeLeb(value: number): number[] {
-  const out: number[] = [];
-  let rest = value;
-  do {
-    const more = rest > 0x7f;
-    out.push((rest & 0x7f) | (more ? 0x80 : 0));
-    rest = Math.floor(rest / 128);
-  } while (rest > 0);
-  return out;
-}
-
-function repack(bytes: Uint8Array, slices: readonly WasmSlice[]): Uint8Array<ArrayBuffer> {
-  let length = 8;
-  for (const slice of slices) length += slice.end - slice.start;
-  const out = new Uint8Array(length);
-  out.set(bytes.subarray(0, 8), 0);
-  let cursor = 8;
-  for (const slice of slices) {
-    out.set(bytes.subarray(slice.start, slice.end), cursor);
-    cursor += slice.end - slice.start;
-  }
-  return out;
+  const end = nameAt - 1 + size;
+  return {
+    start: nameAt - 3,
+    end,
+    text: new TextDecoder().decode(bytes.subarray(nameAt + name.length, end)),
+  };
 }
 
 function withoutSection(bytes: Uint8Array, name: string): Uint8Array<ArrayBuffer> {
-  return repack(
-    bytes,
-    wasmSlices(bytes).filter((slice) => slice.name !== name),
-  );
+  if (name !== "gwen.fingerprint") throw new Error(`unsupported section ${name}`);
+  const span = fingerprintSpan(bytes);
+  const out = new Uint8Array(bytes.length - (span.end - span.start));
+  out.set(bytes.subarray(0, span.start), 0);
+  out.set(bytes.subarray(span.end), span.start);
+  return out;
 }
 
 function duplicateSection(bytes: Uint8Array, name: string): Uint8Array<ArrayBuffer> {
-  const slices = wasmSlices(bytes);
-  const found = slices.find((slice) => slice.name === name);
-  if (found === undefined) throw new Error(`missing ${name}`);
-  return repack(bytes, [...slices, found]);
+  if (name !== "gwen.fingerprint") throw new Error(`unsupported section ${name}`);
+  const span = fingerprintSpan(bytes);
+  const out = new Uint8Array(bytes.length + (span.end - span.start));
+  out.set(bytes, 0);
+  out.set(bytes.subarray(span.start, span.end), bytes.length);
+  return out;
 }
 
 function fingerprintText(bytes: Uint8Array): string {
-  const slice = wasmSlices(bytes).find((item) => item.name === "gwen.fingerprint");
-  if (slice === undefined) throw new Error("missing gwen.fingerprint");
-  const size = readLeb(bytes, slice.start + 1);
-  const nameLen = readLeb(bytes, size.next);
-  return new TextDecoder().decode(bytes.subarray(nameLen.next + nameLen.value, slice.end));
+  return fingerprintSpan(bytes).text;
 }
 
 function replaceFingerprint(bytes: Uint8Array, text: string): Uint8Array<ArrayBuffer> {
-  const slices = wasmSlices(bytes);
-  const found = slices.find((slice) => slice.name === "gwen.fingerprint");
-  if (found === undefined) throw new Error("missing gwen.fingerprint");
-  const name = new TextEncoder().encode("gwen.fingerprint");
-  const body = new TextEncoder().encode(text);
-  const payload = encodeLeb(name.length).concat(Array.from(name), Array.from(body));
-  const section = new Uint8Array([0, ...encodeLeb(payload.length), ...payload]);
-  let length = 8;
-  for (const slice of slices) {
-    length += slice === found ? section.length : slice.end - slice.start;
-  }
-  const out = new Uint8Array(length);
-  out.set(bytes.subarray(0, 8), 0);
-  let cursor = 8;
-  for (const slice of slices) {
-    if (slice === found) {
-      out.set(section, cursor);
-      cursor += section.length;
-    } else {
-      out.set(bytes.subarray(slice.start, slice.end), cursor);
-      cursor += slice.end - slice.start;
-    }
-  }
-  const written = new TextDecoder().decode(
-    WebAssembly.Module.customSections(new WebAssembly.Module(out), "gwen.fingerprint")[0],
-  );
-  if (written !== text) throw new Error("rewritten gwen.fingerprint does not match");
+  const span = fingerprintSpan(bytes);
+  const next = new TextEncoder().encode(text);
+  const sizeAt = span.start + 1;
+  const bodyAt = sizeAt + 2 + "gwen.fingerprint".length;
+  const payload = (bytes[sizeAt] ?? 0) + (next.length - new TextEncoder().encode(span.text).length);
+  if (payload > 127) throw new Error("fingerprint section grew past one byte");
+  const out = new Uint8Array(bytes.length - (span.end - bodyAt) + next.length);
+  out.set(bytes.subarray(0, sizeAt), 0);
+  out[sizeAt] = payload;
+  out.set(bytes.subarray(sizeAt + 1, bodyAt), sizeAt + 1);
+  out.set(next, bodyAt);
+  out.set(bytes.subarray(span.end), bodyAt + next.length);
   return out;
 }
 
@@ -347,51 +283,38 @@ it("each shipped binary loads through init and steps", async () => {
   }
 }, 120_000);
 
-it("abi=3 and abi=1 are rejected with CORE:WASM_ABI_MISMATCH and the bridge reloads", async () => {
-  const light = VARIANTS[0];
-  if (light === undefined) throw new Error("missing light");
-  await rejectThenReload(light, "3");
-  await rejectThenReload(light, "1");
-}, 120_000);
+function lightVariant(): Variant {
+  const found = VARIANTS[0];
+  if (found === undefined) throw new Error("missing light");
+  return found;
+}
 
-it("the error carries expected 2 and actual 3 in the message, also when the glue differs; 0, u32 max and 02 parse", async () => {
-  const light = VARIANTS[0];
-  if (light === undefined) throw new Error("missing light");
-  const text = withAbi(fingerprintText(light.bytes), "3");
-  const bytes = replaceFingerprint(light.bytes, text);
-  await rejectBytes(light, bytes, withFingerprint(light.glue, `${text};other`), 3);
+function dropAbi(text: string): string {
+  return text
+    .split(";")
+    .filter((field) => !field.startsWith("abi="))
+    .join(";");
+}
+
+async function rejectText(
+  variant: Variant,
+  text: string,
+  glueText: string,
+  actual: number | null,
+): Promise<void> {
   await rejectBytes(
-    light,
-    bytes,
-    {
-      createGlue: () => light.glue.createGlue(),
-      wasmUrl: light.glue.wasmUrl,
-      CONTRACT: {
-        ...light.glue.CONTRACT,
-        fingerprint: text,
-        buildId: `${light.glue.CONTRACT.buildId}ff`,
-      },
-    },
-    3,
+    variant,
+    replaceFingerprint(variant.bytes, text),
+    withFingerprint(variant.glue, glueText),
+    actual,
   );
-  await rejectBytes(
-    light,
-    replaceFingerprint(light.bytes, withAbi(fingerprintText(light.bytes), "0")),
-    withFingerprint(light.glue, withAbi(fingerprintText(light.bytes), "0")),
-    0,
-  );
-  const max = "4294967295";
-  await rejectBytes(
-    light,
-    replaceFingerprint(light.bytes, withAbi(fingerprintText(light.bytes), max)),
-    withFingerprint(light.glue, withAbi(fingerprintText(light.bytes), max)),
-    4294967295,
-  );
-  const padded = withAbi(fingerprintText(light.bytes), "02");
+}
+
+async function loads(variant: Variant, text: string): Promise<void> {
   const bridge = await boot(
-    light,
-    withFingerprint(light.glue, padded),
-    replaceFingerprint(light.bytes, padded),
+    variant,
+    withFingerprint(variant.glue, text),
+    replaceFingerprint(variant.bytes, text),
   );
   try {
     bridge.createEntity();
@@ -399,120 +322,75 @@ it("the error carries expected 2 and actual 3 in the message, also when the glue
   } finally {
     bridge.dispose();
   }
-  const prefixed = `xabi=3;${fingerprintText(light.bytes)}`;
-  const kept = await boot(
-    light,
-    withFingerprint(light.glue, prefixed),
-    replaceFingerprint(light.bytes, prefixed),
+}
+
+async function numbers(variant: Variant): Promise<void> {
+  const text = fingerprintText(variant.bytes);
+  const changed = withAbi(text, "3");
+  const bytes = replaceFingerprint(variant.bytes, changed);
+  await rejectBytes(variant, bytes, withFingerprint(variant.glue, `${changed};other`), 3);
+  await rejectBytes(
+    variant,
+    bytes,
+    {
+      createGlue: () => variant.glue.createGlue(),
+      wasmUrl: variant.glue.wasmUrl,
+      CONTRACT: {
+        ...variant.glue.CONTRACT,
+        fingerprint: changed,
+        buildId: `${variant.glue.CONTRACT.buildId}ff`,
+      },
+    },
+    3,
   );
-  try {
-    kept.createEntity();
-    expect(kept.countEntities()).toBe(1);
-  } finally {
-    kept.dispose();
+  await rejectText(variant, withAbi(text, "0"), withAbi(text, "0"), 0);
+  await rejectText(variant, withAbi(text, "4294967295"), withAbi(text, "4294967295"), 4294967295);
+  await loads(variant, withAbi(text, "02"));
+  await loads(variant, `xabi=3;${text}`);
+}
+
+async function missing(variant: Variant): Promise<void> {
+  const text = fingerprintText(variant.bytes);
+  const dropped = dropAbi(text);
+  await rejectBytes(variant, withoutSection(variant.bytes, "gwen.fingerprint"), variant.glue, null);
+  await rejectBytes(
+    variant,
+    duplicateSection(variant.bytes, "gwen.fingerprint"),
+    variant.glue,
+    null,
+  );
+  for (const next of [
+    dropped,
+    withAbi(text, ""),
+    `${dropped};abi=`,
+    withAbi(text, "2x"),
+    withAbi(text, "2.0"),
+    withAbi(text, "4294967296"),
+    `${text};abi=2`,
+  ]) {
+    await rejectText(variant, next, next, null);
   }
+}
+
+it("abi=3 and abi=1 are rejected with CORE:WASM_ABI_MISMATCH and the bridge reloads", async () => {
+  const light = lightVariant();
+  await rejectThenReload(light, "3");
+  await rejectThenReload(light, "1");
+}, 120_000);
+
+it("the error carries expected 2 and actual 3 in the message, also when the glue differs; 0, u32 max and 02 parse", async () => {
+  await numbers(lightVariant());
 }, 120_000);
 
 it("a missing, malformed, out of range or repeated abi gives actual null", async () => {
-  const light = VARIANTS[0];
-  if (light === undefined) throw new Error("missing light");
-  const text = fingerprintText(light.bytes);
-  const cases: readonly { bytes: Uint8Array<ArrayBuffer>; glue: GwenCoreGlueFactoryModule }[] = [
-    { bytes: withoutSection(light.bytes, "gwen.fingerprint"), glue: light.glue },
-    { bytes: duplicateSection(light.bytes, "gwen.fingerprint"), glue: light.glue },
-    {
-      bytes: replaceFingerprint(
-        light.bytes,
-        text
-          .split(";")
-          .filter((field) => !field.startsWith("abi="))
-          .join(";"),
-      ),
-      glue: withFingerprint(
-        light.glue,
-        text
-          .split(";")
-          .filter((field) => !field.startsWith("abi="))
-          .join(";"),
-      ),
-    },
-    {
-      bytes: replaceFingerprint(light.bytes, withAbi(text, "")),
-      glue: withFingerprint(light.glue, withAbi(text, "")),
-    },
-    {
-      bytes: replaceFingerprint(
-        light.bytes,
-        `${text
-          .split(";")
-          .filter((field) => !field.startsWith("abi="))
-          .join(";")};abi=`,
-      ),
-      glue: withFingerprint(
-        light.glue,
-        `${text
-          .split(";")
-          .filter((field) => !field.startsWith("abi="))
-          .join(";")};abi=`,
-      ),
-    },
-    {
-      bytes: replaceFingerprint(light.bytes, withAbi(text, "2x")),
-      glue: withFingerprint(light.glue, withAbi(text, "2x")),
-    },
-    {
-      bytes: replaceFingerprint(light.bytes, withAbi(text, "2.0")),
-      glue: withFingerprint(light.glue, withAbi(text, "2.0")),
-    },
-    {
-      bytes: replaceFingerprint(light.bytes, withAbi(text, "4294967296")),
-      glue: withFingerprint(light.glue, withAbi(text, "4294967296")),
-    },
-    {
-      bytes: replaceFingerprint(light.bytes, `${text};abi=2`),
-      glue: withFingerprint(light.glue, `${text};abi=2`),
-    },
-  ];
-  for (const item of cases) {
-    await rejectBytes(light, item.bytes, item.glue, null);
-  }
+  await missing(lightVariant());
 }, 120_000);
 
 it("the check holds for light, physics2d and physics3d", async () => {
   for (const variant of VARIANTS) {
     await rejectThenReload(variant, "3");
     await rejectThenReload(variant, "1");
-    const text = withAbi(fingerprintText(variant.bytes), "3");
-    await rejectBytes(variant, replaceFingerprint(variant.bytes, text), variant.glue, 3);
-    await rejectBytes(
-      variant,
-      withoutSection(variant.bytes, "gwen.fingerprint"),
-      variant.glue,
-      null,
-    );
-    await rejectBytes(
-      variant,
-      replaceFingerprint(variant.bytes, withAbi(fingerprintText(variant.bytes), "2x")),
-      withFingerprint(variant.glue, withAbi(fingerprintText(variant.bytes), "2x")),
-      null,
-    );
-    await rejectBytes(
-      variant,
-      replaceFingerprint(variant.bytes, withAbi(fingerprintText(variant.bytes), "0")),
-      withFingerprint(variant.glue, withAbi(fingerprintText(variant.bytes), "0")),
-      0,
-    );
-    const padded = withAbi(fingerprintText(variant.bytes), "02");
-    const bridge = await boot(
-      variant,
-      withFingerprint(variant.glue, padded),
-      replaceFingerprint(variant.bytes, padded),
-    );
-    try {
-      bridge.createEntity();
-      expect(bridge.countEntities()).toBe(1);
-    } finally {
-      bridge.dispose();
-    }
+    await numbers(variant);
+    await missing(variant);
   }
 }, 180_000);
