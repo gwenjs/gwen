@@ -222,6 +222,11 @@ describe("doc cites name a symbol, not a line", () => {
 });
 
 describe("line cite ratchet", () => {
+  it("errors pages hold 119 line cites", () => {
+    expect(citeCount(read("docs/api/errors.md"))).toBe(119);
+    expect(citeCount(read("docs/fr/api/errors.md"))).toBe(119);
+  });
+
   it("no page gains a line cite, and a page that lost one lowers its baseline", () => {
     const expected = new Map<string, number>();
     for (const [file, count] of Object.entries(BASELINE)) {
