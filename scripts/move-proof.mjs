@@ -186,32 +186,37 @@ function parseDiff(diffText) {
   finish();
   return { files, added, removed, created };
 }
-function adjacent(line, lines) {
-  const same = lines.filter((item) => item.file === line.file);
-  const index = same.indexOf(line);
-    const found = [];
-  for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
-    const item = same[cursor];
-    if (!item || item.text.trim() === "") continue;
-    found.push(item);
-    break;
+function pairBlocks(added, removed, failures) {
+  const groups = new Map();
+  for (const line of added) {
+    if (line.kind !== "moved" || !line.match) continue;
+    const key = `${line.match.file}\0${line.file}`;
+    const list = groups.get(key) ?? [];
+    list.push(line);
+    groups.set(key, list);
   }
-  for (let cursor = index + 1; cursor < same.length; cursor += 1) {
-    const item = same[cursor];
-    if (!item || item.text.trim() === "") continue;
-    found.push(item);
-    break;
-  }
-  return found;
-}
-function pairWith(line, added, removed) {
-  for (const neighbour of adjacent(line, added)) {
-    if (!neighbour.match) continue;
-    for (const beside of adjacent(neighbour.match, removed)) {
-      if (!beside.used) return beside;
+  for (const group of groups.values()) {
+    group.sort((a, b) => a.match.line - b.match.line);
+    for (let i = 0; i < group.length - 1; i += 1) {
+      const left = group[i];
+      const right = group[i + 1];
+      const rem = removed.filter((line) => !line.used && line.file === left.match.file && line.text.trim() !== "" && line.line > left.match.line && line.line < right.match.line);
+      const lo = Math.min(left.line, right.line);
+      const hi = Math.max(left.line, right.line);
+      const add = added.filter((line) => !line.used && line.file === left.file && line.text.trim() !== "" && line.line > lo && line.line < hi);
+      const count = Math.min(rem.length, add.length);
+      for (let k = 0; k < count; k += 1) {
+        const line = add[k];
+        const partner = rem[k];
+        if (!line || !partner) continue;
+        partner.used = true;
+        line.used = true;
+        line.kind = "fail";
+        line.match = partner;
+        failures.push({ file: line.file, side: "added", line: line.line, text: line.text, reason: pairReason(partner, line) });
+      }
     }
   }
-  return null;
 }
 function pairReason(oldLine, newLine) {
   if (codeTokens(oldLine.text) !== codeTokens(newLine.text)) return "different-symbol";
@@ -257,26 +262,10 @@ export function moveProof(diffText) {
     line.kind = "moved";
     line.match = hit;
   }
-  for (const line of added) {
-    if (line.used || line.text.trim() === "") continue;
-  }
   pairSameHunk(added, removed, failures);
+  pairBlocks(added, removed, failures);
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
-    const partner = pairWith(line, added, removed);
-    if (partner) {
-      partner.used = true;
-      line.used = true;
-      line.kind = "fail";
-      failures.push({
-        file: line.file,
-        side: "added",
-        line: line.line,
-        text: line.text,
-        reason: pairReason(partner, line),
-      });
-      continue;
-    }
     line.used = true;
     line.kind = "fail";
     failures.push({
