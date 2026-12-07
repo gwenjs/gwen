@@ -2658,6 +2658,46 @@ function namedSteps(jobText) {
   return steps;
 }
 
+const PLAYWRIGHT_JOBS = ["example-smoke", "browser-wasm", "vite-hmr-e2e"];
+
+test("playwright jobs install no system dependencies or browsers at CI time", () => {
+  const bannedNames = new Set([
+    "Install Playwright system dependencies",
+    "Install Playwright browser",
+    "Install Playwright browsers",
+  ]);
+  for (const id of PLAYWRIGHT_JOBS) {
+    const job = jobBlock(readCi(), id);
+    assert.notEqual(job, "", `${id} job is absent`);
+    const banned = namedSteps(job).filter(
+      (step) =>
+        bannedNames.has(step.name) ||
+        step.run.includes("apt-get") ||
+        step.run.includes("install-deps"),
+    );
+    assert.deepEqual(
+      banned.map((step) => step.name),
+      [],
+      id,
+    );
+  }
+});
+
+test("playwright jobs run in an image pinned by version and digest", () => {
+  const pin = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"))
+    .devDependencies["@playwright/test"];
+  assert.match(pin, /^\d+\.\d+\.\d+$/);
+  const image = new RegExp(
+    `^mcr\\.microsoft\\.com/playwright:v${pin.replace(/\./g, "\\.")}-[a-z0-9]+@sha256:[a-f0-9]{64}$`,
+  );
+  for (const id of PLAYWRIGHT_JOBS) {
+    const job = jobBlock(readCi(), id);
+    const found = /^ {6}image: (\S+)\s*$/m.exec(job);
+    assert.ok(found, `${id} has no container image`);
+    assert.match(found[1], image, id);
+  }
+});
+
 test("browser-wasm installs system deps through the retry guard", () => {
   const steps = namedSteps(jobBlock(readCi(), "browser-wasm"));
   assert.equal(
