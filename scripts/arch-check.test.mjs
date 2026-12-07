@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { findViolations } from "./arch-check.mjs";
+import { checks } from "./repo-checks.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const script = join(root, "scripts/arch-check.mjs");
@@ -492,5 +493,94 @@ test("B8 missing argument exits 2 with the usage line", () => {
   ];
   for (const args of cases) {
     assert.deepEqual(seen(runCli(root, args)), { status: 2, stdout: "", stderr: USAGE });
+  }
+});
+
+const DEPENDENCY =
+  "node scripts/arch-check.mjs --map architecture/map.json --baseline architecture/baseline.json --root .";
+const SENSOR = "packages/physics3d/tests/composables/on-sensor.test.ts";
+const baselinePath = join(root, "architecture/baseline.json");
+
+function readBaseline() {
+  assert.ok(existsSync(baselinePath), "architecture/baseline.json is missing");
+  return JSON.parse(readFileSync(baselinePath, "utf8"));
+}
+
+function runGate(dir, command) {
+  const href = pathToFileURL(join(root, "scripts/repo-checks.mjs")).href;
+  const probe = join(dir, "run-gate.mjs");
+  writeFileSync(
+    probe,
+    `import { runChecks } from ${JSON.stringify(href)};\nprocess.exit(runChecks([process.argv[1]], process.cwd()));\n`,
+  );
+  return spawnSync(process.execPath, [probe, command], {
+    cwd: dir,
+    encoding: "utf8",
+    env: gitEnv(),
+  });
+}
+
+function gateTree(source) {
+  return {
+    ...names,
+    "scripts/arch-check.mjs": readFileSync(script, "utf8"),
+    "scripts/arch-map.mjs": readFileSync(join(root, "scripts/arch-map.mjs"), "utf8"),
+    "architecture/map.json": `${JSON.stringify(kitMap)}\n`,
+    "architecture/baseline.json": '{"entries":[]}\n',
+    [FILE]: source,
+  };
+}
+
+test("C1 repo-checks lists the dependency check after the map check", () => {
+  assert.deepEqual(checks, ["node scripts/arch-map.mjs --check", DEPENDENCY]);
+});
+
+test("C2 the real repository passes with the committed baseline", () => {
+  const result = runCli(root, [
+    "--map",
+    "architecture/map.json",
+    "--baseline",
+    "architecture/baseline.json",
+    "--root",
+    ".",
+  ]);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, "arch-check: ok\n");
+});
+
+test("C3 the on-sensor entry holds ticket #691", () => {
+  const entries = readBaseline().entries.filter((entry) => entry.file === SENSOR);
+  assert.deepEqual(
+    entries.map((entry) => entry.ticket),
+    ["#691"],
+  );
+});
+
+test("C4 runChecks fails on a new forbidden import and prints the block", () => {
+  assert.match(checks[1] ?? "", /arch-check\.mjs/);
+  withRepo(gateTree('import { t } from "@gwenjs/core";\n'), (dir) => {
+    const result = runGate(dir, checks[1]);
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /edge:@gwenjs\/kit/);
+    assert.match(result.stdout, /packages\/kit\/src\/bad\.ts:1/);
+    assert.match(result.stdout, /allowed: @gwenjs\/math, @gwenjs\/schema/);
+    assert.match(result.stdout, /import only an allowed unit/);
+  });
+});
+
+test("C5 runChecks passes on an allowed import and prints ok", () => {
+  assert.match(checks[1] ?? "", /arch-check\.mjs/);
+  withRepo(gateTree('import { a } from "@gwenjs/math";\n'), (dir) => {
+    const result = runGate(dir, checks[1]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "arch-check: ok\n");
+  });
+});
+
+test("C6 no baseline entry sits under packages src", () => {
+  const src = /^packages\/[^/]+\/src\//;
+  for (const entry of readBaseline().entries) {
+    assert.equal(src.test(entry.file), false, entry.file);
+    assert.ok(entry.count >= 1, entry.file);
   }
 });
