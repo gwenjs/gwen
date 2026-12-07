@@ -1,21 +1,216 @@
 {
   "units": [
     { "id": "@gwenjs/app", "kind": "package", "path": "packages/app", "role": "tooling" },
-    { "id": "@gwenjs/camera-core", "kind": "package", "path": "packages/camera-core", "role": "plugin" },
+    {
+      "id": "@gwenjs/camera-core",
+      "kind": "package",
+      "path": "packages/camera-core",
+      "role": "plugin"
+    },
     { "id": "@gwenjs/core", "kind": "package", "path": "packages/core", "role": "core" },
-    { "id": "@gwenjs/docs-check", "kind": "package", "path": "packages/docs-check", "role": "tooling" },
+    {
+      "id": "@gwenjs/docs-check",
+      "kind": "package",
+      "path": "packages/docs-check",
+      "role": "tooling"
+    },
     { "id": "@gwenjs/kit", "kind": "package", "path": "packages/kit", "role": "tooling" },
     { "id": "@gwenjs/math", "kind": "package", "path": "packages/math", "role": "core" },
-    { "id": "@gwenjs/physics-core", "kind": "package", "path": "packages/physics-core", "role": "contract" },
-    { "id": "@gwenjs/physics2d", "kind": "package", "path": "packages/physics2d", "role": "plugin" },
-    { "id": "@gwenjs/physics3d", "kind": "package", "path": "packages/physics3d", "role": "plugin" },
-    { "id": "@gwenjs/physics3d-fracture", "kind": "package", "path": "packages/physics3d-fracture", "role": "plugin" },
-    { "id": "@gwenjs/plugin-conformance", "kind": "package", "path": "packages/plugin-conformance", "role": "tooling" },
-    { "id": "@gwenjs/renderer-core", "kind": "package", "path": "packages/renderer-core", "role": "plugin" },
+    {
+      "id": "@gwenjs/physics-core",
+      "kind": "package",
+      "path": "packages/physics-core",
+      "role": "contract"
+    },
+    {
+      "id": "@gwenjs/physics2d",
+      "kind": "package",
+      "path": "packages/physics2d",
+      "role": "plugin"
+    },
+    {
+      "id": "@gwenjs/physics3d",
+      "kind": "package",
+      "path": "packages/physics3d",
+      "role": "plugin"
+    },
+    {
+      "id": "@gwenjs/physics3d-fracture",
+      "kind": "package",
+      "path": "packages/physics3d-fracture",
+      "role": "plugin"
+    },
+    {
+      "id": "@gwenjs/plugin-conformance",
+      "kind": "package",
+      "path": "packages/plugin-conformance",
+      "role": "tooling"
+    },
+    {
+      "id": "@gwenjs/renderer-core",
+      "kind": "package",
+      "path": "packages/renderer-core",
+      "role": "plugin"
+    },
     { "id": "@gwenjs/schema", "kind": "package", "path": "packages/schema", "role": "schema" },
     { "id": "@gwenjs/vite", "kind": "package", "path": "packages/vite", "role": "tooling" },
     { "id": "gwen-core", "kind": "crate", "path": "crates/gwen-core", "role": "core" },
-    { "id": "gwen-physics3d-fracture", "kind": "crate", "path": "crates/gwen-physics3d-fracture", "role": "plugin" },
+    {
+      "id": "gwen-physics3d-fracture",
+      "kind": "crate",
+      "path": "crates/gwen-physics3d-fracture",
+      "role": "plugin"
+    },
     { "id": "gwen-wasm-utils", "kind": "crate", "path": "crates/gwen-wasm-utils", "role": "bridge" }
+  ],
+  "rules": [
+    {
+      "id": "edge:@gwenjs/app",
+      "kind": "edge",
+      "from": "@gwenjs/app",
+      "allow": [
+        "@gwenjs/camera-core",
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
+        "@gwenjs/physics-core",
+        "@gwenjs/physics2d",
+        "@gwenjs/physics3d",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema"
+      ],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/camera-core",
+      "kind": "edge",
+      "from": "@gwenjs/camera-core",
+      "allow": [
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema"
+      ],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/core",
+      "kind": "edge",
+      "from": "@gwenjs/core",
+      "allow": ["@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/docs-check",
+      "kind": "edge",
+      "from": "@gwenjs/docs-check",
+      "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/schema"],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/kit",
+      "kind": "edge",
+      "from": "@gwenjs/kit",
+      "allow": ["@gwenjs/math", "@gwenjs/schema"],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/math",
+      "kind": "edge",
+      "from": "@gwenjs/math",
+      "allow": [],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/physics-core",
+      "kind": "edge",
+      "from": "@gwenjs/physics-core",
+      "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/physics2d",
+      "kind": "edge",
+      "from": "@gwenjs/physics2d",
+      "allow": [
+        "@gwenjs/camera-core",
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
+        "@gwenjs/physics-core",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema"
+      ],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/physics3d",
+      "kind": "edge",
+      "from": "@gwenjs/physics3d",
+      "allow": [
+        "@gwenjs/camera-core",
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
+        "@gwenjs/physics-core",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema"
+      ],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/physics3d-fracture",
+      "kind": "edge",
+      "from": "@gwenjs/physics3d-fracture",
+      "allow": [],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/plugin-conformance",
+      "kind": "edge",
+      "from": "@gwenjs/plugin-conformance",
+      "allow": [
+        "@gwenjs/app",
+        "@gwenjs/camera-core",
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/schema"
+      ],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/renderer-core",
+      "kind": "edge",
+      "from": "@gwenjs/renderer-core",
+      "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/schema",
+      "kind": "edge",
+      "from": "@gwenjs/schema",
+      "allow": [],
+      "record": "0008"
+    },
+    {
+      "id": "edge:@gwenjs/vite",
+      "kind": "edge",
+      "from": "@gwenjs/vite",
+      "allow": [
+        "@gwenjs/app",
+        "@gwenjs/camera-core",
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
+        "@gwenjs/physics-core",
+        "@gwenjs/physics2d",
+        "@gwenjs/physics3d",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema"
+      ],
+      "record": "0008"
+    },
+    { "id": "relative-import", "kind": "relative-import", "record": "0008" }
   ]
 }

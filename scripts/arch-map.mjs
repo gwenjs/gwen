@@ -42,7 +42,47 @@ function hasFile(root, rel) {
   return false;
 }
 
-function errorsFor(root, units) {
+function recordNames(root, record) {
+  const dir = join(root, "internals-docs/adr");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((name) => name.startsWith(`${record}-`));
+}
+
+function cycleErrors(rules) {
+  const next = new Map();
+  for (const rule of rules) {
+    if (rule.kind !== "edge" || rule.scope === "test") continue;
+    const list = next.get(rule.from) ?? [];
+    for (const target of Array.isArray(rule.allow) ? rule.allow : []) list.push(target);
+    next.set(rule.from, list);
+  }
+  const errors = [];
+  const reported = new Set();
+  const color = new Map();
+  const stack = [];
+  const visit = (id) => {
+    const state = color.get(id) ?? 0;
+    if (state === 1) {
+      const cycle = stack.slice(stack.indexOf(id));
+      const key = cycle.slice().sort().join(" ");
+      if (!reported.has(key)) {
+        reported.add(key);
+        errors.push(`allow cycle: ${cycle.join(", ")}`);
+      }
+      return;
+    }
+    if (state === 2) return;
+    color.set(id, 1);
+    stack.push(id);
+    for (const target of next.get(id) ?? []) visit(target);
+    stack.pop();
+    color.set(id, 2);
+  };
+  for (const id of next.keys()) visit(id);
+  return errors;
+}
+
+function errorsFor(root, units, rules = []) {
   const errors = [];
   const seen = new Set();
   const byPath = new Map();
@@ -66,10 +106,42 @@ function errorsFor(root, units) {
     if (!hasFile(root, unit.path))
       errors.push(`unit ${unit.id}: path ${unit.path} contains no file`);
   }
+  const ids = new Set(units.map((unit) => unit.id));
+  const edgeCount = new Map();
+  for (const rule of rules) {
+    if (rule.kind === "edge") {
+      edgeCount.set(rule.from, (edgeCount.get(rule.from) ?? 0) + 1);
+      if (!ids.has(rule.from)) errors.push(`rule ${rule.id}: unknown unit ${rule.from}`);
+      for (const target of Array.isArray(rule.allow) ? rule.allow : []) {
+        if (!ids.has(target)) errors.push(`rule ${rule.id}: unknown unit ${target}`);
+      }
+    }
+    const found = recordNames(root, rule.record);
+    if (found.length === 0) errors.push(`rule ${rule.id}: record ${rule.record} matches no file`);
+    else if (found.length === 2)
+      errors.push(`rule ${rule.id}: record ${rule.record} matches two files`);
+    else if (found.length > 2)
+      errors.push(`rule ${rule.id}: record ${rule.record} matches ${found.length} files`);
+  }
+  for (const unit of units) {
+    if (unit.kind !== "package") continue;
+    const count = edgeCount.get(unit.id) ?? 0;
+    if (count === 0) errors.push(`unit ${unit.id}: no edge rule`);
+    else if (count > 1) errors.push(`unit ${unit.id}: ${count} edge rules`);
+  }
+  errors.push(...cycleErrors(rules));
   return errors;
 }
 
-function render(units) {
+function allowSuffix(rules, id) {
+  const rule = rules.find((item) => item.kind === "edge" && item.from === id);
+  const allow = rule && Array.isArray(rule.allow) ? rule.allow.slice() : [];
+  allow.sort((a, b) => a.localeCompare(b));
+  const listed = allow.map((item) => `\`${item}\``).join(", ");
+  return listed.length === 0 ? "allows" : `allows ${listed}`;
+}
+
+function render(units, rules = []) {
   const lines = [
     "<!-- Do not edit. Source: architecture/map.json. Regenerate: node scripts/arch-map.mjs --write -->",
     "",
@@ -81,10 +153,26 @@ function render(units) {
     const rows = units
       .filter((unit) => unit.kind === kind)
       .sort((a, b) => a.path.localeCompare(b.path));
-    for (const unit of rows) lines.push(`- \`${unit.id}\` \`${unit.path}\` ${unit.role}`);
+    for (const unit of rows)
+      lines.push(`- \`${unit.id}\` \`${unit.path}\` ${unit.role} ${allowSuffix(rules, unit.id)}`);
     lines.push("");
   }
   return lines.join("\n");
+}
+
+/** Unit id of `file`, or null when no unit path holds it by whole segments. */
+export function unitOfFile(map, file) {
+  const units = map && Array.isArray(map.units) ? map.units : [];
+  const norm = String(file).replaceAll("\\", "/");
+  let best = null;
+  for (const unit of units) {
+    const path = unit.path;
+    if (typeof path !== "string" || path.length === 0) continue;
+    if (norm === path || norm.startsWith(`${path}/`)) {
+      if (best === null || path.length > best.path.length) best = unit;
+    }
+  }
+  return best === null ? null : best.id;
 }
 
 function main() {
@@ -96,12 +184,13 @@ function main() {
   }
   const parsed = JSON.parse(readFileSync(mapPath, "utf8"));
   const units = Array.isArray(parsed.units) ? parsed.units : [];
-  const errors = errorsFor(root, units);
+  const rules = Array.isArray(parsed.rules) ? parsed.rules : [];
+  const errors = errorsFor(root, units, rules);
   if (errors.length > 0) {
     process.stderr.write(`${errors.join("\n")}\n`);
     process.exit(1);
   }
-  const page = render(units);
+  const page = render(units, rules);
   const pagePath = join(root, PAGE);
   if (process.argv[2] === "--write") {
     mkdirSync(dirname(pagePath), { recursive: true });
