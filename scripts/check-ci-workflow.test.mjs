@@ -3985,6 +3985,9 @@ test("verify-red runs a moved file that adds a passing test through an aliased r
     output,
     /verify-red: NOT RED packages\/beta\/x\.test\.mjs :: sneaky passes \(runner name not in source\)/,
   );
+  // The old name stays on the previous path. A script that treats the move as a
+  // new file marks that name not red too.
+  assert.doesNotMatch(output, /verify-red: NOT RED packages\/beta\/x\.test\.mjs :: kept$/m);
 });
 
 test("verify-red does not accept a rewritten test file as a move", () => {
