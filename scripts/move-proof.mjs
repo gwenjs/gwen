@@ -207,6 +207,13 @@ function markGlue(line) {
   line.used = true;
   line.kind = "glue";
 }
+function touchesMove(file, lines) {
+  for (const line of lines) {
+    if (line.kind !== "moved" || line.match === null) continue;
+    if (line.file === file || line.match.file === file) return true;
+  }
+  return false;
+}
 function tsFile(file) {
   return /\.(?:tsx|ts|jsx|js|mjs|cjs|mts|cts)$/.test(file);
 }
@@ -415,6 +422,7 @@ export function moveProof(diffText) {
       return other !== null && other.names.length > 0 && nameKey(other.names) === key;
     });
     if (!hit) continue;
+    if (!touchesMove(line.file, added)) continue;
     hit.used = true;
     markGlue(line);
   }
@@ -435,7 +443,11 @@ export function moveProof(diffText) {
     const newRank = visRank(line.text);
     const name = declaredName(line.text);
     let pass = newRank <= oldRank;
-    if (!pass && !tsFile(line.file)) pass = newRank === (isChildModule(hit.file, line.file) ? 3 : 4);
+    if (!pass && !tsFile(line.file)) {
+      const sibling = parentDir(hit.file) === parentDir(line.file) && !isModRoot(hit.file);
+      const needed = isChildModule(hit.file, line.file) || sibling ? 3 : 4;
+      pass = newRank === needed;
+    }
     if (!pass && tsFile(line.file)) {
       const evidence = added.find((item) => {
         if (item.used || item.file !== hit.file) return false;
