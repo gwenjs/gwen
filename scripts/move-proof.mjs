@@ -285,6 +285,7 @@ function modCandidates(file, name) {
  *   used: boolean,
  *   kind: string,
  *   match: DiffLine | null,
+ *   hunk: number,
  * }} DiffLine
  */
 
@@ -309,6 +310,7 @@ function parseDiff(diffText) {
   let inHunk = false;
   let newLine = 1;
   let oldLine = 1;
+  let hunk = 0;
 
   const finish = () => {
     if (sawHead && headPath && !deleted) files.push(headPath);
@@ -375,6 +377,7 @@ function parseDiff(diffText) {
       const match = line.match(/@@ -(\d+)(?:,\d+)? \+(\d+)/);
       oldLine = match ? Number(match[1]) : 1;
       newLine = match ? Number(match[2]) : 1;
+      hunk += 1;
       inHunk = true;
       continue;
     }
@@ -388,6 +391,7 @@ function parseDiff(diffText) {
           used: false,
           kind: "",
           match: null,
+          hunk,
         });
       }
       newLine += 1;
@@ -402,6 +406,7 @@ function parseDiff(diffText) {
           used: false,
           kind: "",
           match: null,
+          hunk,
         });
       }
       oldLine += 1;
@@ -552,6 +557,42 @@ function pairReason(oldLine, newLine, added) {
  * @param {string} diffText
  * @returns {MoveProof}
  */
+
+/**
+ * Unmatched lines of one hunk pair in order. One pair is one added failure.
+ * Only a surplus line stays on its own side.
+ * @param {DiffLine[]} added
+ * @param {DiffLine[]} removed
+ * @param {MoveFailure[]} failures
+ */
+function pairSameHunk(added, removed, failures) {
+  /** @type {Set<number>} */
+  const ids = new Set();
+  for (const line of added) if (!line.used && line.text.trim() !== "") ids.add(line.hunk);
+  for (const line of removed) if (!line.used && line.text.trim() !== "") ids.add(line.hunk);
+  for (const id of ids) {
+    const nextAdded = added.filter((line) => !line.used && line.hunk === id && line.text.trim() !== "");
+    const nextRemoved = removed.filter((line) => !line.used && line.hunk === id && line.text.trim() !== "");
+    const count = Math.min(nextAdded.length, nextRemoved.length);
+    for (let index = 0; index < count; index += 1) {
+      const line = nextAdded[index];
+      const partner = nextRemoved[index];
+      if (!line || !partner) continue;
+      partner.used = true;
+      line.used = true;
+      line.kind = "fail";
+      line.match = partner;
+      failures.push({
+        file: line.file,
+        side: "added",
+        line: line.line,
+        text: line.text,
+        reason: pairReason(partner, line, added),
+      });
+    }
+  }
+}
+
 export function moveProof(diffText) {
   const { files, added, removed, created } = parseDiff(diffText);
   /** @type {MoveFailure[]} */
@@ -613,6 +654,10 @@ export function moveProof(diffText) {
       }
       continue;
     }
+  }
+  pairSameHunk(added, removed, failures);
+  for (const line of added) {
+    if (line.used || line.text.trim() === "") continue;
     const partner = pairWith(line, added, removed);
     if (partner) {
       partner.used = true;
