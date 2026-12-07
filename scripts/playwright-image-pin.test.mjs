@@ -77,11 +77,11 @@ test("playwright image check names PIN_MISMATCH for one differing pin", () => {
   ]);
 });
 
-test("playwright image check names PIN_MISSING for an undefined pin", () => {
+test("playwright image check names PIN_ABSENT for an undefined pin", () => {
   const result = checkPlaywrightImage(pinnedWorkflow(), pins({ "packages/core": undefined }));
   assert.deepEqual(result, [
     {
-      code: "PIN_MISSING",
+      code: "PIN_ABSENT",
       message: "packages/core has no @playwright/test pin",
     },
   ]);
@@ -100,7 +100,7 @@ test("playwright image check names PIN_RANGE for a range pin", () => {
   ]);
 });
 
-test("playwright image check names IMAGE_MISSING for a job without image", () => {
+test("playwright image check names IMAGE_ABSENT for a job without image", () => {
   const yaml = workflow({
     lint: null,
     "example-smoke": null,
@@ -110,7 +110,7 @@ test("playwright image check names IMAGE_MISSING for a job without image", () =>
   const result = checkPlaywrightImage(yaml, pins());
   assert.deepEqual(result, [
     {
-      code: "IMAGE_MISSING",
+      code: "IMAGE_ABSENT",
       message: "example-smoke has no Playwright image",
     },
   ]);
