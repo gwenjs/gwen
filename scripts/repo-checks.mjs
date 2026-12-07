@@ -2,7 +2,10 @@ import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 /** Commands `pnpm lint` runs before oxlint. The first non-zero status stops the list. */
-export const checks = ["node scripts/arch-map.mjs --check"];
+export const checks = [
+  "node scripts/arch-map.mjs --check",
+  "node scripts/arch-check.mjs --map architecture/map.json --baseline architecture/baseline.json --root .",
+];
 
 /**
  * @param {readonly string[]} commands
