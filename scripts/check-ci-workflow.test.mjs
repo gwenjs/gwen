@@ -3207,16 +3207,36 @@ test("ts-plan selects the pull request packages without the root project", (t) =
 
 /**
  * @param {string} tsTestsResult
+ * @param {string} [benchResult]
  * @returns {string}
  */
-function checkAllJobsScript(tsTestsResult) {
+function checkAllJobsScript(tsTestsResult, benchResult = "success") {
   const text = stepText(jobBlock(readCi(), "ci-status"), "Check all jobs");
   const body = text.replace(/^.*\n\s*run: \|\n/, "");
   return body.replace(/\$\{\{([\s\S]*?)\}\}/g, (_all, expr) => {
     if (expr.includes("typescript-tests")) return tsTestsResult;
+    if (expr.includes("needs.bench.result")) return benchResult;
     return "success";
   });
 }
+
+test("bench job needs rust and not typescript", () => {
+  const job = jobBlock(readCi(), "bench");
+  assert.match(job, /^ {4}needs: \[changes, rust\]$/m);
+  assert.doesNotMatch(job, /^ {4}needs:.*\btypescript\b/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.bench == 'true'$/m);
+  for (const [result, code] of [
+    ["failure", 1],
+    ["cancelled", 1],
+    ["skipped", 0],
+    ["success", 0],
+  ]) {
+    const run = spawnSync("bash", ["-c", checkAllJobsScript("success", result)], {
+      encoding: "utf8",
+    });
+    assert.equal(run.status, code, `${result}\n${run.stdout}\n${run.stderr}`);
+  }
+});
 
 test("ci-status fails when a typescript-tests shard fails or is cancelled", () => {
   const status = jobBlock(readCi(), "ci-status");
