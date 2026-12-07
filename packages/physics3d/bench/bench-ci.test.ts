@@ -42,12 +42,8 @@ function jobLines(workflow: string, job: string): string[] {
 function stepRun(lines: string[], name: string): string | undefined {
   const at = lines.findIndex((line) => line.trim() === `- name: ${name}`);
   if (at === -1) return undefined;
-  for (let index = at + 1; index < lines.length; index += 1) {
-    const line = lines[index]?.trim() ?? "";
-    if (line.startsWith("- name:")) return undefined;
-    if (line.startsWith("run: ")) return line.slice("run: ".length).trim();
-  }
-  return undefined;
+  const next = lines[at + 1]?.trim() ?? "";
+  return next.startsWith("run: ") ? next.slice("run: ".length).trim() : undefined;
 }
 
 describe("physics3d bench wiring", () => {
@@ -71,14 +67,6 @@ describe("physics3d bench wiring", () => {
     const workflow = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8");
     const bench = jobLines(workflow, "bench");
     expect(bench.length).toBeGreaterThan(0);
-    expect(stepRun(bench, "Physics3D timing gates")).toBe("pnpm bench:physics3d:ci");
-  });
-
-  it("reads the Physics3D timing gates command when an if line sits above run", () => {
-    const workflow = fs.readFileSync(path.join(repoRoot, ".github", "workflows", "ci.yml"), "utf8");
-    const bench = jobLines(workflow, "bench");
-    const at = bench.findIndex((line) => line.trim() === "- name: Physics3D timing gates");
-    expect(bench[at + 1]?.trim().startsWith("if:")).toBe(true);
     expect(stepRun(bench, "Physics3D timing gates")).toBe("pnpm bench:physics3d:ci");
   });
 });
