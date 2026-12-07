@@ -17,13 +17,13 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { hasAttribution } from './commitlint-gwen.mjs';
-import { formatMoveSummary, moveProof } from './move-proof.mjs';
+import { formatMoveSummary, isProductionPath, moveProof } from './move-proof.mjs';
 
-export { formatMoveSummary, moveProof };
+export { formatMoveSummary, isProductionPath, moveProof };
 
 const GIT_MAX = 50 * 1024 * 1024;
 const ALLOWLIST_PATH = 'scripts/agent-hygiene/allowlist.json';
@@ -1193,7 +1193,7 @@ function resolveAllowlistApproved() {
 function main() {
   const base = process.env.HYGIENE_BASE ?? 'origin/v1-alpha';
   ensureBase(base);
-  const diff = git(['diff', `${base}...HEAD`]);
+  const diff = git(['diff', '--find-renames', `${base}...HEAD`]);
   const log = git(['log', `${base}..HEAD`, '--format=%B%x1e']);
   const headEntries = loadAllowlistEntries();
   const hits = [...findDiffViolations(diff, headEntries, readWasmContents(diff)), ...findLogViolations(log)];
@@ -1205,6 +1205,10 @@ function main() {
   const allowErrors = reviewAllowlistChange(diff, approved, baseEntries, headEntries);
   const proof = moveProof(diff);
   const summary = formatMoveSummary(proof);
+  const summaryFile = process.env.GITHUB_STEP_SUMMARY;
+  if (typeof summaryFile === 'string' && summaryFile !== '') {
+    appendFileSync(summaryFile, `moved ${proof.moved} glue ${proof.glue} edited ${proof.edited}\n`);
+  }
   if (hits.length === 0 && allowErrors.length === 0) {
     console.log(summary);
     console.log('diff hygiene ok');
