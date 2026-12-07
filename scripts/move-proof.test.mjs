@@ -116,14 +116,14 @@ test("a moved lint-disable passes", () => {
   const result = proof(diff);
   assert.equal(result?.pass, true);
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
-  const title = ['test("a moved lint-', 'disable passes", () => {'].join('');
+  const title = ['test("a moved lint-', 'disable passes", () => {'].join("");
   const titled = [
-    'diff --git a/scripts/move-proof.test.mjs b/scripts/move-proof.test.mjs',
-    '--- /dev/null',
-    '+++ b/scripts/move-proof.test.mjs',
-    '@@ -0,0 +1,1 @@',
-    '+' + title,
-  ].join('\n');
+    "diff --git a/scripts/move-proof.test.mjs b/scripts/move-proof.test.mjs",
+    "--- /dev/null",
+    "+++ b/scripts/move-proof.test.mjs",
+    "@@ -0,0 +1,1 @@",
+    "+" + title,
+  ].join("\n");
   assert.equal(hygiene.findDiffViolations(titled).length, 0);
 });
 
@@ -393,4 +393,38 @@ test("docs name the move proof", () => {
   const cite = /[A-Za-z0-9_./-]+\.[A-Za-z0-9]+:\d+/;
   assert.equal(cite.test(header), false);
   assert.equal(cite.test(rule3), false);
+});
+
+test("an in-place edit is one failure", () => {
+  const diff = [
+    "diff --git a/src/a.rs b/src/a.rs",
+    "--- a/src/a.rs",
+    "+++ b/src/a.rs",
+    "@@ -1,3 +1,3 @@",
+    " fn f() {",
+    "-    let n = 1;",
+    "+    let n = 2;",
+    " }",
+  ].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures[0]?.side, "added");
+  assert.equal(result?.failures[0]?.reason, "changed");
+});
+
+test("three changed lines pair in order", () => {
+  const oldLines = ["fn f() {", "    let a = x.f();", "    let b = 1;", "    let c = 1;", "}"];
+  const newLines = ["fn f() {", "    let a = y.f();", "    let b = 2;", "    let c = 3;", "}"];
+  const diff = [
+    "diff --git a/src/a.rs b/src/a.rs",
+    "--- a/src/a.rs",
+    "+++ b/src/a.rs",
+    `@@ -1,${oldLines.length} +1,${newLines.length} @@`,
+    ...oldLines.map((line) => `-${line}`),
+    ...newLines.map((line) => `+${line}`),
+  ].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.edited, 3);
+  assert.equal(result?.failures[0]?.reason, "different-symbol");
+  assert.equal(result?.failures.filter((failure) => failure.side === "removed").length, 0);
 });
