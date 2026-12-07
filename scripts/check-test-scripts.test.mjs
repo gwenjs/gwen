@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const TEST_SCRIPTS = "node --test scripts/*.test.mjs scripts/wasm-capacity/*.test.mjs";
-const RUST_LINT_SCRIPTS = "pnpm check:unsafe && pnpm test:scripts";
 
 function readJson(file) {
   return JSON.parse(readFileSync(file, "utf8"));
@@ -86,16 +85,31 @@ test("root package.json defines test:scripts as the script glob", () => {
 
 test("pnpm test ends with pnpm test:scripts", () => {
   const pkg = readJson(join(root, "package.json"));
-  const parts = String(pkg.scripts["test"]).split("&&").map((part) => part.trim());
+  const parts = String(pkg.scripts["test"])
+    .split("&&")
+    .map((part) => part.trim());
   assert.equal(parts.at(-1), "pnpm test:scripts");
 });
 
-test("rust-lint runs pnpm check:unsafe and pnpm test:scripts", () => {
+test("script-tests installs dependencies then runs pnpm test:scripts and rust-lint keeps only pnpm check:unsafe", () => {
   const yaml = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
-  const step = stepsOf(jobBlock(yaml, "rust-lint")).find((item) => item.run === RUST_LINT_SCRIPTS);
-  assert.ok(step, "missing run");
-  assert.equal(step.continueOnError, false);
-  assert.equal(step.hasIf, false);
+  const job = jobBlock(yaml, "script-tests");
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.scripts == 'true'$/m);
+  const steps = stepsOf(job);
+  const setupAt = steps.findIndex((step) => step.uses === "./.github/actions/setup-node-pnpm");
+  const runAt = steps.findIndex((step) => step.run === "pnpm test:scripts");
+  assert.ok(setupAt !== -1, "missing setup-node-pnpm");
+  assert.ok(runAt > setupAt, "pnpm test:scripts must follow the install");
+  const lint = stepsOf(jobBlock(yaml, "rust-lint")).find((step) =>
+    step.run.includes("check:unsafe"),
+  );
+  assert.ok(lint, "missing check:unsafe");
+  assert.equal(lint.run, "pnpm check:unsafe");
+  assert.equal(lint.continueOnError, false);
+  assert.equal(lint.hasIf, false);
+  const status = jobBlock(yaml, "ci-status");
+  assert.match(status, /needs: \[[^\]]*\bscript-tests\b/);
+  assert.match(status, /needs\['script-tests'\]\.result/);
 });
 
 test("rust-lint sets up Node with the pnpm composite action", () => {

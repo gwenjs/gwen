@@ -832,11 +832,15 @@ function demoLock() {
     writeFileSync(join(dir, "packages/demo/package.json"), demoPkg);
     // The repo lock gives pnpm its versions: the fixture installs from the repo store.
     writeFileSync(join(dir, "pnpm-lock.yaml"), readFileSync(join(root, "pnpm-lock.yaml"), "utf8"));
-    const ran = spawnSync("pnpm", ["install", "--lockfile-only", "--ignore-scripts", "--prefer-offline"], {
-      cwd: dir,
-      encoding: "utf8",
-      env: withoutGitHookEnv(process.env),
-    });
+    const ran = spawnSync(
+      "pnpm",
+      ["install", "--lockfile-only", "--ignore-scripts", "--prefer-offline"],
+      {
+        cwd: dir,
+        encoding: "utf8",
+        env: withoutGitHookEnv(process.env),
+      },
+    );
     assert.equal(ran.status, 0, `${ran.stdout}\n${ran.stderr}`);
     demoLockText = readFileSync(join(dir, "pnpm-lock.yaml"), "utf8");
     return demoLockText;
@@ -856,8 +860,16 @@ function runDedicated(build, files) {
     writeFileSync(join(dir, "pnpm-lock.yaml"), demoLock());
     writeFileSync(join(dir, "build-ts.mjs"), build);
     writeFileSync(join(dir, "packages/demo/package.json"), demoPkg);
-    writeFileSync(join(dir, "packages/demo/vitest.config.ts"), demoCfg('include: ["tests/**/*.test.ts"], exclude: ["tests/bundle.test.ts", "tests/bundle-again.test.ts"]'));
-    writeFileSync(join(dir, "packages/demo/vitest.bundle.config.ts"), demoCfg('name: "bundle", include: ["tests/bundle.test.ts", "tests/bundle-again.test.ts"]'));
+    writeFileSync(
+      join(dir, "packages/demo/vitest.config.ts"),
+      demoCfg(
+        'include: ["tests/**/*.test.ts"], exclude: ["tests/bundle.test.ts", "tests/bundle-again.test.ts"]',
+      ),
+    );
+    writeFileSync(
+      join(dir, "packages/demo/vitest.bundle.config.ts"),
+      demoCfg('name: "bundle", include: ["tests/bundle.test.ts", "tests/bundle-again.test.ts"]'),
+    );
     git(dir, ["add", "-A"]);
     git(dir, ["commit", "--no-verify", "-m", "base"]);
     const base = spawnSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8", env: env0 });
@@ -868,9 +880,17 @@ function runDedicated(build, files) {
     }
     git(dir, ["add", "-A"]);
     git(dir, ["commit", "--no-verify", "-m", "fixture"]);
-    const env = { ...env0, HYGIENE_BASE: base.stdout.trim(), GH_TOKEN: "", GITHUB_TOKEN: "", PR_NUMBER: "", PR_REPO: "" };
+    const env = {
+      ...env0,
+      HYGIENE_BASE: base.stdout.trim(),
+      GH_TOKEN: "",
+      GITHUB_TOKEN: "",
+      PR_NUMBER: "",
+      PR_REPO: "",
+    };
     for (const key of Object.keys(env)) {
-      if (key.startsWith("NODE_TEST") || key.startsWith("VITEST") || key === "NODE_CHANNEL_FD") delete env[key];
+      if (key.startsWith("NODE_TEST") || key.startsWith("VITEST") || key === "NODE_CHANNEL_FD")
+        delete env[key];
     }
     const result = spawnSync("bash", [join(root, "scripts/verify-red.sh")], {
       cwd: dir,
@@ -880,7 +900,11 @@ function runDedicated(build, files) {
     });
     return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
   } finally {
-    const listed = spawnSync("git", ["worktree", "list", "--porcelain"], { cwd: dir, encoding: "utf8", env: env0 });
+    const listed = spawnSync("git", ["worktree", "list", "--porcelain"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: env0,
+    });
     for (const line of (listed.stdout ?? "").split("\n")) {
       if (!line.startsWith("worktree ") || line.slice("worktree ".length) === dir) continue;
       const wt = line.slice("worktree ".length);
@@ -897,21 +921,30 @@ function buildHits(output) {
 }
 
 test("verify-red runs a dedicated-config file after one build of the base and keeps a test that passes there not red", () => {
-  const { status, output } = runDedicated(passBuild, { "packages/demo/tests/bundle.test.ts": passDist });
+  const { status, output } = runDedicated(passBuild, {
+    "packages/demo/tests/bundle.test.ts": passDist,
+  });
   assert.match(output, /runs with packages\/demo\/vitest\.bundle\.config\.ts/);
-  assert.match(output, /NOT RED packages\/demo\/tests\/bundle\.test\.ts :: passes on the base when dist exists/);
+  assert.match(
+    output,
+    /NOT RED packages\/demo\/tests\/bundle\.test\.ts :: passes on the base when dist exists/,
+  );
   assert.equal(buildHits(output), 1, output);
   assert.equal(status, 1, output);
 });
 
 test("verify-red judges a dedicated-config test that fails on the base red", () => {
-  const { status, output } = runDedicated(passBuild, { "packages/demo/tests/bundle.test.ts": failBase });
+  const { status, output } = runDedicated(passBuild, {
+    "packages/demo/tests/bundle.test.ts": failBase,
+  });
   assert.match(output, /verify-red: RED packages\/demo\/tests\/bundle\.test\.ts/);
   assert.equal(status, 0, output);
 });
 
 test("verify-red exits 2 when the base build fails", () => {
-  const { status, output } = runDedicated("process.exit(1);\n", { "packages/demo/tests/bundle.test.ts": failBase });
+  const { status, output } = runDedicated("process.exit(1);\n", {
+    "packages/demo/tests/bundle.test.ts": failBase,
+  });
   assert.match(output, /pnpm build:ts failed on the base/);
   assert.equal(status, 2, output);
 });
@@ -923,7 +956,10 @@ test("verify-red removes the base dist after a dedicated-config group", () => {
     "packages/demo/tests/plain.test.ts": noDist,
   });
   assert.match(output, /NOT RED packages\/demo\/tests\/plain\.test\.ts :: sees no package dist/);
-  assert.match(output, /NOT RED packages\/demo\/tests\/bundle\.test\.ts :: passes on the base when dist exists/);
+  assert.match(
+    output,
+    /NOT RED packages\/demo\/tests\/bundle\.test\.ts :: passes on the base when dist exists/,
+  );
   assert.equal(buildHits(output), 2, output);
   assert.equal(status, 1, output);
 });
@@ -988,7 +1024,10 @@ test("verify-red runs an example test with its example:test config and counts it
     ].join("\n"),
   });
   assert.equal(status, 0, output);
-  assert.match(output, /verify-red: RED examples\/platformer-2d\/tests\/verify-red-fixture\.test\.ts/);
+  assert.match(
+    output,
+    /verify-red: RED examples\/platformer-2d\/tests\/verify-red-fixture\.test\.ts/,
+  );
   assert.match(output, /FAIL reads core from source/);
   assert.match(output, /FAIL runs with the example:test config/);
   assert.match(output, /FAIL runs in the example directory/);
@@ -3157,6 +3196,261 @@ test("the plugin-conformance matrix lists the stack run satellites that are plug
   assert.equal(new Set(listed).size, listed.length);
 });
 
+const SCRIPT_PATTERNS = [
+  "packages/*/src/**",
+  "packages/*/package.json",
+  "packages/*/tsconfig.test.json",
+  "verdaccio.yaml",
+  "examples/**",
+];
+
+const BENCH_PATTERNS = {
+  bench_core: ["packages/core/src/**", "packages/core/bench/**"],
+  bench_physics2d: ["packages/physics2d/src/**", "packages/physics2d/bench/**"],
+  bench_physics3d: ["packages/physics3d/src/**", "packages/physics3d/bench/**"],
+};
+
+const CAPACITY_PATTERNS = [
+  "packages/schema/src/**",
+  "packages/math/src/**",
+  "packages/kit/src/**",
+  "packages/core/src/**",
+];
+
+const STORAGE_PATTERNS = [
+  "crates/gwen-core/**",
+  "Cargo.toml",
+  "Cargo.lock",
+  "packages/core/src/**",
+  "packages/core/bench/storage-models*",
+  "packages/core/bench/storage-models/**",
+  "scripts/storage-bench-report.mjs",
+];
+
+const SELECTED_OUTPUTS = [
+  "scripts",
+  "bench",
+  "bench_core",
+  "bench_physics2d",
+  "bench_physics3d",
+  "capacity",
+  "storage",
+];
+
+// Core perf gates and ECS benchmarks — core both read bench_core.
+const BENCH_STEP_OUTPUTS = [
+  ["Core perf gates", "bench_core"],
+  ["ECS benchmarks — core", "bench_core"],
+  ["Physics2D benchmarks", "bench_physics2d"],
+  ["Physics3D timing gates", "bench_physics3d"],
+];
+
+/** @param {string} yaml @param {string} name */
+function modePublishes(yaml, name) {
+  assert.match(
+    jobBlock(yaml, "changes"),
+    new RegExp(`^ {6}${name}: \\$\\{\\{ steps\\.mode\\.outputs\\.${name} \\}\\}$`, "m"),
+    name,
+  );
+}
+
+/** @param {readonly string[]} files @returns {Record<string, string>} */
+function pullEnv(files) {
+  const flag = (name) => (matches(name, files) ? "true" : "false");
+  return {
+    EVENT: "pull_request",
+    CODE: flag("code"),
+    RUST: flag("rust"),
+    ROOT: flag("root"),
+    STACK: flag("stack"),
+    ALLOC: flag("alloc"),
+    SCRIPTS: flag("scripts"),
+    BENCH_CORE: flag("bench_core"),
+    BENCH_PHYSICS2D: flag("bench_physics2d"),
+    BENCH_PHYSICS3D: flag("bench_physics3d"),
+    CAPACITY: flag("capacity"),
+    STORAGE: flag("storage"),
+    MIRI_FULL: "",
+  };
+}
+
+/** @param {string} job @returns {string} */
+function jobIf(job) {
+  return job.split("\n").find((line) => /^ {4}if:/.test(line)) ?? "";
+}
+
+test("Resolve mode selects the script tests for a TypeScript-only change and not for a docs-only one", () => {
+  const yaml = readCi();
+  const changes = jobBlock(yaml, "changes");
+  const owner = filterOwner(changes, "scripts");
+  assert.equal(owner.quantifier, "some");
+  assert.deepEqual(owner.filters.scripts, SCRIPT_PATTERNS);
+  assert.ok(
+    resolveModeEnv(yaml).includes(`          SCRIPTS: \${{ steps.${owner.id}.outputs.scripts }}`),
+  );
+  modePublishes(yaml, "scripts");
+  if (picomatch) {
+    const script = resolveModeScript(yaml);
+    const core = runResolveMode(script, pullEnv(["packages/core/src/x.ts"]));
+    assert.equal(core.scripts, "true");
+    const docs = runResolveMode(script, pullEnv(["docs/index.md"]));
+    assert.equal(docs.scripts, "false");
+    for (const file of [
+      "packages/core/tsconfig.test.json",
+      "packages/renderer-core/tsconfig.test.json",
+      "packages/camera-core/tsconfig.test.json",
+    ]) {
+      const out = runResolveMode(script, pullEnv([file]));
+      assert.equal(out.scripts, "true", file);
+    }
+  }
+});
+
+test("Resolve mode selects only the benchmark steps whose input changed", () => {
+  const yaml = readCi();
+  const changes = jobBlock(yaml, "changes");
+  for (const [name, patterns] of Object.entries(BENCH_PATTERNS)) {
+    const owner = filterOwner(changes, name);
+    assert.equal(owner.quantifier, "some");
+    assert.deepEqual(owner.filters[name], patterns);
+    assert.ok(
+      resolveModeEnv(yaml).includes(
+        `          ${name.toUpperCase()}: \${{ steps.${owner.id}.outputs.${name} }}`,
+      ),
+      name,
+    );
+    modePublishes(yaml, name);
+  }
+  modePublishes(yaml, "bench");
+  if (picomatch) {
+    const script = resolveModeScript(yaml);
+    const core = runResolveMode(script, pullEnv(["packages/core/src/x.ts"]));
+    assert.equal(core.bench_core, "true");
+    assert.equal(core.bench, "true");
+    assert.equal(core.bench_physics2d, "false");
+    assert.equal(core.bench_physics3d, "false");
+    const physics3d = runResolveMode(script, pullEnv(["packages/physics3d/bench/x.ts"]));
+    assert.equal(physics3d.bench_physics3d, "true");
+    assert.equal(physics3d.bench, "true");
+    assert.equal(physics3d.bench_core, "false");
+    assert.equal(physics3d.bench_physics2d, "false");
+    const rust = runResolveMode(script, pullEnv(["crates/gwen-core/src/lib.rs"]));
+    assert.equal(rust.bench_core, "true");
+    assert.equal(rust.bench_physics2d, "true");
+    assert.equal(rust.bench_physics3d, "true");
+    assert.equal(rust.bench, "true");
+  }
+});
+
+test("Resolve mode sets the selected outputs on a push and clears them on a schedule", () => {
+  const yaml = readCi();
+  for (const name of SELECTED_OUTPUTS) modePublishes(yaml, name);
+  const script = resolveModeScript(yaml);
+  const quiet = {
+    CODE: "false",
+    RUST: "false",
+    ROOT: "false",
+    STACK: "false",
+    ALLOC: "false",
+    SCRIPTS: "false",
+    BENCH_CORE: "false",
+    BENCH_PHYSICS2D: "false",
+    BENCH_PHYSICS3D: "false",
+    CAPACITY: "false",
+    STORAGE: "false",
+    MIRI_FULL: "",
+  };
+  const push = runResolveMode(script, { ...quiet, EVENT: "push" });
+  for (const name of SELECTED_OUTPUTS) assert.equal(push[name], "true", name);
+  const schedule = runResolveMode(script, {
+    ...quiet,
+    EVENT: "schedule",
+    RUST: "true",
+    ROOT: "true",
+    SCRIPTS: "true",
+    BENCH_CORE: "true",
+    BENCH_PHYSICS2D: "true",
+    BENCH_PHYSICS3D: "true",
+    CAPACITY: "true",
+    STORAGE: "true",
+  });
+  for (const name of SELECTED_OUTPUTS) assert.equal(schedule[name], "false", name);
+});
+
+test("the Benchmarks job and each bench step read their bench output", () => {
+  const job = jobBlock(readCi(), "bench");
+  assert.equal(jobIf(job), "    if: needs.changes.outputs.bench == 'true'");
+  const steps = jobSteps(job);
+  for (const [name, output] of BENCH_STEP_OUTPUTS) {
+    const step = steps.find((item) => item.includes(`name: ${name}`));
+    assert.ok(step, name);
+    assert.equal(stepIf(step), `needs.changes.outputs.${output} == 'true'`, name);
+  }
+});
+
+test("WASM capacity runs when core TypeScript changes", () => {
+  const yaml = readCi();
+  assert.equal(
+    jobIf(jobBlock(yaml, "wasm-capacity")),
+    "    if: needs.changes.outputs.capacity == 'true'",
+  );
+  const changes = jobBlock(yaml, "changes");
+  const owner = filterOwner(changes, "capacity");
+  assert.equal(owner.quantifier, "some");
+  assert.deepEqual(owner.filters.capacity, CAPACITY_PATTERNS);
+  assert.ok(
+    resolveModeEnv(yaml).includes(`          CAPACITY: \${{ steps.${owner.id}.outputs.capacity }}`),
+  );
+  modePublishes(yaml, "capacity");
+  if (picomatch) {
+    const script = resolveModeScript(yaml);
+    assert.equal(runResolveMode(script, pullEnv(["packages/core/src/x.ts"])).capacity, "true");
+    assert.equal(runResolveMode(script, pullEnv(["crates/gwen-core/src/lib.rs"])).capacity, "true");
+    assert.equal(
+      runResolveMode(script, pullEnv(["packages/physics2d/src/x.ts"])).capacity,
+      "false",
+    );
+    assert.equal(runResolveMode(script, pullEnv(["docs/index.md"])).capacity, "false");
+  }
+});
+
+test("Storage bench runs when its bench inputs change", () => {
+  const yaml = readCi();
+  assert.equal(
+    jobIf(jobBlock(yaml, "storage-bench")),
+    "    if: needs.changes.outputs.storage == 'true'",
+  );
+  const changes = jobBlock(yaml, "changes");
+  const owner = filterOwner(changes, "storage");
+  assert.equal(owner.quantifier, "some");
+  assert.deepEqual(owner.filters.storage, STORAGE_PATTERNS);
+  assert.ok(STORAGE_PATTERNS.includes("packages/core/src/**"));
+  assert.ok(
+    resolveModeEnv(yaml).includes(`          STORAGE: \${{ steps.${owner.id}.outputs.storage }}`),
+  );
+  modePublishes(yaml, "storage");
+  if (picomatch) {
+    const script = resolveModeScript(yaml);
+    const selected = [
+      "packages/core/src/x.ts",
+      "packages/core/bench/storage-models/models.ts",
+      "packages/core/bench/storage-models.bench.ts",
+      "scripts/storage-bench-report.mjs",
+      "crates/gwen-core/src/lib.rs",
+      "Cargo.toml",
+    ];
+    for (const file of selected) {
+      assert.equal(runResolveMode(script, pullEnv([file])).storage, "true", file);
+    }
+    assert.equal(
+      runResolveMode(script, pullEnv(["crates/gwen-wasm-utils/src/lib.rs"])).storage,
+      "false",
+    );
+    assert.equal(runResolveMode(script, pullEnv(["docs/index.md"])).storage, "false");
+    assert.equal(runResolveMode(script, pullEnv(["packages/physics3d/src/x.ts"])).storage, "false");
+  }
+});
+
 test("plugin-conformance.yml checks out the repository and the ref its caller names", () => {
   const yaml = readConformanceWorkflow();
   const inputs = childLines(childLines(yaml, "  workflow_call:"), "    inputs:");
@@ -3170,7 +3464,10 @@ test("plugin-conformance.yml checks out the repository and the ref its caller na
     (step) => step.includes("actions/checkout@") && !step.includes("path: .gwen-stack"),
   );
   assert.equal(caller.length, 1);
-  assert.match(caller[0] ?? "", /^ {10}repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}$/m);
+  assert.match(
+    caller[0] ?? "",
+    /^ {10}repository: \$\{\{ inputs\.repository \|\| github\.repository \}\}$/m,
+  );
   assert.match(caller[0] ?? "", /^ {10}ref: \$\{\{ inputs\.ref \}\}$/m);
   const scripts = steps.filter((step) => step.includes("path: .gwen-stack"));
   assert.equal(scripts.length, 1);
