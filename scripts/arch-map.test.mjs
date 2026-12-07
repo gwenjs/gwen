@@ -414,3 +414,19 @@ test("A6 real map has the rules, ADR 0008 and its index link", () => {
   assert.equal((adr.match(CITE) ?? []).length, 0);
   assert.match(readFileSync(join(root, "internals-docs/README.md"), "utf8"), /adr\/0008-/);
 });
+
+test("physics2d and physics3d may import vite, vite may not import them", () => {
+  const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  const allow = (id) => {
+    const rule = (parsed.rules ?? []).find((item) => item.kind === "edge" && item.from === id);
+    return Array.isArray(rule?.allow) ? rule.allow : [];
+  };
+  assert.equal(allow("@gwenjs/physics2d").includes("@gwenjs/vite"), true);
+  assert.equal(allow("@gwenjs/physics3d").includes("@gwenjs/vite"), true);
+  assert.equal(allow("@gwenjs/vite").includes("@gwenjs/physics2d"), false);
+  assert.equal(allow("@gwenjs/vite").includes("@gwenjs/physics3d"), false);
+  assert.equal(allow("@gwenjs/app").includes("@gwenjs/physics2d"), false);
+  assert.equal(allow("@gwenjs/app").includes("@gwenjs/physics3d"), false);
+  const adr = readFileSync(join(root, "internals-docs/adr/0008-package-layering.md"), "utf8");
+  assert.match(adr, /physics2d and physics3d may import vite/);
+});
