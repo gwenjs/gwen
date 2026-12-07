@@ -1001,9 +1001,12 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
       options: --ipc=host
+    env:
+      HOME: /root
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
     # Browsers and their system libraries come from the pinned Playwright image.
+    # Firefox refuses to start when HOME is /github/home, owned by pwuser, and the step runs as root.
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
