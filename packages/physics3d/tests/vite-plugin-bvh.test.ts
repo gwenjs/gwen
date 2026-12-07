@@ -43,10 +43,11 @@ useMeshCollider("./x.glb");
 preloadMeshCollider("./x.glb");
 `;
 
-const roots: string[] = [];
+/** Directories this file created with `mkdtempSync`. Teardown deletes these, never `dirname(root)`. */
+const freshParents: string[] = [];
 
 function removeFreshParents(): void {
-  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+  for (const parent of freshParents.splice(0)) rmSync(parent, { recursive: true, force: true });
 }
 
 afterEach(() => {
@@ -63,8 +64,9 @@ function fixedLoader(): void {
 }
 
 function project(files: Record<string, string | Uint8Array>): string {
-  const root = mkdtempSync(join(tmpdir(), "gwen-bvh-"));
-  roots.push(root);
+  const parent = mkdtempSync(join(tmpdir(), "gwen-bvh-parent-"));
+  freshParents.push(parent);
+  const root = mkdtempSync(join(parent, "gwen-bvh-"));
   for (const [rel, data] of Object.entries(files)) {
     const full = join(root, rel);
     mkdirSync(dirname(full), { recursive: true });
@@ -239,7 +241,14 @@ async function withServer(
       appType: "custom",
       plugins: [pipeline, ...plugins],
       resolve: { alias: [{ find: SPECIFIER, replacement: join(root, "src", "physics-stub.ts") }] },
-      server: { middlewareMode: true, hmr: false, fs: { strict: false } },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        fs:
+          config?.fs === undefined
+            ? { strict: false }
+            : { strict: config.fs.strict, allow: [...config.fs.allow] },
+      },
       ...(config?.base === undefined ? {} : { base: config.base }),
     });
     await run(server, pipeline);
