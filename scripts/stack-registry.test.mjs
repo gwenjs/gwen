@@ -1013,6 +1013,24 @@ test("pinGwenjsRanges leaves peerDependencies as the satellite declares them", (
   assert.equal(json.devDependencies?.["@gwenjs/core"], stamp);
 });
 
+test("harness keeps vite at the earlier stamp, physics2d at the later", () => {
+  const earlier = "1.0.0-integration.20260102030405.gabc1234";
+  const later = "1.0.0-integration.20260102030406.gabc1235";
+  const json = pinGwenjsRanges(
+    {
+      dependencies: {
+        "@gwenjs/vite": "^0.2.0",
+        "@gwenjs/physics2d": "^0.2.2",
+        "@gwenjs/core": "^0.2.2",
+      },
+    },
+    { version: later, earlier },
+  );
+  assert.equal(json.dependencies?.["@gwenjs/vite"], earlier);
+  assert.equal(json.dependencies?.["@gwenjs/physics2d"], later);
+  assert.equal(json.dependencies?.["@gwenjs/core"], later);
+});
+
 test("parseRunArgs collects every --publish repository and defaults its branch to integration/hooks", () => {
   /** @type {ReturnType<typeof parseRunArgs> | undefined} */
   let parsed;
