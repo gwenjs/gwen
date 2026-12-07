@@ -20,7 +20,7 @@ export function checkPlaywrightImage(workflowText, pins) {
   for (const id of PLAYWRIGHT_JOBS) {
     const version = imageVersion(jobBlock(workflowText, id));
     if (version == null) {
-      errors.push({ code: "IMAGE_MISSING", message: `${id} has no Playwright image` });
+      errors.push({ code: "IMAGE_ABSENT", message: `${id} has no Playwright image` });
       continue;
     }
     versions.push(version);
@@ -29,7 +29,7 @@ export function checkPlaywrightImage(workflowText, pins) {
   for (const path of PIN_PATHS) {
     const value = pins[path];
     if (value === undefined) {
-      errors.push({ code: "PIN_MISSING", message: `${path} has no @playwright/test pin` });
+      errors.push({ code: "PIN_ABSENT", message: `${path} has no @playwright/test pin` });
       continue;
     }
     if (!EXACT_VERSION.test(value)) {
