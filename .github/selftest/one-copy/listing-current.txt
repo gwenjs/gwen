@@ -1,0 +1,10 @@
+@gwenjs+app@1.0.0-integration.20261207220000.g722327c_@gwenjs+math@1.0.0-integration.20261207220000.g722327c
+@gwenjs+camera-core@1.0.0-integration.20261207220000.g722327c_@gwenjs+core@1.0.0-integr_f1871833e70b46f02f3dd823c2c1ec3f
+@gwenjs+core@1.0.0-integration.20261207220000.g722327c
+@gwenjs+kit@1.0.0-integration.20261207220000.g722327c
+@gwenjs+math@1.0.0-integration.20261207220000.g722327c
+@gwenjs+physics-core@1.0.0-integration.20261207220001.g722327c_@gwenjs+core@1.0.0-integ_1c586758533da393a0d555d34093fb7d
+@gwenjs+physics2d@1.0.0-integration.20261207220001.g722327c_@gwenjs+core@1.0.0-integrat_d4e8df87049fd15ed1d503064c396ab0
+@gwenjs+renderer-core@1.0.0-integration.20261207220000.g722327c_@gwenjs+core@1.0.0-inte_81e70a6671948b1f65b2d2b42c04b68a
+@gwenjs+schema@1.0.0-integration.20261207220000.g722327c
+@gwenjs+vite@1.0.0-integration.20261207220000.g722327c_@emnapi+core@1.11.3_@emnapi+runt_b15ddc5702e706b07cb8c62c7e821458
