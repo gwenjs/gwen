@@ -262,6 +262,25 @@ test("A6 untracked file is not scanned", () => {
     },
     { untracked: [loose, ignored] },
   );
+  const gone = "packages/kit/src/gone.ts";
+  const stay = "packages/kit/src/stay.ts";
+  withRepo(
+    {
+      ...names,
+      [gone]: 'import "@gwenjs/core";\n',
+      [stay]: 'import "@gwenjs/core";\n',
+    },
+    (dir) => {
+      rmSync(join(dir, gone));
+      let files;
+      try {
+        files = findViolations(kitMap, dir).map((item) => item.file);
+      } catch (error) {
+        files = error.code;
+      }
+      assert.deepEqual(files, [stay]);
+    },
+  );
 });
 
 test("A7 test file edge is reported like production", () => {
