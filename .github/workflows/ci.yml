@@ -81,7 +81,7 @@ jobs:
               - '.oxfmtrc.json'
               - 'scripts/**'
               - '.github/**'
-      # Core and physics2d TS paths that move the Allocation gate (packages/core/bench/alloc).
+      # Core, physics2d and physics3d TS paths that move the Allocation gate (packages/core/bench/alloc).
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter_alloc
         if: github.event_name == 'pull_request'
@@ -93,6 +93,7 @@ jobs:
               - 'packages/core/bench/alloc/**'
               - 'packages/core/vitest.alloc.config.ts'
               - 'packages/physics2d/src/**'
+              - 'packages/physics3d/src/**'
       - name: Resolve mode
         id: mode
         env:

@@ -134,6 +134,11 @@ const COMMANDS: readonly Row[] = [
     limit: MAX_BYTES_PER_COMMAND,
     call: (c) => c.physics.bulkStepKinematics(c.slots, c.vx, c.vy, c.vz, 1 / 60),
   },
+  {
+    name: "bulkStepKinematicRotations",
+    limit: MAX_BYTES_PER_COMMAND,
+    call: (c) => c.physics.bulkStepKinematicRotations(c.slots, c.vx, c.vy, c.vz, 1 / 60),
+  },
 ];
 
 const READS: readonly Row[] = [
