@@ -29,7 +29,7 @@ Never declare a task done before all 4 pass.
 
 The package and crate list is `architecture/map.json`.
 
-Math is pure and allocation-free on the `*Mut` path.
+Math stays `allocation-free on the `*Mut` path`.
 
 ## Dev commands
 
