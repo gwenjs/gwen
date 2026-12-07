@@ -134,33 +134,30 @@ describe("physics2d unit docs", () => {
     },
   );
 
-  it.each(ERRORS_PAGES)(
-    "errors page %s cites physics2d sources by file#symbol, no line",
-    (rel) => {
-      const page = pageText(rel);
-      const start = page.indexOf("## @gwenjs/physics2d");
-      const block = page.slice(start, page.indexOf("## @gwenjs/physics3d"));
-      const cites = [...block.matchAll(SYMBOL_CITE)];
-      // Positive control: the block carries cites, so the checks below cannot pass on nothing.
-      expect(cites.length, `${rel} has no file#symbol cite`).toBeGreaterThanOrEqual(17);
-      const byLine = [...block.matchAll(LINE_CITE)].map(([cite]) => cite);
-      expect(byLine).toEqual([]);
-      const gone = cites.filter(([, file, symbol]) => {
-        const relPath = file ?? "";
-        const name = symbol ?? "";
-        if (relPath.endsWith(".rs")) {
-          const pin = findRustPin({
-            dir: path.join(repoRoot, path.dirname(relPath)),
-            symbol: name,
-          });
-          return pin.count === 0;
-        }
-        const source = readFileSync(path.join(repoRoot, relPath), "utf8");
-        return !declares(relPath, source, name);
-      });
-      expect(gone.map(([cite]) => cite)).toEqual([]);
-    },
-  );
+  it.each(ERRORS_PAGES)("errors page %s cites physics2d sources by file#symbol, no line", (rel) => {
+    const page = pageText(rel);
+    const start = page.indexOf("## @gwenjs/physics2d");
+    const block = page.slice(start, page.indexOf("## @gwenjs/physics3d"));
+    const cites = [...block.matchAll(SYMBOL_CITE)];
+    // Positive control: the block carries cites, so the checks below cannot pass on nothing.
+    expect(cites.length, `${rel} has no file#symbol cite`).toBeGreaterThanOrEqual(17);
+    const byLine = [...block.matchAll(LINE_CITE)].map(([cite]) => cite);
+    expect(byLine).toEqual([]);
+    const gone = cites.filter(([, file, symbol]) => {
+      const relPath = file ?? "";
+      const name = symbol ?? "";
+      if (relPath.endsWith(".rs")) {
+        const pin = findRustPin({
+          dir: path.join(repoRoot, path.dirname(relPath)),
+          symbol: name,
+        });
+        return pin.count === 0;
+      }
+      const source = readFileSync(path.join(repoRoot, relPath), "utf8");
+      return !declares(relPath, source, name);
+    });
+    expect(gone.map(([cite]) => cite)).toEqual([]);
+  });
 
   it.each(["docs/api/physics2d.md", "docs/fr/api/physics2d.md"])(
     "physics2d api page %s states world units, pixelsPerMeter 50, gravity 490.5, speed cap 20000 and suspectWarnings",

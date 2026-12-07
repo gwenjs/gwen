@@ -2,7 +2,7 @@
  * Every member that the two physics3d bridge types declare is a `pub fn` of the Rust bindings. The
  * core type is `WasmEnginePhysics3D` in `packages/core/src/engine/wasm-bridge-types.ts`, the plugin
  * type is `Physics3DWasmBridge` in `packages/physics3d/src/plugin/bridge.ts`, both read with the
- * TypeScript parser; the Rust side is `crates/gwen-core/src/bindings.rs`, read as text (it has no
+ * TypeScript parser; the Rust side is every `.rs` file under `crates/gwen-core/src` (it has no
  * `js_name`, so a name match is exact). Only the `#[wasm_bindgen]` `impl Engine {` block counts, up
  * to its column-0 `}`, with `//` comments removed: a `pub fn` of a plain `impl Engine` is not a glue
  * export. The helpers are a copy of `wasm-bridge-physics2d-exports.test.ts`. The glue signatures are
@@ -14,11 +14,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { readRustFiles } from "../src/rust-pin.js";
+import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const CORE_BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
 const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
-const BINDINGS_RS = "crates/gwen-core/src/bindings.rs";
+const CORE_RS = "crates/gwen-core/src";
 const GLUE_SIGNATURES_TS = "packages/core/tests/integration-wasm/wasm-export-signatures.ts";
 
 /**
@@ -59,25 +61,11 @@ function optionalMembers(file: string, name: string): string[] {
   return names;
 }
 
-/**
- * The `pub fn` names of the `#[wasm_bindgen]` `impl Engine {` block of the bindings, `//` comments
- * removed. `undefined` when the block, or its column-0 `}`, is not found.
- */
-function wasmBindgenEngineExports(rs: string): string[] | undefined {
-  const lines = rs.split(/\r?\n/);
-  const start = lines.findIndex(
-    (line, i) =>
-      line.trimEnd() === "#[wasm_bindgen]" && lines[i + 1]?.trimEnd() === "impl Engine {",
+/** The `pub fn` names of every closed wasm-bindgen `impl Engine` block under the core sources. */
+function engineExports(): string[] | undefined {
+  return wasmBindgenEngineExports(
+    readRustFiles(path.join(repoRoot, CORE_RS)).map((file) => file.text),
   );
-  if (start === -1) return undefined;
-  const end = lines.findIndex((line, i) => i > start + 1 && line.startsWith("}"));
-  if (end === -1) return undefined;
-  const names: string[] = [];
-  for (const line of lines.slice(start + 2, end)) {
-    const match = /\bpub fn ([A-Za-z_]\w*)/.exec(line.replace(/\/\/.*$/, ""));
-    if (match?.[1] !== undefined) names.push(match[1]);
-  }
-  return names;
 }
 
 /** Type text with every whitespace run collapsed to one space: the only normalisation applied. */
@@ -214,10 +202,10 @@ describe("bridge types of the physics3d variant", () => {
     expect(pluginMembers, "the parser read the plugin interface").toEqual(
       expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
     );
-    const block = wasmBindgenEngineExports(read(BINDINGS_RS));
+    const block = engineExports();
     expect(
       block,
-      `${BINDINGS_RS} has a "#[wasm_bindgen]" "impl Engine {" block closed by a column-0 "}"`,
+      `${CORE_RS} has a "#[wasm_bindgen]" "impl Engine {" block closed by a column-0 "}"`,
     ).toBeDefined();
     const rustExports = block ?? [];
     expect(
@@ -284,10 +272,10 @@ describe("bridge types of the physics3d variant", () => {
     expect(declared, "the parser read WasmEnginePhysics3D").toEqual(
       expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
     );
-    const block = wasmBindgenEngineExports(read(BINDINGS_RS));
+    const block = engineExports();
     expect(
       block,
-      `${BINDINGS_RS} has a "#[wasm_bindgen]" "impl Engine {" block closed by a column-0 "}"`,
+      `${CORE_RS} has a "#[wasm_bindgen]" "impl Engine {" block closed by a column-0 "}"`,
     ).toBeDefined();
     const rustExports = block ?? [];
     const physics3d = rustExports.filter((name) => name.startsWith("physics3d_"));
