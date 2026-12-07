@@ -127,7 +127,7 @@
     "generate": "node scripts/generate-expected-abi.mjs",
     "prebuild": "node scripts/generate-expected-abi.mjs --check",
     "build": "vite build",
-    "postbuild": "node ../../scripts/fix-dts-extensions.mjs .",
+    "postbuild": "node ../../scripts/fix-dts-extensions.mjs . && node --input-type=module -e 'import{readdirSync,readFileSync,writeFileSync}from\"node:fs\";import{join}from\"node:path\";const re=/hint: (\\((?:typeof __GWEN_DEV__ < \"u\" \\? __GWEN_DEV__ : globalThis\\.process\\?\\.env\\?\\.NODE_ENV !== \"production\")\\)) \\? ([\\s\\S]*?) : void 0/g;let n=0;const walk=(d)=>{for(const e of readdirSync(d,{withFileTypes:true})){const p=join(d,e.name);if(e.isDirectory())walk(p);else if(e.name.endsWith(\".js\")){const s=readFileSync(p,\"utf8\");const h=s.match(re)?.length??0;if(h){re.lastIndex=0;n+=h;writeFileSync(p,s.replace(re,\"...($1 ? { hint: $2 } : {})\"))}}}};walk(\"dist\");if(n<40){console.error(\"fold-dev-hints: rewrote \"+n);process.exit(1)}'",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:wasm": "vitest run --config vitest.wasm.config.ts",
