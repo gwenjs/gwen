@@ -18,49 +18,7 @@ GWEN uses a layered architecture:
 - Tween system
 - Integration with frameworks (Vue, React)
 
-## Package Structure
-
-### TypeScript Packages (`packages/`)
-
-```
-core          — GwenEngine, ECS, plugin system, actor system, 
-                scene router, tween system. Main orchestrator.
-
-app           — defineConfig, GwenUserConfig, module system,
-                gwen.config.ts loader, app initialization
-
-kit           — definePlugin, defineSystem, defineActor,
-                GwenPlugin/GwenSystem/GwenActor interfaces
-
-math          — Vec2, Vec3, Mat4, Quat — zero-allocation math
-                utilities with SIMD-friendly layouts
-
-schema        — defineComponent, Type system, component schema
-                definitions, type introspection
-
-physics2d     — Physics2DPlugin, usePhysics2D composable,
-                Rapier 2D bindings
-
-physics3d     — Physics3DPlugin, usePhysics3D composable,
-                Rapier 3D bindings, build-tools feature
-
-vite          — WASM Vite plugin, scene auto-discovery,
-                gwen.config.ts loader, dev server integration
-```
-
-### Rust Crates (`crates/`)
-
-```
-gwen-core     — ECS memory layout (Structure of Arrays),
-                transform hierarchy, spatial queries,
-                compiled to WASM
-
-gwen-physics3d-fracture — Physics3D with fracture simulation
-                          (requires build-tools feature)
-
-gwen-wasm-utils — Utilities for WASM/TS bridge, shared memory,
-                  ring buffers
-```
+The package and crate list is `architecture/map.json`.
 
 ## Key Architectural Decisions
 

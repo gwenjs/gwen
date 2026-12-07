@@ -1,0 +1,21 @@
+{
+  "units": [
+    { "id": "@gwenjs/app", "kind": "package", "path": "packages/app", "role": "tooling" },
+    { "id": "@gwenjs/camera-core", "kind": "package", "path": "packages/camera-core", "role": "plugin" },
+    { "id": "@gwenjs/core", "kind": "package", "path": "packages/core", "role": "core" },
+    { "id": "@gwenjs/docs-check", "kind": "package", "path": "packages/docs-check", "role": "tooling" },
+    { "id": "@gwenjs/kit", "kind": "package", "path": "packages/kit", "role": "tooling" },
+    { "id": "@gwenjs/math", "kind": "package", "path": "packages/math", "role": "core" },
+    { "id": "@gwenjs/physics-core", "kind": "package", "path": "packages/physics-core", "role": "contract" },
+    { "id": "@gwenjs/physics2d", "kind": "package", "path": "packages/physics2d", "role": "plugin" },
+    { "id": "@gwenjs/physics3d", "kind": "package", "path": "packages/physics3d", "role": "plugin" },
+    { "id": "@gwenjs/physics3d-fracture", "kind": "package", "path": "packages/physics3d-fracture", "role": "plugin" },
+    { "id": "@gwenjs/plugin-conformance", "kind": "package", "path": "packages/plugin-conformance", "role": "tooling" },
+    { "id": "@gwenjs/renderer-core", "kind": "package", "path": "packages/renderer-core", "role": "plugin" },
+    { "id": "@gwenjs/schema", "kind": "package", "path": "packages/schema", "role": "schema" },
+    { "id": "@gwenjs/vite", "kind": "package", "path": "packages/vite", "role": "tooling" },
+    { "id": "gwen-core", "kind": "crate", "path": "crates/gwen-core", "role": "core" },
+    { "id": "gwen-physics3d-fracture", "kind": "crate", "path": "crates/gwen-physics3d-fracture", "role": "plugin" },
+    { "id": "gwen-wasm-utils", "kind": "crate", "path": "crates/gwen-wasm-utils", "role": "bridge" }
+  ]
+}
