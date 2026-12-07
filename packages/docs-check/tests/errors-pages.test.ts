@@ -185,4 +185,16 @@ describe("errors pages", () => {
       expect(cause).toContain("`clearCameraFollow`");
     },
   );
+
+  it("PHYSICS3D:WASM_VARIANT_MISMATCH documents the absent exports in EN and FR", () => {
+    for (const rel of ["docs/api/errors.md", "docs/fr/api/errors.md"]) {
+      const page = text(rel);
+      const head = "### PHYSICS3D:WASM_VARIANT_MISMATCH {#physics3d-wasm-variant-mismatch}";
+      const section = page.slice(page.indexOf(head)).split("\n### ")[0] ?? "";
+      expect(section).toContain("Cause. ");
+      expect(section).toContain("Fix. ");
+      expect(section).toContain("absent");
+      expect(section).toContain("Missing WASM exports:");
+    }
+  });
 });
