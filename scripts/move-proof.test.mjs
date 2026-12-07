@@ -124,8 +124,9 @@ test("counts match the fixture", () => {
   assert.equal(result?.pass, false);
   assert.deepEqual(again, result);
 });
-test("a visibility change is changed", () => {
+test("a same-file visibility change is changed", () => {
   const result = proof(replace("src/a.rs", ["fn f() {}"], ["pub fn f() {}"]));
+  assert.equal(result?.moved, 0);
   assert.equal(result?.glue, 0);
   assert.equal(result?.edited, 1);
   assert.equal(result?.failures?.[0]?.reason, "changed");
@@ -223,4 +224,156 @@ test("three changed lines pair across files", () => {
   assert.equal(result?.edited, 3);
   assert.equal(added?.length, 3);
   assert.equal(added?.[0]?.reason, "different-symbol");
+});
+test("a path-only import change is glue", () => {
+  const diff = move(
+    "src/a.ts",
+    ['import { x } from "./old";', "function f() { return x; }"],
+    "src/b.ts",
+    ['import { x } from "./new";', "function f() { return x; }"],
+  );
+  const result = proof(diff);
+  assert.equal(result?.moved, 1);
+  assert.equal(result?.glue, 1);
+  assert.equal(result?.edited, 0);
+  assert.equal(result?.pass, true);
+});
+test("a mod declaration counts only for an added file", () => {
+  const diff = [addFile("src/a.rs", ["mod b;", "mod c;"]), addFile("src/a/b.rs", [])].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.glue, 1);
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "changed");
+  assert.match(result?.failures?.[0]?.text ?? "", /mod c;/);
+});
+test("a re-export counts only for a moved name", () => {
+  const diff = [
+    replace("src/a.rs", ["fn f() {}"], ["pub use b::f;", "pub use b::g;"]),
+    addFile("src/a/b.rs", ["fn f() {}"]),
+  ].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.glue, 1);
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "changed");
+  assert.match(result?.failures?.[0]?.text ?? "", /pub use b::g/);
+  const wrong = [
+    replace("src/a.rs", ["fn f() {}"], ["pub use other::f;"]),
+    addFile("src/a/b.rs", ["fn f() {}"]),
+  ].join("\n");
+  const missed = proof(wrong);
+  assert.equal(missed?.glue, 0);
+  assert.equal(missed?.edited, 1);
+  assert.equal(missed?.failures?.[0]?.reason, "changed");
+  assert.match(missed?.failures?.[0]?.text ?? "", /pub use other::f/);
+});
+test("a side-effect import beside glue is the only failure", () => {
+  const diff = move(
+    "src/a.ts",
+    ['import { x } from "./old";', "function f() { return x; }"],
+    "src/b.ts",
+    ['import { x } from "./new";', 'import "./side";', "function f() { return x; }"],
+  );
+  const result = proof(diff);
+  assert.equal(result?.glue, 1);
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "changed");
+  assert.match(result?.failures?.[0]?.text ?? "", /import "\.\/side"/);
+});
+test("pub over pub(super) is visibility-widened", () => {
+  const result = proof(move("src/a.rs", ["fn f() {}"], "src/a/b.rs", ["pub fn f() {}"]));
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
+});
+test("pub(super) into a child module passes", () => {
+  const line = `fn f() { item${unwrap}); }`;
+  const next = `pub(super) fn f() { item${unwrap}); }`;
+  const diff = move("src/a.rs", [line], "src/a/b.rs", [next]);
+  const result = proof(diff);
+  assert.equal(result?.moved, 1);
+  assert.equal(result?.edited, 0);
+  assert.equal(result?.pass, true);
+  assert.equal(
+    hygiene.findDiffViolations(diff).some((hit) => hit.rule === "unwrap"),
+    false,
+  );
+});
+test("export with an import from the former file passes", () => {
+  const line = `function f() { return item${unwrap}); }`;
+  const next = `export function f() { return item${unwrap}); }`;
+  const diff = [
+    replace("src/a.ts", [line], ['import { f } from "./b";']),
+    addFile("src/b.ts", [next]),
+  ].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.moved, 1);
+  assert.equal(result?.glue, 1);
+  assert.equal(result?.edited, 0);
+  assert.equal(result?.pass, true);
+  assert.equal(
+    hygiene.findDiffViolations(diff).some((hit) => hit.rule === "unwrap"),
+    false,
+  );
+});
+test("a narrower visibility passes", () => {
+  const line = `pub fn f() { item${unwrap}); }`;
+  const next = `pub(super) fn f() { item${unwrap}); }`;
+  const diff = move("src/a.rs", [line], "src/a/b.rs", [next]);
+  const result = proof(diff);
+  assert.equal(result?.moved, 1);
+  assert.equal(result?.edited, 0);
+  assert.equal(result?.pass, true);
+  assert.equal(
+    hygiene.findDiffViolations(diff).some((hit) => hit.rule === "unwrap"),
+    false,
+  );
+  const dropped = proof(
+    move("src/a.ts", ["export function f() { return 1; }"], "src/b.ts", [
+      "function f() { return 1; }",
+    ]),
+  );
+  assert.equal(dropped?.moved, 1);
+  assert.equal(dropped?.edited, 0);
+  assert.equal(dropped?.pass, true);
+});
+test("export with no import from the former file is visibility-widened", () => {
+  const result = proof(
+    move("src/a.ts", ["function f() { return 1; }"], "src/b.ts", [
+      "export function f() { return 1; }",
+    ]),
+  );
+  assert.equal(result?.glue, 0);
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
+});
+test("pub(super) into a sibling is visibility-widened", () => {
+  const result = proof(move("src/a.rs", ["fn f() {}"], "src/b.rs", ["pub(super) fn f() {}"]));
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
+});
+test("pub(crate) into a child is visibility-widened", () => {
+  const result = proof(move("src/a.rs", ["fn f() {}"], "src/a/b.rs", ["pub(crate) fn f() {}"]));
+  assert.equal(result?.edited, 1);
+  assert.equal(result?.failures?.[0]?.reason, "visibility-widened");
+});
+test("isProductionPath splits docs and tests from source", () => {
+  assert.equal(hygiene.isProductionPath?.("src/a.rs"), true);
+  assert.equal(hygiene.isProductionPath?.("packages/app/src/app.ts"), true);
+  assert.equal(hygiene.isProductionPath?.("readme.md"), false);
+  assert.equal(hygiene.isProductionPath?.("docs/a.rs"), false);
+  assert.equal(hygiene.isProductionPath?.("src/a.test.ts"), false);
+  assert.equal(hygiene.isProductionPath?.("src/a.spec.js"), false);
+  assert.equal(hygiene.isProductionPath?.("src/a.pw.ts"), false);
+  assert.equal(hygiene.isProductionPath?.("src/a_test.rs"), false);
+  assert.equal(hygiene.isProductionPath?.("src/a.test.rs"), false);
+  assert.equal(hygiene.isProductionPath?.("crates/gwen-core/tests/foo.rs"), false);
+});
+test("a test file and a markdown file give zero counts", () => {
+  const diff = [
+    addFile("src/a.test.ts", ["export const n = 2;"]),
+    addFile("docs/a.md", ["# note"]),
+  ].join("\n");
+  const result = proof(diff);
+  assert.equal(result?.moved, 0);
+  assert.equal(result?.glue, 0);
+  assert.equal(result?.edited, 0);
 });
