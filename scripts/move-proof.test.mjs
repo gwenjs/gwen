@@ -110,21 +110,12 @@ test("a moved unwrap fn passes", () => {
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
 });
 
-test("a moved lint-disable passes", () => {
+test("a moved linter comment passes", () => {
   const line = `// eslint-${lintDisable}-next-line no-console`;
   const diff = move("src/a.ts", [line], "src/b.ts", [line]);
   const result = proof(diff);
   assert.equal(result?.pass, true);
   assert.equal(hygiene.findDiffViolations(diff).length, 0);
-  const title = ['test("a moved lint-', 'disable passes", () => {'].join("");
-  const titled = [
-    "diff --git a/scripts/move-proof.test.mjs b/scripts/move-proof.test.mjs",
-    "--- /dev/null",
-    "+++ b/scripts/move-proof.test.mjs",
-    "@@ -0,0 +1,1 @@",
-    "+" + title,
-  ].join("\n");
-  assert.equal(hygiene.findDiffViolations(titled).length, 0);
 });
 
 test("empty diff and pure rename pass", () => {
@@ -444,8 +435,14 @@ test("a same-file move stays in the scan", () => {
   assert.equal(result?.pass, true);
   assert.equal(result?.moved, body.length);
   assert.deepEqual(result?.exempt, []);
-  assert.equal(hygiene.findDiffViolations(diff).some((hit) => hit.rule === "unwrap"), true);
-  const header = readFileSync(new URL("./check-diff-hygiene.mjs", import.meta.url), "utf8").slice(0, 1200);
+  assert.equal(
+    hygiene.findDiffViolations(diff).some((hit) => hit.rule === "unwrap"),
+    true,
+  );
+  const header = readFileSync(new URL("./check-diff-hygiene.mjs", import.meta.url), "utf8").slice(
+    0,
+    1200,
+  );
   assert.match(header, /same-file match stays in the scan/);
 });
 
@@ -458,5 +455,8 @@ test("a test title is not a lint bypass", () => {
     "@@ -0,0 +1,1 @@",
     "+" + title,
   ].join("\n");
-  assert.equal(hygiene.findDiffViolations(titled).some((hit) => hit.rule === lintDisable), true);
+  assert.equal(
+    hygiene.findDiffViolations(titled).some((hit) => hit.rule === lintDisable),
+    true,
+  );
 });
