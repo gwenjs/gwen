@@ -4,8 +4,9 @@
  * in origin/v1-alpha..HEAD, mock helpers or spyOn under tests/integration-wasm,
  * a createRealEngine call whose variable is not disposed or stopped in finally
  * or afterEach, and an added expect( inside finally.
- * When the move proof passes, added lines that only relocate production code
- * are skipped before the allowlist, beside a rustfmt reflow.
+ * When the move proof passes, a moved line whose partner file differs
+ * is skipped before the allowlist, beside a rustfmt reflow.
+ * A same-file match stays in the scan: exempt only when the partner file differs, because a one-line match is still a reflow hit.
  *
  * A flagged line is skipped only when scripts/agent-hygiene/allowlist.json
  * has an entry for that file and rule. A same-line allowlist comment grants
