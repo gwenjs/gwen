@@ -1962,12 +1962,15 @@ test("no other job can start in a miri-only run", () => {
     /^if: needs\.changes\.outputs\.(code|rust|root|full|stack|alloc|scripts|bench|capacity|storage) == 'true'$/;
   // The matrix narrows the stack gate: a push run must not wait for a plugin repository.
   const matrixGate = "if: needs.changes.outputs.stack == 'true' && github.event_name != 'push'";
+  const testsGate =
+    "if: needs.changes.outputs.code == 'true' && needs.ts-plan.outputs.shards != '0'";
   for (const id of ids) {
     const ifLine = jobBlock(yaml, id)
       .split("\n")
       .find((line) => /^ {4}if:/.test(line));
     assert.ok(ifLine, `${id} has no if`);
     if (id === "plugin-conformance-matrix") assert.equal(ifLine.trim(), matrixGate, id);
+    else if (id === "typescript-tests") assert.equal(ifLine.trim(), testsGate, id);
     else assert.match(ifLine.trim(), gate, id);
   }
   const hygiene = jobBlock(yaml, "agent-hygiene")
