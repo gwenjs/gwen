@@ -580,8 +580,9 @@ for f in "${files[@]}"; do
     [ -n "$base_snapshot" ] && rm -rf "$(dirname "$base_snapshot")"
     continue
   fi
-  if [ "$has_new" -eq 0 ] && base_of "$f" >/dev/null; then
-    # Same names as the previous path: nothing new to prove, so do not run.
+  if old=$(base_of "$f") && cmp -s "$ROOT/$f" "$WT/$old"; then
+    # Byte-for-byte move. An edit can hide a new test behind an aliased runner
+    # the scan does not see, so only an identical file skips the run.
     echo "verify-red: KEEP-ONLY $f"
     keep_only=$((keep_only + 1))
     [ -n "$base_snapshot" ] && rm -rf "$(dirname "$base_snapshot")"
