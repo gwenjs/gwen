@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const coreRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-const vitestBin = join(coreRoot, "node_modules", ".bin", "vitest");
+const vitestBin = join(coreRoot, "node_modules", "vitest", "vitest.mjs");
 
 /** tsconfig.test.json is JSONC. Drop comments before JSON.parse. */
 function stripComments(source: string): string {
@@ -32,23 +32,19 @@ function benchEnv(): NodeJS.ProcessEnv {
 }
 
 describe("layout bench", () => {
-  it(
-    "layout.bench.ts runs to completion under vitest bench",
-    async () => {
-      const code = await new Promise<number | null>((resolve) => {
-        execFile(
-          process.execPath,
-          [vitestBin, "bench", "--run", "bench/layout.bench.ts"],
-          { cwd: coreRoot, env: benchEnv() },
-          (error) => {
-            resolve(error === null ? 0 : typeof error.code === "number" ? error.code : null);
-          },
-        );
-      });
-      expect(code).toBe(0);
-    },
-    60_000,
-  );
+  it("layout.bench.ts runs to completion under vitest bench", async () => {
+    const code = await new Promise<number | null>((resolve) => {
+      execFile(
+        process.execPath,
+        [vitestBin, "bench", "--run", "bench/layout.bench.ts"],
+        { cwd: coreRoot, env: benchEnv() },
+        (error) => {
+          resolve(error === null ? 0 : typeof error.code === "number" ? error.code : null);
+        },
+      );
+    });
+    expect(code).toBe(0);
+  }, 60_000);
 
   it("tsconfig.test.json includes both layout bench files", () => {
     const raw = readFileSync(join(coreRoot, "tsconfig.test.json"), "utf8");
