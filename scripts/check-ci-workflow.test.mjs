@@ -6,6 +6,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -2926,10 +2927,231 @@ function stepText(jobText, name) {
   return lines.slice(start, end).join("\n");
 }
 
-test("the pull request test filter leaves out the root project", (t) => {
-  const job = jobBlock(readCi(), "typescript");
+// Seconds from CI run 47844052006. Packages that run did not name stay under 16 s.
+const SHARD_SECONDS = {
+  "@gwenjs/plugin-conformance": 204,
+  "@gwenjs/core": 84,
+  "@gwenjs/vite": 60,
+  "@gwenjs/physics3d": 38,
+  "@gwenjs/docs-check": 30,
+  "@gwenjs/app": 24,
+  "@gwenjs/physics2d": 19,
+};
+const SHARD_DEFAULT_SECONDS = 8;
+const TYPESCRIPT_TESTS_IF =
+  "if: needs.changes.outputs.code == 'true' && needs.ts-plan.outputs.shards != '0'";
+
+/**
+ * @param {string} pattern
+ * @returns {string[]}
+ */
+function workspacePackageDirs(pattern) {
+  const star = pattern.indexOf("*");
+  if (star === -1) return [join(root, pattern)];
+  const slash = pattern.lastIndexOf("/", star);
+  const parent = slash === -1 ? root : join(root, pattern.slice(0, slash));
+  const prefix = pattern.slice(slash + 1, star);
+  const suffix = pattern.slice(star + 1);
+  if (!existsSync(parent)) return [];
+  return readdirSync(parent)
+    .filter((name) => name.startsWith(prefix) && name.endsWith(suffix))
+    .map((name) => join(parent, name));
+}
+
+/** @returns {string[]} */
+function gwenPackagesWithTestScript() {
+  const yaml = readFileSync(join(root, "pnpm-workspace.yaml"), "utf8");
+  const patterns = [...yaml.matchAll(/^ {2}- ['"]([^'"]+)['"]\s*$/gm)].map(
+    (match) => match[1] ?? "",
+  );
+  const names = [];
+  for (const pattern of patterns) {
+    for (const dir of workspacePackageDirs(pattern)) {
+      const file = join(dir, "package.json");
+      if (!existsSync(file)) continue;
+      const pkg = JSON.parse(readFileSync(file, "utf8"));
+      if (
+        typeof pkg.name === "string" &&
+        pkg.name.startsWith("@gwenjs/") &&
+        typeof pkg.scripts?.test === "string"
+      ) {
+        names.push(pkg.name);
+      }
+    }
+  }
+  return names;
+}
+
+/**
+ * @param {string[]} args
+ * @returns {{ include: { shard: number, projects: string[], filters: string, vitest_shard: string }[] }}
+ */
+function shardPlan(args) {
+  const run = spawnSync(process.execPath, [join(root, "scripts/ts-test-shards.mjs"), ...args], {
+    cwd: root,
+    encoding: "utf8",
+    env: withoutGitHookEnv(process.env),
+  });
+  assert.equal(run.status, 0, `${args.join(" ")}\n${run.stderr || run.stdout}`);
+  const plan = JSON.parse(run.stdout);
+  assert.ok(Array.isArray(plan.include), "plan.include is an array");
+  return plan;
+}
+
+/**
+ * @param {{ projects: string[], vitest_shard: string }} entry
+ * @returns {number}
+ */
+function shardSeconds(entry) {
+  const total = entry.projects.reduce(
+    (sum, name) => sum + (SHARD_SECONDS[name] ?? SHARD_DEFAULT_SECONDS),
+    0,
+  );
+  const parts = entry.vitest_shard === "" ? 1 : Number(entry.vitest_shard.split("/")[1]);
+  return total / parts;
+}
+
+test("ts-test-shards plans five balanced shards in full mode", () => {
+  const plan = shardPlan(["--all", "--count", "5"]);
+  assert.equal(plan.include.length, 5);
+  assert.deepEqual(
+    plan.include.map((entry) => entry.shard),
+    [1, 2, 3, 4, 5],
+  );
+  const seen = new Map();
+  for (const entry of plan.include) {
+    assert.equal(typeof entry.filters, "string");
+    assert.equal(typeof entry.vitest_shard, "string");
+    assert.equal(entry.filters, entry.projects.map((name) => `--filter ${name}`).join(" "));
+    assert.ok(
+      shardSeconds(entry) <= 110,
+      `${entry.projects.join(",")} weighs ${shardSeconds(entry)}`,
+    );
+    for (const name of entry.projects) seen.set(name, (seen.get(name) ?? 0) + 1);
+  }
+  const expected = gwenPackagesWithTestScript();
+  assert.deepEqual([...seen.keys()].sort(), [...expected].sort());
+  for (const name of expected) {
+    assert.equal(seen.get(name), name === "@gwenjs/plugin-conformance" ? 2 : 1, name);
+  }
+  const halves = plan.include.filter((entry) => entry.projects[0] === "@gwenjs/plugin-conformance");
+  assert.equal(halves.length, 2);
+  for (const entry of halves) assert.deepEqual(entry.projects, ["@gwenjs/plugin-conformance"]);
+  assert.deepEqual(
+    halves.map((entry) => entry.vitest_shard),
+    ["1/2", "2/2"],
+  );
+});
+
+test("ts-test-shards keeps one selected package in one shard", () => {
+  const plan = shardPlan(["--selected", "@gwenjs/math"]);
+  assert.equal(plan.include.length, 1);
+  assert.deepEqual(plan.include[0]?.projects, ["@gwenjs/math"]);
+  assert.equal(plan.include[0]?.vitest_shard, "");
+});
+
+test("ts-test-shards plans nothing when no package is selected", () => {
+  const plan = shardPlan(["--selected", ""]);
+  assert.deepEqual(plan, { include: [] });
+  const select = stepText(jobBlock(readCi(), "ts-plan"), "Select packages");
+  assert.match(select, /echo "shards=/);
+  assert.match(select, /include\.length/);
+});
+
+test("ts-test-shards drops selected packages without a test script", () => {
+  const alone = shardPlan(["--selected", "@gwenjs/fixture-app-hmr"]);
+  assert.deepEqual(alone.include, []);
+  const mix = shardPlan(["--selected", "@gwenjs/fixture-app-hmr,@gwenjs/math"]);
+  assert.deepEqual(
+    mix.include.map((entry) => entry.projects),
+    [["@gwenjs/math"]],
+  );
+});
+
+test("ts-test-shards splits plugin-conformance and packs the other selected packages", () => {
+  const plan = shardPlan([
+    "--selected",
+    "@gwenjs/plugin-conformance,@gwenjs/core,@gwenjs/math",
+    "--count",
+    "5",
+  ]);
+  assert.equal(plan.include.length, 4);
+  assert.deepEqual(
+    plan.include.map((entry) => entry.projects),
+    [
+      ["@gwenjs/plugin-conformance"],
+      ["@gwenjs/plugin-conformance"],
+      ["@gwenjs/core"],
+      ["@gwenjs/math"],
+    ],
+  );
+  assert.deepEqual(
+    plan.include.map((entry) => entry.vitest_shard),
+    ["1/2", "2/2", "", ""],
+  );
+  assert.deepEqual(
+    plan.include.map((entry) => entry.shard),
+    [1, 2, 3, 4],
+  );
+});
+
+test("the typescript-tests job runs one vitest per runner after ts-plan", () => {
+  const typescript = jobBlock(readCi(), "typescript");
+  assert.equal(stepText(typescript, "Test packages"), "");
+  assert.match(typescript, /needs: \[[^\]]*ts-plan[^\]]*\]/);
+  const typecheck = stepText(typescript, "Typecheck");
+  assert.match(typecheck, /needs\.ts-plan\.outputs\.full/);
+  assert.match(typecheck, /needs\.ts-plan\.outputs\.filters/);
+  assert.match(typecheck, /pnpm \$FILTERS /);
+  const wasm = stepText(typescript, "Test WASM");
+  assert.match(wasm, /needs\.ts-plan\.outputs\.full == 'true'/);
+  assert.match(wasm, /needs\.ts-plan\.outputs\.core == 'true'/);
+  const job = jobBlock(readCi(), "typescript-tests");
+  assert.notEqual(job, "", "typescript-tests job is absent");
+  assert.match(job, /needs: \[[^\]]*\bchanges\b[^\]]*\]/);
+  assert.match(job, /needs: \[[^\]]*\blint\b[^\]]*\]/);
+  assert.match(job, /needs: \[[^\]]*\brust\b[^\]]*\]/);
+  assert.match(job, /needs: \[[^\]]*\bts-plan\b[^\]]*\]/);
+  assert.equal(
+    job
+      .split("\n")
+      .find((line) => /^ {4}if:/.test(line))
+      ?.trim(),
+    TYPESCRIPT_TESTS_IF,
+  );
+  assert.match(job, /fail-fast: false/);
+  assert.match(job, /fromJson\(needs\.ts-plan\.outputs\.plan\)/);
+  const buildAt = job.indexOf("run: pnpm build:ts");
+  assert.notEqual(buildAt, -1, "no pnpm build:ts step");
+  for (const artifact of [
+    "physics3d-build-tools",
+    "physics3d-wasm-bvh",
+    "physics3d-fracture-wasm",
+    "core-wasm",
+  ]) {
+    const at = job.indexOf(`name: ${artifact}\n`);
+    assert.ok(at !== -1 && at < buildAt, artifact);
+  }
+  const step = stepText(job, "Test packages");
+  assert.ok(buildAt < job.indexOf("- name: Test packages"));
+  assert.match(step, /pnpm \$FILTERS --workspace-concurrency=1 test/);
+  assert.match(step, /matrix\.vitest_shard/);
+  assert.match(step, /--shard/);
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  assert.match(
+    pkg.scripts["test:ts"],
+    /(^| )--workspace-concurrency=1( |$)/,
+    "test:ts runs one workspace project at a time: four vitest runs on two cores starve the 5 s tests",
+  );
+});
+
+test("ts-plan selects the pull request packages without the root project", (t) => {
+  const job = jobBlock(readCi(), "ts-plan");
+  assert.notEqual(job, "", "ts-plan job is absent");
+  assert.match(job, /needs: \[changes\]/);
+  assert.match(job, /if: needs\.changes\.outputs\.code == 'true'/);
   const select = stepText(job, "Select packages");
-  assert.notEqual(select, "", "the typescript job has a Select packages step");
+  assert.notEqual(select, "", "ts-plan has a Select packages step");
   const base = select.match(/^ +filters="(--filter \.\.\.\[origin\/\$BASE\.\.\.HEAD\][^"]*)"$/m);
   assert.ok(base, "Select packages builds filters= from the changed-since filter");
   assert.match(
@@ -2937,10 +3159,11 @@ test("the pull request test filter leaves out the root project", (t) => {
     /(^| )--filter '?!gwen'?( |$)/,
     "the root project is excluded: its test script reruns the whole suite, and a docs/** change selects it",
   );
-  for (const name of ["Typecheck", "Test packages"]) {
-    const step = stepText(job, name);
-    assert.match(step, /pnpm \$FILTERS /, `${name} splits $FILTERS into separate arguments`);
-  }
+  assert.match(select, /pnpm \$FILTERS list --depth -1 --json/);
+  assert.match(select, /--selected/);
+  assert.match(select, /--all/);
+  const typecheck = stepText(jobBlock(readCi(), "typescript"), "Typecheck");
+  assert.match(typecheck, /pnpm \$FILTERS /, "Typecheck splits $FILTERS into separate arguments");
 
   const resolvable = ["3567481a", "85e5b3d5"].every(
     (sha) =>
@@ -2949,7 +3172,7 @@ test("the pull request test filter leaves out the root project", (t) => {
         env: withoutGitHookEnv(process.env),
       }).status === 0,
   );
-  const changed = [`--filter`, `...[${ROOT_FILTER_RANGE}]`];
+  const changed = ["--filter", `...[${ROOT_FILTER_RANGE}]`];
   const without = resolvable ? selectedProjects(changed) : null;
   if (without === null) {
     t.diagnostic(
@@ -2963,21 +3186,34 @@ test("the pull request test filter leaves out the root project", (t) => {
   assert.deepEqual([...kept].sort(), without.filter((name) => name !== "gwen").sort());
 });
 
-test("the TypeScript job runs the package tests one project at a time", () => {
-  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  assert.match(
-    pkg.scripts["test:ts"],
-    /(^| )--workspace-concurrency=1( |$)/,
-    "test:ts runs one workspace project at a time: four vitest runs on two cores starve the 5 s tests",
-  );
-  const step = stepText(jobBlock(readCi(), "typescript"), "Test packages");
-  assert.notEqual(step, "", "the typescript job has a Test packages step");
-  assert.match(step, /pnpm test:ts/, "the full path runs test:ts");
-  assert.match(
-    step,
-    /pnpm \$FILTERS (?:\S+ )*--workspace-concurrency=1 (?:\S+ )*--if-present test/,
-    "the pull request path runs one project at a time and keeps --if-present",
-  );
+/**
+ * @param {string} tsTestsResult
+ * @returns {string}
+ */
+function checkAllJobsScript(tsTestsResult) {
+  const text = stepText(jobBlock(readCi(), "ci-status"), "Check all jobs");
+  const body = text.replace(/^.*\n\s*run: \|\n/, "");
+  return body.replace(/\$\{\{([\s\S]*?)\}\}/g, (_all, expr) => {
+    if (expr.includes("typescript-tests")) return tsTestsResult;
+    return "success";
+  });
+}
+
+test("ci-status fails when a typescript-tests shard fails or is cancelled", () => {
+  const status = jobBlock(readCi(), "ci-status");
+  assert.match(status, /needs: \[[^\]]*\bts-plan\b/);
+  assert.match(status, /needs: \[[^\]]*\btypescript-tests\b/);
+  assert.match(status, /needs\['ts-plan'\]\.result/);
+  assert.match(status, /needs\['typescript-tests'\]\.result/);
+  for (const [result, code] of [
+    ["failure", 1],
+    ["cancelled", 1],
+    ["skipped", 0],
+    ["success", 0],
+  ]) {
+    const run = spawnSync("bash", ["-c", checkAllJobsScript(result)], { encoding: "utf8" });
+    assert.equal(run.status, code, `${result}\n${run.stdout}\n${run.stderr}`);
+  }
 });
 
 test("example-smoke runs platformer-2d, hello-light and hello-3d after rust", () => {
