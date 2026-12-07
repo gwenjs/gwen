@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const oxlint = join(root, "node_modules", ".bin", "oxlint");
@@ -127,38 +127,101 @@ function boundaryOverride(config) {
   return boundary;
 }
 
-test("the wasm-bridge-boundary override allows a cast only in its files", live, () => {
-  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
-  const boundary = boundaryOverride(config);
+/**
+ * The one `extends` entry of the real `oxlint.json`: a `scripts/*.json` path.
+ * Fails on this message when `extends` is missing. It does not read `[0]` of a non-array.
+ */
+function exemptionPath(config) {
+  const extended = config.extends;
+  assert.ok(
+    Array.isArray(extended) &&
+      extended.length === 1 &&
+      typeof extended[0] === "string" &&
+      extended[0].startsWith("scripts/") &&
+      extended[0].endsWith(".json"),
+    `oxlint.json extends one scripts/*.json list, got ${JSON.stringify(extended)}`,
+  );
+  return extended[0];
+}
 
-  // A file that the override lists keeps the cast allowed and the other three rules on.
-  const tempPath = `packages/vite/src/${unique()}.ts`;
-  const withTemp = {
-    ...config,
-    overrides: config.overrides.map((entry) =>
-      entry === boundary ? { ...entry, files: [...entry.files, tempPath] } : entry,
-    ),
-  };
+/** The checker. Absent on the base, so the call returns no messages and the assertion fails. */
+async function loadCheck() {
+  const file = join(root, "scripts/oxlint/cast-exemptions.mjs");
+  if (!existsSync(file)) return { checkCastExemptions: () => [] };
+  return import(pathToFileURL(file).href);
+}
+
+/**
+ * Runs `fn(configName)` with a temp copy of `oxlint.json` that does not extend the list,
+ * so the cast rule stays on for the files the list names.
+ */
+function withoutCastExemption(fn) {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  delete config.extends;
   const configName = `.oxlint-${unique()}.json`;
-  const file = join(root, tempPath);
-  let listed;
   try {
-    writeFileSync(join(root, configName), JSON.stringify(withTemp));
-    writeFileSync(file, `${CAST}${NON_NULL}${ANY}`);
-    listed = runOxlint(["--config", configName, tempPath]);
+    writeFileSync(join(root, configName), JSON.stringify(config));
+    return fn(configName);
   } finally {
-    rmSync(file, { force: true });
     rmSync(join(root, configName), { force: true });
   }
-  assert.ok(!listed.stdout.includes(RULE_CAST), `no cast rule id in:\n${listed.stdout}`);
-  assert.ok(listed.stdout.includes(RULE_NON_NULL), `non-null rule id in:\n${listed.stdout}`);
-  assert.ok(listed.stdout.includes(RULE_ANY), `any rule id in:\n${listed.stdout}`);
+}
 
-  // A file that the override does not list gets the cast rule.
-  const dir = `packages/core/src/${unique()}`;
-  const other = lintTemp(`${dir}/x.ts`, CAST, join(root, dir));
-  assert.notEqual(other.status, 0, other.stdout);
-  assert.ok(other.stdout.includes(RULE_CAST), `cast rule id in:\n${other.stdout}`);
+/**
+ * Copies `oxlint.json` (cast rule on) and the list it extends. The temp list adds
+ * `listedRel`. The temp root extends that copy and nothing else. Lints `listedRel`
+ * and a second unlisted file that holds a cast, then deletes every temp file.
+ */
+function withListedCast(listedRel, listedSource, fn) {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  const listPath = exemptionPath(config);
+  const list = JSON.parse(readFileSync(join(root, listPath), "utf8"));
+  const boundary = boundaryOverride(list);
+  const unlistedRel = `packages/core/src/${unique()}.ts`;
+  const tempList = `.oxlint-list-${unique()}.json`;
+  const tempRoot = `.oxlint-${unique()}.json`;
+  const listedFile = join(root, listedRel);
+  const unlistedFile = join(root, unlistedRel);
+  try {
+    writeFileSync(listedFile, listedSource);
+    writeFileSync(unlistedFile, CAST);
+    const withPath = {
+      ...list,
+      overrides: list.overrides.map((entry) =>
+        entry === boundary ? { ...entry, files: [...entry.files, listedRel] } : entry,
+      ),
+    };
+    writeFileSync(join(root, tempList), JSON.stringify(withPath));
+    writeFileSync(join(root, tempRoot), JSON.stringify({ ...config, extends: [tempList] }));
+    fn({
+      listed: runOxlint(["--config", tempRoot, listedRel]),
+      unlisted: runOxlint(["--config", tempRoot, unlistedRel]),
+    });
+  } finally {
+    rmSync(listedFile, { force: true });
+    rmSync(unlistedFile, { force: true });
+    rmSync(join(root, tempList), { force: true });
+    rmSync(join(root, tempRoot), { force: true });
+  }
+}
+
+test("a cast fails lint in an unlisted file and passes in a listed one", live, () => {
+  const listedRel = `packages/core/src/${unique()}.ts`;
+  withListedCast(listedRel, CAST, ({ listed, unlisted }) => {
+    assert.equal(listed.status, 0, listed.stdout);
+    assert.notEqual(unlisted.status, 0, unlisted.stdout);
+    assert.ok(unlisted.stdout.includes(RULE_CAST), `cast rule id in:\n${unlisted.stdout}`);
+  });
+});
+
+test("a cast-exempt file keeps the non-null and any gates", live, () => {
+  const listedRel = `packages/core/src/${unique()}.ts`;
+  withListedCast(listedRel, `${CAST}${NON_NULL}${ANY}`, ({ listed, unlisted }) => {
+    assert.ok(!listed.stdout.includes(RULE_CAST), `no cast rule id in:\n${listed.stdout}`);
+    assert.ok(listed.stdout.includes(RULE_NON_NULL), `non-null rule id in:\n${listed.stdout}`);
+    assert.ok(listed.stdout.includes(RULE_ANY), `any rule id in:\n${listed.stdout}`);
+    assert.ok(unlisted.stdout.includes(RULE_CAST), `cast rule id in:\n${unlisted.stdout}`);
+  });
 });
 
 test("oxlint leaves tests, benches and vitest configs out of the gate", live, () => {
@@ -201,80 +264,58 @@ test("the hooks index keeps its two any under an override limited to that file",
   assert.ok(sibling.stdout.includes(RULE_ANY), `any rule id in:\n${sibling.stdout}`);
 });
 
-/**
- * Runs `fn(configName)` with a temp config that is the repo `oxlint.json` minus the boundary
- * override, and removes that config afterwards.
- */
-function withoutBoundaryConfig(fn) {
-  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
-  const boundary = boundaryOverride(config);
-  const configName = `.oxlint-${unique()}.json`;
-  try {
-    writeFileSync(
-      join(root, configName),
-      JSON.stringify({
-        ...config,
-        overrides: config.overrides.filter((entry) => entry !== boundary),
-      }),
-    );
-    return fn(configName);
-  } finally {
-    rmSync(join(root, configName), { force: true });
-  }
+const UNCHECKED_HELPERS = [
+  "packages/core/src/internal/unchecked.ts",
+  "packages/camera-core/src/internal/unchecked.ts",
+  "packages/physics2d/src/internal/unchecked.ts",
+  "packages/physics3d/src/internal/unchecked.ts",
+];
+
+function castOnlyOverrides(config) {
+  return (config.overrides ?? []).filter(
+    (entry) =>
+      entry.rules !== undefined &&
+      Object.keys(entry.rules).length === 1 &&
+      entry.rules["typescript/consistent-type-assertions"] === "off",
+  );
 }
 
-test("the unchecked helpers are wasm-bridge-boundary files", live, () => {
-  for (const helper of [
-    "packages/core/src/internal/unchecked.ts",
-    "packages/camera-core/src/internal/unchecked.ts",
-    "packages/physics2d/src/internal/unchecked.ts",
-    "packages/physics3d/src/internal/unchecked.ts",
-  ]) {
-    // oxlint exits 0 on a path that does not exist, so the file itself is asserted first.
-    assert.ok(existsSync(join(root, helper)), `${helper} exists`);
+test("the cast exemption list is declared once in a second config", () => {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  const listPath = exemptionPath(config);
+  assert.deepEqual(castOnlyOverrides(config), [], "oxlint.json holds no cast override");
+  const list = JSON.parse(readFileSync(join(root, listPath), "utf8"));
+  assert.equal(castOnlyOverrides(list).length, 1, "the second config holds the one cast override");
+  assert.ok(boundaryOverride(list).files.length > 0, "the cast exemption list is non-empty");
+});
 
-    // The helper holds a cast: without the boundary override the cast rule reports it.
-    const unguarded = withoutBoundaryConfig((configName) =>
+test("the unchecked helpers are cast-exempt files", live, () => {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  const list = JSON.parse(readFileSync(join(root, exemptionPath(config)), "utf8"));
+  const files = boundaryOverride(list).files;
+  for (const helper of UNCHECKED_HELPERS) {
+    assert.ok(files.includes(helper), `${helper} is listed`);
+    assert.ok(existsSync(join(root, helper)), `${helper} exists`);
+    const unguarded = withoutCastExemption((configName) =>
       runOxlint(["--config", configName, helper]),
     );
     assert.ok(unguarded.stdout.includes(RULE_CAST), `${helper} holds a cast:\n${unguarded.stdout}`);
-
-    // The repo config lists it, so the same file lints clean.
     const result = lintFile(helper);
     assert.equal(result.status, 0, `${helper}:\n${result.stdout}`);
     assert.ok(!result.stdout.includes(RULE_CAST), `${helper}:\n${result.stdout}`);
   }
 });
 
-/** Packages whose boundary casts are marked. */
-const CONVERTED_PACKAGES = [
-  "core",
-  "schema",
-  "kit",
-  "app",
-  "renderer-core",
-  "camera-core",
-  "vite",
-  "physics2d",
-  "physics3d",
-];
-
-test("every cast in a wasm-bridge-boundary file carries a boundary comment", live, () => {
+test("every cast in a cast-exempt file carries a boundary comment", live, async () => {
   const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
-  const boundary = boundaryOverride(config);
-  const listed = boundary.files.filter((file) =>
-    CONVERTED_PACKAGES.some((name) => file.startsWith(`packages/${name}/src/`)),
-  );
-  assert.ok(listed.length > 0, "boundary files of the converted packages");
+  const list = JSON.parse(readFileSync(join(root, exemptionPath(config)), "utf8"));
+  const { checkCastExemptions } = await loadCheck();
+  assert.deepEqual(checkCastExemptions(list, root), []);
+  const listed = boundaryOverride(list).files;
+  assert.ok(listed.length > 0, "the cast exemption list is non-empty");
 
-  const casts = withoutBoundaryConfig((configName) => {
-    const result = runOxlint([
-      "--config",
-      configName,
-      "-f",
-      "json",
-      ...CONVERTED_PACKAGES.map((name) => `packages/${name}/src`),
-    ]);
+  const casts = withoutCastExemption((configName) => {
+    const result = runOxlint(["--config", configName, "-f", "json", ...listed]);
     return JSON.parse(result.stdout).diagnostics.filter(
       (diagnostic) => diagnostic.code === RULE_CAST && listed.includes(diagnostic.filename),
     );
@@ -291,8 +332,137 @@ test("every cast in a wasm-bridge-boundary file carries a boundary comment", liv
     })
     .map(({ file, line }) => `${file}:${line}`);
   assert.deepEqual(unmarked, [], "casts without a boundary reason on their line");
+});
 
-  const holding = new Set(casts.map((cast) => cast.filename));
-  const stale = listed.filter((file) => !holding.has(file));
-  assert.deepEqual(stale, [], "boundary files that hold no cast");
+/** One valid override, so a file-list case does not also fail the shape checks. */
+function listWith(files) {
+  return {
+    overrides: [
+      {
+        files,
+        rules: { "typescript/consistent-type-assertions": "off" },
+      },
+    ],
+  };
+}
+
+test("the cast exemption check rejects an empty list, a pattern and a missing file", async () => {
+  const { checkCastExemptions } = await loadCheck();
+  const empty = listWith([]);
+  assert.deepEqual(checkCastExemptions(empty, root), ["cast exemptions: the list is empty"]);
+  assert.deepEqual(checkCastExemptions(empty, root), ["cast exemptions: the list is empty"]);
+
+  for (const mark of ["*", "?", "[", "{", "!"]) {
+    const pattern = `packages/core/src/a${mark}b.ts`;
+    assert.deepEqual(checkCastExemptions(listWith([pattern]), root), [
+      `cast exemptions: "${pattern}" is a pattern, list one file`,
+    ]);
+  }
+
+  const missing = "scripts/oxlint/does-not-exist.ts";
+  const pattern = "packages/*/src/internal/unchecked.ts";
+  assert.deepEqual(checkCastExemptions(listWith([pattern, missing]), root), [
+    `cast exemptions: "${pattern}" is a pattern, list one file`,
+    `cast exemptions: "${missing}" does not exist`,
+  ]);
+});
+
+test("the cast exemption check rejects a path without a cast", live, async () => {
+  const { checkCastExemptions } = await loadCheck();
+  const plain = `packages/core/src/${unique()}.ts`;
+  const onlyConst = `packages/core/src/${unique()}.ts`;
+  const file = join(root, plain);
+  const constFile = join(root, onlyConst);
+  try {
+    writeFileSync(file, "export const n = 1;\n");
+    writeFileSync(constFile, `export const k = ["a"] as ${"const"};\n`);
+    assert.deepEqual(
+      checkCastExemptions(
+        listWith([plain, onlyConst, "packages/core/src/internal/unchecked.ts"]),
+        root,
+      ),
+      [
+        `cast exemptions: "${plain}" holds no cast`,
+        `cast exemptions: "${onlyConst}" holds no cast`,
+      ],
+    );
+  } finally {
+    rmSync(file, { force: true });
+    rmSync(constFile, { force: true });
+  }
+});
+
+test(
+  "the cast exemption check rejects an extra key, a second override and another rule",
+  live,
+  async () => {
+    const { checkCastExemptions } = await loadCheck();
+    const held = "packages/core/src/internal/unchecked.ts";
+    const one = listWith([held]).overrides[0];
+    assert.deepEqual(checkCastExemptions({ ...listWith([held]), extra: true }, root), [
+      'cast exemptions: unexpected key "extra"',
+    ]);
+    assert.deepEqual(checkCastExemptions({ overrides: [] }, root), [
+      "cast exemptions: expected exactly one override, found 0",
+    ]);
+    assert.deepEqual(checkCastExemptions({ overrides: [one, one] }, root), [
+      "cast exemptions: expected exactly one override, found 2",
+    ]);
+    assert.deepEqual(
+      checkCastExemptions(
+        {
+          overrides: [
+            {
+              files: [held],
+              rules: {
+                "typescript/consistent-type-assertions": "off",
+                "typescript/no-explicit-any": "off",
+              },
+            },
+          ],
+        },
+        root,
+      ),
+      [
+        'cast exemptions: the override must set only typescript/consistent-type-assertions to "off"',
+      ],
+    );
+    assert.deepEqual(
+      checkCastExemptions(
+        {
+          overrides: [
+            {
+              files: [held],
+              rules: { "typescript/consistent-type-assertions": "error" },
+            },
+          ],
+        },
+        root,
+      ),
+      [
+        'cast exemptions: the override must set only typescript/consistent-type-assertions to "off"',
+      ],
+    );
+  },
+);
+
+test("the four places that name the cast exemption list point to its file", () => {
+  const listFile = "scripts/oxlint/cast-exemptions.json";
+  for (const file of [
+    "CLAUDE.md",
+    "docs/kit/overview.md",
+    "docs/fr/kit/overview.md",
+    "packages/renderer-core/src/get-or-create-viewport-manager.ts",
+  ]) {
+    const text = readFileSync(join(root, file), "utf8");
+    const lines = text.split("\n").filter((line) => line.includes(listFile));
+    assert.ok(lines.length > 0, `${file} names ${listFile}`);
+    for (const line of lines) {
+      assert.equal(
+        /\.[A-Za-z0-9]+:\d+/.test(line),
+        false,
+        `${file} adds a file:line cite: ${line}`,
+      );
+    }
+  }
 });
