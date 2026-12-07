@@ -102,15 +102,14 @@ export function checkGwenModule(module: WebAssembly.Module, contract: GlueContra
   const buildSections = sectionTexts(module, "gwen.build");
   const fingerprintSections = sectionTexts(module, "gwen.fingerprint");
   const fingerprintText = fingerprintSections.length === 1 ? fingerprintSections[0] : undefined;
-  const actualAbi = fingerprintText === undefined ? null : coreAbi(fingerprintText);
+  if (fingerprintText === undefined) {
+    throw new GwenCoreAbiError(EXPECTED_CORE_ABI, null);
+  }
+  const actualAbi = coreAbi(fingerprintText);
   if (actualAbi !== EXPECTED_CORE_ABI) {
     throw new GwenCoreAbiError(EXPECTED_CORE_ABI, actualAbi);
   }
-  const actualFingerprint =
-    fingerprintText ??
-    (fingerprintSections.length === 0
-      ? "<no gwen.fingerprint section>"
-      : `<${fingerprintSections.length} gwen.fingerprint sections>`);
+  const actualFingerprint = fingerprintText;
 
   const fail = (reason: GwenWasmMismatchReason, expected: string, actual: string): never => {
     throw new GwenWasmMismatchError(reason, expected, actual, {
@@ -133,9 +132,6 @@ export function checkGwenModule(module: WebAssembly.Module, contract: GlueContra
     fail("build", contract.buildId, buildText);
   }
 
-  if (fingerprintText === undefined) {
-    throw fail("fingerprint", contract.fingerprint, actualFingerprint);
-  }
   if (fingerprintText !== contract.fingerprint) {
     fail("fingerprint", contract.fingerprint, fingerprintText);
   }
