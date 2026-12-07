@@ -215,3 +215,12 @@ test("a test title is not a lint bypass", () => {
     true,
   );
 });
+test("three changed lines pair across files", () => {
+  const oldLines = ["fn f() {", "    let a = x.f();", "    let b = 1;", "    let c = 1;", "}"];
+  const newLines = ["fn f() {", "    let a = y.f();", "    let b = 2;", "    let c = 3;", "}"];
+  const result = proof(move("src/a.rs", oldLines, "src/b.rs", newLines));
+  const added = result?.failures.filter((failure) => failure.side === "added");
+  assert.equal(result?.edited, 3);
+  assert.equal(added?.length, 3);
+  assert.equal(added?.[0]?.reason, "different-symbol");
+});
