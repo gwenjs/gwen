@@ -8,8 +8,11 @@ import { fileURLToPath } from "node:url";
 import { findViolations } from "./arch-check.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const script = join(root, "scripts/arch-check.mjs");
 const FIX = "import only an allowed unit";
 const REL = "keep the relative import inside the unit";
+const USAGE = "usage: node scripts/arch-check.mjs --map <file> --baseline <file> --root <dir>\n";
+const FILE = "packages/kit/src/bad.ts";
 
 function gitEnv(base = process.env) {
   const env = { ...base };
@@ -20,6 +23,35 @@ function gitEnv(base = process.env) {
 function git(cwd, args) {
   const result = spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv() });
   if ((result.status ?? 1) !== 0) throw new Error(result.stderr || "git failed");
+}
+
+function runCli(cwd, args) {
+  return spawnSync(process.execPath, [script, ...args], { cwd, encoding: "utf8", env: gitEnv() });
+}
+
+function check(dir, map, baseline) {
+  writeFileSync(join(dir, "map.json"), `${JSON.stringify(map)}\n`);
+  writeFileSync(join(dir, "baseline.json"), `${JSON.stringify(baseline)}\n`);
+  return runCli(dir, ["--map", "map.json", "--baseline", "baseline.json", "--root", dir]);
+}
+
+function seen(result) {
+  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
+}
+
+function block(rule, file, line, specifier, to, allowed, fix) {
+  return `${rule}\n${file}:${line}\n${specifier}\n${to}\nallowed: ${allowed}\n${fix}`;
+}
+
+function recorded(count, extra = {}) {
+  return {
+    rule: "edge:@gwenjs/kit",
+    file: FILE,
+    to: "@gwenjs/core",
+    from: "@gwenjs/kit",
+    count,
+    ...extra,
+  };
 }
 
 function withRepo(files, fn, options = {}) {
@@ -302,4 +334,163 @@ test("A7 test file edge is reported like production", () => {
       );
     },
   );
+});
+
+test("B1 two new forbidden imports print two blocks", () => {
+  const out = "packages/core/tests/out.ts";
+  const expected = [
+    block("relative-import", out, 1, "../../physics3d/src/x", "@gwenjs/physics3d", "none", REL),
+    block(
+      "edge:@gwenjs/kit",
+      FILE,
+      1,
+      "@gwenjs/core",
+      "@gwenjs/core",
+      "@gwenjs/math, @gwenjs/schema",
+      FIX,
+    ),
+  ].join("\n\n");
+  withRepo(
+    {
+      ...names,
+      [out]: 'import { x } from "../../physics3d/src/x";\n',
+      [FILE]: 'import { t } from "@gwenjs/core";\n',
+    },
+    (dir) => {
+      assert.deepEqual(seen(check(dir, kitMap, { entries: [] })), {
+        status: 1,
+        stdout: `${expected}\n`,
+        stderr: "",
+      });
+    },
+  );
+});
+
+test("B2 recorded violation and empty baseline print ok", () => {
+  const entry = recorded(1);
+  withRepo({ ...names, [FILE]: 'import { t } from "@gwenjs/core";\n' }, (dir) => {
+    assert.deepEqual(seen(check(dir, kitMap, { entries: [entry] })), {
+      status: 0,
+      stdout: "arch-check: ok\n",
+      stderr: "",
+    });
+  });
+  withRepo({ ...names, "packages/kit/src/ok.ts": 'import { a } from "@gwenjs/math";\n' }, (dir) => {
+    assert.deepEqual(seen(check(dir, kitMap, { entries: [] })), {
+      status: 0,
+      stdout: "arch-check: ok\n",
+      stderr: "",
+    });
+  });
+});
+
+test("B3 count above the record fails", () => {
+  withRepo({ ...names, [FILE]: 'import "@gwenjs/core";\nimport "@gwenjs/core";\n' }, (dir) => {
+    assert.deepEqual(seen(check(dir, kitMap, { entries: [recorded(1)] })), {
+      status: 1,
+      stdout: `${FILE}: count 2 found, 1 recorded\n`,
+      stderr: "",
+    });
+  });
+});
+
+test("B4 stale entry fails with the shrink message", () => {
+  const shrink = (file) => `${file}: no longer occurs: remove it from the baseline\n`;
+  withRepo({ ...names, [FILE]: 'import "@gwenjs/core";\n' }, (dir) => {
+    assert.deepEqual(seen(check(dir, kitMap, { entries: [recorded(2)] })), {
+      status: 1,
+      stdout: shrink(FILE),
+      stderr: "",
+    });
+  });
+  const gone = "packages/kit/src/gone.ts";
+  withRepo({ ...names }, (dir) => {
+    assert.deepEqual(seen(check(dir, kitMap, { entries: [recorded(1, { file: gone })] })), {
+      status: 1,
+      stdout: shrink(gone),
+      stderr: "",
+    });
+  });
+});
+
+test("B5 entry with unknown rule, unknown to or false from is rejected", () => {
+  const cases = [
+    [recorded(1, { rule: "nope" }), `${FILE}: unknown rule nope\n`],
+    [recorded(1, { to: "@gwenjs/nope" }), `${FILE}: unknown to @gwenjs/nope\n`],
+    [
+      recorded(1, { from: "@gwenjs/math" }),
+      `${FILE}: from @gwenjs/math is not the unit owning file\n`,
+    ],
+  ];
+  withRepo({ ...names }, (dir) => {
+    for (const [entry, stdout] of cases) {
+      assert.deepEqual(seen(check(dir, kitMap, { entries: [entry] })), {
+        status: 1,
+        stdout,
+        stderr: "",
+      });
+    }
+  });
+});
+
+test("B6 entry with a bad count or a duplicate identity is rejected", () => {
+  const base = { rule: "edge:@gwenjs/kit", file: FILE, to: "@gwenjs/core", from: "@gwenjs/kit" };
+  const cases = [
+    [[base], `${FILE}: count is missing\n`],
+    [[{ ...base, count: 0 }], `${FILE}: count below 1\n`],
+    [[{ ...base, count: 1.5 }], `${FILE}: count is not an integer\n`],
+    [[{ ...base, count: "1" }], `${FILE}: count is not an integer\n`],
+    [
+      [
+        { ...base, count: 1 },
+        { ...base, count: 2 },
+      ],
+      `${FILE}: duplicate rule+file+to\n`,
+    ],
+  ];
+  withRepo({ ...names }, (dir) => {
+    for (const [entries, stdout] of cases) {
+      assert.deepEqual(seen(check(dir, kitMap, { entries })), { status: 1, stdout, stderr: "" });
+    }
+  });
+});
+
+test("B7 missing or invalid map and baseline files exit 2", () => {
+  withRepo({ ...names }, (dir) => {
+    const baseline = join(dir, "baseline.json");
+    const mapFile = join(dir, "map.json");
+    writeFileSync(baseline, '{"entries":[]}\n');
+    writeFileSync(mapFile, `${JSON.stringify(kitMap)}\n`);
+    const badMap = join(dir, "bad-map.json");
+    const badBase = join(dir, "bad-base.json");
+    const bare = join(dir, "bare.json");
+    const objectEntries = join(dir, "object-entries.json");
+    writeFileSync(badMap, "{");
+    writeFileSync(badBase, "nope");
+    writeFileSync(bare, "{}\n");
+    writeFileSync(objectEntries, '{"entries":{}}\n');
+    const pairs = [
+      [join(dir, "no-map.json"), baseline, join(dir, "no-map.json")],
+      [badMap, baseline, badMap],
+      [mapFile, join(dir, "no-base.json"), join(dir, "no-base.json")],
+      [mapFile, badBase, badBase],
+      [mapFile, bare, bare],
+      [mapFile, objectEntries, objectEntries],
+    ];
+    for (const [mapPath, basePath, named] of pairs) {
+      const result = runCli(dir, ["--map", mapPath, "--baseline", basePath, "--root", dir]);
+      assert.deepEqual(seen(result), { status: 2, stdout: "", stderr: `${named}\n` });
+    }
+  });
+});
+
+test("B8 missing argument exits 2 with the usage line", () => {
+  const cases = [
+    ["--baseline", "baseline.json", "--root", root],
+    ["--map", "map.json", "--root", root],
+    ["--map", "map.json", "--baseline", "baseline.json"],
+  ];
+  for (const args of cases) {
+    assert.deepEqual(seen(runCli(root, args)), { status: 2, stdout: "", stderr: USAGE });
+  }
 });
