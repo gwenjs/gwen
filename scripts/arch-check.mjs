@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { unitOfFile } from "./arch-map.mjs";
 
 const SOURCE = /\.(?:ts|tsx|mts|cts)$/;
@@ -112,9 +113,22 @@ function importSpecifiers(text) {
       [at, ln] = space(at, ln);
       if (at >= n) return null;
       const ch = text[at];
-      if (quote(at)) { const str = stringAt(at, ln); at = str.index; ln = str.lineAt; continue; }
-      if ("{[(".includes(ch)) { depth += 1; at += 1; continue; }
-      if ("}])".includes(ch)) { depth = Math.max(0, depth - 1); at += 1; continue; }
+      if (quote(at)) {
+        const str = stringAt(at, ln);
+        at = str.index;
+        ln = str.lineAt;
+        continue;
+      }
+      if ("{[(".includes(ch)) {
+        depth += 1;
+        at += 1;
+        continue;
+      }
+      if ("}])".includes(ch)) {
+        depth = Math.max(0, depth - 1);
+        at += 1;
+        continue;
+      }
       if (ch === ";" && depth === 0) return null;
       if (depth === 0 && /[A-Za-z_$]/.test(ch)) {
         const name = word(at);
@@ -134,26 +148,51 @@ function importSpecifiers(text) {
   while (i < n) {
     [i, line] = space(i, line);
     if (i >= n) break;
-    if (quote(i)) { const str = stringAt(i, line); i = str.index; line = str.lineAt; continue; }
-    if (!/[A-Za-z_$]/.test(text[i]) || (i > 0 && /[A-Za-z0-9_$]/.test(text[i - 1]))) { i += 1; continue; }
+    if (quote(i)) {
+      const str = stringAt(i, line);
+      i = str.index;
+      line = str.lineAt;
+      continue;
+    }
+    if (!/[A-Za-z_$]/.test(text[i]) || (i > 0 && /[A-Za-z0-9_$]/.test(text[i - 1]))) {
+      i += 1;
+      continue;
+    }
     const name = word(i);
     const after = i + name.length;
-    if (name !== "import" && name !== "export") { i = after; continue; }
+    if (name !== "import" && name !== "export") {
+      i = after;
+      continue;
+    }
     let [at, ln] = space(after, line);
-    if (name === "import" && text[at] === ".") { i = after; continue; }
+    if (name === "import" && text[at] === ".") {
+      i = after;
+      continue;
+    }
     if (name === "import" && (text[at] === "(" || quote(at))) {
       if (text[at] === "(") [at, ln] = space(at + 1, ln);
-      if (quote(at)) { const str = stringAt(at, ln); found.push({ line: str.line, specifier: str.value }); i = str.index; line = str.lineAt; continue; }
+      if (quote(at)) {
+        const str = stringAt(at, ln);
+        found.push({ line: str.line, specifier: str.value });
+        i = str.index;
+        line = str.lineAt;
+        continue;
+      }
       i = at;
       line = ln;
       continue;
     }
     if (name === "export" && word(at) === "type") [at, ln] = space(at + 4, ln);
-    if (name === "export" && text[at] !== "{" && text[at] !== "*") { i = after; continue; }
+    if (name === "export" && text[at] !== "{" && text[at] !== "*") {
+      i = after;
+      continue;
+    }
     const hit = fromClause(at, ln);
     if (hit?.specifier) found.push({ line: hit.line, specifier: hit.specifier });
-    if (hit) { i = hit.index; line = hit.lineAt; }
-    else i = after;
+    if (hit) {
+      i = hit.index;
+      line = hit.lineAt;
+    } else i = after;
   }
   return found;
 }
@@ -216,3 +255,150 @@ export function findViolations(map, root) {
   found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   return found;
 }
+
+const USAGE = "usage: node scripts/arch-check.mjs --map <file> --baseline <file> --root <dir>\n";
+
+function identity(rule, file, to) {
+  return `${rule}\0${file}\0${to}`;
+}
+
+function entryFaults(map, entries) {
+  const rules = new Set();
+  for (const rule of map.rules ?? []) if (typeof rule.id === "string") rules.add(rule.id);
+  const units = new Set();
+  for (const unit of map.units ?? []) if (typeof unit.id === "string") units.add(unit.id);
+  const seen = new Set();
+  const lines = [];
+  for (const entry of entries) {
+    const file = typeof entry.file === "string" ? entry.file : "";
+    if (!rules.has(entry.rule)) {
+      lines.push(`${file}: unknown rule ${entry.rule}`);
+      continue;
+    }
+    if (!units.has(entry.to)) {
+      lines.push(`${file}: unknown to ${entry.to}`);
+      continue;
+    }
+    if (unitOfFile(map, file) !== entry.from) {
+      lines.push(`${file}: from ${entry.from} is not the unit owning file`);
+      continue;
+    }
+    if (!Object.hasOwn(entry, "count")) {
+      lines.push(`${file}: count is missing`);
+      continue;
+    }
+    const { count } = entry;
+    if (typeof count !== "number" || !Number.isInteger(count)) {
+      lines.push(`${file}: count is not an integer`);
+      continue;
+    }
+    if (count < 1) {
+      lines.push(`${file}: count below 1`);
+      continue;
+    }
+    const key = identity(entry.rule, file, entry.to);
+    if (seen.has(key)) {
+      lines.push(`${file}: duplicate rule+file+to`);
+      continue;
+    }
+    seen.add(key);
+  }
+  return lines;
+}
+
+function formatBlock(item) {
+  const allowed = item.allowed.length === 0 ? "none" : item.allowed.join(", ");
+  return `${item.rule}\n${item.file}:${item.line}\n${item.specifier}\n${item.to}\nallowed: ${allowed}\n${item.fix}`;
+}
+
+function reportDiff(entries, found) {
+  const groups = new Map();
+  for (const item of found) {
+    const key = identity(item.rule, item.file, item.to);
+    const list = groups.get(key);
+    if (list) list.push(item);
+    else groups.set(key, [item]);
+  }
+  const used = new Set();
+  const rows = [];
+  for (const entry of entries) {
+    const key = identity(entry.rule, entry.file, entry.to);
+    used.add(key);
+    const count = groups.get(key)?.length ?? 0;
+    if (count > entry.count)
+      rows.push(`${entry.file}: count ${count} found, ${entry.count} recorded`);
+    else if (count < entry.count)
+      rows.push(`${entry.file}: no longer occurs: remove it from the baseline`);
+  }
+  const blocks = [];
+  for (const item of found) {
+    if (used.has(identity(item.rule, item.file, item.to))) continue;
+    blocks.push(formatBlock(item));
+  }
+  const parts = [];
+  if (blocks.length > 0) parts.push(blocks.join("\n\n"));
+  if (rows.length > 0) parts.push(rows.join("\n"));
+  return parts.length === 0 ? "" : `${parts.join("\n")}\n`;
+}
+
+export function DependencyCheck(map, baseline, root) {
+  const faults = entryFaults(map, baseline.entries);
+  if (faults.length > 0) return { code: 1, stdout: `${faults.join("\n")}\n` };
+  const report = reportDiff(baseline.entries, findViolations(map, root));
+  if (report === "") return { code: 0, stdout: "arch-check: ok\n" };
+  return { code: 1, stdout: report };
+}
+
+function parseArgs(argv) {
+  const out = { map: "", baseline: "", root: "" };
+  for (let i = 0; i < argv.length; i += 1) {
+    const flag = argv[i];
+    const value = argv[i + 1];
+    if (flag !== "--map" && flag !== "--baseline" && flag !== "--root") return null;
+    if (typeof value !== "string" || value.length === 0 || value.startsWith("--")) return null;
+    const key = flag.slice(2);
+    if (out[key] !== "") return null;
+    out[key] = value;
+    i += 1;
+  }
+  if (out.map === "" || out.baseline === "" || out.root === "") return null;
+  return out;
+}
+
+function loadJson(file) {
+  if (!existsSync(file)) return null;
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args === null) {
+    process.stderr.write(USAGE);
+    process.exit(2);
+  }
+  const map = loadJson(args.map);
+  if (map === null) {
+    process.stderr.write(`${args.map}\n`);
+    process.exit(2);
+  }
+  const baseline = loadJson(args.baseline);
+  const entriesOk =
+    baseline !== null &&
+    typeof baseline === "object" &&
+    !Array.isArray(baseline) &&
+    Array.isArray(baseline.entries);
+  if (!entriesOk) {
+    process.stderr.write(`${args.baseline}\n`);
+    process.exit(2);
+  }
+  const result = DependencyCheck(map, baseline, args.root);
+  process.stdout.write(result.stdout);
+  if (result.code !== 0) process.exit(result.code);
+}
+
+const entry = process.argv[1];
+if (entry && import.meta.url === pathToFileURL(entry).href) main();
