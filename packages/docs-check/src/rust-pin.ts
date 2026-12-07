@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { GwenError } from "@gwenjs/schema";
 
 /** One cited Rust fact. `dir` is the path the caller passed, not rewritten. */
 export type RustPin = {
@@ -43,7 +44,7 @@ function pinKind(pin: RustPin): { symbol: string } | { text: string } {
   const symbol = pin.symbol;
   const text = pin.text;
   if ((symbol === undefined) === (text === undefined)) {
-    throw new Error("a rust pin needs exactly one of symbol or text");
+    throw new GwenError("DOCS:RUST_PIN", "a rust pin needs exactly one of symbol or text");
   }
   if (symbol !== undefined) return { symbol };
   return { text: text ?? "" };
@@ -95,7 +96,7 @@ export function assertRustPin(pin: RustPin): PinResult {
   const found = findRustPin(pin);
   if (found.files.length > 0) return found;
   if (pin.symbol !== undefined && pin.text === undefined) {
-    throw new Error(`${pin.dir} declares no ${pin.symbol}`);
+    throw new GwenError("DOCS:RUST_PIN", `${pin.dir} declares no ${pin.symbol}`);
   }
-  throw new Error(`${pin.dir} holds no text ${pin.text ?? ""}`);
+  throw new GwenError("DOCS:RUST_PIN", `${pin.dir} holds no text ${pin.text ?? ""}`);
 }
