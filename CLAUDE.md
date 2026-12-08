@@ -31,6 +31,27 @@ The package and crate list is `architecture/map.json`.
 
 Math stays `allocation-free on the `*Mut` path`.
 
+## Placement
+
+Name the owning unit before the first edit. The owning unit is the first output line of `node scripts/arch-explain.mjs [--root <dir>] <path>`. The unit list is `architecture/map.json`. Its rendered page is `internals-docs/structure.md`.
+
+When a change is one of the four below, stop before the edit, ask the maintainer, say what is needed and why.
+
+- `new-edge`: an import the allow list does not name, or an import that leaves the unit.
+- `new-unit`: a new package or crate.
+- `new-public-entry`: a new key in a package `exports` map.
+- `growing-oversized-file`: adding lines to a file above 500 code lines, tests excluded.
+
+Every `## Technical spec` holds the owning unit and the expected blast radius.
+
+Never split a file only to pass a size check. Never create a catch-all module.
+
+- The spec holds a placement statement.
+- The `Blast radius` section of the pull request matches the spec.
+- Each undeclared-unit warning of the contract run is read against the spec.
+- No stop condition was crossed without the maintainer's answer.
+- No file was split only to pass a size check, and no catch-all module was created.
+
 ## Dev commands
 
 ```sh
