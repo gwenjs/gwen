@@ -241,7 +241,7 @@ test("arch-trend prints n/a before the baseline", () => {
     expectTable(dir, args("2026-09-28", "2026-10-11", file), header, [
       empty("2026-09-28", ["n/a", "n/a"]),
       empty("2026-10-05", ["2", "0"]),
-      empty("period", ["9", "8"]),
+      empty("period", ["2", "0"]),
     ]);
   });
 });
@@ -295,5 +295,27 @@ test("arch-trend prints identical bytes and writes nothing", () => {
     assert.equal(first.status, 0, first.stderr);
     assert.equal(status.stdout, "");
     assert.equal(after.stdout, before.stdout);
+  });
+});
+
+test("arch-trend counts every recorded pull on the default ref", () => {
+  withRepo((dir) => {
+    seed(dir, []);
+    const file = pullsFile([pull(1, "2026-10-06T00:00:00Z", paths(1, "a"), "", "dev")]);
+    const result = run(dir, ["--from", "2026-10-05", "--to", "2026-10-11", "--pulls", file]);
+    assert.match(result.stdout, /\| period \| 1 \|/);
+    assert.equal(result.status, 0, result.stderr);
+  });
+});
+
+test("arch-trend prints nearest-rank p90 below the max", () => {
+  withRepo((dir) => {
+    seed(dir, []);
+    const recorded = Array.from({ length: 11 }, (_, index) =>
+      pull(index + 1, "2026-10-06T00:00:00Z", paths(index + 1, "f")),
+    );
+    const result = run(dir, args("2026-10-05", "2026-10-11", pullsFile(recorded)));
+    assert.match(result.stdout, /\| period \| 11 \| 6 \| 10 \|/);
+    assert.equal(result.status, 0, result.stderr);
   });
 });
