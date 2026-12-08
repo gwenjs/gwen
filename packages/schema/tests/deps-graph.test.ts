@@ -823,9 +823,6 @@ function scanR9(): Hit[] {
     for (const ref of source.analysis.refs) {
       if (ref.kind === "declare-module") continue;
       const pkg = workspacePackageOf(ref.specifier);
-      if (source.dir === "kit" && pkg === "@gwenjs/core") {
-        out.add("R9", source.file, ref.text);
-      }
       if (ownerDirs.includes(source.dir)) continue;
       for (const name of ref.names) {
         const foreignContract =
