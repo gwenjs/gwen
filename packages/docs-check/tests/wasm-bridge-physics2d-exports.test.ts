@@ -6,7 +6,7 @@
  * Only the `#[wasm_bindgen]` `impl Engine {` block counts, up to its column-0 `}`, with `//`
  * comments removed: a `pub fn` of a plain `impl Engine` is not a glue export.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
@@ -19,6 +19,8 @@ const BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
 const CORE_RS = "crates/gwen-core/src";
 const INTERFACE = "WasmEnginePhysics2D";
 const PHYSICS2D_SRC = "packages/physics2d/src";
+const NAME_LIST = "packages/physics2d/src/plugin/wasm-export-names.ts";
+const NAME_LIST_CONST = "PHYSICS2D_WASM_EXPORTS";
 
 function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -35,6 +37,34 @@ function declaredExports(): string[] {
       if (!names.includes(member.name.text)) names.push(member.name.text);
     }
   }
+  return names;
+}
+
+/** The text of the plugin name list, or an empty text when the file does not exist. */
+function nameListText(): string {
+  return existsSync(path.join(repoRoot, NAME_LIST)) ? read(NAME_LIST) : "";
+}
+
+/** The string literals of the array `PHYSICS2D_WASM_EXPORTS` holds in `text`, in order. */
+function listedNames(text: string): string[] {
+  const file = ts.createSourceFile(NAME_LIST, text, ts.ScriptTarget.Latest, true);
+  const names: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      if (node.name.text === NAME_LIST_CONST && node.initializer !== undefined) {
+        let value: ts.Expression = node.initializer;
+        while (ts.isAsExpression(value) || ts.isSatisfiesExpression(value))
+          value = value.expression;
+        if (ts.isArrayLiteralExpression(value)) {
+          for (const element of value.elements) {
+            if (ts.isStringLiteral(element)) names.push(element.text);
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(file);
   return names;
 }
 
@@ -174,5 +204,23 @@ describe("core bridge types of the physics2d variant", () => {
       visit(source);
     }
     expect({ optionalExports }).toEqual({ optionalExports: [] });
+  });
+  it("the physics2d export name list equals the interface members in order", () => {
+    const declared = declaredExports();
+    expect(declared, "the parser read the interface").toHaveLength(38);
+    expect(listedNames(nameListText())).toEqual(declared);
+  });
+
+  it("a list with one name removed no longer equals the interface", () => {
+    const declared = declaredExports();
+    const text = nameListText();
+    expect(listedNames(text), "the real list equals the interface").toEqual(declared);
+    const dropped = declared[10] ?? "";
+    expect(text, "the list holds the name to drop").toContain(`"${dropped}"`);
+    const mutated = text.replace(`"${dropped}",`, "");
+    const remaining = listedNames(mutated);
+    expect(remaining).toHaveLength(declared.length - 1);
+    expect(remaining).not.toEqual(declared);
+    expect(remaining).not.toContain(dropped);
   });
 });

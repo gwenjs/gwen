@@ -52,11 +52,11 @@ describe("physics2d variant guard", () => {
     const engine = await open("physics3d");
     const bridge = engine.inject("wasm:bridge");
     const reads: string[] = [];
-    const original = bridge.getPhysicsBridge.bind(bridge);
-    Object.defineProperty(bridge, "getPhysicsBridge", {
+    const original = bridge.engine.bind(bridge);
+    Object.defineProperty(bridge, "engine", {
       configurable: true,
       value: () => {
-        reads.push("getPhysicsBridge");
+        reads.push("engine");
         return original();
       },
     });
