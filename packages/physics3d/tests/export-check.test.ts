@@ -5,6 +5,7 @@
  * from `engine()` only.
  */
 import { afterEach, describe, expect, it } from "vitest";
+import { createEntityId } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
 import { GwenError } from "@gwenjs/schema";
 
@@ -17,6 +18,7 @@ import { partialBridge } from "./support/partial-bridge";
 const PREFIX = "Missing WASM exports: ";
 const SUFFIX = ". Surface physics3d.";
 const CORE_CODE = "CORE:WASM_EXPORT_MISSING";
+const SLOT = 7;
 
 afterEach(() => {
   engineContext.unset();
@@ -103,28 +105,51 @@ describe("wasm export check", () => {
 
   it("a full table starts through engine() only", () => {
     expect(Object.keys(fullBridge)).not.toContain("getPhysicsBridge");
-    const started = engineWithTable(partialBridge({ ...fullBridge }));
+    const added: number[] = [];
+    const started = engineWithTable(
+      partialBridge({
+        ...fullBridge,
+        physics3d_add_body: (slot) => {
+          added.push(slot);
+          return true;
+        },
+      }),
+    );
     try {
-      let api: unknown;
-      const err = caught(() => {
-        api = started.setup();
-      });
+      const err = caught(() => started.setup().createBody(createEntityId(SLOT, 0), {}));
       expect(err).toBeUndefined();
-      expect(api).toBeDefined();
+      expect(added).toEqual([SLOT]);
     } finally {
       started.release();
     }
   });
 
   it("no physics3d_add_body starts local mode with no error", () => {
-    const started = engineWithTable(bridgeMissing(["physics3d_add_body"]));
+    const wasmCalls: string[] = [];
+    const table: Partial<Physics3DWasmBridge> = {
+      ...fullBridge,
+      physics3d_set_body_state: () => {
+        wasmCalls.push("physics3d_set_body_state");
+        return true;
+      },
+      physics3d_get_body_state: () => {
+        wasmCalls.push("physics3d_get_body_state");
+        return new Float32Array();
+      },
+    };
+    delete table.physics3d_add_body;
+    const started = engineWithTable(partialBridge(table));
     try {
-      let api: unknown;
+      const id = createEntityId(SLOT, 0);
+      let position: { x: number; y: number; z: number } | undefined;
       const err = caught(() => {
-        api = started.setup();
+        const api = started.setup();
+        api.createBody(id, { kind: "static", initialPosition: { x: 1, y: 2, z: 3 } });
+        position = api.getBodyState(id)?.position;
       });
       expect(err).toBeUndefined();
-      expect(api).toBeDefined();
+      expect(position).toEqual({ x: 1, y: 2, z: 3 });
+      expect(wasmCalls).toEqual([]);
     } finally {
       started.release();
     }
