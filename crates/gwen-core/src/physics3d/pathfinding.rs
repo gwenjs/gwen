@@ -13,16 +13,12 @@
 //! it, the search writes a trivial two-waypoint straight-line result.
 //!
 //! # Usage
-//! 1. Call [`Engine::physics3d_init_navgrid_3d`] once (or whenever the grid
+//! 1. Call `Engine::physics3d_init_navgrid_3d` once (or whenever the grid
 //!    changes) to store the voxel bytes on that world.
 //!    [`init_navgrid_3d`] is `pub(crate)` and is not the public call.
-//! 2. Call [`Engine::physics3d_find_path_3d`]. The return value is the waypoint count.
-//! 3. Call [`Engine::physics3d_get_path_buffer_ptr_3d`] and wrap the pointer in a
+//! 2. Call `Engine::physics3d_find_path_3d`. The return value is the waypoint count.
+//! 3. Call `Engine::physics3d_get_path_buffer_ptr_3d` and wrap the pointer in a
 //!    `Float32Array` view from JavaScript.
-//!
-//! [`Engine::physics3d_init_navgrid_3d`]: crate::bindings::Engine::physics3d_init_navgrid_3d
-//! [`Engine::physics3d_find_path_3d`]: crate::bindings::Engine::physics3d_find_path_3d
-//! [`Engine::physics3d_get_path_buffer_ptr_3d`]: crate::bindings::Engine::physics3d_get_path_buffer_ptr_3d
 
 use super::PathRequestReject;
 use super::Physics3DError;

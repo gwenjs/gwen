@@ -17,7 +17,7 @@ struct Allocation {
     layout: Layout,
 }
 
-/// Allocations created by [`crate::bindings::Engine::alloc_shared_buffer`].
+/// Allocations created by `Engine::alloc_shared_buffer`.
 pub(crate) struct SharedBuffers {
     live: FxHashMap<usize, Allocation>,
 }
