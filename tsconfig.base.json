@@ -24,6 +24,7 @@
       "@gwenjs/core/scene": ["./packages/core/src/scene/index.ts"],
       "@gwenjs/core/tween": ["./packages/core/src/tween/index.ts"],
       "@gwenjs/core/testing": ["./packages/core/src/testing.ts"],
+      "@gwenjs/core/bridge": ["./packages/core/src/bridge/index.ts"],
       "@gwenjs/core/internal": ["./packages/core/src/internal.ts"],
       "@gwenjs/core/node": ["./packages/core/src/node.ts"],
       "@gwenjs/core/wasm/light": ["./packages/core/wasm/light/gwen_core.d.ts"],
