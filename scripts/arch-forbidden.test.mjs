@@ -348,13 +348,13 @@ test("A8 explain prints the forbidden-specifier rule", () => {
   assert.match(result.stdout, /kind: forbidden-specifier/);
 });
 
-test("A9 baseline holds the 25 recorded files", () => {
+test("A9 baseline holds the 5 recorded files", () => {
   const map = readMap();
   const ids = new Set(
     map.rules.filter((rule) => rule.kind === "forbidden-specifier").map((rule) => rule.id),
   );
   const entries = readBaseline().entries.filter((entry) => ids.has(entry.rule));
-  assert.equal(entries.length, 25);
+  assert.equal(entries.length, 5);
   const plugin = entries.find((entry) => entry.file === "packages/physics2d/src/plugin/index.ts");
   assert.equal(plugin && plugin.count, 2);
   for (const entry of entries) {
