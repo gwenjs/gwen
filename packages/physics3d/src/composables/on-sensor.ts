@@ -5,7 +5,7 @@
  */
 import { useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
-import { _getActorContext } from "@gwenjs/core/internal";
+import { tryUseEntityId } from "@gwenjs/core/actor";
 import type { EntityId } from "@gwenjs/schema";
 import {
   createSensorRegistry,
@@ -38,7 +38,7 @@ import type { SensorRegistry } from "@gwenjs/physics-core";
  * @since 1.0.0
  */
 export function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void {
-  return coreOnSensorEnter(sensorId, callback, _getActorContext()?.entityId);
+  return coreOnSensorEnter(sensorId, callback, tryUseEntityId());
 }
 
 /**
@@ -59,7 +59,7 @@ export function onSensorEnter(sensorId: number, callback: (entityId: bigint) => 
  * @since 1.0.0
  */
 export function onSensorExit(sensorId: number, callback: (entityId: bigint) => void): () => void {
-  return coreOnSensorExit(sensorId, callback, _getActorContext()?.entityId);
+  return coreOnSensorExit(sensorId, callback, tryUseEntityId());
 }
 
 /**
