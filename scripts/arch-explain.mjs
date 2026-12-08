@@ -122,6 +122,7 @@ function appliedRules(unit, rules) {
   return rules.filter(
     (rule) =>
       (rule.kind === "edge" && rule.from === unit.id) ||
+      (rule.kind === "forbidden-specifier" && rule.from === unit.id) ||
       rule.kind === "relative-import" ||
       rule === names,
   );

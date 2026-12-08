@@ -118,6 +118,12 @@ function errorsFor(root, units, rules = []) {
         if (!ids.has(target)) errors.push(`rule ${rule.id}: unknown unit ${target}`);
       }
     }
+    if (rule.kind === "forbidden-specifier") {
+      const from = typeof rule.from === "string" ? rule.from : "";
+      if (!ids.has(from)) errors.push(`rule ${rule.id}: unknown unit ${from}`);
+      if (typeof rule.specifier !== "string" || rule.specifier.length === 0)
+        errors.push(`rule ${rule.id}: empty specifier`);
+    }
     const found = recordNames(root, rule.record);
     if (found.length === 0) errors.push(`rule ${rule.id}: record ${rule.record} matches no file`);
     else if (found.length === 2)
