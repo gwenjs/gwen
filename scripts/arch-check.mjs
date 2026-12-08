@@ -242,6 +242,22 @@ function classify(map, names, file, from, hit) {
   return asViolation(rule, file, hit.line, hit.specifier, from, to);
 }
 
+function forbiddenRule(map, from, specifier) {
+  return (map.rules ?? []).find(
+    (rule) =>
+      rule.kind === "forbidden-specifier" && rule.from === from && rule.specifier === specifier,
+  );
+}
+
+function classifyForbidden(map, names, file, from, hit) {
+  if (!scansNames(map, file)) return null;
+  const rule = forbiddenRule(map, from, hit.specifier);
+  if (!rule) return null;
+  const to = unitForSpecifier(names, hit.specifier);
+  if (to === null) return null;
+  return asViolation(rule, file, hit.line, hit.specifier, from, to);
+}
+
 function scansNames(map, file) {
   if (!isProductionPath(file)) return false;
   const norm = file.replaceAll("\\", "/");
@@ -443,6 +459,8 @@ export function findViolations(map, root) {
     for (const hit of hits) {
       const item = classify(map, names, file, from, hit);
       if (item) found.push(item);
+      const banned = classifyForbidden(map, names, file, from, hit);
+      if (banned) found.push(banned);
     }
     if (!scansNames(map, file) || generated.has(file)) continue;
     const skip = new Set(hits.map((hit) => hit.start));

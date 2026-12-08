@@ -218,6 +218,48 @@
       "id": "names",
       "kind": "names",
       "record": "0008", "fix": "name only an allowed unit"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/physics-core",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/physics-core",
+      "specifier": "@gwenjs/core/internal",
+      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/physics2d",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/physics2d",
+      "specifier": "@gwenjs/core/internal",
+      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/physics3d",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/physics3d",
+      "specifier": "@gwenjs/core/internal",
+      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/physics3d-fracture",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/physics3d-fracture",
+      "specifier": "@gwenjs/core/internal",
+      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/renderer-core",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/renderer-core",
+      "specifier": "@gwenjs/core/internal",
+      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/camera-core",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/camera-core",
+      "specifier": "@gwenjs/core/internal",
+      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     }
   ]
 }
