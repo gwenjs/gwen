@@ -19,10 +19,25 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureRoot = join(repoRoot, "scripts/fixtures/wasm-interface");
 const scriptPath = join(repoRoot, "scripts/wasm-interface.mjs");
 const BUILDS = ["light", "physics2d", "physics3d"];
-const KEYS = ["build", "wasmBindgen", "names", "rawExports", "imports"];
+const KEYS = ["build", "wasmBindgen", "names", "rawExports", "imports", "js", "wasm", "dts"];
 const SENTINEL = '{"wasmBindgen":"do-not-touch"}\n';
-const LIGHT_LOCK =
-  '{"build":"light","wasmBindgen":"0.2.200","names":["Engine","Zebra"],"rawExports":["engine_free","engine_new"],"imports":["__wbg_a","__wbindgen_throw"]}\n';
+const JS_VIEW = ["create_entity(a, b)", "get ptr()", "gwen_abi_fingerprint()"];
+const WASM_VIEW = ["engine_new ()->(f64)", "gwen_abi_fingerprint (i32)->(i32)"];
+const DTS_VIEW = [
+  "Engine.create_entity(a: number, b: number): number;",
+  "Engine.readonly ptr: number;",
+  "gwen_abi_fingerprint(): number;",
+];
+const LIGHT_LOCK = `${JSON.stringify({
+  build: "light",
+  wasmBindgen: "0.2.200",
+  names: ["Engine", "Zebra"],
+  rawExports: ["engine_free", "engine_new"],
+  imports: ["__wbg_a", "__wbindgen_throw"],
+  js: JS_VIEW,
+  wasm: WASM_VIEW,
+  dts: DTS_VIEW,
+})}\n`;
 const SORTED_NAMES = ["Engine", "Zebra"];
 
 /** @type {string[]} */
@@ -111,6 +126,63 @@ function namesOf(dir, build) {
   return Array.isArray(parsed.names) ? parsed.names : [];
 }
 
+/**
+ * @param {string} dir
+ * @param {string} build
+ */
+function parsedLock(dir, build) {
+  const text = readLock(dir, build);
+  return text.startsWith("{") ? JSON.parse(text) : {};
+}
+
+/** @param {string | undefined} extra */
+function wasmModule(extra) {
+  /** @param {number} value */
+  const leb = (value) => {
+    /** @type {number[]} */
+    const bytes = [];
+    let rest = value;
+    do {
+      let byte = rest & 0x7f;
+      rest >>>= 7;
+      if (rest !== 0) byte |= 0x80;
+      bytes.push(byte);
+    } while (rest !== 0);
+    return Buffer.from(bytes);
+  };
+  /** @param {string} text */
+  const named = (text) => Buffer.concat([leb(Buffer.byteLength(text)), Buffer.from(text)]);
+  const types = Buffer.from([0x02, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x60, 0x00, 0x01, 0x7c]);
+  const imports = Buffer.concat([
+    Buffer.from([0x01]),
+    named("env"),
+    named("imp"),
+    Buffer.from([0x00, 0x00]),
+  ]);
+  const funcTypes = extra === undefined ? [0x01, 0x00, 0x01] : [0x01, 0x00, 0x01, 0x01];
+  /** @type {Array<[string, number, number]>} */
+  const rows = [
+    ["__wbindgen_malloc", 0, extra === undefined ? 3 : 4],
+    ["memory", 2, 0],
+    ["engine_new", 0, 1],
+    ["gwen_abi_fingerprint", 0, 2],
+  ];
+  if (extra !== undefined) rows.push([extra, 0, 3]);
+  const exportBody = [Buffer.from([rows.length])];
+  for (const [text, kind, index] of rows) {
+    exportBody.push(named(text), Buffer.from([kind, index]));
+  }
+  /** @param {number} id @param {Buffer} body */
+  const section = (id, body) => Buffer.concat([Buffer.from([id]), leb(body.length), body]);
+  return Buffer.concat([
+    Buffer.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]),
+    section(1, types),
+    section(2, imports),
+    section(3, Buffer.from([funcTypes.length, ...funcTypes])),
+    section(7, Buffer.concat(exportBody)),
+  ]);
+}
+
 test("write gives the exact lock of the light fixture build", () => {
   const dir = copyFixture();
   const result = runWrite(dir, pinnedBin());
@@ -195,4 +267,184 @@ test("an export added to physics3d only lands in the physics3d lock", () => {
   assert.deepEqual(namesOf(dir, "physics3d"), ["Engine", "Zebra", "physics3d_only"]);
   assert.deepEqual(namesOf(dir, "light"), SORTED_NAMES);
   assert.deepEqual(namesOf(dir, "physics2d"), SORTED_NAMES);
+});
+
+test("write gives the exact js list", () => {
+  const dir = copyFixture();
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(parsedLock(dir, "light").js, JS_VIEW);
+});
+
+test("write gives the exact wasm list", () => {
+  const dir = copyFixture();
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(parsedLock(dir, "light").wasm, WASM_VIEW);
+});
+
+test("write gives the exact dts list", () => {
+  const dir = copyFixture();
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(parsedLock(dir, "light").dts, DTS_VIEW);
+});
+
+test("a second write keeps the three views", () => {
+  const dir = copyFixture();
+  const bin = pinnedBin();
+  runWrite(dir, bin);
+  const first = parsedLock(dir, "light");
+  runWrite(dir, bin);
+  const second = parsedLock(dir, "light");
+  assert.deepEqual(second.js, JS_VIEW);
+  assert.deepEqual(second.wasm, WASM_VIEW);
+  assert.deepEqual(second.dts, DTS_VIEW);
+  assert.deepEqual(second.js, first.js);
+  assert.deepEqual(second.wasm, first.wasm);
+  assert.deepEqual(second.dts, first.dts);
+});
+
+test("an export added to physics3d lands in its views only", () => {
+  const dir = copyFixture();
+  const build = "physics3d";
+  const folder = join(dir, "packages/core/wasm", build);
+  writeFileSync(
+    join(folder, "gwen_core.js"),
+    `${readFileSync(join(folder, "gwen_core.js"), "utf8")}\nexport function physics3d_only() {}\n`,
+  );
+  const dts = readFileSync(join(folder, "gwen_core.d.ts"), "utf8");
+  const marked = dts.replace(
+    "export type InitInput",
+    "export function physics3d_only(): void;\nexport type InitInput",
+  );
+  assert.notEqual(marked, dts);
+  writeFileSync(join(folder, "gwen_core.d.ts"), marked);
+  writeFileSync(join(folder, "gwen_core_bg.wasm"), wasmModule("physics3d_only"));
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 0, result.stderr);
+  const physics = parsedLock(dir, build);
+  assert.deepEqual(physics.js, [...JS_VIEW, "physics3d_only()"]);
+  assert.deepEqual(physics.wasm, [...WASM_VIEW, "physics3d_only ()->(f64)"]);
+  assert.deepEqual(physics.dts, [...DTS_VIEW, "physics3d_only(): void;"]);
+  for (const other of ["light", "physics2d"]) {
+    const lock = parsedLock(dir, other);
+    assert.deepEqual(lock.js, JS_VIEW);
+    assert.deepEqual(lock.wasm, WASM_VIEW);
+    assert.deepEqual(lock.dts, DTS_VIEW);
+  }
+});
+
+test("write with a missing d.ts names the path", () => {
+  const dir = copyFixture();
+  const rel = "packages/core/wasm/light/gwen_core.d.ts";
+  rmSync(join(dir, rel));
+  seed(dir);
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `[wasm-interface] ${rel} missing: run scripts/build-wasm.sh\n`);
+  for (const build of BUILDS) assert.equal(readLock(dir, build), SENTINEL);
+});
+
+test("write with a missing wasm names the path", () => {
+  const dir = copyFixture();
+  const rel = "packages/core/wasm/light/gwen_core_bg.wasm";
+  rmSync(join(dir, rel));
+  seed(dir);
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `[wasm-interface] ${rel} missing: run scripts/build-wasm.sh\n`);
+  for (const build of BUILDS) assert.equal(readLock(dir, build), SENTINEL);
+});
+
+test("write with a missing glue js names the path", () => {
+  const dir = copyFixture();
+  const rel = "packages/core/wasm/light/gwen_core.js";
+  rmSync(join(dir, rel));
+  seed(dir);
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `[wasm-interface] ${rel} missing: run scripts/build-wasm.sh\n`);
+  assert.equal(result.stderr.includes("failed to load"), false);
+  for (const build of BUILDS) assert.equal(readLock(dir, build), SENTINEL);
+});
+
+test("write names an unexpected d.ts line", () => {
+  const dir = copyFixture();
+  const rel = "packages/core/wasm/light/gwen_core.d.ts";
+  const file = join(dir, rel);
+  const source = readFileSync(file, "utf8");
+  const next = source.replace(
+    "export type InitInput",
+    "export const nope = 1;\nexport type InitInput",
+  );
+  assert.notEqual(next, source);
+  writeFileSync(file, next);
+  seed(dir);
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(
+    result.stderr,
+    `[wasm-interface] ${rel} has an unexpected line: export const nope = 1;\n`,
+  );
+  for (const build of BUILDS) assert.equal(readLock(dir, build), SENTINEL);
+});
+
+test("write refuses a d.ts without InitInput", () => {
+  const dir = copyFixture();
+  const rel = "packages/core/wasm/light/gwen_core.d.ts";
+  const file = join(dir, rel);
+  const source = readFileSync(file, "utf8");
+  const next = source.replace("export type InitInput = number;\n", "");
+  assert.notEqual(next, source);
+  writeFileSync(file, next);
+  seed(dir);
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `[wasm-interface] ${rel} has no InitInput type\n`);
+  for (const build of BUILDS) assert.equal(readLock(dir, build), SENTINEL);
+});
+
+test("write refuses a wasm type not a functype", () => {
+  const dir = copyFixture();
+  const file = join(dir, "packages/core/wasm/light/gwen_core_bg.wasm");
+  const bytes = readFileSync(file);
+  const form = bytes.indexOf(0x60);
+  assert.ok(form > 0);
+  const broken = Buffer.from(bytes);
+  broken[form] = 0x00;
+  writeFileSync(file, broken);
+  seed(dir);
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "wasm type section is not a functype\n");
+  for (const build of BUILDS) assert.equal(readLock(dir, build), SENTINEL);
+});
+
+test("the committed locks match rawExports", () => {
+  /** @param {string} name */
+  const passes = (name) =>
+    name.startsWith("engine_") ||
+    name.startsWith("physics") ||
+    name.startsWith("jsentityid_") ||
+    name === "gwen_abi_fingerprint";
+  for (const build of BUILDS) {
+    const parsed = JSON.parse(
+      readFileSync(join(repoRoot, "scripts/wasm-interface", `${build}.lock.json`), "utf8"),
+    );
+    const js = Array.isArray(parsed.js) ? parsed.js : [];
+    const wasm = Array.isArray(parsed.wasm) ? parsed.wasm : [];
+    const dts = Array.isArray(parsed.dts) ? parsed.dts : [];
+    assert.ok(js.length > 0, `${build} js`);
+    assert.ok(wasm.length > 0, `${build} wasm`);
+    assert.ok(dts.length > 0, `${build} dts`);
+    assert.deepEqual(js, [...js].sort(), `${build} js`);
+    assert.deepEqual(wasm, [...wasm].sort(), `${build} wasm`);
+    assert.deepEqual(dts, [...dts].sort(), `${build} dts`);
+    const filtered = parsed.rawExports.filter(passes);
+    const names = wasm.map((line) => line.split(" ")[0]);
+    assert.equal(new Set(names).size, names.length, `${build} wasm`);
+    assert.deepEqual([...names].sort(), [...filtered].sort(), `${build} wasm`);
+    for (const name of names) assert.ok(parsed.rawExports.includes(name), `${build} ${name}`);
+  }
 });
