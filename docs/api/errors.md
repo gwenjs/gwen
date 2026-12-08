@@ -92,6 +92,10 @@ Cause. The call is outside `defineLayout()`. Fix. Capture the handle synchronous
 
 `placeActor`, `placeGroup`, and `placePrefab` throw this code.
 
+### CORE:HISTORY_BUFFERS_UNAVAILABLE {#core-history-buffers-unavailable}
+
+Cause. `transform_history_commit` or `transform3d_history_commit` could not allocate its two history buffers on the first commit. Their size grows with `maxEntities`; the size overflowed or the memory reservation failed. The message is `history buffers cannot be allocated`. Nothing is stored. Through a WASM surface the error is a `GwenWasmError`. Fix. Lower `maxEntities`, or free memory before the first frame.
+
 ### CORE:OUTSIDE_CLEANUP_CONTEXT {#core-outside-cleanup-context}
 
 Cause. The call is outside `defineActor()`, `plugin setup()`, or `withCleanup()`. Fix. Capture the handle synchronously in the factory, then use it as a closure after await.
@@ -157,11 +161,6 @@ Cause. The `transform:2d` or `transform:3d` reader rejected a call. `GwenTransfo
 - `CORE:QUERY_INVALID` {#core-query-invalid}
 - `CORE:QUERY_PER_ENTITY_PATH` {#core-query-per-entity-path}
 - `CORE:STORAGE_INCONSISTENT` {#core-storage-inconsistent}
-
-### CORE:HISTORY_BUFFERS_UNAVAILABLE {#core-history-buffers-unavailable}
-
-Cause. `transform_history_commit` or `transform3d_history_commit` could not allocate its two history buffers on the first commit. Their size grows with `maxEntities`; the size overflowed or the memory reservation failed. The message is `history buffers cannot be allocated`. Nothing is stored. Through a WASM surface the error is a `GwenWasmError`. Fix. Lower `maxEntities`, or free memory before the first frame.
-
 - `CORE:INVALID_CONFIG` {#core-invalid-config}
 - `CORE:PLUGIN_NOT_FOUND` {#core-plugin-not-found}
 - `CORE:PLUGIN_DEPENDENCY_MISSING` {#core-plugin-dependency-missing} `engine.use` rejected because a required plugin or service is not installed.

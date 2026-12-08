@@ -92,6 +92,10 @@ Cause. L'appel est hors de `defineLayout()`. Fix. Capturez la poignée dans la f
 
 `placeActor`, `placeGroup` et `placePrefab` lancent ce code.
 
+### CORE:HISTORY_BUFFERS_UNAVAILABLE {#core-history-buffers-unavailable}
+
+Cause. `transform_history_commit` ou `transform3d_history_commit` n'a pas pu allouer ses deux buffers d'historique au premier commit. Leur taille croît avec `maxEntities` ; la taille a débordé ou la réservation mémoire a échoué. Le message est `history buffers cannot be allocated`. Rien n'est stocké. À travers une surface WASM, l'erreur est une `GwenWasmError`. Fix. Baissez `maxEntities`, ou libérez de la mémoire avant la première frame.
+
 ### CORE:OUTSIDE_CLEANUP_CONTEXT {#core-outside-cleanup-context}
 
 Cause. L'appel est hors de `defineActor()`, `plugin setup()` ou `withCleanup()`. Fix. Capturez la poignée dans la fabrique, puis utilisez-la comme closure après `await`.
@@ -157,11 +161,6 @@ Cause. Le lecteur `transform:2d` ou `transform:3d` a rejeté un appel. `GwenTran
 - `CORE:QUERY_INVALID` {#core-query-invalid}
 - `CORE:QUERY_PER_ENTITY_PATH` {#core-query-per-entity-path}
 - `CORE:STORAGE_INCONSISTENT` {#core-storage-inconsistent}
-
-### CORE:HISTORY_BUFFERS_UNAVAILABLE {#core-history-buffers-unavailable}
-
-Cause. `transform_history_commit` ou `transform3d_history_commit` n'a pas pu allouer ses deux buffers d'historique au premier commit. Leur taille croît avec `maxEntities` ; la taille a débordé ou la réservation mémoire a échoué. Le message est `history buffers cannot be allocated`. Rien n'est stocké. À travers une surface WASM, l'erreur est une `GwenWasmError`. Fix. Baissez `maxEntities`, ou libérez de la mémoire avant la première frame.
-
 - `CORE:INVALID_CONFIG` {#core-invalid-config}
 - `CORE:PLUGIN_NOT_FOUND` {#core-plugin-not-found}
 - `CORE:PLUGIN_DEPENDENCY_MISSING` {#core-plugin-dependency-missing} `engine.use` rejeté parce qu'un plugin ou un service requis n'est pas installé.

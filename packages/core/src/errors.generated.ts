@@ -8,6 +8,8 @@ export const CoreErrorCodes = {
   COMPONENT_LOOKUP_STALE: "CORE:COMPONENT_LOOKUP_STALE",
   /** The call is outside `defineSystem()`, `defineActor()`, `defineScene()`, `plugin setup()`, or `engine.run()`. */
   OUTSIDE_ENGINE_CONTEXT: "CORE:OUTSIDE_ENGINE_CONTEXT",
+  /** `transform_history_commit` or `transform3d_history_commit` could not allocate its two history buffers on the first commit. Their size grows with `maxEntities`; the size overflowed or the memory reservation failed. The message is `history buffers cannot be allocated`. Nothing is stored. Through a WASM surface the error is a `GwenWasmError`. */
+  HISTORY_BUFFERS_UNAVAILABLE: "CORE:HISTORY_BUFFERS_UNAVAILABLE",
   /** The call is outside `defineActor()`, `plugin setup()`, or `withCleanup()`. */
   OUTSIDE_CLEANUP_CONTEXT: "CORE:OUTSIDE_CLEANUP_CONTEXT",
   /** The `transform:2d` or `transform:3d` reader rejected a call. `GwenTransformRefError.reason` names the case: `dead-entity` (`track` of an entity that is not alive), `foreign-engine` (`read` of a ref tracked on another engine, or by the other reader), or `engine-stopped` (`track` after the engine stopped). */
@@ -64,8 +66,6 @@ export const CoreErrorCodes = {
   QUERY_INVALID: "CORE:QUERY_INVALID",
   QUERY_PER_ENTITY_PATH: "CORE:QUERY_PER_ENTITY_PATH",
   STORAGE_INCONSISTENT: "CORE:STORAGE_INCONSISTENT",
-  /** `transform_history_commit` or `transform3d_history_commit` could not allocate its two history buffers on the first commit. Their size grows with `maxEntities`; the size overflowed or the memory reservation failed. The message is `history buffers cannot be allocated`. Nothing is stored. Through a WASM surface the error is a `GwenWasmError`. */
-  HISTORY_BUFFERS_UNAVAILABLE: "CORE:HISTORY_BUFFERS_UNAVAILABLE",
   INVALID_CONFIG: "CORE:INVALID_CONFIG",
   PLUGIN_NOT_FOUND: "CORE:PLUGIN_NOT_FOUND",
   PLUGIN_DEPENDENCY_MISSING: "CORE:PLUGIN_DEPENDENCY_MISSING",
@@ -93,4 +93,4 @@ export const ActorErrorCodes = {
   CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
 } as const;
 
-export const ENGINE_CODES = [CoreErrorCodes.QUERY_CAPACITY_EXCEEDED, CoreErrorCodes.ENTITY_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_IN_USE, CoreErrorCodes.INVALID_PARENT, CoreErrorCodes.INVALID_MAX_ENTITIES, CoreErrorCodes.BUFFER_LENGTH_MISMATCH, CoreErrorCodes.INVALID_SHARED_BUFFER, CoreErrorCodes.ENTITY_NOT_ALIVE, CoreErrorCodes.COMPONENT_WRITE_REJECTED, CoreErrorCodes.COMPONENT_LAYOUT_INVALID, CoreErrorCodes.ARCHETYPE_LIMIT_REACHED, CoreErrorCodes.QUERY_INVALID, CoreErrorCodes.STORAGE_INCONSISTENT, CoreErrorCodes.HISTORY_BUFFERS_UNAVAILABLE] as const;
+export const ENGINE_CODES = [CoreErrorCodes.HISTORY_BUFFERS_UNAVAILABLE, CoreErrorCodes.QUERY_CAPACITY_EXCEEDED, CoreErrorCodes.ENTITY_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_IN_USE, CoreErrorCodes.INVALID_PARENT, CoreErrorCodes.INVALID_MAX_ENTITIES, CoreErrorCodes.BUFFER_LENGTH_MISMATCH, CoreErrorCodes.INVALID_SHARED_BUFFER, CoreErrorCodes.ENTITY_NOT_ALIVE, CoreErrorCodes.COMPONENT_WRITE_REJECTED, CoreErrorCodes.COMPONENT_LAYOUT_INVALID, CoreErrorCodes.ARCHETYPE_LIMIT_REACHED, CoreErrorCodes.QUERY_INVALID, CoreErrorCodes.STORAGE_INCONSISTENT] as const;
