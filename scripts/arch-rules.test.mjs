@@ -10,7 +10,9 @@ const OLD_HOME = "The test lives under `packages/core/tests/integration-wasm/`."
 const OWNED_HOME =
   "The test lives under `tests/integration-wasm/` of the package that owns the behaviour.";
 const EXCEPTION =
-  "baseline shrink proven red on the merge-base tree and green on the head, or a pure move, may omit the changed test file";
+  "A baseline shrink, or a pure move of production lines, may omit the changed test file.";
+const CONDITIONS =
+  "The shrink is red on the merge-base tree and green on the head, the other edits are the removal, the Acceptance table cites `node scripts/arch-check.mjs`, and the Red proof table has one row per removed file and rule; a pure move needs a passing move proof, moved lines above zero, an unchanged baseline and a clean head run.";
 const CONTRACT_START = "`scripts/check-pr-contract.mjs` strips fenced code";
 const CITE = /\S+\.[A-Za-z0-9]+:\d+/;
 
@@ -88,6 +90,13 @@ test("the contract paragraph states the baseline shrink and pure move exception"
   const stated = exceptionSentences(text);
   assert.equal(stated.length, 1);
   const sentence = stated[0] ?? "";
-  assert.equal(contractParagraph(text).includes(sentence), true);
-  assert.equal(CITE.test(sentence), false);
+  const paragraph = contractParagraph(text);
+  assert.equal(paragraph.includes(sentence), true);
+  assert.equal(
+    paragraph.includes(
+      `the Red proof check is skipped. ${EXCEPTION} ${CONDITIONS} Format characters`,
+    ),
+    true,
+  );
+  assert.equal(CITE.test(`${EXCEPTION} ${CONDITIONS}`), false);
 });
