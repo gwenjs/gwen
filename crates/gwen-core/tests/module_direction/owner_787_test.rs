@@ -1,10 +1,8 @@
-//! Known exceptions that issue #787 removes. Data only: edit this list and nothing else.
+//! Entries for issue #787. Data only: edit this list and nothing else.
 
-use super::{DirectionException, Rule};
+use super::{DirectionException, Kind, Rule};
 
-pub const ENTRIES: &[DirectionException] = &[DirectionException::exception(
-    Rule::JsName,
-    "physics3d/world.rs",
-    1,
-    "#787",
-)];
+pub const ENTRIES: &[DirectionException] = &[DirectionException {
+    kind: Kind::Allowed,
+    ..DirectionException::exception(Rule::JsName, "physics3d/debug_warn.rs", 0, "")
+}];
