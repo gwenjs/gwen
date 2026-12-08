@@ -273,3 +273,24 @@ test("lint registers both checks", () => {
   assert.ok(checks.includes("node scripts/generated-files.mjs --marks"));
   assert.ok(checks.includes("node scripts/generated-files.mjs --check"));
 });
+
+const WASM_INTERFACE_LOCKS = [
+  "scripts/wasm-interface/light.lock.json",
+  "scripts/wasm-interface/physics2d.lock.json",
+  "scripts/wasm-interface/physics3d.lock.json",
+];
+
+test("the three wasm interface locks are listed generated and hold no header", () => {
+  const keys = ["build", "wasmBindgen", "names", "rawExports", "imports"];
+  for (const rel of WASM_INTERFACE_LOCKS) {
+    assert.equal(LISTED.includes(rel), true, rel);
+    assert.deepEqual(generatedPaths(repo, [rel]), [rel]);
+    const file = path.join(repo, rel);
+    const text = existsSync(file) ? readFileSync(file, "utf8") : "";
+    const newline = text.indexOf("\n");
+    const header = newline === -1 ? text : text.slice(0, newline);
+    assert.equal(/^(\/\/|#|<!--)\s*@generated\b/.test(header), false, rel);
+    const parsed = text.startsWith("{") ? JSON.parse(text) : {};
+    assert.deepEqual(Object.keys(parsed), keys, rel);
+  }
+});
