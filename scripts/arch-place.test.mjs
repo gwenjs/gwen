@@ -18,6 +18,9 @@ const PAGE = "internals-docs/structure.md";
 const POINTER = "See `## Placement` in `CLAUDE.md` before adding a file.";
 const PACKAGE_LINE = "A new package is a stop. See `## Placement` in `CLAUDE.md` before the edit.";
 const TRIGGERS = ["new-edge", "new-unit", "new-public-entry", "growing-oversized-file"];
+const NEW_EDGE =
+  "- `new-edge`: an import of a unit absent from the allow list the explain command prints for the importing path, or a relative import that leaves the unit.";
+const LIFTED = "A stop is lifted for what the ticket's spec already states.";
 const CHECKS = [
   "- The spec holds a placement statement.",
   "- The `Blast radius` section of the pull request matches the spec.",
@@ -168,6 +171,14 @@ test("placement check fails when one trigger is removed", () => {
     TRIGGERS.filter((trigger) => !mutated.includes(trigger)),
     ["new-edge"],
   );
+});
+
+test("new-edge is an import absent from the explain allow list or a relative import that leaves the unit", () => {
+  assert.equal(placement().includes(NEW_EDGE), true);
+});
+
+test("a stop is lifted when the ticket spec already states it", () => {
+  assert.equal(placement().includes(LIFTED), true);
 });
 
 test("placement check fails when the section is absent", () => {
