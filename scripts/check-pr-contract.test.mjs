@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import * as archCheck from './arch-check.mjs';
@@ -1450,6 +1450,69 @@ function recordedEntry() {
   return { rule: RULE, file: BAD, from: '@gwenjs/kit', to: '@gwenjs/core', count: 1 };
 }
 
+const ARCH_COMMAND = 'node scripts/arch-check.mjs';
+
+function baselinePatch(from = '1', to = '0') {
+  return patch(BASELINE_PATH, `@@ -1,3 +1,3 @@\n {\n-  "count": ${from}\n+  "count": ${to}\n }`);
+}
+
+function shrinkBody(proofRow = `| \`${BAD}\` \`${RULE}\` | \`${ARCH_COMMAND}\` | ${IMPORT_LINE} |`) {
+  return contractShell(`\`${ARCH_COMMAND}\``, proofRow);
+}
+
+function shrinkOf(diff, delta, baseRun, headRun) {
+  return { moveProof: moveProof(diff), delta, baseRun, headRun };
+}
+
+function shrinkJudge(diff, delta, baseRun, body = shrinkBody(), extraFiles = []) {
+  return judge(body, shrinkOf(diff, delta, baseRun, greenRun), [BAD, BASELINE_PATH, ...extraFiles]);
+}
+
+const deleteDiff = `${baselinePatch()}\n${patch(BAD, `@@ -1 +0,0 @@\n-${IMPORT_LINE}`)}`;
+const shrinkDelta = {
+  shrunk: [{ rule: RULE, from: '@gwenjs/kit', to: '@gwenjs/core' }],
+  removed: [entry(1)],
+};
+const coveredRun = { violations: [violation(1)], stale: [] };
+
+function swap(removed, added) {
+  return `${baselinePatch()}\n${patch(BAD, `@@ -1 +1 @@\n-${removed}\n+${added}`)}`;
+}
+
+function addedFailure(diff) {
+  const failure = moveProof(diff).failures.find((item) => item.side === 'added' && item.file === BAD);
+  assert.ok(failure);
+  return failure;
+}
+
+function prepareShrink(baseSource, headSource, baseEntries, headEntries) {
+  const cwd = archRepo(archFiles(baseSource, baseEntries));
+  writeRel(cwd, BAD, headSource);
+  writeRel(cwd, BASELINE_PATH, `${JSON.stringify({ entries: headEntries })}\n`);
+  commitAll(cwd, 'head');
+  return cwd;
+}
+
+function worktreeAdds(log) {
+  return readFileSync(log, 'utf8')
+    .split('\n')
+    .filter((line) => line.includes('worktree add')).length;
+}
+
+function gitShim(cwd) {
+  const bin = join(cwd, 'bin');
+  const log = join(cwd, 'git-args.log');
+  mkdirSync(bin);
+  const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+  writeFileSync(
+    join(bin, 'git'),
+    `#!/bin/sh\nprintf '%s\\n' "$*" >> ${JSON.stringify(log)}\nexec ${JSON.stringify(real)} "$@"\n`,
+  );
+  spawnSync('chmod', ['+x', join(bin, 'git')]);
+  return { log, env: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` } };
+}
+
+
 test('accepts a pure move with no changed test file', () => {
   const moved = patch('packages/kit/src/a.ts', '@@ -1,3 +0,0 @@\n-export function alpha() {\n-  return 1;\n-}').concat(
     '\n',
@@ -1523,6 +1586,204 @@ test('accepts a pure move through main on a git fixture', () => {
   } finally {
     rmSync(broken, { recursive: true, force: true });
   }
+});
+
+test('accepts a baseline shrink with no changed test file', () => {
+  assert.deepEqual(shrinkJudge(deleteDiff, shrinkDelta, coveredRun), []);
+});
+
+test('accepts two removed entries of one file with one Red proof row', () => {
+  const diff = `${baselinePatch()}\n${patch(BAD, '@@ -1,2 +0,0 @@\n-import { T } from "@gwenjs/core";\n-import { U } from "@gwenjs/math";')}`;
+  const delta = {
+    shrunk: [
+      { rule: RULE, from: '@gwenjs/kit', to: '@gwenjs/core' },
+      { rule: RULE, from: '@gwenjs/kit', to: '@gwenjs/math' },
+    ],
+    removed: [entry(1), entry(1, { to: '@gwenjs/math' })],
+  };
+  const baseRun = {
+    violations: [violation(1), violation(2, { to: '@gwenjs/math', specifier: '@gwenjs/math' })],
+    stale: [],
+  };
+  assert.deepEqual(shrinkJudge(diff, delta, baseRun), []);
+});
+
+test('accepts a count lowered from 2 to 1 with one import removed', () => {
+  const diff = `${baselinePatch('2', '1')}\n${patch(BAD, `@@ -1,2 +1 @@\n-${IMPORT_LINE}\n import { U } from "@gwenjs/math";`)}`;
+  assert.deepEqual(
+    shrinkJudge(diff, { shrunk: [{ rule: RULE, from: '@gwenjs/kit', to: '@gwenjs/core' }], removed: [entry(2)] }, coveredRun),
+    [],
+  );
+});
+
+test('keeps the source error and prints the extra edits of a shrink', () => {
+  const renamed = swap(IMPORT_LINE, 'import { U } from "@gwenjs/math";');
+  const pathOnly = swap(IMPORT_LINE, 'import { T } from "@gwenjs/math";');
+  const extra = `${baselinePatch()}\n${patch(BAD, `@@ -1 +0,0 @@\n-${IMPORT_LINE}\n@@ -3,0 +2 @@\n+import { U } from "@gwenjs/math";`)}`;
+  const statement = `${baselinePatch()}\n${patch(BAD, `@@ -1 +0,0 @@\n-${IMPORT_LINE}\n@@ -3 +2 @@\n-const x = 1;\n+const x = 2;`)}`;
+  const manifest = `${deleteDiff}\n${patch('packages/kit/package.json', '@@ -1,3 +1,4 @@\n {\n+  "extra": true,\n   "name": "@gwenjs/kit"\n }')}`;
+  const cross = `${baselinePatch()}\n${patch(BAD, `@@ -1 +0,0 @@\n-${IMPORT_LINE}\n@@ -3,0 +2 @@\n+import { T } from "@gwenjs/math";`)}`;
+  const expectPrinted = (diff, file) => {
+    const failure = moveProof(diff).failures.find((item) => item.side === 'added' && item.file === file);
+    const errors = shrinkJudge(diff, shrinkDelta, coveredRun, shrinkBody(), ['packages/kit/package.json']);
+    assert.ok(failure);
+    assert.ok(errors.includes(SOURCE_TEST_ERROR));
+    assert.ok(errors.includes(`${failure.file}:${failure.line} ${failure.text}`));
+  };
+  expectPrinted(renamed, BAD);
+  expectPrinted(extra, BAD);
+  expectPrinted(statement, BAD);
+  expectPrinted(manifest, 'packages/kit/package.json');
+  assert.deepEqual(shrinkJudge(pathOnly, shrinkDelta, coveredRun), []);
+  assert.deepEqual(shrinkJudge(cross, shrinkDelta, coveredRun), []);
+});
+
+test('asks the Red proof row and the arch-check invocation of a shrink', () => {
+  const files = [BAD, BASELINE_PATH];
+  const input = shrinkOf(deleteDiff, shrinkDelta, coveredRun, greenRun);
+  const missing = judge(contractShell('shrink note', '| scripts/other.mjs | git diff | AssertionError |'), input, files);
+  assert.ok(missing.includes(`Red proof table is missing a row for ${BAD} (${RULE})`));
+  assert.ok(missing.some((error) => error.includes(ARCH_COMMAND)));
+  const longer = judge(
+    contractShell('`node scripts/arch-check.mjs.bak`', `| \`${BAD}\` \`${RULE}\` | git diff | AssertionError |`),
+    input,
+    files,
+  );
+  assert.ok(longer.some((error) => error.includes(ARCH_COMMAND)));
+  const today = judge(goodBody, input, [...files, testFile], [testFile]);
+  assert.equal(today.some((error) => error.includes('missing a row for')), false);
+  assert.deepEqual(today, []);
+});
+
+test('proves a baseline shrink through main on a git fixture', () => {
+  const cwd = prepareShrink(`${IMPORT_LINE}\n`, '', [recordedEntry()], []);
+  try {
+    const ok = runMain(cwd, 'base', shrinkBody());
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout ?? '', /redOnBase true greenOnHead true/);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('prints greenOnHead false when the head still violates through main', () => {
+  const cwd = prepareShrink(`${IMPORT_LINE}\n`, `${IMPORT_LINE}\n`, [recordedEntry()], []);
+  try {
+    const still = runMain(cwd, 'base', shrinkBody());
+    assert.match(still.stdout ?? '', /greenOnHead false/);
+    assert.equal(still.status, 1);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('prints redOnBase false when the base has no such import through main', () => {
+  const kept = 'const kept = 1;\n';
+  const cwd = prepareShrink(kept, kept, [recordedEntry()], []);
+  try {
+    const invented = runMain(cwd, 'base', shrinkBody());
+    assert.match(invented.stdout ?? '', /redOnBase false/);
+    assert.equal(invented.status, 1);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('runs the base on the merge-base checkout with hook variables and cleans up', () => {
+  const moved = prepareShrink(`${IMPORT_LINE}\n`, '', [recordedEntry()], []);
+  try {
+    git(moved, ['checkout', 'base']);
+    writeRel(moved, BAD, 'const kept = 1;\n');
+    commitAll(moved, 'base moved');
+    git(moved, ['checkout', 'main']);
+    const result = runMain(moved, 'base', shrinkBody());
+    assert.match(result.stdout ?? '', /redOnBase true/);
+  } finally {
+    rmSync(moved, { recursive: true, force: true });
+  }
+  const cwd = prepareShrink(`${IMPORT_LINE}\n`, '', [recordedEntry()], []);
+  const scratch = mkdtempSync(join(tmpdir(), 'pr-contract-scratch-'));
+  try {
+    const index = join(scratch, 'not-an-index');
+    writeFileSync(index, '');
+    const result = runMain(cwd, 'base', shrinkBody(), {
+      TMPDIR: scratch,
+      GIT_DIR: join(cwd, '.git'),
+      GIT_INDEX_FILE: index,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(
+      readdirSync(scratch).filter((name) => name.startsWith('pr-contract-base-')),
+      [],
+    );
+    const listed = spawnSync('git', ['worktree', 'list'], { cwd, encoding: 'utf8', env: gitEnv() });
+    assert.equal((listed.stdout ?? '').trim().split('\n').length, 1);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+    rmSync(scratch, { recursive: true, force: true });
+  }
+});
+
+test('adds a base worktree only for a baseline shrink', () => {
+  const shrink = prepareShrink(`${IMPORT_LINE}\n`, '', [recordedEntry()], []);
+  try {
+    const shim = gitShim(shrink);
+    const result = runMain(shrink, 'base', shrinkBody(), shim.env);
+    assert.equal(worktreeAdds(shim.log), 1);
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(shrink, { recursive: true, force: true });
+  }
+  const fn = 'export function alpha() {\n  return 1;\n}\n';
+  const move = archRepo({
+    'architecture/map.json': `${JSON.stringify(archMap())}\n`,
+    [BASELINE_PATH]: '{"entries":[]}\n',
+    'packages/kit/package.json': '{"name":"@gwenjs/kit"}\n',
+    'packages/core/package.json': '{"name":"@gwenjs/core"}\n',
+    'packages/kit/src/a.ts': fn,
+  });
+  try {
+    writeRel(move, 'packages/kit/src/a.ts', '');
+    writeRel(move, 'packages/kit/src/b.ts', fn);
+    commitAll(move, 'head');
+    const shim = gitShim(move);
+    const result = runMain(move, 'base', moveBody(), shim.env);
+    assert.equal(worktreeAdds(shim.log), 0);
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(move, { recursive: true, force: true });
+  }
+});
+
+test('lifts a dynamic import only when it is the whole line', () => {
+  const lifted = [
+    ['const m = await import("@gwenjs/core");', 'const m = await import("@gwenjs/math");'],
+    ['await import("@gwenjs/core");', 'await import("x");'],
+    ['await import("@gwenjs/core");', ' await import("x");'],
+  ];
+  for (const [removed, added] of lifted) assert.deepEqual(shrinkJudge(swap(removed, added), shrinkDelta, coveredRun), []);
+  const kept = [
+    ['const a = 2; const m = import("@gwenjs/core");', 'const a = 2; const m = import("x");'],
+    ['import("@gwenjs/core"); a = 1;', 'import("x"); a = 1;'],
+  ];
+  for (const [removed, added] of kept) {
+    const diff = swap(removed, added);
+    const failure = addedFailure(diff);
+    const errors = shrinkJudge(diff, shrinkDelta, coveredRun);
+    assert.ok(errors.includes(SOURCE_TEST_ERROR));
+    assert.ok(errors.includes(`${failure.file}:${failure.line} ${failure.text}`));
+  }
+});
+
+test('lifts export type and export star re-exports like other re-exports', () => {
+  assert.deepEqual(
+    shrinkJudge(swap('export type { A } from "@gwenjs/core";', 'export type { A } from "x";'), shrinkDelta, coveredRun),
+    [],
+  );
+  assert.deepEqual(
+    shrinkJudge(swap('export * as ns from "@gwenjs/core";', 'export * as ns from "x";'), shrinkDelta, coveredRun),
+    [],
+  );
 });
 
 test('computes shrunk and removed baseline entries', () => {
