@@ -26,6 +26,8 @@ const GATES = [
 ];
 const CARGO = "pnpm test:cargo";
 const CORE_WASM = "pnpm --filter @gwenjs/core test:wasm";
+const PHYS2D_WASM = "pnpm --filter @gwenjs/physics2d test:wasm";
+const PHYS3D_WASM = "pnpm --filter @gwenjs/physics3d test:wasm";
 const BUNDLE = "pnpm --filter @gwenjs/vite test:bundle";
 const SCRIPTS = "pnpm test:scripts";
 const EX_BUILD =
@@ -81,7 +83,8 @@ function change(cwd, rel) {
   git(cwd, ["commit", "-m", `change ${rel}`]);
 }
 
-function makeFixture() {
+/** @param {[string, string, string[]][]} [extra] */
+function makeFixture(extra = []) {
   const cwd = mkdtempSync(join(tmpdir(), "pre-push-select-"));
   git(cwd, ["init", "-b", "main"]);
   put(cwd, "pnpm-workspace.yaml", "packages:\n  - packages/*\n  - examples/*\n");
@@ -94,6 +97,7 @@ function makeFixture() {
     ["packages/vite", "@gwenjs/vite", ["@gwenjs/core"]],
     ["packages/physics3d-fracture", "@gwenjs/physics3d-fracture", []],
     ["examples/hello-3d", "example-hello-3d", ["@gwenjs/vite"]],
+    ...extra,
   ];
   for (const [path, name, deps] of packages) {
     const dependencies = Object.fromEntries(deps.map((dep) => [dep, "workspace:*"]));
@@ -117,6 +121,19 @@ function makeFixture() {
 /** @param {(cwd: string) => void} fn */
 function withFixture(fn) {
   const cwd = makeFixture();
+  try {
+    fn(cwd);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+/** Physics packages depend on core. They stay out of {@link makeFixture}. */
+function withPhysicsFixture(fn) {
+  const cwd = makeFixture([
+    ["packages/physics2d", "@gwenjs/physics2d", ["@gwenjs/core"]],
+    ["packages/physics3d", "@gwenjs/physics3d", ["@gwenjs/core"]],
+  ]);
   try {
     fn(cwd);
   } finally {
@@ -419,6 +436,36 @@ test("the hook delegates to the selector", () => {
 test("the formatter ignores the generated .gwen directories", () => {
   const config = JSON.parse(readFileSync(join(root, ".oxfmtrc.json"), "utf8"));
   assert.ok(config.ignorePatterns.includes("**/.gwen/**"), config.ignorePatterns.join(", "));
+});
+
+test("a physics2d change runs its own wasm command", () => {
+  withPhysicsFixture((cwd) => {
+    change(cwd, "packages/physics2d/src/a.ts");
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), CORE_WASM, PHYS2D_WASM]);
+  });
+});
+
+test("a physics3d change runs its own wasm command", () => {
+  withPhysicsFixture((cwd) => {
+    change(cwd, "packages/physics3d/src/a.ts");
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), CORE_WASM, PHYS3D_WASM]);
+  });
+});
+
+test("a core change with physics dependents runs both physics wasm commands", () => {
+  withPhysicsFixture((cwd) => {
+    change(cwd, "packages/core/src/a.ts");
+    assert.deepEqual(plan(cwd).runs, [
+      ...GATES,
+      testLine(cwd),
+      CORE_WASM,
+      PHYS2D_WASM,
+      PHYS3D_WASM,
+      BUNDLE,
+      EX_BUILD,
+      EX_TEST,
+    ]);
+  });
 });
 
 test("the lint line sets the heap option only when NODE_OPTIONS is unset", () => {
