@@ -540,6 +540,30 @@ function reportDiff(entries, found) {
   return parts.length === 0 ? "" : `${parts.join("\n")}\n`;
 }
 
+export function dependencyRun(entries, found) {
+  const groups = new Map();
+  for (const item of found) {
+    const key = identity(item.rule, item.file, item.to);
+    const list = groups.get(key);
+    if (list) list.push(item);
+    else groups.set(key, [item]);
+  }
+  const used = new Set();
+  const violations = [];
+  const stale = [];
+  for (const entry of entries) {
+    const key = identity(entry.rule, entry.file, entry.to);
+    used.add(key);
+    const hits = groups.get(key) ?? [];
+    if (hits.length > entry.count) violations.push(...hits);
+    else if (hits.length < entry.count) stale.push(entry);
+  }
+  for (const item of found) {
+    if (!used.has(identity(item.rule, item.file, item.to))) violations.push(item);
+  }
+  return { violations, stale };
+}
+
 export function DependencyCheck(map, baseline, root) {
   const faults = entryFaults(map, baseline.entries);
   if (faults.length > 0) return { code: 1, stdout: `${faults.join("\n")}\n` };

@@ -9,6 +9,7 @@
  * test file when the body has a non-empty "## WASM size budget" section and only
  * finite non-negative values under `variants.<name>` change. Its Acceptance table
  * cites `node scripts/check-wasm-size.mjs`, and the Red proof check is skipped.
+ * A pure move of production lines may omit the changed test file when the move proof passes, moved is above zero, the baseline is unchanged and the head run is clean. A missing structural input is no exception.
  *
  * Tests pass the body in. CI (`pull_request`) reads `gh pr view`.
  * The body has a Blast radius heading: one Unit.id per list item, or None.
@@ -21,6 +22,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { blastRadius, spread, undeclared } from './arch-spread.mjs';
+import { judgeStructural, loadStructural } from './check-pr-contract-structural.mjs';
 import * as wasmSize from './check-wasm-size.mjs';
 import { generatedPaths } from './generated-files.mjs';
 
@@ -149,8 +151,10 @@ export function reviewPrContract(input) {
 
   const visible = visibleLines(lines);
   const visibleText = visible.join('\n');
+  const structural = judgeStructural(input);
+  for (const error of structural.errors) errors.push(error);
   const wasmExempt = wasmSizeExemption(input, visibleText, errors);
-  if (sawTable && pairs.length === 0 && !wasmExempt) {
+  if (sawTable && pairs.length === 0 && !wasmExempt && !structural.lift) {
     errors.push('Acceptance table has no test file::test name pair');
   }
   if (wasmExempt && !citesWasmCommand) {
@@ -158,7 +162,7 @@ export function reviewPrContract(input) {
       'wasm-size.json-only diff: the Acceptance table must cite the command node scripts/check-wasm-size.mjs',
     );
   }
-  if (!wasmExempt) checkRedProof(visible, errors, input.changedTestFiles, input.changedFiles);
+  if (!wasmExempt) checkRedProof(visible, errors, input.changedTestFiles, input.changedFiles, structural.lift);
   checkVerdict(visible, errors);
   checkNoTestCloses(visible, visibleText, errors);
   if (blastRadius(body) === null) {
@@ -477,7 +481,7 @@ function isNaRow(row) {
  * @param {string[] | undefined} changedTestFiles
  * @param {string[] | undefined} changedFiles
  */
-function checkRedProof(lines, errors, changedTestFiles, changedFiles) {
+function checkRedProof(lines, errors, changedTestFiles, changedFiles, liftTestFile = false) {
   const docs = docsOnly(changedFiles);
   const files = changedTestFiles ?? [];
   const sourceChange = Array.isArray(changedFiles) && changedFiles.some((file) => !isDocsPath(file));
@@ -499,7 +503,7 @@ function checkRedProof(lines, errors, changedTestFiles, changedFiles) {
     if (files.length > 0 || !docs) errors.push(NA_ONLY);
     return;
   }
-  if (sourceChange && files.length === 0) errors.push('a source file change needs a changed test file');
+  if (sourceChange && files.length === 0 && !liftTestFile) errors.push('a source file change needs a changed test file');
   if (files.length === 0) {
     if (rows.length === 0) errors.push('Red proof table has no row');
     return;
@@ -858,12 +862,14 @@ function main() {
     return;
   }
   const changedFiles = listChangedFiles();
+  const changedTestFiles = changedFiles.filter((file) => isChangedTestFile(file, file.endsWith('.rs') ? fileDiff(file) : ''));
   const errors = reviewPrContract({
     title,
     body,
     exists: (file) => existsSync(path.resolve(process.cwd(), file)),
-    changedTestFiles: changedFiles.filter((file) => isChangedTestFile(file, file.endsWith('.rs') ? fileDiff(file) : '')),
+    changedTestFiles,
     changedFiles,
+    structural: loadStructural(process.cwd(), changedFiles, changedTestFiles),
     ...readWasmSizePair(changedFiles),
   });
   reportSpread(body);
