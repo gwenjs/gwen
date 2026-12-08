@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -10,25 +9,30 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ROOT_WASM =
   "pnpm --filter @gwenjs/core test:wasm && pnpm --filter @gwenjs/physics2d test:wasm && pnpm --filter @gwenjs/physics3d test:wasm && pnpm --filter @gwenjs/vite test:bundle && pnpm examples:build && pnpm examples:test";
 
-/** Default `vitest list` for one package. Proves what `pnpm test` collects. */
-function listedTests(pkg) {
-  const file = join(root, "packages", pkg, "tests/integration-wasm/gravity.test.ts");
-  assert.equal(existsSync(file), true, `${pkg} gravity test is missing`);
-  const result = spawnSync(
-    "pnpm",
-    ["exec", "vitest", "list", "--config", "vitest.config.ts", "--project", "prod"],
-    { cwd: join(root, "packages", pkg), encoding: "utf8" },
-  );
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout;
+/** Reads one package file as text. The scanner job has no node_modules: no pnpm, no vitest. */
+function configText(pkg, name) {
+  const file = join(root, "packages", pkg, name);
+  assert.equal(existsSync(file), true, `${pkg}/${name} is missing`);
+  return readFileSync(file, "utf8");
+}
+
+/** The `key: [...]` array literal on one line of a config, or undefined. */
+function arrayOf(text, key) {
+  return new RegExp(`^\\s*${key}:\\s*\\[(.*)\\],?\\s*$`, "m").exec(text)?.[1];
 }
 
 test("the default physics test configs exclude tests/integration-wasm", () => {
   for (const pkg of ["physics2d", "physics3d"]) {
-    const hit = listedTests(pkg)
-      .split("\n")
-      .find((line) => line.includes("integration-wasm"));
-    assert.equal(hit, undefined, pkg);
+    const exclude = arrayOf(configText(pkg, "vitest.config.ts"), "exclude");
+    assert.ok(exclude?.includes('"tests/integration-wasm/**"'), `${pkg} default exclude`);
+    const wasm = configText(pkg, "vitest.wasm.config.ts");
+    assert.ok(arrayOf(wasm, "include")?.includes('"tests/integration-wasm/**/*.test.ts"'), pkg);
+    assert.equal(arrayOf(wasm, "exclude")?.includes("integration-wasm"), false, pkg);
+    assert.equal(
+      existsSync(join(root, "packages", pkg, "tests/integration-wasm/gravity.test.ts")),
+      true,
+      `${pkg} gravity test is missing`,
+    );
   }
 });
 
