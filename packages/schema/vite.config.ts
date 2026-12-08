@@ -13,7 +13,6 @@ export default defineConfig({
     gwenLibDevGuard(vitePackageJson),
     dts({
       include: ["src"],
-      exclude: ["src/**/*.fixture.ts"],
       outDir: "dist",
       insertTypesEntry: true,
       pathsToAliases: false,
