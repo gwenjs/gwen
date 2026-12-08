@@ -110,14 +110,98 @@ fn all_entries() -> Vec<DirectionException> {
 
 type Files = Vec<(String, String)>;
 
+fn in_surface(file: &str) -> bool {
+    file == "bindings.rs" || file.starts_with("bindings/")
+}
+
+fn is_ident(c: char) -> bool {
+    c.is_ascii_alphanumeric() || c == '_'
+}
+
+fn is_comment(line: &str) -> bool {
+    line.trim_start().starts_with("//")
+}
+
 /// Names declared at column 0 of the crate root text: modules, functions and types.
-fn root_declared(_lib: &str) -> BTreeSet<String> {
-    BTreeSet::new()
+fn root_declared(lib: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    for line in lib.lines() {
+        let rest = line
+            .strip_prefix("pub(crate) ")
+            .or_else(|| line.strip_prefix("pub "))
+            .unwrap_or(line);
+        for keyword in ["mod ", "fn ", "struct ", "enum ", "type ", "const "] {
+            if let Some(after) = rest.strip_prefix(keyword) {
+                let name: String = after.chars().take_while(|c| is_ident(*c)).collect();
+                if !name.is_empty() {
+                    names.insert(name);
+                }
+            }
+        }
+    }
+    names
+}
+
+/// First segments named by the `crate::` paths of one line.
+fn crate_segments(line: &str) -> Vec<String> {
+    let mut segments = Vec::new();
+    for (at, _) in line.match_indices("crate::") {
+        if line[..at].chars().next_back().is_some_and(is_ident) {
+            continue;
+        }
+        let rest = &line[at + "crate::".len()..];
+        let Some(group) = rest.strip_prefix('{') else {
+            segments.push(rest.chars().take_while(|c| is_ident(*c)).collect());
+            continue;
+        };
+        let mut depth = 0usize;
+        let mut item = String::new();
+        let mut items = Vec::new();
+        for c in group.chars() {
+            match c {
+                '{' => depth += 1,
+                '}' if depth == 0 => break,
+                '}' => depth -= 1,
+                ',' if depth == 0 => items.push(std::mem::take(&mut item)),
+                _ => {}
+            }
+            if c != ',' || depth > 0 {
+                item.push(c);
+            }
+        }
+        items.push(item);
+        for item in items {
+            segments.push(item.trim().chars().take_while(|c| is_ident(*c)).collect());
+        }
+    }
+    segments
 }
 
 /// 1-based lines of `text` that break `rule` in the file labelled `file`.
-fn hit_lines(_rule: Rule, _file: &str, _text: &str, _declared: &BTreeSet<String>) -> Vec<usize> {
-    Vec::new()
+fn hit_lines(rule: Rule, file: &str, text: &str, declared: &BTreeSet<String>) -> Vec<usize> {
+    if rule != Rule::RootAlias && in_surface(file) {
+        return Vec::new();
+    }
+    let broken = |line: &str| match rule {
+        Rule::SurfaceRef => line.contains("bindings::"),
+        Rule::JsName => {
+            !is_comment(line)
+                && ["wasm_bindgen", "js_sys", "web_sys"]
+                    .iter()
+                    .any(|name| line.contains(name))
+        }
+        Rule::RootAlias => {
+            !is_comment(line)
+                && crate_segments(line)
+                    .iter()
+                    .any(|name| !name.is_empty() && name != "self" && !declared.contains(name))
+        }
+    };
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| broken(line))
+        .map(|(index, _)| index + 1)
+        .collect()
 }
 
 fn check(

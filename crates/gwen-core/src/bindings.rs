@@ -10,7 +10,7 @@
 
 use crate::ecs::chunk_store::{ChunkStore, LAYOUT_REASON_UNREGISTERED_TYPE};
 use crate::ecs::entity::{EntityId, EntityManager};
-use crate::ecs::error::{CoreError, MAX_ENTITIES_LIMIT};
+use crate::ecs::error::{bulk_len_u32, CoreError, MAX_ENTITIES_LIMIT};
 use crate::transform::{Transform, TransformSystem, FLAG_HAS_TRANSFORM};
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
 use crate::transform_math::Vec2;
@@ -151,10 +151,6 @@ pub struct Engine {
     read_scratch_2d: Box<[f32; 3]>,
     #[cfg(feature = "physics3d")]
     physics3d_world: Option<PhysicsWorld3D>,
-}
-
-pub(crate) fn bulk_len_u32(len: usize) -> u32 {
-    u32::try_from(len).unwrap_or(u32::MAX)
 }
 
 #[wasm_bindgen]
@@ -4781,7 +4777,7 @@ mod tests {
         reason = "test-only code"
     )]
     use super::*;
-    use crate::CoreError;
+    use crate::ecs::error::CoreError;
 
     fn must_ok<T, E>(result: Result<T, E>) -> T {
         match result {

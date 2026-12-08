@@ -37,6 +37,7 @@ use rapier3d::geometry::{ColliderHandle, Group, InteractionGroups};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
+use crate::ecs::error::bulk_len_u32;
 use crate::physics3d::error::{
     BvhLoadReason, InvalidColliderReason, InvalidCompoundReason, InvalidJointReason,
     InvalidShapeReason, Physics3DError,
@@ -442,8 +443,8 @@ fn check_collider_params(params: &ColliderParams) -> Result<(), Physics3DError> 
 fn buffer_mismatch(buffer: &'static str, expected: usize, actual: usize) -> Physics3DError {
     Physics3DError::BufferLengthMismatch {
         buffer,
-        expected: crate::bindings::bulk_len_u32(expected),
-        actual: crate::bindings::bulk_len_u32(actual),
+        expected: bulk_len_u32(expected),
+        actual: bulk_len_u32(actual),
     }
 }
 
@@ -511,12 +512,12 @@ fn trimesh_builder(
 ) -> Result<ColliderBuilder, Physics3DError> {
     if !vertices_flat.len().is_multiple_of(3) {
         return Err(Physics3DError::InvalidMeshBuffer {
-            actual: crate::bindings::bulk_len_u32(vertices_flat.len()),
+            actual: bulk_len_u32(vertices_flat.len()),
         });
     }
     if !indices_flat.len().is_multiple_of(3) {
         return Err(Physics3DError::InvalidMeshBuffer {
-            actual: crate::bindings::bulk_len_u32(indices_flat.len()),
+            actual: bulk_len_u32(indices_flat.len()),
         });
     }
     let vertex_chunks = vertices_flat.as_chunks::<3>().0;

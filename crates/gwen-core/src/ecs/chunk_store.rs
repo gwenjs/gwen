@@ -2230,7 +2230,7 @@ fn remove_sorted(current: &[u32], type_id: u32, out: &mut [u32; TYPE_SLOTS]) -> 
 #[cfg(test)]
 mod storage_inconsistent {
     use super::ChunkStore;
-    use crate::CoreError;
+    use crate::ecs::error::CoreError;
 
     fn open() -> Result<ChunkStore, CoreError> {
         ChunkStore::new(8)

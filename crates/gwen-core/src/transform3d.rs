@@ -8,8 +8,8 @@
 //! The history slot is [`TRANSFORM3D_STRIDE`] bytes: position xyz, quaternion xyzw,
 //! scale xyz, then flags at [`FLAGS3D_OFFSET`].
 
+use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
-use crate::entity::EntityId;
 use crate::transform::{FLAGS3D_OFFSET, FLAG_HAS_TRANSFORM, FLAG_TELEPORT, TRANSFORM3D_STRIDE};
 use bytemuck::{Pod, Zeroable};
 use rustc_hash::{FxHashMap, FxHashSet};
