@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { unitOfFile } from "./arch-map.mjs";
+import { generatedPaths } from "./generated-files.mjs";
+import { isProductionPath } from "./move-proof.mjs";
 
 const SOURCE = /\.(?:ts|tsx|mts|cts)$/;
 
@@ -136,7 +138,13 @@ function importSpecifiers(text) {
           [at, ln] = space(at + name.length, ln);
           if (!quote(at)) return null;
           const str = stringAt(at, ln);
-          return { specifier: str.value, line: str.line, index: str.index, lineAt: str.lineAt };
+          return {
+            specifier: str.value,
+            line: str.line,
+            index: str.index,
+            lineAt: str.lineAt,
+            start: at,
+          };
         }
         at += name.length;
         continue;
@@ -173,7 +181,7 @@ function importSpecifiers(text) {
       if (text[at] === "(") [at, ln] = space(at + 1, ln);
       if (quote(at)) {
         const str = stringAt(at, ln);
-        found.push({ line: str.line, specifier: str.value });
+        found.push({ line: str.line, specifier: str.value, start: at });
         i = str.index;
         line = str.lineAt;
         continue;
@@ -188,7 +196,7 @@ function importSpecifiers(text) {
       continue;
     }
     const hit = fromClause(at, ln);
-    if (hit?.specifier) found.push({ line: hit.line, specifier: hit.specifier });
+    if (hit?.specifier) found.push({ line: hit.line, specifier: hit.specifier, start: hit.start });
     if (hit) {
       i = hit.index;
       line = hit.lineAt;
@@ -234,10 +242,194 @@ function classify(map, names, file, from, hit) {
   return asViolation(rule, file, hit.line, hit.specifier, from, to);
 }
 
+function scansNames(map, file) {
+  if (!isProductionPath(file)) return false;
+  const norm = file.replaceAll("\\", "/");
+  return (map.units ?? []).some(
+    (unit) => typeof unit.path === "string" && norm.startsWith(`${unit.path}/src/`),
+  );
+}
+
+function namesRule(map, from) {
+  const rules = map.rules ?? [];
+  return (
+    rules.find((rule) => rule.kind === "names" && rule.from === from) ??
+    rules.find((rule) => rule.kind === "names" && !Object.hasOwn(rule, "from")) ??
+    null
+  );
+}
+
+function classifyName(map, file, from, hit) {
+  const rule = namesRule(map, from);
+  if (!rule || hit.to === from) return null;
+  const edge = edgeRule(map, from);
+  const source = rule.from === from ? rule : edge;
+  const allow = source && Array.isArray(source.allow) ? source.allow : [];
+  if (allow.includes(hit.to)) return null;
+  const item = asViolation(rule, file, hit.line, hit.specifier, from, hit.to);
+  item.allowed = allow.slice();
+  return item;
+}
+
+function readQuoted(text, at, line) {
+  const quote = text[at];
+  const start = line;
+  let value = "";
+  const n = text.length;
+  at += 1;
+  while (at < n && text[at] !== quote) {
+    if (text[at] === "\\" && at + 1 < n) {
+      value += text[at + 1];
+      if (text[at + 1] === "\n") line += 1;
+      at += 2;
+      continue;
+    }
+    if (text[at] === "\n") line += 1;
+    value += text[at];
+    at += 1;
+  }
+  return { value, index: Math.min(n, at + 1), line: start, lineAt: line };
+}
+
+function readTemplate(text, at, line) {
+  const parts = [];
+  const n = text.length;
+  at += 1;
+  let value = "";
+  let partLine = line;
+  const push = () => {
+    parts.push({ value, line: partLine });
+    value = "";
+  };
+  while (at < n) {
+    const ch = text[at];
+    if (ch === "\\" && at + 1 < n) {
+      value += text[at + 1];
+      if (text[at + 1] === "\n") line += 1;
+      at += 2;
+      continue;
+    }
+    if (ch === "`") {
+      push();
+      return { parts, index: at + 1, lineAt: line };
+    }
+    if (ch === "$" && text[at + 1] === "{") {
+      push();
+      at += 2;
+      let depth = 1;
+      while (at < n && depth > 0) {
+        const cur = text[at];
+        if (cur === "'" || cur === '"' || cur === "`") {
+          const inner = cur === "`" ? readTemplate(text, at, line) : readQuoted(text, at, line);
+          at = inner.index;
+          line = inner.lineAt;
+          continue;
+        }
+        if (cur === "\n") line += 1;
+        if (cur === "{") depth += 1;
+        if (cur === "}") depth -= 1;
+        at += 1;
+      }
+      partLine = line;
+      continue;
+    }
+    if (ch === "\n") line += 1;
+    value += ch;
+    at += 1;
+  }
+  push();
+  return { parts, index: at, lineAt: line };
+}
+
+function unitsIn(value, line, catalog, found) {
+  let cursor = 0;
+  while (cursor < value.length) {
+    let matched = null;
+    for (const item of catalog) {
+      if (!value.startsWith(item.name, cursor)) continue;
+      const next = value[cursor + item.name.length];
+      if (next !== undefined && /[A-Za-z0-9_.-]/.test(next)) continue;
+      matched = item;
+      break;
+    }
+    if (!matched) {
+      cursor += 1;
+      continue;
+    }
+    const rel = value.slice(0, cursor).split("\n").length - 1;
+    found.push({ line: line + rel, specifier: matched.name, to: matched.id });
+    cursor += matched.name.length;
+  }
+}
+
+function nameSpecifiers(text, skipAt, catalog) {
+  const found = [];
+  const n = text.length;
+  let i = 0;
+  let line = 1;
+  let expectModule = false;
+  let expectDeclare = false;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === " " || ch === "\t" || ch === "\r" || ch === "\n") {
+      if (ch === "\n") line += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && (text[i + 1] === "/" || text[i + 1] === "*")) {
+      if (text[i + 1] === "/") {
+        while (i < n && text[i] !== "\n") i += 1;
+        continue;
+      }
+      i += 2;
+      while (i < n && !(text[i] === "*" && text[i + 1] === "/")) {
+        if (text[i] === "\n") line += 1;
+        i += 1;
+      }
+      i = Math.min(n, i + 2);
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      const token = ch === "`" ? readTemplate(text, i, line) : readQuoted(text, i, line);
+      if (!expectDeclare && !skipAt.has(i)) {
+        if (ch === "`")
+          for (const part of token.parts) unitsIn(part.value, part.line, catalog, found);
+        else unitsIn(token.value, token.line, catalog, found);
+      }
+      expectDeclare = false;
+      expectModule = false;
+      i = token.index;
+      line = token.lineAt;
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(ch) && (i === 0 || !/[A-Za-z0-9_$]/.test(text[i - 1]))) {
+      let end = i;
+      while (end < n && /[A-Za-z0-9_$]/.test(text[end])) end += 1;
+      const word = text.slice(i, end);
+      if (expectModule && word === "module") expectDeclare = true;
+      else expectDeclare = false;
+      expectModule = word === "declare";
+      i = end;
+      continue;
+    }
+    expectModule = false;
+    expectDeclare = false;
+    i += 1;
+  }
+  return found;
+}
+
 export function findViolations(map, root) {
   const names = packageNames(map, root);
+  const files = trackedSources(root);
+  const generated = new Set(
+    generatedPaths(
+      root,
+      files.filter((file) => scansNames(map, file)),
+    ),
+  );
   const found = [];
-  for (const file of trackedSources(root)) {
+  for (const file of files) {
     const from = unitOfFile(map, file);
     if (from === null) continue;
     let text;
@@ -247,8 +439,15 @@ export function findViolations(map, root) {
       if (error && error.code === "ENOENT") continue;
       throw error;
     }
-    for (const hit of importSpecifiers(text)) {
+    const hits = importSpecifiers(text);
+    for (const hit of hits) {
       const item = classify(map, names, file, from, hit);
+      if (item) found.push(item);
+    }
+    if (!scansNames(map, file) || generated.has(file)) continue;
+    const skip = new Set(hits.map((hit) => hit.start));
+    for (const hit of nameSpecifiers(text, skip, names)) {
+      const item = classifyName(map, file, from, hit);
       if (item) found.push(item);
     }
   }

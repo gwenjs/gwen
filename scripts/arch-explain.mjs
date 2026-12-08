@@ -115,8 +115,15 @@ function titleOf(rootAbs, name) {
 
 function appliedRules(unit, rules) {
   if (unit.kind === "crate") return [];
+  const names =
+    rules.find((rule) => rule.kind === "names" && rule.from === unit.id) ??
+    rules.find((rule) => rule.kind === "names" && !Object.hasOwn(rule, "from")) ??
+    null;
   return rules.filter(
-    (rule) => (rule.kind === "edge" && rule.from === unit.id) || rule.kind === "relative-import",
+    (rule) =>
+      (rule.kind === "edge" && rule.from === unit.id) ||
+      rule.kind === "relative-import" ||
+      rule === names,
   );
 }
 
@@ -155,8 +162,12 @@ function main() {
   for (const rule of rules) {
     const names = found.get(rule) ?? [];
     lines.push(`rule: ${rule.id}`, `kind: ${rule.kind}`);
-    if (rule.kind === "edge") {
-      const allow = Array.isArray(rule.allow) ? rule.allow : [];
+    if (rule.kind === "edge" || rule.kind === "names") {
+      let allow = Array.isArray(rule.allow) ? rule.allow : [];
+      if (rule.kind === "names" && rule.from !== unit.id) {
+        const edge = rules.find((item) => item.kind === "edge" && item.from === unit.id);
+        allow = edge && Array.isArray(edge.allow) ? edge.allow : [];
+      }
       lines.push(`allow: ${allow.length === 0 ? "none" : allow.join(", ")}`);
     }
     lines.push(

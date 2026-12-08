@@ -525,6 +525,8 @@ function gateTree(source) {
     ...names,
     "scripts/arch-check.mjs": readFileSync(script, "utf8"),
     "scripts/arch-map.mjs": readFileSync(join(root, "scripts/arch-map.mjs"), "utf8"),
+    "scripts/generated-files.mjs": readFileSync(join(root, "scripts/generated-files.mjs"), "utf8"),
+    "scripts/move-proof.mjs": readFileSync(join(root, "scripts/move-proof.mjs"), "utf8"),
     "architecture/map.json": `${JSON.stringify(kitMap)}\n`,
     "architecture/baseline.json": '{"entries":[]}\n',
     [FILE]: source,
@@ -585,7 +587,8 @@ test("C5 runChecks passes on an allowed import and prints ok", () => {
 test("C6 no baseline entry sits under packages src", () => {
   const src = /^packages\/[^/]+\/src\//;
   for (const entry of readBaseline().entries) {
-    assert.equal(src.test(entry.file), false, entry.file);
     assert.ok(entry.count >= 1, entry.file);
+    if (entry.rule === "names") continue;
+    assert.equal(src.test(entry.file), false, entry.file);
   }
 });

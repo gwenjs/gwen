@@ -131,6 +131,22 @@ function errorsFor(root, units, rules = []) {
     if (count === 0) errors.push(`unit ${unit.id}: no edge rule`);
     else if (count > 1) errors.push(`unit ${unit.id}: ${count} edge rules`);
   }
+  const wide = [];
+  const namedFrom = new Set();
+  for (const rule of rules) {
+    if (rule.kind !== "names") continue;
+    const id = typeof rule.id === "string" ? rule.id : "";
+    if (Object.hasOwn(rule, "scope")) errors.push(`rule ${id}: names rule has scope`);
+    if (!Object.hasOwn(rule, "from")) wide.push(id);
+    else if (namedFrom.has(rule.from)) errors.push(`rule ${id}: duplicate names from ${rule.from}`);
+    else namedFrom.add(rule.from);
+    if (Object.hasOwn(rule, "from") && !ids.has(rule.from))
+      errors.push(`rule ${id}: unknown unit ${rule.from}`);
+    for (const target of Array.isArray(rule.allow) ? rule.allow : []) {
+      if (!ids.has(target)) errors.push(`rule ${id}: unknown unit ${target}`);
+    }
+  }
+  for (const id of wide.slice(1)) errors.push(`rule ${id}: duplicate names rule`);
   errors.push(...cycleErrors(rules));
   return errors;
 }

@@ -213,6 +213,11 @@
       "id": "relative-import",
       "kind": "relative-import",
       "record": "0008", "fix": "keep the relative import inside the unit"
+    },
+    {
+      "id": "names",
+      "kind": "names",
+      "record": "0008", "fix": "name only an allowed unit"
     }
   ]
 }
