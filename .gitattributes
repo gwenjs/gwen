@@ -4,6 +4,7 @@ packages/app/public-api.snap.json generated
 packages/camera-core/public-api.snap.json generated
 packages/core/bench/fixtures/system-iteration.optimized.ts generated
 packages/core/public-api.snap.json generated
+packages/core/src/engine/expected-abi.generated.ts generated
 packages/kit/public-api.snap.json generated
 packages/math/public-api.snap.json generated
 packages/physics-core/public-api.snap.json generated
