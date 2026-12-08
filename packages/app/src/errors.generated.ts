@@ -1,0 +1,25 @@
+// @generated
+export const AppGeneratedErrorCodes = {
+  /** A module `setup()` threw. The `cause` is that throw. */
+  MODULE_SETUP_FAILED: "APP:MODULE_SETUP_FAILED",
+  /** The module package or file could not be imported, the import fails module validation (the `cause` is `KIT:MODULE_INVALID` and names the fields), or a custom `moduleLoader` threw. A package with no `./module` export is `APP:MODULE_ENTRY_MISSING`. */
+  MODULE_LOAD_FAILED: "APP:MODULE_LOAD_FAILED",
+  /** A module package declares no `./module` export. The message names the package. */
+  MODULE_ENTRY_MISSING: "APP:MODULE_ENTRY_MISSING",
+  /** `kit.addPlugin()` received something that is not a `PluginDeclaration { src, export?, name?, options?, requires?, provides?, devOnly? }` (an instance, a function, or an object without a string `src`), or `name` is not a non-empty string, or the `options` are not JSON-serializable (message `Plugin declaration "<src>" has options that are not JSON-serializable.`), or `requires` or `provides` has the wrong shape (`requires` is a record of `plugins`, `services` and `optional` lists; a `plugins` entry is a string or `{ name, extensionApi: { major, minor } }` with `major` an integer from 1 and `minor` an integer from 0; `provides` is a list of strings). The failure is wrapped in `APP:MODULE_SETUP_FAILED`, whose `cause` is this error. */
+  PLUGIN_NOT_DECLARATIVE: "APP:PLUGIN_NOT_DECLARATIVE",
+  /** A declaration lists a `requires.plugins` name that no bootstrap plugin, config plugin, earlier declaration (by its `name`) or framework provider installs. A `devOnly` declaration does not install that name for a declaration without `devOnly`. The message is `Module "<module>" requires plugin "<name>", which no module or config plugin installs.` A declaration without `name` installs nothing for this check. The build does not load plugin code and does not check the extension API: `engine.use()` does that at runtime. */
+  PLUGIN_REQUIREMENT_MISSING: "APP:PLUGIN_REQUIREMENT_MISSING",
+  /** A declaration requires a provider that a later declaration registers. The message is `Module "<consumer>" requires "<name>", which module "<provider>" declares later.` The build inserts a framework provider itself, and keeps one the author declared earlier. It never reorders the author's modules. */
+  PLUGIN_REQUIREMENT_ORDER: "APP:PLUGIN_REQUIREMENT_ORDER",
+  /** A declaration lists a hard `requires.services` key that no module, config plugin, bootstrap plugin, engine key or framework provider provides. A dev engine key counts only for a `devOnly` declaration, and a `devOnly` provider does not satisfy a declaration without `devOnly`. The message is `Module "<module>" requires service "<key>", which no module, config plugin or framework provider installs.` */
+  SERVICE_PROVIDER_MISSING: "APP:SERVICE_PROVIDER_MISSING",
+  /** No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, or the file threw while loading. */
+  CONFIG_LOAD_FAILED: "APP:CONFIG_LOAD_FAILED",
+  /** A field does not match the expected shape. `resolveGwenConfig` reports an engine field, a non-object `engine` or `logger`, a tuple module entry, and a variant shape. `GwenApp.setupModules` reports an unknown top-level key, a module section that is not an object, a `validate` issue, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. The message names the path, the expected shape, and the received value. An empty config path renders `Invalid gwen.config:` with no parentheses. */
+  CONFIG_INVALID: "APP:CONFIG_INVALID",
+  /** An explicit `engine.variant` contradicts a physics module (`resolveGwenConfig`), two modules share one `configKey`, or a `configKey` is reserved (`GwenApp.setupModules`). The message names both sides. */
+  CONFIG_CONFLICT: "APP:CONFIG_CONFLICT",
+} as const;
+
+export const ENGINE_CODES = [] as const;
