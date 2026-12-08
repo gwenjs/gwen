@@ -1,4 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
+import { ScreenErrorCodes } from "./errors.generated.js";
 /**
  * @file Screen error codes and error classes.
  *
@@ -6,19 +7,7 @@ import { GwenError } from "@gwenjs/schema";
  * `hint` is passed only inside `__GWEN_DEV__ ? … : undefined`.
  */
 
-/** Error codes emitted by the GWEN screen system. */
-export const ScreenErrorCodes = {
-  /**
-   * ResizeObserver is required but not available in this environment.
-   * Occurs when running in Node.js or an old browser without a `sizeProvider` configured.
-   */
-  ResizeObserverNotAvailable: "RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
-  /**
-   * `useScreen()` was called with a viewport id that is not registered
-   * in the current `ViewportManager`.
-   */
-  ViewportNotFound: "RENDERER:SCREEN_VIEWPORT_NOT_FOUND",
-} as const;
+export { ScreenErrorCodes };
 
 /** Union of all screen error code string literals. */
 export type ScreenErrorCode = (typeof ScreenErrorCodes)[keyof typeof ScreenErrorCodes];

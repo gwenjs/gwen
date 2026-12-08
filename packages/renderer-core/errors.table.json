@@ -1,0 +1,154 @@
+{
+  "prefix": "RENDERER",
+  "const": "RendererErrorCodes",
+  "codes": [
+    {
+      "name": "ALREADY_REGISTERED",
+      "kind": "error",
+      "en": {
+        "cause": "A renderer name is already registered.",
+        "fix": "Remove the duplicate module entry in `gwen.config.ts`."
+      },
+      "fr": {
+        "cause": "Un nom de renderer est déjà enregistré.",
+        "fix": "Retirez l'entrée de module en double dans `gwen.config.ts`."
+      }
+    },
+    {
+      "name": "CONTRACT_VERSION",
+      "kind": "error",
+      "en": {
+        "cause": "`contractVersion` does not match `RENDERER_CONTRACT_VERSION`.",
+        "fix": "Update the renderer plugin or `@gwenjs/renderer-core` so the versions match."
+      },
+      "fr": {
+        "cause": "`contractVersion` ne correspond pas à `RENDERER_CONTRACT_VERSION`.",
+        "fix": "Mettez à jour le plugin renderer ou `@gwenjs/renderer-core` pour que les versions concordent."
+      }
+    },
+    {
+      "name": "UNKNOWN_LAYER",
+      "kind": "error",
+      "en": {
+        "cause": "A layer name is not declared on the renderer.",
+        "fix": "Declare that layer in the renderer config."
+      },
+      "fr": {
+        "cause": "Un nom de calque n'est pas déclaré sur le renderer.",
+        "fix": "Déclarez ce calque dans la config du renderer."
+      }
+    },
+    {
+      "name": "LAYER_ORDER_CONFLICT",
+      "kind": "error",
+      "en": {
+        "cause": "A surface layer shares its order with another layer.",
+        "fix": "Give the HUD a strictly greater order."
+      },
+      "fr": {
+        "cause": "Un calque surface partage son `order` avec un autre calque.",
+        "fix": "Donnez au HUD un `order` strictement plus grand."
+      }
+    },
+    {
+      "name": "MISSING_LAYER",
+      "kind": "error",
+      "en": {
+        "cause": "A renderer declared zero layers.",
+        "fix": "Add at least one layer."
+      },
+      "fr": {
+        "cause": "Un renderer ne déclare aucun calque.",
+        "fix": "Ajoutez au moins un calque."
+      }
+    },
+    {
+      "name": "SURFACE_INVALID",
+      "kind": "error",
+      "en": {
+        "cause": "A surface renderer does not declare exactly one world layer.",
+        "fix": "Use one layer with `coordinate: \"world\"`."
+      },
+      "fr": {
+        "cause": "Un renderer surface ne déclare pas exactement un calque monde.",
+        "fix": "Utilisez un calque avec `coordinate: \"world\"`."
+      }
+    },
+    {
+      "name": "UNAVAILABLE_CAMERA",
+      "kind": "error",
+      "en": {
+        "cause": "No active camera was found for the viewport.",
+        "fix": "Add a `Camera` with `active: true` and register `CameraSystem`."
+      },
+      "fr": {
+        "cause": "Aucune caméra active n'a été trouvée pour le viewport.",
+        "fix": "Ajoutez un `Camera` avec `active: true` et enregistrez `CameraSystem`."
+      }
+    },
+    {
+      "name": "SCREEN_TO_WORLD_PERSPECTIVE",
+      "kind": "error",
+      "en": {
+        "cause": "`screenToWorld` was called with a perspective camera.",
+        "fix": "Use `screenToRay()`."
+      },
+      "fr": {
+        "cause": "`screenToWorld` a été appelé avec une caméra perspective.",
+        "fix": "Utilisez `screenToRay()`."
+      }
+    },
+    {
+      "name": "MOUNT_FAILED",
+      "kind": "error",
+      "en": {
+        "cause": "A renderer's `mount()` threw. The render host reported it on `engine.errors`, unregistered that renderer and mounted the others. A thrown `GwenError` keeps its own code.",
+        "fix": "Read the `error` of the event and fix that renderer's `mount()`, for example a missing WebGL context."
+      },
+      "fr": {
+        "cause": "Le `mount()` d'un renderer a levé une erreur. L'hôte de rendu l'a signalée sur `engine.errors`, a désenregistré ce renderer et a monté les autres. Un `GwenError` levé garde son propre code.",
+        "fix": "Lisez le `error` de l'événement et corrigez le `mount()` de ce renderer, par exemple un contexte WebGL manquant."
+      }
+    },
+    {
+      "name": "CONFORMANCE_FAILED",
+      "kind": "error",
+      "en": {
+        "cause": "A renderer service failed `runConformanceTests`, `runSurfaceConformance` or `runSurfacePluginConformance`.",
+        "fix": "Update the renderer plugin to the `RendererService` contract."
+      },
+      "fr": {
+        "cause": "Un service renderer a échoué à `runConformanceTests`, `runSurfaceConformance` ou `runSurfacePluginConformance`.",
+        "fix": "Mettez le plugin renderer au contrat `RendererService`."
+      }
+    },
+    {
+      "name": "SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
+      "kind": "error",
+      "const": "ScreenErrorCodes",
+      "key": "ResizeObserverNotAvailable",
+      "en": {
+        "cause": "`ResizeObserver` is missing and no `sizeProvider` was set.",
+        "fix": "Pass `screen.sizeProvider` in `gwen.config.ts`."
+      },
+      "fr": {
+        "cause": "`ResizeObserver` est absent et aucun `sizeProvider` n'est défini.",
+        "fix": "Passez `screen.sizeProvider` dans `gwen.config.ts`."
+      }
+    },
+    {
+      "name": "SCREEN_VIEWPORT_NOT_FOUND",
+      "kind": "error",
+      "const": "ScreenErrorCodes",
+      "key": "ViewportNotFound",
+      "en": {
+        "cause": "The viewport id is not registered.",
+        "fix": "Declare it under `viewports` in `gwen.config.ts`."
+      },
+      "fr": {
+        "cause": "L'id de viewport n'est pas enregistré.",
+        "fix": "Déclarez-le sous `viewports` dans `gwen.config.ts`."
+      }
+    }
+  ]
+}

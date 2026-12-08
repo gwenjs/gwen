@@ -1,4 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
+import { RendererErrorCodes } from "./errors.generated.js";
 /**
  * @file Renderer error codes and error classes.
  *
@@ -6,35 +7,7 @@ import { GwenError } from "@gwenjs/schema";
  * `hint` is passed only inside `__GWEN_DEV__ ? … : undefined`.
  */
 
-/** Error codes emitted by the GWEN renderer system. */
-export const RendererErrorCodes = {
-  /** A renderer with this name is already registered in the engine. */
-  ALREADY_REGISTERED: "RENDERER:ALREADY_REGISTERED",
-  /** The renderer's contractVersion does not match RENDERER_CONTRACT_VERSION. */
-  CONTRACT_VERSION: "RENDERER:CONTRACT_VERSION",
-  /** A composable referenced a layer name not declared in the renderer config. */
-  UNKNOWN_LAYER: "RENDERER:UNKNOWN_LAYER",
-  /**
-   * Two layers share an order. Layer renderers warn.
-   * A surface layer with the same order as any other layer throws {@link LayerOrderConflictError}.
-   */
-  LAYER_ORDER_CONFLICT: "RENDERER:LAYER_ORDER_CONFLICT",
-  /** A renderer declared zero layers — at least one layer is required. */
-  MISSING_LAYER: "RENDERER:MISSING_LAYER",
-  /** A surface renderer did not declare exactly one `coordinate: "world"` layer. */
-  SURFACE_INVALID: "RENDERER:SURFACE_INVALID",
-  /** Camera not available */
-  UNAVAILABLE_CAMERA: "RENDERER:UNAVAILABLE_CAMERA",
-  /** Projection not supported for screen to world*/
-  SCREEN_TO_WORLD_PERSPECTIVE: "RENDERER:SCREEN_TO_WORLD_PERSPECTIVE",
-  /**
-   * A renderer's `mount()` threw. The render host reported it on `engine.errors`,
-   * unregistered the renderer and mounted the others. A thrown `GwenError` keeps its own code.
-   */
-  MOUNT_FAILED: "RENDERER:MOUNT_FAILED",
-  /** A conformance check failed. */
-  CONFORMANCE_FAILED: "RENDERER:CONFORMANCE_FAILED",
-} as const;
+export { RendererErrorCodes };
 
 /** Union of all renderer error code string literals. */
 export type RendererErrorCode = (typeof RendererErrorCodes)[keyof typeof RendererErrorCodes];
