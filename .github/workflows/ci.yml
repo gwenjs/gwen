@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, v1-alpha, "hardening/**"]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, edited]
+    types: [opened, synchronize, reopened, ready_for_review, edited, labeled, unlabeled]
   # Called by ci-full.yml for a full run on demand. No input, so miri_full stays empty.
   workflow_call:
   # GitHub fires a schedule only from the default branch (main): it starts once this file is on main.
@@ -1326,6 +1326,14 @@ jobs:
           PR_REPO: ${{ github.repository }}
           HYGIENE_BASE: origin/${{ github.base_ref }}
         run: node scripts/check-pr-contract.mjs
+      - name: Architecture guard
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_REPO: ${{ github.repository }}
+          HYGIENE_BASE: origin/${{ github.base_ref }}
+        run: node scripts/arch-guard.mjs
       - name: ci-status needs lists every job
         run: node scripts/check-ci-status-needs.mjs
 

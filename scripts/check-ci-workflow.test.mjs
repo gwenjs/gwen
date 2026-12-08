@@ -4153,26 +4153,12 @@ test("Resolve mode on a labeled or unlabeled pull request selects the same jobs 
   assert.match(onBlock(yaml), /types: \[(?:[^\]]*, )?labeled(?:,|\])/);
   assert.match(onBlock(yaml), /types: \[(?:[^\]]*, )?unlabeled(?:,|\])/);
   const mode = resolveModeScript(yaml);
-  const touch = {
-    EVENT: "pull_request",
-    CODE: "true",
-    RUST: "true",
-    ROOT: "false",
-    STACK: "false",
-    ALLOC: "false",
-    SCRIPTS: "false",
-    BENCH_CORE: "false",
-    BENCH_PHYSICS2D: "false",
-    BENCH_PHYSICS3D: "false",
-    CAPACITY: "false",
-    STORAGE: "false",
-    MIRI_FULL: "",
-  };
+  const touch = { EVENT: "pull_request", CODE: "true", RUST: "true", MIRI_FULL: "" };
+  for (const key of ["ROOT", "STACK", "ALLOC", "SCRIPTS", "BENCH_CORE"]) touch[key] = "false";
+  touch.BENCH_PHYSICS2D = touch.BENCH_PHYSICS3D = touch.CAPACITY = touch.STORAGE = "false";
   const sync = runResolveMode(mode, { ...touch, ACTION: "synchronize" });
-  const labeled = runResolveMode(mode, { ...touch, ACTION: "labeled" });
-  const unlabeled = runResolveMode(mode, { ...touch, ACTION: "unlabeled" });
-  assert.deepEqual(labeled, sync);
-  assert.deepEqual(unlabeled, sync);
+  assert.deepEqual(runResolveMode(mode, { ...touch, ACTION: "labeled" }), sync);
+  assert.deepEqual(runResolveMode(mode, { ...touch, ACTION: "unlabeled" }), sync);
 });
 
 test("CLAUDE.md says only the maintainer applies the architecture labels", () => {
