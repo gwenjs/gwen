@@ -61,25 +61,27 @@ function readmeOf(root, dir) {
 function copyPackages() {
   const root = mkdtempSync(path.join(scratch, "readme-regions-"));
   roots.push(root);
-  for (const dir of PACKAGES) {
-    const folder = path.join(root, "packages", dir);
-    mkdirSync(folder, { recursive: true });
-    for (const file of ["README.md", "public-api.snap.json"])
-      cpSync(path.join(repo, "packages", dir, file), path.join(folder, file));
-  }
-  return root;
+  function assertCheckPasses(dir) {
+  const result = spawnSync(process.execPath, [script, "--check", "--package", dir], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+  assert.equal(result.stdout.trim(), JSON.stringify({ pass: true, findings: [], changed: [] }));
+  assert.equal(result.status, 0, result.stderr);
 }
 
-for (const dir of PACKAGES) {
-  test(`check passes on the real ${dir} README`, () => {
-    const result = spawnSync(process.execPath, [script, "--check", "--package", dir], {
-      cwd: repo,
-      encoding: "utf8",
-    });
-    assert.equal(result.stdout.trim(), JSON.stringify({ pass: true, findings: [], changed: [] }));
-    assert.equal(result.status, 0, result.stderr);
-  });
-}
+test("check passes on the real app README", () => assertCheckPasses("app"));
+test("check passes on the real camera-core README", () => assertCheckPasses("camera-core"));
+test("check passes on the real kit README", () => assertCheckPasses("kit"));
+test("check passes on the real math README", () => assertCheckPasses("math"));
+test("check passes on the real physics-core README", () => assertCheckPasses("physics-core"));
+test("check passes on the real physics2d README", () => assertCheckPasses("physics2d"));
+test("check passes on the real physics3d-fracture README", () => assertCheckPasses("physics3d-fracture"));
+test("check passes on the real physics3d README", () => assertCheckPasses("physics3d"));
+test("check passes on the real plugin-conformance README", () => assertCheckPasses("plugin-conformance"));
+test("check passes on the real renderer-core README", () => assertCheckPasses("renderer-core"));
+test("check passes on the real schema README", () => assertCheckPasses("schema"));
+test("check passes on the real vite README", () => assertCheckPasses("vite"));
 
 test("write twice on the 12 READMEs reports no change", () => {
   const root = copyPackages();
