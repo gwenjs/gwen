@@ -44,7 +44,7 @@ export const engineContext = _engineSlot as EngineSlot<GwenEngine>; // boundary:
  *
  * @param base - The engine a plugin `setup()` received.
  * @returns The same object, typed as the full engine.
- * @internal — `@gwenjs/core/internal`, no semver guarantee.
+ * Public export of `@gwenjs/core`. The same function stays on `@gwenjs/core/internal`.
  */
 export function asFullEngine(base: GwenEngineBase): GwenEngine {
   return base as GwenEngine; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine

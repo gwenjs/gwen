@@ -584,6 +584,16 @@ export function logIfRunning(message: string): void {
 }
 ```
 
+`reportRejectedHook` et `asFullEngine` sont des exports de `@gwenjs/core`. Les deux mêmes fonctions restent sur `@gwenjs/core/internal`. `tryUseEngine` reste dans `@gwenjs/kit`.
+
+```ts
+import { asFullEngine, reportRejectedHook } from '@gwenjs/core'
+```
+
+`reportRejectedHook(engine, source, hook, result)` émet un événement `errors` quand `result` est une promesse rejetée de `callHook` : niveau `error`, code `CORE:PLUGIN_RUNTIME_ERROR`, le message, `source`, le même objet `error`, et `context` `{ frame: engine.frameCount, hook }`. Il ne pose pas de `target`. Un retour synchrone et une promesse résolue n'émettent rien. Un moteur `null` n'émet rien et n'attrape pas la promesse.
+
+`asFullEngine(base)` retourne l'objet reçu par le `setup()` d'un plugin, typé avec `errors` et `frameCount`.
+
 ### Tester la surface des composables
 
 `@gwenjs/plugin-conformance` exporte `runComposableSurfaceSuite(entry, { allow })`. Appelez-le en haut d'un fichier de test avec l'entrée principale de votre paquet :
