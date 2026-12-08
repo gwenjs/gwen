@@ -54,8 +54,12 @@ const mockBridge = {
   getEntityGeneration: vi.fn((_slot: number) => 0),
 };
 
+type Reporter = typeof import("@gwenjs/core/internal").reportRejectedHook;
+const hooks = vi.hoisted((): { report?: Reporter } => ({}));
+
 vi.mock("@gwenjs/core/internal", async (importOriginal) => {
   const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
+  hooks.report = original.reportRejectedHook;
   const core = await import("@gwenjs/core");
   return { ...original, getWasmBridge: core.getWasmBridge };
 });
@@ -71,13 +75,15 @@ vi.mock("@gwenjs/core", () => ({
   entityIndex: (id: bigint) => Number(id & 0xffffffffn),
   createEngineLocal,
   useEngine,
+  asFullEngine,
+  reportRejectedHook: (...args: Parameters<Reporter>) => hooks.report?.(...args),
   GwenContextError,
   CoreErrorCodes,
   GwenPluginNotFoundError,
 }));
 
 import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { useEngine, GwenContextError } from "../../core/src/engine/context.ts";
+import { asFullEngine, useEngine, GwenContextError } from "../../core/src/engine/context.ts";
 import {
   CoreErrorCodes,
   GwenPluginNotFoundError,

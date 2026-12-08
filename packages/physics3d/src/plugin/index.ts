@@ -3,8 +3,8 @@ import {
   type PhysicsAdapter,
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
-import { getWasmBridge, reportRejectedHook } from "@gwenjs/core/internal";
-import { createEngineLocal, useEngine } from "@gwenjs/core";
+import { getWasmBridge } from "@gwenjs/core/internal";
+import { createEngineLocal, reportRejectedHook, useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
 
 import type {
