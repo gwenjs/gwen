@@ -185,8 +185,18 @@ function refBase(ref) {
 }
 
 function ghText(args) {
+  const env = gitEnv();
+  delete env.FORCE_COLOR;
+  delete env.CLICOLOR_FORCE;
+  delete env.GH_FORCE_TTY;
+  env.NO_COLOR = "1";
   try {
-    return run("gh", args);
+    return execFileSync("gh", args, {
+      encoding: "utf8",
+      env,
+      maxBuffer: 1 << 26,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
   } catch (error) {
     const stderr =
       typeof error === "object" && error !== null && "stderr" in error ? error.stderr : "";
