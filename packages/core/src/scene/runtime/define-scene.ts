@@ -32,6 +32,8 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { engineContext } from "../../engine/context";
 import { rememberSceneEngine } from "../../hmr/scene-installs.js";
 import type { SystemHandle } from "./system-handle";
+// Type-only: loads the `declare module "@gwenjs/schema"` that adds "scene:hook-registry". No runtime effect.
+import type {} from "../engine-plugin";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
