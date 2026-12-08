@@ -63,6 +63,7 @@
     "postbuild": "node ../../scripts/fix-dts-extensions.mjs .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:wasm": "vitest run --config vitest.wasm.config.ts",
     "test:watch": "vitest",
     "bench:solver": "BENCH_SLOW=1 vitest run bench/solver.test.ts",
     "bench:tilemap": "vitest bench --run bench/tilemap.bench.ts",

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { defineComponent, GwenContextError, Types, type GwenEngine } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { createRealEngine } from "../../../core/src/testing/create-real-engine.ts";
+import { createRealEngine } from "@gwenjs/core/testing";
 import { createSensorRegistry } from "@gwenjs/physics-core";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import "../../src/augment";

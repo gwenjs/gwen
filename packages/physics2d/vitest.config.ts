@@ -1,4 +1,4 @@
-import { defineConfig } from "vitest/config";
+import { defaultExclude, defineConfig } from "vitest/config";
 import { gwenSourceAliases } from "../../vitest.aliases.ts";
 
 const alias = gwenSourceAliases();
@@ -7,6 +7,8 @@ const shared = {
   environment: "node" as const,
   globals: false,
   include: ["src/**/*.test.ts", "tests/**/*.test.ts", "bench/**/*.test.ts"],
+  // `exclude` replaces Vitest defaults. Real-WASM tests run from vitest.wasm.config.ts.
+  exclude: [...defaultExclude, "tests/integration-wasm/**"],
   coverage: {
     provider: "v8" as const,
     include: ["src/helpers/**", "src/helpers-*.ts"],
