@@ -14,10 +14,10 @@ import {
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { resolveConfig, type ViteDevServer } from "vite";
+import type { ViteDevServer } from "vite";
 import { describe, expect, inject, it } from "vitest";
 import { gwen } from "../src/index.js";
-import { createServer, withoutPrebundle } from "./isolated-server.js";
+import { createServer, resolveConfig, withoutPrebundle } from "./isolated-server.js";
 import setup from "./vite-cache-root.setup.js";
 
 const testsDir = fileURLToPath(new URL("./", import.meta.url));

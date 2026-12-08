@@ -1,7 +1,8 @@
 /** `gwen:hmr`: one sub-plugin, the virtual module on serve only, and the report listener. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { resolveConfig, type Plugin, type PluginOption } from "vite";
+import type { Plugin, PluginOption } from "vite";
+import { resolveConfig } from "./isolated-server.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 import { flatPlugins } from "./hmr-helpers.js";

@@ -15,7 +15,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, createLogger, type Logger, type Plugin } from "vite";
+import { createLogger, type Logger, type Plugin } from "vite";
+import { build } from "./isolated-server.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 

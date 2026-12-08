@@ -10,12 +10,12 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, type Logger, type Plugin, type PluginOption, type ViteDevServer } from "vite";
+import type { Logger, Plugin, PluginOption, ViteDevServer } from "vite";
 import { expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import { withoutServeHmrAccept } from "../hmr-helpers.js";
-import { createServer } from "../isolated-server.js";
+import { build, createServer } from "../isolated-server.js";
 import { readAutoImports } from "../transform-pipeline/helpers.js";
 
 const appRoot = fileURLToPath(new URL("../fixtures/pipeline-app/", import.meta.url));
