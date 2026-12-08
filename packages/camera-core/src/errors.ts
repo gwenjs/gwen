@@ -1,4 +1,5 @@
 import { GwenError, type EntityId } from "@gwenjs/schema";
+import { CameraErrorCodes } from "./errors.generated.js";
 import type { CameraTargetSource } from "./types.js";
 /**
  * @file Camera error codes and error classes.
@@ -7,18 +8,7 @@ import type { CameraTargetSource } from "./types.js";
  * `hint` is passed only inside `__GWEN_DEV__ ? … : undefined`.
  */
 
-export const CameraErrorCodes = {
-  VIEWPORT_NOT_FOUND: "CAMERA:VIEWPORT_NOT_FOUND",
-  EMPTY_PATH: "CAMERA:EMPTY_PATH",
-  INVALID_SHAKE_OPTIONS: "CAMERA:INVALID_SHAKE_OPTIONS",
-  FOLLOW_TARGET_DEAD: "CAMERA:FOLLOW_TARGET_DEAD",
-  FOLLOW_TARGET_DORMANT: "CAMERA:FOLLOW_TARGET_DORMANT",
-  FOLLOW_TARGET_NO_TRANSFORM: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
-  INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
-  NOT_A_CAMERA: "CAMERA:NOT_A_CAMERA",
-  PERSPECTIVE_FALLBACK: "CAMERA:PERSPECTIVE_FALLBACK", // warn only, never thrown
-  PRIORITY_CONFLICT: "CAMERA:PRIORITY_CONFLICT", // warn only, never thrown
-} as const;
+export { CameraErrorCodes } from "./errors.generated.js";
 
 export type CameraErrorCode = (typeof CameraErrorCodes)[keyof typeof CameraErrorCodes];
 
