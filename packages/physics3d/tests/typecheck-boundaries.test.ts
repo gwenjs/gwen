@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -20,5 +20,15 @@ describe("typecheck boundaries", () => {
     expect(pipeline.includes("isLocalPlugin")).toBe(false);
     expect(bvh).toContain("localVitePlugin");
     expect(pipeline).toContain("localVitePlugin");
+  });
+
+  it("physics3d source holds no bridge cast", () => {
+    const pluginDir = join(testsDir, "../src/plugin");
+    const files = readdirSync(pluginDir).filter((name) => name.endsWith(".ts"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const name of files) {
+      const text = source(join(pluginDir, name));
+      expect(text.includes("as Physics3DBridgeRuntime"), name).toBe(false);
+    }
   });
 });
