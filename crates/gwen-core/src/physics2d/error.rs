@@ -190,15 +190,3 @@ impl From<CoreError> for Physics2DError {
         Self::Core(err)
     }
 }
-
-impl From<Physics2DError> for wasm_bindgen::JsValue {
-    fn from(err: Physics2DError) -> Self {
-        let js_error = js_sys::Error::new(&err.to_string());
-        let _ = js_sys::Reflect::set(
-            &js_error,
-            &wasm_bindgen::JsValue::from_str("code"),
-            &wasm_bindgen::JsValue::from_str(err.code()),
-        );
-        wasm_bindgen::JsValue::from(js_error)
-    }
-}
