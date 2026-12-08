@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
-
 import { GwenWasmError } from "../src/index.js";
 import { createRealEngine } from "../src/testing/create-real-engine.js";
-
 interface CountOnly {
   count_entities: () => number;
 }
-
 const CODE = "CORE:HISTORY_BUFFERS_UNAVAILABLE";
-
 describe("history code through the wasm surface", () => {
   it("history code becomes a GwenWasmError", async () => {
     const { defineWasmSurface, useWasmSurface } = await import("@gwenjs/core/bridge");
