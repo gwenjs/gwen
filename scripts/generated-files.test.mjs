@@ -29,6 +29,7 @@ const LISTED = [
   "packages/camera-core/public-api.snap.json",
   "packages/core/bench/fixtures/system-iteration.optimized.ts",
   "packages/core/public-api.snap.json",
+  "packages/core/src/engine/expected-abi.generated.ts",
   "packages/kit/public-api.snap.json",
   "packages/math/public-api.snap.json",
   "packages/physics-core/public-api.snap.json",
@@ -102,6 +103,12 @@ function withTemp(prefix, fn) {
 test("the real repository has no mark error", () => {
   const result = run(["--marks"]);
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("the expected abi file is listed generated and starts with the mark", () => {
+  const rel = "packages/core/src/engine/expected-abi.generated.ts";
+  assert.deepEqual(generatedPaths(repo, [rel]), [rel]);
+  assert.ok(readFileSync(path.join(repo, rel), "utf8").startsWith(MARK));
 });
 
 test("a listed JSON file without header passes", () => {
