@@ -2,8 +2,9 @@
  * Shared physics plugin. A dimension package supplies the adapter.
  */
 
+import { asFullEngine, reportRejectedHook } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext, reportRejectedHook } from "@gwenjs/core/internal";
+import { tryUseEngine } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenConfigIssue, GwenPluginServiceKey, GwenProvides } from "@gwenjs/schema";
 import type { PhysicsAdapter } from "./adapter.js";
@@ -80,7 +81,8 @@ export function createPhysicsPlugin<
     return {
       name,
       setup(engine: GwenEngine) {
-        const host = engineContext.tryUse() ?? engine;
+        const slot = tryUseEngine();
+        const host = slot === undefined ? engine : asFullEngine(slot);
         const release = (): void => {
           clearEngineContacts(host);
         };
@@ -165,8 +167,9 @@ export function createPhysicsPlugin<
         }
       },
       teardown() {
-        const host = engineContext.tryUse();
-        if (host === undefined) return;
+        const slot = tryUseEngine();
+        if (slot === undefined) return;
+        const host = asFullEngine(slot);
         const release = releases.get(host);
         const current = adapters.get(host);
         releases.delete(host);

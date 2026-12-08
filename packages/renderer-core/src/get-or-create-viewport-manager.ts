@@ -7,8 +7,8 @@
  * `scripts/oxlint/cast-exemptions.json` lists this exact path for the `callHook` cast below.
  */
 
+import { reportRejectedHook } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
-import { reportRejectedHook } from "@gwenjs/core/internal";
 import { ViewportManagerImpl } from "./viewport-manager.js";
 import type { ViewportManager } from "./viewport-manager.js";
 

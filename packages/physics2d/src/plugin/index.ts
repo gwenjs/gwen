@@ -4,16 +4,17 @@
  * 2D physics plugin for GWEN — pure adapter providing 2D rigid-body physics via the core WASM.
  */
 
-import { createLogger, createEntityId, createEngineLocal } from "@gwenjs/core";
 import {
-  engineContext,
-  getWasmBridge,
-  poisonWasmBridge,
+  asFullEngine,
+  createLogger,
+  createEntityId,
+  createEngineLocal,
   reportRejectedHook,
-  toGwenWasmError,
-} from "@gwenjs/core/internal";
+} from "@gwenjs/core";
+import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "@gwenjs/core/internal";
 import type { GwenEngine, IGwenLogger, MemoryView, WasmBridge } from "@gwenjs/core";
 import type { WasmEnginePhysics2D } from "@gwenjs/core/internal";
+import { tryUseEngine } from "@gwenjs/kit";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import {
   LAYER_ALL,
@@ -169,7 +170,8 @@ function makeAdapter(
 ): PhysicsAdapter<"2d", Physics2DAPI> {
   const cfg = normalizeConfig(config);
   const sensorTracker = ctx.sensors;
-  const host = engineContext.tryUse() ?? engine;
+  const slot = tryUseEngine();
+  const host = slot === undefined ? engine : asFullEngine(slot);
   const layerRegistry = new LayerRegistry(cfg.layers, layerError);
 
   function maskOf(sel: LayerSelector | undefined, role: string): number {
