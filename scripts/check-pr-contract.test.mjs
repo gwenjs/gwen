@@ -1636,6 +1636,16 @@ test('keeps the source error and prints the extra edits of a shrink', () => {
   expectPrinted(manifest, 'packages/kit/package.json');
   assert.deepEqual(shrinkJudge(pathOnly, shrinkDelta, coveredRun), []);
   assert.deepEqual(shrinkJudge(cross, shrinkDelta, coveredRun), []);
+  const swallowed = `${baselinePatch()}\n${patch(BAD, `@@ -1,2 +1 @@\n-startEngine();\n-${IMPORT_LINE}\n+import { T } from "./t";`)}`;
+  const swallowedErrors = shrinkJudge(swallowed, shrinkDelta, { violations: [violation(2)], stale: [] });
+  assert.ok(swallowedErrors.includes(SOURCE_TEST_ERROR));
+  assert.ok(swallowedErrors.includes(`${BAD}:1 startEngine();`));
+  const landed = `${baselinePatch('2', '1')}\n${patch(BAD, `@@ -1 +0,0 @@\n-${IMPORT_LINE}\n@@ -20,0 +20 @@\n+import { Z } from "./z";`)}`;
+  const landedErrors = shrinkJudge(landed, { shrunk: shrinkDelta.shrunk, removed: [entry(2)] }, { violations: [violation(1), violation(20)], stale: [] });
+  const landedLine = moveProof(landed).failures.find((item) => item.text.includes('import { Z }'));
+  assert.ok(landedLine);
+  assert.ok(landedErrors.includes(SOURCE_TEST_ERROR));
+  assert.ok(landedErrors.includes(`${landedLine.file}:${landedLine.line} ${landedLine.text}`));
 });
 
 test('asks the Red proof row and the arch-check invocation of a shrink', () => {
