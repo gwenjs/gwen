@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(repo, "scripts/errors-table.mjs");
 const oxfmt = path.join(repo, "node_modules/.bin/oxfmt");
@@ -27,40 +26,32 @@ const needsOxfmt = {
 };
 const FRAME = "The frame loop threw.";
 const PLUGIN = "Plugin setup failed.";
-
 function writeCmd(pkg) {
   return pkg === undefined ? WRITE : `${WRITE} --package ${pkg}`;
 }
-
 function texts(cause) {
   return { en: { cause, fix: "Fix." }, fr: { cause: "Cause fr.", fix: "Fix fr." } };
 }
-
 function errorEntry(name, cause, extra = {}) {
   return { name, kind: "error", ...texts(cause), ...extra };
 }
-
 function constantEntry(name, cause, extra = {}) {
   return { name, kind: "constant", en: { cause }, ...extra };
 }
-
 function table(prefix, constName, entries) {
   const body = { prefix, entries };
   if (constName !== undefined) body.const = constName;
   return body;
 }
-
 function coreTable() {
   return table("CORE", "CoreErrorCodes", [
     errorEntry("FRAME_LOOP_ERROR", FRAME, { engine: true }),
     errorEntry("PLUGIN_SETUP_ERROR", PLUGIN),
   ]);
 }
-
 function member(key, code, cause) {
   return cause === undefined ? { key, code } : { key, code, cause };
 }
-
 function generated(groups, codes) {
   const lines = ["// @generated"];
   for (const group of groups) {
@@ -80,11 +71,9 @@ function generated(groups, codes) {
   lines.push("");
   return lines.join("\n");
 }
-
 function oneFile(constName, key, code, cause, codes) {
   return generated([{ name: constName, members: [member(key, code, cause)] }], codes);
 }
-
 function coreFile() {
   return generated(
     [
@@ -99,7 +88,6 @@ function coreFile() {
     ["CORE:FRAME_LOOP_ERROR"],
   );
 }
-
 function setup(tables) {
   const root = mkdtempSync(path.join(scratch, "errors-table-"));
   for (const [dir, body] of Object.entries(tables)) {
@@ -109,23 +97,19 @@ function setup(tables) {
   }
   return root;
 }
-
 function outFile(root, dir) {
   return path.join(root, "packages", dir, "src", "errors.generated.ts");
 }
-
 function textOf(root, dir) {
   const file = outFile(root, dir);
   return existsSync(file) ? readFileSync(file, "utf8") : "";
 }
-
 function run(root, args) {
   return spawnSync(process.execPath, [script, ...args, "--root", root], {
     cwd: repo,
     encoding: "utf8",
   });
 }
-
 function parsed(result) {
   const line = (result.stdout ?? "").trim();
   if (line === "") return null;
@@ -137,7 +121,6 @@ function parsed(result) {
     return null;
   }
 }
-
 function withRoot(tables, fn) {
   const root = setup(tables);
   try {
@@ -146,18 +129,19 @@ function withRoot(tables, fn) {
     rmSync(root, { recursive: true, force: true });
   }
 }
-
 function textResult(code, pkg) {
   return { pass: false, findings: [{ rule: "text", subject: code, command: writeCmd(pkg) }] };
 }
-
+function staleResult(dir, pkg) {
+  const subject = `packages/${dir}/src/errors.generated.ts`;
+  return { pass: false, findings: [{ rule: "stale", subject, command: writeCmd(pkg) }] };
+}
 function without(field) {
   const entry = errorEntry("BROKEN", "Cause en.");
   const [lang, key] = field.split(".");
   delete entry[lang][key];
   return entry;
 }
-
 function assertMissingText(entry) {
   withRoot({ core: table("CORE", "CoreErrorCodes", [entry]) }, (root) => {
     const result = run(root, ["--check", "--package", "core"]);
@@ -165,14 +149,12 @@ function assertMissingText(entry) {
     assert.equal(result.status, 1);
   });
 }
-
 const pair = {
   a: table("A", "ACodes", [errorEntry("ONE", "One.", { engine: true })]),
   b: table("B", "BCodes", [errorEntry("TWO", "Two.", { engine: true })]),
 };
 const fileA = oneFile("ACodes", "ONE", "A:ONE", "One.", ["A:ONE"]);
 const fileB = oneFile("BCodes", "TWO", "B:TWO", "Two.", ["B:TWO"]);
-
 test("write: two codes", () => {
   withRoot({ core: coreTable() }, (root) => {
     const result = run(root, ["--write", "--package", "core"]);
@@ -180,7 +162,6 @@ test("write: two codes", () => {
     assert.equal(result.status, 0);
   });
 });
-
 test("write: zero codes", () => {
   withRoot({ core: table("CORE", "CoreErrorCodes", []) }, (root) => {
     const result = run(root, ["--write"]);
@@ -188,7 +169,6 @@ test("write: zero codes", () => {
     assert.equal(result.status, 0);
   });
 });
-
 test("write: two tables, one skipped", () => {
   withRoot(pair, (root) => {
     mkdirSync(path.join(root, "packages", "c"));
@@ -209,7 +189,6 @@ test("write: two tables, one skipped", () => {
     rmSync(empty, { recursive: true, force: true });
   }
 });
-
 test("write: --package one only", () => {
   withRoot(pair, (root) => {
     const result = run(root, ["--write", "--package", "a"]);
@@ -218,7 +197,6 @@ test("write: --package one only", () => {
     assert.equal(result.status, 0);
   });
 });
-
 test("write: const and key overrides", () => {
   withRoot(
     {
@@ -250,7 +228,6 @@ test("write: const and key overrides", () => {
     },
   );
 });
-
 test("write: constant false", () => {
   withRoot(
     {
@@ -272,7 +249,6 @@ test("write: constant false", () => {
     },
   );
 });
-
 test("write: twice same bytes", () => {
   withRoot(
     {
@@ -302,7 +278,6 @@ test("write: twice same bytes", () => {
     },
   );
 });
-
 test("write: oxfmt check", needsOxfmt, () => {
   withRoot({ core: coreTable() }, (root) => {
     run(root, ["--write", "--package", "core"]);
@@ -311,7 +286,6 @@ test("write: oxfmt check", needsOxfmt, () => {
     assert.equal(result.status, 0);
   });
 });
-
 test("check: write then check passes", () => {
   withRoot({ core: coreTable() }, (root) => {
     run(root, ["--write", "--package", "core"]);
@@ -321,7 +295,6 @@ test("check: write then check passes", () => {
     assert.equal(result.status, 0);
   });
 });
-
 test("check: changed char is stale", () => {
   withRoot({ core: coreTable() }, (root) => {
     run(root, ["--write", "--package", "core"]);
@@ -330,21 +303,11 @@ test("check: changed char is stale", () => {
     const mutated = readFileSync(file, "utf8").replace("@generated", "Xgenerated");
     writeFileSync(file, mutated);
     const result = run(root, ["--check", "--package", "core"]);
-    assert.deepEqual(parsed(result), {
-      pass: false,
-      findings: [
-        {
-          rule: "stale",
-          subject: "packages/core/src/errors.generated.ts",
-          command: writeCmd("core"),
-        },
-      ],
-    });
+    assert.deepEqual(parsed(result), staleResult("core", "core"));
     assert.equal(result.status, 1);
     assert.equal(readFileSync(file, "utf8"), mutated);
   });
 });
-
 test("check: missing file is stale", () => {
   withRoot({ core: coreTable() }, (root) => {
     run(root, ["--write", "--package", "core"]);
@@ -352,21 +315,11 @@ test("check: missing file is stale", () => {
     const file = outFile(root, "core");
     rmSync(file);
     const result = run(root, ["--check", "--package", "core"]);
-    assert.deepEqual(parsed(result), {
-      pass: false,
-      findings: [
-        {
-          rule: "stale",
-          subject: "packages/core/src/errors.generated.ts",
-          command: writeCmd("core"),
-        },
-      ],
-    });
+    assert.deepEqual(parsed(result), staleResult("core", "core"));
     assert.equal(result.status, 1);
     assert.equal(existsSync(file), false);
   });
 });
-
 test("check: --package ignores other stale", () => {
   withRoot(pair, (root) => {
     run(root, ["--write"]);
@@ -380,7 +333,6 @@ test("check: --package ignores other stale", () => {
     assert.equal(readFileSync(file, "utf8"), mutated);
   });
 });
-
 test("check: unknown package", () => {
   withRoot({}, (root) => {
     mkdirSync(path.join(root, "packages", "bare-pkg"), { recursive: true });
@@ -393,7 +345,6 @@ test("check: unknown package", () => {
     assert.equal(existsSync(outFile(root, "bare-pkg")), false);
   });
 });
-
 test("write: no const name", () => {
   withRoot({ core: table("CORE", undefined, [{ name: "LOST", kind: "constant" }]) }, (root) => {
     const result = run(root, ["--write", "--package", "core"]);
@@ -402,23 +353,18 @@ test("write: no const name", () => {
     assert.equal(existsSync(outFile(root, "core")), false);
   });
 });
-
 test("text: missing en.cause", () => {
   assertMissingText(without("en.cause"));
 });
-
 test("text: missing en.fix", () => {
   assertMissingText(without("en.fix"));
 });
-
 test("text: missing fr.cause", () => {
   assertMissingText(without("fr.cause"));
 });
-
 test("text: missing fr.fix", () => {
   assertMissingText(without("fr.fix"));
 });
-
 test("text: write fails, no file", () => {
   withRoot({ core: table("CORE", "CoreErrorCodes", [without("en.cause")]) }, (root) => {
     const result = run(root, ["--write", "--package", "core"]);
@@ -426,7 +372,6 @@ test("text: write fails, no file", () => {
     assert.equal(existsSync(outFile(root, "core")), false);
   });
 });
-
 test("text: warning and listed pass", () => {
   withRoot(
     {
@@ -450,7 +395,6 @@ test("text: warning and listed pass", () => {
     },
   );
 });
-
 test("text: no-fix then fix", () => {
   const entry = {
     name: "OPTIONAL",
