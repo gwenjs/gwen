@@ -4,45 +4,33 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { createRealEngine } from "./harness.js";
-import {
-  JS_ENTITY_ID,
-  LIGHT_DTS,
-  LIGHT_JS,
-  LIGHT_WASM,
-  PHYSICS2D_DTS_EXTRA,
-  PHYSICS2D_FREE_JS,
-  PHYSICS2D_FREE_WASM,
-  PHYSICS2D_JS_EXTRA,
-  PHYSICS2D_WASM_EXTRA,
-  PHYSICS3D_DTS_EXTRA,
-  PHYSICS3D_FREE_JS,
-  PHYSICS3D_FREE_WASM,
-  PHYSICS3D_JS_EXTRA,
-  PHYSICS3D_WASM_EXTRA,
-} from "./wasm-export-signatures.js";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 type Variant = (typeof VARIANTS)[number];
 
-const JS_EXTRA = {
-  physics2d: PHYSICS2D_JS_EXTRA,
-  physics3d: PHYSICS3D_JS_EXTRA,
-} as const;
+interface Lock {
+  js: string[];
+  wasm: string[];
+  dts: string[];
+}
 
-const WASM_EXTRA = {
-  physics2d: PHYSICS2D_WASM_EXTRA,
-  physics3d: PHYSICS3D_WASM_EXTRA,
-} as const;
-
-const FREE_JS = {
-  physics2d: PHYSICS2D_FREE_JS,
-  physics3d: PHYSICS3D_FREE_JS,
-} as const;
-
-const FREE_WASM = {
-  physics2d: PHYSICS2D_FREE_WASM,
-  physics3d: PHYSICS3D_FREE_WASM,
-} as const;
+// The lock of a build, `scripts/wasm-interface/<build>.lock.json`: the full sorted `js`, `wasm` and
+// `dts` lists that `scripts/wasm-interface.mjs` writes from the release build.
+function readLock(variant: Variant): Lock {
+  const lockPath = fileURLToPath(
+    new URL(`../../../../scripts/wasm-interface/${variant}.lock.json`, import.meta.url),
+  );
+  const lock: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
+  const record = typeof lock === "object" && lock !== null ? lock : {};
+  const field = (name: string): string[] => {
+    const value: unknown = Reflect.get(record, name);
+    if (!Array.isArray(value) || !value.every((line) => typeof line === "string")) {
+      throw new Error(`${variant}.lock.json has no "${name}" list of lines`);
+    }
+    return value;
+  };
+  return { js: field("js"), wasm: field("wasm"), dts: field("dts") };
+}
 
 // Free functions exported by wasm-bindgen, outside the Engine and JsEntityId classes.
 const FREE_FUNCTIONS = new Set(["gwen_abi_fingerprint"]);
@@ -216,11 +204,6 @@ async function glueLines(variant: Variant): Promise<string[]> {
   ].sort();
 }
 
-const DTS_EXTRA = {
-  physics2d: PHYSICS2D_DTS_EXTRA,
-  physics3d: PHYSICS3D_DTS_EXTRA,
-} as const;
-
 // One line per class member (`Engine.`, `JsEntityId.`) and per free function of the glue
 // .d.ts, comments stripped, up to the wasm-bindgen init types.
 function dtsLines(variant: Variant): string[] {
@@ -249,22 +232,6 @@ function dtsLines(variant: Variant): string[] {
   return lines.sort();
 }
 
-function expectedDts(variant: Variant): string[] {
-  if (variant === "light") return [...LIGHT_DTS];
-  return [...LIGHT_DTS, ...DTS_EXTRA[variant]].sort();
-}
-
-function expectedJs(variant: Variant): string[] {
-  const shared = [...LIGHT_JS, ...JS_ENTITY_ID];
-  if (variant === "light") return shared.sort();
-  return [...shared, ...JS_EXTRA[variant], ...FREE_JS[variant]].sort();
-}
-
-function expectedWasm(variant: Variant): string[] {
-  if (variant === "light") return [...LIGHT_WASM];
-  return [...LIGHT_WASM, ...WASM_EXTRA[variant], ...FREE_WASM[variant]].sort();
-}
-
 describe("WASM export signatures", () => {
   it("rejects a non-function wasm import", () => {
     const cursor = { i: 0 };
@@ -288,15 +255,20 @@ describe("WASM export signatures", () => {
 
   it("glue parameters and wasm types match for light, physics2d and physics3d", async () => {
     for (const variant of VARIANTS) {
-      expect(await glueLines(variant), `${variant} glue`).toEqual(expectedJs(variant));
-      expect(wasmExportSignatures(variant), `${variant} wasm`).toEqual(expectedWasm(variant));
+      const lock = readLock(variant);
+      expect(await glueLines(variant), `${variant} glue differs from lock.js`).toEqual(lock.js);
+      expect(wasmExportSignatures(variant), `${variant} wasm differs from lock.wasm`).toEqual(
+        lock.wasm,
+      );
     }
   });
 
   // Parameter names and wasm types miss a Rust change that keeps both, such as `bool`
   // against `u32`. The glue .d.ts carries the TypeScript type of each parameter.
   it.each(VARIANTS)("glue .d.ts signatures match for %s", (variant) => {
-    expect(dtsLines(variant)).toEqual(expectedDts(variant));
+    expect(dtsLines(variant), `${variant} glue .d.ts differs from lock.dts`).toEqual(
+      readLock(variant).dts,
+    );
   });
 
   it.each(VARIANTS)("create_entity and the %s step use that signature", async (variant) => {

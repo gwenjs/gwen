@@ -6,8 +6,9 @@
  * `js_name`, so a name match is exact). Only the `#[wasm_bindgen]` `impl Engine {` block counts, up
  * to its column-0 `}`, with `//` comments removed: a `pub fn` of a plain `impl Engine` is not a glue
  * export. The helpers are a copy of `wasm-bridge-physics2d-exports.test.ts`. The glue signatures are
- * `PHYSICS3D_DTS_EXTRA` of `packages/core/tests/integration-wasm/wasm-export-signatures.ts`, the
- * `Engine.<name>(<params>): <ret>;` lines of the generated `gwen_core.d.ts`, read with the parser.
+ * the `lock.dts` lines of `scripts/wasm-interface/physics3d.lock.json` that the `light` lock does
+ * not hold, the `Engine.<name>(<params>): <ret>;` lines of the generated `gwen_core.d.ts`, read
+ * with the parser.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -21,7 +22,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const CORE_BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
 const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
 const CORE_RS = "crates/gwen-core/src";
-const GLUE_SIGNATURES_TS = "packages/core/tests/integration-wasm/wasm-export-signatures.ts";
 
 /**
  * Parameter types and return type of one function, as type text with whitespace runs collapsed. A
@@ -121,27 +121,28 @@ function memberSignatures(
   return { signatures, unparsed };
 }
 
-/** The glue signature of each `Engine.<name>(…): …;` string of the `PHYSICS3D_DTS_EXTRA` array. */
-function glueSignatures(): Map<string, Signature> {
-  const file = ts.createSourceFile(
-    GLUE_SIGNATURES_TS,
-    read(GLUE_SIGNATURES_TS),
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const lines: string[] = [];
-  for (const statement of file.statements) {
-    if (!ts.isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
-      if (!ts.isIdentifier(declaration.name) || declaration.name.text !== "PHYSICS3D_DTS_EXTRA")
-        continue;
-      const init = declaration.initializer;
-      if (init === undefined || !ts.isArrayLiteralExpression(init)) continue;
-      for (const element of init.elements) {
-        if (ts.isStringLiteral(element)) lines.push(element.text);
-      }
-    }
+/**
+ * The `dts` lines of the lock of `build`, `scripts/wasm-interface/<build>.lock.json`.
+ */
+function readLock(build: "light" | "physics3d"): string[] {
+  const lock: unknown = JSON.parse(read(`scripts/wasm-interface/${build}.lock.json`));
+  const dts: unknown =
+    typeof lock === "object" && lock !== null ? Reflect.get(lock, "dts") : undefined;
+  if (!Array.isArray(dts) || !dts.every((line) => typeof line === "string")) {
+    throw new Error(`${build}.lock.json has no "dts" list of lines`);
   }
+  return dts;
+}
+
+/** The `lock.dts` lines of `physics3d` that the `light` lock does not hold: the physics3d build's own exports. */
+function physics3dOwnDts(): string[] {
+  const light = new Set(readLock("light"));
+  return readLock("physics3d").filter((line) => !light.has(line));
+}
+
+/** The glue signature of each `Engine.<name>(…): …;` line of the physics3d own `lock.dts`. */
+function glueSignatures(): Map<string, Signature> {
+  const lines = physics3dOwnDts();
   const signatures = new Map<string, Signature>();
   for (const line of lines) {
     // `Engine.f(a: T): R;` parses as `declare function f(a: T): R;`.
@@ -170,7 +171,7 @@ function signatureDriftOf(
   for (const [member, own] of members.signatures) {
     const expected = glue.get(member);
     if (expected === undefined) {
-      uncompared.push(`${name}.${member}: absent from PHYSICS3D_DTS_EXTRA`);
+      uncompared.push(`${name}.${member}: absent from the physics3d own lock.dts`);
       continue;
     }
     compared++;
@@ -248,7 +249,7 @@ describe("bridge types of the physics3d variant", () => {
 
   it("every export of the two bridge types has the parameters and the return type that the glue declares", () => {
     const glue = glueSignatures();
-    expect(glue.size, "the parser read PHYSICS3D_DTS_EXTRA").toBeGreaterThanOrEqual(70);
+    expect(glue.size, "the parser read the physics3d own lock.dts").toBeGreaterThanOrEqual(70);
     const core = signatureDriftOf(
       "WasmEnginePhysics3D",
       memberSignatures(CORE_BRIDGE_TS, "WasmEnginePhysics3D"),

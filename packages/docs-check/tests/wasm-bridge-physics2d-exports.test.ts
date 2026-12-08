@@ -18,7 +18,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
 const CORE_RS = "crates/gwen-core/src";
 const INTERFACE = "WasmEnginePhysics2D";
-const GLUE_SIGNATURES_TS = "packages/core/tests/integration-wasm/wasm-export-signatures.ts";
 const PHYSICS2D_SRC = "packages/physics2d/src";
 
 function read(file: string): string {
@@ -57,15 +56,30 @@ function declaredMembers(): { name: string; optional: boolean; returnType: strin
   return members;
 }
 
-/** `name -> return type` of every `Engine.<name>(...): <type>;` line of `PHYSICS2D_DTS_EXTRA`. */
+/**
+ * The `dts` lines of the lock of `build`, `scripts/wasm-interface/<build>.lock.json`.
+ */
+function readLock(build: "light" | "physics2d"): string[] {
+  const lock: unknown = JSON.parse(read(`scripts/wasm-interface/${build}.lock.json`));
+  const dts: unknown =
+    typeof lock === "object" && lock !== null ? Reflect.get(lock, "dts") : undefined;
+  if (!Array.isArray(dts) || !dts.every((line) => typeof line === "string")) {
+    throw new Error(`${build}.lock.json has no "dts" list of lines`);
+  }
+  return dts;
+}
+
+/** The `lock.dts` lines of `physics2d` that the `light` lock does not hold: the physics2d build's own exports. */
+function physics2dOwnDts(): string[] {
+  const light = new Set(readLock("light"));
+  return readLock("physics2d").filter((line) => !light.has(line));
+}
+
+/** `name -> return type` of every `Engine.<name>(...): <type>;` line of the physics2d own `lock.dts`. */
 function glueReturnTypes(): Map<string, string> {
-  const text = read(GLUE_SIGNATURES_TS);
-  const start = text.indexOf("export const PHYSICS2D_DTS_EXTRA = [");
-  const end = text.indexOf("];", start);
   const types = new Map<string, string>();
-  if (start === -1 || end === -1) return types;
-  for (const line of text.slice(start, end).split(/\r?\n/)) {
-    const match = /"Engine\.(\w+)\(.*\): ([^"]+);"/.exec(line);
+  for (const line of physics2dOwnDts()) {
+    const match = /^Engine\.(\w+)\(.*\): (.+);$/.exec(line);
     if (match?.[1] !== undefined && match[2] !== undefined) types.set(match[1], match[2]);
   }
   return types;
@@ -127,7 +141,7 @@ describe("core bridge types of the physics2d variant", () => {
     for (const { name, returnType } of declaredMembers()) {
       const glueType = glue.get(name);
       if (glueType === undefined) {
-        returnTypeDrift.push(`${name}: no glue declaration`);
+        returnTypeDrift.push(`${name}: no glue declaration in the physics2d own lock.dts`);
         continue;
       }
       compared++;
