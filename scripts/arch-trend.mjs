@@ -50,7 +50,12 @@ function dayMs(value, name) {
 }
 
 function run(cmd, args) {
-  return execFileSync(cmd, args, { encoding: "utf8", env: gitEnv(), maxBuffer: 1 << 26 });
+  return execFileSync(cmd, args, {
+    encoding: "utf8",
+    env: gitEnv(),
+    maxBuffer: 1 << 26,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
 }
 
 function gitText(args) {
@@ -175,6 +180,96 @@ function loadFile(file) {
   return parsed.map((raw) => checkPull(raw));
 }
 
+function refBase(ref) {
+  return ref.startsWith("origin/") ? ref.slice("origin/".length) : ref;
+}
+
+function ghText(args) {
+  try {
+    return run("gh", args);
+  } catch (error) {
+    const stderr =
+      typeof error === "object" && error !== null && "stderr" in error ? error.stderr : "";
+    const line =
+      (typeof stderr === "string" ? stderr : "").split("\n").find((item) => item !== "") ?? "";
+    fail(`gh failed: ${line}`);
+  }
+}
+
+function originRepo() {
+  const url = gitText(["remote", "get-url", "origin"]);
+  const matched =
+    url === null ? null : /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?\s*$/.exec(url.trim());
+  if (matched === null || matched[1] === undefined || matched[2] === undefined)
+    fail("unknown repo");
+  return `${matched[1]}/${matched[2]}`;
+}
+
+function ghNames(repo, number) {
+  const text = ghText([
+    "api",
+    "--paginate",
+    `repos/${repo}/pulls/${number}/files`,
+    "--jq",
+    ".[].filename",
+  ]);
+  return text.split("\n").filter((line) => line !== "");
+}
+
+function ghField(raw, key) {
+  if (typeof raw !== "object" || raw === null || !(key in raw)) return undefined;
+  return raw[key];
+}
+
+function ghOne(repo, raw) {
+  const number = ghField(raw, "number");
+  const mergedAt = ghField(raw, "mergedAt");
+  const base = ghField(raw, "baseRefName");
+  const body = ghField(raw, "body");
+  const count = ghField(raw, "changedFiles");
+  if (!Number.isInteger(number)) fail("pull missing number");
+  if (typeof mergedAt !== "string" || Number.isNaN(Date.parse(mergedAt)))
+    fail(`pull #${number} missing mergedAt`);
+  if (typeof base !== "string") fail(`pull #${number} missing base`);
+  if (typeof body !== "string") fail(`pull #${number} missing body`);
+  if (!Number.isInteger(count)) fail(`pull #${number} missing changedFilesCount`);
+  return checkPull({
+    number,
+    mergedAt,
+    base,
+    body,
+    changedFiles: ghNames(repo, number),
+    changedFilesCount: count,
+  });
+}
+
+function loadGh(from, to, ref) {
+  const repo = originRepo();
+  const text = ghText([
+    "pr",
+    "list",
+    "--state",
+    "merged",
+    "--base",
+    refBase(ref),
+    "--search",
+    `merged:${label(from - DAY)}..${label(to + DAY)}`,
+    "--limit",
+    "1000",
+    "--json",
+    "number,mergedAt,baseRefName,body,changedFiles",
+  ]);
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    fail("gh output is non-JSON");
+  }
+  if (!Array.isArray(parsed)) fail("gh output is non-JSON");
+  if (parsed.length >= 1000) fail("pull list truncated");
+  return parsed.map((raw) => ghOne(repo, raw));
+}
+
 function row(name, pulls, snap, rules) {
   const cells = [name, String(pulls.length)];
   if (pulls.length === 0) {
@@ -231,12 +326,12 @@ function main() {
   const from = dayMs(option(argv, "--from"), "--from");
   const to = dayMs(option(argv, "--to"), "--to");
   if (from > to) fail("from after to");
-  const ref = option(argv, "--ref") ?? "HEAD";
+  const ref = option(argv, "--ref") ?? "origin/v1-alpha";
   if (gitText(["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]) === null)
     fail(`unknown ref ${ref}`);
   const file = option(argv, "--pulls");
-  if (file === undefined) fail("missing --pulls");
-  const pulls = loadFile(file);
+  const loaded = file === undefined ? loadGh(from, to, ref) : loadFile(file);
+  const pulls = loaded.filter((item) => item.base === refBase(ref));
   const history = commits(ref);
   const periodEnd = to + DAY;
   const start = monday(from);
@@ -250,10 +345,12 @@ function main() {
   };
   const weekEnds = weeks.map((week) => Math.min(week + 7 * DAY - 1000, periodEnd - 1000));
   const periodSnap = at(periodEnd - 1000);
-  const rules = [...new Set([
-    ...weekEnds.flatMap((end) => [...(at(end).sums?.keys() ?? [])]),
-    ...(periodSnap.sums?.keys() ?? []),
-  ])].sort();
+  const rules = [
+    ...new Set([
+      ...weekEnds.flatMap((end) => [...(at(end).sums?.keys() ?? [])]),
+      ...(periodSnap.sums?.keys() ?? []),
+    ]),
+  ].sort();
   const inPeriod = pulls.filter((pull) => {
     const atMs = Date.parse(pull.mergedAt);
     return atMs >= from && atMs < periodEnd;
