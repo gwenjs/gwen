@@ -244,5 +244,17 @@
     "rule": "vi.fn",
     "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
     "ticket": "#779"
+  },
+  {
+    "file": "scripts/agent-hygiene/allowlist.json",
+    "rule": "vi.mock",
+    "reason": "The rule name is stored in this list. The line is the key, not a new mock.",
+    "ticket": "#779"
+  },
+  {
+    "file": "scripts/agent-hygiene/allowlist.json",
+    "rule": "vi.fn",
+    "reason": "The rule name is stored in this list. The line is the key, not a new mock.",
+    "ticket": "#779"
   }
 ]
