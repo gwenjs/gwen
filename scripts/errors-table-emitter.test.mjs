@@ -14,14 +14,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(repo, "scripts/errors-table.mjs");
 const scratch = process.env.TMPDIR ?? tmpdir();
 const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 const HISTORY = "CORE:HISTORY_BUFFERS_UNAVAILABLE";
 const STALE = "PHYSICS2D:STALE_BODY_HANDLE";
-
 function run(root, args = ["--check"]) {
   const result = spawnSync(process.execPath, [script, ...args, "--root", root], {
     cwd: repo,
@@ -31,11 +29,10 @@ function run(root, args = ["--check"]) {
   const parsed = out === "" ? { findings: [] } : JSON.parse(out);
   return { status: result.status, findings: parsed.findings, stderr: result.stderr };
 }
-
+/** Each finding as `rule subject`. */
 function pairs(findings) {
-  return findings.map((item) => [item.rule, item.subject]);
+  return findings.map((item) => `${item.rule} ${item.subject}`);
 }
-
 function withRoot(body) {
   const root = mkdtempSync(path.join(scratch, "errors-emitter-"));
   try {
@@ -44,22 +41,17 @@ function withRoot(body) {
     rmSync(root, { recursive: true, force: true });
   }
 }
-
 function put(root, rel, text) {
   mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
   writeFileSync(path.join(root, rel), text);
 }
-
-function entry(name, extra = {}) {
-  return {
-    name,
-    kind: "error",
-    en: { cause: "Cause.", fix: "Fix." },
-    fr: { cause: "Cause fr.", fix: "Fix fr." },
-    ...extra,
-  };
+function copy(root, rel) {
+  put(root, rel, readFileSync(path.join(repo, rel)));
 }
-
+const TEXT = { en: { cause: "C.", fix: "F." }, fr: { cause: "C fr.", fix: "F fr." } };
+function entry(name, extra = {}) {
+  return { name, kind: "error", ...TEXT, ...extra };
+}
 /** A root with one package per table, both pages with their markers, and the hand-written files. */
 function fixture(root, tables, files) {
   const marks = [];
@@ -75,31 +67,27 @@ function fixture(root, tables, files) {
   const written = run(root, ["--write"]);
   assert.equal(written.status, 0, written.stderr);
 }
-
 /** Copy of the repo tables, generated files, pages and engine sources; no hand-written source. */
 function copyRepo(root) {
   for (const pkg of readdirSync(path.join(repo, "packages"))) {
-    for (const rel of [
-      `packages/${pkg}/errors.table.json`,
-      `packages/${pkg}/src/errors.generated.ts`,
-    ]) {
-      if (existsSync(path.join(repo, rel))) put(root, rel, readFileSync(path.join(repo, rel)));
-    }
+    const own = [`packages/${pkg}/errors.table.json`, `packages/${pkg}/src/errors.generated.ts`];
+    for (const rel of own) if (existsSync(path.join(repo, rel))) copy(root, rel);
   }
-  for (const rel of PAGES) put(root, rel, readFileSync(path.join(repo, rel)));
+  for (const rel of PAGES) copy(root, rel);
   for (const crate of readdirSync(path.join(repo, "crates"))) {
     const src = path.join(repo, "crates", crate, "src");
     if (existsSync(src)) cpSync(src, path.join(root, "crates", crate, "src"), { recursive: true });
   }
 }
-
+function foo(codes) {
+  return { prefix: "FOO", const: "FooErrorCodes", codes };
+}
 function editTable(root, pkg, edit) {
   const file = path.join(root, `packages/${pkg}/errors.table.json`);
   const table = JSON.parse(readFileSync(file, "utf8"));
   edit(table);
   writeFileSync(file, `${JSON.stringify(table)}\n`);
 }
-
 test("check passes on the repo with no known difference", () => {
   const checked = run(repo);
   assert.deepEqual([checked.status, checked.findings], [0, []]);
@@ -112,7 +100,6 @@ test("check passes on the repo with no known difference", () => {
     assert.equal("knownDifferences" in table, false, file);
   }
 });
-
 test("known difference put back fails with engine or text", () => {
   withRoot((root) => {
     copyRepo(root);
@@ -121,7 +108,7 @@ test("known difference put back fails with engine or text", () => {
       table.knownDifferences = [{ name: HISTORY, difference: "engine-only" }];
     });
     const engine = run(root);
-    assert.deepEqual([engine.status, pairs(engine.findings)], [1, [["engine", HISTORY]]]);
+    assert.deepEqual([engine.status, pairs(engine.findings)], [1, [`engine ${HISTORY}`]]);
     editTable(root, "core", (table) => {
       delete table.knownDifferences;
     });
@@ -130,35 +117,21 @@ test("known difference put back fails with engine or text", () => {
       table.knownDifferences = [{ name: STALE, difference: "no-fix" }];
     });
     const text = run(root);
-    assert.deepEqual([text.status, pairs(text.findings)], [1, [["text", STALE]]]);
+    assert.deepEqual([text.status, pairs(text.findings)], [1, [`text ${STALE}`]]);
   });
 });
-
 test("emitter fails a phantom, passes reserved, literal, alias", () => {
   withRoot((root) => {
-    const table = {
-      prefix: "FOO",
-      const: "FooErrorCodes",
-      codes: [
-        entry("PHANTOM"),
-        entry("RESERVED", { reserved: true }),
-        entry("IN_MESSAGE", { constant: false }),
-        entry("BY_ALIAS"),
-        entry("DIRECT"),
-      ],
+    const names = ["PHANTOM", "BY_ALIAS", "DIRECT"].map((name) => entry(name));
+    const extra = [entry("RESERVED", { reserved: true }), entry("IN_MESSAGE", { constant: false })];
+    const files = {
+      "packages/foo/src/codes.ts": "export const Codes = {\n  ...FooErrorCodes,\n  EXTRA: 1,\n};\n",
+      "packages/foo/src/use.ts":
+        'Codes.BY_ALIAS;\nFooErrorCodes.DIRECT;\nnew Error("Failed with FOO:IN_MESSAGE.");\n',
     };
-    fixture(
-      root,
-      { foo: table },
-      {
-        "packages/foo/src/codes.ts":
-          'import { FooErrorCodes } from "./errors.generated.js";\nexport const Codes = {\n  ...FooErrorCodes,\n  EXTRA: "x",\n} as const;\n',
-        "packages/foo/src/use.ts":
-          'import { Codes } from "./codes.js";\nimport { FooErrorCodes } from "./errors.generated.js";\nexport const a = Codes.BY_ALIAS;\nexport const b = FooErrorCodes.DIRECT;\nexport const c = new Error("Failed with FOO:IN_MESSAGE.");\n',
-      },
-    );
+    fixture(root, { foo: foo([...names, ...extra]) }, files);
     const checked = run(root);
-    assert.deepEqual([checked.status, pairs(checked.findings)], [1, [["emitter", "FOO:PHANTOM"]]]);
+    assert.deepEqual([checked.status, pairs(checked.findings)], [1, ["emitter FOO:PHANTOM"]]);
     editTable(root, "foo", (body) => {
       body.codes = body.codes.filter((item) => item.name !== "PHANTOM");
     });
@@ -166,38 +139,24 @@ test("emitter fails a phantom, passes reserved, literal, alias", () => {
     assert.deepEqual(pairs(run(root).findings), []);
   });
 });
-
 test("emitter ignores test and generated files", () => {
   withRoot((root) => {
-    const table = {
-      prefix: "FOO",
-      const: "FooErrorCodes",
-      codes: [entry("LIVE"), entry("TEST_ONLY"), entry("GENERATED_ONLY")],
-    };
+    const read = 'FooErrorCodes.TEST_ONLY;\n"FOO:TEST_ONLY";\n';
+    const files = { "packages/foo/src/use.ts": "FooErrorCodes.LIVE;\n" };
+    for (const rel of ["src/use.test.ts", "src/__tests__/deep.ts", "tests/use.ts", "src/t.d.ts"])
+      files[`packages/foo/${rel}`] = read;
     fixture(
       root,
-      { foo: table },
-      {
-        "packages/foo/src/use.ts":
-          'import { FooErrorCodes } from "./errors.generated.js";\nexport const a = FooErrorCodes.LIVE;\n',
-        "packages/foo/src/use.test.ts": 'export const t = "FOO:TEST_ONLY";\n',
-        "packages/foo/src/__tests__/deep.ts": 'export const t = "FOO:TEST_ONLY";\n',
-        "packages/foo/tests/use.test.ts":
-          'import { FooErrorCodes } from "../src/errors.generated.js";\nexport const t = [FooErrorCodes.TEST_ONLY, "FOO:TEST_ONLY"];\n',
-        "packages/foo/src/types.d.ts": 'export declare const t: "FOO:TEST_ONLY";\n',
-      },
+      { foo: foo(["LIVE", "TEST_ONLY", "GENERATED_ONLY"].map((n) => entry(n))) },
+      files,
     );
     const generated = readFileSync(path.join(root, "packages/foo/src/errors.generated.ts"), "utf8");
     assert.ok(generated.includes('"FOO:GENERATED_ONLY"'));
     const checked = run(root);
-    assert.equal(checked.status, 1);
-    assert.deepEqual(pairs(checked.findings), [
-      ["emitter", "FOO:GENERATED_ONLY"],
-      ["emitter", "FOO:TEST_ONLY"],
-    ]);
+    const phantoms = ["emitter FOO:GENERATED_ONLY", "emitter FOO:TEST_ONLY"];
+    assert.deepEqual([checked.status, pairs(checked.findings)], [1, phantoms]);
   });
 });
-
 test("emitter matches whole codes and own constant", () => {
   withRoot((root) => {
     const alpha = {
@@ -212,29 +171,18 @@ test("emitter matches whole codes and own constant", () => {
       ],
     };
     const beta = { prefix: "BETA", const: "BetaErrorCodes", codes: [entry("SAME")] };
-    fixture(
-      root,
-      { alpha, beta },
-      {
-        "packages/alpha/src/use.ts": [
-          'import { AlphaErrorCodes } from "./errors.generated.js";',
-          "export const a = AlphaErrorCodes.SAME;",
-          'export const b = "ALPHA:FOO_BAR";',
-          'export const c = "XALPHA:BAR";',
-          "export const d = AlphaErrorCodes.ShortKey;",
-          "export const e = AlphaErrorCodes.NAME_ONLY;",
-          "",
-        ].join("\n"),
-        "packages/beta/src/use.ts": "export const unrelated = 1;\n",
-      },
-    );
+    const reads =
+      'AlphaErrorCodes.SAME;\n"ALPHA:FOO_BAR";\n"XALPHA:BAR";\nAlphaErrorCodes.ShortKey;\n';
+    const files = {
+      "packages/alpha/src/use.ts": `${reads}AlphaErrorCodes.NAME_ONLY;\n`,
+      "packages/beta/src/use.ts": "export const unrelated = 1;\n",
+    };
+    fixture(root, { alpha, beta }, files);
     const checked = run(root);
-    assert.equal(checked.status, 1);
-    assert.deepEqual(pairs(checked.findings), [
-      ["emitter", "ALPHA:BAR"],
-      ["emitter", "ALPHA:FOO"],
-      ["emitter", "ALPHA:NAME_ONLY"],
-      ["emitter", "BETA:SAME"],
-    ]);
+    const phantoms = ["ALPHA:BAR", "ALPHA:FOO", "ALPHA:NAME_ONLY", "BETA:SAME"];
+    assert.deepEqual(
+      [checked.status, pairs(checked.findings)],
+      [1, phantoms.map((code) => `emitter ${code}`)],
+    );
   });
 });

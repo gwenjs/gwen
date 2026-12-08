@@ -5,7 +5,6 @@ import { KitErrorCodes } from "@gwenjs/kit";
 import * as schema from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 import { CoreErrorCodes } from "../src/index.js";
-
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 const REMOVED = [
@@ -13,11 +12,9 @@ const REMOVED = [
   ["SCHEMA:MODULES_REQUIRED", "schema-modules-required"],
   ["SCHEMA:INVALID_CONFIG", "schema-invalid-config"],
 ] as const;
-
 function readText(rel: string): string {
   return readFileSync(path.join(repo, rel), "utf8");
 }
-
 /** The heading line of `anchor` and its body, up to the next heading or marker. */
 function section(page: string, anchor: string): string {
   const lines = page.split("\n");
@@ -27,7 +24,6 @@ function section(page: string, anchor: string): string {
   const end = rest.findIndex((line) => line.startsWith("#") || line.startsWith("<!--"));
   return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
 }
-
 describe("error codes match what can be emitted", () => {
   it("history code has a constant and a fix in both pages", () => {
     const value = new Map(Object.entries(CoreErrorCodes)).get("HISTORY_BUFFERS_UNAVAILABLE");
@@ -41,7 +37,6 @@ describe("error codes match what can be emitted", () => {
       expect(body, rel).toContain("Fix. ");
     }
   });
-
   it("three codes are gone and each page has 249 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
@@ -77,7 +72,6 @@ describe("error codes match what can be emitted", () => {
     const table: unknown = JSON.parse(readText("packages/schema/errors.table.json"));
     expect(table).toMatchObject({ prefix: "SCHEMA", codes: [] });
   });
-
   it("stale body handle has a fix in both pages", () => {
     for (const rel of PAGES) {
       const body = section(readText(rel), "physics2d-stale-body-handle");
