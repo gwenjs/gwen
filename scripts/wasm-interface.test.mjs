@@ -691,6 +691,43 @@ test("check fails a dev build with an extra name", () => {
   assert.equal(result.stderr, "[wasm-interface] light-dev.names differs: +[extra] -[]\n");
 });
 
+test("check names a changed release rawExports and imports entry", () => {
+  const dir = writtenTree();
+  const file = "packages/core/wasm/light/gwen_core_factory.js";
+  edit(dir, file, '"engine_free"', '"engine_drop"');
+  edit(dir, file, '"__wbg_a"', '"__wbg_b"');
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(
+    result.stderr,
+    "[wasm-interface] light.rawExports differs: +[engine_drop] -[engine_free]\n[wasm-interface] light.imports differs: +[__wbg_b] -[__wbg_a]\n",
+  );
+});
+
+test("check fails a dev build lacking a release import", () => {
+  const dir = writtenTree();
+  edit(
+    dir,
+    "packages/core/wasm/light-dev/gwen_core_factory.js",
+    '["__wbindgen_throw","__wbg_a"]',
+    '["__wbindgen_throw"]',
+  );
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "[wasm-interface] light-dev.imports differs: +[] -[__wbg_a]\n");
+});
+
+test("check fails a dev build with a changed rawExports entry", () => {
+  const dir = writtenTree();
+  edit(dir, "packages/core/wasm/light-dev/gwen_core_factory.js", '"engine_free"', '"engine_drop"');
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(
+    result.stderr,
+    "[wasm-interface] light-dev.rawExports differs: +[engine_drop] -[engine_free]\n",
+  );
+});
+
 test("check with a missing dev build names its path", () => {
   const dir = writtenTree();
   const rel = "packages/core/wasm/physics2d-dev/gwen_core_factory.js";
