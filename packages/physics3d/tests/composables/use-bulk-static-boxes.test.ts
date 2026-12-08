@@ -2,8 +2,8 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { EntityId } from "@gwenjs/core";
 import type { BulkStaticBoxesResult } from "../../src/types.js";
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 0n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 0n),
 }));
 
 const mockResult: BulkStaticBoxesResult = {

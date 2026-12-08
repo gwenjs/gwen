@@ -1,8 +1,8 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 1n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 1n),
 }));
 
 vi.mock("../../src/composables/collider-id.js", () => ({

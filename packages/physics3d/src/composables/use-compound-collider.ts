@@ -16,7 +16,7 @@
  */
 import type { CompoundColliderHandle3D, CompoundColliderOptions3D } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 
@@ -81,7 +81,7 @@ export type { CompoundColliderOptions3D };
  */
 export function useCompoundCollider(options: CompoundColliderOptions3D): CompoundColliderHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useCompoundCollider");
+  const entityId = useEntityId("useCompoundCollider");
 
   const handle = physics.addCompoundCollider(entityId, options);
   if (!handle) {

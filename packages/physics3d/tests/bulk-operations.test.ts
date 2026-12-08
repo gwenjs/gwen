@@ -10,8 +10,8 @@ import { defineSystem } from "@gwenjs/core/system";
 
 // ─── Mocks for dynamic body test ─────────────────────────────────────
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 1n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 1n),
 }));
 
 const mockBodyHandle = {

@@ -2,8 +2,8 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 import type { PreloadedBvhHandle } from "../../src/index.js";
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 1n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 1n),
 }));
 
 vi.mock("../../src/composables/collider-id.js", () => ({
@@ -39,7 +39,7 @@ vi.mock("../../src/composables.js", () => ({
 }));
 
 import { GwenError } from "@gwenjs/schema";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { GwenPluginNotFoundError, GwenWasmError } from "../../../core/src/engine/engine-errors.ts";
 import { usePhysics3D } from "../../src/composables.js";
 import { nextColliderId } from "../../src/composables/collider-id.js";
@@ -373,7 +373,7 @@ describe("useMeshCollider glb path left in the source", () => {
     if (!(caught instanceof GwenError)) throw new Error("expected GwenError");
     expect(caught.code).toBe("PHYSICS3D:INVALID_SHAPE");
     expect(usePhysics).not.toHaveBeenCalled();
-    expect(_getActorEntityId).not.toHaveBeenCalled();
+    expect(useEntityId).not.toHaveBeenCalled();
     expect(nextColliderId).not.toHaveBeenCalled();
   });
 });

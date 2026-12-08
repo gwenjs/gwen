@@ -4,7 +4,7 @@
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { CapsuleColliderHandle3D, Physics3DColliderOptions } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { nextColliderId } from "./collider-id";
 
 /**
@@ -77,7 +77,7 @@ export interface CapsuleColliderOptions3D {
  */
 export function useCapsuleCollider(options: CapsuleColliderOptions3D): CapsuleColliderHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useCapsuleCollider");
+  const entityId = useEntityId("useCapsuleCollider");
   const colliderId = nextColliderId();
 
   // axis is stored for future WASM bridge use; the current bridge uses Y-up by default
