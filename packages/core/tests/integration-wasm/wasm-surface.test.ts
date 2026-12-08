@@ -138,8 +138,8 @@ describe("wasm surface", () => {
       if (!(first instanceof GwenError) || !(second instanceof GwenError)) {
         throw new Error("expected GwenError");
       }
-      expect(first.code).toBe(CoreErrorCodes.WASM_EXPORT_MISSING);
-      expect(second.code).toBe(CoreErrorCodes.WASM_EXPORT_MISSING);
+      expect(first.code).toBe("CORE:WASM_EXPORT_MISSING");
+      expect(second.code).toBe("CORE:WASM_EXPORT_MISSING");
       expect(first.message).toContain("Missing WASM exports: physics3d_init, physics3d_step.");
       expect(second.message).toContain("Missing WASM exports: physics3d_init, physics3d_step.");
       let only: unknown;
@@ -150,7 +150,7 @@ describe("wasm surface", () => {
       }
       expect(only).toBeInstanceOf(GwenError);
       if (!(only instanceof GwenError)) throw new Error("expected GwenError");
-      expect(only.code).toBe(CoreErrorCodes.WASM_EXPORT_MISSING);
+      expect(only.code).toBe("CORE:WASM_EXPORT_MISSING");
       expect(only.message).toContain("Missing WASM exports: physics3d_init.");
       empty.requireExports();
     } finally {
