@@ -5292,3 +5292,6 @@ mod history_commit_overflow {
         );
     }
 }
+
+#[cfg(all(test, feature = "physics3d"))]
+mod multi_engine_state;
