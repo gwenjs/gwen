@@ -16,5 +16,233 @@
     "rule": "ts-expect-error",
     "reason": "The reserved emit engine:tick must stay a type error next to the existing argument and unknown-name directives. An unused directive fails the typecheck run.",
     "ticket": "#63"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/bulk-operations.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/bulk-operations.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-box-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-box-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-capsule-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-capsule-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-dynamic-body.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-dynamic-body.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-kinematic-body.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-kinematic-body.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-shape.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-shape.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-sphere-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-sphere-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-static-body.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics2d/tests/composables/use-static-body.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/bulk-operations.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/bulk-operations.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-box-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-box-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-bulk-static-boxes.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-bulk-static-boxes.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-capsule-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-capsule-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-convex-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-convex-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-dynamic-body.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-dynamic-body.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-heightfield-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-heightfield-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-kinematic-body.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-kinematic-body.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-mesh-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-mesh-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-sphere-collider.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-sphere-collider.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-static-body.test.ts",
+    "rule": "vi.mock",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
+  },
+  {
+    "file": "packages/physics3d/tests/composables/use-static-body.test.ts",
+    "rule": "vi.fn",
+    "reason": "The composable test mocks the entity id. The mock moves to useEntityId from @gwenjs/core/actor so the fixture id still reaches the call.",
+    "ticket": "#779"
   }
 ]
