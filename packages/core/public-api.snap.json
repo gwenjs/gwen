@@ -105,6 +105,10 @@
       "WasmRingBuffer"
     ]
   },
+  "./bridge": {
+    "values": ["defineWasmSurface", "useWasmSurface"],
+    "types": ["WasmSurface", "WasmSurfaceHandle"]
+  },
   "./system": {
     "values": [
       "defineSystem",

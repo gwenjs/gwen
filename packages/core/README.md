@@ -381,6 +381,14 @@ Values: `default`
 
 Types: none
 
+### `./bridge`
+
+Values: `defineWasmSurface`, `useWasmSurface`
+
+Types: `WasmSurface`, `WasmSurfaceHandle`
+
+`defineWasmSurface` declares the glue names a plugin may call. `useWasmSurface` binds that surface to the current engine. `WasmSurfaceHandle.exports` is the live glue, typed as those names. `requireExports` throws `CORE:WASM_EXPORT_MISSING` when a declared name is absent.
+
 ### `./testing`
 
 Values: `createRealEngine`, `isFrameBudgetAdvisory`, `resetAutoFallbackLog`

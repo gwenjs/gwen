@@ -72,6 +72,7 @@ const enSidebar = [
     text: 'API Reference',
     items: [
       { text: '@gwenjs/core', link: '/api/core' },
+      { text: '@gwenjs/core/bridge', link: '/api/core-bridge' },
       { text: '@gwenjs/app', link: '/api/app' },
       { text: '@gwenjs/kit', link: '/api/kit' },
       { text: '@gwenjs/math', link: '/api/math' },
@@ -163,6 +164,7 @@ const frSidebar = [
     text: 'Référence API',
     items: [
       { text: '@gwenjs/core', link: '/fr/api/core' },
+      { text: '@gwenjs/core/bridge', link: '/fr/api/core-bridge' },
       { text: '@gwenjs/app', link: '/fr/api/app' },
       { text: '@gwenjs/kit', link: '/fr/api/kit' },
       { text: '@gwenjs/math', link: '/fr/api/math' },

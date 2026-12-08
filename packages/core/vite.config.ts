@@ -21,6 +21,7 @@ export default defineConfig({
     lib: {
       entry: {
         index: resolve(__dirname, "src/index.ts"),
+        "bridge/index": resolve(__dirname, "src/bridge/index.ts"),
         internal: resolve(__dirname, "src/internal.ts"),
         testing: resolve(__dirname, "src/testing.ts"),
         node: resolve(__dirname, "src/node.ts"),
