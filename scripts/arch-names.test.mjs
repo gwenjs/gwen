@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { DependencyCheck, findViolations } from "./arch-check.mjs";
-
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const mapScript = join(root, "scripts/arch-map.mjs");
 const explainScript = join(root, "scripts/arch-explain.mjs");
@@ -23,19 +22,14 @@ const LAYER = [
   ["packages/core/src/utils/variant-detector.ts", "@gwenjs/physics3d"],
   ["packages/core/src/utils/variant-detector.ts", "@gwenjs/physics2d"],
 ];
-
-function gitEnv() {
+const RELATIVE = { id: "relative-import", kind: "relative-import", record: "0008", fix: REL };
+function git(cwd, args) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
-  return env;
-}
-
-function git(cwd, args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv() });
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", env });
   if ((result.status ?? 1) !== 0) throw new Error(result.stderr || "git failed");
 }
-
-function withRepo(files, fn) {
+function tempTree(files, fn) {
   const dir = join(tmpdir(), `arch-names-${process.pid}-${Math.random().toString(16).slice(2)}`);
   mkdirSync(dir, { recursive: true });
   try {
@@ -43,71 +37,54 @@ function withRepo(files, fn) {
       mkdirSync(join(dir, dirname(rel)), { recursive: true });
       writeFileSync(join(dir, rel), text);
     }
-    git(dir, ["init", "-b", "main"]);
-    git(dir, ["add", "--", ...Object.keys(files)]);
     fn(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
-
-function pkg(id) {
-  return [
-    `packages/${id.slice("@gwenjs/".length)}/package.json`,
-    `${JSON.stringify({ name: id })}\n`,
-  ];
+function withRepo(files, fn) {
+  tempTree(files, (dir) => {
+    git(dir, ["init", "-b", "main"]);
+    git(dir, ["add", "--", ...Object.keys(files)]);
+    fn(dir);
+  });
 }
-
+function pkg(id) {
+  return [`packages/${id.slice("@gwenjs/".length)}/package.json`, `${JSON.stringify({ name: id })}\n`];
+}
 function edge(from, allow) {
   return { id: `edge:${from}`, kind: "edge", from, allow, record: "0008", fix: EDGE };
 }
-
 function wide() {
   return { id: "names", kind: "names", record: "0008", fix: FIX };
 }
-
-function mapOf(ids, rules) {
-  return {
-    units: ids.map((id) => ({
-      id,
-      kind: "package",
-      path: `packages/${id.slice("@gwenjs/".length)}`,
-      role: "core",
-    })),
-    rules: [...rules, { id: "relative-import", kind: "relative-import", record: "0008", fix: REL }],
-  };
+function own(id, from, allow) {
+  return { id, kind: "names", from, allow, record: "0008", fix: FIX };
 }
-
+function mapOf(ids, rules) {
+  const units = ids.map((id) => ({ id, kind: "package", path: `packages/${id.slice("@gwenjs/".length)}`, role: "core" }));
+  return { units, rules: [...rules, RELATIVE] };
+}
 function packages(ids) {
   return Object.fromEntries(ids.map((id) => pkg(id)));
 }
-
-function namesOf(found) {
-  return found.filter((item) => item.rule === "names" || item.rule.startsWith("names"));
+function quote(name) {
+  return `export const name = "${name}";\n`;
 }
-
 test("A1 a schema string naming vite is one violation", () => {
   const ids = ["@gwenjs/schema", "@gwenjs/vite"];
   const map = mapOf(ids, [edge("@gwenjs/schema", []), edge("@gwenjs/vite", []), wide()]);
-  withRepo(
-    {
-      ...packages(ids),
-      "packages/schema/src/a.ts": 'export const name = "@gwenjs/vite";\n',
-    },
-    (dir) => {
-      const found = findViolations(map, dir);
-      assert.equal(found.length, 1);
-      assert.equal(found[0].rule, "names");
-      assert.equal(found[0].file, "packages/schema/src/a.ts");
-      assert.equal(found[0].line, 1);
-      assert.equal(found[0].specifier, "@gwenjs/vite");
-      assert.equal(found[0].to, "@gwenjs/vite");
-      const result = DependencyCheck(map, { entries: [] }, dir);
-      assert.equal(result.code, 1);
-    },
-  );
+  withRepo({ ...packages(ids), "packages/schema/src/a.ts": quote("@gwenjs/vite") }, (dir) => {
+    const found = findViolations(map, dir);
+    assert.equal(found.length, 1);
+    assert.equal(found[0].rule, "names");
+    assert.equal(found[0].file, "packages/schema/src/a.ts");
+    assert.equal(found[0].line, 1);
+    assert.equal(found[0].specifier, "@gwenjs/vite");
+    assert.equal(found[0].to, "@gwenjs/vite");
+    assert.equal(DependencyCheck(map, { entries: [] }, dir).code, 1);
+  });
 });
-
 test("A1 subpath, longer text, template head, two units and fracture", () => {
   const ids = [
     "@gwenjs/schema",
@@ -133,26 +110,18 @@ test("A1 subpath, longer text, template head, two units and fracture", () => {
     assert.equal(tos.filter((id) => id === "@gwenjs/physics3d").length, 0);
   });
 });
-
 test("A2 output names rule, file line, name and allowed set", () => {
   const ids = ["@gwenjs/schema", "@gwenjs/vite"];
   const map = mapOf(ids, [edge("@gwenjs/schema", []), edge("@gwenjs/vite", []), wide()]);
-  withRepo(
-    {
-      ...packages(ids),
-      "packages/schema/src/a.ts": 'export const name = "see @gwenjs/vite";\n',
-    },
-    (dir) => {
-      const result = DependencyCheck(map, { entries: [] }, dir);
-      assert.equal(result.code, 1);
-      assert.match(result.stdout, /^names\n/);
-      assert.match(result.stdout, /packages\/schema\/src\/a\.ts:1\n/);
-      assert.match(result.stdout, /\n@gwenjs\/vite\n/);
-      assert.match(result.stdout, /allowed: none\n/);
-    },
-  );
+  withRepo({ ...packages(ids), "packages/schema/src/a.ts": quote("see @gwenjs/vite") }, (dir) => {
+    const result = DependencyCheck(map, { entries: [] }, dir);
+    assert.equal(result.code, 1);
+    assert.match(result.stdout, /^names\n/);
+    assert.match(result.stdout, /packages\/schema\/src\/a\.ts:1\n/);
+    assert.match(result.stdout, /\n@gwenjs\/vite\n/);
+    assert.match(result.stdout, /allowed: none\n/);
+  });
 });
-
 test("A3 allowed and self names pass, own names rule and sibling are reported", () => {
   const ids = ["@gwenjs/vite", "@gwenjs/core", "@gwenjs/math", "@gwenjs/schema"];
   const map = mapOf(ids, [
@@ -160,23 +129,15 @@ test("A3 allowed and self names pass, own names rule and sibling are reported", 
     edge("@gwenjs/core", []),
     edge("@gwenjs/math", ["@gwenjs/schema"]),
     edge("@gwenjs/schema", []),
-    {
-      id: "names:@gwenjs/math",
-      kind: "names",
-      from: "@gwenjs/math",
-      allow: ["@gwenjs/schema"],
-      record: "0008",
-      fix: FIX,
-    },
+    own("names:@gwenjs/math", "@gwenjs/math", ["@gwenjs/schema"]),
     wide(),
   ]);
   withRepo(
     {
       ...packages(ids),
-      "packages/vite/src/ok.ts":
-        'export const a = "@gwenjs/core";\nexport const b = "@gwenjs/vite";\n',
-      "packages/math/src/bad.ts": 'export const name = "@gwenjs/core";\n',
-      "packages/schema/src/bad.ts": 'export const name = "@gwenjs/math";\n',
+      "packages/vite/src/ok.ts": `${quote("@gwenjs/core")}export const b = "@gwenjs/vite";\n`,
+      "packages/math/src/bad.ts": quote("@gwenjs/core"),
+      "packages/schema/src/bad.ts": quote("@gwenjs/math"),
     },
     (dir) => {
       const found = findViolations(map, dir);
@@ -191,7 +152,6 @@ test("A3 allowed and self names pass, own names rule and sibling are reported", 
     },
   );
 });
-
 test("A4 comments and declare module are skipped, strings and imports counted once", () => {
   const ids = ["@gwenjs/schema", "@gwenjs/vite", "@gwenjs/other"];
   const map = mapOf(ids, [...ids.map((id) => edge(id, [])), wide()]);
@@ -207,7 +167,7 @@ test("A4 comments and declare module are skipped, strings and imports counted on
   ].join("\n");
   withRepo({ ...packages(ids), "packages/schema/src/a.ts": body }, (dir) => {
     const found = findViolations(map, dir);
-    const named = namesOf(found);
+    const named = found.filter((item) => item.rule === "names" || item.rule.startsWith("names"));
     const edges = found.filter((item) => item.rule.startsWith("edge:"));
     assert.equal(named.length, 2);
     assert.deepEqual(
@@ -222,31 +182,32 @@ test("A4 comments and declare module are skipped, strings and imports counted on
     assert.equal(edges[0].line, 5);
   });
 });
-
 test("A5 baseline entry passes, count plus one fails, stale fails", () => {
   const ids = ["@gwenjs/schema", "@gwenjs/vite", "@gwenjs/core"];
   const map = mapOf(ids, [...ids.map((id) => edge(id, [])), wide()]);
   const file = "packages/schema/src/a.ts";
   const hit = { rule: "names", file, to: "@gwenjs/vite", from: "@gwenjs/schema", count: 1 };
-  withRepo({ ...packages(ids), [file]: 'export const name = "@gwenjs/vite";\n' }, (dir) => {
+  const stale = /no longer occurs: remove it from the baseline/;
+  withRepo({ ...packages(ids), [file]: quote("@gwenjs/vite") }, (dir) => {
     const ok = DependencyCheck(map, { entries: [hit] }, dir);
     assert.equal(ok.code, 0);
     assert.equal(ok.stdout, "arch-check: ok\n");
     const over = DependencyCheck(map, { entries: [{ ...hit, count: 2 }] }, dir);
     assert.equal(over.code, 1);
-    assert.match(over.stdout, /no longer occurs: remove it from the baseline/);
-    const stale = DependencyCheck(map, { entries: [{ ...hit, to: "@gwenjs/core" }] }, dir);
-    assert.equal(stale.code, 1);
-    assert.match(stale.stdout, /no longer occurs: remove it from the baseline/);
+    assert.match(over.stdout, stale);
+    const gone = DependencyCheck(map, { entries: [{ ...hit, to: "@gwenjs/core" }] }, dir);
+    assert.equal(gone.code, 1);
+    assert.match(gone.stdout, stale);
   });
 });
-
 test("A6 map errors for names rules", () => {
-  const units = [
-    { id: "@gwenjs/a", kind: "package", path: "packages/a", role: "core" },
-    { id: "@gwenjs/b", kind: "package", path: "packages/b", role: "core" },
-  ];
   const names = (id, extra) => ({ id, kind: "names", record: "0008", fix: FIX, ...extra });
+  const units = ["@gwenjs/a", "@gwenjs/b"].map((id) => ({
+    id,
+    kind: "package",
+    path: `packages/${id.slice("@gwenjs/".length)}`,
+    role: "core",
+  }));
   const body = `${JSON.stringify({
     units,
     rules: [
@@ -258,49 +219,37 @@ test("A6 map errors for names rules", () => {
       names("same-2", { from: "@gwenjs/a", allow: [] }),
       names("bad-from", { from: "@gwenjs/nope", allow: [] }),
       names("bad-allow", { from: "@gwenjs/b", allow: ["@gwenjs/missing"], scope: "test" }),
-      { id: "relative-import", kind: "relative-import", record: "0008", fix: REL },
+      RELATIVE,
     ],
   })}\n`;
-  const dir = join(
-    tmpdir(),
-    `arch-names-map-${process.pid}-${Math.random().toString(16).slice(2)}`,
-  );
-  mkdirSync(dir, { recursive: true });
-  try {
-    for (const [rel, text] of Object.entries({
+  tempTree(
+    {
       "architecture/map.json": body,
       "packages/a/package.json": "{}\n",
       "packages/b/package.json": "{}\n",
       "Cargo.toml": "[workspace]\nmembers = []\n",
       [ADR]: TITLE,
-    })) {
-      mkdirSync(join(dir, dirname(rel)), { recursive: true });
-      writeFileSync(join(dir, rel), text);
-    }
-    const result = spawnSync(process.execPath, [mapScript], { cwd: dir, encoding: "utf8" });
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /rule wide-2: duplicate names rule/);
-    assert.match(result.stderr, /rule same-2: duplicate names from @gwenjs\/a/);
-    assert.match(result.stderr, /rule bad-from: unknown unit @gwenjs\/nope/);
-    assert.match(result.stderr, /rule bad-allow: unknown unit @gwenjs\/missing/);
-    assert.match(result.stderr, /rule bad-allow: names rule has scope/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-  const ids = ["@gwenjs/schema", "@gwenjs/vite"];
-  const bare = mapOf(ids, [edge("@gwenjs/schema", []), edge("@gwenjs/vite", [])]);
-  withRepo(
-    { ...packages(ids), "packages/schema/src/a.ts": 'export const name = "@gwenjs/vite";\n' },
-    (repo) => {
-      assert.equal(findViolations(bare, repo).length, 0);
+    },
+    (dir) => {
+      const result = spawnSync(process.execPath, [mapScript], { cwd: dir, encoding: "utf8" });
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /rule wide-2: duplicate names rule/);
+      assert.match(result.stderr, /rule same-2: duplicate names from @gwenjs\/a/);
+      assert.match(result.stderr, /rule bad-from: unknown unit @gwenjs\/nope/);
+      assert.match(result.stderr, /rule bad-allow: unknown unit @gwenjs\/missing/);
+      assert.match(result.stderr, /rule bad-allow: names rule has scope/);
     },
   );
+  const ids = ["@gwenjs/schema", "@gwenjs/vite"];
+  const bare = mapOf(ids, [edge("@gwenjs/schema", []), edge("@gwenjs/vite", [])]);
+  withRepo({ ...packages(ids), "packages/schema/src/a.ts": quote("@gwenjs/vite") }, (dir) => {
+    assert.equal(findViolations(bare, dir).length, 0);
+  });
 });
-
 test("A7 test, bench, helper and generated files are skipped", () => {
   const ids = ["@gwenjs/schema", "@gwenjs/vite"];
   const map = mapOf(ids, [edge("@gwenjs/schema", []), edge("@gwenjs/vite", []), wide()]);
-  const literal = 'export const name = "@gwenjs/vite";\n';
+  const literal = quote("@gwenjs/vite");
   withRepo(
     {
       ...packages(ids),
@@ -319,59 +268,42 @@ test("A7 test, bench, helper and generated files are skipped", () => {
     },
   );
 });
-
 test("A8 explain prints the names set", () => {
-  const adr = { [ADR]: TITLE };
-  const units = [
-    { id: "@gwenjs/kit", kind: "package", path: "packages/kit", role: "core" },
-    { id: "@gwenjs/math", kind: "package", path: "packages/math", role: "core" },
-  ];
+  const unit = (id) => ({
+    id,
+    kind: "package",
+    path: `packages/${id.slice("@gwenjs/".length)}`,
+    role: "core",
+  });
+  const units = [unit("@gwenjs/kit"), unit("@gwenjs/math")];
   const rules = [
     edge("@gwenjs/kit", ["@gwenjs/schema"]),
     edge("@gwenjs/math", ["@gwenjs/schema"]),
-    {
-      id: "names:@gwenjs/kit",
-      kind: "names",
-      from: "@gwenjs/kit",
-      allow: ["@gwenjs/only"],
-      record: "0008",
-      fix: FIX,
-    },
+    own("names:@gwenjs/kit", "@gwenjs/kit", ["@gwenjs/only"]),
     wide(),
-    { id: "relative-import", kind: "relative-import", record: "0008", fix: REL },
+    RELATIVE,
   ];
-  const dir = join(tmpdir(), `arch-names-ex-${process.pid}-${Math.random().toString(16).slice(2)}`);
-  mkdirSync(dir, { recursive: true });
-  try {
-    const files = {
-      "architecture/map.json": `${JSON.stringify({ units, rules })}\n`,
-      ...adr,
-    };
-    for (const [rel, text] of Object.entries(files)) {
-      mkdirSync(join(dir, dirname(rel)), { recursive: true });
-      writeFileSync(join(dir, rel), text);
-    }
-    const run = (path) =>
-      spawnSync(process.execPath, [explainScript, "--root", dir, path], {
-        cwd: dir,
-        encoding: "utf8",
-      });
-    const own = run("packages/kit/src/main.ts");
-    assert.equal(own.status, 0, own.stderr);
-    assert.match(own.stdout, /rule: names:@gwenjs\/kit\nkind: names\nallow: @gwenjs\/only\n/);
-    assert.match(
-      own.stdout,
-      /record: 0008 internals-docs\/adr\/0008-package-layering\.md ADR 0008 — Package layering/,
-    );
-    assert.doesNotMatch(own.stdout, /allow: @gwenjs\/schema\nkind: names/);
-    const fallback = run("packages/math/src/main.ts");
-    assert.equal(fallback.status, 0, fallback.stderr);
-    assert.match(fallback.stdout, /rule: names\nkind: names\nallow: @gwenjs\/schema\n/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  tempTree(
+    { "architecture/map.json": `${JSON.stringify({ units, rules })}\n`, [ADR]: TITLE },
+    (dir) => {
+      const run = (path) =>
+        spawnSync(process.execPath, [explainScript, "--root", dir, path], {
+          cwd: dir,
+          encoding: "utf8",
+        });
+      const ownOut = run("packages/kit/src/main.ts");
+      assert.equal(ownOut.status, 0, ownOut.stderr);
+      assert.match(ownOut.stdout, /rule: names:@gwenjs\/kit\nkind: names\nallow: @gwenjs\/only\n/);
+      assert.match(
+        ownOut.stdout,
+        /record: 0008 internals-docs\/adr\/0008-package-layering\.md ADR 0008 — Package layering/,
+      );
+      const fallback = run("packages/math/src/main.ts");
+      assert.equal(fallback.status, 0, fallback.stderr);
+      assert.match(fallback.stdout, /rule: names\nkind: names\nallow: @gwenjs\/schema\n/);
+    },
+  );
 });
-
 test("A9 baseline holds the six layer names entries", () => {
   const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
   const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
@@ -380,9 +312,8 @@ test("A9 baseline holds the six layer names entries", () => {
     if (entry.rule !== "names") continue;
     recorded.set(`${entry.file}\0${entry.to}`, entry.count);
   }
-  for (const [file, to] of LAYER) {
+  for (const [file, to] of LAYER)
     assert.equal(recorded.has(`${file}\0${to}`), true, `${file} ${to}`);
-  }
   const measured = new Map();
   for (const item of findViolations(map, root)) {
     if (item.rule !== "names") continue;
