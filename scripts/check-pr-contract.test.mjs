@@ -50,6 +50,10 @@ const goodBody = [
   '',
   'None.',
   '',
+  '## Blast radius',
+  '',
+  'None.',
+  '',
 ].join('\n');
 
 test('accepts a complete body', () => {
@@ -449,6 +453,10 @@ test('accepts a Rust-only fix shaped like PR #157 when its Red proof has the row
     '',
     'None.',
     '',
+    '## Blast radius',
+    '',
+    'None.',
+    '',
   ].join('\n');
   const check = (text) =>
     reviewPrContract({
@@ -601,6 +609,10 @@ function wasmBudgetBody(options = {}) {
     ...proofLines,
     ...sectionLines,
     '## Breaking changes',
+    '',
+    'None.',
+    '',
+    '## Blast radius',
     '',
     'None.',
     '',
@@ -1054,7 +1066,7 @@ test('accepts a root wasm-size.json value change through main', () => {
     commitAll(cwd, 'head');
     const result = runMain(cwd, 'base');
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), 'PR contract ok');
+    assert.equal(result.stdout.trim().split('\n').at(-1), 'PR contract ok');
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -1112,7 +1124,7 @@ test('compares wasm-size.json with the merge-base when the base branch moved', (
     git(cwd, ['checkout', 'main']);
     const result = runMain(cwd, 'base');
     assert.equal(result.status, 0, result.stderr);
-    assert.equal(result.stdout.trim(), 'PR contract ok');
+    assert.equal(result.stdout.trim().split('\n').at(-1), 'PR contract ok');
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
