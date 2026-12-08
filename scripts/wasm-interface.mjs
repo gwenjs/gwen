@@ -434,6 +434,25 @@ async function writeLocks(root) {
 }
 
 /**
+ * Items of `items` beyond their count in `other`, sorted. A line listed twice counts twice.
+ * @param {string[]} items
+ * @param {string[]} other
+ */
+function surplus(items, other) {
+  /** @type {Map<string, number>} */
+  const counts = new Map();
+  for (const item of other) counts.set(item, (counts.get(item) ?? 0) + 1);
+  /** @type {string[]} */
+  const out = [];
+  for (const item of items) {
+    const left = counts.get(item) ?? 0;
+    if (left > 0) counts.set(item, left - 1);
+    else out.push(item);
+  }
+  return out.sort();
+}
+
+/**
  * @param {string} build
  * @param {string} field
  * @param {string[]} built
@@ -442,10 +461,8 @@ async function writeLocks(root) {
  * @returns {string | null}
  */
 function diffLine(build, field, built, locked, allowExtra) {
-  const builtSet = new Set(built);
-  const lockedSet = new Set(locked);
-  const plus = allowExtra ? [] : [...builtSet].filter((item) => !lockedSet.has(item)).sort();
-  const minus = [...lockedSet].filter((item) => !builtSet.has(item)).sort();
+  const plus = allowExtra ? [] : surplus(built, locked);
+  const minus = surplus(locked, built);
   const same = allowExtra
     ? minus.length === 0
     : built.length === locked.length && built.every((item, index) => item === locked[index]);
