@@ -22,6 +22,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { hasAttribution } from './commitlint-gwen.mjs';
 import { formatMoveSummary, isProductionPath, moveProof } from './move-proof.mjs';
+import { generatedPaths } from './generated-files.mjs';
 
 export { formatMoveSummary, isProductionPath, moveProof };
 
@@ -925,9 +926,10 @@ function recordHunk(file, removed, added, entries, hits, skip = new Set()) {
  * @param {string} diffText
  * @param {AllowEntry[]} [entries]
  * @param {Record<string, string> | null} [contents]
+ * @param {Set<string>} [generated]
  * @returns {Hit[]}
  */
-export function findDiffViolations(diffText, entries = [], contents = null) {
+export function findDiffViolations(diffText, entries = [], contents = null, generated = new Set()) {
   /** @type {Hit[]} */
   const hits = [];
   const proof = moveProof(diffText);
@@ -943,7 +945,7 @@ export function findDiffViolations(diffText, entries = [], contents = null) {
   /** @type {boolean[]} */
   let skipped = [];
   const flush = () => {
-    if (!binary) {
+    if (!binary && !generated.has(file.split('\\').join('/'))) {
       const skip = new Set();
       skipped.forEach((flag, index) => {
         if (flag) skip.add(index);
@@ -1190,13 +1192,28 @@ function resolveAllowlistApproved() {
   }
 }
 
+function pathsInDiff(diffText) {
+  const paths = [];
+  for (const line of diffText.split('\n')) {
+    if (!line.startsWith('diff --git ')) continue;
+    const match = line.match(/^diff --git a\/(.+) b\/(.+)$/);
+    if (!match) continue;
+    for (const item of [match[1] ?? '', match[2] ?? '']) {
+      const norm = item.split('\\').join('/');
+      if (norm !== '' && norm !== '/dev/null') paths.push(norm);
+    }
+  }
+  return [...new Set(paths)];
+}
+
 function main() {
   const base = process.env.HYGIENE_BASE ?? 'origin/v1-alpha';
   ensureBase(base);
   const diff = git(['diff', '--find-renames', `${base}...HEAD`]);
   const log = git(['log', `${base}..HEAD`, '--format=%B%x1e']);
   const headEntries = loadAllowlistEntries();
-  const hits = [...findDiffViolations(diff, headEntries, readWasmContents(diff)), ...findLogViolations(log)];
+  const generated = new Set(generatedPaths(process.cwd(), pathsInDiff(diff)));
+  const hits = [...findDiffViolations(diff, headEntries, readWasmContents(diff), generated), ...findLogViolations(log)];
   const baseEntries = diffChangesAllowlist(diff) ? loadBaseAllowlistEntries(base) : [];
   const needsLabel =
     diffChangesAllowlist(diff) &&

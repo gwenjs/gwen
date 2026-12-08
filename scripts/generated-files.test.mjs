@@ -16,12 +16,10 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { checks } from "./repo-checks.mjs";
-
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(repo, "scripts/generated-files.mjs");
 const RANGES = "packages/schema/src/framework-ranges.generated.ts";
 const MARK = "// @generated\n";
-
 const LISTED = [
   "internals-docs/structure.md",
   "packages/app/public-api.snap.json",
@@ -42,14 +40,12 @@ const LISTED = [
   "packages/vite/public-api.snap.json",
   "scripts/wasm-factory.golden.json",
 ];
-
 const needsTypescript = {
   skip:
     process.env.GITHUB_JOB === "agent-hygiene"
       ? "the agent-hygiene job has no node_modules"
       : false,
 };
-
 function gitEnv(extra = {}) {
   /** @type {Record<string, string | undefined>} */
   const env = {};
@@ -59,7 +55,6 @@ function gitEnv(extra = {}) {
   }
   return { ...env, ...extra };
 }
-
 function run(args, cwd = repo) {
   return spawnSync(process.execPath, [script, ...args], {
     cwd,
@@ -67,7 +62,6 @@ function run(args, cwd = repo) {
     env: gitEnv(),
   });
 }
-
 function initRepo() {
   const dir = mkdtempSync(path.join(tmpdir(), "generated-files-"));
   const env = gitEnv();
@@ -88,12 +82,10 @@ function initRepo() {
     },
   };
 }
-
 test("the real repository has no mark error", () => {
   const result = run(["--marks"]);
   assert.equal(result.status, 0, result.stderr);
 });
-
 test("a listed JSON file without header passes", () => {
   const repoDir = initRepo();
   try {
@@ -106,7 +98,6 @@ test("a listed JSON file without header passes", () => {
     rmSync(repoDir.dir, { recursive: true, force: true });
   }
 });
-
 test("removing one list entry fails the mark check", () => {
   const repoDir = initRepo();
   try {
@@ -124,7 +115,6 @@ test("removing one list entry fails the mark check", () => {
     rmSync(repoDir.dir, { recursive: true, force: true });
   }
 });
-
 test("a listed file without the header fails", () => {
   const repoDir = initRepo();
   try {
@@ -138,7 +128,6 @@ test("a listed file without the header fails", () => {
     rmSync(repoDir.dir, { recursive: true, force: true });
   }
 });
-
 test("a header on line 3 is an error", () => {
   const repoDir = initRepo();
   try {
@@ -155,7 +144,6 @@ test("a header on line 3 is an error", () => {
     rmSync(repoDir.dir, { recursive: true, force: true });
   }
 });
-
 test("an unlisted file with the header fails", () => {
   const repoDir = initRepo();
   try {
@@ -168,7 +156,6 @@ test("an unlisted file with the header fails", () => {
     rmSync(repoDir.dir, { recursive: true, force: true });
   }
 });
-
 test("a string with the sentence and a Cargo.lock line 1 pass", () => {
   const repoDir = initRepo();
   try {
@@ -188,7 +175,6 @@ test("a string with the sentence and a Cargo.lock line 1 pass", () => {
     rmSync(repoDir.dir, { recursive: true, force: true });
   }
 });
-
 function copyRanges(dir) {
   for (const rel of [".release-please-manifest.json", "release-please-config.json", RANGES]) {
     const to = path.join(dir, rel);
@@ -197,7 +183,6 @@ function copyRanges(dir) {
   }
   return path.join(dir, RANGES);
 }
-
 test("check exits 1 after one changed character and names file and command", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "generated-check-"));
   try {
@@ -214,7 +199,6 @@ test("check exits 1 after one changed character and names file and command", () 
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test("check exits 1 when a generated file is missing", () => {
   const dir = mkdtempSync(path.join(tmpdir(), "generated-missing-"));
   try {
@@ -229,7 +213,6 @@ test("check exits 1 when a generated file is missing", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test("generatedPaths returns the listed paths", () => {
   const probe = `
     import { generatedPaths } from ${JSON.stringify(script)};
@@ -249,7 +232,6 @@ test("generatedPaths returns the listed paths", () => {
   }
   assert.deepEqual(listed, LISTED, result.stderr);
 });
-
 function porcelain() {
   const result = spawnSync("git", ["status", "--porcelain"], {
     cwd: repo,
@@ -259,7 +241,6 @@ function porcelain() {
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
 }
-
 test("write on a clean checkout changes nothing", needsTypescript, () => {
   const before = porcelain();
   const first = run(["--write"]);
@@ -269,7 +250,6 @@ test("write on a clean checkout changes nothing", needsTypescript, () => {
   assert.equal(second.status, 0, second.stderr);
   assert.equal(porcelain(), before);
 });
-
 function copyInputs(dest) {
   for (const rel of [".release-please-manifest.json", "release-please-config.json"]) {
     cpSync(path.join(repo, rel), path.join(dest, rel));
@@ -290,15 +270,14 @@ function copyInputs(dest) {
       recursive: true,
       filter: (item) => {
         const rel = item.split(path.sep).join("/");
-        if (rel.endsWith("/node_modules") || rel.includes("/node_modules/")) return false;
-        if (rel.endsWith("/dist") || rel.includes("/dist/")) return false;
-        if (rel.endsWith(".wasm")) return false;
-        return true;
+        return (
+          !rel.split("/").some((part) => part === "node_modules" || part === "dist") &&
+          !rel.endsWith(".wasm")
+        );
       },
     });
   }
 }
-
 function buildArtifacts(dir) {
   /** @type {string[]} */
   const found = [];
@@ -315,7 +294,6 @@ function buildArtifacts(dir) {
   walk(dir, "");
   return found;
 }
-
 test("check needs no WASM and no build output", needsTypescript, () => {
   const dir = mkdtempSync(path.join(tmpdir(), "generated-inputs-"));
   try {
@@ -327,7 +305,6 @@ test("check needs no WASM and no build output", needsTypescript, () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
-
 test("lint registers both checks", () => {
   assert.ok(checks.includes("node scripts/generated-files.mjs --marks"));
   assert.ok(checks.includes("node scripts/generated-files.mjs --check"));

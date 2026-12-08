@@ -5,6 +5,8 @@ import { pathToFileURL } from "node:url";
 export const checks = [
   "node scripts/arch-map.mjs --check",
   "node scripts/arch-check.mjs --map architecture/map.json --baseline architecture/baseline.json --root .",
+  "node scripts/generated-files.mjs --marks",
+  "node scripts/generated-files.mjs --check",
 ];
 
 /**
