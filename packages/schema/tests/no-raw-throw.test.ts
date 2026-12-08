@@ -168,6 +168,20 @@ function isErrorCodesValue(node: ts.Node): boolean {
     insideErrorCodes(node)
   );
 }
+const GENERATED_SUFFIX = "/src/errors.generated.ts";
+/** An element of `export const ENGINE_CODES = [...] as const` in a generated errors file. */
+function isEngineCodesElement(node: ts.Node, file: string): boolean {
+  const list = outermost(node).parent;
+  if (!file.endsWith(GENERATED_SUFFIX) || !list || !ts.isArrayLiteralExpression(list)) return false;
+  const owner = outermost(list);
+  const decl = owner.parent;
+  return (
+    !!decl &&
+    ts.isVariableDeclaration(decl) &&
+    decl.initializer === owner &&
+    isConstNamed(decl, "ENGINE_CODES")
+  );
+}
 function whatChunks(expression: ts.Expression): { text: string; node: ts.Node }[] | undefined {
   const value = unwrap(expression);
   if (ts.isStringLiteralLike(value)) return [{ text: value.text, node: value }];
@@ -304,6 +318,8 @@ export function scanFile(text: string, file: string): ScanHit {
     if (ts.isStringLiteralLike(node)) {
       if (isErrorCodesValue(node)) {
         recordCode(node, node.text);
+        if (!CODE_VALUE.test(node.text)) add(node, "R2", "code prefix");
+      } else if (isEngineCodesElement(node, file)) {
         if (!CODE_VALUE.test(node.text)) add(node, "R2", "code prefix");
       } else if (LOOSE_CODE.test(node.text)) {
         add(node, "R2", "loose code literal");
