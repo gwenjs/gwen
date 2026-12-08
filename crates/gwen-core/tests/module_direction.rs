@@ -502,7 +502,7 @@ fn real_scan_root_alias_has_no_hit() -> Result<(), String> {
     let declared = root_declared(lib_text);
     let has = |name: &str| declared.contains(name);
     assert_eq!(
-        ["bindings", "ecs", "shared_buffer", "install_panic_hook"].map(has),
+        ["bindings", "ecs", "shared_buffer", "transform"].map(has),
         [true; 4]
     );
     assert_eq!(["CoreError", "entity"].map(has), [false; 2]);
