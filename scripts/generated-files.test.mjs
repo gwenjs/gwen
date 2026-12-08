@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { findDiffViolations } from "./check-diff-hygiene.mjs";
 import { gitEnv, generatedPaths } from "./generated-files.mjs";
 import { checks } from "./repo-checks.mjs";
 
@@ -296,4 +297,219 @@ test("the three wasm interface locks are listed generated and hold no header", (
     const parsed = text.startsWith("{") ? JSON.parse(text) : {};
     assert.deepEqual(Object.keys(parsed), keys, rel);
   }
+});
+
+const errorsTable = path.join(repo, "scripts/errors-table.mjs");
+const errorsCommand = "node scripts/errors-table.mjs --write";
+const constantsFile = "packages/demo/src/errors.generated.ts";
+const englishPage = "docs/api/errors.md";
+
+function tableFixture(dir) {
+  const body = {
+    prefix: "DEMO",
+    const: "DemoCodes",
+    codes: [{ name: "ONE", kind: "listed" }],
+  };
+  mkdirSync(path.join(dir, "packages/demo/src"), { recursive: true });
+  writeFileSync(path.join(dir, "packages/demo/errors.table.json"), `${JSON.stringify(body)}\n`);
+  const open = `<!-- errors-table:start DEMO | ${errorsCommand} -->`;
+  const close = "<!-- errors-table:end DEMO -->";
+  const page = `${open}\n${close}\n`;
+  mkdirSync(path.join(dir, "docs/api"), { recursive: true });
+  mkdirSync(path.join(dir, "docs/fr/api"), { recursive: true });
+  writeFileSync(path.join(dir, englishPage), page);
+  writeFileSync(path.join(dir, "docs/fr/api/errors.md"), page);
+}
+
+function writeTable(dir) {
+  const result = spawnSync(process.execPath, [errorsTable, "--write", "--root", dir], {
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+}
+
+function generatedHeader() {
+  const repoDir = initRepo();
+  const root = repoDir.dir;
+  writeFileSync(
+    path.join(root, ".gitattributes"),
+    readFileSync(path.join(repo, ".gitattributes"), "utf8"),
+  );
+  for (const name of ["alpha", "beta"]) {
+    const file = path.join(root, "packages", name, "src/errors.generated.ts");
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, "// @generated\n");
+  }
+  repoDir.commit("add");
+  return { repoDir, root };
+}
+
+test("errors writer writes then checks one table", () => {
+  withTemp("generated-errors-write-", (dir) => {
+    tableFixture(dir);
+    const written = run(["--write", "--only", "errors", "--root", dir]);
+    assert.equal(written.status, 0, written.stderr);
+    assert.equal(existsSync(path.join(dir, constantsFile)), true);
+    const checked = run(["--check", "--only", "errors", "--root", dir]);
+    assert.equal(checked.status, 0, checked.stderr);
+  });
+});
+
+test("errors check names the constants file and the command after one changed character", () => {
+  withTemp("generated-errors-const-", (dir) => {
+    tableFixture(dir);
+    writeTable(dir);
+    const file = path.join(dir, constantsFile);
+    const before = readFileSync(file, "utf8");
+    const mutated = `${before.slice(0, 10)}X${before.slice(11)}`;
+    writeFileSync(file, mutated);
+    const result = run(["--check", "--only", "errors", "--root", dir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? "", /packages\/demo\/src\/errors\.generated\.ts/);
+    assert.match(result.stderr ?? "", /node scripts\/errors-table\.mjs --write/);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+  });
+});
+
+test("errors check names the page and the command after one changed region character", () => {
+  withTemp("generated-errors-page-", (dir) => {
+    tableFixture(dir);
+    writeTable(dir);
+    const file = path.join(dir, englishPage);
+    const before = readFileSync(file, "utf8");
+    const mutated = before.replace("DEMO:ONE", "DEMO:ONe");
+    assert.notEqual(mutated, before);
+    writeFileSync(file, mutated);
+    const result = run(["--check", "--only", "errors", "--root", dir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? "", /docs\/api\/errors\.md/);
+    assert.match(result.stderr ?? "", /node scripts\/errors-table\.mjs --write/);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+  });
+});
+
+test("only errors runs that writer alone", () => {
+  withTemp("generated-errors-only-", (dir) => {
+    tableFixture(dir);
+    const result = run(["--write", "--only", "errors", "--root", dir]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(path.join(dir, constantsFile)), true);
+  });
+});
+
+test("unknown only names the three writers", () => {
+  const result = run(["--check", "--only", "nope"]);
+  assert.equal(result.status, 1);
+  const stderr = result.stderr ?? "";
+  assert.match(stderr, /ranges/);
+  assert.match(stderr, /entries/);
+  assert.match(stderr, /errors/);
+});
+
+test("marks accept errors.generated.ts in two packages", () => {
+  const holder = generatedHeader();
+  try {
+    const result = run(["--marks", "--root", holder.root]);
+    assert.equal(result.status, 0, result.stderr);
+  } finally {
+    rmSync(holder.root, { recursive: true, force: true });
+  }
+});
+
+test("marks refuse errors.generated.ts when the pattern is removed", () => {
+  const holder = generatedHeader();
+  try {
+    const first = run(["--marks", "--root", holder.root]);
+    assert.equal(first.status, 0, first.stderr);
+    const attr = readFileSync(path.join(holder.root, ".gitattributes"), "utf8");
+    const next = attr
+      .split("\n")
+      .filter((line) => !line.includes("errors.generated.ts"))
+      .join("\n");
+    writeFileSync(path.join(holder.root, ".gitattributes"), next);
+    holder.repoDir.commit("remove");
+    const result = run(["--marks", "--root", holder.root]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? "", /packages\/alpha\/src\/errors\.generated\.ts/);
+  } finally {
+    rmSync(holder.root, { recursive: true, force: true });
+  }
+});
+
+test("a cast in errors.generated.ts gives no diff hygiene hit and one in an unlisted path does", () => {
+  const holder = generatedHeader();
+  try {
+    const listed = "packages/core/src/errors.generated.ts";
+    const other = "packages/core/src/hand.ts";
+    const cast = ["as", "unknown", "as"].join(" ");
+    const line = `const value = input ${cast} string;`;
+    const hunk = (file) =>
+      [
+        `diff --git a/${file} b/${file}`,
+        "--- /dev/null",
+        `+++ b/${file}`,
+        "@@ -0,0 +1,1 @@",
+        `+${line}`,
+      ].join("\n");
+    const generated = new Set(generatedPaths(holder.root, [listed, other]));
+    const hits = findDiffViolations(`${hunk(listed)}\n${hunk(other)}`, [], null, generated);
+    assert.deepEqual(
+      hits.filter((hit) => hit.file === listed),
+      [],
+    );
+    assert.equal(hits.filter((hit) => hit.file === other).length, 1);
+  } finally {
+    rmSync(holder.root, { recursive: true, force: true });
+  }
+});
+
+test("the formatter ignores errors.table.json", () => {
+  const cfg = JSON.parse(readFileSync(path.join(repo, ".oxfmtrc.json"), "utf8"));
+  assert.ok(cfg.ignorePatterns.includes("packages/*/errors.table.json"));
+  const bin = path.join(repo, "node_modules/.bin/oxfmt");
+  if (!existsSync(bin)) return;
+  withTemp("generated-oxfmt-", (dir) => {
+    writeFileSync(path.join(dir, ".oxfmtrc.json"), readFileSync(path.join(repo, ".oxfmtrc.json")));
+    const entry = [
+      '    {"name": "ONE",',
+      '    "kind": "listed",',
+      '    "key": "One",',
+      '    "en": {"cause": "c"}}',
+    ];
+    assert.equal(entry.length, 4);
+    const text = [
+      "{",
+      '  "prefix": "DEMO",',
+      '  "const": "DemoCodes",',
+      '  "codes": [',
+      ...entry,
+      "  ]",
+      "}",
+      "",
+    ].join("\n");
+    mkdirSync(path.join(dir, "packages/demo"), { recursive: true });
+    writeFileSync(path.join(dir, "packages/demo/errors.table.json"), text);
+    const result = spawnSync(bin, ["--check", "."], { cwd: dir, encoding: "utf8" });
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
+  });
+});
+
+test("errors check passes on the real repository", () => {
+  const result = run(["--check", "--only", "errors"]);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("plain check runs the errors writer first", () => {
+  withTemp("generated-errors-plain-", (dir) => {
+    tableFixture(dir);
+    writeTable(dir);
+    const file = path.join(dir, constantsFile);
+    const before = readFileSync(file, "utf8");
+    const mutated = `${before.slice(0, 10)}X${before.slice(11)}`;
+    writeFileSync(file, mutated);
+    const result = run(["--check", "--root", dir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? "", /packages\/demo\/src\/errors\.generated\.ts/);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+  });
 });
