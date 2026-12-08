@@ -26,9 +26,7 @@ function renderMathMessage(code: string, what: string, options: MathErrorOptions
   return `[${where}] ${what}${fix}\nSee ${errorDocsUrl(code)} (${code})`;
 }
 
-export const MathErrorCodes = {
-  INVALID_HEX_COLOR: "MATH:INVALID_HEX_COLOR",
-} as const;
+export { MathErrorCodes } from "./errors.generated.js";
 
 /**
  * Thrown by math helpers. The message matches `GwenError` for the same code,

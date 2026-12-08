@@ -1,0 +1,18 @@
+{
+  "prefix": "MATH",
+  "const": "MathErrorCodes",
+  "codes": [
+    {
+      "name": "INVALID_HEX_COLOR",
+      "kind": "error",
+      "en": {
+        "cause": "`colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA`.",
+        "fix": "Use one of those forms."
+      },
+      "fr": {
+        "cause": "`colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGBB` ou `#RRGGBBAA`.",
+        "fix": "Utilisez l'une de ces formes."
+      }
+    }
+  ]
+}
