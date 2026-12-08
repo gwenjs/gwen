@@ -447,6 +447,13 @@ describe("package throws", { timeout: PACKAGE_THROWS_TIMEOUT_MS }, () => {
   it("every codes value has an allowed prefix", () => {
     expect(tally(repoScan().findings, "R2")).toEqual({});
   });
+  it("the core bridge entry holds no loose code literal", () => {
+    const file = "packages/core/src/bridge/index.ts";
+    const text = readFileSync(path.join(repoRoot, file), "utf8");
+    const hit = scanFile(text, file);
+    expect(hit.findings.filter((finding) => finding.rule === "R2")).toEqual([]);
+    expect(hit.codes.map((entry) => entry.code)).toContain("CORE:WASM_EXPORT_MISSING");
+  });
   it("every code has an anchor in docs/api/errors.md", () => {
     const enPage = readFileSync(path.join(repoRoot, "docs/api/errors.md"), "utf8");
     const frPage = readFileSync(path.join(repoRoot, "docs/fr/api/errors.md"), "utf8");
