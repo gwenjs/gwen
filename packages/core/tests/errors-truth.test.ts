@@ -1,0 +1,89 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { KitErrorCodes } from "@gwenjs/kit";
+import * as schema from "@gwenjs/schema";
+import { describe, expect, it } from "vitest";
+import { CoreErrorCodes } from "../src/index.js";
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
+const REMOVED = [
+  ["KIT:PLUGIN_SETUP_FAILED", "kit-plugin-setup-failed"],
+  ["SCHEMA:MODULES_REQUIRED", "schema-modules-required"],
+  ["SCHEMA:INVALID_CONFIG", "schema-invalid-config"],
+] as const;
+
+function readText(rel: string): string {
+  return readFileSync(path.join(repo, rel), "utf8");
+}
+
+/** The heading line of `anchor` and its body, up to the next heading or marker. */
+function section(page: string, anchor: string): string {
+  const lines = page.split("\n");
+  const start = lines.findIndex((line) => line.startsWith("### ") && line.endsWith(`{#${anchor}}`));
+  if (start === -1) return "";
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith("#") || line.startsWith("<!--"));
+  return [lines[start], ...(end === -1 ? rest : rest.slice(0, end))].join("\n");
+}
+
+describe("error codes match what can be emitted", () => {
+  it("history code has a constant and a fix in both pages", () => {
+    const value = new Map(Object.entries(CoreErrorCodes)).get("HISTORY_BUFFERS_UNAVAILABLE");
+    expect(value).toBe("CORE:HISTORY_BUFFERS_UNAVAILABLE");
+    for (const rel of PAGES) {
+      const body = section(readText(rel), "core-history-buffers-unavailable");
+      expect(body, rel).toContain(
+        "### CORE:HISTORY_BUFFERS_UNAVAILABLE {#core-history-buffers-unavailable}",
+      );
+      expect(body, rel).toContain("Cause. ");
+      expect(body, rel).toContain("Fix. ");
+    }
+  });
+
+  it("three codes are gone and each page has 249 anchors", () => {
+    const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
+    for (const rel of PAGES) {
+      const page = readText(rel);
+      for (const [code, anchor] of REMOVED) {
+        expect(page.includes(code), `${rel} ${code}`).toBe(false);
+        expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
+      }
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(249);
+      const lines = page.split("\n");
+      expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
+      const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");
+      const open = lines.indexOf(
+        "<!-- errors-table:start SCHEMA | node scripts/errors-table.mjs --write -->",
+      );
+      expect(kitEnd, rel).toBeGreaterThan(-1);
+      expect(
+        lines.slice(kitEnd + 1, open).every((line) => line === ""),
+        rel,
+      ).toBe(true);
+      expect(open, rel).toBeGreaterThan(kitEnd);
+      expect(lines[open + 1], rel).toBe("<!-- errors-table:end SCHEMA -->");
+      const row = lines.find((line) => line.startsWith("| `SCHEMA`"));
+      expect(row, rel).toContain("`@gwenjs/schema` (gwen)");
+      expect(row, rel).not.toContain("SchemaErrorCodes");
+    }
+    const kitValues: string[] = Object.values(KitErrorCodes);
+    for (const [code] of REMOVED) {
+      expect(kitValues).not.toContain(code);
+      for (const value of schemaValues) expect(JSON.stringify(value)).not.toContain(code);
+    }
+    expect(Object.keys(schema)).not.toContain("SchemaErrorCodes");
+    const table: unknown = JSON.parse(readText("packages/schema/errors.table.json"));
+    expect(table).toMatchObject({ prefix: "SCHEMA", codes: [] });
+  });
+
+  it("stale body handle has a fix in both pages", () => {
+    for (const rel of PAGES) {
+      const body = section(readText(rel), "physics2d-stale-body-handle");
+      expect(body, rel).toContain("### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}");
+      expect(body, rel).toContain("Cause. ");
+      expect(body, rel).toContain("Fix. ");
+    }
+  });
+});
