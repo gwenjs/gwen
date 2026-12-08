@@ -3,7 +3,7 @@
 // pin the behaviour. Nothing here needs a build.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -49,6 +49,17 @@ function missing(file, needles) {
   });
   return needles.filter((needle) => !text.includes(needle));
 }
+
+test("the hand-typed signature list is absent from the repository", () => {
+  const tracked = execFileSync("git", ["ls-files", "-z", "--", HAND_LIST], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter((file) => file !== "");
+  assert.deepEqual(tracked, [], "git ls-files still lists the hand list");
+  assert.equal(existsSync(join(repoRoot, HAND_LIST)), false, "the hand list is still on disk");
+});
 
 test("no tracked file but the hand list names the hand-typed signature list", () => {
   assert.ok(
