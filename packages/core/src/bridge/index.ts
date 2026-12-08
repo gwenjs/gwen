@@ -1,6 +1,6 @@
 import { GwenError } from "@gwenjs/schema";
 
-import type { CoreVariant, WasmBridge, WasmEngine } from "../engine/wasm-bridge-types.js";
+import type { CoreVariant, WasmBridge } from "../engine/wasm-bridge-types.js";
 import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "../internal.js";
 
 /** Thrown by `requireExports` when a declared name is absent. */
@@ -8,31 +8,36 @@ const BridgeErrorCodes = {
   WASM_EXPORT_MISSING: "CORE:WASM_EXPORT_MISSING",
 } as const;
 
-/** Names this surface may call. The value is the live glue, typed as these names only. */
-export interface WasmSurface<Names extends readonly (keyof WasmEngine)[]> {
-  readonly names: Names;
-  readonly codePrefix?: string;
+/**
+ * One plugin-owned surface.
+ * `Exports` is the plugin's glue type. Core holds no 2D or 3D type here.
+ */
+export interface WasmSurfaceSpec<Exports extends object> {
+  readonly id: string;
+  readonly exports: readonly (keyof Exports & string)[];
+  readonly codePrefix: string;
 }
 
-/** One surface bound to the current engine. `exports` is that engine's live glue. */
-export interface WasmSurfaceHandle<Names extends readonly (keyof WasmEngine)[]> {
+/** One surface bound to the current engine. `exports` is that plugin's live glue. */
+export interface WasmSurfaceHandle<Exports extends object> {
   readonly variant: CoreVariant;
-  readonly exports: { readonly [K in Names[number]]: WasmEngine[K] };
+  readonly exports: Exports;
   requireExports(): void;
+  readonly memory: WebAssembly.Memory | null;
   mapError(err: unknown, exportName: string): unknown;
-  call<R>(exportName: Names[number] & string, fn: () => R): R;
+  call<R>(exportName: keyof Exports & string, fn: () => R): R;
+  allocSharedBuffer(byteLength: number): number;
+  freeSharedBuffer(ptr: number, byteLength: number): void;
 }
 
-type ExportView<Names extends readonly (keyof WasmEngine)[]> = {
-  readonly [K in Names[number]]: WasmEngine[K];
-};
-
-export function defineWasmSurface<const Names extends readonly (keyof WasmEngine)[]>(spec: {
-  readonly exports: Names;
-  readonly codePrefix?: string;
-}): WasmSurface<Names> {
-  if (spec.codePrefix === undefined) return { names: spec.exports };
-  return { names: spec.exports, codePrefix: spec.codePrefix };
+export function defineWasmSurface<Exports extends object>(
+  spec: WasmSurfaceSpec<Exports>,
+): WasmSurfaceSpec<Exports> {
+  return {
+    id: spec.id,
+    exports: spec.exports,
+    codePrefix: spec.codePrefix,
+  };
 }
 
 /**
@@ -40,42 +45,48 @@ export function defineWasmSurface<const Names extends readonly (keyof WasmEngine
  * Outside `engine.run`, or when the engine has no `wasm:bridge` service, this throws
  * `CORE:OUTSIDE_ENGINE_CONTEXT`. The default composable name is `"useWasmSurface"`.
  */
-export function useWasmSurface<const Names extends readonly (keyof WasmEngine)[]>(
-  surface: WasmSurface<Names>,
+export function useWasmSurface<Exports extends object>(
+  surface: WasmSurfaceSpec<Exports>,
   composable = "useWasmSurface",
-): WasmSurfaceHandle<Names> {
+): WasmSurfaceHandle<Exports> {
   return new SurfaceHandle(getWasmBridge(composable), surface);
 }
 
-function liveExports<Names extends readonly (keyof WasmEngine)[]>(
-  engine: WasmEngine,
-  _names: Names,
-): ExportView<Names>;
-function liveExports(engine: WasmEngine): WasmEngine {
+function liveExports<Exports extends object>(engine: object): Exports;
+function liveExports(engine: object): object {
   return engine;
 }
 
-class SurfaceHandle<
-  Names extends readonly (keyof WasmEngine)[],
-> implements WasmSurfaceHandle<Names> {
+class SurfaceHandle<Exports extends object> implements WasmSurfaceHandle<Exports> {
   readonly variant: CoreVariant;
   private readonly bridge: WasmBridge;
-  private readonly names: Names;
-  private readonly accepts: ((code: unknown) => code is string) | undefined;
+  private readonly names: readonly (keyof Exports & string)[];
+  private readonly id: string;
+  private readonly accepts: (code: unknown) => code is string;
 
-  constructor(bridge: WasmBridge, surface: WasmSurface<Names>) {
+  constructor(bridge: WasmBridge, surface: WasmSurfaceSpec<Exports>) {
     this.bridge = bridge;
     this.variant = bridge.variant;
-    this.names = surface.names;
+    this.names = surface.exports;
+    this.id = surface.id;
     const prefix = surface.codePrefix;
-    this.accepts =
-      prefix === undefined
-        ? undefined
-        : (code): code is string => typeof code === "string" && code.startsWith(prefix);
+    this.accepts = (code): code is string => typeof code === "string" && code.startsWith(prefix);
   }
 
-  get exports(): ExportView<Names> {
-    return liveExports(this.bridge.engine(), this.names);
+  get exports(): Exports {
+    return liveExports(this.bridge.engine());
+  }
+
+  get memory(): WebAssembly.Memory | null {
+    return this.bridge.getLinearMemory();
+  }
+
+  allocSharedBuffer(byteLength: number): number {
+    return this.bridge.allocSharedBuffer(byteLength);
+  }
+
+  freeSharedBuffer(ptr: number, byteLength: number): void {
+    this.bridge.freeSharedBuffer(ptr, byteLength);
   }
 
   requireExports(): void {
@@ -87,7 +98,7 @@ class SurfaceHandle<
     if (missing.length === 0) return;
     throw new GwenError(
       BridgeErrorCodes.WASM_EXPORT_MISSING,
-      `Missing WASM exports: ${missing.join(", ")}.`,
+      `Missing WASM exports: ${missing.join(", ")}. Surface ${this.id}.`,
       {
         composable: "useWasmSurface",
       },
@@ -105,7 +116,7 @@ class SurfaceHandle<
     );
   }
 
-  call<R>(exportName: Names[number] & string, fn: () => R): R {
+  call<R>(exportName: keyof Exports & string, fn: () => R): R {
     try {
       return fn();
     } catch (error: unknown) {

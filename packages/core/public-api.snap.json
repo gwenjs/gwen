@@ -109,7 +109,7 @@
   },
   "./bridge": {
     "values": ["defineWasmSurface", "useWasmSurface"],
-    "types": ["WasmSurface", "WasmSurfaceHandle"]
+    "types": ["WasmSurfaceHandle", "WasmSurfaceSpec"]
   },
   "./system": {
     "values": [

@@ -16,6 +16,34 @@ import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
  * present at runtime. The `not.toHaveProperty` and `keyof` pins are type-level only.
  */
 
+interface CountSurface {
+  count_entities: () => number;
+  component_staging_ptr: () => number;
+}
+
+interface StatsSurface {
+  stats: () => string;
+}
+
+interface PhysicsPair {
+  physics3d_init: () => void;
+  physics3d_step: () => void;
+}
+
+interface PhysicsOne {
+  physics3d_init: () => void;
+}
+
+interface NoExports {}
+
+interface FreeSurface {
+  free_shared_buffer: (ptr: number, byteLength: number) => void;
+}
+
+interface CountOnly {
+  count_entities: () => number;
+}
+
 interface Boot {
   engine: GwenEngine;
   bridge: WasmBridgeImpl;
@@ -62,10 +90,16 @@ async function entry(): Promise<void> {
 describe("wasm surface", () => {
   it("declared exports typed across surfaces and engines", async () => {
     await entry();
-    const counts = defineWasmSurface({
+    const counts = defineWasmSurface<CountSurface>({
+      id: "counts",
       exports: ["count_entities", "component_staging_ptr"] as const,
+      codePrefix: "SURFACE:",
     });
-    const text = defineWasmSurface({ exports: ["stats"] as const });
+    const text = defineWasmSurface<StatsSurface>({
+      id: "stats",
+      exports: ["stats"] as const,
+      codePrefix: "SURFACE:",
+    });
     const first = await boot();
     const second = await boot();
     try {
@@ -112,11 +146,21 @@ describe("wasm surface", () => {
     await entry();
     const pair = await boot();
     try {
-      const two = defineWasmSurface({
+      const two = defineWasmSurface<PhysicsPair>({
+        id: "physics-pair",
         exports: ["physics3d_init", "physics3d_step"] as const,
+        codePrefix: "SURFACE:",
       });
-      const one = defineWasmSurface({ exports: ["physics3d_init"] as const });
-      const none = defineWasmSurface({ exports: [] as const });
+      const one = defineWasmSurface<PhysicsOne>({
+        id: "physics-one",
+        exports: ["physics3d_init"] as const,
+        codePrefix: "SURFACE:",
+      });
+      const none = defineWasmSurface<NoExports>({
+        id: "physics-none",
+        exports: [] as const,
+        codePrefix: "SURFACE:",
+      });
       const both = pair.engine.run(() => useWasmSurface(two));
       const single = pair.engine.run(() => useWasmSurface(one));
       const empty = pair.engine.run(() => useWasmSurface(none));
@@ -162,7 +206,11 @@ describe("wasm surface", () => {
     await entry();
     const pair = await boot();
     try {
-      const surface = defineWasmSurface({ exports: ["free_shared_buffer"] as const });
+      const surface = defineWasmSurface<FreeSurface>({
+        id: "free-buffer",
+        exports: ["free_shared_buffer"] as const,
+        codePrefix: "SURFACE:",
+      });
       const handle = pair.engine.run(() => useWasmSurface(surface));
       const name = "free_shared_buffer";
       let caught: unknown;
@@ -186,7 +234,11 @@ describe("wasm surface", () => {
 
   it("handle fails outside an engine and survives run", async () => {
     await entry();
-    const surface = defineWasmSurface({ exports: ["count_entities"] as const });
+    const surface = defineWasmSurface<CountOnly>({
+      id: "count-only",
+      exports: ["count_entities"] as const,
+      codePrefix: "SURFACE:",
+    });
     let named: unknown;
     try {
       useWasmSurface(surface, "myComposable");
