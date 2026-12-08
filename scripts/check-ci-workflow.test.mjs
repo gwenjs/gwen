@@ -4108,58 +4108,18 @@ test("PR contract step runs after a failed hygiene step", () => {
 
 test("Resolve mode on an edited pull request selects no job but agent hygiene", () => {
   const yaml = readCi();
+  const script = resolveModeScript(yaml);
   assert.ok(resolveModeEnv(yaml).some((line) => line.includes("github.event.action")));
-  const outputs = runResolveMode(resolveModeScript(yaml), {
-    EVENT: "pull_request",
-    ACTION: "edited",
-    CODE: "true",
-    RUST: "true",
-    ROOT: "true",
-    STACK: "true",
-    ALLOC: "true",
-    SCRIPTS: "true",
-    BENCH_CORE: "true",
-    BENCH_PHYSICS2D: "true",
-    BENCH_PHYSICS3D: "true",
-    CAPACITY: "true",
-    STORAGE: "true",
-    MIRI_FULL: "true",
-  });
-  for (const key of [
-    "full",
-    "code",
-    "rust",
-    "root",
-    "stack",
-    "alloc",
-    "scripts",
-    "bench",
-    "bench_core",
-    "bench_physics2d",
-    "bench_physics3d",
-    "capacity",
-    "storage",
-    "miri_full",
-  ]) {
-    assert.equal(outputs[key], "false", key);
-  }
+  const touch = {
+    EVENT: "pull_request", CODE: "true", RUST: "true", ROOT: "true", STACK: "true", ALLOC: "true",
+    SCRIPTS: "true", BENCH_CORE: "true", BENCH_PHYSICS2D: "true", BENCH_PHYSICS3D: "true",
+    CAPACITY: "true", STORAGE: "true", MIRI_FULL: "true",
+  };
+  const outputs = runResolveMode(script, { ...touch, ACTION: "edited" });
+  const off = "full code rust root stack alloc scripts bench bench_core bench_physics2d bench_physics3d capacity storage miri_full".split(" ");
+  for (const key of off) assert.equal(outputs[key], "false", key);
   assert.equal(outputs.miri_only, "false");
-  const opened = runResolveMode(resolveModeScript(yaml), {
-    EVENT: "pull_request",
-    ACTION: "synchronize",
-    CODE: "true",
-    RUST: "false",
-    ROOT: "false",
-    STACK: "false",
-    ALLOC: "false",
-    SCRIPTS: "false",
-    BENCH_CORE: "false",
-    BENCH_PHYSICS2D: "false",
-    BENCH_PHYSICS3D: "false",
-    CAPACITY: "false",
-    STORAGE: "false",
-    MIRI_FULL: "",
-  });
+  const opened = runResolveMode(script, { ...touch, ACTION: "synchronize", RUST: "false", ROOT: "false", STACK: "false", MIRI_FULL: "" });
   assert.equal(opened.code, "true");
   assert.match(jobIf(jobBlock(yaml, "agent-hygiene")), /miri_only != 'true'/);
   assert.match(jobBlock(yaml, "ci-status"), /success\|skipped/);
