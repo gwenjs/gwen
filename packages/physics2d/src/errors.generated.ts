@@ -2,7 +2,7 @@
 export const Physics2DErrorCodes = {
   /** The entity is not alive. */
   STALE_ENTITY: "PHYSICS2D:STALE_ENTITY",
-  /** The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) and `Physics2DStaleBodyHandleError` stays exported (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). The plugin does not throw that class. A collider call on an entity with no rigid body throws `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). A call on an entity that is not alive throws `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). WASM `physics_add_box_collider` and `physics_add_ball_collider` still return `PHYSICS2D:STALE_BODY_HANDLE` when the numeric body handle is not registered (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` forwards every `PHYSICS2D:` code (`packages/physics2d/src/plugin/index.ts#isPhysics2DWasmCode`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), so that code can still reach the caller. */
+  /** The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) and `Physics2DStaleBodyHandleError` stays exported (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). The plugin does not throw that class. A collider call on an entity with no rigid body throws `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). A call on an entity that is not alive throws `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). WASM `physics_add_box_collider` and `physics_add_ball_collider` still return `PHYSICS2D:STALE_BODY_HANDLE` when the numeric body handle is not registered (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` forwards every `PHYSICS2D:` code (`packages/physics2d/src/plugin/wasm-surface.ts#PHYSICS2D_SURFACE`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), so that code can still reach the caller. */
   STALE_BODY_HANDLE: "PHYSICS2D:STALE_BODY_HANDLE",
   /** The code remains in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#INVALID_LAYERS`). A bad layer bit or more than 32 layers is no longer thrown as this code. `checkPhysics2DConfig` (`packages/physics2d/src/config.ts#checkPhysics2DConfig`) reports those as issues of `CORE:PLUGIN_OPTIONS_INVALID`: path `layers.<name>` for a bit (`packages/physics2d/src/config.ts#layerBitIssues`), path `layers` when the count exceeds 32 (`packages/physics2d/src/config.ts#checkPhysics2DConfig`). `engine.use` rejects before `setup`. */
   INVALID_LAYERS: "PHYSICS2D:INVALID_LAYERS",
@@ -10,7 +10,7 @@ export const Physics2DErrorCodes = {
   UNKNOWN_LAYER: "PHYSICS2D:UNKNOWN_LAYER",
   /** A prefab collider lacks radius, size, or a known shape. */
   INVALID_COLLIDER: "PHYSICS2D:INVALID_COLLIDER",
-  /** The active variant is not physics2d. */
+  /** The active variant is not physics2d. An absent export of the 2D table is not this code: setup fails with `CORE:WASM_EXPORT_MISSING` and the message `Missing WASM exports:`. */
   WASM_VARIANT_MISMATCH: "PHYSICS2D:WASM_VARIANT_MISMATCH",
   /** The prefab extension has no colliders array. */
   INVALID_PREFAB_EXTENSION: "PHYSICS2D:INVALID_PREFAB_EXTENSION",

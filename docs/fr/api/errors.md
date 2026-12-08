@@ -362,7 +362,7 @@ Cause. L'entité n'est plus vivante. Fix. Recréez-la avant l'appel.
 
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
-Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) et `Physics2DStaleBodyHandleError` reste exporté (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). Le plugin ne lève pas cette classe. Un collider sur une entité sans corps rigide lève `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). Un appel sur une entité qui n'est plus vivante lève `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). Les exports WASM `physics_add_box_collider` et `physics_add_ball_collider` renvoient encore `PHYSICS2D:STALE_BODY_HANDLE` quand le handle numérique n'est pas enregistré (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` transmet chaque code `PHYSICS2D:` (`packages/physics2d/src/plugin/index.ts#isPhysics2DWasmCode`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), donc ce code peut encore atteindre l'appelant.
+Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) et `Physics2DStaleBodyHandleError` reste exporté (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). Le plugin ne lève pas cette classe. Un collider sur une entité sans corps rigide lève `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). Un appel sur une entité qui n'est plus vivante lève `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). Les exports WASM `physics_add_box_collider` et `physics_add_ball_collider` renvoient encore `PHYSICS2D:STALE_BODY_HANDLE` quand le handle numérique n'est pas enregistré (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` transmet chaque code `PHYSICS2D:` (`packages/physics2d/src/plugin/wasm-surface.ts#PHYSICS2D_SURFACE`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), donc ce code peut encore atteindre l'appelant.
 
 ### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
 
@@ -378,7 +378,7 @@ Cause. Un collider de prefab n'a pas le rayon, la taille ou une forme connue. Fi
 
 ### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}
 
-Cause. La variante active n'est pas physics2d. Fix. Passez variant physics2d.
+Cause. La variante active n'est pas physics2d. Un export absent de la table 2D n'est pas ce code : le setup échoue avec `CORE:WASM_EXPORT_MISSING` et le message `Missing WASM exports:`. Fix. Passez variant physics2d.
 
 ### PHYSICS2D:INVALID_PREFAB_EXTENSION {#physics2d-invalid-prefab-extension}
 

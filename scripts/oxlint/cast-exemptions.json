@@ -36,7 +36,6 @@
         "packages/core/src/system/runtime/use-component.ts",
         "packages/core/src/tween/runtime/tween-pool.ts",
         "packages/physics2d/src/internal/unchecked.ts",
-        "packages/physics2d/src/plugin/index.ts",
         "packages/physics3d/src/internal/unchecked.ts",
         "packages/physics3d/src/plugin/index.ts",
         "packages/renderer-core/src/define-renderer-service.ts",

@@ -18,6 +18,7 @@ import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { engineContext, entityIndex, getWasmBridge } from "@gwenjs/core/internal";
 import { Physics2DErrorCodes, Physics2DPlugin, Physics2DStaleEntityError } from "../src";
+import { fullBridge } from "./support/full-bridge";
 
 vi.mock("@gwenjs/core/internal", async (importOriginal) => {
   const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
@@ -155,6 +156,7 @@ const READ_SCRATCH_PTR = 60_000;
 
 function mockPhysicsWasm() {
   return {
+    ...fullBridge,
     physics_init: vi.fn(),
     physics_add_rigid_body: vi.fn().mockReturnValue(7),
     physics_add_box_collider: vi.fn(),
@@ -195,6 +197,7 @@ function installPhysics2D(wasm = mockPhysicsWasm()) {
     variant: "physics2d",
     hasPhysics: () => true,
     getPhysicsBridge: () => wasm,
+    engine: () => wasm,
     getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
   });
   const alive = new Set<bigint>();
@@ -444,6 +447,8 @@ describe("Physics2D stale entity guards", () => {
       variant: "physics2d",
       hasPhysics: () => true,
       getPhysicsBridge: () => wasm,
+      engine: () => wasm,
+      engine: () => wasm,
       getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
     });
     const engine = await createEngine({ maxEntities: 16 });
@@ -475,6 +480,8 @@ describe("Physics2D stale entity guards", () => {
       variant: "physics2d",
       hasPhysics: () => true,
       getPhysicsBridge: () => wasm,
+      engine: () => wasm,
+      engine: () => wasm,
       getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
     });
     const engine = await createEngine({ maxEntities: 16 });
