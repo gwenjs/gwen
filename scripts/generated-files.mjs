@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, openSync, readFileSync, readSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const rangesScript = path.join(repoRoot, "packages/schema/scripts/generate-framework-ranges.mjs");
 const entriesScript = path.join(
@@ -12,18 +13,27 @@ const rangesRel = "packages/schema/src/framework-ranges.generated.ts";
 const entriesRel = "packages/plugin-conformance/src/framework-entries.generated.ts";
 const writeLine = "node scripts/generated-files.mjs --write";
 const mark = /^(\/\/|#|<!--)\s*@generated\b/;
-function gitEnv() {
+
+/** @param {Record<string, string | undefined>} [extra] */
+export function gitEnv(extra = {}) {
   /** @type {Record<string, string | undefined>} */
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith("GIT_")) continue;
-    env[key] = value;
+    if (!key.startsWith("GIT_")) env[key] = value;
   }
-  return env;
+  return { ...env, ...extra };
 }
+
 function errorCode(error) {
   return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 }
+
+/**
+ * Paths in `paths` that carry the git attribute `generated`.
+ * @param {string} root
+ * @param {readonly string[]} paths
+ * @returns {string[]}
+ */
 export function generatedPaths(root, paths) {
   const list = [];
   for (const item of paths) {
@@ -48,6 +58,7 @@ export function generatedPaths(root, paths) {
   }
   return list.filter((item) => listed.has(item));
 }
+
 function tracked(root) {
   const result = spawnSync("git", ["ls-files", "-z"], {
     cwd: root,
@@ -62,25 +73,19 @@ function tracked(root) {
     .split("\0")
     .filter((item) => item !== "");
 }
+
 function firstLine(file) {
-  let fd;
   try {
-    fd = openSync(file, "r");
+    const text = readFileSync(file, "utf8");
+    const newline = text.indexOf("\n");
+    const line = newline === -1 ? text : text.slice(0, newline);
+    return line.endsWith("\r") ? line.slice(0, -1) : line;
   } catch (error) {
     if (errorCode(error) === "ENOENT") return "";
     throw error;
   }
-  try {
-    const buf = Buffer.alloc(256);
-    const count = readSync(fd, buf, 0, 256, 0);
-    const text = buf.subarray(0, count).toString("utf8");
-    const newline = text.indexOf("\n");
-    const line = newline === -1 ? text : text.slice(0, newline);
-    return line.endsWith("\r") ? line.slice(0, -1) : line;
-  } finally {
-    closeSync(fd);
-  }
 }
+
 function markErrors(root) {
   const files = tracked(root);
   const listed = new Set(generatedPaths(root, files));
@@ -93,6 +98,7 @@ function markErrors(root) {
   }
   return errors;
 }
+
 function writer(root, name) {
   if (name === "ranges") {
     const out = path.join(root, rangesRel);
@@ -105,15 +111,16 @@ function writer(root, name) {
     args: ["--packages", path.join(root, "packages"), "--out", out],
   };
 }
+
 function runNode(script, args) {
-  return spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  if ((result.status ?? 1) !== 0) process.stderr.write(result.stderr ?? "");
+  return result;
 }
+
 function checkOne(spec) {
   const result = runNode(spec.script, ["--stdout", ...spec.args]);
-  if ((result.status ?? 1) !== 0) {
-    process.stderr.write(result.stderr ?? "");
-    return false;
-  }
+  if ((result.status ?? 1) !== 0) return false;
   let current;
   try {
     current = readFileSync(spec.out, "utf8");
@@ -127,14 +134,11 @@ function checkOne(spec) {
   }
   return true;
 }
+
 function writeOne(spec) {
-  const result = runNode(spec.script, spec.args);
-  if ((result.status ?? 1) !== 0) {
-    process.stderr.write(result.stderr ?? "");
-    return false;
-  }
-  return true;
+  return (runNode(spec.script, spec.args).status ?? 1) === 0;
 }
+
 function parseArgs(argv) {
   const options = { marks: false, check: false, write: false, root: repoRoot, only: "" };
   for (let index = 0; index < argv.length; index += 1) {
@@ -158,6 +162,7 @@ function parseArgs(argv) {
   }
   return options;
 }
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   if (options.marks) {
@@ -171,10 +176,10 @@ function main() {
   const names = options.only === "" ? ["ranges", "entries"] : [options.only];
   for (const name of names) {
     const spec = writer(options.root, name);
-    const ok = options.write ? writeOne(spec) : checkOne(spec);
-    if (!ok) process.exit(1);
+    if (!(options.write ? writeOne(spec) : checkOne(spec))) process.exit(1);
   }
 }
+
 const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
 if (entry === fileURLToPath(import.meta.url)) {
   try {
