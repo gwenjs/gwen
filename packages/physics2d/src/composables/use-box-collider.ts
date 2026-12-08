@@ -1,7 +1,7 @@
 /**
  * @file useBoxCollider() — explicit box collider shape composable.
  */
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
 import type { BoxColliderHandle } from "../types";
 import { usePhysics2D } from "../composables";
@@ -27,7 +27,7 @@ import { usePhysics2D } from "../composables";
  */
 export function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHandle {
   const physics = usePhysics2D();
-  const entityId = _getActorEntityId("useBoxCollider");
+  const entityId = useEntityId("useBoxCollider");
 
   const bodyHandle = physics.addRigidBody(entityId, "fixed");
 

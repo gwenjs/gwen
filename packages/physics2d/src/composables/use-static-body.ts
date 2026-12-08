@@ -1,7 +1,7 @@
 /**
  * @file useStaticBody() — registers a static (non-moving) physics body for the current actor.
  */
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { useEngine } from "@gwenjs/core";
 import type { StaticBodyHandle, StaticBodyOptions, ColliderOptions } from "../types";
 import { usePhysics2D } from "../composables";
@@ -31,7 +31,7 @@ import { ShapeComponent } from "../shape-component";
 export function useStaticBody(options: StaticBodyOptions = {}): StaticBodyHandle {
   const engine = useEngine("useStaticBody");
   const physics = usePhysics2D();
-  const entityId = _getActorEntityId("useStaticBody");
+  const entityId = useEntityId("useStaticBody");
 
   // Stored creation options so enable() can re-register the body after disable().
   const colliderOpts: ColliderOptions = {

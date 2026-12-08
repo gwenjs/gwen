@@ -11,8 +11,8 @@ vi.mock("@gwenjs/core", () => ({
   useEngine: vi.fn(() => mockEngine),
 }));
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 42n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 42n),
 }));
 
 vi.mock("../../src/shape-component.js", () => ({
@@ -83,9 +83,9 @@ describe("useShape", () => {
     });
   });
 
-  it("uses the entity id from _getActorEntityId", async () => {
-    const { _getActorEntityId } = await import("@gwenjs/core/internal");
-    vi.mocked(_getActorEntityId).mockReturnValue(99n);
+  it("uses the entity id from useEntityId", async () => {
+    const { useEntityId } = await import("@gwenjs/core/actor");
+    vi.mocked(useEntityId).mockReturnValue(99n);
 
     useShape({ w: 10 });
 

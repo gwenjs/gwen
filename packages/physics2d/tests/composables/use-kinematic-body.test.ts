@@ -9,8 +9,8 @@ import { defineSystem } from "@gwenjs/core/system";
 
 vi.mock("@gwenjs/core", () => ({}));
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 10n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 10n),
 }));
 
 /** `teleportBody` stand-in: records each call. */

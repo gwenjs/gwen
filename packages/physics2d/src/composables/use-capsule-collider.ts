@@ -5,7 +5,7 @@
  * This composable approximates a capsule using a box collider with half-extents
  * derived from `radius` (width) and `height/2` (half-height).
  */
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { CapsuleColliderOptions } from "@gwenjs/physics-core";
 import type { CapsuleColliderHandle } from "../types";
 import { usePhysics2D } from "../composables";
@@ -32,7 +32,7 @@ import { usePhysics2D } from "../composables";
  */
 export function useCapsuleCollider(options: CapsuleColliderOptions<"2d">): CapsuleColliderHandle {
   const physics = usePhysics2D();
-  const entityId = _getActorEntityId("useCapsuleCollider");
+  const entityId = useEntityId("useCapsuleCollider");
 
   const bodyHandle = physics.addRigidBody(entityId, "fixed");
 

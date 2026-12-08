@@ -2,7 +2,7 @@
  * @file useDynamicBody() — registers a dynamic physics body for the current actor.
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types";
 import { usePhysics2D } from "../composables";
 
@@ -29,7 +29,7 @@ import { usePhysics2D } from "../composables";
  */
 export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHandle {
   const physics = usePhysics2D();
-  const entityId = _getActorEntityId("useDynamicBody");
+  const entityId = useEntityId("useDynamicBody");
 
   // Stored creation options so enable() can re-register the body after disable().
   const rigidBodyOpts = {
