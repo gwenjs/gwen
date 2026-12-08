@@ -329,3 +329,34 @@ test("a git read failure keeps the label required", () => {
   });
   status(allowed, 0);
 });
+test("a names rule that gains from is a map loosening", () => {
+  const done = maps([{ id: "names", kind: "names" }], [{ id: "names", kind: "names", from: "b" }]);
+  status(done, 1);
+  assert.equal(
+    /rule-changed names/.test(done.result.stderr) && done.result.stderr.includes(MAP_LABEL),
+    true,
+  );
+});
+test("an edge rule whose from leaves its unit is a map loosening", () => {
+  const done = maps(
+    [edge("edge:@gwenjs/a", "@gwenjs/a", [])],
+    [edge("edge:@gwenjs/a", "@gwenjs/missing", [])],
+  );
+  status(done, 1);
+  assert.equal(
+    /rule-changed edge:@gwenjs\/a/.test(done.result.stderr) &&
+      done.result.stderr.includes(MAP_LABEL),
+    true,
+  );
+});
+test("an edge rule whose kind changes is a map loosening", () => {
+  const head = edge("edge:@gwenjs/a", "@gwenjs/a", []);
+  head.kind = "off";
+  const done = maps([edge("edge:@gwenjs/a", "@gwenjs/a", [])], [head]);
+  status(done, 1);
+  assert.equal(
+    /rule-changed edge:@gwenjs\/a/.test(done.result.stderr) &&
+      done.result.stderr.includes(MAP_LABEL),
+    true,
+  );
+});
