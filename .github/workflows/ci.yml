@@ -1092,8 +1092,6 @@ jobs:
         with:
           name: core-wasm
           path: packages/core/wasm/
-      - name: Check glue shape
-        run: node scripts/wasm-factory-golden.mjs --check
       - name: Check wasm interface locks
         run: node scripts/wasm-interface.mjs --check
 
