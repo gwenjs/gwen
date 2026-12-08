@@ -67,8 +67,14 @@ function generated(groups, codes) {
     }
     lines.push("");
   }
-  const list = codes.map((code) => JSON.stringify(code)).join(", ");
-  lines.push(`export const ENGINE_CODES = ${codes.length === 0 ? "[]" : `[${list}]`} as const;`);
+  const refs = codes.map((code) => {
+    for (const group of groups) {
+      const hit = group.members.find((item) => item.code === code);
+      if (hit !== undefined) return `${group.name}.${hit.key}`;
+    }
+    return JSON.stringify(code);
+  });
+  lines.push(`export const ENGINE_CODES = [${refs.join(", ")}] as const;`);
   lines.push("");
   return lines.join("\n");
 }

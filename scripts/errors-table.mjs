@@ -40,9 +40,10 @@ function render(table) {
   const codes = [];
   for (const entry of table.codes) {
     const code = `${table.prefix}:${entry.name}`;
-    if (entry.engine === true) codes.push(code);
+    if (entry.engine === true && entry.constant === false) codes.push(JSON.stringify(code));
     if (entry.constant === false) continue;
     const name = entry.const || table.const;
+    if (entry.engine === true) codes.push(`${name}.${entry.key ?? entry.name}`);
     if (!groups.has(name)) groups.set(name, []);
     const member = { key: entry.key ?? entry.name, code };
     if (present(entry.en?.cause)) member.cause = entry.en.cause;
@@ -62,8 +63,7 @@ function render(table) {
     }
     lines.push("");
   }
-  const list = codes.map((code) => JSON.stringify(code)).join(", ");
-  lines.push(`export const ENGINE_CODES = ${codes.length === 0 ? "[]" : `[${list}]`} as const;`);
+  lines.push(`export const ENGINE_CODES = [${codes.join(", ")}] as const;`);
   lines.push("");
   return lines.join("\n");
 }
