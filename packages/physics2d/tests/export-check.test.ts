@@ -1,25 +1,15 @@
-/**
- * Setup reads the table through the core bridge entry. A table that lacks a declared export
- * fails with `CORE:WASM_EXPORT_MISSING` before `physics_init`; the message names the absent
- * ones, in declaration order, and no other name. The fake `wasm:bridge` answers the table from
- * `engine()` only.
- */
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
 import { GwenError } from "@gwenjs/schema";
 
 import { PHYSICS2D_DEFAULTS } from "../src/config";
+import type { Physics2DWasmBridge } from "../src/plugin/wasm-surface";
 import { engineWithTable } from "./support/engine-bridge";
-import { fullBridge, type Physics2DTable } from "./support/full-bridge";
+import { fullBridge } from "./support/full-bridge";
 
 const PREFIX = "Missing WASM exports: ";
 const SUFFIX = ". Surface physics2d.";
 const CORE_CODE = "CORE:WASM_EXPORT_MISSING";
-
-afterEach(() => {
-  engineContext.unset();
-});
 
 /** The error `run` raised, or `undefined` when it returned. */
 function caught(run: () => void): unknown {
@@ -31,20 +21,15 @@ function caught(run: () => void): unknown {
   return undefined;
 }
 
-/** True when `name` is an own export of the typed full bridge. */
-function isExportName(name: string): name is keyof typeof fullBridge {
-  return Object.prototype.hasOwnProperty.call(fullBridge, name);
-}
-
 /** A copy of the full bridge with `absent` removed. */
-function tableMissing(absent: readonly (keyof typeof fullBridge)[]): Partial<Physics2DTable> {
-  const record: Partial<Physics2DTable> = { ...fullBridge };
-  for (const name of absent) delete record[name];
+function tableMissing(absent: readonly string[]): Partial<Physics2DWasmBridge> {
+  const record: Partial<Physics2DWasmBridge> = { ...fullBridge };
+  for (const name of absent) Reflect.deleteProperty(record, name);
   return record;
 }
 
 /** Run setup on a fake engine whose table lacks `absent`. Release the engine after. */
-function setupMissing(absent: readonly (keyof typeof fullBridge)[]): unknown {
+function setupMissing(absent: readonly string[]): unknown {
   const started = engineWithTable(tableMissing(absent));
   try {
     return caught(() => started.setup());
@@ -72,7 +57,6 @@ describe("wasm export check", () => {
     const names = Object.keys(fullBridge);
     expect(names).toHaveLength(38);
     for (const name of names) {
-      if (!isExportName(name)) throw new Error(`unknown export ${name}`);
       expect(listedExports(setupMissing([name])), name).toEqual([name]);
     }
   });

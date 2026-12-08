@@ -113,7 +113,6 @@ function makeMockBridge(wasm: any) {
     isActive: vi.fn().mockReturnValue(true),
     variant: "physics2d",
     hasPhysics: vi.fn().mockReturnValue(true),
-    getPhysicsBridge: vi.fn().mockReturnValue(wasm),
     engine: () => wasm,
     getLinearMemory: vi.fn().mockReturnValue({ buffer: new ArrayBuffer(65536) }),
     getEntityGeneration: vi.fn((_slot: number) => 0),

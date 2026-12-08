@@ -196,7 +196,6 @@ function installPhysics2D(wasm = mockPhysicsWasm()) {
   (getWasmBridge as Mock).mockReturnValue({
     variant: "physics2d",
     hasPhysics: () => true,
-    getPhysicsBridge: () => wasm,
     engine: () => wasm,
     getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
   });
@@ -446,8 +445,6 @@ describe("Physics2D stale entity guards", () => {
     (getWasmBridge as Mock).mockReturnValue({
       variant: "physics2d",
       hasPhysics: () => true,
-      getPhysicsBridge: () => wasm,
-      engine: () => wasm,
       engine: () => wasm,
       getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
     });
@@ -479,8 +476,6 @@ describe("Physics2D stale entity guards", () => {
     (getWasmBridge as Mock).mockReturnValue({
       variant: "physics2d",
       hasPhysics: () => true,
-      getPhysicsBridge: () => wasm,
-      engine: () => wasm,
       engine: () => wasm,
       getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
     });

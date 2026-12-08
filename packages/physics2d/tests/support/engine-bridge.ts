@@ -1,9 +1,9 @@
+import type { GwenEngine } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
 
 import { Physics2DPlugin } from "../../src/index";
 import type { Physics2DAPI } from "../../src/types";
-import { fakeEngine } from "./fake-engine";
-import type { Physics2DTable } from "./full-bridge";
+import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
 
 /** True when `value` is the physics2d service setup provides. */
 function isPhysicsApi(value: unknown): value is Physics2DAPI {
@@ -11,26 +11,15 @@ function isPhysicsApi(value: unknown): value is Physics2DAPI {
 }
 
 /**
- * One physics2d plugin on a fake engine whose `wasm:bridge` service reaches the table through
- * `engine()` only. `setup()` runs the plugin and answers its service. `useTable()` swaps the
- * table the bridge answers. `release()` frees the engine context; call it when the test ends.
- *
- * @param first - The export table `engine()` answers at first.
- * @param variant - The variant the bridge reports. Default `"physics2d"`.
+ * One physics2d plugin on a fake engine whose `wasm:bridge` reaches the table through
+ * `engine()` only. `useTable()` swaps the table. `release()` frees the engine context.
  */
-export function engineWithTable(
-  first: Partial<Physics2DTable>,
-  variant: "light" | "physics2d" | "physics3d" = "physics2d",
-) {
+export function engineWithTable(first: Partial<Physics2DWasmBridge>) {
   let table = first;
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const bridge = {
-    variant,
-    engine: () => table,
-    getLinearMemory: () => memory,
-  };
+  const bridge = { variant: "physics2d", engine: () => table, getLinearMemory: () => memory };
   const services = new Map<string, unknown>();
-  const engine = fakeEngine({
+  const members = {
     logger: undefined,
     isAlive: () => true,
     provide(name: string, value: unknown) {
@@ -38,15 +27,13 @@ export function engineWithTable(
     },
     disposables: { add() {} },
     tryInject: (name: string) => (name === "wasm:bridge" ? bridge : undefined),
-    hooks: {
-      hook: () => () => undefined,
-      callHook: () => undefined,
-    },
-  });
+    hooks: { hook: () => () => undefined, callHook: () => undefined },
+  };
+  const engine = members as GwenEngine; // boundary: a fake lists only the engine members its path reads
   engineContext.set(engine, true);
   const plugin = Physics2DPlugin();
   return {
-    useTable(next: Partial<Physics2DTable>): void {
+    useTable(next: Partial<Physics2DWasmBridge>): void {
       table = next;
     },
     setup(): Physics2DAPI {
