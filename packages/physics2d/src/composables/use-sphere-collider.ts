@@ -1,7 +1,7 @@
 /**
  * @file useSphereCollider() — circle collider for 2D (sphere for structural 3D compat).
  */
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
 import type { CircleColliderHandle } from "../types";
 import { usePhysics2D } from "../composables";
@@ -27,7 +27,7 @@ import { usePhysics2D } from "../composables";
  */
 export function useSphereCollider(options: SphereColliderOptions<"2d">): CircleColliderHandle {
   const physics = usePhysics2D();
-  const entityId = _getActorEntityId("useSphereCollider");
+  const entityId = useEntityId("useSphereCollider");
 
   const bodyHandle = physics.addRigidBody(entityId, "fixed");
 

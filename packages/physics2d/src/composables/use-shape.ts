@@ -1,7 +1,7 @@
 /**
  * @file useShape() — sets shared shape dimensions on the current actor entity.
  */
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { useEngine } from "@gwenjs/core";
 import { ShapeComponent } from "../shape-component";
 
@@ -41,7 +41,7 @@ export interface ShapeOptions {
  */
 export function useShape(options: ShapeOptions): void {
   const engine = useEngine("useShape");
-  const entityId = _getActorEntityId("useShape");
+  const entityId = useEntityId("useShape");
   engine.addComponent(entityId, ShapeComponent, {
     w: options.w ?? 0,
     h: options.h ?? 0,

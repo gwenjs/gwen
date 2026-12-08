@@ -8,7 +8,7 @@
  * by {@link KinematicBodyHandle.teleport}.
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types";
 import { usePhysics2D } from "../composables";
 
@@ -43,7 +43,7 @@ import { usePhysics2D } from "../composables";
  */
 export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): KinematicBodyHandle {
   const physics = usePhysics2D();
-  const entityId = _getActorEntityId("useKinematicBody");
+  const entityId = useEntityId("useKinematicBody");
   const _fixedRotation = options.fixedRotation ?? false;
   const _initPos = options.initialPosition;
   // `initialRotation` with no `initialPosition`: the angle waits here for the first frame.
