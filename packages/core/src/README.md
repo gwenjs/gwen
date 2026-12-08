@@ -138,18 +138,11 @@ types.ts & schema.ts are at root (no internal deps)
 3. **Engine orchestration?** → Add to `engine/`
 4. **High-level API (scenes, UI)?** → Add to `api/`
 5. **Configuration?** → Add to `config/`
-6. **Utility helpers?** → Add to `utils/`
 
 ### File Size Guidelines
 
 - `oxlint` `max-lines` 400, skipping blank lines and comments, covers `gwen-engine.ts` and `engine-loop.ts` only.
-- **Example:** If `scene.ts` grows:
-  ```
-  api/
-  ├── scene.ts (200L)
-  ├── scene-types.ts (100L)
-  └── scene-plugins.ts (50L)
-  ```
+- See `## Placement` in `CLAUDE.md` before adding a file.
 
 ## Testing
 

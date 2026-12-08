@@ -227,6 +227,8 @@ add a plugin package.
 
 ## Adding a New Package
 
+A new package is a stop. See `## Placement` in `CLAUDE.md` before the edit.
+
 1. **Create directory structure:**
    ```bash
    mkdir -p packages/my-package/src
