@@ -66,6 +66,107 @@ function render(table) {
   lines.push("");
   return lines.join("\n");
 }
+const PAGES = [
+  ["docs/api/errors.md", "en"],
+  ["docs/fr/api/errors.md", "fr"],
+];
+function anchorOf(code) {
+  return code.toLowerCase().replace(/[:_]/g, "-");
+}
+function trimNote(note) {
+  return note.endsWith("\n") ? note.slice(0, -1) : note;
+}
+function entryBlock(prefix, entry, lang) {
+  const code = `${prefix}:${entry.name}`;
+  const anchor = anchorOf(code);
+  const text = entry[lang] ?? {};
+  const cause = present(text.cause) ? text.cause : undefined;
+  const fix = present(text.fix) ? text.fix : undefined;
+  const note = present(text.note) ? trimNote(text.note) : "";
+  if (entry.kind === "listed") {
+    let line = `- \`${code}\` {#${anchor}}`;
+    let extra = "";
+    if (cause !== undefined) {
+      line += ` Cause. ${cause}`;
+      if (fix !== undefined) line += ` Fix. ${fix}`;
+      extra = note;
+    } else if (note !== "") {
+      const split = note.indexOf("\n\n");
+      if (split === -1) line += ` ${note}`;
+      else {
+        line += ` ${note.slice(0, split)}`;
+        extra = note.slice(split + 2);
+      }
+    }
+    const tight = extra === "";
+    return { line: tight ? line : `${line}\n\n${extra}`, bullet: true, tight };
+  }
+  const head = `### ${code} {#${anchor}}`;
+  let body = "";
+  if (cause !== undefined) {
+    body = `Cause. ${cause}`;
+    if (fix !== undefined) body += ` Fix. ${fix}`;
+    if (note !== "") body += `\n\n${note}`;
+  } else if (note !== "") body = note;
+  return { line: body === "" ? head : `${head}\n\n${body}`, bullet: false, tight: false };
+}
+function regionBody(table, lang) {
+  const blocks = table.codes.map((entry) => entryBlock(table.prefix, entry, lang));
+  if (blocks.length === 0) return "";
+  let out = blocks[0].line;
+  for (let index = 1; index < blocks.length; index += 1) {
+    const prev = blocks[index - 1];
+    const next = blocks[index];
+    out += `${prev.bullet && prev.tight && next.bullet ? "\n" : "\n\n"}${next.line}`;
+  }
+  return `${out}\n`;
+}
+function startLine(prefix) {
+  return `<!-- errors-table:start ${prefix} | ${WRITE} -->`;
+}
+function endLine(prefix) {
+  return `<!-- errors-table:end ${prefix} -->`;
+}
+function readOptional(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if (typeof error !== "object" || error === null || error.code !== "ENOENT") throw error;
+    return undefined;
+  }
+}
+function findMarkers(text, prefix) {
+  if (text === undefined) return { ok: false, lines: [] };
+  const lines = text.split("\n");
+  const starts = [];
+  const ends = [];
+  const open = startLine(prefix);
+  const close = endLine(prefix);
+  for (let index = 0; index < lines.length; index += 1) {
+    if (lines[index] === open) starts.push(index);
+    else if (lines[index] === close) ends.push(index);
+  }
+  return {
+    ok: starts.length === 1 && ends.length === 1 && starts[0] < ends[0],
+    lines,
+    starts,
+    ends,
+  };
+}
+function writeRegion(text, prefix, body) {
+  const found = findMarkers(text, prefix);
+  const inner = body === "" ? [] : body.slice(0, -1).split("\n");
+  return [
+    ...found.lines.slice(0, found.starts[0] + 1),
+    ...inner,
+    ...found.lines.slice(found.ends[0]),
+  ].join("\n");
+}
+function readRegion(text, prefix) {
+  const found = findMarkers(text, prefix);
+  const inner = found.lines.slice(found.starts[0] + 1, found.ends[0]);
+  return inner.length === 0 ? "" : `${inner.join("\n")}\n`;
+}
 function relativeFile(dir) {
   return `packages/${dir}/src/errors.generated.ts`;
 }
@@ -85,20 +186,36 @@ export function generate(options) {
     }
   }
   const names = pkg === undefined ? packageNames(rootDir) : [pkg];
-  const findings = [];
-  const ready = [];
+  const tables = [];
   for (const name of names) {
     const table = readTable(rootDir, name);
     if (!Array.isArray(table.codes)) return { pass: false, findings: [], invalid: name };
+    tables.push({ name, table });
+  }
+  const pageText = new Map();
+  const regionFindings = [];
+  if (tables.length > 0) {
+    for (const [rel] of PAGES) pageText.set(rel, readOptional(path.join(rootDir, rel)));
+    for (const item of tables) {
+      for (const [rel] of PAGES) {
+        if (!findMarkers(pageText.get(rel), item.table.prefix).ok)
+          regionFindings.push({ rule: "region", subject: `${rel}:${item.table.prefix}`, command });
+      }
+    }
+  }
+  if (regionFindings.length > 0) return { pass: false, findings: regionFindings };
+  const findings = [];
+  const ready = [];
+  for (const item of tables) {
     let bad = false;
-    for (const entry of table.codes) {
-      const hit = textFinding(table, entry, pkg);
+    for (const entry of item.table.codes) {
+      const hit = textFinding(item.table, entry, pkg);
       if (hit !== undefined) {
         findings.push(hit);
         bad = true;
       }
     }
-    if (!bad) ready.push({ name, text: render(table) });
+    if (!bad) ready.push({ name: item.name, table: item.table, text: render(item.table) });
   }
   if (findings.length > 0) return { pass: false, findings };
   if (options.mode === "write") {
@@ -106,20 +223,31 @@ export function generate(options) {
       const file = path.join(rootDir, relativeFile(item.name));
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, item.text);
+      for (const [rel, lang] of PAGES) {
+        const next = writeRegion(
+          pageText.get(rel),
+          item.table.prefix,
+          regionBody(item.table, lang),
+        );
+        pageText.set(rel, next);
+      }
     }
+    for (const [rel, text] of pageText) writeFileSync(path.join(rootDir, rel), text);
     return { pass: true, findings: [] };
   }
   for (const item of ready) {
-    let current;
-    try {
-      current = readFileSync(path.join(rootDir, relativeFile(item.name)), "utf8");
-    } catch (error) {
-      if (typeof error !== "object" || error === null || error.code !== "ENOENT") throw error;
-      current = undefined;
-    }
+    const current = readOptional(path.join(rootDir, relativeFile(item.name)));
     if (current !== item.text)
       findings.push({ rule: "stale", subject: relativeFile(item.name), command });
   }
+  const stalePages = new Set();
+  for (const item of ready) {
+    for (const [rel, lang] of PAGES) {
+      if (readRegion(pageText.get(rel), item.table.prefix) !== regionBody(item.table, lang))
+        stalePages.add(rel);
+    }
+  }
+  for (const rel of stalePages) findings.push({ rule: "stale", subject: rel, command });
   return { pass: findings.length === 0, findings };
 }
 function parseArgs(argv) {
