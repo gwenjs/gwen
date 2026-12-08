@@ -405,7 +405,7 @@ test("write: missing codes fails", () => {
     withRoot({ core: body }, (root) => {
       const result = run(root, ["--write", "--package", "core"]);
       assert.equal(result.status, 1);
-      assert.match(result.stderr ?? "", /codes/);
+      assert.match(result.stderr ?? "", /codes must be an array/);
       assert.equal(existsSync(outFile(root, "core")), false);
     });
   }
