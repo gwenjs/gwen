@@ -37,7 +37,9 @@ Name the owning unit before the first edit. The owning unit is the first output 
 
 When a change is one of the four below, stop before the edit, ask the maintainer, say what is needed and why.
 
-- `new-edge`: an import the allow list does not name, or an import that leaves the unit.
+A stop is lifted for what the ticket's spec already states.
+
+- `new-edge`: an import of a unit absent from the allow list the explain command prints for the importing path, or a relative import that leaves the unit.
 - `new-unit`: a new package or crate.
 - `new-public-entry`: a new key in a package `exports` map.
 - `growing-oversized-file`: adding lines to a file above 500 code lines, tests excluded.
