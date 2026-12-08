@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { engineFindings } from "./errors-engine.mjs";
 const WRITE = "node scripts/errors-table.mjs --write";
 function commandOf(pkg) {
   return pkg === undefined ? WRITE : `${WRITE} --package ${pkg}`;
@@ -218,6 +219,8 @@ export function generate(options) {
     if (!bad) ready.push({ name: item.name, table: item.table, text: render(item.table) });
   }
   if (findings.length > 0) return { pass: false, findings };
+  const engine = engineFindings(rootDir, tables, command);
+  if (engine.length > 0) return { pass: false, findings: engine };
   if (options.mode === "write") {
     for (const item of ready) {
       const file = path.join(rootDir, relativeFile(item.name));
