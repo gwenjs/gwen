@@ -610,3 +610,79 @@ test("arch-trend exits 2 when from is after to without calling gh", () => {
     assert.equal(readFileSync(join(home, "calls"), "utf8"), calls);
   });
 });
+
+test("arch-trend spreads an early week with the map at the tip of ref", () => {
+  withRepo((dir) => {
+    write(dir, "README.md", "week one\n");
+    commitAt(dir, "week one", at("2026-10-06T12:00:00Z"));
+    write(dir, "architecture/baseline.json", baseline([{ rule: "alpha", count: 4 }]));
+    commitAt(dir, "baseline", at("2026-10-13T12:00:00Z"));
+    write(dir, "architecture/map.json", `${JSON.stringify(MAP)}\n`);
+    commitAt(dir, "map", at("2026-10-19T00:00:00Z"));
+    const file = pullsFile([
+      pull(
+        1,
+        "2026-10-06T00:00:00Z",
+        ["packages/kit/src/a.ts", "crates/gwen-core/src/lib.rs"],
+        KIT,
+      ),
+    ]);
+    const header = [...STATS, "alpha"];
+    expectTable(dir, args("2026-10-05", "2026-10-18", file), header, [
+      cells("2026-10-05", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00", ["n/a"]),
+      empty("2026-10-12", ["4"]),
+      cells("period", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00", ["4"]),
+    ]);
+  });
+});
+
+test("arch-trend exits 2 when the map is missing at the tip of ref", () => {
+  withRepo((dir) => {
+    seed(dir, [{ rule: "alpha", count: 1 }]);
+    git(dir, ["rm", "architecture/map.json"]);
+    commitAt(dir, "drop map", at("2026-10-19T00:00:00Z"));
+    const result = run(dir, args("2026-10-05", "2026-10-18", pullsFile([])));
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "map missing\n");
+  });
+});
+
+test("arch-trend exits 2 when the map at the tip is not JSON", () => {
+  withRepo((dir) => {
+    seed(dir, [{ rule: "alpha", count: 1 }]);
+    write(dir, "architecture/map.json", "not json\n");
+    commitAt(dir, "bad map", at("2026-10-19T00:00:00Z"));
+    const result = run(dir, args("2026-10-05", "2026-10-18", pullsFile([])));
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.equal(result.stderr, "map is non-JSON\n");
+  });
+});
+
+test("arch-trend reads the map at the tip of ref, not HEAD", () => {
+  withRepo((dir) => {
+    write(dir, "README.md", "week\n");
+    commitAt(dir, "week", at("2026-10-06T12:00:00Z"));
+    write(dir, "architecture/map.json", `${JSON.stringify(MAP)}\n`);
+    commitAt(dir, "tip map", at("2026-10-12T00:00:00Z"));
+    git(dir, ["checkout", "-b", "side", "HEAD~1"]);
+    const one = {
+      units: [{ id: "@gwenjs/kit", kind: "package", path: "packages/kit", role: "tooling" }],
+    };
+    write(dir, "architecture/map.json", `${JSON.stringify(one)}\n`);
+    commitAt(dir, "side map", at("2026-10-06T18:00:00Z"));
+    const file = pullsFile([
+      pull(
+        1,
+        "2026-10-06T00:00:00Z",
+        ["packages/kit/src/a.ts", "crates/gwen-core/src/lib.rs"],
+        KIT,
+      ),
+    ]);
+    expectTable(dir, args("2026-10-05", "2026-10-11", file), STATS, [
+      cells("2026-10-05", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00"),
+      cells("period", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00"),
+    ]);
+  });
+});
