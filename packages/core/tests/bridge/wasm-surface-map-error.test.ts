@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
 import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
+import { createRealEngine } from "../../src/testing/create-real-engine.js";
 
 describe("wasm surface mapError", () => {
   it("mapError types the surface prefix only", async () => {
