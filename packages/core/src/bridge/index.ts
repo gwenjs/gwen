@@ -1,8 +1,12 @@
 import { GwenError } from "@gwenjs/schema";
 
 import type { CoreVariant, WasmBridge, WasmEngine } from "../engine/wasm-bridge-types.js";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
 import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "../internal.js";
+
+/** Thrown by `requireExports` when a declared name is absent. */
+const BridgeErrorCodes = {
+  WASM_EXPORT_MISSING: "CORE:WASM_EXPORT_MISSING",
+} as const;
 
 /** Names this surface may call. The value is the live glue, typed as these names only. */
 export interface WasmSurface<Names extends readonly (keyof WasmEngine)[]> {
@@ -82,7 +86,7 @@ class SurfaceHandle<
     }
     if (missing.length === 0) return;
     throw new GwenError(
-      CoreErrorCodes.WASM_EXPORT_MISSING,
+      BridgeErrorCodes.WASM_EXPORT_MISSING,
       `Missing WASM exports: ${missing.join(", ")}.`,
       {
         composable: "useWasmSurface",
