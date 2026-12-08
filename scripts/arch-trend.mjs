@@ -293,7 +293,7 @@ function row(name, pulls, snap, rules, map) {
         warned: declared !== null && undeclared(report, declared.units).length > 0,
       };
     });
-    const tally = (key) => String(reports.filter((item) => item[key]).length);
+    const shareOf = (key) => (reports.filter((item) => item[key]).length / pulls.length).toFixed(2);
     const declared = reports.filter((item) => item.declared).length;
     const warned = reports.filter((item) => item.warned).length;
     cells.push(
@@ -303,8 +303,8 @@ function row(name, pulls, snap, rules, map) {
       String(p90(reports.map((item) => item.productionFiles))),
       String(median(reports.map((item) => item.units))),
       String(p90(reports.map((item) => item.units))),
-      tally("multi"),
-      tally("rust"),
+      shareOf("multi"),
+      shareOf("rust"),
       String(declared),
       String(warned),
       declared === 0 ? "n/a" : (warned / declared).toFixed(2),
