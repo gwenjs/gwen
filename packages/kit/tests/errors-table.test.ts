@@ -1,0 +1,218 @@
+import { spawnSync } from "node:child_process";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it } from "vitest";
+import { KitErrorCodes } from "../src/error-codes.js";
+
+const repo = fileURLToPath(new URL("../../..", import.meta.url));
+const script = path.join(repo, "scripts/errors-table.mjs");
+const TABLE = "packages/kit/errors.table.json";
+const GENERATED = "packages/kit/src/errors.generated.ts";
+const EN_PAGE = "docs/api/errors.md";
+const FR_PAGE = "docs/fr/api/errors.md";
+const OTHER = "packages/core/src/errors.ts";
+const START = "<!-- errors-table:start KIT";
+const END = "<!-- errors-table:end KIT -->";
+
+const dirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+interface Finding {
+  rule: string;
+  subject: string;
+}
+
+interface CheckResult {
+  status: number | null;
+  findings: Finding[];
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function readJson(file: string): unknown {
+  return JSON.parse(readFileSync(file, "utf8"));
+}
+
+function tableNames(file: string): string[] {
+  if (!existsSync(file)) return [];
+  const table = readJson(file);
+  if (!isRecord(table) || !Array.isArray(table.codes)) return [];
+  return table.codes.flatMap((entry: unknown) =>
+    isRecord(entry) && typeof entry.name === "string" ? [`KIT:${entry.name}`] : [],
+  );
+}
+
+function region(file: string): string {
+  const text = readFileSync(file, "utf8");
+  const start = text.indexOf("\n", text.indexOf(START)) + 1;
+  return text.slice(start, text.indexOf(END));
+}
+
+function outsideRegion(file: string): string {
+  const text = readFileSync(file, "utf8");
+  const start = text.indexOf("\n", text.indexOf(START)) + 1;
+  return text.slice(0, start) + text.slice(text.indexOf(END));
+}
+
+function bullets(file: string): { code: string; anchor: string }[] {
+  return [...region(file).matchAll(/^- `(KIT:\w+)` \{#([\w-]+)\}/gm)].map((hit) => ({
+    code: hit[1] ?? "",
+    anchor: hit[2] ?? "",
+  }));
+}
+
+function copyRepo(): string {
+  const base = process.env.TMPDIR ?? path.join(repo, "node_modules/.tmp");
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(path.join(base, "errors-table-"));
+  dirs.push(dir);
+  for (const rel of [TABLE, GENERATED, EN_PAGE, FR_PAGE, OTHER]) {
+    if (!existsSync(path.join(repo, rel))) continue;
+    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    cpSync(path.join(repo, rel), path.join(dir, rel));
+  }
+  return dir;
+}
+
+function run(root: string, mode: "--check" | "--write"): CheckResult {
+  const result = spawnSync(process.execPath, [script, mode, "--package", "kit", "--root", root], {
+    encoding: "utf8",
+  });
+  const line = result.stdout.trim();
+  const parsed: unknown = line === "" ? undefined : JSON.parse(line);
+  const raw = isRecord(parsed) && Array.isArray(parsed.findings) ? parsed.findings : [];
+  const findings = raw.flatMap((item: unknown) =>
+    isRecord(item) && typeof item.rule === "string" && typeof item.subject === "string"
+      ? [{ rule: item.rule, subject: item.subject }]
+      : [],
+  );
+  return { status: result.status, findings };
+}
+
+function snapshot(root: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const rel of [TABLE, GENERATED, EN_PAGE, FR_PAGE, OTHER]) {
+    const file = path.join(root, rel);
+    files.set(rel, existsSync(file) ? readFileSync(file, "utf8") : "<missing>");
+  }
+  return files;
+}
+
+describe("kit errors table", () => {
+  it("table names match the page anchors and the constants values", () => {
+    const names = tableNames(path.join(repo, TABLE));
+    const page = bullets(path.join(repo, EN_PAGE));
+    const values = Object.values(KitErrorCodes);
+    expect(names).toEqual([
+      "KIT:MODULE_INVALID",
+      "KIT:PLUGIN_SETUP_FAILED",
+      "KIT:SOURCE_TRANSFORM_INVALID",
+      "KIT:SOURCE_TRANSFORM_DUPLICATE",
+    ]);
+    expect(page.map((item) => item.code)).toEqual(names);
+    expect(page.map((item) => item.anchor)).toEqual(
+      names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
+    );
+    expect([...values, "KIT:PLUGIN_SETUP_FAILED"].sort()).toEqual([...names].sort());
+    expect(Object.keys(KitErrorCodes)).toHaveLength(3);
+  });
+
+  it("check passes on the repo with the pages unchanged", () => {
+    const result = run(repo, "--check");
+    expect(result.status).toBe(0);
+    expect(result.findings).toEqual([]);
+  });
+
+  it("check fails and names the stale page when a French text changes", () => {
+    const dir = copyRepo();
+    const before = snapshot(dir);
+    const first = run(dir, "--check");
+    expect(first.status).toBe(0);
+    expect(first.findings).toEqual([]);
+
+    const tableFile = path.join(dir, TABLE);
+    const table = readJson(tableFile);
+    if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
+    const entry: unknown = table.codes[0];
+    if (!isRecord(entry) || !isRecord(entry.fr)) throw new Error("entry has no fr text");
+    entry.fr.note = `${String(entry.fr.note)} Texte changé.`;
+    writeFileSync(tableFile, `${JSON.stringify(table, null, 2)}\n`);
+    const edited = snapshot(dir);
+
+    const second = run(dir, "--check");
+    const third = run(dir, "--check");
+    expect(second.status).toBe(1);
+    expect(second.findings).toEqual([{ rule: "stale", subject: FR_PAGE }]);
+    expect(third).toEqual(second);
+    expect(snapshot(dir)).toEqual(edited);
+    for (const rel of [GENERATED, EN_PAGE, FR_PAGE, OTHER]) {
+      expect(edited.get(rel)).toBe(before.get(rel));
+    }
+  });
+
+  it("write adds a new code to the constants and both pages without touching another package", () => {
+    const dir = copyRepo();
+    const tableFile = path.join(dir, TABLE);
+    expect(existsSync(tableFile)).toBe(true);
+    const before = snapshot(dir);
+    const table = readJson(tableFile);
+    if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
+    table.codes.push({
+      name: "NEW_CODE",
+      kind: "listed",
+      en: { note: "A new case." },
+      fr: { note: "Un nouveau cas." },
+    });
+    writeFileSync(tableFile, `${JSON.stringify(table, null, 2)}\n`);
+
+    const result = run(dir, "--write");
+    expect(result.status).toBe(0);
+    expect(tableNames(tableFile)).toHaveLength(5);
+    const generated = readFileSync(path.join(dir, GENERATED), "utf8");
+    const group = generated.slice(
+      generated.indexOf("export const KitErrorCodes"),
+      generated.indexOf("export const ENGINE_CODES"),
+    );
+    expect(group).toContain('NEW_CODE: "KIT:NEW_CODE"');
+    for (const page of [EN_PAGE, FR_PAGE]) {
+      expect(region(path.join(dir, page))).toContain("- `KIT:NEW_CODE` {#kit-new-code}");
+      expect(outsideRegion(path.join(dir, page))).toBe(outsideRegion(path.join(repo, page)));
+    }
+    const after = snapshot(dir);
+    expect(after.get(OTHER)).toBe(before.get(OTHER));
+    expect(after.get(GENERATED)).not.toBe(before.get(GENERATED));
+  });
+
+  it("check fails and names the generated file after a hand edit", () => {
+    const dir = copyRepo();
+    const first = run(dir, "--check");
+    expect(first.status).toBe(0);
+    expect(first.findings).toEqual([]);
+
+    const file = path.join(dir, GENERATED);
+    const edited = readFileSync(file, "utf8").replace(
+      '"KIT:MODULE_INVALID"',
+      '"KIT:MODULE_INVALID_EDITED"',
+    );
+    writeFileSync(file, edited);
+
+    const second = run(dir, "--check");
+    expect(second.status).toBe(1);
+    expect(second.findings).toEqual([{ rule: "stale", subject: GENERATED }]);
+    expect(readFileSync(file, "utf8")).toBe(edited);
+  });
+});
