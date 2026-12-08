@@ -3,7 +3,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { checkCastExemptions } from "./oxlint/cast-exemptions.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const oxlint = join(root, "node_modules", ".bin", "oxlint");
@@ -127,10 +128,6 @@ function boundaryOverride(config) {
   return boundary;
 }
 
-/**
- * The one `extends` entry of the real `oxlint.json`: a `scripts/*.json` path.
- * Fails on this message when `extends` is missing. It does not read `[0]` of a non-array.
- */
 function exemptionPath(config) {
   const extended = config.extends;
   assert.ok(
@@ -144,17 +141,6 @@ function exemptionPath(config) {
   return extended[0];
 }
 
-/** The checker. Absent on the base, so the call returns no messages and the assertion fails. */
-async function loadCheck() {
-  const file = join(root, "scripts/oxlint/cast-exemptions.mjs");
-  if (!existsSync(file)) return { checkCastExemptions: () => [] };
-  return import(pathToFileURL(file).href);
-}
-
-/**
- * Runs `fn(configName)` with a temp copy of `oxlint.json` that does not extend the list,
- * so the cast rule stays on for the files the list names.
- */
 function withoutCastExemption(fn) {
   const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
   delete config.extends;
@@ -167,11 +153,6 @@ function withoutCastExemption(fn) {
   }
 }
 
-/**
- * Copies `oxlint.json` (cast rule on) and the list it extends. The temp list adds
- * `listedRel`. The temp root extends that copy and nothing else. Lints `listedRel`
- * and a second unlisted file that holds a cast, then deletes every temp file.
- */
 function withListedCast(listedRel, listedSource, fn) {
   const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
   const listPath = exemptionPath(config);
@@ -306,10 +287,9 @@ test("the unchecked helpers are cast-exempt files", live, () => {
   }
 });
 
-test("every cast in a cast-exempt file carries a boundary comment", live, async () => {
+test("every cast in a cast-exempt file carries a boundary comment", live, () => {
   const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
   const list = JSON.parse(readFileSync(join(root, exemptionPath(config)), "utf8"));
-  const { checkCastExemptions } = await loadCheck();
   assert.deepEqual(checkCastExemptions(list, root), []);
   const listed = boundaryOverride(list).files;
   assert.ok(listed.length > 0, "the cast exemption list is non-empty");
@@ -346,10 +326,8 @@ function listWith(files) {
   };
 }
 
-test("the cast exemption check rejects an empty list, a pattern and a missing file", async () => {
-  const { checkCastExemptions } = await loadCheck();
+test("the cast exemption check rejects an empty list, a pattern and a missing file", () => {
   const empty = listWith([]);
-  assert.deepEqual(checkCastExemptions(empty, root), ["cast exemptions: the list is empty"]);
   assert.deepEqual(checkCastExemptions(empty, root), ["cast exemptions: the list is empty"]);
 
   for (const mark of ["*", "?", "[", "{", "!"]) {
@@ -367,8 +345,7 @@ test("the cast exemption check rejects an empty list, a pattern and a missing fi
   ]);
 });
 
-test("the cast exemption check rejects a path without a cast", live, async () => {
-  const { checkCastExemptions } = await loadCheck();
+test("the cast exemption check rejects a path without a cast", live, () => {
   const plain = `packages/core/src/${unique()}.ts`;
   const onlyConst = `packages/core/src/${unique()}.ts`;
   const file = join(root, plain);
@@ -395,8 +372,7 @@ test("the cast exemption check rejects a path without a cast", live, async () =>
 test(
   "the cast exemption check rejects an extra key, a second override and another rule",
   live,
-  async () => {
-    const { checkCastExemptions } = await loadCheck();
+  () => {
     const held = "packages/core/src/internal/unchecked.ts";
     const one = listWith([held]).overrides[0];
     assert.deepEqual(checkCastExemptions({ ...listWith([held]), extra: true }, root), [
