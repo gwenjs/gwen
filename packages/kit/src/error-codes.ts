@@ -1,6 +1,1 @@
-/** Codes thrown by `@gwenjs/kit`. */
-export const KitErrorCodes = {
-  MODULE_INVALID: "KIT:MODULE_INVALID",
-  SOURCE_TRANSFORM_INVALID: "KIT:SOURCE_TRANSFORM_INVALID",
-  SOURCE_TRANSFORM_DUPLICATE: "KIT:SOURCE_TRANSFORM_DUPLICATE",
-} as const;
+export { KitErrorCodes } from "./errors.generated.js";
