@@ -4,13 +4,18 @@ import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
 import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError } from "../../src/index.js";
 import { createRealEngine } from "../../src/testing/create-real-engine.js";
 
+interface CountOnly {
+  count_entities: () => number;
+}
+
 describe("wasm surface mapError", () => {
   it("mapError types the surface prefix only", async () => {
     const loaded = await import("@gwenjs/core/bridge");
     expect(loaded.useWasmSurface).toBeTypeOf("function");
     const handle = await createRealEngine({ variant: "light", maxEntities: 4 });
     try {
-      const surface = defineWasmSurface({
+      const surface = defineWasmSurface<CountOnly>({
+        id: "map-error",
         exports: ["count_entities"] as const,
         codePrefix: "MYPLUGIN:",
       });

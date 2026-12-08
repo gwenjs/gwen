@@ -385,9 +385,9 @@ Types: none
 
 Values: `defineWasmSurface`, `useWasmSurface`
 
-Types: `WasmSurface`, `WasmSurfaceHandle`
+Types: `WasmSurfaceHandle`, `WasmSurfaceSpec`
 
-`defineWasmSurface` declares the glue names a plugin may call. `useWasmSurface` binds that surface to the current engine. `WasmSurfaceHandle.exports` is the live glue, typed as those names. `requireExports` throws `CORE:WASM_EXPORT_MISSING` when a declared name is absent.
+`defineWasmSurface` takes a plugin-declared `Exports` interface, an `id` and a `codePrefix`. `useWasmSurface` binds that `WasmSurfaceSpec` to the current engine. `WasmSurfaceHandle.exports` is the live glue, typed as `Exports`. Call `requireExports()` in setup. It throws `CORE:WASM_EXPORT_MISSING` when a declared name is absent. `memory`, `allocSharedBuffer` and `freeSharedBuffer` delegate to the engine bridge.
 
 ### `./testing`
 

@@ -1,6 +1,10 @@
 import { expect, expectTypeOf, test } from "vitest";
 
 import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
+
+interface CountOnly {
+  count_entities: () => number;
+}
 import { createRealEngine } from "../../tests/integration-wasm/harness.js";
 import { measureAllocations } from "./measure.js";
 
@@ -21,7 +25,11 @@ test("exports call allocates at most 16 B, call more", async () => {
   expect(loaded.useWasmSurface).toBeTypeOf("function");
   const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
   try {
-    const surface = defineWasmSurface({ exports: ["count_entities"] as const });
+    const surface = defineWasmSurface<CountOnly>({
+      id: "alloc-gate",
+      exports: ["count_entities"] as const,
+      codePrefix: "GATE:",
+    });
     const view = handle.engine.run(() => useWasmSurface(surface));
     const name = "count_entities";
     const read = (): number => {
