@@ -127,8 +127,8 @@ function cells(
     prodP90,
     unitMed,
     unitP90,
-    String(multi),
-    String(rust),
+    multi,
+    rust,
     String(declared),
     String(warned),
     share,
@@ -141,7 +141,7 @@ function paths(count, name) {
 }
 
 function empty(week, rules) {
-  return cells(week, 0, "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", 0, 0, 0, 0, "n/a", rules);
+  return cells(week, 0, "n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "0", "0", 0, 0, "n/a", rules);
 }
 
 function args(from, to, file, ref = "main") {
@@ -221,9 +221,18 @@ test("arch-trend prints literal figures over an even week", () => {
     ]);
     const header = [...STATS, "edge:@gwenjs/kit", "names"];
     expectTable(dir, args("2026-10-05", "2026-10-18", file), header, [
-      cells("2026-10-05", 4, "1.5", "2", "1", "2", "1", "2", 1, 1, 2, 1, "0.50", ["5", "1"]),
-      cells("2026-10-12", 2, "15", "20", "15", "20", "1", "1", 0, 0, 0, 0, "n/a", ["5", "1"]),
-      cells("period", 6, "2", "20", "1.5", "20", "1", "2", 1, 1, 2, 1, "0.50", ["5", "1"]),
+      cells("2026-10-05", 4, "1.5", "2", "1", "2", "1", "2", "0.25", "0.25", 2, 1, "0.50", [
+        "5",
+        "1",
+      ]),
+      cells("2026-10-12", 2, "15", "20", "15", "20", "1", "1", "0.00", "0.00", 0, 0, "n/a", [
+        "5",
+        "1",
+      ]),
+      cells("period", 6, "2", "20", "1.5", "20", "1", "2", "0.17", "0.17", 2, 1, "0.50", [
+        "5",
+        "1",
+      ]),
     ]);
   });
 });
@@ -309,9 +318,9 @@ test("arch-trend prints n/a for an empty week and a zero declared", () => {
     ]);
     expectTable(dir, args("2026-10-05", "2026-10-25", file), STATS, [
       empty("2026-10-05"),
-      cells("2026-10-12", 2, "1.5", "2", "1.5", "2", "1.5", "2", 1, 1, 2, 1, "0.50"),
-      cells("2026-10-19", 1, "4", "4", "4", "4", "1", "1", 0, 0, 0, 0, "n/a"),
-      cells("period", 3, "2", "4", "2", "4", "1", "2", 1, 1, 2, 1, "0.50"),
+      cells("2026-10-12", 2, "1.5", "2", "1.5", "2", "1.5", "2", "0.50", "0.50", 2, 1, "0.50"),
+      cells("2026-10-19", 1, "4", "4", "4", "4", "1", "1", "0.00", "0.00", 0, 0, "n/a"),
+      cells("period", 3, "2", "4", "2", "4", "1", "2", "0.33", "0.33", 2, 1, "0.50"),
     ]);
   });
 });
@@ -512,9 +521,9 @@ test("arch-trend clips the first and last week to the period", () => {
       period("2026-10-07", "2026-10-13"),
       STATS,
       [
-        cells("2026-10-05", 1, "1", "1", "1", "1", "1", "1", 0, 0, 0, 0, "n/a"),
-        cells("2026-10-12", 1, "3", "3", "3", "3", "1", "1", 0, 0, 0, 0, "n/a"),
-        cells("period", 2, "2", "3", "2", "3", "1", "1", 0, 0, 0, 0, "n/a"),
+        cells("2026-10-05", 1, "1", "1", "1", "1", "1", "1", "0.00", "0.00", 0, 0, "n/a"),
+        cells("2026-10-12", 1, "3", "3", "3", "3", "1", "1", "0.00", "0.00", 0, 0, "n/a"),
+        cells("period", 2, "2", "3", "2", "3", "1", "1", "0.00", "0.00", 0, 0, "n/a"),
       ],
       env,
     );
@@ -536,8 +545,8 @@ test("arch-trend prints one week row for a one-day period", () => {
       period("2026-10-08", "2026-10-08"),
       STATS,
       [
-        cells("2026-10-05", 1, "2", "2", "2", "2", "1", "1", 0, 0, 0, 0, "n/a"),
-        cells("period", 1, "2", "2", "2", "2", "1", "1", 0, 0, 0, 0, "n/a"),
+        cells("2026-10-05", 1, "2", "2", "2", "2", "1", "1", "0.00", "0.00", 0, 0, "n/a"),
+        cells("period", 1, "2", "2", "2", "2", "1", "1", "0.00", "0.00", 0, 0, "n/a"),
       ],
       env,
     );
@@ -629,9 +638,9 @@ test("arch-trend spreads an early week with the map at the tip of ref", () => {
     ]);
     const header = [...STATS, "alpha"];
     expectTable(dir, args("2026-10-05", "2026-10-18", file), header, [
-      cells("2026-10-05", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00", ["n/a"]),
+      cells("2026-10-05", 1, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 1, 1, "1.00", ["n/a"]),
       empty("2026-10-12", ["4"]),
-      cells("period", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00", ["4"]),
+      cells("period", 1, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 1, 1, "1.00", ["4"]),
     ]);
   });
 });
@@ -681,8 +690,58 @@ test("arch-trend reads the map at the tip of ref, not HEAD", () => {
       ),
     ]);
     expectTable(dir, args("2026-10-05", "2026-10-11", file), STATS, [
-      cells("2026-10-05", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00"),
-      cells("period", 1, "2", "2", "2", "2", "2", "2", 1, 1, 1, 1, "1.00"),
+      cells("2026-10-05", 1, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 1, 1, "1.00"),
+      cells("period", 1, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 1, 1, "1.00"),
+    ]);
+  });
+});
+
+test("arch-trend prints multiUnit and rustAndTypeScript as shares of the week", () => {
+  withRepo((dir) => {
+    seed(dir, []);
+    const file = pullsFile([
+      pull(1, "2026-10-06T00:00:00Z", ["packages/kit/src/a.ts", "crates/gwen-core/src/lib.rs"]),
+      pull(2, "2026-10-07T00:00:00Z", ["packages/kit/src/b.ts"]),
+      pull(3, "2026-10-08T00:00:00Z", ["packages/kit/src/c.ts"]),
+      pull(4, "2026-10-09T00:00:00Z", ["README.md"]),
+    ]);
+    expectTable(dir, args("2026-10-05", "2026-10-11", file), STATS, [
+      cells("2026-10-05", 4, "1", "2", "1", "2", "1", "2", "0.25", "0.25", 0, 0, "n/a"),
+      cells("period", 4, "1", "2", "1", "2", "1", "2", "0.25", "0.25", 0, 0, "n/a"),
+    ]);
+  });
+});
+
+test("arch-trend prints 1.00 when every pull request of the week is multi-unit", () => {
+  withRepo((dir) => {
+    seed(dir, []);
+    const file = pullsFile([
+      pull(1, "2026-10-06T00:00:00Z", ["packages/kit/src/a.ts", "crates/gwen-core/src/lib.rs"]),
+      pull(2, "2026-10-07T00:00:00Z", ["packages/kit/src/b.ts", "crates/gwen-core/src/lib.rs"]),
+    ]);
+    expectTable(dir, args("2026-10-05", "2026-10-11", file), STATS, [
+      cells("2026-10-05", 2, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 0, 0, "n/a"),
+      cells("period", 2, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 0, 0, "n/a"),
+    ]);
+  });
+});
+
+test("arch-trend prints the period shares over all pull requests of the period", () => {
+  withRepo((dir) => {
+    seed(dir, []);
+    const both = ["packages/kit/src/a.ts", "crates/gwen-core/src/lib.rs"];
+    const file = pullsFile([
+      pull(1, "2026-10-06T00:00:00Z", both),
+      pull(2, "2026-10-07T00:00:00Z", ["packages/kit/src/b.ts", "crates/gwen-core/src/lib.rs"]),
+      pull(3, "2026-10-13T00:00:00Z", both),
+      pull(4, "2026-10-14T00:00:00Z", ["packages/kit/src/c.ts"]),
+      pull(5, "2026-10-15T00:00:00Z", ["packages/kit/src/d.ts"]),
+      pull(6, "2026-10-16T00:00:00Z", ["packages/kit/src/e.ts"]),
+    ]);
+    expectTable(dir, args("2026-10-05", "2026-10-18", file), STATS, [
+      cells("2026-10-05", 2, "2", "2", "2", "2", "2", "2", "1.00", "1.00", 0, 0, "n/a"),
+      cells("2026-10-12", 4, "1", "2", "1", "2", "1", "2", "0.25", "0.25", 0, 0, "n/a"),
+      cells("period", 6, "1.5", "2", "1.5", "2", "1.5", "2", "0.50", "0.50", 0, 0, "n/a"),
     ]);
   });
 });
