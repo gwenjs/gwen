@@ -592,3 +592,91 @@ test("C6 no baseline entry sits under packages src", () => {
     assert.equal(src.test(entry.file), false, entry.file);
   }
 });
+
+const GLUE = ["*/wasm/gwen_core*", "gwen_core"];
+const SCHEMA_UNITS = [
+  "@gwenjs/core",
+  "@gwenjs/kit",
+  "@gwenjs/app",
+  "@gwenjs/vite",
+  "@gwenjs/math",
+  "@gwenjs/physics-core",
+  "@gwenjs/physics2d",
+  "@gwenjs/physics3d",
+  "@gwenjs/renderer-core",
+  "@gwenjs/camera-core",
+];
+
+function restrictedOverrideFiles(config) {
+  const out = [];
+  for (const entry of config.overrides ?? []) {
+    const rules = entry.rules;
+    if (
+      typeof rules !== "object" ||
+      rules === null ||
+      !Object.hasOwn(rules, "no-restricted-imports")
+    )
+      continue;
+    const files = entry.files;
+    const list = typeof files === "string" ? [files] : Array.isArray(files) ? files : [];
+    for (const file of list) out.push(file);
+  }
+  return out;
+}
+
+test("D1 no oxlint override duplicates an edge rule and the real map still catches kit and schema imports", () => {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  const dupes = restrictedOverrideFiles(config).filter(
+    (file) => file.startsWith("packages/schema/") || file.startsWith("packages/kit/"),
+  );
+  assert.deepEqual(dupes, []);
+  const patterns = config.rules["no-restricted-imports"][1].patterns;
+  for (const glue of GLUE) assert.equal(patterns.includes(glue), true, glue);
+  assert.deepEqual(config.extends, ["scripts/oxlint/cast-exemptions.json"]);
+
+  const kitSrc = "packages/kit/src/edge.ts";
+  const kitTest = "packages/kit/tests/edge.ts";
+  const schema = "packages/schema/src/edge.ts";
+  const files = {
+    [kitSrc]: 'import "@gwenjs/core";\n',
+    [kitTest]: 'import "@gwenjs/core";\n',
+    [schema]: SCHEMA_UNITS.map((id) => `import "${id}";\n`).join(""),
+  };
+  for (const id of SCHEMA_UNITS) {
+    files[`packages/${id.slice("@gwenjs/".length)}/package.json`] =
+      `${JSON.stringify({ name: id })}\n`;
+  }
+  const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  withRepo(files, (dir) => {
+    const found = findViolations(map, dir);
+    const edges = (file, rule) => found.filter((item) => item.file === file && item.rule === rule);
+    for (const file of [kitSrc, kitTest]) {
+      const hits = edges(file, "edge:@gwenjs/kit");
+      assert.equal(hits.length, 1, file);
+      assert.equal(hits[0].to, "@gwenjs/core");
+    }
+    assert.deepEqual(
+      edges(schema, "edge:@gwenjs/schema").map((item) => item.to),
+      SCHEMA_UNITS,
+    );
+  });
+});
+
+test("D2 deps-graph and kit package tests hold no kit-to-core scan", () => {
+  const graph = readFileSync(join(root, "packages/schema/tests/deps-graph.test.ts"), "utf8");
+  const start = graph.indexOf("function scanR9()");
+  const end = graph.indexOf("function scanR10()");
+  assert.ok(start !== -1 && end > start);
+  const body = graph.slice(start, end);
+  assert.equal(body.includes('source.dir === "kit"'), false);
+  assert.match(body, /ownerDirs\.includes\(source\.dir\)/);
+  assert.match(body, /SCHEMA_CONTRACTS/);
+  assert.match(body, /KIT_CONTRACTS/);
+  assert.match(body, /GwenModuleOptions/);
+
+  const kit = readFileSync(join(root, "packages/kit/tests/package-deps.test.ts"), "utf8");
+  assert.equal(kit.includes("coreImportStatements"), false);
+  assert.equal(kit.includes("no kit src or test file imports @gwenjs/core"), false);
+  assert.match(kit, /kit package\.json lists @gwenjs\/schema as its only @gwenjs dependency/);
+  assert.match(kit, /kit's isolated type graph contains no core file/);
+});
