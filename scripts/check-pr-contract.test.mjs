@@ -5,8 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import * as archCheck from './arch-check.mjs';
+import * as archGuard from './arch-guard.mjs';
 import * as contract from './check-pr-contract.mjs';
 import * as wasmSize from './check-wasm-size.mjs';
+import { moveProof } from './move-proof.mjs';
 
 const CONTRACT_SCRIPT = fileURLToPath(new URL('./check-pr-contract.mjs', import.meta.url));
 
@@ -1345,4 +1348,203 @@ test('a rename status line is one path after the status', () => {
     });
     assert.match(result.stdout ?? '', /productionFiles: 2/);
   });
+});
+
+const RULE = 'edge:@gwenjs/kit';
+const BAD = 'packages/kit/src/bad.ts';
+const BASELINE_PATH = 'architecture/baseline.json';
+const IMPORT_LINE = 'import { T } from "@gwenjs/core";';
+
+function patch(path, hunk) {
+  return `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n${hunk}`;
+}
+
+function contractShell(cell, proofRow) {
+  return [
+    '## Acceptance -> test',
+    '',
+    '| Acceptance | Test |',
+    '| --- | --- |',
+    `| line | ${cell} |`,
+    '',
+    '## Red proof',
+    '',
+    '| Test file | Command | Failing line |',
+    '| --- | --- | --- |',
+    proofRow,
+    '',
+    '## Breaking changes',
+    '',
+    'None.',
+    '',
+    '## Blast radius',
+    '',
+    'None.',
+    '',
+  ].join('\n');
+}
+
+function moveBody() {
+  return contractShell('pure move', '| scripts/moved.mjs | git diff | AssertionError |');
+}
+
+function entry(count, extra = {}) {
+  return { rule: RULE, file: BAD, from: '@gwenjs/kit', to: '@gwenjs/core', count, ...extra };
+}
+
+function violation(line, extra = {}) {
+  return { rule: RULE, file: BAD, line, specifier: '@gwenjs/core', from: '@gwenjs/kit', to: '@gwenjs/core', ...extra };
+}
+
+function moveOf(diff, headRun) {
+  return { moveProof: moveProof(diff), headRun };
+}
+
+function judge(body, structural, changedFiles, changedTestFiles = []) {
+  return reviewPrContract({
+    title: 'ci: move production lines',
+    body,
+    exists: (file) => file === testFile,
+    changedTestFiles,
+    changedFiles,
+    structural,
+  });
+}
+
+const greenRun = { violations: [], stale: [] };
+
+function archMap() {
+  return {
+    units: [
+      { id: '@gwenjs/kit', kind: 'package', path: 'packages/kit', role: 'tooling' },
+      { id: '@gwenjs/core', kind: 'package', path: 'packages/core', role: 'core' },
+    ],
+    rules: [{ id: RULE, kind: 'edge', from: '@gwenjs/kit', allow: [], record: '0008', fix: 'x' }],
+  };
+}
+
+function writeRel(cwd, rel, text) {
+  mkdirSync(join(cwd, rel, '..'), { recursive: true });
+  writeFileSync(join(cwd, rel), text);
+}
+
+function archFiles(source, entries) {
+  return {
+    'architecture/map.json': `${JSON.stringify(archMap())}\n`,
+    [BASELINE_PATH]: `${JSON.stringify({ entries })}\n`,
+    'packages/kit/package.json': '{"name":"@gwenjs/kit"}\n',
+    'packages/core/package.json': '{"name":"@gwenjs/core"}\n',
+    [BAD]: source,
+  };
+}
+
+function archRepo(files) {
+  const cwd = initRepo();
+  for (const [rel, text] of Object.entries(files)) writeRel(cwd, rel, text);
+  commitAll(cwd, 'base');
+  git(cwd, ['branch', 'base']);
+  return cwd;
+}
+
+function recordedEntry() {
+  return { rule: RULE, file: BAD, from: '@gwenjs/kit', to: '@gwenjs/core', count: 1 };
+}
+
+test('accepts a pure move with no changed test file', () => {
+  const moved = patch('packages/kit/src/a.ts', '@@ -1,3 +0,0 @@\n-export function alpha() {\n-  return 1;\n-}').concat(
+    '\n',
+    patch('packages/kit/src/b.ts', '@@ -0,0 +1,3 @@\n+export function alpha() {\n+  return 1;\n+}'),
+  );
+  const proof = moveProof(moved);
+  assert.equal(proof.pass, true);
+  assert.equal(proof.moved, 3);
+  const input = moveOf(moved, greenRun);
+  const files = ['packages/kit/src/a.ts', 'packages/kit/src/b.ts'];
+  assert.deepEqual(judge(moveBody(), input, files), []);
+  const stalled = moveOf(moved, { violations: [], stale: [entry(1)] });
+  assert.ok(judge(moveBody(), stalled, files).includes(SOURCE_TEST_ERROR));
+  const rename =
+    'diff --git a/packages/kit/src/a.ts b/packages/kit/src/b.ts\nsimilarity index 100%\nrename from packages/kit/src/a.ts\nrename to packages/kit/src/b.ts\n';
+  assert.equal(moveProof(rename).moved, 0);
+  assert.ok(judge(moveBody(), moveOf(rename, greenRun), files).includes(SOURCE_TEST_ERROR));
+  assert.ok(judge(moveBody(), input, [...files, BASELINE_PATH]).includes(SOURCE_TEST_ERROR));
+  const bare = moveBody().replace(/## Red proof[\s\S]*?## Breaking changes/, '## Breaking changes');
+  assert.ok(judge(bare, input, files).includes('no Red proof section'));
+  assert.ok(judge(contractShell('pure move', ''), input, files).includes('Red proof table has no row'));
+  assert.ok(
+    judge(contractShell('pure move', '| n/a | n/a | n/a |'), input, files).some((error) =>
+      error.includes('n/a is only allowed'),
+    ),
+  );
+});
+
+test('accepts a pure move through main on a git fixture', () => {
+  const fn = 'export function alpha() {\n  return 1;\n}\n';
+  const cwd = archRepo({
+    'architecture/map.json': `${JSON.stringify(archMap())}\n`,
+    [BASELINE_PATH]: '{"entries":[]}\n',
+    'packages/kit/package.json': '{"name":"@gwenjs/kit"}\n',
+    'packages/core/package.json': '{"name":"@gwenjs/core"}\n',
+    'packages/kit/src/a.ts': fn,
+  });
+  try {
+    writeRel(cwd, 'packages/kit/src/a.ts', '');
+    writeRel(cwd, 'packages/kit/src/b.ts', fn);
+    commitAll(cwd, 'head');
+    const moved = runMain(cwd, 'base', moveBody());
+    assert.equal(moved.status, 0, moved.stderr);
+    assert.equal((moved.stdout ?? '').includes('redOnBase'), false, moved.stdout);
+    assert.equal((moved.stdout ?? '').trim().split('\n').at(-1), 'PR contract ok');
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+  const stale = archRepo(archFiles(`${IMPORT_LINE}\n`, [recordedEntry()]));
+  try {
+    writeRel(stale, BAD, 'const kept = 1;\n');
+    commitAll(stale, 'head');
+    const result = runMain(stale, 'base', moveBody());
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? '', new RegExp(`stale baseline entry ${RULE} ${BAD}`));
+  } finally {
+    rmSync(stale, { recursive: true, force: true });
+  }
+  const broken = initRepo();
+  try {
+    writeRel(broken, 'architecture/map.json', '{');
+    writeRel(broken, BAD, 'export const a = 1;\n');
+    commitAll(broken, 'base');
+    git(broken, ['branch', 'base']);
+    writeRel(broken, BAD, 'export const a = 2;\n');
+    commitAll(broken, 'head');
+    const invalid = runMain(broken, 'base', moveBody());
+    assert.equal(invalid.status, 1);
+    assert.match(invalid.stderr ?? '', /a source file change needs a changed test file/);
+    assert.equal((invalid.stderr ?? '').includes('SyntaxError'), false);
+  } finally {
+    rmSync(broken, { recursive: true, force: true });
+  }
+});
+
+test('computes shrunk and removed baseline entries', () => {
+  const base = [entry(2)];
+  const head = [entry(1)];
+  assert.deepEqual(archGuard.shrunk?.(base, head), [{ rule: RULE, from: '@gwenjs/kit', to: '@gwenjs/core' }]);
+  assert.deepEqual(archGuard.removed?.(base, head), base);
+  const gone = [entry(1)];
+  assert.deepEqual(archGuard.removed?.(gone, []), gone);
+  const movedBase = [entry(1)];
+  const movedHead = [entry(1, { file: 'packages/kit/src/other.ts' })];
+  assert.deepEqual(archGuard.shrunk?.(movedBase, movedHead), []);
+  assert.deepEqual(archGuard.removed?.(movedBase, movedHead), []);
+});
+
+test('reports violations and stale entries of a dependency run', () => {
+  const recorded = entry(1);
+  const hit = violation(1);
+  const over = [hit, violation(2)];
+  const run = archCheck.dependencyRun;
+  assert.deepEqual(run?.([recorded], over), { violations: over, stale: [] });
+  assert.deepEqual(run?.([recorded], []), { violations: [], stale: [recorded] });
+  assert.deepEqual(run?.([], [hit]), { violations: [hit], stale: [] });
+  assert.deepEqual(run?.([recorded], [hit]), { violations: [], stale: [] });
 });
