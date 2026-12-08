@@ -4107,7 +4107,9 @@ test("PR contract step runs after a failed hygiene step", () => {
 });
 
 test("Resolve mode on an edited pull request selects the same jobs as synchronize", () => {
-  const script = resolveModeScript(readCi());
+  const yaml = readCi();
+  assert.match(onBlock(yaml), /pull_request:\n {4}types: \[[^\]]*edited[^\]]*\]/);
+  const script = resolveModeScript(yaml);
   const touch = {
     EVENT: "pull_request",
     CODE: "true",
