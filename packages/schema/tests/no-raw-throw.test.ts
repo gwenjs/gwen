@@ -520,6 +520,15 @@ describe("scanSource fixtures", () => {
   it("flags a loose code literal outside an ErrorCodes const", () => {
     expectLines('const CODE = "CORE:LOOSE_CODE";\n', "R2", [1]);
   });
+  it("skips the ENGINE_CODES list of a generated file but flags a loose literal elsewhere", () => {
+    const generated = "packages/demo/src/errors.generated.ts";
+    const list = (items: string): string => `export const ENGINE_CODES = [${items}] as const;\n`;
+    expectLines(list('"PHYSICS2D:BODY_NOT_FOUND", "PHYSICS2D:INVALID_QUERY"'), "R2", [], generated);
+    expectLines(list('"PHYSICS2D:BODY_NOT_FOUND"'), "R2", [1], "packages/demo/src/other.ts");
+    expectLines(`${list('"PHYSICS2D:A_B"')}const X = "CORE:LOOSE";\n`, "R2", [2], generated);
+    expectLines(list('"FOO:BAR"'), "R2", [1], generated);
+    expectLines(list(""), "R2", [], generated);
+  });
   it("flags a string literal passed as the code", () => {
     expectLines('new GwenError("not-a-code", "Fine.");\n', "R2", [1]);
   });
