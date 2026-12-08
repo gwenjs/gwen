@@ -739,3 +739,17 @@ test("check names a changed wasmBindgen version", () => {
     ).join(""),
   );
 });
+
+test("check names a free() dropped from one of two classes", () => {
+  const dir = writtenTree();
+  const rel = "packages/core/wasm/light/gwen_core.js";
+  edit(dir, rel, "export class Engine {", "export class Engine {\n  free() {}");
+  edit(dir, rel, "export class JsEntityId {}", "export class JsEntityId {\n  free() {}\n}");
+  const written = runWrite(dir, pinnedBin());
+  assert.equal(written.status, 0, written.stderr);
+  assert.equal(runCheck(dir).status, 0);
+  edit(dir, rel, "export class JsEntityId {\n  free() {}\n}", "export class JsEntityId {}");
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "[wasm-interface] light.js differs: +[] -[free()]\n");
+});
