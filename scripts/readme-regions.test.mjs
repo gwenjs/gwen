@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test, { afterEach } from "node:test";
@@ -371,4 +371,30 @@ test("core hand lines sit after their end mark", () => {
     assert.ok(at > (placed.get(subpath) ?? -1), `${subpath} hand lines changed order`);
     placed.set(subpath, at);
   }
+});
+
+const OWN_FILE = "scripts/readme-regions.test.mjs";
+
+/** Tracked files naming `word`, other than this test file. */
+function trackedFilesNaming(word) {
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")),
+  );
+  const run = spawnSync("git", ["grep", "-l", "-w", "-F", word, "--", ".", `:!${OWN_FILE}`], {
+    cwd: repo,
+    env,
+    encoding: "utf8",
+  });
+  assert.ok(run.status === 0 || run.status === 1, `git grep failed: ${run.stderr}`);
+  return run.stdout.split("\n").filter(Boolean);
+}
+
+test("the hand comparison test is deleted and no tracked file names it", () => {
+  const deleted = "packages/core/tests/readme-public-exports.test.ts";
+  assert.equal(existsSync(path.join(repo, deleted)), false, `${deleted} still exists`);
+  assert.ok(
+    trackedFilesNaming("readme-exports").includes("scripts/readme-exports.mjs"),
+    "the search finds no tracked file naming readme-exports",
+  );
+  assert.deepEqual(trackedFilesNaming("readme-public-exports"), []);
 });
