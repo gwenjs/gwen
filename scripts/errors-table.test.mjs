@@ -96,6 +96,17 @@ function setup(tables) {
     const folder = path.join(root, "packages", dir);
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, "errors.table.json"), `${JSON.stringify(body)}\n`);
+    if (Array.isArray(body.codes)) {
+      const lines = [];
+      for (const entry of body.codes) {
+        if (entry.engine === true) lines.push(`"${body.prefix}:${entry.name}"`);
+      }
+      if (lines.length > 0) {
+        const src = path.join(root, "crates", dir, "src");
+        mkdirSync(src, { recursive: true });
+        writeFileSync(path.join(src, "lib.rs"), `${lines.join("\n")}\n`);
+      }
+    }
     const open = `<!-- errors-table:start ${body.prefix} | ${WRITE} -->`;
     const close = `<!-- errors-table:end ${body.prefix} -->`;
     sections.push(`## @gwenjs/${dir}\n\n${open}\n${close}\n`);
