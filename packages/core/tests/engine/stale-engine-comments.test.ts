@@ -135,6 +135,6 @@ describe("stale engine comments", () => {
     expect(source).toContain(GUARD);
     expect(source).not.toContain("Keep files < 250 lines");
     expect(source).not.toContain("exceeds 300L");
-    expect(source).toContain("scene-types.ts (100L)");
+    expect(source).toContain("See `## Placement` in `CLAUDE.md` before adding a file.");
   });
 });
