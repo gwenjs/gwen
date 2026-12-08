@@ -146,6 +146,7 @@
       "placeActor",
       "placeGroup",
       "placePrefab",
+      "tryUseEntityId",
       "useActor",
       "useActorPool",
       "useActorQuery",

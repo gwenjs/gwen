@@ -370,7 +370,7 @@ export const HealthSystem = defineSystem(() => {
 
 Actor definition, instance lifecycle, and all actor composables.
 
-**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `watchActorLeaks`
+**Exports:** `defineActor`, `onStart`, `onDestroy`, `onRelease`, `onReset`, `onEnable`, `onDisable`, `definePrefab`, `useActor`, `usePrefab`, `useEntityId`, `tryUseEntityId`, `useTransform`, `useTransform3D`, `useChildren`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab`, `defineActorPool`, `useActorPool`, `useActorQuery`, `watchActorLeaks`
 
 The frame phases `onUpdate`, `onBeforeUpdate`, `onAfterUpdate` and `onRender` are exported by `@gwenjs/core/system` only. They are valid in actors and in systems.
 
@@ -833,20 +833,42 @@ await engine.advance(1 / 60); // ...
 await loading;                // every entity alive
 ```
 
-#### useEntityId()
+#### useEntityId(composable?)
 
 **Signature:**
 ```ts
-function useEntityId(): bigint
+function useEntityId(composable?: string): bigint
 ```
 
 **Description.** Returns the ECS entity ID of the actor currently being set up. The value is a `bigint` that uniquely identifies this actor instance for its entire lifetime (from spawn to despawn).
 
 Must be called during the **setup phase** of a `defineActor()` factory — i.e. at the top level of the factory function, not inside `onStart`, `onUpdate`, or other callbacks.
 
+`composable` is the public name reported when the call is outside an actor. Omit it and the name is `useEntityId`. A composable passes its own name: `useEntityId("useBoxCollider")`.
+
 **Returns:** `bigint` — the entity ID of the actor being spawned.
 
-**Throws:** If called outside an active `defineActor()` factory context.
+**Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory. The first line is `[<composable>()] Called outside defineActor().` A call after the factory has returned throws the same error.
+
+#### tryUseEntityId()
+
+**Signature:**
+```ts
+function tryUseEntityId(): bigint | undefined
+```
+
+**Description.** Returns the entity id of the actor whose `defineActor()` factory is running. In a system, with no engine, or after the factory has returned, it returns `undefined` and does not throw. After a nested spawn the outer factory reads its own id again.
+
+**Returns:** `bigint` inside an actor factory, otherwise `undefined`.
+
+**Example:**
+```ts
+import { defineActor, tryUseEntityId } from '@gwenjs/core/actor'
+
+export const EnemyActor = defineActor(EnemyPrefab, () => {
+  const id = tryUseEntityId()
+})
+```
 
 **Example — singleton actor (static key preferred):**
 ```ts

@@ -10,6 +10,7 @@ export {
   onEnable,
   onDisable,
   useEntityId,
+  tryUseEntityId,
 } from "./runtime/define-actor";
 
 // Prefab

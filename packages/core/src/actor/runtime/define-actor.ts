@@ -297,11 +297,25 @@ export function _getActorEntityId(composable: string): EntityId {
  * not inside `onStart`, `onUpdate`, or other callbacks. Violating this throws
  * at runtime.
  *
+ * @param composable - Public name reported when no actor factory is current.
+ *   Defaults to `useEntityId`.
  * @returns The `EntityId` entity ID for the actor being set up.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` when called outside a `defineActor()` factory.
+ *   The error names `composable`.
  */
-export function useEntityId(): EntityId {
-  return _getActorEntityId("useEntityId");
+export function useEntityId(composable?: string): EntityId {
+  return _getActorEntityId(composable ?? "useEntityId");
+}
+
+/**
+ * The entity id of the actor whose factory is running, or `undefined` when none is.
+ * A system, a call with no engine, and a call after the factory has returned all
+ * get `undefined`. This never throws.
+ *
+ * @returns The active actor's entity ID, or `undefined` outside a `defineActor()` factory.
+ */
+export function tryUseEntityId(): EntityId | undefined {
+  return _actorCtx.get()?.entityId;
 }
 
 /**
