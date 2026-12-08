@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -1032,12 +1032,12 @@ function commitAll(cwd, message) {
  * @param {string} cwd
  * @param {string} hygieneBase
  */
-function runMain(cwd, hygieneBase) {
+function runMain(cwd, hygieneBase, body = wasmBudgetBody({ proof: 'none' }), extraEnv = {}) {
   const bodyFile = join(cwd, 'body.md');
-  writeFileSync(bodyFile, wasmBudgetBody({ proof: 'none' }));
+  writeFileSync(bodyFile, body);
   return spawnSync(process.execPath, [CONTRACT_SCRIPT, '--body-file', bodyFile, '--title', 't'], {
     cwd,
-    env: gitEnv(hygieneBase),
+    env: { ...gitEnv(hygieneBase), ...extraEnv },
     encoding: 'utf8',
   });
 }
@@ -1115,5 +1115,201 @@ test('compares wasm-size.json with the merge-base when the base branch moved', (
     assert.equal(result.stdout.trim(), 'PR contract ok');
   } finally {
     rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+const SPREAD_MAP = '{"units":[{"id":"pkg.a","kind":"package","path":"packages/a","role":"contract"},{"id":"crate.b","kind":"crate","path":"crates/b","role":"core"}]}';
+
+function baseSpread() {
+  const cwd = initRepo();
+  mkdirSync(join(cwd, 'architecture'), { recursive: true });
+  mkdirSync(join(cwd, 'packages/a'), { recursive: true });
+  mkdirSync(join(cwd, 'crates/b/src'), { recursive: true });
+  writeFileSync(join(cwd, 'architecture/map.json'), `${SPREAD_MAP}\n`);
+  writeFileSync(join(cwd, 'packages/a/gone.ts'), 'export const gone = 1;\n');
+  writeFileSync(join(cwd, 'packages/a/moved.ts'), 'export const moved = 1;\n');
+  writeFileSync(join(cwd, 'crates/b/src/lib.rs'), 'fn lib() {}\n');
+  commitAll(cwd, 'base');
+  git(cwd, ['branch', 'base']);
+  return cwd;
+}
+
+function placeTest(cwd) {
+  mkdirSync(join(cwd, 'scripts'), { recursive: true });
+  writeFileSync(join(cwd, 'scripts/place.test.mjs'), 'test\n');
+}
+
+/** @param {string[] | false} units false omits the section; [] is None. */
+function contractBody(units) {
+  const lines = [
+    '## Acceptance -> test',
+    '',
+    '| Acceptance | Test |',
+    '| --- | --- |',
+    '| spread | scripts/place.test.mjs::place |',
+    '',
+    '## Red proof',
+    '',
+    '| Test file | Command | Failing line |',
+    '| --- | --- | --- |',
+    '| scripts/place.test.mjs | git diff | AssertionError |',
+    '',
+    '## Breaking changes',
+    '',
+    'None.',
+    '',
+  ];
+  if (units === false) return lines.join('\n');
+  lines.push('## Blast radius', '');
+  if (units.length === 0) lines.push('None.');
+  else for (const id of units) lines.push(`- ${id}`);
+  lines.push('');
+  return lines.join('\n');
+}
+
+function withRepo(cwd, fn) {
+  try {
+    fn();
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+}
+
+function dropBlast(body) {
+  return body.replace(/\n## Blast radius\n[\s\S]*$/, '');
+}
+
+test('rejects a body with no Blast radius section', () => {
+  assert.deepEqual(review(dropBlast(goodBody)), [
+    'add a Blast radius heading, one Unit.id per list item, or None.',
+  ]);
+});
+
+test('rejects a Blast radius heading with no item and no None', () => {
+  const body = `${dropBlast(goodBody)}\n## Blast radius\n\n`;
+  assert.deepEqual(review(body), ['add a Blast radius heading, one Unit.id per list item, or None.']);
+});
+
+test('rejects a Blast radius heading inside a code fence', () => {
+  const body = `${dropBlast(goodBody)}\n\`\`\`\n## Blast radius\n\n- pkg.a\n\`\`\`\n`;
+  assert.deepEqual(review(body), ['add a Blast radius heading, one Unit.id per list item, or None.']);
+});
+
+test('prints the spread report with a deleted and a renamed file through main', () => {
+  const cwd = baseSpread();
+  withRepo(cwd, () => {
+    git(cwd, ['mv', 'packages/a/moved.ts', 'crates/b/moved.rs']);
+    rmSync(join(cwd, 'packages/a/gone.ts'));
+    placeTest(cwd);
+    commitAll(cwd, 'head');
+    const result = runMain(cwd, 'base', contractBody(['crate.b', 'pkg.a']));
+    const stdout = result.stdout ?? '';
+    const report = [
+      'productionFiles: 3',
+      'rustAndTypeScript: true',
+      'contractFiles: 2',
+      'generatedFiles: 0',
+      'productionUnits: 2',
+      'crate.b pkg.a | crate.b pkg.a',
+    ].join('\n');
+    const reportAt = stdout.indexOf(report);
+    const okAt = stdout.lastIndexOf('PR contract ok');
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(reportAt !== -1 && okAt !== -1 && reportAt < okAt, stdout);
+    assert.equal(stdout.trim().split('\n').at(-1), 'PR contract ok');
+  });
+});
+
+test('appends the spread report to GITHUB_STEP_SUMMARY', () => {
+  const cwd = baseSpread();
+  withRepo(cwd, () => {
+    writeFileSync(join(cwd, 'packages/a/gone.ts'), 'export const gone = 2;\n');
+    placeTest(cwd);
+    commitAll(cwd, 'head');
+    const summary = join(cwd, 'summary.txt');
+    writeFileSync(summary, 'pre\n');
+    const result = runMain(cwd, 'base', contractBody(['pkg.a']), { GITHUB_STEP_SUMMARY: summary });
+    const text = readFileSync(summary, 'utf8');
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(text.startsWith('pre\n'), true, text);
+    for (const figure of [
+      'productionFiles: 1',
+      'rustAndTypeScript: false',
+      'contractFiles: 1',
+      'generatedFiles: 0',
+      'productionUnits: 1',
+    ]) {
+      assert.equal(text.includes(figure), true, figure);
+    }
+  });
+});
+
+test('prints the spread report when the Blast radius section is missing', () => {
+  const cwd = baseSpread();
+  withRepo(cwd, () => {
+    writeFileSync(join(cwd, 'packages/a/gone.ts'), 'export const gone = 2;\n');
+    placeTest(cwd);
+    commitAll(cwd, 'head');
+    const result = runMain(cwd, 'base', contractBody(false));
+    const stdout = result.stdout ?? '';
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? '', /Blast radius/);
+    assert.match(result.stderr ?? '', /None\./);
+    assert.equal(stdout.includes('productionFiles: 1'), true, stdout);
+    assert.equal(stdout.includes('PR contract ok'), false, stdout);
+  });
+});
+
+test('warns on an undeclared unit through main and exits 0', () => {
+  const cwd = baseSpread();
+  withRepo(cwd, () => {
+    writeFileSync(join(cwd, 'packages/a/gone.ts'), 'export const gone = 2;\n');
+    writeFileSync(join(cwd, 'crates/b/src/lib.rs'), 'fn lib() { let n = 1; }\n');
+    placeTest(cwd);
+    commitAll(cwd, 'head');
+    const result = runMain(cwd, 'base', contractBody(['pkg.a']));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout ?? '', /::warning::[^\n]*crate\.b/);
+  });
+});
+
+test('warns on an unknown declared unit through main and exits 0', () => {
+  const cwd = baseSpread();
+  withRepo(cwd, () => {
+    writeFileSync(join(cwd, 'packages/a/gone.ts'), 'export const gone = 2;\n');
+    placeTest(cwd);
+    commitAll(cwd, 'head');
+    const result = runMain(cwd, 'base', contractBody(['missing.unit']));
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout ?? '', /::warning::[^\n]*missing\.unit/);
+  });
+});
+
+test('skips the spread when the architecture map is absent', () => {
+  const body = `${wasmBudgetBody({ proof: 'none' })}\n## Blast radius\n\nNone.\n`;
+  const run = (mapText) => {
+    const cwd = initRepo();
+    try {
+      if (mapText !== undefined) {
+        mkdirSync(join(cwd, 'architecture'), { recursive: true });
+        writeFileSync(join(cwd, 'architecture/map.json'), mapText);
+      }
+      writeFileSync(join(cwd, 'wasm-size.json'), JSON.stringify(wasmCatalog()));
+      commitAll(cwd, 'base');
+      git(cwd, ['branch', 'base']);
+      const head = wasmCatalog();
+      head.variants.light.gzip.baseline = 8;
+      writeFileSync(join(cwd, 'wasm-size.json'), JSON.stringify(head));
+      commitAll(cwd, 'head');
+      return runMain(cwd, 'base', body);
+    } finally {
+      rmSync(cwd, { recursive: true, force: true });
+    }
+  };
+  for (const mapText of [undefined, '{']) {
+    const result = run(mapText);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout ?? '', /spread skipped/);
+    assert.equal((result.stderr ?? '').includes('architecture/map.json'), false);
   }
 });

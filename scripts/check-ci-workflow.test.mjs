@@ -4092,3 +4092,16 @@ test("CLAUDE.md documents that the red check follows a moved test file", () => {
   assert.match(doc, /previous path/);
   assert.match(doc, /KEEP-ONLY/);
 });
+
+test("pull_request trigger types hold edited", () => {
+  const on = onBlock(readCi());
+  assert.match(on, /pull_request:\n {4}types: \[[^\]]*edited[^\]]*\]/);
+});
+
+test("PR contract step runs after a failed hygiene step", () => {
+  const job = jobBlock(readCi(), "agent-hygiene");
+  const step = jobSteps(job).find((item) => item.includes("name: PR contract")) ?? "";
+  const condition = stepIf(step);
+  assert.match(condition, /always\(\)/);
+  assert.match(condition, /github\.event_name == 'pull_request'/);
+});
