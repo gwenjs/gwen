@@ -241,6 +241,10 @@ function copyInputs(dest) {
     if (existsSync(path.join(repo, snap))) {
       mkdirSync(path.dirname(path.join(dest, snap)), { recursive: true });
       cpSync(path.join(repo, snap), path.join(dest, snap));
+      const readme = `packages/${name}/README.md`;
+      if (existsSync(path.join(repo, readme))) {
+        cpSync(path.join(repo, readme), path.join(dest, readme));
+      }
     }
     const src = path.join(abs, "src");
     if (!existsSync(src)) continue;
@@ -518,5 +522,49 @@ test("plain check runs the errors writer first", () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr ?? "", /packages\/demo\/src\/errors\.generated\.ts/);
     assert.equal(readFileSync(file, "utf8"), mutated);
+  });
+});
+
+const readmeFile = "packages/kit/README.md";
+
+function readmeFixture(dir) {
+  const folder = path.join(dir, "packages/kit");
+  mkdirSync(folder, { recursive: true });
+  cpSync(
+    path.join(repo, "packages/kit/public-api.snap.json"),
+    path.join(folder, "public-api.snap.json"),
+  );
+  const text = readFileSync(path.join(repo, readmeFile), "utf8");
+  const stale = text.replace(
+    "Values: `GWEN_CONTEXT_BOUNDARIES`",
+    "Values: `GWEN_CONTEXT_BOUNDARIES`, `Gone`",
+  );
+  assert.notEqual(stale, text);
+  writeFileSync(path.join(dir, readmeFile), stale);
+  return { text, stale };
+}
+
+test("check names the README when its region is stale", () => {
+  withTemp("generated-readme-check-", (dir) => {
+    const { stale } = readmeFixture(dir);
+    const result = run(["--check", "--only", "readme", "--root", dir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? "", /packages\/kit\/README\.md/);
+    assert.match(result.stderr ?? "", /node scripts\/readme-exports\.mjs --write/);
+    assert.equal(readFileSync(path.join(dir, readmeFile), "utf8"), stale);
+  });
+});
+
+test("write rewrites a stale README region and keeps the hand text", () => {
+  withTemp("generated-readme-write-", (dir) => {
+    const { text, stale } = readmeFixture(dir);
+    const file = path.join(dir, readmeFile);
+    const hand = "A hand sentence outside every mark.";
+    writeFileSync(file, `${hand}\n\n${stale}`);
+    const result = run(["--write", "--only", "readme", "--root", dir]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(file, "utf8"), `${hand}\n\n${text}`);
+    const checked = run(["--check", "--only", "readme", "--root", dir]);
+    assert.equal(checked.status, 0, checked.stderr);
   });
 });
