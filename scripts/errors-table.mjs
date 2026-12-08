@@ -1,0 +1,168 @@
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+// text and stale share this command: `--write`, plus ` --package <dir>` when limited, never `--root`.
+const WRITE = "node scripts/errors-table.mjs --write";
+
+function commandOf(pkg) {
+  return pkg === undefined ? WRITE : `${WRITE} --package ${pkg}`;
+}
+
+function present(value) {
+  return typeof value === "string" && value !== "";
+}
+
+function packageNames(root) {
+  const dir = path.join(root, "packages");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(
+      (entry) => entry.isDirectory() && existsSync(path.join(dir, entry.name, "errors.table.json")),
+    )
+    .map((entry) => entry.name)
+    .sort();
+}
+
+function textFinding(table, entry, pkg) {
+  const hit = { rule: "text", subject: `${table.prefix}:${entry.name}`, command: commandOf(pkg) };
+  if (entry.constant !== false && !present(entry.const || table.const)) return hit;
+  if (entry.kind !== "error") return undefined;
+  const en = entry.en ?? {};
+  const fr = entry.fr ?? {};
+  if (!present(en.cause) || !present(fr.cause)) return hit;
+  if (entry["no-fix"] === true) return present(en.fix) || present(fr.fix) ? hit : undefined;
+  if (!present(en.fix) || !present(fr.fix)) return hit;
+  return undefined;
+}
+
+function render(table) {
+  const groups = new Map();
+  const codes = [];
+  for (const entry of table.entries ?? []) {
+    const code = `${table.prefix}:${entry.name}`;
+    if (entry.engine === true) codes.push(code);
+    if (entry.constant === false) continue;
+    const name = entry.const || table.const;
+    if (!groups.has(name)) groups.set(name, []);
+    const member = { key: entry.key ?? entry.name, code };
+    if (present(entry.en?.cause)) member.cause = entry.en.cause;
+    groups.get(name).push(member);
+  }
+  if (groups.size === 0 && present(table.const)) groups.set(table.const, []);
+  const lines = ["// @generated"];
+  for (const [name, members] of groups) {
+    if (members.length === 0) lines.push(`export const ${name} = {} as const;`);
+    else {
+      lines.push(`export const ${name} = {`);
+      for (const member of members) {
+        if (member.cause !== undefined) lines.push(`  /** ${member.cause} */`);
+        lines.push(`  ${member.key}: ${JSON.stringify(member.code)},`);
+      }
+      lines.push("} as const;");
+    }
+    lines.push("");
+  }
+  const list = codes.map((code) => JSON.stringify(code)).join(", ");
+  lines.push(`export const ENGINE_CODES = ${codes.length === 0 ? "[]" : `[${list}]`} as const;`);
+  lines.push("");
+  return lines.join("\n");
+}
+
+function relativeFile(dir) {
+  return `packages/${dir}/src/errors.generated.ts`;
+}
+
+function readTable(rootDir, name) {
+  return JSON.parse(
+    readFileSync(path.join(rootDir, "packages", name, "errors.table.json"), "utf8"),
+  );
+}
+
+export function generate(options) {
+  const pkg = options.package;
+  const rootDir = path.resolve(options.root ?? process.cwd());
+  const command = commandOf(pkg);
+  if (pkg !== undefined) {
+    const folder = path.join(rootDir, "packages", pkg);
+    if (!existsSync(folder) || !existsSync(path.join(folder, "errors.table.json"))) {
+      return { pass: false, findings: [], missing: pkg };
+    }
+  }
+  const names = pkg === undefined ? packageNames(rootDir) : [pkg];
+  const findings = [];
+  const ready = [];
+  for (const name of names) {
+    const table = readTable(rootDir, name);
+    let bad = false;
+    for (const entry of table.entries ?? []) {
+      const hit = textFinding(table, entry, pkg);
+      if (hit !== undefined) {
+        findings.push(hit);
+        bad = true;
+      }
+    }
+    if (!bad) ready.push({ name, text: render(table) });
+  }
+  if (findings.length > 0) return { pass: false, findings };
+  if (options.mode === "write") {
+    for (const item of ready) {
+      const file = path.join(rootDir, relativeFile(item.name));
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, item.text);
+    }
+    return { pass: true, findings: [] };
+  }
+  for (const item of ready) {
+    let current;
+    try {
+      current = readFileSync(path.join(rootDir, relativeFile(item.name)), "utf8");
+    } catch (error) {
+      if (typeof error !== "object" || error === null || error.code !== "ENOENT") throw error;
+      current = undefined;
+    }
+    if (current !== item.text)
+      findings.push({ rule: "stale", subject: relativeFile(item.name), command });
+  }
+  return { pass: findings.length === 0, findings };
+}
+
+function parseArgs(argv) {
+  let mode;
+  let pkg;
+  let root;
+  for (let index = 0; index < argv.length; index += 1) {
+    const argument = argv[index];
+    if (argument === "--write" || argument === "--check") mode = argument.slice(2);
+    else if (argument === "--package" || argument === "--root") {
+      const value = argv[index + 1];
+      if (value === undefined || value.startsWith("--"))
+        throw new Error(`${argument} needs a value`);
+      if (argument === "--package") pkg = value;
+      else root = value;
+      index += 1;
+    } else throw new Error(`unknown argument ${argument}`);
+  }
+  if (mode !== "write" && mode !== "check") throw new Error("pass one of --write, --check");
+  return { mode, package: pkg, root };
+}
+
+function main() {
+  const result = generate(parseArgs(process.argv.slice(2)));
+  if (result.missing !== undefined) {
+    process.stderr.write(`no errors table for ${result.missing}\n`);
+    process.exit(1);
+  }
+  process.stdout.write(`${JSON.stringify({ pass: result.pass, findings: result.findings })}\n`);
+  process.exit(result.pass ? 0 : 1);
+}
+
+const launched = process.argv[1] ? path.resolve(process.argv[1]) : "";
+if (launched === fileURLToPath(import.meta.url)) {
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.exit(1);
+  }
+}
