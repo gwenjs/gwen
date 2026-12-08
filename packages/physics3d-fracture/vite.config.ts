@@ -20,7 +20,6 @@ export default defineConfig({
     gwenLibDevGuard(vitePackageJson),
     dts({
       include: ["src"],
-      exclude: ["src/**/*.fixture.ts"],
       rollupTypes: true,
       pathsToAliases: false,
     }),
