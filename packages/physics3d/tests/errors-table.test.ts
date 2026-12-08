@@ -11,6 +11,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { ENGINE_CODES } from "../src/errors.generated";
 import { Physics3DErrorCodes } from "../src/index";
 
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
@@ -257,6 +258,18 @@ describe("physics3d errors table", () => {
       expect(entry.reserved).toBe(true);
       expect(entry.engine).toBe(false);
     }
+  });
+
+  it("generated file holds no loose code literal and ENGINE_CODES lists the 21 engine codes", () => {
+    const text = readFileSync(path.join(repo, GENERATED), "utf8");
+    const afterConstants = text.slice(text.indexOf("} as const;") + 1);
+    expect(afterConstants).not.toContain('"PHYSICS3D:');
+    expect([...ENGINE_CODES].sort()).toEqual(
+      engineCodes()
+        .map((name) => `PHYSICS3D:${name}`)
+        .sort(),
+    );
+    expect(ENGINE_CODES).toHaveLength(21);
   });
 
   it("write adds a new code to the constants and both pages without touching another package", () => {

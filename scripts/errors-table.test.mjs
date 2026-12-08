@@ -455,3 +455,16 @@ test("text: no-fix then fix", () => {
     }
   });
 });
+test("write: engine codes by reference", () => {
+  withRoot({ core: coreTable() }, (root) => {
+    const result = run(root, ["--write", "--package", "core"]);
+    const text = textOf(root, "core");
+    assert.match(text, /^export const ENGINE_CODES = \[CoreErrorCodes\.FRAME_LOOP_ERROR\] as const;$/m);
+    assert.equal(text.slice(text.indexOf("ENGINE_CODES")).includes('"CORE:'), false);
+    assert.equal(result.status, 0);
+  });
+  withRoot({ core: table("CORE", "CoreErrorCodes", []) }, (root) => {
+    run(root, ["--write"]);
+    assert.match(textOf(root, "core"), /^export const ENGINE_CODES = \[\] as const;$/m);
+  });
+});
