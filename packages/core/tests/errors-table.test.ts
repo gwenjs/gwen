@@ -287,11 +287,17 @@ describe("core errors table", () => {
   });
 
   it("generated ENGINE_CODES lists the 14 literals isCoreWasmErrorCode accepts", () => {
-    const line = generatedText()
-      .split("\n")
-      .find((row) => row.startsWith("export const ENGINE_CODES = ["));
-    const codes = [...(line ?? "").matchAll(/"(CORE:[A-Z0-9_]+)"/g)].map((match) => match[1] ?? "");
+    const text = generatedText();
+    const line = text.split("\n").find((row) => row.startsWith("export const ENGINE_CODES = ["));
+    const list = (line ?? "").slice((line ?? "").indexOf("[") + 1, (line ?? "").lastIndexOf("]"));
+    // An item is `CoreErrorCodes.KEY` (resolved through the generated pairs) or a quoted literal.
+    const codes = list.split(", ").map((item): unknown => {
+      const ref = /^(\w+)\.(\w+)$/.exec(item);
+      if (ref === null) return JSON.parse(item);
+      return new Map(generatedPairs(text, ref[1] ?? "")).get(ref[2] ?? "");
+    });
 
+    expect(line).toContain("CoreErrorCodes.QUERY_INVALID");
     expect(codes).toHaveLength(14);
     for (const code of codes) expect(isCoreWasmErrorCode(code)).toBe(true);
     expect(isCoreWasmErrorCode(ENGINE_ONLY)).toBe(false);
