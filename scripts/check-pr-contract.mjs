@@ -11,15 +11,18 @@
  * cites `node scripts/check-wasm-size.mjs`, and the Red proof check is skipped.
  *
  * Tests pass the body in. CI (`pull_request`) reads `gh pr view`.
+ * The body has a Blast radius heading: one Unit.id per list item, or None.
  * Run: node scripts/check-pr-contract.mjs
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { blastRadius, spread, undeclared } from './arch-spread.mjs';
 import * as wasmSize from './check-wasm-size.mjs';
+import { generatedPaths } from './generated-files.mjs';
 
 const PLACEHOLDER = ['MISS', 'ING'].join('');
 const UNFINISHED = /not done/i;
@@ -158,6 +161,9 @@ export function reviewPrContract(input) {
   if (!wasmExempt) checkRedProof(visible, errors, input.changedTestFiles, input.changedFiles);
   checkVerdict(visible, errors);
   checkNoTestCloses(visible, visibleText, errors);
+  if (blastRadius(body) === null) {
+    errors.push('add a Blast radius heading, one Unit.id per list item, or None.');
+  }
 
   return errors;
 }
@@ -750,6 +756,97 @@ function gitShow(rev, file) {
   }
 }
 
+
+/** @param {unknown} map */
+function knownIds(map) {
+  const ids = new Set();
+  if (typeof map !== 'object' || map === null || !('units' in map) || !Array.isArray(map.units)) return ids;
+  for (const unit of map.units) {
+    if (typeof unit === 'object' && unit !== null && 'id' in unit && typeof unit.id === 'string') ids.add(unit.id);
+  }
+  return ids;
+}
+
+/** @returns {string[]} */
+function listSpreadPaths() {
+  const out = execFileSync('git', ['diff', '--name-status', '--no-renames', `${hygieneBase()}...HEAD`], {
+    encoding: 'utf8',
+  });
+  /** @type {string[]} */
+  const paths = [];
+  for (const line of out.split('\n')) {
+    if (line === '') continue;
+    const tab = line.indexOf('\t');
+    if (tab === -1) continue;
+    const status = line.slice(0, tab);
+    const rest = line.slice(tab + 1);
+    if (status.startsWith('R') || status.startsWith('C')) {
+      for (const part of rest.split('\t')) {
+        if (part !== '') paths.push(part);
+      }
+    } else if (rest !== '') paths.push(rest);
+  }
+  return paths;
+}
+
+/**
+ * @param {{ productionUnits: string[], productionFiles: number, rustAndTypeScript: boolean, contractFiles: number, generatedFiles: number }} result
+ * @param {readonly string[]} declaredUnits
+ */
+function formatSpread(result, declaredUnits) {
+  return [
+    `productionFiles: ${result.productionFiles}`,
+    `rustAndTypeScript: ${result.rustAndTypeScript}`,
+    `contractFiles: ${result.contractFiles}`,
+    `generatedFiles: ${result.generatedFiles}`,
+    `productionUnits: ${result.productionUnits.length}`,
+    `${result.productionUnits.join(' ')} | ${declaredUnits.join(' ')}`,
+  ].join('\n');
+}
+
+function readArchitectureMap() {
+  try {
+    return JSON.parse(readFileSync(path.join(process.cwd(), 'architecture/map.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** @param {string} text */
+function writeSummary(text) {
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (typeof summary === 'string' && summary !== '') appendFileSync(summary, `${text}\n`);
+}
+
+/** @param {string} text */
+function warnUnit(text) {
+  console.log(`::warning::${text}`);
+  console.log(text);
+}
+
+/** Report first, then `PR contract ok`. @param {string} body */
+function reportSpread(body) {
+  const map = readArchitectureMap();
+  if (map === null) {
+    console.log('spread skipped');
+    writeSummary('spread skipped');
+    return;
+  }
+  const paths = listSpreadPaths();
+  const result = spread(map, paths, generatedPaths(process.cwd(), paths));
+  const declared = blastRadius(body);
+  const declaredUnits = declared === null ? [] : declared.units;
+  const text = formatSpread(result, declaredUnits);
+  console.log(text);
+  writeSummary(text);
+  if (declared === null) return;
+  const known = knownIds(map);
+  for (const id of declared.units) {
+    if (!known.has(id)) warnUnit(`unknown unit ${id}`);
+  }
+  for (const id of undeclared(result, declared.units)) warnUnit(`undeclared unit ${id}`);
+}
+
 function main() {
   const bodyFlag = process.argv.indexOf('--body-file');
   const titleFlag = process.argv.indexOf('--title');
@@ -782,6 +879,7 @@ function main() {
     changedFiles,
     ...readWasmSizePair(changedFiles),
   });
+  reportSpread(body);
   if (errors.length === 0) {
     console.log('PR contract ok');
     return;

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, v1-alpha, "hardening/**"]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
   # Called by ci-full.yml for a full run on demand. No input, so miri_full stays empty.
   workflow_call:
   # GitHub fires a schedule only from the default branch (main): it starts once this file is on main.
@@ -1319,7 +1319,7 @@ jobs:
           HYGIENE_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || 'origin/v1-alpha' }}
         run: node scripts/check-diff-hygiene.mjs
       - name: PR contract
-        if: github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

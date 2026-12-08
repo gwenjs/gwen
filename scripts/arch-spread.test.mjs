@@ -99,7 +99,8 @@ test("blastRadius reads None. as an empty list, not as a missing section", () =>
 
 test("undeclared is empty for None. when no unit is touched", () => {
   const parsed = blastRadius("## Blast radius\n\nNone.\n");
-  assert.deepEqual(undeclared({ productionUnits: [] }, parsed?.units ?? ["missing"]), []);
+  assert.deepEqual(parsed, { units: [] });
+  assert.deepEqual(undeclared({ productionUnits: [] }, parsed.units), []);
 });
 
 test("undeclared lists the touched unit when the section is None.", () => {
