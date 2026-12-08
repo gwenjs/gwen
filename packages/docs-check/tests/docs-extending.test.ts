@@ -14,17 +14,17 @@ const CODES: readonly { code: string; anchor: string; source: string }[] = [
   {
     code: "CORE:PLUGIN_DEPENDENCY_MISSING",
     anchor: "core-plugin-dependency-missing",
-    source: "packages/core/src/engine/engine-errors.ts",
+    source: "packages/core/src/errors.generated.ts",
   },
   {
     code: "CORE:PLUGIN_EXTENSION_API_MISMATCH",
     anchor: "core-plugin-extension-api-mismatch",
-    source: "packages/core/src/engine/engine-errors.ts",
+    source: "packages/core/src/errors.generated.ts",
   },
   {
     code: "CORE:PLUGIN_IN_USE",
     anchor: "core-plugin-in-use",
-    source: "packages/core/src/engine/engine-errors.ts",
+    source: "packages/core/src/errors.generated.ts",
   },
   {
     code: "APP:PLUGIN_REQUIREMENT_ORDER",
