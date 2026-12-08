@@ -148,7 +148,7 @@ function args(from, to, file, ref = "main") {
   return ["--from", from, "--to", to, "--ref", ref, "--pulls", file];
 }
 
-function run(dir, argv, env = process.env) {
+function run(dir, argv, env = cleanEnv()) {
   return spawnSync(process.execPath, [script, ...argv], { cwd: dir, encoding: "utf8", env });
 }
 
@@ -188,7 +188,11 @@ function ghEnv(dir, spec) {
     mkdirSync(join(home, "files"), { recursive: true });
     writeFileSync(join(home, "files", number), names.length === 0 ? "" : `${names.join("\n")}\n`);
   }
-  const probe = spawnSync("git", ["remote", "get-url", "origin"], { cwd: dir, encoding: "utf8" });
+  const probe = spawnSync("git", ["remote", "get-url", "origin"], {
+    cwd: dir,
+    encoding: "utf8",
+    env: cleanEnv(),
+  });
   if ((probe.status ?? 1) !== 0)
     git(dir, ["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
   const env = cleanEnv();
