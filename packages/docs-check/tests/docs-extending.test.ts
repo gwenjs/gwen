@@ -29,12 +29,12 @@ const CODES: readonly { code: string; anchor: string; source: string }[] = [
   {
     code: "APP:PLUGIN_REQUIREMENT_ORDER",
     anchor: "app-plugin-requirement-order",
-    source: "packages/app/src/error-codes.ts",
+    source: "packages/app/src/errors.generated.ts",
   },
   {
     code: "APP:PLUGIN_REQUIREMENT_MISSING",
     anchor: "app-plugin-requirement-missing",
-    source: "packages/app/src/error-codes.ts",
+    source: "packages/app/src/errors.generated.ts",
   },
 ];
 
