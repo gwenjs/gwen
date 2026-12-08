@@ -41,6 +41,9 @@ const LISTED = [
   "packages/schema/src/framework-ranges.generated.ts",
   "packages/vite/public-api.snap.json",
   "scripts/wasm-factory.golden.json",
+  "scripts/wasm-interface/light.lock.json",
+  "scripts/wasm-interface/physics2d.lock.json",
+  "scripts/wasm-interface/physics3d.lock.json",
 ];
 const needsTypescript = {
   skip:
