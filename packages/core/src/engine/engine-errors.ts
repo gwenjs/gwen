@@ -6,7 +6,6 @@
  */
 
 import {
-  GWEN_INTROSPECTION_ERROR_CODES,
   GWEN_PLUGIN_LIFECYCLE_HOOKS,
   GwenError,
   type ForbiddenPluginKey,
@@ -15,7 +14,7 @@ import {
   type GwenExtensionApi,
   type GwenPluginRequirement,
 } from "@gwenjs/schema";
-import { GwenContextErrorCodes } from "@gwenjs/kit";
+import { ActorErrorCodes, CoreErrorCodes, ENGINE_CODES } from "../errors.generated.js";
 import type { GwenEngineState } from "./engine-types.js";
 
 /** Lifecycle call rejected by {@link GwenEngineStateError}. */
@@ -269,178 +268,18 @@ export class GwenPluginProvideError extends GwenError {
 
 // ─── Error codes ────────────────────────────────────────────────────────────
 
-/** Error codes emitted by the GWEN core engine. */
-export const CoreErrorCodes = {
-  FRAME_LOOP_ERROR: "CORE:FRAME_LOOP_ERROR",
-  PLUGIN_SETUP_ERROR: "CORE:PLUGIN_SETUP_ERROR",
-  PLUGIN_RUNTIME_ERROR: "CORE:PLUGIN_RUNTIME_ERROR",
-  WASM_LOAD_ERROR: "CORE:WASM_LOAD_ERROR",
-  WASM_TIMEOUT: "CORE:WASM_TIMEOUT",
-  WASM_PANIC: "CORE:WASM_PANIC",
-  QUERY_CAPACITY_EXCEEDED: "CORE:QUERY_CAPACITY_EXCEEDED",
-  ENTITY_LIMIT_REACHED: "CORE:ENTITY_LIMIT_REACHED",
-  /** Thrown by `GwenComponentLimitError`. */
-  COMPONENT_TYPE_LIMIT_REACHED: "CORE:COMPONENT_TYPE_LIMIT_REACHED",
-  COMPONENT_TYPE_IN_USE: "CORE:COMPONENT_TYPE_IN_USE",
-  INVALID_PARENT: "CORE:INVALID_PARENT",
-  INVALID_MAX_ENTITIES: "CORE:INVALID_MAX_ENTITIES",
-  BUFFER_LENGTH_MISMATCH: "CORE:BUFFER_LENGTH_MISMATCH",
-  INVALID_COMPONENT_SCHEMA: "CORE:INVALID_COMPONENT_SCHEMA",
-  WASM_MODULE_REGION_TOO_SMALL: "CORE:WASM_MODULE_REGION_TOO_SMALL",
-  WASM_MODULE_REGION_INVALID: "CORE:WASM_MODULE_REGION_INVALID",
-  INVALID_SHARED_BUFFER: "CORE:INVALID_SHARED_BUFFER",
-  ENTITY_NOT_ALIVE: "CORE:ENTITY_NOT_ALIVE",
-  COMPONENT_WRITE_REJECTED: "CORE:COMPONENT_WRITE_REJECTED",
-  UNCAUGHT_ERROR: "CORE:UNCAUGHT_ERROR",
-  UNHANDLED_REJECTION: "CORE:UNHANDLED_REJECTION",
-  /** Logged when an `on` / `onFatal` / hook handler throws. Never emitted on the bus. */
-  ERROR_HANDLER_FAILED: "CORE:ERROR_HANDLER_FAILED",
-  MEMORY_VIEW_INVALID: "CORE:MEMORY_VIEW_INVALID",
-  MEMORY_VIEW_DETACHED: "CORE:MEMORY_VIEW_DETACHED",
-  /** Thrown by `GwenTransformRefError`. */
-  TRANSFORM_REF_INVALID: "CORE:TRANSFORM_REF_INVALID",
-  WASM_NOT_INITIALIZED: "CORE:WASM_NOT_INITIALIZED",
-  WASM_VARIANT_MISMATCH: "CORE:WASM_VARIANT_MISMATCH",
-  SHARED_BUFFER_ALLOC_FAILED: "CORE:SHARED_BUFFER_ALLOC_FAILED",
-  SHARED_MEMORY_INVALID_SIZE: "CORE:SHARED_MEMORY_INVALID_SIZE",
-  SHARED_MEMORY_EXHAUSTED: "CORE:SHARED_MEMORY_EXHAUSTED",
-  SHARED_MEMORY_SENTINEL_OVERWRITE: "CORE:SHARED_MEMORY_SENTINEL_OVERWRITE",
-  INVALID_ENTITY_ID: "CORE:INVALID_ENTITY_ID",
-  WASM_MODULE_ABI_MISMATCH: "CORE:WASM_MODULE_ABI_MISMATCH",
-  INVALID_COMPONENT_TYPE: "CORE:INVALID_COMPONENT_TYPE",
-  /** Thrown by `GwenSceneRouterError`. */
-  INVALID_SCENE_ROUTE: "CORE:INVALID_SCENE_ROUTE",
-  /** Thrown by `GwenScenePreloadError`. */
-  SCENE_PRELOAD_FAILED: "CORE:SCENE_PRELOAD_FAILED",
-  ADVANCE_REENTRANT: "CORE:ADVANCE_REENTRANT",
-  INVALID_STATE_TRANSITION: "CORE:INVALID_STATE_TRANSITION",
-  WASM_MODULE_NO_MEMORY: "CORE:WASM_MODULE_NO_MEMORY",
-  WASM_REGION_NOT_FOUND: "CORE:WASM_REGION_NOT_FOUND",
-  WASM_CHANNEL_NOT_FOUND: "CORE:WASM_CHANNEL_NOT_FOUND",
-  WASM_MODULE_NOT_FOUND: "CORE:WASM_MODULE_NOT_FOUND",
-  OUTSIDE_CLEANUP_CONTEXT: GwenContextErrorCodes.OUTSIDE_CLEANUP_CONTEXT,
-  OUTSIDE_ENGINE_CONTEXT: GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT,
-  ACTOR_POOL_EXHAUSTED: "CORE:ACTOR_POOL_EXHAUSTED",
-  /** `useLayout({ chunkSize })` received a value that is not a positive integer. */
-  INVALID_CHUNK_SIZE: "CORE:INVALID_CHUNK_SIZE",
-  /** A chunked layout handle was read before its entity was spawned. */
-  LAYOUT_HANDLE_NOT_SPAWNED: "CORE:LAYOUT_HANDLE_NOT_SPAWNED",
-  /** A non-lazy `useLayout()` load failed and was emitted on the error bus. */
-  LAYOUT_LOAD_FAILED: "CORE:LAYOUT_LOAD_FAILED",
-  /** Destroying layout entities failed where no caller can receive the error. */
-  LAYOUT_DISPOSE_FAILED: "CORE:LAYOUT_DISPOSE_FAILED",
-  COMPONENT_LAYOUT_INVALID: "CORE:COMPONENT_LAYOUT_INVALID",
-  ARCHETYPE_LIMIT_REACHED: "CORE:ARCHETYPE_LIMIT_REACHED",
-  /**
-   * The chunk store rejected an empty type list or an unknown handle, or
-   * TypeScript rejected a released query, a chunk kept after its loop step
-   * (including after the iterator has moved to a later chunk), or an entity
-   * row outside the awake prefix.
-   */
-  QUERY_INVALID: "CORE:QUERY_INVALID",
-  /**
-   * Dev-only warning on `engine.errors`. Not thrown and not fatal.
-   * Once per engine per api (`Query.each`, `useComponent` or a `createLiveQuery` iteration) from a system or a plugin's own update hook.
-   */
-  QUERY_PER_ENTITY_PATH: "CORE:QUERY_PER_ENTITY_PATH",
-  /** The chunk store broke an invariant. `site` is in the Rust error. Report the bug. */
-  STORAGE_INCONSISTENT: "CORE:STORAGE_INCONSISTENT",
-  /** Thrown by `GwenConfigError`. */
-  INVALID_CONFIG: "CORE:INVALID_CONFIG",
-  /** Thrown by `GwenPluginNotFoundError`. */
-  PLUGIN_NOT_FOUND: "CORE:PLUGIN_NOT_FOUND",
-  /** Thrown by `GwenPluginShapeError`. */
-  PLUGIN_INVALID_SHAPE: "CORE:PLUGIN_INVALID_SHAPE",
-  /** `engine.use` rejected because a required plugin or service is not installed. */
-  PLUGIN_DEPENDENCY_MISSING: "CORE:PLUGIN_DEPENDENCY_MISSING",
-  /** `engine.use` rejected an extension whose required extension API the installed base does not provide. */
-  PLUGIN_EXTENSION_API_MISMATCH: "CORE:PLUGIN_EXTENSION_API_MISMATCH",
-  /** `engine.unuse` rejected: an installed plugin still requires this plugin or one of its services. */
-  PLUGIN_IN_USE: "CORE:PLUGIN_IN_USE",
-  /** `engine.use` rejected a plugin whose `validateOptions()` returned issues. Thrown by `GwenPluginOptionsError`. */
-  PLUGIN_OPTIONS_INVALID: "CORE:PLUGIN_OPTIONS_INVALID",
-  /** `engine.use` rejected a plugin that declares a key an installed plugin or the engine already holds. */
-  PLUGIN_PROVIDE_DUPLICATE: "CORE:PLUGIN_PROVIDE_DUPLICATE",
-  /** `provide` on the setup engine received a key the plugin did not declare in `provides`. */
-  PLUGIN_PROVIDE_UNDECLARED: "CORE:PLUGIN_PROVIDE_UNDECLARED",
-  /** `setup` resolved without providing every key the plugin declared in `provides`. */
-  PLUGIN_PROVIDE_MISSING: "CORE:PLUGIN_PROVIDE_MISSING",
-  /** Thrown by `GwenHookNameError`. A hook name is not `namespace:action`, or an emit used a reserved namespace. */
-  HOOK_NAME_INVALID: "CORE:HOOK_NAME_INVALID",
-  /**
-   * `defineSystem(name)`, `defineComponent(name)`, `defineActor(name, prefab)` or `defineActor(prefab)`
-   * was called without its setup function or factory. `defineSystem` throws when the system is set up;
-   * the other three throw at the define call.
-   */
-  DEFINITION_INCOMPLETE: "CORE:DEFINITION_INCOMPLETE",
-  /** Thrown by `TweenPool.claim`, and by `useSequence` when its wait step cannot claim a slot. */
-  TWEEN_POOL_EXHAUSTED: "CORE:TWEEN_POOL_EXHAUSTED",
-  /** Thrown by `init` when the compiled module does not match its glue contract (#260). */
-  WASM_GLUE_MISMATCH: "CORE:WASM_GLUE_MISMATCH",
-  /** Thrown by `GwenCoreAbiError` when the core binary abi is missing or unexpected (#712). */
-  WASM_ABI_MISMATCH: "CORE:WASM_ABI_MISMATCH",
-  /**
-   * Thrown by `createEngineLocal().get()` when it would create a value after
-   * `engine.stop()` began disposing, and by engine dispose (#261).
-   */
-  ENGINE_DISPOSED: "CORE:ENGINE_DISPOSED",
-  /** `createEngineLocal().get()` received a value that is not an engine. */
-  INVALID_ENGINE: "CORE:INVALID_ENGINE",
-  /** A `createEngineLocal` `init` read the same local for the engine it is building. */
-  ENGINE_LOCAL_REENTRANT: "CORE:ENGINE_LOCAL_REENTRANT",
-  /** Thrown by WASM instance capacity (#263). */
-  WASM_CAPACITY_EXHAUSTED: "CORE:WASM_CAPACITY_EXHAUSTED",
-  /** An introspection `entities` request is outside the limits. The value is the schema constant. */
-  INTROSPECTION_PAGE_INVALID: GWEN_INTROSPECTION_ERROR_CODES.PAGE_INVALID,
-  /**
-   * Dev only. `lookup.columns` of `useComponentLookup` was read after the entity storage changed
-   * since the last `locate` that found a row: a component was gained or lost (this includes
-   * spawning with components and destroying an entity that has some), or an entity was put to
-   * sleep or woken. A component of any type counts. Call `locate` again, then read `columns`.
-   */
-  COMPONENT_LOOKUP_STALE: "CORE:COMPONENT_LOOKUP_STALE",
-} as const;
+// The constants and the engine code list are generated from packages/core/errors.table.json.
+export { ActorErrorCodes, CoreErrorCodes };
 
 /**
  * Codes a core WASM export puts on the thrown `Error`.
  * Panic is not in this set: a trap is `GwenWasmPanicError`, not `GwenWasmError`.
  */
-export type CoreWasmErrorCode =
-  | typeof CoreErrorCodes.ENTITY_LIMIT_REACHED
-  | typeof CoreErrorCodes.QUERY_CAPACITY_EXCEEDED
-  | typeof CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED
-  | typeof CoreErrorCodes.COMPONENT_TYPE_IN_USE
-  | typeof CoreErrorCodes.INVALID_PARENT
-  | typeof CoreErrorCodes.INVALID_MAX_ENTITIES
-  | typeof CoreErrorCodes.BUFFER_LENGTH_MISMATCH
-  | typeof CoreErrorCodes.INVALID_SHARED_BUFFER
-  | typeof CoreErrorCodes.ENTITY_NOT_ALIVE
-  | typeof CoreErrorCodes.COMPONENT_WRITE_REJECTED
-  | typeof CoreErrorCodes.COMPONENT_LAYOUT_INVALID
-  | typeof CoreErrorCodes.ARCHETYPE_LIMIT_REACHED
-  | typeof CoreErrorCodes.QUERY_INVALID
-  | typeof CoreErrorCodes.STORAGE_INCONSISTENT;
-
-const CORE_WASM_ERROR_CODE_LIST: readonly CoreWasmErrorCode[] = [
-  CoreErrorCodes.ENTITY_LIMIT_REACHED,
-  CoreErrorCodes.QUERY_CAPACITY_EXCEEDED,
-  CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED,
-  CoreErrorCodes.COMPONENT_TYPE_IN_USE,
-  CoreErrorCodes.INVALID_PARENT,
-  CoreErrorCodes.INVALID_MAX_ENTITIES,
-  CoreErrorCodes.BUFFER_LENGTH_MISMATCH,
-  CoreErrorCodes.INVALID_SHARED_BUFFER,
-  CoreErrorCodes.ENTITY_NOT_ALIVE,
-  CoreErrorCodes.COMPONENT_WRITE_REJECTED,
-  CoreErrorCodes.COMPONENT_LAYOUT_INVALID,
-  CoreErrorCodes.ARCHETYPE_LIMIT_REACHED,
-  CoreErrorCodes.QUERY_INVALID,
-  CoreErrorCodes.STORAGE_INCONSISTENT,
-];
+export type CoreWasmErrorCode = (typeof ENGINE_CODES)[number];
 
 /** True when `code` is one of the recoverable core WASM codes. */
 export function isCoreWasmErrorCode(code: unknown): code is CoreWasmErrorCode {
-  return typeof code === "string" && CORE_WASM_ERROR_CODE_LIST.some((known) => known === code);
+  return typeof code === "string" && ENGINE_CODES.some((known) => known === code);
 }
 
 /**
@@ -662,17 +501,6 @@ export class GwenTransformRefError extends GwenError {
     this.reason = reason;
   }
 }
-
-/** Error codes emitted by the GWEN actor system. */
-export const ActorErrorCodes = {
-  PLUGIN_NOT_READY: "CORE:ACTOR_PLUGIN_NOT_READY",
-  /** A PublicAPI method was called via the `useActor` handle but no live instance exists. */
-  NO_LIVE_INSTANCE: "CORE:ACTOR_NO_LIVE_INSTANCE",
-  /** Circular actor ownership detected via `useChildren()`. */
-  CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
-  /** An api was read before the factory ran: an open chunk loop deferred it. */
-  SPAWN_PENDING: "CORE:ACTOR_SPAWN_PENDING",
-} as const;
 
 /**
  * Thrown when an actor operation fails.
