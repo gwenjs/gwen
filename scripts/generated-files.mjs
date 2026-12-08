@@ -9,6 +9,7 @@ const entriesScript = path.join(
   repoRoot,
   "packages/plugin-conformance/scripts/generate-framework-entries.mjs",
 );
+const errorsScript = path.join(repoRoot, "scripts/errors-table.mjs");
 const rangesRel = "packages/schema/src/framework-ranges.generated.ts";
 const entriesRel = "packages/plugin-conformance/src/framework-entries.generated.ts";
 const writeLine = "node scripts/generated-files.mjs --write";
@@ -100,6 +101,7 @@ function markErrors(root) {
 }
 
 function writer(root, name) {
+  if (name === "errors") return { errors: true, script: errorsScript, args: ["--root", root] };
   if (name === "ranges") {
     const out = path.join(root, rangesRel);
     return { script: rangesScript, out, args: ["--root", root, "--out", out] };
@@ -139,6 +141,24 @@ function writeOne(spec) {
   return (runNode(spec.script, spec.args).status ?? 1) === 0;
 }
 
+function runErrors(spec, mode) {
+  const result = runNode(spec.script, [mode, ...spec.args]);
+  if ((result.status ?? 1) === 0) return true;
+  let parsed;
+  try {
+    parsed = JSON.parse(result.stdout ?? "");
+  } catch {
+    return false;
+  }
+  const findings = Array.isArray(parsed.findings) ? parsed.findings : [];
+  for (const finding of findings) {
+    if (typeof finding.subject === "string" && typeof finding.command === "string") {
+      process.stderr.write(`${finding.subject} is out of date: run "${finding.command}"\n`);
+    }
+  }
+  return false;
+}
+
 function parseArgs(argv) {
   const options = { marks: false, check: false, write: false, root: repoRoot, only: "" };
   for (let index = 0; index < argv.length; index += 1) {
@@ -157,8 +177,13 @@ function parseArgs(argv) {
   }
   const modes = [options.marks, options.check, options.write].filter(Boolean).length;
   if (modes !== 1) throw new Error("pass one of --marks, --check, --write");
-  if (options.only !== "" && options.only !== "ranges" && options.only !== "entries") {
-    throw new Error("--only needs ranges or entries");
+  if (
+    options.only !== "" &&
+    options.only !== "ranges" &&
+    options.only !== "entries" &&
+    options.only !== "errors"
+  ) {
+    throw new Error("--only needs ranges, entries or errors");
   }
   return options;
 }
@@ -173,10 +198,15 @@ function main() {
     }
     return;
   }
-  const names = options.only === "" ? ["ranges", "entries"] : [options.only];
+  const names = options.only === "" ? ["errors", "ranges", "entries"] : [options.only];
   for (const name of names) {
     const spec = writer(options.root, name);
-    if (!(options.write ? writeOne(spec) : checkOne(spec))) process.exit(1);
+    const ok = spec.errors
+      ? runErrors(spec, options.write ? "--write" : "--check")
+      : options.write
+        ? writeOne(spec)
+        : checkOne(spec);
+    if (!ok) process.exit(1);
   }
 }
 
