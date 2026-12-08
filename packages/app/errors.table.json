@@ -1,0 +1,126 @@
+{
+  "prefix": "APP",
+  "const": "AppGeneratedErrorCodes",
+  "codes": [
+    {
+      "name": "MODULE_SETUP_FAILED",
+      "kind": "error",
+      "en": {
+        "cause": "A module `setup()` threw. The `cause` is that throw.",
+        "fix": "Read the cause message and fix the module setup."
+      },
+      "fr": {
+        "cause": "Le `setup()` d'un module a levé une erreur. `cause` est cette erreur.",
+        "fix": "Lisez le message de `cause` et corrigez le setup du module."
+      }
+    },
+    {
+      "name": "MODULE_LOAD_FAILED",
+      "kind": "error",
+      "en": {
+        "cause": "The module package or file could not be imported, the import fails module validation (the `cause` is `KIT:MODULE_INVALID` and names the fields), or a custom `moduleLoader` threw. A package with no `./module` export is `APP:MODULE_ENTRY_MISSING`.",
+        "fix": "Check the name and that the package is installed. In development a missing package says to run `gwen add <name>`."
+      },
+      "fr": {
+        "cause": "Le paquet ou le fichier du module n'a pas pu être importé, l'import échoue à la validation du module (`cause` est `KIT:MODULE_INVALID` et nomme les champs), ou un `moduleLoader` personnalisé a levé une erreur. Un paquet sans export `./module` est `APP:MODULE_ENTRY_MISSING`.",
+        "fix": "Vérifiez le nom et que le paquet est installé. En développement, un paquet manquant indique de lancer `gwen add <name>`."
+      }
+    },
+    {
+      "name": "MODULE_ENTRY_MISSING",
+      "kind": "error",
+      "en": {
+        "cause": "A module package declares no `./module` export. The message names the package.",
+        "fix": "Export `./module` (`defineGwenModule`), or remove the package from `modules`."
+      },
+      "fr": {
+        "cause": "Un paquet de module ne déclare pas d'export `./module`. Le message nomme le paquet.",
+        "fix": "Exportez `./module` (`defineGwenModule`), ou retirez le paquet de `modules`."
+      }
+    },
+    {
+      "name": "PLUGIN_NOT_DECLARATIVE",
+      "kind": "error",
+      "en": {
+        "cause": "`kit.addPlugin()` received something that is not a `PluginDeclaration { src, export?, name?, options?, requires?, provides?, devOnly? }` (an instance, a function, or an object without a string `src`), or `name` is not a non-empty string, or the `options` are not JSON-serializable (message `Plugin declaration \"<src>\" has options that are not JSON-serializable.`), or `requires` or `provides` has the wrong shape (`requires` is a record of `plugins`, `services` and `optional` lists; a `plugins` entry is a string or `{ name, extensionApi: { major, minor } }` with `major` an integer from 1 and `minor` an integer from 0; `provides` is a list of strings). The failure is wrapped in `APP:MODULE_SETUP_FAILED`, whose `cause` is this error.",
+        "fix": "Declare the package and its export, `kit.addPlugin({ src: \"<pkg>\", export: \"<Factory>\", options })`, and pass JSON data only."
+      },
+      "fr": {
+        "cause": "`kit.addPlugin()` a reçu quelque chose qui n'est pas une `PluginDeclaration { src, export?, name?, options?, requires?, provides?, devOnly? }` (une instance, une fonction, ou un objet sans `src` de type chaîne), ou `name` n'est pas une chaîne non vide, ou les `options` ne sont pas sérialisables en JSON (message `Plugin declaration \"<src>\" has options that are not JSON-serializable.`), ou `requires` ou `provides` a une forme invalide (`requires` est un objet de listes `plugins`, `services` et `optional` ; une entrée de `plugins` est une chaîne ou `{ name, extensionApi: { major, minor } }` avec `major` entier à partir de 1 et `minor` entier à partir de 0 ; `provides` est une liste de chaînes). L'échec est enveloppé dans `APP:MODULE_SETUP_FAILED`, dont le `cause` est cette erreur.",
+        "fix": "Déclarez le paquet et son export, `kit.addPlugin({ src: \"<pkg>\", export: \"<Factory>\", options })`, et ne passez que des données JSON."
+      }
+    },
+    {
+      "name": "PLUGIN_REQUIREMENT_MISSING",
+      "kind": "error",
+      "en": {
+        "cause": "A declaration lists a `requires.plugins` name that no bootstrap plugin, config plugin, earlier declaration (by its `name`) or framework provider installs. A `devOnly` declaration does not install that name for a declaration without `devOnly`. The message is `Module \"<module>\" requires plugin \"<name>\", which no module or config plugin installs.` A declaration without `name` installs nothing for this check. The build does not load plugin code and does not check the extension API: `engine.use()` does that at runtime.",
+        "fix": "Add the module of the base plugin before the extension module in `modules`, and give its declaration a `name` equal to the plugin name."
+      },
+      "fr": {
+        "cause": "Une déclaration liste un nom de `requires.plugins` qu'aucun plugin de bootstrap, plugin de config, déclaration antérieure (par son `name`) ou fournisseur du framework n'installe. Une déclaration `devOnly` n'installe pas ce nom pour une déclaration sans `devOnly`. Le message est `Module \"<module>\" requires plugin \"<name>\", which no module or config plugin installs.` Une déclaration sans `name` n'installe rien pour cette vérification. Le build ne charge pas le code des plugins et ne vérifie pas l'API d'extension : `engine.use()` le fait à l'exécution.",
+        "fix": "Ajoutez le module du plugin de base avant le module d'extension dans `modules`, et donnez à sa déclaration un `name` égal au nom du plugin."
+      }
+    },
+    {
+      "name": "PLUGIN_REQUIREMENT_ORDER",
+      "kind": "error",
+      "en": {
+        "cause": "A declaration requires a provider that a later declaration registers. The message is `Module \"<consumer>\" requires \"<name>\", which module \"<provider>\" declares later.` The build inserts a framework provider itself, and keeps one the author declared earlier. It never reorders the author's modules.",
+        "fix": "Move the provider module before the consumer in `modules`, or, when it is a framework provider such as `camera-core`, remove it: the build inserts it. A base plugin that is not a framework provider can only be moved."
+      },
+      "fr": {
+        "cause": "Une déclaration requiert un fournisseur qu'une déclaration plus tardive enregistre. Le message est `Module \"<consumer>\" requires \"<name>\", which module \"<provider>\" declares later.` Le build insère lui-même un fournisseur du framework, et garde celui que l'auteur a déclaré plus tôt. Il ne réordonne jamais les modules de l'auteur.",
+        "fix": "Placez le module fournisseur avant le consommateur dans `modules`, ou, quand c'est un fournisseur du framework comme `camera-core`, retirez-le : le build l'insère. Un plugin de base qui n'est pas un fournisseur du framework ne peut qu'être déplacé."
+      }
+    },
+    {
+      "name": "SERVICE_PROVIDER_MISSING",
+      "kind": "error",
+      "en": {
+        "cause": "A declaration lists a hard `requires.services` key that no module, config plugin, bootstrap plugin, engine key or framework provider provides. A dev engine key counts only for a `devOnly` declaration, and a `devOnly` provider does not satisfy a declaration without `devOnly`. The message is `Module \"<module>\" requires service \"<key>\", which no module, config plugin or framework provider installs.`",
+        "fix": "Add the module that provides the key (its declaration carries `provides`), or move the key to `requires.optional` if the plugin works without it."
+      },
+      "fr": {
+        "cause": "Une déclaration liste une clé `requires.services` obligatoire que ni un module, ni un plugin de config, ni un plugin de bootstrap, ni une clé du moteur, ni un fournisseur du framework ne fournit. Une clé de moteur `dev` ne compte que pour une déclaration `devOnly`, et un fournisseur `devOnly` ne satisfait pas une déclaration sans `devOnly`. Le message est `Module \"<module>\" requires service \"<key>\", which no module, config plugin or framework provider installs.`",
+        "fix": "Ajoutez le module qui fournit la clé (sa déclaration porte `provides`), ou déplacez la clé dans `requires.optional` si le plugin fonctionne sans elle."
+      }
+    },
+    {
+      "name": "CONFIG_LOAD_FAILED",
+      "kind": "error",
+      "en": {
+        "cause": "No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, or the file threw while loading.",
+        "fix": "Add the config file, or fix the syntax error named in the message. When the file threw, `cause` is that error."
+      },
+      "fr": {
+        "cause": "Aucun `gwen.config.ts` (ou `.js` / `.mjs` / `.cjs`) n'a été trouvé, ou le fichier a levé une erreur au chargement.",
+        "fix": "Ajoutez le fichier de config, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, `cause` est cette erreur."
+      }
+    },
+    {
+      "name": "CONFIG_INVALID",
+      "kind": "error",
+      "en": {
+        "cause": "A field does not match the expected shape. `resolveGwenConfig` reports an engine field, a non-object `engine` or `logger`, a tuple module entry, and a variant shape. `GwenApp.setupModules` reports an unknown top-level key, a module section that is not an object, a `validate` issue, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. The message names the path, the expected shape, and the received value. An empty config path renders `Invalid gwen.config:` with no parentheses.",
+        "fix": "Use a value the message names."
+      },
+      "fr": {
+        "cause": "Un champ ne correspond pas à la forme attendue. `resolveGwenConfig` signale un champ de moteur, un `engine` ou un `logger` qui n'est pas un objet, une entrée de module en tuple, et une forme de variante. `GwenApp.setupModules` signale une clé top-level inconnue, une section de module qui n'est pas un objet, un problème de `validate`, et une valeur qui n'est pas sérialisable en JSON, y compris un cycle ou `undefined` dans un tableau. Le message nomme le chemin, la forme attendue et la valeur reçue. Un chemin de fichier vide s'écrit `Invalid gwen.config:` sans parenthèses.",
+        "fix": "Utilisez une valeur nommée par le message."
+      }
+    },
+    {
+      "name": "CONFIG_CONFLICT",
+      "kind": "error",
+      "en": {
+        "cause": "An explicit `engine.variant` contradicts a physics module (`resolveGwenConfig`), two modules share one `configKey`, or a `configKey` is reserved (`GwenApp.setupModules`). The message names both sides.",
+        "fix": "Keep one owner, or set `engine.variant` to the variant derived from the modules."
+      },
+      "fr": {
+        "cause": "Un `engine.variant` explicite contredit un module de physique (`resolveGwenConfig`), deux modules partagent un `configKey`, ou un `configKey` est réservé (`GwenApp.setupModules`). Le message nomme les deux côtés.",
+        "fix": "Gardez un seul propriétaire, ou réglez `engine.variant` sur la variante dérivée des modules."
+      }
+    }
+  ]
+}
