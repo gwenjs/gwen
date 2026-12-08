@@ -61,7 +61,16 @@ function readmeOf(root, dir) {
 function copyPackages() {
   const root = mkdtempSync(path.join(scratch, "readme-regions-"));
   roots.push(root);
-  function assertCheckPasses(dir) {
+  for (const dir of PACKAGES) {
+    const folder = path.join(root, "packages", dir);
+    mkdirSync(folder, { recursive: true });
+    for (const file of ["README.md", "public-api.snap.json"])
+      cpSync(path.join(repo, "packages", dir, file), path.join(folder, file));
+  }
+  return root;
+}
+
+function assertCheckPasses(dir) {
   const result = spawnSync(process.execPath, [script, "--check", "--package", dir], {
     cwd: repo,
     encoding: "utf8",
