@@ -96,10 +96,15 @@ function pairMap(map, mode) {
 }
 function mapChanges(baseMap, headMap) {
   const changes = [];
-  const headIds = new Set(headMap.rules.map((rule) => rule.id));
+  const headById = new Map();
+  for (const rule of headMap.rules) if (typeof rule.id === "string") headById.set(rule.id, rule);
   for (const rule of baseMap.rules) {
-    if (typeof rule.id === "string" && !headIds.has(rule.id))
-      changes.push({ kind: "rule-removed", id: rule.id, detail: "" });
+    if (typeof rule.id !== "string") continue;
+    const next = headById.get(rule.id);
+    const sig = (item) => (Object.hasOwn(item, "from") ? `1${item.from}` : "0");
+    if (!next) changes.push({ kind: "rule-removed", id: rule.id, detail: "" });
+    else if (next.kind !== rule.kind || sig(next) !== sig(rule))
+      changes.push({ kind: "rule-changed", id: rule.id, detail: "" });
   }
   const baseUnits = new Map(baseMap.units.map((unit) => [unit.id, unit]));
   for (const unit of headMap.units) {

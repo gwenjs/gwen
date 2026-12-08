@@ -80,12 +80,7 @@ function scenario(baseFiles, headFiles, options = {}) {
   }
 }
 function unit(id, path) {
-  return {
-    id,
-    kind: "package",
-    path: path ?? `packages/${id.slice("@gwenjs/".length)}`,
-    role: "core",
-  };
+  return { id, kind: "package", path: path ?? `packages/${id.slice(8)}`, role: "core" };
 }
 function edge(id, from, allow, scope) {
   const rule = { id, kind: "edge", from, allow, record: "0008", fix: FIX };
@@ -106,14 +101,8 @@ function entry(over = {}) {
   };
 }
 function stable() {
-  return {
-    units: [unit("@gwenjs/a"), unit("@gwenjs/b"), unit("@gwenjs/c")],
-    rules: [
-      edge("edge:@gwenjs/a", "@gwenjs/a", []),
-      edge("edge:@gwenjs/b", "@gwenjs/b", []),
-      edge("edge:@gwenjs/c", "@gwenjs/c", []),
-    ],
-  };
+  const ids = ["@gwenjs/a", "@gwenjs/b", "@gwenjs/c"];
+  return { units: ids.map((id) => unit(id)), rules: ids.map((id) => edge(`edge:${id}`, id, [])) };
 }
 function tree(entries, units, rules) {
   return {
@@ -136,11 +125,11 @@ function maps(baseRules, headRules, baseUnits, headUnits, options) {
 function status(done, code) {
   assert.equal(done.result.status, code, done.result.stderr);
 }
-const edges = [
-  edge("edge:@gwenjs/a", "@gwenjs/a", ["@gwenjs/b"]),
-  edge("edge:@gwenjs/b", "@gwenjs/b", []),
-  edge("edge:@gwenjs/c", "@gwenjs/c", []),
-];
+const a = "@gwenjs/a";
+const b = "@gwenjs/b";
+const c = "@gwenjs/c";
+const quiet = { exitCode: 1 };
+const edges = [edge(`edge:${a}`, a, [b]), edge(`edge:${b}`, b, []), edge(`edge:${c}`, c, [])];
 test("a baseline entry added without the label fails and names it", () => {
   const added = pair([], [entry({ file: "packages/a/src/new.ts" })]);
   status(added, 1);
@@ -195,31 +184,20 @@ test("a baseline that only shrinks passes and reads no label", () => {
   assert.equal(shrunk.read, false);
 });
 test("a loosened map fails without the map label", () => {
-  const gained = maps(edges, [
-    edge("edge:@gwenjs/a", "@gwenjs/a", ["@gwenjs/b", "@gwenjs/c"]),
-    edges[1],
-    edges[2],
-  ]);
+  const gained = maps(edges, [edge(`edge:${a}`, a, [b, c]), edges[1], edges[2]]);
   status(gained, 1);
   assert.match(gained.result.stderr, /edge-allowed edge:@gwenjs\/a @gwenjs\/a -> @gwenjs\/c/);
   assert.equal(gained.result.stderr.includes(MAP_LABEL), true);
   const removed = maps(edges, [edges[0], edges[2]]);
   status(removed, 1);
   assert.match(removed.result.stderr, /rule-removed edge:@gwenjs\/b/);
-  const added = maps(
-    [edges[0], edges[1]],
-    [edges[0], edges[1]],
-    [unit("@gwenjs/a"), unit("@gwenjs/b")],
-    [unit("@gwenjs/a"), unit("@gwenjs/b"), unit("@gwenjs/c")],
-  );
+  const both = [edges[0], edges[1]];
+  const left = [unit(a), unit(b)];
+  const added = maps(both, both, left, [...left, unit(c)]);
   status(added, 1);
   assert.match(added.result.stderr, /unit-added @gwenjs\/c/);
-  const moved = maps(
-    [edge("edge:@gwenjs/a", "@gwenjs/a", []), edges[1]],
-    [edge("edge:@gwenjs/a", "@gwenjs/a", []), edges[1]],
-    [unit("@gwenjs/a", "packages/a"), unit("@gwenjs/b")],
-    [unit("@gwenjs/a", "packages/moved"), unit("@gwenjs/b")],
-  );
+  const same = [edge(`edge:${a}`, a, []), edges[1]];
+  const moved = maps(same, same, [unit(a, "p/a"), unit(b)], [unit(a, "p/x"), unit(b)]);
   status(moved, 1);
   assert.match(moved.result.stderr, /unit-changed @gwenjs\/a/);
 });
@@ -233,21 +211,11 @@ test("an edge rule scope from test to all fails without the map label", () => {
   assert.match(opened.result.stderr, /@gwenjs\/a -> @gwenjs\/b/);
 });
 test("a tightened map passes with no label", () => {
-  const lost = maps(
-    [edge("edge:@gwenjs/a", "@gwenjs/a", ["@gwenjs/b", "@gwenjs/c"]), edges[1], edges[2]],
-    [edge("edge:@gwenjs/a", "@gwenjs/a", ["@gwenjs/b"]), edges[1], edges[2]],
-    undefined,
-    undefined,
-    { exitCode: 1 },
-  );
+  const wide = [edge(`edge:${a}`, a, [b, c]), edges[1], edges[2]];
+  const narrow = [edge(`edge:${a}`, a, [b]), edges[1], edges[2]];
+  const lost = maps(wide, narrow, undefined, undefined, quiet);
   status(lost, 0);
-  const dropped = maps(
-    edges,
-    edges,
-    [unit("@gwenjs/a"), unit("@gwenjs/b"), unit("@gwenjs/c")],
-    [unit("@gwenjs/a"), unit("@gwenjs/b")],
-    { exitCode: 1 },
-  );
+  const dropped = maps(edges, edges, [unit(a), unit(b), unit(c)], [unit(a), unit(b)], quiet);
   status(dropped, 0);
 });
 test("an edge rule scope from all to test passes with no label", () => {
@@ -329,34 +297,22 @@ test("a git read failure keeps the label required", () => {
   });
   status(allowed, 0);
 });
-test("a names rule that gains from is a map loosening", () => {
-  const done = maps([{ id: "names", kind: "names" }], [{ id: "names", kind: "names", from: "b" }]);
+function expectLoosened(base, head, id) {
+  const done = maps(base, head);
   status(done, 1);
-  assert.equal(
-    /rule-changed names/.test(done.result.stderr) && done.result.stderr.includes(MAP_LABEL),
-    true,
-  );
+  const hit = new RegExp(`rule-changed ${id}`).test(done.result.stderr);
+  assert.equal(hit && done.result.stderr.includes(MAP_LABEL), true);
+}
+test("a names rule that gains from is a map loosening", () => {
+  const names = { id: "names", kind: "names" };
+  expectLoosened([names], [{ ...names, from: "b" }], "names");
 });
 test("an edge rule whose from leaves its unit is a map loosening", () => {
-  const done = maps(
-    [edge("edge:@gwenjs/a", "@gwenjs/a", [])],
-    [edge("edge:@gwenjs/a", "@gwenjs/missing", [])],
-  );
-  status(done, 1);
-  assert.equal(
-    /rule-changed edge:@gwenjs\/a/.test(done.result.stderr) &&
-      done.result.stderr.includes(MAP_LABEL),
-    true,
-  );
+  const was = edge("edge:@gwenjs/a", "@gwenjs/a", []);
+  expectLoosened([was], [edge("edge:@gwenjs/a", "@gwenjs/missing", [])], "edge:@gwenjs/a");
 });
 test("an edge rule whose kind changes is a map loosening", () => {
   const head = edge("edge:@gwenjs/a", "@gwenjs/a", []);
   head.kind = "off";
-  const done = maps([edge("edge:@gwenjs/a", "@gwenjs/a", [])], [head]);
-  status(done, 1);
-  assert.equal(
-    /rule-changed edge:@gwenjs\/a/.test(done.result.stderr) &&
-      done.result.stderr.includes(MAP_LABEL),
-    true,
-  );
+  expectLoosened([edge("edge:@gwenjs/a", "@gwenjs/a", [])], [head], "edge:@gwenjs/a");
 });
