@@ -264,4 +264,22 @@ describe("physics2d errors table", () => {
     expect(changed.sort()).toEqual([EN_PAGE, FR_PAGE, GENERATED].sort());
     for (const rel of OTHER) expect(after.get(rel)).toBe(before.get(rel));
   });
+  it("the mismatch text names CORE:WASM_EXPORT_MISSING in EN and FR", () => {
+    const entry = entryOf(readTable().codes, "WASM_VARIANT_MISMATCH");
+    for (const [lang, page] of [
+      ["en", EN_PAGE],
+      ["fr", FR_PAGE],
+    ] as const) {
+      const text = entry[lang];
+      if (!isRecord(text)) throw new Error(`no ${lang} text`);
+      expect(String(text.cause), `table ${lang}`).toContain("`CORE:WASM_EXPORT_MISSING`");
+      const heading = "### PHYSICS2D:WASM_VARIANT_MISMATCH {#physics2d-wasm-variant-mismatch}";
+      const region = regionOf(readText(page));
+      const start = region.indexOf(heading);
+      expect(start, `${page} has the heading`).toBeGreaterThanOrEqual(0);
+      const next = region.indexOf("\n### ", start + heading.length);
+      const section = region.slice(start, next === -1 ? undefined : next);
+      expect(section, page).toContain("`CORE:WASM_EXPORT_MISSING`");
+    }
+  });
 });

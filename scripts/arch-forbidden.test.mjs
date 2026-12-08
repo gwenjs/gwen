@@ -348,34 +348,20 @@ test("A8 explain prints the forbidden-specifier rule", () => {
   assert.match(result.stdout, /kind: forbidden-specifier/);
 });
 
-test("A9 baseline holds the 1 recorded file", () => {
+test("A9 baseline holds no recorded file", () => {
   const map = readMap();
   const ids = new Set(
     map.rules.filter((rule) => rule.kind === "forbidden-specifier").map((rule) => rule.id),
   );
   const entries = readBaseline().entries.filter((entry) => ids.has(entry.rule));
-  assert.equal(entries.length, 1);
-  const plugin = entries.find((entry) => entry.file === "packages/physics2d/src/plugin/index.ts");
-  assert.equal(plugin && plugin.count, 2);
-  for (const entry of entries) {
-    assert.equal(entry.ticket, "#784");
-    assert.equal(typeof entry.reason, "string");
-    assert.notEqual(entry.reason.trim(), "");
-    assert.equal(entry.to, "@gwenjs/core");
-  }
+  assert.deepEqual(entries, []);
   const measured = new Map();
   for (const item of findViolations(map, root)) {
     if (!ids.has(item.rule)) continue;
     const key = `${item.rule}\0${item.file}\0${item.to}\0${item.from}`;
     measured.set(key, (measured.get(key) ?? 0) + 1);
   }
-  const recorded = new Map(
-    entries.map((entry) => [
-      `${entry.rule}\0${entry.file}\0${entry.to}\0${entry.from}`,
-      entry.count,
-    ]),
-  );
-  assert.deepEqual(measured, recorded);
+  assert.deepEqual(measured, new Map());
 });
 
 test("A10 removed entry prints rule id and fix", () => {
