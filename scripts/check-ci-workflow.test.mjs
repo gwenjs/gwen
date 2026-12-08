@@ -4130,3 +4130,56 @@ test("Resolve mode on an edited pull request selects the same jobs as synchroniz
   assert.deepEqual(edited, sync);
   assert.equal(sync.code, "true");
 });
+
+test("pull_request trigger holds labeled and unlabeled and the guard step has the four env names", () => {
+  const yaml = readCi();
+  const pull = onBlock(yaml);
+  assert.match(pull, /types: \[(?:[^\]]*, )?labeled(?:,|\])/);
+  assert.match(pull, /types: \[(?:[^\]]*, )?unlabeled(?:,|\])/);
+  const job = jobBlock(yaml, "agent-hygiene");
+  const guard = jobSteps(job).find((item) => item.includes("name: Architecture guard")) ?? "";
+  const contract = jobSteps(job).find((item) => item.includes("name: PR contract")) ?? "";
+  assert.equal(stepIf(guard), stepIf(contract));
+  assert.match(stepIf(guard), /always\(\)/);
+  const guardEnv = stepEnv(yaml, "agent-hygiene", "Architecture guard");
+  const contractEnv = stepEnv(yaml, "agent-hygiene", "PR contract");
+  for (const name of ["GH_TOKEN", "PR_NUMBER", "PR_REPO", "HYGIENE_BASE"]) {
+    assert.equal(guardEnv[name], contractEnv[name], name);
+  }
+});
+
+test("Resolve mode on a labeled or unlabeled pull request selects the same jobs as synchronize", () => {
+  const yaml = readCi();
+  assert.match(onBlock(yaml), /types: \[(?:[^\]]*, )?labeled(?:,|\])/);
+  assert.match(onBlock(yaml), /types: \[(?:[^\]]*, )?unlabeled(?:,|\])/);
+  const mode = resolveModeScript(yaml);
+  const touch = {
+    EVENT: "pull_request",
+    CODE: "true",
+    RUST: "true",
+    ROOT: "false",
+    STACK: "false",
+    ALLOC: "false",
+    SCRIPTS: "false",
+    BENCH_CORE: "false",
+    BENCH_PHYSICS2D: "false",
+    BENCH_PHYSICS3D: "false",
+    CAPACITY: "false",
+    STORAGE: "false",
+    MIRI_FULL: "",
+  };
+  const sync = runResolveMode(mode, { ...touch, ACTION: "synchronize" });
+  const labeled = runResolveMode(mode, { ...touch, ACTION: "labeled" });
+  const unlabeled = runResolveMode(mode, { ...touch, ACTION: "unlabeled" });
+  assert.deepEqual(labeled, sync);
+  assert.deepEqual(unlabeled, sync);
+});
+
+test("CLAUDE.md says only the maintainer applies the architecture labels", () => {
+  const doc = readFileSync(join(root, "CLAUDE.md"), "utf8");
+  const sentence = [
+    "The maintainer alone applies `arch-exception` and `arch-",
+    "map-approved`.",
+  ].join("");
+  assert.equal(doc.includes(sentence), true);
+});
