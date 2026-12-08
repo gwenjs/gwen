@@ -309,3 +309,18 @@ test("lint registers both checks", () => {
   assert.ok(checks.includes("node scripts/generated-files.mjs --marks"));
   assert.ok(checks.includes("node scripts/generated-files.mjs --check"));
 });
+test("the diff stays within 600 changed lines", () => {
+  const result = spawnSync("git", ["diff", "--numstat", "86a9533a6..HEAD"], {
+    cwd: repo,
+    encoding: "utf8",
+    env: gitEnv(),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  let changed = 0;
+  for (const line of (result.stdout ?? "").split("\n")) {
+    const [added, removed] = line.split("\t");
+    const sum = Number(added) + Number(removed);
+    if (Number.isFinite(sum)) changed += sum;
+  }
+  assert.ok(changed <= 600, `${changed} changed lines`);
+});
