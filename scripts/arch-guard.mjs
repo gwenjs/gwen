@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 const BASELINE = "architecture/baseline.json";
 const MAP = "architecture/map.json";
 const EXCEPTION = "arch-exception";
@@ -64,6 +65,32 @@ function sum(entries) {
   let total = 0;
   for (const entry of entries) total += entry.count;
   return total;
+}
+export function shrunk(baseEntries, headEntries) {
+  const baseGroups = groups(baseEntries ?? []);
+  const headGroups = groups(headEntries ?? []);
+  const out = [];
+  for (const [key, baseList] of baseGroups) {
+    if (sum(headGroups.get(key) ?? []) >= sum(baseList)) continue;
+    const [rule, from, to] = key.split("\0");
+    out.push({ rule, from, to });
+  }
+  return out;
+}
+export function removed(baseEntries, headEntries) {
+  const keys = new Set(
+    shrunk(baseEntries, headEntries).map((group) => `${group.rule}\0${group.from}\0${group.to}`),
+  );
+  const headById = new Map();
+  for (const entry of headEntries ?? [])
+    headById.set(`${entry.rule}\0${entry.file}\0${entry.to}`, entry);
+  const out = [];
+  for (const entry of baseEntries ?? []) {
+    if (!keys.has(`${entry.rule}\0${entry.from}\0${entry.to}`)) continue;
+    const head = headById.get(`${entry.rule}\0${entry.file}\0${entry.to}`);
+    if (!head || head.count < entry.count) out.push(entry);
+  }
+  return out;
 }
 function addedEntries(baseEntries, headEntries) {
   const baseGroups = groups(baseEntries);
@@ -220,4 +247,5 @@ function main() {
   for (const error of result.errors) console.error(error);
   process.exit(1);
 }
-main();
+const entry = process.argv[1] ? pathToFileURL(process.argv[1]).href : "";
+if (entry === import.meta.url) main();
