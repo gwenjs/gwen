@@ -18,7 +18,7 @@ vi.mock("@gwenjs/core/internal", async (importOriginal) => {
 vi.mock("@gwenjs/core", () => ({
   getWasmBridge: () => ({
     variant: "physics3d" as const,
-    getPhysicsBridge: () => ({
+    engine: () => ({
       physics3d_init: () => undefined,
       physics3d_step: () => undefined,
       // No physics3d_add_body → local simulation mode

@@ -7,7 +7,6 @@
  */
 
 import type { GwenWasmError } from "@gwenjs/core";
-import { poisonWasmBridge, toGwenWasmError } from "@gwenjs/core/internal";
 import { GwenError } from "@gwenjs/schema";
 import type { PluginContext } from "./plugin-context";
 
@@ -27,29 +26,19 @@ function isSentencedWasmError(value: unknown): value is GwenWasmError<string> {
   return true;
 }
 
-/** True for a `PHYSICS3D:` code. `CORE:` codes are already known to `toGwenWasmError`. */
-export function isPhysics3DWasmCode(code: unknown): code is `PHYSICS3D:${string}` {
-  return typeof code === "string" && code.startsWith("PHYSICS3D:");
-}
-
 /**
  * Map a value thrown by a physics3d export.
  *
  * A coded `Error` becomes `GwenWasmError` with its code, the export name and the
  * original error as `cause`. A WASM trap becomes `GwenWasmPanicError` and poisons the
- * shared bridge. Anything else is returned as it was.
+ * shared bridge. Anything else is returned as it was, and so is every error when the
+ * plugin has no bridge (before setup, after teardown).
  */
 export function mapPhysics3DError(ctx: PluginContext, err: unknown, exportName: string): unknown {
   if (isSentencedWasmError(err)) return err;
-  const mapped = toGwenWasmError(
-    err,
-    exportName,
-    (cause) => {
-      const bridge = ctx.bridgeRuntime;
-      if (bridge !== null) poisonWasmBridge(bridge, cause);
-    },
-    isPhysics3DWasmCode,
-  );
+  const surface = ctx.bridgeRuntime;
+  if (surface === null) return err;
+  const mapped = surface.mapError(err, exportName);
   if (!isSentencedWasmError(mapped)) return mapped;
   if (!(err instanceof Error)) return mapped;
   return Reflect.construct(mapped.constructor, [

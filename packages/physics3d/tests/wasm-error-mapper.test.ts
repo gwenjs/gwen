@@ -9,6 +9,8 @@ import { GwenWasmError, GwenWasmPanicError } from "@gwenjs/core";
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import { fakeEngine } from "./support/fake-engine";
+import { partialBridge } from "./support/partial-bridge";
+import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { callPhysics3DExport, mapPhysics3DError } from "../src/plugin/wasm-errors";
 
 /** An `Error` with the `code` property a wasm-bindgen `Result` throw carries. */
@@ -18,7 +20,9 @@ function codedError(code: string, message: string): Error {
 
 function makeContext(): PluginContext {
   const cfg = normalizePhysics3DConfig({});
-  return createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+  const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+  ctx.bridgeRuntime = surfaceOf(wasmBridgeService(partialBridge({})));
+  return ctx;
 }
 
 function caught(run: () => unknown): unknown {

@@ -40,6 +40,7 @@ const mockBridge = {
     buffer: new ArrayBuffer(65536),
     byteLength: 65536,
   })),
+  engine: (): object => mockBridge.getPhysicsBridge(),
   getPhysicsBridge: vi.fn(() => ({
     ...withSetupExports({}),
     physics3d_init: physics3dInit,
@@ -66,6 +67,7 @@ const mockBridge = {
 const _mockLocalBridge = {
   variant: "physics3d" as const,
   getLinearMemory: vi.fn(() => null),
+  engine: (): object => _mockLocalBridge.getPhysicsBridge(),
   getPhysicsBridge: vi.fn(() => ({
     ...withSetupExports({}),
     physics3d_init: physics3dInit,

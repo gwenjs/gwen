@@ -23,7 +23,8 @@ import type {
   OverlapSlotResult,
   CollisionContact,
 } from "../types";
-import type { Physics3DWasmBridge, Physics3DBridgeRuntime } from "./bridge";
+import type { Physics3DWasmBridge } from "./bridge";
+import type { Physics3DSurface } from "./wasm-surface";
 import type { EncodedShape } from "./spatial-calls";
 
 /** Layer registry type returned by `buildLayerRegistry`. */
@@ -57,8 +58,8 @@ export interface PluginContext {
    * and CC views, and `emitDisabledBodies` read the glue from it per call.
    * Other methods use `wasmBridge`.
    */
-  coreBridge: Physics3DBridgeRuntime | null;
-  bridgeRuntime: Physics3DBridgeRuntime | null;
+  coreBridge: Physics3DSurface | null;
+  bridgeRuntime: Physics3DSurface | null;
   _engine: GwenEngine | null;
   /**
    * The engine this adapter was built for. Collider ids and the BVH cache read it.

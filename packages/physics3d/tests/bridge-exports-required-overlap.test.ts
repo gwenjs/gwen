@@ -9,10 +9,10 @@ import type { GwenEngine } from "@gwenjs/core";
 import { describe, expect, it } from "vitest";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
-import type { Physics3DBridgeRuntime } from "../src/plugin/bridge";
 import { createPluginContext } from "../src/plugin/plugin-context";
 import { createSpatialQueryMethods } from "../src/plugin/spatial-queries";
 import { fakeEngine } from "./support/fake-engine";
+import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
 
 const SCRATCH_PTR = 64;
@@ -24,19 +24,16 @@ function overlapFixture(engine: GwenEngine | null) {
   const cfg = normalizePhysics3DConfig({});
   const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const frees: Array<[number, number]> = [];
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => null,
-    allocSharedBuffer: () => SCRATCH_PTR,
-    freeSharedBuffer: (ptr, bytes) => {
+  const runtime = wasmBridgeService(bridge, {
+    memory: null,
+    alloc: () => SCRATCH_PTR,
+    free: (ptr, bytes) => {
       frees.push([ptr, bytes]);
     },
-    getEntityGeneration: () => 0,
-  };
+  });
   ctx.backendMode = "wasm";
   ctx.wasmBridge = bridge;
-  ctx.coreBridge = runtime;
+  ctx.coreBridge = surfaceOf(runtime);
   ctx._engine = engine;
   const overlap = () =>
     createSpatialQueryMethods(ctx).overlapShape(

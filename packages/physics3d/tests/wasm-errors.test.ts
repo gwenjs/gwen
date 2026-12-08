@@ -23,9 +23,10 @@ import { createForcesAndConstraints } from "../src/plugin/forces-and-constraints
 import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { engineWithTable } from "./support/engine-bridge";
 import { fakeEngine } from "./support/fake-engine";
+import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { fullBridge } from "./support/full-bridge";
 import { partialBridge } from "./support/partial-bridge";
 import { createSensorTracker } from "../../physics-core/src/sensor-tracker";
@@ -42,17 +43,10 @@ function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
   const cfg = normalizePhysics3DConfig({});
   const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-    getEntityGeneration: () => 0,
-  };
+  const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";
   ctx.wasmBridge = bridge;
-  ctx.bridgeRuntime = runtime;
+  ctx.bridgeRuntime = surfaceOf(runtime);
   return ctx;
 }
 

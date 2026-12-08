@@ -649,16 +649,3 @@ export interface Physics3DWasmBridge {
   /** Returns the maximum number of concurrent character controllers (default: 32). */
   physics3d_get_max_cc_entities: () => number;
 }
-
-/** Minimal bridge runtime shape returned by getWasmBridge(). */
-export interface Physics3DBridgeRuntime {
-  variant: "light" | "physics2d" | "physics3d";
-  getPhysicsBridge(): Physics3DWasmBridge;
-  getLinearMemory(): WebAssembly.Memory | null;
-  /** Allocates a zeroed shared buffer. Throws `CORE:SHARED_BUFFER_ALLOC_FAILED` on failure. */
-  allocSharedBuffer(byteLength: number): number;
-  /** Frees a buffer from `allocSharedBuffer`. Throws `CORE:INVALID_SHARED_BUFFER` on a wrong pointer or length. */
-  freeSharedBuffer(ptr: number, byteLength: number): void;
-  /** Returns the current generation counter for an entity slot index. */
-  getEntityGeneration(index: number): number | undefined;
-}

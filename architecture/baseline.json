@@ -304,8 +304,6 @@
     {"rule":"relative-import","file":"packages/physics3d/tests/wasm-errors.test.ts","to":"@gwenjs/physics-core","from":"@gwenjs/physics3d","count":1},
     {"rule":"relative-import","file":"packages/schema/tests/entity.test.ts","to":"@gwenjs/core","from":"@gwenjs/schema","count":1},
     {"rule":"relative-import","file":"packages/vite/tests/transform-pipeline/kit-transform.test.ts","to":"@gwenjs/docs-check","from":"@gwenjs/vite","count":1},
-    {"rule":"forbidden-specifier:@gwenjs/physics2d","file":"packages/physics2d/src/plugin/index.ts","to":"@gwenjs/core","from":"@gwenjs/physics2d","count":2,"ticket":"#784","reason":"production source imports @gwenjs/core/internal"},
-    {"rule":"forbidden-specifier:@gwenjs/physics3d","file":"packages/physics3d/src/plugin/index.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1,"ticket":"#784","reason":"production source imports @gwenjs/core/internal"},
-    {"rule":"forbidden-specifier:@gwenjs/physics3d","file":"packages/physics3d/src/plugin/wasm-errors.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1,"ticket":"#784","reason":"production source imports @gwenjs/core/internal"}
+    {"rule":"forbidden-specifier:@gwenjs/physics2d","file":"packages/physics2d/src/plugin/index.ts","to":"@gwenjs/core","from":"@gwenjs/physics2d","count":2,"ticket":"#784","reason":"production source imports @gwenjs/core/internal"}
   ]
 }

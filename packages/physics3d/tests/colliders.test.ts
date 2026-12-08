@@ -10,6 +10,7 @@ const physics3dStep = vi.fn();
 
 const mockBridge = {
   variant: "physics3d" as const,
+  engine: (): object => mockBridge.getPhysicsBridge(),
   getPhysicsBridge: vi.fn(() => ({
     ...withSetupExports({}),
     physics3d_init: physics3dInit,
@@ -201,7 +202,7 @@ describe("Physics3D colliders — local mode", () => {
 
   it("accepts material on collider options", () => {
     const frictions: number[] = [];
-    mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+    const table = (): object => ({
       ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
@@ -221,7 +222,9 @@ describe("Physics3D colliders — local mode", () => {
         frictions.push(friction);
         return true;
       },
-    }));
+    });
+    // Setup reads the table twice: once for `exports`, once for `requireExports()`.
+    mockBridge.getPhysicsBridge.mockImplementationOnce(table).mockImplementationOnce(table);
     const { service } = setup();
     service.createBody(10n);
     service.addCollider(10n, {
@@ -248,7 +251,7 @@ describe("Physics3D colliders — local mode", () => {
   it("accepts layer and mask options on collider", () => {
     const memberships: number[] = [];
     const filters: number[] = [];
-    mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+    const table = (): object => ({
       ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
@@ -272,7 +275,9 @@ describe("Physics3D colliders — local mode", () => {
         filters.push(filter);
         return true;
       },
-    }));
+    });
+    // Setup reads the table twice: once for `exports`, once for `requireExports()`.
+    mockBridge.getPhysicsBridge.mockImplementationOnce(table).mockImplementationOnce(table);
     const plugin = Physics3DPlugin({
       layers: { default: 0, player: 1, enemy: 2 },
     });
@@ -297,7 +302,7 @@ describe("Physics3D colliders — local mode", () => {
 
   it("rebuildMeshCollider applies the layer and mask bits", () => {
     const bits: number[] = [];
-    mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+    const table = (): object => ({
       ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
@@ -321,7 +326,9 @@ describe("Physics3D colliders — local mode", () => {
         bits.push(membership, filter);
         return true;
       },
-    }));
+    });
+    // Setup reads the table twice: once for `exports`, once for `requireExports()`.
+    mockBridge.getPhysicsBridge.mockImplementationOnce(table).mockImplementationOnce(table);
     const plugin = Physics3DPlugin({
       layers: { default: 0, player: 1, enemy: 2 },
     });
@@ -350,7 +357,7 @@ describe("Physics3D colliders — local mode", () => {
 
   it("rebuildMeshCollider hands the offsets to physics3d_rebuild_mesh_collider", () => {
     const offsets: number[][] = [];
-    mockBridge.getPhysicsBridge.mockImplementationOnce(() => ({
+    const table = (): object => ({
       ...withSetupExports({}),
       physics3d_init: physics3dInit,
       physics3d_step: physics3dStep,
@@ -369,7 +376,9 @@ describe("Physics3D colliders — local mode", () => {
         offsets.push([ox, oy, oz]);
         return true;
       },
-    }));
+    });
+    // Setup reads the table twice: once for `exports`, once for `requireExports()`.
+    mockBridge.getPhysicsBridge.mockImplementationOnce(table).mockImplementationOnce(table);
     const plugin = Physics3DPlugin();
     const { engine, services } = makeEngine();
     engineContext.set(engine, true);

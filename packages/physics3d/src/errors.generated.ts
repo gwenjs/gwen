@@ -22,7 +22,7 @@ export const Physics3DErrorCodes = {
   BVH_LOAD_FAILED: "PHYSICS3D:BVH_LOAD_FAILED",
   /** step() ran before the plugin initialized, or bulkSpawnStaticBoxes() or a character controller handle's move() ran while the plugin has no engine (after teardown). */
   NOT_INITIALIZED: "PHYSICS3D:NOT_INITIALIZED",
-  /** The active variant is not physics3d, init is missing, or a wasm-mode bridge has an absent export. The message for an absent export is `Missing WASM exports:`. */
+  /** The active variant is not physics3d, or init is missing. An absent export of a wasm-mode bridge is not this code: setup fails with `CORE:WASM_EXPORT_MISSING` and the message `Missing WASM exports:`. */
   WASM_VARIANT_MISMATCH: "PHYSICS3D:WASM_VARIANT_MISMATCH",
   /** A mesh positions or indices length is not a multiple of 3. */
   INVALID_MESH_BUFFER: "PHYSICS3D:INVALID_MESH_BUFFER",

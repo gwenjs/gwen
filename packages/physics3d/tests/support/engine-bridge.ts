@@ -4,6 +4,7 @@ import type { Physics3DAPI } from "../../src/index";
 import { Physics3DPlugin } from "../../src/index";
 import type { Physics3DWasmBridge } from "../../src/plugin/bridge";
 import { fakeEngine } from "./fake-engine";
+import { wasmBridgeService } from "./wasm-bridge";
 
 /** True when `value` is the physics3d service setup provides. */
 function isPhysicsApi(value: unknown): value is Physics3DAPI {
@@ -22,14 +23,7 @@ export function engineWithTable(
   table: Physics3DWasmBridge,
   variant: "light" | "physics2d" | "physics3d" = "physics3d",
 ): { setup: () => Physics3DAPI; release: () => void } {
-  const memory = new WebAssembly.Memory({ initial: 1 });
-  const bridge = {
-    variant,
-    engine: () => table,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-  };
+  const bridge = { ...wasmBridgeService(table), variant };
   const services = new Map<string, unknown>();
   const engine = fakeEngine({
     provide(name: string, value: unknown) {

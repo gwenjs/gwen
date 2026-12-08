@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { GwenWasmError } from "../../src/index.js";
-import type { WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
+import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
+import type { WasmBridge, WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
+import { engineContext } from "../../src/internal.js";
 import "../../../physics3d/src/augment";
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../../../physics3d/src/config";
 import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
@@ -24,7 +26,18 @@ describe("physics3d WASM errors through the plugin mapper", () => {
     return handle.engine.inject("physics3d");
   }
 
+  /** Only `mapError` is read: the declared exports stay empty and the prefix is the plugin's. */
+  const surface = defineWasmSurface<WasmEnginePhysics3D>({
+    id: "physics3d",
+    exports: [],
+    codePrefix: "PHYSICS3D:",
+  });
+
+  /** The real bridge of the engine under test, read by `mapped` to build its context. */
+  let liveBridge: WasmBridge | null = null;
+
   function rawPhysics(handle: RealEngineHandle): WasmEnginePhysics3D {
+    liveBridge = handle.bridge;
     const bridge = handle.bridge.getPhysicsBridge();
     if (!("physics3d_add_body" in bridge)) {
       throw new Error("expected the physics3d bridge");
@@ -78,9 +91,25 @@ describe("physics3d WASM errors through the plugin mapper", () => {
     raw.physics3d_init_navgrid_3d(new Uint8Array(width), width, 1, 1, 1, 0, 0, 0);
   }
 
+  /** The physics3d surface of the real bridge, bound through the `wasm:bridge` service. */
+  function surfaceOfLiveBridge() {
+    const bridge = liveBridge;
+    if (bridge === null) throw new Error("expected rawPhysics to run first");
+    engineContext.set(
+      fakeEngine({ tryInject: (name: string) => (name === "wasm:bridge" ? bridge : undefined) }),
+      true,
+    );
+    try {
+      return useWasmSurface(surface, "test");
+    } finally {
+      engineContext.unset();
+    }
+  }
+
   function mapped<T>(exportName: string, run: () => T): T {
     const cfg = normalizePhysics3DConfig({});
     const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
+    ctx.bridgeRuntime = surfaceOfLiveBridge();
     try {
       return run();
     } catch (thrown: unknown) {

@@ -5,9 +5,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { engineContext } from "@gwenjs/core/internal";
 
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { Physics3DPlugin } from "../src/index";
 import { fakeEngine } from "./support/fake-engine";
+import { wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
 import { withSetupExports } from "./support/complete-bridge";
 
@@ -36,14 +37,7 @@ function startPlugin() {
   };
   const bridge = partialBridge(record);
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-    getEntityGeneration: () => 0,
-  };
+  const runtime = wasmBridgeService(bridge, { memory });
   const hookMap = new Map<string, (dt?: number) => void>();
   const engine = fakeEngine({
     provide() {},

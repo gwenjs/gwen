@@ -3,7 +3,7 @@ import {
   type PhysicsAdapter,
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
-import { getWasmBridge } from "@gwenjs/core/internal";
+import { useWasmSurface } from "@gwenjs/core/bridge";
 import { createEngineLocal, reportRejectedHook, useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
 
@@ -22,8 +22,8 @@ import {
   readGravityAxis,
 } from "../config";
 
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "./bridge";
-import { PHYSICS3D_WASM_EXPORTS } from "./wasm-export-names";
+import type { Physics3DWasmBridge } from "./bridge";
+import { PHYSICS3D_SURFACE } from "./wasm-surface";
 import { clearOwnerChanges, entitySlot, guardOwned, ownerEntityId } from "./entity-owner";
 import { createPluginContext, type PluginContext } from "./plugin-context";
 
@@ -88,7 +88,7 @@ function disabledBodyReason(code: number): "non-finite" | "out-of-bounds" | "vel
 function emitDisabledBodies(ctx: PluginContext): void {
   const core = ctx.coreBridge;
   if (core === null) return;
-  const bridge = core.getPhysicsBridge();
+  const bridge = core.exports;
   const raw = bridge.physics3d_take_disabled_slots();
   const engine = ctx._engine;
   if (engine === null) return;
@@ -143,7 +143,7 @@ function makeAdapter(
   function physicsForCall(): Physics3DWasmBridge | null {
     const core = ctx.coreBridge;
     if (core === null) return null;
-    return core.getPhysicsBridge();
+    return core.exports;
   }
 
   // ─── Build bound API methods from sub-modules ──────────────────────────────
@@ -296,10 +296,10 @@ function makeAdapter(
 
   ctx._engine = real;
   ctx.log = engine.logger?.child("@gwenjs/physics3d") ?? ctx.log;
-  const bridge = getWasmBridge() as Physics3DBridgeRuntime; // boundary: core types the bridge as WasmBridge, whose getPhysicsBridge returns a 2D|3D union; Physics3DBridgeRuntime is this package's view of the same object, and its variant is checked on the next lines
-  ctx._variant = bridge.variant;
+  const surface = useWasmSurface(PHYSICS3D_SURFACE, "Physics3DPlugin");
+  ctx._variant = surface.variant;
   // Same object as coreBridge. Teardown clears bridgeRuntime, not coreBridge.
-  ctx.bridgeRuntime = bridge;
+  ctx.bridgeRuntime = surface;
 
   if (ctx._variant !== "physics3d") {
     throw new GwenError(
@@ -313,27 +313,13 @@ function makeAdapter(
     );
   }
 
-  ctx.coreBridge = bridge;
+  ctx.coreBridge = surface;
 
-  const pb = bridge.getPhysicsBridge();
+  const pb = surface.exports;
 
   // Wasm mode is `physics3d_add_body`. One pass, before init, so a missing
   // `physics3d_init` uses this same error.
-  if (typeof pb.physics3d_add_body === "function") {
-    let missing: string[] | undefined;
-    for (const name of PHYSICS3D_WASM_EXPORTS) {
-      if (typeof pb[name] !== "function") {
-        if (missing === undefined) missing = [];
-        missing.push(name);
-      }
-    }
-    if (missing !== undefined) {
-      throw new GwenError(
-        Physics3DErrorCodes.WASM_VARIANT_MISMATCH,
-        `Missing WASM exports: ${missing.join(", ")}.`,
-      );
-    }
-  }
+  if (typeof pb.physics3d_add_body === "function") surface.requireExports();
 
   if (typeof pb.physics3d_init !== "function") {
     throw new GwenError(
@@ -372,7 +358,7 @@ function makeAdapter(
   const canStep = typeof pb.physics3d_step === "function";
   ctx.stepFn = canStep
     ? (delta: number): void => {
-        const live = ctx.coreBridge?.getPhysicsBridge();
+        const live = ctx.coreBridge?.exports;
         const step = live?.physics3d_step;
         if (live === undefined || typeof step !== "function") return;
         try {
@@ -393,7 +379,7 @@ function makeAdapter(
       ctx.ccState = engine.memory.view({
         name: "physics3d:cc-state",
         type: "f32",
-        ptr: () => ctx.coreBridge?.getPhysicsBridge().physics3d_get_cc_sab_ptr() ?? 0,
+        ptr: () => ctx.coreBridge?.exports.physics3d_get_cc_sab_ptr() ?? 0,
         // `pb` is the core's glue engine: one object from init to dispose.
         length: () => pb.physics3d_get_max_cc_entities() * ctx.CC_STATE_STRIDE,
       });
@@ -431,7 +417,7 @@ function makeAdapter(
           return staged;
         }
         copyWasmEvents(staged, read.view, read.count);
-        const live = ctx.coreBridge?.getPhysicsBridge();
+        const live = ctx.coreBridge?.exports;
         try {
           live?.physics3d_consume_events();
         } catch (err: unknown) {
