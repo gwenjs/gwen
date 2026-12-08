@@ -88,6 +88,9 @@ const SURFACE: Record<EntryName, Classification> = {
       unpackEntityId: "pure helper, inverse of createEntityId",
       isEntityDormant: "pure read that takes the engine explicitly; needs no engine context",
       consoleLogProvider: "factory of the default log provider, not a composable",
+      asFullEngine: "narrows the plugin setup engine; takes that engine and needs no context",
+      reportRejectedHook:
+        "publishes a rejected callHook on the error bus; takes the engine explicitly",
     },
   },
   system: {

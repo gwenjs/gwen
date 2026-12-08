@@ -29,6 +29,7 @@ export type {
 } from "./schema";
 
 export { useHook, onCleanup, withCleanup, defineHooks } from "./hooks";
+export { reportRejectedHook } from "./hooks/report-rejected-hook";
 export type { GwenHookable, HookHandlerMap, InferHooks } from "./hooks";
 
 export { emit } from "./hooks";
@@ -106,7 +107,7 @@ export type { CreateLoggerOptions, IGwenLogger } from "./logger/index";
 
 export type { GwenRuntimeHooks, EngineErrorPayload } from "./engine/runtime-hooks";
 
-export { useEngine, GwenContextError, withAsyncContext } from "./engine/context";
+export { useEngine, GwenContextError, withAsyncContext, asFullEngine } from "./engine/context";
 export { createEngineLocal } from "./engine/engine-local";
 export { isEntityDormant } from "./engine/entity-dormancy";
 export type { EngineLocal } from "./engine/engine-local";
