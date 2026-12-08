@@ -51,7 +51,7 @@ The same unit must contain a markdown link whose path names a file in `packages/
 
 ## Deprecated names
 
-`docs-deprecated.test.ts` reads the deprecated public exports the same way as `deprecatedPublicExports` in `packages/core/tests/readme-public-exports.test.ts`. The checked set is the deprecated exports (none today) plus the deprecated interface members.
+`docs-deprecated.test.ts` reads the deprecated public exports with `deprecatedPublicExports` from `src/deprecated-walker.ts`. The checked set is the deprecated exports (none today) plus the deprecated interface members.
 
 Deprecated: `GwenEngine.createLiveQuery` is the only such member today.
 

@@ -26,10 +26,6 @@ describe("the deprecated-export walker is shared, not copied", () => {
     expectSharedNotCopied("packages/docs-check/tests/docs-deprecated.test.ts");
   });
 
-  it("readme-public-exports.test.ts imports the walker and does not define it", () => {
-    expectSharedNotCopied("packages/core/tests/readme-public-exports.test.ts");
-  });
-
   it("the helper module defines the walker once", () => {
     expect(existsSync(path.join(repoRoot, HELPER))).toBe(true);
     const text = read(HELPER);
@@ -51,10 +47,10 @@ describe("the deprecated-export walker is shared, not copied", () => {
     expect(text).not.toContain("deprecatedPublicMembers()");
   });
 
-  it.each([
-    "packages/docs-check/tests/docs-deprecated.test.ts",
-    "packages/core/tests/readme-public-exports.test.ts",
-  ])("%s does not import typescript, so it cannot walk the sources itself", (file) => {
-    expect(read(file)).not.toMatch(/from "typescript"/);
-  });
+  it.each(["packages/docs-check/tests/docs-deprecated.test.ts"])(
+    "%s does not import typescript, so it cannot walk the sources itself",
+    (file) => {
+      expect(read(file)).not.toMatch(/from "typescript"/);
+    },
+  );
 });

@@ -284,7 +284,6 @@
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/shared-instance-state.test.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":3},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/transform-reader-3d.test.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":3},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/transform-reader.test.ts","to":"@gwenjs/physics2d","from":"@gwenjs/core","count":3},
-    {"rule":"relative-import","file":"packages/core/tests/readme-public-exports.test.ts","to":"@gwenjs/docs-check","from":"@gwenjs/core","count":1},
     {"rule":"relative-import","file":"packages/docs-check/tests/docs-conformance.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/docs-check","count":3},
     {"rule":"relative-import","file":"packages/docs-check/tests/docs-source-transforms.test.ts","to":"@gwenjs/vite","from":"@gwenjs/docs-check","count":1},
     {"rule":"relative-import","file":"packages/physics2d/bench/frame-loop.bench.ts","to":"@gwenjs/core","from":"@gwenjs/physics2d","count":2},
