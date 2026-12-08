@@ -1,0 +1,137 @@
+{
+  "prefix": "CAMERA",
+  "const": "CameraErrorCodes",
+  "codes": [
+    {
+      "name": "VIEWPORT_NOT_FOUND",
+      "kind": "error",
+      "reserved": true,
+      "engine": false,
+      "en": {
+        "cause": "The viewport id is not registered.",
+        "fix": "Declare it in `defineConfig` viewports, or call `useViewportManager().set()`.",
+        "note": "Declared for camera consumers. camera-core never throws it (`packages/camera-core/src/errors.ts`)."
+      },
+      "fr": {
+        "cause": "L'id de viewport n'est pas enregistré.",
+        "fix": "Déclarez-le dans les viewports de `defineConfig`, ou appelez `useViewportManager().set()`.",
+        "note": "Déclaré pour les consommateurs de camera. camera-core ne le lève jamais (`packages/camera-core/src/errors.ts`)."
+      }
+    },
+    {
+      "name": "EMPTY_PATH",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "`playPath()` was called with no waypoints.",
+        "fix": "Pass a non-empty waypoints array."
+      },
+      "fr": {
+        "cause": "`playPath()` a été appelé sans waypoint.",
+        "fix": "Passez un tableau de waypoints non vide."
+      }
+    },
+    {
+      "name": "FOLLOW_TARGET_DEAD",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "`setCameraFollow` got a target that is destroyed or whose slot was reused. Nothing is written.",
+        "fix": "Follow a live entity, and call `clearCameraFollow` or listen to `camera:follow-lost` when the target can be destroyed."
+      },
+      "fr": {
+        "cause": "`setCameraFollow` a reçu une cible détruite ou dont le slot a été réutilisé. Rien n'est écrit.",
+        "fix": "Suivez une entité vivante, et appelez `clearCameraFollow` ou écoutez `camera:follow-lost` quand la cible peut être détruite."
+      }
+    },
+    {
+      "name": "FOLLOW_TARGET_DORMANT",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "`setCameraFollow` got a pooled actor that its pool released, and that has a transform of the kind the camera reads. A released target with no such transform gets `CAMERA:FOLLOW_TARGET_NO_TRANSFORM` first. The pool releases at the end of the frame: a follow asked in the frame of the `release()` is accepted, and the next frame fires `camera:follow-lost` with reason `dormant`. Nothing is written.",
+        "fix": "Acquire the pooled actor before following it, or listen to `camera:follow-lost`."
+      },
+      "fr": {
+        "cause": "`setCameraFollow` a reçu un acteur de pool que son pool a libéré, et qui a le transform que lit la caméra. Une cible libérée sans ce transform reçoit d'abord `CAMERA:FOLLOW_TARGET_NO_TRANSFORM`. Le pool libère en fin de frame : un suivi demandé dans la frame du `release()` est accepté, et la frame suivante émet `camera:follow-lost` avec la raison `dormant`. Rien n'est écrit.",
+        "fix": "Reprenez l'acteur du pool avant de le suivre, ou écoutez `camera:follow-lost`."
+      }
+    },
+    {
+      "name": "FOLLOW_TARGET_NO_TRANSFORM",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "The target is alive but has no transform of the kind the camera reads (2D for an orthographic camera, 3D for a perspective one, or the `source` option). `setCameraFollow` throws it. For a follow added by hand, or a target that lost its transform later, `CameraSystem` logs it once and fires `camera:follow-lost` with reason `no-transform`. A `Camera` component on the target is never read.",
+        "fix": "Call `useTransform()` or `useTransform3D()` in the target actor, or give it a physics body."
+      },
+      "fr": {
+        "cause": "La cible est vivante mais n'a pas le transform que lit la caméra (2D pour une caméra orthographique, 3D pour une caméra perspective, ou l'option `source`). `setCameraFollow` le lève. Pour un suivi ajouté à la main, ou une cible qui a perdu son transform plus tard, `CameraSystem` l'écrit une fois dans le log et émet `camera:follow-lost` avec la raison `no-transform`. Un composant `Camera` sur la cible n'est jamais lu.",
+        "fix": "Appelez `useTransform()` ou `useTransform3D()` dans l'acteur cible, ou donnez-lui un corps physique."
+      }
+    },
+    {
+      "name": "INVALID_FOLLOW_OPTIONS",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "An option of `setCameraFollow` is out of range: `lerp` is not a number from 0 to 1, an `offset` axis is not finite, `source` is not `\"2d\"` or `\"3d\"`, or `offsetSpace` is not `\"world\"` or `\"heading\"`. Nothing is written.",
+        "fix": "Pass `lerp` as the share of the distance covered per 1/60 s, finite offsets in world units, `source` as `\"2d\"` or `\"3d\"`, and `offsetSpace` as `\"world\"` or `\"heading\"`."
+      },
+      "fr": {
+        "cause": "Une option de `setCameraFollow` est hors plage : `lerp` n'est pas un nombre de 0 à 1, un axe de `offset` n'est pas fini, `source` n'est ni `\"2d\"` ni `\"3d\"`, ou `offsetSpace` n'est ni `\"world\"` ni `\"heading\"`. Rien n'est écrit.",
+        "fix": "Passez `lerp` comme la part de la distance couverte par 1/60 s, des offsets finis en unités monde, `source` comme `\"2d\"` ou `\"3d\"`, et `offsetSpace` comme `\"world\"` ou `\"heading\"`."
+      }
+    },
+    {
+      "name": "INVALID_SHAKE_OPTIONS",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "An argument of `addCameraShake` (or `useCamera().shake`) is out of range: `intensity` or `maxOffset` is negative or not finite, `decay` is 0 or less, or `maxAngle` is outside 0 to PI. Nothing is stored.",
+        "fix": "Pass pixels (orthographic) or world units (perspective) for `maxOffset`, and radians for `maxAngle`: `10` is degrees."
+      },
+      "fr": {
+        "cause": "Un argument de `addCameraShake` (ou de `useCamera().shake`) est hors plage : `intensity` ou `maxOffset` est négatif ou non fini, `decay` vaut 0 ou moins, ou `maxAngle` sort de 0 à PI. Rien n'est enregistré.",
+        "fix": "Passez des pixels (orthographique) ou des unités monde (perspective) pour `maxOffset`, et des radians pour `maxAngle` : `10` est un angle en degrés."
+      }
+    },
+    {
+      "name": "NOT_A_CAMERA",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "A camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) got an id that is destroyed or has no `Camera` component. Nothing is written.",
+        "fix": "Add the `Camera` component to the entity, or pass the id of a live camera."
+      },
+      "fr": {
+        "cause": "Un verbe caméra (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) a reçu un id détruit ou sans composant `Camera`. Rien n'est écrit.",
+        "fix": "Ajoutez le composant `Camera` à l'entité, ou passez l'id d'une caméra vivante."
+      }
+    },
+    {
+      "name": "PERSPECTIVE_FALLBACK",
+      "kind": "warning",
+      "reserved": true,
+      "engine": false,
+      "en": {
+        "note": "Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-core/src/errors.ts`)."
+      },
+      "fr": {
+        "note": "Avertissement seulement. Déclaré sur `CameraErrorCodes` et jamais levé (`packages/camera-core/src/errors.ts`)."
+      }
+    },
+    {
+      "name": "PRIORITY_CONFLICT",
+      "kind": "warning",
+      "reserved": true,
+      "engine": false,
+      "en": {
+        "note": "Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-core/src/errors.ts`)."
+      },
+      "fr": {
+        "note": "Avertissement seulement. Déclaré sur `CameraErrorCodes` et jamais levé (`packages/camera-core/src/errors.ts`)."
+      }
+    }
+  ]
+}
