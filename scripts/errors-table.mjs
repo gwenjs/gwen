@@ -1,18 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-
-// text and stale share this command: `--write`, plus ` --package <dir>` when limited, never `--root`.
 const WRITE = "node scripts/errors-table.mjs --write";
-
 function commandOf(pkg) {
   return pkg === undefined ? WRITE : `${WRITE} --package ${pkg}`;
 }
-
 function present(value) {
   return typeof value === "string" && value !== "";
 }
-
 function packageNames(root) {
   const dir = path.join(root, "packages");
   if (!existsSync(dir)) return [];
@@ -23,7 +18,6 @@ function packageNames(root) {
     .map((entry) => entry.name)
     .sort();
 }
-
 function textFinding(table, entry, pkg) {
   const hit = { rule: "text", subject: `${table.prefix}:${entry.name}`, command: commandOf(pkg) };
   if (entry.constant !== false && !present(entry.const || table.const)) return hit;
@@ -31,15 +25,19 @@ function textFinding(table, entry, pkg) {
   const en = entry.en ?? {};
   const fr = entry.fr ?? {};
   if (!present(en.cause) || !present(fr.cause)) return hit;
-  if (entry["no-fix"] === true) return present(en.fix) || present(fr.fix) ? hit : undefined;
+  const exempt =
+    Array.isArray(table.knownDifferences) &&
+    table.knownDifferences.some(
+      (item) => item.name === hit.subject && item.difference === "no-fix",
+    );
+  if (exempt) return present(en.fix) || present(fr.fix) ? hit : undefined;
   if (!present(en.fix) || !present(fr.fix)) return hit;
   return undefined;
 }
-
 function render(table) {
   const groups = new Map();
   const codes = [];
-  for (const entry of table.entries ?? []) {
+  for (const entry of table.codes) {
     const code = `${table.prefix}:${entry.name}`;
     if (entry.engine === true) codes.push(code);
     if (entry.constant === false) continue;
@@ -68,17 +66,14 @@ function render(table) {
   lines.push("");
   return lines.join("\n");
 }
-
 function relativeFile(dir) {
   return `packages/${dir}/src/errors.generated.ts`;
 }
-
 function readTable(rootDir, name) {
   return JSON.parse(
     readFileSync(path.join(rootDir, "packages", name, "errors.table.json"), "utf8"),
   );
 }
-
 export function generate(options) {
   const pkg = options.package;
   const rootDir = path.resolve(options.root ?? process.cwd());
@@ -94,8 +89,9 @@ export function generate(options) {
   const ready = [];
   for (const name of names) {
     const table = readTable(rootDir, name);
+    if (!Array.isArray(table.codes)) return { pass: false, findings: [], invalid: name };
     let bad = false;
-    for (const entry of table.entries ?? []) {
+    for (const entry of table.codes) {
       const hit = textFinding(table, entry, pkg);
       if (hit !== undefined) {
         findings.push(hit);
@@ -126,7 +122,6 @@ export function generate(options) {
   }
   return { pass: findings.length === 0, findings };
 }
-
 function parseArgs(argv) {
   let mode;
   let pkg;
@@ -146,17 +141,20 @@ function parseArgs(argv) {
   if (mode !== "write" && mode !== "check") throw new Error("pass one of --write, --check");
   return { mode, package: pkg, root };
 }
-
 function main() {
   const result = generate(parseArgs(process.argv.slice(2)));
-  if (result.missing !== undefined) {
-    process.stderr.write(`no errors table for ${result.missing}\n`);
+  if (result.missing !== undefined || result.invalid !== undefined) {
+    const name = result.missing ?? result.invalid;
+    const text =
+      result.missing !== undefined
+        ? `no errors table for ${name}`
+        : `codes must be an array in ${name}`;
+    process.stderr.write(`${text}\n`);
     process.exit(1);
   }
   process.stdout.write(`${JSON.stringify({ pass: result.pass, findings: result.findings })}\n`);
   process.exit(result.pass ? 0 : 1);
 }
-
 const launched = process.argv[1] ? path.resolve(process.argv[1]) : "";
 if (launched === fileURLToPath(import.meta.url)) {
   try {
