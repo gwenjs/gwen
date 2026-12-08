@@ -189,6 +189,30 @@ test("both modes: missing region, extra region or unpaired mark fails and writes
       assert.deepEqual(tree(root), before, `${mode} ${label}`);
     }
   }
+  const paired = [
+    ["lone start after its closed region", readme(["# app", good, goodX, mark(".")]), "."],
+    ["start reopened before its end", readme(["# app", good, mark("./x"), goodX]), "./x"],
+    [
+      "lone start of a subpath not in the snapshot",
+      readme(["# app", good, goodX, mark("./gone")]),
+      "./gone",
+    ],
+    ["stray end before the first start", readme(["# app", END, good, goodX]), "."],
+  ];
+  for (const mode of ["--write", "--check"]) {
+    for (const [label, text, subpath] of paired) {
+      const root = setup({ app: { snap: snapshot, readme: readme([good, goodX]) } });
+      writeFresh(root);
+      put(root, "app", text);
+      const before = tree(root);
+      assertOutcome(run(root, [mode]), {
+        pass: false,
+        findings: [{ rule: "region", subject: readmePath("app"), command: writeCmd(), subpath }],
+        changed: [],
+      });
+      assert.deepEqual(tree(root), before, `${mode} ${label}`);
+    }
+  }
   const defect = readme(["# a", mark(".")]);
   const stale = appLayout(["old"], ["T"]);
   const root = setup({
