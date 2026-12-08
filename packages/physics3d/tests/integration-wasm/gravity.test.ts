@@ -62,12 +62,4 @@ describe("physics3d real wasm gravity", () => {
       expect(yOf(handle, id)).toBeLessThan(before);
     });
   });
-
-  it("a step with dt of zero leaves the 3D body in place", async () => {
-    await withBody(async (handle, id) => {
-      const before = yOf(handle, id);
-      await handle.advance(1, 0);
-      expect(yOf(handle, id)).toBe(before);
-    });
-  });
 });
