@@ -186,6 +186,23 @@ describe("errors pages", () => {
     },
   );
 
+  it("core-bridge pages exist in EN and FR", () => {
+    expect(existsSync(path.join(root, "docs/api/core-bridge.md"))).toBe(true);
+    expect(existsSync(path.join(root, "docs/fr/api/core-bridge.md"))).toBe(true);
+  });
+
+  it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
+    "%s documents CORE:WASM_EXPORT_MISSING with Cause and Fix",
+    (rel) => {
+      const page = text(rel);
+      const head = "### CORE:WASM_EXPORT_MISSING {#core-wasm-export-missing}";
+      expect(page).toContain(head);
+      const section = page.slice(page.indexOf(head)).split("\n### ")[0] ?? "";
+      expect(section).toContain("Cause. ");
+      expect(section).toContain("Fix. ");
+    },
+  );
+
   it("PHYSICS3D:WASM_VARIANT_MISMATCH documents the absent exports in EN and FR", () => {
     for (const rel of ["docs/api/errors.md", "docs/fr/api/errors.md"]) {
       const page = text(rel);
