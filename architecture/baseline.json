@@ -295,7 +295,6 @@
     {"rule":"relative-import","file":"packages/physics3d/tests/bulk-spawn.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":3},
     {"rule":"relative-import","file":"packages/physics3d/tests/colliders.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":3},
     {"rule":"relative-import","file":"packages/physics3d/tests/collision-events.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":3},
-    {"rule":"relative-import","file":"packages/physics3d/tests/composables/on-sensor.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1,"ticket":"#691"},
     {"rule":"relative-import","file":"packages/physics3d/tests/composables/use-mesh-collider.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1},
     {"rule":"relative-import","file":"packages/physics3d/tests/compound-collider.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":3},
     {"rule":"relative-import","file":"packages/physics3d/tests/fallback.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":3},

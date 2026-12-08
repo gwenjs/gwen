@@ -555,14 +555,6 @@ test("C2 the real repository passes with the committed baseline", () => {
   assert.equal(result.stdout, "arch-check: ok\n");
 });
 
-test("C3 the on-sensor entry holds ticket #691", () => {
-  const entries = readBaseline().entries.filter((entry) => entry.file === SENSOR);
-  assert.deepEqual(
-    entries.map((entry) => entry.ticket),
-    ["#691"],
-  );
-});
-
 test("C3 the on-sensor entry is gone from the baseline", () => {
   const entries = readBaseline().entries.filter((entry) => entry.file === SENSOR);
   assert.deepEqual(entries, []);

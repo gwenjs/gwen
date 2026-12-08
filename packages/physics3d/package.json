@@ -33,6 +33,7 @@
     "postbuild": "node ../../scripts/fix-dts-extensions.mjs .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:wasm": "vitest run --config vitest.wasm.config.ts",
     "bench:ci": "BENCH_SLOW=1 vitest run --reporter=verbose bench/timing-gate.test.ts"
   },
   "devDependencies": {

@@ -358,6 +358,7 @@ jobs:
       full: ${{ steps.select.outputs.full }}
       filters: ${{ steps.select.outputs.filters }}
       core: ${{ steps.select.outputs.core }}
+      physics: ${{ steps.select.outputs.physics }}
       plan: ${{ steps.select.outputs.plan }}
       shards: ${{ steps.select.outputs.shards }}
     steps:
@@ -390,6 +391,9 @@ jobs:
             echo "filters=$filters" >> "$GITHUB_OUTPUT"
             if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/core)" ]; then
               echo "core=true" >> "$GITHUB_OUTPUT"
+            fi
+            if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/physics2d packages/physics3d)" ]; then
+              echo "physics=true" >> "$GITHUB_OUTPUT"
             fi
             FILTERS=$filters
             names=$(pnpm $FILTERS list --depth -1 --json | node -e 'let raw="";process.stdin.on("data",(chunk)=>{raw+=chunk});process.stdin.on("end",()=>{process.stdout.write(JSON.parse(raw).map((row)=>row.name).join(","))})')
@@ -440,7 +444,7 @@ jobs:
         run: |
           if [ "$FULL" = "true" ]; then pnpm typecheck; else pnpm $FILTERS exec tsc --noEmit; fi
       - name: Test WASM
-        if: needs.ts-plan.outputs.full == 'true' || needs.ts-plan.outputs.core == 'true' || needs.changes.outputs.rust == 'true'
+        if: needs.ts-plan.outputs.full == 'true' || needs.ts-plan.outputs.core == 'true' || needs.ts-plan.outputs.physics == 'true' || needs.changes.outputs.rust == 'true'
         run: pnpm test:wasm
 
   typescript-tests:

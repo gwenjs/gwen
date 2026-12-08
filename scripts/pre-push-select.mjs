@@ -122,6 +122,12 @@ function buildPlan() {
   if (crates || names.some((name) => WASM_CORE_SOURCES.includes(name))) {
     runs.push("pnpm --filter @gwenjs/core test:wasm");
   }
+  if (names.includes("@gwenjs/physics2d")) {
+    runs.push("pnpm --filter @gwenjs/physics2d test:wasm");
+  }
+  if (names.includes("@gwenjs/physics3d")) {
+    runs.push("pnpm --filter @gwenjs/physics3d test:wasm");
+  }
   if (names.includes("@gwenjs/vite") || names.some((name) => name.startsWith("@gwenjs/fixture-"))) {
     runs.push("pnpm --filter @gwenjs/vite test:bundle");
   }
