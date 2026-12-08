@@ -144,7 +144,7 @@ describe("wasm export check", () => {
       let position: { x: number; y: number; z: number } | undefined;
       const err = caught(() => {
         const api = started.setup();
-        api.createBody(id, { kind: "static", initialPosition: { x: 1, y: 2, z: 3 } });
+        api.createBody(id, { kind: "fixed", initialPosition: { x: 1, y: 2, z: 3 } });
         position = api.getBodyState(id)?.position;
       });
       expect(err).toBeUndefined();
