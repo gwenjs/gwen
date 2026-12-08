@@ -4106,21 +4106,25 @@ test("PR contract step runs after a failed hygiene step", () => {
   assert.match(condition, /github\.event_name == 'pull_request'/);
 });
 
-test("Resolve mode on an edited pull request selects no job but agent hygiene", () => {
-  const yaml = readCi();
-  const script = resolveModeScript(yaml);
-  assert.ok(resolveModeEnv(yaml).some((line) => line.includes("github.event.action")));
+test("Resolve mode on an edited pull request selects the same jobs as synchronize", () => {
+  const script = resolveModeScript(readCi());
   const touch = {
-    EVENT: "pull_request", CODE: "true", RUST: "true", ROOT: "true", STACK: "true", ALLOC: "true",
-    SCRIPTS: "true", BENCH_CORE: "true", BENCH_PHYSICS2D: "true", BENCH_PHYSICS3D: "true",
-    CAPACITY: "true", STORAGE: "true", MIRI_FULL: "true",
+    EVENT: "pull_request",
+    CODE: "true",
+    RUST: "true",
+    ROOT: "false",
+    STACK: "false",
+    ALLOC: "false",
+    SCRIPTS: "false",
+    BENCH_CORE: "false",
+    BENCH_PHYSICS2D: "false",
+    BENCH_PHYSICS3D: "false",
+    CAPACITY: "false",
+    STORAGE: "false",
+    MIRI_FULL: "",
   };
-  const outputs = runResolveMode(script, { ...touch, ACTION: "edited" });
-  const off = "full code rust root stack alloc scripts bench bench_core bench_physics2d bench_physics3d capacity storage miri_full".split(" ");
-  for (const key of off) assert.equal(outputs[key], "false", key);
-  assert.equal(outputs.miri_only, "false");
-  const opened = runResolveMode(script, { ...touch, ACTION: "synchronize", RUST: "false", ROOT: "false", STACK: "false", MIRI_FULL: "" });
-  assert.equal(opened.code, "true");
-  assert.match(jobIf(jobBlock(yaml, "agent-hygiene")), /miri_only != 'true'/);
-  assert.match(jobBlock(yaml, "ci-status"), /success\|skipped/);
+  const sync = runResolveMode(script, { ...touch, ACTION: "synchronize" });
+  const edited = runResolveMode(script, { ...touch, ACTION: "edited" });
+  assert.deepEqual(edited, sync);
+  assert.equal(sync.code, "true");
 });
