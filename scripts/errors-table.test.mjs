@@ -38,9 +38,10 @@ function errorEntry(name, cause, extra = {}) {
 function constantEntry(name, cause, extra = {}) {
   return { name, kind: "constant", en: { cause }, ...extra };
 }
-function table(prefix, constName, entries) {
-  const body = { prefix, entries };
+function table(prefix, constName, codes, known) {
+  const body = { prefix, codes };
   if (constName !== undefined) body.const = constName;
+  if (known !== undefined) body.knownDifferences = known;
   return body;
 }
 function coreTable() {
@@ -395,25 +396,39 @@ test("text: warning and listed pass", () => {
     },
   );
 });
+test("write: missing codes fails", () => {
+  const bodies = [
+    { prefix: "CORE", const: "CoreErrorCodes" },
+    { prefix: "CORE", const: "CoreErrorCodes", entries: [{ name: "X", engine: true }] },
+  ];
+  for (const body of bodies) {
+    withRoot({ core: body }, (root) => {
+      const result = run(root, ["--write", "--package", "core"]);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr ?? "", /codes/);
+      assert.equal(existsSync(outFile(root, "core")), false);
+    });
+  }
+});
 test("text: no-fix then fix", () => {
-  const entry = {
-    name: "OPTIONAL",
-    kind: "error",
-    "no-fix": true,
-    en: { cause: "Cause en." },
-    fr: { cause: "Cause fr." },
-  };
-  withRoot({ app: table("APP", "AppCodes", [entry]) }, (root) => {
+  const known = [{ name: "APP:OPTIONAL", difference: "no-fix" }];
+  const row = (en, fr) =>
+    table("APP", "AppCodes", [{ name: "OPTIONAL", kind: "error", en, fr }], known);
+  withRoot({ app: row({ cause: "Cause en." }, { cause: "Cause fr." }) }, (root) => {
+    const json = path.join(root, "packages", "app", "errors.table.json");
     run(root, ["--write", "--package", "app"]);
     const passed = run(root, ["--check", "--package", "app"]);
     assert.deepEqual(parsed(passed), { pass: true, findings: [] });
     assert.equal(passed.status, 0);
-    writeFileSync(
-      path.join(root, "packages", "app", "errors.table.json"),
-      `${JSON.stringify(table("APP", "AppCodes", [{ ...entry, en: { cause: "Cause en.", fix: "Only one." } }]))}\n`,
-    );
-    const failed = run(root, ["--check", "--package", "app"]);
-    assert.deepEqual(parsed(failed), textResult("APP:OPTIONAL", "app"));
-    assert.equal(failed.status, 1);
+    for (const side of ["en", "fr"]) {
+      const en = { cause: "Cause en." };
+      const fr = { cause: "Cause fr." };
+      if (side === "en") en.fix = "Only one.";
+      else fr.fix = "Un seul.";
+      writeFileSync(json, `${JSON.stringify(row(en, fr))}\n`);
+      const failed = run(root, ["--check", "--package", "app"]);
+      assert.deepEqual(parsed(failed), textResult("APP:OPTIONAL", "app"));
+      assert.equal(failed.status, 1);
+    }
   });
 });
