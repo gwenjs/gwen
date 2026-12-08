@@ -5,7 +5,7 @@
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { nextColliderId } from "./collider-id";
 
 /**
@@ -87,7 +87,7 @@ export function useHeightfieldCollider(
   options: HeightfieldColliderOptions,
 ): HeightfieldColliderHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useHeightfieldCollider");
+  const entityId = useEntityId("useHeightfieldCollider");
   const colliderId = nextColliderId();
 
   const scaleX = options.scaleX ?? 1;

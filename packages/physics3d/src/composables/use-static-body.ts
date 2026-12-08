@@ -3,7 +3,7 @@
  */
 import type { StaticBodyOptions3D, StaticBodyHandle3D } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 
 /**
  * Registers the current actor's entity as a static (non-moving) 3D physics body.
@@ -30,7 +30,7 @@ import { _getActorEntityId } from "@gwenjs/core/internal";
  */
 export function useStaticBody(options: StaticBodyOptions3D = {}): StaticBodyHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useStaticBody");
+  const entityId = useEntityId("useStaticBody");
 
   // isSensor is a collider-level option, not a body option, but we accept it here
   // for convenience and forward it to any colliders added separately.

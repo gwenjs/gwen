@@ -7,8 +7,8 @@ import { noStoredVelocity } from "../support/no-stored-velocity";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock("@gwenjs/core/internal", () => ({
-  _getActorEntityId: vi.fn(() => 1n),
+vi.mock("@gwenjs/core/actor", () => ({
+  useEntityId: vi.fn(() => 1n),
 }));
 
 const mockBodyHandle: Physics3DBodyHandle = {
@@ -38,7 +38,7 @@ vi.mock("../../src/composables.js", () => ({
 }));
 
 import { useDynamicBody } from "../../src/composables/use-dynamic-body.js";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 
 const DT = 0.016;
 
@@ -244,7 +244,7 @@ describe("useDynamicBody", () => {
   });
 
   it("two bodies keep separate accumulators", async () => {
-    vi.mocked(_getActorEntityId)
+    vi.mocked(useEntityId)
       .mockReturnValueOnce(createEntityId(1, 0))
       .mockReturnValueOnce(createEntityId(2, 0));
     const [first, second] = await mount(() => [useDynamicBody(), useDynamicBody()]);

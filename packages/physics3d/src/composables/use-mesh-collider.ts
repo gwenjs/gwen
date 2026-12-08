@@ -22,7 +22,7 @@ import type {
   Physics3DColliderOptions,
 } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { nextColliderId } from "./collider-id";
 import type { PreloadedBvhHandle } from "../index";
 import { GwenError } from "@gwenjs/schema";
@@ -128,7 +128,7 @@ export function useMeshCollider(
     );
   }
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useMeshCollider");
+  const entityId = useEntityId("useMeshCollider");
   const colliderId = nextColliderId();
 
   // Normalise: PreloadedBvhHandle + its options → MeshColliderOptions. The url comes last: the

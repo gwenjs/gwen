@@ -2,7 +2,7 @@
  * @file useDynamicBody() — registers a fully simulated 3D physics body for the current actor.
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { Vec3 } from "@gwenjs/math";
 import type { DynamicBodyOptions3D, DynamicBodyHandle3D, Physics3DBodyOptions } from "../types";
 import { usePhysics3D } from "../composables";
@@ -40,7 +40,7 @@ function newForceAccum(): { x: number; y: number; z: number } {
  */
 export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useDynamicBody");
+  const entityId = useEntityId("useDynamicBody");
 
   const creationOptions: Physics3DBodyOptions = {
     kind: "dynamic",

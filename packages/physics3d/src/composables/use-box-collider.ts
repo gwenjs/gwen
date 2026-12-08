@@ -4,7 +4,7 @@
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { BoxColliderHandle3D, Physics3DColliderOptions } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { nextColliderId } from "./collider-id";
 
 /**
@@ -71,7 +71,7 @@ export interface BoxColliderOptions3D {
  */
 export function useBoxCollider(options: BoxColliderOptions3D): BoxColliderHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useBoxCollider");
+  const entityId = useEntityId("useBoxCollider");
   const colliderId = nextColliderId();
 
   const collider: Physics3DColliderOptions = {

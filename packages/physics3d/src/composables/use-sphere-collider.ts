@@ -4,7 +4,7 @@
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { SphereColliderHandle3D, Physics3DColliderOptions } from "../types";
 import { usePhysics3D } from "../composables";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import { nextColliderId } from "./collider-id";
 
 /**
@@ -64,7 +64,7 @@ export interface SphereColliderOptions3D {
  */
 export function useSphereCollider(options: SphereColliderOptions3D): SphereColliderHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useSphereCollider");
+  const entityId = useEntityId("useSphereCollider");
   const colliderId = nextColliderId();
 
   const collider: Physics3DColliderOptions = {

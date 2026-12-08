@@ -7,7 +7,7 @@
  * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle3D.moveTo} calls.
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
-import { _getActorEntityId } from "@gwenjs/core/internal";
+import { useEntityId } from "@gwenjs/core/actor";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { KinematicBodyOptions3D, KinematicBodyHandle3D, Physics3DBodyOptions } from "../types";
 
@@ -40,7 +40,7 @@ import { usePhysics3D } from "../composables";
  */
 export function useKinematicBody(options: KinematicBodyOptions3D = {}): KinematicBodyHandle3D {
   const physics = usePhysics3D();
-  const entityId = _getActorEntityId("useKinematicBody");
+  const entityId = useEntityId("useKinematicBody");
   const _fixedRotation = options.fixedRotation ?? false;
 
   const creationOptions: Physics3DBodyOptions = {
