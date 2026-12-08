@@ -1,35 +1,4 @@
 {
   "prefix": "SCHEMA",
-  "codes": [
-    {
-      "name": "MODULES_REQUIRED",
-      "kind": "error",
-      "constant": false,
-      "reserved": true,
-      "engine": false,
-      "en": {
-        "cause": "Nothing in @gwenjs/schema throws this code. The check left with assertModuleFirstInput.",
-        "fix": "Declare modules in gwen.config.ts. A bad entry is APP:CONFIG_INVALID from `resolveGwenConfig` in `@gwenjs/app/resolve`."
-      },
-      "fr": {
-        "cause": "Rien dans @gwenjs/schema ne lève ce code. La vérification est partie avec assertModuleFirstInput.",
-        "fix": "Déclarez les modules dans gwen.config.ts. Une mauvaise entrée est APP:CONFIG_INVALID, venant de `resolveGwenConfig` dans `@gwenjs/app/resolve`."
-      }
-    },
-    {
-      "name": "INVALID_CONFIG",
-      "kind": "error",
-      "constant": false,
-      "reserved": true,
-      "engine": false,
-      "en": {
-        "cause": "Nothing in @gwenjs/schema throws this code. The check left with validateResolvedConfig.",
-        "fix": "A range error in gwen.config.ts is APP:CONFIG_INVALID from `resolveGwenConfig` in `@gwenjs/app/resolve`. The createEngine path is CORE:INVALID_CONFIG."
-      },
-      "fr": {
-        "cause": "Rien dans @gwenjs/schema ne lève ce code. La vérification est partie avec validateResolvedConfig.",
-        "fix": "Une erreur de plage dans gwen.config.ts est APP:CONFIG_INVALID, venant de `resolveGwenConfig` dans `@gwenjs/app/resolve`. Le chemin createEngine est CORE:INVALID_CONFIG."
-      }
-    }
-  ]
+  "codes": []
 }

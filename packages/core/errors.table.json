@@ -1,6 +1,5 @@
 {
   "prefix": "CORE", "const": "CoreErrorCodes",
-  "knownDifferences": [{ "name": "CORE:HISTORY_BUFFERS_UNAVAILABLE", "difference": "engine-only" }],
   "codes": [
     { "name": "HOOK_NAME_INVALID", "kind": "error", "engine": false,
       "en": {"cause":"The name is not `namespace:action` (`reason` `\"format\"`), or `emit` / a plugin `engine.hooks.callHook*` used a reserved namespace (`reason` `\"reserved\"`): `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, `service`.","fix":"Use `\"namespace:action\"`, for example `\"enemy:died\"`. Listen to a reserved name with `useHook`. Emit a name from your own namespace, declared with `defineHooks`."},
@@ -206,6 +205,9 @@
     { "name": "STORAGE_INCONSISTENT", "kind": "listed", "engine": true,
       "en": {},
       "fr": {} },
+    { "name": "HISTORY_BUFFERS_UNAVAILABLE", "kind": "error", "engine": true, "const": "CoreErrorCodes",
+      "en": {"cause":"`transform_history_commit` or `transform3d_history_commit` could not allocate its two history buffers on the first commit. Their size grows with `maxEntities`; the size overflowed or the memory reservation failed. The message is `history buffers cannot be allocated`. Nothing is stored. Through a WASM surface the error is a `GwenWasmError`.","fix":"Lower `maxEntities`, or free memory before the first frame."},
+      "fr": {"cause":"`transform_history_commit` ou `transform3d_history_commit` n'a pas pu allouer ses deux buffers d'historique au premier commit. Leur taille croît avec `maxEntities` ; la taille a débordé ou la réservation mémoire a échoué. Le message est `history buffers cannot be allocated`. Rien n'est stocké. À travers une surface WASM, l'erreur est une `GwenWasmError`.","fix":"Baissez `maxEntities`, ou libérez de la mémoire avant la première frame."} },
     { "name": "INVALID_CONFIG", "kind": "listed", "engine": false,
       "en": {},
       "fr": {} },

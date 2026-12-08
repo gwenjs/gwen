@@ -28,7 +28,7 @@ const FR_PAGE = "docs/fr/api/errors.md";
 const OTHER = ["packages/math/errors.table.json", "packages/math/src/errors.generated.ts"];
 const OPEN = "<!-- errors-table:start CORE | node scripts/errors-table.mjs --write -->";
 const CLOSE = "<!-- errors-table:end CORE -->";
-const COUNT = 85;
+const COUNT = 86;
 const ACTOR = ["ACTOR_PLUGIN_NOT_READY", "ACTOR_NO_LIVE_INSTANCE", "ACTOR_CIRCULAR_OWNERSHIP"];
 const ACTOR_KEYS = [...ACTOR, "ACTOR_SPAWN_PENDING"];
 const NO_CONSTANT = [
@@ -39,7 +39,7 @@ const NO_CONSTANT = [
   "OUTSIDE_SYSTEM_CONTEXT",
   "WASM_EXPORT_MISSING",
 ];
-const ENGINE_ONLY = "CORE:HISTORY_BUFFERS_UNAVAILABLE";
+const HISTORY = "CORE:HISTORY_BUFFERS_UNAVAILABLE";
 const roots: string[] = [];
 
 afterEach(() => {
@@ -175,7 +175,7 @@ describe("core errors table", () => {
       ...Object.values(ActorErrorCodes),
       "CORE:WASM_EXPORT_MISSING",
     ];
-    expect(values).toHaveLength(80);
+    expect(values).toHaveLength(81);
     for (const value of values) expect(names).toContain(value.slice("CORE:".length));
     expect(readText(BRIDGE_FILE)).toContain('WASM_EXPORT_MISSING: "CORE:WASM_EXPORT_MISSING"');
   });
@@ -183,7 +183,7 @@ describe("core errors table", () => {
   it("generated file holds the sorted pairs of CoreErrorCodes and ActorErrorCodes", () => {
     const text = generatedText();
 
-    expect(generatedPairs(text, "CoreErrorCodes")).toHaveLength(75);
+    expect(generatedPairs(text, "CoreErrorCodes")).toHaveLength(76);
     expect(generatedPairs(text, "CoreErrorCodes")).toEqual(sortedPairs(CoreErrorCodes));
     expect(generatedPairs(text, "ActorErrorCodes")).toHaveLength(4);
     expect(generatedPairs(text, "ActorErrorCodes")).toEqual(sortedPairs(ActorErrorCodes));
@@ -241,15 +241,15 @@ describe("core errors table", () => {
     expect(readFileSync(file, "utf8")).toBe(edited);
   });
 
-  it("engine marks and the known difference equal the 15 Rust literals", () => {
+  it("engine marks equal the 15 Rust literals and no known difference is left", () => {
     const { head, codes } = readTable();
     const marked = codes
       .filter((entry) => entry.engine === true)
       .map((entry) => `CORE:${String(entry.name)}`);
 
-    expect(marked).toHaveLength(14);
-    expect(head.knownDifferences).toEqual([{ name: ENGINE_ONLY, difference: "engine-only" }]);
-    expect([...marked, ENGINE_ONLY].sort()).toEqual(engineLiterals());
+    expect(marked).toHaveLength(15);
+    expect("knownDifferences" in head).toBe(false);
+    expect(marked.sort()).toEqual(engineLiterals());
     expect(engineLiterals()).toHaveLength(15);
   });
 
@@ -275,18 +275,14 @@ describe("core errors table", () => {
     ]);
   });
 
-  it("check fails naming the code when the known difference is removed", () => {
-    const checked = checkEdited((head) => {
-      head.knownDifferences = [];
+  it("check fails naming the code when the history entry is removed", () => {
+    const checked = checkEdited((head, codes) => {
+      head.codes = codes.filter((entry) => entry.name !== "HISTORY_BUFFERS_UNAVAILABLE");
     });
-    expect([checked.status, checked.rules, checked.subjects]).toEqual([
-      1,
-      ["engine"],
-      [ENGINE_ONLY],
-    ]);
+    expect([checked.status, checked.rules, checked.subjects]).toEqual([1, ["engine"], [HISTORY]]);
   });
 
-  it("generated ENGINE_CODES lists the 14 literals isCoreWasmErrorCode accepts", () => {
+  it("generated ENGINE_CODES lists the 15 literals isCoreWasmErrorCode accepts", () => {
     const text = generatedText();
     const line = text.split("\n").find((row) => row.startsWith("export const ENGINE_CODES = ["));
     const list = (line ?? "").slice((line ?? "").indexOf("[") + 1, (line ?? "").lastIndexOf("]"));
@@ -298,9 +294,9 @@ describe("core errors table", () => {
     });
 
     expect(line).toContain("CoreErrorCodes.QUERY_INVALID");
-    expect(codes).toHaveLength(14);
+    expect(codes).toHaveLength(15);
     for (const code of codes) expect(isCoreWasmErrorCode(code)).toBe(true);
-    expect(isCoreWasmErrorCode(ENGINE_ONLY)).toBe(false);
+    expect(isCoreWasmErrorCode(HISTORY)).toBe(true);
   });
 
   it("write adds a new code to the constants and both pages without touching another package", () => {

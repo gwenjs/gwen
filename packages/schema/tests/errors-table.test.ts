@@ -22,8 +22,8 @@ const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 const EN_PAGE = "docs/api/errors.md";
 const FR_PAGE = "docs/fr/api/errors.md";
 
-/** The two codes in the order of the two pages. */
-const NAMES = ["MODULES_REQUIRED", "INVALID_CONFIG"];
+/** No code left: the two phantom codes left with #774. */
+const NAMES: string[] = [];
 
 const roots: string[] = [];
 
@@ -172,7 +172,7 @@ describe("schema errors table", () => {
       expect(
         found.map((item) => item.anchor),
         rel,
-      ).toEqual(["schema-modules-required", "schema-invalid-config"]);
+      ).toEqual([]);
       expect(
         found.map((item) => anchorName(item.anchor, "schema")),
         rel,
@@ -183,10 +183,7 @@ describe("schema errors table", () => {
   it("the table adds no constant and no public export", async () => {
     const entries = entriesOf(readTable(repo));
 
-    expect(entries.map((entry) => [entry.constant, entry.reserved])).toEqual([
-      [false, true],
-      [false, true],
-    ]);
+    expect(entries).toEqual([]);
     expect(existsSync(path.join(repo, GENERATED)), `${GENERATED} exists`).toBe(true);
     expect(bytes(repo, GENERATED)).toBe(
       "// @generated\nexport const ENGINE_CODES = [] as const;\n",
@@ -215,17 +212,22 @@ describe("schema errors table", () => {
 
   it("check mode names the stale page when a French text changes", () => {
     const root = copyRoot();
-    const clean = [GENERATED, ...PAGES].map((rel) => bytes(root, rel));
-    expect(run(root, ["--check", "--package", "schema"]).status).toBe(0);
     const file = path.join(root, TABLE);
     const table = readTable(root);
-    const codes = entriesOf(table);
-    const entry = codes[0];
-    const fr = record(entry?.fr);
-    expect(fr, "MODULES_REQUIRED has a French text").toBeDefined();
-    if (entry === undefined || fr === undefined) return;
-    entry.fr = { ...fr, cause: `${String(fr.cause)} Changed.` };
-    writeFileSync(file, `${JSON.stringify({ ...table, codes })}\n`);
+    const seed = {
+      name: "SEEDED",
+      kind: "error",
+      constant: false,
+      reserved: true,
+      en: { cause: "A cause.", fix: "A fix." },
+      fr: { cause: "Une cause.", fix: "Une correction." },
+    };
+    writeFileSync(file, `${JSON.stringify({ ...table, codes: [seed] })}\n`);
+    expect(run(root, ["--write", "--package", "schema"]).status).toBe(0);
+    const clean = [GENERATED, ...PAGES].map((rel) => bytes(root, rel));
+    expect(run(root, ["--check", "--package", "schema"]).status).toBe(0);
+    const changed = { ...seed, fr: { ...seed.fr, cause: "Une cause. Changed." } };
+    writeFileSync(file, `${JSON.stringify({ ...table, codes: [changed] })}\n`);
 
     for (let round = 0; round < 2; round += 1) {
       const result = run(root, ["--check", "--package", "schema"]);
@@ -261,7 +263,7 @@ describe("schema errors table", () => {
     expect(result.status).toBe(0);
     for (const rel of PAGES) {
       const found = headings(bytes(root, rel), "SCHEMA");
-      expect(found).toHaveLength(3);
+      expect(found).toHaveLength(1);
       expect(found.at(-1)).toEqual({ name: "BRAND_NEW", anchor: "schema-brand-new" });
     }
     expect(bytes(root, mathFile)).toBe(mathBefore);
@@ -273,7 +275,8 @@ describe("schema errors table", () => {
     const root = copyRoot();
     expect(run(root, ["--check", "--package", "schema"]).status).toBe(0);
     const file = path.join(root, EN_PAGE);
-    const edited = bytes(root, EN_PAGE).replace("Declare modules in", "Hand edited modules in");
+    const open = "<!-- errors-table:start SCHEMA | node scripts/errors-table.mjs --write -->\n";
+    const edited = bytes(root, EN_PAGE).replace(open, `${open}Hand edited.\n`);
     expect(edited).not.toBe(bytes(root, EN_PAGE));
     writeFileSync(file, edited);
 

@@ -119,7 +119,6 @@ describe("kit errors table", () => {
     const values = Object.values(KitErrorCodes);
     expect(names).toEqual([
       "KIT:MODULE_INVALID",
-      "KIT:PLUGIN_SETUP_FAILED",
       "KIT:SOURCE_TRANSFORM_INVALID",
       "KIT:SOURCE_TRANSFORM_DUPLICATE",
     ]);
@@ -127,7 +126,7 @@ describe("kit errors table", () => {
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
     );
-    expect([...values, "KIT:PLUGIN_SETUP_FAILED"].sort()).toEqual([...names].sort());
+    expect([...values].sort()).toEqual([...names].sort());
     expect(Object.keys(KitErrorCodes)).toHaveLength(3);
   });
 
@@ -181,7 +180,7 @@ describe("kit errors table", () => {
 
     const result = run(dir, "--write");
     expect(result.status).toBe(0);
-    expect(tableNames(tableFile)).toHaveLength(5);
+    expect(tableNames(tableFile)).toHaveLength(4);
     const generated = readFileSync(path.join(dir, GENERATED), "utf8");
     const group = generated.slice(
       generated.indexOf("export const KitErrorCodes"),

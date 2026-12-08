@@ -23,7 +23,7 @@ onStart(async () => {
 | ---------------- | ------------------------------------------------ | ------------------------- | ----------------------------------------- |
 | `CORE`           | `@gwenjs/core` (gwen)                            | `CoreErrorCodes`          | `https://gwenjs.github.io/gwen`           |
 | `KIT`            | `@gwenjs/kit` (gwen)                             | `KitErrorCodes`           | `https://gwenjs.github.io/gwen`           |
-| `SCHEMA`         | `@gwenjs/schema` (gwen)                          | `SchemaErrorCodes`        | `https://gwenjs.github.io/gwen`           |
+| `SCHEMA`         | `@gwenjs/schema` (gwen)                          | —                         | `https://gwenjs.github.io/gwen`           |
 | `APP`            | `@gwenjs/app` (gwen)                             | `AppErrorCodes`           | `https://gwenjs.github.io/gwen`           |
 | `VITE`           | `@gwenjs/vite` (gwen)                            | `ViteErrorCodes`          | `https://gwenjs.github.io/gwen`           |
 | `MATH`           | `@gwenjs/math` (gwen)                            | `MathErrorCodes`          | `https://gwenjs.github.io/gwen`           |
@@ -157,6 +157,11 @@ Cause. Le lecteur `transform:2d` ou `transform:3d` a rejeté un appel. `GwenTran
 - `CORE:QUERY_INVALID` {#core-query-invalid}
 - `CORE:QUERY_PER_ENTITY_PATH` {#core-query-per-entity-path}
 - `CORE:STORAGE_INCONSISTENT` {#core-storage-inconsistent}
+
+### CORE:HISTORY_BUFFERS_UNAVAILABLE {#core-history-buffers-unavailable}
+
+Cause. `transform_history_commit` ou `transform3d_history_commit` n'a pas pu allouer ses deux buffers d'historique au premier commit. Leur taille croît avec `maxEntities` ; la taille a débordé ou la réservation mémoire a échoué. Le message est `history buffers cannot be allocated`. Rien n'est stocké. À travers une surface WASM, l'erreur est une `GwenWasmError`. Fix. Baissez `maxEntities`, ou libérez de la mémoire avant la première frame.
+
 - `CORE:INVALID_CONFIG` {#core-invalid-config}
 - `CORE:PLUGIN_NOT_FOUND` {#core-plugin-not-found}
 - `CORE:PLUGIN_DEPENDENCY_MISSING` {#core-plugin-dependency-missing} `engine.use` rejeté parce qu'un plugin ou un service requis n'est pas installé.
@@ -188,21 +193,11 @@ Cause. Le lecteur `transform:2d` ou `transform:3d` a rejeté un appel. `GwenTran
 
 <!-- errors-table:start KIT | node scripts/errors-table.mjs --write -->
 - `KIT:MODULE_INVALID` {#kit-module-invalid} Levé par `defineGwenModule()` quand `meta`, `meta.name`, `meta.configKey`, `meta.version`, `defaults`, `setup` ou `validate` est invalide. `fields` liste chaque chemin en échec. Le message nomme ces champs.
-- `KIT:PLUGIN_SETUP_FAILED` {#kit-plugin-setup-failed} Cause. Plus rien dans @gwenjs/kit ne lève ce code ; `definePlugin` n'enveloppe plus `setup`, et un échec de setup est `CORE:PLUGIN_SETUP_ERROR` (ancre #core-plugin-setup-error).
 - `KIT:SOURCE_TRANSFORM_INVALID` {#kit-source-transform-invalid} Levé par `kit.addSourceTransform` quand `run` n'est pas une fonction, quand `name` n'est pas `<namespace>:<transform>` en minuscules, ou quand l'espace de noms est `gwen`. Le message est `Source transform "<name>" is invalid: <reason>.` (`packages/app/src/app.ts`).
 - `KIT:SOURCE_TRANSFORM_DUPLICATE` {#kit-source-transform-duplicate} Levé par `kit.addSourceTransform` quand ce nom est déjà enregistré. Le message nomme le premier module : `Source transform "<name>" is already registered by module "<first>".` (`packages/app/src/app.ts`).
 <!-- errors-table:end KIT -->
 
-## @gwenjs/schema
-
 <!-- errors-table:start SCHEMA | node scripts/errors-table.mjs --write -->
-### SCHEMA:MODULES_REQUIRED {#schema-modules-required}
-
-Cause. Rien dans @gwenjs/schema ne lève ce code. La vérification est partie avec assertModuleFirstInput. Fix. Déclarez les modules dans gwen.config.ts. Une mauvaise entrée est APP:CONFIG_INVALID, venant de `resolveGwenConfig` dans `@gwenjs/app/resolve`.
-
-### SCHEMA:INVALID_CONFIG {#schema-invalid-config}
-
-Cause. Rien dans @gwenjs/schema ne lève ce code. La vérification est partie avec validateResolvedConfig. Fix. Une erreur de plage dans gwen.config.ts est APP:CONFIG_INVALID, venant de `resolveGwenConfig` dans `@gwenjs/app/resolve`. Le chemin createEngine est CORE:INVALID_CONFIG.
 <!-- errors-table:end SCHEMA -->
 
 ## @gwenjs/app
@@ -362,7 +357,7 @@ Cause. L'entité n'est plus vivante. Fix. Recréez-la avant l'appel.
 
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
-Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) et `Physics2DStaleBodyHandleError` reste exporté (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). Le plugin ne lève pas cette classe. Un collider sur une entité sans corps rigide lève `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). Un appel sur une entité qui n'est plus vivante lève `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). Les exports WASM `physics_add_box_collider` et `physics_add_ball_collider` renvoient encore `PHYSICS2D:STALE_BODY_HANDLE` quand le handle numérique n'est pas enregistré (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` transmet chaque code `PHYSICS2D:` (`packages/physics2d/src/plugin/wasm-surface.ts#PHYSICS2D_SURFACE`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), donc ce code peut encore atteindre l'appelant.
+Cause. Le code reste dans `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) et `Physics2DStaleBodyHandleError` reste exporté (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). Le plugin ne lève pas cette classe. Un collider sur une entité sans corps rigide lève `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/index.ts#colliderHandle`). Un appel sur une entité qui n'est plus vivante lève `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/index.ts#guard`). Les exports WASM `physics_add_box_collider` et `physics_add_ball_collider` renvoient encore `PHYSICS2D:STALE_BODY_HANDLE` quand le handle numérique n'est pas enregistré (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` transmet chaque code `PHYSICS2D:` (`packages/physics2d/src/plugin/wasm-surface.ts#PHYSICS2D_SURFACE`, `packages/physics2d/src/plugin/index.ts#callPhysicsExport`), donc ce code peut encore atteindre l'appelant. Fix. Ajoutez le corps rigide avant le collider, et passez un handle de corps encore enregistré.
 
 ### PHYSICS2D:INVALID_LAYERS {#physics2d-invalid-layers}
 

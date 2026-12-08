@@ -13,7 +13,6 @@ const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 const SECTIONS = [
   ["CORE", "core"],
   ["KIT", "kit"],
-  ["SCHEMA", "schema"],
   ["APP", "app"],
   ["VITE", "vite"],
   ["MATH", "math"],
@@ -88,11 +87,20 @@ test("region pairs hug the entries of their section", () => {
         assert.equal(text.endsWith(`${endLine(prefix)}\n`), true, `${rel} final newline`);
         assert.equal(text.endsWith("\n\n"), false, `${rel} no blank line added`);
         assert.equal(lines[close - 1] === "", false, `${rel} blank before end`);
+      } else if (prefix === "KIT") {
+        assert.equal(lines[close + 1], "", `${rel} ${prefix} blank after end`);
+        assert.equal(lines[close + 2], startLine("SCHEMA"), `${rel} SCHEMA start after KIT`);
       } else {
         assert.equal(lines[close + 1], "", `${rel} ${prefix} blank after end`);
         assert.equal(lines[close + 2].startsWith("## "), true, `${rel} ${prefix} next heading`);
       }
     }
+    // SCHEMA has no section: its empty pair sits right after the KIT region.
+    const open = lines.indexOf(startLine("SCHEMA"));
+    assert.equal(lines.includes("## @gwenjs/schema"), false, `${rel} no SCHEMA section`);
+    assert.equal(lines[open + 1], endLine("SCHEMA"), `${rel} SCHEMA region empty`);
+    assert.equal(lines[open + 2], "", `${rel} SCHEMA blank after end`);
+    assert.equal(lines[open + 3], "## @gwenjs/app", `${rel} SCHEMA next heading`);
   }
 });
 
