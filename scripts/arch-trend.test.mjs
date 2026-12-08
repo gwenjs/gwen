@@ -315,3 +315,9 @@ test("arch-trend prints nearest-rank p90 below the max", () => {
     assert.match(result.stdout, /\| period \| 11 \| 6 \| 10 \|/);
   });
 });
+test("arch-trend ends the last week on the last second of the period", () => withRepo((dir) => {
+  seed(dir, [{ rule: "alpha", count: 2 }], "2026-10-07T23:59:59Z");
+  write(dir, "architecture/baseline.json", baseline([{ rule: "alpha", count: 9 }]));
+  commitAt(dir, "next", at("2026-10-08T00:00:00Z"));
+  expectTable(dir, args("2026-10-05", "2026-10-07", pullsFile([])), [...STATS, "alpha"], [empty("2026-10-05", ["2"]), empty("period", ["2"])]);
+}));
