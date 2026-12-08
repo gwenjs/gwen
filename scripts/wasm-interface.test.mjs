@@ -6,8 +6,10 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -447,4 +449,293 @@ test("the committed locks match rawExports", () => {
     assert.deepEqual([...names].sort(), [...filtered].sort(), `${build} wasm`);
     for (const name of names) assert.ok(parsed.rawExports.includes(name), `${build} ${name}`);
   }
+});
+
+const CHECK_BUILDS = ["light", "physics2d", "physics3d"];
+const USAGE =
+  "[wasm-interface] usage: node scripts/wasm-interface.mjs --write|--check [--root <dir>]\n";
+
+/**
+ * @param {string} rootDir
+ * @param {string[]} flags
+ * @param {string} [binDir]
+ */
+function runWith(rootDir, flags, binDir) {
+  const prefix = binDir === undefined ? "" : `${binDir}${delimiter}`;
+  return spawnSync(process.execPath, [scriptPath, ...flags, "--root", rootDir], {
+    cwd: rootDir,
+    encoding: "utf8",
+    env: { ...process.env, PATH: `${prefix}${process.env.PATH ?? ""}` },
+  });
+}
+
+/** @param {string} rootDir */
+function runCheck(rootDir) {
+  return runWith(rootDir, ["--check"]);
+}
+
+/** A written tree: three release builds, three dev builds, three locks. */
+function writtenTree() {
+  const dir = copyFixture();
+  for (const build of CHECK_BUILDS) {
+    cpSync(
+      join(dir, "packages/core/wasm", build),
+      join(dir, "packages/core/wasm", `${build}-dev`),
+      { recursive: true },
+    );
+  }
+  const result = runWrite(dir, pinnedBin());
+  assert.equal(result.status, 0, result.stderr);
+  return dir;
+}
+
+/** @param {string} dir @returns {Record<string, string>} */
+function snapshot(dir) {
+  /** @type {Record<string, string>} */
+  const files = {};
+  for (const rel of readdirSync(dir, { recursive: true })) {
+    const name = String(rel);
+    if (statSync(join(dir, name)).isFile()) {
+      files[name] = readFileSync(join(dir, name)).toString("base64");
+    }
+  }
+  return files;
+}
+
+/**
+ * @param {string} dir
+ * @param {string} rel
+ * @param {string} from
+ * @param {string} to
+ */
+function edit(dir, rel, from, to) {
+  const file = join(dir, rel);
+  const source = readFileSync(file, "utf8");
+  const next = source.replace(from, to);
+  assert.notEqual(next, source);
+  writeFileSync(file, next);
+}
+
+/** @param {string} dir @param {string} build @param {string} file */
+function glueFile(dir, build, file) {
+  return join(dir, "packages/core/wasm", build, file);
+}
+
+/**
+ * The tree is stale: check fails with this exact stderr, then --write makes it pass.
+ * @param {string} dir
+ * @param {string} stderr
+ * @param {() => void} [mendDev] copies the change to the -dev build, which must follow the lock
+ */
+function assertStaleThenWritten(dir, stderr, mendDev) {
+  const stale = runCheck(dir);
+  assert.equal(stale.status, 1);
+  assert.equal(stale.stderr, stderr);
+  if (mendDev) mendDev();
+  const written = runWrite(dir, pinnedBin());
+  assert.equal(written.status, 0, written.stderr);
+  const fresh = runCheck(dir);
+  assert.equal(fresh.status, 0, fresh.stderr);
+}
+
+test("check on an untouched tree exits 0 and changes no file", () => {
+  const dir = writtenTree();
+  const before = snapshot(dir);
+  const result = runCheck(dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("check names a name added", () => {
+  const dir = writtenTree();
+  edit(
+    dir,
+    "packages/core/wasm/light/gwen_core_factory.js",
+    '["Zebra","Engine"]',
+    '["Zebra","Engine","added"]',
+  );
+  assertStaleThenWritten(dir, "[wasm-interface] light.names differs: +[added] -[]\n", () =>
+    edit(
+      dir,
+      "packages/core/wasm/light-dev/gwen_core_factory.js",
+      '["Zebra","Engine"]',
+      '["Zebra","Engine","added"]',
+    ),
+  );
+});
+
+test("check names a name removed", () => {
+  const dir = writtenTree();
+  edit(dir, "packages/core/wasm/light/gwen_core_factory.js", '["Zebra","Engine"]', '["Zebra"]');
+  assertStaleThenWritten(dir, "[wasm-interface] light.names differs: +[] -[Engine]\n", () =>
+    edit(
+      dir,
+      "packages/core/wasm/light-dev/gwen_core_factory.js",
+      '["Zebra","Engine"]',
+      '["Zebra"]',
+    ),
+  );
+});
+
+test("check names a changed js parameter list", () => {
+  const dir = writtenTree();
+  edit(
+    dir,
+    "packages/core/wasm/light/gwen_core.js",
+    "create_entity(a, b)",
+    "create_entity(a, b, c)",
+  );
+  assertStaleThenWritten(
+    dir,
+    "[wasm-interface] light.js differs: +[create_entity(a, b, c)] -[create_entity(a, b)]\n",
+  );
+});
+
+test("check names a changed wasm signature", () => {
+  const dir = writtenTree();
+  const file = glueFile(dir, "light", "gwen_core_bg.wasm");
+  const bytes = readFileSync(file);
+  const at = bytes.indexOf(Buffer.from([0x60, 0x01, 0x7f, 0x01, 0x7f]));
+  assert.ok(at > 0);
+  const changed = Buffer.from(bytes);
+  changed[at + 2] = 0x7e;
+  writeFileSync(file, changed);
+  assertStaleThenWritten(
+    dir,
+    "[wasm-interface] light.wasm differs: +[gwen_abi_fingerprint (i64)->(i32)] -[gwen_abi_fingerprint (i32)->(i32)]\n",
+  );
+});
+
+test("check names a changed dts type", () => {
+  const dir = writtenTree();
+  edit(
+    dir,
+    "packages/core/wasm/light/gwen_core.d.ts",
+    "b: number): number;",
+    "b: string): number;",
+  );
+  assertStaleThenWritten(
+    dir,
+    "[wasm-interface] light.dts differs: +[Engine.create_entity(a: number, b: string): number;] -[Engine.create_entity(a: number, b: number): number;]\n",
+  );
+});
+
+test("check names two stale builds", () => {
+  const dir = writtenTree();
+  for (const build of ["light", "physics3d"]) {
+    edit(
+      dir,
+      `packages/core/wasm/${build}/gwen_core_factory.js`,
+      '["Zebra","Engine"]',
+      '["Zebra"]',
+    );
+  }
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(
+    result.stderr,
+    "[wasm-interface] light.names differs: +[] -[Engine]\n[wasm-interface] physics3d.names differs: +[] -[Engine]\n",
+  );
+});
+
+test("check with a missing lock names its path", () => {
+  const dir = writtenTree();
+  rmSync(join(dir, "scripts/wasm-interface/light.lock.json"));
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(
+    result.stderr,
+    "[wasm-interface] scripts/wasm-interface/light.lock.json missing: run --write\n",
+  );
+});
+
+test("check with a missing build file names its path", () => {
+  const dir = writtenTree();
+  const rel = "packages/core/wasm/light/gwen_core_bg.wasm";
+  rmSync(join(dir, rel));
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `[wasm-interface] ${rel} missing: run scripts/build-wasm.sh\n`);
+});
+
+test("check lets a dev build have an extra import", () => {
+  const dir = writtenTree();
+  edit(
+    dir,
+    "packages/core/wasm/light-dev/gwen_core_factory.js",
+    '"__wbg_a"]',
+    '"__wbg_a","__wbg_dev_only"]',
+  );
+  const result = runCheck(dir);
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("check fails a dev build with a missing name", () => {
+  const dir = writtenTree();
+  edit(dir, "packages/core/wasm/light-dev/gwen_core_factory.js", '["Zebra","Engine"]', '["Zebra"]');
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "[wasm-interface] light-dev.names differs: +[] -[Engine]\n");
+});
+
+test("check fails a dev build with an extra name", () => {
+  const dir = writtenTree();
+  edit(
+    dir,
+    "packages/core/wasm/light-dev/gwen_core_factory.js",
+    '["Zebra","Engine"]',
+    '["Zebra","Engine","extra"]',
+  );
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, "[wasm-interface] light-dev.names differs: +[extra] -[]\n");
+});
+
+test("check with a missing dev build names its path", () => {
+  const dir = writtenTree();
+  const rel = "packages/core/wasm/physics2d-dev/gwen_core_factory.js";
+  rmSync(join(dir, rel));
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `[wasm-interface] ${rel} missing: run scripts/build-wasm.sh\n`);
+});
+
+test("neither --write nor --check exits 1 with the usage", () => {
+  const dir = writtenTree();
+  const result = runWith(dir, []);
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, USAGE);
+});
+
+test("both --write and --check exit 1 with the usage", () => {
+  const dir = writtenTree();
+  const before = snapshot(dir);
+  const result = runWith(dir, ["--write", "--check"], pinnedBin());
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, USAGE);
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test("check needs no pinned toolchain", () => {
+  const dir = writtenTree();
+  const result = runWith(
+    dir,
+    ["--check"],
+    writeShims("rustc 9.9.9 (x 2026-01-01)", "wasm-pack 9.9.9"),
+  );
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("check names a changed wasmBindgen version", () => {
+  const dir = writtenTree();
+  edit(dir, "Cargo.lock", 'version = "0.2.200"', 'version = "0.2.201"');
+  const result = runCheck(dir);
+  assert.equal(result.status, 1);
+  assert.equal(
+    result.stderr,
+    CHECK_BUILDS.map(
+      (build) =>
+        `[wasm-interface] ${build}.wasmBindgen differs: Cargo.lock 0.2.201 != lock 0.2.200\n`,
+    ).join(""),
+  );
 });

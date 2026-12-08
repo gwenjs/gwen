@@ -2071,6 +2071,14 @@ test("glue-shape job runs the golden check on the core-wasm artifact", () => {
   assert.match(status, /needs\['glue-shape'\]\.result/);
 });
 
+test("glue-shape job runs the lock check after the golden check", () => {
+  const job = jobBlock(readCi(), "glue-shape");
+  const golden = job.indexOf("run: node scripts/wasm-factory-golden.mjs --check");
+  const lock = job.indexOf("run: node scripts/wasm-interface.mjs --check\n");
+  assert.equal(golden >= 0, true, "golden step is missing");
+  assert.equal(lock > golden, true, "lock check must run after the golden step");
+});
+
 test("stack-pack runs after rust, packs and uploads stack-tarballs", () => {
   const job = jobBlock(readCi(), "stack-pack");
   assert.match(job, /needs: \[[^\]]*\bchanges\b[^\]]*\]/);
