@@ -607,6 +607,16 @@ const SCHEMA_UNITS = [
   "@gwenjs/camera-core",
 ];
 
+function committedSource(file) {
+  const result = spawnSync("git", ["show", `HEAD:${file}`], {
+    cwd: root,
+    encoding: "utf8",
+    env: gitEnv(),
+  });
+  if ((result.status ?? 1) !== 0) throw new Error(result.stderr || `git show ${file}`);
+  return result.stdout;
+}
+
 function restrictedOverrideFiles(config) {
   const out = [];
   for (const entry of config.overrides ?? []) {
@@ -679,4 +689,16 @@ test("D2 deps-graph and kit package tests hold no kit-to-core scan", () => {
   assert.equal(kit.includes("no kit src or test file imports @gwenjs/core"), false);
   assert.match(kit, /kit package\.json lists @gwenjs\/schema as its only @gwenjs dependency/);
   assert.match(kit, /kit's isolated type graph contains no core file/);
+
+  const committedGraph = committedSource("packages/schema/tests/deps-graph.test.ts");
+  const committedStart = committedGraph.indexOf("function scanR9()");
+  const committedEnd = committedGraph.indexOf("function scanR10()");
+  assert.ok(committedStart !== -1 && committedEnd > committedStart);
+  assert.equal(
+    committedGraph.slice(committedStart, committedEnd).includes('source.dir === "kit"'),
+    false,
+  );
+  const committedKit = committedSource("packages/kit/tests/package-deps.test.ts");
+  assert.equal(committedKit.includes("coreImportStatements"), false);
+  assert.equal(committedKit.includes("no kit src or test file imports @gwenjs/core"), false);
 });
