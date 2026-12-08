@@ -54,24 +54,6 @@ pub const CC_STATE_STRIDE: usize = 5;
 
 // Each world stores its own CC state. JS reads it through `physics3d_get_cc_sab_ptr`.
 
-// ─── Debug logging macros ─────────────────────────────────────────────────────
-
-/// Log a debug warning message to the browser console.
-/// Active only in debug builds AND in WASM context; zero cost in release or native tests.
-#[cfg(all(debug_assertions, target_arch = "wasm32"))]
-macro_rules! debug_warn {
-    ($($arg:tt)*) => {{
-        let msg = format!("[gwen-physics3d] {}", format!($($arg)*));
-        web_sys::console::warn_1(&wasm_bindgen::JsValue::from_str(&msg));
-    }};
-}
-
-/// Disabled in release builds or non-WASM contexts — compiles to nothing.
-#[cfg(not(all(debug_assertions, target_arch = "wasm32")))]
-macro_rules! debug_warn {
-    ($($arg:tt)*) => {};
-}
-
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 /// Sentinel value stored in `user_data` when a collider has no explicit ID.

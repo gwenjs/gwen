@@ -470,8 +470,8 @@ fn real_scan_surface_ref_and_js_name_match_day_one_lists() -> Result<(), String>
             "{} hits",
             rule.label()
         );
-        // `fingerprint.rs` holds two js-name lines and no `bindings::`.
-        assert_eq!(allowed, if rule == Rule::JsName { 2 } else { 0 });
+        // `fingerprint.rs` holds two js-name lines, `physics3d/debug_warn.rs` one; no `bindings::`.
+        assert_eq!(allowed, if rule == Rule::JsName { 3 } else { 0 });
     }
     Ok(())
 }
