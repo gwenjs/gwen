@@ -2059,24 +2059,17 @@ test("rust-miri runs the lib unsafe_site_ tests for no feature, physics2d and ph
   }
 });
 
-test("glue-shape job runs the golden check on the core-wasm artifact", () => {
+test("glue-shape job runs only the lock check on the core-wasm artifact", () => {
   const yaml = readCi();
   const job = jobBlock(yaml, "glue-shape");
   assert.notEqual(job, "", "glue-shape job is missing");
   assert.match(job, /needs: \[(?:changes, )?rust\]/);
   assert.match(job, /name: core-wasm\n\s+path: packages\/core\/wasm\//);
-  assert.match(job, /node scripts\/wasm-factory-golden\.mjs --check/);
+  assert.match(job, /run: node scripts\/wasm-interface\.mjs --check\n/);
+  assert.equal(job.includes("wasm-factory-golden"), false, "golden check still named");
   assert.match(job, /timeout-minutes:/);
   const status = jobBlock(yaml, "ci-status");
   assert.match(status, /needs\['glue-shape'\]\.result/);
-});
-
-test("glue-shape job runs the lock check after the golden check", () => {
-  const job = jobBlock(readCi(), "glue-shape");
-  const golden = job.indexOf("run: node scripts/wasm-factory-golden.mjs --check");
-  const lock = job.indexOf("run: node scripts/wasm-interface.mjs --check\n");
-  assert.equal(golden >= 0, true, "golden step is missing");
-  assert.equal(lock > golden, true, "lock check must run after the golden step");
 });
 
 test("stack-pack runs after rust, packs and uploads stack-tarballs", () => {
