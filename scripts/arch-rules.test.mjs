@@ -92,11 +92,8 @@ test("the contract paragraph states the baseline shrink and pure move exception"
   const sentence = stated[0] ?? "";
   const paragraph = contractParagraph(text);
   assert.equal(paragraph.includes(sentence), true);
-  assert.equal(
-    paragraph.includes(
-      `the Red proof check is skipped. ${EXCEPTION} ${CONDITIONS} Format characters`,
-    ),
-    true,
-  );
-  assert.equal(CITE.test(`${EXCEPTION} ${CONDITIONS}`), false);
+  const placed =
+    "the Red proof check is skipped. " + EXCEPTION + " " + CONDITIONS + " Format characters";
+  assert.equal(paragraph.includes(placed), true);
+  assert.equal(CITE.exec(EXCEPTION + " " + CONDITIONS), null);
 });
