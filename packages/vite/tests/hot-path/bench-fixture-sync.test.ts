@@ -52,3 +52,8 @@ it("the golden reads each column once before the row loop and keeps chunk.count"
   expect(golden).toContain("i < chunk.count");
   expect(occurrences(golden, "chunk.get(")).toBe(2);
 });
+
+it("the bench fixture starts with the generated header", () => {
+  const first = readFileSync(goldenPath, "utf8").split("\n")[0] ?? "";
+  expect(first).toMatch(/^(\/\/|#|<!--)\s*@generated\b/);
+});
