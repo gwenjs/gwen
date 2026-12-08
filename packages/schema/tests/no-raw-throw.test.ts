@@ -544,6 +544,9 @@ describe("scanSource fixtures", () => {
     expectLines(`${list('"PHYSICS2D:A_B"')}const X = "CORE:LOOSE";\n`, "R2", [2], generated);
     expectLines(list('"FOO:BAR"'), "R2", [1], generated);
     expectLines(list(""), "R2", [], generated);
+    const real = "packages/physics2d/src/errors.generated.ts";
+    expect(existsSync(path.join(repoRoot, real))).toBe(true);
+    expect(linesOf(readFileSync(path.join(repoRoot, real), "utf8"), real, "R2")).toEqual([]);
   });
   it("flags a string literal passed as the code", () => {
     expectLines('new GwenError("not-a-code", "Fine.");\n', "R2", [1]);
