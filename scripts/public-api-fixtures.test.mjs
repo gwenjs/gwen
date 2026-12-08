@@ -8,18 +8,16 @@ import { scanPublicApiFixtures } from "./public-api-fixtures.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 
-const eleven = [
+const four = ["physics3d", "renderer-core", "schema", "vite"];
+
+const seven = [
   "app",
   "camera-core",
   "kit",
   "math",
   "physics-core",
   "physics2d",
-  "physics3d",
   "physics3d-fracture",
-  "renderer-core",
-  "schema",
-  "vite",
 ];
 
 /**
@@ -46,7 +44,7 @@ function collectFixtures(dir, root, found) {
   }
 }
 
-test("scan lists exactly the eleven other fixtures", () => {
+test("scan lists exactly the four fixtures left", () => {
   const empty = mkdtempSync(join(tmpdir(), "public-api-fixtures-empty-"));
   const one = mkdtempSync(join(tmpdir(), "public-api-fixtures-one-"));
   const nested = mkdtempSync(join(tmpdir(), "public-api-fixtures-nested-"));
@@ -66,11 +64,35 @@ test("scan lists exactly the eleven other fixtures", () => {
     const listed = scanPublicApiFixtures(join(repoRoot, "packages")).map(
       (path) => path.split("/")[0],
     );
-    assert.deepEqual(listed.sort(), eleven);
+    assert.deepEqual(listed.sort(), four);
   } finally {
     rmSync(empty, { recursive: true, force: true });
     rmSync(one, { recursive: true, force: true });
     rmSync(nested, { recursive: true, force: true });
+  }
+});
+
+test("seven build configs drop the fixture exclude", () => {
+  for (const name of seven) {
+    const vite = readFileSync(join(repoRoot, "packages", name, "vite.config.ts"), "utf8");
+    assert.equal(vite.includes("src/**/*.fixture.ts"), false, name);
+  }
+  const math = readFileSync(join(repoRoot, "packages", "math", "vite.config.ts"), "utf8");
+  assert.equal(math.includes("src/gwen-dev.d.ts"), true);
+  const physics2d = readFileSync(join(repoRoot, "packages", "physics2d", "vite.config.ts"), "utf8");
+  assert.equal(physics2d.includes("src/entity-id.negative.ts"), true);
+});
+
+test("seven packages hold no fixture file", () => {
+  for (const name of seven) {
+    /** @type {string[]} */
+    const fixtures = [];
+    collectFixtures(
+      join(repoRoot, "packages", name, "src"),
+      join(repoRoot, "packages", name, "src"),
+      fixtures,
+    );
+    assert.deepEqual(fixtures, [], name);
   }
 });
 
