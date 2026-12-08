@@ -153,6 +153,8 @@ function gwenAlias(mode: "src" | "dist"): Plugin {
   GwenWasmAbiError,
   onCleanup,
   useEngine,
+  asFullEngine,
+  reportRejectedHook,
 } from ${JSON.stringify(dist)};
 export { GwenPluginNotFoundError, GwenPluginDependencyError, GwenPluginShapeError, GwenPluginExtensionApiError } from ${JSON.stringify(errors)};
 // createEngine above is dist and has no unknown-key warning. This names the source class.
