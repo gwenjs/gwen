@@ -153,3 +153,24 @@ test("generate check passes on the real pages and write then check changes one r
     assert.equal(inside(after, "CORE") === inside(before.get(rel), "CORE"), false, `${rel} region`);
   }
 });
+
+test("every heading of a region has a blank line or the region start above it", () => {
+  const problems = [];
+  for (const rel of PAGES) {
+    const lines = pageText(rel).split("\n");
+    for (const [prefix] of SECTIONS) {
+      const open = lines.indexOf(startLine(prefix));
+      const close = lines.indexOf(endLine(prefix));
+      for (let index = open + 1; index < close; index += 1) {
+        const above = lines[index - 1];
+        if (lines[index].startsWith("### ") && above !== "" && above !== startLine(prefix)) {
+          problems.push(`${rel}:${index + 1} heading has no blank line above it`);
+        }
+        if (lines[index] === "" && above === "") {
+          problems.push(`${rel}:${index + 1} two blank lines follow each other`);
+        }
+      }
+    }
+  }
+  assert.deepEqual(problems, []);
+});
