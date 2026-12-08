@@ -41,6 +41,7 @@ onStart(async () => {
 
 ## @gwenjs/core
 
+<!-- errors-table:start CORE | node scripts/errors-table.mjs --write -->
 ### CORE:HOOK_NAME_INVALID {#core-hook-name-invalid}
 
 Cause. The name is not `namespace:action` (`reason` `"format"`), or `emit` / a plugin `engine.hooks.callHook*` used a reserved namespace (`reason` `"reserved"`): `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, `service`. Fix. Use `"namespace:action"`, for example `"enemy:died"`. Listen to a reserved name with `useHook`. Emit a name from your own namespace, declared with `defineHooks`.
@@ -181,16 +182,20 @@ Cause. The `transform:2d` or `transform:3d` reader rejected a call. `GwenTransfo
 - `CORE:WASM_CAPACITY_EXHAUSTED` {#core-wasm-capacity-exhausted} Thrown by `initWasm`, from the instance providers (`packages/core/src/engine/wasm-instance-provider.ts:57`), when `glue.initSync` throws a `RangeError` or a value that is not an `Error` (`packages/core/src/engine/wasm-instance-provider.ts:58`). The message is `Cannot create another WASM instance (mode "${mode}", ${live} live).` (`packages/core/src/engine/wasm-instance-provider.ts:61`). `cause` is the thrown value (`packages/core/src/engine/wasm-instance-provider.ts:64`). In development, `hint` is `Use wasmInstance: "shared", fewer engines per process, or worker threads.` (`packages/core/src/engine/wasm-instance-provider.ts:65`). The fallbacks are `wasmInstance: "shared"`, fewer engines per process, or worker threads. `mode` can be `"auto"` only when the pool instance itself cannot be created (`packages/core/src/engine/wasm-instance-provider.ts:185`); otherwise `auto` joins the pool.
 - `CORE:INVALID_ENGINE` {#core-invalid-engine} Thrown by `createEngineLocal().get()` when the argument is not an engine.
 - `CORE:ENGINE_LOCAL_REENTRANT` {#core-engine-local-reentrant} Thrown by `createEngineLocal().get()` when `init` reads the same local for the engine it is building.
+<!-- errors-table:end CORE -->
 
 ## @gwenjs/kit
 
+<!-- errors-table:start KIT | node scripts/errors-table.mjs --write -->
 - `KIT:MODULE_INVALID` {#kit-module-invalid} Thrown by `defineGwenModule()` when `meta`, `meta.name`, `meta.configKey`, `meta.version`, `defaults`, `setup`, or `validate` is invalid. `fields` lists every failing path. The message names those fields.
 - `KIT:PLUGIN_SETUP_FAILED` {#kit-plugin-setup-failed} Cause. Nothing in @gwenjs/kit throws this code any more; `definePlugin` no longer wraps `setup`, and a setup failure is `CORE:PLUGIN_SETUP_ERROR` (anchor #core-plugin-setup-error).
 - `KIT:SOURCE_TRANSFORM_INVALID` {#kit-source-transform-invalid} Thrown by `kit.addSourceTransform` when `run` is not a function, when `name` is not `<namespace>:<transform>` in lower case, or when the namespace is `gwen`. The message is `Source transform "<name>" is invalid: <reason>.` (`packages/app/src/app.ts`).
 - `KIT:SOURCE_TRANSFORM_DUPLICATE` {#kit-source-transform-duplicate} Thrown by `kit.addSourceTransform` when that name was already registered. The message names the first module: `Source transform "<name>" is already registered by module "<first>".` (`packages/app/src/app.ts`).
+<!-- errors-table:end KIT -->
 
 ## @gwenjs/schema
 
+<!-- errors-table:start SCHEMA | node scripts/errors-table.mjs --write -->
 ### SCHEMA:MODULES_REQUIRED {#schema-modules-required}
 
 Cause. Nothing in @gwenjs/schema throws this code. The check left with assertModuleFirstInput. Fix. Declare modules in gwen.config.ts. A bad entry is APP:CONFIG_INVALID from `resolveGwenConfig` in `@gwenjs/app/resolve`.
@@ -198,9 +203,11 @@ Cause. Nothing in @gwenjs/schema throws this code. The check left with assertMod
 ### SCHEMA:INVALID_CONFIG {#schema-invalid-config}
 
 Cause. Nothing in @gwenjs/schema throws this code. The check left with validateResolvedConfig. Fix. A range error in gwen.config.ts is APP:CONFIG_INVALID from `resolveGwenConfig` in `@gwenjs/app/resolve`. The createEngine path is CORE:INVALID_CONFIG.
+<!-- errors-table:end SCHEMA -->
 
 ## @gwenjs/app
 
+<!-- errors-table:start APP | node scripts/errors-table.mjs --write -->
 ### APP:MODULE_SETUP_FAILED {#app-module-setup-failed}
 
 Cause. A module `setup()` threw. The `cause` is that throw. Fix. Read the cause message and fix the module setup.
@@ -240,9 +247,11 @@ Cause. A field does not match the expected shape. `resolveGwenConfig` reports an
 ### APP:CONFIG_CONFLICT {#app-config-conflict}
 
 Cause. An explicit `engine.variant` contradicts a physics module (`resolveGwenConfig`), two modules share one `configKey`, or a `configKey` is reserved (`GwenApp.setupModules`). The message names both sides. Fix. Keep one owner, or set `engine.variant` to the variant derived from the modules.
+<!-- errors-table:end APP -->
 
 ## @gwenjs/vite
 
+<!-- errors-table:start VITE | node scripts/errors-table.mjs --write -->
 ### VITE:SCENE_NAME_UNRESOLVED {#vite-scene-name-unresolved}
 
 Cause. `scanScenes` (`packages/vite/src/scanners/index.ts:118`) read a file under `src/scenes/` whose scene name is not a string literal. The message is `Scene file "${rel}" has no literal scene name.` (`packages/vite/src/scanners/index.ts:138`). A file whose name starts with `_` or `.` is skipped (`packages/vite/src/scanners/index.ts:126`). Fix. Call `defineScene` with a string literal, or prefix a helper file with `_`.
@@ -333,15 +342,19 @@ Cause. `gwen()` sends this code when `gwen.config.ts` is changed, added, or remo
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 
 Cause. `watchWasm` sends this code when the one `gwen_core_bg.wasm` next to the factory the dev entry imports is rewritten (`packages/vite/src/hmr/wasm.ts:32`). The reason is `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. A workspace-linked core only: Vite's watcher ignores `node_modules`, so an installed package is not watched; restart the dev server after an update. `gwen()` only (not `gwenVitePlugin()`). Vite also sends its own `full-reload` for the same file. The runtime can still render a payload that carries the code (`packages/vite/src/hmr/runtime.ts:110`). Fix. Let the page reload so the new core is loaded.
+<!-- errors-table:end VITE -->
 
 ## @gwenjs/math
 
+<!-- errors-table:start MATH | node scripts/errors-table.mjs --write -->
 ### MATH:INVALID_HEX_COLOR {#math-invalid-hex-color}
 
 Cause. `colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, or `#RRGGBBAA`. Fix. Use one of those forms.
+<!-- errors-table:end MATH -->
 
 ## @gwenjs/physics2d
 
+<!-- errors-table:start PHYSICS2D | node scripts/errors-table.mjs --write -->
 ### PHYSICS2D:STALE_ENTITY {#physics2d-stale-entity}
 
 Cause. The entity is not alive. Fix. Create it again before the call.
@@ -445,9 +458,11 @@ Cause. Dev only, level warn, once per engine (`packages/physics2d/src/plugin/ind
 ### PHYSICS2D:TRANSFORM_OWNED_BY_BODY {#physics2d-transform-owned-by-body}
 
 Cause. Dev only, level warn, once per body (`packages/physics2d/src/plugin/index.ts#warnTransformOwned`). The position or the rotation of the transform of an entity was written (`setPosition`, `translate`, `teleport`, `rotateTo` or `rotate` of `useTransform()`) after its body had started, and the body owns that pose. A `dynamic` or `kinematic` body overwrites the write at the next step. A `fixed` body does not follow the write: the node keeps it and the body stays where it was, so the two disagree. Only the node of the entity that owns the body is checked, not its ancestors. A write before the first step is the start pose of the body and is not reported. Fix. Move the body: `teleport(x, y)` on its handle (`teleportBody(entityId, x, y)` on the service) moves it at once, and `moveTo(x, y)` aims a `kinematic` body for the next step. `suspectWarnings: false` turns it off for the world.
+<!-- errors-table:end PHYSICS2D -->
 
 ## @gwenjs/physics3d
 
+<!-- errors-table:start PHYSICS3D | node scripts/errors-table.mjs --write -->
 ### PHYSICS3D:BVH_WORKER_TIMEOUT {#physics3d-bvh-worker-timeout}
 
 Cause. The BVH worker did not respond in time. Fix. Retry or use a smaller mesh.
@@ -583,9 +598,11 @@ Cause. A step delta is not finite or is outside 0 to 1. Fix. Pass a delta in tha
 ### PHYSICS3D:VITE_PIPELINE_MISSING {#physics3d-vite-pipeline-missing}
 
 Cause. The Vite config has no gwen:transform-pipeline. Fix. Add gwen() from @gwenjs/vite to the Vite config.
+<!-- errors-table:end PHYSICS3D -->
 
 ## @gwenjs/renderer-core
 
+<!-- errors-table:start RENDERER | node scripts/errors-table.mjs --write -->
 ### RENDERER:ALREADY_REGISTERED {#renderer-already-registered}
 
 Cause. A renderer name is already registered. Fix. Remove the duplicate module entry in `gwen.config.ts`.
@@ -633,9 +650,11 @@ Cause. `ResizeObserver` is missing and no `sizeProvider` was set. Fix. Pass `scr
 ### RENDERER:SCREEN_VIEWPORT_NOT_FOUND {#renderer-screen-viewport-not-found}
 
 Cause. The viewport id is not registered. Fix. Declare it under `viewports` in `gwen.config.ts`.
+<!-- errors-table:end RENDERER -->
 
 ## @gwenjs/camera-core
 
+<!-- errors-table:start CAMERA | node scripts/errors-table.mjs --write -->
 ### CAMERA:VIEWPORT_NOT_FOUND {#camera-viewport-not-found}
 
 Cause. The viewport id is not registered. Fix. Declare it in `defineConfig` viewports, or call `useViewportManager().set()`.
@@ -677,9 +696,11 @@ Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-cor
 ### CAMERA:PRIORITY_CONFLICT {#camera-priority-conflict}
 
 Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-core/src/errors.ts`).
+<!-- errors-table:end CAMERA -->
 
 ## @gwenjs/plugin-conformance
 
+<!-- errors-table:start CONFORMANCE | node scripts/errors-table.mjs --write -->
 ### CONFORMANCE:ATTW {#conformance-attw}
 
 Cause. `attw --pack --profile esm-only` reports a problem on the tarball that `npm pack` makes of the package. One finding per problem kind and entry point, with the resolutions that fail, for example `UntypedResolution at "./module" (node16-esm, bundler)`. A problem that names a file and no entry point is one finding per problem kind and file, for example `FalseCJS in "dist/index.d.cts"`. The profile ignores `node10` and `node16-cjs`. The tarball is made with `npm pack --ignore-scripts`: lifecycle scripts do not run, unlike `attw --pack`. The `.attw.json` of the package is ignored: attw runs outside the package, so a package cannot exclude its own entry points. It is also reported when `npm pack` fails (`npm` must be on the `PATH`), when attw output cannot be read, or when the package ships no types. The check runs only when `exports` has no finding. Fix. Follow the link in the hint, and make `exports` and the `.d.ts` files resolve their types for every entry point.
@@ -855,3 +876,4 @@ Cause. `public-api.snap.json` disagrees with the built types of `exports`: a val
 ### CONFORMANCE:TEST_MOCKS_FRAMEWORK {#conformance-test-mocks-framework}
 
 Cause. A test file calls `mock` or `doMock` of `vi` with an `@gwenjs/` package other than the package itself, or `vitest.config.*` or `vite.config.*` at the package root has a `resolve.alias` or `test.alias` entry whose key is such a specifier (a string, a computed string, or a regular expression that starts with `@gwenjs/`; object and array forms are read). Test files are `*.test.*` and `*.spec.*` files, files under `tests`, `test` or `__tests__`, and `*.setup.*` files at the package root. Fix. Use the real package. To get an engine, boot one with `createRealEngine` from `@gwenjs/core/testing`, and remove the alias.
+<!-- errors-table:end CONFORMANCE -->
