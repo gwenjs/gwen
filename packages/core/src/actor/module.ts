@@ -17,6 +17,7 @@ export default {
       { name: "useTransform3D", from: "@gwenjs/core/actor" },
       { name: "useChildren", from: "@gwenjs/core/actor" },
       { name: "useEntityId", from: "@gwenjs/core/actor" },
+      { name: "tryUseEntityId", from: "@gwenjs/core/actor" },
       { name: "usePrefab", from: "@gwenjs/core/actor" },
       { name: "defineActorPool", from: "@gwenjs/core/actor" },
       { name: "useActorPool", from: "@gwenjs/core/actor" },

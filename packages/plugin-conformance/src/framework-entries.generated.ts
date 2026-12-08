@@ -202,6 +202,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "placeActor",
     "placeGroup",
     "placePrefab",
+    "tryUseEntityId",
     "useActor",
     "useActorPool",
     "useActorQuery",

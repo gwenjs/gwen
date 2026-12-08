@@ -12,13 +12,13 @@ npm install @gwenjs/core
 
 `@gwenjs/core` exposes a root entrypoint and additional subpath entrypoints to keep bundle sizes small:
 
-| Subpath               | What it exports                                                                                                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@gwenjs/core`        | `createEngine`, `useEngine`, `defineComponent`, `Types`, `createLogger`, `setupGwen`, `onCleanup`                                                                                                       |
-| `@gwenjs/core/system` | `defineSystem`, `onUpdate`, `onBeforeUpdate`, `onAfterUpdate`, `onRender`, `useQuery`, `useService`, `useWasmModule`, `useComponent`, `useComponentLookup`                                              |
-| `@gwenjs/core/actor`  | `defineActor`, `onStart`, `onDestroy`, `useEntityId`, `definePrefab`, `useActor`, `usePrefab`, `useTransform`, `useTransform3D`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab` |
-| `@gwenjs/core/scene`  | `defineScene`, `defineSceneRouter`, `useSceneRouter`                                                                                                                                                    |
-| `@gwenjs/core/node`   | `createEngine`, `setupGwen`, `loadGwenModule` — Node only; importing it declares Node. No options needed, each engine isolated, the compiled module cached per variant                                  |
+| Subpath               | What it exports                                                                                                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@gwenjs/core`        | `createEngine`, `useEngine`, `defineComponent`, `Types`, `createLogger`, `setupGwen`, `onCleanup`                                                                                                                         |
+| `@gwenjs/core/system` | `defineSystem`, `onUpdate`, `onBeforeUpdate`, `onAfterUpdate`, `onRender`, `useQuery`, `useService`, `useWasmModule`, `useComponent`, `useComponentLookup`                                                                |
+| `@gwenjs/core/actor`  | `defineActor`, `onStart`, `onDestroy`, `useEntityId`, `tryUseEntityId`, `definePrefab`, `useActor`, `usePrefab`, `useTransform`, `useTransform3D`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab` |
+| `@gwenjs/core/scene`  | `defineScene`, `defineSceneRouter`, `useSceneRouter`                                                                                                                                                                      |
+| `@gwenjs/core/node`   | `createEngine`, `setupGwen`, `loadGwenModule` — Node only; importing it declares Node. No options needed, each engine isolated, the compiled module cached per variant                                                    |
 
 ## Quick start
 
@@ -172,10 +172,20 @@ engine.run(() => {
 
 Returns the entity ID of the actor being set up. Valid only during the `defineActor` factory function (including composables called from it).
 
+`useEntityId(composable?)` takes the public name to report when the call is outside an actor. With no argument the name is `useEntityId`.
+
 ```ts
 const MyActor = defineActor(MyPrefab, () => {
   const id = useEntityId(); // bigint
 });
+```
+
+### `tryUseEntityId`
+
+Returns that same id while a `defineActor` factory is running, and `undefined` in a system, with no engine, or after the factory has returned. It does not throw. After a nested spawn the outer factory reads its own id again.
+
+```ts
+const id = tryUseEntityId();
 ```
 
 ## Events
@@ -321,7 +331,7 @@ Types: `ChunkColumns`, `ComponentDef`, `ComponentHandle`, `ComponentLookup`, `Di
 
 ### `./actor`
 
-Values: `PoolExhaustedError`, `defineActor`, `defineActorPool`, `defineLayout`, `definePrefab`, `onDestroy`, `onDisable`, `onEnable`, `onRelease`, `onReset`, `onStart`, `placeActor`, `placeGroup`, `placePrefab`, `useActor`, `useActorPool`, `useActorQuery`, `useChildren`, `useEntityId`, `useLayout`, `usePrefab`, `useTransform`, `useTransform3D`, `watchActorLeaks`
+Values: `PoolExhaustedError`, `defineActor`, `defineActorPool`, `defineLayout`, `definePrefab`, `onDestroy`, `onDisable`, `onEnable`, `onRelease`, `onReset`, `onStart`, `placeActor`, `placeGroup`, `placePrefab`, `tryUseEntityId`, `useActor`, `useActorPool`, `useActorQuery`, `useChildren`, `useEntityId`, `useLayout`, `usePrefab`, `useTransform`, `useTransform3D`, `watchActorLeaks`
 
 Types: `ActorDefinition`, `ActorHandle`, `ActorInstance`, `ActorPlugin`, `ActorPool`, `ActorPoolDefinition`, `ChildrenHandle`, `CustomScope`, `LayoutDefinition`, `LayoutHandle`, `PlaceHandle`, `PoolHooks`, `PoolOptions`, `PoolStats`, `PrefabComponentEntry`, `PrefabDefinition`, `PrefabEntries`, `PrefabHandle`, `PrefabOverrides`, `RenderFn`, `Transform3DHandle`, `TransformHandle`, `UpdateFn`, `UseLayoutOptions`, `VoidFn`, `WatchActorLeaksOptions`
 

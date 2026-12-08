@@ -39,9 +39,7 @@ function expectNamed(thrown: unknown): void {
   if (!(thrown instanceof GwenContextError)) return;
   expect(thrown.code).toBe("CORE:OUTSIDE_ACTOR_CONTEXT");
   expect(thrown.composable).toBe("useBoxCollider");
-  expect(thrown.message.split("\n")[0]).toBe(
-    "[useBoxCollider()] Called outside defineActor().",
-  );
+  expect(thrown.message.split("\n")[0]).toBe("[useBoxCollider()] Called outside defineActor().");
 }
 
 describe("actor entity id", () => {
@@ -49,11 +47,12 @@ describe("actor entity id", () => {
     expect(typeof actor.tryUseEntityId).toBe("function");
     const engine = await open();
     const seen: bigint[] = [];
+    let tried: bigint | undefined;
     const Alpha = actor.defineActor(prefab, () => {
       const plain = actor.useEntityId();
       const named = actor.useEntityId("x");
-      const tried = actor.tryUseEntityId();
-      seen.push(plain, named, tried ?? 0n);
+      tried = actor.tryUseEntityId();
+      seen.push(plain, named);
     });
     const Beta = actor.defineActor(prefab, () => {
       const first = actor.useEntityId();
@@ -64,7 +63,8 @@ describe("actor entity id", () => {
     await engine.use(Beta._plugin);
     const alphaId = Alpha._plugin.spawn();
     const betaId = Beta._plugin.spawn();
-    expect(seen).toEqual([alphaId, alphaId, alphaId, betaId, betaId]);
+    expect(seen).toEqual([alphaId, alphaId, betaId, betaId]);
+    expect(tried).toBe(alphaId);
     expect(alphaId).not.toBe(betaId);
   });
 

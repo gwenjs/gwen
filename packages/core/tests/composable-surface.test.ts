@@ -131,6 +131,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "useActorQuery",
     ],
     allowlist: {
+      tryUseEntityId: "optional actor id; undefined outside a factory, so the name starts with try",
       watchActorLeaks: "dev-time leak watcher that returns a stop function",
     },
   },

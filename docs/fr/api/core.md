@@ -883,20 +883,42 @@ await engine.advance(1 / 60); // ...
 await loading;                // toutes les entités sont vivantes
 ```
 
-### useEntityId()
+### useEntityId(composable?)
 
 **Signature:**
 ```ts
-function useEntityId(): bigint
+function useEntityId(composable?: string): bigint
 ```
 
 **Description.** Retourne l'identifiant ECS (`bigint`) de l'acteur en cours d'initialisation. La valeur est unique et stable pendant toute la durée de vie de l'acteur (du spawn au despawn).
 
 Doit être appelé pendant la **phase setup** de la factory `defineActor()` — c'est-à-dire au niveau supérieur de la fonction factory, pas dans `onStart`, `onUpdate` ou d'autres callbacks.
 
+`composable` est le nom public signalé lorsque l'appel est hors d'un acteur. Sans argument, le nom est `useEntityId`. Un composable passe son propre nom : `useEntityId("useBoxCollider")`.
+
 **Retourne:** `bigint` — l'identifiant d'entité de l'acteur en cours de spawn.
 
-**Lève une exception:** Si appelé hors d'un contexte `defineActor()` actif.
+**Lève une exception:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` hors d'une factory `defineActor()` active. La première ligne est `[<composable>()] Called outside defineActor().` Un appel après le retour de la factory lève la même erreur.
+
+### tryUseEntityId()
+
+**Signature:**
+```ts
+function tryUseEntityId(): bigint | undefined
+```
+
+**Description.** Retourne l'identifiant de l'acteur dont la factory `defineActor()` est en cours. Dans un système, sans moteur, ou après le retour de la factory, elle retourne `undefined` et ne lève rien. Après un spawn imbriqué, la factory extérieure relit son propre identifiant.
+
+**Retourne:** `bigint` dans une factory d'acteur, sinon `undefined`.
+
+**Exemple :**
+```ts
+import { defineActor, tryUseEntityId } from '@gwenjs/core/actor'
+
+export const EnemyActor = defineActor(EnemyPrefab, () => {
+  const id = tryUseEntityId()
+})
+```
 
 **Exemple — acteur singleton (clé statique préférable) :**
 ```ts
