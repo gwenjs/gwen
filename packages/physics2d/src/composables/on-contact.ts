@@ -4,7 +4,7 @@
 import { useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
 import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
-import { _getActorContext } from "@gwenjs/core/internal";
+import { tryUseEntityId } from "@gwenjs/core/actor";
 import type { EntityId } from "@gwenjs/schema";
 import {
   clearEngineContacts as clearCoreEngineContacts,
@@ -37,7 +37,7 @@ export function onContact(
   entityId?: EntityId,
 ): () => void {
   useEngine("onContact");
-  const id = entityId ?? _getActorContext()?.entityId;
+  const id = entityId ?? tryUseEntityId();
   if (id === undefined) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onContact", {
       hint: __GWEN_DEV__

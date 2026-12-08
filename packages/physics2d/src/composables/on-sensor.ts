@@ -3,7 +3,7 @@
  */
 import { createEngineLocal, useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
-import { _getActorContext } from "@gwenjs/core/internal";
+import { tryUseEntityId } from "@gwenjs/core/actor";
 import type { EntityId } from "@gwenjs/schema";
 import {
   createSensorRegistry,
@@ -86,7 +86,7 @@ function bindSensor(
   callback: SensorCallback,
 ): () => void {
   const engine = useEngine(phase === "enter" ? "onSensorEnter" : "onSensorExit");
-  const actorId = _getActorContext()?.entityId;
+  const actorId = tryUseEntityId();
   const delivered: SensorCallback =
     actorId === undefined
       ? callback
