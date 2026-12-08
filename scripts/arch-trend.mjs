@@ -206,20 +206,11 @@ function ghText(args) {
   }
 }
 
-function originRepo() {
-  const url = gitText(["remote", "get-url", "origin"]);
-  const matched =
-    url === null ? null : /github\.com[:/]([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?\s*$/.exec(url.trim());
-  if (matched === null || matched[1] === undefined || matched[2] === undefined)
-    fail("unknown repo");
-  return `${matched[1]}/${matched[2]}`;
-}
-
-function ghNames(repo, number) {
+function ghNames(number) {
   const text = ghText([
     "api",
     "--paginate",
-    `repos/${repo}/pulls/${number}/files`,
+    `repos/{owner}/{repo}/pulls/${number}/files`,
     "--jq",
     ".[].filename",
   ]);
@@ -231,7 +222,7 @@ function ghField(raw, key) {
   return raw[key];
 }
 
-function ghOne(repo, raw) {
+function ghOne(raw) {
   const number = ghField(raw, "number");
   const mergedAt = ghField(raw, "mergedAt");
   const base = ghField(raw, "baseRefName");
@@ -248,13 +239,12 @@ function ghOne(repo, raw) {
     mergedAt,
     base,
     body,
-    changedFiles: ghNames(repo, number),
+    changedFiles: ghNames(number),
     changedFilesCount: count,
   });
 }
 
 function loadGh(from, to, ref) {
-  const repo = originRepo();
   const text = ghText([
     "pr",
     "list",
@@ -277,7 +267,7 @@ function loadGh(from, to, ref) {
   }
   if (!Array.isArray(parsed)) fail("gh output is non-JSON");
   if (parsed.length >= 1000) fail("pull list truncated");
-  return parsed.map((raw) => ghOne(repo, raw));
+  return parsed.map((raw) => ghOne(raw));
 }
 
 function row(name, pulls, snap, rules) {

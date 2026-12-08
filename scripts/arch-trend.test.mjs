@@ -177,10 +177,9 @@ function ghSpec(rows) {
   return { list: `${JSON.stringify(list)}\n`, files };
 }
 
-function ghEnv(dir, spec) {
+function ghEnv(spec) {
   const home = mkdtempSync(join(tmpdir(), "arch-trend-gh-"));
   trash.push(home);
-  writeFileSync(join(home, "repo"), "acme/widgets\n");
   writeFileSync(join(home, "list.stdout"), spec.list);
   if (spec.stderr !== undefined) writeFileSync(join(home, "stderr"), spec.stderr);
   if (spec.exit !== undefined) writeFileSync(join(home, "exit"), `${spec.exit}\n`);
@@ -188,13 +187,6 @@ function ghEnv(dir, spec) {
     mkdirSync(join(home, "files"), { recursive: true });
     writeFileSync(join(home, "files", number), names.length === 0 ? "" : `${names.join("\n")}\n`);
   }
-  const probe = spawnSync("git", ["remote", "get-url", "origin"], {
-    cwd: dir,
-    encoding: "utf8",
-    env: cleanEnv(),
-  });
-  if ((probe.status ?? 1) !== 0)
-    git(dir, ["remote", "add", "origin", "https://github.com/acme/widgets.git"]);
   const env = cleanEnv();
   env.PATH = `${ghBin}${delimiter}${env.PATH ?? ""}`;
   env.ARCH_TREND_GH = home;
@@ -386,7 +378,6 @@ test("arch-trend reads pulls through gh with the same bytes as a recorded file",
     ];
     const fileRun = run(dir, args("2026-10-05", "2026-10-11", pullsFile(recorded)));
     const { env, home } = ghEnv(
-      dir,
       ghSpec(
         recorded.map((row) =>
           ghPull(row.number, row.mergedAt, row.changedFiles, row.body, row.base),
@@ -406,20 +397,20 @@ test("arch-trend reads pulls through gh with the same bytes as a recorded file",
 test("arch-trend asks gh for files at repos/{owner}/{repo}/pulls/N/files", () => {
   withRepo((dir) => {
     seed(dir, []);
-    const { env, home } = ghEnv(dir, ghSpec([ghPull(9, "2026-10-06T00:00:00Z", paths(1, "a"))]));
+    const { env, home } = ghEnv(ghSpec([ghPull(9, "2026-10-06T00:00:00Z", paths(1, "a"))]));
     const result = run(dir, period("2026-10-05", "2026-10-11"), env);
-    assert.equal(result.status, 0, result.stderr);
     assert.match(
       readFileSync(join(home, "calls"), "utf8"),
       /"api","--paginate","repos\/\{owner\}\/\{repo\}\/pulls\/9\/files","--jq","\.\[\]\.filename"/,
     );
+    assert.equal(result.status, 0, result.stderr);
   });
 });
 
 test("arch-trend reads a paginated listing of 176 files whole", () => {
   withRepo((dir) => {
     seed(dir, []);
-    const { env } = ghEnv(dir, ghSpec([ghPull(9, "2026-10-06T00:00:00Z", paths(176, "f"))]));
+    const { env } = ghEnv(ghSpec([ghPull(9, "2026-10-06T00:00:00Z", paths(176, "f"))]));
     const result = run(dir, period("2026-10-05", "2026-10-11"), env);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /\| period \| 1 \| 176 \|/);
@@ -429,7 +420,7 @@ test("arch-trend reads a paginated listing of 176 files whole", () => {
 test("arch-trend exits 2 when gh fails", () => {
   withRepo((dir) => {
     seed(dir, []);
-    const { env } = ghEnv(dir, { list: "", exit: 1, stderr: "rate limit\nignored\n" });
+    const { env } = ghEnv({ list: "", exit: 1, stderr: "rate limit\nignored\n" });
     const result = run(dir, period("2026-10-05", "2026-10-11"), env);
     assert.equal(result.status, 2);
     assert.equal(result.stderr, "gh failed: rate limit\n");
@@ -440,12 +431,12 @@ test("arch-trend exits 2 when gh fails", () => {
 test("arch-trend exits 2 on gh output that is not JSON or lacks a base", () => {
   withRepo((dir) => {
     seed(dir, []);
-    const bad = ghEnv(dir, { list: "nope\n" });
+    const bad = ghEnv({ list: "nope\n" });
     const first = run(dir, period("2026-10-05", "2026-10-11"), bad.env);
     assert.equal(first.status, 2);
     assert.equal(first.stderr, "gh output is non-JSON\n");
     const row = { number: 4, mergedAt: "2026-10-06T00:00:00Z", body: "", changedFiles: 1 };
-    const missing = ghEnv(dir, { list: `${JSON.stringify([row])}\n` });
+    const missing = ghEnv({ list: `${JSON.stringify([row])}\n` });
     const second = run(dir, period("2026-10-05", "2026-10-11"), missing.env);
     assert.equal(second.status, 2);
     assert.equal(second.stderr, "pull #4 missing base\n");
@@ -494,13 +485,12 @@ test("arch-trend rejects a truncated gh file list and passes 100 of 100", () => 
   withRepo((dir) => {
     seed(dir, []);
     const cut = ghEnv(
-      dir,
       ghSpec([ghPull(442, "2026-10-06T00:00:00Z", paths(100, "a"), "", "main", 176)]),
     );
     const rejected = run(dir, period("2026-10-05", "2026-10-11"), cut.env);
     assert.equal(rejected.status, 2);
     assert.equal(rejected.stderr, "truncated file list #442\n");
-    const whole = ghEnv(dir, ghSpec([ghPull(8, "2026-10-06T00:00:00Z", paths(100, "b"))]));
+    const whole = ghEnv(ghSpec([ghPull(8, "2026-10-06T00:00:00Z", paths(100, "b"))]));
     const passed = run(dir, period("2026-10-05", "2026-10-11"), whole.env);
     assert.equal(passed.status, 0, passed.stderr);
   });
@@ -510,7 +500,6 @@ test("arch-trend clips the first and last week to the period", () => {
   withRepo((dir) => {
     seed(dir, []);
     const { env } = ghEnv(
-      dir,
       ghSpec([
         ghPull(1, "2026-10-06T00:00:00Z", paths(9, "a")),
         ghPull(2, "2026-10-07T00:00:00Z", paths(1, "b")),
@@ -536,7 +525,6 @@ test("arch-trend prints one week row for a one-day period", () => {
   withRepo((dir) => {
     seed(dir, []);
     const { env } = ghEnv(
-      dir,
       ghSpec([
         ghPull(1, "2026-10-07T12:00:00Z", paths(8, "a")),
         ghPull(2, "2026-10-08T12:00:00Z", paths(2, "b")),
@@ -566,7 +554,7 @@ test("arch-trend exits 2 when the pull list reaches the limit", () => {
       body: "",
       changedFiles: 1,
     }));
-    const { env } = ghEnv(dir, { list: `${JSON.stringify(rows)}\n` });
+    const { env } = ghEnv({ list: `${JSON.stringify(rows)}\n` });
     const result = run(dir, period("2026-10-05", "2026-10-11"), env);
     assert.equal(result.status, 2);
     assert.equal(result.stderr, "pull list truncated\n");
@@ -599,7 +587,7 @@ test("arch-trend exits 2 naming each missing field of a gh row", () => {
       ],
     ];
     for (const [row, message] of cases) {
-      const { env } = ghEnv(dir, { list: `${JSON.stringify([row])}\n` });
+      const { env } = ghEnv({ list: `${JSON.stringify([row])}\n` });
       const result = run(dir, period("2026-10-05", "2026-10-11"), env);
       assert.equal(result.status, 2);
       assert.equal(result.stderr, `${message}\n`);
@@ -610,7 +598,7 @@ test("arch-trend exits 2 naming each missing field of a gh row", () => {
 test("arch-trend exits 2 when from is after to without calling gh", () => {
   withRepo((dir) => {
     seed(dir, []);
-    const { env, home } = ghEnv(dir, ghSpec([ghPull(1, "2026-10-06T00:00:00Z", paths(1, "a"))]));
+    const { env, home } = ghEnv(ghSpec([ghPull(1, "2026-10-06T00:00:00Z", paths(1, "a"))]));
     const first = run(dir, period("2026-10-05", "2026-10-11"), env);
     assert.equal(first.status, 0, first.stderr);
     const calls = readFileSync(join(home, "calls"), "utf8");

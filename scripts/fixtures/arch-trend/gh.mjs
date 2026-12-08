@@ -11,7 +11,6 @@ function bad() {
 
 if (root === undefined || root === "") bad();
 
-const repo = readFileSync(join(root, "repo"), "utf8").trim();
 appendFileSync(join(root, "calls"), `${JSON.stringify(argv)}\n`);
 
 function finish() {
@@ -67,10 +66,9 @@ if (list) {
 } else if (!files) {
   bad();
 } else {
-  const prefix = `repos/${repo}/pulls/`;
-  if (!url.startsWith(prefix) || !url.endsWith("/files")) bad();
-  const number = url.slice(prefix.length, url.length - "/files".length);
-  if (!/^\d+$/.test(number)) bad();
+  const matched = /^repos\/\{owner\}\/\{repo\}\/pulls\/(\d+)\/files$/.exec(url);
+  if (matched === null || matched[1] === undefined) bad();
+  const number = matched[1];
   finish();
   const text = readFileSync(join(root, "files", number), "utf8");
   const lines = text.split("\n");
