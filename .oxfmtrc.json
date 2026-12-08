@@ -9,6 +9,7 @@
     "**/node_modules/**",
     "packages/vite/tests/fixtures/async-context/**",
     "packages/vite/tests/fixtures/bvh-prebake/**/output.*",
-    "packages/*/errors.table.json"
+    "packages/*/errors.table.json",
+    "packages/*/src/errors.generated.ts"
   ]
 }
