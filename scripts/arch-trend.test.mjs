@@ -403,6 +403,19 @@ test("arch-trend reads pulls through gh with the same bytes as a recorded file",
   });
 });
 
+test("arch-trend asks gh for files at repos/{owner}/{repo}/pulls/N/files", () => {
+  withRepo((dir) => {
+    seed(dir, []);
+    const { env, home } = ghEnv(dir, ghSpec([ghPull(9, "2026-10-06T00:00:00Z", paths(1, "a"))]));
+    const result = run(dir, period("2026-10-05", "2026-10-11"), env);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(
+      readFileSync(join(home, "calls"), "utf8"),
+      /"api","--paginate","repos\/\{owner\}\/\{repo\}\/pulls\/9\/files","--jq","\.\[\]\.filename"/,
+    );
+  });
+});
+
 test("arch-trend reads a paginated listing of 176 files whole", () => {
   withRepo((dir) => {
     seed(dir, []);
