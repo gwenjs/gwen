@@ -96,13 +96,8 @@ function lintedFiles(files) {
     } catch (error) {
       stdout = String(error.stdout);
     }
-    let diagnostics = [];
-    try {
-      diagnostics = JSON.parse(stdout).diagnostics ?? [];
-    } catch {
-      diagnostics = [];
-    }
-    return new Set(diagnostics.map((d) => d.filename));
+    const report = JSON.parse(stdout);
+    return new Set(report.diagnostics.map((d) => d.filename));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
