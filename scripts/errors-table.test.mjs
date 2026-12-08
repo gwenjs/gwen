@@ -91,10 +91,22 @@ function coreFile() {
 }
 function setup(tables) {
   const root = mkdtempSync(path.join(scratch, "errors-table-"));
+  const sections = [];
   for (const [dir, body] of Object.entries(tables)) {
     const folder = path.join(root, "packages", dir);
     mkdirSync(folder, { recursive: true });
     writeFileSync(path.join(folder, "errors.table.json"), `${JSON.stringify(body)}\n`);
+    const open = `<!-- errors-table:start ${body.prefix} | ${WRITE} -->`;
+    const close = `<!-- errors-table:end ${body.prefix} -->`;
+    sections.push(`## @gwenjs/${dir}\n\n${open}\n${close}\n`);
+  }
+  if (sections.length > 0) {
+    const page = `${sections.join("\n")}\n`;
+    for (const rel of ["docs/api/errors.md", "docs/fr/api/errors.md"]) {
+      const file = path.join(root, rel);
+      mkdirSync(path.dirname(file), { recursive: true });
+      writeFileSync(file, page);
+    }
   }
   return root;
 }
