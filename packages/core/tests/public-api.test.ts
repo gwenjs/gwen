@@ -32,6 +32,17 @@ describe(`${manifest.name} public API`, () => {
     expect(actual.sort()).toEqual([...(known[manifest.name] ?? [])].sort());
   });
 
+  it("exports map, build entries and snapshot list ./bridge", () => {
+    const pkg = JSON.parse(readFileSync(path.join(pkgRoot, "package.json"), "utf8")) as {
+      exports: Record<string, { import?: string }>;
+    };
+    expect(pkg.exports["./bridge"]?.import).toBe("./dist/bridge/index.js");
+    const vite = readFileSync(path.join(pkgRoot, "vite.config.ts"), "utf8");
+    expect(vite).toContain('"bridge/index"');
+    const snap = loadSnap();
+    expect(snap["./bridge"]?.values).toEqual(["defineWasmSurface", "useWasmSurface"]);
+  });
+
   it("exports GwenEngineStateMethod", () => {
     const snap = loadSnap();
     expect(snap["."]?.types ?? []).toContain("GwenEngineStateMethod");
