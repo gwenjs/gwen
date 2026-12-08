@@ -12,7 +12,8 @@ import os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
-import { build, createLogger, type InlineConfig } from "vite";
+import { createLogger, type InlineConfig } from "vite";
+import { build } from "./isolated-server.js";
 import { afterAll, describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
 

@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { build, type ViteDevServer } from "vite";
+import type { ViteDevServer } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 import type { GwenViteOptions } from "../src/types.js";
-import { createServer } from "./isolated-server.js";
+import { build, createServer } from "./isolated-server.js";
 
 const ENV_PROBE = `import * as env from "virtual:gwen/env";
 export const names = Object.keys(env).sort();

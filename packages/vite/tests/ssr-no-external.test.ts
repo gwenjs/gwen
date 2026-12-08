@@ -6,7 +6,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createLogger, resolveConfig, type InlineConfig } from "vite";
+import { createLogger, type InlineConfig } from "vite";
+import { resolveConfig } from "./isolated-server.js";
 import { describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
 

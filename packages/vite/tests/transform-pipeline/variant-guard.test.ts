@@ -17,11 +17,11 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { detectCoreVariant } from "@gwenjs/core/internal";
-import { build, type ConfigEnv, type Plugin, type PluginOption } from "vite";
+import type { ConfigEnv, Plugin, PluginOption } from "vite";
 import type { ViteDevServer } from "vite";
 import { expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
-import { createServer } from "../isolated-server.js";
+import { build, createServer } from "../isolated-server.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
 import {

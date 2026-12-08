@@ -16,12 +16,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateScenesDts } from "@gwenjs/app";
-import { resolveConfig, type HotPayload, type Plugin, type ViteDevServer } from "vite";
+import type { HotPayload, Plugin, ViteDevServer } from "vite";
 import { ViteErrorCodes } from "../src/error-codes.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 import { flatPlugins } from "./hmr-helpers.js";
-import { createServer } from "./isolated-server.js";
+import { createServer, resolveConfig } from "./isolated-server.js";
 
 type WatchEvent = "change" | "add" | "unlink";
 

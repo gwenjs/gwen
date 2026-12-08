@@ -1,6 +1,7 @@
 /** `gwen:hmr-accept`: accept code on a module whose value exports are all recognised definitions. */
 import { describe, expect, it } from "vitest";
-import { resolveConfig, type Plugin, type PluginOption } from "vite";
+import type { Plugin, PluginOption } from "vite";
+import { resolveConfig } from "./isolated-server.js";
 import { flatPlugins } from "./hmr-helpers.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";

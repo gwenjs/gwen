@@ -6,7 +6,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { promises as dns } from "node:dns";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -169,6 +169,8 @@ describe("vite tests do not resolve localhost", () => {
     const resolveConfig = Reflect.get(isolated, "resolveConfig");
     const build = Reflect.get(isolated, "build");
     const root = mkdtempSync(join(tmpdir(), "vite-no-lookup-"));
+    writeFileSync(join(root, "index.html"), '<script type="module" src="/main.js"></script>\n');
+    writeFileSync(join(root, "main.js"), "export {}\n");
     let lookups = -1;
     try {
       if (typeof resolveConfig === "function" && typeof build === "function") {

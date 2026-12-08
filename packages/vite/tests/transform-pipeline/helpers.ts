@@ -11,7 +11,7 @@ import type { AutoImport } from "@gwenjs/kit";
 import { walk } from "oxc-walker";
 import { expect } from "vitest";
 import type { Alias, Logger, Plugin, ResolvedConfig } from "vite";
-import { resolveConfig } from "vite";
+import { resolveConfig } from "../isolated-server.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
 import type { GwenCallSite, GwenSourceTransform, TransformEdit } from "../../src/pipeline/types.js";
 

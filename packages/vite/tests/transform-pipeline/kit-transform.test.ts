@@ -16,19 +16,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  build,
-  type ConfigEnv,
-  type Logger,
-  type Plugin,
-  type UserConfig,
-  type ViteDevServer,
-} from "vite";
+import type { ConfigEnv, Logger, Plugin, UserConfig, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { extractFences } from "../../../docs-check/src/fences.js";
 import { ViteErrorCodes } from "../../src/error-codes.js";
-import { createServer, withoutPrebundle } from "../isolated-server.js";
+import { build, createServer, withoutPrebundle } from "../isolated-server.js";
 import { gwen } from "../../src/index.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
