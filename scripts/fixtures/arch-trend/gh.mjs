@@ -56,20 +56,25 @@ if (argv[0] === "api" && argv.at(-2) === "--jq" && argv.at(-1) === jq) {
   }
 }
 
-if (list) {
-  finish();
-  process.stdout.write(readFileSync(join(root, "list.stdout"), "utf8"));
-  process.exit(0);
+function emit(text) {
+  if (text === "") process.exit(0);
+  process.stdout.write(text, () => process.exit(0));
 }
 
-if (!files) bad();
-const prefix = `repos/${repo}/pulls/`;
-if (!url.startsWith(prefix) || !url.endsWith("/files")) bad();
-const number = url.slice(prefix.length, url.length - "/files".length);
-if (!/^\d+$/.test(number)) bad();
-finish();
-const text = readFileSync(join(root, "files", number), "utf8");
-const lines = text.split("\n");
-const names = lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines;
-const shown = paginate ? names : names.slice(0, 100);
-process.stdout.write(shown.length === 0 ? "" : `${shown.join("\n")}\n`);
+if (list) {
+  finish();
+  emit(readFileSync(join(root, "list.stdout"), "utf8"));
+} else if (!files) {
+  bad();
+} else {
+  const prefix = `repos/${repo}/pulls/`;
+  if (!url.startsWith(prefix) || !url.endsWith("/files")) bad();
+  const number = url.slice(prefix.length, url.length - "/files".length);
+  if (!/^\d+$/.test(number)) bad();
+  finish();
+  const text = readFileSync(join(root, "files", number), "utf8");
+  const lines = text.split("\n");
+  const names = lines[lines.length - 1] === "" ? lines.slice(0, -1) : lines;
+  const shown = paginate ? names : names.slice(0, 100);
+  emit(shown.length === 0 ? "" : `${shown.join("\n")}\n`);
+}
