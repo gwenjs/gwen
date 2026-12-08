@@ -22,6 +22,7 @@ function makeMockWasmPlugin() {
   const readFound = { position: true };
 
   return {
+    ...fullBridge,
     /** Every value the plugin passed to `physics_set_transform_checks`, in order. */
     transformChecks,
     /** One list per step: `physics_take_transform_conflicts` shifts the first, else empty. */
@@ -113,6 +114,7 @@ function makeMockBridge(wasm: any) {
     variant: "physics2d",
     hasPhysics: vi.fn().mockReturnValue(true),
     getPhysicsBridge: vi.fn().mockReturnValue(wasm),
+    engine: () => wasm,
     getLinearMemory: vi.fn().mockReturnValue({ buffer: new ArrayBuffer(65536) }),
     getEntityGeneration: vi.fn((_slot: number) => 0),
   };
@@ -143,6 +145,7 @@ import { createEntityId, createLogger } from "@gwenjs/core";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { engineContext, getWasmBridge } from "@gwenjs/core/internal";
 import { onContact, Physics2DPlugin } from "../src";
+import { fullBridge } from "./support/full-bridge";
 import { physics2D } from "../src/plugin/index.js";
 
 function slotId(slot: number) {
@@ -806,9 +809,9 @@ describe("Physics2DPlugin", () => {
   });
 
   it("getCollisionEventsBatch throws when the bridge lacks physics_consume_event_metrics, never reports zero drops", async () => {
-    Reflect.deleteProperty(mockWasmPlugin, "physics_consume_event_metrics");
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
+    Reflect.deleteProperty(mockWasmPlugin, "physics_consume_event_metrics");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.getCollisionEventsBatch()).toThrow(TypeError);
@@ -2061,12 +2064,13 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
     expect((mockWasmPlugin as any).physics_set_linear_damping).toHaveBeenCalledWith(10, 0.3);
   });
 
-  // The default mock defines none of the four exports below. No real build can lack them
-  // (they sit under the same cfg as `physics_init`), so a mock is the only way to reach the
-  // absent side: the plugin must fail loudly, never answer empty or do nothing.
+  // Setup refuses a table that lacks an export, so these tests drop the export after setup.
+  // No real build can lack them: the plugin must still fail loudly, never answer empty or
+  // do nothing.
   it("setLinearDamping throws when the bridge lacks physics_set_linear_damping", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
+    Reflect.deleteProperty(mockWasmPlugin, "physics_set_linear_damping");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       physics.addRigidBody(slotId(10), "dynamic", 0, 0);
@@ -2099,6 +2103,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("queryRadius throws when the bridge lacks physics_query_radius, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
+    Reflect.deleteProperty(mockWasmPlugin, "physics_query_radius");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.queryRadius(0, 0, 1.0)).toThrow(TypeError);
@@ -2157,6 +2162,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("queryRect throws when the bridge lacks physics_query_rect, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
+    Reflect.deleteProperty(mockWasmPlugin, "physics_query_rect");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.queryRect(0, 0, 1.0, 1.0)).toThrow(TypeError);
@@ -2203,6 +2209,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("pointQuery throws when the bridge lacks physics_point_query, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
+    Reflect.deleteProperty(mockWasmPlugin, "physics_point_query");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.pointQuery(0, 0)).toThrow(TypeError);

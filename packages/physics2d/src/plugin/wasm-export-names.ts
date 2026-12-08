@@ -1,0 +1,46 @@
+import type { Physics2DWasmBridge } from "./wasm-surface";
+
+/**
+ * `Physics2DWasmBridge` export names, in interface order (`WasmEnginePhysics2D` in core).
+ * Setup checks this list once through the surface. It is not sorted.
+ */
+export const PHYSICS2D_WASM_EXPORTS = [
+  "physics_init",
+  "physics_step",
+  "physics_teleport_body",
+  "physics_set_transform_checks",
+  "physics_take_transform_conflicts",
+  "physics_take_disabled_slots",
+  "physics_set_max_linear_velocity",
+  "physics_set_quality",
+  "physics_set_global_ccd_enabled",
+  "physics_set_event_coalescing",
+  "physics_add_rigid_body",
+  "physics_set_fixed_rotation",
+  "physics_add_box_collider",
+  "physics_add_ball_collider",
+  "physics_remove_rigid_body",
+  "physics_set_kinematic_position",
+  "physics_bulk_step_kinematics",
+  "physics_apply_impulse",
+  "physics_set_linear_velocity",
+  "physics2d_bulk_apply_impulse",
+  "physics2d_bulk_sync_from_rapier",
+  "physics2d_bulk_sync_to_rapier",
+  "physics_read_position",
+  "physics_read_linear_velocity",
+  "physics_get_read_scratch_ptr",
+  "physics_get_sensor_state",
+  "physics_set_linear_damping",
+  "physics_query_radius",
+  "physics_query_rect",
+  "physics_point_query",
+  "physics_update_sensor_state",
+  "physics_load_tilemap_chunk_body",
+  "physics_unload_tilemap_chunk_body",
+  "physics_get_collision_events_ptr",
+  "physics_get_collision_event_count",
+  "physics_consume_event_metrics",
+  "path_find_2d",
+  "path_get_result_ptr",
+] as const satisfies readonly (keyof Physics2DWasmBridge)[];

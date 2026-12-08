@@ -11,9 +11,8 @@ import {
   createEngineLocal,
   reportRejectedHook,
 } from "@gwenjs/core";
-import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "@gwenjs/core/internal";
-import type { GwenEngine, IGwenLogger, MemoryView, WasmBridge } from "@gwenjs/core";
-import type { WasmEnginePhysics2D } from "@gwenjs/core/internal";
+import { useWasmSurface } from "@gwenjs/core/bridge";
+import type { GwenEngine, IGwenLogger, MemoryView } from "@gwenjs/core";
 import { tryUseEngine } from "@gwenjs/kit";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import {
@@ -59,16 +58,7 @@ import { Physics2DErrorCodes, Physics2DStaleEntityError } from "../errors";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../utils";
 import { _clearContactCallbacks, clearEngineContacts } from "../composables/on-contact";
 import { _clearSensorCallbacks, clearEngineSensors } from "../composables/on-sensor";
-
-/**
- * The physics2d export table of a core bridge.
- *
- * `getPhysicsBridge()` is typed as the 2D | 3D union (`wasm-bridge-types.ts`). This plugin only
- * runs on the 2D variant, and a runtime check here would add a branch to every physics call.
- */
-function physics2dExports(bridge: WasmBridge): WasmEnginePhysics2D {
-  return bridge.getPhysicsBridge() as WasmEnginePhysics2D; // boundary: the bridge types its physics exports as the 2D | 3D union
-}
+import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
 
 // Public exports
 export {
@@ -192,7 +182,7 @@ function makeAdapter(
     /** Chunk body handles. Absent from `ownerBySlot`, so contacts with a chunk are dropped. */
     tilemapHandleBySlot: Map<number, number>;
     ownerChangedSinceStep: Set<number>;
-    bridge: WasmBridge | null;
+    surface: Physics2DSurface | null;
     currentEngine: GwenEngine | null;
     physicsService: Physics2DAPI | null;
     log: IGwenLogger;
@@ -201,8 +191,8 @@ function makeAdapter(
     cachedCollisionBatch: InternalCollisionEventsBatch | null;
   }
 
-  /** One core bridge per engine. `dispose` does not clear `bridge` — a held service still reads it. */
-  const physicsCoreByEngine = new WeakMap<GwenEngine, { readonly bridge: WasmBridge }>();
+  /** One core surface per engine. `dispose` does not clear `surface` — a held service still reads it. */
+  const physicsCoreByEngine = new WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>();
 
   const p2States = createEngineLocal<P2State>(() => ({
     loadedTilemapChunks: new Map(),
@@ -214,7 +204,7 @@ function makeAdapter(
     handleBySlot: new Map(),
     tilemapHandleBySlot: new Map(),
     ownerChangedSinceStep: new Set(),
-    bridge: null,
+    surface: null,
     currentEngine: null,
     physicsService: null,
     log: createLogger("@gwenjs/physics2d", { minLevel: cfg.debug ? "debug" : "warn" }),
@@ -262,7 +252,9 @@ function makeAdapter(
 
   /** Rethrows what a physics export threw. A catch block calls it, so no closure is made per call. */
   function failExport(exportName: string, err: unknown): never {
-    throw toGwenWasmError(err, exportName, poisonPhysicsBridge, isPhysics2DWasmCode);
+    const surface = st.surface;
+    if (surface === null) throw err;
+    throw surface.mapError(err, exportName);
   }
 
   /** The `PHYSICS2D:BODY_NOT_FOUND` error of `operation` on a live entity with no rigid body. */
@@ -300,15 +292,6 @@ function makeAdapter(
     return handle;
   }
 
-  function isPhysics2DWasmCode(code: unknown): code is `PHYSICS2D:${string}` {
-    return typeof code === "string" && code.startsWith("PHYSICS2D:");
-  }
-
-  function poisonPhysicsBridge(cause: WebAssembly.RuntimeError): void {
-    const bridge = st.bridge;
-    if (bridge !== null) poisonWasmBridge(bridge, cause);
-  }
-
   /** Registry checks stay outside this helper. A trap still poisons the bridge. */
   function callPhysicsExport<T>(exportName: string, run: () => T): T {
     try {
@@ -318,9 +301,7 @@ function makeAdapter(
     }
   }
 
-  function emitDisabledBodies(stepBridge: WasmEnginePhysics2D): void {
-    const bridge = st.bridge;
-    if (bridge === null) return;
+  function emitDisabledBodies(stepBridge: Physics2DWasmBridge): void {
     const raw = stepBridge.physics_take_disabled_slots();
     for (let index = 0; index + 1 < raw.length; index += 2) {
       const slot = raw[index];
@@ -386,20 +367,19 @@ function makeAdapter(
     const coreSlot =
       st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
     if (coreSlot === undefined) return emptyCollisionBatch();
-    const pb = physics2dExports(coreSlot.bridge);
-    const memory = coreSlot.bridge.getLinearMemory();
+    const pb = coreSlot.surface.exports;
+    const memory = coreSlot.surface.memory;
     if (!memory) return emptyCollisionBatch();
     const count = pb.physics_get_collision_event_count();
     const visibleCount = max !== undefined && max >= 0 ? Math.min(max, count) : count;
     const length = (): number => {
       const liveSlot =
         st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-      const liveCore = liveSlot?.bridge;
-      if (liveCore === undefined || liveCore === null) return 0;
-      const live = liveCore.getLinearMemory();
+      const liveCore = liveSlot?.surface;
+      if (liveCore === undefined) return 0;
+      const live = liveCore.memory;
       if (live === null) return 0;
-      const bytes =
-        live.buffer.byteLength - physics2dExports(liveCore).physics_get_collision_events_ptr();
+      const bytes = live.buffer.byteLength - liveCore.exports.physics_get_collision_events_ptr();
       const cap = MAX_EVENTS * EVENT_STRIDE;
       if (bytes <= 0) return 0;
       return bytes > cap ? cap : bytes;
@@ -412,9 +392,9 @@ function makeAdapter(
           ptr: () => {
             const liveSlot =
               st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-            const liveCore = liveSlot?.bridge;
-            if (liveCore === undefined || liveCore === null) return 0;
-            return physics2dExports(liveCore).physics_get_collision_events_ptr();
+            const liveCore = liveSlot?.surface;
+            if (liveCore === undefined) return 0;
+            return liveCore.exports.physics_get_collision_events_ptr();
           },
           length,
         });
@@ -513,7 +493,7 @@ function makeAdapter(
    * The world reports each body once and forgets it when the body goes. A slot with no kind
    * here is not a body of this plugin (a tilemap chunk, for one) and stays silent.
    */
-  function warnTransformOwned(stepBridge: WasmEnginePhysics2D): void {
+  function warnTransformOwned(stepBridge: Physics2DWasmBridge): void {
     if (__GWEN_DEV__) {
       const raw = stepBridge.physics_take_transform_conflicts();
       for (let index = 0; index < raw.length; index += 1) {
@@ -540,17 +520,17 @@ function makeAdapter(
 
   /**
    * Build the public Physics2DAPI.
-   * `coreSlot.bridge` is this engine's WasmBridgeImpl. `dispose` does not clear it.
+   * `coreSlot.surface` is this engine's physics2d surface. `dispose` does not clear it.
    * Every method reads the glue first: `dispose` clears `ownerBySlot`, so `guard()`
    * would return undefined and a read such as `getPosition` would skip the bridge.
    */
-  function createAPI(coreSlot: { readonly bridge: WasmBridge }): Physics2DAPI {
-    const live = (): WasmEnginePhysics2D => physics2dExports(coreSlot.bridge);
+  function createAPI(coreSlot: { readonly surface: Physics2DSurface }): Physics2DAPI {
+    const live = (): Physics2DWasmBridge => coreSlot.surface.exports;
     /** View over this engine's read scratch. A growth of linear memory replaces the buffer it reads. */
     let readView: Float32Array | null = null;
     /** Scratch the last read wrote. Only a bridge without linear memory (a unit-test fake) gets `null`, and the read then answers null. */
-    const readScratch = (pb: WasmEnginePhysics2D): Float32Array | null => {
-      const memory = coreSlot.bridge.getLinearMemory();
+    const readScratch = (pb: Physics2DWasmBridge): Float32Array | null => {
+      const memory = coreSlot.surface.memory;
       if (memory === null) return null;
       if (readView === null || readView.buffer !== memory.buffer) {
         readView = new Float32Array(memory.buffer, pb.physics_get_read_scratch_ptr(), 3);
@@ -873,7 +853,8 @@ function makeAdapter(
           pb.path_find_2d(from.x, from.y, to.x, to.y, cellSize),
         );
         const ptr = pb.path_get_result_ptr();
-        const memory = coreSlot.bridge.getLinearMemory() as WebAssembly.Memory; // boundary: the physics2d variant guard in setup guarantees a linear memory on a real engine
+        const memory = coreSlot.surface.memory;
+        if (memory === null) return [];
         const view = new Float32Array(memory.buffer, ptr, count * 2);
         const path: Array<{ x: number; y: number }> = [];
         for (let i = 0; i < count; i++) {
@@ -928,13 +909,13 @@ function makeAdapter(
     return api;
   }
 
-  st.log = host.logger?.child("@gwenjs/physics2d") ?? st.log;
-  st.bridge = getWasmBridge();
+  // Order: variant, then the export check, then any state write, then init.
+  const surface = useWasmSurface(PHYSICS2D_SURFACE, "Physics2DPlugin");
 
-  if (st.bridge.variant !== "physics2d") {
+  if (surface.variant !== "physics2d") {
     throw new GwenError(
       Physics2DErrorCodes.WASM_VARIANT_MISMATCH,
-      `Active core variant is "${st.bridge.variant}".`,
+      `Active core variant is "${surface.variant}".`,
       {
         hint: __GWEN_DEV__
           ? 'Pass variant: "physics2d" when initialising WasmBridgeImpl.'
@@ -943,13 +924,17 @@ function makeAdapter(
     );
   }
 
+  surface.requireExports();
+
+  st.log = host.logger?.child("@gwenjs/physics2d") ?? st.log;
+  st.surface = surface;
   st.currentEngine = host;
-  const coreSlot = { bridge: st.bridge };
+  const coreSlot = { surface };
   physicsCoreByEngine.set(host, coreSlot);
   // The glue object stays inside this call. A held service keeps `makeAdapter`'s scope,
   // and a `const` glue there would pin the physics object and the WASM Memory after stop().
-  const initPhysicsWorld = (bridge: WasmBridge): void => {
-    const pb = physics2dExports(bridge);
+  const initPhysicsWorld = (live: Physics2DSurface): void => {
+    const pb = live.exports;
     callPhysicsExport("physics_init", () =>
       pb.physics_init(cfg.gravity.x, cfg.gravity.y, cfg.maxEntities, cfg.pixelsPerMeter),
     );
@@ -968,7 +953,7 @@ function makeAdapter(
       if (cfg.suspectWarnings) pb.physics_set_transform_checks(1);
     }
   };
-  initPhysicsWorld(st.bridge);
+  initPhysicsWorld(surface);
   warnSuspectGravity();
 
   const api = createAPI(coreSlot);
@@ -995,7 +980,7 @@ function makeAdapter(
       st.cachedCollisionBatch = null;
     },
     step(dt: number): void {
-      const stepBridge = st.bridge === null ? undefined : physics2dExports(st.bridge);
+      const stepBridge = st.surface === null ? undefined : st.surface.exports;
       if (stepBridge !== undefined) {
         callPhysicsExport("physics_step", () => stepBridge.physics_step(dt));
         emitDisabledBodies(stepBridge);
@@ -1112,7 +1097,7 @@ function makeAdapter(
         state.loadedTilemapChunks.clear();
         state.cachedCollisionBatch = null;
         if (__GWEN_DEV__) suspectColliderWarned.delete(state);
-        state.bridge = null;
+        state.surface = null;
       }
     },
   };

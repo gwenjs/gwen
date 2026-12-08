@@ -6,6 +6,7 @@ import { createEntityId } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
 import type { EntityId } from "@gwenjs/schema";
 import { Physics2DPlugin } from "../src/index.js";
+import { fullBridge } from "./support/full-bridge";
 
 afterEach(() => {
   engineContext.unset();
@@ -20,6 +21,7 @@ function boot(): {
   const colliders: string[] = [];
   const hooks = new Map<string, Array<(...args: never[]) => void>>();
   const wasm = {
+    ...fullBridge,
     physics_init() {},
     physics_set_max_linear_velocity() {
       return 1;
@@ -44,6 +46,7 @@ function boot(): {
     variant: "physics2d",
     hasPhysics: () => true,
     getPhysicsBridge: () => wasm,
+    engine: () => wasm,
     getLinearMemory: () => ({ buffer: new ArrayBuffer(8) }),
   };
   const engine = {
