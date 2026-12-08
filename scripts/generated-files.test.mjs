@@ -568,3 +568,22 @@ test("write rewrites a stale README region and keeps the hand text", () => {
     assert.equal(checked.status, 0, checked.stderr);
   });
 });
+
+test("plain check names the README when its region is stale", needsTypescript, () => {
+  withTemp("generated-readme-plain-", (dir) => {
+    copyInputs(dir);
+    const file = path.join(dir, readmeFile);
+    const text = readFileSync(file, "utf8");
+    const stale = text.replace(
+      "Values: `GWEN_CONTEXT_BOUNDARIES`",
+      "Values: `GWEN_CONTEXT_BOUNDARIES`, `Gone`",
+    );
+    assert.notEqual(stale, text);
+    writeFileSync(file, stale);
+    const result = run(["--check", "--root", dir]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr ?? "", /packages\/kit\/README\.md/);
+    assert.match(result.stderr ?? "", /node scripts\/readme-exports\.mjs --write/);
+    assert.equal(readFileSync(file, "utf8"), stale);
+  });
+});
