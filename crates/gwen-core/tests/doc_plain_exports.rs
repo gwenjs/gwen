@@ -22,11 +22,27 @@ fn physics_and_buffer_docs_name_exports_as_plain_code() -> Result<(), String> {
             assert_eq!(hits, Vec::<usize>::new(), "{file} holds {needle}");
         }
     }
-    let pathfinding = read("src/physics3d/pathfinding.rs")?;
-    assert!(pathfinding.contains("`Engine::physics3d_init_navgrid_3d`"));
-    assert!(pathfinding.contains("`Engine::physics3d_find_path_3d`"));
-    assert!(pathfinding.contains("`Engine::physics3d_get_path_buffer_ptr_3d`"));
-    let buffer = read("src/shared_buffer.rs")?;
-    assert!(buffer.contains("`Engine::alloc_shared_buffer`"));
+    let wanted = [
+        (
+            "src/physics3d/pathfinding.rs",
+            "`Engine::physics3d_init_navgrid_3d`",
+        ),
+        (
+            "src/physics3d/pathfinding.rs",
+            "`Engine::physics3d_find_path_3d`",
+        ),
+        (
+            "src/physics3d/pathfinding.rs",
+            "`Engine::physics3d_get_path_buffer_ptr_3d`",
+        ),
+        ("src/shared_buffer.rs", "`Engine::alloc_shared_buffer`"),
+    ];
+    let mut missing = Vec::new();
+    for (file, name) in wanted {
+        if !read(file)?.contains(name) {
+            missing.push(format!("{file}: {name}"));
+        }
+    }
+    assert_eq!(missing, Vec::<String>::new());
     Ok(())
 }
