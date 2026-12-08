@@ -9,7 +9,12 @@
  * test file when the body has a non-empty "## WASM size budget" section and only
  * finite non-negative values under `variants.<name>` change. Its Acceptance table
  * cites `node scripts/check-wasm-size.mjs`, and the Red proof check is skipped.
- * A pure move of production lines may omit the changed test file when the move proof passes, moved is above zero, the baseline is unchanged and the head run is clean. A missing structural input is no exception.
+ * A baseline shrink, or a pure move of production lines, may omit the changed
+ * test file. The shrink is red on the merge-base tree and green on the head,
+ * the other edits are the removal, the Acceptance table cites
+ * `node scripts/arch-check.mjs`, and the Red proof table has one row per
+ * removed file and rule. A pure move needs no extra evidence. A missing
+ * structural input, or a baseline absent at the base, is no exception.
  *
  * Tests pass the body in. CI (`pull_request`) reads `gh pr view`.
  * The body has a Blast radius heading: one Unit.id per list item, or None.
@@ -151,7 +156,7 @@ export function reviewPrContract(input) {
 
   const visible = visibleLines(lines);
   const visibleText = visible.join('\n');
-  const structural = judgeStructural(input);
+  const structural = judgeStructural(input, visible);
   for (const error of structural.errors) errors.push(error);
   const wasmExempt = wasmSizeExemption(input, visibleText, errors);
   if (sawTable && pairs.length === 0 && !wasmExempt && !structural.lift) {
@@ -863,13 +868,15 @@ function main() {
   }
   const changedFiles = listChangedFiles();
   const changedTestFiles = changedFiles.filter((file) => isChangedTestFile(file, file.endsWith('.rs') ? fileDiff(file) : ''));
+  const loaded = loadStructural(process.cwd(), changedFiles, changedTestFiles);
+  if (loaded.report !== '') console.log(loaded.report);
   const errors = reviewPrContract({
     title,
     body,
     exists: (file) => existsSync(path.resolve(process.cwd(), file)),
     changedTestFiles,
     changedFiles,
-    structural: loadStructural(process.cwd(), changedFiles, changedTestFiles),
+    structural: loaded.structural,
     ...readWasmSizePair(changedFiles),
   });
   reportSpread(body);
