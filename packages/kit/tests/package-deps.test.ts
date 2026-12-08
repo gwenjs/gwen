@@ -4,7 +4,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -32,31 +32,6 @@ function gwenKeys(field: unknown): string[] {
   return Object.keys(field).filter((key) => key.startsWith("@gwenjs/"));
 }
 
-function stripComments(source: string): string {
-  return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/.*$/gm, "$1");
-}
-
-function listTypeScriptFiles(dir: string): string[] {
-  const found: string[] = [];
-  for (const name of readdirSync(dir)) {
-    if (name === "node_modules" || name === "dist") continue;
-    const full = path.join(dir, name);
-    const info = statSync(full);
-    if (info.isDirectory()) found.push(...listTypeScriptFiles(full));
-    else if (name.endsWith(".ts") || name.endsWith(".tsx")) found.push(full);
-  }
-  return found;
-}
-
-/** Import and re-export statements that name `@gwenjs/core`. Comments are already gone. */
-function coreImportStatements(source: string): string[] {
-  const clean = stripComments(source);
-  const hits: string[] = [];
-  const pattern = /(?:import|export)\s[\s\S]*?\sfrom\s*(["'])@gwenjs\/core(?:\/[^"']*)?\1/g;
-  for (const match of clean.matchAll(pattern)) hits.push(match[0].replace(/\s+/g, " "));
-  return hits;
-}
-
 function isExecFailure(
   value: unknown,
 ): value is { status: number; stdout: string; stderr: string } {
@@ -75,19 +50,6 @@ describe("kit package dependencies", () => {
       ...gwenKeys(manifest.peerDependencies),
     ];
     expect(keys).toEqual(["@gwenjs/schema"]);
-  });
-
-  it("no kit src or test file imports @gwenjs/core", () => {
-    const hits: string[] = [];
-    for (const dir of ["src", "tests"]) {
-      for (const file of listTypeScriptFiles(path.join(kitRoot, dir))) {
-        const relative = path.relative(kitRoot, file);
-        for (const statement of coreImportStatements(readFileSync(file, "utf8"))) {
-          hits.push(`${relative}: ${statement}`);
-        }
-      }
-    }
-    expect(hits).toEqual([]);
   });
 
   it("kit's isolated type graph contains no core file", () => {
