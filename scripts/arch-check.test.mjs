@@ -563,6 +563,11 @@ test("C3 the on-sensor entry holds ticket #691", () => {
   );
 });
 
+test("C3 the on-sensor entry is gone from the baseline", () => {
+  const entries = readBaseline().entries.filter((entry) => entry.file === SENSOR);
+  assert.deepEqual(entries, []);
+});
+
 test("C4 runChecks fails on a new forbidden import and prints the block", () => {
   assert.match(checks[1] ?? "", /arch-check\.mjs/);
   withRepo(gateTree('import { t } from "@gwenjs/core";\n'), (dir) => {
