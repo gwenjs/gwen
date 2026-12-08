@@ -1,10 +1,4 @@
-import type { WasmBridge } from "@gwenjs/core";
-
-/** The 2D member of the public bridge type: the one that declares `physics_init`. */
-export type Physics2DTable = Extract<
-  ReturnType<WasmBridge["getPhysicsBridge"]>,
-  { physics_init: unknown }
->;
+import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
 
 const none = (): void => undefined;
 const zero = (): number => 0;
@@ -55,4 +49,4 @@ export const fullBridge = {
   physics_consume_event_metrics: slots,
   path_find_2d: zero,
   path_get_result_ptr: zero,
-} satisfies Partial<Physics2DTable>;
+} satisfies Partial<Physics2DWasmBridge>;
