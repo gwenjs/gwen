@@ -226,16 +226,19 @@ describe("physics2d errors table", () => {
     expect(checked.subjects).toEqual(["PHYSICS2D:INVALID_LAYERS"]);
   });
 
-  it("dev warnings have no constant and STALE_BODY_HANDLE is a no-fix known difference", () => {
+  it("dev warnings have no constant and STALE_BODY_HANDLE has a fix and no known difference", () => {
     const { head, codes } = readTable();
 
     for (const name of DEV_ONLY) {
       expect(entryOf(codes, name).constant).toBe(false);
       expect(readText(GENERATED)).not.toContain(`PHYSICS2D:${name}"`);
     }
-    expect(head.knownDifferences).toEqual([
-      { name: "PHYSICS2D:STALE_BODY_HANDLE", difference: "no-fix" },
-    ]);
+    expect("knownDifferences" in head).toBe(false);
+    const stale = entryOf(codes, "STALE_BODY_HANDLE");
+    for (const lang of ["en", "fr"]) {
+      const text: unknown = stale[lang];
+      expect(isRecord(text) && typeof text.fix === "string" && text.fix !== "", lang).toBe(true);
+    }
   });
 
   it("write adds a new code to the constants and both pages without touching another package", () => {

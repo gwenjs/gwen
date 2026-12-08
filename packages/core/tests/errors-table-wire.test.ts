@@ -30,6 +30,7 @@ const PINNED_CORE: readonly (readonly [string, string])[] = [
   ["ENTITY_NOT_ALIVE", "CORE:ENTITY_NOT_ALIVE"],
   ["ERROR_HANDLER_FAILED", "CORE:ERROR_HANDLER_FAILED"],
   ["FRAME_LOOP_ERROR", "CORE:FRAME_LOOP_ERROR"],
+  ["HISTORY_BUFFERS_UNAVAILABLE", "CORE:HISTORY_BUFFERS_UNAVAILABLE"],
   ["HOOK_NAME_INVALID", "CORE:HOOK_NAME_INVALID"],
   ["INTROSPECTION_PAGE_INVALID", "CORE:INTROSPECTION_PAGE_INVALID"],
   ["INVALID_CHUNK_SIZE", "CORE:INVALID_CHUNK_SIZE"],
@@ -108,10 +109,10 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
   });
 
-  it("CoreErrorCodes and ActorErrorCodes keep the 75 and 4 pinned pairs", () => {
+  it("CoreErrorCodes and ActorErrorCodes keep the 76 and 4 pinned pairs", () => {
     expect(CoreErrorCodes).toBe(generated.CoreErrorCodes);
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
-    expect(PINNED_CORE).toHaveLength(75);
+    expect(PINNED_CORE).toHaveLength(76);
     expect(PINNED_ACTOR).toHaveLength(4);
     expect(sorted(CoreErrorCodes)).toEqual(PINNED_CORE);
     expect(sorted(ActorErrorCodes)).toEqual(PINNED_ACTOR);

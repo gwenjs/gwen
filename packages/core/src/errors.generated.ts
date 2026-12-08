@@ -64,6 +64,8 @@ export const CoreErrorCodes = {
   QUERY_INVALID: "CORE:QUERY_INVALID",
   QUERY_PER_ENTITY_PATH: "CORE:QUERY_PER_ENTITY_PATH",
   STORAGE_INCONSISTENT: "CORE:STORAGE_INCONSISTENT",
+  /** `transform_history_commit` or `transform3d_history_commit` could not allocate its two history buffers on the first commit. Their size grows with `maxEntities`; the size overflowed or the memory reservation failed. The message is `history buffers cannot be allocated`. Nothing is stored. Through a WASM surface the error is a `GwenWasmError`. */
+  HISTORY_BUFFERS_UNAVAILABLE: "CORE:HISTORY_BUFFERS_UNAVAILABLE",
   INVALID_CONFIG: "CORE:INVALID_CONFIG",
   PLUGIN_NOT_FOUND: "CORE:PLUGIN_NOT_FOUND",
   PLUGIN_DEPENDENCY_MISSING: "CORE:PLUGIN_DEPENDENCY_MISSING",
@@ -91,4 +93,4 @@ export const ActorErrorCodes = {
   CIRCULAR_OWNERSHIP: "CORE:ACTOR_CIRCULAR_OWNERSHIP",
 } as const;
 
-export const ENGINE_CODES = [CoreErrorCodes.QUERY_CAPACITY_EXCEEDED, CoreErrorCodes.ENTITY_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_IN_USE, CoreErrorCodes.INVALID_PARENT, CoreErrorCodes.INVALID_MAX_ENTITIES, CoreErrorCodes.BUFFER_LENGTH_MISMATCH, CoreErrorCodes.INVALID_SHARED_BUFFER, CoreErrorCodes.ENTITY_NOT_ALIVE, CoreErrorCodes.COMPONENT_WRITE_REJECTED, CoreErrorCodes.COMPONENT_LAYOUT_INVALID, CoreErrorCodes.ARCHETYPE_LIMIT_REACHED, CoreErrorCodes.QUERY_INVALID, CoreErrorCodes.STORAGE_INCONSISTENT] as const;
+export const ENGINE_CODES = [CoreErrorCodes.QUERY_CAPACITY_EXCEEDED, CoreErrorCodes.ENTITY_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_LIMIT_REACHED, CoreErrorCodes.COMPONENT_TYPE_IN_USE, CoreErrorCodes.INVALID_PARENT, CoreErrorCodes.INVALID_MAX_ENTITIES, CoreErrorCodes.BUFFER_LENGTH_MISMATCH, CoreErrorCodes.INVALID_SHARED_BUFFER, CoreErrorCodes.ENTITY_NOT_ALIVE, CoreErrorCodes.COMPONENT_WRITE_REJECTED, CoreErrorCodes.COMPONENT_LAYOUT_INVALID, CoreErrorCodes.ARCHETYPE_LIMIT_REACHED, CoreErrorCodes.QUERY_INVALID, CoreErrorCodes.STORAGE_INCONSISTENT, CoreErrorCodes.HISTORY_BUFFERS_UNAVAILABLE] as const;

@@ -168,6 +168,83 @@ function readRegion(text, prefix) {
   const inner = found.lines.slice(found.starts[0] + 1, found.ends[0]);
   return inner.length === 0 ? "" : `${inner.join("\n")}\n`;
 }
+const SOURCE = /\.(ts|mjs)$/;
+const NOT_SOURCE = /(^errors\.generated\.ts$|\.d\.ts$|\.(test|spec|test-d)\.(ts|mjs)$)/;
+function sourceFiles(dir, out) {
+  if (!existsSync(dir)) return out;
+  for (const item of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, item.name);
+    if (item.isDirectory()) {
+      if (!["tests", "__tests__", "node_modules"].includes(item.name)) sourceFiles(full, out);
+    } else if (SOURCE.test(item.name) && !NOT_SOURCE.test(item.name)) out.push(full);
+  }
+  return out;
+}
+/** The text after `{` at `start` up to its matching `}`. */
+function braceBody(text, start) {
+  let depth = 1;
+  let index = start;
+  while (index < text.length && depth > 0) {
+    if (text[index] === "{") depth += 1;
+    else if (text[index] === "}") depth -= 1;
+    index += 1;
+  }
+  return text.slice(start, index);
+}
+/** Every name that reads `name.KEY`: itself, and each object literal that spreads it. */
+function aliasesOf(text, name) {
+  const names = new Set([name]);
+  const literals = [];
+  for (const hit of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=;]*)?=\s*\{/g))
+    literals.push([hit[1], braceBody(text, hit.index + hit[0].length)]);
+  let grown = true;
+  while (grown) {
+    grown = false;
+    for (const [alias, body] of literals) {
+      if (names.has(alias)) continue;
+      if ([...names].some((known) => new RegExp(`\\.\\.\\.\\s*${known}\\b`).test(body))) {
+        names.add(alias);
+        grown = true;
+      }
+    }
+  }
+  return names;
+}
+/** Rule `emitter`, check only: a code no hand-written source reads is a phantom. */
+function emitterFindings(rootDir, tables) {
+  const files = [];
+  const dir = path.join(rootDir, "packages");
+  for (const pkg of existsSync(dir) ? readdirSync(dir) : [])
+    sourceFiles(path.join(dir, pkg, "src"), files);
+  const text = files.map((file) => readFileSync(file, "utf8")).join("\n");
+  const literals = new Set(
+    [...text.matchAll(/(?<![A-Z0-9_:])[A-Z][A-Z0-9_]*:[A-Z0-9_]+(?![A-Z0-9_])/g)].map(
+      (hit) => hit[0],
+    ),
+  );
+  const members = new Set(
+    [...text.matchAll(/(?<![\w$])([A-Za-z_$][\w$]*)(?=\s*\??\.\s*([A-Za-z_$][\w$]*))/g)].map(
+      (hit) => `${hit[1]}.${hit[2]}`,
+    ),
+  );
+  const findings = [];
+  for (const { name, table } of tables) {
+    if (sourceFiles(path.join(rootDir, "packages", name, "src"), []).length === 0) continue;
+    const aliases = new Map();
+    for (const entry of table.codes) {
+      if (entry.engine === true || entry.reserved === true) continue;
+      const code = `${table.prefix}:${entry.name}`;
+      if (literals.has(code)) continue;
+      const owner = entry.constant === false ? undefined : entry.const || table.const;
+      if (present(owner) && !aliases.has(owner)) aliases.set(owner, aliasesOf(text, owner));
+      const key = entry.key ?? entry.name;
+      const read =
+        present(owner) && [...aliases.get(owner)].some((k) => members.has(`${k}.${key}`));
+      if (!read) findings.push({ rule: "emitter", subject: code });
+    }
+  }
+  return findings.sort((a, b) => (a.subject < b.subject ? -1 : a.subject > b.subject ? 1 : 0));
+}
 function relativeFile(dir) {
   return `packages/${dir}/src/errors.generated.ts`;
 }
@@ -221,6 +298,10 @@ export function generate(options) {
   if (findings.length > 0) return { pass: false, findings };
   const engine = engineFindings(rootDir, tables, command);
   if (engine.length > 0) return { pass: false, findings: engine };
+  if (options.mode !== "write") {
+    const emitter = emitterFindings(rootDir, tables);
+    if (emitter.length > 0) return { pass: false, findings: emitter };
+  }
   if (options.mode === "write") {
     for (const item of ready) {
       const file = path.join(rootDir, relativeFile(item.name));
