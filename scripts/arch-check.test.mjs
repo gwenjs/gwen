@@ -532,7 +532,12 @@ function gateTree(source) {
 }
 
 test("C1 repo-checks lists the dependency check after the map check", () => {
-  assert.deepEqual(checks, ["node scripts/arch-map.mjs --check", DEPENDENCY]);
+  assert.deepEqual(checks, [
+    "node scripts/arch-map.mjs --check",
+    DEPENDENCY,
+    "node scripts/generated-files.mjs --marks",
+    "node scripts/generated-files.mjs --check",
+  ]);
 });
 
 test("C2 the real repository passes with the committed baseline", () => {
