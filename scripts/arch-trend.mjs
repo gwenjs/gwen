@@ -183,58 +183,6 @@ function loadFile(file) {
   return parsed.map((raw) => checkPull(raw));
 }
 
-function gh(args) {
-  let out;
-  try {
-    out = run("gh", args);
-  } catch (error) {
-    const stderr =
-      typeof error === "object" && error !== null && "stderr" in error ? error.stderr : "";
-    const text = typeof stderr === "string" ? stderr.trim() : "";
-    fail(`GitHub unreachable${text === "" ? "" : `: ${text}`}`);
-  }
-  try {
-    return JSON.parse(out);
-  } catch {
-    fail("GitHub unreachable: non-JSON");
-  }
-}
-
-function fromGh(base) {
-  const listed = gh([
-    "api",
-    "--paginate",
-    `repos/gwenjs/gwen/pulls?state=closed&base=${base}&per_page=100`,
-  ]);
-  if (!Array.isArray(listed)) fail("GitHub unreachable: non-JSON");
-  const pulls = [];
-  for (const item of listed) {
-    if (typeof item !== "object" || item === null) fail("pull missing number");
-    if (item.merged_at === null) continue;
-    const files = gh(["api", "--paginate", `repos/gwenjs/gwen/pulls/${item.number}/files`]);
-    if (!Array.isArray(files)) fail(`pull #${item.number} missing files`);
-    const changedFiles = [];
-    for (const file of files) {
-      if (typeof file !== "object" || file === null || typeof file.filename !== "string") {
-        fail(`pull #${item.number} missing filename`);
-      }
-      changedFiles.push(file.filename);
-    }
-    const baseRef = typeof item.base === "object" && item.base !== null ? item.base.ref : undefined;
-    pulls.push(
-      checkPull({
-        number: item.number,
-        mergedAt: item.merged_at,
-        base: baseRef,
-        changedFiles,
-        changedFilesCount: item.changed_files,
-        body: item.body,
-      }),
-    );
-  }
-  return pulls;
-}
-
 function row(name, pulls, snap, rules) {
   const cells = [name, String(pulls.length)];
   if (pulls.length === 0) {
@@ -295,7 +243,8 @@ function main() {
   if (gitText(["rev-parse", "--verify", "--end-of-options", `${ref}^{commit}`]) === null)
     fail(`unknown ref ${ref}`);
   const file = option(argv, "--pulls");
-  const pulls = file === undefined ? fromGh(refBase(ref)) : loadFile(file);
+  if (file === undefined) fail("missing --pulls");
+  const pulls = loadFile(file);
   const base = refBase(ref);
   const counted = pulls.filter((pull) => pull.base === base);
   const history = commits(ref);
