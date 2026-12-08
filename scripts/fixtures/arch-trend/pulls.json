@@ -1,0 +1,10 @@
+[
+  {
+    "number": 7,
+    "mergedAt": "2026-10-06T15:00:00Z",
+    "base": "main",
+    "changedFiles": ["packages/kit/src/a.ts"],
+    "changedFilesCount": 1,
+    "body": "## Blast radius\n\n- `@gwenjs/kit` touched\n"
+  }
+]

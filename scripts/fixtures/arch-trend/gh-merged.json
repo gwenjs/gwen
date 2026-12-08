@@ -1,0 +1,9 @@
+[
+  {
+    "number": 7,
+    "merged_at": "2026-10-06T15:00:00Z",
+    "base": { "ref": "main" },
+    "body": "## Blast radius\n\n- `@gwenjs/kit` touched\n",
+    "changed_files": 1
+  }
+]
