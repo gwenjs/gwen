@@ -59,7 +59,7 @@ const BOTH = (file: string): readonly string[] => [`docs/${file}`, `docs/fr/${fi
 
 /** The `VITE:HMR_*` codes the package declares. */
 function hmrCodes(): string[] {
-  const source = pageText("packages/vite/src/error-codes.ts");
+  const source = pageText("packages/vite/src/errors.generated.ts");
   return [...source.matchAll(/"(VITE:HMR_[A-Z_]+)"/g)].flatMap((match) =>
     match[1] === undefined ? [] : [match[1]],
   );
