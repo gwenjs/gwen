@@ -20,3 +20,4 @@ scripts/wasm-factory.golden.json generated
 scripts/wasm-interface/light.lock.json generated
 scripts/wasm-interface/physics2d.lock.json generated
 scripts/wasm-interface/physics3d.lock.json generated
+packages/*/src/errors.generated.ts generated
