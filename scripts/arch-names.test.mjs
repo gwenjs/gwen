@@ -50,7 +50,10 @@ function withRepo(files, fn) {
   });
 }
 function pkg(id) {
-  return [`packages/${id.slice("@gwenjs/".length)}/package.json`, `${JSON.stringify({ name: id })}\n`];
+  return [
+    `packages/${id.slice("@gwenjs/".length)}/package.json`,
+    `${JSON.stringify({ name: id })}\n`,
+  ];
 }
 function edge(from, allow) {
   return { id: `edge:${from}`, kind: "edge", from, allow, record: "0008", fix: EDGE };
@@ -62,7 +65,12 @@ function own(id, from, allow) {
   return { id, kind: "names", from, allow, record: "0008", fix: FIX };
 }
 function mapOf(ids, rules) {
-  const units = ids.map((id) => ({ id, kind: "package", path: `packages/${id.slice("@gwenjs/".length)}`, role: "core" }));
+  const units = ids.map((id) => ({
+    id,
+    kind: "package",
+    path: `packages/${id.slice("@gwenjs/".length)}`,
+    role: "core",
+  }));
   return { units, rules: [...rules, RELATIVE] };
 }
 function packages(ids) {
@@ -121,34 +129,36 @@ test("A2 output names rule, file line, name and allowed set", () => {
     assert.match(result.stdout, /\n@gwenjs\/vite\n/);
     assert.match(result.stdout, /allowed: none\n/);
   });
+  const open = mapOf(ids, [edge("@gwenjs/schema", ["@gwenjs/math"]), edge("@gwenjs/vite", []), wide()]);
+  withRepo({ ...packages(ids), "packages/schema/src/a.ts": quote("@gwenjs/vite") }, (dir) => {
+    assert.match(DependencyCheck(open, { entries: [] }, dir).stdout, /allowed: @gwenjs\/math\n/);
+  });
 });
 test("A3 allowed and self names pass, own names rule and sibling are reported", () => {
   const ids = ["@gwenjs/vite", "@gwenjs/core", "@gwenjs/math", "@gwenjs/schema"];
   const map = mapOf(ids, [
     edge("@gwenjs/vite", ["@gwenjs/core"]),
     edge("@gwenjs/core", []),
-    edge("@gwenjs/math", ["@gwenjs/schema"]),
+    edge("@gwenjs/math", []),
     edge("@gwenjs/schema", []),
-    own("names:@gwenjs/math", "@gwenjs/math", ["@gwenjs/schema"]),
+    own("names:@gwenjs/math", "@gwenjs/math", ["@gwenjs/core"]),
     wide(),
   ]);
   withRepo(
     {
       ...packages(ids),
       "packages/vite/src/ok.ts": `${quote("@gwenjs/core")}export const b = "@gwenjs/vite";\n`,
-      "packages/math/src/bad.ts": quote("@gwenjs/core"),
+      "packages/math/src/bad.ts": `${quote("@gwenjs/core")}export const out = "@gwenjs/schema";\n`,
       "packages/schema/src/bad.ts": quote("@gwenjs/math"),
     },
     (dir) => {
       const found = findViolations(map, dir);
       assert.equal(found.length, 2);
-      assert.deepEqual(
-        found.map((item) => [item.rule, item.file, item.to]),
-        [
-          ["names:@gwenjs/math", "packages/math/src/bad.ts", "@gwenjs/core"],
-          ["names", "packages/schema/src/bad.ts", "@gwenjs/math"],
-        ],
-      );
+      assert.deepEqual(found.map((item) => [item.rule, item.file, item.to]), [
+        ["names:@gwenjs/math", "packages/math/src/bad.ts", "@gwenjs/schema"],
+        ["names", "packages/schema/src/bad.ts", "@gwenjs/math"],
+      ]);
+      assert.deepEqual(found[0].allowed, ["@gwenjs/core"]);
     },
   );
 });
@@ -170,13 +180,10 @@ test("A4 comments and declare module are skipped, strings and imports counted on
     const named = found.filter((item) => item.rule === "names" || item.rule.startsWith("names"));
     const edges = found.filter((item) => item.rule.startsWith("edge:"));
     assert.equal(named.length, 2);
-    assert.deepEqual(
-      named.map((item) => [item.line, item.specifier, item.to]),
-      [
-        [4, "@gwenjs/vite", "@gwenjs/vite"],
-        [7, "@gwenjs/other", "@gwenjs/other"],
-      ],
-    );
+    assert.deepEqual(named.map((item) => [item.line, item.specifier, item.to]), [
+      [4, "@gwenjs/vite", "@gwenjs/vite"],
+      [7, "@gwenjs/other", "@gwenjs/other"],
+    ]);
     assert.equal(edges.length, 1);
     assert.equal(edges[0].specifier, "@gwenjs/vite");
     assert.equal(edges[0].line, 5);
@@ -192,22 +199,19 @@ test("A5 baseline entry passes, count plus one fails, stale fails", () => {
     const ok = DependencyCheck(map, { entries: [hit] }, dir);
     assert.equal(ok.code, 0);
     assert.equal(ok.stdout, "arch-check: ok\n");
-    const over = DependencyCheck(map, { entries: [{ ...hit, count: 2 }] }, dir);
-    assert.equal(over.code, 1);
-    assert.match(over.stdout, stale);
     const gone = DependencyCheck(map, { entries: [{ ...hit, to: "@gwenjs/core" }] }, dir);
     assert.equal(gone.code, 1);
     assert.match(gone.stdout, stale);
   });
+  withRepo({ ...packages(ids), [file]: quote("@gwenjs/vite") + quote("@gwenjs/vite") }, (dir) => {
+    const over = DependencyCheck(map, { entries: [hit] }, dir);
+    assert.equal(over.code, 1);
+    assert.match(over.stdout, /count 2 found, 1 recorded/);
+  });
 });
 test("A6 map errors for names rules", () => {
   const names = (id, extra) => ({ id, kind: "names", record: "0008", fix: FIX, ...extra });
-  const units = ["@gwenjs/a", "@gwenjs/b"].map((id) => ({
-    id,
-    kind: "package",
-    path: `packages/${id.slice("@gwenjs/".length)}`,
-    role: "core",
-  }));
+  const units = ["@gwenjs/a", "@gwenjs/b"].map((id) => ({ id, kind: "package", path: `packages/${id.slice("@gwenjs/".length)}`, role: "core" }));
   const body = `${JSON.stringify({
     units,
     rules: [
@@ -261,20 +265,12 @@ test("A7 test, bench, helper and generated files are skipped", () => {
       ".gitattributes": "packages/schema/src/gen.ts generated\n",
     },
     (dir) => {
-      assert.deepEqual(
-        findViolations(map, dir).map((item) => item.file),
-        ["packages/schema/src/prod.ts"],
-      );
+      assert.deepEqual(findViolations(map, dir).map((item) => item.file), ["packages/schema/src/prod.ts"]);
     },
   );
 });
 test("A8 explain prints the names set", () => {
-  const unit = (id) => ({
-    id,
-    kind: "package",
-    path: `packages/${id.slice("@gwenjs/".length)}`,
-    role: "core",
-  });
+  const unit = (id) => ({ id, kind: "package", path: `packages/${id.slice("@gwenjs/".length)}`, role: "core" });
   const units = [unit("@gwenjs/kit"), unit("@gwenjs/math")];
   const rules = [
     edge("@gwenjs/kit", ["@gwenjs/schema"]),
