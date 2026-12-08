@@ -757,7 +757,6 @@ function gitShow(rev, file) {
 }
 
 
-/** @param {unknown} map */
 function knownIds(map) {
   const ids = new Set();
   if (typeof map !== 'object' || map === null || !('units' in map) || !Array.isArray(map.units)) return ids;
@@ -767,7 +766,6 @@ function knownIds(map) {
   return ids;
 }
 
-/** @returns {string[]} */
 function listSpreadPaths() {
   const out = execFileSync('git', ['diff', '--name-status', '--no-renames', `${hygieneBase()}...HEAD`], {
     encoding: 'utf8',
@@ -778,21 +776,12 @@ function listSpreadPaths() {
     if (line === '') continue;
     const tab = line.indexOf('\t');
     if (tab === -1) continue;
-    const status = line.slice(0, tab);
     const rest = line.slice(tab + 1);
-    if (status.startsWith('R') || status.startsWith('C')) {
-      for (const part of rest.split('\t')) {
-        if (part !== '') paths.push(part);
-      }
-    } else if (rest !== '') paths.push(rest);
+    if (rest !== '') paths.push(rest);
   }
   return paths;
 }
 
-/**
- * @param {{ productionUnits: string[], productionFiles: number, rustAndTypeScript: boolean, contractFiles: number, generatedFiles: number }} result
- * @param {readonly string[]} declaredUnits
- */
 function formatSpread(result, declaredUnits) {
   return [
     `productionFiles: ${result.productionFiles}`,
@@ -812,13 +801,11 @@ function readArchitectureMap() {
   }
 }
 
-/** @param {string} text */
 function writeSummary(text) {
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (typeof summary === 'string' && summary !== '') appendFileSync(summary, `${text}\n`);
 }
 
-/** @param {string} text */
 function warnUnit(text) {
   console.log(`::warning::${text}`);
   console.log(text);

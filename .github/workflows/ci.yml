@@ -140,6 +140,7 @@ jobs:
         id: mode
         env:
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           CODE: ${{ steps.filter_every.outputs.code }}
           RUST: ${{ steps.filter_some.outputs.rust }}
           ROOT: ${{ steps.filter_some.outputs.root }}
@@ -168,6 +169,11 @@ jobs:
             echo "alloc=false" >> "$GITHUB_OUTPUT"
             echo "miri_full=true" >> "$GITHUB_OUTPUT"
             echo "miri_only=true" >> "$GITHUB_OUTPUT"
+          elif [ "$EVENT" = "pull_request" ] && [ "$ACTION" = "edited" ]; then
+            for name in full code rust root stack alloc miri_full; do
+              echo "$name=false" >> "$GITHUB_OUTPUT"
+            done
+            echo "miri_only=false" >> "$GITHUB_OUTPUT"
           elif [ "$EVENT" != "pull_request" ]; then
             echo "full=true" >> "$GITHUB_OUTPUT"
             echo "code=true" >> "$GITHUB_OUTPUT"
