@@ -284,7 +284,7 @@ const WASM_INTERFACE_LOCKS = [
 ];
 
 test("the three wasm interface locks are listed generated and hold no header", () => {
-  const keys = ["build", "wasmBindgen", "names", "rawExports", "imports"];
+  const keys = ["build", "wasmBindgen", "names", "rawExports", "imports", "js", "wasm", "dts"];
   for (const rel of WASM_INTERFACE_LOCKS) {
     assert.equal(LISTED.includes(rel), true, rel);
     assert.deepEqual(generatedPaths(repo, [rel]), [rel]);
