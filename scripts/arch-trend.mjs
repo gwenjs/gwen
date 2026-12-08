@@ -61,10 +61,6 @@ function gitText(args) {
   }
 }
 
-function refBase(ref) {
-  return ref.startsWith("origin/") ? ref.slice("origin/".length) : ref;
-}
-
 function monday(ms) {
   const date = new Date(ms);
   const delta = date.getUTCDay() === 0 ? 6 : date.getUTCDay() - 1;
@@ -76,10 +72,6 @@ function label(ms) {
   const month = String(date.getUTCMonth() + 1).padStart(2, "0");
   const day = String(date.getUTCDate()).padStart(2, "0");
   return `${date.getUTCFullYear()}-${month}-${day}`;
-}
-
-function num(value) {
-  return String(value);
 }
 
 function median(values) {
@@ -209,12 +201,12 @@ function row(name, pulls, snap, rules) {
     const declared = reports.filter((item) => item.declared).length;
     const warned = reports.filter((item) => item.warned).length;
     cells.push(
-      num(median(reports.map((item) => item.files))),
-      num(p90(reports.map((item) => item.files))),
-      num(median(reports.map((item) => item.productionFiles))),
-      num(p90(reports.map((item) => item.productionFiles))),
-      num(median(reports.map((item) => item.units))),
-      num(p90(reports.map((item) => item.units))),
+      String(median(reports.map((item) => item.files))),
+      String(p90(reports.map((item) => item.files))),
+      String(median(reports.map((item) => item.productionFiles))),
+      String(p90(reports.map((item) => item.productionFiles))),
+      String(median(reports.map((item) => item.units))),
+      String(p90(reports.map((item) => item.units))),
       tally("multi"),
       tally("rust"),
       String(declared),
@@ -245,8 +237,6 @@ function main() {
   const file = option(argv, "--pulls");
   if (file === undefined) fail("missing --pulls");
   const pulls = loadFile(file);
-  const base = refBase(ref);
-  const counted = pulls.filter((pull) => pull.base === base);
   const history = commits(ref);
   const periodEnd = to + DAY;
   const start = monday(from);
@@ -259,14 +249,12 @@ function main() {
     return cache.get(end);
   };
   const weekEnds = weeks.map((week) => Math.min(week + 7 * DAY - 1000, periodEnd));
-  const periodSnap = at(periodEnd);
-  const rules = [
-    ...new Set([
-      ...weekEnds.flatMap((end) => [...(at(end).sums?.keys() ?? [])]),
-      ...(periodSnap.sums?.keys() ?? []),
-    ]),
-  ].sort();
-  const inPeriod = counted.filter((pull) => {
+  const periodSnap = at(periodEnd - 1000);
+  const rules = [...new Set([
+    ...weekEnds.flatMap((end) => [...(at(end).sums?.keys() ?? [])]),
+    ...(periodSnap.sums?.keys() ?? []),
+  ])].sort();
+  const inPeriod = pulls.filter((pull) => {
     const atMs = Date.parse(pull.mergedAt);
     return atMs >= from && atMs < periodEnd;
   });
