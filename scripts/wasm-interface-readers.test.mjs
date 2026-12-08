@@ -36,8 +36,17 @@ function filesNamingTheHandList(skip) {
   });
 }
 
+/**
+ * The needles that the COMMITTED text of `file` lacks. It is read with `git show HEAD:<file>`, not
+ * from the working tree: verify-red copies every changed test file onto the base, and the base
+ * HEAD still holds the old readers.
+ */
 function missing(file, needles) {
-  const text = source(file);
+  const text = execFileSync("git", ["show", `HEAD:${file}`], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
   return needles.filter((needle) => !text.includes(needle));
 }
 
