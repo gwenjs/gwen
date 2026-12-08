@@ -248,7 +248,7 @@ function main() {
     if (!cache.has(end)) cache.set(end, snapshot(history, end));
     return cache.get(end);
   };
-  const weekEnds = weeks.map((week) => Math.min(week + 7 * DAY - 1000, periodEnd));
+  const weekEnds = weeks.map((week) => Math.min(week + 7 * DAY - 1000, periodEnd - 1000));
   const periodSnap = at(periodEnd - 1000);
   const rules = [...new Set([
     ...weekEnds.flatMap((end) => [...(at(end).sums?.keys() ?? [])]),
@@ -268,7 +268,7 @@ function main() {
       const atMs = Date.parse(pull.mergedAt);
       return atMs >= low && atMs < high;
     });
-    lines.push(row(label(week), group, at(weekEnds[index] ?? periodEnd), rules));
+    lines.push(row(label(week), group, at(weekEnds[index] ?? periodEnd - 1000), rules));
   }
   lines.push(row("period", inPeriod, periodSnap, rules));
   process.stdout.write(`${lines.join("\n")}\n`);
