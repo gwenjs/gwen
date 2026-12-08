@@ -1,20 +1,22 @@
 /**
- * Wasm-mode setup refuses a bridge that lacks any `Physics3DWasmBridge` export.
- * The message names the absent ones, in interface order, and no other name.
+ * Wasm-mode setup reads the table through the core bridge entry. A table that lacks a
+ * declared export fails with `CORE:WASM_EXPORT_MISSING`; the message names the absent
+ * ones, in declaration order, and no other name. The fake `wasm:bridge` answers the table
+ * from `engine()` only.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { engineContext } from "@gwenjs/core/internal";
 import { GwenError } from "@gwenjs/schema";
 
-import type { Physics3DAPI } from "../src/index";
-import { Physics3DPlugin } from "../src/index";
 import { Physics3DErrorCodes } from "../src/errors/codes";
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
-import { fakeEngine } from "./support/fake-engine";
+import type { Physics3DWasmBridge } from "../src/plugin/bridge";
+import { engineWithTable } from "./support/engine-bridge";
 import { fullBridge } from "./support/full-bridge";
 import { partialBridge } from "./support/partial-bridge";
 
 const PREFIX = "Missing WASM exports: ";
+const SUFFIX = ". Surface physics3d.";
+const CORE_CODE = "CORE:WASM_EXPORT_MISSING";
 
 afterEach(() => {
   engineContext.unset();
@@ -45,84 +47,38 @@ function bridgeMissing(absent: readonly (keyof Physics3DWasmBridge)[]): Physics3
   return partialBridge(record);
 }
 
-/**
- * Names parsed from the sentence `Missing WASM exports: a, b, c.`
- * GwenError renders that sentence after `[GWEN] `.
- */
-function listedExports(err: unknown): string[] {
+/** Run setup on a fake engine whose table lacks `absent`. Release the engine after. */
+function setupMissing(absent: readonly (keyof Physics3DWasmBridge)[]): unknown {
+  const started = engineWithTable(bridgeMissing(absent));
+  try {
+    return caught(() => started.setup());
+  } finally {
+    started.release();
+  }
+}
+
+/** Assert `err` carries `code`, then return the text of its message. */
+function messageOf(err: unknown, code: string): string {
   expect(err).toBeInstanceOf(GwenError);
-  if (!(err instanceof GwenError)) return [];
-  expect(err.code).toBe(Physics3DErrorCodes.WASM_VARIANT_MISMATCH);
-  const start = err.message.indexOf(PREFIX);
+  if (!(err instanceof GwenError)) return "";
+  expect(err.code).toBe(code);
+  return err.message;
+}
+
+/** Names parsed from `Missing WASM exports: a, b, c. Surface physics3d.` */
+function listedExports(err: unknown): string[] {
+  const message = messageOf(err, CORE_CODE);
+  const start = message.indexOf(PREFIX);
   expect(start).toBeGreaterThanOrEqual(0);
-  const tail = err.message.slice(start + PREFIX.length);
-  const end = tail.indexOf(".");
+  const tail = message.slice(start + PREFIX.length);
+  const end = tail.indexOf(SUFFIX);
   expect(end).toBeGreaterThanOrEqual(0);
   const body = tail.slice(0, end);
   return body === "" ? [] : body.split(", ");
 }
 
-/** True when `value` is the physics3d service setup provides. */
-function isPhysicsApi(value: unknown): value is Physics3DAPI {
-  return typeof value === "object" && value !== null && "createBody" in value;
-}
-
-/** One plugin on a fake engine whose physics bridge is `bridge`. */
-function start(bridge: Physics3DWasmBridge): { setup: () => Physics3DAPI } {
-  const memory = new WebAssembly.Memory({ initial: 1 });
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-    getEntityGeneration: () => 0,
-  };
-  const services = new Map<string, unknown>();
-  const engine = fakeEngine({
-    provide(name: string, value: unknown) {
-      services.set(name, value);
-    },
-    tryInject: (name: string) => (name === "wasm:bridge" ? runtime : undefined),
-    hooks: {
-      hook: () => () => undefined,
-      callHook: () => undefined,
-    },
-    isAlive: () => true,
-    disposables: { add() {} },
-  });
-  engineContext.set(engine, true);
-  const plugin = Physics3DPlugin();
-  return {
-    setup: () => {
-      plugin.setup(engine);
-      const api = services.get("physics3d");
-      if (!isPhysicsApi(api)) throw new Error("physics3d service missing");
-      return api;
-    },
-  };
-}
-
 describe("wasm export check", () => {
-  it("setup refuses a bridge missing physics3d_add_force and lists only that name", () => {
-    const err = caught(() => start(bridgeMissing(["physics3d_add_force"])).setup());
-    expect(listedExports(err)).toEqual(["physics3d_add_force"]);
-  });
-
-  it("the message lists the three absent exports in declaration order", () => {
-    const err = caught(() =>
-      start(
-        bridgeMissing(["physics3d_step", "physics3d_set_quality", "physics3d_remove_body"]),
-      ).setup(),
-    );
-    expect(listedExports(err)).toEqual([
-      "physics3d_step",
-      "physics3d_set_quality",
-      "physics3d_remove_body",
-    ]);
-  });
-
-  it("every one of the 70 exports is refused alone, and a full bridge starts", () => {
+  it("each of the 70 exports other than physics3d_add_body is refused alone with CORE:WASM_EXPORT_MISSING", () => {
     const names = Object.keys(fullBridge);
     expect(names).toHaveLength(71);
     const refused: string[] = [];
@@ -130,12 +86,54 @@ describe("wasm export check", () => {
       if (name === "physics3d_add_body") continue;
       if (!isExportName(name, fullBridge)) throw new Error(`unknown export ${name}`);
       refused.push(name);
-      const err = caught(() => start(bridgeMissing([name])).setup());
-      expect(listedExports(err)).toEqual([name]);
+      expect(listedExports(setupMissing([name]))).toEqual([name]);
     }
     expect(refused).toHaveLength(70);
+    expect(refused).toContain("physics3d_init");
+  });
 
-    const api = start(partialBridge({ ...fullBridge })).setup();
-    expect(typeof api.createBody).toBe("function");
+  it("three absent exports are listed in declaration order with the core code", () => {
+    const err = setupMissing(["physics3d_step", "physics3d_set_quality", "physics3d_remove_body"]);
+    expect(listedExports(err)).toEqual([
+      "physics3d_step",
+      "physics3d_set_quality",
+      "physics3d_remove_body",
+    ]);
+  });
+
+  it("a full table starts through engine() only", () => {
+    expect(Object.keys(fullBridge)).not.toContain("getPhysicsBridge");
+    const started = engineWithTable(partialBridge({ ...fullBridge }));
+    try {
+      let api: unknown;
+      const err = caught(() => {
+        api = started.setup();
+      });
+      expect(err).toBeUndefined();
+      expect(api).toBeDefined();
+    } finally {
+      started.release();
+    }
+  });
+
+  it("no physics3d_add_body starts local mode with no error", () => {
+    const started = engineWithTable(bridgeMissing(["physics3d_add_body"]));
+    try {
+      let api: unknown;
+      const err = caught(() => {
+        api = started.setup();
+      });
+      expect(err).toBeUndefined();
+      expect(api).toBeDefined();
+    } finally {
+      started.release();
+    }
+  });
+
+  it("no add_body and no init keeps the mismatch code and message", () => {
+    const err = setupMissing(["physics3d_add_body", "physics3d_init"]);
+    expect(messageOf(err, Physics3DErrorCodes.WASM_VARIANT_MISMATCH)).toContain(
+      "physics3d_init() is not available in the current WASM exports.",
+    );
   });
 });

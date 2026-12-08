@@ -24,7 +24,9 @@ import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import { engineWithTable } from "./support/engine-bridge";
 import { fakeEngine } from "./support/fake-engine";
+import { fullBridge } from "./support/full-bridge";
 import { partialBridge } from "./support/partial-bridge";
 import { createSensorTracker } from "../../physics-core/src/sensor-tracker";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
@@ -88,6 +90,31 @@ const SLOT_A = 5;
 const SLOT_B = 6;
 const ENTITY_A = createEntityId(SLOT_A, 0);
 const ENTITY_B = createEntityId(SLOT_B, 0);
+
+describe("a rejected export through the core bridge entry", () => {
+  it("a rejected export keeps code, export name, cause and message through engine() only", () => {
+    const cause = codedError(
+      "PHYSICS3D:BODY_ALREADY_EXISTS",
+      "a body is already registered for slot 5",
+    );
+    const started = engineWithTable(
+      partialBridge({
+        ...fullBridge,
+        physics3d_add_body: () => {
+          throw cause;
+        },
+      }),
+    );
+    try {
+      const err = caught(() => started.setup().createBody(ENTITY_A, { kind: "dynamic" }));
+      const mapped = requireWasmError(err, "PHYSICS3D:BODY_ALREADY_EXISTS", "physics3d_add_body");
+      expect(mapped.cause).toBe(cause);
+      expect(mapped.message).toContain("a body is already registered for slot 5");
+    } finally {
+      started.release();
+    }
+  });
+});
 
 describe("createBody", () => {
   it("propagates BODY_ALREADY_EXISTS and registers no body", () => {

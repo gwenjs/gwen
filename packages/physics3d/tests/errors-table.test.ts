@@ -300,4 +300,23 @@ describe("physics3d errors table", () => {
     for (const rel of [RUST, ...OTHERS]) expect(after.get(rel)).toBe(before.get(rel));
     expect(after.get(GENERATED)).not.toBe(before.get(GENERATED));
   });
+
+  it("the mismatch text names CORE:WASM_EXPORT_MISSING in EN and FR", () => {
+    const table = readJson(path.join(repo, TABLE));
+    if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
+    const entry = entryNamed(table.codes.filter(isRecord), "WASM_VARIANT_MISMATCH");
+    for (const lang of ["en", "fr"]) {
+      const text = entry[lang];
+      if (!isRecord(text) || typeof text.cause !== "string") throw new Error(`no ${lang} cause`);
+      expect(text.cause, lang).toContain("CORE:WASM_EXPORT_MISSING");
+      expect(text.cause, lang).toContain("absent");
+      expect(text.cause, lang).toContain("Missing WASM exports:");
+    }
+    for (const page of [EN_PAGE, FR_PAGE]) {
+      const head = "### PHYSICS3D:WASM_VARIANT_MISMATCH {#physics3d-wasm-variant-mismatch}";
+      const body = readFileSync(path.join(repo, page), "utf8");
+      const section = body.slice(body.indexOf(head)).split("\n### ")[0] ?? "";
+      expect(section, page).toContain("CORE:WASM_EXPORT_MISSING");
+    }
+  });
 });
