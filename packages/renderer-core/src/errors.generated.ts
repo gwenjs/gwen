@@ -1,0 +1,32 @@
+// @generated
+export const RendererErrorCodes = {
+  /** A renderer name is already registered. */
+  ALREADY_REGISTERED: "RENDERER:ALREADY_REGISTERED",
+  /** `contractVersion` does not match `RENDERER_CONTRACT_VERSION`. */
+  CONTRACT_VERSION: "RENDERER:CONTRACT_VERSION",
+  /** A layer name is not declared on the renderer. */
+  UNKNOWN_LAYER: "RENDERER:UNKNOWN_LAYER",
+  /** A surface layer shares its order with another layer. */
+  LAYER_ORDER_CONFLICT: "RENDERER:LAYER_ORDER_CONFLICT",
+  /** A renderer declared zero layers. */
+  MISSING_LAYER: "RENDERER:MISSING_LAYER",
+  /** A surface renderer does not declare exactly one world layer. */
+  SURFACE_INVALID: "RENDERER:SURFACE_INVALID",
+  /** No active camera was found for the viewport. */
+  UNAVAILABLE_CAMERA: "RENDERER:UNAVAILABLE_CAMERA",
+  /** `screenToWorld` was called with a perspective camera. */
+  SCREEN_TO_WORLD_PERSPECTIVE: "RENDERER:SCREEN_TO_WORLD_PERSPECTIVE",
+  /** A renderer's `mount()` threw. The render host reported it on `engine.errors`, unregistered that renderer and mounted the others. A thrown `GwenError` keeps its own code. */
+  MOUNT_FAILED: "RENDERER:MOUNT_FAILED",
+  /** A renderer service failed `runConformanceTests`, `runSurfaceConformance` or `runSurfacePluginConformance`. */
+  CONFORMANCE_FAILED: "RENDERER:CONFORMANCE_FAILED",
+} as const;
+
+export const ScreenErrorCodes = {
+  /** `ResizeObserver` is missing and no `sizeProvider` was set. */
+  ResizeObserverNotAvailable: "RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
+  /** The viewport id is not registered. */
+  ViewportNotFound: "RENDERER:SCREEN_VIEWPORT_NOT_FOUND",
+} as const;
+
+export const ENGINE_CODES = [] as const;
