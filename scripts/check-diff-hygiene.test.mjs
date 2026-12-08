@@ -1156,3 +1156,38 @@ test('the summary gets the counts when hits fail the scan', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a cast in a generated path gives no hit, in a control path one', () => {
+  const { dir, env } = initFixture();
+  try {
+    const listed = 'src/generated.ts';
+    const control = 'src/control.ts';
+    const castLine = `export const value = input ${cast} string;\n`;
+    mkdirSync(path.join(dir, 'src'));
+    writeFileSync(path.join(dir, listed), 'export const listed = 1;\n');
+    writeFileSync(path.join(dir, control), 'export const control = 1;\n');
+    writeFileSync(path.join(dir, '.gitattributes'), `${listed} generated\n`);
+    gitFixture(dir, ['add', '-A'], env);
+    gitFixture(dir, ['commit', '-m', 'base'], env);
+    const base = gitFixture(dir, ['rev-parse', 'HEAD'], env);
+    writeFileSync(path.join(dir, listed), castLine);
+    gitFixture(dir, ['add', '-A'], env);
+    gitFixture(dir, ['commit', '-m', 'cast listed'], env);
+    const onlyListed = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(onlyListed.status, 0, onlyListed.stderr);
+    writeFileSync(path.join(dir, control), castLine);
+    gitFixture(dir, ['add', '-A'], env);
+    gitFixture(dir, ['commit', '-m', 'cast control'], env);
+    const both = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.match(both.stderr ?? '', new RegExp(`^${control}: as-unknown-as:`, 'm'));
+    const listedHit = (both.stderr ?? '').split('\n').some((line) => line.startsWith(`${listed}:`));
+    assert.equal(listedHit, false, both.stderr);
+    writeFileSync(path.join(dir, '.gitattributes'), '');
+    gitFixture(dir, ['add', '-A'], env);
+    gitFixture(dir, ['commit', '-m', 'unlist'], env);
+    const removed = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.match(removed.stderr ?? '', new RegExp(`^${listed}: as-unknown-as:`, 'm'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
