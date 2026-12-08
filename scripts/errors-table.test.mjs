@@ -1,0 +1,475 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const script = path.join(repo, "scripts/errors-table.mjs");
+const oxfmt = path.join(repo, "node_modules/.bin/oxfmt");
+const scratch = process.env.TMPDIR ?? tmpdir();
+const WRITE = "node scripts/errors-table.mjs --write";
+const needsOxfmt = {
+  skip:
+    process.env.GITHUB_JOB === "agent-hygiene"
+      ? "the agent-hygiene job has no node_modules"
+      : false,
+};
+const FRAME = "The frame loop threw.";
+const PLUGIN = "Plugin setup failed.";
+
+function writeCmd(pkg) {
+  return pkg === undefined ? WRITE : `${WRITE} --package ${pkg}`;
+}
+
+function texts(cause) {
+  return { en: { cause, fix: "Fix." }, fr: { cause: "Cause fr.", fix: "Fix fr." } };
+}
+
+function errorEntry(name, cause, extra = {}) {
+  return { name, kind: "error", ...texts(cause), ...extra };
+}
+
+function constantEntry(name, cause, extra = {}) {
+  return { name, kind: "constant", en: { cause }, ...extra };
+}
+
+function table(prefix, constName, entries) {
+  const body = { prefix, entries };
+  if (constName !== undefined) body.const = constName;
+  return body;
+}
+
+function coreTable() {
+  return table("CORE", "CoreErrorCodes", [
+    errorEntry("FRAME_LOOP_ERROR", FRAME, { engine: true }),
+    errorEntry("PLUGIN_SETUP_ERROR", PLUGIN),
+  ]);
+}
+
+function member(key, code, cause) {
+  return cause === undefined ? { key, code } : { key, code, cause };
+}
+
+function generated(groups, codes) {
+  const lines = ["// @generated"];
+  for (const group of groups) {
+    if (group.members.length === 0) lines.push(`export const ${group.name} = {} as const;`);
+    else {
+      lines.push(`export const ${group.name} = {`);
+      for (const item of group.members) {
+        if (item.cause !== undefined) lines.push(`  /** ${item.cause} */`);
+        lines.push(`  ${item.key}: ${JSON.stringify(item.code)},`);
+      }
+      lines.push("} as const;");
+    }
+    lines.push("");
+  }
+  const list = codes.map((code) => JSON.stringify(code)).join(", ");
+  lines.push(`export const ENGINE_CODES = ${codes.length === 0 ? "[]" : `[${list}]`} as const;`);
+  lines.push("");
+  return lines.join("\n");
+}
+
+function oneFile(constName, key, code, cause, codes) {
+  return generated([{ name: constName, members: [member(key, code, cause)] }], codes);
+}
+
+function coreFile() {
+  return generated(
+    [
+      {
+        name: "CoreErrorCodes",
+        members: [
+          member("FRAME_LOOP_ERROR", "CORE:FRAME_LOOP_ERROR", FRAME),
+          member("PLUGIN_SETUP_ERROR", "CORE:PLUGIN_SETUP_ERROR", PLUGIN),
+        ],
+      },
+    ],
+    ["CORE:FRAME_LOOP_ERROR"],
+  );
+}
+
+function setup(tables) {
+  const root = mkdtempSync(path.join(scratch, "errors-table-"));
+  for (const [dir, body] of Object.entries(tables)) {
+    const folder = path.join(root, "packages", dir);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "errors.table.json"), `${JSON.stringify(body)}\n`);
+  }
+  return root;
+}
+
+function outFile(root, dir) {
+  return path.join(root, "packages", dir, "src", "errors.generated.ts");
+}
+
+function textOf(root, dir) {
+  const file = outFile(root, dir);
+  return existsSync(file) ? readFileSync(file, "utf8") : "";
+}
+
+function run(root, args) {
+  return spawnSync(process.execPath, [script, ...args, "--root", root], {
+    cwd: repo,
+    encoding: "utf8",
+  });
+}
+
+function parsed(result) {
+  const line = (result.stdout ?? "").trim();
+  if (line === "") return null;
+  try {
+    const value = JSON.parse(line);
+    if (typeof value !== "object" || value === null) return null;
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+function withRoot(tables, fn) {
+  const root = setup(tables);
+  try {
+    fn(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function textResult(code, pkg) {
+  return { pass: false, findings: [{ rule: "text", subject: code, command: writeCmd(pkg) }] };
+}
+
+function without(field) {
+  const entry = errorEntry("BROKEN", "Cause en.");
+  const [lang, key] = field.split(".");
+  delete entry[lang][key];
+  return entry;
+}
+
+function assertMissingText(entry) {
+  withRoot({ core: table("CORE", "CoreErrorCodes", [entry]) }, (root) => {
+    const result = run(root, ["--check", "--package", "core"]);
+    assert.deepEqual(parsed(result), textResult("CORE:BROKEN", "core"));
+    assert.equal(result.status, 1);
+  });
+}
+
+const pair = {
+  a: table("A", "ACodes", [errorEntry("ONE", "One.", { engine: true })]),
+  b: table("B", "BCodes", [errorEntry("TWO", "Two.", { engine: true })]),
+};
+const fileA = oneFile("ACodes", "ONE", "A:ONE", "One.", ["A:ONE"]);
+const fileB = oneFile("BCodes", "TWO", "B:TWO", "Two.", ["B:TWO"]);
+
+test("write: two codes", () => {
+  withRoot({ core: coreTable() }, (root) => {
+    const result = run(root, ["--write", "--package", "core"]);
+    assert.equal(textOf(root, "core"), coreFile());
+    assert.equal(result.status, 0);
+  });
+});
+
+test("write: zero codes", () => {
+  withRoot({ core: table("CORE", "CoreErrorCodes", []) }, (root) => {
+    const result = run(root, ["--write"]);
+    assert.equal(textOf(root, "core"), generated([{ name: "CoreErrorCodes", members: [] }], []));
+    assert.equal(result.status, 0);
+  });
+});
+
+test("write: two tables, one skipped", () => {
+  withRoot(pair, (root) => {
+    mkdirSync(path.join(root, "packages", "c"));
+    writeFileSync(path.join(root, "packages", "c", "readme.txt"), "skip\n");
+    const result = run(root, ["--write"]);
+    assert.equal(textOf(root, "a"), fileA);
+    assert.equal(textOf(root, "b"), fileB);
+    assert.equal(existsSync(outFile(root, "c")), false);
+    assert.equal(result.status, 0);
+  });
+  const empty = mkdtempSync(path.join(scratch, "errors-table-"));
+  try {
+    mkdirSync(path.join(empty, "packages"));
+    const result = run(empty, ["--write"]);
+    assert.equal(result.status, 0);
+    assert.deepEqual(readdirSync(path.join(empty, "packages")), []);
+  } finally {
+    rmSync(empty, { recursive: true, force: true });
+  }
+});
+
+test("write: --package one only", () => {
+  withRoot(pair, (root) => {
+    const result = run(root, ["--write", "--package", "a"]);
+    assert.equal(textOf(root, "a"), fileA);
+    assert.equal(existsSync(outFile(root, "b")), false);
+    assert.equal(result.status, 0);
+  });
+});
+
+test("write: const and key overrides", () => {
+  withRoot(
+    {
+      app: table("APP", "AppCodes", [
+        constantEntry("ONE", "First cause.", { const: "ExtraCodes", key: "Custom" }),
+        constantEntry("TWO", "Second cause."),
+        constantEntry("THREE", "Third cause.", { const: "ExtraCodes" }),
+      ]),
+    },
+    (root) => {
+      const result = run(root, ["--write", "--package", "app"]);
+      assert.equal(
+        textOf(root, "app"),
+        generated(
+          [
+            {
+              name: "ExtraCodes",
+              members: [
+                member("Custom", "APP:ONE", "First cause."),
+                member("THREE", "APP:THREE", "Third cause."),
+              ],
+            },
+            { name: "AppCodes", members: [member("TWO", "APP:TWO", "Second cause.")] },
+          ],
+          [],
+        ),
+      );
+      assert.equal(result.status, 0);
+    },
+  );
+});
+
+test("write: constant false", () => {
+  withRoot(
+    {
+      core: table("CORE", "CoreErrorCodes", [
+        errorEntry("HIDDEN", "Hidden cause.", { constant: false, engine: true }),
+        errorEntry("SHOWN", "Shown cause."),
+      ]),
+    },
+    (root) => {
+      const result = run(root, ["--write"]);
+      assert.equal(
+        textOf(root, "core"),
+        generated(
+          [{ name: "CoreErrorCodes", members: [member("SHOWN", "CORE:SHOWN", "Shown cause.")] }],
+          ["CORE:HIDDEN"],
+        ),
+      );
+      assert.equal(result.status, 0);
+    },
+  );
+});
+
+test("write: twice same bytes", () => {
+  withRoot(
+    {
+      gw: table("GW", "FirstCodes", [
+        constantEntry("ZED", "Zed cause.", { const: "SecondCodes", key: "Zed", engine: true }),
+        constantEntry("ALPHA", "Alpha cause.", { engine: true }),
+        constantEntry("MID", "Mid cause.", { const: "SecondCodes", key: "Amy" }),
+      ]),
+    },
+    (root) => {
+      const expected = generated(
+        [
+          {
+            name: "SecondCodes",
+            members: [member("Zed", "GW:ZED", "Zed cause."), member("Amy", "GW:MID", "Mid cause.")],
+          },
+          { name: "FirstCodes", members: [member("ALPHA", "GW:ALPHA", "Alpha cause.")] },
+        ],
+        ["GW:ZED", "GW:ALPHA"],
+      );
+      run(root, ["--write", "--package", "gw"]);
+      assert.equal(textOf(root, "gw"), expected);
+      const file = outFile(root, "gw");
+      const first = readFileSync(file);
+      run(root, ["--write", "--package", "gw"]);
+      assert.equal(Buffer.compare(first, readFileSync(file)), 0);
+    },
+  );
+});
+
+test("write: oxfmt check", needsOxfmt, () => {
+  withRoot({ core: coreTable() }, (root) => {
+    run(root, ["--write", "--package", "core"]);
+    assert.equal(textOf(root, "core"), coreFile());
+    const result = spawnSync(oxfmt, ["--check", outFile(root, "core")], { encoding: "utf8" });
+    assert.equal(result.status, 0);
+  });
+});
+
+test("check: write then check passes", () => {
+  withRoot({ core: coreTable() }, (root) => {
+    run(root, ["--write", "--package", "core"]);
+    const result = run(root, ["--check", "--package", "core"]);
+    assert.equal(textOf(root, "core"), coreFile());
+    assert.deepEqual(parsed(result), { pass: true, findings: [] });
+    assert.equal(result.status, 0);
+  });
+});
+
+test("check: changed char is stale", () => {
+  withRoot({ core: coreTable() }, (root) => {
+    run(root, ["--write", "--package", "core"]);
+    assert.equal(textOf(root, "core"), coreFile());
+    const file = outFile(root, "core");
+    const mutated = readFileSync(file, "utf8").replace("@generated", "Xgenerated");
+    writeFileSync(file, mutated);
+    const result = run(root, ["--check", "--package", "core"]);
+    assert.deepEqual(parsed(result), {
+      pass: false,
+      findings: [
+        {
+          rule: "stale",
+          subject: "packages/core/src/errors.generated.ts",
+          command: writeCmd("core"),
+        },
+      ],
+    });
+    assert.equal(result.status, 1);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+  });
+});
+
+test("check: missing file is stale", () => {
+  withRoot({ core: coreTable() }, (root) => {
+    run(root, ["--write", "--package", "core"]);
+    assert.equal(textOf(root, "core"), coreFile());
+    const file = outFile(root, "core");
+    rmSync(file);
+    const result = run(root, ["--check", "--package", "core"]);
+    assert.deepEqual(parsed(result), {
+      pass: false,
+      findings: [
+        {
+          rule: "stale",
+          subject: "packages/core/src/errors.generated.ts",
+          command: writeCmd("core"),
+        },
+      ],
+    });
+    assert.equal(result.status, 1);
+    assert.equal(existsSync(file), false);
+  });
+});
+
+test("check: --package ignores other stale", () => {
+  withRoot(pair, (root) => {
+    run(root, ["--write"]);
+    assert.equal(textOf(root, "a"), fileA);
+    const file = outFile(root, "b");
+    const mutated = readFileSync(file, "utf8").replace("@generated", "Xgenerated");
+    writeFileSync(file, mutated);
+    const result = run(root, ["--check", "--package", "a"]);
+    assert.deepEqual(parsed(result), { pass: true, findings: [] });
+    assert.equal(result.status, 0);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+  });
+});
+
+test("check: unknown package", () => {
+  withRoot({}, (root) => {
+    mkdirSync(path.join(root, "packages", "bare-pkg"), { recursive: true });
+    const missingFolder = run(root, ["--check", "--package", "ghost-pkg"]);
+    assert.match(missingFolder.stderr ?? "", /ghost-pkg/);
+    assert.equal(missingFolder.status, 1);
+    const missingTable = run(root, ["--write", "--package", "bare-pkg"]);
+    assert.match(missingTable.stderr ?? "", /bare-pkg/);
+    assert.equal(missingTable.status, 1);
+    assert.equal(existsSync(outFile(root, "bare-pkg")), false);
+  });
+});
+
+test("write: no const name", () => {
+  withRoot({ core: table("CORE", undefined, [{ name: "LOST", kind: "constant" }]) }, (root) => {
+    const result = run(root, ["--write", "--package", "core"]);
+    assert.deepEqual(parsed(result), textResult("CORE:LOST", "core"));
+    assert.equal(result.status, 1);
+    assert.equal(existsSync(outFile(root, "core")), false);
+  });
+});
+
+test("text: missing en.cause", () => {
+  assertMissingText(without("en.cause"));
+});
+
+test("text: missing en.fix", () => {
+  assertMissingText(without("en.fix"));
+});
+
+test("text: missing fr.cause", () => {
+  assertMissingText(without("fr.cause"));
+});
+
+test("text: missing fr.fix", () => {
+  assertMissingText(without("fr.fix"));
+});
+
+test("text: write fails, no file", () => {
+  withRoot({ core: table("CORE", "CoreErrorCodes", [without("en.cause")]) }, (root) => {
+    const result = run(root, ["--write", "--package", "core"]);
+    assert.deepEqual(parsed(result), textResult("CORE:BROKEN", "core"));
+    assert.equal(existsSync(outFile(root, "core")), false);
+  });
+});
+
+test("text: warning and listed pass", () => {
+  withRoot(
+    {
+      app: table("APP", "AppCodes", [
+        { name: "WARN", kind: "warning" },
+        { name: "LIST", kind: "listed" },
+      ]),
+    },
+    (root) => {
+      run(root, ["--write", "--package", "app"]);
+      const result = run(root, ["--check", "--package", "app"]);
+      assert.equal(
+        textOf(root, "app"),
+        generated(
+          [{ name: "AppCodes", members: [member("WARN", "APP:WARN"), member("LIST", "APP:LIST")] }],
+          [],
+        ),
+      );
+      assert.deepEqual(parsed(result), { pass: true, findings: [] });
+      assert.equal(result.status, 0);
+    },
+  );
+});
+
+test("text: no-fix then fix", () => {
+  const entry = {
+    name: "OPTIONAL",
+    kind: "error",
+    "no-fix": true,
+    en: { cause: "Cause en." },
+    fr: { cause: "Cause fr." },
+  };
+  withRoot({ app: table("APP", "AppCodes", [entry]) }, (root) => {
+    run(root, ["--write", "--package", "app"]);
+    const passed = run(root, ["--check", "--package", "app"]);
+    assert.deepEqual(parsed(passed), { pass: true, findings: [] });
+    assert.equal(passed.status, 0);
+    writeFileSync(
+      path.join(root, "packages", "app", "errors.table.json"),
+      `${JSON.stringify(table("APP", "AppCodes", [{ ...entry, en: { cause: "Cause en.", fix: "Only one." } }]))}\n`,
+    );
+    const failed = run(root, ["--check", "--package", "app"]);
+    assert.deepEqual(parsed(failed), textResult("APP:OPTIONAL", "app"));
+    assert.equal(failed.status, 1);
+  });
+});
