@@ -314,25 +314,31 @@ test("pages: write twice, exact bodies", () => {
 });
 
 test("pages: check names stale page", () => {
-  const root = plant(
-    { x: pairTable },
-    { [EN]: section("x", "X", pairBody.en), [FR]: section("x", "X", pairBody.fr) },
-  );
-  run(root, ["--write", "--package", "x"]);
-  const file = path.join(root, EN);
-  const mutated = readFileSync(file, "utf8").replace("Cause. c.", "Cause. x.");
-  writeFileSync(file, mutated);
-  const result = run(root, ["--check", "--package", "x"]);
-  assert.deepEqual(parsed(result), {
-    pass: false,
-    findings: [{ rule: "stale", subject: EN, command: command("x") }],
-  });
-  assert.equal(result.status, 1);
-  assert.equal(readFileSync(file, "utf8"), mutated);
+  const edits = [
+    [EN, "Cause. c.", "Cause. x."],
+    [FR, "Cause. c fr.", "Cause. x fr."],
+  ];
+  for (const [rel, from, to] of edits) {
+    const root = plant(
+      { x: pairTable },
+      { [EN]: section("x", "X", pairBody.en), [FR]: section("x", "X", pairBody.fr) },
+    );
+    run(root, ["--write", "--package", "x"]);
+    const file = path.join(root, rel);
+    const mutated = readFileSync(file, "utf8").replace(from, to);
+    writeFileSync(file, mutated);
+    const result = run(root, ["--check", "--package", "x"]);
+    assert.deepEqual(parsed(result), {
+      pass: false,
+      findings: [{ rule: "stale", subject: rel, command: command("x") }],
+    });
+    assert.equal(result.status, 1);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+  }
 });
 
 test("pages: marker defects fail, nothing written", () => {
-  const fr = section("x", "X", "");
+  const valid = section("x", "X", "");
   const cases = [
     ["no start", "## @gwenjs/x\n\nHand.\n"],
     ["start no end", `## @gwenjs/x\n\n${start("X")}\n`],
@@ -342,20 +348,22 @@ test("pages: marker defects fail, nothing written", () => {
     ["two pairs", `## @gwenjs/x\n\n${start("X")}\n${end("X")}\n${start("X")}\n${end("X")}\n`],
     ["page absent", undefined],
   ];
-  for (const [, en] of cases) {
+  for (const [, broken] of cases) {
     for (const mode of ["--write", "--check"]) {
-      const root = plant({ x: pairTable }, { [EN]: en, [FR]: fr });
-      const beforeEn = page(root, EN);
-      const beforeFr = page(root, FR);
-      const result = run(root, [mode, "--package", "x"]);
-      assert.deepEqual(parsed(result), {
-        pass: false,
-        findings: [{ rule: "region", subject: `${EN}:X`, command: command("x") }],
-      });
-      assert.equal(result.status, 1);
-      assert.equal(existsSync(constants(root, "x")), false);
-      assert.equal(page(root, EN), beforeEn);
-      assert.equal(page(root, FR), beforeFr);
+      for (const rel of [EN, FR]) {
+        const root = plant({ x: pairTable }, { [EN]: valid, [FR]: valid, [rel]: broken });
+        const beforeEn = page(root, EN);
+        const beforeFr = page(root, FR);
+        const result = run(root, [mode, "--package", "x"]);
+        assert.deepEqual(parsed(result), {
+          pass: false,
+          findings: [{ rule: "region", subject: `${rel}:X`, command: command("x") }],
+        });
+        assert.equal(result.status, 1);
+        assert.equal(existsSync(constants(root, "x")), false);
+        assert.equal(page(root, EN), beforeEn);
+        assert.equal(page(root, FR), beforeFr);
+      }
     }
   }
 });
