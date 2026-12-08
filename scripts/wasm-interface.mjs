@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 /**
- * node scripts/wasm-interface.mjs --write [--root <dir>]
+ * node scripts/wasm-interface.mjs --write|--check [--root <dir>]
  *
- * Writes scripts/wasm-interface/<build>.lock.json for light, physics2d and
+ * `--check` writes nothing: it rebuilds the eight lock fields of each build and
+ * compares them with the lock. The -dev builds are compared on names,
+ * rawExports and imports with the release lock; they may add imports.
+ * `--write` writes scripts/wasm-interface/<build>.lock.json for light, physics2d and
  * physics3d. Fields: build, wasmBindgen from Cargo.lock, sorted names,
  * rawExports, imports from gwen_core_factory.js CONTRACT, and sorted js, wasm,
  * dts from the glue. rustc and wasm-pack must match wasm-size.json.
@@ -89,13 +92,18 @@ function readPins(root) {
   return { rust: toolchain.rust, wasmPack: toolchain.wasmPack };
 }
 
-/** @param {string[]} argv */
+const USAGE =
+  "[wasm-interface] usage: node scripts/wasm-interface.mjs --write|--check [--root <dir>]";
+
+/** @param {string[]} argv @returns {{ mode: "write" | "check", root: string }} */
 function parseArgs(argv) {
   let write = false;
+  let check = false;
   let root = ROOT;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--write") write = true;
+    else if (arg === "--check") check = true;
     else if (arg === "--root") {
       const next = argv[index + 1];
       if (!next || next.startsWith("--")) fail("[wasm-interface] --root needs a directory");
@@ -103,8 +111,8 @@ function parseArgs(argv) {
       root = path.resolve(next);
     } else fail(`[wasm-interface] unknown argument ${arg}`);
   }
-  if (!write) fail("[wasm-interface] --write is required");
-  return root;
+  if (write === check) fail(USAGE);
+  return { mode: write ? "write" : "check", root };
 }
 
 /** @param {string} root @param {string} build */
@@ -425,9 +433,131 @@ async function writeLocks(root) {
   }
 }
 
+/**
+ * @param {string} build
+ * @param {string} field
+ * @param {string[]} built
+ * @param {string[]} locked
+ * @param {boolean} allowExtra
+ * @returns {string | null}
+ */
+function diffLine(build, field, built, locked, allowExtra) {
+  const builtSet = new Set(built);
+  const lockedSet = new Set(locked);
+  const plus = allowExtra ? [] : [...builtSet].filter((item) => !lockedSet.has(item)).sort();
+  const minus = [...lockedSet].filter((item) => !builtSet.has(item)).sort();
+  const same = allowExtra
+    ? minus.length === 0
+    : built.length === locked.length && built.every((item, index) => item === locked[index]);
+  if (same) return null;
+  return `[wasm-interface] ${build}.${field} differs: +[${plus.join(", ")}] -[${minus.join(", ")}]`;
+}
+
+/** @param {string} root @param {string} build */
+function readLock(root, build) {
+  const rel = `scripts/wasm-interface/${build}.lock.json`;
+  const abs = path.join(root, rel);
+  if (!existsSync(abs)) return { error: `[wasm-interface] ${rel} missing: run --write` };
+  let parsed;
+  try {
+    parsed = JSON.parse(readFileSync(abs, "utf8"));
+  } catch {
+    return { error: `[wasm-interface] ${rel} is not JSON: run --write` };
+  }
+  const names = parsed && typeof parsed === "object" ? stringList(parsed.names) : null;
+  const rawExports = parsed && typeof parsed === "object" ? stringList(parsed.rawExports) : null;
+  const imports = parsed && typeof parsed === "object" ? stringList(parsed.imports) : null;
+  const js = parsed && typeof parsed === "object" ? stringList(parsed.js) : null;
+  const wasm = parsed && typeof parsed === "object" ? stringList(parsed.wasm) : null;
+  const dts = parsed && typeof parsed === "object" ? stringList(parsed.dts) : null;
+  if (
+    !names ||
+    !rawExports ||
+    !imports ||
+    !js ||
+    !wasm ||
+    !dts ||
+    typeof parsed.build !== "string" ||
+    typeof parsed.wasmBindgen !== "string"
+  ) {
+    return { error: `[wasm-interface] ${rel} is incomplete: run --write` };
+  }
+  return {
+    lock: {
+      build: parsed.build,
+      wasmBindgen: parsed.wasmBindgen,
+      names,
+      rawExports,
+      imports,
+      js,
+      wasm,
+      dts,
+    },
+  };
+}
+
+/** @param {string} root */
+async function checkLocks(root) {
+  const version = lockVersion(root);
+  /** @type {string[]} */
+  const diffs = [];
+  for (const build of BUILDS) {
+    const read = readLock(root, build);
+    const contract = await loadContract(root, build);
+    const built = {
+      names: [...contract.names].sort(),
+      rawExports: [...contract.rawExports].sort(),
+      imports: [...contract.imports].sort(),
+      js: await jsLines(root, build),
+      wasm: wasmLines(root, build),
+      dts: dtsLines(root, build),
+    };
+    const dev = await loadContract(root, `${build}-dev`);
+    if ("error" in read) {
+      diffs.push(read.error);
+      continue;
+    }
+    const lock = read.lock;
+    if (lock.build !== build) {
+      diffs.push(`[wasm-interface] ${build}.build differs: lock says ${lock.build}`);
+    }
+    if (lock.wasmBindgen !== version) {
+      diffs.push(
+        `[wasm-interface] ${build}.wasmBindgen differs: Cargo.lock ${version} != lock ${lock.wasmBindgen}`,
+      );
+    }
+    for (const field of ["names", "rawExports", "imports", "js", "wasm", "dts"]) {
+      const line = diffLine(build, field, built[field], lock[field], false);
+      if (line) diffs.push(line);
+    }
+    const devBuilt = {
+      names: [...dev.names].sort(),
+      rawExports: [...dev.rawExports].sort(),
+      imports: [...dev.imports].sort(),
+    };
+    for (const field of ["names", "rawExports", "imports"]) {
+      const line = diffLine(
+        `${build}-dev`,
+        field,
+        devBuilt[field],
+        lock[field],
+        field === "imports",
+      );
+      if (line) diffs.push(line);
+    }
+  }
+  if (diffs.length > 0) fail(diffs.join("\n"));
+}
+
+async function main() {
+  const { mode, root } = parseArgs(process.argv.slice(2));
+  if (mode === "write") await writeLocks(root);
+  else await checkLocks(root);
+}
+
 const entry = process.argv[1] ? path.resolve(process.argv[1]) : "";
 if (entry === fileURLToPath(import.meta.url)) {
-  writeLocks(parseArgs(process.argv.slice(2))).catch((error) => {
+  main().catch((error) => {
     fail(error instanceof Error ? error.message : String(error));
   });
 }
