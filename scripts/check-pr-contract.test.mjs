@@ -1325,3 +1325,24 @@ test('skips the spread when the architecture map is absent', () => {
     assert.equal((result.stderr ?? '').includes('architecture/map.json'), false);
   }
 });
+
+test('a rename status line is one path after the status', () => {
+  const cwd = baseSpread();
+  withRepo(cwd, () => {
+    writeFileSync(join(cwd, 'packages/a/gone.ts'), 'export const gone = 2;\n');
+    placeTest(cwd);
+    commitAll(cwd, 'head');
+    const bin = join(cwd, 'bin');
+    mkdirSync(bin);
+    const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+    writeFileSync(
+      join(bin, 'git'),
+      `#!/bin/sh\nfor arg in "$@"; do\n  if [ "$arg" = "--name-status" ]; then\n    printf 'R100\\tpackages/a/old.ts\\tpackages/a/new.ts\\nM\\tpackages/a/gone.ts\\n'\n    exit 0\n  fi\ndone\nexec ${real} "$@"\n`,
+    );
+    spawnSync('chmod', ['+x', join(bin, 'git')]);
+    const result = runMain(cwd, 'base', contractBody(['pkg.a']), {
+      PATH: `${bin}:${process.env.PATH ?? ''}`,
+    });
+    assert.match(result.stdout ?? '', /productionFiles: 2/);
+  });
+});
