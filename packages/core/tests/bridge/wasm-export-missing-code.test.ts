@@ -8,7 +8,7 @@ function codeValue(codes: object, key: string): unknown {
 }
 
 describe("@gwenjs/core", () => {
-  it("CoreErrorCodes carries the WASM_EXPORT_MISSING code", () => {
+  it("CoreErrorCodes carries the absent wasm export code", () => {
     expect(codeValue(CoreErrorCodes, "WASM_EXPORT_MISSING")).toBe("CORE:WASM_EXPORT_MISSING");
   });
 });
