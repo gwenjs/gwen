@@ -18,6 +18,11 @@ pub enum EcsError {
     },
 }
 
+/// Length of a buffer as the `u32` an error payload carries. Saturates at `u32::MAX`.
+pub(crate) fn bulk_len_u32(len: usize) -> u32 {
+    u32::try_from(len).unwrap_or(u32::MAX)
+}
+
 /// Failure returned by a fallible core export.
 ///
 /// The `code()` string is the value TypeScript copies onto the thrown `Error`.

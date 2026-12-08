@@ -4,6 +4,7 @@
 //! bidirectional mapping between GWEN entity indices (u32) and Rapier
 //! `RigidBodyHandle`s.
 
+use crate::ecs::error::bulk_len_u32;
 use crate::physics2d::components::{BodyOptions, BodyType, ColliderOptions};
 use crate::physics2d::events::{
     CollisionEventBuffer, PhysicsCollisionEvent as StaticCollisionEvent,
@@ -554,15 +555,15 @@ impl PhysicsWorld {
         if slots.len() != vx.len() {
             return Err(Physics2DError::BufferLengthMismatch {
                 buffer: "vx",
-                expected: crate::bindings::bulk_len_u32(slots.len()),
-                actual: crate::bindings::bulk_len_u32(vx.len()),
+                expected: bulk_len_u32(slots.len()),
+                actual: bulk_len_u32(vx.len()),
             });
         }
         if slots.len() != vy.len() {
             return Err(Physics2DError::BufferLengthMismatch {
                 buffer: "vy",
-                expected: crate::bindings::bulk_len_u32(slots.len()),
-                actual: crate::bindings::bulk_len_u32(vy.len()),
+                expected: bulk_len_u32(slots.len()),
+                actual: bulk_len_u32(vy.len()),
             });
         }
         let mut updated = 0u32;

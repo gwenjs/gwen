@@ -17,8 +17,8 @@
 //!
 //! [`get_components_bulk`]: crate::bindings::Engine::get_components_bulk
 
-use crate::bindings::{bulk_len_u32, Engine};
-use crate::CoreError;
+use crate::bindings::Engine;
+use crate::ecs::error::{bulk_len_u32, CoreError};
 
 /// Fill `out_slots`/`out_gens` from a pre-queried entity list and bulk-read
 /// one component type into `out_buf` — all without additional WASM crossings.
@@ -109,7 +109,7 @@ mod tests {
     )]
     use super::*;
     use crate::bindings::Engine;
-    use crate::CoreError;
+    use crate::ecs::error::CoreError;
 
     fn make_engine() -> Engine {
         Engine::new(1000).expect("max entities")

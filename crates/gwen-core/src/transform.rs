@@ -33,8 +33,8 @@ pub const FLAG_TELEPORT: u32 = 0b100;
 /// Byte offset of the `flags` field within a 3D entity slot.
 pub const FLAGS3D_OFFSET: usize = 40;
 
+use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
-use crate::entity::EntityId;
 use crate::transform_math::{Mat3, Vec2};
 use bytemuck::{Pod, Zeroable};
 use rustc_hash::{FxHashMap, FxHashSet};
