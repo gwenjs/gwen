@@ -12,8 +12,8 @@ import { engineContext } from "@gwenjs/core/internal";
 import { GwenError } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes, Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { Physics3DBridgeRuntime } from "../src/plugin/bridge";
 import { fakeEngine } from "./support/fake-engine";
+import { wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
 
 afterEach(() => {
@@ -68,14 +68,7 @@ function openPhysicsPlugin(moves: number[][], opts: { readonly local?: boolean }
       : { ...exports, physics3d_add_body: () => true, physics3d_remove_body: () => true },
   );
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-    getEntityGeneration: () => 0,
-  };
+  const runtime = wasmBridgeService(bridge, { memory });
   const services = new Map<string, unknown>();
   const engine = fakeEngine({
     provide(name: string, value: unknown) {

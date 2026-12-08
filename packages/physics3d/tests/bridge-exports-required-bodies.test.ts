@@ -13,13 +13,14 @@ import type { EntityId } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createBody, removeBody } from "../src/plugin/body-management";
 import { createCharacterControllerMethods } from "../src/plugin/character-controller";
 import { createForcesAndConstraints } from "../src/plugin/forces-and-constraints";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import type { Physics3DBodyHandle } from "../src/types";
 import { fakeEngine } from "./support/fake-engine";
+import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
 
 const SLOT = 5;
@@ -35,17 +36,10 @@ function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
   const cfg = normalizePhysics3DConfig({});
   const ctx = createPluginContext(cfg, buildLayerRegistry(cfg.layers), fakeEngine({}));
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-    getEntityGeneration: () => 0,
-  };
+  const runtime = wasmBridgeService(bridge, { memory });
   ctx.backendMode = "wasm";
   ctx.wasmBridge = bridge;
-  ctx.bridgeRuntime = runtime;
+  ctx.bridgeRuntime = surfaceOf(runtime);
   const handle: Physics3DBodyHandle = {
     bodyId: ctx.nextBodyId++,
     entityId: ENTITY,

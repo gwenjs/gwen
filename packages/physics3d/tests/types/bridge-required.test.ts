@@ -39,27 +39,10 @@ const snippets = {
       "export const found: Float32Array = engine.physics3d_cast_ray(0, 0, 0, 0, 0, 1, 1, 0, 0, true);",
     ],
   ],
-  // The runtime shape: getLinearMemory, getEntityGeneration, allocSharedBuffer and
-  // freeSharedBuffer are required, as in core.
-  runtime: [
-    [
-      'import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../../src/plugin/bridge.js";',
-    ],
-    ["declare const runtime: Physics3DBridgeRuntime;"],
-    ["declare const bridge: Physics3DWasmBridge;"],
-    ["export const memory: WebAssembly.Memory | null = runtime.getLinearMemory();"],
-    ["export const generation: number | undefined = runtime.getEntityGeneration(0);"],
-    ["export const scratch: number = runtime.allocSharedBuffer(64);"],
-    ["runtime.freeSharedBuffer(scratch, 64);"],
-    [
-      'export const partial: Physics3DBridgeRuntime = { variant: "physics3d", getPhysicsBridge: () => bridge };',
-      2739,
-    ],
-  ],
 } satisfies Record<string, SnippetLine[]>;
 
 type SnippetName = keyof typeof snippets;
-const names: SnippetName[] = ["pluginBridge", "coreBridge", "runtime"];
+const names: SnippetName[] = ["pluginBridge", "coreBridge"];
 const snippetPath = (name: SnippetName): string =>
   `${packageDir}/tests/types/__bridge-required-${name}.ts`;
 
@@ -84,6 +67,9 @@ function compileSnippets(): Map<SnippetName, Reported[]> {
     declaration: false,
     declarationMap: false,
     sourceMap: false,
+    // The core snippet imports a core entry outside `src`. TS6059 lands on the first importer,
+    // and the package sources no longer import `@gwenjs/core/internal`.
+    rootDir: ts.sys.resolvePath(`${packageDir}/../..`),
   };
   const texts = new Map<string, string>(
     names.map((name) => [snippetPath(name), snippets[name].map(([source]) => source).join("\n")]),
@@ -135,11 +121,9 @@ describe("physics3d bridge exports, compiled against the physics3d sources", () 
     expect({
       pluginBridge: reported.get("pluginBridge"),
       coreBridge: reported.get("coreBridge"),
-      runtime: reported.get("runtime"),
     }).toEqual({
       pluginBridge: expectedOf("pluginBridge"),
       coreBridge: expectedOf("coreBridge"),
-      runtime: expectedOf("runtime"),
     });
   });
 });

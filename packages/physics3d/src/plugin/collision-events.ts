@@ -115,8 +115,8 @@ export function readWasmEventView(
 ): { readonly view: DataView; readonly count: number } | undefined {
   const core = ctx.coreBridge;
   if (core === null) return undefined;
-  const pb = core.getPhysicsBridge();
-  const memory = ctx.bridgeRuntime?.getLinearMemory() ?? null;
+  const pb = core.exports;
+  const memory = ctx.bridgeRuntime?.memory ?? null;
   if (!memory) return undefined;
 
   const count = Math.min(pb.physics3d_get_collision_event_count(), MAX_EVENTS_3D);
@@ -131,10 +131,10 @@ export function readWasmEventView(
     ctx.collisionEvents = engine.memory.view({
       name: "physics3d:collision-events",
       type: "dataview",
-      ptr: () => ctx.coreBridge?.getPhysicsBridge().physics3d_get_collision_events_ptr() ?? 0,
+      ptr: () => ctx.coreBridge?.exports.physics3d_get_collision_events_ptr() ?? 0,
       length: () => {
-        const livePb = ctx.coreBridge?.getPhysicsBridge();
-        const live = ctx.bridgeRuntime?.getLinearMemory() ?? null;
+        const livePb = ctx.coreBridge?.exports;
+        const live = ctx.bridgeRuntime?.memory ?? null;
         const livePtr = livePb?.physics3d_get_collision_events_ptr() ?? 0;
         if (live === null) return 0;
         const liveAvailable = live.buffer.byteLength - livePtr;

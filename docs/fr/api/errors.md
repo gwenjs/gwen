@@ -510,7 +510,7 @@ Cause. step() a tourné avant l'initialisation, ou bulkSpawnStaticBoxes() ou le 
 
 ### PHYSICS3D:WASM_VARIANT_MISMATCH {#physics3d-wasm-variant-mismatch}
 
-Cause. La variante active n'est pas physics3d, init manque, ou un pont en mode wasm a un export absent. Le message d'un export absent est `Missing WASM exports:`. Fix. Passez variant physics3d et livrez un build WASM qui exporte chaque fonction physics3d.
+Cause. La variante active n'est pas physics3d, ou init manque. Un export absent d'un pont en mode wasm n'est pas ce code : le setup échoue avec `CORE:WASM_EXPORT_MISSING` et le message `Missing WASM exports:`. Fix. Passez variant physics3d et livrez un build WASM qui exporte chaque fonction physics3d.
 
 ### PHYSICS3D:INVALID_MESH_BUFFER {#physics3d-invalid-mesh-buffer}
 

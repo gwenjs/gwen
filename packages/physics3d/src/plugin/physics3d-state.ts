@@ -3,7 +3,8 @@
  * Defines the mutable state variables used across plugin lifecycle hooks.
  */
 
-import type { Physics3DWasmBridge, Physics3DBridgeRuntime } from "./bridge";
+import type { Physics3DWasmBridge } from "./bridge";
+import type { Physics3DSurface } from "./wasm-surface";
 import type { GwenEngine } from "@gwenjs/core";
 import type {
   Physics3DBodyHandle,
@@ -32,7 +33,7 @@ export interface Physics3DPluginState {
   wasmBridge: Physics3DWasmBridge | null;
 
   /** Bridge runtime for memory access and entity generation lookup. */
-  bridgeRuntime: Physics3DBridgeRuntime | null;
+  bridgeRuntime: Physics3DSurface | null;
 
   /** Counter for generating unique body IDs; incremented on each body creation. */
   nextBodyId: number;

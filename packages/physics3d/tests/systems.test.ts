@@ -11,6 +11,7 @@ const physics3dStep = vi.fn();
 
 const mockBridge = {
   variant: "physics3d" as const,
+  engine: (): object => mockBridge.getPhysicsBridge(),
   getPhysicsBridge: vi.fn(() => ({
     ...withSetupExports({}),
     physics3d_init: physics3dInit,

@@ -12,13 +12,14 @@ import type { EntityId } from "@gwenjs/core";
 import { engineContext } from "@gwenjs/core/internal";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
-import type { Physics3DBridgeRuntime, Physics3DWasmBridge } from "../src/plugin/bridge";
+import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { createSensorTracker } from "../../physics-core/src/sensor-tracker";
 import type { Physics3DBodyHandle } from "../src/types";
 import { fakeEngine } from "./support/fake-engine";
+import { wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
 
 type ViewDesc = { name: string; ptr: () => number; length: () => number };
@@ -58,14 +59,7 @@ function startPlugin(exports: Partial<Physics3DWasmBridge>) {
   const record: Partial<Physics3DWasmBridge> = { ...BASE_EXPORTS, ...exports };
   const bridge = partialBridge(record);
   const memory = new WebAssembly.Memory({ initial: 1 });
-  const runtime: Physics3DBridgeRuntime = {
-    variant: "physics3d",
-    getPhysicsBridge: () => bridge,
-    getLinearMemory: () => memory,
-    allocSharedBuffer: () => 0,
-    freeSharedBuffer: () => {},
-    getEntityGeneration: () => 0,
-  };
+  const runtime = wasmBridgeService(bridge, { memory });
   const services = new Map<string, unknown>();
   const hookMap = new Map<string, (...args: unknown[]) => unknown>();
   const views = new Map<string, ViewDesc>();

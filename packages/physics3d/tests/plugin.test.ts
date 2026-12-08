@@ -28,7 +28,7 @@ describe("Physics3DPlugin foundation", () => {
     const hookMap = new Map<string, (...args: unknown[]) => unknown>();
     const bridge = {
       variant: "physics3d" as const,
-      getPhysicsBridge() {
+      engine() {
         return {
           ...withSetupExports({}),
           physics3d_init() {},
@@ -108,7 +108,7 @@ describe("Physics3DPlugin foundation", () => {
     });
     const bridge = {
       variant: "physics3d" as const,
-      getPhysicsBridge() {
+      engine() {
         return {
           ...withSetupExports({}),
           physics3d_init() {},
