@@ -103,23 +103,24 @@ function commits(ref) {
     });
 }
 
+function mapAt(ref) {
+  const text = gitText(["show", `${ref}:architecture/map.json`]);
+  if (text === null) fail("map missing");
+  try {
+    return JSON.parse(text);
+  } catch {
+    fail("map is non-JSON");
+  }
+}
+
 function snapshot(history, end) {
   let hit = null;
   for (const commit of history) {
     if (commit.at <= end && (hit === null || commit.at > hit.at)) hit = commit;
   }
-  if (hit === null) return { map: { units: [] }, sums: null };
-  const mapText = gitText(["show", `${hit.sha}:architecture/map.json`]);
+  if (hit === null) return { sums: null };
   const baseText = gitText(["show", `${hit.sha}:architecture/baseline.json`]);
-  let map = { units: [] };
-  if (mapText !== null) {
-    try {
-      map = JSON.parse(mapText);
-    } catch {
-      fail("map is non-JSON");
-    }
-  }
-  if (baseText === null) return { map, sums: null };
+  if (baseText === null) return { sums: null };
   let parsed;
   try {
     parsed = JSON.parse(baseText);
@@ -135,7 +136,7 @@ function snapshot(history, end) {
       fail("baseline entry missing a field");
     sums.set(entry.rule, (sums.get(entry.rule) ?? 0) + entry.count);
   }
-  return { map, sums };
+  return { sums };
 }
 
 function pullName(raw) {
@@ -270,14 +271,14 @@ function loadGh(from, to, ref) {
   return parsed.map((raw) => ghOne(raw));
 }
 
-function row(name, pulls, snap, rules) {
+function row(name, pulls, snap, rules, map) {
   const cells = [name, String(pulls.length)];
   if (pulls.length === 0) {
     cells.push("n/a", "n/a", "n/a", "n/a", "n/a", "n/a", "0", "0", "0", "0", "n/a");
   } else {
     const reports = pulls.map((pull) => {
       const report = spread(
-        snap.map,
+        map,
         pull.changedFiles,
         generatedPaths(process.cwd(), pull.changedFiles),
       );
@@ -333,6 +334,7 @@ function main() {
   const loaded = file === undefined ? loadGh(from, to, ref) : loadFile(file);
   const pulls = loaded.filter((item) => item.base === refBase(ref));
   const history = commits(ref);
+  const map = mapAt(ref);
   const periodEnd = to + DAY;
   const start = monday(from);
   const finish = monday(to);
@@ -365,9 +367,9 @@ function main() {
       const atMs = Date.parse(pull.mergedAt);
       return atMs >= low && atMs < high;
     });
-    lines.push(row(label(week), group, at(weekEnds[index] ?? periodEnd - 1000), rules));
+    lines.push(row(label(week), group, at(weekEnds[index] ?? periodEnd - 1000), rules, map));
   }
-  lines.push(row("period", inPeriod, periodSnap, rules));
+  lines.push(row("period", inPeriod, periodSnap, rules, map));
   process.stdout.write(`${lines.join("\n")}\n`);
 }
 
