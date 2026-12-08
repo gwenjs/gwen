@@ -45,7 +45,9 @@ test("exports call allocates at most 16 B, call more", async () => {
       if (plain.gcCount === 0) direct.push(plain.bytesPerOp);
       const viaCall = await measureAllocations(
         () => {
-          for (let i = 0; i < CALLS; i++) view.call("count_entities", read);
+          for (let i = 0; i < CALLS; i++) {
+            view.call("count_entities", () => view.exports.count_entities());
+          }
         },
         { warmup: WARMUP_LOOPS, ops: CALLS },
       );
