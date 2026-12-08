@@ -1461,7 +1461,7 @@ function shrinkBody(proofRow = `| \`${BAD}\` \`${RULE}\` | \`${ARCH_COMMAND}\` |
 }
 
 function shrinkOf(diff, delta, baseRun, headRun) {
-  return { moveProof: moveProof(diff), delta, baseRun, headRun };
+  return { moveProof: moveProof(diff), delta, baseRun, headRun, diff };
 }
 
 function shrinkJudge(diff, delta, baseRun, body = shrinkBody(), extraFiles = []) {
@@ -1494,9 +1494,7 @@ function prepareShrink(baseSource, headSource, baseEntries, headEntries) {
 }
 
 function worktreeAdds(log) {
-  return readFileSync(log, 'utf8')
-    .split('\n')
-    .filter((line) => line.includes('worktree add')).length;
+  return readFileSync(log, 'utf8').split('\n').filter((line) => line.includes('worktree add')).length;
 }
 
 function gitShim(cwd) {

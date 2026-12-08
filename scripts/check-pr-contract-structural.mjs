@@ -1,15 +1,10 @@
-/**
- * Structural exception for a baseline shrink and a pure move.
- * Missing input, or a baseline absent at the base: no exception and no throw.
- */
-
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dependencyRun, findViolations } from "./arch-check.mjs";
 import { removed as removedEntries, shrunk as shrunkGroups } from "./arch-guard.mjs";
-import { moveProof } from "./move-proof.mjs";
+import { isProductionPath, moveProof } from "./move-proof.mjs";
 
 const BASELINE = "architecture/baseline.json";
 const COMMAND = "node scripts/arch-check.mjs";
@@ -42,27 +37,18 @@ function headGreen(run) {
 
 function isLiftedForm(text) {
   const line = text.trim();
-  if (DYNAMIC.test(line)) return true;
-  if (/^import\s+['"`][^'"`]*['"`]\s*;?$/.test(line)) return true;
-  if (/^import\s+(?:type\s+)?(?:\{[^}]*\}|[\w$]+)\s+from\s+['"`][^'"`]*['"`]\s*;?$/.test(line))
-    return true;
-  return /^export\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?)\s+from\s+['"`][^'"`]*['"`]\s*;?$/.test(
-    line,
-  );
+  return DYNAMIC.test(line)
+    || /^import\s+['"`][^'"`]*['"`]\s*;?$/.test(line)
+    || /^import\s+(?:type\s+)?(?:\{[^}]*\}|[\w$]+)\s+from\s+['"`][^'"`]*['"`]\s*;?$/.test(line)
+    || /^export\s+(?:type\s+)?(?:\{[^}]*\}|\*(?:\s+as\s+[\w$]+)?)\s+from\s+['"`][^'"`]*['"`]\s*;?$/.test(line);
 }
 
 function maskSpecifier(text) {
   const line = text.trim();
-  const rules = [
-    /import\(\s*(['"`])[^'"`]*\1/,
-    /\bfrom\s+(['"`])[^'"`]*\1/,
-    /^import\s+(['"`])[^'"`]*\1/,
-  ];
-  for (const rule of rules) {
+  for (const rule of [/import\(\s*(['"`])[^'"`]*\1/, /\bfrom\s+(['"`])[^'"`]*\1/, /^import\s+(['"`])[^'"`]*\1/]) {
     const match = line.match(rule);
-    if (!match || match.index === undefined) continue;
-    const quoted = match[0].match(/(['"`])[^'"`]*\1/);
-    if (!quoted || quoted.index === undefined) continue;
+    const quoted = match?.[0].match(/(['"`])[^'"`]*\1/);
+    if (!match || match.index === undefined || !quoted || quoted.index === undefined) continue;
     const at = match.index + quoted.index;
     return `${line.slice(0, at)}PATH${line.slice(at + quoted[0].length)}`;
   }
@@ -79,25 +65,87 @@ function violationAt(violations, file, line) {
   return violations.some((item) => item.file === file && item.line === line);
 }
 
-function ownAdded(failure, failures, violations) {
+function hunkPairs(diffText) {
+  const added = [];
+  const removed = [];
+  let oldFile = "";
+  let newFile = "";
+  let oldLine = 0;
+  let newLine = 0;
+  let hunk = 0;
+  for (const raw of String(diffText ?? "").split("\n")) {
+    if (raw.startsWith("diff --git ")) {
+      const match = raw.match(/^diff --git a\/(\S+) b\/(\S+)$/);
+      oldFile = match?.[1] ?? "";
+      newFile = match?.[2] ?? "";
+    } else if (raw.startsWith("@@")) {
+      const match = raw.match(/@@ -(\d+)(?:,\d+)? \+(\d+)/);
+      oldLine = match ? Number(match[1]) : 1;
+      newLine = match ? Number(match[2]) : 1;
+      hunk += 1;
+    } else {
+      const plus = raw.startsWith("+") && !raw.startsWith("+++");
+      const minus = raw.startsWith("-") && !raw.startsWith("---");
+      const body = raw.slice(1);
+      if (plus && isProductionPath(newFile) && body.trim()) added.push({ file: newFile, line: newLine, text: body, hunk, used: false });
+      if (minus && isProductionPath(oldFile) && body.trim()) removed.push({ file: oldFile, line: oldLine, text: body, hunk, used: false });
+      if (plus) newLine += 1;
+      else if (minus) oldLine += 1;
+      else if (raw.startsWith(" ")) oldLine += 1, newLine += 1;
+    }
+  }
+  for (const line of added) {
+    const hit = removed.find((old) => !old.used && old.text.trim() === line.text.trim());
+    if (hit) hit.used = line.used = true, line.match = hit;
+  }
+  const pairs = [];
+  const take = (nextAdded, nextRemoved) => {
+    for (let index = 0; index < Math.min(nextAdded.length, nextRemoved.length); index += 1) {
+      nextAdded[index].used = nextRemoved[index].used = true;
+      pairs.push({ added: nextAdded[index], removed: nextRemoved[index] });
+    }
+  };
+  const live = (lines, id) => lines.filter((line) => !line.used && line.hunk === id);
+  for (const id of new Set([...added, ...removed].filter((line) => !line.used).map((line) => line.hunk)))
+    take(live(added, id), live(removed, id));
+  const groups = new Map();
+  for (const line of added)
+    if (line.match) {
+      const key = `${line.match.file}\0${line.file}`;
+      groups.set(key, [...(groups.get(key) ?? []), line]);
+    }
+  for (const group of groups.values()) {
+    group.sort((left, right) => left.match.line - right.match.line);
+    for (let index = 0; index < group.length - 1; index += 1) {
+      const left = group[index];
+      const right = group[index + 1];
+      const lo = Math.min(left.line, right.line);
+      const hi = Math.max(left.line, right.line);
+      take(
+        added.filter((line) => !line.used && line.file === left.file && line.line > lo && line.line < hi),
+        removed.filter((line) => !line.used && line.file === left.match.file && line.line > left.match.line && line.line < right.match.line),
+      );
+    }
+  }
+  return pairs;
+}
+function partnerOf(failure, pairs) {
+  if (failure.side !== "added") return null;
+  const hit = (item) => item.added.file === failure.file && item.added.line === failure.line && item.added.text === failure.text;
+  return pairs.find(hit)?.removed ?? null;
+}
+function ownAdded(failure, failures, violations, pairs) {
   if (failure.side !== "added" || !isLiftedForm(failure.text)) return false;
-  const removed = failures.filter(
-    (old) =>
-      old.side === "removed" &&
-      old.file === failure.file &&
-      violationAt(violations, old.file, old.line),
-  );
-  if (removed.some((old) => sameExceptPath(failure.text, old.text))) return true;
-  if (failure.reason !== "changed") return false;
-  if (!violationAt(violations, failure.file, failure.line)) return false;
-  return !removed.some((old) => old.line === failure.line);
+  const partner = partnerOf(failure, pairs);
+  if (partner) return violationAt(violations, partner.file, partner.line) && sameExceptPath(failure.text, partner.text);
+  return failures.some((old) => old.side === "removed" && old.file === failure.file && violationAt(violations, old.file, old.line) && sameExceptPath(failure.text, old.text));
 }
 
-function ownFailure(failure, failures, violations) {
+function ownFailure(failure, failures, violations, pairs) {
   if (norm(failure.file) === BASELINE) return true;
   if (failure.side === "removed" && violationAt(violations, failure.file, failure.line))
     return true;
-  return ownAdded(failure, failures, violations);
+  return ownAdded(failure, failures, violations, pairs);
 }
 
 function covers(violations, removed) {
@@ -175,11 +223,6 @@ function acceptanceCites(lines) {
   return false;
 }
 
-/**
- * @param {{ structural?: { moveProof?: { pass: boolean, moved: number, failures?: { file: string, side: string, line: number, text: string, reason: string }[] }, delta?: { shrunk: unknown[], removed: { rule: string, file: string, to: string }[] } | null, baseRun?: { violations: { rule: string, file: string, line: number, to: string }[] }, headRun?: { violations?: unknown[], stale?: { rule: string, file: string }[] } } | null, changedFiles?: string[], changedTestFiles?: string[] }} input
- * @param {string[]} [lines]
- * @returns {{ lift: boolean, errors: string[] }}
- */
 export function judgeStructural(input, lines = []) {
   /** @type {string[]} */
   const errors = [];
@@ -202,7 +245,14 @@ export function judgeStructural(input, lines = []) {
   if ((delta.shrunk ?? []).length === 0) return { lift: false, errors };
   const violations = baseRun.violations ?? [];
   const failures = proof.failures ?? [];
-  const others = failures.filter((failure) => !ownFailure(failure, failures, violations));
+  const pairs = hunkPairs(part.diff);
+  const others = failures.filter((failure) => !ownFailure(failure, failures, violations, pairs));
+  for (const failure of failures) {
+    const partner = partnerOf(failure, pairs);
+    if (!partner || norm(partner.file) === BASELINE || violationAt(violations, partner.file, partner.line)) continue;
+    if (!others.some((item) => item.file === partner.file && item.line === partner.line && item.text === partner.text))
+      others.push(partner);
+  }
   if (!covers(violations, removed) || !headGreen(headRun) || others.length > 0) {
     for (const failure of others) errors.push(`${failure.file}:${failure.line} ${failure.text}`);
     return { lift: false, errors };
@@ -214,13 +264,7 @@ export function judgeStructural(input, lines = []) {
       const key = `${entry.file}\0${entry.rule}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const found = rows.some(
-        (row) =>
-          row.length > 0 &&
-          !row.every(isNaCell) &&
-          row.join(" ").replace(/`/g, "").includes(entry.file) &&
-          row.join(" ").replace(/`/g, "").includes(entry.rule),
-      );
+      const found = rows.some((row) => { const text = row.join(" ").replace(/`/g, ""); return row.length > 0 && !row.every(isNaCell) && text.includes(entry.file) && text.includes(entry.rule); });
       if (!found) errors.push(`Red proof table is missing a row for ${entry.file} (${entry.rule})`);
     }
   }
@@ -269,14 +313,6 @@ function none() {
   return { structural: undefined, report: "" };
 }
 
-/**
- * Head run on every non-docs change with no test file.
- * Base run only when architecture/baseline.json changes.
- * Absent or invalid map or baseline: no exception and no throw.
- * @param {string} root
- * @param {string[]} changedFiles
- * @param {string[]} changedTestFiles
- */
 export function loadStructural(root, changedFiles, changedTestFiles) {
   if (!sourceChange(changedFiles) || (changedTestFiles ?? []).length > 0) return none();
   const map = asMap(readJson(join(root, "architecture/map.json")));
@@ -299,29 +335,16 @@ export function loadStructural(root, changedFiles, changedTestFiles) {
     return none();
   }
   const proof = moveProof(diff);
-  if (!baselineChanged(changedFiles)) {
-    return {
-      structural: {
-        moveProof: proof,
-        delta: { shrunk: [], removed: [] },
-        baseRun: emptyRun(),
-        headRun,
-      },
-      report: "",
-    };
-  }
+  if (!baselineChanged(changedFiles))
+    return { structural: { moveProof: proof, delta: { shrunk: [], removed: [] }, baseRun: emptyRun(), headRun }, report: "" };
   let baseEntries = null;
   try {
     baseEntries = asEntries(JSON.parse(git(["show", `${merge}:${BASELINE}`], root)));
   } catch {
     baseEntries = null;
   }
-  if (baseEntries === null) {
-    return {
-      structural: { moveProof: proof, delta: null, baseRun: emptyRun(), headRun },
-      report: "",
-    };
-  }
+  if (baseEntries === null)
+    return { structural: { moveProof: proof, delta: null, baseRun: emptyRun(), headRun }, report: "" };
   const delta = {
     shrunk: shrunkGroups(baseEntries, headEntries),
     removed: removedEntries(baseEntries, headEntries),
@@ -345,5 +368,5 @@ export function loadStructural(root, changedFiles, changedTestFiles) {
   const red = covers(baseRun.violations ?? [], delta.removed);
   const green = headGreen(headRun);
   const report = delta.shrunk.length > 0 ? `redOnBase ${red} greenOnHead ${green}` : "";
-  return { structural: { moveProof: proof, delta, baseRun, headRun }, report };
+  return { structural: { moveProof: proof, delta, baseRun, headRun, diff }, report };
 }
