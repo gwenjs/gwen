@@ -100,11 +100,10 @@ class SurfaceHandle<
   }
 
   call<R>(exportName: Names[number] & string, fn: () => R): R {
-    const label = [exportName];
     try {
       return fn();
     } catch (error: unknown) {
-      const mapped = this.mapError(error, label[0] ?? exportName);
+      const mapped = this.mapError(error, exportName);
       if (mapped instanceof Error) throw mapped;
       throw mapped;
     }
