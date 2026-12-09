@@ -6,24 +6,24 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineActor, definePrefab, usePrefab } from "../../src/actor/index.js";
-import { defineLayout } from "../../src/actor/runtime/define-layout.js";
-import { placeActor, placeGroup, placePrefab } from "../../src/actor/runtime/place.js";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types.js";
-import { useLayout } from "../../src/actor/runtime/use-layout.js";
-import { entityIndex } from "../../src/engine/engine-api.js";
-import { setEntityDormant } from "../../src/engine/engine-internals.js";
-import { entityGeneration } from "../../src/types/entity.js";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { useQuery } from "../../src/system/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { useDynamicBody } from "../../../physics2d/src/composables/use-dynamic-body";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, usePrefab } from "@gwenjs/core/actor";
+import { defineLayout } from "@gwenjs/core/actor";
+import { placeActor, placeGroup, placePrefab } from "@gwenjs/core/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
+import { useLayout } from "@gwenjs/core/actor";
+import { entityIndex } from "@gwenjs/core/internal";
+import { setEntityDormant } from "@gwenjs/core/testing";
+import { entityGeneration } from "@gwenjs/schema";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { useQuery } from "@gwenjs/core/system";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "@gwenjs/physics2d";
+import { useDynamicBody } from "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import type { Physics3DAPI } from "@gwenjs/physics3d";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
