@@ -7,7 +7,7 @@ import { gwen as gwenPlugins } from "@gwenjs/vite";
 import { createEngine } from "@gwenjs/core/node";
 import { defineComponent, GwenContextError, Types, type GwenEngine } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { GwenError } from "@gwenjs/schema";
+import { createEntityId, GwenError } from "@gwenjs/schema";
 import { usePhysics3D } from "../src/composables";
 import { useCompoundCollider } from "../src/composables/use-compound-collider";
 import { useMeshCollider } from "../src/composables/use-mesh-collider";
@@ -309,5 +309,18 @@ export const anchor = useMeshCollider("./x.glb");
       await server?.close();
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe("exported error classes", () => {
+  const rows: ReadonlyArray<{ readonly name: string; make: () => object }> = [
+    {
+      name: "Physics3DStaleEntityError",
+      make: () => new Physics3DStaleEntityError(createEntityId(1, 1), "step"),
+    },
+  ];
+
+  it("every exported error class is instanceof GwenError", () => {
+    for (const row of rows) expect(row.make(), row.name).toBeInstanceOf(GwenError);
   });
 });

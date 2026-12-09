@@ -2,7 +2,7 @@ import { resolveConfig } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { GwenContextError, type GwenEngine } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
-import { GwenError } from "@gwenjs/schema";
+import { createEntityId, GwenError } from "@gwenjs/schema";
 import { LAYER_ERROR_CODES, LayerRegistry } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../src/composables";
 import * as contact from "../src/composables/on-contact";
@@ -181,5 +181,22 @@ describe("physics2d error messages", () => {
       if (previous === undefined) delete process.env["NODE_ENV"];
       else process.env["NODE_ENV"] = previous;
     }
+  });
+});
+
+describe("exported error classes", () => {
+  const rows: ReadonlyArray<{ readonly name: string; make: () => object }> = [
+    {
+      name: "Physics2DStaleEntityError",
+      make: () => new errors.Physics2DStaleEntityError(createEntityId(1, 1), "step"),
+    },
+    {
+      name: "Physics2DStaleBodyHandleError",
+      make: () => new errors.Physics2DStaleBodyHandleError(1, "addBoxCollider"),
+    },
+  ];
+
+  it("every exported error class is instanceof GwenError", () => {
+    for (const row of rows) expect(row.make(), row.name).toBeInstanceOf(GwenError);
   });
 });
