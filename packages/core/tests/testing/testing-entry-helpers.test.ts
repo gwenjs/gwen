@@ -16,12 +16,22 @@ describe("testing entry helpers", () => {
 
   it("measureAllocations from the entry keeps its two errors", async () => {
     expect(typeof entry.measureAllocations).toBe("function");
-    await expect(entry.measureAllocations(() => undefined, { warmup: 0, ops: 0 })).rejects.toThrow(
-      "[ALLOC GATE] measureAllocations: ops must be > 0",
-    );
+    await expect(
+      entry.measureAllocations(() => undefined, { warmup: 0, ops: 0 }),
+    ).rejects.toMatchObject({
+      code: "CORE:ALLOC_OPS_INVALID",
+      message: expect.stringContaining(
+        "[GWEN] measureAllocations: ops must be a positive integer.\n",
+      ),
+    });
     expect(Reflect.get(globalThis, "gc")).toBeUndefined();
-    await expect(entry.measureAllocations(() => undefined, { warmup: 0, ops: 1 })).rejects.toThrow(
-      "[ALLOC GATE] run via pnpm test:alloc (--expose-gc missing)",
-    );
+    await expect(
+      entry.measureAllocations(() => undefined, { warmup: 0, ops: 1 }),
+    ).rejects.toMatchObject({
+      code: "CORE:ALLOC_GC_MISSING",
+      message: expect.stringContaining(
+        "[GWEN] measureAllocations: run via pnpm test:alloc, --expose-gc is missing.\n",
+      ),
+    });
   });
 });
