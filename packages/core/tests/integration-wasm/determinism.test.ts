@@ -53,10 +53,10 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-function writeLayout(
+function writeLayout<T>(
   parts: Uint8Array[],
-  layout: Readonly<SchemaLayout<Record<string, number | Record<string, number>>>>,
-  data: Record<string, number | Record<string, number>>,
+  layout: Readonly<SchemaLayout<T>>,
+  data: NoInfer<T>,
 ): void {
   const buffer = new ArrayBuffer(layout.byteLength);
   layout.serialize(data, new DataView(buffer), new StringPoolManager());
@@ -102,19 +102,15 @@ function captureWorldBytes(
     writeId(parts, id);
     writeLayout(
       parts,
-      F32_LAYOUT as Readonly<SchemaLayout<Record<string, number>>>,
+      F32_LAYOUT,
       requireComponent(engine.getComponent(id, ScalarF32), "detF32", id),
     );
     writeLayout(
       parts,
-      U32_LAYOUT as Readonly<SchemaLayout<Record<string, number>>>,
+      U32_LAYOUT,
       requireComponent(engine.getComponent(id, ScalarU32), "detU32", id),
     );
-    writeLayout(
-      parts,
-      VEC2_LAYOUT as Readonly<SchemaLayout<Record<string, Record<string, number>>>>,
-      requireComponent(engine.getComponent(id, Vec2), "detVec2", id),
-    );
+    writeLayout(parts, VEC2_LAYOUT, requireComponent(engine.getComponent(id, Vec2), "detVec2", id));
     const index = entityIndex(id);
     writeF32(parts, [
       wasm.get_entity_world_x(index),
@@ -216,7 +212,7 @@ async function runWorld(variant: CoreVariant, inputs: readonly number[]): Promis
     await advance(STEPS, DT);
     expect(step).toBe(STEPS);
     // `advance(1/60)` at `physicsHz` 60 runs one fixed step per call.
-    expect(engine.physicsHz).toBe(60);
+    expect("physicsHz" in engine && engine.physicsHz).toBe(60);
     if (startY !== undefined && probe !== undefined && physics !== null) {
       const endY = physics(probe)[1];
       expect(endY, `${variant} physics body did not move`).not.toBe(startY);
