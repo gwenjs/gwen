@@ -2,7 +2,7 @@
  * @file `useTransform3D()` — local 3D pose for the current actor.
  *
  * `transform3d_add` keeps a node that is already there
- * (`crates/gwen-core/src/bindings.rs:1154-1156`). A physics body root therefore survives.
+ * (see `transform3d_add` in `crates/gwen-core/src/bindings.rs`). A physics body root therefore survives.
  * `world` during `engine:render` at `physicsHz > 0` is the reader's interpolated pose.
  * Otherwise it is one `transform3d_read_world` into a per-engine 40-byte scratch.
  * That scratch is allocated on the first raw read and freed from `engine.disposables`.
