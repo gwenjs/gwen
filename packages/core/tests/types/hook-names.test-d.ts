@@ -8,7 +8,6 @@ import type {
 import { defineHooks } from "../../src/hooks/define-hooks";
 import { emit } from "../../src/hooks/emit";
 import { useHook } from "../../src/hooks/use-hook";
-import "@gwenjs/physics3d";
 import "@gwenjs/camera-core";
 
 declare module "@gwenjs/schema" {
@@ -120,9 +119,6 @@ useHook("nope:x", () => undefined);
 
 // @ts-expect-error malformed hook name
 useHook("legacyname", () => undefined);
-
-// @ts-expect-error physics3d:step is not a hook
-useHook("physics3d:step", (_stepDt: number) => undefined);
 
 // @ts-expect-error malformed hook name
 hooks.hook("nope:x", () => undefined);
