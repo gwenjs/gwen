@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addFile, patchFile, RUST_ATTR, RUST_FNS, rustSplit } from "./move-proof-fixtures.mjs";
+import { addFile, patchFile, RUST_ATTR, RUST_FNS, RUST_IMPL, rustSplit } from "./move-proof-fixtures.mjs";
 import { formatMoveSummary, moveProof } from "./move-proof.mjs";
 
 const failure = (file, side, line, text) => ({ file, side, line, text, reason: "changed" });
@@ -129,4 +129,15 @@ test("case 1 use to declaring module passes", () => {
   const { diff, baseText } = rustSplit({ helpers: true, child: lines });
   const proof = moveProof(diff, baseText);
   assert.deepEqual(verdict(proof), [true, 0, []]);
+});
+
+test("case 1 whole impl moved passes", () => {
+  const former = "src/engine.rs";
+  const block = [RUST_ATTR, RUST_IMPL, ...RUST_FNS, "}"];
+  const rows = [" pub struct T;", "+mod split;", ...block.map((line) => `-${line}`), " pub fn keep() {}"];
+  const diff = `${patchFile(former, rows)}\n${addFile("src/engine/split.rs", block)}\n`;
+  const baseText = { [former]: `${["pub struct T;", ...block, "pub fn keep() {}"].join("\n")}\n` };
+  const proof = moveProof(diff, baseText);
+  assert.deepEqual(verdict(proof), [true, 0, []]);
+  assert.deepEqual(proof, moveProof(diff));
 });
