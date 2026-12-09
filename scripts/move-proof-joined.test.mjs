@@ -488,3 +488,124 @@ test("kind 3 refuses a statement that another rule used", () => {
   const parts = k3Diff([arrive(K_1, [K_IMPORT, '} from "@gwenjs/other";'], K_ONE)]);
   k3Refuses(parts, baseOf(K_F, K_S, K_ONE), rowsOf(K_S.slice(0, 4)));
 });
+
+// Kind 3 on a removed ONE-LINE import: the names are split between two receiving modules.
+const K_AB = 'import type { Alpha, Beta } from "@gwenjs/schema";';
+const K_C = 'import type { Gamma } from "@gwenjs/schema";';
+const K_BODY = [...K_ONE, ...K_TWO];
+// F leaves the one-line import and `body`: the receivers take the names and the body.
+const k1Diff = (receivers, body = K_BODY) => [leave(K_F, [K_IMPORT, "", ...body]), ...receivers];
+const k1Base = (body = K_BODY) => baseOf(K_F, [K_IMPORT], body);
+const k1Split = () => [arrive(K_1, K_AB, K_ONE), arrive(K_2, K_C, K_TWO)];
+// The companion of every counter-case: one more split one-line import that kind 3 accepts.
+const SP_F = "packages/core/src/k3/split.ts";
+const SP_1 = "packages/physics3d/src/k3/split1.ts";
+const SP_2 = "packages/physics3d/src/k3/split2.ts";
+const SP_A = ["export const sa = 1;"];
+const SP_B = ["export const sb = 2;"];
+const splitDiff = () => [
+  leave(SP_F, [K_OK_IMPORT, "", ...SP_A, ...SP_B]),
+  arrive(SP_1, 'import { One } from "@gwenjs/kit";', SP_A),
+  arrive(SP_2, 'import { Two } from "@gwenjs/kit";', SP_B),
+];
+const splitBase = () => baseOf(SP_F, [K_OK_IMPORT], [...SP_A, ...SP_B]);
+const k1Row = row(K_F, "removed", 1, K_IMPORT);
+function k1Refuses(parts, base, expected = [k1Row]) {
+  const proof = moveProof(join([...parts, ...splitDiff()]), { ...base, ...splitBase() });
+  assert.deepEqual(keys(proof.failures), [...expected].sort());
+  return proof;
+}
+
+test("kind 3 accepts a one-line import split between two modules", () => {
+  k3Accepts(k1Diff(k1Split()), k1Base(), 2, 2);
+});
+
+test("kind 3 accepts a one-line import in one multi-line receiving statement", () => {
+  const parts = k1Diff([arrive(K_1, K_S, K_BODY)]);
+  k3Accepts(parts, k1Base(), 5, 2);
+});
+
+test("kind 3 accepts a one-line import with a split alias", () => {
+  const statement = 'import type { Alpha, Beta as B, Gamma } from "@gwenjs/schema";';
+  const parts = [
+    leave(K_F, [statement, "", ...K_BODY]),
+    arrive(K_1, 'import type { Beta as B } from "@gwenjs/schema";', K_ONE),
+    arrive(K_2, 'import type { Alpha, Gamma } from "@gwenjs/schema";', K_TWO),
+  ];
+  k3Accepts(parts, baseOf(K_F, [statement], K_BODY), 2, 2);
+});
+
+test("kind 3 accepts two split one-line statements in one file", () => {
+  const parts = [
+    leave(K_F, [K_IMPORT, K_OK_IMPORT, "", ...K_BODY]),
+    arrive(K_1, [K_AB, 'import { One } from "@gwenjs/kit";'], K_ONE),
+    arrive(K_2, [K_C, 'import { Two } from "@gwenjs/kit";'], K_TWO),
+  ];
+  k3Accepts(parts, baseOf(K_F, [K_IMPORT, K_OK_IMPORT], K_BODY), 4, 2);
+});
+
+test("kind 3 accepts a split one-line import on a 2nd call", () => {
+  const diff = join(k1Diff(k1Split()));
+  const first = moveProof(diff, k1Base());
+  assert.deepEqual([first.pass, first.edited, first.glue, first.moved], [true, 0, 2, 2]);
+  assert.deepEqual(moveProof(diff, k1Base()), first);
+});
+
+test("kind 3 refuses a split one-line import name no file imports", () => {
+  const parts = k1Diff([
+    arrive(K_1, 'import type { Alpha } from "@gwenjs/schema";', K_ONE),
+    arrive(K_2, 'import type { Beta } from "@gwenjs/schema";', K_TWO),
+  ]);
+  k1Refuses(parts, k1Base());
+});
+
+test("kind 3 refuses a split one-line import file fed by another file", () => {
+  // `two` imports Gamma and receives from G only: G imports Gamma at its base, case 10 (a) accepts.
+  const base = { ...k1Base(), ...baseOf(K_G, [K_C], K_TWO) };
+  const parts = [
+    leave(K_F, [K_IMPORT, "", ...K_ONE]),
+    arrive(K_1, K_AB, K_ONE),
+    leave(K_G, K_TWO),
+    arrive(K_2, K_C, K_TWO),
+  ];
+  k1Refuses(parts, base);
+});
+
+test("kind 3 refuses a split one-line import with a changed alias", () => {
+  // `one` receives from F and from G. G imports `Alpha as Al` at its base, case 10 (a) accepts.
+  const aliased = 'import type { Alpha as Al, Beta } from "@gwenjs/schema";';
+  const three = ["export const three = 3;"];
+  const base = {
+    ...k1Base([...K_ONE, ...three]),
+    ...baseOf(K_G, [aliased], K_TWO),
+  };
+  const parts = [
+    leave(K_F, [K_IMPORT, "", ...K_ONE, ...three]),
+    arrive(K_1, aliased, [...K_ONE, ...K_TWO]),
+    leave(K_G, K_TWO),
+    arrive(K_2, K_C, three),
+  ];
+  k1Refuses(parts, base);
+});
+
+test("kind 3 refuses a split one-line import from another module", () => {
+  // The receiving spec names F, which case 10 (a) accepts, while S names a package.
+  const other = 'import type { Alpha, Beta } from "../../../core/src/k3/former";';
+  k1Refuses(k1Diff([arrive(K_1, other, K_ONE), arrive(K_2, K_C, K_TWO)]), k1Base());
+});
+
+test("kind 3 refuses a split one-line import type received as import", () => {
+  const plain = 'import { Alpha, Beta } from "@gwenjs/schema";';
+  k1Refuses(k1Diff([arrive(K_1, plain, K_ONE), arrive(K_2, K_C, K_TWO)]), k1Base());
+});
+
+test("kind 3 refuses a one-line import with no moved line", () => {
+  // F is edited in place: no line moves, so no receiver is fed by F and nothing is accepted.
+  const parts = [
+    leave(K_F, [K_IMPORT]),
+    patchFile(K_1, [`+${K_AB}`, ...keepRows(K_KEEP)]),
+    patchFile(K_2, [`+${K_C}`, ...keepRows(K_KEEP)]),
+  ];
+  const base = { ...k1Base([]), ...baseOf(K_1, [], K_KEEP), ...baseOf(K_2, [], K_KEEP) };
+  k1Refuses(parts, base, [k1Row, row(K_1, "added", 1, K_AB), row(K_2, "added", 1, K_C)]);
+});
