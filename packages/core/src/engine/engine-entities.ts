@@ -17,7 +17,7 @@ import { componentStaging } from "./chunk-lanes.js";
 import type { WasmBridgeImpl } from "./wasm-bridge.js";
 import { stringPoolFor } from "../utils/string-pool.js";
 import { unwrapEngine } from "./engine-local.js";
-import { uncheckedAt } from "../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 
 /** ES2021 global. The core `lib` is ES2020, so its type is declared here. */
 declare const AggregateError: new (errors: readonly unknown[], message: string) => Error;

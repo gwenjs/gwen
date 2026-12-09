@@ -13,6 +13,7 @@ import * as kitPlugin from "../src/plugin/index";
 const ALLOW: Readonly<Record<string, string>> = {
   _setCurrentScope: "marked @internal, engine use only (scope-slot.ts)",
   tryUseEngine: "never throws: returns undefined where useEngine throws (engine-slot.ts)",
+  uncheckedAt: "plain indexed read, a cast proven by the caller, reads no context (unchecked.ts)",
   optionalService: "live read of a service, undefined when absent (plugin/watch-service.ts)",
   isExtensionApiCompatible: "pure compare, same two checks as engine.use step 3b, reads no context",
   satisfiesPluginContract: "compile-time check that returns its plugin, not a composable",

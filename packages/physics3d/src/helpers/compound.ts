@@ -7,7 +7,7 @@
 import type { CompoundShapeSpec } from "../types";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
-import { uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 
 /** Shape-type discriminant values — must match Rust `COMPOUND_SHAPE_*` constants. */
 export const COMPOUND_SHAPE_BOX = 0;

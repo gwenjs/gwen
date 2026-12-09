@@ -35,7 +35,7 @@ import { useCameraManager, useViewportManager } from "@gwenjs/renderer-core";
 import type { CameraState } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget, CameraBounds, CameraShake, CameraPath } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
-import { uncheckedAt } from "./internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 import { CameraFollowTargetNoTransformError } from "./errors.js";
 import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
 import { headingOffset2D, headingOffset3D } from "./follow-heading.js";

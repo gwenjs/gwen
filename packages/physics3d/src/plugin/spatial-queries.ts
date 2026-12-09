@@ -36,7 +36,8 @@ import {
   writeShapeHit,
 } from "./spatial-calls";
 import { clearOverlapResult, clearRaycastResult, clearShapeCastResult } from "./slot-queries";
-import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
+import { liveWasmBridge } from "../internal/unchecked";
 
 export function createSpatialQueryMethods(
   ctx: PluginContext,

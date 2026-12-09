@@ -247,9 +247,8 @@ test("the hooks index keeps its two any under an override limited to that file",
 
 const UNCHECKED_HELPERS = [
   "packages/core/src/internal/unchecked.ts",
-  "packages/camera-core/src/internal/unchecked.ts",
-  "packages/physics2d/src/internal/unchecked.ts",
   "packages/physics3d/src/internal/unchecked.ts",
+  "packages/kit/src/unchecked.ts",
 ];
 
 function castOnlyOverrides(config) {

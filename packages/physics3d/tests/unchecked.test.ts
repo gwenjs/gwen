@@ -1,21 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { liveWasmBridge, uncheckedAt } from "../src/internal/unchecked";
+import { liveWasmBridge } from "../src/internal/unchecked";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { partialBridge } from "./support/partial-bridge";
-
-describe("uncheckedAt", () => {
-  it("reads an element of an array at its index", () => {
-    expect(uncheckedAt(["a", "b", "c"], 2)).toBe("c");
-  });
-
-  it("reads an element of a typed array at its index", () => {
-    expect(uncheckedAt(new Float32Array([1.5, 2.5, 3.5]), 1)).toBe(2.5);
-  });
-
-  it("does not check the bound: an index past the end reads undefined and does not throw", () => {
-    expect(uncheckedAt([1, 2], 2)).toBeUndefined();
-  });
-});
 
 describe("liveWasmBridge", () => {
   it("returns the very bridge it is given, so exports keep their receiver", () => {

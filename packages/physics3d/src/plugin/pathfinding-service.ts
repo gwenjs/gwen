@@ -8,7 +8,8 @@ import { Physics3DErrorCodes } from "../errors/codes";
 import { localFindPath3D } from "./pathfinding";
 import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
-import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
+import { liveWasmBridge } from "../internal/unchecked";
 
 export function createPathfindingMethods(
   ctx: PluginContext,

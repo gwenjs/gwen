@@ -4,7 +4,7 @@ import { useEntityId } from "@gwenjs/core/actor";
 import { useComponent } from "@gwenjs/core/system";
 import { Camera } from "./components";
 import { getCameraStores } from "./camera-stores";
-import { uncheckedAt } from "./internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 import type { XRCameraHandle, XRViewData } from "./xr-camera-handle";
 
 /** Options accepted by {@link useXRCamera}. */

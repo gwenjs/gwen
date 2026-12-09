@@ -40,7 +40,7 @@ import {
   useEngine,
 } from "../../engine/context.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
-import { uncheckedAt } from "../../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
 import { isChunkLoopOpen } from "../../engine/engine-internals.js";

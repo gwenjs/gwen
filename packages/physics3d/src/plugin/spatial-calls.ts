@@ -13,7 +13,8 @@ import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { openOverlapScratch } from "./overlap-scratch";
 import { mapPhysics3DError } from "./wasm-errors";
-import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
+import { liveWasmBridge } from "../internal/unchecked";
 
 /** The id a handle reads when it holds no hit. */
 export const NO_ENTITY: EntityId = createEntityId(0, 0);

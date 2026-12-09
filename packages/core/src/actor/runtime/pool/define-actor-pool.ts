@@ -17,7 +17,8 @@ import type { ActorPool, ActorPoolDefinition, PoolHooks, PoolOptions, PoolStats 
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
-import { ownedPluginName, uncheckedAt } from "../../../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
+import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes, GwenActorError } from "../../../engine/engine-errors";
 import { emitHookFailure, reportRejectedHook } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";

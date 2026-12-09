@@ -344,6 +344,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "_setCurrentScope",
     "getCurrentScope",
     "tryUseEngine",
+    "uncheckedAt",
     "useErrorReporter",
     "useLogger",
     "usePerfMark",

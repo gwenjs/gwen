@@ -25,7 +25,7 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { uncheckedAt } from "./internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 
 import { CoreErrorCodes } from "./engine/engine-errors";
 

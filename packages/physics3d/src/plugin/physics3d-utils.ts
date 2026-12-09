@@ -7,7 +7,7 @@ import type { Quat, Vec3 } from "@gwenjs/math";
 import { resolveMaterial } from "@gwenjs/physics-core";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
-import { uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 import type { BodyKind, Physics3DBodyState, Physics3DColliderOptions } from "../types";
 import { BODY_KIND_CODE, PHYSICS3D_MATERIAL_PRESETS } from "../types";
 

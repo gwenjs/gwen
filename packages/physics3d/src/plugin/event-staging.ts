@@ -7,7 +7,7 @@
 
 import type { InternalCollisionEvent3D } from "./bridge";
 import { COLLIDER_ID_ABSENT, EVENT_STRIDE_3D } from "./constants";
-import { uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 
 /** The object `eventView` returns on every frame. */
 export interface StagedEventBuffer {

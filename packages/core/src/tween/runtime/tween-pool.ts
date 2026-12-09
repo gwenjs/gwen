@@ -14,7 +14,8 @@ import { lerp } from "@gwenjs/math";
 import { GwenError, type IGwenLogger } from "@gwenjs/schema";
 import { GwenConfigError } from "../../engine/config-error";
 import { CoreErrorCodes } from "../../engine/engine-errors";
-import { popUnchecked, uncheckedAt } from "../../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
+import { popUnchecked } from "../../internal/unchecked.js";
 
 // ── TweenPoolPolicy ──────────────────────────────────────────────────────────
 
