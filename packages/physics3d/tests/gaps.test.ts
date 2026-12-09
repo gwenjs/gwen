@@ -114,10 +114,10 @@ import {
 } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 import { computeColliderAABB } from "../src/plugin/physics3d-utils";
 
@@ -189,7 +189,7 @@ function setupWasm(): { service: Physics3DAPI } {
   });
   const plugin = Physics3DPlugin();
   const { engine, services } = makeEngine();
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   plugin.setup(engine);
   return { service: services.get("physics3d") as Physics3DAPI };
 }
@@ -226,7 +226,7 @@ function setupWasmWithCcSab(): { service: Physics3DAPI; ccView: Float32Array } {
   });
   const plugin = Physics3DPlugin();
   const { engine, services } = makeEngine();
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   plugin.setup(engine);
   return { service: services.get("physics3d") as Physics3DAPI, ccView };
 }
@@ -243,7 +243,7 @@ function setupLocal(): { service: Physics3DAPI } {
   });
   const plugin = Physics3DPlugin();
   const { engine, services } = makeEngine();
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   plugin.setup(engine);
   return { service: services.get("physics3d") as Physics3DAPI };
 }

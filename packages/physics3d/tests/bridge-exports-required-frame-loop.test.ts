@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withSetupExports } from "./support/complete-bridge";
 import { createEntityId } from "@gwenjs/core";
 import type { EntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
@@ -25,7 +25,7 @@ import { partialBridge } from "./support/partial-bridge";
 type ViewDesc = { name: string; ptr: () => number; length: () => number };
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 /** The error a call raised, or `undefined` when it returned. */
@@ -91,7 +91,7 @@ function startPlugin(exports: Partial<Physics3DWasmBridge>) {
     isAlive: () => true,
     disposables: { add() {} },
   });
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   const plugin = Physics3DPlugin();
   return {
     record,

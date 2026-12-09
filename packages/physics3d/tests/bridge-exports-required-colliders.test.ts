@@ -9,7 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";
 import type { EntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
@@ -207,11 +207,11 @@ const rows: Row[] = [
 ];
 
 beforeEach(() => {
-  engineContext.set(fakeEngine({ disposables: { closed: false, add: () => undefined } }), true);
+  setActiveEngine(fakeEngine({ disposables: { closed: false, add: () => undefined } }));
 });
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 describe("a bridge that lacks a collider export", () => {

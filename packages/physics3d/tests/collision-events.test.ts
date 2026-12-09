@@ -96,10 +96,10 @@ import { onContact } from "../src/composables/on-contact";
 import { createStagedEventBuffer, encodeLocalEvents } from "../src/plugin/event-staging";
 import type { CollisionContact } from "../src/types";
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -227,7 +227,7 @@ describe("Physics3D collision events — WASM backend mode", () => {
   function setup() {
     const { engine, services, hookMap } = makeEngine();
     const plugin = Physics3DPlugin();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     return { plugin, service, engine, hookMap };
@@ -645,7 +645,7 @@ describe("Physics3D collision events — local mode", () => {
 
     const { engine, services, hookMap } = makeEngine();
     const plugin = Physics3DPlugin();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
 
@@ -667,7 +667,7 @@ describe("Physics3D collision events — local mode", () => {
       { slotA: 7, slotB: 8, aColliderId: undefined, bColliderId: undefined, started: true },
     ]);
     const delivered = makeEngine();
-    engineContext.set(delivered.engine, true);
+    setActiveEngine(delivered.engine);
     Physics3DPlugin().setup(delivered.engine);
     const deliveredService = delivered.services.get("physics3d") as Physics3DAPI;
     deliveredService.createBody(7n);

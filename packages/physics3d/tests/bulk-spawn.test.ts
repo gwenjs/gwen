@@ -62,10 +62,10 @@ import {
 } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine, EntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 function makeEngine() {
@@ -110,7 +110,7 @@ describe("bulkSpawnStaticBoxes — local mode (no bulk WASM call)", () => {
       physics3d_step: physics3dStep,
       // NO physics3d_add_body → local mode
     });
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     return { service, engine };
@@ -202,7 +202,7 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
       physics3d_bulk_spawn_static_boxes: physics3dBulkSpawnStaticBoxes,
     });
     const plugin = Physics3DPlugin();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     return { service, engine };
@@ -333,7 +333,7 @@ describe("bulkSpawnStaticBoxes — after teardown", () => {
       physics3d_step: physics3dStep,
     });
     const plugin = Physics3DPlugin();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     plugin.teardown?.();
