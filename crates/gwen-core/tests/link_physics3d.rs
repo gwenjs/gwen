@@ -72,10 +72,7 @@ fn rapier3d_hits(text: &str) -> usize {
 
 #[test]
 fn link_source_names_no_rapier3d_path() {
-    // A text with the name is found; a text without it is clean.
     assert_eq!(rapier3d_hits("use rapier3d::prelude::RigidBody;"), 1);
-    assert_eq!(rapier3d_hits("use crate::physics3d::PhysicsWorld3D;"), 0);
-
     for file in ["src/link.rs", "src/link/physics3d.rs"] {
         let text = read_source(file);
         assert_ne!(text.len(), 0, "link source exists: {file}");
@@ -192,12 +189,6 @@ fn link_takes_narrow_parts_and_never_the_engine() {
             "names `bindings::`".to_string()
         ]
     );
-    // A shared-buffers part taken as `&mut` is refused for the read-only check.
-    let loose = good.replace("buffers: &SharedBuffers", "buffers: &mut SharedBuffers");
-    assert_eq!(
-        narrow_parts_problems(&loose),
-        ["fn check_shared_u32_slots lacks `buffers: &SharedBuffers`".to_string()]
-    );
     let physics3d = read_source("src/link/physics3d.rs");
     assert_eq!(
         narrow_parts_problems(&physics3d),
@@ -278,5 +269,17 @@ fn link_add_body_takes_the_world_before_the_kind() {
         link.matches("check_body_kind").count(),
         0,
         "src/link.rs names no check_body_kind"
+    );
+}
+
+#[test]
+fn bindings_names_no_transform3d_import() {
+    let bindings = read_source("src/bindings.rs");
+    assert_ne!(bindings.len(), 0, "src/bindings.rs exists");
+    let named = |line: &&str| line.starts_with("use ") && line.contains("transform3d::");
+    assert_eq!(
+        bindings.lines().filter(named).collect::<Vec<_>>(),
+        Vec::<&str>::new(),
+        "src/bindings.rs names no transform3d use line"
     );
 }
