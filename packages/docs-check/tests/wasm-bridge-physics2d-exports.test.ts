@@ -1,7 +1,7 @@
 /**
- * Every export that `WasmEnginePhysics2D` declares in the core bridge types is a `pub fn` of the
+ * Every export that `Physics2DWasmBridge` declares in the physics2d plugin is a `pub fn` of the
  * Rust bindings. The names come from the interface in
- * `packages/core/src/engine/wasm-bridge-types.ts`, read with the TypeScript parser; the Rust side is
+ * `packages/physics2d/src/plugin/bridge.ts`, read with the TypeScript parser; the Rust side is
  * every `.rs` file under `crates/gwen-core/src` (it has no `js_name`, so a name match is exact).
  * Only the `#[wasm_bindgen]` `impl Engine {` block counts, up to its column-0 `}`, with `//`
  * comments removed: a `pub fn` of a plain `impl Engine` is not a glue export.
@@ -15,9 +15,9 @@ import { readRustFiles } from "../src/rust-pin.js";
 import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
+const BRIDGE_TS = "packages/physics2d/src/plugin/bridge.ts";
 const CORE_RS = "crates/gwen-core/src";
-const INTERFACE = "WasmEnginePhysics2D";
+const INTERFACE = "Physics2DWasmBridge";
 const PHYSICS2D_SRC = "packages/physics2d/src";
 const NAME_LIST = "packages/physics2d/src/plugin/wasm-export-names.ts";
 const NAME_LIST_CONST = "PHYSICS2D_WASM_EXPORTS";
@@ -26,9 +26,14 @@ function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
 }
 
-/** The member names declared directly in `WasmEnginePhysics2D` (not the inherited ones). */
+/** The text of the plugin bridge types, or an empty text when the file does not exist. */
+function bridgeText(): string {
+  return existsSync(path.join(repoRoot, BRIDGE_TS)) ? read(BRIDGE_TS) : "";
+}
+
+/** The member names `Physics2DWasmBridge` declares. */
 function declaredExports(): string[] {
-  const file = ts.createSourceFile(BRIDGE_TS, read(BRIDGE_TS), ts.ScriptTarget.Latest, true);
+  const file = ts.createSourceFile(BRIDGE_TS, bridgeText(), ts.ScriptTarget.Latest, true);
   const names: string[] = [];
   for (const statement of file.statements) {
     if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== INTERFACE) continue;
@@ -68,9 +73,9 @@ function listedNames(text: string): string[] {
   return names;
 }
 
-/** One member of `WasmEnginePhysics2D`: its name, whether it is optional, its return type text. */
+/** One member of `Physics2DWasmBridge`: its name, whether it is optional, its return type text. */
 function declaredMembers(): { name: string; optional: boolean; returnType: string }[] {
-  const file = ts.createSourceFile(BRIDGE_TS, read(BRIDGE_TS), ts.ScriptTarget.Latest, true);
+  const file = ts.createSourceFile(BRIDGE_TS, bridgeText(), ts.ScriptTarget.Latest, true);
   const members: { name: string; optional: boolean; returnType: string }[] = [];
   for (const statement of file.statements) {
     if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== INTERFACE) continue;
@@ -133,8 +138,8 @@ function engineExports(): string[] | undefined {
   );
 }
 
-describe("core bridge types of the physics2d variant", () => {
-  it("every export that WasmEnginePhysics2D declares is a pub fn of the core bindings", () => {
+describe("physics2d plugin bridge types", () => {
+  it("Physics2DWasmBridge members are pub fns", () => {
     const names = declaredExports();
     expect(names, "the parser read the interface").toEqual(
       expect.arrayContaining(["physics_step", "path_find_2d", "physics_teleport_body"]),
@@ -152,7 +157,7 @@ describe("core bridge types of the physics2d variant", () => {
     }).toEqual({ undeclaredInRust: [] });
   });
 
-  it("WasmEnginePhysics2D declares no optional member", () => {
+  it("Physics2DWasmBridge has no optional member", () => {
     const members = declaredMembers();
     expect(
       members.map((member) => member.name),
@@ -163,7 +168,7 @@ describe("core bridge types of the physics2d variant", () => {
     }).toEqual({ optionalMembers: [] });
   });
 
-  it("every WasmEnginePhysics2D export returns the type the glue declaration returns", () => {
+  it("Physics2DWasmBridge members match glue", () => {
     const glue = glueReturnTypes();
     expect(glue.size, "the glue block was read").toBeGreaterThanOrEqual(30);
     let compared = 0;
