@@ -515,7 +515,7 @@ Pour chaque archétype qui a déjà contenu une ligne, comptez jusqu'à `ceil(n 
 
 ### Rebouclage de la génération
 
-Un id d'entité porte une génération `u32`. Le moteur émet les ids depuis son `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/bindings.rs:158-161`). Ce gestionnaire incrémente la génération d'un emplacement avec `wrapping_add(1)` quand il réutilise l'emplacement libéré (`crates/gwen-core/src/ecs/entity.rs:68`). Un id périmé est refusé quand sa génération diffère de celle de l'emplacement, avant d'atteindre le store (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/bindings.rs:168`). Les emplacements ne sont pas retirés. Après 2^32 réutilisations du même emplacement, un id périmé de cet emplacement redevient valide. Le chunk store garde un compteur miroir, incrémenté à la suppression (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
+Un id d'entité porte une génération `u32`. Le moteur émet les ids depuis son `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/engine/entity.rs:14`). Ce gestionnaire incrémente la génération d'un emplacement avec `wrapping_add(1)` quand il réutilise l'emplacement libéré (`crates/gwen-core/src/ecs/entity.rs:68`). Un id périmé est refusé quand sa génération diffère de celle de l'emplacement, avant d'atteindre le store (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/engine/entity.rs:25`). Les emplacements ne sont pas retirés. Après 2^32 réutilisations du même emplacement, un id périmé de cet emplacement redevient valide. Le chunk store garde un compteur miroir, incrémenté à la suppression (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
 
 ## Résumé de l'API
 

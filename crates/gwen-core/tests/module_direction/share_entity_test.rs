@@ -1,2 +1,2 @@
-//! Code lines of `bindings.rs` held by the entity share: base lines 200-490 and 713-822.
-pub const CODE_LINES: usize = 228;
+//! Code lines of `bindings.rs` held by the entity share (228 before the entity lifecycle moved to `EngineCore`).
+pub const CODE_LINES: usize = 198;

@@ -155,35 +155,18 @@ impl Engine {
     /// Returns [`CoreError::EntityLimitReached`] when the entity limit is reached.
     /// No entity is created.
     pub fn create_entity(&mut self) -> Result<JsEntityId, CoreError> {
-        self.entity_manager
-            .create_entity()
-            .map(Into::into)
-            .map_err(CoreError::from)
+        self.core.create_entity().map(Into::into)
     }
 
     /// Delete an entity. Requires the full `{index, generation}` pair so
     /// that stale handles are correctly rejected.
     pub fn delete_entity(&mut self, index: u32, generation: u32) -> Result<bool, CoreError> {
-        let id = EntityId::from_parts(index, generation);
-        if !self.entity_manager.is_alive(id) {
-            return Ok(false);
-        }
-        // The store bumps its slot generation here. The entity manager bumps
-        // the same slot on the next reuse, so the two counters meet again.
-        if !self.storage.delete_entity(index, generation)? {
-            return Ok(false);
-        }
-        let deleted = self.entity_manager.delete_entity(id);
-        if deleted {
-            self.transform_system.remove_transform(id);
-            self.transform3d_system.remove_transform(id);
-        }
-        Ok(deleted)
+        self.core.delete_entity(index, generation)
     }
 
     /// Get count of live entities
     pub fn count_entities(&self) -> u32 {
-        self.entity_manager.count_entities()
+        self.core.count_entities()
     }
 
     /// Check if entity is alive. Requires `{index, generation}` – returns
@@ -381,29 +364,14 @@ impl Engine {
         generation: u32,
         dormant: bool,
     ) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        self.storage.set_dormant(index, generation, dormant)
+        self.core.set_entity_dormant(index, generation, dormant)
     }
 
     /// `true` when the live row is dormant.
     ///
     /// A dead entity, a stale generation, or an entity with no row is `false`.
     pub fn is_entity_dormant(&self, index: u32, generation: u32) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        match self.storage.is_dormant(index, generation)? {
-            Some(dormant) => Ok(dormant),
-            None => Ok(false),
-        }
+        self.core.is_entity_dormant(index, generation)
     }
 
     /// Record a chunk query. The handle is the index used by [`Self::query_chunks`].
