@@ -649,3 +649,9 @@ export interface Physics3DWasmBridge {
   /** Returns the maximum number of concurrent character controllers (default: 32). */
   physics3d_get_max_cc_entities: () => number;
 }
+
+/**
+ * The physics3d package's name for {@link Physics3DWasmBridge}, the bridge the real-WASM tests
+ * type the raw engine with.
+ */
+export type WasmEnginePhysics3D = Physics3DWasmBridge;
