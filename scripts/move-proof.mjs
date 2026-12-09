@@ -14,6 +14,11 @@
  * the wrapper is the `mod` line and the first removed `}` that balances braces by depth
  * (counted on removed lines only). Another name than `m` needs the created file to hold
  * the removed body lines as a multiset; a wrapper that fails is reported with its lines.
+ * A TypeScript re-export (`export { a } from "./m"`, `export type {..}`, `export *`) at the old
+ * path is glue when the target received moved lines from it and each name moved, exported at
+ * the base. An `export {` ... `} from "./m";` multi-line statement is read as one.
+ * An import or Rust `use` whose only change is its path is glue in a file with no moved line
+ * when the old path lost moved lines to the new one; names must be moved declarations.
  *
  * @typedef {'changed' | 'different-symbol' | 'visibility-widened'} MoveReason
  * @typedef {{ file: string, side: 'added' | 'removed', line: number, text: string, reason: MoveReason }} MoveFailure
@@ -58,8 +63,9 @@ function normalize(text) {
 }
 // Glue lines of the move proof: an import, a re-export or a Rust `use` whose
 // only change is the module path. Names, aliases and the `type` word must
-// stay equal. One line is read alone: the last line of a multi-line import
-// (`} from "x";`) is masked like a one-line import.
+// stay equal. An import is read line by line: the last line of a multi-line
+// import (`} from "x";`) is masked like a one-line import. A re-export is read
+// as a whole statement (`exportStatement`).
 
 const DYNAMIC = /^(.*?\bimport\(\s*)(['"`])[^'"`]*\2(\s*\).*)$/;
 const SIDE_EFFECT = /^(import\s+)(['"`])[^'"`]*\2(\s*;?)$/;
@@ -506,6 +512,111 @@ function acceptRustMods(added, removed, created, keep) {
   }
 }
 
+const EXPORT_ONE = /^export\s+(?:type\s+)?\{([^{}]*)\}\s*from\s+["']([^"']+)["']\s*;?$/;
+const EXPORT_STAR = /^export\s+\*\s*from\s+["']([^"']+)["']\s*;?$/;
+const EXPORT_OPEN = /^export\s+(?:type\s+)?\{$/;
+const EXPORT_CLOSE = /^\}\s*from\s+["']([^"']+)["']\s*;?$/;
+const NAME_LIST = /^[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*\s*,?$/;
+const namesOf = (text) =>
+  text
+    .split(",")
+    .map((part) => part.trim())
+    .filter((part) => part !== "");
+
+// The re-export statement that starts at `added[index]`, on one line or on
+// consecutive added lines: its path, its `shell` lines (open and close, or the
+// `export *` line) and its `rows` (a line and the names it holds), or null.
+function exportStatement(added, index) {
+  const head = added[index];
+  const text = head.text.trim();
+  const star = text.match(EXPORT_STAR);
+  if (star) return { spec: star[1] ?? "", star: true, shell: [head], rows: [] };
+  const one = text.match(EXPORT_ONE);
+  if (one) {
+    const names = namesOf(one[1] ?? "");
+    if (names.length === 0 || !names.every((name) => IDENT.test(name))) return null;
+    return { spec: one[2] ?? "", star: false, shell: [], rows: [{ line: head, names }] };
+  }
+  if (!EXPORT_OPEN.test(text)) return null;
+  const rows = [];
+  let prev = head;
+  for (const line of added.slice(index + 1)) {
+    const item = line.text.trim();
+    if (line.used || line.file !== head.file || line.line !== prev.line + 1) return null;
+    const close = item.match(EXPORT_CLOSE);
+    if (close) return rows.length === 0 ? null : { spec: close[1] ?? "", star: false, shell: [head, line], rows };
+    if (!NAME_LIST.test(item)) return null;
+    rows.push({ line, names: namesOf(item) });
+    prev = line;
+  }
+  return null;
+}
+
+// Case 5, after the moves: a re-export at the old path of names that moved, exported at the base.
+function acceptReexports(added, created) {
+  const from = (home, old) => (line) => line.file === home && line.match !== null && line.match.file === old;
+  added.forEach((head, index) => {
+    if (head.used || !tsFile(head.file)) return;
+    const statement = exportStatement(added, index);
+    if (statement === null) return;
+    const home = specifierFiles(head.file, statement.spec).find((file) =>
+      added.some((line) => line.kind === "moved" && from(file, head.file)(line)),
+    );
+    if (home === undefined) return;
+    if (statement.star) {
+      const gained = added.some((line) => from(home, head.file)(line) && visRank(line.text) > visRank(line.match.text));
+      if (!created.has(home) || gained) return;
+    }
+    const moved = (name) =>
+      added.some(
+        (line) =>
+          line.kind === "moved" &&
+          from(home, head.file)(line) &&
+          declaredName(line.text) === name &&
+          visRank(line.match.text) === 5,
+      );
+    for (const line of statement.shell) markGlue(line);
+    for (const row of statement.rows) if (row.names.every(moved)) markGlue(row.line);
+  });
+}
+
+// Case 6, after the moves: an import or `use` whose only change is its path, in a file
+// with no moved line. TypeScript: the old path lost moved lines to the new one, and the
+// names moved unless the old file is deleted. Rust: every name is a moved declaration.
+function acceptImportSwaps(added, removed, parsed, movedNames) {
+  const deleted = (file) => parsed.touched.includes(file) && !parsed.files.includes(file);
+  const moves = (from, to) => added.filter((line) => line.kind === "moved" && line.file === to && line.match.file === from);
+  const swaps = (line, old) => {
+    if (tsFile(line.file)) {
+      const next = parseTsImport(line.text);
+      const prev = parseTsImport(old.text);
+      if (next === null || prev === null) return false;
+      return specifierFiles(line.file, prev.spec).some((from) =>
+        specifierFiles(line.file, next.spec).some((to) => {
+          const lines = moves(from, to);
+          if (lines.length === 0) return false;
+          if (deleted(from)) return true;
+          return next.names.length > 0 && next.names.every((name) => lines.some((item) => declaredName(item.text) === name));
+        }),
+      );
+    }
+    const next = parseRustUse(line.text);
+    return next !== null && next.names.length > 0 && parseRustUse(old.text) !== null && next.names.every((name) => movedNames.has(name));
+  };
+  for (const line of added) {
+    const masked = line.used || line.text.trim() === "" ? null : maskModulePath(line.text);
+    if (masked === null) continue;
+    const hit = removed.find((old) => {
+      if (old.used || old.file !== line.file || old.text.trim() === "") return false;
+      const other = maskModulePath(old.text);
+      return other !== null && normalize(other) === normalize(masked) && swaps(line, old);
+    });
+    if (!hit) continue;
+    hit.used = true;
+    markGlue(line);
+  }
+}
+
 function parseDiff(diffText) {
     const files = [];
     const added = [];
@@ -786,6 +897,7 @@ function judgeClass(parsed, keep, baseText = null) {
       reason: "visibility-widened",
     });
   }
+  acceptReexports(added, created);
   const movedNames = new Map();
   for (const line of added) {
     if (line.kind !== "moved") continue;
@@ -804,6 +916,7 @@ function judgeClass(parsed, keep, baseText = null) {
     if (!ok) continue;
     markGlue(line);
   }
+  acceptImportSwaps(added, removed, parsed, movedNames);
   acceptRustUses(added, removed, created, baseText, movedNames);
   acceptCfgLines(added, removed, baseText);
   pairSameHunk(added, removed, failures);
