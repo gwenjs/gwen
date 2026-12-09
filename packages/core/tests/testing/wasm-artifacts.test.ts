@@ -4,7 +4,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { CoreVariant } from "../../src/engine/wasm-bridge-types.js";
 import * as entry from "../../src/testing.js";
-import { nodeArtefactUrls as gcNodeArtefactUrls } from "../integration-wasm/gc/helpers.js";
 
 const wasmRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../wasm");
 const VARIANTS: readonly CoreVariant[] = ["light", "physics2d"];
@@ -38,13 +37,6 @@ describe("wasm artefact lookups on the testing entry", () => {
       const expected = readFileSync(path.join(wasmRoot, variant, "gwen_core_bg.wasm"));
       expect(decoded.equals(expected)).toBe(true);
       expect(entry.nodeArtefactUrls(variant)).toEqual(urls);
-    }
-  });
-
-  it("nodeArtefactUrls equals the gc helper result", () => {
-    expect(typeof entry.nodeArtefactUrls).toBe("function");
-    for (const variant of VARIANTS) {
-      expect(entry.nodeArtefactUrls(variant)).toEqual(gcNodeArtefactUrls(variant));
     }
   });
 });

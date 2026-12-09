@@ -11,18 +11,18 @@ import {
   GwenEngineStateError,
   unpackEntityId,
   type GwenEngine,
-} from "../../../src/index.js";
-import { createEngine, setupGwen } from "../../../src/node.js";
-import type { MemoryView } from "../../../src/engine/engine-memory.js";
-import { createDisposable } from "../../../src/disposable.js";
-import { WasmBridgeImpl } from "../../../src/engine/wasm-bridge.js";
-import type { CoreVariant } from "../../../src/engine/wasm-bridge-types.js";
-import { createRealEngine } from "../harness.js";
+} from "@gwenjs/core";
+import { createEngine, setupGwen } from "@gwenjs/core/node";
+import type { MemoryView } from "@gwenjs/core";
+import { createDisposable } from "@gwenjs/core/internal";
+import { WasmBridgeImpl } from "@gwenjs/core/internal";
+import type { CoreVariant } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
 import { forceGc, nodeArtefactUrls } from "./helpers.js";
-import "../../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../../physics2d/src/plugin/index";
-import "../../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../../physics3d/src/plugin/index";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
 
 const DISPOSED_MESSAGE = [
   "[GWEN] The WASM bridge was disposed by engine.stop().",

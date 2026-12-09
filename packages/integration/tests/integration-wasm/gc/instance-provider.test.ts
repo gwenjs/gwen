@@ -4,14 +4,14 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes, type GwenEngine } from "../../../src/index.js";
-import { createEngine } from "../../../src/node.js";
-import type { MemoryView } from "../../../src/engine/engine-memory.js";
+import { CoreErrorCodes, type GwenEngine } from "@gwenjs/core";
+import { createEngine } from "@gwenjs/core/node";
+import type { MemoryView } from "@gwenjs/core";
 import { forceGc } from "./helpers.js";
-import { resetAutoFallbackLog } from "../../../src/testing.js";
-import "../../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../../physics2d/src/types/api";
+import { resetAutoFallbackLog } from "@gwenjs/core/testing";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
 
 function capture(run: () => unknown): unknown {
   try {

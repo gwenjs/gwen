@@ -2,24 +2,24 @@
  * Contact payload and per-entity sensor callbacks on a real WASM engine.
  */
 import { describe, expect, it } from "vitest";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { onContact } from "../../../physics2d/src/composables/on-contact.js";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import { onContact } from "@gwenjs/physics2d";
 import {
   _dispatchSensorEnter as dispatchSensor2d,
   onSensorEnter as onSensorEnter2d,
-} from "../../../physics2d/src/composables/on-sensor.js";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
+} from "@gwenjs/physics2d/internal";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
 import {
   _dispatchSensorEnter as dispatchSensor3d,
   onSensorEnter as onSensorEnter3d,
-} from "../../../physics3d/src/composables/on-sensor.js";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+} from "@gwenjs/physics3d/internal";
+import type { Physics3DAPI } from "@gwenjs/physics3d";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
