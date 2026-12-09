@@ -190,7 +190,7 @@ impl Engine {
     /// list is longer than 64, or the row is wider than 512 bytes. The table
     /// is unchanged.
     pub fn register_component(&mut self, lane_kinds: &[u8]) -> Result<u32, CoreError> {
-        self.storage.register(lane_kinds)
+        self.core.register_component(lane_kinds)
     }
 
     /// Frees a component type id that no longer has rows.
@@ -205,7 +205,7 @@ impl Engine {
     /// [`CoreError::ComponentTypeInUse`] when a row of `type_id` is still
     /// stored or a live query lists it.
     pub fn release_component(&mut self, type_id: u32) -> Result<(), CoreError> {
-        self.storage.release(type_id)
+        self.core.release_component(type_id)
     }
 
     /// Add or overwrite one component row.
@@ -220,13 +220,8 @@ impl Engine {
         component_type_id: u32,
         data: &[u8],
     ) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        self.storage.add(index, generation, component_type_id, data)
+        self.core
+            .add_component(index, generation, component_type_id, data)
     }
 
     /// Remove a component from an entity.
@@ -240,13 +235,8 @@ impl Engine {
         generation: u32,
         component_type_id: u32,
     ) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        self.storage.remove(index, generation, component_type_id)
+        self.core
+            .remove_component(index, generation, component_type_id)
     }
 
     /// Check if entity has component
@@ -256,13 +246,8 @@ impl Engine {
         generation: u32,
         component_type_id: u32,
     ) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        self.storage.has(index, generation, component_type_id)
+        self.core
+            .has_component(index, generation, component_type_id)
     }
 
     /// Get raw component bytes for an entity (returns empty Vec if not found).
@@ -273,34 +258,13 @@ impl Engine {
         generation: u32,
         component_type_id: u32,
     ) -> Result<Vec<u8>, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(Vec::new());
-        }
-        let width = self
-            .storage
-            .layout(component_type_id)
-            .map(|layout| usize::from(layout.row_bytes))
-            .unwrap_or(0);
-        if width == 0 {
-            return Ok(Vec::new());
-        }
-        let mut bytes = vec![0u8; width];
-        if self
-            .storage
-            .copy_row(index, generation, component_type_id, &mut bytes)?
-        {
-            Ok(bytes)
-        } else {
-            Ok(Vec::new())
-        }
+        self.core
+            .get_component_raw(index, generation, component_type_id)
     }
 
     /// Storage generation. A lane write does not change it.
     pub fn storage_generation(&self) -> u32 {
-        self.storage.generation()
+        self.core.storage_generation()
     }
 
     /// Address of the 512-byte staging buffer.
@@ -308,7 +272,7 @@ impl Engine {
     /// wasm32 returns the real address. A 64-bit host returns 0 when the
     /// address does not fit in `u32`. The buffer itself stays inside the engine.
     pub fn component_staging_ptr(&self) -> u32 {
-        u32::try_from(self.storage.staging().as_ptr() as usize).unwrap_or(0)
+        self.core.component_staging_ptr()
     }
 
     /// Upsert from `staging[0..rowBytes]`.
@@ -321,13 +285,7 @@ impl Engine {
         generation: u32,
         type_id: u32,
     ) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        self.storage.write_staged(index, generation, type_id)
+        self.core.write_component_staged(index, generation, type_id)
     }
 
     /// Copy the row into the staging buffer.
@@ -340,13 +298,7 @@ impl Engine {
         generation: u32,
         type_id: u32,
     ) -> Result<bool, CoreError> {
-        if !self
-            .entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
-        {
-            return Ok(false);
-        }
-        self.storage.read_staged(index, generation, type_id)
+        self.core.read_component_staged(index, generation, type_id)
     }
 
     /// Swap the row across the awake boundary.
