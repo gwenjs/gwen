@@ -175,4 +175,100 @@ impl EngineCore {
         }
         Ok(())
     }
+
+    /// Query entities that have ALL given component types and bulk-read one component type.
+    ///
+    /// The match set is the awake rows of the chunk store. One call selects
+    /// the rows and packs one component type into `out_buf`.
+    ///
+    /// # Arguments
+    /// * `component_type_ids` – Entity must possess ALL of these component type IDs.
+    ///   An empty slice returns `Ok(vec![0, 0])` when `out_slots` and `out_gens`
+    ///   have the same length, and writes nothing. A length mismatch is an
+    ///   error even when the type list is empty.
+    /// * `read_type_id`       – The component type whose bytes are packed into `out_buf`.
+    /// * `out_slots`          – Caller-provided buffer. Same length as `out_gens`.
+    ///   Filled with matching entity slot indices on return.
+    /// * `out_gens`           – Caller-provided buffer (same length as `out_slots`).
+    ///   Filled with matching entity generation counters on return.
+    /// * `out_buf`            – Caller-provided buffer for packed component data.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::BufferLengthMismatch`] before the empty-type
+    /// shortcut when `out_gens` differs in length from `out_slots`.
+    /// Nothing is written.
+    /// The buffer name is `"gens"`, `expected` is the `out_slots` length, and
+    /// `actual` is the `out_gens` length.
+    ///
+    /// # Returns
+    /// `Ok` of a two-element `Vec<u32>` `[entity_count, bytes_written]`.  After the call,
+    /// `out_slots[0..entity_count]` and `out_gens[0..entity_count]` identify the matched
+    /// entities, and `out_buf[0..bytes_written]` contains their packed component data.
+    ///
+    /// When the two output slices have the same length, `entity_count` is
+    /// `min(matches, out_slots.len())`. A shorter equal-length pair truncates
+    /// the result. A shorter `out_buf` stops the component copy. There is no
+    /// fixed 10_000 cap.
+    pub fn query_read_bulk(
+        &mut self,
+        component_type_ids: &[u32],
+        read_type_id: u32,
+        out_slots: &mut [u32],
+        out_gens: &mut [u32],
+        out_buf: &mut [u8],
+    ) -> Result<Vec<u32>, CoreError> {
+        if out_slots.len() != out_gens.len() {
+            return Err(CoreError::BufferLengthMismatch {
+                buffer: "gens",
+                expected: bulk_len_u32(out_slots.len()),
+                actual: bulk_len_u32(out_gens.len()),
+            });
+        }
+
+        if component_type_ids.is_empty() {
+            return Ok(vec![0, 0]);
+        }
+
+        let written = self
+            .storage
+            .write_awake(component_type_ids, out_slots, out_gens)?;
+        if written == 0 {
+            return Ok(vec![0, 0]);
+        }
+        let bytes = self.get_components_bulk(
+            &out_slots[..written],
+            &out_gens[..written],
+            read_type_id,
+            out_buf,
+        )?;
+        Ok(vec![written as u32, bytes])
+    }
+
+    /// Write back component data for a previously-queried entity set.
+    ///
+    /// Pass the `out_slots` and `out_gens` filled by [`EngineCore::query_read_bulk`]
+    /// together with updated packed component bytes. Dead entities (stale
+    /// generation) are silently skipped.
+    ///
+    /// # Arguments
+    /// * `slots`          – Entity slot indices (from a prior `query_read_bulk` call).
+    /// * `gens`           – Per-slot generation counters (from a prior `query_read_bulk` call).
+    /// * `write_type_id`  – Component type ID to write.
+    /// * `data`           – Packed component bytes; total length must equal
+    ///   `slots.len() × component_size_bytes`.
+    ///
+    /// # Errors
+    ///
+    /// Same as [`EngineCore::set_components_bulk`]: [`CoreError::BufferLengthMismatch`]
+    /// when `gens` or `data` has the wrong length, before any write.
+    pub fn query_write_bulk(
+        &mut self,
+        slots: &[u32],
+        gens: &[u32],
+        write_type_id: u32,
+        data: &[u8],
+    ) -> Result<(), CoreError> {
+        self.set_components_bulk(slots, gens, write_type_id, data)
+    }
 }

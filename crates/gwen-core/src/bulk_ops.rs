@@ -15,15 +15,15 @@
 //!              ↳ set_components_bulk → one write pass, one crossing
 //! ```
 //!
-//! [`get_components_bulk`]: crate::bindings::Engine::get_components_bulk
+//! [`get_components_bulk`]: crate::engine::EngineCore::get_components_bulk
 
-use crate::bindings::Engine;
 use crate::ecs::error::{bulk_len_u32, CoreError};
+use crate::engine::EngineCore;
 
 /// Fill `out_slots`/`out_gens` from a pre-queried entity list and bulk-read
 /// one component type into `out_buf` — all without additional WASM crossings.
 ///
-/// This is the inner half of [`Engine::query_read_bulk`]: entity selection
+/// This is the inner half of [`EngineCore::query_read_bulk`]: entity selection
 /// (via the chunk query) is done in the binding layer; this
 /// function handles generation lookup and the packed component read.
 ///
@@ -51,7 +51,7 @@ use crate::ecs::error::{bulk_len_u32, CoreError};
 /// stops the component copy. There is no fixed entity cap. Pass buffers large
 /// enough for the full result set, or partition the work.
 pub fn fill_and_read_bulk(
-    engine: &Engine,
+    engine: &EngineCore,
     entity_slots: &[u32],
     read_type_id: u32,
     out_slots: &mut [u32],
@@ -108,11 +108,11 @@ mod tests {
         reason = "test-only code"
     )]
     use super::*;
-    use crate::bindings::Engine;
     use crate::ecs::error::CoreError;
+    use crate::engine::EngineCore;
 
-    fn make_engine() -> Engine {
-        Engine::new(1000).expect("max entities")
+    fn make_engine() -> EngineCore {
+        EngineCore::new(1000).expect("max entities")
     }
 
     #[test]
@@ -199,7 +199,7 @@ mod tests {
     fn test_fill_and_read_bulk_respects_cap() -> Result<(), CoreError> {
         // More matches than the old 10_000 hard cap. Only the caller slices cap the result.
         const MATCHES: usize = 10_050;
-        let mut engine = Engine::new(MATCHES as u32)?;
+        let mut engine = EngineCore::new(MATCHES as u32)?;
         let type_id = engine.register_component(&[0])?;
         let entity_slots: Vec<u32> = (0..MATCHES as u32).collect();
 
