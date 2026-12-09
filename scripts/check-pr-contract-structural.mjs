@@ -331,18 +331,8 @@ function none() {
   return { structural: undefined, report: "" };
 }
 
-export function loadStructural(root, changedFiles) {
+export function loadStructural(root, changedFiles, changedTestFiles = []) {
   if (!sourceChange(changedFiles)) return none();
-  const map = asMap(readJson(join(root, "architecture/map.json")));
-  const headEntries = asEntries(readJson(join(root, BASELINE)));
-  if (map === null || headEntries === null) return none();
-  let headFound;
-  try {
-    headFound = findViolations(map, root);
-  } catch {
-    return none();
-  }
-  const headRun = dependencyRun(headEntries, headFound);
   const baseName = process.env.HYGIENE_BASE ?? "origin/v1-alpha";
   let merge = "";
   let diff = "";
@@ -353,9 +343,23 @@ export function loadStructural(root, changedFiles) {
     return none();
   }
   const proof = moveProof(diff);
-  const failed = testFailures(proof)
+  const moved = (proof.tests ?? []).filter((entry) => entry.moved > 0);
+  if (changedTestFiles.length > 0 && !moved.some((entry) => changedTestFiles.includes(entry.file)))
+    return none();
+  const failed = moved
+    .flatMap((entry) => entry.failures)
     .map((failure) => `${failure.file}:${failure.line} ${failure.text}`)
     .join("\n");
+  const map = asMap(readJson(join(root, "architecture/map.json")));
+  const headEntries = asEntries(readJson(join(root, BASELINE)));
+  if (map === null || headEntries === null) return none();
+  let headFound;
+  try {
+    headFound = findViolations(map, root);
+  } catch {
+    return none();
+  }
+  const headRun = dependencyRun(headEntries, headFound);
   if (!baselineChanged(changedFiles))
     return { structural: { moveProof: proof, delta: { shrunk: [], removed: [] }, baseRun: emptyRun(), headRun }, report: failed };
   let baseEntries = null;

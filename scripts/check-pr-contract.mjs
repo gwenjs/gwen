@@ -871,7 +871,7 @@ function main() {
   }
   const changedFiles = listChangedFiles();
   const changedTestFiles = changedFiles.filter((file) => isChangedTestFile(file, file.endsWith('.rs') ? fileDiff(file) : ''));
-  const loaded = loadStructural(process.cwd(), changedFiles);
+  const loaded = loadStructural(process.cwd(), changedFiles, changedTestFiles);
   if (loaded.report !== '') console.log(loaded.report);
   const errors = reviewPrContract({
     title,
