@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types, type GwenPlugin } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics2d/src/systems";
+import { defineComponent, Types, type GwenPlugin } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { createPhysicsKinematicSyncSystem } from "../../src/systems";
 
 const TeardownPosition = defineComponent({
   name: "teardown-position",

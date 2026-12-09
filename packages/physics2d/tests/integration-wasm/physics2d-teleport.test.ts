@@ -7,13 +7,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
-import { GwenWasmError } from "../../src/index.js";
-import { entityIndex } from "../../src/engine/engine-api.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DErrorCodes } from "../../../physics2d/src/errors";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { BodyKind, Physics2DAPI, Physics2DConfig } from "../../../physics2d/src/types";
+import { GwenWasmError } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/schema";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DErrorCodes } from "../../src/errors";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { BodyKind, Physics2DAPI, Physics2DConfig } from "../../src/types";
 
 const STEP = 1 / 60;
 const NO_GRAVITY: Physics2DConfig = { gravity: { x: 0, y: 0 } };

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import { GwenError, type GwenErrorPayload } from "@gwenjs/schema";
-import { CoreErrorCodes, defineComponent, Types } from "../../src/index.js";
-import { defineActor, definePrefab } from "../../src/actor/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
+import { CoreErrorCodes, defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
 
 const Marker = defineComponent({
   name: "ComposePhys",
