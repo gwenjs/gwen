@@ -40,236 +40,32 @@
  */
 import { createImportRules } from "./move-proof-imports.mjs";
 import { isProductionPath, isTestPath } from "./move-proof-paths.mjs";
+import { normalize } from "./move-proof-syntax.mjs";
+import { maskModulePath } from "./move-proof-syntax.mjs";
+import { aliasKey } from "./move-proof-syntax.mjs";
+import { codeTokens } from "./move-proof-syntax.mjs";
+import { parentDir } from "./move-proof-syntax.mjs";
+import { stemOf } from "./move-proof-syntax.mjs";
+import { joinPath } from "./move-proof-syntax.mjs";
+import { isModRoot } from "./move-proof-syntax.mjs";
+import { moduleFiles } from "./move-proof-syntax.mjs";
+import { isChildModule } from "./move-proof-syntax.mjs";
+import { visRank } from "./move-proof-syntax.mjs";
+import { declaredName } from "./move-proof-syntax.mjs";
+import { declKey } from "./move-proof-syntax.mjs";
+import { parseTsImport } from "./move-proof-syntax.mjs";
+import { nameKey } from "./move-proof-syntax.mjs";
+import { specifierFiles } from "./move-proof-syntax.mjs";
+import { parseRustUse } from "./move-proof-syntax.mjs";
+import { parseMod } from "./move-proof-syntax.mjs";
+import { parseModOpen } from "./move-proof-syntax.mjs";
+import { markGlue } from "./move-proof-syntax.mjs";
+import { touchesMove } from "./move-proof-syntax.mjs";
+import { tsFile } from "./move-proof-syntax.mjs";
 
 const imports = createImportRules({ specifierFiles, tsFile, declaredName, markGlue, baseLinesOf });
 
-function normalize(text) {
-  let out = "";
-  let quote = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text[i] ?? "";
-    const next = text[i + 1] ?? "";
-    if (quote) {
-      out += c;
-      if (c === "\\" && i + 1 < text.length) {
-        out += next;
-        i += 1;
-        continue;
-      }
-      if (c === quote) quote = "";
-      continue;
-    }
-    if (c === "'" || c === '"' || c === "`") {
-      quote = c;
-      out += c;
-      continue;
-    }
-    if (c === " " || c === "\t" || c === "\r") continue;
-    out += c;
-  }
-  return out;
-}
-// Glue lines of the move proof: an import, a re-export or a Rust `use` whose
-// only change is the module path. Names, aliases and the `type` word must
-// stay equal. An import is read line by line: the last line of a multi-line
-// import (`} from "x";`) is masked like a one-line import. A re-export is read
-// as a whole statement (`statementAt`).
-
-const DYNAMIC = /^(.*?\bimport\(\s*)(['"`])[^'"`]*\2(\s*\).*)$/;
-const SIDE_EFFECT = /^(import\s+)(['"`])[^'"`]*\2(\s*;?)$/;
-const FROM_TAIL = /^([^'"`]*\bfrom\s+)(['"`])[^'"`]*\2(\s*;?)$/;
-const RUST_USE =
-  /^((?:pub(?:\s*\([^)]*\))?\s+)?use\s+)[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(::\{.*|::\*\s*;?|::[A-Za-z_]\w*(?:\s+as\s+[A-Za-z_]\w*)?\s*;?)$/;
-
-// The line with its module path replaced by `PATH`, or null for a non-import line.
-function maskModulePath(text) {
-  const line = text.trim();
-  if (/^(?:\/\/|\/\*|\*)/.test(line)) return null;
-  for (const rule of [DYNAMIC, SIDE_EFFECT, FROM_TAIL]) {
-    const match = line.match(rule);
-    if (match) return `${match[1]}PATH${match[3]}`;
-  }
-  const use = line.match(RUST_USE);
-  return use ? `${use[1]}PATH${use[2]}` : null;
-}
-
-// The `name as alias` pairs of a line, sorted: another alias is another line.
-function aliasKey(text) {
-  const pairs = [...text.matchAll(/\b([A-Za-z_]\w*)\s+as\s+([A-Za-z_]\w*)/g)];
-  return pairs
-    .map((pair) => `${pair[1]}>${pair[2]}`)
-    .sort()
-    .join("\0");
-}
-function codeTokens(text) {
-  let out = "";
-  let quote = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const c = text[i] ?? "";
-    const next = text[i + 1] ?? "";
-    if (quote) {
-      if (c === "\\") {
-        i += 1;
-        continue;
-      }
-      if (c === quote) quote = "";
-      continue;
-    }
-    if (c === "/" && next === "/") break;
-    if (c === "/" && next === "*") {
-      const end = text.indexOf("*/", i + 2);
-      i = end === -1 ? text.length : end + 1;
-      continue;
-    }
-    if (c === "'" || c === '"' || c === "`") {
-      quote = c;
-      continue;
-    }
-    out += c;
-  }
-  const ids = out.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
-  const skip = new Set(["pub", "crate", "super", "export", "in"]);
-  return ids.filter((id) => !skip.has(id)).join("\0");
-}
-
 export { isProductionPath, isTestPath };
-function fileName(file) {
-  const index = file.lastIndexOf("/");
-  return index === -1 ? file : file.slice(index + 1);
-}
-function parentDir(file) {
-  const index = file.lastIndexOf("/");
-  return index === -1 ? "" : file.slice(0, index);
-}
-function stemOf(file) {
-  const base = fileName(file);
-  const dot = base.lastIndexOf(".");
-  return dot === -1 ? base : base.slice(0, dot);
-}
-function joinPath(dir, name) {
-  return dir === "" ? name : `${dir}/${name}`;
-}
-function isModRoot(file) {
-  const stem = stemOf(file);
-  return stem === "lib" || stem === "main" || stem === "mod";
-}
-function moduleFiles(fromFile, name) {
-  if (isModRoot(fromFile)) {
-    const dir = parentDir(fromFile);
-    return [joinPath(dir, `${name}.rs`), joinPath(dir, `${name}/mod.rs`)];
-  }
-  return [joinPath(joinPath(parentDir(fromFile), stemOf(fromFile)), `${name}.rs`)];
-}
-function isChildModule(former, dest) {
-  const root = isModRoot(former) ? parentDir(former) : joinPath(parentDir(former), stemOf(former));
-  const prefix = root === "" ? "" : `${root}/`;
-  return dest !== former && dest.startsWith(prefix);
-}
-// private 0, pub(self) 1, pub(in path) 2, pub(super) 3, pub(crate) 4, pub 5.
-// Dropping export is narrower. Glue for an added import is added lines only.
-function visRank(text) {
-  const line = text.trim();
-  if (/^export\b/.test(line)) return 5;
-  if (/^pub\s*\(\s*self\s*\)/.test(line)) return 1;
-  if (/^pub\s*\(\s*in\s+/.test(line)) return 2;
-  if (/^pub\s*\(\s*super\s*\)/.test(line)) return 3;
-  if (/^pub\s*\(\s*crate\s*\)/.test(line)) return 4;
-  if (/^pub\b/.test(line)) return 5;
-  return 0;
-}
-function stripVis(text) {
-  return text
-    .trim()
-    .replace(/^export\s+(?:default\s+)?/, "")
-    .replace(/^pub\s*\(\s*in\s+[^)]*\)\s+/, "")
-    .replace(/^pub\s*\(\s*(?:crate|super|self)\s*\)\s+/, "")
-    .replace(/^pub\s+/, "");
-}
-function declaredName(text) {
-  const match = stripVis(text).match(
-    /^(?:async\s+)?(?:unsafe\s+)?(?:fn|struct|enum|trait|type|const|static|class|interface|function)\s+([A-Za-z_][A-Za-z0-9_]*)/,
-  );
-  return match ? match[1] : null;
-}
-function declKey(text) {
-  const name = declaredName(text);
-  if (!name) return null;
-  return `${name}\0${normalize(stripVis(text))}`;
-}
-function parseTsImport(text) {
-  const line = text.trim();
-  const side = line.match(/^import\s+["']([^"']+)["']\s*;?$/);
-  if (side) return { names: [], spec: side[1] ?? "" };
-  const named = line.match(/^import\s+(?:type\s+)?\{([^}]+)\}\s+from\s+["']([^"']+)["']\s*;?$/);
-  if (named) {
-    const names = (named[1] ?? "")
-      .split(",")
-      .map((part) => part.trim())
-      .filter((part) => part !== "")
-      .map((part) => {
-        const alias = part.match(/^([A-Za-z_][A-Za-z0-9_]*)\s+as\s+[A-Za-z_][A-Za-z0-9_]*$/);
-        return alias ? (alias[1] ?? part) : part;
-      });
-    return { names, spec: named[2] ?? "" };
-  }
-  const def = line.match(/^import\s+([A-Za-z_][A-Za-z0-9_]*)\s+from\s+["']([^"']+)["']\s*;?$/);
-  if (def) return { names: [def[1] ?? ""], spec: def[2] ?? "" };
-  return null;
-}
-function nameKey(names) {
-  return names.slice().sort().join("\0");
-}
-function specifierFiles(fromFile, spec) {
-  if (!spec.startsWith(".")) return [];
-  const parts = [];
-  for (const part of `${parentDir(fromFile)}/${spec}`.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") parts.pop();
-    else parts.push(part);
-  }
-  const joined = parts.join("/");
-  if (/\.(?:tsx|ts|jsx|js|mjs|cjs|mts|cts)$/.test(joined)) return [joined];
-  return [".ts", ".tsx", ".js", ".jsx", ".mjs"].map((ext) => `${joined}${ext}`);
-}
-function parseRustUse(text) {
-  const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?use\s+([^;]+);?$/);
-  if (!match) return null;
-  const body = (match[1] ?? "").trim();
-  const brace = body.match(/^([A-Za-z_][A-Za-z0-9_]*)::\{([^}]+)\}$/);
-  if (brace) {
-    const names = (brace[2] ?? "")
-      .split(",")
-      .map((part) => part.trim())
-      .filter((part) => part !== "")
-      .map((part) => part.split(/\s+as\s+/)[0] ?? part);
-    return { module: brace[1] ?? "", names };
-  }
-  const single = body.match(/^([A-Za-z_][A-Za-z0-9_]*)::([A-Za-z_][A-Za-z0-9_]*)$/);
-  if (!single) return null;
-  return { module: single[1] ?? "", names: [single[2] ?? ""] };
-}
-function parseMod(text) {
-  const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;$/);
-  return match ? (match[1] ?? null) : null;
-}
-function parseModOpen(text) {
-  const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{$/);
-  return match ? (match[1] ?? null) : null;
-}
-function markGlue(line) {
-  line.used = true;
-  line.kind = "glue";
-}
-function touchesMove(file, lines) {
-  for (const line of lines) {
-    if (line.kind !== "moved" || line.match === null) continue;
-    if (line.file === file || line.match.file === file) return true;
-  }
-  return false;
-}
-function tsFile(file) {
-  return /\.(?:tsx|ts|jsx|js|mjs|cjs|mts|cts)$/.test(file);
-}
 
 const RUST_IMPL_HEAD = /^impl(?:<[^>]*>)?\s+[A-Za-z_][\w:]*(?:<[^>]*>)?\s*\{$/;
 const RUST_USE_LINE = /^(?:pub(?:\s*\([^)]*\))?\s+)?use\s/;
