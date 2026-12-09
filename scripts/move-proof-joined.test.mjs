@@ -199,7 +199,7 @@ test("refuses another module", () => {
 
 test("refuses N fed by another file", () => {
   // The statement leaves X; the body of N comes from O.
-  const X = "packages/core/tests/x.test.ts";
+  const X = "packages/core/tests/integration-wasm/x.test.ts";
   const diff = `${deleteFile(X, STATEMENT)}\n${deleteFile(OLD, BODY)}\n${addFile(NEW, [JOINED, "", ...BODY])}\n${accepted()}`;
   assertRefused(diff, refused(STATEMENT, JOINED, [X, NEW]));
 });
