@@ -33,11 +33,15 @@ function sourceChange(files) {
 
 // A test file is matched when `moveProof.tests` has an entry for it with moved
 // lines and no failure. The others (modified, new, rename without hunk) stay.
+export function matchedTestFiles(tests) {
+  return (tests ?? [])
+    .filter((entry) => entry.moved > 0 && entry.failures.length === 0)
+    .map((entry) => entry.file);
+}
+
 export function unmatchedTestFiles(input) {
-  const tests = input.structural?.moveProof?.tests ?? [];
-  return (input.changedTestFiles ?? []).filter(
-    (file) => !tests.some((entry) => entry.file === file && entry.moved > 0 && entry.failures.length === 0),
-  );
+  const matched = matchedTestFiles(input.structural?.moveProof?.tests);
+  return (input.changedTestFiles ?? []).filter((file) => !matched.includes(file));
 }
 
 function testFailures(proof) {

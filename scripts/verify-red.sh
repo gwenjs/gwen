@@ -60,7 +60,11 @@
 #
 # A test file that git records as a rename of at least 90 % (-M90%) follows
 # its previous path. The base copy is that file. The same names print
-# KEEP-ONLY and the file is not run on the base. Below 90 % the file is new.
+# KEEP-ONLY and the file is not run on the base. Below 90 % the file is new,
+# unless the move proof matches it: scripts/verify-red-moved.mjs calls
+# moveProof (the rule of the PR contract check), and a matched file (moved
+# lines, no failure, whatever the rename score) prints KEEP-ONLY and is not
+# run. When that helper fails, the check exits 2.
 
 set -u
 
@@ -82,6 +86,7 @@ fi
 cd "$ROOT"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 JUDGE="$SCRIPT_DIR/verify-red-judge.mjs"
+MOVED="$SCRIPT_DIR/verify-red-moved.mjs"
 
 gh_args=(pr view)
 if [ -n "${PR_NUMBER:-}" ]; then
@@ -169,6 +174,26 @@ if [ "${#files[@]}" -eq 0 ]; then
   echo 'verify-red: no changed test files'
   exit 0
 fi
+
+# Test files the move proof matches (scripts/verify-red-moved.mjs). A failing
+# helper is not verifiable: no file is kept on a guess.
+moved_out=$(node "$MOVED" "$BASE") || {
+  echo 'verify-red: move proof failed' >&2
+  exit 2
+}
+matched=()
+while IFS= read -r line; do
+  [ -n "$line" ] && matched+=("$line")
+done <<MATCHED
+$moved_out
+MATCHED
+is_matched() {
+  local m
+  for m in ${matched[@]+"${matched[@]}"}; do
+    [ "$m" = "$1" ] && return 0
+  done
+  return 1
+}
 
 echo "verify-red: extra worktree of $BASE (${#files[@]} test file group(s))"
 
@@ -536,6 +561,12 @@ JUDGE_LINES
 
 for f in "${files[@]}"; do
   echo "verify-red: group $f"
+  if is_matched "$f"; then
+    # moveProof matched every added line of the file to a removed line.
+    echo "verify-red: KEEP-ONLY $f"
+    keep_only=$((keep_only + 1))
+    continue
+  fi
   case "$f" in
     *.rs)
       if ! is_cargo_test "$f"; then
