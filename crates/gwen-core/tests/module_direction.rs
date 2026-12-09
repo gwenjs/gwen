@@ -848,3 +848,220 @@ fn engine_files_hold_the_six_methods_and_have_no_direction_hit() -> Result<(), S
     assert_eq!(listed, Vec::<&str>::new(), "engine files need no exception");
     Ok(())
 }
+
+/// Fields `Engine` may hold next to its one `EngineCore`: the physics glue.
+const PHYSICS_FIELDS: [&str; 5] = [
+    "physics_world",
+    "pose_book",
+    "path_buffer_2d",
+    "read_scratch_2d",
+    "physics3d_world",
+];
+
+/// `(name, type)` of each field of `pub struct Engine`: doc lines, attributes and blank
+/// lines drop, so a `#[cfg]` does not hide a field. `None` when the struct is not there.
+fn engine_fields(text: &str) -> Option<Vec<(String, String)>> {
+    let lines: Vec<&str> = text.lines().collect();
+    let start = lines
+        .iter()
+        .position(|l| l.trim() == "pub struct Engine {")?;
+    let mut fields = Vec::new();
+    for line in &lines[start + 1..] {
+        let trimmed = line.trim();
+        if trimmed == "}" {
+            return Some(fields);
+        }
+        if trimmed.is_empty() || is_comment(line) || trimmed.starts_with("#[") {
+            continue;
+        }
+        let decl = trimmed
+            .trim_start_matches("pub(crate) ")
+            .trim_start_matches("pub ");
+        let (name, ty) = decl.split_once(':')?;
+        fields.push((
+            name.trim().to_string(),
+            ty.trim().trim_end_matches(',').to_string(),
+        ));
+    }
+    None
+}
+
+/// The text of `text` without comments and literals, and without any whitespace, so a
+/// chain split over lines by rustfmt reads the same as one line.
+fn squeezed(text: &str) -> String {
+    let code: Vec<String> = text.lines().map(code_part).collect();
+    code.join("\n").split_whitespace().collect()
+}
+
+/// Body of the one `pub fn <head>` of `squeezed` text (brace to brace), `head` squeezed too.
+fn fn_body(squeezed: &str, head: &str) -> Result<String, String> {
+    let needle = format!("pubfn{head}");
+    let mut starts = squeezed.match_indices(&needle).map(|(at, _)| at);
+    let (Some(at), None) = (starts.next(), starts.next()) else {
+        return Err(format!("`pub fn {head}` is not found exactly once"));
+    };
+    let rest = &squeezed[at..];
+    let open = rest
+        .find('{')
+        .ok_or(format!("`pub fn {head}` has no body"))?;
+    let mut depth = 0usize;
+    for (offset, c) in rest[open..].char_indices() {
+        match c {
+            '{' => depth += 1,
+            '}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Ok(rest[open..open + offset + 1].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    Err(format!("`pub fn {head}` is not closed"))
+}
+
+/// Every way `bindings.rs` still holds engine state or logic of its own.
+fn engine_surface_failures(text: &str) -> Vec<String> {
+    let mut failures = Vec::new();
+    let Some(fields) = engine_fields(text) else {
+        return vec!["no `pub struct Engine {` in bindings.rs".to_string()];
+    };
+    let cores: Vec<&str> = fields
+        .iter()
+        .filter(|(_, ty)| ty == "EngineCore")
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if cores.len() != 1 {
+        failures.push(format!(
+            "Engine holds {} fields of type `EngineCore`, not 1",
+            cores.len()
+        ));
+    }
+    for (name, ty) in &fields {
+        if ty != "EngineCore" && !PHYSICS_FIELDS.contains(&name.as_str()) {
+            failures.push(format!("Engine field `{name}: {ty}` belongs to EngineCore"));
+        }
+    }
+    let flat = squeezed(text);
+    for banned in ["EntityManager::new(", "ChunkStore::new(", "fn live_entity("] {
+        if flat.contains(&banned.replace(' ', "")) {
+            failures.push(format!("bindings.rs still holds `{banned}`"));
+        }
+    }
+    match fn_body(&flat, "new(max_entities:u32)") {
+        Ok(body) => {
+            let hook = body.find("install_panic_hook(");
+            let core = body.find("EngineCore::new(");
+            if !matches!((hook, core), (Some(h), Some(c)) if h < c) {
+                failures
+                    .push("Engine::new must call EngineCore::new after install_panic_hook".into());
+            }
+            for banned in ["MAX_ENTITIES_LIMIT", "InvalidMaxEntities", "contains("] {
+                if body.contains(banned) {
+                    failures.push(format!("Engine::new still holds `{banned}`"));
+                }
+            }
+        }
+        Err(err) => failures.push(format!("Engine::new: {err}")),
+    }
+    if let [core] = cores[..] {
+        for method in [
+            "is_alive",
+            "get_entity_generation",
+            "alloc_shared_buffer",
+            "free_shared_buffer",
+        ] {
+            let call = format!("self.{core}.{method}(");
+            match fn_body(&flat, &format!("{method}(")) {
+                Ok(body) if body.contains(&call) => {}
+                Ok(_) => failures.push(format!("Engine::{method} does not call `{call}`")),
+                Err(err) => failures.push(format!("Engine::{method}: {err}")),
+            }
+        }
+    }
+    failures
+}
+
+#[test]
+fn engine_struct_holds_only_the_core_and_physics_fields() -> Result<(), String> {
+    // A surface that delegates: one core, one physics field, chains split by rustfmt.
+    let good = "pub struct Engine {\n    /// doc\n    pub(crate) core: EngineCore,\n    #[cfg(feature = \"physics2d\")]\n    pose_book: PoseBook,\n}\n\
+impl Engine {\n    pub fn new(max_entities: u32) -> Result<Engine, CoreError> {\n        panic_hook::install_panic_hook();\n        Ok(Engine { core: EngineCore::new(max_entities)? })\n    }\n\
+    pub fn delete_entity(&mut self) -> bool {\n        self.core.is_alive(0, 0)\n    }\n\
+    pub fn is_alive(&self, i: u32, g: u32) -> bool {\n        self\n            .core\n            .is_alive(i, g)\n    }\n\
+    pub fn get_entity_generation(&self, i: u32) -> u32 {\n        self.core.get_entity_generation(i)\n    }\n\
+    pub fn alloc_shared_buffer(&mut self, n: usize) -> usize {\n        self.core.alloc_shared_buffer(n)\n    }\n\
+    pub fn free_shared_buffer(&mut self, p: usize, n: usize) -> Result<(), CoreError> {\n        self.core.free_shared_buffer(p, n)\n    }\n}\n";
+    let none = Vec::<String>::new();
+    let broken = |from: &str, to: &str| engine_surface_failures(&good.replacen(from, to, 1));
+    assert_eq!(engine_surface_failures(good), none);
+    // One engine field fails and is named.
+    assert_eq!(
+        broken("}\nimpl", "    storage: ChunkStore,\n}\nimpl"),
+        ["Engine field `storage: ChunkStore` belongs to EngineCore"]
+    );
+    // No `EngineCore` field fails; a boxed one is not `EngineCore` by value.
+    assert_eq!(
+        broken("    pub(crate) core: EngineCore,\n", ""),
+        ["Engine holds 0 fields of type `EngineCore`, not 1"]
+    );
+    assert_eq!(
+        broken("core: EngineCore", "core: Box<EngineCore>"),
+        [
+            "Engine holds 0 fields of type `EngineCore`, not 1",
+            "Engine field `core: Box<EngineCore>` belongs to EngineCore"
+        ]
+    );
+    assert_eq!(
+        engine_surface_failures("fn x() {}\n"),
+        ["no `pub struct Engine {` in bindings.rs"]
+    );
+    // `new` builds the core after the hook, and holds no check of its own.
+    let hook = "Engine::new must call EngineCore::new after install_panic_hook";
+    assert_eq!(broken("panic_hook::install_panic_hook();", ""), [hook]);
+    assert_eq!(
+        broken(
+            "EngineCore::new(max_entities)?",
+            "EntityManager::new(max_entities)"
+        ),
+        ["bindings.rs still holds `EntityManager::new(`", hook]
+    );
+    assert_eq!(
+        broken(
+            "Ok(Engine {",
+            "let _ = CoreError::InvalidMaxEntities;\n        Ok(Engine {"
+        ),
+        ["Engine::new still holds `InvalidMaxEntities`"]
+    );
+    assert_eq!(
+        broken(
+            "Ok(Engine {",
+            "let _ = [1].contains(&max_entities);\n        Ok(Engine {"
+        ),
+        ["Engine::new still holds `contains(`"]
+    );
+    // The private second body of `live_entity` is gone.
+    assert_eq!(
+        broken(
+            "impl Engine {\n",
+            "impl Engine {\n    fn live_entity(&self) {}\n"
+        ),
+        ["bindings.rs still holds `fn live_entity(`"]
+    );
+    // The call must sit in the body of the export, not in another method.
+    assert_eq!(
+        broken(
+            "self\n            .core\n            .is_alive(i, g)",
+            "self.entity_manager.is_alive(i, g)"
+        ),
+        ["Engine::is_alive does not call `self.core.is_alive(`"]
+    );
+
+    let files = read_src()?;
+    let surface = files
+        .iter()
+        .find(|(file, _)| file == "bindings.rs")
+        .map_or("", |(_, text)| text.as_str());
+    assert_eq!(engine_surface_failures(surface), none);
+    Ok(())
+}
