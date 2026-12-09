@@ -24,7 +24,7 @@ afterEach(() => {
 
 ## Fenêtre d'allocation
 
-`measureAllocations(run, opts)` lance `run` une fois, après `opts.warmup` passes d'échauffement, et renvoie un `AllocationReport` : `allocatedBytes`, `gcCount`, `retainedBytes` et `bytesPerOp`. `MeasureAllocOptions` porte `warmup` et `ops`. Elle rejette `ops` inférieur à 1 avec `[ALLOC GATE] measureAllocations: ops must be > 0`. Sans `--expose-gc`, elle lève `[ALLOC GATE] run via pnpm test:alloc (--expose-gc missing)`.
+`measureAllocations(run, opts)` lance `run` une fois, après `opts.warmup` passes d'échauffement, et renvoie un `AllocationReport` : `allocatedBytes`, `gcCount`, `retainedBytes` et `bytesPerOp`. `MeasureAllocOptions` porte `warmup` et `ops`. Elle rejette avec une `GwenError` : `CORE:ALLOC_OPS_INVALID` quand `ops` n'est pas un entier strictement positif, `CORE:ALLOC_WARMUP_INVALID` quand `warmup` n'est pas un entier supérieur ou égal à 0, et `CORE:ALLOC_GC_MISSING` sans `--expose-gc`. Voir [la page des erreurs](/fr/api/errors#core-alloc-gc-missing).
 
 ## Aides schéma et moteur
 

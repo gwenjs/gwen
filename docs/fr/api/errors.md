@@ -58,6 +58,18 @@ Cause. Builds dev seulement. `lookup.columns` d'un `useComponentLookup` a été 
 
 Cause. `requireExports()` a trouvé un nom déclaré par la surface que la glue active n'exporte pas comme fonction. Le message liste ces noms, par exemple `Missing WASM exports: physics3d_init, physics3d_step.` Obtenir le handle ne lève pas. Fix. Ne déclarez que des exports de la variante active, ou chargez la variante qui les fournit.
 
+### CORE:ALLOC_OPS_INVALID {#core-alloc-ops-invalid}
+
+Cause. `measureAllocations(run, opts)` a reçu un `opts.ops` qui n'est pas un entier strictement positif. Le message est `measureAllocations: ops must be a positive integer.` Rien n'est mesuré. Fix. Passez `opts.ops` comme entier supérieur ou égal à 1.
+
+### CORE:ALLOC_WARMUP_INVALID {#core-alloc-warmup-invalid}
+
+Cause. `measureAllocations(run, opts)` a reçu un `opts.warmup` qui n'est pas un entier supérieur ou égal à 0. Le message est `measureAllocations: warmup must be a non-negative integer.` Rien n'est mesuré. Fix. Passez `opts.warmup` comme entier supérieur ou égal à 0.
+
+### CORE:ALLOC_GC_MISSING {#core-alloc-gc-missing}
+
+Cause. `measureAllocations` a tourné sans `globalThis.gc` : Node n'a pas été lancé avec `--expose-gc`. Le message est `measureAllocations: run via pnpm test:alloc, --expose-gc is missing.` Rien n'est mesuré. Fix. Lancez le code via `pnpm test:alloc`, ou démarrez Node avec `--expose-gc`.
+
 ### CORE:ACTOR_SPAWN_PENDING {#core-actor-spawn-pending}
 
 Cause. L'api d'un acteur a été lue dans une boucle de chunks ouverte avant que sa factory ne s'exécute. Un acteur créé dans une boucle de chunks ouverte exécute sa factory et son `onStart` à la fermeture de la boucle la plus externe. D'ici là, ces lecteurs lèvent, et le message nomme l'acteur : l'`api` d'un handle `placeActor` ou `useChildren().add`, une méthode publique appelée via `useActor`, `useActor(Def).getAll()` et `[...useActor(Def)]`, et `useActorQuery`. `useActor(Def).get()` retourne `undefined` à la place. Pendant que la boucle la plus externe exécute les factories différées, `getAll()`, l'itérateur et `useActorQuery` sautent une instance dont la factory n'a pas encore retourné : une factory différée ou un `onStart` ne lève pas là, il ne liste ni sa propre instance ni un frère plus récent. Fix. Lisez l'api après la fermeture de la boucle. `moveTo()` et `despawn()` du handle fonctionnent avant. Un acteur despawné, ou dont la factory différée a levé, ne lève plus : son api vaut `undefined`.
