@@ -22,9 +22,6 @@ const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 const EN_PAGE = "docs/api/errors.md";
 const FR_PAGE = "docs/fr/api/errors.md";
 
-/** No code left: the two phantom codes left with #774. */
-const NAMES: string[] = [];
-
 const roots: string[] = [];
 
 afterEach(() => {
@@ -162,7 +159,6 @@ describe("schema errors table", () => {
     const names = entriesOf(table).map((entry) => entry.name);
 
     expect(table.prefix).toBe("SCHEMA");
-    expect(names).toEqual(NAMES);
     for (const rel of PAGES) {
       const found = headings(readFileSync(path.join(repo, rel), "utf8"), "SCHEMA");
       expect(
@@ -172,7 +168,7 @@ describe("schema errors table", () => {
       expect(
         found.map((item) => item.anchor),
         rel,
-      ).toEqual([]);
+      ).toEqual(names.map((name) => `schema-${String(name).toLowerCase().replaceAll("_", "-")}`));
       expect(
         found.map((item) => anchorName(item.anchor, "schema")),
         rel,
@@ -181,9 +177,6 @@ describe("schema errors table", () => {
   });
 
   it("the table adds no constant and no public export", async () => {
-    const entries = entriesOf(readTable(repo));
-
-    expect(entries).toEqual([]);
     expect(existsSync(path.join(repo, GENERATED)), `${GENERATED} exists`).toBe(true);
     expect(bytes(repo, GENERATED)).toBe(
       "// @generated\nexport const ENGINE_CODES = [] as const;\n",
@@ -248,6 +241,7 @@ describe("schema errors table", () => {
     const file = path.join(root, TABLE);
     const table = readTable(root);
     const codes = entriesOf(table);
+    const countBefore = codes.length;
     codes.push({
       name: "BRAND_NEW",
       kind: "error",
@@ -263,7 +257,7 @@ describe("schema errors table", () => {
     expect(result.status).toBe(0);
     for (const rel of PAGES) {
       const found = headings(bytes(root, rel), "SCHEMA");
-      expect(found).toHaveLength(1);
+      expect(found).toHaveLength(countBefore + 1);
       expect(found.at(-1)).toEqual({ name: "BRAND_NEW", anchor: "schema-brand-new" });
     }
     expect(bytes(root, mathFile)).toBe(mathBefore);

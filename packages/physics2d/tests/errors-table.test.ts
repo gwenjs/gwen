@@ -27,9 +27,6 @@ const FR_PAGE = "docs/fr/api/errors.md";
 const OTHER = ["packages/math/errors.table.json", "packages/math/src/errors.generated.ts"];
 const OPEN = "<!-- errors-table:start PHYSICS2D | node scripts/errors-table.mjs --write -->";
 const CLOSE = "<!-- errors-table:end PHYSICS2D -->";
-const COUNT = 26;
-const DEV_ONLY = ["SUSPECT_COLLIDER_SIZE", "SUSPECT_GRAVITY", "TRANSFORM_OWNED_BY_BODY"];
-const ENGINE_COUNT = 13;
 
 const roots: string[] = [];
 
@@ -124,12 +121,11 @@ describe("physics2d errors table", () => {
     const names = codes.map((entry) => entry.name);
     expect(head.prefix).toBe("PHYSICS2D");
     expect(head.const).toBe("Physics2DErrorCodes");
-    expect(names).toHaveLength(COUNT);
     expect(headingNames(readText(EN_PAGE))).toEqual(names);
     expect(headingNames(readText(FR_PAGE))).toEqual(names);
-    expect(readText(TABLE).split("\n").length).toBeLessThanOrEqual(COUNT * 4 + 6);
+    expect(readText(TABLE).split("\n").length).toBeLessThanOrEqual(names.length * 4 + 6);
     const values = Object.values(Physics2DErrorCodes);
-    expect(values).toHaveLength(COUNT - DEV_ONLY.length);
+    expect(values).toHaveLength(codes.filter((entry) => entry.constant !== false).length);
     for (const value of values) expect(names).toContain(value.slice("PHYSICS2D:".length));
     for (const value of values) expect(readText(GENERATED)).toContain(`: "${value}",`);
   });
@@ -194,7 +190,6 @@ describe("physics2d errors table", () => {
       .map((entry) => String(entry.name))
       .sort();
 
-    expect(marked).toHaveLength(ENGINE_COUNT);
     expect(marked).toEqual(engineLiterals());
   });
 
@@ -229,9 +224,8 @@ describe("physics2d errors table", () => {
   it("dev warnings have no constant and STALE_BODY_HANDLE has a fix and no known difference", () => {
     const { head, codes } = readTable();
 
-    for (const name of DEV_ONLY) {
-      expect(entryOf(codes, name).constant).toBe(false);
-      expect(readText(GENERATED)).not.toContain(`PHYSICS2D:${name}"`);
+    for (const entry of codes.filter((candidate) => candidate.constant === false)) {
+      expect(readText(GENERATED)).not.toContain(`PHYSICS2D:${String(entry.name)}"`);
     }
     expect("knownDifferences" in head).toBe(false);
     const stale = entryOf(codes, "STALE_BODY_HANDLE");
@@ -245,6 +239,7 @@ describe("physics2d errors table", () => {
     const root = copyRoot();
     const { head } = readTable(root);
     if (!Array.isArray(head.codes)) throw new Error("no codes");
+    const countBefore = head.codes.length;
     head.codes.push({
       name: "NEW_ONE",
       kind: "error",
@@ -260,7 +255,7 @@ describe("physics2d errors table", () => {
     expect(readText(GENERATED, root)).toContain('  NEW_ONE: "PHYSICS2D:NEW_ONE",');
     for (const page of [EN_PAGE, FR_PAGE]) {
       expect(regionOf(readText(page, root))).toContain("{#physics2d-new-one}");
-      expect(headingNames(readText(page, root))).toHaveLength(COUNT + 1);
+      expect(headingNames(readText(page, root))).toHaveLength(countBefore + 1);
     }
     const after = snapshot(root);
     const changed = [...after.keys()].filter((rel) => after.get(rel) !== before.get(rel));

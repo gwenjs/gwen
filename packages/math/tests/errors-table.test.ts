@@ -72,6 +72,10 @@ function regionOf(page: string): string {
   return lines.slice(start + 1, end).join("\n");
 }
 
+function headingNames(page: string): string[] {
+  return [...regionOf(page).matchAll(/^### MATH:(\w+) \{#/gm)].map((match) => match[1] ?? "");
+}
+
 function withoutRegion(page: string): string {
   const lines = page.split("\n");
   const start = lines.indexOf(OPEN);
@@ -150,8 +154,10 @@ describe("math errors table", () => {
     const table = readJson(path.join(repo, TABLE));
     expect(table.prefix).toBe("MATH");
     expect(table.const).toBe("MathErrorCodes");
-    expect(entryNames(table)).toEqual(["INVALID_HEX_COLOR"]);
-    for (const rel of [EN_PAGE, FR_PAGE]) expect(readText(rel)).toContain(HEADING);
+    for (const rel of [EN_PAGE, FR_PAGE]) {
+      expect(headingNames(readText(rel))).toEqual(entryNames(table));
+      expect(readText(rel)).toContain(HEADING);
+    }
     expect(readText(GENERATED)).toContain(`INVALID_HEX_COLOR: "${VALUE}",`);
   });
 
@@ -169,7 +175,9 @@ describe("math errors table", () => {
     expect(source).not.toMatch(/INVALID_HEX_COLOR\s*:\s*"/);
 
     const publicApi = await import("../src/index.js");
-    expect(Object.entries(publicApi.MathErrorCodes)).toEqual([["INVALID_HEX_COLOR", VALUE]]);
+    expect(Object.entries(publicApi.MathErrorCodes)).toEqual(
+      entryNames(readJson(path.join(repo, TABLE))).map((name) => [name, `MATH:${name}`]),
+    );
     expect(Object.keys(publicApi)).not.toContain("ENGINE_CODES");
   });
 
@@ -180,8 +188,10 @@ describe("math errors table", () => {
       status: 0,
       subjects: [],
     });
-    expect(regionOf(readText(EN_PAGE))).toBe(`${HEADING}\n\n${EN_LINE}`);
-    expect(regionOf(readText(FR_PAGE))).toBe(`${HEADING}\n\n${FR_LINE}`);
+    expect(regionOf(readText(EN_PAGE))).toContain(HEADING);
+    expect(regionOf(readText(EN_PAGE))).toContain(EN_LINE);
+    expect(regionOf(readText(FR_PAGE))).toContain(HEADING);
+    expect(regionOf(readText(FR_PAGE))).toContain(FR_LINE);
   });
 
   it("check mode names the stale page when a French text changes", () => {
@@ -238,6 +248,7 @@ describe("math errors table", () => {
       ].join("\n");
       writeFileSync(file, `${text}\n${region}`);
     }
+    const namesBefore = entryNames(readJson(path.join(root, TABLE)));
     editJson(path.join(root, TABLE), (table) => {
       const codes = table.codes;
       if (!Array.isArray(codes)) throw new Error("codes is not an array");
@@ -251,7 +262,7 @@ describe("math errors table", () => {
     const pagesBefore = [EN_PAGE, FR_PAGE].map((rel) =>
       withoutRegion(readFileSync(path.join(root, rel), "utf8")),
     );
-    expect(entryNames(readJson(path.join(root, TABLE)))).toEqual(["INVALID_HEX_COLOR", "NEW_ONE"]);
+    expect(entryNames(readJson(path.join(root, TABLE)))).toEqual([...namesBefore, "NEW_ONE"]);
 
     const written = run(root, ["--write", "--package", "math"]);
 

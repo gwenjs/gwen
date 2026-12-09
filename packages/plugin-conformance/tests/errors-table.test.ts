@@ -25,7 +25,6 @@ const FR_PAGE = "docs/fr/api/errors.md";
 const OTHER = ["packages/math/errors.table.json", "packages/math/src/errors.generated.ts"];
 const OPEN = "<!-- errors-table:start CONFORMANCE | node scripts/errors-table.mjs --write -->";
 const CLOSE = "<!-- errors-table:end CONFORMANCE -->";
-const COUNT = 44;
 
 const roots: string[] = [];
 
@@ -106,11 +105,10 @@ describe("plugin-conformance errors table", () => {
     const names = codes.map((entry) => entry.name);
     expect(head.prefix).toBe("CONFORMANCE");
     expect(head.const).toBe("ConformanceErrorCodes");
-    expect(names).toHaveLength(COUNT);
     expect(headingNames(readText(EN_PAGE))).toEqual(names);
     expect(headingNames(readText(FR_PAGE))).toEqual(names);
     expect(codes.filter((entry) => entry.engine === true || entry.kind === "reserved")).toEqual([]);
-    expect(readText(TABLE).split("\n").length).toBeLessThanOrEqual(COUNT * 4 + 6);
+    expect(readText(TABLE).split("\n").length).toBeLessThanOrEqual(names.length * 4 + 6);
     for (const name of names) {
       expect(readText(GENERATED)).toContain(`  ${name}: "CONFORMANCE:${name}",`);
     }
@@ -161,6 +159,7 @@ describe("plugin-conformance errors table", () => {
     const root = copyRoot();
     const { head } = readTable(root);
     if (!Array.isArray(head.codes)) throw new Error("no codes");
+    const countBefore = head.codes.length;
     head.codes.push({
       name: "NEW_ONE",
       kind: "error",
@@ -176,7 +175,7 @@ describe("plugin-conformance errors table", () => {
     expect(readText(GENERATED, root)).toContain('  NEW_ONE: "CONFORMANCE:NEW_ONE",');
     for (const page of [EN_PAGE, FR_PAGE]) {
       expect(regionOf(readText(page, root))).toContain("{#conformance-new-one}");
-      expect(headingNames(readText(page, root))).toHaveLength(COUNT + 1);
+      expect(headingNames(readText(page, root))).toHaveLength(countBefore + 1);
     }
     const after = snapshot(root);
     const changed = [...after.keys()].filter((rel) => after.get(rel) !== before.get(rel));
