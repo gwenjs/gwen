@@ -138,14 +138,14 @@ test("files all: tests, bench and colocated test imports fail with rule id and f
   });
 });
 
-test("files all: static, dynamic and typeof imports in tests count once, vi.mock and string give none", () => {
+test("files all: static, dynamic and typeof imports in tests count once, a mock call and a string give none", () => {
   const forms = {
     "packages/physics2d/tests/static.ts": quote(SPEC),
     "packages/physics2d/tests/dynamic.ts": `await import("${SPEC}");\n`,
     "packages/physics2d/bench/typeof.ts": `type T = typeof import("${SPEC}");\n`,
   };
   const quiet = {
-    "packages/physics2d/tests/mock.ts": `vi.mock("${SPEC}", () => ({}));\n`,
+    "packages/physics2d/tests/mock.ts": `mocker.mock("${SPEC}", () => ({}));\n`,
     "packages/physics2d/tests/string.ts": `const s = "${SPEC}";\n`,
   };
   withRepo({ ...packages(["@gwenjs/core", "@gwenjs/physics2d"]), ...forms, ...quiet }, (dir) => {
