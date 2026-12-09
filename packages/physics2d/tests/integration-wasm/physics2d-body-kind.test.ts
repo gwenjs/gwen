@@ -8,14 +8,14 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
-import { defineComponent, Types } from "../../src/index.js";
-import { entityIndex } from "../../src/engine/engine-api.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics2d/src/systems";
-import { moveKinematicByVelocity } from "../../../physics2d/src/helpers/movement";
-import type { BodyKind, Physics2DAPI } from "../../../physics2d/src/types";
+import { defineComponent, Types } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/schema";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { createPhysicsKinematicSyncSystem } from "../../src/systems";
+import { moveKinematicByVelocity } from "../../src/helpers/movement";
+import type { BodyKind, Physics2DAPI } from "../../src/types";
 
 const STEP = 1 / 60;
 

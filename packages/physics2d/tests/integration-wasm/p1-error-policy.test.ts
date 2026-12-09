@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { CoreErrorCodes, type EngineErrorPayload } from "../../src/index.js";
-import { defineSystem, onUpdate } from "../../src/system/index.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { CoreErrorCodes, type EngineErrorPayload } from "@gwenjs/core";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 // (func (export "trap") unreachable)
 // (func (export "gwen_plugin_api_version") (result i32) (i32.const 2001000))
