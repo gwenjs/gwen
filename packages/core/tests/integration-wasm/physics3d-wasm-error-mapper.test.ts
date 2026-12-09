@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { GwenWasmError } from "../../src/index.js";
 import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
-import type { WasmBridge, WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
-import { engineContext } from "../../src/internal.js";
+import type { WasmBridge } from "../../src/engine/wasm-bridge-types.js";
+import type { WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
+import { setActiveEngine, clearActiveEngine } from "../../src/testing.js";
 import "../../../physics3d/src/augment";
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../../../physics3d/src/config";
 import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
@@ -95,14 +96,13 @@ describe("physics3d WASM errors through the plugin mapper", () => {
   function surfaceOfLiveBridge() {
     const bridge = liveBridge;
     if (bridge === null) throw new Error("expected rawPhysics to run first");
-    engineContext.set(
+    setActiveEngine(
       fakeEngine({ tryInject: (name: string) => (name === "wasm:bridge" ? bridge : undefined) }),
-      true,
     );
     try {
       return useWasmSurface(surface, "test");
     } finally {
-      engineContext.unset();
+      clearActiveEngine();
     }
   }
 
