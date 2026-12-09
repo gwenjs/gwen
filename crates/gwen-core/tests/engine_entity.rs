@@ -44,7 +44,7 @@ fn delete_entity_with_a_stale_generation_is_false_and_keeps_the_count() -> Resul
         Ok(false)
     );
     assert_eq!(core.count_entities(), 1);
-    assert!(core.is_alive(second.index(), second.generation()));
+    assert_eq!([core.is_alive(second.index(), second.generation())], [true]);
 
     // A second delete of the same id is refused too.
     assert_eq!(
@@ -88,7 +88,7 @@ fn two_cores_keep_separate_entity_counts() -> Result<(), CoreError> {
     assert_eq!((a.count_entities(), b.count_entities()), (3, 1));
     assert_eq!(a.delete_entity(id_a.index(), id_a.generation()), Ok(true));
     assert_eq!((a.count_entities(), b.count_entities()), (2, 1));
-    assert!(b.is_alive(id_b.index(), id_b.generation()));
+    assert_eq!([b.is_alive(id_b.index(), id_b.generation())], [true]);
     Ok(())
 }
 
