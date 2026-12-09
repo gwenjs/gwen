@@ -5,6 +5,7 @@ import { engineFindings } from "./errors-engine.mjs";
 import {
   anchorFindings,
   duplicateFindings,
+  isListable,
   languageFindings,
   pagesFindings,
 } from "./errors-rules.mjs";
@@ -238,7 +239,7 @@ function emitterFindings(rootDir, tables) {
     if (sourceFiles(path.join(rootDir, "packages", name, "src"), []).length === 0) continue;
     const aliases = new Map();
     for (const entry of table.codes) {
-      if (entry.engine === true || entry.reserved === true) continue;
+      if (!isListable(entry)) continue;
       const code = `${table.prefix}:${entry.name}`;
       if (literals.has(code)) continue;
       const owner = entry.constant === false ? undefined : entry.const || table.const;
