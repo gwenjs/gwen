@@ -1,6 +1,7 @@
-import { GWEN_FRAMEWORK_HOOK_NAMESPACES, GWEN_RESERVED_HOOK_NAMESPACES } from "@gwenjs/schema";
+import { GWEN_RESERVED_HOOK_NAMESPACES } from "@gwenjs/schema";
 import { ConformanceErrorCodes } from "./error-codes.js";
 import { readExtensionManifest } from "./extension-manifest.js";
+import { frameworkHookOwner } from "./hook-owners.js";
 import { scanHookSources } from "./hook-sources.js";
 import { installedHookNamespace, resolveInstalledPackage } from "./installed-package.js";
 import { isRecord } from "./json.js";
@@ -23,14 +24,6 @@ function packageName(manifest: unknown): string {
 
 function isCoreReserved(namespace: string): boolean {
   return GWEN_RESERVED_HOOK_NAMESPACES.some((reserved) => reserved === namespace);
-}
-
-/** Package that owns a framework namespace, or `undefined`. */
-function frameworkOwner(namespace: string): string | undefined {
-  for (const [key, owner] of Object.entries(GWEN_FRAMEWORK_HOOK_NAMESPACES)) {
-    if (key === namespace) return owner;
-  }
-  return undefined;
 }
 
 function readHookNamespace(manifest: unknown, pkg: string): HookNamespace {
@@ -60,7 +53,7 @@ function readHookNamespace(manifest: unknown, pkg: string): HookNamespace {
       hint: `Pick a namespace of your own: "${value}" belongs to the engine.`,
     };
   }
-  const owner = frameworkOwner(value);
+  const owner = frameworkHookOwner(value);
   if (owner !== undefined) {
     return {
       kind: "invalid",
@@ -166,7 +159,7 @@ export async function checkHooks(context: PackageContext): Promise<readonly Conf
     const name = emit.name;
     const colon = name.indexOf(":");
     const emitNamespace = colon === -1 ? undefined : name.slice(0, colon);
-    const owner = emitNamespace === undefined ? undefined : frameworkOwner(emitNamespace);
+    const owner = emitNamespace === undefined ? undefined : frameworkHookOwner(emitNamespace);
     if (emitNamespace !== undefined && (isCoreReserved(emitNamespace) || owner !== undefined)) {
       findings.push(
         hookFinding(

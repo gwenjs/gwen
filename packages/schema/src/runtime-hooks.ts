@@ -245,18 +245,18 @@ export const GWEN_RESERVED_HOOK_NAMESPACES = Object.freeze([
 export type ReservedHookNamespace = (typeof GWEN_RESERVED_HOOK_NAMESPACES)[number];
 
 /**
- * Framework namespaces and the package that owns each one.
- * `physics` is the shared layer in `@gwenjs/physics-core`. `physics3d` stays its own key.
+ * Framework namespaces. A plugin cannot emit these. Listen with `useHook`.
+ * The owner of each name is a table of `@gwenjs/plugin-conformance`.
  */
-export const GWEN_FRAMEWORK_HOOK_NAMESPACES = Object.freeze({
-  viewport: "@gwenjs/renderer-core",
-  camera: "@gwenjs/camera-core",
-  physics: "@gwenjs/physics-core",
-  physics3d: "@gwenjs/physics3d",
-} as const);
+export const GWEN_FRAMEWORK_HOOK_NAMESPACES = Object.freeze([
+  "viewport",
+  "camera",
+  "physics",
+  "physics3d",
+] as const);
 
-/** Key of {@link GWEN_FRAMEWORK_HOOK_NAMESPACES}. */
-export type FrameworkHookNamespace = keyof typeof GWEN_FRAMEWORK_HOOK_NAMESPACES;
+/** One member of {@link GWEN_FRAMEWORK_HOOK_NAMESPACES}. */
+export type FrameworkHookNamespace = (typeof GWEN_FRAMEWORK_HOOK_NAMESPACES)[number];
 
 /** `namespace:action`, both sides non-empty. A later colon stays in the action. */
 export type IsHookName<K> = K extends `${infer NS}:${infer A}`

@@ -294,3 +294,15 @@ Each counter only grows. Compare a counter with the value you read last time. A 
 |---|---|
 | `name` | Hook name. |
 | `count` | Listeners registered on that hook. |
+
+## Migration
+
+`GWEN_FRAMEWORK_HOOK_NAMESPACES` keeps its name and changes its shape. It was a frozen object that mapped each framework namespace to its owner package. It is now a frozen list of the four names: `["viewport", "camera", "physics", "physics3d"]`. `FrameworkHookNamespace` is still the union of those four names.
+
+| Kind | Old | New |
+| --- | --- | --- |
+| value | `GWEN_FRAMEWORK_HOOK_NAMESPACES.viewport` (the owner package) | no replacement: the owner of each name is internal to `@gwenjs/plugin-conformance` |
+| value | `Object.keys(GWEN_FRAMEWORK_HOOK_NAMESPACES)` | `GWEN_FRAMEWORK_HOOK_NAMESPACES` |
+| value | `key in GWEN_FRAMEWORK_HOOK_NAMESPACES` | `GWEN_FRAMEWORK_HOOK_NAMESPACES.includes(key)` |
+
+The diagnostics of `@gwenjs/plugin-conformance` keep their messages, including `owned by <package>`.
