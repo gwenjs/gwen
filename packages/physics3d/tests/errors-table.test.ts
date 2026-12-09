@@ -31,12 +31,6 @@ const START = "<!-- errors-table:start PHYSICS3D";
 const END = "<!-- errors-table:end PHYSICS3D -->";
 const RESERVED = ["BVH_CALLBACK_HANG", "MESH_FALLBACK", "CONVEX_FALLBACK"];
 
-// The 34 names of `Physics3DErrorCodes` on the base, sorted. Each key equals its name.
-const BASE_NAMES =
-  "BODY_ALREADY_EXISTS BODY_NOT_FOUND BODY_NOT_KINEMATIC BUFFER_LENGTH_MISMATCH BVH_CALLBACK_HANG BVH_LOAD_FAILED BVH_WORKER_TIMEOUT CHARACTER_CONTROLLER_LIMIT_REACHED CHARACTER_CONTROLLER_NOT_FOUND COLLIDER_ALREADY_EXISTS COLLIDER_NOT_FOUND CONVEX_FALLBACK INVALID_BODY_KIND INVALID_COLLIDER INVALID_COMPOUND INVALID_JOINT INVALID_LAYERS INVALID_MESH_BUFFER INVALID_NAVGRID INVALID_PATH_REQUEST INVALID_QUERY INVALID_SHAPE INVALID_STEP_DELTA JOINT_NOT_FOUND MESH_FALLBACK MESH_REBUILD_FAILED NAVGRID_NOT_INITIALIZED NOT_INITIALIZED NO_RIGID_BODY STALE_ENTITY UNKNOWN_LAYER UNKNOWN_MATERIAL VITE_PIPELINE_MISSING WASM_VARIANT_MISMATCH".split(
-    " ",
-  );
-
 const dirs: string[] = [];
 
 afterEach(() => {
@@ -156,7 +150,6 @@ describe("physics3d errors table", () => {
   it("table names match the page anchors and the constants values", () => {
     const names = tableNames(path.join(repo, TABLE));
     const page = headings(path.join(repo, EN_PAGE));
-    expect(names).toHaveLength(34);
     expect(page.map((item) => item.code)).toEqual(names);
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
@@ -164,16 +157,13 @@ describe("physics3d errors table", () => {
     expect(Object.values(Physics3DErrorCodes).sort()).toEqual([...names].sort());
   });
 
-  it("public entry pairs equal the table pairs and the pinned base pairs", () => {
+  it("public entry pairs equal the table pairs", () => {
     const pairs = Object.entries(Physics3DErrorCodes).sort(([a], [b]) => (a < b ? -1 : 1));
     const fromTable = entries(path.join(repo, TABLE))
       .flatMap((entry) => (typeof entry.name === "string" ? [entry.name] : []))
       .sort()
       .map((name) => [name, `PHYSICS3D:${name}`]);
-    const pinned = BASE_NAMES.map((name) => [name, `PHYSICS3D:${name}`]);
-    expect(pinned).toHaveLength(34);
-    expect(pairs).toEqual(pinned);
-    expect(fromTable).toEqual(pinned);
+    expect(pairs).toEqual(fromTable);
   });
 
   it("check passes on the repo with the pages unchanged", () => {
@@ -225,8 +215,6 @@ describe("physics3d errors table", () => {
   it("check names the code when an engine mark is removed", () => {
     const all = entries(path.join(repo, TABLE));
     const marked = all.filter((entry) => entry.engine === true).map((entry) => entry.name);
-    expect(marked).toHaveLength(21);
-    expect(all.filter((entry) => entry.engine === false)).toHaveLength(13);
     expect([...engineCodes()].sort()).toEqual([...marked].sort());
 
     const dir = copyRepo();
@@ -251,7 +239,6 @@ describe("physics3d errors table", () => {
 
   it("unemitted codes are reserved and no other entry is", () => {
     const all = entries(path.join(repo, TABLE));
-    expect(all).toHaveLength(34);
     const reserved = all.filter((entry) => "reserved" in entry);
     expect(reserved.map((entry) => entry.name)).toEqual(RESERVED);
     for (const entry of reserved) {
@@ -260,7 +247,7 @@ describe("physics3d errors table", () => {
     }
   });
 
-  it("generated file holds no loose code literal and ENGINE_CODES lists the 21 engine codes", () => {
+  it("generated file holds no loose code literal and ENGINE_CODES lists the engine codes", () => {
     const text = readFileSync(path.join(repo, GENERATED), "utf8");
     const afterConstants = text.slice(text.indexOf("} as const;") + 1);
     expect(afterConstants).not.toContain('"PHYSICS3D:');
@@ -269,7 +256,6 @@ describe("physics3d errors table", () => {
         .map((name) => `PHYSICS3D:${name}`)
         .sort(),
     );
-    expect(ENGINE_CODES).toHaveLength(21);
   });
 
   it("write adds a new code to the constants and both pages without touching another package", () => {

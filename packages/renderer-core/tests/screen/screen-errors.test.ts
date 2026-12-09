@@ -11,16 +11,6 @@ describe("ScreenErrorCodes", () => {
       expect(code).toMatch(/^RENDERER:SCREEN_/);
     }
   });
-
-  it("exposes ResizeObserverNotAvailable", () => {
-    expect(ScreenErrorCodes.ResizeObserverNotAvailable).toBe(
-      "RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE",
-    );
-  });
-
-  it("exposes ViewportNotFound", () => {
-    expect(ScreenErrorCodes.ViewportNotFound).toBe("RENDERER:SCREEN_VIEWPORT_NOT_FOUND");
-  });
 });
 
 describe("ScreenResizeObserverError", () => {

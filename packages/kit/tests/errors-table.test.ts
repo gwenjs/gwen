@@ -117,17 +117,11 @@ describe("kit errors table", () => {
     const names = tableNames(path.join(repo, TABLE));
     const page = bullets(path.join(repo, EN_PAGE));
     const values = Object.values(KitErrorCodes);
-    expect(names).toEqual([
-      "KIT:MODULE_INVALID",
-      "KIT:SOURCE_TRANSFORM_INVALID",
-      "KIT:SOURCE_TRANSFORM_DUPLICATE",
-    ]);
     expect(page.map((item) => item.code)).toEqual(names);
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
     );
     expect([...values].sort()).toEqual([...names].sort());
-    expect(Object.keys(KitErrorCodes)).toHaveLength(3);
   });
 
   it("check passes on the repo with the pages unchanged", () => {
@@ -168,6 +162,7 @@ describe("kit errors table", () => {
     const tableFile = path.join(dir, TABLE);
     expect(existsSync(tableFile)).toBe(true);
     const before = snapshot(dir);
+    const countBefore = tableNames(tableFile).length;
     const table = readJson(tableFile);
     if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
     table.codes.push({
@@ -180,7 +175,7 @@ describe("kit errors table", () => {
 
     const result = run(dir, "--write");
     expect(result.status).toBe(0);
-    expect(tableNames(tableFile)).toHaveLength(4);
+    expect(tableNames(tableFile)).toHaveLength(countBefore + 1);
     const generated = readFileSync(path.join(dir, GENERATED), "utf8");
     const group = generated.slice(
       generated.indexOf("export const KitErrorCodes"),

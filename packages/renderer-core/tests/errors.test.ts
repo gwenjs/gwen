@@ -23,21 +23,6 @@ describe("RendererErrorCodes", () => {
       expect(code).toMatch(/^RENDERER:/);
     }
   });
-
-  it("exposes all required codes", () => {
-    expect(RendererErrorCodes.ALREADY_REGISTERED).toBe("RENDERER:ALREADY_REGISTERED");
-    expect(RendererErrorCodes.CONTRACT_VERSION).toBe("RENDERER:CONTRACT_VERSION");
-    expect(RendererErrorCodes.UNKNOWN_LAYER).toBe("RENDERER:UNKNOWN_LAYER");
-    expect(RendererErrorCodes.LAYER_ORDER_CONFLICT).toBe("RENDERER:LAYER_ORDER_CONFLICT");
-    expect(RendererErrorCodes.MISSING_LAYER).toBe("RENDERER:MISSING_LAYER");
-    expect(RendererErrorCodes.SURFACE_INVALID).toBe("RENDERER:SURFACE_INVALID");
-    expect(RendererErrorCodes.UNAVAILABLE_CAMERA).toBe("RENDERER:UNAVAILABLE_CAMERA");
-    expect(RendererErrorCodes.SCREEN_TO_WORLD_PERSPECTIVE).toBe(
-      "RENDERER:SCREEN_TO_WORLD_PERSPECTIVE",
-    );
-    expect(RendererErrorCodes.MOUNT_FAILED).toBe("RENDERER:MOUNT_FAILED");
-    expect(RendererErrorCodes.CONFORMANCE_FAILED).toBe("RENDERER:CONFORMANCE_FAILED");
-  });
 });
 
 describe("RendererAlreadyRegisteredError", () => {

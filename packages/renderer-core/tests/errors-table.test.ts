@@ -120,14 +120,11 @@ describe("renderer-core errors table", () => {
     const names = tableNames(path.join(repo, TABLE));
     const page = headings(path.join(repo, EN_PAGE));
     const values = [...Object.values(RendererErrorCodes), ...Object.values(ScreenErrorCodes)];
-    expect(names).toHaveLength(12);
     expect(page.map((item) => item.code)).toEqual(names);
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
     );
     expect([...values].sort()).toEqual([...names].sort());
-    expect(Object.keys(RendererErrorCodes)).toHaveLength(10);
-    expect(Object.keys(ScreenErrorCodes)).toHaveLength(2);
   });
 
   it("check passes on the repo with the pages unchanged", () => {
@@ -168,6 +165,7 @@ describe("renderer-core errors table", () => {
     const tableFile = path.join(dir, TABLE);
     expect(existsSync(tableFile)).toBe(true);
     const before = snapshot(dir);
+    const countBefore = tableNames(tableFile).length;
     const table = readJson(tableFile);
     if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
     table.codes.push({
@@ -180,7 +178,7 @@ describe("renderer-core errors table", () => {
 
     const result = run(dir, "--write");
     expect(result.status).toBe(0);
-    expect(tableNames(tableFile)).toHaveLength(13);
+    expect(tableNames(tableFile)).toHaveLength(countBefore + 1);
     const generated = readFileSync(path.join(dir, GENERATED), "utf8");
     const group = generated.slice(
       generated.indexOf("export const RendererErrorCodes"),

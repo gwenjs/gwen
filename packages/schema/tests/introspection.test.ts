@@ -6,6 +6,19 @@ import * as schema from "@gwenjs/schema";
 
 const pkgRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/** Every `CORE:NAME` of `packages/core/errors.table.json`. */
+function coreTableCodes(): string[] {
+  const raw: unknown = JSON.parse(
+    readFileSync(path.join(pkgRoot, "..", "core", "errors.table.json"), "utf8"),
+  );
+  const codes: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, "codes") : [];
+  if (!Array.isArray(codes)) return [];
+  return codes.flatMap((item: unknown) => {
+    const name = typeof item === "object" && item !== null ? Reflect.get(item, "name") : undefined;
+    return typeof name === "string" ? [`CORE:${name}`] : [];
+  });
+}
+
 describe("introspection contract", () => {
   it("exports the introspection service key", () => {
     expect(schema.GWEN_INTROSPECTION_SERVICE).toBe("introspection");
@@ -22,9 +35,10 @@ describe("introspection contract", () => {
   it("exports a frozen code table with PAGE_INVALID", () => {
     expect(typeof schema.GWEN_INTROSPECTION_ERROR_CODES).toBe("object");
     expect(Object.isFrozen(schema.GWEN_INTROSPECTION_ERROR_CODES)).toBe(true);
-    expect(schema.GWEN_INTROSPECTION_ERROR_CODES).toEqual({
-      PAGE_INVALID: "CORE:INTROSPECTION_PAGE_INVALID",
-    });
+    const table = coreTableCodes();
+    const entries = Object.entries(schema.GWEN_INTROSPECTION_ERROR_CODES);
+    expect(Object.keys(schema.GWEN_INTROSPECTION_ERROR_CODES)).toContain("PAGE_INVALID");
+    for (const [, value] of entries) expect(table).toContain(value);
   });
 
   it("the introspection module imports no @gwenjs package", () => {

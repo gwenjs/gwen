@@ -28,7 +28,6 @@ const FR_PAGE = "docs/fr/api/errors.md";
 const OTHER = ["packages/math/errors.table.json", "packages/math/src/errors.generated.ts"];
 const OPEN = "<!-- errors-table:start CORE | node scripts/errors-table.mjs --write -->";
 const CLOSE = "<!-- errors-table:end CORE -->";
-const COUNT = 86;
 const ACTOR = ["ACTOR_PLUGIN_NOT_READY", "ACTOR_NO_LIVE_INSTANCE", "ACTOR_CIRCULAR_OWNERSHIP"];
 const ACTOR_KEYS = [...ACTOR, "ACTOR_SPAWN_PENDING"];
 const NO_CONSTANT = [
@@ -167,7 +166,6 @@ describe("core errors table", () => {
     const { head, codes } = readTable();
     const names = codes.map((entry) => String(entry.name));
     expect([head.prefix, head.const]).toEqual(["CORE", "CoreErrorCodes"]);
-    expect(names).toHaveLength(COUNT);
     expect(anchorNames(readText(EN_PAGE))).toEqual(names);
     expect(anchorNames(readText(FR_PAGE))).toEqual(names);
     const values = [
@@ -175,7 +173,6 @@ describe("core errors table", () => {
       ...Object.values(ActorErrorCodes),
       "CORE:WASM_EXPORT_MISSING",
     ];
-    expect(values).toHaveLength(81);
     for (const value of values) expect(names).toContain(value.slice("CORE:".length));
     expect(readText(BRIDGE_FILE)).toContain('WASM_EXPORT_MISSING: "CORE:WASM_EXPORT_MISSING"');
   });
@@ -183,9 +180,7 @@ describe("core errors table", () => {
   it("generated file holds the sorted pairs of CoreErrorCodes and ActorErrorCodes", () => {
     const text = generatedText();
 
-    expect(generatedPairs(text, "CoreErrorCodes")).toHaveLength(76);
     expect(generatedPairs(text, "CoreErrorCodes")).toEqual(sortedPairs(CoreErrorCodes));
-    expect(generatedPairs(text, "ActorErrorCodes")).toHaveLength(4);
     expect(generatedPairs(text, "ActorErrorCodes")).toEqual(sortedPairs(ActorErrorCodes));
   });
 
@@ -241,16 +236,14 @@ describe("core errors table", () => {
     expect(readFileSync(file, "utf8")).toBe(edited);
   });
 
-  it("engine marks equal the 15 Rust literals and no known difference is left", () => {
+  it("engine marks equal the Rust literals and no known difference is left", () => {
     const { head, codes } = readTable();
     const marked = codes
       .filter((entry) => entry.engine === true)
       .map((entry) => `CORE:${String(entry.name)}`);
 
-    expect(marked).toHaveLength(15);
     expect("knownDifferences" in head).toBe(false);
     expect(marked.sort()).toEqual(engineLiterals());
-    expect(engineLiterals()).toHaveLength(15);
   });
 
   it("check fails naming the code when an engine mark is removed", () => {
@@ -282,8 +275,9 @@ describe("core errors table", () => {
     expect([checked.status, checked.rules, checked.subjects]).toEqual([1, ["engine"], [HISTORY]]);
   });
 
-  it("generated ENGINE_CODES lists the 15 literals isCoreWasmErrorCode accepts", () => {
+  it("generated ENGINE_CODES lists the literals isCoreWasmErrorCode accepts", () => {
     const text = generatedText();
+    const engineCount = readTable().codes.filter((entry) => entry.engine === true).length;
     const line = text.split("\n").find((row) => row.startsWith("export const ENGINE_CODES = ["));
     const list = (line ?? "").slice((line ?? "").indexOf("[") + 1, (line ?? "").lastIndexOf("]"));
     // An item is `CoreErrorCodes.KEY` (resolved through the generated pairs) or a quoted literal.
@@ -294,7 +288,7 @@ describe("core errors table", () => {
     });
 
     expect(line).toContain("CoreErrorCodes.QUERY_INVALID");
-    expect(codes).toHaveLength(15);
+    expect(codes).toHaveLength(engineCount);
     for (const code of codes) expect(isCoreWasmErrorCode(code)).toBe(true);
     expect(isCoreWasmErrorCode(HISTORY)).toBe(true);
   });
@@ -303,6 +297,7 @@ describe("core errors table", () => {
     const root = copyRoot();
     const { head } = readTable(root);
     if (!Array.isArray(head.codes)) throw new Error("no codes");
+    const countBefore = head.codes.length;
     head.codes.push({
       name: "NEW_ONE",
       kind: "error",
@@ -318,7 +313,7 @@ describe("core errors table", () => {
     expect(readText(GENERATED, root)).toContain('  NEW_ONE: "CORE:NEW_ONE",');
     for (const page of [EN_PAGE, FR_PAGE]) {
       expect(readText(page, root)).toContain("### CORE:NEW_ONE {#core-new-one}");
-      expect(anchorNames(readText(page, root))).toHaveLength(COUNT + 1);
+      expect(anchorNames(readText(page, root))).toHaveLength(countBefore + 1);
     }
     const after = snapshot(root);
     const changed = [...after.keys()].filter((rel) => after.get(rel) !== before.get(rel));

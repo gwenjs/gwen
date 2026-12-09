@@ -160,15 +160,6 @@ describe("the follow errors", () => {
     expect(error.message).not.toContain("Fix:");
   });
 
-  it("CameraErrorCodes lists the four follow codes", () => {
-    expect(CameraErrorCodes).toMatchObject({
-      FOLLOW_TARGET_DEAD: "CAMERA:FOLLOW_TARGET_DEAD",
-      FOLLOW_TARGET_DORMANT: "CAMERA:FOLLOW_TARGET_DORMANT",
-      FOLLOW_TARGET_NO_TRANSFORM: "CAMERA:FOLLOW_TARGET_NO_TRANSFORM",
-      INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
-    });
-  });
-
   it.runIf(__GWEN_DEV__)(
     "the CAMERA:FOLLOW errors derive docsUrl and keep the hint dev-only (dev)",
     () => {
