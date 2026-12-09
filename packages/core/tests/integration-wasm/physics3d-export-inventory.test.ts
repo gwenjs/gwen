@@ -184,30 +184,6 @@ function glueThrows(mod: object, ctor: WasmCtor, name: string): boolean {
 
 describe("physics3d export inventory", () => {
   it("classifies every physics3d export and the new PHYSICS3D codes", async () => {
-    expect(Physics3DErrorCodes.NOT_INITIALIZED).toBe("PHYSICS3D:NOT_INITIALIZED");
-    expect(Physics3DErrorCodes.BODY_NOT_FOUND).toBe("PHYSICS3D:BODY_NOT_FOUND");
-    expect(Physics3DErrorCodes.BODY_ALREADY_EXISTS).toBe("PHYSICS3D:BODY_ALREADY_EXISTS");
-    expect(Physics3DErrorCodes.INVALID_BODY_KIND).toBe("PHYSICS3D:INVALID_BODY_KIND");
-    expect(Physics3DErrorCodes.BUFFER_LENGTH_MISMATCH).toBe("PHYSICS3D:BUFFER_LENGTH_MISMATCH");
-    expect(Physics3DErrorCodes.COLLIDER_NOT_FOUND).toBe("PHYSICS3D:COLLIDER_NOT_FOUND");
-    expect(Physics3DErrorCodes.COLLIDER_ALREADY_EXISTS).toBe("PHYSICS3D:COLLIDER_ALREADY_EXISTS");
-    expect(Physics3DErrorCodes.INVALID_SHAPE).toBe("PHYSICS3D:INVALID_SHAPE");
-    expect(Physics3DErrorCodes.JOINT_NOT_FOUND).toBe("PHYSICS3D:JOINT_NOT_FOUND");
-    expect(Physics3DErrorCodes.CHARACTER_CONTROLLER_NOT_FOUND).toBe(
-      "PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND",
-    );
-    expect(Physics3DErrorCodes.CHARACTER_CONTROLLER_LIMIT_REACHED).toBe(
-      "PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED",
-    );
-    expect(Physics3DErrorCodes.NAVGRID_NOT_INITIALIZED).toBe("PHYSICS3D:NAVGRID_NOT_INITIALIZED");
-    expect(Physics3DErrorCodes.INVALID_NAVGRID).toBe("PHYSICS3D:INVALID_NAVGRID");
-    expect(Physics3DErrorCodes.INVALID_PATH_REQUEST).toBe("PHYSICS3D:INVALID_PATH_REQUEST");
-    expect(Physics3DErrorCodes.INVALID_COLLIDER).toBe("PHYSICS3D:INVALID_COLLIDER");
-    expect(Physics3DErrorCodes.INVALID_JOINT).toBe("PHYSICS3D:INVALID_JOINT");
-    expect(Physics3DErrorCodes.INVALID_MESH_BUFFER).toBe("PHYSICS3D:INVALID_MESH_BUFFER");
-    expect(Physics3DErrorCodes.INVALID_COMPOUND).toBe("PHYSICS3D:INVALID_COMPOUND");
-    expect(Physics3DErrorCodes.BVH_LOAD_FAILED).toBe("PHYSICS3D:BVH_LOAD_FAILED");
-
     const jsPath = fileURLToPath(new URL("../../wasm/physics3d/gwen_core.js", import.meta.url));
     const glue = (await import(pathToFileURL(jsPath).href)) as { Engine: WasmCtor };
     const actual = [

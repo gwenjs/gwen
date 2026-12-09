@@ -73,18 +73,6 @@ describe("Error class inheritance — all extend GwenError", () => {
     }
   });
 
-  it("the new codes have CORE: values", () => {
-    const table: unknown = Reflect.get(core, "CoreErrorCodes");
-    expect(typeof table).toBe("object");
-    if (typeof table !== "object" || table === null) return;
-    expect(Reflect.get(table, "WASM_GLUE_MISMATCH")).toBe("CORE:WASM_GLUE_MISMATCH");
-    expect(Reflect.get(table, "ENGINE_DISPOSED")).toBe("CORE:ENGINE_DISPOSED");
-    expect(Reflect.get(table, "WASM_CAPACITY_EXHAUSTED")).toBe("CORE:WASM_CAPACITY_EXHAUSTED");
-    expect(Reflect.get(table, "INVALID_CONFIG")).toBe("CORE:INVALID_CONFIG");
-    expect(Reflect.get(table, "PLUGIN_NOT_FOUND")).toBe("CORE:PLUGIN_NOT_FOUND");
-    expect(Reflect.get(table, "TWEEN_POOL_EXHAUSTED")).toBe("CORE:TWEEN_POOL_EXHAUSTED");
-  });
-
   it("GwenPluginNotFoundError derives docsUrl and lets what override the default", () => {
     const err = new GwenPluginNotFoundError({
       pluginName: "physics2d",

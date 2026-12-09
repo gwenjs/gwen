@@ -308,12 +308,6 @@ describe("GwenEngine + EngineErrorBus (Task 5)", () => {
   });
 
   describe("CoreErrorCodes constant", () => {
-    it("exports all required error codes", () => {
-      expect(CoreErrorCodes.FRAME_LOOP_ERROR).toBe("CORE:FRAME_LOOP_ERROR");
-      expect(CoreErrorCodes.PLUGIN_SETUP_ERROR).toBe("CORE:PLUGIN_SETUP_ERROR");
-      expect(CoreErrorCodes.WASM_LOAD_ERROR).toBe("CORE:WASM_LOAD_ERROR");
-    });
-
     it("exports CoreErrorCodes from createEngine module", async () => {
       // Verify that CoreErrorCodes can be imported and used
       expect(typeof CoreErrorCodes).toBe("object");

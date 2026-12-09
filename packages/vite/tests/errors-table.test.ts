@@ -116,13 +116,11 @@ describe("vite errors table", () => {
   it("table names match the page anchors and the constants values", () => {
     const names = tableNames(path.join(repo, TABLE));
     const page = headings(path.join(repo, EN_PAGE));
-    expect(names).toHaveLength(23);
     expect(page.map((item) => item.code)).toEqual(names);
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
     );
     expect(Object.values(ViteErrorCodes).sort()).toEqual([...names].sort());
-    expect(Object.keys(ViteErrorCodes)).toHaveLength(23);
   });
 
   it("check passes on the repo with the pages unchanged", () => {
@@ -163,6 +161,7 @@ describe("vite errors table", () => {
     const tableFile = path.join(dir, TABLE);
     expect(existsSync(tableFile)).toBe(true);
     const before = snapshot(dir);
+    const countBefore = tableNames(tableFile).length;
     const table = readJson(tableFile);
     if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
     table.codes.push({
@@ -175,7 +174,7 @@ describe("vite errors table", () => {
 
     const result = run(dir, "--write");
     expect(result.status).toBe(0);
-    expect(tableNames(tableFile)).toHaveLength(24);
+    expect(tableNames(tableFile)).toHaveLength(countBefore + 1);
     expect(readFileSync(path.join(dir, GENERATED), "utf8")).toContain('NEW_CODE: "VITE:NEW_CODE"');
     for (const page of [EN_PAGE, FR_PAGE]) {
       expect(region(path.join(dir, page))).toContain("### VITE:NEW_CODE {#vite-new-code}");

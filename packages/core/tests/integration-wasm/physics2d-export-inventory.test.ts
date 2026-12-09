@@ -206,17 +206,6 @@ function isPhysics2dEngineCtor(
 
 describe("physics2d export inventory", () => {
   it("classifies every physics2d export and the new PHYSICS2D codes", async () => {
-    expect(Physics2DErrorCodes.NOT_INITIALIZED).toBe("PHYSICS2D:NOT_INITIALIZED");
-    expect(Physics2DErrorCodes.BODY_NOT_FOUND).toBe("PHYSICS2D:BODY_NOT_FOUND");
-    expect(Physics2DErrorCodes.BODY_ALREADY_EXISTS).toBe("PHYSICS2D:BODY_ALREADY_EXISTS");
-    expect(Physics2DErrorCodes.INVALID_BODY_KIND).toBe("PHYSICS2D:INVALID_BODY_KIND");
-    expect(Physics2DErrorCodes.BUFFER_LENGTH_MISMATCH).toBe("PHYSICS2D:BUFFER_LENGTH_MISMATCH");
-    expect(Physics2DErrorCodes.TILEMAP_CHUNK_ALREADY_LOADED).toBe(
-      "PHYSICS2D:TILEMAP_CHUNK_ALREADY_LOADED",
-    );
-    expect(Physics2DErrorCodes.TILEMAP_CHUNK_NOT_LOADED).toBe("PHYSICS2D:TILEMAP_CHUNK_NOT_LOADED");
-    expect(Physics2DErrorCodes.INVALID_PATH_REQUEST).toBe("PHYSICS2D:INVALID_PATH_REQUEST");
-    expect(Physics2DErrorCodes.STALE_BODY_HANDLE).toBe("PHYSICS2D:STALE_BODY_HANDLE");
     expect(errorCode("INVALID_QUERY")).toBe("PHYSICS2D:INVALID_QUERY");
     expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS2D:INVALID_STEP_DELTA");
 

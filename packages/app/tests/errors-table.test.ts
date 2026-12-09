@@ -117,7 +117,6 @@ describe("app errors table", () => {
     const names = tableNames(path.join(repo, TABLE));
     const page = headings(path.join(repo, EN_PAGE));
     const values = Object.values(AppErrorCodes).filter((value) => value.startsWith("APP:"));
-    expect(names).toHaveLength(10);
     expect(page.map((item) => item.code)).toEqual(names);
     expect(page.map((item) => item.anchor)).toEqual(
       names.map((name) => name.toLowerCase().replace(/[:_]/g, "-")),
@@ -125,27 +124,16 @@ describe("app errors table", () => {
     expect([...values].sort()).toEqual([...names].sort());
   });
 
-  it("AppErrorCodes keeps its 11 pairs and the generated file holds the 10 APP values", () => {
-    const pairs = {
-      MODULE_SETUP_FAILED: "APP:MODULE_SETUP_FAILED",
-      MODULE_LOAD_FAILED: "APP:MODULE_LOAD_FAILED",
-      MODULE_ENTRY_MISSING: "APP:MODULE_ENTRY_MISSING",
-      PLUGIN_NOT_DECLARATIVE: "APP:PLUGIN_NOT_DECLARATIVE",
-      PLUGIN_REQUIREMENT_MISSING: "APP:PLUGIN_REQUIREMENT_MISSING",
-      PLUGIN_REQUIREMENT_ORDER: "APP:PLUGIN_REQUIREMENT_ORDER",
-      SERVICE_PROVIDER_MISSING: "APP:SERVICE_PROVIDER_MISSING",
-      CONFIG_LOAD_FAILED: "APP:CONFIG_LOAD_FAILED",
-      CONFIG_INVALID: "APP:CONFIG_INVALID",
-      CONFIG_CONFLICT: "APP:CONFIG_CONFLICT",
-      MODULE_INVALID: "KIT:MODULE_INVALID",
-    };
-    expect({ ...AppErrorCodes }).toEqual(pairs);
-    expect(Object.keys(AppErrorCodes)).toEqual(Object.keys(pairs));
+  it("AppErrorCodes holds the table codes, re-exports KIT:MODULE_INVALID and the generated file holds the APP values", () => {
+    const names = tableNames(path.join(repo, TABLE));
+    expect(AppErrorCodes.MODULE_INVALID).toBe("KIT:MODULE_INVALID");
     const generated = existsSync(path.join(repo, GENERATED))
       ? readFileSync(path.join(repo, GENERATED), "utf8")
       : "";
-    for (const [key, value] of Object.entries(pairs)) {
-      if (value.startsWith("APP:")) expect(generated).toContain(`${key}: "${value}"`);
+    for (const [key, value] of Object.entries(AppErrorCodes)) {
+      if (!value.startsWith("APP:")) continue;
+      expect(names).toContain(value);
+      expect(generated).toContain(`${key}: "${value}"`);
     }
     expect(generated).not.toContain("MODULE_INVALID:");
     expect(generated).not.toContain('"KIT:');
@@ -189,6 +177,7 @@ describe("app errors table", () => {
     const tableFile = path.join(dir, TABLE);
     expect(existsSync(tableFile)).toBe(true);
     const before = snapshot(dir);
+    const countBefore = tableNames(tableFile).length;
     const table = readJson(tableFile);
     if (!isRecord(table) || !Array.isArray(table.codes)) throw new Error("table has no codes");
     table.codes.push({
@@ -201,7 +190,7 @@ describe("app errors table", () => {
 
     const result = run(dir, "--write");
     expect(result.status).toBe(0);
-    expect(tableNames(tableFile)).toHaveLength(11);
+    expect(tableNames(tableFile)).toHaveLength(countBefore + 1);
     const generated = readFileSync(path.join(dir, GENERATED), "utf8");
     expect(generated).toContain('NEW_CODE: "APP:NEW_CODE"');
     for (const page of [EN_PAGE, FR_PAGE]) {

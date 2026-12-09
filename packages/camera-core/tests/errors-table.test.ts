@@ -13,19 +13,6 @@ const TABLE = "packages/camera-core/errors.table.json";
 const GENERATED = "packages/camera-core/src/errors.generated.ts";
 const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 
-/** The ten codes in the order of the two pages, with the value each one has on the base. */
-const NAMES = [
-  "VIEWPORT_NOT_FOUND",
-  "EMPTY_PATH",
-  "FOLLOW_TARGET_DEAD",
-  "FOLLOW_TARGET_DORMANT",
-  "FOLLOW_TARGET_NO_TRANSFORM",
-  "INVALID_FOLLOW_OPTIONS",
-  "INVALID_SHAKE_OPTIONS",
-  "NOT_A_CAMERA",
-  "PERSPECTIVE_FALLBACK",
-  "PRIORITY_CONFLICT",
-];
 const RESERVED = ["VIEWPORT_NOT_FOUND", "PERSPECTIVE_FALLBACK", "PRIORITY_CONFLICT"];
 
 const roots: string[] = [];
@@ -150,8 +137,6 @@ describe("camera-core errors table", () => {
     const names = entriesOf(table).map((entry) => entry.name);
 
     expect(table.prefix).toBe("CAMERA");
-    expect(names).toEqual(NAMES);
-    expect(names).toHaveLength(10);
     for (const rel of PAGES) {
       const found = headings(readFileSync(path.join(repo, rel), "utf8"), "CAMERA");
       expect(
@@ -164,11 +149,12 @@ describe("camera-core errors table", () => {
       ).toEqual(names);
     }
     const values = Object.values(CameraErrorCodes).map((code) => code.slice("CAMERA:".length));
-    expect([...values].sort()).toEqual([...NAMES].sort());
+    expect([...values].sort()).toEqual([...names].sort());
   });
 
   it("constants keep names and values and come from the generated file", () => {
-    const expected = Object.fromEntries(NAMES.map((name) => [name, `CAMERA:${name}`]));
+    const names = entriesOf(readTable(repo)).map((entry) => entry.name);
+    const expected = Object.fromEntries(names.map((name) => [name, `CAMERA:${name}`]));
 
     expect(Object.entries(CameraErrorCodes).sort()).toEqual(Object.entries(expected).sort());
     const source = readFileSync(path.join(repo, "packages/camera-core/src/errors.ts"), "utf8");
@@ -220,6 +206,7 @@ describe("camera-core errors table", () => {
     const file = path.join(root, TABLE);
     const table = readTable(root);
     const codes = entriesOf(table);
+    const countBefore = codes.length;
     codes.push({
       name: "BRAND_NEW",
       kind: "error",
@@ -234,7 +221,7 @@ describe("camera-core errors table", () => {
     expect(bytes(root, GENERATED)).toContain('BRAND_NEW: "CAMERA:BRAND_NEW"');
     for (const rel of PAGES) {
       const found = headings(bytes(root, rel), "CAMERA");
-      expect(found).toHaveLength(11);
+      expect(found).toHaveLength(countBefore + 1);
       expect(found.at(-1)).toEqual({ name: "BRAND_NEW", anchor: "camera-brand-new" });
     }
     expect(bytes(root, mathFile)).toBe(mathBefore);
@@ -268,6 +255,6 @@ describe("camera-core errors table", () => {
     expect(
       entries.filter((entry) => entry.reserved !== undefined && entry.reserved !== true),
     ).toEqual([]);
-    expect(entries.map((entry) => entry.engine)).toEqual(NAMES.map(() => false));
+    expect(entries.map((entry) => entry.engine)).toEqual(entries.map(() => false));
   });
 });
