@@ -31,6 +31,27 @@ function sourceChange(files) {
   return (files ?? []).some((file) => !isDocs(file));
 }
 
+/**
+ * The test files of the diff that no move proof matches. A test file N is
+ * matched when `moveProof.tests` has an entry for N with moved lines and no
+ * failure. A deleted old path is never in `changedTestFiles`; an entry with
+ * `moved` 0 (modified, new, or a rename without hunk) leaves the file here.
+ */
+export function unmatchedTestFiles(input) {
+  const tests = input.structural?.moveProof?.tests ?? [];
+  return (input.changedTestFiles ?? []).filter(
+    (file) => !tests.some((entry) => entry.file === file && entry.moved > 0 && entry.failures.length === 0),
+  );
+}
+
+function testFailures(proof) {
+  return (proof.tests ?? []).flatMap((entry) => entry.failures);
+}
+
+function movedLines(proof) {
+  return (proof.moved ?? 0) + (proof.tests ?? []).reduce((sum, entry) => sum + entry.moved, 0);
+}
+
 function headGreen(run) {
   return (run.violations ?? []).length === 0 && (run.stale ?? []).length === 0;
 }
@@ -231,12 +252,13 @@ export function judgeStructural(input, lines = []) {
   const proof = part.moveProof;
   const headRun = part.headRun;
   if (proof == null || headRun == null) return { lift: false, errors };
-  if ((input.changedTestFiles ?? []).length > 0) return { lift: false, errors };
+  if (unmatchedTestFiles(input).length > 0) return { lift: false, errors };
   if (!sourceChange(input.changedFiles)) return { lift: false, errors };
   if (!baselineChanged(input.changedFiles)) {
     for (const entry of headRun.stale ?? [])
       errors.push(`stale baseline entry ${entry.rule} ${entry.file}`);
-    if (proof.pass === true && proof.moved > 0 && headGreen(headRun)) return { lift: true, errors };
+    if (proof.pass === true && testFailures(proof).length === 0 && movedLines(proof) > 0 && headGreen(headRun))
+      return { lift: true, errors };
     return { lift: false, errors };
   }
   const { delta, baseRun } = part;
@@ -313,8 +335,8 @@ function none() {
   return { structural: undefined, report: "" };
 }
 
-export function loadStructural(root, changedFiles, changedTestFiles) {
-  if (!sourceChange(changedFiles) || (changedTestFiles ?? []).length > 0) return none();
+export function loadStructural(root, changedFiles) {
+  if (!sourceChange(changedFiles)) return none();
   const map = asMap(readJson(join(root, "architecture/map.json")));
   const headEntries = asEntries(readJson(join(root, BASELINE)));
   if (map === null || headEntries === null) return none();
@@ -330,13 +352,16 @@ export function loadStructural(root, changedFiles, changedTestFiles) {
   let diff = "";
   try {
     merge = git(["merge-base", baseName, "HEAD"], root).trim();
-    diff = git(["diff", `${merge}...HEAD`], root);
+    diff = git(["diff", "--no-renames", `${merge}...HEAD`], root);
   } catch {
     return none();
   }
   const proof = moveProof(diff);
+  const failed = testFailures(proof)
+    .map((failure) => `${failure.file}:${failure.line} ${failure.text}`)
+    .join("\n");
   if (!baselineChanged(changedFiles))
-    return { structural: { moveProof: proof, delta: { shrunk: [], removed: [] }, baseRun: emptyRun(), headRun }, report: "" };
+    return { structural: { moveProof: proof, delta: { shrunk: [], removed: [] }, baseRun: emptyRun(), headRun }, report: failed };
   let baseEntries = null;
   try {
     baseEntries = asEntries(JSON.parse(git(["show", `${merge}:${BASELINE}`], root)));
@@ -344,7 +369,7 @@ export function loadStructural(root, changedFiles, changedTestFiles) {
     baseEntries = null;
   }
   if (baseEntries === null)
-    return { structural: { moveProof: proof, delta: null, baseRun: emptyRun(), headRun }, report: "" };
+    return { structural: { moveProof: proof, delta: null, baseRun: emptyRun(), headRun }, report: failed };
   const delta = {
     shrunk: shrunkGroups(baseEntries, headEntries),
     removed: removedEntries(baseEntries, headEntries),
@@ -367,6 +392,7 @@ export function loadStructural(root, changedFiles, changedTestFiles) {
   const baseRun = dependencyRun(headEntries, baseFound);
   const red = covers(baseRun.violations ?? [], delta.removed);
   const green = headGreen(headRun);
-  const report = delta.shrunk.length > 0 ? `redOnBase ${red} greenOnHead ${green}` : "";
+  const shrink = delta.shrunk.length > 0 ? `redOnBase ${red} greenOnHead ${green}` : "";
+  const report = [shrink, failed].filter((part) => part !== "").join("\n");
   return { structural: { moveProof: proof, delta, baseRun, headRun, diff }, report };
 }

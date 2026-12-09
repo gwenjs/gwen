@@ -15,6 +15,9 @@
  * `node scripts/arch-check.mjs`, and the Red proof table has one row per
  * removed file and rule. A pure move needs no extra evidence. A missing
  * structural input, or a baseline absent at the base, is no exception.
+ * A matched test file is a moved test file: its entry in the move proof has
+ * moved lines and no failure. It needs no Red proof row and no other test
+ * file. A test file with a changed line is not matched and keeps its row.
  *
  * Tests pass the body in. CI (`pull_request`) reads `gh pr view`.
  * The body has a Blast radius heading: one Unit.id per list item, or None.
@@ -27,7 +30,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { blastRadius, spread, undeclared } from './arch-spread.mjs';
-import { judgeStructural, loadStructural } from './check-pr-contract-structural.mjs';
+import { judgeStructural, loadStructural, unmatchedTestFiles } from './check-pr-contract-structural.mjs';
 import * as wasmSize from './check-wasm-size.mjs';
 import { generatedPaths } from './generated-files.mjs';
 
@@ -167,7 +170,7 @@ export function reviewPrContract(input) {
       'wasm-size.json-only diff: the Acceptance table must cite the command node scripts/check-wasm-size.mjs',
     );
   }
-  if (!wasmExempt) checkRedProof(visible, errors, input.changedTestFiles, input.changedFiles, structural.lift);
+  if (!wasmExempt) checkRedProof(visible, errors, unmatchedTestFiles(input), input.changedFiles, structural.lift);
   checkVerdict(visible, errors);
   checkNoTestCloses(visible, visibleText, errors);
   if (blastRadius(body) === null) {
@@ -868,7 +871,7 @@ function main() {
   }
   const changedFiles = listChangedFiles();
   const changedTestFiles = changedFiles.filter((file) => isChangedTestFile(file, file.endsWith('.rs') ? fileDiff(file) : ''));
-  const loaded = loadStructural(process.cwd(), changedFiles, changedTestFiles);
+  const loaded = loadStructural(process.cwd(), changedFiles);
   if (loaded.report !== '') console.log(loaded.report);
   const errors = reviewPrContract({
     title,
