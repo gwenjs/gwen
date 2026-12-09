@@ -30,3 +30,18 @@ test("the test config of camera-core includes the tests directory and excludes n
   assert.deepEqual(config.exclude ?? [], []);
   assert.equal(config.compilerOptions.noEmit, true);
 });
+
+test("the test config of core includes the tests directory and does not exclude the determinism test", () => {
+  const file = join(root, "packages/core/tsconfig.test.json");
+  assert.ok(existsSync(file), `${file} exists`);
+  const text = readFileSync(file, "utf8")
+    .split("\n")
+    .map((line) => line.replace(/^\s*\/\/.*$/, ""))
+    .join("\n");
+  const config = JSON.parse(text);
+  assert.ok(config.include.includes("tests"), "tests is in include");
+  assert.ok(
+    !(config.exclude ?? []).includes("tests/integration-wasm/determinism.test.ts"),
+    "determinism.test.ts is not excluded",
+  );
+});
