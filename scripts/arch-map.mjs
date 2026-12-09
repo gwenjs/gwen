@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { isProductionPath } from "./move-proof.mjs";
 
 const MAP = "architecture/map.json";
 const PAGE = "internals-docs/structure.md";
@@ -154,6 +155,66 @@ function errorsFor(root, units, rules = []) {
   }
   for (const id of wide.slice(1)) errors.push(`rule ${id}: duplicate names rule`);
   errors.push(...cycleErrors(rules));
+  errors.push(...layerErrors(root, units, rules));
+  return errors;
+}
+
+function layerPrefix(path) {
+  return String(path).replace(/\/+$/, "");
+}
+
+function layerSources(root, unit) {
+  const found = [];
+  const stack = [`${unit.path}/src`];
+  while (stack.length > 0) {
+    const current = stack.pop();
+    const abs = join(root, current);
+    if (!existsSync(abs)) continue;
+    for (const name of readdirSync(abs)) {
+      const rel = `${current}/${name}`;
+      if (statSync(join(root, rel)).isDirectory()) stack.push(rel);
+      else if (/\.(?:ts|tsx|mts|cts)$/.test(name)) found.push(rel);
+    }
+  }
+  return found.sort();
+}
+
+function layerErrors(root, units, rules) {
+  const errors = [];
+  const covered = new Set();
+  for (const rule of rules) {
+    if (rule.kind !== "layers") continue;
+    const unit = units.find((item) => item.id === rule.unit);
+    if (!unit) {
+      errors.push(`rule ${rule.id}: unknown unit ${rule.unit}`);
+      continue;
+    }
+    if (covered.has(unit.id)) {
+      errors.push(`rule ${rule.id}: second layers rule for unit ${unit.id}`);
+      continue;
+    }
+    covered.add(unit.id);
+    const layers = Array.isArray(rule.layers) ? rule.layers : [];
+    if (layers.length === 0) {
+      errors.push(`rule ${rule.id}: no layers`);
+      continue;
+    }
+    const owner = new Map();
+    for (const layer of layers) {
+      for (const path of Array.isArray(layer.paths) ? layer.paths : []) {
+        const prefix = layerPrefix(path);
+        if (owner.has(prefix) && owner.get(prefix) !== layer.name)
+          errors.push(
+            `rule ${rule.id}: prefix ${prefix} is in two layers: ${owner.get(prefix)}, ${layer.name}`,
+          );
+        else owner.set(prefix, layer.name);
+      }
+    }
+    for (const file of layerSources(root, unit)) {
+      if (isProductionPath(file) && layerIndex(rule, unit.path, file) < 0)
+        errors.push(`rule ${rule.id}: ${file} is in no layer`);
+    }
+  }
   return errors;
 }
 
@@ -198,6 +259,34 @@ export function unitOfFile(map, file) {
     }
   }
   return best === null ? null : best.id;
+}
+
+/** The `layers` rule of a unit, or null. */
+export function layersRuleOf(rules, unitId) {
+  return rules.find((rule) => rule.kind === "layers" && rule.unit === unitId) ?? null;
+}
+
+/**
+ * Index in `rule.layers` of the layer holding a production `src` file of the unit, or -1.
+ * The longest prefix wins; a folder matches by whole segment, a file exactly.
+ */
+export function layerIndex(rule, unitPath, file) {
+  const norm = String(file).replaceAll("\\", "/");
+  const src = `${unitPath}/src/`;
+  if (!norm.startsWith(src) || !isProductionPath(norm)) return -1;
+  const rel = norm.slice(src.length);
+  let best = -1;
+  let length = -1;
+  (Array.isArray(rule.layers) ? rule.layers : []).forEach((layer, index) => {
+    for (const path of Array.isArray(layer.paths) ? layer.paths : []) {
+      const prefix = layerPrefix(path);
+      if ((rel === prefix || rel.startsWith(`${prefix}/`)) && prefix.length > length) {
+        best = index;
+        length = prefix.length;
+      }
+    }
+  });
+  return best;
 }
 
 function main() {

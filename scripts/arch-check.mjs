@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { unitOfFile } from "./arch-map.mjs";
+import { layerIndex, layersRuleOf, unitOfFile } from "./arch-map.mjs";
 import { generatedPaths } from "./generated-files.mjs";
 import { isProductionPath } from "./move-proof.mjs";
 
@@ -242,6 +242,24 @@ function classify(map, names, file, from, hit) {
   return asViolation(rule, file, hit.line, hit.specifier, from, to);
 }
 
+function reached(known, file, specifier) {
+  const base = resolveRelative(file, specifier);
+  const list = [base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`];
+  if (base.endsWith(".js")) list.unshift(`${base.slice(0, -3)}.ts`, `${base.slice(0, -3)}.tsx`);
+  return list.find((path) => known.has(path)) ?? null;
+}
+
+function classifyLayer(rule, unit, known, file, hit) {
+  if (!hit.specifier.startsWith(".")) return null;
+  const low = layerIndex(rule, unit.path, file);
+  const target = low < 0 ? null : reached(known, file, hit.specifier);
+  const high = target === null ? -1 : layerIndex(rule, unit.path, target);
+  if (high <= low) return null;
+  const item = asViolation(rule, file, hit.line, hit.specifier, unit.id, unit.id);
+  item.allowed = rule.layers.slice(0, low + 1).map((layer) => layer.name);
+  return item;
+}
+
 function forbiddenRule(map, from, specifier) {
   return (map.rules ?? []).find(
     (rule) =>
@@ -444,10 +462,13 @@ export function findViolations(map, root) {
       files.filter((file) => scansNames(map, file)),
     ),
   );
+  const known = new Set(files);
   const found = [];
   for (const file of files) {
     const from = unitOfFile(map, file);
     if (from === null) continue;
+    const layered = layersRuleOf(map.rules ?? [], from);
+    const unit = layered ? map.units.find((item) => item.id === from) : null;
     let text;
     try {
       text = readFileSync(join(root, file), "utf8");
@@ -461,6 +482,8 @@ export function findViolations(map, root) {
       if (item) found.push(item);
       const banned = classifyForbidden(map, names, file, from, hit);
       if (banned) found.push(banned);
+      const upward = layered ? classifyLayer(layered, unit, known, file, hit) : null;
+      if (upward) found.push(upward);
     }
     if (!scansNames(map, file) || generated.has(file)) continue;
     const skip = new Set(hits.map((hit) => hit.start));
