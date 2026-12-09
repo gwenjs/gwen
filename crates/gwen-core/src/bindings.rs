@@ -16,6 +16,10 @@ use crate::ecs::error::CoreError;
 #[cfg(test)]
 use crate::engine::history::history_pair_bytes;
 use crate::engine::EngineCore;
+#[allow(
+    unused_imports,
+    reason = "the 3D transform use line is pinned by tests/engine_transform3d.rs"
+)]
 #[cfg(feature = "physics3d")]
 use crate::transform3d::{Quat, Transform3D, Vec3};
 use wasm_bindgen::prelude::*;
@@ -25,6 +29,8 @@ use crate::link::Physics2DLink;
 #[cfg(feature = "physics2d")]
 use crate::physics2d::{ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset};
 
+#[cfg(feature = "physics3d")]
+use crate::link::Physics3DLink;
 #[cfg(feature = "physics3d")]
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
 
@@ -85,7 +91,7 @@ pub struct Engine {
     #[cfg(feature = "physics2d")]
     physics2d: Physics2DLink,
     #[cfg(feature = "physics3d")]
-    physics3d_world: Option<PhysicsWorld3D>,
+    physics3d: Physics3DLink,
 }
 
 impl std::ops::Deref for Engine {
@@ -118,7 +124,7 @@ impl Engine {
             #[cfg(feature = "physics2d")]
             physics2d: Physics2DLink::new(),
             #[cfg(feature = "physics3d")]
-            physics3d_world: None,
+            physics3d: Physics3DLink::new(),
         })
     }
 
@@ -1584,7 +1590,7 @@ impl Engine {
 
     #[cfg(feature = "physics3d")]
     pub fn physics3d_init(&mut self, gx: f32, gy: f32, gz: f32, _max_entities: u32) {
-        self.physics3d_world = Some(PhysicsWorld3D::new(gx, gy, gz));
+        self.physics3d.init(gx, gy, gz);
     }
 
     /// Advance the 3D simulation by `delta` seconds.
@@ -1598,27 +1604,9 @@ impl Engine {
     /// The world is not stepped.
     #[cfg(feature = "physics3d")]
     pub fn physics3d_step(&mut self, delta: f32) -> Result<(), Physics3DError> {
-        let poses = {
-            let world = self.world3d_mut()?;
-            world.step(delta)?;
-            world.take_filled_dynamic_poses()
-        };
-        for (index, pose) in &poses {
-            let entity = EntityId::from_parts(*index, self.get_entity_generation(*index));
-            let Some(node) = self.transform3d_system.get_transform_mut(entity) else {
-                continue;
-            };
-            let rooted = node.parent().is_none();
-            node.set_position(Vec3::new(pose[0], pose[1], pose[2]));
-            node.set_rotation(Quat::new(pose[3], pose[4], pose[5], pose[6]));
-            if rooted {
-                self.transform3d_system.refresh_root(entity);
-            }
-        }
-        if let Some(world) = self.physics3d_world.as_mut() {
-            world.restore_dynamic_pose_scratch(poses);
-        }
-        Ok(())
+        let core = &mut self.core;
+        self.physics3d
+            .step(delta, &mut core.transform3d_system, &core.entity_manager)
     }
 
     /// Drains disabled-slot records as interleaved `[slot, code, ...]` pairs.
@@ -1680,12 +1668,8 @@ impl Engine {
         linear_damping: f32,
         angular_damping: f32,
     ) -> Result<bool, Physics3DError> {
-        let world = self.world3d_mut()?;
-        check_body_kind(kind)?;
-        if world.has_body(entity_index) {
-            return Err(Physics3DError::BodyAlreadyExists { slot: entity_index });
-        }
-        world.add_body(
+        let core = &mut self.core;
+        self.physics3d.add_body(
             entity_index,
             x,
             y,
@@ -1694,15 +1678,9 @@ impl Engine {
             mass,
             linear_damping,
             angular_damping,
-        );
-        let entity = EntityId::from_parts(entity_index, self.get_entity_generation(entity_index));
-        if self.entity_manager.is_alive(entity) {
-            self.transform3d_system.add_transform(
-                entity,
-                Transform3D::new(Vec3::new(x, y, z), Quat::IDENTITY, Vec3::ONE),
-            );
-        }
-        Ok(true)
+            &mut core.transform3d_system,
+            &core.entity_manager,
+        )
     }
 
     // ─── Physics 3D — Body management ─────────────────────────────────────────
@@ -3016,18 +2994,24 @@ impl Engine {
         out_ptr: u32,
         max_results: u32,
     ) -> Result<u32, Physics3DError> {
-        let Some(world) = self.physics3d_world.as_ref() else {
-            return Err(Physics3DError::WorldNotInitialized);
-        };
-        let out = self
-            .core
-            .shared_buffers
-            .u32_slots_mut(out_ptr as usize, max_results)
-            .map_err(Physics3DError::Core)?;
-        Ok(world.overlap_shape(
-            pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, shape_type, p0, p1, p2, layers, mask,
-            out,
-        ))
+        self.physics3d.overlap_shape(
+            pos_x,
+            pos_y,
+            pos_z,
+            rot_x,
+            rot_y,
+            rot_z,
+            rot_w,
+            shape_type,
+            p0,
+            p1,
+            p2,
+            layers,
+            mask,
+            out_ptr,
+            max_results,
+            &mut self.core.shared_buffers,
+        )
     }
 
     /// Project a world-space point onto the nearest collider.
@@ -3127,7 +3111,7 @@ impl Engine {
     /// Slot index is returned by [`physics3d_add_character_controller`].
     #[cfg(feature = "physics3d")]
     pub fn physics3d_get_cc_sab_ptr(&self) -> u32 {
-        if let Some(world) = self.physics3d_world.as_ref() {
+        if let Some(world) = self.physics3d.world.as_ref() {
             world.cc_state_ptr() as u32
         } else {
             0
@@ -3569,7 +3553,7 @@ impl Engine {
     /// Returns `0` if the world is not initialised.
     #[cfg(feature = "physics3d")]
     pub fn physics3d_get_collision_events_ptr(&self) -> usize {
-        if let Some(ref world) = self.physics3d_world {
+        if let Some(ref world) = self.physics3d.world {
             world.get_collision_events_ptr()
         } else {
             0
@@ -3583,7 +3567,7 @@ impl Engine {
     /// Returns `0` if the world is not initialised.
     #[cfg(feature = "physics3d")]
     pub fn physics3d_get_collision_event_count(&self) -> u32 {
-        if let Some(ref world) = self.physics3d_world {
+        if let Some(ref world) = self.physics3d.world {
             world.get_collision_event_count()
         } else {
             0
@@ -3891,9 +3875,7 @@ impl Engine {
     ///
     /// Not a `#[wasm_bindgen]` export.
     fn world3d(&self) -> Result<&PhysicsWorld3D, Physics3DError> {
-        self.physics3d_world
-            .as_ref()
-            .ok_or(Physics3DError::WorldNotInitialized)
+        self.physics3d.world()
     }
 
     /// Check that `ptr` is the start of a live [`Self::alloc_shared_buffer`] allocation of this
@@ -3910,19 +3892,8 @@ impl Engine {
     /// another engine. `len` is the recorded byte length when the allocation is too short. The
     /// byte count is computed in `u64`, so `count * 4` cannot overflow.
     pub fn check_shared_u32_slots(&self, ptr: usize, count: u32) -> Result<(), Physics3DError> {
-        let Some((len, _)) = self.shared_buffers.recorded(ptr) else {
-            return Err(Physics3DError::Core(CoreError::InvalidSharedBuffer {
-                ptr,
-                len: 0,
-            }));
-        };
-        if u64::from(count) * 4 > len as u64 {
-            return Err(Physics3DError::Core(CoreError::InvalidSharedBuffer {
-                ptr,
-                len,
-            }));
-        }
-        Ok(())
+        self.physics3d
+            .check_shared_u32_slots(ptr, count, &self.core.shared_buffers)
     }
 
     /// Floats of this world's path buffer. Not a wasm export.
@@ -3940,9 +3911,7 @@ impl Engine {
     ///
     /// Not a `#[wasm_bindgen]` export.
     fn world3d_mut(&mut self) -> Result<&mut PhysicsWorld3D, Physics3DError> {
-        self.physics3d_world
-            .as_mut()
-            .ok_or(Physics3DError::WorldNotInitialized)
+        self.physics3d.world_mut()
     }
 }
 

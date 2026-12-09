@@ -843,7 +843,7 @@ fn engine_files_hold_the_six_methods_and_have_no_direction_hit() -> Result<(), S
 }
 
 /// Fields `Engine` may hold next to its one `EngineCore`: the physics glue.
-const PHYSICS_FIELDS: [&str; 2] = ["physics2d", "physics3d_world"];
+const PHYSICS_FIELDS: [&str; 2] = ["physics2d", "physics3d"];
 
 /// `(name, type)` of each field of `pub struct Engine`: doc lines, attributes and blank
 /// lines drop, so a `#[cfg]` does not hide a field. `None` when the struct is not there.
