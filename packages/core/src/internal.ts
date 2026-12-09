@@ -16,13 +16,7 @@ export {
   poisonWasmBridge,
   toGwenWasmError,
 } from "./engine/wasm-bridge";
-export type {
-  WasmEntityId,
-  WasmEngine,
-  WasmEnginePhysics3D,
-  GwenCoreWasm,
-  InitWasmOptions,
-} from "./engine/wasm-bridge";
+export type { WasmEntityId, WasmEngine, GwenCoreWasm, InitWasmOptions } from "./engine/wasm-bridge";
 export type { GwenCoreGlueFactoryModule, GwenCoreGlueInstance } from "./engine/wasm-bridge-types";
 export { invalidateWasmModule } from "./engine/wasm-module-cache";
 export { autoProvider, isolatedProvider, sharedProvider } from "./engine/wasm-instance-provider";

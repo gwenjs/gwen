@@ -369,7 +369,6 @@
       "TweenPoolPolicy",
       "TweenSlot",
       "WasmEngine",
-      "WasmEnginePhysics3D",
       "WasmEntityId",
       "WasmInstanceMode",
       "WasmInstanceProvider"

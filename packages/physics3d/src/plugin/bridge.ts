@@ -13,6 +13,11 @@ export type InternalCollisionEvent3D = {
 /**
  * WASM exports available in the physics3d variant.
  *
+ * Body kind encoding used throughout this interface:
+ * - `0` — Fixed (static, infinite mass)
+ * - `1` — Dynamic (fully simulated by Rapier)
+ * - `2` — KinematicPositionBased (position driven by explicit writes)
+ *
  * A fallible export throws an `Error` with a `code` property (`PHYSICS3D:*`, or
  * `CORE:INVALID_SHARED_BUFFER` for the overlap output pointer). It never returns a
  * sentinel for a failure: a `boolean` result is `true` on success, a joint or

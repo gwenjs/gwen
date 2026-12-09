@@ -1298,5 +1298,5 @@ Noms retirés du bridge WASM de core. La physique est une surface qu'un plugin d
 | membre | `hasPhysics` (`WasmBridge`) | `useWasmSurface(...).variant` |
 | membre | `getPhysicsBridge` (`WasmBridge`) | `useWasmSurface(...).exports`, ou `.requireExports()` pour vérifier d'abord les noms déclarés |
 | type | `WasmEnginePhysics2D` (`@gwenjs/core/internal`) | `Physics2DWasmBridge` (`@gwenjs/physics2d`) |
-| type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge` (`@gwenjs/physics3d`). Encore exporté par core, retiré par core-nophys-2 |
+| type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge`, défini dans `@gwenjs/physics3d` |
 | type | `WasmEngine` avec les membres physique optionnels | `WasmEngine` ne tient que les exports de base |

@@ -138,7 +138,7 @@ async function hold(
     bucket.push({ bridge, engine });
     return { ok: true, count: bridge.countEntities() };
   } catch (err: unknown) {
-    // `dispose` calls `_release` (`packages/core/src/engine/wasm-bridge.ts:578`).
+    // `dispose` calls `_release` (`packages/core/src/engine/wasm-bridge.ts:725`).
     if (acquired) bridge.dispose();
     return failed(err);
   }
