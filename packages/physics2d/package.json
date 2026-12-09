@@ -64,6 +64,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "test": "vitest run",
     "test:wasm": "vitest run --config vitest.wasm.config.ts",
+    "test:alloc": "vitest run --config vitest.alloc.config.ts",
     "test:watch": "vitest",
     "bench:solver": "BENCH_SLOW=1 vitest run bench/solver.test.ts",
     "bench:tilemap": "vitest bench --run bench/tilemap.bench.ts",

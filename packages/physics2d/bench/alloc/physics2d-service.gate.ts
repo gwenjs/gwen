@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, expect, test } from "vitest";
 
-import "../../../physics2d/src/augment";
-import { moveKinematicByVelocity } from "../../../physics2d/src/helpers/movement";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import { createRealEngine, type RealEngineHandle } from "../../tests/integration-wasm/harness";
-import { measureAllocations } from "./measure";
+import "../../src/augment";
+import { moveKinematicByVelocity } from "../../src/helpers/movement";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import { measureAllocations } from "@gwenjs/core/testing";
 
 /** Service calls per sample. Large enough that the per-sample cost vanishes in the average. */
 const CALLS = 400;

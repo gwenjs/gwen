@@ -29,7 +29,7 @@
     "test:wasm": "pnpm --filter @gwenjs/core test:wasm && pnpm --filter @gwenjs/physics2d test:wasm && pnpm --filter @gwenjs/physics3d test:wasm && pnpm --filter @gwenjs/integration test:wasm && pnpm --filter @gwenjs/vite test:bundle && pnpm examples:build && pnpm examples:test",
     "examples:build": "pnpm --filter 'example-*' example:build",
     "examples:test": "pnpm --filter 'example-*' example:test",
-    "test:alloc": "pnpm --filter @gwenjs/core test:alloc && pnpm --filter @gwenjs/integration test:alloc",
+    "test:alloc": "pnpm --filter @gwenjs/core test:alloc && pnpm --filter @gwenjs/integration test:alloc && pnpm --filter @gwenjs/physics2d test:alloc && pnpm --filter @gwenjs/physics3d test:alloc",
     "test:cargo": "./scripts/clean-cargo.sh test",
     "bench": "cargo bench",
     "bench:ci": "pnpm --filter @gwenjs/core bench:ci && pnpm --filter @gwenjs/physics2d bench:ci && pnpm --filter @gwenjs/physics3d bench:ci",

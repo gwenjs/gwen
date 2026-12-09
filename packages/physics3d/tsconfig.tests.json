@@ -9,7 +9,7 @@
     "skipLibCheck": true,
     "types": ["vitest/globals", "node"]
   },
-  "include": ["src", "tests"],
+  "include": ["src", "tests", "bench/alloc"],
   "exclude": [
     "tests/types-compat",
     "tests/types/**/*.test-d.ts",

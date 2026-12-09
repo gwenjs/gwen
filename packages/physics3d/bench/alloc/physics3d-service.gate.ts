@@ -2,11 +2,11 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { entityIndex } from "@gwenjs/schema";
 
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
-import { createRealEngine, type RealEngineHandle } from "../../tests/integration-wasm/harness";
-import { measureAllocations } from "./measure";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import type { Physics3DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import { measureAllocations } from "@gwenjs/core/testing";
 
 /** Service calls per sample. Large enough that the per-sample cost vanishes in the average. */
 const CALLS = 400;
