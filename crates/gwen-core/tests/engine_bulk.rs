@@ -420,3 +420,239 @@ fn engine_query_write_bulk_forwards_slots_and_gens_in_order() -> Result<(), Core
     assert_eq!(engine.get_component_raw(0, 0, t), Ok(vec![5; 4]));
     Ok(())
 }
+
+/// Bytes of one slot of the transform buffer.
+const SLOT: usize = 32;
+
+/// `len` bytes of the shared buffer at `ptr`, copied out.
+fn read_bytes(ptr: usize, len: usize) -> Vec<u8> {
+    // SAFETY: `ptr` is a live allocation of the core under test, `len` bytes long at least.
+    unsafe { std::slice::from_raw_parts(ptr as *const u8, len) }.to_vec()
+}
+
+/// Sets every byte of the shared buffer at `ptr` to `byte`.
+fn fill_bytes(ptr: usize, len: usize, byte: u8) {
+    // SAFETY: `ptr` is a live allocation of the core under test, `len` bytes long at least.
+    unsafe { std::slice::from_raw_parts_mut(ptr as *mut u8, len) }.fill(byte);
+}
+
+/// The `f32` stored little-endian at `offset` of `bytes`.
+fn f32_at(bytes: &[u8], offset: usize) -> f32 {
+    f32::from_le_bytes([
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+    ])
+}
+
+/// The five pose floats of slot `slot`: x, y, rotation, scale x, scale y.
+fn pose_at(bytes: &[u8], slot: usize) -> [f32; 5] {
+    let base = slot * SLOT;
+    [0, 4, 8, 12, 16].map(|offset| f32_at(bytes, base + offset))
+}
+
+#[test]
+fn core_spawn_rejects_odd_positions_and_creates_nothing() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(8)?;
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&[1.0, 2.0, 3.0], &[0.0]),
+        Err(CoreError::BufferLengthMismatch {
+            buffer: "positions",
+            expected: 4,
+            actual: 3
+        })
+    );
+    assert_eq!(core.count_entities(), 0);
+    Ok(())
+}
+
+#[test]
+fn core_spawn_rejects_wrong_rotations_length_and_creates_nothing() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(8)?;
+    let positions = [0.0, 0.0, 1.0, 1.0];
+    // Two entities need two rotations: one is short, three are long.
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&positions, &[0.0]),
+        Err(CoreError::BufferLengthMismatch {
+            buffer: "rotations",
+            expected: 2,
+            actual: 1
+        })
+    );
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&positions, &[0.0, 0.0, 0.0]),
+        Err(CoreError::BufferLengthMismatch {
+            buffer: "rotations",
+            expected: 2,
+            actual: 3
+        })
+    );
+    assert_eq!(core.count_entities(), 0);
+    Ok(())
+}
+
+#[test]
+fn core_spawn_empty_gives_empty_list() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(8)?;
+    assert_eq!(core.bulk_spawn_with_transforms(&[], &[]), Ok(Vec::new()));
+    assert_eq!(core.count_entities(), 0);
+    Ok(())
+}
+
+#[test]
+fn core_spawn_at_capacity_passes_and_one_more_is_limit_reached() -> Result<(), CoreError> {
+    // One slot is taken, so three remain: three pass, four are refused.
+    let mut fits = EngineCore::new(4)?;
+    fits.create_entity()?;
+    assert_eq!(
+        fits.bulk_spawn_with_transforms(&[0.0; 6], &[0.0; 3]),
+        Ok(vec![1, 2, 3])
+    );
+    assert_eq!(fits.count_entities(), 4);
+
+    let mut over = EngineCore::new(4)?;
+    over.create_entity()?;
+    assert_eq!(
+        over.bulk_spawn_with_transforms(&[0.0; 8], &[0.0; 4]),
+        Err(CoreError::EntityLimitReached { max: 4 })
+    );
+    assert_eq!(over.count_entities(), 1);
+    Ok(())
+}
+
+#[test]
+fn core_spawn_sets_position_rotation_and_unit_scale() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(8)?;
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&[1.5, -2.0, 3.0, 4.0], &[0.5, 0.25]),
+        Ok(vec![0, 1])
+    );
+    let ptr = core.alloc_shared_buffer(2 * SLOT);
+    assert_eq!(core.sync_transforms_to_buffer(ptr, 2), Ok(()));
+    let bytes = read_bytes(ptr, 2 * SLOT);
+    assert_eq!(pose_at(&bytes, 0), [1.5, -2.0, 0.5, 1.0, 1.0]);
+    assert_eq!(pose_at(&bytes, 1), [3.0, 4.0, 0.25, 1.0, 1.0]);
+    Ok(())
+}
+
+#[test]
+fn core_bulk_destroy_skips_dead_and_counts_live() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(8)?;
+    for _ in 0..3 {
+        core.create_entity()?;
+    }
+    assert_eq!(core.delete_entity(1, 0), Ok(true));
+    assert_eq!(core.bulk_destroy(&[]), Ok(()));
+    assert_eq!(core.count_entities(), 2);
+    // Slot 1 is dead, slot 5 never lived, slot 100 is out of bounds: only slot 0 falls.
+    assert_eq!(core.bulk_destroy(&[0, 1, 5, 100]), Ok(()));
+    assert_eq!(core.count_entities(), 1);
+    assert_eq!([core.is_alive(0, 0)], [false]);
+    assert_eq!([core.is_alive(2, 0)], [true]);
+    Ok(())
+}
+
+#[test]
+fn core_sync_above_capacity_writes_no_slot() -> Result<(), CoreError> {
+    let cap = 4;
+    let mut core = EngineCore::new(cap)?;
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&[7.0, 8.0], &[1.0]),
+        Ok(vec![0])
+    );
+    let len = (cap as usize + 1) * SLOT;
+    let ptr = core.alloc_shared_buffer(len);
+    assert_ne!(ptr, 0);
+    assert_eq!(
+        core.sync_transforms_to_buffer(ptr, cap + 1),
+        Err(CoreError::InvalidMaxEntities {
+            value: cap + 1,
+            max: cap
+        })
+    );
+    assert_eq!(read_bytes(ptr, len), vec![0u8; len]);
+    Ok(())
+}
+
+#[test]
+fn core_sync_unknown_ptr_is_invalid_shared_buffer() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&[7.0, 8.0], &[1.0]),
+        Ok(vec![0])
+    );
+    assert_eq!(
+        core.sync_transforms_to_buffer(0x1000, 1),
+        Err(CoreError::InvalidSharedBuffer {
+            ptr: 0x1000,
+            len: 0
+        })
+    );
+    Ok(())
+}
+
+#[test]
+fn core_sync_writes_zero_slot_and_world_pose() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&[7.0, 8.0], &[1.0]),
+        Ok(vec![0])
+    );
+    // Slot 1 holds an entity with no transform.
+    assert_eq!(core.create_entity()?, EntityId::from_parts(1, 0));
+    let ptr = core.alloc_shared_buffer(2 * SLOT);
+    fill_bytes(ptr, 2 * SLOT, 0xAA);
+    assert_eq!(core.sync_transforms_to_buffer(ptr, 2), Ok(()));
+    let bytes = read_bytes(ptr, 2 * SLOT);
+    assert_eq!(pose_at(&bytes, 0), [7.0, 8.0, 1.0, 1.0, 1.0]);
+    // Flag bit 0 set, every other flag bit and the 8 reserved bytes are 0.
+    assert_eq!(bytes[20..SLOT], [1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    assert_eq!(bytes[SLOT..], [0u8; SLOT]);
+    Ok(())
+}
+
+#[test]
+fn core_sync_after_destroy_returns_zero_slot() -> Result<(), CoreError> {
+    let mut core = EngineCore::new(4)?;
+    assert_eq!(
+        core.bulk_spawn_with_transforms(&[7.0, 8.0], &[1.0]),
+        Ok(vec![0])
+    );
+    let ptr = core.alloc_shared_buffer(SLOT);
+    assert_eq!(core.sync_transforms_to_buffer(ptr, 1), Ok(()));
+    assert_eq!(
+        pose_at(&read_bytes(ptr, SLOT), 0),
+        [7.0, 8.0, 1.0, 1.0, 1.0]
+    );
+    assert_eq!(core.bulk_destroy(&[0]), Ok(()));
+    fill_bytes(ptr, SLOT, 0xAA);
+    assert_eq!(core.sync_transforms_to_buffer(ptr, 1), Ok(()));
+    assert_eq!(read_bytes(ptr, SLOT), [0u8; SLOT]);
+    Ok(())
+}
+
+#[test]
+fn two_cores_keep_spawned_entities_apart() -> Result<(), CoreError> {
+    let mut a = EngineCore::new(4)?;
+    let mut b = EngineCore::new(4)?;
+    assert_eq!(
+        a.bulk_spawn_with_transforms(&[1.0, 2.0], &[0.5]),
+        Ok(vec![0])
+    );
+    assert_eq!(
+        b.bulk_spawn_with_transforms(&[9.0, 8.0, 7.0, 6.0], &[0.0, 0.0]),
+        Ok(vec![0, 1])
+    );
+    assert_eq!((a.count_entities(), b.count_entities()), (1, 2));
+    // Destroying slot 0 of `b` leaves slot 0 of `a` alone.
+    assert_eq!(b.bulk_destroy(&[0]), Ok(()));
+    assert_eq!((a.count_entities(), b.count_entities()), (1, 1));
+    let ptr = a.alloc_shared_buffer(SLOT);
+    assert_eq!(a.sync_transforms_to_buffer(ptr, 1), Ok(()));
+    assert_eq!(
+        pose_at(&read_bytes(ptr, SLOT), 0),
+        [1.0, 2.0, 0.5, 1.0, 1.0]
+    );
+    Ok(())
+}
