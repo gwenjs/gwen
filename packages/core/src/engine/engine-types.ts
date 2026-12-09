@@ -8,7 +8,6 @@
 
 import { GwenWasmAbiError } from "./engine-errors.js";
 import { GWEN_PLUGIN_API_VERSION } from "./types/plugin-api";
-import "./types/services";
 
 // Re-export plugin-related types from @gwenjs/schema so plugin authors can import them from a single source.
 export type { GwenPlugin, PluginErrorContext } from "@gwenjs/schema";
