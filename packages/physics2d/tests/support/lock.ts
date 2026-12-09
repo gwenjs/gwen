@@ -36,7 +36,14 @@ export function lockParamCounts(): ReadonlyMap<string, number> {
   return counts;
 }
 
-// STUB: the test commit only. The next commit reads the `Engine.<name>(...)` rows of the `dts` list.
+/** The parameter count of each `Engine.<name>(...)` row of the `dts` list, by member name. */
 export function lockDtsParamCounts(): ReadonlyMap<string, number> {
-  return new Map();
+  const counts = new Map<string, number>();
+  for (const row of lockRows("dts")) {
+    const match = /^Engine\.([\w$]+)\((.*?)\)\s*:/.exec(row);
+    if (match === null) continue;
+    const params = match[2] ?? "";
+    counts.set(match[1] ?? "", params === "" ? 0 : params.split(",").length);
+  }
+  return counts;
 }
