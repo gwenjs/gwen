@@ -2,35 +2,10 @@
  * Tests for Physics3D systems.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
 import { GwenError } from "@gwenjs/schema";
 import { createHooks } from "hookable";
 
-const physics3dInit = vi.fn();
-const physics3dStep = vi.fn();
-
-const mockBridge = {
-  variant: "physics3d" as const,
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    // No physics3d_add_body — local mode
-  })),
-};
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  const core = await import("@gwenjs/core");
-  const fromCore = Reflect.get(core, "getWasmBridge");
-  const getWasmBridge =
-    typeof fromCore === "function" ? fromCore.bind(core) : original.getWasmBridge;
-  return { ...original, getWasmBridge };
-});
-
 vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => mockBridge,
   unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
   createEntityId: (index: number, gen: number) => BigInt(index) | (BigInt(gen) << 32n),
   entityIndex: (id: bigint) => Number(id & 0xffffffffn),

@@ -8,7 +8,7 @@
  * 5. Local-mode 3D A* pathfinding via initNavGrid3D + findPath3D
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
+import { fakeBridge, fakeTable } from "./support/fake-table";
 
 // ─── WASM mock setup ─────────────────────────────────────────────────────────
 
@@ -34,15 +34,15 @@ const CC_SAB_TEST_OFFSET = 4;
 /** Shared SAB for CC SAB tests — re-created per test. */
 let _ccTestSAB: ArrayBuffer = new ArrayBuffer(65536);
 
-const mockBridge = {
-  variant: "physics3d" as const,
+const bridgeExtra = {
   getLinearMemory: vi.fn(() => ({
     buffer: new ArrayBuffer(65536),
     byteLength: 65536,
   })),
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
+};
+
+const mockBridge = fakeBridge(
+  fakeTable({
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -59,36 +59,17 @@ const mockBridge = {
     physics3d_find_path_3d: physics3dFindPath3d,
     physics3d_get_path_buffer_ptr_3d: physics3dGetPathBufferPtr3d,
     physics3d_init_navgrid_3d: physics3dInitNavgrid3d,
-  })),
-  getEntityGeneration: vi.fn((_index: number) => 0),
-};
+  }),
+  { extra: bridgeExtra },
+);
 
-/** Local-mode bridge: omits physics3d_add_body to force local simulation. */
-const _mockLocalBridge = {
-  variant: "physics3d" as const,
-  getLinearMemory: vi.fn(() => null),
-  engine: (): object => _mockLocalBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    // No physics3d_add_body → triggers local mode
-  })),
-  getEntityGeneration: vi.fn((_index: number) => 0),
-};
-
-type Reporter = typeof import("@gwenjs/core/internal").reportRejectedHook;
-const hooks = vi.hoisted((): { report?: Reporter } => ({}));
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  hooks.report = original.reportRejectedHook;
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
+type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
+  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  return { report: original.reportRejectedHook };
 });
 
 vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => mockBridge,
   unpackEntityId: (id: bigint) => ({
     index: Number(id & 0xffffffffn),
     generation: Number((id >> 32n) & 0xffffffffn),
@@ -138,6 +119,7 @@ function makeEngine() {
     isAlive: () => true,
     wasmBridge: null,
     disposables: { add() {} },
+    tryInject: mockBridge.tryInject,
     memory: {
       view(desc: { name: string; type: string; ptr: () => number; length: () => number }) {
         let cached: DataView | Float32Array | Uint32Array | null = null;
@@ -145,7 +127,7 @@ function makeEngine() {
           name: desc.name,
           epoch: 0,
           get array() {
-            const mem = mockBridge.getLinearMemory();
+            const mem = bridgeExtra.getLinearMemory();
             if (cached !== null && cached.byteLength !== 0 && cached.buffer === mem.buffer) {
               return cached;
             }
@@ -168,25 +150,26 @@ function makeEngine() {
  * Create a Physics3D service using the WASM bridge mock.
  */
 function setupWasm(): { service: Physics3DAPI } {
-  mockBridge.getPhysicsBridge.mockReturnValue({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    physics3d_add_body: physics3dAddBody,
-    physics3d_remove_body: physics3dRemoveBody,
-    physics3d_get_body_state: physics3dGetBodyState,
-    physics3d_set_body_state: physics3dSetBodyState,
-    physics3d_lock_rotations: physics3dLockRotations,
-    physics3d_set_body_solver_iterations: physics3dSetBodySolverIterations,
-    physics3d_add_character_controller: physics3dAddCharacterController,
-    physics3d_character_controller_move: physics3dCharacterControllerMove,
-    physics3d_remove_character_controller: physics3dRemoveCharacterController,
-    physics3d_get_cc_sab_ptr: physics3dGetCcSabPtr,
-    physics3d_get_max_cc_entities: physics3dGetMaxCcEntities,
-    physics3d_find_path_3d: physics3dFindPath3d,
-    physics3d_get_path_buffer_ptr_3d: physics3dGetPathBufferPtr3d,
-    physics3d_init_navgrid_3d: physics3dInitNavgrid3d,
-  });
+  mockBridge.useTable(
+    fakeTable({
+      physics3d_init: physics3dInit,
+      physics3d_step: physics3dStep,
+      physics3d_add_body: physics3dAddBody,
+      physics3d_remove_body: physics3dRemoveBody,
+      physics3d_get_body_state: physics3dGetBodyState,
+      physics3d_set_body_state: physics3dSetBodyState,
+      physics3d_lock_rotations: physics3dLockRotations,
+      physics3d_set_body_solver_iterations: physics3dSetBodySolverIterations,
+      physics3d_add_character_controller: physics3dAddCharacterController,
+      physics3d_character_controller_move: physics3dCharacterControllerMove,
+      physics3d_remove_character_controller: physics3dRemoveCharacterController,
+      physics3d_get_cc_sab_ptr: physics3dGetCcSabPtr,
+      physics3d_get_max_cc_entities: physics3dGetMaxCcEntities,
+      physics3d_find_path_3d: physics3dFindPath3d,
+      physics3d_get_path_buffer_ptr_3d: physics3dGetPathBufferPtr3d,
+      physics3d_init_navgrid_3d: physics3dInitNavgrid3d,
+    }),
+  );
   const plugin = Physics3DPlugin();
   const { engine, services } = makeEngine();
   setActiveEngine(engine);
@@ -202,28 +185,29 @@ function setupWasm(): { service: Physics3DAPI } {
 function setupWasmWithCcSab(): { service: Physics3DAPI; ccView: Float32Array } {
   _ccTestSAB = new ArrayBuffer(65536);
   const ccView = new Float32Array(_ccTestSAB, CC_SAB_TEST_OFFSET, 32 * 5);
-  mockBridge.getLinearMemory.mockReturnValue({ buffer: _ccTestSAB, byteLength: 65536 });
+  bridgeExtra.getLinearMemory.mockReturnValue({ buffer: _ccTestSAB, byteLength: 65536 });
   physics3dGetCcSabPtr.mockReturnValue(CC_SAB_TEST_OFFSET);
   physics3dGetMaxCcEntities.mockReturnValue(32);
-  mockBridge.getPhysicsBridge.mockReturnValue({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    physics3d_add_body: physics3dAddBody,
-    physics3d_remove_body: physics3dRemoveBody,
-    physics3d_get_body_state: physics3dGetBodyState,
-    physics3d_set_body_state: physics3dSetBodyState,
-    physics3d_lock_rotations: physics3dLockRotations,
-    physics3d_set_body_solver_iterations: physics3dSetBodySolverIterations,
-    physics3d_add_character_controller: physics3dAddCharacterController,
-    physics3d_character_controller_move: physics3dCharacterControllerMove,
-    physics3d_remove_character_controller: physics3dRemoveCharacterController,
-    physics3d_get_cc_sab_ptr: physics3dGetCcSabPtr,
-    physics3d_get_max_cc_entities: physics3dGetMaxCcEntities,
-    physics3d_find_path_3d: physics3dFindPath3d,
-    physics3d_get_path_buffer_ptr_3d: physics3dGetPathBufferPtr3d,
-    physics3d_init_navgrid_3d: physics3dInitNavgrid3d,
-  });
+  mockBridge.useTable(
+    fakeTable({
+      physics3d_init: physics3dInit,
+      physics3d_step: physics3dStep,
+      physics3d_add_body: physics3dAddBody,
+      physics3d_remove_body: physics3dRemoveBody,
+      physics3d_get_body_state: physics3dGetBodyState,
+      physics3d_set_body_state: physics3dSetBodyState,
+      physics3d_lock_rotations: physics3dLockRotations,
+      physics3d_set_body_solver_iterations: physics3dSetBodySolverIterations,
+      physics3d_add_character_controller: physics3dAddCharacterController,
+      physics3d_character_controller_move: physics3dCharacterControllerMove,
+      physics3d_remove_character_controller: physics3dRemoveCharacterController,
+      physics3d_get_cc_sab_ptr: physics3dGetCcSabPtr,
+      physics3d_get_max_cc_entities: physics3dGetMaxCcEntities,
+      physics3d_find_path_3d: physics3dFindPath3d,
+      physics3d_get_path_buffer_ptr_3d: physics3dGetPathBufferPtr3d,
+      physics3d_init_navgrid_3d: physics3dInitNavgrid3d,
+    }),
+  );
   const plugin = Physics3DPlugin();
   const { engine, services } = makeEngine();
   setActiveEngine(engine);
@@ -235,12 +219,16 @@ function setupWasmWithCcSab(): { service: Physics3DAPI; ccView: Float32Array } {
  * Create a Physics3D service in local (non-WASM) mode for testing local pathfinding.
  */
 function setupLocal(): { service: Physics3DAPI } {
-  mockBridge.getPhysicsBridge.mockReturnValue({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    // No physics3d_add_body → triggers local simulation mode
-  });
+  mockBridge.useTable(
+    fakeTable(
+      {
+        physics3d_init: physics3dInit,
+        physics3d_step: physics3dStep,
+        // No physics3d_add_body → triggers local simulation mode
+      },
+      { absent: ["physics3d_add_body"] },
+    ),
+  );
   const plugin = Physics3DPlugin();
   const { engine, services } = makeEngine();
   setActiveEngine(engine);
@@ -255,7 +243,7 @@ beforeEach(() => {
   physics3dAddCharacterController.mockReturnValue(0);
   physics3dGetCcSabPtr.mockReturnValue(0); // no SAB view by default
   physics3dGetMaxCcEntities.mockReturnValue(32);
-  mockBridge.getLinearMemory.mockReturnValue({
+  bridgeExtra.getLinearMemory.mockReturnValue({
     buffer: new ArrayBuffer(65536),
     byteLength: 65536,
   });

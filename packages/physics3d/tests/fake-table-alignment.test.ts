@@ -117,13 +117,7 @@ const TICKET_FILES = [
 ];
 
 /** The ticket files still to convert: each still holds the core internal entry. A converted file leaves. */
-const UNCONVERTED = [
-  "tests/collision-events.test.ts",
-  "tests/entity-api.test.ts",
-  "tests/gaps.test.ts",
-  "tests/systems.test.ts",
-  "tests/wasm-backend.test.ts",
-];
+const UNCONVERTED = ["tests/entity-api.test.ts"];
 
 /**
  * The ticket files converted to `fakeTable`: none holds the core internal entry any more.
@@ -133,8 +127,12 @@ const CONVERTED = [
   "bench/fallback.bench.ts",
   "tests/bulk-spawn.test.ts",
   "tests/colliders.test.ts",
+  "tests/collision-events.test.ts",
   "tests/compound-collider.test.ts",
   "tests/fallback.test.ts",
+  "tests/gaps.test.ts",
+  "tests/systems.test.ts",
+  "tests/wasm-backend.test.ts",
 ];
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
