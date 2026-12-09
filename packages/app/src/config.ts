@@ -5,7 +5,6 @@
  * This file imports c12 and must only be used in Node.js contexts.
  */
 
-import { detectCoreVariant } from "@gwenjs/core/internal";
 import { checkEngineConfig, ENGINE_DEFAULTS, formatReceived } from "@gwenjs/schema";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenAppConfigError } from "./config-error";
@@ -23,6 +22,8 @@ export type {
 
 const CONFIG_FILE: unique symbol = Symbol("@gwenjs/app/configFile");
 
+const EXPLICIT_VARIANT: unique symbol = Symbol("@gwenjs/app/explicitVariant");
+
 const DEFAULT_LOGGER = {
   minLevel: "warn" as const,
 };
@@ -35,6 +36,19 @@ export function readConfigFile(config: object): string {
 function attachConfigFile<T extends object>(config: T, configFile: string): T {
   Object.defineProperty(config, CONFIG_FILE, { value: configFile, enumerable: false });
   return config;
+}
+
+/**
+ * The `engine.variant` the user wrote in `gwen.config.ts`, `undefined` when none.
+ * A config that did not come from {@link resolveLoadedConfig} has no mark:
+ * its variant counts as written unless it is the default `light`.
+ */
+export function readExplicitVariant(config: ResolvedGwenConfig): string | undefined {
+  if (Object.prototype.hasOwnProperty.call(config, EXPLICIT_VARIANT)) {
+    const value: unknown = Reflect.get(config, EXPLICIT_VARIANT);
+    return typeof value === "string" ? value : undefined;
+  }
+  return config.engine.variant === "light" ? undefined : config.engine.variant;
 }
 
 function pushTupleIssues(modules: unknown, issues: GwenConfigIssue[]): void {
@@ -61,38 +75,12 @@ function pushObjectIssue(path: string, value: unknown, issues: GwenConfigIssue[]
   });
 }
 
-function moduleNames(modules: unknown): string[] {
-  if (!Array.isArray(modules)) return [];
-  const names: string[] = [];
-  for (const entry of modules) {
-    const name = typeof entry === "string" ? entry : Array.isArray(entry) ? entry[0] : undefined;
-    if (typeof name === "string") names.push(name);
-  }
-  return names;
-}
-
 export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): ResolvedGwenConfig {
   const issues: GwenConfigIssue[] = [];
   pushTupleIssues(user.modules, issues);
 
-  const names = moduleNames(user.modules);
-  const derived = detectCoreVariant({ modules: names });
-  const explicit = user.engine?.variant;
-  const physicsModule = ["@gwenjs/physics3d", "@gwenjs/physics2d"].find((name) =>
-    names.includes(name),
-  );
-  if (explicit !== undefined && physicsModule !== undefined && explicit !== derived) {
-    issues.push({
-      path: "engine.variant",
-      expected: `the variant derived from the declared modules ("${derived}")`,
-      received: formatReceived(explicit),
-      owner: "@gwenjs/app",
-      conflictsWith: physicsModule,
-    });
-  }
-
   const base: ResolvedGwenConfig = {
-    engine: { ...ENGINE_DEFAULTS, variant: derived },
+    engine: { ...ENGINE_DEFAULTS, variant: "light" },
     logger: { ...DEFAULT_LOGGER },
     modules: [],
   };
@@ -105,6 +93,10 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
   }
   if (!isPlainRecord(merged.logger)) pushObjectIssue("logger", merged.logger, issues);
   if (issues.length > 0) throw new GwenAppConfigError(configFile, issues);
+  Object.defineProperty(merged, EXPLICIT_VARIANT, {
+    value: user.engine?.variant,
+    enumerable: false,
+  });
   return attachConfigFile(merged, configFile);
 }
 

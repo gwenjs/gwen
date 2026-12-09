@@ -24,7 +24,8 @@ import { writeIfChanged, writeScenesDts } from "./scenes-dts.js";
 import { resolve, join } from "node:path";
 import { resolveModuleEntry } from "./module-entry";
 import { inferModuleName, scanLocalModuleFiles } from "./local-modules";
-import { readConfigFile, type ResolvedGwenConfig } from "./config";
+import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./config";
+import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import { BUILT_IN_MODULES } from "./built-in-modules";
@@ -84,6 +85,8 @@ export class GwenApp {
   private readonly _viteConfigExtenders: Array<(c: ViteUserConfig) => Partial<ViteUserConfig>> = [];
   /** Collected path-based plugin declarations (used by @gwenjs/vite for static imports). */
   private _pluginDeclarations: PluginDeclaration[] = [];
+  /** Core build picked from the modules by the last {@link setupModules}. */
+  private _coreBuild: CoreBuildResolution = defaultCoreBuild();
   /** `meta.name` of the module that registered each declaration, same index. */
   private _pluginDeclarationOwners: string[] = [];
   private readonly _providers: FrameworkProviderTable;
@@ -158,6 +161,18 @@ export class GwenApp {
    */
   get pluginDeclarations(): PluginDeclaration[] {
     return [...this._pluginDeclarations];
+  }
+
+  /**
+   * Returns the core build picked from the modules by {@link setupModules}, and the
+   * module declarations it comes from, in load order. Before module setup:
+   * `light` with no declarations. Each call returns a fresh object.
+   */
+  get coreBuild(): CoreBuildResolution {
+    return {
+      build: this._coreBuild.build,
+      declarations: this._coreBuild.declarations.map((entry) => ({ ...entry })),
+    };
   }
 
   // ── setupModules ─────────────────────────────────────────────────────────────
@@ -247,9 +262,13 @@ export class GwenApp {
     }
 
     const prepared = prepareModules(config, loaded);
-    if (prepared.issues.length > 0) {
-      throw new GwenAppConfigError(readConfigFile(config), prepared.issues);
+    const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
+    const issues = [...prepared.issues, ...picked.issues];
+    if (issues.length > 0) {
+      throw new GwenAppConfigError(readConfigFile(config), issues);
     }
+    this._coreBuild = picked.resolution;
+    config.engine.variant = picked.resolution.build;
 
     await this.buildHooks.callHook("build:before");
 

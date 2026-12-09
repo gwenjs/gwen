@@ -240,7 +240,7 @@ Cause. Un champ ne correspond pas à la forme attendue. `resolveGwenConfig` sign
 
 ### APP:CONFIG_CONFLICT {#app-config-conflict}
 
-Cause. Un `engine.variant` explicite contredit un module de physique (`resolveGwenConfig`), deux modules partagent un `configKey`, ou un `configKey` est réservé (`GwenApp.setupModules`). Le message nomme les deux côtés. Fix. Gardez un seul propriétaire, ou réglez `engine.variant` sur la variante dérivée des modules.
+Cause. Dans `GwenApp.setupModules`, deux modules déclarent des builds du noyau différents dans `meta.coreBuild.id`, un `engine.variant` explicite diffère du build du noyau déclaré, deux modules partagent un `configKey`, ou un `configKey` est réservé. Le message nomme les deux côtés. Fix. Chargez des modules qui déclarent le même build du noyau, ou retirez le module qui en déclare un autre. Réglez `engine.variant` sur le build du noyau déclaré, ou retirez-le. Gardez un seul propriétaire par `configKey`.
 <!-- errors-table:end APP -->
 
 ## @gwenjs/vite

@@ -18,7 +18,7 @@ export const AppGeneratedErrorCodes = {
   CONFIG_LOAD_FAILED: "APP:CONFIG_LOAD_FAILED",
   /** A field does not match the expected shape. `resolveGwenConfig` reports an engine field, a non-object `engine` or `logger`, a tuple module entry, and a variant shape. `GwenApp.setupModules` reports an unknown top-level key, a module section that is not an object, a `validate` issue, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. The message names the path, the expected shape, and the received value. An empty config path renders `Invalid gwen.config:` with no parentheses. */
   CONFIG_INVALID: "APP:CONFIG_INVALID",
-  /** An explicit `engine.variant` contradicts a physics module (`resolveGwenConfig`), two modules share one `configKey`, or a `configKey` is reserved (`GwenApp.setupModules`). The message names both sides. */
+  /** In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, or a `configKey` is reserved. The message names both sides. */
   CONFIG_CONFLICT: "APP:CONFIG_CONFLICT",
 } as const;
 

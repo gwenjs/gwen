@@ -50,7 +50,7 @@ export default defineConfig({
 | `modules` | `string[]` | `[]` | Modules à activer. Chaque entrée est le nom du paquet npm. Les options du module sont déclarées comme clé top-level (ex. `physics2d: { pixelsPerMeter: 50 }`). |
 | `engine.maxEntities` | `number` | `10_000` | Nombre maximum d'entités simultanées. Entier de `1` à `2_000_000`. Voir [Dimensionnement](/fr/essentials/engine#dimensionnement). |
 | `engine.targetFPS` | `number` | `60` | Fréquence d'images cible. |
-| `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | auto | Variante WASM à charger. Détectée automatiquement depuis `modules` si omise. |
+| `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | le build du noyau que les modules déclarent, sinon `'light'` | Variante WASM à charger. Un module déclare son build du noyau dans `meta.coreBuild.id` ; `GwenApp.setupModules` règle ce champ sur ce build. Écrit explicitement, il doit correspondre au build du noyau déclaré. |
 | `engine.loop` | `'internal' \| 'external'` | `'internal'` | Qui gère la boucle de jeu (`requestAnimationFrame`). |
 | `engine.maxDeltaSeconds` | `number` | `0.1` | Clamp maximum du delta time par frame (secondes). |
 | `engine.physicsHz` | `number` | `0` | Fréquence de simulation fixe en Hz. Si non nul, chaque frame d'affichage exécute au plus `maxCatchupSteps` pas et un `engine:render(alpha)`. `advance(dt)` partage l'accumulateur. |
@@ -99,7 +99,7 @@ type ResolvedGwenConfig = GwenUserConfig & {
 
 `resolveGwenConfig` charge `gwen.config.ts`. Les objets simples fusionnent en profondeur. Un tableau de la couche haute remplace le tableau de la couche basse. `undefined` laisse la valeur basse. `null` est une valeur. Une fonction ou une instance de classe est gardée par référence. Une clé propre `__proto__` ne change pas le prototype.
 
-Le chargement a deux phases. `resolveGwenConfig` rejette un champ de `engine`, un `engine` ou un `logger` qui n'est pas un objet, une entrée de module en tuple, et un `engine.variant` explicite qui contredit un module de physique (`APP:CONFIG_CONFLICT`). `GwenApp.setupModules` rejette une clé top-level inconnue, un `configKey` réservé ou dupliqué (`APP:CONFIG_CONFLICT`), un problème de `validate`, une section de module qui n'est pas un objet, et une valeur qui n'est pas sérialisable en JSON, y compris un cycle ou `undefined` dans un tableau. Chaque phase lève sa propre `GwenAppConfigError`. Une config avec un problème de moteur et une clé inconnue lève deux fois. Une entrée de module est le nom du paquet, une chaîne. Un module listé plus d'une fois, ou un module intégré aussi listé dans `modules`, s'exécute une fois. Une section de module doit être un objet ; `false`, `null`, les tableaux et les primitives sont rejetés. Il n'y a pas de bloc `debug` top-level. `engine.loop` vaut `"internal"` ou `"external"`.
+Le chargement a deux phases. `resolveGwenConfig` rejette un champ de `engine`, un `engine` ou un `logger` qui n'est pas un objet, et une entrée de module en tuple. `GwenApp.setupModules` rejette une clé top-level inconnue, un `configKey` réservé ou dupliqué, deux modules qui déclarent des builds du noyau différents, un `engine.variant` explicite qui diffère du build du noyau déclaré (tous `APP:CONFIG_CONFLICT`), un problème de `validate`, une section de module qui n'est pas un objet, et une valeur qui n'est pas sérialisable en JSON, y compris un cycle ou `undefined` dans un tableau. Chaque phase lève sa propre `GwenAppConfigError`. Une config avec un problème de moteur et une clé inconnue lève deux fois. Une entrée de module est le nom du paquet, une chaîne. Un module listé plus d'une fois, ou un module intégré aussi listé dans `modules`, s'exécute une fois. Une section de module doit être un objet ; `false`, `null`, les tableaux et les primitives sont rejetés. Il n'y a pas de bloc `debug` top-level. `engine.loop` vaut `"internal"` ou `"external"`.
 
 c12 ne lit pas `.env`, les fichiers rc, `package.json`, ni les couches `$development` / `$test`. `NODE_ENV` n'en sélectionne pas.
 
@@ -148,3 +148,11 @@ export default defineConfig({
 ## `writeScenesDts`
 
 `writeScenesDts(projectRoot, names)` écrit `<projectRoot>/.gwen/types/scenes.d.ts` seulement quand le texte a changé (`packages/app/src/scenes-dts.ts:42`).
+
+## Migration
+
+Le build du noyau vient des modules, pas des noms de paquets. Chaque module déclare son build dans `meta.coreBuild.id`. Après `GwenApp.setupModules`, `GwenApp.coreBuild` contient le `build` choisi et les `declarations` dans l'ordre de chargement, et `config.engine.variant` vaut `build`.
+
+- Un projet qui charge deux modules qui déclarent des builds du noyau différents est refusé avec `APP:CONFIG_CONFLICT` sur `engine.variant`, avant l'exécution de tout `setup`. Correctif : chargez des modules d'un seul build du noyau, ou retirez le module qui déclare l'autre.
+- `resolveGwenConfig` seul ne déduit plus `engine.variant` depuis `modules`. Il renvoie la valeur écrite, ou `light`. Correctif : lisez `engine.variant` après `GwenApp.setupModules`, ou lisez `GwenApp.coreBuild`.
+- Un `engine.variant` explicite qui diffère du build du noyau déclaré reste refusé avec `APP:CONFIG_CONFLICT`. Il est maintenant vérifié dans `GwenApp.setupModules`.
