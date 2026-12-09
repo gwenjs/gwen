@@ -4,10 +4,13 @@
  * Leftovers of one hunk pair in order. One pair is one failure on the
  * added side. Glue counts added lines only. A removed import paired with
  * a glue line is consumed. A same-file visibility edit stays `changed`.
+ * Production lines and test lines are judged apart: `tests` holds one entry
+ * per test path, the other fields count production lines only.
  *
  * @typedef {'changed' | 'different-symbol' | 'visibility-widened'} MoveReason
  * @typedef {{ file: string, side: 'added' | 'removed', line: number, text: string, reason: MoveReason }} MoveFailure
  * @typedef {{ file: string, line: number }} MovedLine
+ * @typedef {{ file: string, moved: number, failures: MoveFailure[] }} TestMove
  * @typedef {{
  *   pass: boolean,
  *   moved: number,
@@ -16,6 +19,7 @@
  *   failures: MoveFailure[],
  *   exempt: MovedLine[],
  *   files: string[],
+ *   tests: TestMove[],
  * }} MoveProof
  */
 function normalize(text) {
@@ -43,6 +47,49 @@ function normalize(text) {
     out += c;
   }
   return out;
+}
+// Glue lines of the move proof: an import, a re-export or a Rust `use` whose
+// only change is the module path. Names, aliases and the `type` word must
+// stay equal. One line is read alone: the last line of a multi-line import
+// (`} from "x";`) is masked like a one-line import.
+
+const DYNAMIC = /^(.*?\bimport\(\s*)(['"`])[^'"`]*\2(\s*\).*)$/;
+const SIDE_EFFECT = /^(import\s+)(['"`])[^'"`]*\2(\s*;?)$/;
+const FROM_TAIL = /^([^'"`]*\bfrom\s+)(['"`])[^'"`]*\2(\s*;?)$/;
+const RUST_USE =
+  /^((?:pub(?:\s*\([^)]*\))?\s+)?use\s+)[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(::\{.*|::\*\s*;?|::[A-Za-z_]\w*(?:\s+as\s+[A-Za-z_]\w*)?\s*;?)$/;
+
+/**
+ * The line with its module path replaced by `PATH`, or null when the line is
+ * not an import form.
+ *
+ * @param {string} text
+ * @returns {string | null}
+ */
+function maskModulePath(text) {
+  const line = text.trim();
+  if (/^(?:\/\/|\/\*|\*)/.test(line)) return null;
+  for (const rule of [DYNAMIC, SIDE_EFFECT, FROM_TAIL]) {
+    const match = line.match(rule);
+    if (match) return `${match[1]}PATH${match[3]}`;
+  }
+  const use = line.match(RUST_USE);
+  return use ? `${use[1]}PATH${use[2]}` : null;
+}
+
+/**
+ * The `name as alias` pairs of a line, sorted. Two imports with the same names
+ * and different aliases are two different lines.
+ *
+ * @param {string} text
+ * @returns {string}
+ */
+function aliasKey(text) {
+  const pairs = [...text.matchAll(/\b([A-Za-z_]\w*)\s+as\s+([A-Za-z_]\w*)/g)];
+  return pairs
+    .map((pair) => `${pair[1]}>${pair[2]}`)
+    .sort()
+    .join("\0");
 }
 function codeTokens(text) {
   let out = "";
@@ -75,10 +122,17 @@ function codeTokens(text) {
   return ids.filter((id) => !skip.has(id)).join("\0");
 }
 
+function isDocsPath(path) {
+  return path.endsWith(".md") || path === "docs" || path.startsWith("docs/") || path.includes("/docs/");
+}
+export function isTestPath(file) {
+  const path = String(file).split("\\").join("/");
+  if (isDocsPath(path)) return false;
+  return !isProductionPath(file);
+}
 export function isProductionPath(file) {
   const path = String(file).split("\\").join("/");
-  if (path.endsWith(".md")) return false;
-  if (path === "docs" || path.startsWith("docs/") || path.includes("/docs/")) return false;
+  if (isDocsPath(path)) return false;
   if (/\.(?:test|spec|pw)\.(?:mjs|cjs|js|jsx|ts|tsx|mts|cts)$/.test(path)) return false;
   if (/(?:_test|\.test)\.rs$/.test(path)) return false;
   if (/^crates\/[^/]+\/tests\/.*\.rs$/.test(path)) return false;
@@ -223,6 +277,7 @@ function parseDiff(diffText) {
     const added = [];
     const removed = [];
   const created = new Set();
+  const touched = [];
   let oldPath = "";
   let headPath = "";
   let sawHead = false;
@@ -235,6 +290,8 @@ function parseDiff(diffText) {
   let hunk = 0;
   const finish = () => {
     if (sawHead && headPath && !deleted) files.push(headPath);
+    const path = deleted ? oldPath : headPath;
+    if (sawHead && path && !touched.includes(path)) touched.push(path);
     if (isNew && headPath && !deleted) created.add(headPath);
     oldPath = "";
     headPath = "";
@@ -328,7 +385,7 @@ function parseDiff(diffText) {
     }
   }
   finish();
-  return { files, added, removed, created };
+  return { files, added, removed, created, touched };
 }
 function pairBlocks(added, removed, failures) {
   const groups = new Map();
@@ -392,11 +449,9 @@ function pairSameHunk(added, removed, failures) {
     }
   }
 }
-export function moveProof(diffText) {
-  const parsed = parseDiff(diffText);
-  const added = parsed.added.filter((line) => isProductionPath(line.file));
-  const removed = parsed.removed.filter((line) => isProductionPath(line.file));
-  const files = parsed.files.filter((file) => isProductionPath(file));
+function judgeClass(parsed, keep) {
+  const added = parsed.added.filter((line) => keep(line.file));
+  const removed = parsed.removed.filter((line) => keep(line.file));
   const created = parsed.created;
     const failures = [];
   for (const line of added) {
@@ -413,13 +468,32 @@ export function moveProof(diffText) {
 
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
+    const masked = maskModulePath(line.text);
+    if (masked === null) continue;
+    const key = normalize(masked);
+    const hit = removed.find((old) => {
+      if (old.used || old.text.trim() === "") return false;
+      const other = maskModulePath(old.text);
+      return other !== null && normalize(other) === key;
+    });
+    if (!hit || !touchesMove(line.file, added)) continue;
+    hit.used = true;
+    markGlue(line);
+  }
+  for (const line of added) {
+    if (line.used || line.text.trim() === "") continue;
     const parsedImport = parseTsImport(line.text);
     if (!parsedImport || parsedImport.names.length === 0) continue;
     const key = nameKey(parsedImport.names);
     const hit = removed.find((old) => {
       if (old.used || old.text.trim() === "") return false;
       const other = parseTsImport(old.text);
-      return other !== null && other.names.length > 0 && nameKey(other.names) === key;
+      return (
+        other !== null &&
+        other.names.length > 0 &&
+        nameKey(other.names) === key &&
+        aliasKey(old.text) === aliasKey(line.text)
+      );
     });
     if (!hit) continue;
     if (!touchesMove(line.file, added)) continue;
@@ -518,7 +592,24 @@ export function moveProof(diffText) {
       reason: "changed",
     });
   }
-  const counted = added.filter((line) => line.text.trim() !== "");
+  return { added, failures };
+}
+export function moveProof(diffText) {
+  const parsed = parseDiff(diffText);
+  const files = parsed.files.filter((file) => isProductionPath(file));
+  const prod = judgeClass(parsed, isProductionPath);
+  const test = judgeClass(parsed, isTestPath);
+  const { failures } = prod;
+  const counted = prod.added.filter((line) => line.text.trim() !== "");
+  const tests = parsed.touched
+    .filter((file) => isTestPath(file))
+    .map((file) => ({
+      file,
+      moved: test.added.filter(
+        (line) => line.file === file && line.kind === "moved" && line.text.trim() !== "",
+      ).length,
+      failures: test.failures.filter((failure) => failure.file === file),
+    }));
   const moved = counted.filter((line) => line.kind === "moved").length;
   const glue = counted.filter((line) => line.kind === "glue").length;
   return {
@@ -533,6 +624,7 @@ export function moveProof(diffText) {
       )
       .map((line) => ({ file: line.file, line: line.line })),
     files,
+    tests,
   };
 }
 export function formatMoveSummary(proof) {
