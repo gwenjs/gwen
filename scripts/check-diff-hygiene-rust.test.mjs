@@ -10,8 +10,7 @@ const HYGIENE = fileURLToPath(new URL("./check-diff-hygiene.mjs", import.meta.ur
 const BAD = "        self.0.unwrap()";
 const BAD_FNS = RUST_FNS.map((line) => (line === "        1" ? BAD : line));
 
-// Commit the base, then the split on a branch `topic`; with `advance`, `main`
-// then moves on and HYGIENE_BASE names its tip. Returns the hygiene main run.
+// The split on a branch `topic`; with `advance`, `main` moves on and is the base.
 function runSplit(split, advance) {
   const dir = initRepo("hygiene-rust-");
   try {
