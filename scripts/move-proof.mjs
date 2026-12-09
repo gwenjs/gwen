@@ -482,8 +482,9 @@ function acceptRustMods(added, removed, created, keep) {
     const closer = depth <= 0 ? after[end - 1] : undefined;
     if (!closer || closer.text.trim() !== "}") continue;
     const span = after.slice(0, end - 1);
-    const mods = added.filter((line) => !line.used && line.file === head.file && parseMod(line.text) !== null);
-    if (mods.length === 0) continue;
+    const all = added.filter((line) => !line.used && line.file === head.file && parseMod(line.text) !== null);
+    if (all.length === 0) continue;
+    const mods = all.filter((line) => visRank(line.text) <= visRank(head.text));
     const body = (mod) => added.filter((line) => line.file === target(mod));
     const home =
       mods.find((mod) => parseMod(mod.text) === name && target(mod) !== undefined) ??
