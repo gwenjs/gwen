@@ -50,6 +50,12 @@ describe("physics2d tsconfig.test.json scope", () => {
     expect(include).toContain(join("tests", "types"));
   });
 
+  it("the 2D test typecheck includes the allocation gates", () => {
+    const { include } = readScope();
+    expect(include).toContain(join("bench", "alloc"));
+    expect(existsSync(join(packageDir, "bench", "alloc", "physics2d-service.gate.ts"))).toBe(true);
+  });
+
   it("every excluded path exists under an included real-WASM folder", () => {
     const { include, exclude } = readScope();
     expect(include.some((path) => isUnder(WASM_FOLDER, path))).toBe(true);

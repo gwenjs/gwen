@@ -70,7 +70,15 @@ describe("physics3d tests typecheck", () => {
     expect(read.error).toBe(false);
     expect(read.config["extends"]).toBe("../../tsconfig.base.json");
     expect(read.config["compilerOptions"]).toEqual(COMPILER_OPTIONS);
-    expect(read.config["include"]).toEqual(["src", "tests"]);
+    expect(read.config["include"]).toEqual(["src", "tests", "bench/alloc"]);
+  });
+
+  it("the 3D test typecheck includes the allocation gates", () => {
+    const read = readTestsConfig();
+    expect(read.error).toBe(false);
+    const include = read.config["include"];
+    expect(Array.isArray(include) ? include : []).toContain("bench/alloc");
+    expect(existsSync(join(packageDir, "bench", "alloc", "physics3d-service.gate.ts"))).toBe(true);
   });
 
   it("tests tsconfig excludes exactly the 13 large files", () => {

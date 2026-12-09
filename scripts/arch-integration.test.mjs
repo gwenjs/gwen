@@ -159,7 +159,7 @@ test("root test:wasm and test:alloc chain the integration package", () => {
   assert.equal(steps[at + 1], "pnpm --filter @gwenjs/vite test:bundle");
   assert.equal(
     scripts["test:alloc"],
-    "pnpm --filter @gwenjs/core test:alloc && pnpm --filter @gwenjs/integration test:alloc",
+    "pnpm --filter @gwenjs/core test:alloc && pnpm --filter @gwenjs/integration test:alloc && pnpm --filter @gwenjs/physics2d test:alloc && pnpm --filter @gwenjs/physics3d test:alloc",
   );
 });
 

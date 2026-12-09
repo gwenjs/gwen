@@ -1946,6 +1946,7 @@ test("the alloc filter lists the integration package and every gate folder", () 
     for (const file of [
       "packages/physics2d/vitest.alloc.config.ts",
       "packages/physics2d/bench/alloc/x.gate.ts",
+      "packages/physics3d/bench/alloc/x.gate.ts",
       "packages/integration/bench/alloc/smoke.gate.ts",
       "packages/integration/tests/integration-wasm/physics2d-smoke.test.ts",
     ]) {
