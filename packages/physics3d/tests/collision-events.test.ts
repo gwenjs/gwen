@@ -3,7 +3,7 @@
  * updates, and per-entity callbacks.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
+import { fakeBridge, fakeTable } from "./support/fake-table";
 
 // ─── Mock WASM bridge ────────────────────────────────────────────────────────
 
@@ -27,11 +27,10 @@ const physics3dGetAngularVelocity = vi.fn((_idx: number) => new Float32Array(3))
 const physics3dGetBodyKind = vi.fn(() => 1);
 const physics3dSetBodyKind = vi.fn(() => true);
 
-const mockBridge = {
-  variant: "physics3d" as const,
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
+const getLinearMemory = () => (mockMemoryBuffer ? { buffer: mockMemoryBuffer } : null);
+
+const mockBridge = fakeBridge(
+  fakeTable({
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -50,23 +49,17 @@ const mockBridge = {
     physics3d_get_collision_events_ptr: physics3dGetCollisionEventsPtr,
     physics3d_get_collision_event_count: physics3dGetCollisionEventCount,
     physics3d_consume_events: physics3dConsumeEvents,
-  })),
-  getLinearMemory: vi.fn(() => (mockMemoryBuffer ? { buffer: mockMemoryBuffer } : null)),
-  getEntityGeneration: vi.fn((_slot: number) => 0),
-};
+  }),
+  { extra: { getLinearMemory } },
+);
 
-type Reporter = typeof import("@gwenjs/core/internal").reportRejectedHook;
-const hooks = vi.hoisted((): { report?: Reporter } => ({}));
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  hooks.report = original.reportRejectedHook;
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
+type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
+  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  return { report: original.reportRejectedHook };
 });
 
 vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => mockBridge,
   unpackEntityId: (id: bigint) => ({
     index: Number(id & 0xffffffffn),
     generation: Number((id >> 32n) & 0xffffffffn),
@@ -159,6 +152,7 @@ function makeEngine(generationFor: (slot: number) => number | undefined = () => 
     isAlive: () => true,
     wasmBridge: null,
     disposables: { add() {} },
+    tryInject: mockBridge.tryInject,
     memory: {
       view(desc: { name: string; type: string; ptr: () => number; length: () => number }) {
         let cached: DataView | Float32Array | Uint32Array | null = null;
@@ -166,7 +160,7 @@ function makeEngine(generationFor: (slot: number) => number | undefined = () => 
           name: desc.name,
           epoch: 0,
           get array() {
-            const mem = mockBridge.getLinearMemory();
+            const mem = getLinearMemory();
             if (mem === null) throw new Error("no memory");
             // Unit buffers are replaced in place. Real WASM detaches (byteLength === 0).
             if (cached !== null && cached.byteLength !== 0 && cached.buffer === mem.buffer) {
@@ -636,12 +630,15 @@ describe("Physics3D collision events — local mode", () => {
   it("getCollisionContacts returns empty array in local mode", () => {
     // Override the mock bridge for this test to remove physics3d_add_body,
     // which forces the plugin into local simulation mode.
-    mockBridge.getPhysicsBridge.mockReturnValueOnce({
-      ...withSetupExports({}),
-      physics3d_init: vi.fn(),
-      physics3d_step: vi.fn(),
-      // Intentionally no physics3d_add_body — forces local backend mode
-    } as any);
+    mockBridge.useTable(
+      fakeTable(
+        {
+          // Intentionally no physics3d_add_body — forces local backend mode
+        },
+        { absent: ["physics3d_add_body"] },
+      ),
+      1,
+    );
 
     const { engine, services, hookMap } = makeEngine();
     const plugin = Physics3DPlugin();

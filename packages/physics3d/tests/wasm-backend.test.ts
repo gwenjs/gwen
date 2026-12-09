@@ -6,7 +6,7 @@
  * and does NOT run the local TS simulation in that mode.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
+import { fakeBridge, fakeTable } from "./support/fake-table";
 
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
@@ -111,15 +111,15 @@ const physics3dAddCharacterController = vi.fn().mockReturnValue(0); // slot 0
 const physics3dCharacterControllerMove = vi.fn();
 const physics3dRemoveCharacterController = vi.fn();
 
-const mockBridge = {
-  variant: "physics3d" as const,
+const bridgeExtra = {
   getLinearMemory: vi.fn(() => ({
     buffer: new ArrayBuffer(65536),
     byteLength: 65536,
   })),
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
+};
+
+const mockBridge = fakeBridge(
+  fakeTable({
     physics3d_init: physics3dInit,
     physics3d_step: physics3dStep,
     physics3d_add_body: physics3dAddBody,
@@ -164,21 +164,17 @@ const mockBridge = {
     physics3d_set_joint_motor_velocity: physics3dSetJointMotorVelocity,
     physics3d_set_joint_motor_position: physics3dSetJointMotorPosition,
     physics3d_set_joint_enabled: physics3dSetJointEnabled,
-  })),
-};
+  }),
+  { extra: bridgeExtra },
+);
 
-type Reporter = typeof import("@gwenjs/core/internal").reportRejectedHook;
-const hooks = vi.hoisted((): { report?: Reporter } => ({}));
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  hooks.report = original.reportRejectedHook;
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
+type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
+  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  return { report: original.reportRejectedHook };
 });
 
 vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => mockBridge,
   entityIndex: (id: bigint) => Number(id & 0xffffffffn),
   createEngineLocal,
   useEngine,
@@ -234,6 +230,7 @@ describe("Physics3D plugin — WASM backend mode", () => {
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -253,16 +250,18 @@ describe("Physics3D plugin — WASM backend mode", () => {
 
   it("setup passes the event coalescing flag to physics3d_set_event_coalescing as a boolean", () => {
     const coalescing: boolean[] = [];
-    mockBridge.getPhysicsBridge.mockReturnValueOnce({
-      ...withSetupExports({}),
-      physics3d_init: physics3dInit,
-      physics3d_step: physics3dStep,
-      physics3d_add_body: physics3dAddBody,
-      physics3d_get_cc_sab_ptr: () => 0,
-      physics3d_set_event_coalescing: (enabled: boolean) => {
-        coalescing.push(enabled);
-      },
-    });
+    mockBridge.useTable(
+      fakeTable({
+        physics3d_init: physics3dInit,
+        physics3d_step: physics3dStep,
+        physics3d_add_body: physics3dAddBody,
+        physics3d_get_cc_sab_ptr: () => 0,
+        physics3d_set_event_coalescing: (enabled: boolean) => {
+          coalescing.push(enabled);
+        },
+      }),
+      1,
+    );
 
     setup();
 
@@ -423,6 +422,7 @@ describe("Physics3D WASM backend — mesh and convex colliders", () => {
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -495,6 +495,7 @@ describe("Group A — RFC-09: forces, gravity, locks, sleep", () => {
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -657,6 +658,7 @@ describe("Group B — RFC-08: joints", () => {
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -890,6 +892,7 @@ describe("Group C — RFC-07: spatial queries", () => {
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -1176,6 +1179,7 @@ describe("Group D — RFC-09: character controller", () => {
       isAlive: () => true,
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
     setActiveEngine(engine);
     plugin.setup(engine);
