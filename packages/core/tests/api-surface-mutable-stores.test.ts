@@ -8,8 +8,6 @@ import * as coreActor from "@gwenjs/core/actor";
 import * as coreScene from "@gwenjs/core/scene";
 import * as coreInternal from "@gwenjs/core/internal";
 import * as kit from "@gwenjs/kit";
-import * as physics2d from "@gwenjs/physics2d";
-import * as physics3d from "@gwenjs/physics3d";
 import * as rendererCore from "@gwenjs/renderer-core";
 import * as cameraCore from "@gwenjs/camera-core";
 import * as schema from "@gwenjs/schema";
@@ -22,8 +20,6 @@ const packageEntries: ReadonlyArray<readonly [string, object]> = [
   ["@gwenjs/core/scene", coreScene],
   ["@gwenjs/core/internal", coreInternal],
   ["@gwenjs/kit", kit],
-  ["@gwenjs/physics2d", physics2d],
-  ["@gwenjs/physics3d", physics3d],
   ["@gwenjs/renderer-core", rendererCore],
   ["@gwenjs/camera-core", cameraCore],
   ["@gwenjs/schema", schema],

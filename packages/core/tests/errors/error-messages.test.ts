@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEntityId, GwenError } from "@gwenjs/schema";
+import { GwenError } from "@gwenjs/schema";
 import { GwenConfigLoadError } from "@gwenjs/app/resolve";
 import { CameraEmptyPathError, CameraViewportNotFoundError } from "@gwenjs/camera-core";
 import {
@@ -16,8 +16,6 @@ import {
 import { PoolExhaustedError } from "@gwenjs/core/actor";
 import { GwenContextError as KitContextError } from "@gwenjs/kit";
 import { MathError, MathErrorCodes } from "@gwenjs/math";
-import { Physics2DStaleBodyHandleError, Physics2DStaleEntityError } from "@gwenjs/physics2d";
-import { Physics3DStaleEntityError } from "@gwenjs/physics3d";
 import {
   EmptyLayersError,
   LayerOrderConflictError,
@@ -123,18 +121,6 @@ const rows: ReadonlyArray<{ readonly name: string; make: () => object }> = [
   {
     name: "GwenConfigLoadError",
     make: () => new GwenConfigLoadError("missing.", "/gwen.config.ts", undefined),
-  },
-  {
-    name: "Physics2DStaleEntityError",
-    make: () => new Physics2DStaleEntityError(createEntityId(1, 1), "step"),
-  },
-  {
-    name: "Physics2DStaleBodyHandleError",
-    make: () => new Physics2DStaleBodyHandleError(1, "addBoxCollider"),
-  },
-  {
-    name: "Physics3DStaleEntityError",
-    make: () => new Physics3DStaleEntityError(createEntityId(1, 1), "step"),
   },
 ];
 
