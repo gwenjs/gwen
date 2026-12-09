@@ -52,6 +52,12 @@ async function boot(source: string, registry: Record<string, GwenModule>): Promi
 }
 const moduleOf = (name: string, configKey: string, extra: Partial<GwenModule> = {}): GwenModule =>
   defineGwenModule({ meta: { name, configKey }, setup() {}, ...extra });
+const declaring = (name: string, build: string): GwenModule =>
+  defineGwenModule({ meta: { name, coreBuild: { id: build } }, setup() {} });
+const opener =
+  (...mods: GwenModule[]) =>
+  async (name: string): Promise<GwenModule> =>
+    mods.find((mod) => mod.meta.name === name) ?? missing(name);
 const engineOf = (value: unknown) => (value as { engine: Record<string, unknown> }).engine;
 const at = async (body: string): Promise<Failure> => failure(await load(js(body)));
 const RAW =
@@ -98,10 +104,8 @@ describe("config layering", () => {
     const found = await at(
       'modules: [["@gwenjs/physics2d", { gravity: { y: 1 } }]], engine: { variant: "light", targetFPS: 500 }',
     );
-    expect(found.issues?.map((item) => item.path).join()).toBe(
-      "modules.0,engine.variant,engine.targetFPS",
-    );
-    expect(found.message?.split("\n").slice(1, -1)).toHaveLength(3);
+    expect(found.issues?.map((item) => item.path).join()).toBe("modules.0,engine.targetFPS");
+    expect(found.message?.split("\n").slice(1, -1)).toHaveLength(2);
   });
   it("several module-level issues give one error", async () => {
     let calls = 0;
@@ -128,19 +132,43 @@ describe("config layering", () => {
     const explicit = await load(js('engine: { variant: "physics2d" }'));
     expect(failure(explicit).code).toBeUndefined();
     expect(engineOf(explicit).variant).toBe("physics2d");
-    expect(engineOf(await load(js('modules: ["@gwenjs/physics2d"]'))).variant).toBe("physics2d");
+    const config = await resolveGwenConfig(writeConfig(js('modules: ["@gwenjs/physics2d"]')));
+    const open = opener(declaring("@gwenjs/physics2d", "physics2d"));
+    await new GwenApp().setupModules(config, open);
+    expect(engineOf(config).variant).toBe("physics2d");
   });
   it("physics2d module with variant light is APP:CONFIG_CONFLICT on engine.variant", async () => {
-    const found = await at('modules: ["@gwenjs/physics2d"], engine: { variant: "light" }');
+    const config = await resolveGwenConfig(
+      writeConfig(js('modules: ["@gwenjs/physics2d"], engine: { variant: "light" }')),
+    );
+    const found = failure(
+      await settle(
+        new GwenApp().setupModules(config, opener(declaring("@gwenjs/physics2d", "physics2d"))),
+      ),
+    );
     expect(found.code).toBe("APP:CONFIG_CONFLICT");
     expect(found.issues?.find((item) => item.path === "engine.variant")?.conflictsWith).toBe(
       "@gwenjs/physics2d",
     );
-    const both = await at(
-      'modules: ["@gwenjs/physics2d", "@gwenjs/physics3d"], engine: { variant: "light" }',
+    const two = await resolveGwenConfig(
+      writeConfig(
+        js('modules: ["@gwenjs/physics2d", "@gwenjs/physics3d"], engine: { variant: "light" }'),
+      ),
     );
-    expect(both.issues?.find((item) => item.path === "engine.variant")?.conflictsWith).toBe(
-      "@gwenjs/physics3d",
+    const both = failure(
+      await settle(
+        new GwenApp().setupModules(
+          two,
+          opener(
+            declaring("@gwenjs/physics2d", "physics2d"),
+            declaring("@gwenjs/physics3d", "physics3d"),
+          ),
+        ),
+      ),
+    );
+    expect(both.code).toBe("APP:CONFIG_CONFLICT");
+    expect(both.issues?.find((item) => item.owner === "@gwenjs/physics3d")?.conflictsWith).toBe(
+      "@gwenjs/physics2d",
     );
     const named = await load(js('plugins: [{ name: "Physics2D" }]'));
     expect(failure(named).code).toBeUndefined();

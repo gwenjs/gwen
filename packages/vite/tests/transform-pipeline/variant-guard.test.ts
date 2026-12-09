@@ -123,6 +123,13 @@ function writeProject(root: string, config: string): void {
   writeFileSync(join(root, "gwen.config.ts"), config);
 }
 
+/** The `coreBuild` a physics module declares in `meta`, as source text; none for another name. */
+function coreBuild(name: string): string {
+  if (name === "@gwenjs/physics2d") return ', coreBuild: { id: "physics2d" }';
+  if (name === "@gwenjs/physics3d") return ', coreBuild: { id: "physics3d" }';
+  return "";
+}
+
 /**
  * A package the app can load (`resolveModuleEntry` reads its `./module` export)
  * and Vite can resolve, so an import the guard lets through does not fail on resolution.
@@ -136,7 +143,7 @@ function writeModule(root: string, name: string): void {
   );
   writeFileSync(
     join(dir, "index.js"),
-    `export const useRaycast = () => 0;\nexport default { meta: { name: ${JSON.stringify(name)} }, setup() {} };\n`,
+    `export const useRaycast = () => 0;\nexport default { meta: { name: ${JSON.stringify(name)}${coreBuild(name)} }, setup() {} };\n`,
   );
 }
 

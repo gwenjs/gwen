@@ -240,7 +240,7 @@ Cause. A field does not match the expected shape. `resolveGwenConfig` reports an
 
 ### APP:CONFIG_CONFLICT {#app-config-conflict}
 
-Cause. An explicit `engine.variant` contradicts a physics module (`resolveGwenConfig`), two modules share one `configKey`, or a `configKey` is reserved (`GwenApp.setupModules`). The message names both sides. Fix. Keep one owner, or set `engine.variant` to the variant derived from the modules.
+Cause. In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, or a `configKey` is reserved. The message names both sides. Fix. Load modules that declare the same core build, or remove the module that declares another one. Set `engine.variant` to the declared core build, or remove it. Keep one owner per `configKey`.
 <!-- errors-table:end APP -->
 
 ## @gwenjs/vite

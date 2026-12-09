@@ -50,7 +50,7 @@ export default defineConfig({
 | `modules` | `string[]` | `[]` | Modules to activate. Each entry is the npm package name. Module options are declared as a top-level key (e.g. `physics2d: { pixelsPerMeter: 50 }`). |
 | `engine.maxEntities` | `number` | `10_000` | Max simultaneous entities. Integer from `1` to `2_000_000`. See [Sizing](/essentials/engine#sizing). |
 | `engine.targetFPS` | `number` | `60` | Target frames per second. |
-| `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | auto | WASM core variant to load. Auto-detected from `modules` when omitted. |
+| `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | the core build the modules declare, else `'light'` | WASM core variant to load. A module declares its core build in `meta.coreBuild.id`; `GwenApp.setupModules` sets this field to it. Written explicitly, it must match the declared core build. |
 | `engine.loop` | `'internal' \| 'external'` | `'internal'` | Who owns the game loop (`requestAnimationFrame`). |
 | `engine.maxDeltaSeconds` | `number` | `0.1` | Maximum delta time clamp per frame (seconds). |
 | `engine.physicsHz` | `number` | `0` | Fixed simulation rate in Hz. When non-zero, each display frame runs up to `maxCatchupSteps` steps and one `engine:render(alpha)`. `advance(dt)` uses the same accumulator. |
@@ -99,7 +99,7 @@ type ResolvedGwenConfig = GwenUserConfig & {
 
 `resolveGwenConfig` loads `gwen.config.ts`. Plain objects merge deeply. An array from the higher layer replaces the lower array. `undefined` leaves the lower value. `null` is a value. A function or a class instance is kept by reference. An own `__proto__` key does not change the prototype.
 
-Loading has two phases. `resolveGwenConfig` rejects an engine field, a non-object `engine` or `logger`, a tuple module entry, and an explicit `engine.variant` that contradicts a physics module (`APP:CONFIG_CONFLICT`). `GwenApp.setupModules` rejects an unknown top-level key, a reserved or duplicate `configKey` (`APP:CONFIG_CONFLICT`), a module `validate` issue, a module section that is not an object, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. Each phase throws one `GwenAppConfigError`. A config with an engine issue and an unknown key throws twice. A module entry is a package-name string. A module listed more than once, or a built-in module also listed in `modules`, runs once. A module section must be an object; `false`, `null`, arrays and primitives are rejected. There is no top-level `debug` block. `engine.loop` is `"internal"` or `"external"`.
+Loading has two phases. `resolveGwenConfig` rejects an engine field, a non-object `engine` or `logger`, and a tuple module entry. `GwenApp.setupModules` rejects an unknown top-level key, a reserved or duplicate `configKey`, two modules that declare different core builds, an explicit `engine.variant` that differs from the declared core build (all `APP:CONFIG_CONFLICT`), a module `validate` issue, a module section that is not an object, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. Each phase throws one `GwenAppConfigError`. A config with an engine issue and an unknown key throws twice. A module entry is a package-name string. A module listed more than once, or a built-in module also listed in `modules`, runs once. A module section must be an object; `false`, `null`, arrays and primitives are rejected. There is no top-level `debug` block. `engine.loop` is `"internal"` or `"external"`.
 
 c12 does not read `.env`, rc files, `package.json`, or `$development` / `$test` layers. `NODE_ENV` does not select a layer.
 
@@ -148,3 +148,11 @@ export default defineConfig({
 ## `writeScenesDts`
 
 `writeScenesDts(projectRoot, names)` writes `<projectRoot>/.gwen/types/scenes.d.ts` only when the text changed (`packages/app/src/scenes-dts.ts:42`).
+
+## Migration
+
+The core build comes from the modules, not from package names. Each module declares its build in `meta.coreBuild.id`. After `GwenApp.setupModules`, `GwenApp.coreBuild` holds the picked `build` and the `declarations` in load order, and `config.engine.variant` equals `build`.
+
+- A project that loads two modules that declare different core builds is refused with `APP:CONFIG_CONFLICT` on `engine.variant`, before any `setup` runs. Fix: load modules of one core build, or remove the module that declares the other.
+- `resolveGwenConfig` alone no longer derives `engine.variant` from `modules`. It returns the written value, or `light`. Fix: read `engine.variant` after `GwenApp.setupModules`, or read `GwenApp.coreBuild`.
+- An explicit `engine.variant` that differs from the declared core build is still refused with `APP:CONFIG_CONFLICT`. It is now checked in `GwenApp.setupModules`.

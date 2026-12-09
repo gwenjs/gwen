@@ -114,12 +114,12 @@
       "name": "CONFIG_CONFLICT",
       "kind": "error",
       "en": {
-        "cause": "An explicit `engine.variant` contradicts a physics module (`resolveGwenConfig`), two modules share one `configKey`, or a `configKey` is reserved (`GwenApp.setupModules`). The message names both sides.",
-        "fix": "Keep one owner, or set `engine.variant` to the variant derived from the modules."
+        "cause": "In `GwenApp.setupModules`, two modules declare different core builds in `meta.coreBuild.id`, an explicit `engine.variant` differs from the declared core build, two modules share one `configKey`, or a `configKey` is reserved. The message names both sides.",
+        "fix": "Load modules that declare the same core build, or remove the module that declares another one. Set `engine.variant` to the declared core build, or remove it. Keep one owner per `configKey`."
       },
       "fr": {
-        "cause": "Un `engine.variant` explicite contredit un module de physique (`resolveGwenConfig`), deux modules partagent un `configKey`, ou un `configKey` est réservé (`GwenApp.setupModules`). Le message nomme les deux côtés.",
-        "fix": "Gardez un seul propriétaire, ou réglez `engine.variant` sur la variante dérivée des modules."
+        "cause": "Dans `GwenApp.setupModules`, deux modules déclarent des builds du noyau différents dans `meta.coreBuild.id`, un `engine.variant` explicite diffère du build du noyau déclaré, deux modules partagent un `configKey`, ou un `configKey` est réservé. Le message nomme les deux côtés.",
+        "fix": "Chargez des modules qui déclarent le même build du noyau, ou retirez le module qui en déclare un autre. Réglez `engine.variant` sur le build du noyau déclaré, ou retirez-le. Gardez un seul propriétaire par `configKey`."
       }
     }
   ]

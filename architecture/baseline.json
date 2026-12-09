@@ -199,8 +199,6 @@
     {"rule":"forbidden-specifier:@gwenjs/physics3d","file":"packages/physics3d/tests/support/wasm-bridge.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1,"ticket":"#870","reason":"plugin test or bench imports @gwenjs/core/internal; #870 moves it to @gwenjs/core/testing"},
     {"rule":"forbidden-specifier:@gwenjs/physics3d","file":"packages/physics3d/tests/systems.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1,"ticket":"#870","reason":"plugin test or bench imports @gwenjs/core/internal; #870 moves it to @gwenjs/core/testing"},
     {"rule":"forbidden-specifier:@gwenjs/physics3d","file":"packages/physics3d/tests/wasm-backend.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":3,"ticket":"#870","reason":"plugin test or bench imports @gwenjs/core/internal; #870 moves it to @gwenjs/core/testing"},
-    {"rule":"names","file":"packages/app/src/config.ts","to":"@gwenjs/physics2d","from":"@gwenjs/app","count":1},
-    {"rule":"names","file":"packages/app/src/config.ts","to":"@gwenjs/physics3d","from":"@gwenjs/app","count":1},
     {"rule":"names","file":"packages/core/src/utils/variant-detector.ts","to":"@gwenjs/physics2d","from":"@gwenjs/core","count":1},
     {"rule":"names","file":"packages/core/src/utils/variant-detector.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":1},
     {"rule":"names","file":"packages/plugin-conformance/src/check-imports.ts","to":"@gwenjs/physics2d","from":"@gwenjs/plugin-conformance","count":1},
