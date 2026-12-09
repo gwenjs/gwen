@@ -80,3 +80,42 @@ export function acceptJoinedImports(added, removed, parsed, read) {
     markGlue(line);
   });
 }
+
+/**
+ * Kind 3, a removed multi-line import S of a file F: its lines are accepted, `moved` and `glue`
+ * do not change. S is read by `read` on copies with `used` cleared (twins of S are used lines),
+ * and so are the added statements, whose lines must be `glue` or `moved`. All of these hold:
+ * - every line of S is a removed line that no other rule used, or a twin of an added line;
+ * - each name of S, alias kept, is in one accepted added statement of a file that receives a
+ *   moved line from F, from the same module, with the same `type` word.
+ * One name that fails leaves every unused line of S a failure. It runs after `imports.accept`.
+ */
+export function acceptRemovedImports(added, removed, read) {
+  const twins = new Set(added.filter((line) => line.kind === "moved").map((line) => line.match));
+  const idle = removed.map((line) => ({ ...line, used: false }));
+  const seen = added.map((line) => ({ ...line, used: false }));
+  const accepted = seen.flatMap((_, index) => {
+    const statement = read(seen, index, "import");
+    const ok =
+      statement !== null && linesOf(statement).every((l) => ["glue", "moved"].includes(l.kind));
+    return ok ? [{ file: statement.rows[0].line.file, statement }] : [];
+  });
+  const fed = (to, from) =>
+    to !== from &&
+    added.some(
+      (l) => l.file === to && l.kind === "moved" && l.match !== null && l.match.file === from,
+    );
+  for (const { file, statement } of removedStatements(idle, read)) {
+    const lines = linesOf(statement).map((copy) => removed[idle.indexOf(copy)]);
+    if (!lines.every((line) => !line.used || twins.has(line))) continue;
+    const received = (name) =>
+      accepted.some(
+        (item) =>
+          fed(item.file, file) &&
+          bindings(item.statement).includes(name) &&
+          typeWord(item.statement) === typeWord(statement) &&
+          sameModule(file, statement.spec, item.file, item.statement.spec),
+      );
+    if (bindings(statement).every(received)) for (const line of lines) line.used = true;
+  }
+}
