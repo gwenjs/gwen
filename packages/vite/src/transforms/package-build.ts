@@ -8,11 +8,8 @@
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { resolveModuleEntry } from "@gwenjs/app/resolve";
+import { AppErrorCodes, resolveModuleEntry } from "@gwenjs/app/resolve";
 import { GwenError } from "@gwenjs/schema";
-
-/** Code `resolveModuleEntry` raises for a package with no `./module` export. */
-const MODULE_ENTRY_MISSING = "APP:MODULE_ENTRY_MISSING";
 
 /** Build with no physics. A package that declares it needs nothing from the project. */
 const LIGHT_BUILD = "light";
@@ -48,7 +45,7 @@ function isMissingFile(error: unknown): boolean {
 }
 
 function isMissingEntry(error: unknown): boolean {
-  return error instanceof GwenError && error.code === MODULE_ENTRY_MISSING;
+  return error instanceof GwenError && error.code === AppErrorCodes.MODULE_ENTRY_MISSING;
 }
 
 /** True when `<root>/node_modules/<name>/package.json` lists a `./module` export. */
