@@ -4086,31 +4086,13 @@ impl Engine {
         out_gens: &mut [u32],
         out_buf: &mut [u8],
     ) -> Result<Vec<u32>, CoreError> {
-        if out_slots.len() != out_gens.len() {
-            return Err(CoreError::BufferLengthMismatch {
-                buffer: "gens",
-                expected: bulk_len_u32(out_slots.len()),
-                actual: bulk_len_u32(out_gens.len()),
-            });
-        }
-
-        if component_type_ids.is_empty() {
-            return Ok(vec![0, 0]);
-        }
-
-        let written = self
-            .storage
-            .write_awake(component_type_ids, out_slots, out_gens)?;
-        if written == 0 {
-            return Ok(vec![0, 0]);
-        }
-        let bytes = self.get_components_bulk(
-            &out_slots[..written],
-            &out_gens[..written],
+        self.core.query_read_bulk(
+            component_type_ids,
             read_type_id,
+            out_slots,
+            out_gens,
             out_buf,
-        )?;
-        Ok(vec![written as u32, bytes])
+        )
     }
 
     /// Write back component data for a previously-queried entity set in one WASM call.
@@ -4139,7 +4121,7 @@ impl Engine {
         write_type_id: u32,
         data: &[u8],
     ) -> Result<(), CoreError> {
-        self.set_components_bulk(slots, gens, write_type_id, data)
+        self.core.query_write_bulk(slots, gens, write_type_id, data)
     }
 
     // ─── Bulk physics 2D API (Tier 2) ─────────────────────────────────────────
