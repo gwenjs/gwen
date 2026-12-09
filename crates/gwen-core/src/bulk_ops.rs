@@ -111,13 +111,13 @@ mod tests {
     use crate::ecs::error::CoreError;
     use crate::engine::EngineCore;
 
-    fn make_engine() -> EngineCore {
-        EngineCore::new(1000).expect("max entities")
+    fn make_engine() -> Result<EngineCore, CoreError> {
+        EngineCore::new(1000)
     }
 
     #[test]
     fn test_fill_and_read_bulk_empty_entity_list() -> Result<(), CoreError> {
-        let engine = make_engine();
+        let engine = make_engine()?;
         let mut out_slots = vec![0u32; 16];
         let mut out_gens = vec![0u32; 16];
         let mut out_buf = vec![0u8; 64];
@@ -130,7 +130,7 @@ mod tests {
 
     #[test]
     fn test_fill_and_read_bulk_resolves_generations() -> Result<(), CoreError> {
-        let mut engine = make_engine();
+        let mut engine = make_engine()?;
         let type_id = engine.register_component(&[0])?;
 
         let e = engine.create_entity()?;
@@ -158,7 +158,7 @@ mod tests {
 
     #[test]
     fn test_fill_and_read_bulk_roundtrip_three_entities() -> Result<(), CoreError> {
-        let mut engine = make_engine();
+        let mut engine = make_engine()?;
         let type_id = engine.register_component(&[0])?;
 
         let e0 = engine.create_entity()?;
