@@ -1,0 +1,188 @@
+//! The 3D physics state of one engine.
+
+use crate::ecs::entity::{EntityId, EntityManager};
+use crate::ecs::error::CoreError;
+use crate::physics3d::{Physics3DError, PhysicsWorld3D};
+use crate::shared_buffer::SharedBuffers;
+use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
+
+/// 3D physics state of one engine: the world, absent until the first init.
+pub struct Physics3DLink {
+    pub(crate) world: Option<PhysicsWorld3D>,
+}
+
+impl Physics3DLink {
+    /// A link with no world.
+    pub fn new() -> Self {
+        Self { world: None }
+    }
+
+    /// Replaces the world.
+    pub fn init(&mut self, gx: f32, gy: f32, gz: f32) {
+        self.world = Some(PhysicsWorld3D::new(gx, gy, gz));
+    }
+
+    /// Borrows the world, or refuses when it has not been initialised.
+    pub(crate) fn world(&self) -> Result<&PhysicsWorld3D, Physics3DError> {
+        self.world
+            .as_ref()
+            .ok_or(Physics3DError::WorldNotInitialized)
+    }
+
+    /// Mutably borrows the world, or refuses when it has not been initialised.
+    pub(crate) fn world_mut(&mut self) -> Result<&mut PhysicsWorld3D, Physics3DError> {
+        self.world
+            .as_mut()
+            .ok_or(Physics3DError::WorldNotInitialized)
+    }
+
+    /// Steps by `delta` seconds: each dynamic body writes its pose into an existing 3D node.
+    pub fn step(
+        &mut self,
+        delta: f32,
+        nodes: &mut TransformSystem3D,
+        entities: &EntityManager,
+    ) -> Result<(), Physics3DError> {
+        let poses = {
+            let world = self.world_mut()?;
+            world.step(delta)?;
+            world.take_filled_dynamic_poses()
+        };
+        for (index, pose) in &poses {
+            let entity = EntityId::from_parts(*index, generation(entities, *index));
+            let Some(node) = nodes.get_transform_mut(entity) else {
+                continue;
+            };
+            let rooted = node.parent().is_none();
+            node.set_position(Vec3::new(pose[0], pose[1], pose[2]));
+            node.set_rotation(Quat::new(pose[3], pose[4], pose[5], pose[6]));
+            if rooted {
+                nodes.refresh_root(entity);
+            }
+        }
+        if let Some(world) = self.world.as_mut() {
+            world.restore_dynamic_pose_scratch(poses);
+        }
+        Ok(())
+    }
+
+    /// Adds a body, then a root node when the entity is alive and has none.
+    /// Refused with `WorldNotInitialized`, `InvalidBodyKind`, `BodyAlreadyExists`, in that order;
+    /// a refusal creates no node.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub fn add_body(
+        &mut self,
+        entity_index: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        kind: u8,
+        mass: f32,
+        linear_damping: f32,
+        angular_damping: f32,
+        nodes: &mut TransformSystem3D,
+        entities: &EntityManager,
+    ) -> Result<bool, Physics3DError> {
+        let Some(world) = self.world.as_mut() else {
+            return Err(Physics3DError::WorldNotInitialized);
+        };
+        check_kind(kind)?;
+        if world.has_body(entity_index) {
+            return Err(Physics3DError::BodyAlreadyExists { slot: entity_index });
+        }
+        world.add_body(
+            entity_index,
+            x,
+            y,
+            z,
+            kind,
+            mass,
+            linear_damping,
+            angular_damping,
+        );
+        let entity = EntityId::from_parts(entity_index, generation(entities, entity_index));
+        if entities.is_alive(entity) {
+            nodes.add_transform(
+                entity,
+                Transform3D::new(Vec3::new(x, y, z), Quat::IDENTITY, Vec3::ONE),
+            );
+        }
+        Ok(true)
+    }
+
+    /// Writes the entity indices that overlap a shape into the shared allocation at `out_ptr`;
+    /// returns how many. The check runs before the slice is built.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub(crate) fn overlap_shape(
+        &mut self,
+        pos_x: f32,
+        pos_y: f32,
+        pos_z: f32,
+        rot_x: f32,
+        rot_y: f32,
+        rot_z: f32,
+        rot_w: f32,
+        shape_type: u32,
+        p0: f32,
+        p1: f32,
+        p2: f32,
+        layers: u32,
+        mask: u32,
+        out_ptr: u32,
+        max_results: u32,
+        buffers: &mut SharedBuffers,
+    ) -> Result<u32, Physics3DError> {
+        let Some(world) = self.world.as_ref() else {
+            return Err(Physics3DError::WorldNotInitialized);
+        };
+        let out = buffers
+            .u32_slots_mut(out_ptr as usize, max_results)
+            .map_err(Physics3DError::Core)?;
+        Ok(world.overlap_shape(
+            pos_x, pos_y, pos_z, rot_x, rot_y, rot_z, rot_w, shape_type, p0, p1, p2, layers, mask,
+            out,
+        ))
+    }
+
+    /// Checks that `ptr` starts a live shared allocation of at least `count` `u32` slots.
+    /// The refusal `len` is 0 for a bad start, else the recorded byte length.
+    pub(crate) fn check_shared_u32_slots(
+        &self,
+        ptr: usize,
+        count: u32,
+        buffers: &SharedBuffers,
+    ) -> Result<(), Physics3DError> {
+        let Some((len, _)) = buffers.recorded(ptr) else {
+            return Err(Physics3DError::Core(CoreError::InvalidSharedBuffer {
+                ptr,
+                len: 0,
+            }));
+        };
+        if u64::from(count) * 4 > len as u64 {
+            return Err(Physics3DError::Core(CoreError::InvalidSharedBuffer {
+                ptr,
+                len,
+            }));
+        }
+        Ok(())
+    }
+}
+
+/// Refuses a body kind that is not 0 (fixed), 1 (dynamic) or 2 (kinematic).
+fn check_kind(kind: u8) -> Result<(), Physics3DError> {
+    if kind > 2 {
+        return Err(Physics3DError::InvalidBodyKind { kind });
+    }
+    Ok(())
+}
+
+/// Generation of `slot`, as `get_entity_generation` answers it.
+fn generation(entities: &EntityManager, slot: u32) -> u32 {
+    entities.get_generation(slot).unwrap_or(u32::MAX)
+}
+
+impl Default for Physics3DLink {
+    fn default() -> Self {
+        Self::new()
+    }
+}
