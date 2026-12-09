@@ -8,9 +8,18 @@ import type {
 } from "@gwenjs/schema";
 
 describe("source transform contract", () => {
-  it("GwenTransformContext has exactly the 8 contract members", () => {
+  it("GwenTransformContext has exactly the 10 contract members", () => {
     expectTypeOf<keyof GwenTransformContext>().toEqualTypeOf<
-      "id" | "code" | "calls" | "resolveImport" | "walk" | "raise" | "warn" | "emitAsset"
+      | "id"
+      | "code"
+      | "calls"
+      | "resolveImport"
+      | "walk"
+      | "raise"
+      | "warn"
+      | "emitAsset"
+      | "isModuleScopeBinding"
+      | "resolveConstString"
     >();
   });
 
