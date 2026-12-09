@@ -1262,5 +1262,5 @@ Names removed from the core WASM bridge. Physics is a surface a plugin declares 
 | member | `hasPhysics` (`WasmBridge`) | `useWasmSurface(...).variant` |
 | member | `getPhysicsBridge` (`WasmBridge`) | `useWasmSurface(...).exports`, or `.requireExports()` to check the declared names first |
 | type | `WasmEnginePhysics2D` (`@gwenjs/core/internal`) | `Physics2DWasmBridge` (`@gwenjs/physics2d`) |
-| type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge` (`@gwenjs/physics3d`). Still exported by core until it is removed by core-nophys-2 |
+| type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge`, which lives in `@gwenjs/physics3d` |
 | type | `WasmEngine` with the optional physics members | `WasmEngine` holds the base exports only |

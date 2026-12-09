@@ -65,7 +65,6 @@ export type {
   WasmEntityId,
   GwenCoreWasm,
   WasmEngineBase,
-  WasmEnginePhysics3D,
   WasmEngine,
   InitWasmOptions,
   WasmBridge,
