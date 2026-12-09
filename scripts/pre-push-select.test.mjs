@@ -28,6 +28,7 @@ const CARGO = "pnpm test:cargo";
 const CORE_WASM = "pnpm --filter @gwenjs/core test:wasm";
 const PHYS2D_WASM = "pnpm --filter @gwenjs/physics2d test:wasm";
 const PHYS3D_WASM = "pnpm --filter @gwenjs/physics3d test:wasm";
+const INTEG_WASM = "pnpm --filter @gwenjs/integration test:wasm";
 const BUNDLE = "pnpm --filter @gwenjs/vite test:bundle";
 const SCRIPTS = "pnpm test:scripts";
 const EX_BUILD =
@@ -475,4 +476,18 @@ test("the lint line sets the heap option only when NODE_OPTIONS is unset", () =>
     const preset = plan(cwd, { NODE_OPTIONS: "--max-old-space-size=4096" });
     assert.equal(preset.runs[2], "pnpm lint");
   });
+});
+
+test("an integration change runs its own wasm command", () => {
+  const cwd = makeFixture([["packages/integration", "@gwenjs/integration", ["@gwenjs/core"]]]);
+  try {
+    change(cwd, "packages/integration/tests/a.test.ts");
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), INTEG_WASM]);
+    git(cwd, ["reset", "-q", "--hard", "origin/v1-alpha"]);
+    // The package depends on core: a core change reaches it too.
+    change(cwd, "packages/core/src/a.ts");
+    assert.ok(plan(cwd).runs.includes(INTEG_WASM));
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });

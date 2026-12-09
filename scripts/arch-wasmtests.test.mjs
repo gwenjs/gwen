@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const ROOT_WASM =
-  "pnpm --filter @gwenjs/core test:wasm && pnpm --filter @gwenjs/physics2d test:wasm && pnpm --filter @gwenjs/physics3d test:wasm && pnpm --filter @gwenjs/vite test:bundle && pnpm examples:build && pnpm examples:test";
+  "pnpm --filter @gwenjs/core test:wasm && pnpm --filter @gwenjs/physics2d test:wasm && pnpm --filter @gwenjs/physics3d test:wasm && pnpm --filter @gwenjs/integration test:wasm && pnpm --filter @gwenjs/vite test:bundle && pnpm examples:build && pnpm examples:test";
 
 /** Reads one package file as text. The scanner job has no node_modules: no pnpm, no vitest. */
 function configText(pkg, name) {
