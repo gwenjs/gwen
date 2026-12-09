@@ -4,7 +4,7 @@
  * Baseline machine: Apple M-series, Node 20.
  * Run with: pnpm --filter @gwenjs/physics3d exec vitest bench
  */
-import { bench, describe, beforeAll } from "vitest";
+import { bench, describe } from "vitest";
 
 // ─── Minimal mock WASM bridge (local / fallback mode) ─────────────────────────
 // No `physics3d_add_body` export → forces the plugin into TypeScript fallback.
@@ -12,20 +12,11 @@ import { bench, describe, beforeAll } from "vitest";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine } from "@gwenjs/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
-import { PHYSICS3D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 import { fakeBridge, fakeTable } from "../tests/support/fake-table";
 
-// Only `physics3d_init` and `physics3d_step` are exported: every other export is declared absent.
-const bridge = fakeBridge(
-  fakeTable(
-    { physics3d_init: () => undefined, physics3d_step: () => undefined },
-    {
-      absent: PHYSICS3D_WASM_EXPORTS.filter(
-        (name) => name !== "physics3d_init" && name !== "physics3d_step",
-      ),
-    },
-  ),
-);
+// Setup and each step call most exports unguarded: only `physics3d_add_body` is absent,
+// which is what forces the local (TypeScript) simulation.
+const bridge = fakeBridge(fakeTable({}, { absent: ["physics3d_add_body"] }));
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -46,6 +37,8 @@ function makeEngine() {
     query: () => [],
     getComponent: () => null,
     wasmBridge: null,
+    disposables: { add() {} },
+    isAlive: () => true,
     tryInject: bridge.tryInject,
   } as unknown as GwenEngine;
   return { engine, services, hookMap };
@@ -99,7 +92,7 @@ describe("Physics3D fallback — simulation step", () => {
   let before50: (...args: unknown[]) => unknown;
   let update50: (...args: unknown[]) => unknown;
 
-  beforeAll(() => {
+  {
     const p = createPlugin({ x: 0, y: -9.81, z: 0 });
     service50 = p.service;
     const before = p.hookMap.get("engine:before-update");
@@ -111,7 +104,7 @@ describe("Physics3D fallback — simulation step", () => {
     update50 = update;
     // Space bodies 5 m apart — far enough that no box (half=0.5m) overlaps
     registerBodies(service50, 50, 5);
-  });
+  }
 
   bench("step with 50 dynamic bodies (no collisions)", () => {
     before50(1 / 60);
@@ -123,7 +116,7 @@ describe("Physics3D fallback — simulation step", () => {
   let before50overlap: (...args: unknown[]) => unknown;
   let update50overlap: (...args: unknown[]) => unknown;
 
-  beforeAll(() => {
+  {
     const p = createPlugin({ x: 0, y: 0, z: 0 });
     service50overlap = p.service;
     const before = p.hookMap.get("engine:before-update");
@@ -145,7 +138,7 @@ describe("Physics3D fallback — simulation step", () => {
         colliderId: 0,
       });
     }
-  });
+  }
 
   bench("step with 50 dynamic bodies (all overlapping — worst case)", () => {
     before50overlap(1 / 60);
@@ -157,7 +150,7 @@ describe("Physics3D fallback — simulation step", () => {
   let before200: (...args: unknown[]) => unknown;
   let update200: (...args: unknown[]) => unknown;
 
-  beforeAll(() => {
+  {
     const p = createPlugin({ x: 0, y: -9.81, z: 0 });
     service200 = p.service;
     const before = p.hookMap.get("engine:before-update");
@@ -170,7 +163,7 @@ describe("Physics3D fallback — simulation step", () => {
     // Bodies in a 20×10 grid, 2 m apart. Adjacent bodies are 1 m edge-to-edge
     // (box half=0.5 m, gap=1 m) — a realistic density where a few may drift into each other.
     registerBodies(service200, 200, 2);
-  });
+  }
 
   bench("step with 200 bodies (realistic scene)", () => {
     before200(1 / 60);
