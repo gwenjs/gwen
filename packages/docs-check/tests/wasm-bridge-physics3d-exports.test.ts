@@ -1,7 +1,6 @@
 /**
- * Every member that the two physics3d bridge types declare is a `pub fn` of the Rust bindings. The
- * core type is `WasmEnginePhysics3D` in `packages/core/src/engine/wasm-bridge-types.ts`, the plugin
- * type is `Physics3DWasmBridge` in `packages/physics3d/src/plugin/bridge.ts`, both read with the
+ * Every member that the physics3d bridge type declares is a `pub fn` of the Rust bindings. The type
+ * is `Physics3DWasmBridge` in `packages/physics3d/src/plugin/bridge.ts`, read with the
  * TypeScript parser; the Rust side is every `.rs` file under `crates/gwen-core/src` (it has no
  * `js_name`, so a name match is exact). Only the `#[wasm_bindgen]` `impl Engine {` block counts, up
  * to its column-0 `}`, with `//` comments removed: a `pub fn` of a plain `impl Engine` is not a glue
@@ -19,7 +18,6 @@ import { readRustFiles } from "../src/rust-pin.js";
 import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const CORE_BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
 const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
 const CORE_RS = "crates/gwen-core/src";
 
@@ -195,11 +193,7 @@ function signatureDriftOf(
 
 describe("bridge types of the physics3d variant", () => {
   it("Physics3DWasmBridge declares only members that the physics3d Engine impl block exports", () => {
-    const coreMembers = declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D");
     const pluginMembers = declaredMembers(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge");
-    expect(coreMembers, "the parser read the core interface").toEqual(
-      expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
-    );
     expect(pluginMembers, "the parser read the plugin interface").toEqual(
       expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
     );
@@ -217,60 +211,38 @@ describe("bridge types of the physics3d variant", () => {
       expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
     );
     expect({
-      coreUndeclared: coreMembers.filter((name) => !rustExports.includes(name)),
       pluginUndeclared: pluginMembers.filter((name) => !rustExports.includes(name)),
-    }).toEqual({ coreUndeclared: [], pluginUndeclared: [] });
-  });
-
-  it("WasmEnginePhysics3D declares no optional member", () => {
-    expect(
-      declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D"),
-      "the parser read the core interface",
-    ).toEqual(expect.arrayContaining(["physics3d_step", "physics3d_cast_ray"]));
-    expect({ optionalMembers: optionalMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D") }).toEqual({
-      optionalMembers: [],
-    });
+    }).toEqual({ pluginUndeclared: [] });
   });
 
   it("Physics3DWasmBridge declares no optional member and the same exports as WasmEnginePhysics3D", () => {
-    const coreMembers = declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D");
     const pluginMembers = declaredMembers(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge");
     expect(pluginMembers, "the parser read the plugin interface").toEqual(
       expect.arrayContaining(["physics3d_step", "physics3d_cast_ray"]),
     );
     expect({
       optionalMembers: optionalMembers(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge"),
-      exportsOnlyInOne: [
-        ...coreMembers.filter((name) => !pluginMembers.includes(name)),
-        ...pluginMembers.filter((name) => !coreMembers.includes(name)),
-      ],
-    }).toEqual({ optionalMembers: [], exportsOnlyInOne: [] });
+    }).toEqual({ optionalMembers: [] });
   });
 
   it("every export of the two bridge types has the parameters and the return type that the glue declares", () => {
     const glue = glueSignatures();
     expect(glue.size, "the parser read the physics3d own lock.dts").toBeGreaterThanOrEqual(70);
-    const core = signatureDriftOf(
-      "WasmEnginePhysics3D",
-      memberSignatures(CORE_BRIDGE_TS, "WasmEnginePhysics3D"),
-      glue,
-    );
     const plugin = signatureDriftOf(
       "Physics3DWasmBridge",
       memberSignatures(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge"),
       glue,
     );
-    expect(core.compared, "core members compared with the glue").toBeGreaterThanOrEqual(70);
     expect(plugin.compared, "plugin members compared with the glue").toBeGreaterThanOrEqual(70);
     expect({
-      signatureDrift: [...core.drift, ...plugin.drift],
-      uncompared: [...core.uncompared, ...plugin.uncompared],
+      signatureDrift: plugin.drift,
+      uncompared: plugin.uncompared,
     }).toEqual({ signatureDrift: [], uncompared: [] });
   });
 
   it("every physics3d export of the Engine impl block is declared by WasmEnginePhysics3D", () => {
-    const declared = declaredMembers(CORE_BRIDGE_TS, "WasmEnginePhysics3D");
-    expect(declared, "the parser read WasmEnginePhysics3D").toEqual(
+    const declared = declaredMembers(PLUGIN_BRIDGE_TS, "Physics3DWasmBridge");
+    expect(declared, "the parser read Physics3DWasmBridge").toEqual(
       expect.arrayContaining(["physics3d_step", "physics3d_find_path_3d"]),
     );
     const block = engineExports();

@@ -29,20 +29,10 @@ const snippets = {
     ],
     ["export const partial: Physics3DWasmBridge = { physics3d_init() {} };", 2740],
   ],
-  // The literal twin is not pinned for the core type: it lists 16 required members, so a literal
-  // is refused on the base too and the line could not tell the two sides apart.
-  coreBridge: [
-    ['import type { WasmEnginePhysics3D } from "@gwenjs/core/internal";'],
-    ["declare const engine: WasmEnginePhysics3D;"],
-    ["export const added: boolean = engine.physics3d_add_force(0, 0, 0, 0);"],
-    [
-      "export const found: Float32Array = engine.physics3d_cast_ray(0, 0, 0, 0, 0, 1, 1, 0, 0, true);",
-    ],
-  ],
 } satisfies Record<string, SnippetLine[]>;
 
 type SnippetName = keyof typeof snippets;
-const names: SnippetName[] = ["pluginBridge", "coreBridge"];
+const names: SnippetName[] = ["pluginBridge"];
 const snippetPath = (name: SnippetName): string =>
   `${packageDir}/tests/types/__bridge-required-${name}.ts`;
 
@@ -67,9 +57,6 @@ function compileSnippets(): Map<SnippetName, Reported[]> {
     declaration: false,
     declarationMap: false,
     sourceMap: false,
-    // The core snippet imports a core entry outside `src`. TS6059 lands on the first importer,
-    // and the package sources no longer import `@gwenjs/core/internal`.
-    rootDir: ts.sys.resolvePath(`${packageDir}/../..`),
   };
   const texts = new Map<string, string>(
     names.map((name) => [snippetPath(name), snippets[name].map(([source]) => source).join("\n")]),
@@ -118,12 +105,8 @@ describe("physics3d bridge exports, compiled against the physics3d sources", () 
   }, 60_000);
 
   it("an export is called with no guard and a bridge that lacks one is refused, with the exact diagnostic per line", () => {
-    expect({
-      pluginBridge: reported.get("pluginBridge"),
-      coreBridge: reported.get("coreBridge"),
-    }).toEqual({
+    expect({ pluginBridge: reported.get("pluginBridge") }).toEqual({
       pluginBridge: expectedOf("pluginBridge"),
-      coreBridge: expectedOf("coreBridge"),
     });
   });
 });

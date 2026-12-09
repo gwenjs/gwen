@@ -32,7 +32,7 @@ const ROWS: readonly (readonly [old: string, replacements: readonly string[]])[]
   ["WasmEnginePhysics3D", ["Physics3DWasmBridge"]],
 ];
 
-function expectMigration(rel: string, removedBy: string): void {
+function expectMigration(rel: string): void {
   const lines = migrationLines(text(rel));
   expect(lines.length, `${rel} has a "## Migration" section`).toBeGreaterThan(0);
   const missing: string[] = [];
@@ -43,18 +43,39 @@ function expectMigration(rel: string, removedBy: string): void {
       if (!row.includes(replacement)) missing.push(`${old}: no ${replacement}`);
     }
   }
-  if (!rowOf(lines, "WasmEnginePhysics3D").includes(removedBy)) {
-    missing.push(`WasmEnginePhysics3D: no "${removedBy}"`);
-  }
   expect({ missing }).toEqual({ missing: [] });
+}
+
+/** The `WasmEnginePhysics3D` row of `rel` holds `lives` and none of the `stale` texts. */
+function expectLivesIn(rel: string, lives: string, stale: readonly string[]): void {
+  const row = rowOf(migrationLines(text(rel)), "WasmEnginePhysics3D");
+  expect(row, `${rel} has a WasmEnginePhysics3D row`).not.toBe("");
+  expect({
+    lives: row.includes(lives),
+    stale: stale.filter((words) => row.includes(words)),
+  }).toEqual({ lives: true, stale: [] });
 }
 
 describe("core migration note", () => {
   it("EN page lists removed names and replacements", () => {
-    expectMigration("docs/api/core.md", "removed by core-nophys-2");
+    expectMigration("docs/api/core.md");
+  });
+
+  it("EN page says the 3D type lives in @gwenjs/physics3d", () => {
+    expectLivesIn("docs/api/core.md", "lives in `@gwenjs/physics3d`", [
+      "exported by core",
+      "core-nophys-2",
+    ]);
   });
 
   it("FR page lists removed names and replacements", () => {
-    expectMigration("docs/fr/api/core.md", "retiré par core-nophys-2");
+    expectMigration("docs/fr/api/core.md");
+  });
+
+  it("FR page says the 3D type lives in @gwenjs/physics3d", () => {
+    expectLivesIn("docs/fr/api/core.md", "défini dans `@gwenjs/physics3d`", [
+      "exporté par core",
+      "core-nophys-2",
+    ]);
   });
 });

@@ -28,7 +28,7 @@ const QUAD_VERTICES = new Float32Array([-5, 0, -5, 5, 0, -5, -5, 0, 5, 5, 0, 5])
 const QUAD_INDICES = new Uint32Array([0, 2, 1, 1, 2, 3]);
 
 const MAX_ENTITIES = 8;
-/** wasm-bridge-types.ts:548 — 0 is Fixed. */
+/** crates/gwen-core/src/physics3d/world.rs:13 — 0 is Fixed. */
 const FIXED_KIND = 0;
 const ALL_BITS = 0xffffffff;
 const COLLIDER_ID = 1;
