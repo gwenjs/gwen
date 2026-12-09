@@ -174,7 +174,7 @@ test("a leaf package change runs the four gates and only its own tests", () => {
   withFixture((cwd) => {
     change(cwd, LEAF);
     const result = plan(cwd);
-    assert.deepEqual(result.runs, [...GATES, testLine(cwd)]);
+    assert.deepEqual(result.runs, [...GATES, testLine(cwd), RAW_THROW]);
     assert.equal(result.mode, "mode: selective");
     assert.equal(result.selected, "selected: @gwenjs/physics3d-fracture");
   });
@@ -283,7 +283,15 @@ test("a core change runs the core wasm run, the vite bundle test and the example
   withFixture((cwd) => {
     change(cwd, "packages/core/src/a.ts");
     const result = plan(cwd);
-    assert.deepEqual(result.runs, [...GATES, testLine(cwd), CORE_WASM, BUNDLE, EX_BUILD, EX_TEST]);
+    assert.deepEqual(result.runs, [
+      ...GATES,
+      testLine(cwd),
+      RAW_THROW,
+      CORE_WASM,
+      BUNDLE,
+      EX_BUILD,
+      EX_TEST,
+    ]);
   });
 });
 
@@ -305,7 +313,14 @@ test("an example change runs the example build and test only", () => {
 test("a vite change runs the bundle test", () => {
   withFixture((cwd) => {
     change(cwd, "packages/vite/src/a.ts");
-    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), BUNDLE, EX_BUILD, EX_TEST]);
+    assert.deepEqual(plan(cwd).runs, [
+      ...GATES,
+      testLine(cwd),
+      RAW_THROW,
+      BUNDLE,
+      EX_BUILD,
+      EX_TEST,
+    ]);
   });
 });
 
@@ -471,14 +486,14 @@ test("the formatter ignores the generated .gwen directories", () => {
 test("a physics2d change runs its own wasm command", () => {
   withPhysicsFixture((cwd) => {
     change(cwd, "packages/physics2d/src/a.ts");
-    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), CORE_WASM, PHYS2D_WASM]);
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), RAW_THROW, CORE_WASM, PHYS2D_WASM]);
   });
 });
 
 test("a physics3d change runs its own wasm command", () => {
   withPhysicsFixture((cwd) => {
     change(cwd, "packages/physics3d/src/a.ts");
-    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), CORE_WASM, PHYS3D_WASM]);
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd), RAW_THROW, CORE_WASM, PHYS3D_WASM]);
   });
 });
 
@@ -488,6 +503,7 @@ test("a core change with physics dependents runs both physics wasm commands", ()
     assert.deepEqual(plan(cwd).runs, [
       ...GATES,
       testLine(cwd),
+      RAW_THROW,
       CORE_WASM,
       PHYS2D_WASM,
       PHYS3D_WASM,

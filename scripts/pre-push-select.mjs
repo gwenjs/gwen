@@ -24,6 +24,8 @@ const WASM_CORE_SOURCES = [
   "@gwenjs/camera-core",
   "@gwenjs/renderer-core",
 ];
+// Scans every package source for a raw throw. Only the schema package runs it by itself.
+const RAW_THROW = "pnpm --filter @gwenjs/schema exec vitest run tests/no-raw-throw.test.ts";
 // A change here runs the full suite.
 const ROOT_FILES = [
   "package.json",
@@ -118,6 +120,13 @@ function buildPlan() {
   if (cargo) runs.push("pnpm test:cargo");
   if (names.length > 0) {
     runs.push(`pnpm ${filters} --workspace-concurrency=1 --no-bail --if-present test`);
+    // The schema scan reads every package source; schema's own tests already run it.
+    if (
+      changed.some((file) => /^packages\/[^/]+\/src\//.test(file)) &&
+      !names.includes("@gwenjs/schema")
+    ) {
+      runs.push(RAW_THROW);
+    }
   }
   if (crates || names.some((name) => WASM_CORE_SOURCES.includes(name))) {
     runs.push("pnpm --filter @gwenjs/core test:wasm");
