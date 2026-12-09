@@ -62,6 +62,7 @@ import { markGlue } from "./move-proof-syntax.mjs";
 import { touchesMove } from "./move-proof-syntax.mjs";
 import { tsFile } from "./move-proof-syntax.mjs";
 import { acceptJoinedImports, acceptRemovedImports } from "./move-proof-joined.mjs";
+import { acceptSiblingImports, acceptSideEffectImports } from "./move-proof-siblings.mjs";
 import { baseLinesOf } from "./move-proof-rust.mjs";
 import { acceptRustImpls } from "./move-proof-rust.mjs";
 import { acceptRustMods } from "./move-proof-rust.mjs";
@@ -335,6 +336,8 @@ function judgeClass(parsed, keep, baseText = null) {
   }
   acceptImportSwaps(added, removed, parsed);
   imports.accept(added, removed, created, parsed, baseText);
+  acceptSiblingImports(added, created, imports.statementAt);
+  acceptSideEffectImports(added);
   acceptRemovedImports(added, removed, imports.statementAt);
   acceptRustUses(added, removed, created, baseText, movedNames);
   acceptCfgLines(added, removed, baseText);
