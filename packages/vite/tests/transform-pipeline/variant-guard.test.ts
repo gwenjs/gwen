@@ -16,18 +16,15 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectCoreVariant } from "@gwenjs/core/internal";
 import type { ConfigEnv, Plugin, PluginOption } from "vite";
 import type { ViteDevServer } from "vite";
-import { expect, it } from "vitest";
+import { afterAll, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { build, createServer } from "../isolated-server.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
 import {
   createVariantGuard,
-  VARIANT_PACKAGES,
-  variantOfPackage,
   type VariantGuardOptions,
 } from "../../src/transforms/variant-guard.js";
 import {
@@ -38,7 +35,6 @@ import {
   runPipeline,
 } from "./helpers.js";
 
-const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 const guardFixtures = fileURLToPath(new URL("../fixtures/variant-guard/", import.meta.url));
 const CODE = "VITE:VARIANT_REQUIRED";
 const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
@@ -169,23 +165,15 @@ const RAYCAST_3D =
 const BODY_2D =
   'import { useDynamicBody } from "@gwenjs/physics2d";\nexport const b = useDynamicBody;\n';
 
-it("VARIANT_PACKAGES lists exactly the packages detectCoreVariant maps to a variant", () => {
-  expect(VARIANT_PACKAGES).toEqual({
-    "@gwenjs/physics2d": "physics2d",
-    "@gwenjs/physics3d": "physics3d",
-  });
-  for (const [name, variant] of Object.entries(VARIANT_PACKAGES)) {
-    expect(detectCoreVariant({ modules: [name] }), name).toBe(variant);
-  }
-  expect(detectCoreVariant({ modules: [] })).toBe("light");
-  for (const [name, variant] of Object.entries(VARIANT_PACKAGES)) {
-    expect(variantOfPackage(name), name).toBe(variant);
-    expect(variantOfPackage(`${name}/module`), `${name}/module`).toBe(variant);
-  }
-  expect(variantOfPackage("@gwenjs/physics3d/module")).toBe("physics3d");
-  expect(variantOfPackage("@gwenjs/physics3d-fracture")).toBeNull();
-  expect(variantOfPackage("@gwenjs/physics3dx")).toBeNull();
-  expect(variantOfPackage("vite")).toBeNull();
+/**
+ * Project root of the guard cases: the packages the fixtures import are installed in it
+ * and declare their build in `meta.coreBuild.id`. The guard reads them from here.
+ */
+const fixtureRoot = realpathSync(mkdtempSync(join(tmpdir(), "gwen-variant-guard-cases-")));
+writeModule(fixtureRoot, "@gwenjs/physics2d");
+writeModule(fixtureRoot, "@gwenjs/physics3d");
+afterAll(() => {
+  rmSync(fixtureRoot, { recursive: true, force: true });
 });
 
 const caseNames = readdirSync(guardFixtures, { withFileTypes: true })
@@ -205,37 +193,41 @@ for (const name of caseNames) {
     const marked = lines.filter((line) => line.includes("// offender"));
     expect(marked.length).toBe(1);
     const line = lines.findIndex((text) => text.includes("// offender")) + 1;
-    const guard = createVariantGuard({ root: packageRoot, ...guardConfig(name) });
+    const guard = createVariantGuard({ root: fixtureRoot, ...guardConfig(name) });
     await expect(
-      runPipeline(fixture.input, { id: join(dir, "input.ts"), root: packageRoot, units: [guard] }),
+      runPipeline(fixture.input, {
+        id: join(fixtureRoot, "input.ts"),
+        root: fixtureRoot,
+        units: [guard],
+      }),
     ).rejects.toMatchObject({ code: CODE, loc: { line } });
   });
 }
 
 it("a value import in gwen.config.ts raises like any project file", async () => {
-  const id = join(packageRoot, "gwen.config.ts");
+  const id = join(fixtureRoot, "gwen.config.ts");
   const guard = createVariantGuard({
-    root: packageRoot,
+    root: fixtureRoot,
     variant: "physics2d",
     declaredModules: [],
   });
   const source = `${BODY_2D}export default { modules: [] };\n`;
   await expect(
-    runPipeline(source, { id, root: packageRoot, units: [guard] }),
+    runPipeline(source, { id, root: fixtureRoot, units: [guard] }),
   ).rejects.toMatchObject({ code: CODE, loc: { file: id } });
 });
 
 it("a module outside the project root is not checked while the same import inside it is", async () => {
   const guard = createVariantGuard({
-    root: packageRoot,
+    root: fixtureRoot,
     variant: "physics2d",
     declaredModules: [],
   });
-  const plugin = await openPipeline({ root: packageRoot, units: [guard] });
-  // Shares the prefix of the root: `packages/vite-other` is not under `packages/vite`.
-  const outside = join(`${resolve(packageRoot)}-other`, "a.ts");
+  const plugin = await openPipeline({ root: fixtureRoot, units: [guard] });
+  // Shares the prefix of the root: `<root>-other` is not under `<root>`.
+  const outside = join(`${resolve(fixtureRoot)}-other`, "a.ts");
   await expect(applyTransform(plugin, BODY_2D, outside)).resolves.toBeNull();
-  const inside = join(packageRoot, "src", "a.ts");
+  const inside = join(fixtureRoot, "src", "a.ts");
   await expect(applyTransform(plugin, BODY_2D, inside)).rejects.toMatchObject({
     code: CODE,
     loc: { file: inside },
@@ -253,6 +245,7 @@ it("a project root reached through a symlink still guards the real paths of its 
     const link = join(holder, "link");
     mkdirSync(real);
     symlinkSync(real, link, "dir");
+    writeModule(real, "@gwenjs/physics2d");
     const guard = createVariantGuard({ root: link, variant: "physics2d", declaredModules: [] });
     const id = join(real, "src", "a.ts");
     await expect(runPipeline(BODY_2D, { id, root: real, units: [guard] })).rejects.toMatchObject({
@@ -276,15 +269,15 @@ it("modules with only allowed imports come back with no edit and one more value 
     "",
   ].join("\n");
   const guard = createVariantGuard({
-    root: packageRoot,
+    root: fixtureRoot,
     variant: "physics2d",
     declaredModules: ["@gwenjs/physics2d"],
   });
-  const id = join(packageRoot, "src", "ok.ts");
+  const id = join(fixtureRoot, "src", "ok.ts");
   const units = [guard];
-  await expect(runPipeline(allowed, { id, root: packageRoot, units })).resolves.toBeNull();
+  await expect(runPipeline(allowed, { id, root: fixtureRoot, units })).resolves.toBeNull();
   const faulty = `${allowed}import { useRaycast } from "@gwenjs/physics3d";\nexport const r = useRaycast;\n`;
-  await expect(runPipeline(faulty, { id, root: packageRoot, units })).rejects.toMatchObject({
+  await expect(runPipeline(faulty, { id, root: fixtureRoot, units })).rejects.toMatchObject({
     code: CODE,
   });
 });
@@ -308,6 +301,7 @@ it("the guard of gwen() takes the variant and the modules from the resolved conf
   await withRoot(async (declared) => {
     writeProject(declared, 'export default { modules: ["@gwenjs/physics2d"] };\n');
     writeModule(declared, "@gwenjs/physics2d");
+    writeModule(declared, "@gwenjs/physics3d");
     const owned = gwen();
     const pipeline = findPipeline(owned);
     if (pipeline === undefined) throw new Error("gwen() has no pipeline");
@@ -322,6 +316,7 @@ it("the guard of gwen() takes the variant and the modules from the resolved conf
   });
   await withRoot(async (undeclared) => {
     writeProject(undeclared, 'export default { modules: [], engine: { variant: "physics2d" } };\n');
+    writeModule(undeclared, "@gwenjs/physics2d");
     const owned = gwen();
     const pipeline = findPipeline(owned);
     if (pipeline === undefined) throw new Error("gwen() has no pipeline");
@@ -336,6 +331,7 @@ it("the guard of gwen() takes the variant and the modules from the resolved conf
   // A light project: only the resolved variant tells the 2D import it has the wrong build.
   await withRoot(async (light) => {
     writeProject(light, "export default { modules: [] };\n");
+    writeModule(light, "@gwenjs/physics2d");
     const owned = gwen();
     const pipeline = findPipeline(owned);
     if (pipeline === undefined) throw new Error("gwen() has no pipeline");
