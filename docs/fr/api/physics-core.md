@@ -44,7 +44,7 @@ Un compte de 0 n'écrit rien. Un compte au-delà du pool s'arrête au pool.
 
 ## Module
 
-`definePhysicsModule` construit un module à partir d'une `PhysicsModuleDefinition`. Son `setup` enregistre la déclaration du plugin avec les options résolues, copie les auto-imports dans l'ordre donné, et ajoute le plugin Vite construit depuis ces options. `defaults` et `validate` restent les objets passés par l'appelant. Un nom vide est rejeté avec le code `KIT:MODULE_INVALID`.
+`definePhysicsModule` construit un module à partir d'une `PhysicsModuleDefinition`. Son `setup` enregistre la déclaration du plugin avec les options résolues, copie les auto-imports dans l'ordre donné, et ajoute le plugin Vite construit depuis ces options. `coreBuild` est obligatoire et copié dans `meta.coreBuild` : physics2d passe `{ id: "physics2d" }`, physics3d `{ id: "physics3d" }`. Le helper n'ajoute aucune valeur par défaut et ne vérifie rien ; `defineGwenModule` rejette un id vide. `defaults` et `validate` restent les objets passés par l'appelant. Un nom vide est rejeté avec le code `KIT:MODULE_INVALID`.
 
 ## Plugin
 

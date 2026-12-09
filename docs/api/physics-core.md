@@ -44,7 +44,7 @@ A count of 0 writes nothing. A count past the pool stops at the pool.
 
 ## Module
 
-`definePhysicsModule` builds a module from a `PhysicsModuleDefinition`. Its `setup` registers the plugin declaration with the resolved options, copies the auto-imports in the given order, and adds the Vite plugin built from those options. `defaults` and `validate` stay the objects the caller passed. An empty name is rejected with code `KIT:MODULE_INVALID`.
+`definePhysicsModule` builds a module from a `PhysicsModuleDefinition`. Its `setup` registers the plugin declaration with the resolved options, copies the auto-imports in the given order, and adds the Vite plugin built from those options. `coreBuild` is required and is copied to `meta.coreBuild`: physics2d passes `{ id: "physics2d" }`, physics3d `{ id: "physics3d" }`. The helper adds no default and checks nothing; `defineGwenModule` rejects an empty id. `defaults` and `validate` stay the objects the caller passed. An empty name is rejected with code `KIT:MODULE_INVALID`.
 
 ## Plugin
 
