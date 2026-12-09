@@ -205,4 +205,14 @@ describe("fake table pin (physics3d)", () => {
     const stillHold = CONVERTED.filter((file) => holdsInternalEntry(file));
     expect(stillHold).toEqual([]);
   });
+
+  it("collision-events, gaps, systems and wasm-backend hold no core internal entry", () => {
+    const files = [
+      "tests/collision-events.test.ts",
+      "tests/gaps.test.ts",
+      "tests/systems.test.ts",
+      "tests/wasm-backend.test.ts",
+    ];
+    expect(files.filter((file) => holdsInternalEntry(file))).toEqual([]);
+  });
 });
