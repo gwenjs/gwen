@@ -141,7 +141,7 @@ test("case 3 accepts a module with an empty body", () => {
 
 test("case 3 a private mod made pub fails the wrapper", () => {
   const main = modSplit({ vis: "pub " });
-  const proof = moveProof(main.diff);
+  const proof = moveProof(`${main.diff}${pair().diff}`);
   assert.deepEqual(proof.failures, [
     failure(main.former, "removed", 2, "mod tests {"),
     failure(main.former, "removed", 6, "}"),
@@ -150,7 +150,7 @@ test("case 3 a private mod made pub fails the wrapper", () => {
 
 test("case 3 a private mod renamed and made pub fails the wrapper", () => {
   const main = modSplit({ to: "world_tests", vis: "pub " });
-  const proof = moveProof(main.diff);
+  const proof = moveProof(`${main.diff}${pair().diff}`);
   assert.deepEqual(proof.failures, [
     failure(main.former, "removed", 2, "mod tests {"),
     failure(main.former, "removed", 6, "}"),
