@@ -6,10 +6,8 @@
 #![cfg(any(feature = "physics2d", feature = "physics3d"))]
 
 use gwen_core::engine::EngineCore;
+use gwen_core::link::{apply_impulse, rows_bytes, sync_from_rapier, sync_to_rapier};
 use gwen_core::physics_common::body::BodyType;
-use gwen_core::physics_common::bulk::{
-    apply_impulse, rows_bytes, sync_from_rapier, sync_to_rapier,
-};
 use gwen_core::physics_common::events::CollisionEvent;
 use gwen_core::physics_common::groups::CollisionGroups;
 use gwen_core::physics_common::material::PhysicsMaterial;

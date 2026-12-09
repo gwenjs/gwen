@@ -7,7 +7,9 @@
 //! `sync_to_rapier`, or `apply_impulse` (the engine checks the registered
 //! row width); only `rows_bytes` reads it.
 
+#[cfg(doc)]
 use crate::ecs::error::CoreError;
+#[cfg(doc)]
 use crate::engine::EngineCore;
 
 /// Byte size of `rows` entities, to size caller buffers.
@@ -20,12 +22,12 @@ pub const fn rows_bytes<const STRIDE: usize>(rows: usize) -> usize {
 /// # Errors
 /// Returns the [`CoreError`] from that call.
 pub fn sync_from_rapier<const STRIDE: usize>(
-    engine: &mut EngineCore,
+    engine: &mut crate::engine::EngineCore,
     component_type_id: u32,
     out_slots: &mut [u32],
     out_gens: &mut [u32],
     out_buf: &mut [u8],
-) -> Result<(u32, u32), CoreError> {
+) -> Result<(u32, u32), crate::ecs::error::CoreError> {
     let result = engine.query_read_bulk(
         &[component_type_id],
         component_type_id,
@@ -43,12 +45,12 @@ pub fn sync_from_rapier<const STRIDE: usize>(
 /// # Errors
 /// Returns the [`CoreError`] from that call.
 pub fn sync_to_rapier<const STRIDE: usize>(
-    engine: &mut EngineCore,
+    engine: &mut crate::engine::EngineCore,
     slots: &[u32],
     gens: &[u32],
     component_type_id: u32,
     data: &[u8],
-) -> Result<(), CoreError> {
+) -> Result<(), crate::ecs::error::CoreError> {
     engine.set_components_bulk(slots, gens, component_type_id, data)
 }
 
@@ -57,11 +59,11 @@ pub fn sync_to_rapier<const STRIDE: usize>(
 /// # Errors
 /// Returns the [`CoreError`] from that call.
 pub fn apply_impulse<const STRIDE: usize>(
-    engine: &mut EngineCore,
+    engine: &mut crate::engine::EngineCore,
     slots: &[u32],
     gens: &[u32],
     component_type_id: u32,
     impulse_data: &[u8],
-) -> Result<(), CoreError> {
+) -> Result<(), crate::ecs::error::CoreError> {
     engine.set_components_bulk(slots, gens, component_type_id, impulse_data)
 }
