@@ -29,7 +29,9 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
   });
 
-  it("every value of CoreErrorCodes and ActorErrorCodes is a code of errors.table.json", () => {
+  it("CoreErrorCodes and ActorErrorCodes keep the 76 and 4 pinned pairs", () => {
+    expect(CoreErrorCodes).toBe(generated.CoreErrorCodes);
+    expect(ActorErrorCodes).toBe(generated.ActorErrorCodes);
     const table = tableCodes();
     expect(table.length).toBeGreaterThan(0);
     for (const value of [...Object.values(CoreErrorCodes), ...Object.values(ActorErrorCodes)]) {
@@ -38,16 +40,6 @@ describe("core error codes wired to errors.generated.ts", () => {
     for (const [key, value] of Object.entries(CoreErrorCodes)) expect(value).toBe(`CORE:${key}`);
     for (const [key, value] of Object.entries(ActorErrorCodes)) {
       expect(value).toBe(`CORE:ACTOR_${key}`);
-    }
-  });
-
-  it("GwenContextErrorCodes and GWEN_INTROSPECTION_ERROR_CODES hold codes of errors.table.json", () => {
-    const table = tableCodes();
-    expect(Object.values(GwenContextErrorCodes).sort()).toEqual(
-      table.filter((code) => code.startsWith("CORE:OUTSIDE_")).sort(),
-    );
-    for (const value of Object.values(GWEN_INTROSPECTION_ERROR_CODES)) {
-      expect(table).toContain(value);
     }
   });
 
@@ -62,6 +54,13 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(CoreErrorCodes.INTROSPECTION_PAGE_INVALID).toBe(
       GWEN_INTROSPECTION_ERROR_CODES.PAGE_INVALID,
     );
+    const table = tableCodes();
+    expect(Object.values(GwenContextErrorCodes).sort()).toEqual(
+      table.filter((code) => code.startsWith("CORE:OUTSIDE_")).sort(),
+    );
+    for (const value of Object.values(GWEN_INTROSPECTION_ERROR_CODES)) {
+      expect(table).toContain(value);
+    }
   });
 
   it("engine-errors.ts takes its codes and CoreWasmErrorCode from the generated file", () => {

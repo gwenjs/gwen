@@ -157,7 +157,7 @@ describe("physics3d errors table", () => {
     expect(Object.values(Physics3DErrorCodes).sort()).toEqual([...names].sort());
   });
 
-  it("public entry pairs equal the table pairs", () => {
+  it("public entry pairs equal the table pairs and the pinned base pairs", () => {
     const pairs = Object.entries(Physics3DErrorCodes).sort(([a], [b]) => (a < b ? -1 : 1));
     const fromTable = entries(path.join(repo, TABLE))
       .flatMap((entry) => (typeof entry.name === "string" ? [entry.name] : []))
@@ -247,7 +247,7 @@ describe("physics3d errors table", () => {
     }
   });
 
-  it("generated file holds no loose code literal and ENGINE_CODES lists the engine codes", () => {
+  it("generated file holds no loose code literal and ENGINE_CODES lists the 21 engine codes", () => {
     const text = readFileSync(path.join(repo, GENERATED), "utf8");
     const afterConstants = text.slice(text.indexOf("} as const;") + 1);
     expect(afterConstants).not.toContain('"PHYSICS3D:');

@@ -124,7 +124,7 @@ describe("app errors table", () => {
     expect([...values].sort()).toEqual([...names].sort());
   });
 
-  it("AppErrorCodes holds the table codes, re-exports KIT:MODULE_INVALID and the generated file holds the APP values", () => {
+  it("AppErrorCodes keeps its 11 pairs and the generated file holds the 10 APP values", () => {
     const names = tableNames(path.join(repo, TABLE));
     expect(AppErrorCodes.MODULE_INVALID).toBe("KIT:MODULE_INVALID");
     const generated = existsSync(path.join(repo, GENERATED))
