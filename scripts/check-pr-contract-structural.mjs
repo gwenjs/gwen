@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dependencyRun, findViolations } from "./arch-check.mjs";
 import { removed as removedEntries, shrunk as shrunkGroups } from "./arch-guard.mjs";
-import { isProductionPath, moveProof } from "./move-proof.mjs";
+import { baseTextOf, isProductionPath, moveProof } from "./move-proof.mjs";
 
 const BASELINE = "architecture/baseline.json";
 const COMMAND = "node scripts/arch-check.mjs";
@@ -346,7 +346,7 @@ export function loadStructural(root, changedFiles, changedTestFiles = []) {
   } catch {
     return none();
   }
-  const proof = moveProof(diff);
+  const proof = moveProof(diff, baseTextOf(diff, (file) => git(["show", `${merge}:${file}`], root)));
   const moved = (proof.tests ?? []).filter((entry) => entry.moved > 0);
   if (changedTestFiles.length > 0 && !moved.some((entry) => changedTestFiles.includes(entry.file)))
     return none();
