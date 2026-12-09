@@ -1,5 +1,11 @@
 //! The 2D physics state of one engine.
 
+mod bulk;
+
+pub use bulk::{
+    physics2d_bulk_apply_impulse, physics2d_bulk_sync_from_rapier, physics2d_bulk_sync_to_rapier,
+};
+
 use crate::ecs::entity::{EntityId, EntityManager};
 use crate::physics2d::{
     pathfinding::{PathNode, MAX_PATH_NODES},

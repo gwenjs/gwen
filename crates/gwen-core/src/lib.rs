@@ -23,7 +23,7 @@
 //!
 //! - **ECS** (`ecs/`): archetype-based entity-component system with bitset queries.
 //! - **Engine core** (`engine.rs`, `engine/`): the state of one engine, without the JavaScript surface.
-//! - **Bulk ops** (`bulk_ops*.rs`): tier-1/2/3 batch transfers across the WASM boundary.
+//! - **Bulk ops** (`bulk_ops.rs`, `link/bulk.rs`, `link/physics2d/bulk.rs`): tier-1/2/3 batch transfers across the WASM boundary.
 //! - **Transforms** (`transform.rs`, `transform3d.rs`): 2D and 3D hierarchies with dirty tracking.
 //! - **Physics 2D** (`physics2d/`): Rapier2D integration (enabled via `physics2d` feature).
 //! - **Physics 3D** (`physics3d/`): Rapier3D integration (enabled via `physics3d` feature).
