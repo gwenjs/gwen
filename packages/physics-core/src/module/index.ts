@@ -21,6 +21,12 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
   /** Config key stored on `meta.configKey`. */
   readonly configKey: string;
 
+  /**
+   * Core build this module needs, stored on `meta.coreBuild`.
+   * Required: the helper adds no default and checks nothing; `defineGwenModule` does.
+   */
+  readonly coreBuild: { readonly id: string };
+
   /** Default options. The same object is returned on the module. */
   readonly defaults: DeepPartial<Options>;
 
@@ -59,13 +65,14 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
  * An empty `name` throws `GwenModuleDefinitionError` with code `KIT:MODULE_INVALID`.
  *
  * @template Options - Options stored under `configKey`.
- * @param definition - Name, defaults, plugin declaration and Vite plugin.
+ * @param definition - Name, core build, defaults, plugin declaration and Vite plugin.
  * @returns The module `defineGwenModule` validated.
  */
 export function definePhysicsModule<Options extends object = Record<string, unknown>>(
   definition: PhysicsModuleDefinition<Options>,
 ): GwenModule<Options> {
-  const { name, configKey, defaults, validate, plugin, vitePlugin, autoImports } = definition;
+  const { name, configKey, coreBuild, defaults, validate, plugin, vitePlugin, autoImports } =
+    definition;
   const moduleDefinition: GwenModule<Options> = {
     meta: { name, configKey },
     defaults,
@@ -75,6 +82,7 @@ export function definePhysicsModule<Options extends object = Record<string, unkn
       kit.addVitePlugin({ ...vitePlugin(options) });
     },
   };
+  if (coreBuild !== undefined) moduleDefinition.meta.coreBuild = coreBuild;
   if (validate !== undefined) moduleDefinition.validate = validate;
   return defineGwenModule(moduleDefinition);
 }

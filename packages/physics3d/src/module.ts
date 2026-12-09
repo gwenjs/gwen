@@ -27,6 +27,7 @@ export type { GwenPhysics3DPluginOptions };
 export default definePhysicsModule<Physics3DConfig>({
   name: "@gwenjs/physics3d",
   configKey: "physics3d",
+  coreBuild: { id: "physics3d" },
   defaults: {
     gravity: { x: 0, y: -9.81, z: 0 },
   },

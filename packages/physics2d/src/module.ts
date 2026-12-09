@@ -33,6 +33,7 @@ export type { Physics2DVitePluginOptions };
 export default definePhysicsModule<Physics2DConfig>({
   name: "@gwenjs/physics2d",
   configKey: "physics2d",
+  coreBuild: { id: "physics2d" },
   defaults: PHYSICS2D_DEFAULTS,
   validate: checkPhysics2DConfig,
   plugin: { src: "@gwenjs/physics2d", export: "Physics2DPlugin" },
