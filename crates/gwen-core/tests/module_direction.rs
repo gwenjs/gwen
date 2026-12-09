@@ -44,6 +44,7 @@ pub enum Rule {
     SurfaceRef,
     JsName,
     RootAlias,
+    PhysicsRef,
 }
 
 impl Rule {
@@ -52,6 +53,7 @@ impl Rule {
             Rule::SurfaceRef => "surface-ref",
             Rule::JsName => "js-name",
             Rule::RootAlias => "root-alias",
+            Rule::PhysicsRef => "physics-ref",
         }
     }
 }
@@ -156,6 +158,11 @@ fn root_declared(lib: &str) -> BTreeSet<String> {
     names
 }
 
+/// Crate-root modules gated by a physics feature (stub).
+fn physics_modules(_lib: &str) -> BTreeSet<String> {
+    BTreeSet::new()
+}
+
 /// First segments named by the `crate::` paths of one line.
 fn crate_segments(line: &str) -> Vec<String> {
     let mut segments = Vec::new();
@@ -210,6 +217,7 @@ fn hit_lines(rule: Rule, file: &str, text: &str, declared: &BTreeSet<String>) ->
                     .iter()
                     .any(|name| !name.is_empty() && name != "self" && !declared.contains(name))
         }
+        Rule::PhysicsRef => false,
     };
     text.lines()
         .enumerate()
@@ -1050,5 +1058,245 @@ impl Engine {\n    pub fn new(max_entities: u32) -> Result<Engine, CoreError> {\
         .find(|(file, _)| file == "bindings.rs")
         .map_or("", |(_, text)| text.as_str());
     assert_eq!(engine_surface_failures(surface), none);
+    Ok(())
+}
+
+fn phys(names: &[&str]) -> BTreeSet<String> {
+    names.iter().map(|name| name.to_string()).collect()
+}
+
+fn physics_ref(
+    entries: &[DirectionException],
+    file: &str,
+    text: &str,
+    set: &BTreeSet<String>,
+) -> Vec<DirectionFailure> {
+    check(Rule::PhysicsRef, entries, &one(file, text), set)
+}
+
+#[test]
+fn physics_ref_new_hit_names_file_rule_and_line() -> Result<(), String> {
+    let set = phys(&["physics3d"]);
+    let failures = physics_ref(&[], "events.rs", "use crate::physics3d::X;\n", &set);
+    assert_eq!(failures, new_at(Rule::PhysicsRef, "events.rs", 1));
+    assert_eq!(
+        message(&failures[0], &[]),
+        "new physics-ref in events.rs:1: remove the reference, or ask the owner of the layering rule"
+    );
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn physics_ref_record_boundaries_and_comment_and_test_items_count() -> Result<(), String> {
+    let set = phys(&["physics2d", "physics3d"]);
+    let none = Vec::<DirectionFailure>::new();
+    let hit = |entries: &[DirectionException], text: &str| physics_ref(entries, "a.rs", text, &set);
+    // Zero hit passes; a hit at the recorded count passes; count + 1 fails.
+    assert_eq!(hit(&[], "fn a() {}\n"), none);
+    let one_entry = [exception(Rule::PhysicsRef, "a.rs", 1)];
+    assert_eq!(hit(&one_entry, "use crate::physics3d::X;\n"), none);
+    let two_hits = "use crate::physics3d::X;\nuse crate::physics3d::Y;\n";
+    assert_eq!(
+        hit(&one_entry, two_hits),
+        new_at(Rule::PhysicsRef, "a.rs", 2)
+    );
+    let two_entries = [exception(Rule::PhysicsRef, "a.rs", 2)];
+    let three = "// crate::physics3d::A\n// crate::physics3d::B\n// crate::physics3d::C\n";
+    assert_eq!(
+        hit(&two_entries, three),
+        new_at(Rule::PhysicsRef, "a.rs", 3)
+    );
+    // A doc line and a `#[cfg(test)]` item count.
+    assert_eq!(
+        hit(&[], "//! [`X`]: crate::physics3d::X\n"),
+        new_at(Rule::PhysicsRef, "a.rs", 1)
+    );
+    let in_test = "fn a() {}\n#[cfg(test)]\nmod t {\n    use crate::physics2d::Y;\n}\n";
+    assert_eq!(hit(&[], in_test), new_at(Rule::PhysicsRef, "a.rs", 4));
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn physics_ref_stale_record_and_recorded_hit_pass() -> Result<(), String> {
+    let set = phys(&["physics2d"]);
+    let entries = [exception(Rule::PhysicsRef, "events.rs", 1)];
+    let stale = vec![failure(
+        FailureKind::Stale,
+        Rule::PhysicsRef,
+        "events.rs",
+        0,
+    )];
+    let failures = physics_ref(&entries, "events.rs", "fn a() {}\n", &set);
+    assert_eq!(failures, stale);
+    assert_eq!(
+        message(&failures[0], &entries),
+        "stale physics-ref entry for events.rs (owner #test): remove the entry from the list"
+    );
+    assert_eq!(
+        physics_ref(&entries, "other.rs", "fn a() {}\n", &set),
+        stale
+    );
+    let at = physics_ref(&entries, "events.rs", "use crate::physics2d::X;\n", &set);
+    assert_eq!(at, vec![]);
+    assert_eq!(physics_ref(&[], "events.rs", "fn a() {}\n", &set), vec![]);
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn physics_ref_physics_side_and_link_exempt_lookalikes_fail() -> Result<(), String> {
+    let set = phys(&["physics2d", "physics3d"]);
+    let text = "use crate::ecs::A;\nuse crate::physics2d::B;\n";
+    let on = |file: &str| physics_ref(&[], file, text, &set);
+    let none = Vec::<DirectionFailure>::new();
+    for exempt in [
+        "link.rs",
+        "link/physics2d.rs",
+        "link/physics2d/bulk.rs",
+        "build_tools.rs",
+        "build_tools/x.rs",
+        "bin/b.rs",
+        "physics2d/p.rs",
+        "physics3d.rs",
+        "bindings.rs",
+    ] {
+        assert_eq!(on(exempt), none, "{exempt}");
+    }
+    for engine in ["events.rs", "linker.rs", "link_x/a.rs", "physics2d_glue.rs"] {
+        assert_eq!(on(engine), new_at(Rule::PhysicsRef, engine, 2), "{engine}");
+    }
+    // A physics file that names the engine is the allowed direction.
+    let down = physics_ref(&[], "physics2d/p.rs", "use crate::ecs::A;\n", &set);
+    assert_eq!(down, none);
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn physics_ref_feature_word_and_mod_line_are_not_hits() -> Result<(), String> {
+    let set = phys(&["physics2d", "physics3d"]);
+    let gate = "#[cfg(feature = \"physics3d\")]\npub mod physics2d;\n";
+    assert_eq!(physics_ref(&[], "events.rs", gate, &set), vec![]);
+    let with_use = format!("{gate}use crate::physics3d::X;\n");
+    assert_eq!(
+        physics_ref(&[], "events.rs", &with_use, &set),
+        new_at(Rule::PhysicsRef, "events.rs", 3)
+    );
+    let lib = "pub mod physics2d;\nfn f() { crate::physics2d::X; }\n";
+    assert_eq!(
+        physics_ref(&[], "lib.rs", lib, &set),
+        new_at(Rule::PhysicsRef, "lib.rs", 2)
+    );
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn physics_ref_through_link_is_a_hit_and_boundaries_hold() -> Result<(), String> {
+    let set = phys(&["physics2d", "physics3d"]);
+    let none = Vec::<DirectionFailure>::new();
+    let at = |text: &str| physics_ref(&[], "a.rs", text, &set);
+    let hit = new_at(Rule::PhysicsRef, "a.rs", 1);
+    // A path through the link layer, a bare start, a brace import, `super::`.
+    for text in [
+        "use crate::link::physics2d::X;\n",
+        "physics2d::X;\n",
+        "use crate::{physics3d::X};\n",
+        "use super::physics3d::X;\n",
+    ] {
+        assert_eq!(at(text), hit, "{text}");
+    }
+    // A longer identifier that holds a module name is no hit: start side and end side.
+    for text in [
+        "use crate::my_physics2d::X;\n",
+        "use crate::bulk_ops_physics2d::X;\n",
+        "use crate::physics2d_v2::X;\n",
+        "use crate::physics2dx::X;\n",
+    ] {
+        assert_eq!(at(text), none, "{text}");
+    }
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn physics_modules_are_read_from_lib_rs_cfg_forms() -> Result<(), String> {
+    let lib = "#[cfg(feature = \"physics2d\")]\nmod a;\n\
+#[cfg(any(feature = \"physics2d\", feature = \"physics3d\"))]\npub mod b;\n\
+#[cfg(not(feature = \"physics3d\"))]\nmod c;\n\
+#[cfg(feature = \"build-tools\")]\nmod d;\n\
+mod e;\n\
+#[cfg(feature = \"physics3d\")]\n#[doc(hidden)]\npub(crate) mod f;\n\
+#[cfg(all(feature = \"physics2d\", feature = \"physics3d\"))]\ncompile_error!(\"x\");\n\
+mod g;\n";
+    assert_eq!(physics_modules(lib), phys(&["a", "b", "f"]));
+    // A module added under a physics feature joins the set; no list is written by hand.
+    let more = format!("{lib}#[cfg(feature = \"physics2d\")]\nmod h;\n");
+    assert_eq!(physics_modules(&more), phys(&["a", "b", "f", "h"]));
+    assert_eq!(physics_modules(""), phys(&[]));
+    real_scan_physics_ref_set_files_and_record()
+}
+
+#[test]
+fn real_scan_physics_ref_set_files_and_record() -> Result<(), String> {
+    let files = read_src()?;
+    let lib = files
+        .iter()
+        .find(|(file, _)| file == "lib.rs")
+        .map_or("", |(_, text)| text.as_str());
+    let set = physics_modules(lib);
+    assert_eq!(set, phys(&["physics_common", "physics2d", "physics3d"]));
+
+    // The committed record passes on the real tree.
+    let entries = all_entries();
+    let failures: Vec<String> = check(Rule::PhysicsRef, &entries, &files, &set)
+        .iter()
+        .map(|f| message(f, &entries))
+        .collect();
+    assert_eq!(failures, Vec::<String>::new());
+
+    // Which files are scanned: a probe line in every real file fails in exactly those.
+    let probed: Files = files
+        .iter()
+        .map(|(file, text)| (file.clone(), format!("{text}\nuse crate::physics2d::X;\n")))
+        .collect();
+    let mut failing: Vec<String> = check(Rule::PhysicsRef, &[], &probed, &set)
+        .into_iter()
+        .map(|f| f.file)
+        .collect();
+    failing.sort();
+    let exempt = |file: &str| {
+        [
+            "link",
+            "build_tools",
+            "bin",
+            "bindings",
+            "physics_common",
+            "physics2d",
+            "physics3d",
+        ]
+        .iter()
+        .any(|name| file == format!("{name}.rs") || file.starts_with(&format!("{name}/")))
+    };
+    let scanned: Vec<String> = files
+        .iter()
+        .map(|(file, _)| file.clone())
+        .filter(|file| !exempt(file))
+        .collect();
+    assert_eq!(failing, scanned);
+    for name in [
+        "lib.rs",
+        "events.rs",
+        "engine.rs",
+        "engine/entity.rs",
+        "bulk_ops.rs",
+    ] {
+        assert_eq!(scanned.iter().filter(|f| *f == name).count(), 1, "{name}");
+    }
+    for name in [
+        "link.rs",
+        "link/bulk.rs",
+        "link/physics2d/bulk.rs",
+        "bindings.rs",
+        "build_tools.rs",
+    ] {
+        assert_eq!(failing.iter().filter(|f| *f == name).count(), 0, "{name}");
+    }
     Ok(())
 }
