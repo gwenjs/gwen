@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import type { EntityId } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { onContact as onContact3d } from "../../../physics3d/src/composables/on-contact.js";
-import type { Physics3DAPI, Physics3DColliderOptions } from "../../../physics3d/src/types";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { onContact as onContact2d } from "../../../physics2d/src/composables/on-contact.js";
-import { useEngine } from "../../src/index.js";
+import type { EntityId } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import { onContact as onContact3d } from "@gwenjs/physics3d";
+import type { Physics3DAPI, Physics3DColliderOptions } from "@gwenjs/physics3d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import { onContact as onContact2d } from "@gwenjs/physics2d";
+import { useEngine } from "@gwenjs/core";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

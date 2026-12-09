@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types } from "../../src/schema";
-import type { EntityId } from "../../src/types/entity.js";
-import { defineActor, definePrefab, useActor } from "../../src/actor/index";
-import { useQuery } from "../../src/system/index";
-import { createRealEngine } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI, Physics3DColliderOptions } from "../../../physics3d/src/types";
+import { defineComponent, Types } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { useQuery } from "@gwenjs/core/system";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import type { Physics3DAPI, Physics3DColliderOptions } from "@gwenjs/physics3d";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

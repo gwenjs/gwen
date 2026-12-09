@@ -7,18 +7,18 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GWEN_PLUGIN_KEYS, GwenError } from "@gwenjs/schema";
-import { defineComponent, GwenPluginProvideError, Types } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics2d/src/systems";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem as createPhysics3DKinematicSyncSystem } from "../../../physics3d/src/systems";
-import { CameraCorePlugin } from "../../../camera-core/src/camera-core-plugin";
-import { ScreenPlugin } from "../../../renderer-core/src/screen-plugin";
-import { StaticSizeProvider } from "../../../renderer-core/src/screen-size-providers";
-import { RenderHostPlugin } from "../../../renderer-core/src/render-host-plugin";
+import { defineComponent, GwenPluginProvideError, Types } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import { createPhysicsKinematicSyncSystem } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import { createPhysicsKinematicSyncSystem as createPhysics3DKinematicSyncSystem } from "@gwenjs/physics3d";
+import { CameraCorePlugin } from "@gwenjs/camera-core";
+import { ScreenPlugin } from "@gwenjs/renderer-core";
+import { StaticSizeProvider } from "@gwenjs/renderer-core";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
 
 /**
  * Core built-ins stay `satisfies GwenModule` (#73 Decisions).
