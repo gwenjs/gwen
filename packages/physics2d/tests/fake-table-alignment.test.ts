@@ -204,7 +204,7 @@ describe("fake table lock (physics2d)", () => {
 const TICKET_FILES = ["tests/entity-api.test.ts", "tests/physics2d.test.ts"];
 
 /** The ticket files still to convert: each still holds the core internal entry. A converted file leaves. */
-const UNCONVERTED = [...TICKET_FILES];
+const UNCONVERTED: string[] = [];
 
 /** True when `file` holds `@gwenjs/core/internal`. */
 function holdsInternalEntry(file: string): boolean {
@@ -266,7 +266,7 @@ describe("fake table pin (physics2d)", () => {
       staleEntries,
       convertedWithDeletion,
     }).toEqual({
-      unconverted: ["tests/entity-api.test.ts", "tests/physics2d.test.ts"],
+      unconverted: [],
       notTicketFiles: [],
       staleEntries: [],
       convertedWithDeletion: [],

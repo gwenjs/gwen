@@ -6,7 +6,6 @@
  */
 
 import { afterEach, describe, it, expect, vi } from "vitest";
-import type { Mock } from "vitest";
 import type {
   Physics2DAPI,
   CollisionContact,
@@ -18,14 +17,8 @@ import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { entityIndex } from "@gwenjs/schema";
-import { getWasmBridge } from "@gwenjs/core/internal";
 import { Physics2DErrorCodes, Physics2DPlugin, Physics2DStaleEntityError } from "../src";
-import { fullBridge } from "./support/full-bridge";
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  return { ...original, getWasmBridge: vi.fn() };
-});
+import { fakeBridge, fakeTable } from "./support/fake-table";
 
 // ── API method signatures use EntityId, not number slots ─────────────────────
 
@@ -157,8 +150,7 @@ function teleportExport(): TeleportExport {
 const READ_SCRATCH_PTR = 60_000;
 
 function mockPhysicsWasm() {
-  return {
-    ...fullBridge,
+  const exports = {
     physics_init: vi.fn(),
     physics_add_rigid_body: vi.fn().mockReturnValue(7),
     physics_add_box_collider: vi.fn(),
@@ -184,6 +176,7 @@ function mockPhysicsWasm() {
     physics_get_collision_event_count: vi.fn().mockReturnValue(0),
     physics_consume_event_metrics: vi.fn().mockReturnValue([0, 0, 0, 0]),
   };
+  return { ...exports, table: fakeTable(exports) };
 }
 
 /** What `installPhysics2D` opened: each entry tears its plugin down and unsets the context. */
@@ -195,12 +188,7 @@ afterEach(() => {
 
 /** A plugin set up on a fake engine, with the engine context set. Released in `afterEach`. */
 function installPhysics2D(wasm = mockPhysicsWasm()) {
-  (getWasmBridge as Mock).mockReturnValue({
-    variant: "physics2d",
-    hasPhysics: () => true,
-    engine: () => wasm,
-    getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
-  });
+  const bridge = fakeBridge(wasm.table);
   const alive = new Set<bigint>();
   const provided = new Map<string, unknown>();
   const engine = {
@@ -214,6 +202,7 @@ function installPhysics2D(wasm = mockPhysicsWasm()) {
       callHook: vi.fn(),
     },
     disposables: { add() {} },
+    tryInject: bridge.tryInject,
   };
   const plugin = Physics2DPlugin();
   setActiveEngine(engine as never);
@@ -444,13 +433,8 @@ describe("Physics2D stale entity guards", () => {
 
   it("clears sensor contacts when engine.destroyEntity runs", async () => {
     const wasm = mockPhysicsWasm();
-    (getWasmBridge as Mock).mockReturnValue({
-      variant: "physics2d",
-      hasPhysics: () => true,
-      engine: () => wasm,
-      getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
-    });
     const engine = await createEngine({ maxEntities: 16 });
+    engine.provide("wasm:bridge", fakeBridge(wasm.table).service);
     engine.activate();
     try {
       const plugin = Physics2DPlugin();
@@ -475,13 +459,8 @@ describe("Physics2D stale entity guards", () => {
 
   it("unhooks every registered hook on teardown", async () => {
     const wasm = mockPhysicsWasm();
-    (getWasmBridge as Mock).mockReturnValue({
-      variant: "physics2d",
-      hasPhysics: () => true,
-      engine: () => wasm,
-      getLinearMemory: () => ({ buffer: new ArrayBuffer(65536) }),
-    });
     const engine = await createEngine({ maxEntities: 16 });
+    engine.provide("wasm:bridge", fakeBridge(wasm.table).service);
     engine.activate();
     const plugin = Physics2DPlugin();
     try {

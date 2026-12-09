@@ -173,8 +173,6 @@
     {"rule":"edge:@gwenjs/vite","file":"packages/vite/tests/framework-conformance.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/vite","count":1},
     {"rule":"edge:@gwenjs/vite","file":"packages/vite/tests/public-api.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/vite","count":1},
     {"rule":"edge:@gwenjs/vite","file":"packages/vite/tests/typed-names.test.ts","to":"@gwenjs/physics2d","from":"@gwenjs/vite","count":1},
-    {"rule":"forbidden-specifier:@gwenjs/physics2d","file":"packages/physics2d/tests/entity-api.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics2d","count":2,"ticket":"#870","reason":"plugin test or bench imports @gwenjs/core/internal; #870 moves it to @gwenjs/core/testing"},
-    {"rule":"forbidden-specifier:@gwenjs/physics2d","file":"packages/physics2d/tests/physics2d.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics2d","count":2,"ticket":"#870","reason":"plugin test or bench imports @gwenjs/core/internal; #870 moves it to @gwenjs/core/testing"},
     {"rule":"forbidden-specifier:@gwenjs/physics3d","file":"packages/physics3d/tests/entity-api.test.ts","to":"@gwenjs/core","from":"@gwenjs/physics3d","count":1,"ticket":"#870","reason":"plugin test or bench imports @gwenjs/core/internal; #870 moves it to @gwenjs/core/testing"},
     {"rule":"layers:@gwenjs/core","file":"packages/core/src/actor/runtime/define-actor.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":2,"ticket":"#823","reason":"actor layer file imports a higher layer: dev; not fixed by #823"},
     {"rule":"layers:@gwenjs/core","file":"packages/core/src/actor/runtime/define-layout.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1,"ticket":"#823","reason":"actor layer file imports a higher layer: dev; not fixed by #823"},
