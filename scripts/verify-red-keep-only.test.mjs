@@ -110,6 +110,8 @@ function runMoves(moves, script = join(root, "scripts/verify-red.sh")) {
   try {
     git(dir, ["init", "-b", "base"]);
     git(dir, ["config", "core.autocrlf", "false"]);
+    git(dir, ["config", "user.name", "fixture"]);
+    git(dir, ["config", "user.email", "fixture@example.com"]);
     writeFileSync(join(dir, "README.md"), "base\n");
     for (const move of moves) {
       mkdirSync(dirname(join(dir, move.from)), { recursive: true });
