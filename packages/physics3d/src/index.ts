@@ -30,6 +30,7 @@ export type {
   Physics3DPrefabExtension,
   Physics3DPluginHooks,
   Physics3DConfig,
+  PathWaypoint3D,
 } from "./types";
 
 export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types";

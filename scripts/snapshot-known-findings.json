@@ -12,5 +12,11 @@
   "@gwenjs/kit": [
     "CONFORMANCE:PRIVATE_EXPORT value \"_engineSlot\" of subpath \".\" starts with \"_\"",
     "CONFORMANCE:PRIVATE_EXPORT value \"_setCurrentScope\" of subpath \".\" starts with \"_\""
+  ],
+  "@gwenjs/physics2d": [
+    "CONFORMANCE:PRIVATE_EXPORT value \"_dispatchSensorEnter\" of subpath \"./internal\" starts with \"_\""
+  ],
+  "@gwenjs/physics3d": [
+    "CONFORMANCE:PRIVATE_EXPORT value \"_dispatchSensorEnter\" of subpath \"./internal\" starts with \"_\""
   ]
 }
