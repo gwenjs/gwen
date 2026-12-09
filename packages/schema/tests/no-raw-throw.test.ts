@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { prefixesOf } from "../../../scripts/errors-rules.mjs";
 import { errorDocsAnchor } from "../src/errors.js";
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -29,19 +30,19 @@ export interface ScanHit {
 }
 type CountMap = Record<string, number>;
 const RAW_BUILTINS = new Set(["Error", "TypeError", "RangeError"]);
+const PREFIXES = prefixesOf(repoRoot);
+const FRAMEWORK_PREFIX = new Set<string>(PREFIXES.framework);
+const PLUGIN_PREFIX = new Set<string>(PREFIXES.plugin);
 /** Longer prefixes first so `RENDERER_THREE` is not eaten by `RENDERER`. */
-const CODE_VALUE =
-  /^(RENDERER_THREE|PHYSICS2D|PHYSICS3D|CONFORMANCE|INSPECTOR|RENDERER|CAMERA|SCHEMA|ASSETS|AUDIO|CORE|KIT|APP|VITE|MATH):[A-Z][A-Z0-9_]*$/;
+const CODE_VALUE = new RegExp(
+  `^(${[...FRAMEWORK_PREFIX, ...PLUGIN_PREFIX].sort((a, b) => b.length - a.length).join("|")}):[A-Z][A-Z0-9_]*$`,
+);
 const LOOSE_CODE = /^[A-Z][A-Z0-9_]*:[A-Z][A-Z0-9_]*$/;
 const CODE_IN_WHAT = /[A-Z0-9]+:[A-Z][A-Z0-9_]{2,}/;
 const R4_SNIPPETS = ["Fix:", "See ", "http://", "https://", "\n"];
 /** A trailing `()` is rejected: `renderGwenMessage` appends `()` itself. */
 const COMPOSABLE_SHAPE =
   /^[A-Za-z][A-Za-z0-9]*(\(\)\.[A-Za-z][A-Za-z0-9]*|\.[A-Za-z][A-Za-z0-9]*)*$/;
-const FRAMEWORK_PREFIX = new Set(
-  "CORE,SCHEMA,KIT,APP,VITE,MATH,PHYSICS2D,PHYSICS3D,RENDERER,CAMERA,CONFORMANCE".split(","),
-);
-const PLUGIN_PREFIX = new Set(["AUDIO", "ASSETS", "RENDERER_THREE", "INSPECTOR"]);
 const R1_EXEMPT_FILE = "packages/schema/src/errors.ts";
 const MATH_ERROR_FILE = "packages/math/src/errors.ts";
 const R5_EXEMPT_FILE = "packages/schema/src/errors.ts";
