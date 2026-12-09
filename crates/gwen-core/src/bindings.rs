@@ -11,14 +11,13 @@
 mod js_error;
 mod panic_hook;
 
-use crate::ecs::chunk_store::{ChunkStore, LAYOUT_REASON_UNREGISTERED_TYPE};
-use crate::ecs::entity::{EntityId, EntityManager};
-use crate::ecs::error::{bulk_len_u32, CoreError, MAX_ENTITIES_LIMIT};
-use crate::engine::history::{
-    history_pair_bytes, history_pair_bytes_3d, write_history_slot, TransformHistory,
-};
+use crate::ecs::chunk_store::LAYOUT_REASON_UNREGISTERED_TYPE;
+use crate::ecs::entity::EntityId;
+use crate::ecs::error::{bulk_len_u32, CoreError};
+use crate::engine::history::{history_pair_bytes, history_pair_bytes_3d, write_history_slot};
+use crate::engine::EngineCore;
 use crate::transform::TRANSFORM3D_STRIDE;
-use crate::transform::{Transform, TransformSystem, FLAG_HAS_TRANSFORM};
+use crate::transform::{Transform, FLAG_HAS_TRANSFORM};
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
 use crate::transform_math::Vec2;
 use wasm_bindgen::prelude::*;
@@ -33,7 +32,6 @@ use crate::physics2d::{
 #[cfg(feature = "physics3d")]
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
 
-use crate::shared_buffer::SharedBuffers;
 use crate::transform::TRANSFORM_STRIDE;
 /// Local alias so all buffer arithmetic below reads as `STRIDE` unchanged.
 const STRIDE: usize = TRANSFORM_STRIDE;
@@ -87,21 +85,9 @@ impl From<EntityId> for JsEntityId {
 /// Main engine exported to JavaScript
 #[wasm_bindgen]
 pub struct Engine {
-    pub(crate) entity_manager: EntityManager,
-    pub(crate) storage: ChunkStore,
-    /// Entity ids from the last successful `query_entities_to_buffer` call.
-    /// Length is `max_entities` from construction and is never reallocated.
-    query_result_buffer: Vec<u32>,
-    /// Hierarchical transform system for managing entity transforms
-    transform_system: TransformSystem,
-    /// Two world-pose buffers. Empty until the first history commit.
-    transform_history: TransformHistory,
-    /// Hierarchical 3D transforms. Empty until the first `transform3d_add` or a 3D body.
-    transform3d_system: TransformSystem3D,
-    /// Two 48-byte world-pose buffers. Empty until the first 3D history commit.
-    transform3d_history: TransformHistory,
-    /// Live `alloc_shared_buffer` allocations. Dropping the engine frees them.
-    shared_buffers: SharedBuffers,
+    /// Entity, component, transform and shared-buffer state. Never replaced after
+    /// construction: four exports return addresses inside it.
+    core: EngineCore,
     #[cfg(feature = "physics2d")]
     physics_world: Option<PhysicsWorld>,
     #[cfg(feature = "physics2d")]
@@ -117,6 +103,20 @@ pub struct Engine {
     physics3d_world: Option<PhysicsWorld3D>,
 }
 
+impl std::ops::Deref for Engine {
+    type Target = EngineCore;
+
+    fn deref(&self) -> &EngineCore {
+        &self.core
+    }
+}
+
+impl std::ops::DerefMut for Engine {
+    fn deref_mut(&mut self) -> &mut EngineCore {
+        &mut self.core
+    }
+}
+
 #[wasm_bindgen]
 impl Engine {
     /// Create a new engine instance.
@@ -128,21 +128,8 @@ impl Engine {
     #[wasm_bindgen(constructor)]
     pub fn new(max_entities: u32) -> Result<Engine, CoreError> {
         panic_hook::install_panic_hook();
-        if !(1..=MAX_ENTITIES_LIMIT).contains(&max_entities) {
-            return Err(CoreError::InvalidMaxEntities {
-                value: max_entities,
-                max: MAX_ENTITIES_LIMIT,
-            });
-        }
         Ok(Engine {
-            entity_manager: EntityManager::new(max_entities),
-            storage: ChunkStore::new(max_entities)?,
-            query_result_buffer: vec![0u32; max_entities as usize],
-            transform_system: TransformSystem::new(),
-            transform_history: TransformHistory::new(),
-            transform3d_system: TransformSystem3D::new(),
-            transform3d_history: TransformHistory::new(),
-            shared_buffers: SharedBuffers::new(),
+            core: EngineCore::new(max_entities)?,
             #[cfg(feature = "physics2d")]
             physics_world: None,
             #[cfg(feature = "physics2d")]
@@ -202,8 +189,7 @@ impl Engine {
     /// Check if entity is alive. Requires `{index, generation}` – returns
     /// `false` for any stale handle whose generation no longer matches.
     pub fn is_alive(&self, index: u32, generation: u32) -> bool {
-        self.entity_manager
-            .is_alive(EntityId::from_parts(index, generation))
+        self.core.is_alive(index, generation)
     }
 
     // ─── Component registry ───────────────────────────────────────────────────
@@ -693,19 +679,7 @@ impl Engine {
     /// Returns u32::MAX if the index is out of bounds.
     /// Used by the TS bridge to reconstruct packed EntityIds from query results.
     pub fn get_entity_generation(&self, index: u32) -> u32 {
-        self.entity_manager
-            .get_generation(index)
-            .unwrap_or(u32::MAX)
-    }
-
-    /// The live entity at slot `index`, or [`CoreError::EntityNotAlive`].
-    fn live_entity(&self, index: u32) -> Result<EntityId, CoreError> {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if self.entity_manager.is_alive(entity) {
-            Ok(entity)
-        } else {
-            Err(CoreError::EntityNotAlive { index })
-        }
+        self.core.get_entity_generation(index)
     }
 
     /// Query entities that have ALL the listed component types.
@@ -754,9 +728,10 @@ impl Engine {
             });
         }
         let mut gens = vec![0u32; matches];
-        let written = self.storage.write_awake(
+        let core = &mut self.core;
+        let written = core.storage.write_awake(
             component_type_ids,
-            &mut self.query_result_buffer[..matches],
+            &mut core.query_result_buffer[..matches],
             &mut gens,
         )?;
         Ok(written as u32)
@@ -1428,7 +1403,7 @@ impl Engine {
     /// - If allocation fails (OOM), returns 0 instead of panicking.
     /// - Callers must check the return value for 0 and handle gracefully.
     pub fn alloc_shared_buffer(&mut self, byte_length: usize) -> usize {
-        self.shared_buffers.alloc(byte_length)
+        self.core.alloc_shared_buffer(byte_length)
     }
 
     /// Release a buffer previously allocated by `alloc_shared_buffer`.
@@ -1442,7 +1417,7 @@ impl Engine {
     /// freed, or `byte_length` is not the recorded length. Those cases do not
     /// deallocate and leave the registry unchanged.
     pub fn free_shared_buffer(&mut self, ptr: usize, byte_length: usize) -> Result<(), CoreError> {
-        self.shared_buffers.free(ptr, byte_length)
+        self.core.free_shared_buffer(ptr, byte_length)
     }
 
     /// Copies world transforms from the hierarchy into a live shared buffer.
@@ -1471,18 +1446,19 @@ impl Engine {
             });
         }
         let needed = (max_entities as usize).saturating_mul(STRIDE);
-        let bytes = self.shared_buffers.bytes_mut(ptr, needed)?;
-        self.transform_system.update();
+        let core = &mut self.core;
+        let bytes = core.shared_buffers.bytes_mut(ptr, needed)?;
+        core.transform_system.update();
         let (slots, _) = bytes.as_chunks_mut::<STRIDE>();
         for (idx, slot) in slots.iter_mut().enumerate() {
             let mut packed = [0u8; STRIDE];
             let index = idx as u32;
-            let generation = self
+            let generation = core
                 .entity_manager
                 .get_generation(index)
                 .unwrap_or(u32::MAX);
             let entity = EntityId::from_parts(index, generation);
-            if let Some(node) = self.transform_system.get_transform(entity) {
+            if let Some(node) = core.transform_system.get_transform(entity) {
                 let position = node.world_position();
                 let scale = node.world_scale();
                 write_f32(&mut packed, 0, position.x);
@@ -1529,13 +1505,14 @@ impl Engine {
             return Err(Physics2DError::WorldNotInitialized);
         };
         crate::physics2d::world::reject_step_delta(delta)?;
-        let nodes = &mut self.transform_system;
+        let core = &mut self.core;
+        let nodes = &mut core.transform_system;
         self.pose_book
-            .resolve_pending(world, nodes, &self.entity_manager);
+            .resolve_pending(world, nodes, &core.entity_manager);
         world.step(delta)?;
         let mut poses = world.take_filled_poses(self.pose_book.checks);
         self.pose_book
-            .write_back(&mut poses, nodes, &self.entity_manager);
+            .write_back(&mut poses, nodes, &core.entity_manager);
         world.restore_pose_scratch(poses);
         Ok(())
     }
@@ -1960,9 +1937,10 @@ impl Engine {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let rot = world.teleport_body(slot, x, y)?;
-        let nodes = &mut self.transform_system;
+        let core = &mut self.core;
+        let nodes = &mut core.transform_system;
         self.pose_book
-            .place(slot, (x, y, rot), nodes, &self.entity_manager);
+            .place(slot, (x, y, rot), nodes, &core.entity_manager);
         Ok(())
     }
 
@@ -3666,6 +3644,7 @@ impl Engine {
             return Err(Physics3DError::WorldNotInitialized);
         };
         let out = self
+            .core
             .shared_buffers
             .u32_slots_mut(out_ptr as usize, max_results)
             .map_err(Physics3DError::Core)?;
@@ -5221,6 +5200,7 @@ mod tests {
 #[cfg(all(test, target_arch = "wasm32"))]
 mod history_commit_overflow {
     use super::*;
+    use crate::ecs::entity::EntityManager;
     use wasm_bindgen_test::wasm_bindgen_test;
 
     const SMALLEST_OVERFLOW: u32 = 67_108_864;

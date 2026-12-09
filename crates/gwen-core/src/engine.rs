@@ -19,10 +19,6 @@ use crate::transform3d::TransformSystem3D;
 use history::TransformHistory;
 
 /// State of one engine: entities, component rows, transforms and shared buffers.
-#[allow(
-    dead_code,
-    reason = "the transform and query fields have no reader until their methods move here"
-)]
 pub struct EngineCore {
     pub(crate) entity_manager: EntityManager,
     pub(crate) storage: ChunkStore,
