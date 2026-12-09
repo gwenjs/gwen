@@ -5,7 +5,8 @@
  * `./module` entry. There is no table of package names.
  */
 
-import { isAbsolute } from "node:path";
+import { readFileSync } from "node:fs";
+import { isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { resolveModuleEntry } from "@gwenjs/app/resolve";
 import { GwenError } from "@gwenjs/schema";
@@ -50,12 +51,29 @@ function isMissingEntry(error: unknown): boolean {
   return error instanceof GwenError && error.code === MODULE_ENTRY_MISSING;
 }
 
-/** Entry path of `name`, or `null` when the package or its `./module` export is absent. */
+/** True when `<root>/node_modules/<name>/package.json` lists a `./module` export. */
+function hasModuleExport(root: string, name: string): boolean {
+  const dir = join(root, "node_modules", ...name.split("/"));
+  try {
+    const pkg: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8"));
+    return read(read(pkg, "exports"), "./module") !== undefined;
+  } catch (error) {
+    if (isMissingFile(error)) return false;
+    throw error;
+  }
+}
+
+/**
+ * Entry path of `name`, or `null` when the package or its `./module` export is absent.
+ * The export is checked first: the app raises its entry-missing error with a hint that reads a
+ * build-time define, which a source build of the app does not have.
+ */
 function entryOf(root: string, name: string): string | null {
+  if (!hasModuleExport(root, name)) return null;
   try {
     return resolveModuleEntry(root, name);
   } catch (error) {
-    if (isMissingFile(error) || isMissingEntry(error)) return null;
+    if (isMissingEntry(error)) return null;
     throw error;
   }
 }
