@@ -6,8 +6,9 @@
 #![cfg(any(feature = "physics2d", feature = "physics3d"))]
 
 use gwen_core::engine::EngineCore;
-use gwen_core::link::{apply_impulse, rows_bytes, sync_from_rapier, sync_to_rapier};
+use gwen_core::link::{apply_impulse, sync_from_rapier, sync_to_rapier};
 use gwen_core::physics_common::body::BodyType;
+use gwen_core::physics_common::bulk::rows_bytes;
 use gwen_core::physics_common::events::CollisionEvent;
 use gwen_core::physics_common::groups::CollisionGroups;
 use gwen_core::physics_common::material::PhysicsMaterial;
@@ -274,7 +275,7 @@ fn bulk_apply_impulse_writes_the_component() -> Result<(), CoreError> {
 #[test]
 fn bulk_module_doc_names_physics2d_and_drops_the_3d_strides() {
     let source = include_str!("../src/physics_common/bulk.rs");
-    let doc_end = source.find("\nuse ").unwrap_or(0);
+    let doc_end = source.find("\npub const fn").unwrap_or(0);
     let doc = &source[..doc_end];
     assert_eq!(
         (
