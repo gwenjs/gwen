@@ -10,7 +10,7 @@ import { ActorErrorCodes, CoreErrorCodes } from "../src/index.js";
 const TABLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../errors.table.json");
 const ENGINE_ERRORS = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../src/engine/engine-errors.ts",
+  "../src/core/error-classes/wasm.ts",
 );
 
 function tableCodes(): string[] {
@@ -65,14 +65,14 @@ describe("core error codes wired to errors.generated.ts", () => {
 
   it("engine-errors.ts takes its codes and CoreWasmErrorCode from the generated file", () => {
     const text = readFileSync(ENGINE_ERRORS, "utf8");
-    const imports = /import \{([^}]*)\} from "\.\.\/errors\.generated(?:\.js)?";/.exec(text);
+    const imports = /import \{([^}]*)\} from "\.\.\/\.\.\/errors\.generated(?:\.js)?";/.exec(text);
     const names = (imports?.[1] ?? "")
       .split(",")
       .map((name) => name.trim())
       .filter((name) => name !== "")
       .sort();
 
-    expect(names).toEqual(["ActorErrorCodes", "CoreErrorCodes", "ENGINE_CODES"]);
+    expect(names).toEqual(["CoreErrorCodes", "ENGINE_CODES"]);
     expect(text).toContain("export type CoreWasmErrorCode = (typeof ENGINE_CODES)[number];");
     expect(text).not.toContain('"CORE:');
     expect(text).not.toContain("CORE_WASM_ERROR_CODE_LIST");
