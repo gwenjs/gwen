@@ -33,9 +33,7 @@ impl EngineCore {
         Ok(())
     }
 
-    /// Set the parent of `child_index` to `parent_index`.
-    /// `parent_index == u32::MAX` detaches. With `keep_world_pos`, a detach keeps the
-    /// world position and rotation of the child.
+    /// Set the parent of `child_index`. `u32::MAX` detaches; `keep_world_pos` keeps the world pose.
     ///
     /// # Errors
     ///
@@ -193,16 +191,12 @@ impl EngineCore {
     }
 
     /// Propagate dirty transforms from roots to leaves, in 2D and in 3D.
-    ///
-    /// After this call, the world readers return up-to-date values.
     pub fn update_transforms(&mut self) {
         self.transform_system.update();
         self.transform3d_system.update();
     }
 
-    /// Marks the transform at `index` so the next history commit sets bit 2.
-    ///
-    /// No transform for the current generation: the call changes nothing.
+    /// Marks the transform at `index` so the next history commit sets bit 2. No node: no change.
     pub fn mark_entity_teleport(&mut self, index: u32) {
         let entity = EntityId::from_parts(index, self.get_entity_generation(index));
         self.transform_system.mark_pending_snap(entity);
