@@ -18,7 +18,8 @@ use crate::engine::history::history_pair_bytes;
 use crate::engine::history::{history_pair_bytes_3d, write_history_slot};
 use crate::engine::EngineCore;
 use crate::transform::TRANSFORM3D_STRIDE;
-use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
+#[cfg(feature = "physics3d")]
+use crate::transform3d::{Quat, Transform3D, Vec3};
 use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "physics2d")]
@@ -762,25 +763,14 @@ impl Engine {
         sy: f32,
         sz: f32,
     ) -> Result<(), CoreError> {
-        let entity = self.live_entity(index)?;
-        self.transform3d_system.add_transform(
-            entity,
-            Transform3D::new(
-                Vec3::new(x, y, z),
-                Quat::new(qx, qy, qz, qw),
-                Vec3::new(sx, sy, sz),
-            ),
-        );
-        Ok(())
+        self.core
+            .transform3d_add(index, x, y, z, qx, qy, qz, qw, sx, sy, sz)
     }
 
     /// Sets the local position. No 3D node: the call changes nothing.
     #[wasm_bindgen]
     pub fn transform3d_set_position(&mut self, index: u32, x: f32, y: f32, z: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform3d_system.get_transform_mut(entity) {
-            node.set_position(Vec3::new(x, y, z));
-        }
+        self.core.transform3d_set_position(index, x, y, z)
     }
 
     /// Sets the local rotation. A zero or non-finite quaternion becomes the identity.
@@ -788,19 +778,13 @@ impl Engine {
     /// No 3D node: the call changes nothing.
     #[wasm_bindgen]
     pub fn transform3d_set_rotation(&mut self, index: u32, qx: f32, qy: f32, qz: f32, qw: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform3d_system.get_transform_mut(entity) {
-            node.set_rotation(Quat::new(qx, qy, qz, qw));
-        }
+        self.core.transform3d_set_rotation(index, qx, qy, qz, qw)
     }
 
     /// Sets the local scale. No 3D node: the call changes nothing.
     #[wasm_bindgen]
     pub fn transform3d_set_scale(&mut self, index: u32, sx: f32, sy: f32, sz: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform3d_system.get_transform_mut(entity) {
-            node.set_scale(Vec3::new(sx, sy, sz));
-        }
+        self.core.transform3d_set_scale(index, sx, sy, sz)
     }
 
     /// Parents `child_index`, or detaches it when `parent_index` is `u32::MAX`.
@@ -817,26 +801,19 @@ impl Engine {
         child_index: u32,
         parent_index: u32,
     ) -> Result<(), CoreError> {
-        let child = EntityId::from_parts(child_index, self.get_entity_generation(child_index));
-        if parent_index == u32::MAX {
-            return self.transform3d_system.set_parent(child, None);
-        }
-        let parent = EntityId::from_parts(parent_index, self.get_entity_generation(parent_index));
-        self.transform3d_system.set_parent(child, Some(parent))
+        self.core.transform3d_set_parent(child_index, parent_index)
     }
 
     /// The next 3D history commit sets bit 2. No node: the call changes nothing.
     #[wasm_bindgen]
     pub fn transform3d_mark_teleport(&mut self, index: u32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform3d_system.mark_pending_snap(entity);
+        self.core.transform3d_mark_teleport(index)
     }
 
     /// Returns true if the entity has a 3D transform node. Never reads the 2D store.
     #[wasm_bindgen]
     pub fn transform3d_has(&self, index: u32) -> bool {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform3d_system.get_transform(entity).is_some()
+        self.core.transform3d_has(index)
     }
 
     /// Writes 10 little-endian `f32` values at `ptr`: position xyz, quaternion xyzw, scale xyz.
@@ -850,25 +827,7 @@ impl Engine {
     /// [`CoreError::InvalidSharedBuffer`] when `ptr` is not a live buffer, or is shorter than 40 bytes.
     #[wasm_bindgen]
     pub fn transform3d_read_world(&mut self, index: u32, ptr: usize) -> Result<bool, CoreError> {
-        self.shared_buffers.bytes_mut(ptr, 40)?;
-        TransformSystem3D::update(&mut self.transform3d_system);
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        let Some(node) = self.transform3d_system.get_transform(entity) else {
-            return Ok(false);
-        };
-        let position = node.world_position();
-        let rotation = node.world_rotation();
-        let scale = node.world_scale();
-        let words = [
-            position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w,
-            scale.x, scale.y, scale.z,
-        ];
-        let bytes = self.shared_buffers.bytes_mut(ptr, 40)?;
-        let (chunks, _) = bytes.as_chunks_mut::<4>();
-        for (chunk, value) in chunks.iter_mut().zip(words) {
-            *chunk = value.to_le_bytes();
-        }
-        Ok(true)
+        self.core.transform3d_read_world(index, ptr)
     }
 
     /// Packs every 3D node into the buffer that was not written last.
