@@ -13,6 +13,8 @@ declare module "@gwenjs/schema" {
     physics2d: { gravity: number };
     x: { n: number };
     y: { n: number };
+  }
+  interface GwenEngineServices {
     errors: { n: number };
     "wasm:bridge": { n: number };
     memory: { n: number };
