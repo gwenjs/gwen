@@ -232,6 +232,34 @@ function dtsLines(variant: Variant): string[] {
   return lines.sort();
 }
 
+/** The three exports the physics2d case of the signature test calls. */
+interface Step2D {
+  physics_init(gx: number, gy: number, maxEntities: number): void;
+  physics_step(delta: number): void;
+  physics_get_collision_event_count(): number;
+}
+
+/** The three exports the physics3d case of the signature test calls. */
+interface Step3D {
+  physics3d_init(gx: number, gy: number, gz: number, maxEntities: number): void;
+  physics3d_step(delta: number): void;
+  physics3d_get_collision_event_count(): number;
+}
+
+function hasStep2D(raw: object): raw is Step2D {
+  return (
+    "physics_init" in raw && "physics_step" in raw && "physics_get_collision_event_count" in raw
+  );
+}
+
+function hasStep3D(raw: object): raw is Step3D {
+  return (
+    "physics3d_init" in raw &&
+    "physics3d_step" in raw &&
+    "physics3d_get_collision_event_count" in raw
+  );
+}
+
 describe("WASM export signatures", () => {
   it("rejects a non-function wasm import", () => {
     const cursor = { i: 0 };
@@ -283,11 +311,7 @@ describe("WASM export signatures", () => {
       expect(raw.count_entities()).toBe(0);
 
       if (variant === "physics2d") {
-        if (
-          raw.physics_init === undefined ||
-          raw.physics_step === undefined ||
-          raw.physics_get_collision_event_count === undefined
-        ) {
+        if (!hasStep2D(raw)) {
           throw new Error(
             "physics2d exports physics_init, physics_step and physics_get_collision_event_count",
           );
@@ -298,11 +322,7 @@ describe("WASM export signatures", () => {
       }
 
       if (variant === "physics3d") {
-        if (
-          raw.physics3d_init === undefined ||
-          raw.physics3d_step === undefined ||
-          raw.physics3d_get_collision_event_count === undefined
-        ) {
+        if (!hasStep3D(raw)) {
           throw new Error(
             "physics3d exports physics3d_init, physics3d_step and physics3d_get_collision_event_count",
           );

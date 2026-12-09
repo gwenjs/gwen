@@ -731,12 +731,16 @@ describe("navigation grid", () => {
   });
 });
 
+function isPathBuffer3D(engine: object): engine is Physics3DWasmBridge {
+  return "physics3d_get_path_buffer_ptr_3d" in engine;
+}
+
 describe("physics3d path buffer pointer", () => {
   it("physics3d_get_path_buffer_ptr_3d without a world throws PHYSICS3D:NOT_INITIALIZED", async () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 8 });
     try {
-      const bridge = handle.bridge.getPhysicsBridge();
-      if (!("physics3d_get_path_buffer_ptr_3d" in bridge)) {
+      const bridge = handle.bridge.engine();
+      if (!isPathBuffer3D(bridge)) {
         throw new Error("expected the physics3d bridge");
       }
       const read = bridge.physics3d_get_path_buffer_ptr_3d;

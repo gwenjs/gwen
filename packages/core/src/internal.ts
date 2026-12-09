@@ -19,7 +19,6 @@ export {
 export type {
   WasmEntityId,
   WasmEngine,
-  WasmEnginePhysics2D,
   WasmEnginePhysics3D,
   GwenCoreWasm,
   InitWasmOptions,

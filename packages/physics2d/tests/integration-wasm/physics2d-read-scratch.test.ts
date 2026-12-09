@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { WasmEnginePhysics2D } from "../../src/engine/wasm-bridge-types.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import type { Physics2DWasmBridge } from "../../src/plugin/bridge";
 
 const DYNAMIC = 1;
 
@@ -18,16 +18,20 @@ function linearMemory(handle: RealEngineHandle): WebAssembly.Memory {
   return memory;
 }
 
-function physics2d(handle: RealEngineHandle): WasmEnginePhysics2D {
-  const bridge = handle.bridge.getPhysicsBridge();
-  if (!("physics_read_position" in bridge)) {
+function isPhysics2d(engine: object): engine is Physics2DWasmBridge {
+  return "physics_read_position" in engine;
+}
+
+function physics2d(handle: RealEngineHandle): Physics2DWasmBridge {
+  const bridge = handle.bridge.engine();
+  if (!isPhysics2d(bridge)) {
     throw new Error("expected the physics2d bridge");
   }
   return bridge;
 }
 
 /** Three `f32` at the engine's scratch. `>>> 0` is the glue's u32 address. */
-function scratchView(memory: WebAssembly.Memory, bridge: WasmEnginePhysics2D): Float32Array {
+function scratchView(memory: WebAssembly.Memory, bridge: Physics2DWasmBridge): Float32Array {
   const ptr = bridge.physics_get_read_scratch_ptr() >>> 0;
   return new Float32Array(memory.buffer, ptr, 3);
 }
@@ -58,7 +62,7 @@ describe("physics2d read scratch", () => {
       const bridge = physics2d(handle);
       bridge.physics_init(0, 0, 8);
       const body = handle.bridge.createEntity();
-      bridge.add_entity_transform(body.index, 3, -4, 0.5, 1, 1);
+      handle.bridge.engine().add_entity_transform(body.index, 3, -4, 0.5, 1, 1);
       bridge.physics_add_rigid_body(body.index, null, null, DYNAMIC, 1, 1, 0, 0, 0, 0);
 
       const memory = linearMemory(handle);

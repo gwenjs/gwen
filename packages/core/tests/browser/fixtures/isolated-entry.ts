@@ -2,11 +2,7 @@ import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "../../../src/engine/engine-factory";
 import type { GwenEngine } from "../../../src/engine/engine-types";
 import { WasmBridgeImpl } from "../../../src/internal";
-import type {
-  InitWasmOptions,
-  WasmEnginePhysics2D,
-  WasmEnginePhysics3D,
-} from "../../../src/engine/wasm-bridge-types";
+import type { InitWasmOptions } from "../../../src/engine/wasm-bridge-types";
 
 /**
  * One engine the page keeps alive.
@@ -297,10 +293,37 @@ function medianStepMs(samples: readonly number[]): number {
   return (lower + upper) / 2;
 }
 
-function isPhysics2d(
-  bridge: WasmEnginePhysics2D | WasmEnginePhysics3D,
-): bridge is WasmEnginePhysics2D {
-  return "physics_step" in bridge;
+/** The physics2d exports the step timing calls, as the plugin declares them (`packages/physics2d/src/plugin/bridge.ts`). */
+interface TimedPhysics {
+  physics_init(gx: number, gy: number, maxEntities: number): void;
+  physics_add_rigid_body(
+    slot: number,
+    x: number | null | undefined,
+    y: number | null | undefined,
+    bodyType: number,
+    mass: number,
+    gravityScale: number,
+    linearDamping: number,
+    angularDamping: number,
+    vx: number,
+    vy: number,
+  ): number;
+  physics_add_box_collider(
+    bodyHandle: number,
+    hw: number,
+    hh: number,
+    restitution: number,
+    friction: number,
+    isSensor: number,
+    density: number,
+    membership: number,
+    filter: number,
+  ): void;
+  physics_step(delta: number): void;
+}
+
+function isPhysics2d(engine: object): engine is TimedPhysics {
+  return "physics_step" in engine;
 }
 
 /**
@@ -315,10 +338,10 @@ const STEP_COUNT = 64;
 /**
  * Sixteen isolated physics2d engines, 500 entities each.
  * One dynamic body per entity: `physics_add_rigid_body`
- * (`packages/core/src/engine/wasm-bridge-types.ts:400`), body type 1
+ * (`packages/physics2d/src/plugin/bridge.ts`), body type 1
  * (`packages/physics2d/src/types/bodies.ts:10`), then `physics_add_box_collider`
- * (`packages/core/src/engine/wasm-bridge-types.ts:417`) so the step touches body memory.
- * The bridge is `getPhysicsBridge` (`packages/core/src/engine/wasm-bridge.ts:595`).
+ * (`packages/physics2d/src/plugin/bridge.ts`) so the step touches body memory.
+ * The bridge is `engine()` (`packages/core/src/engine/wasm-bridge.ts`).
  */
 async function measurePhysicsSteps(): Promise<{ early: number; late: number }> {
   const samples: number[] = [];
@@ -328,7 +351,7 @@ async function measurePhysicsSteps(): Promise<{ early: number; late: number }> {
     if (!made.ok || held === undefined) {
       throw new Error("physics2d isolated engine did not open.");
     }
-    const physics = held.bridge.getPhysicsBridge();
+    const physics = held.bridge.engine();
     if (!isPhysics2d(physics)) throw new Error("physics2d bridge has no physics_step.");
     physics.physics_init(0, -9.81, 500);
     for (let n = 0; n < 500; n += 1) {

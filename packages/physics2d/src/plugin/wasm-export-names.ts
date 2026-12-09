@@ -1,7 +1,7 @@
-import type { Physics2DWasmBridge } from "./wasm-surface";
+import type { Physics2DWasmBridge } from "./bridge";
 
 /**
- * `Physics2DWasmBridge` export names, in interface order (`WasmEnginePhysics2D` in core).
+ * `Physics2DWasmBridge` export names, in interface order (`bridge.ts`).
  * Setup checks this list once through the surface. It is not sorted.
  */
 export const PHYSICS2D_WASM_EXPORTS = [

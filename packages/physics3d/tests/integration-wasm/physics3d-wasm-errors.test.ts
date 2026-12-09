@@ -18,9 +18,13 @@ describe("physics3d WASM errors", () => {
     return handle.engine.inject("physics3d");
   }
 
+  function isPhysics3D(engine: object): engine is WasmEnginePhysics3D {
+    return "physics3d_add_body" in engine;
+  }
+
   function rawPhysics(handle: RealEngineHandle): WasmEnginePhysics3D {
-    const bridge = handle.bridge.getPhysicsBridge();
-    if (!("physics3d_add_body" in bridge)) {
+    const bridge = handle.bridge.engine();
+    if (!isPhysics3D(bridge)) {
       throw new Error("expected the physics3d bridge");
     }
     return bridge;

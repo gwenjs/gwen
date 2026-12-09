@@ -401,7 +401,6 @@ it("a rejected glue init leaves the bridge variant untouched", async () => {
     );
     expect(rejected.code).toBe("CORE:WASM_LOAD_ERROR");
     expect(bridgeA.variant).toBe("light");
-    expect(bridgeA.hasPhysics()).toBe(false);
 
     const mismatch = asGwenError(
       await settled(() =>

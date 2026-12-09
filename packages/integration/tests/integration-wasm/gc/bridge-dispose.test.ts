@@ -90,7 +90,7 @@ function holdArray(view: MemoryView<"u8">): WeakRef<Uint8Array> {
 
 /** The glue object dies with this call. The test keeps only the WeakRef. */
 function holdPhysicsGlue(bridge: WasmBridgeImpl): WeakRef<object> {
-  const glue = bridge.getPhysicsBridge();
+  const glue = bridge.engine();
   return new WeakRef(glue);
 }
 
@@ -190,17 +190,6 @@ describe("bridge dispose", () => {
       assertGc();
       await engine.stop();
       expectDisposed(capture(() => bridge.engine()));
-    } finally {
-      await engine.stop();
-    }
-  });
-
-  it("getPhysicsBridge() throws CORE:ENGINE_DISPOSED after stop()", async () => {
-    const { engine, bridge } = await owned("physics2d");
-    try {
-      assertGc();
-      await engine.stop();
-      expectDisposed(capture(() => bridge.getPhysicsBridge()));
     } finally {
       await engine.stop();
     }

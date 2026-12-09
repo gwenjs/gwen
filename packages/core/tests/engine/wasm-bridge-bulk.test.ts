@@ -9,8 +9,6 @@ function makeMockBridge(overrides: Partial<WasmBridge> = {}): WasmBridge {
   return {
     isActive: vi.fn().mockReturnValue(true),
     variant: "light",
-    hasPhysics: vi.fn().mockReturnValue(false),
-    getPhysicsBridge: vi.fn(),
     engine: vi.fn(),
     createEntity: vi.fn(),
     deleteEntity: vi.fn(),

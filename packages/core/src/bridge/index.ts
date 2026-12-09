@@ -1,6 +1,6 @@
 import { GwenError } from "@gwenjs/schema";
 
-import type { CoreVariant, WasmBridge } from "../engine/wasm-bridge-types.js";
+import type { CoreVariant, WasmBridge, WasmEngineBase } from "../engine/wasm-bridge-types.js";
 import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "../internal.js";
 
 /** Thrown by `requireExports` when a declared name is absent. */
@@ -10,18 +10,19 @@ const BridgeErrorCodes = {
 
 /**
  * One plugin-owned surface.
- * `Exports` is the plugin's glue type. Core holds no 2D or 3D type here.
+ * `Exports` is the plugin's glue type. It defaults to the base exports.
+ * Core holds no 2D or 3D type here.
  */
-export interface WasmSurfaceSpec<Exports extends object> {
+export interface WasmSurfaceSpec<Exports extends object = WasmEngineBase> {
   readonly id: string;
   readonly exports: readonly (keyof Exports & string)[];
   readonly codePrefix: string;
 }
 
-/** One surface bound to the current engine. `exports` is that plugin's live glue. */
-export interface WasmSurfaceHandle<Exports extends object> {
+/** One surface bound to the current engine. `exports` is the base exports and that plugin's live glue. */
+export interface WasmSurfaceHandle<Exports extends object = WasmEngineBase> {
   readonly variant: CoreVariant;
-  readonly exports: Exports;
+  readonly exports: WasmEngineBase & Exports;
   requireExports(): void;
   readonly memory: WebAssembly.Memory | null;
   mapError(err: unknown, exportName: string): unknown;
@@ -30,7 +31,7 @@ export interface WasmSurfaceHandle<Exports extends object> {
   freeSharedBuffer(ptr: number, byteLength: number): void;
 }
 
-export function defineWasmSurface<Exports extends object>(
+export function defineWasmSurface<Exports extends object = WasmEngineBase>(
   spec: WasmSurfaceSpec<Exports>,
 ): WasmSurfaceSpec<Exports> {
   return {
@@ -45,19 +46,19 @@ export function defineWasmSurface<Exports extends object>(
  * Outside `engine.run`, or when the engine has no `wasm:bridge` service, this throws
  * `CORE:OUTSIDE_ENGINE_CONTEXT`. The default composable name is `"useWasmSurface"`.
  */
-export function useWasmSurface<Exports extends object>(
+export function useWasmSurface<Exports extends object = WasmEngineBase>(
   surface: WasmSurfaceSpec<Exports>,
   composable = "useWasmSurface",
 ): WasmSurfaceHandle<Exports> {
   return new SurfaceHandle(getWasmBridge(composable), surface);
 }
 
-function liveExports<Exports extends object>(engine: object): Exports;
-function liveExports(engine: object): object {
+function liveExports<Exports extends object>(engine: WasmEngineBase): WasmEngineBase & Exports;
+function liveExports(engine: WasmEngineBase): WasmEngineBase {
   return engine;
 }
 
-class SurfaceHandle<Exports extends object> implements WasmSurfaceHandle<Exports> {
+class SurfaceHandle<Exports extends object = WasmEngineBase> implements WasmSurfaceHandle<Exports> {
   readonly variant: CoreVariant;
   private readonly bridge: WasmBridge;
   private readonly names: readonly (keyof Exports & string)[];
@@ -73,7 +74,7 @@ class SurfaceHandle<Exports extends object> implements WasmSurfaceHandle<Exports
     this.accepts = (code): code is string => typeof code === "string" && code.startsWith(prefix);
   }
 
-  get exports(): Exports {
+  get exports(): WasmEngineBase & Exports {
     return liveExports(this.bridge.engine());
   }
 

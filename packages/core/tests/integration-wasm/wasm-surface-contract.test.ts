@@ -7,6 +7,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { defineWasmSurface, useWasmSurface, type WasmSurfaceSpec } from "../../src/bridge/index.js";
 import { CoreErrorCodes, createEngine, GwenWasmError } from "../../src/index.js";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import { createRealEngine } from "../../src/testing/create-real-engine.js";
 
@@ -86,7 +87,7 @@ describe("wasm surface contract", () => {
     const real = await createRealEngine({ variant: "light", maxEntities: 8 });
     try {
       const handle = real.engine.run(() => useWasmSurface(lightSurface("light-glue")));
-      expectTypeOf(handle.exports).toEqualTypeOf<LightExports>();
+      expectTypeOf(handle.exports).toEqualTypeOf<WasmEngineBase & LightExports>();
       expect(handle.exports.count_entities()).toBe(0);
       expect(handle.exports.count_entities()).toBe(real.bridge.engine().count_entities());
       expect(handle.exports.stats()).toBe(LIGHT_STATS);
