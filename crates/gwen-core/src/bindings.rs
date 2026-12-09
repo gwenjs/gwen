@@ -14,6 +14,10 @@ mod panic_hook;
 use crate::ecs::chunk_store::{ChunkStore, LAYOUT_REASON_UNREGISTERED_TYPE};
 use crate::ecs::entity::{EntityId, EntityManager};
 use crate::ecs::error::{bulk_len_u32, CoreError, MAX_ENTITIES_LIMIT};
+use crate::engine::history::{
+    history_pair_bytes, history_pair_bytes_3d, write_history_slot, TransformHistory,
+};
+use crate::transform::TRANSFORM3D_STRIDE;
 use crate::transform::{Transform, TransformSystem, FLAG_HAS_TRANSFORM};
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
 use crate::transform_math::Vec2;
@@ -30,52 +34,9 @@ use crate::physics2d::{
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
 
 use crate::shared_buffer::SharedBuffers;
-use crate::transform::{TRANSFORM3D_STRIDE, TRANSFORM_STRIDE};
+use crate::transform::TRANSFORM_STRIDE;
 /// Local alias so all buffer arithmetic below reads as `STRIDE` unchanged.
 const STRIDE: usize = TRANSFORM_STRIDE;
-
-/// Two fixed world-pose buffers. `current` is the index last written.
-struct TransformHistory {
-    buffers: [Vec<u8>; 2],
-    current: Option<u32>,
-}
-
-impl TransformHistory {
-    fn new() -> Self {
-        Self {
-            buffers: [Vec::new(), Vec::new()],
-            current: None,
-        }
-    }
-}
-
-/// Byte length of both history buffers, or `None` when the product overflows.
-fn history_pair_bytes(max_entities: u32) -> Option<usize> {
-    let entities = usize::try_from(max_entities).ok()?;
-    entities.checked_mul(2)?.checked_mul(TRANSFORM_STRIDE)
-}
-
-fn history_pair_bytes_3d(max_entities: u32) -> Option<usize> {
-    let entities = usize::try_from(max_entities).ok()?;
-    entities.checked_mul(2)?.checked_mul(TRANSFORM3D_STRIDE)
-}
-
-fn write_history_slot<const N: usize>(buffer: &mut [u8], index: u32, packed: &[u8; N]) -> bool {
-    let Ok(slot_index) = usize::try_from(index) else {
-        return false;
-    };
-    let Some(offset) = slot_index.checked_mul(N) else {
-        return false;
-    };
-    let Some(end) = offset.checked_add(N) else {
-        return false;
-    };
-    let Some(dest) = buffer.get_mut(offset..end) else {
-        return false;
-    };
-    dest.copy_from_slice(packed);
-    true
-}
 
 fn write_f32(slot: &mut [u8; STRIDE], offset: usize, value: f32) {
     slot[offset..offset + 4].copy_from_slice(&value.to_le_bytes());

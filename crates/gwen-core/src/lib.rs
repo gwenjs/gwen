@@ -22,6 +22,7 @@
 //! ## Architecture
 //!
 //! - **ECS** (`ecs/`): archetype-based entity-component system with bitset queries.
+//! - **Engine core** (`engine.rs`, `engine/`): the state of one engine, without the JavaScript surface.
 //! - **Bulk ops** (`bulk_ops*.rs`): tier-1/2/3 batch transfers across the WASM boundary.
 //! - **Transforms** (`transform.rs`, `transform3d.rs`): 2D and 3D hierarchies with dirty tracking.
 //! - **Physics 2D** (`physics2d/`): Rapier2D integration (enabled via `physics2d` feature).
@@ -33,6 +34,7 @@ mod shared_buffer;
 pub mod bindings;
 pub mod bulk_ops;
 pub mod ecs;
+pub mod engine;
 pub mod events;
 pub mod fingerprint;
 pub mod transform;
