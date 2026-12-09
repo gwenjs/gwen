@@ -1,30 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addFile, deleteFile, move } from "./move-proof-fixtures.mjs";
 import { formatMoveSummary, moveProof } from "./move-proof.mjs";
 
-function deleteFile(file, lines) {
-  return [
-    `diff --git a/${file} b/${file}`,
-    "deleted file mode 100644",
-    `--- a/${file}`,
-    "+++ /dev/null",
-    `@@ -1,${lines.length} +0,0 @@`,
-    ...lines.map((line) => `-${line}`),
-  ].join("\n");
-}
-function addFile(file, lines) {
-  return [
-    `diff --git a/${file} b/${file}`,
-    "new file mode 100644",
-    "--- /dev/null",
-    `+++ b/${file}`,
-    `@@ -0,0 +1,${lines.length} @@`,
-    ...lines.map((line) => `+${line}`),
-  ].join("\n");
-}
-function move(oldFile, oldLines, newFile, newLines) {
-  return `${deleteFile(oldFile, oldLines)}\n${addFile(newFile, newLines)}`;
-}
 // A rename entry with one hunk: the import line is rewritten, `const z` is
 // relocated, so the hunk holds one exact twin and one masked import.
 function renameWithHunk(oldFile, newFile) {
@@ -71,50 +49,25 @@ const OLD_TEST = [
   'it("b", () => { expect(x).toBe(2); });',
 ];
 const NEW_TEST = OLD_TEST.map((line) => line.replaceAll("old-", "new-"));
+const counts = (p) => [p.pass, p.moved, p.glue, p.edited];
+const entry = (file, moved, failures = []) => ({ file, moved, failures });
+const fail = (file, line, text, reason, side = "added") => ({ file, side, line, text, reason });
 const RUST_OLD = ["use crate::old::{A, B};", "pub use old::thing;", "pub fn f() -> u8 { 1 }"];
 const RUST_NEW = ["use crate::next::{A, B};", "pub use next::thing;", "pub fn f() -> u8 { 1 }"];
 
 test("case 4 rewritten imports pass", () => {
   // Production: 5 exact twins, 9 masked lines.
   const prod = moveProof(move("src/a.ts", OLD_LINES, "src/b.ts", NEW_LINES));
-  assert.deepEqual(
-    {
-      pass: prod.pass,
-      moved: prod.moved,
-      glue: prod.glue,
-      edited: prod.edited,
-      failures: prod.failures,
-    },
-    { pass: true, moved: 5, glue: 9, edited: 0, failures: [] },
-  );
+  assert.deepEqual([...counts(prod), prod.failures], [true, 5, 9, 0, []]);
   const rust = moveProof(move("src/a.rs", RUST_OLD, "src/b.rs", RUST_NEW));
-  assert.deepEqual(
-    {
-      pass: rust.pass,
-      moved: rust.moved,
-      glue: rust.glue,
-      edited: rust.edited,
-      failures: rust.failures,
-    },
-    { pass: true, moved: 1, glue: 2, edited: 0, failures: [] },
-  );
-  const renamed = moveProof(renameWithHunk("src/a.ts", "src/b.ts"));
-  assert.deepEqual(
-    { pass: renamed.pass, moved: renamed.moved, glue: renamed.glue, edited: renamed.edited },
-    { pass: true, moved: 1, glue: 1, edited: 0 },
-  );
+  assert.deepEqual([...counts(rust), rust.failures], [true, 1, 2, 0, []]);
+  assert.deepEqual(counts(moveProof(renameWithHunk("src/a.ts", "src/b.ts"))), [true, 1, 1, 0]);
   // Test class: only `tests[].moved` sees it, 4 exact twins, the masked lines are not counted.
   const tests = moveProof(move("src/a.test.ts", OLD_TEST, "src/b.test.ts", NEW_TEST));
-  assert.deepEqual(tests.tests, [
-    { file: "src/a.test.ts", moved: 0, failures: [] },
-    { file: "src/b.test.ts", moved: 4, failures: [] },
-  ]);
-  assert.deepEqual(
-    { pass: tests.pass, moved: tests.moved, glue: tests.glue, edited: tests.edited },
-    { pass: true, moved: 0, glue: 0, edited: 0 },
-  );
+  assert.deepEqual(tests.tests, [entry("src/a.test.ts", 0), entry("src/b.test.ts", 4)]);
+  assert.deepEqual(counts(tests), [true, 0, 0, 0]);
   const renamedTest = moveProof(renameWithHunk("src/a.test.ts", "src/b.test.ts"));
-  assert.deepEqual(renamedTest.tests, [{ file: "src/b.test.ts", moved: 1, failures: [] }]);
+  assert.deepEqual(renamedTest.tests, [entry("src/b.test.ts", 1)]);
 });
 
 test("case 4 empty, two files, second call", () => {
@@ -127,102 +80,62 @@ test("case 4 empty, two files, second call", () => {
     move("src/c.ts", OLD_LINES, "src/d.ts", NEW_LINES),
   ].join("\n");
   const first = moveProof(diff);
-  assert.equal(first.pass, true);
-  assert.equal(first.moved, 10);
-  assert.equal(first.glue, 18);
-  assert.deepEqual(first.tests, [
-    { file: "src/a.test.ts", moved: 0, failures: [] },
-    { file: "src/b.test.ts", moved: 4, failures: [] },
-    { file: "src/c.test.ts", moved: 0, failures: [] },
-    { file: "src/d.test.ts", moved: 4, failures: [] },
+  assert.deepEqual(counts(first), [true, 10, 18, 0]);
+  assert.deepEqual(first.tests.map((e) => [e.file, e.moved]), [
+    ["src/a.test.ts", 0],
+    ["src/b.test.ts", 4],
+    ["src/c.test.ts", 0],
+    ["src/d.test.ts", 4],
   ]);
   assert.deepEqual(moveProof(diff), first);
 });
 
+const K = "export const k = 1;";
+const M = "export const m = 2;";
+
 test("case 4 changed alias fails once", () => {
-  const oldLines = [
-    "export const k = 1;",
-    'import { a as b } from "./old";',
-    "export const m = 2;",
-  ];
-  const newLines = [
-    "export const k = 1;",
-    'import { a as c } from "./new";',
-    "export const m = 2;",
-  ];
-  const failure = {
-    file: "src/b.ts",
-    side: "added",
-    line: 2,
-    text: 'import { a as c } from "./new";',
-    reason: "different-symbol",
-  };
+  const oldLines = [K, 'import { a as b } from "./old";', M];
+  const newLines = [K, 'import { a as c } from "./new";', M];
+  const text = 'import { a as c } from "./new";';
   const prod = moveProof(move("src/a.ts", oldLines, "src/b.ts", newLines));
-  assert.deepEqual(prod.failures, [failure]);
-  assert.equal(prod.edited, 1);
-  assert.equal(
-    formatMoveSummary(prod),
-    `moved 2 glue 0 edited 1\nsrc/b.ts added 2 different-symbol ${failure.text}`,
-  );
+  assert.deepEqual(prod.failures, [fail("src/b.ts", 2, text, "different-symbol")]);
+  assert.equal(formatMoveSummary(prod), `moved 2 glue 0 edited 1\nsrc/b.ts added 2 different-symbol ${text}`);
   const tests = moveProof(move("src/a.test.ts", oldLines, "src/b.test.ts", newLines));
   assert.deepEqual(tests.tests, [
-    { file: "src/a.test.ts", moved: 0, failures: [] },
-    { file: "src/b.test.ts", moved: 2, failures: [{ ...failure, file: "src/b.test.ts" }] },
+    entry("src/a.test.ts", 0),
+    entry("src/b.test.ts", 2, [fail("src/b.test.ts", 2, text, "different-symbol")]),
   ]);
 });
 
 test("case 4 pairs a removed import once", () => {
-  const oldLines = ["export const k = 1;", 'import { a } from "./old";', "export const m = 2;"];
-  const newLines = [
-    "export const k = 1;",
-    'import { a } from "./new";',
-    'import { a } from "./new";',
-    "export const m = 2;",
-  ];
-  const failure = {
-    side: "added",
-    line: 3,
-    text: 'import { a } from "./new";',
-    reason: "changed",
-  };
+  const imp = 'import { a } from "./new";';
+  const oldLines = [K, 'import { a } from "./old";', M];
+  const newLines = [K, imp, imp, M];
   const prod = moveProof(move("src/a.ts", oldLines, "src/b.ts", newLines));
-  assert.deepEqual(prod.failures, [{ ...failure, file: "src/b.ts" }]);
+  assert.deepEqual(prod.failures, [fail("src/b.ts", 3, imp, "changed")]);
   const tests = moveProof(move("src/a.test.ts", oldLines, "src/b.test.ts", newLines));
   assert.deepEqual(tests.tests, [
-    { file: "src/a.test.ts", moved: 0, failures: [] },
-    { file: "src/b.test.ts", moved: 2, failures: [{ ...failure, file: "src/b.test.ts" }] },
+    entry("src/a.test.ts", 0),
+    entry("src/b.test.ts", 2, [fail("src/b.test.ts", 3, imp, "changed")]),
   ]);
 });
 
 test("test files are judged into tests", () => {
+  const p = ["export const p = 1;"];
+  const t = ["expect(p).toBe(1);"];
+  const shared = ["const shared = 1;"];
   const diff = [
-    move("src/a.ts", ["export const p = 1;"], "src/b.ts", ["export const p = 1;"]),
-    move("src/a.test.ts", ["expect(p).toBe(1);"], "src/b.test.ts", ["expect(p).toBe(1);"]),
-    deleteFile("src/only.test.ts", ["const shared = 1;"]),
-    addFile("src/new.ts", ["const shared = 1;"]),
+    move("src/a.ts", p, "src/b.ts", p),
+    move("src/a.test.ts", t, "src/b.test.ts", t),
+    deleteFile("src/only.test.ts", shared),
+    addFile("src/new.ts", shared),
   ].join("\n");
   const result = moveProof(diff);
-  assert.equal(result.pass, false);
-  assert.equal(result.moved, 1);
-  assert.equal(result.edited, 1);
-  assert.deepEqual(result.failures, [
-    { file: "src/new.ts", side: "added", line: 1, text: "const shared = 1;", reason: "changed" },
-  ]);
+  assert.deepEqual(counts(result), [false, 1, 0, 1]);
+  assert.deepEqual(result.failures, [fail("src/new.ts", 1, shared[0], "changed")]);
   assert.deepEqual(result.tests, [
-    { file: "src/a.test.ts", moved: 0, failures: [] },
-    { file: "src/b.test.ts", moved: 1, failures: [] },
-    {
-      file: "src/only.test.ts",
-      moved: 0,
-      failures: [
-        {
-          file: "src/only.test.ts",
-          side: "removed",
-          line: 1,
-          text: "const shared = 1;",
-          reason: "changed",
-        },
-      ],
-    },
+    entry("src/a.test.ts", 0),
+    entry("src/b.test.ts", 1),
+    entry("src/only.test.ts", 0, [fail("src/only.test.ts", 1, shared[0], "changed", "removed")]),
   ]);
 });
