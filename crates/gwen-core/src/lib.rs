@@ -37,6 +37,7 @@ pub mod ecs;
 pub mod engine;
 pub mod events;
 pub mod fingerprint;
+pub mod link;
 pub mod transform;
 pub mod transform3d;
 pub mod transform_math;

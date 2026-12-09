@@ -843,13 +843,7 @@ fn engine_files_hold_the_six_methods_and_have_no_direction_hit() -> Result<(), S
 }
 
 /// Fields `Engine` may hold next to its one `EngineCore`: the physics glue.
-const PHYSICS_FIELDS: [&str; 5] = [
-    "physics_world",
-    "pose_book",
-    "path_buffer_2d",
-    "read_scratch_2d",
-    "physics3d_world",
-];
+const PHYSICS_FIELDS: [&str; 2] = ["physics2d", "physics3d_world"];
 
 /// `(name, type)` of each field of `pub struct Engine`: doc lines, attributes and blank
 /// lines drop, so a `#[cfg]` does not hide a field. `None` when the struct is not there.
@@ -978,7 +972,7 @@ fn engine_surface_failures(text: &str) -> Vec<String> {
 #[test]
 fn engine_struct_holds_only_the_core_and_physics_fields() -> Result<(), String> {
     // A surface that delegates: one core, one physics field, chains split by rustfmt.
-    let good = "pub struct Engine {\n    /// doc\n    pub(crate) core: EngineCore,\n    #[cfg(feature = \"physics2d\")]\n    pose_book: PoseBook,\n}\n\
+    let good = "pub struct Engine {\n    /// doc\n    pub(crate) core: EngineCore,\n    #[cfg(feature = \"physics2d\")]\n    physics2d: Physics2DLink,\n}\n\
 impl Engine {\n    pub fn new(max_entities: u32) -> Result<Engine, CoreError> {\n        panic_hook::install_panic_hook();\n        Ok(Engine { core: EngineCore::new(max_entities)? })\n    }\n\
     pub fn delete_entity(&mut self) -> bool {\n        self.core.is_alive(0, 0)\n    }\n\
     pub fn is_alive(&self, i: u32, g: u32) -> bool {\n        self\n            .core\n            .is_alive(i, g)\n    }\n\
