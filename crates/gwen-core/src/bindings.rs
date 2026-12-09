@@ -23,12 +23,7 @@ use wasm_bindgen::prelude::*;
 #[cfg(feature = "physics2d")]
 use crate::link::Physics2DLink;
 #[cfg(feature = "physics2d")]
-use crate::physics2d::{
-    pose::{world_pose, PoseBook},
-    BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset,
-};
-#[cfg(feature = "physics2d")]
-use crate::{transform::Transform, transform_math::Vec2};
+use crate::physics2d::{ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset};
 
 #[cfg(feature = "physics3d")]
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
@@ -935,45 +930,27 @@ impl Engine {
         _max_entities: u32,
         length_unit: Option<f32>,
     ) -> Result<(), Physics2DError> {
-        let world = PhysicsWorld::with_length_unit(grav_x, grav_y, length_unit.unwrap_or(1.0))?;
-        self.physics2d.world = Some(world);
-        let checks = self.physics2d.pose_book.checks;
-        self.physics2d.pose_book = PoseBook::default();
-        self.physics2d.pose_book.checks = checks;
-        Ok(())
+        self.physics2d.init(grav_x, grav_y, length_unit)
     }
 
     /// Steps by `delta` seconds: pending bodies take their start pose, then bodies write their node.
     #[cfg(feature = "physics2d")]
     pub fn physics_step(&mut self, delta: f32) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics2d.world.as_mut() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        crate::physics2d::world::reject_step_delta(delta)?;
         let core = &mut self.core;
-        let nodes = &mut core.transform_system;
         self.physics2d
-            .pose_book
-            .resolve_pending(world, nodes, &core.entity_manager);
-        world.step(delta)?;
-        let mut poses = world.take_filled_poses(self.physics2d.pose_book.checks);
-        self.physics2d
-            .pose_book
-            .write_back(&mut poses, nodes, &core.entity_manager);
-        world.restore_pose_scratch(poses);
-        Ok(())
+            .step(delta, &mut core.transform_system, &core.entity_manager)
     }
 
     /// Dev check for a node written under its body: on (`1`) or off (`0`, default). A body that
     /// has stepped is checked from its second step after the switch; a pending one from its first.
     #[cfg(feature = "physics2d")]
     pub fn physics_set_transform_checks(&mut self, enabled: u32) {
-        self.physics2d.pose_book.set_checks(enabled != 0);
+        self.physics2d.set_transform_checks(enabled);
     }
 
     #[cfg(feature = "physics2d")]
     pub fn physics_take_transform_conflicts(&mut self) -> Vec<u32> {
-        self.physics2d.pose_book.take_conflicts()
+        self.physics2d.take_transform_conflicts()
     }
 
     /// Drains disabled-slot records as interleaved `[slot, code, ...]` pairs.
@@ -1054,45 +1031,23 @@ impl Engine {
         ccd_enabled: Option<u32>,
         extra_solver_iters: Option<usize>,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics2d.world.as_mut() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        let b_type = match body_type {
-            0 => BodyType::Fixed,
-            1 => BodyType::Dynamic,
-            2 => BodyType::Kinematic,
-            _ => return Err(Physics2DError::InvalidBodyKind { kind: body_type }),
-        };
-        let opts = BodyOptions {
+        let core = &mut self.core;
+        self.physics2d.add_rigid_body(
+            slot,
+            x,
+            y,
+            body_type,
             mass,
             gravity_scale,
             linear_damping,
             angular_damping,
-            initial_velocity: (vx, vy),
-            ccd_enabled: ccd_enabled.map(|v| v != 0),
-            additional_solver_iterations: extra_solver_iters,
-        };
-        let explicit = x.zip(y);
-        let (x, y) = explicit.unwrap_or((0.0, 0.0));
-        let handle = world.add_rigid_body(slot, x, y, b_type, opts)?;
-        self.physics2d
-            .pose_book
-            .mark_pending(slot, explicit.is_none());
-        // The node is created after the add succeeded, so a refusal leaves the hierarchy untouched.
-        let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
-        if self.entity_manager.is_alive(entity)
-            && self.transform_system.get_transform(entity).is_none()
-        {
-            self.transform_system.add_transform(
-                entity,
-                Transform {
-                    position: Vec2::new(x, y),
-                    rotation: 0.0,
-                    scale: Vec2::new(1.0, 1.0),
-                },
-            );
-        }
-        Ok(handle)
+            vx,
+            vy,
+            ccd_enabled,
+            extra_solver_iters,
+            &mut core.transform_system,
+            &core.entity_manager,
+        )
     }
 
     /// Lock or unlock rotation for the body in `slot`.
@@ -1113,15 +1068,7 @@ impl Engine {
 
     #[cfg(feature = "physics2d")]
     pub fn physics_remove_rigid_body(&mut self, slot: u32) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics2d.world.as_mut() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        if !world.contains_body(slot) {
-            return Err(Physics2DError::BodyNotFound { slot });
-        }
-        world.remove_rigid_body(slot);
-        self.physics2d.pose_book.forget(slot);
-        Ok(())
+        self.physics2d.remove_rigid_body(slot)
     }
 
     // ─── Physics 2D — Collider management ──────────────────────────────────────
@@ -1203,11 +1150,9 @@ impl Engine {
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
     #[cfg(feature = "physics2d")]
     pub fn physics_read_position(&mut self, slot: u32) -> Result<bool, Physics2DError> {
-        let Some((x, y, rot)) = self.body_pose(slot)? else {
-            return Ok(false);
-        };
-        *self.physics2d.read_scratch = [x, y, rot];
-        Ok(true)
+        let core = &self.core;
+        self.physics2d
+            .read_position(slot, &core.transform_system, &core.entity_manager)
     }
 
     // Cell 2 keeps the previous rotation. A miss leaves every cell as it was.
@@ -1215,19 +1160,14 @@ impl Engine {
     /// `false` means no body. Errors with `PHYSICS2D:NOT_INITIALIZED` before `physics_init`.
     #[cfg(feature = "physics2d")]
     pub fn physics_read_linear_velocity(&mut self, slot: u32) -> Result<bool, Physics2DError> {
-        let Some((vx, vy)) = self.body_velocity(slot)? else {
-            return Ok(false);
-        };
-        self.physics2d.read_scratch[0] = vx;
-        self.physics2d.read_scratch[1] = vy;
-        Ok(true)
+        self.physics2d.read_linear_velocity(slot)
     }
 
     // A grown `ArrayBuffer` needs a new view. This address does not move.
     /// Pointer to this engine's three-`f32` read scratch. Stable for the engine's life.
     #[cfg(feature = "physics2d")]
     pub fn physics_get_read_scratch_ptr(&self) -> *const f32 {
-        self.physics2d.read_scratch.as_ptr()
+        self.physics2d.read_scratch_ptr()
     }
 
     /// Set the linear velocity of a 2D dynamic rigid body.
@@ -1382,16 +1322,9 @@ impl Engine {
         x: f32,
         y: f32,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics2d.world.as_mut() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        let rot = world.teleport_body(slot, x, y)?;
         let core = &mut self.core;
-        let nodes = &mut core.transform_system;
         self.physics2d
-            .pose_book
-            .place(slot, (x, y, rot), nodes, &core.entity_manager);
-        Ok(())
+            .teleport_body(slot, x, y, &mut core.transform_system, &core.entity_manager)
     }
 
     /// Integrate N kinematic body positions in one WASM call.
@@ -1537,15 +1470,8 @@ impl Engine {
         to_y: f32,
         cell_size: Option<f32>,
     ) -> Result<u32, Physics2DError> {
-        crate::physics2d::pathfinding::find_path_2d(
-            self.physics2d.path_buffer.as_mut(),
-            from_x,
-            from_y,
-            to_x,
-            to_y,
-            cell_size.unwrap_or(1.0),
-        )
-        .map(|count| count as u32)
+        self.physics2d
+            .path_find(from_x, from_y, to_x, to_y, cell_size)
     }
 
     /// Pointer to this engine's 2D path buffer.
@@ -1554,7 +1480,7 @@ impl Engine {
     /// values `(x, y)`.
     #[cfg(feature = "physics2d")]
     pub fn path_get_result_ptr(&self) -> *const f32 {
-        self.physics2d.path_buffer.as_ptr().cast()
+        self.physics2d.path_result_ptr()
     }
 
     // ─── Physics 3D — Pathfinding (RFC pathfinding-3d) ───────────────────────
@@ -3926,46 +3852,11 @@ impl Engine {
 
 #[cfg(feature = "physics2d")]
 impl Engine {
-    /// `(x, y, rotation)` of the body in `slot`, `None` without one. While the body is
-    /// pending its first step, the rotation and, for a body placed from its node, the
-    /// position come from the node's world pose.
-    ///
-    /// Not a `#[wasm_bindgen]` export.
-    fn body_pose(&self, slot: u32) -> Result<Option<(f32, f32, f32)>, Physics2DError> {
-        let Some(world) = self.physics2d.world.as_ref() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        let Some((mut x, mut y, mut rot)) = world.get_position(slot) else {
-            return Ok(None);
-        };
-        if let Some(from_node) = self.physics2d.pose_book.pending_from_node(slot) {
-            let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
-            if let Some((nx, ny, nrot)) = world_pose(&self.transform_system, entity) {
-                (x, y) = if from_node { (nx, ny) } else { (x, y) };
-                rot = nrot;
-            }
-        }
-        Ok(Some((x, y, rot)))
-    }
-
-    /// `(vx, vy)` of the body in `slot`, `None` without one.
-    ///
-    /// Not a `#[wasm_bindgen]` export.
-    fn body_velocity(&self, slot: u32) -> Result<Option<(f32, f32)>, Physics2DError> {
-        let Some(world) = self.physics2d.world.as_ref() else {
-            return Err(Physics2DError::WorldNotInitialized);
-        };
-        Ok(world.get_linear_velocity(slot))
-    }
-
     /// Reads Rapier `is_enabled` for the body in `slot`.
     ///
     /// Not a `#[wasm_bindgen]` export. A missing world or slot is `false`.
     pub fn is_body_enabled(&self, slot: u32) -> bool {
-        let Some(world) = self.physics2d.world.as_ref() else {
-            return false;
-        };
-        world.is_body_enabled(slot)
+        self.physics2d.is_body_enabled(slot)
     }
 }
 
