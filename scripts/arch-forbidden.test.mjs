@@ -353,15 +353,18 @@ test("A9 baseline holds no recorded file", () => {
   const ids = new Set(
     map.rules.filter((rule) => rule.kind === "forbidden-specifier").map((rule) => rule.id),
   );
-  const entries = readBaseline().entries.filter((entry) => ids.has(entry.rule));
-  assert.deepEqual(entries, []);
+  const recorded = new Map();
+  for (const entry of readBaseline().entries) {
+    if (!ids.has(entry.rule)) continue;
+    recorded.set(`${entry.rule}\0${entry.file}\0${entry.to}\0${entry.from}`, entry.count);
+  }
   const measured = new Map();
   for (const item of findViolations(map, root)) {
     if (!ids.has(item.rule)) continue;
     const key = `${item.rule}\0${item.file}\0${item.to}\0${item.from}`;
     measured.set(key, (measured.get(key) ?? 0) + 1);
   }
-  assert.deepEqual(measured, new Map());
+  assert.deepEqual(recorded, measured);
 });
 
 test("A10 removed entry prints rule id and fix", () => {

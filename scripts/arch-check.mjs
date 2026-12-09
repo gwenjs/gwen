@@ -250,9 +250,9 @@ function forbiddenRule(map, from, specifier) {
 }
 
 function classifyForbidden(map, names, file, from, hit) {
-  if (!scansNames(map, file)) return null;
   const rule = forbiddenRule(map, from, hit.specifier);
   if (!rule) return null;
+  if (rule.files !== "all" && !scansNames(map, file)) return null;
   const to = unitForSpecifier(names, hit.specifier);
   if (to === null) return null;
   return asViolation(rule, file, hit.line, hit.specifier, from, to);
@@ -582,8 +582,18 @@ export function dependencyRun(entries, found) {
   return { violations, stale };
 }
 
+function ruleFaults(map) {
+  const lines = [];
+  for (const rule of map.rules ?? []) {
+    if (rule.kind !== "forbidden-specifier" || !Object.hasOwn(rule, "files")) continue;
+    if (rule.files !== "src" && rule.files !== "all")
+      lines.push(`${rule.id}: files must be "src" or "all"`);
+  }
+  return lines;
+}
+
 export function DependencyCheck(map, baseline, root) {
-  const faults = entryFaults(map, baseline.entries);
+  const faults = [...ruleFaults(map), ...entryFaults(map, baseline.entries)];
   if (faults.length > 0) return { code: 1, stdout: `${faults.join("\n")}\n` };
   const report = reportDiff(baseline.entries, findViolations(map, root));
   if (report === "") return { code: 0, stdout: "arch-check: ok\n" };
