@@ -10,6 +10,10 @@
  * the former file: in a created child module `impl T {` with its attributes,
  * its `}` and a `use` line; and a removed `#[cfg(x)]` the diff adds above
  * `mod m;` when the base line under it moved into `m`. Without it, none.
+ * An inline `mod m {` of a Rust file that becomes `mod n;` plus a created `n.rs` passes:
+ * the wrapper is the `mod` line and the first removed `}` that balances braces by depth
+ * (counted on removed lines only). Another name than `m` needs the created file to hold
+ * the removed body lines as a multiset; a wrapper that fails is reported with its lines.
  *
  * @typedef {'changed' | 'different-symbol' | 'visibility-widened'} MoveReason
  * @typedef {{ file: string, side: 'added' | 'removed', line: number, text: string, reason: MoveReason }} MoveFailure
@@ -249,6 +253,10 @@ function parseMod(text) {
   const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*;$/);
   return match ? (match[1] ?? null) : null;
 }
+function parseModOpen(text) {
+  const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?mod\s+([A-Za-z_][A-Za-z0-9_]*)\s*\{$/);
+  return match ? (match[1] ?? null) : null;
+}
 function markGlue(line) {
   line.used = true;
   line.kind = "glue";
@@ -454,6 +462,49 @@ function acceptCfgLines(added, removed, baseText) {
   }
 }
 
+// Case 3. A removed `mod m {` and its closer, with `mod n;` added by the same
+// file for a created file. The span between them is the body of the module.
+function acceptRustMods(added, removed, created, keep) {
+  const nonBlank = (lines) => lines.filter((line) => line.text.trim() !== "");
+  const key = (lines) =>
+    nonBlank(lines)
+      .map((line) => normalize(line.text))
+      .sort()
+      .join("\0");
+  const target = (line) => moduleFiles(line.file, parseMod(line.text) ?? "").find((file) => created.has(file) && keep(file));
+  for (const head of removed) {
+    const name = head.used ? null : parseModOpen(head.text);
+    if (name === null) continue;
+    const after = removed.filter((old) => old.file === head.file && old.line > head.line);
+    let depth = braceDelta(head.text);
+    let end = 0;
+    for (; end < after.length && depth > 0; end += 1) depth += braceDelta(after[end].text);
+    const closer = depth <= 0 ? after[end - 1] : undefined;
+    if (!closer || closer.text.trim() !== "}") continue;
+    const span = after.slice(0, end - 1);
+    const mods = added.filter((line) => !line.used && line.file === head.file && parseMod(line.text) !== null);
+    if (mods.length === 0) continue;
+    const body = (mod) => added.filter((line) => line.file === target(mod));
+    const home =
+      mods.find((mod) => parseMod(mod.text) === name && target(mod) !== undefined) ??
+      mods.find((mod) => target(mod) !== undefined && key(body(mod)) === key(span));
+    if (!home) {
+      if (added.some((line) => !line.used && normalize(line.text) === normalize(head.text))) continue;
+      for (const line of [head, closer]) Object.assign(line, { used: true, kind: "held" });
+      continue;
+    }
+    markGlue(home);
+    head.used = true;
+    closer.used = true;
+    for (const line of nonBlank(body(home))) {
+      const twin = span.find((old) => !old.used && normalize(old.text) === normalize(line.text));
+      if (!twin) continue;
+      twin.used = true;
+      Object.assign(line, { used: true, kind: "moved", match: twin });
+    }
+  }
+}
+
 function parseDiff(diffText) {
     const files = [];
     const added = [];
@@ -637,6 +688,7 @@ function judgeClass(parsed, keep, baseText = null) {
   const created = parsed.created;
     const failures = [];
   acceptRustImpls(added, removed, created, baseText);
+  acceptRustMods(added, removed, created, keep);
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
     const hit = removed.find(
@@ -768,7 +820,7 @@ function judgeClass(parsed, keep, baseText = null) {
     });
   }
   for (const line of removed) {
-    if (line.used || line.text.trim() === "") continue;
+    if ((line.used && line.kind !== "held") || line.text.trim() === "") continue;
     failures.push({
       file: line.file,
       side: "removed",
