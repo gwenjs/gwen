@@ -198,10 +198,17 @@ describe("fake table pin (physics3d)", () => {
   });
 
   it("entity-api holds no core internal entry and nothing is left unconverted", () => {
+    // The baseline is not a test file: it records the file as unconverted until the row leaves.
+    const baseline = readFileSync(`${ROOT}../../architecture/baseline.json`, "utf8");
     expect({
       entityApiHoldsInternalEntry: holdsInternalEntry("tests/entity-api.test.ts"),
+      entityApiRecordedInBaseline: baseline.includes("packages/physics3d/tests/entity-api.test.ts"),
       unconverted: UNCONVERTED,
-    }).toEqual({ entityApiHoldsInternalEntry: false, unconverted: [] });
+    }).toEqual({
+      entityApiHoldsInternalEntry: false,
+      entityApiRecordedInBaseline: false,
+      unconverted: [],
+    });
   });
 
   it("converted files hold no core internal entry", () => {
