@@ -122,3 +122,63 @@ fn link_source_names_no_rapier2d_path() {
         "src/link/physics2d.rs names no rapier2d path"
     );
 }
+
+/// The link state names the surface must not touch.
+const LINK_STATE_NAMES: [&str; 3] = ["pose_book", "path_buffer", "read_scratch"];
+
+/// `(line number, name)` of each field access to a link state name on a code line. An access is a
+/// `.`, the name, then one char that is not an identifier char and not `(`; a line end counts.
+/// Lines that start with `//` are not code.
+fn link_state_accesses(text: &str) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        if line.trim_start().starts_with("//") {
+            continue;
+        }
+        for name in LINK_STATE_NAMES {
+            let needle = format!(".{name}");
+            for (at, _) in line.match_indices(&needle) {
+                let after = line[at + needle.len()..].chars().next();
+                let is_access = match after {
+                    None => true,
+                    Some(next) => !(next.is_alphanumeric() || next == '_' || next == '('),
+                };
+                if is_access {
+                    found.push((index + 1, name.to_string()));
+                }
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn bindings_holds_no_field_access_to_the_link_state() {
+    // One access per name is found, whatever follows the name.
+    let each = "a.pose_book.checks;\nb.path_buffer.as_mut();\nc.read_scratch[0] = 1.0;\nd.read_scratch = x;\n";
+    assert_eq!(
+        link_state_accesses(each),
+        [
+            (1, "pose_book".to_string()),
+            (2, "path_buffer".to_string()),
+            (3, "read_scratch".to_string()),
+            (4, "read_scratch".to_string()),
+        ]
+    );
+    // A name alone on a chain line is found: the line end counts.
+    assert_eq!(
+        link_state_accesses("self.physics2d\n    .pose_book\n    .resolve();\n"),
+        [(2, "pose_book".to_string())]
+    );
+    // A text with none is clean: a function name, a longer name, a call and a comment.
+    let none = "fn physics_get_read_scratch_ptr() {}\nx.path_buffer_ptr();\ny.path_buffer();\n// z.pose_book.checks\n    /// w.read_scratch[0]\n";
+    assert_eq!(link_state_accesses(none), Vec::<(usize, String)>::new());
+
+    let bindings = read_source("src/bindings.rs");
+    assert_ne!(bindings.len(), 0, "src/bindings.rs exists");
+    assert_eq!(
+        link_state_accesses(&bindings),
+        Vec::<(usize, String)>::new(),
+        "src/bindings.rs holds no field access to pose_book, path_buffer or read_scratch"
+    );
+}
