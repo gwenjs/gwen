@@ -128,6 +128,9 @@ function buildPlan() {
   if (names.includes("@gwenjs/physics3d")) {
     runs.push("pnpm --filter @gwenjs/physics3d test:wasm");
   }
+  if (names.includes("@gwenjs/integration")) {
+    runs.push("pnpm --filter @gwenjs/integration test:wasm");
+  }
   if (names.includes("@gwenjs/vite") || names.some((name) => name.startsWith("@gwenjs/fixture-"))) {
     runs.push("pnpm --filter @gwenjs/vite test:bundle");
   }
