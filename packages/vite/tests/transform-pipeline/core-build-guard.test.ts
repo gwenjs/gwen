@@ -6,9 +6,10 @@
  * declared build is not `light`. A package that declares `light` needs nothing.
  */
 
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as appResolve from "@gwenjs/app/resolve";
 import { expect, it } from "vitest";
 import {
   createVariantGuard,
@@ -172,4 +173,29 @@ it("a package with no ./module export passes when the app source has no dev defi
   } finally {
     if (had) Reflect.set(globalThis, key, saved);
   }
+});
+
+it("a ./module export with no import or default entry is read with the app code", async () => {
+  await withRoot(async (root) => {
+    const dir = join(root, "node_modules", "@fix", "cjs-only");
+    mkdirSync(dir, { recursive: true });
+    const exports = { ".": "./index.js", "./module": { require: "./index.cjs" } };
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ exports }));
+    const thrown: unknown = (() => {
+      try {
+        appResolve.resolveModuleEntry(root, "@fix/cjs-only");
+        return undefined;
+      } catch (error) {
+        return error;
+      }
+    })();
+    const codes: unknown = Reflect.get(appResolve, "AppErrorCodes");
+    const missing =
+      typeof codes === "object" && codes !== null
+        ? Reflect.get(codes, "MODULE_ENTRY_MISSING")
+        : undefined;
+    expect(Reflect.get(thrown ?? {}, "code")).toBe(missing);
+    const source = 'import { marker } from "@fix/cjs-only";\n';
+    await expect(run(root, source, light)).resolves.toBeNull();
+  });
 });
