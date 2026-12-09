@@ -281,16 +281,20 @@
       "createRealEngine",
       "isFrameBudgetAdvisory",
       "measureAllocations",
+      "nodeArtefactUrls",
       "resetAutoFallbackLog",
       "setActiveEngine",
       "setEntityDormant",
+      "wasmArtifactDir",
+      "wasmArtifactPath",
       "wasmDataUrl"
     ],
     "types": [
       "AllocationReport",
       "CreateRealEngineOptions",
       "MeasureAllocOptions",
-      "RealEngineHandle"
+      "RealEngineHandle",
+      "SchemaLayout"
     ]
   },
   "./internal": {

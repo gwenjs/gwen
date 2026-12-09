@@ -7,7 +7,7 @@ description: "Test helpers: active engine, allocation window, schema and WASM fi
 
 No semver guarantee. Import it from tests and benches only, never from production code. The entry pulls no vitest.
 
-Exports: `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `NO_MEMORY_WASM`, `wasmDataUrl`. Types: `AllocationReport`, `MeasureAllocOptions`.
+Exports: `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `NO_MEMORY_WASM`, `wasmDataUrl`, `wasmArtifactPath`, `wasmArtifactDir`, `nodeArtefactUrls`. Types: `AllocationReport`, `MeasureAllocOptions`, `SchemaLayout`.
 
 ## Active engine
 
@@ -28,8 +28,12 @@ afterEach(() => {
 
 ## Schema and engine helpers
 
-`computeSchemaLayout` returns the byte layout of a component schema. `componentRegistryFor(engine)` returns the component registry of an engine. `setEntityDormant(engine, id, dormant)` sets the pool dormancy flag of an entity and returns `false` when the engine or the entity is unknown.
+`computeSchemaLayout` returns the byte layout of a component schema, typed `SchemaLayout`. `componentRegistryFor(engine)` returns the component registry of an engine. `setEntityDormant(engine, id, dormant)` sets the pool dormancy flag of an entity and returns `false` when the engine or the entity is unknown.
 
 ## WASM fixtures
 
 `NO_MEMORY_WASM` is a module that compiles but exports no memory. `wasmDataUrl(bytes)` turns bytes into a `data:application/wasm;base64,` URL.
+
+## WASM artefact lookups
+
+`wasmArtifactPath(variant, fileName)` returns the absolute path of a built artefact, for example `wasmArtifactPath("light", "gwen_core_factory.js")`. `wasmArtifactDir(variant)` returns the folder of a variant, and `wasmArtifactDir()` returns the `wasm` folder that holds them. `wasmArtifactDir` only locates: it does not throw for a variant that is not built. `nodeArtefactUrls(variant)` returns `{ jsUrl, wasmUrl }`: a `file:` URL of `gwen_core_factory.js` and a `data:application/wasm;base64,` URL of the `.wasm` bytes. All three give the same result from any working directory. When a file is missing, `wasmArtifactPath` and `nodeArtefactUrls` throw a `GwenError` with code `CORE:WASM_LOAD_ERROR` and the message `WASM artifact missing for variant "<variant>": <path>. Run pnpm build:wasm.` See [the errors page](/api/errors#core-wasm-load-error).

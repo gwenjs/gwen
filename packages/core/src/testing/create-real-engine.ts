@@ -1,17 +1,12 @@
 /// <reference types="node" />
 
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
 import { createEngine } from "../engine/engine-factory.js";
 import { SceneEnginePlugin } from "../scene/engine-plugin.js";
 import type { GwenEngine, GwenEngineOptions } from "../engine/engine-types.js";
 import { WasmBridgeImpl } from "../engine/wasm-bridge.js";
 import { resetAutoFallbackLog as clearAutoFallbackFlags } from "../engine/wasm-instance-provider.js";
 import type { CoreVariant } from "../engine/wasm-bridge-types.js";
-import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { nodeArtefactUrls } from "./wasm-artifacts.js";
 
 export interface RealEngineHandle {
   readonly engine: GwenEngine;
@@ -35,27 +30,6 @@ export interface CreateRealEngineOptions {
   readonly scenes?: true;
 }
 
-function artifactPath(variant: CoreVariant, fileName: string): string {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    path.join(here, "../../wasm", variant, fileName),
-    path.join(here, "../wasm", variant, fileName),
-    path.join(here, "../../../wasm", variant, fileName),
-  ];
-  const found = candidates.find((candidate) => existsSync(candidate));
-  return found ?? path.join(here, "../../wasm", variant, fileName);
-}
-
-function assertArtifact(variant: CoreVariant, filePath: string): void {
-  if (!existsSync(filePath)) {
-    throw new GwenError(
-      CoreErrorCodes.WASM_LOAD_ERROR,
-      `WASM artifact missing for variant "${variant}": ${filePath}. Run pnpm build:wasm.`,
-      { composable: "createRealEngine" },
-    );
-  }
-}
-
 /**
  * Boot a real {@link GwenEngine} on the real `gwen-core` wasm binary.
  * `jsUrl` / `wasmUrl` go to `bridge.init` only — they are not engine options.
@@ -66,14 +40,7 @@ function assertArtifact(variant: CoreVariant, filePath: string): void {
 export async function createRealEngine(
   options: CreateRealEngineOptions,
 ): Promise<RealEngineHandle> {
-  const jsPath = artifactPath(options.variant, "gwen_core_factory.js");
-  const wasmPath = artifactPath(options.variant, "gwen_core_bg.wasm");
-  assertArtifact(options.variant, jsPath);
-  assertArtifact(options.variant, wasmPath);
-
-  const jsUrl = pathToFileURL(jsPath).href;
-  const wasmBytes = readFileSync(wasmPath);
-  const wasmUrl = `data:application/wasm;base64,${wasmBytes.toString("base64")}`;
+  const { jsUrl, wasmUrl } = nodeArtefactUrls(options.variant);
 
   const bridge = new WasmBridgeImpl();
   await bridge.init(options.variant, {
