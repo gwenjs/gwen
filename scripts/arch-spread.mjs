@@ -1,5 +1,5 @@
 import { unitOfFile } from "./arch-map.mjs";
-import { isProductionPath } from "./move-proof.mjs";
+import { isProductionPath } from "./move-proof-paths.mjs";
 
 /** @param {string[]} lines */
 function visibleLines(lines) {
