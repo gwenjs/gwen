@@ -23,6 +23,7 @@
   },
   "./resolve": {
     "values": [
+      "AppErrorCodes",
       "GwenApp",
       "GwenAppConfigError",
       "GwenConfigLoadError",

@@ -15,6 +15,7 @@
 
 export { resolveGwenConfig } from "./config";
 export { resolveModuleEntry } from "./module-entry";
+export { AppErrorCodes } from "./error-codes";
 export { GwenAppConfigError } from "./config-error";
 export { loadRawGwenConfig, GwenConfigLoadError } from "./config-loader";
 export type { RawGwenConfig } from "./config-loader";
