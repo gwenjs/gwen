@@ -286,6 +286,36 @@
       "specifier": "@gwenjs/core/internal",
       "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+    },
+    {
+      "id": "layers:@gwenjs/core",
+      "kind": "layers",
+      "unit": "@gwenjs/core",
+      "layers": [
+        {
+          "name": "kernel",
+          "paths": [
+            "types/", "types.ts", "utils/", "logger/", "internal/", "core/", "components/",
+            "context/", "hooks/", "schema.ts", "disposable.ts", "cleanup-context.ts",
+            "errors.generated.ts", "engine/engine-errors.ts", "engine/engine-api.ts",
+            "engine/config-error.ts", "engine/context.ts", "engine/entity-trace.ts",
+            "engine/wasm-module-handle.ts", "engine/expected-abi.generated.ts"
+          ]
+        },
+        { "name": "bridge", "paths": ["bridge/"] },
+        { "name": "engine", "paths": ["engine/"] },
+        { "name": "system", "paths": ["system/"] },
+        { "name": "actor", "paths": ["actor/"] },
+        { "name": "scene", "paths": ["scene/"] },
+        { "name": "router", "paths": ["router/"] },
+        { "name": "tween", "paths": ["tween/"] },
+        { "name": "dev", "paths": ["hmr/", "introspection/", "testing/"] },
+        {
+          "name": "entries",
+          "paths": ["index.ts", "internal.ts", "node.ts", "testing.ts", "errors.ts", "bridge/index.ts"]
+        }
+      ],
+      "record": "0009", "fix": "import only the same layer or a lower one; move the shared code down to the lower layer"
     }
   ]
 }

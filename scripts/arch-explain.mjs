@@ -19,7 +19,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { unitOfFile } from "./arch-map.mjs";
+import { layerIndex, layersRuleOf, unitOfFile } from "./arch-map.mjs";
 
 const USAGE = "node scripts/arch-explain.mjs [--root <dir>] <path>";
 const MAP = "architecture/map.json";
@@ -159,6 +159,9 @@ function main() {
     `role: ${unit.role}`,
     `input: ${input}`,
   ];
+  const layered = layersRuleOf(loaded.rules, unit.id);
+  const layer = layered ? layered.layers?.[layerIndex(layered, unit.path, input)] : undefined;
+  if (layer) lines.push(`layer: ${layer.name}`);
   if (unit.kind === "crate") lines.push("no dependency rule applies");
   for (const rule of rules) {
     const names = found.get(rule) ?? [];
