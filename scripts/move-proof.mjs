@@ -59,13 +59,7 @@ const FROM_TAIL = /^([^'"`]*\bfrom\s+)(['"`])[^'"`]*\2(\s*;?)$/;
 const RUST_USE =
   /^((?:pub(?:\s*\([^)]*\))?\s+)?use\s+)[A-Za-z_]\w*(?:::[A-Za-z_]\w*)*(::\{.*|::\*\s*;?|::[A-Za-z_]\w*(?:\s+as\s+[A-Za-z_]\w*)?\s*;?)$/;
 
-/**
- * The line with its module path replaced by `PATH`, or null when the line is
- * not an import form.
- *
- * @param {string} text
- * @returns {string | null}
- */
+// The line with its module path replaced by `PATH`, or null for a non-import line.
 function maskModulePath(text) {
   const line = text.trim();
   if (/^(?:\/\/|\/\*|\*)/.test(line)) return null;
@@ -77,13 +71,7 @@ function maskModulePath(text) {
   return use ? `${use[1]}PATH${use[2]}` : null;
 }
 
-/**
- * The `name as alias` pairs of a line, sorted. Two imports with the same names
- * and different aliases are two different lines.
- *
- * @param {string} text
- * @returns {string}
- */
+// The `name as alias` pairs of a line, sorted: another alias is another line.
 function aliasKey(text) {
   const pairs = [...text.matchAll(/\b([A-Za-z_]\w*)\s+as\s+([A-Za-z_]\w*)/g)];
   return pairs

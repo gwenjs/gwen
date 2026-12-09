@@ -31,12 +31,8 @@ function sourceChange(files) {
   return (files ?? []).some((file) => !isDocs(file));
 }
 
-/**
- * The test files of the diff that no move proof matches. A test file N is
- * matched when `moveProof.tests` has an entry for N with moved lines and no
- * failure. A deleted old path is never in `changedTestFiles`; an entry with
- * `moved` 0 (modified, new, or a rename without hunk) leaves the file here.
- */
+// A test file is matched when `moveProof.tests` has an entry for it with moved
+// lines and no failure. The others (modified, new, rename without hunk) stay.
 export function unmatchedTestFiles(input) {
   const tests = input.structural?.moveProof?.tests ?? [];
   return (input.changedTestFiles ?? []).filter(

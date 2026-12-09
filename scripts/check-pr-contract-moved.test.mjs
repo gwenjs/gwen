@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { reviewPrContract } from "./check-pr-contract.mjs";
+import { move } from "./move-proof-fixtures.mjs";
 import { moveProof } from "./move-proof.mjs";
 
 const CONTRACT_SCRIPT = fileURLToPath(new URL("./check-pr-contract.mjs", import.meta.url));
@@ -33,57 +34,11 @@ function testSource(name, expected, depth) {
   ].join("\n");
 }
 
-function deleteFile(file, text) {
-  const lines = text.replace(/\n$/, "").split("\n");
-  return [
-    `diff --git a/${file} b/${file}`,
-    "deleted file mode 100644",
-    `--- a/${file}`,
-    "+++ /dev/null",
-    `@@ -1,${lines.length} +0,0 @@`,
-    ...lines.map((line) => `-${line}`),
-  ].join("\n");
-}
-
-function addFile(file, text) {
-  const lines = text.replace(/\n$/, "").split("\n");
-  return [
-    `diff --git a/${file} b/${file}`,
-    "new file mode 100644",
-    "--- /dev/null",
-    `+++ b/${file}`,
-    `@@ -0,0 +1,${lines.length} @@`,
-    ...lines.map((line) => `+${line}`),
-  ].join("\n");
-}
-
-function moveDiff(oldFile, oldText, newFile, newText) {
-  return `${deleteFile(oldFile, oldText)}\n${addFile(newFile, newText)}\n`;
-}
-
 function body(cell, row) {
-  return [
-    "## Acceptance -> test",
-    "",
-    "| Acceptance | Test |",
-    "| --- | --- |",
-    `| line | ${cell} |`,
-    "",
-    "## Red proof",
-    "",
-    "| Test file | Command | Failing line |",
-    "| --- | --- | --- |",
-    row,
-    "",
-    "## Breaking changes",
-    "",
-    "None.",
-    "",
-    "## Blast radius",
-    "",
-    "None.",
-    "",
-  ].join("\n");
+  const head = "## Acceptance -> test\n\n| Acceptance | Test |\n| --- | --- |";
+  const proof = "## Red proof\n\n| Test file | Command | Failing line |\n| --- | --- | --- |";
+  const tail = "## Breaking changes\n\nNone.\n\n## Blast radius\n\nNone.\n";
+  return `${head}\n| line | ${cell} |\n\n${proof}\n${row}\n\n${tail}`;
 }
 
 function judge(text, diff, changedFiles, changedTestFiles) {
@@ -98,7 +53,7 @@ function judge(text, diff, changedFiles, changedTestFiles) {
 }
 
 test("matched test file needs no row", () => {
-  const diff = moveDiff(
+  const diff = move(
     OLD_PATH,
     testSource("a", 1, "../"),
     NEW_PATH,
@@ -123,7 +78,7 @@ test("matched test file needs no row", () => {
 });
 
 test("changed assertion needs a row", () => {
-  const diff = moveDiff(
+  const diff = move(
     OLD_PATH,
     testSource("a", 1, "../"),
     NEW_PATH,
@@ -147,7 +102,7 @@ test("changed assertion needs a row", () => {
 
 test("a line dropped from the old test file lifts nothing", () => {
   const dropped = `${testSource("a", 1, "../")}it("two", () => {});\n`;
-  const diff = moveDiff(OLD_PATH, dropped, NEW_PATH, testSource("a", 1, "../../"));
+  const diff = move(OLD_PATH, dropped, NEW_PATH, testSource("a", 1, "../../"));
   const entries = moveProof(diff).tests ?? [];
   assert.deepEqual(
     entries.map((entry) => [entry.file, entry.moved > 0, entry.failures.length]),
@@ -161,20 +116,13 @@ test("a line dropped from the old test file lifts nothing", () => {
 });
 
 function gitEnv(extra = {}) {
-  const env = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key.startsWith("GIT_")) continue;
-    if (value !== undefined) env[key] = value;
-  }
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
   return { ...env, ...extra };
 }
 
 function git(cwd, args) {
-  const result = spawnSync(
-    "git",
-    ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args],
-    { cwd, env: gitEnv(), encoding: "utf8" },
-  );
+  const pre = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"];
+  const result = spawnSync("git", [...pre, ...args], { cwd, env: gitEnv(), encoding: "utf8" });
   if (result.status !== 0) throw new Error(result.stderr || `git ${args.join(" ")}`);
 }
 
@@ -183,62 +131,49 @@ function writeRel(cwd, rel, text) {
   writeFileSync(join(cwd, rel), text);
 }
 
-function removeRel(cwd, rel) {
-  rmSync(join(cwd, rel), { force: true });
-}
-
 function commitAll(cwd, message) {
   git(cwd, ["add", "-A"]);
   git(cwd, ["commit", "-m", message]);
 }
 
-function archMap() {
-  return {
-    units: [
-      { id: "@gwenjs/kit", kind: "package", path: "packages/kit", role: "tooling" },
-      { id: "@gwenjs/core", kind: "package", path: "packages/core", role: "core" },
-    ],
-    rules: [
-      {
-        id: "edge:@gwenjs/kit",
-        kind: "edge",
-        from: "@gwenjs/kit",
-        allow: [],
-        record: "0008",
-        fix: "x",
-      },
-    ],
-  };
-}
+const ARCH_MAP = JSON.stringify({
+  units: [
+    { id: "@gwenjs/kit", kind: "package", path: "packages/kit", role: "tooling" },
+    { id: "@gwenjs/core", kind: "package", path: "packages/core", role: "core" },
+  ],
+  rules: [{ id: "edge:x", kind: "edge", from: "@gwenjs/kit", allow: [], record: "8", fix: "x" }],
+});
 
 function baseRepo(files) {
   const cwd = mkdtempSync(join(tmpdir(), "pr-contract-moved-"));
   git(cwd, ["init", "-b", "main"]);
-  writeRel(cwd, "architecture/map.json", `${JSON.stringify(archMap())}\n`);
-  writeRel(cwd, "architecture/baseline.json", '{"entries":[]}\n');
-  writeRel(cwd, "packages/kit/package.json", '{"name":"@gwenjs/kit"}\n');
-  writeRel(cwd, "packages/core/package.json", '{"name":"@gwenjs/core"}\n');
-  for (const [rel, text] of Object.entries(files)) writeRel(cwd, rel, text);
+  const fixed = {
+    "architecture/map.json": `${ARCH_MAP}\n`,
+    "architecture/baseline.json": '{"entries":[]}\n',
+    "packages/kit/package.json": '{"name":"@gwenjs/kit"}\n',
+    "packages/core/package.json": '{"name":"@gwenjs/core"}\n',
+  };
+  for (const [rel, text] of Object.entries({ ...fixed, ...files })) writeRel(cwd, rel, text);
   commitAll(cwd, "base");
   git(cwd, ["branch", "base"]);
   return cwd;
 }
 
-function runMain(cwd, text) {
-  const bodyFile = join(cwd, "body.md");
-  writeFileSync(bodyFile, text);
-  return spawnSync(process.execPath, [CONTRACT_SCRIPT, "--body-file", bodyFile, "--title", "t"], {
-    cwd,
-    env: gitEnv({ HYGIENE_BASE: "base" }),
-    encoding: "utf8",
-  });
-}
+const OTHER_ROW = "| scripts/other.mjs | git diff | AssertionError |";
 
-function moveBoth(cwd, changedAssertion) {
-  for (const rel of [OLD_PATH, OTHER_OLD]) removeRel(cwd, rel);
-  writeRel(cwd, NEW_PATH, testSource("a", changedAssertion ? 2 : 1, "../../"));
-  writeRel(cwd, OTHER_NEW, testSource("b", 5, "../../"));
-  commitAll(cwd, "head");
+/** Build a base repo, apply `head` to it, commit, run the contract main. */
+function runMain(files, head, row) {
+  const cwd = baseRepo(files);
+  try {
+    head(cwd);
+    commitAll(cwd, "head");
+    writeFileSync(join(cwd, "body.md"), body("pure move", row));
+    const args = [CONTRACT_SCRIPT, "--body-file", "body.md", "--title", "t"];
+    const env = gitEnv({ HYGIENE_BASE: "base" });
+    return spawnSync(process.execPath, args, { cwd, env, encoding: "utf8" });
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 }
 
 const BASE_FILES = {
@@ -246,53 +181,39 @@ const BASE_FILES = {
   [OTHER_OLD]: testSource("b", 5, "../"),
 };
 
+function moveBoth(expected) {
+  return (cwd) => {
+    for (const rel of [OLD_PATH, OTHER_OLD]) rmSync(join(cwd, rel));
+    writeRel(cwd, NEW_PATH, testSource("a", expected, "../../"));
+    writeRel(cwd, OTHER_NEW, testSource("b", 5, "../../"));
+  };
+}
+
+const lastLine = (result) => (result.stdout ?? "").trim().split("\n").at(-1);
+
 test("main accepts two moved test files", () => {
-  const cwd = baseRepo(BASE_FILES);
-  try {
-    moveBoth(cwd, false);
-    const result = runMain(
-      cwd,
-      body("pure move", "| scripts/other.mjs | git diff | AssertionError |"),
-    );
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal((result.stdout ?? "").trim().split("\n").at(-1), "PR contract ok");
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  const result = runMain(BASE_FILES, moveBoth(1), OTHER_ROW);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(lastLine(result), "PR contract ok");
 });
 
 test("main refuses one changed assertion", () => {
-  const cwd = baseRepo(BASE_FILES);
-  try {
-    moveBoth(cwd, true);
-    const result = runMain(cwd, body("pure move", `| ${OTHER_NEW} | git diff | AssertionError |`));
-    assert.equal(result.status, 1);
-    assert.match(
-      result.stderr ?? "",
-      new RegExp(`pr-contract: Red proof table is missing a row for ${NEW_PATH}`),
-    );
-    assert.equal((result.stderr ?? "").includes(`${NEW_PATH}:6`), false);
-    assert.match(result.stdout ?? "", new RegExp(`${NEW_PATH}:6 {5}expect\\(x\\)\\.toBe\\(2\\);`));
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  const row = `| ${OTHER_NEW} | git diff | AssertionError |`;
+  const result = runMain(BASE_FILES, moveBoth(2), row);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, new RegExp(`pr-contract: Red proof table is missing a row for ${NEW_PATH}`));
+  assert.equal(result.stderr.includes(`${NEW_PATH}:6`), false);
+  assert.match(result.stdout, new RegExp(`${NEW_PATH}:6 {5}expect\\(x\\)\\.toBe\\(2\\);`));
 });
 
 test("main accepts a byte-identical move", () => {
-  const cwd = baseRepo({ [OLD_PATH]: testSource("a", 1, "../") });
-  try {
-    removeRel(cwd, OLD_PATH);
+  const head = (cwd) => {
+    rmSync(join(cwd, OLD_PATH));
     writeRel(cwd, NEW_PATH, testSource("a", 1, "../"));
-    commitAll(cwd, "head");
-    const result = runMain(
-      cwd,
-      body("pure move", "| scripts/other.mjs | git diff | AssertionError |"),
-    );
-    assert.equal(result.status, 0, result.stderr);
-    assert.equal((result.stdout ?? "").trim().split("\n").at(-1), "PR contract ok");
-  } finally {
-    rmSync(cwd, { recursive: true, force: true });
-  }
+  };
+  const result = runMain({ [OLD_PATH]: testSource("a", 1, "../") }, head, OTHER_ROW);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(lastLine(result), "PR contract ok");
 });
 
 test("docs state the matched file rule", () => {
