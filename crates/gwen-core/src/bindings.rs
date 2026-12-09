@@ -16,12 +16,6 @@ use crate::ecs::error::CoreError;
 #[cfg(test)]
 use crate::engine::history::history_pair_bytes;
 use crate::engine::EngineCore;
-#[allow(
-    unused_imports,
-    reason = "the 3D transform use line is pinned by tests/engine_transform3d.rs"
-)]
-#[cfg(feature = "physics3d")]
-use crate::transform3d::{Quat, Transform3D, Vec3};
 use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "physics2d")]
