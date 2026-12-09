@@ -9,6 +9,10 @@ const AllocErrorCodes = {
   GC_MISSING: "CORE:ALLOC_GC_MISSING",
 } as const;
 
+/**
+ * Returns `globalThis.gc`.
+ * @throws {GwenError} CORE:ALLOC_GC_MISSING when Node runs without `--expose-gc`.
+ */
 export function requireGc(): () => void {
   const gc = globalThis.gc;
   if (typeof gc !== "function") {
@@ -54,6 +58,9 @@ export interface MeasureAllocOptions {
  * The frame gate does not call this. A wrapper around `advance` moved
  * `pool.cycle` and `entity.index` over the recorded margin.
  * `--expose-gc` must already be set. This function does not turn it on.
+ * @throws {GwenError} CORE:ALLOC_WARMUP_INVALID when `opts.warmup` is not an integer of 0 or more.
+ * @throws {GwenError} CORE:ALLOC_OPS_INVALID when `opts.ops` is not a positive integer.
+ * @throws {GwenError} CORE:ALLOC_GC_MISSING when `--expose-gc` is not set.
  */
 export async function measureAllocations(
   run: () => void | Promise<void>,
