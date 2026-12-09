@@ -5,16 +5,16 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
 import { createEntityId, entityGeneration } from "@gwenjs/schema";
 import type { TransformReader3D, TransformSample3D } from "@gwenjs/schema";
-import * as actor from "../../src/actor/index.js";
-import { onRender, onUpdate } from "../../src/system/index.js";
-import { entityIndex } from "../../src/internal.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import * as actor from "@gwenjs/core/actor";
+import { onRender, onUpdate } from "@gwenjs/core/system";
+import { entityIndex } from "@gwenjs/schema";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import type { Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

@@ -8,12 +8,12 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useEngine } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { build_bvh_buffer, initSync } from "../../../physics3d/wasm/bvh/gwen_core.js";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { useEngine } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import type { Physics3DAPI } from "../../src/types";
 
 const BVH_WASM_BYTES = readFileSync(
   fileURLToPath(new URL("../../../physics3d/wasm/bvh/gwen_core_bg.wasm", import.meta.url)),

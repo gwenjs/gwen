@@ -3,9 +3,9 @@ import { errorDocsUrl, GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes, GwenContextError, GwenWasmError } from "@gwenjs/core";
 import { useTransform } from "@gwenjs/core/actor";
 import { onUpdate } from "@gwenjs/core/system";
-import { Physics3DPlugin, useDynamicBody } from "@gwenjs/physics3d";
-import { createRealEngine } from "./harness.js";
-import { NO_MEMORY_WASM, wasmDataUrl } from "./fixtures/transform-reader.js";
+import { Physics3DPlugin, useDynamicBody } from "../../src/index";
+import { createRealEngine } from "@gwenjs/core/testing";
+import { NO_MEMORY_WASM, wasmDataUrl } from "@gwenjs/core/testing";
 
 function thrown(run: () => void): unknown {
   try {

@@ -4,12 +4,12 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError, type EntityId } from "../../src/index.js";
-import "../../../physics3d/src/augment";
-import { Physics3DErrorCodes } from "../../../physics3d/src/errors/codes";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { GwenWasmError, type EntityId } from "@gwenjs/core";
+import "../../src/augment";
+import { Physics3DErrorCodes } from "../../src/errors/codes";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import type { Physics3DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 const DT = 1 / 60;
 const BLOWUP_STEPS = 200;
