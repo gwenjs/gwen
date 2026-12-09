@@ -10,7 +10,10 @@ mod bulk;
 pub use bulk::{apply_impulse, rows_bytes, sync_from_rapier, sync_to_rapier};
 
 #[cfg(feature = "physics2d")]
-pub use crate::bulk_ops_physics2d::{
+mod bulk_ops_physics2d;
+
+#[cfg(feature = "physics2d")]
+pub use bulk_ops_physics2d::{
     physics2d_bulk_apply_impulse, physics2d_bulk_sync_from_rapier, physics2d_bulk_sync_to_rapier,
 };
 
