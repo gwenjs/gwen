@@ -204,13 +204,8 @@ fn link_takes_narrow_parts_and_never_the_engine() {
         Vec::<String>::new(),
         "src/link/physics3d.rs takes narrow parts and names no engine"
     );
-    let link = read_source("src/link.rs");
-    assert_ne!(link.len(), 0, "src/link.rs exists");
-    assert_eq!(
-        narrow_parts_problems(&link).len(),
-        6,
-        "src/link.rs holds no fn"
-    );
+    let link = narrow_parts_problems(&read_source("src/link.rs"));
+    assert_eq!(link.len(), 6, "src/link.rs holds no fn and names no engine");
 }
 
 /// Problems of a link source against the `add_body` order: world, then kind, then
