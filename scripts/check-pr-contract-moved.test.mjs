@@ -145,6 +145,21 @@ test("changed assertion needs a row", () => {
   assert.deepEqual(judge(withRow, diff, [NEW_PATH], [NEW_PATH]), []);
 });
 
+test("a line dropped from the old test file lifts nothing", () => {
+  const dropped = `${testSource("a", 1, "../")}it("two", () => {});\n`;
+  const diff = moveDiff(OLD_PATH, dropped, NEW_PATH, testSource("a", 1, "../../"));
+  const entries = moveProof(diff).tests ?? [];
+  assert.deepEqual(
+    entries.map((entry) => [entry.file, entry.moved > 0, entry.failures.length]),
+    [
+      [OLD_PATH, false, 1],
+      [NEW_PATH, true, 0],
+    ],
+  );
+  const shell = body("pure move", "| scripts/other.mjs | git diff | AssertionError |");
+  assert.ok(judge(shell, diff, [NEW_PATH], [NEW_PATH]).includes(SOURCE_TEST_ERROR));
+});
+
 function gitEnv(extra = {}) {
   const env = {};
   for (const [key, value] of Object.entries(process.env)) {
