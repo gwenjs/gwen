@@ -4,37 +4,28 @@
  * Baseline machine: Apple M-series, Node 20.
  * Run with: pnpm --filter @gwenjs/physics3d exec vitest bench
  */
-import { bench, describe, vi, beforeAll } from "vitest";
+import { bench, describe, beforeAll } from "vitest";
 
 // ─── Minimal mock WASM bridge (local / fallback mode) ─────────────────────────
 // No `physics3d_add_body` export → forces the plugin into TypeScript fallback.
 
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
-});
-
-vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => ({
-    variant: "physics3d" as const,
-    engine: () => ({
-      physics3d_init: () => undefined,
-      physics3d_step: () => undefined,
-      // No physics3d_add_body → local simulation mode
-    }),
-    getEntityGeneration: (_i: number) => 0,
-  }),
-  unpackEntityId: (id: bigint) => ({
-    index: Number(id & 0xffffffffn),
-    generation: Number((id >> 32n) & 0xffffffffn),
-  }),
-  createEntityId: (index: number, generation: number) =>
-    BigInt(index) | (BigInt(generation) << 32n),
-}));
-
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine } from "@gwenjs/core";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
+import { PHYSICS3D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
+import { fakeBridge, fakeTable } from "../tests/support/fake-table";
+
+// Only `physics3d_init` and `physics3d_step` are exported: every other export is declared absent.
+const bridge = fakeBridge(
+  fakeTable(
+    { physics3d_init: () => undefined, physics3d_step: () => undefined },
+    {
+      absent: PHYSICS3D_WASM_EXPORTS.filter(
+        (name) => name !== "physics3d_init" && name !== "physics3d_step",
+      ),
+    },
+  ),
+);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -55,6 +46,7 @@ function makeEngine() {
     query: () => [],
     getComponent: () => null,
     wasmBridge: null,
+    tryInject: bridge.tryInject,
   } as unknown as GwenEngine;
   return { engine, services, hookMap };
 }
@@ -66,7 +58,12 @@ function makeEngine() {
 function createPlugin(gravity = { x: 0, y: -9.81, z: 0 }) {
   const plugin = Physics3DPlugin({ gravity });
   const { engine, services, hookMap } = makeEngine();
-  plugin.setup(engine);
+  setActiveEngine(engine);
+  try {
+    plugin.setup(engine);
+  } finally {
+    clearActiveEngine();
+  }
   const service = services.get("physics3d") as Physics3DAPI;
   return { plugin, service, hookMap };
 }

@@ -117,7 +117,13 @@ const TICKET_FILES = [
 ];
 
 /** The ticket files still to convert: each still holds the core internal entry. A converted file leaves. */
-const UNCONVERTED = [...TICKET_FILES];
+const UNCONVERTED = [
+  "tests/collision-events.test.ts",
+  "tests/entity-api.test.ts",
+  "tests/gaps.test.ts",
+  "tests/systems.test.ts",
+  "tests/wasm-backend.test.ts",
+];
 
 /**
  * The ticket files converted to `fakeTable`: none holds the core internal entry any more.

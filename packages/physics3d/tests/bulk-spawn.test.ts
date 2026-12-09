@@ -2,7 +2,7 @@
  * Tests for Physics3DAPI.bulkSpawnStaticBoxes — local and WASM modes.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
+import { fakeBridge, fakeTable } from "./support/fake-table";
 import { GwenError } from "@gwenjs/schema";
 
 // ── WASM bridge mock (physics3d variant, with bulk spawn) ─────────────────────
@@ -15,31 +15,15 @@ const physics3dBulkSpawnStaticBoxes = vi.fn().mockReturnValue(0);
 // Track how many entities have been created so we can return stable indices
 let entityCounter = 0;
 
-const mockBridge = {
-  variant: "physics3d" as const,
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    physics3d_add_body: physics3dAddBody,
-    physics3d_get_cc_sab_ptr: () => 0,
-    physics3d_bulk_spawn_static_boxes: physics3dBulkSpawnStaticBoxes,
-  })),
-};
+const mockBridge = fakeBridge(fakeTable({}, { absent: ["physics3d_add_body"] }));
 
-type Reporter = typeof import("@gwenjs/core/internal").reportRejectedHook;
-const hooks = vi.hoisted((): { report?: Reporter } => ({}));
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  hooks.report = original.reportRejectedHook;
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
+type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
+  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  return { report: original.reportRejectedHook };
 });
 
 vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => mockBridge,
   unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
   createEntityId: (index: number, generation: number) =>
     BigInt(index) | (BigInt(generation) << 32n),
@@ -87,6 +71,7 @@ function makeEngine() {
     isAlive: () => true,
     wasmBridge: null,
     disposables: { add() {} },
+    tryInject: mockBridge.tryInject,
     // createEntity returns stable bigint IDs
     createEntity: vi.fn(() => {
       const idx = entityCounter++;
@@ -104,12 +89,16 @@ describe("bulkSpawnStaticBoxes — local mode (no bulk WASM call)", () => {
     const { engine, services } = makeEngine();
     const plugin = Physics3DPlugin();
     // Remove bulk spawn from bridge to force local mode behaviour
-    mockBridge.getPhysicsBridge.mockReturnValue({
-      ...withSetupExports({}),
-      physics3d_init: physics3dInit,
-      physics3d_step: physics3dStep,
-      // NO physics3d_add_body → local mode
-    });
+    mockBridge.useTable(
+      fakeTable(
+        {
+          physics3d_init: physics3dInit,
+          physics3d_step: physics3dStep,
+          // NO physics3d_add_body → local mode
+        },
+        { absent: ["physics3d_add_body"] },
+      ),
+    );
     setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
@@ -119,7 +108,6 @@ describe("bulkSpawnStaticBoxes — local mode (no bulk WASM call)", () => {
   beforeEach(() => {
     physics3dInit.mockReset();
     physics3dBulkSpawnStaticBoxes.mockReset().mockReturnValue(0);
-    mockBridge.getPhysicsBridge.mockReset();
   });
 
   it("returns count equal to positions.length / 3", () => {
@@ -193,14 +181,15 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
   function setup() {
     const { engine, services } = makeEngine();
     // Restore full bridge with bulk spawn
-    mockBridge.getPhysicsBridge.mockReturnValue({
-      ...withSetupExports({}),
-      physics3d_init: physics3dInit,
-      physics3d_step: physics3dStep,
-      physics3d_add_body: physics3dAddBody,
-      physics3d_get_cc_sab_ptr: () => 0,
-      physics3d_bulk_spawn_static_boxes: physics3dBulkSpawnStaticBoxes,
-    });
+    mockBridge.useTable(
+      fakeTable({
+        physics3d_init: physics3dInit,
+        physics3d_step: physics3dStep,
+        physics3d_add_body: physics3dAddBody,
+        physics3d_get_cc_sab_ptr: () => 0,
+        physics3d_bulk_spawn_static_boxes: physics3dBulkSpawnStaticBoxes,
+      }),
+    );
     const plugin = Physics3DPlugin();
     setActiveEngine(engine);
     plugin.setup(engine);
@@ -214,7 +203,6 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
     physics3dBulkSpawnStaticBoxes
       .mockReset()
       .mockImplementation((indices: Uint32Array) => indices.length);
-    mockBridge.getPhysicsBridge.mockReset();
   });
 
   it("calls physics3d_bulk_spawn_static_boxes once for N entities", () => {
@@ -321,17 +309,14 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
 });
 
 describe("bulkSpawnStaticBoxes — after teardown", () => {
-  beforeEach(() => {
-    mockBridge.getPhysicsBridge.mockReset();
-  });
-
   it("returns nothing for an empty request and throws PHYSICS3D:NOT_INITIALIZED naming bulkSpawnStaticBoxes for a box when the plugin has no engine", () => {
     const { engine, services } = makeEngine();
-    mockBridge.getPhysicsBridge.mockReturnValue({
-      ...withSetupExports({}),
-      physics3d_init: physics3dInit,
-      physics3d_step: physics3dStep,
-    });
+    mockBridge.useTable(
+      fakeTable(
+        { physics3d_init: physics3dInit, physics3d_step: physics3dStep },
+        { absent: ["physics3d_add_body"] },
+      ),
+    );
     const plugin = Physics3DPlugin();
     setActiveEngine(engine);
     plugin.setup(engine);
