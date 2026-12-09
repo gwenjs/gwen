@@ -34,12 +34,14 @@ const nameTypes = (statement) =>
 
 /**
  * The removed multi-line import statements: `{ file, statement }`, `statement` as
- * `statementAt` gives it (`read(lines, index, "import")`). A statement with a used line is not read.
+ * `statementAt` gives it (`read(lines, index, "import")`). With `oneLine`, the one-line ones too.
+ * A statement with a used line is not read.
  */
-export function removedStatements(removed, read) {
+export function removedStatements(removed, read, oneLine = false) {
   return removed.flatMap((line, index) => {
     const statement = line.used ? null : read(removed, index, "import");
-    return statement !== null && statement.shell.length === 2
+    return statement !== null &&
+      (statement.shell.length === 2 || (oneLine && statement.shell.length === 0))
       ? [{ file: line.file, statement }]
       : [];
   });
@@ -82,9 +84,10 @@ export function acceptJoinedImports(added, removed, parsed, read) {
 }
 
 /**
- * Kind 3, a removed multi-line import S of a file F: its lines are accepted, `moved` and `glue`
- * do not change. S is read by `read` on copies with `used` cleared (twins of S are used lines),
- * and so are the added statements, whose lines must be `glue` or `moved`. All of these hold:
+ * Kind 3, a removed import S of a file F, on several lines or on one: its lines are accepted,
+ * `moved` and `glue` do not change. S is read by `read` on copies with `used` cleared (twins of
+ * S are used lines), and so are the added statements, whose lines must be `glue` or `moved`.
+ * All of these hold:
  * - every line of S is a removed line that no other rule used, or a twin of an added line;
  * - each name of S, alias kept, is in one accepted added statement of a file that receives a
  *   moved line from F, from the same module, with the same `type` word.
@@ -105,7 +108,7 @@ export function acceptRemovedImports(added, removed, read) {
     added.some(
       (l) => l.file === to && l.kind === "moved" && l.match !== null && l.match.file === from,
     );
-  for (const { file, statement } of removedStatements(idle, read)) {
+  for (const { file, statement } of removedStatements(idle, read, true)) {
     const lines = linesOf(statement).map((copy) => removed[idle.indexOf(copy)]);
     if (!lines.every((line) => !line.used || twins.has(line))) continue;
     const received = (name) =>
