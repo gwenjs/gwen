@@ -138,7 +138,7 @@ function engineExports(): string[] | undefined {
   );
 }
 
-describe("physics2d plugin bridge types", () => {
+describe("core bridge types of the physics2d variant", () => {
   it("Physics2DWasmBridge members are pub fns", () => {
     const names = declaredExports();
     expect(names, "the parser read the interface").toEqual(
