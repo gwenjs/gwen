@@ -1,0 +1,151 @@
+/**
+ * The variant guard reads the core build of a package from its `./module` entry
+ * (`meta.coreBuild.id`), on demand, from `<root>/node_modules`. No table of names.
+ *
+ * Rule of the second case ("is not in modules"): it applies to every package whose
+ * declared build is not `light`. A package that declares `light` needs nothing.
+ */
+
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import {
+  createVariantGuard,
+  type VariantGuardOptions,
+} from "../../src/transforms/variant-guard.js";
+import { applyTransform, openPipeline, runPipeline, writeBuildPackage } from "./helpers.js";
+
+const CODE = "VITE:VARIANT_REQUIRED";
+
+async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-core-build-guard-")));
+  try {
+    await run(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function guardOf(root: string, config: Pick<VariantGuardOptions, "variant" | "declaredModules">) {
+  return createVariantGuard({ root, ...config });
+}
+
+function run(
+  root: string,
+  source: string,
+  config: Pick<VariantGuardOptions, "variant" | "declaredModules">,
+) {
+  const id = join(root, "src", "a.ts");
+  return runPipeline(source, { id, root, units: [guardOf(root, config)] });
+}
+
+function rootCause(error: unknown): unknown {
+  if (typeof error !== "object" || error === null) return error;
+  const cause: unknown = Reflect.get(error, "cause");
+  return cause === undefined ? error : rootCause(cause);
+}
+
+function messageOf(error: unknown): unknown {
+  return typeof error === "object" && error !== null ? Reflect.get(error, "message") : undefined;
+}
+
+const light = { variant: "light", declaredModules: [] } as const;
+
+it("a declaring package raises and the others pass", async () => {
+  await withRoot(async (root) => {
+    writeBuildPackage(root, "@fix/needs-3d", { coreBuild: "physics3d" });
+    writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
+    writeBuildPackage(root, "@fix/plain");
+    writeBuildPackage(root, "plain-bare");
+    writeBuildPackage(root, "@fix/light", { coreBuild: "light" });
+    const passing = [
+      'import { marker as a } from "@fix/absent";',
+      'import { marker as b } from "absent-bare/sub";',
+      'import { marker as c } from "@fix/entryless";',
+      'import { marker as d } from "@fix/plain/sub";',
+      'import { marker as e } from "plain-bare";',
+      'import { marker as f } from "@fix/light";',
+      'import { marker as g } from "./local";',
+      'import { marker as h } from "/abs/file";',
+      'import { marker as i } from "node:fs";',
+      'import { marker as j } from "virtual:thing";',
+      'import { marker as k } from "\0virtual";',
+      'import type { marker as l } from "@fix/needs-3d";',
+      "export const all = [a, b, c, d, e, f, g, h, i, j, k];",
+    ];
+    await expect(run(root, `${passing.join("\n")}\n`, light)).resolves.toBeNull();
+    const offender = 'import { marker } from "@fix/needs-3d";';
+    const line = passing.length + 1;
+    const message = 'which needs the "physics3d" variant; the build is "light".';
+    await expect(run(root, `${passing.join("\n")}\n${offender}\n`, light)).rejects.toMatchObject({
+      code: CODE,
+      loc: { line },
+      message: expect.stringContaining(message),
+    });
+    // A subpath of the package needs the same build.
+    const sub = 'import { marker } from "@fix/needs-3d/sub";';
+    await expect(run(root, `${sub}\n`, light)).rejects.toMatchObject({
+      code: CODE,
+      message: expect.stringContaining(message),
+    });
+    // Declared build equals the variant, package in modules: passes.
+    await expect(
+      run(root, `${offender}\n`, { variant: "physics3d", declaredModules: ["@fix/needs-3d"] }),
+    ).resolves.toBeNull();
+    // Declared build equals the variant, package not in modules: raises the second case.
+    await expect(
+      run(root, `${offender}\n`, { variant: "physics3d", declaredModules: [] }),
+    ).rejects.toMatchObject({
+      code: CODE,
+      message: expect.stringContaining('"@fix/needs-3d" is not in modules'),
+    });
+  });
+});
+
+it("an entry that throws propagates", async () => {
+  await withRoot(async (root) => {
+    writeBuildPackage(root, "@fix/broken", { throws: "entry exploded" });
+    const source = 'import { marker } from "@fix/broken";\n';
+    const failure: unknown = await run(root, source, light).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    // The pipeline wraps a unit failure; the entry's own error stays as the root cause.
+    expect(failure).toMatchObject({ code: "VITE:TRANSFORM_UNIT_FAILED" });
+    expect(messageOf(rootCause(failure))).toBe("entry exploded");
+  });
+});
+
+it("two guards use their own root", async () => {
+  await withRoot(async (first) => {
+    await withRoot(async (second) => {
+      writeBuildPackage(first, "@fix/pkg", { coreBuild: "physics3d" });
+      writeBuildPackage(second, "@fix/pkg", { coreBuild: "physics2d" });
+      const source = 'import { marker } from "@fix/pkg";\n';
+      await expect(run(first, source, light)).rejects.toMatchObject({
+        code: CODE,
+        message: expect.stringContaining('needs the "physics3d" variant'),
+      });
+      await expect(run(second, source, light)).rejects.toMatchObject({
+        code: CODE,
+        message: expect.stringContaining('needs the "physics2d" variant'),
+      });
+    });
+  });
+});
+
+it("a second import hits the cache", async () => {
+  await withRoot(async (root) => {
+    writeBuildPackage(root, "@fix/cached", { coreBuild: "physics3d" });
+    const plugin = await openPipeline({ root, units: [guardOf(root, light)] });
+    const source = 'import { marker } from "@fix/cached";\n';
+    const id = join(root, "src", "a.ts");
+    await expect(applyTransform(plugin, source, id)).rejects.toMatchObject({ code: CODE });
+    rmSync(join(root, "node_modules", "@fix", "cached"), { recursive: true, force: true });
+    await expect(applyTransform(plugin, source, id)).rejects.toMatchObject({
+      code: CODE,
+      message: expect.stringContaining('needs the "physics3d" variant'),
+    });
+  });
+});

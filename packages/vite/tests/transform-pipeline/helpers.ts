@@ -4,7 +4,7 @@
  * returns null unless the caller supplies `resolveId`.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { originalPositionFor, TraceMap } from "@jridgewell/trace-mapping";
 import type { AutoImport } from "@gwenjs/kit";
@@ -429,4 +429,43 @@ export function mapCheck(input: string, output: string, map: unknown): void {
     inputFrom = tokenOffset + token.length;
     outputFrom = outAt + token.length;
   }
+}
+
+/** How `writeBuildPackage` shapes the fixture package. */
+export interface BuildPackageOptions {
+  /** `meta.coreBuild.id` of its `./module` entry. Absent: the module declares no build. */
+  readonly coreBuild?: string;
+  /** False: `package.json` has no `./module` export. */
+  readonly moduleEntry?: boolean;
+  /** Message the entry throws when it is imported. Absent: it does not throw. */
+  readonly throws?: string;
+}
+
+/**
+ * Write `<root>/node_modules/<name>` the way an installed GWEN module looks: a `package.json`
+ * with a `./module` export whose default export is a module with `meta.coreBuild`.
+ * Fixture packages live in a temp root, never in git under `node_modules`.
+ */
+export function writeBuildPackage(
+  root: string,
+  name: string,
+  options: BuildPackageOptions = {},
+): void {
+  const dir = join(root, "node_modules", name);
+  mkdirSync(dir, { recursive: true });
+  const exports =
+    options.moduleEntry === false
+      ? { ".": "./index.js" }
+      : { ".": "./index.js", "./module": "./index.js" };
+  writeFileSync(join(dir, "package.json"), JSON.stringify({ type: "module", exports }));
+  const build =
+    options.coreBuild === undefined
+      ? ""
+      : `, coreBuild: { id: ${JSON.stringify(options.coreBuild)} }`;
+  const guard =
+    options.throws === undefined ? "" : `throw new Error(${JSON.stringify(options.throws)});\n`;
+  writeFileSync(
+    join(dir, "index.js"),
+    `${guard}export const marker = 1;\nexport default { meta: { name: ${JSON.stringify(name)}${build} }, setup() {} };\n`,
+  );
 }

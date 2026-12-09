@@ -3,10 +3,11 @@
  * Dirs that only hold expected.json, such as resolve-callee, are not cases.
  */
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { afterAll, expect, it } from "vitest";
 import * as registry from "../../src/pipeline/registry.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
@@ -21,10 +22,22 @@ import {
   readAutoImports,
   resolveRelativeId,
   runPipeline,
+  writeBuildPackage,
 } from "./helpers.js";
 
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 const fixturesRoot = fileURLToPath(new URL("../fixtures/", import.meta.url));
+
+/**
+ * Project root of the `variant-guard` cases. The packages their inputs import are installed in
+ * it and declare their build in `meta.coreBuild.id`; the guard reads them from here.
+ */
+const guardRoot = realpathSync(mkdtempSync(join(tmpdir(), "gwen-fixtures-guard-")));
+writeBuildPackage(guardRoot, "@gwenjs/physics2d", { coreBuild: "physics2d" });
+writeBuildPackage(guardRoot, "@gwenjs/physics3d", { coreBuild: "physics3d" });
+afterAll(() => {
+  rmSync(guardRoot, { recursive: true, force: true });
+});
 
 interface FixtureDir {
   readonly unit: string;
@@ -136,7 +149,7 @@ function guardConfig(name: string): Pick<VariantGuardOptions, "variant" | "decla
 function extraUnits(unit: string, name: string): readonly GwenSourceTransform[] {
   if (unit === "layer-inline" || unit === "async-context") return [layerUtils.layerInlineTransform];
   if (unit === "variant-guard") {
-    return [createVariantGuard({ root: packageRoot, ...guardConfig(name) })];
+    return [createVariantGuard({ root: guardRoot, ...guardConfig(name) })];
   }
   if (unit === "hoist-chunk-columns") return optimizerUnits();
   if (unit !== "bvh-prebake") return [];
@@ -145,9 +158,14 @@ function extraUnits(unit: string, name: string): readonly GwenSourceTransform[] 
   return [unitTransform];
 }
 
+/** The case input as the guard sees it: a file of the project root that holds its packages. */
+function guardCaseId(): string {
+  return join(guardRoot, "input.ts");
+}
+
 function runCase(dir: string, code: string, unit: string) {
   return runPipeline(code, {
-    id: caseId(dir),
+    id: unit === "variant-guard" ? guardCaseId() : caseId(dir),
     root: packageRoot,
     resolveId: resolveRelativeId,
     autoImports: readAutoImports(dir),
@@ -390,8 +408,8 @@ it("query-hoist/hoisted calls carry one argument and each name is declared once 
 });
 
 /** Importer path as the guard prints it: relative to the project root, with `/`. */
-function importerPath(dir: string): string {
-  return relative(packageRoot, caseId(dir)).split(sep).join("/");
+function importerPath(): string {
+  return relative(guardRoot, guardCaseId()).split(sep).join("/");
 }
 
 async function expectGuardError(name: string, source: string, what: string, fix: string) {
@@ -407,13 +425,13 @@ async function expectGuardError(name: string, source: string, what: string, fix:
     process.env["NODE_ENV"] !== "production" ? `${what}\n${fix}\n${see}` : `${what}\n${see}`;
   await expect(runCase(dir, fixture.input, "variant-guard")).rejects.toMatchObject({
     message,
-    loc: { file: caseId(dir), line: place.line, column: place.column },
+    loc: { file: guardCaseId(), line: place.line, column: place.column },
   });
 }
 
 it("variant-guard/value-import-3d-in-2d raises with the exact message, hint and position", async () => {
   const name = "value-import-3d-in-2d";
-  const what = `[gwen()] ${importerPath(join(fixturesRoot, "variant-guard", name))} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d".`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d".`;
   const fix =
     'Fix: Add "@gwenjs/physics3d" to modules in gwen.config.ts (the variant follows), or remove the import.';
   await expectGuardError(name, "@gwenjs/physics3d", what, fix);
@@ -421,14 +439,14 @@ it("variant-guard/value-import-3d-in-2d raises with the exact message, hint and 
 
 it("variant-guard/undeclared-2d-in-2d raises with the exact message, hint and position", async () => {
   const name = "undeclared-2d-in-2d";
-  const what = `[gwen()] ${importerPath(join(fixturesRoot, "variant-guard", name))} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules (the build is "physics2d").`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules (the build is "physics2d").`;
   const fix = 'Fix: Add "@gwenjs/physics2d" to modules in gwen.config.ts, or remove the import.';
   await expectGuardError(name, "@gwenjs/physics2d", what, fix);
 });
 
 it("variant-guard/light-imports-2d raises with the exact message, hint and position", async () => {
   const name = "light-imports-2d";
-  const what = `[gwen()] ${importerPath(join(fixturesRoot, "variant-guard", name))} imports @gwenjs/physics2d, which needs the "physics2d" variant; the build is "light".`;
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, which needs the "physics2d" variant; the build is "light".`;
   const fix =
     'Fix: Add "@gwenjs/physics2d" to modules in gwen.config.ts (the variant follows), or remove the import.';
   await expectGuardError(name, "@gwenjs/physics2d", what, fix);
