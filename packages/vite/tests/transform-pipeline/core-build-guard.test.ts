@@ -58,6 +58,7 @@ it("a declaring package raises and the others pass", async () => {
     writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
     writeBuildPackage(root, "@fix/plain");
     writeBuildPackage(root, "plain-bare");
+    writeBuildPackage(root, "bare-3d", { coreBuild: "physics3d" });
     writeBuildPackage(root, "@fix/light", { coreBuild: "light" });
     const passing = [
       'import { marker as a } from "@fix/absent";',
@@ -86,6 +87,12 @@ it("a declaring package raises and the others pass", async () => {
     // A subpath of the package needs the same build.
     const sub = 'import { marker } from "@fix/needs-3d/sub";';
     await expect(run(root, `${sub}\n`, light)).rejects.toMatchObject({
+      code: CODE,
+      message: expect.stringContaining(message),
+    });
+    // An unscoped package: `p/sub` is read as `p`.
+    const bareSub = 'import { marker } from "bare-3d/sub";';
+    await expect(run(root, `${bareSub}\n`, light)).rejects.toMatchObject({
       code: CODE,
       message: expect.stringContaining(message),
     });
