@@ -1,20 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
+import { fakeBridge, fakeTable } from "./support/fake-table";
 import { GwenError } from "@gwenjs/schema";
 
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
 
-const mockBridge = {
-  variant: "physics3d" as const,
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-  })),
-  getEntityGeneration: vi.fn((_index: number) => 0),
-};
+const mockBridge = fakeBridge(
+  fakeTable(
+    { physics3d_init: physics3dInit, physics3d_step: physics3dStep },
+    { absent: ["physics3d_add_body"] },
+  ),
+);
 
 vi.mock("@gwenjs/core/internal", async (importOriginal) => {
   const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
@@ -24,7 +20,7 @@ vi.mock("@gwenjs/core/internal", async (importOriginal) => {
 
 vi.mock("@gwenjs/core", async (importOriginal) => {
   const original = await importOriginal<typeof import("@gwenjs/core")>();
-  return { ...original, getWasmBridge: () => mockBridge };
+  return { ...original, getWasmBridge: () => mockBridge.tryInject("wasm:bridge") };
 });
 
 import {
@@ -45,7 +41,6 @@ describe("Physics3D entity API (foundation)", () => {
   beforeEach(() => {
     physics3dInit.mockReset();
     physics3dStep.mockReset();
-    mockBridge.getPhysicsBridge.mockClear();
   });
 
   function setup(config?: Physics3DConfig, options?: { isAlive?: (id: bigint) => boolean }) {
@@ -73,6 +68,7 @@ describe("Physics3D entity API (foundation)", () => {
       getComponent: vi.fn(),
       wasmBridge: null,
       disposables: { add() {} },
+      tryInject: mockBridge.tryInject,
     } as unknown as GwenEngine;
 
     setActiveEngine(engine);

@@ -7,7 +7,7 @@
  * and setAngularVelocity. No WASM module is required.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { withSetupExports } from "./support/complete-bridge";
+import { fakeBridge, fakeTable } from "./support/fake-table";
 
 // ─── Mock WASM bridge in local (non-physics3d) fallback mode ───────────────────
 // Omitting `physics3d_add_body` forces the plugin into local simulation mode.
@@ -15,30 +15,21 @@ import { withSetupExports } from "./support/complete-bridge";
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
 
-const mockBridge = {
-  variant: "physics3d" as const,
-  engine: (): object => mockBridge.getPhysicsBridge(),
-  getPhysicsBridge: vi.fn(() => ({
-    ...withSetupExports({}),
-    physics3d_init: physics3dInit,
-    physics3d_step: physics3dStep,
-    // No physics3d_add_body → triggers fallback / local mode
-  })),
-  getEntityGeneration: vi.fn((_index: number) => 0),
-};
+// No physics3d_add_body → triggers fallback / local mode
+const mockBridge = fakeBridge(
+  fakeTable(
+    { physics3d_init: physics3dInit, physics3d_step: physics3dStep },
+    { absent: ["physics3d_add_body"] },
+  ),
+);
 
-type Reporter = typeof import("@gwenjs/core/internal").reportRejectedHook;
-const hooks = vi.hoisted((): { report?: Reporter } => ({}));
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  hooks.report = original.reportRejectedHook;
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
+type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
+  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  return { report: original.reportRejectedHook };
 });
 
 vi.mock("@gwenjs/core", () => ({
-  getWasmBridge: () => mockBridge,
   unpackEntityId: (id: bigint) => ({
     index: Number(id & 0xffffffffn),
     generation: Number((id >> 32n) & 0xffffffffn),
@@ -91,6 +82,7 @@ function makeEngine() {
     isAlive: () => true,
     wasmBridge: null,
     disposables: { add() {} },
+    tryInject: mockBridge.tryInject,
   } as unknown as GwenEngine;
 
   return { engine, services, hookMap, callHook };
