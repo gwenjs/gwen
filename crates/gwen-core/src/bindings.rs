@@ -3690,7 +3690,7 @@ impl Engine {
     /// One WASM boundary crossing per frame instead of N per-entity crossings.
     /// Only available when compiled with `features = ["physics2d"]`.
     ///
-    /// See [`crate::bulk_ops_physics2d::physics2d_bulk_sync_from_rapier`] for details.
+    /// See [`crate::link::physics2d_bulk_sync_from_rapier`] for details.
     ///
     /// # Errors
     /// Propagates [`CoreError`] from that function. A length mismatch writes nothing.
@@ -3703,7 +3703,7 @@ impl Engine {
         out_gens: &mut [u32],
         out_buf: &mut [u8],
     ) -> Result<Vec<u32>, CoreError> {
-        let (count, bytes) = crate::bulk_ops_physics2d::physics2d_bulk_sync_from_rapier(
+        let (count, bytes) = crate::link::physics2d_bulk_sync_from_rapier(
             &mut self.core,
             transform_type_id,
             out_slots,
@@ -3718,7 +3718,7 @@ impl Engine {
     /// One WASM boundary crossing per frame.
     /// Only available when compiled with `features = ["physics2d"]`.
     ///
-    /// See [`crate::bulk_ops_physics2d::physics2d_bulk_sync_to_rapier`] for details.
+    /// See [`crate::link::physics2d_bulk_sync_to_rapier`] for details.
     ///
     /// # Errors
     /// Propagates [`CoreError`] from that function. A length mismatch writes nothing.
@@ -3731,7 +3731,7 @@ impl Engine {
         transform_type_id: u32,
         data: &[u8],
     ) -> Result<(), CoreError> {
-        crate::bulk_ops_physics2d::physics2d_bulk_sync_to_rapier(
+        crate::link::physics2d_bulk_sync_to_rapier(
             &mut self.core,
             slots,
             gens,
@@ -3745,7 +3745,7 @@ impl Engine {
     /// One WASM boundary crossing per frame.
     /// Only available when compiled with `features = ["physics2d"]`.
     ///
-    /// See [`crate::bulk_ops_physics2d::physics2d_bulk_apply_impulse`] for details.
+    /// See [`crate::link::physics2d_bulk_apply_impulse`] for details.
     ///
     /// # Errors
     /// Propagates [`CoreError`] from that function. A length mismatch writes nothing.
@@ -3758,7 +3758,7 @@ impl Engine {
         rigidbody_type_id: u32,
         impulse_data: &[u8],
     ) -> Result<(), CoreError> {
-        crate::bulk_ops_physics2d::physics2d_bulk_apply_impulse(
+        crate::link::physics2d_bulk_apply_impulse(
             &mut self.core,
             slots,
             gens,
