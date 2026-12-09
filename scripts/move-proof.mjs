@@ -308,8 +308,7 @@ function parseUsePath(text) {
   if (!segments.concat(names).every((part) => IDENT.test(part))) return null;
   return { segments, names };
 }
-// The module a `use` path reaches, below the module of `former`, as seen from
-// the child `dest`: [] is `former` itself. Null when the path leaves it.
+// The module a `use` path of `dest` reaches below `former`: [] is `former`. Null if it leaves.
 function resolveUse(former, dest, segments) {
   const at = relativeModule(former, dest);
   if (at === null) return null;
@@ -328,12 +327,8 @@ function resolveUse(former, dest, segments) {
   return [...at, ...segments.slice(skip)];
 }
 
-// The net `{` minus `}` of a line.
-function braceDelta(text) {
-  return (text.match(/\{/g) ?? []).length - (text.match(/\}/g) ?? []).length;
-}
+const braceDelta = (text) => (text.match(/\{/g) ?? []).length - (text.match(/\}/g) ?? []).length;
 
-// The files with a base text that lose a line the created child holds.
 function formersOf(dest, lines, removed, baseText) {
   const held = new Set(lines.map((line) => normalize(line.text)));
   held.delete("}");
@@ -384,8 +379,19 @@ function acceptRustImpls(added, removed, created, baseText) {
   }
 }
 
-// Case 1, once the moves are known: a `use` line of the former file, one that
-// leads to its module, or to a module that now declares every name it lists.
+// A wrapper line with an unpaired removed twin was moved: the whole impl left.
+function releaseTwins(added, removed) {
+  for (const line of added) {
+    if (line.kind !== "glue") continue;
+    const twin = removed.find((old) => !old.used && normalize(old.text) === normalize(line.text));
+    if (!twin) continue;
+    twin.used = true;
+    line.kind = "moved";
+    line.match = twin;
+  }
+}
+
+// Case 1, after the moves: a `use` of the former file, of its module, or of a module declaring its names.
 function acceptRustUses(added, removed, created, baseText, movedNames) {
   for (const dest of created) {
     if (!dest.endsWith(".rs")) continue;
@@ -644,7 +650,7 @@ function judgeClass(parsed, keep, baseText = null) {
     line.kind = "moved";
     line.match = hit;
   }
-
+  releaseTwins(added, removed);
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
     const masked = maskModulePath(line.text);
