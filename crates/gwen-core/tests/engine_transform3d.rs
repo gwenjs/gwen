@@ -181,9 +181,7 @@ fn bindings_gates_quat_use_and_drops_system3d_import() -> Result<(), String> {
         surface.lines().filter(named).map(str::to_string).collect()
     };
     assert_eq!(uses("TransformSystem3D"), Vec::<String>::new());
-    let gated =
-        "#[cfg(feature = \"physics3d\")]\nuse crate::transform3d::{Quat, Transform3D, Vec3};";
-    assert_eq!([surface.contains(gated)], [true]);
+    assert_eq!(uses("transform3d::"), Vec::<String>::new());
     let engine = source("src/engine/transform3d.rs")?;
     for word in ["bindings::", "wasm_bindgen", "js_sys", "web_sys"] {
         assert_eq!([engine.contains(word)], [false], "names `{word}`");
