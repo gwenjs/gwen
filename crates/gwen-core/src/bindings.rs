@@ -21,8 +21,9 @@ use crate::transform3d::{Quat, Transform3D, Vec3};
 use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "physics2d")]
+use crate::link::Physics2DLink;
+#[cfg(feature = "physics2d")]
 use crate::physics2d::{
-    pathfinding::{PathNode, MAX_PATH_NODES},
     pose::{world_pose, PoseBook},
     BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset,
 };
@@ -87,16 +88,7 @@ pub struct Engine {
     /// construction: four exports return addresses inside it.
     core: EngineCore,
     #[cfg(feature = "physics2d")]
-    physics_world: Option<PhysicsWorld>,
-    #[cfg(feature = "physics2d")]
-    pose_book: PoseBook,
-    /// 2D path waypoints. Allocated once in [`Engine::new`].
-    #[cfg(feature = "physics2d")]
-    path_buffer_2d: Box<[PathNode; MAX_PATH_NODES]>,
-    /// Last 2D body read: `[x, y, rotation]` or `[vx, vy, _]`. Boxed once in [`Engine::new`],
-    /// so its address is fixed for the life of the engine.
-    #[cfg(feature = "physics2d")]
-    read_scratch_2d: Box<[f32; 3]>,
+    physics2d: Physics2DLink,
     #[cfg(feature = "physics3d")]
     physics3d_world: Option<PhysicsWorld3D>,
 }
@@ -129,13 +121,7 @@ impl Engine {
         Ok(Engine {
             core: EngineCore::new(max_entities)?,
             #[cfg(feature = "physics2d")]
-            physics_world: None,
-            #[cfg(feature = "physics2d")]
-            pose_book: PoseBook::default(),
-            #[cfg(feature = "physics2d")]
-            path_buffer_2d: Box::new([PathNode::default(); MAX_PATH_NODES]),
-            #[cfg(feature = "physics2d")]
-            read_scratch_2d: Box::new([0.0; 3]),
+            physics2d: Physics2DLink::new(),
             #[cfg(feature = "physics3d")]
             physics3d_world: None,
         })
@@ -950,27 +936,29 @@ impl Engine {
         length_unit: Option<f32>,
     ) -> Result<(), Physics2DError> {
         let world = PhysicsWorld::with_length_unit(grav_x, grav_y, length_unit.unwrap_or(1.0))?;
-        self.physics_world = Some(world);
-        let checks = self.pose_book.checks;
-        self.pose_book = PoseBook::default();
-        self.pose_book.checks = checks;
+        self.physics2d.world = Some(world);
+        let checks = self.physics2d.pose_book.checks;
+        self.physics2d.pose_book = PoseBook::default();
+        self.physics2d.pose_book.checks = checks;
         Ok(())
     }
 
     /// Steps by `delta` seconds: pending bodies take their start pose, then bodies write their node.
     #[cfg(feature = "physics2d")]
     pub fn physics_step(&mut self, delta: f32) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         crate::physics2d::world::reject_step_delta(delta)?;
         let core = &mut self.core;
         let nodes = &mut core.transform_system;
-        self.pose_book
+        self.physics2d
+            .pose_book
             .resolve_pending(world, nodes, &core.entity_manager);
         world.step(delta)?;
-        let mut poses = world.take_filled_poses(self.pose_book.checks);
-        self.pose_book
+        let mut poses = world.take_filled_poses(self.physics2d.pose_book.checks);
+        self.physics2d
+            .pose_book
             .write_back(&mut poses, nodes, &core.entity_manager);
         world.restore_pose_scratch(poses);
         Ok(())
@@ -980,12 +968,12 @@ impl Engine {
     /// has stepped is checked from its second step after the switch; a pending one from its first.
     #[cfg(feature = "physics2d")]
     pub fn physics_set_transform_checks(&mut self, enabled: u32) {
-        self.pose_book.set_checks(enabled != 0);
+        self.physics2d.pose_book.set_checks(enabled != 0);
     }
 
     #[cfg(feature = "physics2d")]
     pub fn physics_take_transform_conflicts(&mut self) -> Vec<u32> {
-        self.pose_book.take_conflicts()
+        self.physics2d.pose_book.take_conflicts()
     }
 
     /// Drains disabled-slot records as interleaved `[slot, code, ...]` pairs.
@@ -994,7 +982,7 @@ impl Engine {
     /// An empty list returns `Vec::new`. No world returns an empty list.
     #[cfg(feature = "physics2d")]
     pub fn physics_take_disabled_slots(&mut self) -> Vec<u32> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Vec::new();
         };
         world.take_disabled_slots()
@@ -1007,7 +995,7 @@ impl Engine {
     /// or when `physics_init` has not run.
     #[cfg(feature = "physics2d")]
     pub fn physics_set_max_linear_velocity(&mut self, value: f32) -> u32 {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return 0;
         };
         u32::from(world.set_max_linear_velocity(value))
@@ -1015,7 +1003,7 @@ impl Engine {
 
     #[cfg(feature = "physics2d")]
     pub fn physics_set_quality(&mut self, preset: u8) -> Result<(), Physics2DError> {
-        if let Some(ref mut world) = self.physics_world {
+        if let Some(ref mut world) = self.physics2d.world {
             world.set_quality_preset(QualityPreset::from_u8(preset));
             Ok(())
         } else {
@@ -1066,7 +1054,7 @@ impl Engine {
         ccd_enabled: Option<u32>,
         extra_solver_iters: Option<usize>,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let b_type = match body_type {
@@ -1087,7 +1075,9 @@ impl Engine {
         let explicit = x.zip(y);
         let (x, y) = explicit.unwrap_or((0.0, 0.0));
         let handle = world.add_rigid_body(slot, x, y, b_type, opts)?;
-        self.pose_book.mark_pending(slot, explicit.is_none());
+        self.physics2d
+            .pose_book
+            .mark_pending(slot, explicit.is_none());
         // The node is created after the add succeeded, so a refusal leaves the hierarchy untouched.
         let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
         if self.entity_manager.is_alive(entity)
@@ -1115,7 +1105,7 @@ impl Engine {
         slot: u32,
         fixed: bool,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         world.lock_body_rotation(slot, fixed)
@@ -1123,14 +1113,14 @@ impl Engine {
 
     #[cfg(feature = "physics2d")]
     pub fn physics_remove_rigid_body(&mut self, slot: u32) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         if !world.contains_body(slot) {
             return Err(Physics2DError::BodyNotFound { slot });
         }
         world.remove_rigid_body(slot);
-        self.pose_book.forget(slot);
+        self.physics2d.pose_book.forget(slot);
         Ok(())
     }
 
@@ -1154,7 +1144,7 @@ impl Engine {
         offset_y: Option<f32>,
         one_way: Option<u32>,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let opts = ColliderOptions {
@@ -1189,7 +1179,7 @@ impl Engine {
         offset_x: Option<f32>,
         offset_y: Option<f32>,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let opts = ColliderOptions {
@@ -1216,7 +1206,7 @@ impl Engine {
         let Some((x, y, rot)) = self.body_pose(slot)? else {
             return Ok(false);
         };
-        *self.read_scratch_2d = [x, y, rot];
+        *self.physics2d.read_scratch = [x, y, rot];
         Ok(true)
     }
 
@@ -1228,8 +1218,8 @@ impl Engine {
         let Some((vx, vy)) = self.body_velocity(slot)? else {
             return Ok(false);
         };
-        self.read_scratch_2d[0] = vx;
-        self.read_scratch_2d[1] = vy;
+        self.physics2d.read_scratch[0] = vx;
+        self.physics2d.read_scratch[1] = vy;
         Ok(true)
     }
 
@@ -1237,7 +1227,7 @@ impl Engine {
     /// Pointer to this engine's three-`f32` read scratch. Stable for the engine's life.
     #[cfg(feature = "physics2d")]
     pub fn physics_get_read_scratch_ptr(&self) -> *const f32 {
-        self.read_scratch_2d.as_ptr()
+        self.physics2d.read_scratch.as_ptr()
     }
 
     /// Set the linear velocity of a 2D dynamic rigid body.
@@ -1262,7 +1252,7 @@ impl Engine {
         vx: f32,
         vy: f32,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         if world.set_linear_velocity(slot, vx, vy) {
@@ -1288,7 +1278,7 @@ impl Engine {
         ix: f32,
         iy: f32,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         if world.apply_impulse(slot, ix, iy) {
@@ -1320,7 +1310,7 @@ impl Engine {
         x: f32,
         y: f32,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         world.load_tilemap_chunk_body(chunk_id, pseudo_entity, x, y)
@@ -1337,7 +1327,7 @@ impl Engine {
         &mut self,
         chunk_id: u32,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         world.unload_tilemap_chunk_body(chunk_id)
@@ -1345,7 +1335,7 @@ impl Engine {
 
     #[cfg(feature = "physics2d")]
     pub fn physics_get_sensor_state(&self, slot: u32, collider_id: u32) -> Vec<u32> {
-        if let Some(ref world) = self.physics_world {
+        if let Some(ref world) = self.physics2d.world {
             let (count, active) = world.get_sensor_state(slot, collider_id);
             return vec![count, if active { 1 } else { 0 }];
         }
@@ -1373,7 +1363,7 @@ impl Engine {
         y: f32,
         angle: f32,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         if world.set_kinematic_position(slot, x, y, angle) {
@@ -1392,13 +1382,14 @@ impl Engine {
         x: f32,
         y: f32,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let rot = world.teleport_body(slot, x, y)?;
         let core = &mut self.core;
         let nodes = &mut core.transform_system;
-        self.pose_book
+        self.physics2d
+            .pose_book
             .place(slot, (x, y, rot), nodes, &core.entity_manager);
         Ok(())
     }
@@ -1427,7 +1418,7 @@ impl Engine {
         vy: &[f32],
         dt: f32,
     ) -> Result<u32, Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         world.bulk_step_kinematics(slots, vx, vy, dt)
@@ -1445,7 +1436,7 @@ impl Engine {
         slot: u32,
         damping: f32,
     ) -> Result<(), Physics2DError> {
-        let Some(world) = self.physics_world.as_mut() else {
+        let Some(world) = self.physics2d.world.as_mut() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         if !world.contains_body(slot) {
@@ -1464,7 +1455,7 @@ impl Engine {
         membership: u32,
         filter: u32,
     ) -> Result<Vec<u32>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
+        let Some(world) = self.physics2d.world.as_ref() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         PhysicsWorld::reject_query_radius(x, y, radius)?;
@@ -1481,7 +1472,7 @@ impl Engine {
         membership: u32,
         filter: u32,
     ) -> Result<Vec<u32>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
+        let Some(world) = self.physics2d.world.as_ref() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         PhysicsWorld::reject_query_rect(x, y, hw, hh)?;
@@ -1496,7 +1487,7 @@ impl Engine {
         membership: u32,
         filter: u32,
     ) -> Result<Vec<u32>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
+        let Some(world) = self.physics2d.world.as_ref() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         PhysicsWorld::reject_point_query(x, y)?;
@@ -1510,7 +1501,7 @@ impl Engine {
 
     #[cfg(feature = "physics2d")]
     pub fn physics_get_collision_events_ptr(&self) -> *const u8 {
-        if let Some(world) = self.physics_world.as_ref() {
+        if let Some(world) = self.physics2d.world.as_ref() {
             world.collision_events_ptr() as *const u8
         } else {
             std::ptr::null()
@@ -1519,7 +1510,7 @@ impl Engine {
 
     #[cfg(feature = "physics2d")]
     pub fn physics_get_collision_event_count(&self) -> u32 {
-        if let Some(world) = self.physics_world.as_ref() {
+        if let Some(world) = self.physics2d.world.as_ref() {
             world.collision_event_count()
         } else {
             0
@@ -1547,7 +1538,7 @@ impl Engine {
         cell_size: Option<f32>,
     ) -> Result<u32, Physics2DError> {
         crate::physics2d::pathfinding::find_path_2d(
-            self.path_buffer_2d.as_mut(),
+            self.physics2d.path_buffer.as_mut(),
             from_x,
             from_y,
             to_x,
@@ -1563,7 +1554,7 @@ impl Engine {
     /// values `(x, y)`.
     #[cfg(feature = "physics2d")]
     pub fn path_get_result_ptr(&self) -> *const f32 {
-        self.path_buffer_2d.as_ptr().cast()
+        self.physics2d.path_buffer.as_ptr().cast()
     }
 
     // ─── Physics 3D — Pathfinding (RFC pathfinding-3d) ───────────────────────
@@ -3941,13 +3932,13 @@ impl Engine {
     ///
     /// Not a `#[wasm_bindgen]` export.
     fn body_pose(&self, slot: u32) -> Result<Option<(f32, f32, f32)>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
+        let Some(world) = self.physics2d.world.as_ref() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         let Some((mut x, mut y, mut rot)) = world.get_position(slot) else {
             return Ok(None);
         };
-        if let Some(from_node) = self.pose_book.pending_from_node(slot) {
+        if let Some(from_node) = self.physics2d.pose_book.pending_from_node(slot) {
             let entity = EntityId::from_parts(slot, self.get_entity_generation(slot));
             if let Some((nx, ny, nrot)) = world_pose(&self.transform_system, entity) {
                 (x, y) = if from_node { (nx, ny) } else { (x, y) };
@@ -3961,7 +3952,7 @@ impl Engine {
     ///
     /// Not a `#[wasm_bindgen]` export.
     fn body_velocity(&self, slot: u32) -> Result<Option<(f32, f32)>, Physics2DError> {
-        let Some(world) = self.physics_world.as_ref() else {
+        let Some(world) = self.physics2d.world.as_ref() else {
             return Err(Physics2DError::WorldNotInitialized);
         };
         Ok(world.get_linear_velocity(slot))
@@ -3971,7 +3962,7 @@ impl Engine {
     ///
     /// Not a `#[wasm_bindgen]` export. A missing world or slot is `false`.
     pub fn is_body_enabled(&self, slot: u32) -> bool {
-        let Some(world) = self.physics_world.as_ref() else {
+        let Some(world) = self.physics2d.world.as_ref() else {
             return false;
         };
         world.is_body_enabled(slot)
