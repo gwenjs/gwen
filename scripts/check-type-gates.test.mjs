@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -439,6 +439,80 @@ test("the four places that name the cast exemption list point to its file", () =
         false,
         `${file} adds a file:line cite: ${line}`,
       );
+    }
+  }
+});
+
+const KIT_UNCHECKED = "packages/kit/src/unchecked.ts";
+
+/** Every `.ts` file under `packages/<pkg>/src`, as a repo-relative path. */
+function packageSources() {
+  const files = [];
+  for (const pkg of readdirSync(join(root, "packages"))) {
+    const src = join(root, "packages", pkg, "src");
+    if (!existsSync(src)) continue;
+    for (const entry of readdirSync(src, { recursive: true })) {
+      if (String(entry).endsWith(".ts")) files.push(`packages/${pkg}/src/${entry}`);
+    }
+  }
+  return files.sort();
+}
+
+test("exactly one definition of uncheckedAt under packages src", () => {
+  const definitions = packageSources().filter((file) =>
+    /\b(?:function|const)\s+uncheckedAt\b/.test(readFileSync(join(root, file), "utf8")),
+  );
+  assert.deepEqual(definitions, [KIT_UNCHECKED]);
+});
+
+test("no source file imports uncheckedAt from an internal unchecked file", () => {
+  const importer =
+    /import\s*(?:type\s*)?\{[^}]*\buncheckedAt\b[^}]*\}\s*from\s*"[^"]*internal\/unchecked(?:\.js)?"/;
+  const offenders = packageSources().filter((file) =>
+    importer.test(readFileSync(join(root, file), "utf8")),
+  );
+  assert.deepEqual(offenders, []);
+  for (const gone of [
+    "packages/camera-core/src/internal/unchecked.ts",
+    "packages/physics2d/src/internal/unchecked.ts",
+  ]) {
+    assert.equal(existsSync(join(root, gone)), false, `${gone} is deleted`);
+  }
+});
+
+test("the cast exemption list lists the kit unchecked file and neither the camera-core nor the physics2d file", () => {
+  const config = JSON.parse(readFileSync(join(root, "oxlint.json"), "utf8"));
+  const list = JSON.parse(readFileSync(join(root, exemptionPath(config)), "utf8"));
+  const files = boundaryOverride(list).files;
+  assert.ok(files.includes(KIT_UNCHECKED), `${KIT_UNCHECKED} is listed`);
+  assert.equal(files.includes("packages/camera-core/src/internal/unchecked.ts"), false);
+  assert.equal(files.includes("packages/physics2d/src/internal/unchecked.ts"), false);
+});
+
+test("the CI path filters list the kit sources", () => {
+  const ci = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8").split("\n");
+  for (const filter of ["alloc", "bench_core", "bench_physics2d", "bench_physics3d"]) {
+    const start = ci.findIndex((line) => line.trim() === `${filter}:`);
+    assert.notEqual(start, -1, `filter ${filter} exists`);
+    const indent = ci[start].length - ci[start].trimStart().length;
+    const paths = [];
+    for (const line of ci.slice(start + 1)) {
+      const lead = line.length - line.trimStart().length;
+      if (line.trim() !== "" && lead <= indent) break;
+      paths.push(line.trim().replace(/^- '?|'$/g, ""));
+    }
+    assert.ok(paths.includes("packages/kit/src/**"), `filter ${filter} lists packages/kit/src/**`);
+  }
+});
+
+test("the cast docs name the kit helper", () => {
+  for (const file of ["CLAUDE.md", "docs/kit/overview.md", "docs/fr/kit/overview.md"]) {
+    const lines = readFileSync(join(root, file), "utf8")
+      .split("\n")
+      .filter((line) => line.includes("uncheckedAt"));
+    assert.ok(lines.length > 0, `${file} names uncheckedAt`);
+    for (const line of lines) {
+      assert.ok(line.includes("@gwenjs/kit"), `${file} names @gwenjs/kit beside uncheckedAt`);
     }
   }
 });
