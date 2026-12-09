@@ -1,9 +1,9 @@
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics3d/src/systems";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import { createPhysicsKinematicSyncSystem } from "@gwenjs/physics3d";
+import type { Physics3DAPI } from "@gwenjs/physics3d";
 import { runPhysicsConformance, type Vec } from "./physics-conformance.js";
 
 const Transform3D = defineComponent({

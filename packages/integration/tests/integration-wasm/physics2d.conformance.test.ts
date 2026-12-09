@@ -1,9 +1,9 @@
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics2d/src/systems";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import { createPhysicsKinematicSyncSystem } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
 import { runPhysicsConformance, type Vec } from "./physics-conformance.js";
 
 const Position2D = defineComponent({

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import type { EntityId } from "../../src/index.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
-import { createRealEngine } from "./harness.js";
+import type { EntityId } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
 
 export interface Vec {
   x: number;

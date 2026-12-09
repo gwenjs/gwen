@@ -5,14 +5,14 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { unpackEntityId } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
+import { unpackEntityId } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import type { Physics3DAPI } from "@gwenjs/physics3d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

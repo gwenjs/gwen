@@ -1,12 +1,12 @@
 import { expect, it } from "vitest";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
-import { GwenHookNameError } from "../../src/engine/engine-errors";
-import { defineComponent, Types } from "../../src/schema";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem as createSync2d } from "../../../physics2d/src/systems";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem as createSync3d } from "../../../physics3d/src/systems";
+import { GwenHookNameError } from "@gwenjs/core";
+import { defineComponent, Types } from "@gwenjs/core";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import { createPhysicsKinematicSyncSystem as createSync2d } from "@gwenjs/physics2d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import { createPhysicsKinematicSyncSystem as createSync3d } from "@gwenjs/physics3d";
 
 declare const __GWEN_DEV__: boolean;
 

@@ -785,7 +785,7 @@ test('p1-error-policy disposes every real engine', () => {
 test('p54-stale-physics-handles disposes every real engine', () => {
   const bare = findDiffViolations(diff(wasmFile, ['const handle = await createRealEngine();']));
   assert.ok(bare.some((hit) => hit.rule === 'wasm-dispose'));
-  assert.deepEqual(scanWasmFile('packages/core/tests/integration-wasm/p54-stale-physics-handles.test.ts'), []);
+  assert.deepEqual(scanWasmFile('packages/integration/tests/integration-wasm/p54-stale-physics-handles.test.ts'), []);
 });
 
 test('wasm-errors disposes every real engine', () => {
