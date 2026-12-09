@@ -1,9 +1,6 @@
-import {
-  GWEN_FRAMEWORK_HOOK_NAMESPACES,
-  GWEN_RESERVED_HOOK_NAMESPACES,
-  type GwenPlugin,
-} from "@gwenjs/schema";
+import { GWEN_RESERVED_HOOK_NAMESPACES, type GwenPlugin } from "@gwenjs/schema";
 import { ConformanceErrorCodes } from "../error-codes.js";
+import { frameworkHookOwner } from "../hook-owners.js";
 import { scanHookSources } from "../hook-sources.js";
 import type { ConformanceFinding } from "../types.js";
 import { callExport, isPlugin } from "./call-factory.js";
@@ -21,13 +18,10 @@ function isReservedNamespace(namespace: string): boolean {
 }
 
 function isFrameworkNamespace(namespace: string): boolean {
-  for (const key of Object.keys(GWEN_FRAMEWORK_HOOK_NAMESPACES)) {
-    if (key === namespace) return true;
-  }
-  return false;
+  return frameworkHookOwner(namespace) !== undefined;
 }
 
-/** Core and framework namespaces belong to the static check (`packages/plugin-conformance/src/check-hooks.ts:22`). */
+/** Core and framework namespaces belong to the static check (`packages/plugin-conformance/src/check-hooks.ts:25`). */
 function isIgnoredName(name: string): boolean {
   const colon = name.indexOf(":");
   if (colon === -1) return false;
