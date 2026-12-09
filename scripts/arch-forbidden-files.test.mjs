@@ -208,6 +208,20 @@ test("real tree: recorded rows equal measured test and bench imports", () => {
   assert.equal(real.status, 0, real.stdout);
 });
 
+test("real tree: no forbidden-specifier import is measured or recorded", () => {
+  const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
+  const ids = new Set(
+    map.rules.filter((rule) => rule.kind === "forbidden-specifier").map((rule) => rule.id),
+  );
+  const measured = findViolations(map, root).filter((item) => ids.has(item.rule));
+  const recorded = baseline.entries.filter((row) => ids.has(row.rule));
+  assert.deepEqual(
+    { measured: measured.map((item) => item.file), recorded: recorded.map((row) => row.file) },
+    { measured: [], recorded: [] },
+  );
+});
+
 test("files all: full baseline passes, count 1 and a removed row fail", () => {
   const file = "packages/physics2d/tests/a.ts";
   const files = {
