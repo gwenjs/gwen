@@ -119,6 +119,18 @@ const TICKET_FILES = [
 /** The ticket files still to convert: each still holds the core internal entry. A converted file leaves. */
 const UNCONVERTED = [...TICKET_FILES];
 
+/**
+ * The ticket files converted to `fakeTable`: none holds the core internal entry any more.
+ * `tests/entity-api.test.ts` is not here: its two real-engine cases still need the core mock.
+ */
+const CONVERTED = [
+  "bench/fallback.bench.ts",
+  "tests/bulk-spawn.test.ts",
+  "tests/colliders.test.ts",
+  "tests/compound-collider.test.ts",
+  "tests/fallback.test.ts",
+];
+
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** True when `file` holds `@gwenjs/core/internal`. */
@@ -181,5 +193,10 @@ describe("fake table pin (physics3d)", () => {
       convertedWithDeletion: [],
     });
     expect(typeof dropExport).toBe("function");
+  });
+
+  it("converted files hold no core internal entry", () => {
+    const stillHold = CONVERTED.filter((file) => holdsInternalEntry(file));
+    expect(stillHold).toEqual([]);
   });
 });
