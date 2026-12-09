@@ -68,7 +68,7 @@ describe("@gwenjs/core/internal, compiled against the core and physics3d sources
   }, 60_000);
 
   it("@gwenjs/core/internal exports no WasmEnginePhysics3D", () => {
-    // Line 1 is refused; the use on line 2 is silent, as the refused name types as any.
+    // Line 1 is refused; the use on line 2 is silent, as a refused name has an error type.
     expect(reported).toEqual([{ line: 1, code: 2305 }]);
   });
 });
