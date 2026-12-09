@@ -13,7 +13,9 @@ mod panic_hook;
 
 use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
-use crate::engine::history::{history_pair_bytes, history_pair_bytes_3d, write_history_slot};
+#[cfg(test)]
+use crate::engine::history::history_pair_bytes;
+use crate::engine::history::{history_pair_bytes_3d, write_history_slot};
 use crate::engine::EngineCore;
 use crate::transform::TRANSFORM3D_STRIDE;
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
@@ -31,6 +33,10 @@ use crate::{transform::Transform, transform_math::Vec2};
 #[cfg(feature = "physics3d")]
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
 
+#[allow(
+    unused_imports,
+    reason = "the stride use line is pinned by tests/module_direction.rs"
+)]
 use crate::transform::TRANSFORM_STRIDE;
 
 /// Message when a query has more matches than this engine's result buffer.
@@ -711,78 +717,7 @@ impl Engine {
     /// be allocated. The history state is unchanged.
     #[wasm_bindgen]
     pub fn transform_history_commit(&mut self) -> Result<u32, CoreError> {
-        let unallocated = self
-            .transform_history
-            .buffers
-            .first()
-            .is_none_or(|buffer| buffer.is_empty());
-        if unallocated {
-            let max_entities = self.entity_manager.max_entities();
-            let unavailable = CoreError::HistoryBuffersUnavailable { max_entities };
-            let Some(pair_bytes) = history_pair_bytes(max_entities) else {
-                return Err(unavailable);
-            };
-            let Some(one) = pair_bytes.checked_div(2) else {
-                return Err(unavailable);
-            };
-            let mut first = Vec::new();
-            let mut second = Vec::new();
-            if first.try_reserve_exact(one).is_err() || second.try_reserve_exact(one).is_err() {
-                return Err(unavailable);
-            }
-            if first.capacity() < one || second.capacity() < one {
-                return Err(unavailable);
-            }
-            first.resize(one, 0);
-            second.resize(one, 0);
-            self.transform_history.buffers = [first, second];
-        }
-
-        let write_at = match self.transform_history.current {
-            Some(0) => 1u32,
-            _ => 0,
-        };
-        let buffer_index = if write_at == 0 { 0usize } else { 1usize };
-        let filled = self
-            .transform_history
-            .buffers
-            .get_mut(buffer_index)
-            .is_some_and(|buffer| {
-                buffer.fill(0);
-                true
-            });
-        if !filled {
-            return Err(CoreError::HistoryBuffersUnavailable {
-                max_entities: self.entity_manager.max_entities(),
-            });
-        }
-
-        let max_entities = self.entity_manager.max_entities();
-        for index in 0..max_entities {
-            let generation = self.get_entity_generation(index);
-            // A deleted wasm entity keeps its record and its transform node.
-            // That slot stays zero. A missing record is packed: the node is
-            // keyed by this generation, which is u32::MAX until the slot exists.
-            let wasm_record = self.entity_manager.get_generation(index).is_some();
-            if wasm_record && !self.is_alive(index, generation) {
-                continue;
-            }
-            let entity = EntityId::from_parts(index, generation);
-            let mut packed = [0u8; TRANSFORM_STRIDE];
-            if !self.transform_system.pack_history_slot(entity, &mut packed) {
-                continue;
-            }
-            let stored = self
-                .transform_history
-                .buffers
-                .get_mut(buffer_index)
-                .is_some_and(|buffer| write_history_slot(buffer, index, &packed));
-            if stored {
-                self.transform_system.clear_pending_snap(entity);
-            }
-        }
-        self.transform_history.current = Some(write_at);
-        Ok(write_at)
+        self.core.transform_history_commit()
     }
 
     /// Byte address of history buffer `0` or `1`.
@@ -792,19 +727,7 @@ impl Engine {
     /// The buffers are not reallocated after the first successful commit.
     #[wasm_bindgen]
     pub fn transform_history_ptr(&self, buffer: u32) -> usize {
-        if buffer > 1 {
-            return 0;
-        }
-        let Ok(index) = usize::try_from(buffer) else {
-            return 0;
-        };
-        let Some(bytes) = self.transform_history.buffers.get(index) else {
-            return 0;
-        };
-        if bytes.is_empty() {
-            return 0;
-        }
-        bytes.as_ptr() as usize
+        self.core.transform_history_ptr(buffer)
     }
 
     /// Marks the transform at `index` so the next history commit sets bit 2.
