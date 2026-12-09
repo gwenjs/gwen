@@ -251,8 +251,6 @@
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/gc/instance-provider.test.ts","to":"@gwenjs/physics2d","from":"@gwenjs/core","count":3},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/instance-provider.test.ts","to":"@gwenjs/physics2d","from":"@gwenjs/core","count":2},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/instance-provider.test.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":2},
-    {"rule":"relative-import","file":"packages/core/tests/integration-wasm/layout-physics-dispose.test.ts","to":"@gwenjs/physics2d","from":"@gwenjs/core","count":4},
-    {"rule":"relative-import","file":"packages/core/tests/integration-wasm/layout-physics-dispose.test.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":3},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/p154-contacts-and-sensors.test.ts","to":"@gwenjs/physics2d","from":"@gwenjs/core","count":5},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/p154-contacts-and-sensors.test.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":4},
     {"rule":"relative-import","file":"packages/core/tests/integration-wasm/physics3d-navgrid.test.ts","to":"@gwenjs/physics3d","from":"@gwenjs/core","count":3},
