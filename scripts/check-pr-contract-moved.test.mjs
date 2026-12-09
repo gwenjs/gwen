@@ -220,8 +220,12 @@ test("main accepts a byte-identical move", () => {
 const ADDED = "packages/kit/tests/new.test.ts";
 
 test("an ordinary added test file prints no move failure", () => {
-  const head = (cwd) => writeRel(cwd, ADDED, testSource("n", 1, "../"));
-  const result = runMain({}, head, `| ${ADDED} | git diff | AssertionError |`);
+  const head = (cwd) => {
+    moveBoth(2)(cwd);
+    writeRel(cwd, ADDED, "const unrelated = 1;\n");
+  };
+  const result = runMain(BASE_FILES, head, `| ${ADDED} | git diff | AssertionError |`);
+  assert.match(result.stdout, new RegExp(`${NEW_PATH}:6 `));
   assert.equal(result.stdout.includes(`${ADDED}:`), false, result.stdout);
 });
 
@@ -229,7 +233,7 @@ test("loadStructural skips a diff with no moved test file", () => {
   const cwd = baseRepo({});
   const saved = process.env.HYGIENE_BASE;
   try {
-    writeRel(cwd, ADDED, testSource("n", 1, "../"));
+    writeRel(cwd, ADDED, "const unrelated = 1;\n");
     commitAll(cwd, "head");
     process.env.HYGIENE_BASE = "base";
     assert.equal(loadStructural(cwd, [ADDED], [ADDED]).structural, undefined);
