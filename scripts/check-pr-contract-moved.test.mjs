@@ -6,6 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { reviewPrContract } from "./check-pr-contract.mjs";
+import { loadStructural } from "./check-pr-contract-structural.mjs";
 import { move } from "./move-proof-fixtures.mjs";
 import { moveProof } from "./move-proof.mjs";
 
@@ -214,6 +215,29 @@ test("main accepts a byte-identical move", () => {
   const result = runMain({ [OLD_PATH]: testSource("a", 1, "../") }, head, OTHER_ROW);
   assert.equal(result.status, 0, result.stderr);
   assert.equal(lastLine(result), "PR contract ok");
+});
+
+const ADDED = "packages/kit/tests/new.test.ts";
+
+test("an ordinary added test file prints no move failure", () => {
+  const head = (cwd) => writeRel(cwd, ADDED, testSource("n", 1, "../"));
+  const result = runMain({}, head, `| ${ADDED} | git diff | AssertionError |`);
+  assert.equal(result.stdout.includes(`${ADDED}:`), false, result.stdout);
+});
+
+test("loadStructural skips a diff with no moved test file", () => {
+  const cwd = baseRepo({});
+  const saved = process.env.HYGIENE_BASE;
+  try {
+    writeRel(cwd, ADDED, testSource("n", 1, "../"));
+    commitAll(cwd, "head");
+    process.env.HYGIENE_BASE = "base";
+    assert.equal(loadStructural(cwd, [ADDED], [ADDED]).structural, undefined);
+  } finally {
+    if (saved === undefined) delete process.env.HYGIENE_BASE;
+    else process.env.HYGIENE_BASE = saved;
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });
 
 test("docs state the matched file rule", () => {
