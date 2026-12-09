@@ -5,13 +5,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError, unpackEntityId } from "../../src/index.js";
-import type { EntityId } from "../../src/index.js";
-import type { WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { BodyKind, Physics3DAPI } from "../../../physics3d/src/types";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { GwenWasmError, unpackEntityId } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/core";
+import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import type { BodyKind, Physics3DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 interface Row {
   readonly name: string;

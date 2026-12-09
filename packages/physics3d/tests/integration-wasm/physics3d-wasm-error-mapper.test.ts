@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError } from "../../src/index.js";
-import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
-import type { WasmBridge } from "../../src/engine/wasm-bridge-types.js";
-import type { WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
-import { setActiveEngine, clearActiveEngine } from "../../src/testing.js";
-import "../../../physics3d/src/augment";
-import { buildLayerRegistry, normalizePhysics3DConfig } from "../../../physics3d/src/config";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { createPluginContext } from "../../../physics3d/src/plugin/plugin-context";
-import { fakeEngine } from "../../../physics3d/tests/support/fake-engine";
-import { mapPhysics3DError } from "../../../physics3d/src/plugin/wasm-errors";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { GwenWasmError } from "@gwenjs/core";
+import { defineWasmSurface, useWasmSurface } from "@gwenjs/core/bridge";
+import type { WasmBridge } from "@gwenjs/core";
+import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
+import { setActiveEngine, clearActiveEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { buildLayerRegistry, normalizePhysics3DConfig } from "../../src/config";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { createPluginContext } from "../../src/plugin/plugin-context";
+import { fakeEngine } from "../support/fake-engine";
+import { mapPhysics3DError } from "../../src/plugin/wasm-errors";
+import type { Physics3DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 /**
  * Real physics3d WASM. Each case calls an export directly and puts the thrown error

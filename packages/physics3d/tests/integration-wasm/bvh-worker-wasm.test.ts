@@ -12,10 +12,10 @@ import { fileURLToPath } from "node:url";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { unpackEntityId } from "../../src/index.js";
-import type { WasmEnginePhysics3D } from "../../src/engine/wasm-bridge-types.js";
-import { build_bvh_buffer, initSync } from "../../../physics3d/wasm/bvh/gwen_core.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { unpackEntityId } from "@gwenjs/core";
+import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
+import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 /** Same bytes `bvh-worker.ts` fetches next to the glue. */
 const BVH_WASM_PATH = fileURLToPath(

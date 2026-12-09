@@ -4,14 +4,14 @@
  */
 import { describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { defineComponent, Types } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { useStaticBody } from "../../../physics3d/src/composables/use-static-body";
-import { useBoxCollider } from "../../../physics3d/src/composables/use-box-collider";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent, Types } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { useStaticBody } from "../../src/composables/use-static-body";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
+import type { Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

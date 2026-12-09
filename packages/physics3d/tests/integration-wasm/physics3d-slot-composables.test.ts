@@ -4,16 +4,16 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
-import { defineActor, definePrefab, useActor, useEntityId } from "../../src/actor/index.js";
-import { defineComponent, Types } from "../../src/index.js";
-import { defineSystem } from "../../src/system/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { useOverlap } from "../../../physics3d/src/composables/use-overlap";
-import { useRaycast } from "../../../physics3d/src/composables/use-raycast";
-import { useShapeCast } from "../../../physics3d/src/composables/use-shape-cast";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, useActor, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem } from "@gwenjs/core/system";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { useOverlap } from "../../src/composables/use-overlap";
+import { useRaycast } from "../../src/composables/use-raycast";
+import { useShapeCast } from "../../src/composables/use-shape-cast";
+import type { Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
