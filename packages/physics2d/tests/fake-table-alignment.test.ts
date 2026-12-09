@@ -1,0 +1,276 @@
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+import { PHYSICS2D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
+import { engineWithTable } from "./support/engine-bridge";
+import { dropExport, fakeBridge, fakeTable } from "./support/fake-table";
+import { fullBridge } from "./support/full-bridge";
+import { lockDtsParamCounts } from "./support/lock";
+import { partialBridge } from "./support/partial-bridge";
+
+/** A `physics_step` fake with two parameters, as written: `length` is 2 at run time. */
+function stepWithTwoParameters(a: number, b?: number): void {
+  void a;
+  void b;
+}
+
+/** A `physics_init` fake with four parameters: the build counts `length_unit`. */
+function initWithFourParameters(a: number, b: number, c: number, d?: number | null): void {
+  void [a, b, c, d];
+}
+
+/** A `physics_init` fake with five parameters: one more than the build takes. */
+function initWithFiveParameters(
+  a: number,
+  b: number,
+  c: number,
+  d?: number | null,
+  e?: number,
+): void {
+  void [a, b, c, d, e];
+}
+
+/** An export table with one key the physics2d build does not have, and one real export. */
+function tableWithInventedKey() {
+  return { physics_step: () => undefined, physics_invented: () => 0 };
+}
+
+describe("fake table alignment (physics2d)", () => {
+  it("invented export", () => {
+    expect(() => fakeTable(tableWithInventedKey())).toThrow(
+      "physics_invented: not an export of the physics2d build",
+    );
+    expect(Object.keys(fakeTable())).toHaveLength(38);
+    expect(Object.keys(fakeTable(fullBridge))).toHaveLength(PHYSICS2D_WASM_EXPORTS.length);
+  });
+
+  it("wrong arity both counts", () => {
+    expect(() => fakeTable({ physics_step: stepWithTwoParameters })).toThrow(
+      "physics_step: fake takes 2 arguments, the build takes 1",
+    );
+    const equal = fakeTable({ physics_step: (delta: number) => void delta });
+    const fewer = fakeTable({ physics_step: () => undefined });
+    const none = fakeTable({ physics_step: () => undefined });
+    expect([equal, fewer, none].map((table) => typeof table.physics_step)).toEqual([
+      "function",
+      "function",
+      "function",
+    ]);
+    expect(equal.physics_step.length).toBe(1);
+    expect(none.physics_step.length).toBe(0);
+    // The lock counts the optional `length_unit` of `physics_init`.
+    expect(fakeTable({ physics_init: initWithFourParameters }).physics_init.length).toBe(4);
+    expect(() => fakeTable({ physics_init: initWithFiveParameters })).toThrow(
+      "physics_init: fake takes 5 arguments, the build takes 4",
+    );
+  });
+
+  it("undeclared and declared absence", () => {
+    expect(() => fakeTable({ physics_add_rigid_body: undefined })).toThrow(
+      "physics_add_rigid_body: missing and not declared absent",
+    );
+    const absent = ["physics_add_rigid_body"] as const;
+    expect(typeof fakeTable({}, { absent }).physics_add_rigid_body).toBe("undefined");
+    expect(
+      typeof fakeTable({ physics_add_rigid_body: undefined }, { absent }).physics_add_rigid_body,
+    ).toBe("undefined");
+    expect(() => fakeTable({ physics_add_rigid_body: () => 1 }, { absent })).toThrow(
+      "physics_add_rigid_body: declared absent but present",
+    );
+    expect(typeof fakeTable({}, { absent: PHYSICS2D_WASM_EXPORTS }).physics_step).toBe("undefined");
+  });
+
+  it("dropExport then tryInject", () => {
+    const table = fakeTable();
+    const bridge = fakeBridge(table);
+    dropExport(table, "physics_add_rigid_body");
+    expect(bridge.tryInject("wasm:bridge")).toBe(bridge.service);
+    expect(bridge.tryInject("other")).toBeUndefined();
+    Reflect.deleteProperty(table, "physics_step");
+    expect(() => bridge.tryInject("wasm:bridge")).toThrow(
+      "physics_step: missing and not declared absent",
+    );
+    expect(bridge.tryInject("other")).toBeUndefined();
+  });
+
+  it("partialBridge names and arity", () => {
+    expect(() => partialBridge(tableWithInventedKey())).toThrow(
+      "physics_invented: not an export of the physics2d build",
+    );
+    expect(() => partialBridge({ physics_step: stepWithTwoParameters })).toThrow(
+      "physics_step: fake takes 2 arguments, the build takes 1",
+    );
+    const partial = { physics_step: () => undefined };
+    expect(partialBridge(partial)).toBe(partial);
+  });
+
+  it("extensions", () => {
+    const table = fakeTable();
+    expect(() => Object.defineProperty(table, "physics_invented", { value: 1 })).toThrow(TypeError);
+    const replacement = () => undefined;
+    table.physics_step = replacement;
+    expect(table.physics_step).toBe(replacement);
+  });
+
+  it("bridge memory and extra members", () => {
+    const table = fakeTable();
+    const buffer = new ArrayBuffer(8);
+    expect(fakeBridge(table).service.variant).toBe("physics2d");
+    expect(fakeBridge(table).service.getLinearMemory()).toBeInstanceOf(WebAssembly.Memory);
+    expect(fakeBridge(table, { memory: { buffer } }).service.getLinearMemory()?.buffer).toBe(
+      buffer,
+    );
+    expect(fakeBridge(table, { memory: null }).service.getLinearMemory()).toBeNull();
+    const repointed = () => ({ buffer });
+    const generation = () => 3;
+    const { service } = fakeBridge(table, {
+      extra: { getLinearMemory: repointed, getEntityGeneration: generation },
+    });
+    expect(service.getLinearMemory).toBe(repointed);
+    expect(Reflect.get(service, "getEntityGeneration")).toBe(generation);
+  });
+
+  it("engineWithTable checks its table", () => {
+    expect(() => engineWithTable(tableWithInventedKey())).toThrow(
+      "physics_invented: not an export of the physics2d build",
+    );
+    expect(() => engineWithTable({ ...fullBridge, physics_step: stepWithTwoParameters })).toThrow(
+      "physics_step: fake takes 2 arguments, the build takes 1",
+    );
+    const missing: Partial<typeof fullBridge> = { ...fullBridge };
+    Reflect.deleteProperty(missing, "physics_add_rigid_body");
+    const started = engineWithTable(missing);
+    try {
+      expect(() => started.useTable(tableWithInventedKey())).toThrow(
+        "physics_invented: not an export of the physics2d build",
+      );
+      expect(() =>
+        started.useTable({ ...fullBridge, physics_step: stepWithTwoParameters }),
+      ).toThrow("physics_step: fake takes 2 arguments, the build takes 1");
+      expect(() => started.useTable(missing)).not.toThrow();
+    } finally {
+      started.release();
+    }
+  });
+});
+
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+
+/** The own members of `WasmEnginePhysics2D` and their parameter counts, optional ones counted. */
+function interfaceParamCounts(): ReadonlyMap<string, number> {
+  const file = `${ROOT}../core/src/engine/wasm-bridge-types.ts`;
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const counts = new Map<string, number>();
+  source.forEachChild((node) => {
+    if (!ts.isInterfaceDeclaration(node) || node.name.text !== "WasmEnginePhysics2D") return;
+    for (const member of node.members) {
+      if (ts.isMethodSignature(member))
+        counts.set(member.name.getText(source), member.parameters.length);
+    }
+  });
+  return counts;
+}
+
+/** One line per name of `own` whose count differs from the lock's, or that the lock lacks. */
+function countMismatches(own: ReadonlyMap<string, number>, lock: ReadonlyMap<string, number>) {
+  return [...own]
+    .filter(([name, count]) => lock.get(name) !== count)
+    .map(([name, count]) => `${name}: interface ${count}, lock ${lock.get(name)}`);
+}
+
+describe("fake table lock (physics2d)", () => {
+  it("member list and parameter count equal the lock", () => {
+    const own = interfaceParamCounts();
+    expect([...own.keys()].sort()).toEqual([...PHYSICS2D_WASM_EXPORTS].sort());
+    expect(own.size).toBe(38);
+    const lock = lockDtsParamCounts();
+    expect(countMismatches(own, lock)).toEqual([]);
+    // The comparison bites: one changed count in the lock data is reported.
+    const changed = new Map(lock);
+    changed.set("physics_step", 7);
+    expect(countMismatches(own, changed)).toEqual(["physics_step: interface 1, lock 7"]);
+  });
+});
+
+/** The ticket files of #945 in this package, from the package root. This list never grows. */
+const TICKET_FILES = ["tests/entity-api.test.ts", "tests/physics2d.test.ts"];
+
+/** The ticket files still to convert: each still holds the core internal entry. A converted file leaves. */
+const UNCONVERTED = [...TICKET_FILES];
+
+/** True when `file` holds `@gwenjs/core/internal`. */
+function holdsInternalEntry(file: string): boolean {
+  return readFileSync(`${ROOT}${file}`, "utf8").includes("@gwenjs/core/internal");
+}
+
+/** The sources of `tests/` and `bench/` outside `tests/support` and the alignment tests. */
+function scannedFiles(): string[] {
+  return ["tests", "bench"].flatMap((dir) =>
+    readdirSync(`${ROOT}${dir}`, { recursive: true, encoding: "utf8" })
+      .map((entry) => `${dir}/${entry}`)
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
+      .filter((file) => !file.startsWith("tests/support/"))
+      .filter((file) => !file.endsWith("fake-table-alignment.test.ts")),
+  );
+}
+
+/** What a source file does that the pin cares about, read from the syntax tree, not from text. */
+function readSource(file: string): { importsFakeTable: boolean; deletesExports: boolean } {
+  const source = ts.createSourceFile(
+    file,
+    readFileSync(`${ROOT}${file}`, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  let importsFakeTable = false;
+  let deletesExports = false;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      /(^|\/)support\/fake-table(\.ts)?$/.test(node.moduleSpecifier.text)
+    ) {
+      importsFakeTable = true;
+    }
+    if (ts.isDeleteExpression(node)) deletesExports = true;
+    if (ts.isCallExpression(node) && node.expression.getText(source) === "Reflect.deleteProperty") {
+      deletesExports = true;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return { importsFakeTable, deletesExports };
+}
+
+describe("fake table pin (physics2d)", () => {
+  it("unconverted only shrink", () => {
+    const notTicketFiles = UNCONVERTED.filter((file) => !TICKET_FILES.includes(file));
+    const staleEntries = UNCONVERTED.filter(
+      (file) => !existsSync(`${ROOT}${file}`) || !holdsInternalEntry(file),
+    );
+    const convertedWithDeletion = scannedFiles().filter((file) => {
+      const read = readSource(file);
+      return read.importsFakeTable && read.deletesExports;
+    });
+    expect({
+      unconverted: UNCONVERTED,
+      notTicketFiles,
+      staleEntries,
+      convertedWithDeletion,
+    }).toEqual({
+      unconverted: ["tests/entity-api.test.ts", "tests/physics2d.test.ts"],
+      notTicketFiles: [],
+      staleEntries: [],
+      convertedWithDeletion: [],
+    });
+    expect(typeof dropExport).toBe("function");
+  });
+});
