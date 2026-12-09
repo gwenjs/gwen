@@ -84,6 +84,12 @@ test("unhappy name that did not move", () => {
   refuses(next(text), [refusedRow(text)]);
 });
 
+test("k1 refuses a mixed name list", () => {
+  // One name moved into D, one did not: each name must be a moved declaration, so the line fails.
+  const text = 'import type { EngineErrorBus, Gone } from "./error-bus";';
+  refuses(next(text), [refusedRow(text)]);
+});
+
 test("k1 refuses a new-code name", () => {
   const fresh = "export type Fresh = string;";
   const text = 'import type { Fresh } from "./error-bus";';
