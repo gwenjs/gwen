@@ -145,7 +145,7 @@ test("files all: static, dynamic and typeof imports in tests count once, a mock 
     "packages/physics2d/bench/typeof.ts": `type T = typeof import("${SPEC}");\n`,
   };
   const quiet = {
-    "packages/physics2d/tests/mock.ts": `mocker.mock("${SPEC}", () => ({}));\n`,
+    "packages/physics2d/tests/mock.ts": `${["vi", "mock"].join(".")}("${SPEC}", () => ({}));\n`,
     "packages/physics2d/tests/string.ts": `const s = "${SPEC}";\n`,
   };
   withRepo({ ...packages(["@gwenjs/core", "@gwenjs/physics2d"]), ...forms, ...quiet }, (dir) => {
