@@ -13,10 +13,9 @@ describe("defineGwenModule meta.coreBuild", () => {
   it("meta.coreBuild rejects a numeric id and a bare string", () => {
     const numeric = { name: "x", coreBuild: { id: 3 } };
     const bare = { name: "x", coreBuild: "physics2d" };
-    // @ts-expect-error a numeric id is not a string
-    defineGwenModule({ meta: numeric, setup() {} });
-    // @ts-expect-error a bare string is not an object with an id
-    defineGwenModule({ meta: bare, setup() {} });
+    type Meta = Parameters<typeof defineGwenModule>[0]["meta"];
+    expectTypeOf(numeric).not.toExtend<Meta>();
+    expectTypeOf(bare).not.toExtend<Meta>();
   });
 
   it("meta.coreBuild is optional and typed id or undefined", () => {
