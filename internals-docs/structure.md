@@ -9,6 +9,7 @@
 - `@gwenjs/camera-core` `packages/camera-core` plugin allows `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/renderer-core`, `@gwenjs/schema`
 - `@gwenjs/core` `packages/core` core allows `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/schema`
 - `@gwenjs/docs-check` `packages/docs-check` tooling allows `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/schema`
+- `@gwenjs/integration` `packages/integration` tooling allows `@gwenjs/camera-core`, `@gwenjs/core`, `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/renderer-core`, `@gwenjs/schema`
 - `@gwenjs/kit` `packages/kit` tooling allows `@gwenjs/math`, `@gwenjs/schema`
 - `@gwenjs/math` `packages/math` core allows
 - `@gwenjs/physics-core` `packages/physics-core` contract allows `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/schema`

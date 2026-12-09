@@ -1,0 +1,24 @@
+{
+  "name": "@gwenjs/integration",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tests that need the core and both physics packages: real WASM run and allocation gate.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json --noEmit",
+    "test:wasm": "vitest run --config vitest.wasm.config.ts",
+    "test:alloc": "vitest run --config vitest.alloc.config.ts"
+  },
+  "devDependencies": {
+    "@gwenjs/camera-core": "workspace:*",
+    "@gwenjs/core": "workspace:*",
+    "@gwenjs/physics2d": "workspace:*",
+    "@gwenjs/physics3d": "workspace:*",
+    "@gwenjs/renderer-core": "workspace:*",
+    "@gwenjs/schema": "workspace:*",
+    "@types/node": "^25.6.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.2"
+  }
+}

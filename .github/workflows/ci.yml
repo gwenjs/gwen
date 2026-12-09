@@ -99,6 +99,9 @@ jobs:
               - 'packages/core/src/**'
               - 'packages/core/bench/alloc/**'
               - 'packages/core/vitest.alloc.config.ts'
+              - 'packages/*/bench/alloc/**'
+              - 'packages/*/vitest.alloc.config.ts'
+              - 'packages/integration/**'
               - 'packages/physics2d/src/**'
               - 'packages/physics3d/src/**'
       # Script tests, package benches, WASM capacity and the storage bench.
@@ -393,6 +396,9 @@ jobs:
               echo "core=true" >> "$GITHUB_OUTPUT"
             fi
             if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/physics2d packages/physics3d)" ]; then
+              echo "physics=true" >> "$GITHUB_OUTPUT"
+            fi
+            if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/integration)" ]; then
               echo "physics=true" >> "$GITHUB_OUTPUT"
             fi
             FILTERS=$filters
