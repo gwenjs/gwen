@@ -328,6 +328,11 @@ export interface GwenModuleDefinition<Options extends object = Record<string, un
     configKey?: string;
     /** Semver version string, e.g. `'1.2.3'`. */
     version?: string;
+    /**
+     * Core build this module needs, e.g. `{ id: 'physics2d' }`.
+     * Absent means the build with no physics. Nothing reads this field yet.
+     */
+    coreBuild?: { id: string };
   };
 
   /**

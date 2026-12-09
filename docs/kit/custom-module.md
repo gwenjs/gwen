@@ -29,6 +29,22 @@ export default defineGwenModule({
 })
 ```
 
+### Declaring the Core Build
+
+A module that needs a specific core build names it in `meta.coreBuild`:
+
+```ts
+export default defineGwenModule({
+  meta: {
+    name: '@my-scope/my-physics',
+    coreBuild: { id: 'physics2d' },
+  },
+  setup() {},
+})
+```
+
+`id` is a non-empty string. The field is optional: without it, the module needs the build with no physics. Nothing reads the field yet; it only declares the need. A `coreBuild` without a non-empty string `id` throws `KIT:MODULE_INVALID` with `meta.coreBuild.id` in `fields`.
+
 ### Module with Plugin Registration
 
 Most modules register one or more runtime plugins:

@@ -4,11 +4,17 @@
  * `checkEngineConfig` never throws. Callers turn the first issue into their own error.
  */
 
+/**
+ * Name of a core build. `"light"` is the build with no physics.
+ * Any other name is declared by a module in `meta.coreBuild.id`.
+ */
+export type GwenCoreBuildName = "light" | (string & {});
+
 export interface GwenEngineConfig {
   maxEntities: number;
   targetFPS: number;
   maxDeltaSeconds: number;
-  variant: "light" | "physics2d" | "physics3d";
+  variant: GwenCoreBuildName;
   loop: "internal" | "external";
   physicsHz: number;
   maxCatchupSteps: number;

@@ -29,6 +29,22 @@ export default defineGwenModule({
 })
 ```
 
+### Déclarer le build du cœur
+
+Un module qui a besoin d'un build précis du cœur le nomme dans `meta.coreBuild` :
+
+```ts
+export default defineGwenModule({
+  meta: {
+    name: '@my-scope/my-physics',
+    coreBuild: { id: 'physics2d' },
+  },
+  setup() {},
+})
+```
+
+`id` est une chaîne non vide. Le champ est facultatif : sans lui, le module a besoin du build sans physique. Rien ne lit ce champ pour l'instant ; il déclare seulement le besoin. Un `coreBuild` sans `id` en chaîne non vide lève `KIT:MODULE_INVALID` avec `meta.coreBuild.id` dans `fields`.
+
 ### Module avec enregistrement de plugin
 
 La plupart des modules enregistrent un ou plusieurs plugins runtime :
