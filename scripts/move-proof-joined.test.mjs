@@ -271,3 +271,220 @@ test("summary holds the refused row", () => {
     0,
   );
 });
+
+// Kind 3: a removed multi-line import S of a file F whose names the receiving files import.
+// Production paths with `baseText`: case 10 (a) accepts the receiving import first.
+const K_F = "packages/core/src/k3/former.ts";
+const K_G = "packages/core/src/k3/other.ts";
+const K_1 = "packages/physics3d/src/k3/one.ts";
+const K_2 = "packages/physics3d/src/k3/two.ts";
+const K_S = ["import type {", "  Alpha,", "  Beta,", "  Gamma,", '} from "@gwenjs/schema";'];
+const K_IMPORT = 'import type { Alpha, Beta, Gamma } from "@gwenjs/schema";';
+const K_ONE = ["export const one = 1;"];
+const K_TWO = ["export const two = 2;"];
+const K_KEEP = ["export const kept = 0;"];
+const K_OK_S = ["import {", "  One,", "  Two,", '} from "@gwenjs/kit";'];
+const K_OK_IMPORT = 'import { One, Two } from "@gwenjs/kit";';
+const K_OK_BODY = ["export const ok = 1;"];
+
+const cutRows = (rows) => rows.map((text) => `-${text}`);
+const keepRows = (rows) => rows.map((text) => ` ${text}`);
+// `file` is edited in place: the `-` rows leave it and `kept` stays.
+const leaves = (file, rows, kept = K_KEEP) => patchFile(file, [...rows, ...keepRows(kept)]);
+const leave = (file, gone) => leaves(file, cutRows(gone));
+const arrive = (file, head, body) => addFile(file, [...[head].flat(), "", ...body]);
+const baseOf = (file, statement, body) => ({
+  [file]: `${[...statement, "", ...body, ...K_KEEP].join("\n")}\n`,
+});
+// One more removed statement that kind 3 accepts: the lines of a refused one are alone in a list.
+const okDiff = () => [
+  leave("packages/core/src/k3/ok.ts", [...K_OK_S, "", ...K_OK_BODY]),
+  arrive("packages/physics3d/src/k3/ok.ts", K_OK_IMPORT, K_OK_BODY),
+];
+const okBase = () => baseOf("packages/core/src/k3/ok.ts", K_OK_S, K_OK_BODY);
+const join = (parts) => `${parts.join("\n")}\n`;
+const rowsOf = (rows, lines = rows.map((_, index) => index + 1), file = K_F) =>
+  rows.map((text, index) => row(file, "removed", lines[index], text));
+function k3Refuses(parts, base, expected) {
+  const proof = moveProof(join([...parts, ...okDiff()]), { ...base, ...okBase() });
+  assert.deepEqual(keys(proof.failures), expected.sort());
+  return proof;
+}
+const k3Accepts = (parts, base, glue, moved) => {
+  const proof = moveProof(join(parts), base);
+  assert.deepEqual(proof.failures, []);
+  assert.deepEqual([proof.pass, proof.edited, proof.glue, proof.moved], [true, 0, glue, moved]);
+  return proof;
+};
+// F leaves S and `body`, `one` and `two` receive the names.
+const k3Diff = (receivers, body = K_ONE) => [leave(K_F, [...K_S, "", ...body]), ...receivers];
+
+test("kind 3 accepts one receiving module", () => {
+  k3Accepts(k3Diff([arrive(K_1, K_IMPORT, K_ONE)]), baseOf(K_F, K_S, K_ONE), 1, 1);
+});
+
+test("kind 3 accepts two receiving modules", () => {
+  const parts = k3Diff(
+    [
+      arrive(K_1, 'import type { Alpha, Beta } from "@gwenjs/schema";', K_ONE),
+      arrive(K_2, 'import type { Gamma } from "@gwenjs/schema";', K_TWO),
+    ],
+    [...K_ONE, ...K_TWO],
+  );
+  k3Accepts(parts, baseOf(K_F, K_S, [...K_ONE, ...K_TWO]), 2, 2);
+});
+
+test("kind 3 accepts a head that twins another line", () => {
+  // The form of #827: one receiving statement is made of twins of the head, two rows and the last
+  // line of S, the other is a one-line import.
+  const lines = [
+    "import type {",
+    "  GwenPlugin,",
+    "  GwenErrorPayload,",
+    "  GwenErrorTarget,",
+    '} from "@gwenjs/schema";',
+  ];
+  const twins = [lines[0], lines[2], lines[3], lines[4]];
+  const parts = [
+    leave(K_F, [...lines, "", ...K_ONE, ...K_TWO]),
+    arrive(K_1, twins, K_ONE),
+    arrive(K_2, 'import type { GwenPlugin } from "@gwenjs/schema";', K_TWO),
+  ];
+  const proof = k3Accepts(parts, baseOf(K_F, lines, [...K_ONE, ...K_TWO]), 1, 6);
+  assert.equal(formatMoveSummary(proof), "moved 6 glue 1 edited 0");
+});
+
+test("kind 3 accepts a kept alias", () => {
+  const statement = ["import {", "  Alpha,", "  Beta as B,", '} from "@gwenjs/schema";'];
+  const parts = [
+    leave(K_F, [...statement, "", ...K_ONE]),
+    arrive(K_1, 'import { Alpha, Beta as B } from "@gwenjs/schema";', K_ONE),
+  ];
+  k3Accepts(parts, baseOf(K_F, statement, K_ONE), 1, 1);
+});
+
+test("kind 3 accepts a path one folder deeper", () => {
+  const statement = ["import type {", "  Alpha,", "  Beta,", '} from "../shared/types";'];
+  const deep = "packages/core/src/k3/deep/one.ts";
+  const parts = [
+    leave(K_F, [...statement, "", ...K_ONE]),
+    arrive(deep, 'import type { Alpha, Beta } from "../../shared/types";', K_ONE),
+  ];
+  k3Accepts(parts, baseOf(K_F, statement, K_ONE), 1, 1);
+});
+
+test("kind 3 accepts two statements in one file", () => {
+  const parts = [
+    leave(K_F, [...K_S, ...K_OK_S, "", ...K_ONE]),
+    arrive(K_1, [K_IMPORT, K_OK_IMPORT], K_ONE),
+  ];
+  k3Accepts(parts, baseOf(K_F, [...K_S, ...K_OK_S], K_ONE), 2, 1);
+});
+
+test("kind 3 accepts the same on a 2nd call", () => {
+  const diff = join(k3Diff([arrive(K_1, K_IMPORT, K_ONE)]));
+  const first = moveProof(diff, baseOf(K_F, K_S, K_ONE));
+  assert.deepEqual([first.pass, first.edited, first.glue, first.moved], [true, 0, 1, 1]);
+  assert.deepEqual(moveProof(diff, baseOf(K_F, K_S, K_ONE)), first);
+});
+
+test("kind 3 refuses a name no file imports", () => {
+  const parts = k3Diff([arrive(K_1, 'import type { Alpha, Beta } from "@gwenjs/schema";', K_ONE)]);
+  k3Refuses(parts, baseOf(K_F, K_S, K_ONE), rowsOf(K_S));
+});
+
+test("kind 3 refuses a row kept in F", () => {
+  const rows = [...cutRows(K_S.slice(0, 2)), ` ${K_S[2]}`, ...cutRows(K_S.slice(3)), "-"];
+  const parts = [leaves(K_F, [...rows, ...cutRows(K_ONE)]), arrive(K_1, K_IMPORT, K_ONE)];
+  const lines = [1, 2, 4, 5];
+  k3Refuses(
+    parts,
+    baseOf(K_F, K_S, K_ONE),
+    rowsOf(
+      K_S.filter((_, i) => i !== 2),
+      lines,
+    ),
+  );
+});
+
+test("kind 3 refuses a head kept in F", () => {
+  const rows = [` ${K_S[0]}`, ...cutRows(K_S.slice(1)), "-", ...cutRows(K_ONE)];
+  const parts = [leaves(K_F, rows), arrive(K_1, K_IMPORT, K_ONE)];
+  k3Refuses(parts, baseOf(K_F, K_S, K_ONE), rowsOf(K_S.slice(1), [2, 3, 4, 5]));
+});
+
+test("kind 3 refuses a file fed by another file", () => {
+  // `two` imports Gamma and receives from G only: G imports Gamma at its base, case 10 (a) accepts.
+  const base = {
+    ...baseOf(K_F, K_S, K_ONE),
+    ...baseOf(K_G, ['import type { Gamma } from "@gwenjs/schema";'], K_TWO),
+  };
+  const parts = k3Diff([
+    arrive(K_1, 'import type { Alpha, Beta } from "@gwenjs/schema";', K_ONE),
+    leave(K_G, K_TWO),
+    arrive(K_2, 'import type { Gamma } from "@gwenjs/schema";', K_TWO),
+  ]);
+  k3Refuses(parts, base, rowsOf(K_S));
+});
+
+test("kind 3 refuses a changed alias", () => {
+  // `one` receives from F and from G. G imports `Alpha as Al` at its base, so case 10 (a) accepts
+  // `one`, whose Alpha has an alias that S does not have.
+  const base = {
+    ...baseOf(K_F, K_S, K_ONE),
+    ...baseOf(K_G, ['import type { Alpha as Al, Beta, Gamma } from "@gwenjs/schema";'], K_TWO),
+  };
+  const parts = k3Diff([
+    arrive(K_1, 'import type { Alpha as Al, Beta, Gamma } from "@gwenjs/schema";', [
+      ...K_ONE,
+      ...K_TWO,
+    ]),
+    leave(K_G, K_TWO),
+  ]);
+  k3Refuses(parts, base, rowsOf(K_S));
+});
+
+test("kind 3 refuses another module", () => {
+  // The receiving spec names F, which case 10 (a) accepts, while S names a package.
+  const spec = 'import type { Alpha, Beta, Gamma } from "../../../core/src/k3/former";';
+  k3Refuses(k3Diff([arrive(K_1, spec, K_ONE)]), baseOf(K_F, K_S, K_ONE), rowsOf(K_S));
+});
+
+test("kind 3 refuses import type received as import", () => {
+  const spec = 'import { Alpha, Beta, Gamma } from "@gwenjs/schema";';
+  k3Refuses(k3Diff([arrive(K_1, spec, K_ONE)]), baseOf(K_F, K_S, K_ONE), rowsOf(K_S));
+});
+
+test("kind 3 summary holds the refused rows", () => {
+  const parts = k3Diff([arrive(K_1, 'import type { Alpha, Beta } from "@gwenjs/schema";', K_ONE)]);
+  const proof = k3Refuses(parts, baseOf(K_F, K_S, K_ONE), rowsOf(K_S));
+  const rows = formatMoveSummary(proof).split("\n");
+  assert.equal(rows[0], "moved 2 glue 2 edited 5");
+  for (const [index, text] of K_S.entries())
+    assert.ok(rows.includes(`${K_F} removed ${index + 1} changed ${text}`));
+  assert.equal(rows.filter((text) => text.includes("/ok.ts")).length, 0);
+});
+
+test("kind 3 lists the exact failures without the base text", () => {
+  const diff = join(k3Diff([arrive(K_1, K_IMPORT, K_ONE)]));
+  // The receiving import is not accepted without the base text: it fails, and so does S.
+  assert.deepEqual(
+    keys(moveProof(diff).failures),
+    [...rowsOf(K_S), row(K_1, "added", 1, K_IMPORT)].sort(),
+  );
+  const proof = moveProof(diff, baseOf(K_F, K_S, K_ONE));
+  assert.deepEqual([proof.pass, proof.edited], [true, 0]);
+});
+
+test("kind 3 fails once on one more line", () => {
+  const extra = "export const extra = 1;";
+  const parts = [...k3Diff([arrive(K_1, K_IMPORT, [...K_ONE, extra])]), ...okDiff()];
+  const proof = moveProof(join(parts), { ...baseOf(K_F, K_S, K_ONE), ...okBase() });
+  assert.deepEqual(keys(proof.failures), [row(K_1, "added", 4, extra)]);
+});
+
+test("kind 3 refuses a statement that another rule used", () => {
+  // The last line of S is paired with an added path line (glue): S is not unused any more.
+  const parts = k3Diff([arrive(K_1, [K_IMPORT, '} from "@gwenjs/other";'], K_ONE)]);
+  k3Refuses(parts, baseOf(K_F, K_S, K_ONE), rowsOf(K_S.slice(0, 4)));
+});
