@@ -13,6 +13,8 @@ export { setActiveEngine, clearActiveEngine } from "./testing/active-engine";
 export { measureAllocations } from "./testing/measure-allocations";
 export type { AllocationReport, MeasureAllocOptions } from "./testing/measure-allocations";
 export { NO_MEMORY_WASM, wasmDataUrl } from "./testing/wasm-fixtures";
+export { wasmArtifactPath, wasmArtifactDir, nodeArtefactUrls } from "./testing/wasm-artifacts";
 export { computeSchemaLayout } from "./schema";
+export type { SchemaLayout } from "./schema";
 export { componentRegistryFor } from "./engine/engine-component-registry";
 export { setEntityDormant } from "./engine/engine-internals";

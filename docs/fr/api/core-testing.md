@@ -7,7 +7,7 @@ description: "Aides de test : moteur actif, fenêtre d'allocation, schéma et fi
 
 Aucune garantie semver. Importez-le depuis les tests et les benchs, jamais depuis du code de production. L'entrée n'importe pas vitest.
 
-Exports : `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `NO_MEMORY_WASM`, `wasmDataUrl`. Types : `AllocationReport`, `MeasureAllocOptions`.
+Exports : `setActiveEngine`, `clearActiveEngine`, `measureAllocations`, `computeSchemaLayout`, `componentRegistryFor`, `setEntityDormant`, `NO_MEMORY_WASM`, `wasmDataUrl`, `wasmArtifactPath`, `wasmArtifactDir`, `nodeArtefactUrls`. Types : `AllocationReport`, `MeasureAllocOptions`, `SchemaLayout`.
 
 ## Moteur actif
 
@@ -28,8 +28,12 @@ afterEach(() => {
 
 ## Aides schéma et moteur
 
-`computeSchemaLayout` renvoie la disposition en octets d'un schéma de composant. `componentRegistryFor(engine)` renvoie le registre de composants d'un moteur. `setEntityDormant(engine, id, dormant)` pose le drapeau de dormance d'une entité du pool et renvoie `false` si le moteur ou l'entité est inconnu.
+`computeSchemaLayout` renvoie la disposition en octets d'un schéma de composant, typée `SchemaLayout`. `componentRegistryFor(engine)` renvoie le registre de composants d'un moteur. `setEntityDormant(engine, id, dormant)` pose le drapeau de dormance d'une entité du pool et renvoie `false` si le moteur ou l'entité est inconnu.
 
 ## Fixtures WASM
 
 `NO_MEMORY_WASM` est un module qui compile mais n'exporte aucune mémoire. `wasmDataUrl(bytes)` transforme des octets en URL `data:application/wasm;base64,`.
+
+## Recherche des artefacts WASM
+
+`wasmArtifactPath(variant, fileName)` renvoie le chemin absolu d'un artefact construit, par exemple `wasmArtifactPath("light", "gwen_core_factory.js")`. `wasmArtifactDir(variant)` renvoie le dossier d'une variante, et `wasmArtifactDir()` renvoie le dossier `wasm` qui les contient. `wasmArtifactDir` ne fait que localiser : il ne lève rien pour une variante non construite. `nodeArtefactUrls(variant)` renvoie `{ jsUrl, wasmUrl }` : une URL `file:` de `gwen_core_factory.js` et une URL `data:application/wasm;base64,` des octets du `.wasm`. Les trois donnent le même résultat depuis n'importe quel dossier de travail. Quand un fichier manque, `wasmArtifactPath` et `nodeArtefactUrls` lèvent une `GwenError` avec le code `CORE:WASM_LOAD_ERROR` et le message `WASM artifact missing for variant "<variant>": <path>. Run pnpm build:wasm.` Voir [la page des erreurs](/fr/api/errors#core-wasm-load-error).
