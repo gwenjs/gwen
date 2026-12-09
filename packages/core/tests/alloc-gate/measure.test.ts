@@ -4,9 +4,12 @@ import { measureAllocations } from "../../bench/alloc/measure";
 
 describe("measureAllocations", () => {
   it("rejects ops that are not a positive integer", async () => {
-    await expect(measureAllocations(() => undefined, { warmup: 0, ops: 0 })).rejects.toThrow(
-      "[ALLOC GATE] measureAllocations: ops must be > 0",
-    );
+    await expect(measureAllocations(() => undefined, { warmup: 0, ops: 0 })).rejects.toMatchObject({
+      code: "CORE:ALLOC_OPS_INVALID",
+      message: expect.stringContaining(
+        "[GWEN] measureAllocations: ops must be a positive integer.\n",
+      ),
+    });
   });
 
   it("reports one run as bytes per op", async () => {
