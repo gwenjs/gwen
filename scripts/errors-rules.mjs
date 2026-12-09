@@ -19,14 +19,26 @@ export function duplicateFindings(tables) {
   }
   return [...twice].sort(byText).map((subject) => ({ rule: "duplicate", subject }));
 }
-/** Rule `language`: a package heading missing in a page, a note or a listed cause in one language only. */
+/** The nearest `## ` heading above the start marker of a prefix, or undefined. */
+function sectionOf(text, prefix) {
+  const lines = text.split("\n");
+  const open = `<!-- errors-table:start ${prefix} |`;
+  const at = lines.findIndex((line) => line.startsWith(open));
+  for (let index = at - 1; index >= 0; index -= 1)
+    if (lines[index].startsWith("## ")) return lines[index];
+  return undefined;
+}
+/**
+ * Rule `language`: a region outside a package section in a page, a note or a listed cause in one
+ * language only. A region may share the section of a neighbour (SCHEMA sits under `## @gwenjs/kit`).
+ */
 export function languageFindings(tables, pages) {
   const findings = [];
-  for (const { name, table } of tables) {
+  for (const { table } of tables) {
     if (table.codes.length === 0) continue;
     for (const [rel] of pages) {
-      const lines = (pages.get(rel) ?? "").split("\n");
-      if (!lines.includes(`## @gwenjs/${name}`))
+      const section = sectionOf(pages.get(rel) ?? "", table.prefix);
+      if (section === undefined || !section.startsWith("## @gwenjs/"))
         findings.push({ rule: "language", subject: `${rel}:${table.prefix}` });
     }
   }
