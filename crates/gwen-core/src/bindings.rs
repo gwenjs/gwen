@@ -12,11 +12,11 @@ mod js_error;
 mod panic_hook;
 
 use crate::ecs::entity::EntityId;
-use crate::ecs::error::{bulk_len_u32, CoreError};
+use crate::ecs::error::CoreError;
 use crate::engine::history::{history_pair_bytes, history_pair_bytes_3d, write_history_slot};
 use crate::engine::EngineCore;
+use crate::transform::Transform;
 use crate::transform::TRANSFORM3D_STRIDE;
-use crate::transform::{Transform, FLAG_HAS_TRANSFORM};
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
 use crate::transform_math::Vec2;
 use wasm_bindgen::prelude::*;
@@ -32,12 +32,6 @@ use crate::physics2d::{
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
 
 use crate::transform::TRANSFORM_STRIDE;
-/// Local alias so all buffer arithmetic below reads as `STRIDE` unchanged.
-const STRIDE: usize = TRANSFORM_STRIDE;
-
-fn write_f32(slot: &mut [u8; STRIDE], offset: usize, value: f32) {
-    slot[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-}
 
 /// Message when a query has more matches than this engine's result buffer.
 #[cfg(test)]
@@ -1233,39 +1227,7 @@ impl Engine {
         ptr: usize,
         max_entities: u32,
     ) -> Result<(), CoreError> {
-        let cap = self.entity_manager.max_entities();
-        if max_entities > cap {
-            return Err(CoreError::InvalidMaxEntities {
-                value: max_entities,
-                max: cap,
-            });
-        }
-        let needed = (max_entities as usize).saturating_mul(STRIDE);
-        let core = &mut self.core;
-        let bytes = core.shared_buffers.bytes_mut(ptr, needed)?;
-        core.transform_system.update();
-        let (slots, _) = bytes.as_chunks_mut::<STRIDE>();
-        for (idx, slot) in slots.iter_mut().enumerate() {
-            let mut packed = [0u8; STRIDE];
-            let index = idx as u32;
-            let generation = core
-                .entity_manager
-                .get_generation(index)
-                .unwrap_or(u32::MAX);
-            let entity = EntityId::from_parts(index, generation);
-            if let Some(node) = core.transform_system.get_transform(entity) {
-                let position = node.world_position();
-                let scale = node.world_scale();
-                write_f32(&mut packed, 0, position.x);
-                write_f32(&mut packed, 4, position.y);
-                write_f32(&mut packed, 8, node.world_rotation());
-                write_f32(&mut packed, 12, scale.x);
-                write_f32(&mut packed, 16, scale.y);
-                packed[20..24].copy_from_slice(&FLAG_HAS_TRANSFORM.to_le_bytes());
-            }
-            *slot = packed;
-        }
-        Ok(())
+        self.core.sync_transforms_to_buffer(ptr, max_entities)
     }
 
     // ─── Physics 2D — World lifecycle ─────────────────────────────────────────
@@ -4226,13 +4188,7 @@ impl Engine {
     /// ```
     #[wasm_bindgen]
     pub fn bulk_destroy(&mut self, indices: &[u32]) -> Result<(), CoreError> {
-        for &index in indices {
-            let gen = self.get_entity_generation(index);
-            if self.is_alive(index, gen) {
-                self.delete_entity(index, gen)?;
-            }
-        }
-        Ok(())
+        self.core.bulk_destroy(indices)
     }
 
     /// Create N entities, each with a transform, and return their indices.
@@ -4271,53 +4227,7 @@ impl Engine {
         positions: &[f32],
         rotations: &[f32],
     ) -> Result<Vec<u32>, CoreError> {
-        if !positions.len().is_multiple_of(2) {
-            let expected = match positions.len().checked_add(1) {
-                Some(len) => bulk_len_u32(len),
-                None => u32::MAX,
-            };
-            return Err(CoreError::BufferLengthMismatch {
-                buffer: "positions",
-                expected,
-                actual: bulk_len_u32(positions.len()),
-            });
-        }
-        let count = positions.len() / 2;
-        if rotations.len() != count {
-            return Err(CoreError::BufferLengthMismatch {
-                buffer: "rotations",
-                expected: bulk_len_u32(count),
-                actual: bulk_len_u32(rotations.len()),
-            });
-        }
-        if count > self.entity_manager.remaining_capacity() as usize {
-            let max = self.entity_manager.max_entities();
-            return Err(CoreError::EntityLimitReached { max });
-        }
-
-        let mut indices = Vec::with_capacity(count);
-
-        for i in 0..count {
-            let js_id = self.create_entity()?;
-            let index = js_id.index();
-            let x = positions[i * 2];
-            let y = positions[i * 2 + 1];
-            let rotation = rotations[i];
-
-            let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-            self.transform_system.add_transform(
-                entity,
-                Transform {
-                    position: Vec2::new(x, y),
-                    rotation,
-                    scale: Vec2::one(),
-                },
-            );
-
-            indices.push(index);
-        }
-
-        Ok(indices)
+        self.core.bulk_spawn_with_transforms(positions, rotations)
     }
 }
 

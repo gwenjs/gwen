@@ -4,6 +4,13 @@ use super::EngineCore;
 use crate::ecs::chunk_store::LAYOUT_REASON_UNREGISTERED_TYPE;
 use crate::ecs::entity::EntityId;
 use crate::ecs::error::{bulk_len_u32, CoreError};
+use crate::transform::{Transform, FLAG_HAS_TRANSFORM, TRANSFORM_STRIDE};
+use crate::transform_math::Vec2;
+
+/// Writes `value` as little-endian `f32` at `offset` of one transform slot.
+fn write_f32(slot: &mut [u8; TRANSFORM_STRIDE], offset: usize, value: f32) {
+    slot[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+}
 
 impl EngineCore {
     /// Reads one component row per entity into `out_buf`, packed in `slots` order.
@@ -270,5 +277,145 @@ impl EngineCore {
         data: &[u8],
     ) -> Result<(), CoreError> {
         self.set_components_bulk(slots, gens, write_type_id, data)
+    }
+
+    /// Destroys the entities at `indices`, each at its current generation.
+    ///
+    /// An index that is dead, never created or out of bounds is skipped.
+    /// An empty slice does nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of [`EngineCore::delete_entity`].
+    pub fn bulk_destroy(&mut self, indices: &[u32]) -> Result<(), CoreError> {
+        for &index in indices {
+            let gen = self.get_entity_generation(index);
+            if self.is_alive(index, gen) {
+                self.delete_entity(index, gen)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Creates N entities, each with a transform, and returns their indices.
+    ///
+    /// `positions` is `[x0, y0, x1, y1, ...]` and must hold `2 * N` values.
+    /// `rotations` is `[r0, r1, ...]` and must hold `N` values. Each entity gets
+    /// the position and the rotation at its index, and scale `(1, 1)`. The
+    /// indices come back in the order of `positions`. Both slices empty
+    /// returns an empty list and creates nothing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::BufferLengthMismatch`] before any entity is created
+    /// when `positions` has an odd length (`expected` is the next even length)
+    /// or when `rotations.len()` is not `N`. Returns
+    /// [`CoreError::EntityLimitReached`] when N is greater than the remaining
+    /// entity capacity. Nothing is created in these cases.
+    pub fn bulk_spawn_with_transforms(
+        &mut self,
+        positions: &[f32],
+        rotations: &[f32],
+    ) -> Result<Vec<u32>, CoreError> {
+        if !positions.len().is_multiple_of(2) {
+            let expected = match positions.len().checked_add(1) {
+                Some(len) => bulk_len_u32(len),
+                None => u32::MAX,
+            };
+            return Err(CoreError::BufferLengthMismatch {
+                buffer: "positions",
+                expected,
+                actual: bulk_len_u32(positions.len()),
+            });
+        }
+        let count = positions.len() / 2;
+        if rotations.len() != count {
+            return Err(CoreError::BufferLengthMismatch {
+                buffer: "rotations",
+                expected: bulk_len_u32(count),
+                actual: bulk_len_u32(rotations.len()),
+            });
+        }
+        if count > self.entity_manager.remaining_capacity() as usize {
+            let max = self.entity_manager.max_entities();
+            return Err(CoreError::EntityLimitReached { max });
+        }
+
+        let mut indices = Vec::with_capacity(count);
+
+        for i in 0..count {
+            let id = self.create_entity()?;
+            let index = id.index();
+            let x = positions[i * 2];
+            let y = positions[i * 2 + 1];
+            let rotation = rotations[i];
+
+            let entity = EntityId::from_parts(index, self.get_entity_generation(index));
+            self.transform_system.add_transform(
+                entity,
+                Transform {
+                    position: Vec2::new(x, y),
+                    rotation,
+                    scale: Vec2::one(),
+                },
+            );
+
+            indices.push(index);
+        }
+
+        Ok(indices)
+    }
+
+    /// Copies world transforms from the hierarchy into a live shared buffer.
+    ///
+    /// `ptr` must be the start of a live [`EngineCore::alloc_shared_buffer`]
+    /// allocation whose length is at least `max_entities * 32`. Dirty transforms
+    /// are propagated first. Each slot is 32 bytes: world x, y, rotation, scale
+    /// x, scale y, then flags (bit 0 = the slot has a transform, every other
+    /// bit 0) and 8 reserved zero bytes. A slot with no transform is 32 zero
+    /// bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::InvalidMaxEntities`] when `max_entities` is above
+    /// this core's capacity, or [`CoreError::InvalidSharedBuffer`] when `ptr`
+    /// is unknown or the allocation is too short. Neither case writes a slot.
+    pub fn sync_transforms_to_buffer(
+        &mut self,
+        ptr: usize,
+        max_entities: u32,
+    ) -> Result<(), CoreError> {
+        let cap = self.entity_manager.max_entities();
+        if max_entities > cap {
+            return Err(CoreError::InvalidMaxEntities {
+                value: max_entities,
+                max: cap,
+            });
+        }
+        let needed = (max_entities as usize).saturating_mul(TRANSFORM_STRIDE);
+        let bytes = self.shared_buffers.bytes_mut(ptr, needed)?;
+        self.transform_system.update();
+        let (slots, _) = bytes.as_chunks_mut::<TRANSFORM_STRIDE>();
+        for (idx, slot) in slots.iter_mut().enumerate() {
+            let mut packed = [0u8; TRANSFORM_STRIDE];
+            let index = idx as u32;
+            let generation = self
+                .entity_manager
+                .get_generation(index)
+                .unwrap_or(u32::MAX);
+            let entity = EntityId::from_parts(index, generation);
+            if let Some(node) = self.transform_system.get_transform(entity) {
+                let position = node.world_position();
+                let scale = node.world_scale();
+                write_f32(&mut packed, 0, position.x);
+                write_f32(&mut packed, 4, position.y);
+                write_f32(&mut packed, 8, node.world_rotation());
+                write_f32(&mut packed, 12, scale.x);
+                write_f32(&mut packed, 16, scale.y);
+                packed[20..24].copy_from_slice(&FLAG_HAS_TRANSFORM.to_le_bytes());
+            }
+            *slot = packed;
+        }
+        Ok(())
     }
 }
