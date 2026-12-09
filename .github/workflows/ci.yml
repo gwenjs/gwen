@@ -729,6 +729,9 @@ jobs:
       - uses: ./.github/actions/setup-node-pnpm
       - name: Script tests
         run: pnpm test:scripts
+      # A package source change reaches this job; the schema scan reads every package source.
+      - name: No raw throw scan
+        run: pnpm --filter @gwenjs/schema exec vitest run tests/no-raw-throw.test.ts
 
   rust-miri:
     name: Miri
