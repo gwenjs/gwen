@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
 import { GwenError, type GwenLogEntry, type IGwenLogProvider } from "@gwenjs/schema";
 import { afterEach, describe, expect, it } from "vitest";
@@ -49,8 +49,6 @@ const PHYSICS2D_HASH_B = 1648044585;
 const PHYSICS3D_HASH_A = 2972392379;
 
 const CORRUPT_WASM_URL = "data:application/wasm;base64,AAAA";
-
-const SOURCES = ["wasm-bridge.ts", "wasm-instance-provider.ts", "wasm-module-cache.ts"] as const;
 
 function artifact(variant: CoreVariant, fileName: string): string {
   return wasmArtifactPath(variant, fileName);
@@ -464,14 +462,6 @@ describe("shared wasm instance", () => {
       bridge.dispose();
     }
   }, 60_000);
-
-  it("no process.versions read in the bridge, the provider and the module cache", () => {
-    const source = SOURCES.map((name) =>
-      readFileSync(fileURLToPath(new URL(`../../src/engine/${name}`, import.meta.url)), "utf8"),
-    ).join("\n");
-    expect(source).toContain("getWasmModule");
-    expect(source).not.toContain("process.versions");
-  });
 });
 
 async function buildScene(engine: GwenEngine): Promise<ReturnType<GwenEngine["createEntity"]>[]> {
