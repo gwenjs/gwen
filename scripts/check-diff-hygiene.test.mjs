@@ -779,7 +779,7 @@ test('query-accessor is not a wasm-dispose hit', () => {
 test('p1-error-policy disposes every real engine', () => {
   const bare = findDiffViolations(diff(wasmFile, ['const { engine } = await createRealEngine();']));
   assert.ok(bare.some((hit) => hit.rule === 'wasm-dispose'));
-  assert.deepEqual(scanWasmFile('packages/core/tests/integration-wasm/p1-error-policy.test.ts'), []);
+  assert.deepEqual(scanWasmFile('packages/physics2d/tests/integration-wasm/p1-error-policy.test.ts'), []);
 });
 
 test('p54-stale-physics-handles disposes every real engine', () => {
