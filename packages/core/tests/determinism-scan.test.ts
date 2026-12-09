@@ -11,6 +11,7 @@ const PERFORMANCE_NOW_ALLOWLIST = new Set([
   "packages/core/src/engine/engine-loop.ts",
   "packages/core/src/engine/frame-scheduler.ts",
   "packages/core/src/logger/gwen-logger.ts",
+  "packages/core/src/testing/measure-allocations.ts",
   "packages/kit/src/observability.ts",
 ]);
 

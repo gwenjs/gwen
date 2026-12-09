@@ -273,8 +273,25 @@
     "types": []
   },
   "./testing": {
-    "values": ["createRealEngine", "isFrameBudgetAdvisory", "resetAutoFallbackLog"],
-    "types": ["CreateRealEngineOptions", "RealEngineHandle"]
+    "values": [
+      "NO_MEMORY_WASM",
+      "clearActiveEngine",
+      "componentRegistryFor",
+      "computeSchemaLayout",
+      "createRealEngine",
+      "isFrameBudgetAdvisory",
+      "measureAllocations",
+      "resetAutoFallbackLog",
+      "setActiveEngine",
+      "setEntityDormant",
+      "wasmDataUrl"
+    ],
+    "types": [
+      "AllocationReport",
+      "CreateRealEngineOptions",
+      "MeasureAllocOptions",
+      "RealEngineHandle"
+    ]
   },
   "./internal": {
     "values": [

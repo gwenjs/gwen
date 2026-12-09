@@ -9,3 +9,10 @@
 export { createRealEngine, resetAutoFallbackLog } from "./testing/create-real-engine";
 export { isFrameBudgetAdvisory } from "./testing/is-frame-budget-advisory";
 export type { CreateRealEngineOptions, RealEngineHandle } from "./testing/create-real-engine";
+export { setActiveEngine, clearActiveEngine } from "./testing/active-engine";
+export { measureAllocations } from "./testing/measure-allocations";
+export type { AllocationReport, MeasureAllocOptions } from "./testing/measure-allocations";
+export { NO_MEMORY_WASM, wasmDataUrl } from "./testing/wasm-fixtures";
+export { computeSchemaLayout } from "./schema";
+export { componentRegistryFor } from "./engine/engine-component-registry";
+export { setEntityDormant } from "./engine/engine-internals";
