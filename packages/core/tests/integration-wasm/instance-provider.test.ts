@@ -27,7 +27,7 @@ import { entityGeneration, entityIndex } from "../../src/types/entity.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import type { CoreVariant } from "../../src/engine/wasm-bridge-types.js";
 import { invalidateWasmModule } from "../../src/engine/wasm-module-cache.js";
-import { resetAutoFallbackLog } from "../../src/testing.js";
+import { resetAutoFallbackLog, wasmArtifactDir, wasmArtifactPath } from "../../src/testing.js";
 import "../../../physics2d/src/augment";
 import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
 import "../../../physics3d/src/augment";
@@ -53,7 +53,7 @@ const CORRUPT_WASM_URL = "data:application/wasm;base64,AAAA";
 const SOURCES = ["wasm-bridge.ts", "wasm-instance-provider.ts", "wasm-module-cache.ts"] as const;
 
 function artifact(variant: CoreVariant, fileName: string): string {
-  return fileURLToPath(new URL(`../../wasm/${variant}/${fileName}`, import.meta.url));
+  return wasmArtifactPath(variant, fileName);
 }
 
 function factoryUrl(variant: CoreVariant): string {
@@ -378,7 +378,7 @@ describe("shared wasm instance", () => {
   }, 60_000);
 
   it("light init fetches only light URLs", async () => {
-    const root = fileURLToPath(new URL("../../wasm/", import.meta.url));
+    const root = wasmArtifactDir();
     const paths: string[] = [];
     const server = createServer((request, response) => {
       const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;
@@ -869,7 +869,7 @@ describe("isolated wasm instance", () => {
   );
 
   it("isolated: light init fetches only light URLs", async () => {
-    const root = fileURLToPath(new URL("../../wasm/", import.meta.url));
+    const root = wasmArtifactDir();
     const paths: string[] = [];
     const server = createServer((request, response) => {
       const pathname = new URL(request.url ?? "/", "http://127.0.0.1").pathname;

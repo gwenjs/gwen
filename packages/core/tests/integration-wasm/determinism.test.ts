@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeSchemaLayout, type SchemaLayout } from "../../src/schema.js";
+import { computeSchemaLayout, type SchemaLayout } from "../../src/testing.js";
 import { StringPoolManager } from "../../src/utils/string-pool.js";
 import { defineComponent, Types, type EntityId } from "../../src/index.js";
 import { entityIndex } from "../../src/internal.js";
