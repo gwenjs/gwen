@@ -181,7 +181,7 @@ test("real tree: recorded rows equal measured test and bench imports", () => {
   }
   assert.ok(
     measured.has(
-      `${RULE}\0packages/physics2d/tests/entity-api.test.ts\0@gwenjs/core\0@gwenjs/physics2d`,
+      "forbidden-specifier:@gwenjs/physics3d\0packages/physics3d/tests/entity-api.test.ts\0@gwenjs/core\0@gwenjs/physics3d",
     ),
   );
   const rows = baseline.entries.filter((row) => ids.has(row.rule));
