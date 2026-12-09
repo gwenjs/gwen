@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { GwenError } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 import { measureAllocations } from "../../src/testing.js";
@@ -39,5 +41,31 @@ describe("measureAllocations errors", () => {
     const error = await rejection(measureAllocations(() => undefined, { warmup: 0, ops: 1 }));
     expect(error.code).toBe("CORE:ALLOC_GC_MISSING");
     expectShape(error);
+  });
+
+  it("the TSDoc of measureAllocations and requireGc lists the codes they throw", () => {
+    const source = readFileSync(
+      fileURLToPath(new URL("../../src/testing/measure-allocations.ts", import.meta.url)),
+      "utf8",
+    );
+    const docOf = (declaration: string): string => {
+      const at = source.indexOf(declaration);
+      const open = source.lastIndexOf("/**", at);
+      const close = source.lastIndexOf("*/", at);
+      return open !== -1 && close > open && source.slice(close + 2, at).trim() === ""
+        ? source.slice(open, close)
+        : "";
+    };
+    const measure = docOf("export async function measureAllocations(");
+    for (const code of [
+      "CORE:ALLOC_WARMUP_INVALID",
+      "CORE:ALLOC_OPS_INVALID",
+      "CORE:ALLOC_GC_MISSING",
+    ]) {
+      expect(measure).toContain(`@throws {GwenError} ${code}`);
+    }
+    expect(docOf("export function requireGc(")).toContain(
+      "@throws {GwenError} CORE:ALLOC_GC_MISSING",
+    );
   });
 });
