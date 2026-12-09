@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["tests/types"]
+  "include": ["tests/types", "tests/integration-wasm"]
 }
