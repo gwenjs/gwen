@@ -564,8 +564,9 @@ function acceptReexports(added, created) {
     );
     if (home === undefined) return;
     if (statement.star) {
-      const gained = added.some((line) => from(home, head.file)(line) && visRank(line.text) > visRank(line.match.text));
-      if (!created.has(home) || gained) return;
+      const own = added.filter((line) => line.file === home && line.text.trim() !== "");
+      const only = own.every((line) => line.kind === "moved" && line.match.file === head.file);
+      if (!created.has(home) || !only) return;
     }
     const moved = (name) =>
       added.some(
@@ -581,27 +582,36 @@ function acceptReexports(added, created) {
 }
 
 // Case 6, after the moves: an import or `use` whose only change is its path, in a file
-// with no moved line. TypeScript: the old path lost moved lines to the new one, and the
-// names moved unless the old file is deleted. Rust: every name is a moved declaration.
-function acceptImportSwaps(added, removed, parsed, movedNames) {
+// with no moved line. The old path lost moved lines to the new one, and each name is
+// declared by one of them; with the old file deleted, a name in the text of one is enough.
+function acceptImportSwaps(added, removed, parsed) {
   const deleted = (file) => parsed.touched.includes(file) && !parsed.files.includes(file);
   const moves = (from, to) => added.filter((line) => line.kind === "moved" && line.file === to && line.match.file === from);
-  const swaps = (line, old) => {
-    if (tsFile(line.file)) {
-      const next = parseTsImport(line.text);
-      const prev = parseTsImport(old.text);
-      if (next === null || prev === null) return false;
-      return specifierFiles(line.file, prev.spec).some((from) =>
-        specifierFiles(line.file, next.spec).some((to) => {
-          const lines = moves(from, to);
-          if (lines.length === 0) return false;
-          if (deleted(from)) return true;
-          return next.names.length > 0 && next.names.every((name) => lines.some((item) => declaredName(item.text) === name));
-        }),
-      );
+  const rustFiles = (file, name) => [
+    ...moduleFiles(file, name),
+    joinPath(parentDir(file), `${name}.rs`),
+    joinPath(parentDir(file), `${name}/mod.rs`),
+  ];
+  const read = (text, file) => {
+    if (tsFile(file)) {
+      const found = parseTsImport(text);
+      return found && { names: found.names, files: specifierFiles(file, found.spec) };
     }
-    const next = parseRustUse(line.text);
-    return next !== null && next.names.length > 0 && parseRustUse(old.text) !== null && next.names.every((name) => movedNames.has(name));
+    const found = file.endsWith(".rs") ? parseRustUse(text) : null;
+    return found && { names: found.names, files: rustFiles(file, found.module) };
+  };
+  const swaps = (line, old) => {
+    const next = read(line.text, line.file);
+    const prev = read(old.text, line.file);
+    if (next === null || prev === null || next.names.length === 0) return false;
+    return prev.files.some((from) =>
+      next.files.some((to) => {
+        const lines = moves(from, to);
+        const named = (name) =>
+          lines.some((item) => declaredName(item.text) === name || (deleted(from) && new RegExp(`\\b${name}\\b`).test(item.text)));
+        return lines.length > 0 && next.names.every(named);
+      }),
+    );
   };
   for (const line of added) {
     const masked = line.used || line.text.trim() === "" ? null : maskModulePath(line.text);
@@ -916,7 +926,7 @@ function judgeClass(parsed, keep, baseText = null) {
     if (!ok) continue;
     markGlue(line);
   }
-  acceptImportSwaps(added, removed, parsed, movedNames);
+  acceptImportSwaps(added, removed, parsed);
   acceptRustUses(added, removed, created, baseText, movedNames);
   acceptCfgLines(added, removed, baseText);
   pairSameHunk(added, removed, failures);
