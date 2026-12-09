@@ -287,13 +287,6 @@ function relativeModule(former, dest) {
   if (rest[rest.length - 1] === "mod") rest.pop();
   return rest;
 }
-// The crate path of the module `former` holds, from its path below `src/`.
-function crateModule(former) {
-  const parts = former.split("/");
-  const rel = parts.slice(parts.lastIndexOf("src") + 1);
-  const last = (rel.pop() ?? "").replace(/\.rs$/, "");
-  return ["lib", "main", "mod"].includes(last) ? rel : [...rel, last];
-}
 // `use a::b::{c, d};` as its module path and its names, or null.
 function parseUsePath(text) {
   const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?use\s+([^;]+);$/);
@@ -312,13 +305,7 @@ function parseUsePath(text) {
 function resolveUse(former, dest, segments) {
   const at = relativeModule(former, dest);
   if (at === null) return null;
-  const first = segments[0];
-  if (first === "crate") {
-    const own = crateModule(former);
-    const rest = segments.slice(1);
-    return own.every((part, index) => rest[index] === part) ? rest.slice(own.length) : null;
-  }
-  let skip = first === "self" ? 1 : 0;
+  let skip = 0;
   while (segments[skip] === "super") {
     if (at.length === 0) return null;
     at.pop();
@@ -326,7 +313,6 @@ function resolveUse(former, dest, segments) {
   }
   return [...at, ...segments.slice(skip)];
 }
-
 const braceDelta = (text) => (text.match(/\{/g) ?? []).length - (text.match(/\}/g) ?? []).length;
 
 function formersOf(dest, lines, removed, baseText) {
@@ -342,9 +328,8 @@ function formersOf(dest, lines, removed, baseText) {
   return formers;
 }
 
-// Case 1, before any pairing, so that no other file lends a twin to a wrapper
-// line: in a created `.rs` child, an `impl T {` line of the former file, the
-// attributes above it as in the base, and the `}` that closes it.
+// Case 1, before any pairing: in a created `.rs` child, an `impl T {` line of
+// the former file, its attributes as in the base, and the `}` that closes it.
 function acceptRustImpls(added, removed, created, baseText) {
   for (const dest of created) {
     if (!dest.endsWith(".rs")) continue;
@@ -361,33 +346,47 @@ function acceptRustImpls(added, removed, created, baseText) {
         });
       if (spots.length === 0) return;
       markGlue(head);
+      head.wrapper = { attrs: [], closer: null };
       for (let up = 1; ; up += 1) {
         const attr = lines.find((item) => item.line === head.line - up);
         if (!attr || attr.used || !RUST_ATTR.test(attr.text.trim())) break;
         spots = spots.filter((spot) => spot.base[spot.index - up] === normalize(attr.text));
         if (spots.length === 0) break;
         markGlue(attr);
+        head.wrapper.attrs.push(attr);
       }
       let depth = braceDelta(head.text);
       for (const line of lines.slice(at + 1)) {
         depth += braceDelta(line.text);
         if (depth > 0) continue;
-        if (!line.used && line.text.trim() === "}") markGlue(line);
+        if (!line.used && line.text.trim() === "}") {
+          markGlue(line);
+          head.wrapper.closer = line;
+        }
         break;
       }
     });
   }
 }
 
-// A wrapper line with an unpaired removed twin was moved: the whole impl left.
-function releaseTwins(added, removed) {
-  for (const line of added) {
-    if (line.kind !== "glue") continue;
-    const twin = removed.find((old) => !old.used && normalize(old.text) === normalize(line.text));
-    if (!twin) continue;
-    twin.used = true;
-    line.kind = "moved";
-    line.match = twin;
+// A wrapper whose `impl` line has an unpaired removed twin left with the whole
+// impl: its removed attributes and closing `}` in the base pair as moves.
+function releaseTwins(added, removed, baseText) {
+  const same = (a, b) => normalize(a.text) === normalize(b.text);
+  for (const head of added) {
+    const { attrs, closer } = head.wrapper ?? { attrs: [], closer: null };
+    if (!head.wrapper) continue;
+    for (const twin of removed.filter((old) => !old.used && same(old, head))) {
+      const at = (line) => removed.find((old) => !old.used && old.file === twin.file && old.line === line);
+      const base = baseLinesOf(baseText, twin.file) ?? [];
+      let end = twin.line - 1;
+      for (let depth = 0; end < base.length && (end < twin.line || depth > 0); end += 1) depth += braceDelta(base[end]);
+      const pairs = [[head, twin], ...attrs.map((attr, i) => [attr, at(twin.line - i - 1)])];
+      if (closer) pairs.push([closer, at(end)]);
+      if (!pairs.every(([line, old]) => old && same(old, line))) continue;
+      for (const [line, old] of pairs) Object.assign(line, { kind: "moved", match: old }), (old.used = true);
+      break;
+    }
   }
 }
 
@@ -421,8 +420,7 @@ function acceptRustUses(added, removed, created, baseText, movedNames) {
 
 // Case 2. A removed `#[cfg(x)]` is accepted when the diff adds it directly
 // above an accepted `mod m;` and the base line under it moved into `m` or a
-// file under it. The added line twins the first removed one: swap it for one
-// that holds the guard.
+// file under it. The added line twins the first removed one: swap if needed.
 function acceptCfgLines(added, removed, baseText) {
   const partner = new Map();
   for (const line of added) if (line.kind === "moved" && line.match !== null) partner.set(line.match, line);
@@ -650,7 +648,7 @@ function judgeClass(parsed, keep, baseText = null) {
     line.kind = "moved";
     line.match = hit;
   }
-  releaseTwins(added, removed);
+  releaseTwins(added, removed, baseText);
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
     const masked = maskModulePath(line.text);

@@ -99,13 +99,10 @@ export function rustSplit({
   };
 }
 
-/** The environment of a child process, without the GIT_* the hooks export. */
 export function cleanEnv(extra = {}) {
   const env = Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"));
   return { ...Object.fromEntries(env), ...extra };
 }
-
-/** Run git in `cwd` with its own identity; returns stdout, throws on failure. */
 export function git(cwd, args) {
   const pre = ["user.name=t", "user.email=t@t", "commit.gpgsign=false", "core.hooksPath=/dev/null"];
   const config = pre.flatMap((entry) => ["-c", entry]);
@@ -113,15 +110,11 @@ export function git(cwd, args) {
   if (result.status !== 0) throw new Error(`git ${args.join(" ")}\n${result.stderr}`);
   return result.stdout.trim();
 }
-
-/** A new git repository on `main` in a temp dir; the caller removes it. */
 export function initRepo(prefix) {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   git(dir, ["init", "-b", "main"]);
   return dir;
 }
-
-/** Write `lines` to `dir/rel`, then commit every change as `message`. */
 export function commitFiles(dir, files, message) {
   for (const [rel, lines] of Object.entries(files)) {
     mkdirSync(join(dir, rel, ".."), { recursive: true });
