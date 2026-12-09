@@ -2,7 +2,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { isProductionPath } from "./move-proof.mjs";
+import { isProductionPath } from "./move-proof-paths.mjs";
 
 const MAP = "architecture/map.json";
 const PAGE = "internals-docs/structure.md";

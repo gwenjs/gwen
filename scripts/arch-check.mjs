@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { layerIndex, layersRuleOf, unitOfFile } from "./arch-map.mjs";
 import { generatedPaths } from "./generated-files.mjs";
-import { isProductionPath } from "./move-proof.mjs";
+import { isProductionPath } from "./move-proof-paths.mjs";
 
 const SOURCE = /\.(?:ts|tsx|mts|cts)$/;
 
