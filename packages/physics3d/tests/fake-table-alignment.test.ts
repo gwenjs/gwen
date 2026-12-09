@@ -117,18 +117,16 @@ const TICKET_FILES = [
 ];
 
 /** The ticket files still to convert: each still holds the core internal entry. A converted file leaves. */
-const UNCONVERTED = ["tests/entity-api.test.ts"];
+const UNCONVERTED: string[] = [];
 
-/**
- * The ticket files converted to `fakeTable`: none holds the core internal entry any more.
- * `tests/entity-api.test.ts` is not here: its two real-engine cases still need the core mock.
- */
+/** The ticket files converted to `fakeTable`: none holds the core internal entry any more. */
 const CONVERTED = [
   "bench/fallback.bench.ts",
   "tests/bulk-spawn.test.ts",
   "tests/colliders.test.ts",
   "tests/collision-events.test.ts",
   "tests/compound-collider.test.ts",
+  "tests/entity-api.test.ts",
   "tests/fallback.test.ts",
   "tests/gaps.test.ts",
   "tests/systems.test.ts",

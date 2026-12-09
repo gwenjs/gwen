@@ -12,17 +12,6 @@ const mockBridge = fakeBridge(
   ),
 );
 
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  const core = await import("@gwenjs/core");
-  return { ...original, getWasmBridge: core.getWasmBridge };
-});
-
-vi.mock("@gwenjs/core", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core")>();
-  return { ...original, getWasmBridge: () => mockBridge.tryInject("wasm:bridge") };
-});
-
 import {
   Physics3DPlugin,
   Physics3DStaleEntityError,
@@ -272,6 +261,7 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("removes the body when engine.destroyEntity runs", async () => {
     const engine = await createEngine({ maxEntities: 16 });
+    engine.provide("wasm:bridge", mockBridge.service);
     engine.activate();
     try {
       await engine.use(Physics3DPlugin());
@@ -293,6 +283,7 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("cleans hook subscription and local registry on plugin destroy", async () => {
     const engine = await createEngine({ maxEntities: 16 });
+    engine.provide("wasm:bridge", mockBridge.service);
     engine.activate();
     const plugin = Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
     try {

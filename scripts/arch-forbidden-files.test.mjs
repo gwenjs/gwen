@@ -179,11 +179,7 @@ test("real tree: recorded rows equal measured test and bench imports", () => {
     const key = `${item.rule}\0${item.file}\0${item.to}\0${item.from}`;
     measured.set(key, (measured.get(key) ?? 0) + 1);
   }
-  assert.ok(
-    measured.has(
-      "forbidden-specifier:@gwenjs/physics3d\0packages/physics3d/tests/entity-api.test.ts\0@gwenjs/core\0@gwenjs/physics3d",
-    ),
-  );
+  assert.equal(measured.size, 0);
   const rows = baseline.entries.filter((row) => ids.has(row.rule));
   const recorded = new Map();
   for (const row of rows) {
