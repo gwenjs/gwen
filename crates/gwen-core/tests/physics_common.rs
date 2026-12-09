@@ -5,7 +5,7 @@
 
 #![cfg(any(feature = "physics2d", feature = "physics3d"))]
 
-use gwen_core::bindings::Engine;
+use gwen_core::engine::EngineCore;
 use gwen_core::physics_common::body::BodyType;
 use gwen_core::physics_common::bulk::{
     apply_impulse, rows_bytes, sync_from_rapier, sync_to_rapier,
@@ -175,7 +175,7 @@ fn defaults_pin_material_groups_and_medium_fallback() -> Result<(), CoreError> {
 
 #[test]
 fn bulk_sync_round_trip_keeps_every_body() -> Result<(), CoreError> {
-    let mut engine = Engine::new(8)?;
+    let mut engine = EngineCore::new(8)?;
     let type_id = engine.register_component(&f32_lanes(SYNC_STRIDE))?;
     let mut slots = [0u32; 3];
     let mut gens = [0u32; 3];
@@ -230,7 +230,7 @@ fn bulk_sync_round_trip_keeps_every_body() -> Result<(), CoreError> {
 
 #[test]
 fn bulk_apply_impulse_writes_the_component() -> Result<(), CoreError> {
-    let mut engine = Engine::new(8)?;
+    let mut engine = EngineCore::new(8)?;
     let type_id = engine.register_component(&f32_lanes(IMPULSE_STRIDE))?;
     let mut slots = [0u32; 3];
     let mut gens = [0u32; 3];
