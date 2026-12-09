@@ -1,5 +1,5 @@
 /** `file:` glue URL and `data:` wasm URL for the built binary. */
-export { nodeArtefactUrls } from "../../../src/testing.js";
+export { nodeArtefactUrls } from "@gwenjs/core/testing";
 
 /** Three `gc()` passes, each followed by a macrotask, so a dropped ref can be collected. */
 export async function forceGc(): Promise<void> {

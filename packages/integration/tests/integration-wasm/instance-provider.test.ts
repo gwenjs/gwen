@@ -20,18 +20,18 @@ import { pathToFileURL } from "node:url";
 import { GwenError, type GwenLogEntry, type IGwenLogProvider } from "@gwenjs/schema";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { CoreErrorCodes, GwenWasmPanicError } from "../../src/engine/engine-errors.js";
-import { createEngine, setupGwen } from "../../src/node.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
-import { entityGeneration, entityIndex } from "../../src/types/entity.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
-import type { CoreVariant } from "../../src/engine/wasm-bridge-types.js";
-import { invalidateWasmModule } from "../../src/engine/wasm-module-cache.js";
-import { resetAutoFallbackLog, wasmArtifactDir, wasmArtifactPath } from "../../src/testing.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
+import { CoreErrorCodes, GwenWasmPanicError } from "@gwenjs/core";
+import { createEngine, setupGwen } from "@gwenjs/core/node";
+import type { GwenEngine } from "@gwenjs/core";
+import { entityGeneration, entityIndex } from "@gwenjs/schema";
+import { WasmBridgeImpl } from "@gwenjs/core/internal";
+import type { CoreVariant } from "@gwenjs/core";
+import { invalidateWasmModule } from "@gwenjs/core/internal";
+import { resetAutoFallbackLog, wasmArtifactDir, wasmArtifactPath } from "@gwenjs/core/testing";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 

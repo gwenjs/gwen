@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { computeSchemaLayout, type SchemaLayout } from "../../src/testing.js";
-import { StringPoolManager } from "../../src/utils/string-pool.js";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { entityIndex } from "../../src/internal.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import type { CoreVariant } from "../../src/engine/wasm-bridge-types.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
+import { computeSchemaLayout, type SchemaLayout } from "@gwenjs/core/testing";
+import { StringPoolManager } from "@gwenjs/core/internal";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/core/internal";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import type { CoreVariant } from "@gwenjs/core";
+import "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
 
 const STEPS = 300;
 const ENTITY_COUNT = 64;

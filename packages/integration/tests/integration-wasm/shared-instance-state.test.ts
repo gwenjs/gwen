@@ -6,15 +6,12 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { wasmArtifactPath } from "../../src/testing.js";
-import type {
-  WasmEnginePhysics2D,
-  WasmEnginePhysics3D,
-} from "../../src/engine/wasm-bridge-types.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import type { PathWaypoint3D, Physics3DAPI } from "../../../physics3d/src/types";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { wasmArtifactPath } from "@gwenjs/core/testing";
+import type { WasmEnginePhysics2D, WasmEnginePhysics3D } from "@gwenjs/core/internal";
+import "@gwenjs/physics3d";
+import { Physics3DPlugin } from "@gwenjs/physics3d";
+import type { PathWaypoint3D, Physics3DAPI } from "@gwenjs/physics3d";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 type Variant = (typeof VARIANTS)[number];
