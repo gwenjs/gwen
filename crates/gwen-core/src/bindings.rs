@@ -15,10 +15,8 @@ use crate::ecs::entity::EntityId;
 use crate::ecs::error::CoreError;
 use crate::engine::history::{history_pair_bytes, history_pair_bytes_3d, write_history_slot};
 use crate::engine::EngineCore;
-use crate::transform::Transform;
 use crate::transform::TRANSFORM3D_STRIDE;
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
-use crate::transform_math::Vec2;
 use wasm_bindgen::prelude::*;
 
 #[cfg(feature = "physics2d")]
@@ -27,6 +25,8 @@ use crate::physics2d::{
     pose::{world_pose, PoseBook},
     BodyOptions, BodyType, ColliderOptions, Physics2DError, PhysicsWorld, QualityPreset,
 };
+#[cfg(feature = "physics2d")]
+use crate::{transform::Transform, transform_math::Vec2};
 
 #[cfg(feature = "physics3d")]
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
@@ -568,16 +568,8 @@ impl Engine {
         scale_x: f32,
         scale_y: f32,
     ) -> Result<(), CoreError> {
-        let entity = self.live_entity(index)?;
-        self.transform_system.add_transform(
-            entity,
-            Transform {
-                position: Vec2::new(x, y),
-                rotation,
-                scale: Vec2::new(scale_x, scale_y),
-            },
-        );
-        Ok(())
+        self.core
+            .add_entity_transform(index, x, y, rotation, scale_x, scale_y)
     }
 
     /// Set the parent of `child_index` to `parent_index`.
@@ -599,161 +591,80 @@ impl Engine {
         parent_index: u32,
         keep_world_pos: bool,
     ) -> Result<(), CoreError> {
-        if parent_index != u32::MAX && child_index == parent_index {
-            return Err(CoreError::InvalidParent {
-                child: child_index,
-                parent: parent_index,
-            });
-        }
-
-        let child_gen = self.get_entity_generation(child_index);
-        let child = EntityId::from_parts(child_index, child_gen);
-
-        let parent = if parent_index == u32::MAX {
-            None
-        } else {
-            let parent_gen = self.get_entity_generation(parent_index);
-            Some(EntityId::from_parts(parent_index, parent_gen))
-        };
-
-        if keep_world_pos {
-            let world_pos = self
-                .transform_system
-                .get_transform(child)
-                .map(|t| t.world_position())
-                .unwrap_or(Vec2::zero());
-            let world_rot = self
-                .transform_system
-                .get_transform(child)
-                .map(|t| t.world_rotation())
-                .unwrap_or(0.0);
-
-            self.transform_system.set_parent(child, parent)?;
-
-            if let Some(node) = self.transform_system.get_transform_mut(child) {
-                if parent.is_none() {
-                    node.set_position(world_pos);
-                    node.set_rotation(world_rot);
-                }
-            }
-        } else {
-            self.transform_system.set_parent(child, parent)?;
-        }
-        Ok(())
+        self.core
+            .set_entity_parent(child_index, parent_index, keep_world_pos)
     }
 
     /// Translate entity's local position by (dx, dy). Marks transform dirty.
     #[wasm_bindgen]
     pub fn translate_entity(&mut self, index: u32, dx: f32, dy: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform_system.get_transform_mut(entity) {
-            let pos = node.position();
-            node.set_position(Vec2::new(pos.x + dx, pos.y + dy));
-        }
+        self.core.translate_entity(index, dx, dy)
     }
 
     /// Set entity local position.
     #[wasm_bindgen]
     pub fn set_entity_local_position(&mut self, index: u32, x: f32, y: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform_system.get_transform_mut(entity) {
-            node.set_position(Vec2::new(x, y));
-        }
+        self.core.set_entity_local_position(index, x, y)
     }
 
     /// Set entity local rotation in radians.
     #[wasm_bindgen]
     pub fn set_entity_local_rotation(&mut self, index: u32, rotation: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform_system.get_transform_mut(entity) {
-            node.set_rotation(rotation);
-        }
+        self.core.set_entity_local_rotation(index, rotation)
     }
 
     /// Set entity local scale.
     #[wasm_bindgen]
     pub fn set_entity_local_scale(&mut self, index: u32, scale_x: f32, scale_y: f32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        if let Some(node) = self.transform_system.get_transform_mut(entity) {
-            node.set_scale(Vec2::new(scale_x, scale_y));
-        }
+        self.core.set_entity_local_scale(index, scale_x, scale_y)
     }
 
     /// Get entity local position x.
     #[wasm_bindgen]
     pub fn get_entity_local_x(&self, index: u32) -> f32 {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.position().x)
-            .unwrap_or(0.0)
+        self.core.get_entity_local_x(index)
     }
 
     /// Get entity local position y.
     #[wasm_bindgen]
     pub fn get_entity_local_y(&self, index: u32) -> f32 {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.position().y)
-            .unwrap_or(0.0)
+        self.core.get_entity_local_y(index)
     }
 
     /// Get entity world position x (requires `update_transforms` to have been called this frame).
     #[wasm_bindgen]
     pub fn get_entity_world_x(&self, index: u32) -> f32 {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.world_position().x)
-            .unwrap_or(0.0)
+        self.core.get_entity_world_x(index)
     }
 
     /// Get entity world position y.
     #[wasm_bindgen]
     pub fn get_entity_world_y(&self, index: u32) -> f32 {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.world_position().y)
-            .unwrap_or(0.0)
+        self.core.get_entity_world_y(index)
     }
 
     /// Get entity world rotation.
     #[wasm_bindgen]
     pub fn get_entity_world_rotation(&self, index: u32) -> f32 {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.world_rotation())
-            .unwrap_or(0.0)
+        self.core.get_entity_world_rotation(index)
     }
 
     /// Get entity local rotation in radians.
     #[wasm_bindgen]
     pub fn get_entity_local_rotation(&self, index: u32) -> f32 {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.rotation())
-            .unwrap_or(0.0)
+        self.core.get_entity_local_rotation(index)
     }
 
     /// Returns true if the entity has a parent in the TransformSystem.
     #[wasm_bindgen]
     pub fn has_entity_parent(&self, index: u32) -> bool {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system
-            .get_transform(entity)
-            .map(|t| t.parent().is_some())
-            .unwrap_or(false)
+        self.core.has_entity_parent(index)
     }
 
     /// Returns true if the entity has a 2D transform node. Never reads the 3D store.
     #[wasm_bindgen]
     pub fn has_entity_transform(&self, index: u32) -> bool {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system.get_transform(entity).is_some()
+        self.core.has_entity_transform(index)
     }
 
     /// Propagate dirty transforms from roots to leaves. Call once per frame before rendering.
@@ -761,8 +672,7 @@ impl Engine {
     /// After this call, `get_entity_world_x/y/rotation` return up-to-date world values.
     #[wasm_bindgen]
     pub fn update_transforms(&mut self) {
-        self.transform_system.update();
-        self.transform3d_system.update();
+        self.core.update_transforms()
     }
 
     /// Packs every transform node whose key matches the slot's current generation.
@@ -902,8 +812,7 @@ impl Engine {
     /// No transform for the current generation: the call changes nothing.
     #[wasm_bindgen]
     pub fn mark_entity_teleport(&mut self, index: u32) {
-        let entity = EntityId::from_parts(index, self.get_entity_generation(index));
-        self.transform_system.mark_pending_snap(entity);
+        self.core.mark_entity_teleport(index)
     }
 
     /// Inserts a root 3D node at the local pose.
