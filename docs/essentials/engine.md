@@ -520,7 +520,7 @@ Run a module you do not trust in a worker and call `worker.terminate()` on it. S
 
 ## Limits
 
-Each engine has two hard limits. Both are per engine: a second engine in the same page or process counts its own types and entities. Types: `packages/core/tests/integration-wasm/capacity-limits.test.ts:285`. Entities: each `Engine` builds its own `EntityManager` and `ChunkStore` (`crates/gwen-core/src/bindings.rs:161-162`).
+Each engine has two hard limits. Both are per engine: a second engine in the same page or process counts its own types and entities. Types: `packages/core/tests/integration-wasm/capacity-limits.test.ts:285`. Entities: each `Engine` builds its own `EntityManager` and `ChunkStore` (`crates/gwen-core/src/engine.rs:54-55`).
 
 ### Component types
 
@@ -554,7 +554,7 @@ For each archetype that ever held a row, count up to `ceil(n / 1024) + 1` chunks
 
 ### Generation wrap
 
-An entity id carries a `u32` generation. The engine issues ids from its `EntityManager` (`crates/gwen-core/src/bindings.rs:161`, `crates/gwen-core/src/bindings.rs:187-192`). That manager bumps the generation of a slot with `wrapping_add(1)` when it reuses the freed slot (`crates/gwen-core/src/ecs/entity.rs:68`). A stale id is refused when its generation differs from the slot's, before the store is reached (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/bindings.rs:198`). Slots are not retired. After 2^32 reuses of the same slot, a stale id for that slot matches again. The chunk store keeps a mirror counter, bumped on delete (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
+An entity id carries a `u32` generation. The engine issues ids from its `EntityManager` (`crates/gwen-core/src/engine.rs:54`, `crates/gwen-core/src/bindings.rs:158-161`). That manager bumps the generation of a slot with `wrapping_add(1)` when it reuses the freed slot (`crates/gwen-core/src/ecs/entity.rs:68`). A stale id is refused when its generation differs from the slot's, before the store is reached (`crates/gwen-core/src/ecs/entity.rs:126`, `crates/gwen-core/src/bindings.rs:168`). Slots are not retired. After 2^32 reuses of the same slot, a stale id for that slot matches again. The chunk store keeps a mirror counter, bumped on delete (`crates/gwen-core/src/ecs/chunk_store.rs:584`).
 
 ## API Summary
 
