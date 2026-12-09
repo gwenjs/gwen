@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addFile, patchFile, RUST_ATTR, RUST_FNS, RUST_IMPL, rustSplit } from "./move-proof-fixtures.mjs";
+import { addFile, patchFile, RUST_ATTR, RUST_FNS, RUST_IMPL, RUST_USE, rustSplit } from "./move-proof-fixtures.mjs";
 import { formatMoveSummary, moveProof } from "./move-proof.mjs";
 
 const failure = (file, side, line, text) => ({ file, side, line, text, reason: "changed" });
@@ -122,4 +122,15 @@ test("case 1 whole impl moved passes", () => {
   const proof = moveProof(diff, baseText);
   assert.deepEqual(verdict(proof), [true, 0, []]);
   assert.deepEqual(proof, moveProof(diff));
+});
+
+test("case 1 stray removed brace fails", () => {
+  const former = "src/engine.rs";
+  const keep = [RUST_ATTR, RUST_IMPL, "    pub fn keep(&self) {}", "}"];
+  const rows = [` ${RUST_USE}`, " pub struct T;", "-}", "+mod split;", ...RUST_FNS.map((line) => `-${line}`)];
+  const base = [RUST_USE, "pub struct T;", "}", ...RUST_FNS, ...keep];
+  const child = [RUST_USE, RUST_ATTR, RUST_IMPL, ...RUST_FNS, "}"];
+  const diff = `${patchFile(former, [...rows, ...keep.map((line) => ` ${line}`)])}\n${addFile("src/engine/split.rs", child)}\n`;
+  const proof = moveProof(diff, { [former]: `${base.join("\n")}\n` });
+  assert.deepEqual(proof.failures.map(({ file, side, text }) => [file, side, text.trim()]), [[former, "removed", "}"]]);
 });
