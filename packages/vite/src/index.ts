@@ -39,6 +39,7 @@ import {
   generateEntryModule,
   generateScenesModule,
   toRootRelative,
+  wasmFactorySpecifier,
   type EntryProfile,
 } from "./entry-gen.js";
 import { resolveMainScene, scanScenes, type SceneInfo } from "./scanners/index.js";
@@ -230,6 +231,12 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
   const _moduleVitePlugins: Plugin[] = [];
 
+  /** Release and dev factory of the resolved core build: the only ones the project loads. */
+  function prebundleExclude(): string[] {
+    const build = _resolved?.engine.variant ?? "light";
+    return [wasmFactorySpecifier(build, "release"), wasmFactorySpecifier(build, "dev")];
+  }
+
   const mainPlugin: Plugin = {
     name: "gwen",
     enforce: "pre",
@@ -260,14 +267,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             "@gwenjs/core/tween/module",
             "@gwenjs/core > @gwenjs/kit",
           ],
-          exclude: [
-            "@gwenjs/core/wasm/light/factory",
-            "@gwenjs/core/wasm/physics2d/factory",
-            "@gwenjs/core/wasm/physics3d/factory",
-            "@gwenjs/core/wasm/light-dev/factory",
-            "@gwenjs/core/wasm/physics2d-dev/factory",
-            "@gwenjs/core/wasm/physics3d-dev/factory",
-          ],
+          exclude: prebundleExclude(),
         },
         resolve: {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],

@@ -1,11 +1,13 @@
 /**
  * `gwen:variant-guard` raises `VITE:VARIANT_REQUIRED` when a project module value-imports a
- * variant package (or a subpath of one) and the resolved variant differs from that package's
- * variant, or the package is not in the resolved modules. It never edits the source.
+ * package (or a subpath of one) whose `./module` declares a core build (`meta.coreBuild.id`)
+ * and the resolved build differs from it, or the package is not in the resolved modules.
+ * It never edits the source.
  *
  * Checked: `import`, `export ... from`, `export * from`, `import("literal")` (a string or a
  * template without substitution) and `import x = require("literal")`.
- * Allowed: type-only forms, packages outside the table, and modules outside the project root.
+ * Allowed: type-only forms, packages that declare no build (or `light`), and modules outside
+ * the project root.
  * Not checked: `require()` calls and `import(expr)` with a computed source.
  */
 
@@ -17,6 +19,7 @@ import { ViteErrorCodes } from "../error-codes.js";
 import { walk, type Node } from "../oxc/index.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenSourceTransform, TransformEdit } from "../pipeline/types.js";
+import { bareName, createPackageBuildLookup } from "./package-build.js";
 
 type Variant = GwenEngineConfig["variant"];
 
@@ -29,20 +32,6 @@ export interface VariantGuardOptions {
   readonly declaredModules: readonly string[];
 }
 
-/**
- * Variant of each package that needs one. A drift test pins it to `detectCoreVariant`
- * (`packages/vite/tests/transform-pipeline/variant-guard.test.ts`).
- */
-export const VARIANT_PACKAGES: Readonly<Record<string, Variant>> = {
-  "@gwenjs/physics2d": "physics2d",
-  "@gwenjs/physics3d": "physics3d",
-};
-
-interface PackageHit {
-  readonly pkg: string;
-  readonly variant: Variant;
-}
-
 /** One module reference: the node to point at and the specifier text. */
 interface Reference {
   readonly node: { readonly start: number; readonly end: number };
@@ -50,18 +39,6 @@ interface Reference {
 }
 
 const NO_EDITS: readonly TransformEdit[] = [];
-
-function matchPackage(spec: string): PackageHit | null {
-  for (const [pkg, variant] of Object.entries(VARIANT_PACKAGES)) {
-    if (spec === pkg || spec.startsWith(`${pkg}/`)) return { pkg, variant };
-  }
-  return null;
-}
-
-/** The variant a specifier needs, or `null` when it is not a table package or a subpath of one. */
-export function variantOfPackage(spec: string): Variant | null {
-  return matchPackage(spec)?.variant ?? null;
-}
 
 /** An empty list (`import "p"`, `export {} from "p"`) is a value import: it runs the module. */
 function anyValue(kinds: readonly string[]): boolean {
@@ -140,36 +117,42 @@ function relativeToRoot(root: string, id: string): string | null {
 
 export function createVariantGuard(options: VariantGuardOptions): GwenSourceTransform {
   const root = normalizeRoot(options.root);
+  const lookup = createPackageBuildLookup(root);
   return {
     name: "gwen:variant-guard",
-    run(program, ctx) {
+    async run(program, ctx) {
       const rel = relativeToRoot(root, ctx.id);
       if (rel === null) return NO_EDITS;
+      const references: Reference[] = [];
       walk(program, {
         enter(node) {
           const reference = valueReference(node);
-          if (reference === null) return;
-          const hit = matchPackage(reference.spec);
-          if (hit === null) return;
-          const { spec } = reference;
-          if (hit.variant !== options.variant) {
-            ctx.raise(
-              ViteErrorCodes.VARIANT_REQUIRED,
-              reference.node,
-              `${rel} imports ${spec}, which needs the "${hit.variant}" variant; the build is "${options.variant}".`,
-              `Add "${hit.pkg}" to modules in gwen.config.ts (the variant follows), or remove the import.`,
-            );
-          }
-          if (!options.declaredModules.includes(hit.pkg)) {
-            ctx.raise(
-              ViteErrorCodes.VARIANT_REQUIRED,
-              reference.node,
-              `${rel} imports ${spec}, but "${hit.pkg}" is not in modules (the build is "${options.variant}").`,
-              `Add "${hit.pkg}" to modules in gwen.config.ts, or remove the import.`,
-            );
-          }
+          if (reference !== null) references.push(reference);
         },
       });
+      // In source order: the first offender raises, so an earlier allowed import never moves it.
+      for (const reference of references) {
+        const { spec } = reference;
+        const build = await lookup.buildOf(spec);
+        if (build === null) continue;
+        const pkg = bareName(spec) ?? spec;
+        if (build !== options.variant) {
+          ctx.raise(
+            ViteErrorCodes.VARIANT_REQUIRED,
+            reference.node,
+            `${rel} imports ${spec}, which needs the "${build}" variant; the build is "${options.variant}".`,
+            `Add "${pkg}" to modules in gwen.config.ts (the variant follows), or remove the import.`,
+          );
+        }
+        if (!options.declaredModules.includes(pkg)) {
+          ctx.raise(
+            ViteErrorCodes.VARIANT_REQUIRED,
+            reference.node,
+            `${rel} imports ${spec}, but "${pkg}" is not in modules (the build is "${options.variant}").`,
+            `Add "${pkg}" to modules in gwen.config.ts, or remove the import.`,
+          );
+        }
+      }
       return NO_EDITS;
     },
   };
