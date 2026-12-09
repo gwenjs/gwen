@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -217,6 +219,19 @@ test("prefixes: framework from tables, plugin from the namespace table", async (
     assert.deepEqual(prefixesOf(root), { framework: ["CORE", "KIT"], plugin: ["ALPHA", "ZED"] });
   });
   const real = prefixesOf(repo);
-  assert.equal(real.framework.length, 11);
-  assert.deepEqual(real.plugin, ["ASSETS", "AUDIO", "INSPECTOR", "RENDERER_THREE"]);
+  const fromTables = readdirSync(path.join(repo, "packages"))
+    .flatMap((name) => {
+      const file = path.join(repo, "packages", name, "errors.table.json");
+      return existsSync(file) ? [JSON.parse(readFileSync(file, "utf8")).prefix] : [];
+    })
+    .sort();
+  assert.deepEqual(real.framework, fromTables);
+  const page = readFileSync(path.join(repo, PAGES[0]), "utf8");
+  const namespaces = page.split(/^## /m).find((part) => part.startsWith("Namespaces\n")) ?? "";
+  const rows = [...namespaces.matchAll(/^\|\s*`([A-Z][A-Z0-9_]*)`\s*\|/gm)].map((hit) => hit[1]);
+  assert.deepEqual([...real.framework, ...real.plugin].sort(), rows.sort());
+  assert.equal(
+    real.plugin.some((prefix) => real.framework.includes(prefix)),
+    false,
+  );
 });
