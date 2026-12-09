@@ -124,12 +124,13 @@ function defineGwenModule<Options extends object = Record<string, unknown>>(
 |---|---|---|
 | `definition.meta.name` | `string` | Identifiant du module (ex. `'@my-scope/module'`) |
 | `definition.meta.configKey` | `string` | Clé dans `gwen.config.ts` pour les options |
+| `definition.meta.coreBuild` | `{ id: string }` | Build du cœur dont le module a besoin, ex. `{ id: 'physics2d' }` (optionnel ; absent = le build sans physique) |
 | `definition.defaults` | `Partial<Options>` | Valeurs par défaut des options (optionnel) |
 | `definition.setup` | `function` | Appelé avec les options résolues et l'API GwenKit |
 
 **Retourne:** `GwenModule<Options>` — à exporter comme export par défaut du fichier module.
 
-**Validation.** `defineGwenModule()` vérifie la définition et lève `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` liste chaque chemin en échec : `meta` (objet manquant), `meta.name` (absent, vide ou entouré d'espaces ; `:` est permis), `meta.configKey` et `meta.version` (pas des chaînes quand ils sont présents), `defaults` (pas un objet simple), `setup` (pas une fonction), `validate` (pas une fonction quand elle est présente). `meta.name` est obligatoire. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait.
+**Validation.** `defineGwenModule()` vérifie la définition et lève `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` liste chaque chemin en échec : `meta` (objet manquant), `meta.name` (absent, vide ou entouré d'espaces ; `:` est permis), `meta.configKey` et `meta.version` (pas des chaînes quand ils sont présents), `meta.coreBuild.id` (`meta.coreBuild` n'est pas un objet avec un `id` en chaîne non vide, quand il est présent), `defaults` (pas un objet simple), `setup` (pas une fonction), `validate` (pas une fonction quand elle est présente). `meta.name` est obligatoire. C'est un changement cassant par rapport aux versions précédentes, où une définition sans nom se chargeait.
 
 **Exemple:**
 ```ts
@@ -162,7 +163,7 @@ type GwenModule<Options extends object = Record<string, unknown>> =
 **Signature:**
 ```ts
 interface GwenModuleDefinition<Options extends object = Record<string, unknown>> {
-  meta: { name: string; configKey?: string; version?: string }
+  meta: { name: string; configKey?: string; version?: string; coreBuild?: { id: string } }
   defaults?: DeepPartial<Options>
   setup(options: Options, gwen: GwenKit): void | Promise<void>
   validate?(options: Options): readonly GwenConfigIssue[]

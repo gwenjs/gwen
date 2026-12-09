@@ -145,10 +145,11 @@ function defineGwenModule<Options extends object = Record<string, unknown>>(
 |---|---|---|
 | `definition.meta.name` | `string` | Module identifier (e.g. `'@my-scope/input'`) |
 | `definition.meta.configKey` | `string` | Key used in `gwen.config.ts` (optional) |
+| `definition.meta.coreBuild` | `{ id: string }` | Core build the module needs, e.g. `{ id: 'physics2d' }` (optional; absent means the build with no physics) |
 | `definition.defaults` | `DeepPartial<Options>` | Default option values (optional) |
 | `definition.setup` | `(options, gwen) => void` | Build-time setup function |
 
-**Validation.** `defineGwenModule()` checks the definition and throws `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` lists every failing path: `meta` (missing object), `meta.name` (missing, empty, or padded; `:` is allowed), `meta.configKey` and `meta.version` (not strings when present), `defaults` (not a plain object), `setup` (not a function), `validate` (not a function when present). `meta.name` is required. This is a breaking change from earlier versions, where a name-less definition loaded.
+**Validation.** `defineGwenModule()` checks the definition and throws `GwenModuleDefinitionError` (`KIT:MODULE_INVALID`). `fields` lists every failing path: `meta` (missing object), `meta.name` (missing, empty, or padded; `:` is allowed), `meta.configKey` and `meta.version` (not strings when present), `meta.coreBuild.id` (`meta.coreBuild` is not an object with a non-empty string `id`, when present), `defaults` (not a plain object), `setup` (not a function), `validate` (not a function when present). `meta.name` is required. This is a breaking change from earlier versions, where a name-less definition loaded.
 
 **Example:**
 ```ts
@@ -177,6 +178,7 @@ interface GwenModuleDefinition<Options extends object = Record<string, unknown>>
     name: string
     configKey?: string
     version?: string
+    coreBuild?: { id: string }
   }
   defaults?: DeepPartial<Options>
   setup(options: Options, gwen: GwenKit): void | Promise<void>

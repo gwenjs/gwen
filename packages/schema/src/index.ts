@@ -168,7 +168,7 @@ export type { GwenScopeType, GwenScopeMeta, IGwenScope } from "./scope";
 // ─── Engine config ───────────────────────────────────────────────────────────
 
 export { ENGINE_DEFAULTS, checkEngineConfig, formatReceived } from "./engine-config";
-export type { GwenEngineConfig, GwenConfigIssue } from "./engine-config";
+export type { GwenEngineConfig, GwenConfigIssue, GwenCoreBuildName } from "./engine-config";
 
 // ─── Module ──────────────────────────────────────────────────────────────────
 

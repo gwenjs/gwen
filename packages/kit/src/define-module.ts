@@ -92,6 +92,11 @@ export function validateGwenModule(
   ) {
     fields.push("meta.version");
   }
+  if (metaRecord !== undefined && "coreBuild" in metaRecord) {
+    const coreBuild = metaRecord["coreBuild"];
+    const id = isObjectRecord(coreBuild) ? coreBuild["id"] : undefined;
+    if (typeof id !== "string" || id === "") fields.push("meta.coreBuild.id");
+  }
   if ("defaults" in record && !isPlainObject(record["defaults"])) fields.push("defaults");
   if (typeof record["setup"] !== "function") fields.push("setup");
   if ("validate" in record && typeof record["validate"] !== "function") fields.push("validate");

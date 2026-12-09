@@ -728,6 +728,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "GwenBuildHooks",
     "GwenCallSite",
     "GwenConfigIssue",
+    "GwenCoreBuildName",
     "GwenDisposable",
     "GwenEngineBase",
     "GwenEngineConfig",
