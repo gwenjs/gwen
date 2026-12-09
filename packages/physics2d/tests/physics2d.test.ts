@@ -6,8 +6,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import type { Mock } from "vitest";
 import { checkPhysics2DConfig } from "../src/config";
+import { PHYSICS2D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 
 // ─── Helpers & mocks ─────────────────────────────────────────────────────────
 
@@ -21,18 +21,7 @@ function makeMockWasmPlugin() {
   let conflictTakes = 0;
   const readFound = { position: true };
 
-  return {
-    ...fullBridge,
-    /** Every value the plugin passed to `physics_set_transform_checks`, in order. */
-    transformChecks,
-    /** One list per step: `physics_take_transform_conflicts` shifts the first, else empty. */
-    conflictQueue,
-    /** How many times the plugin read the transform conflicts. */
-    get conflictTakes() {
-      return conflictTakes;
-    },
-    /** Set `position` false so `physics_read_position` answers that the slot has no body. */
-    readFound,
+  const exports = {
     physics_init: vi.fn(),
     physics_add_rigid_body: vi.fn().mockReturnValue(42),
     physics_add_box_collider: vi.fn(),
@@ -73,10 +62,35 @@ function makeMockWasmPlugin() {
     physics_get_read_scratch_ptr: () => READ_SCRATCH_PTR,
     physics_get_collision_events_ptr: vi.fn().mockReturnValue(0),
     physics_get_collision_event_count: vi.fn().mockReturnValue(0),
-    stats: vi.fn().mockReturnValue('{"bodies":0,"colliders":0}'),
-    bridge_schema_version: vi.fn().mockReturnValue(PHYSICS2D_BRIDGE_SCHEMA_VERSION),
-    free: vi.fn(),
   };
+  const table = fakeTable(exports);
+  const wasm = {
+    /** The export table `fakeBridge` answers; `dropExport` removes an export from it. */
+    table,
+    /** Every value the plugin passed to `physics_set_transform_checks`, in order. */
+    transformChecks,
+    /** One list per step: `physics_take_transform_conflicts` shifts the first, else empty. */
+    conflictQueue,
+    /** How many times the plugin read the transform conflicts. */
+    get conflictTakes() {
+      return conflictTakes;
+    },
+    /** Set `position` false so `physics_read_position` answers that the slot has no body. */
+    readFound,
+    ...exports,
+  };
+  // Each export reads and writes the table, so a test that re-points one changes what the plugin calls.
+  for (const name of PHYSICS2D_WASM_EXPORTS) {
+    Object.defineProperty(wasm, name, {
+      configurable: true,
+      enumerable: true,
+      get: () => Reflect.get(table, name),
+      set: (value: unknown) => {
+        Reflect.set(table, name, value);
+      },
+    });
+  }
+  return wasm;
 }
 
 /**
@@ -108,15 +122,9 @@ function makeMockEngine(_wasm: any) {
   };
 }
 
-function makeMockBridge(wasm: any) {
-  return {
-    isActive: vi.fn().mockReturnValue(true),
-    variant: "physics2d",
-    hasPhysics: vi.fn().mockReturnValue(true),
-    engine: () => wasm,
-    getLinearMemory: vi.fn().mockReturnValue({ buffer: new ArrayBuffer(65536) }),
-    getEntityGeneration: vi.fn((_slot: number) => 0),
-  };
+function makeMockBridge(wasm: ReturnType<typeof makeMockWasmPlugin>) {
+  const bridge = fakeBridge(wasm.table);
+  return { tryInject: bridge.tryInject, getLinearMemory: bridge.service.getLinearMemory };
 }
 
 function makeMockBus(transformBuf?: ArrayBuffer, eventsBuf?: ArrayBuffer) {
@@ -133,41 +141,29 @@ function makeMockBus(transformBuf?: ArrayBuffer, eventsBuf?: ArrayBuffer) {
   };
 }
 
-// ── Mock getWasmBridge ───────────────────────────────────────────────────────
-
-vi.mock("@gwenjs/core/internal", async (importOriginal) => {
-  const original = await importOriginal<typeof import("@gwenjs/core/internal")>();
-  return { ...original, getWasmBridge: vi.fn() };
-});
-
 import { createEntityId, createLogger } from "@gwenjs/core";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
-import { getWasmBridge } from "@gwenjs/core/internal";
 import { onContact, Physics2DPlugin } from "../src";
-import { fullBridge } from "./support/full-bridge";
+import { dropExport, fakeBridge, fakeTable } from "./support/fake-table";
 import { physics2D } from "../src/plugin/index.js";
 
 function slotId(slot: number) {
   return createEntityId(slot, 0);
 }
-import {
-  BODY_KIND_CODE,
-  PHYSICS2D_BRIDGE_SCHEMA_VERSION,
-  readCollisionEventsFromBuffer,
-} from "../src/types";
+import { BODY_KIND_CODE, readCollisionEventsFromBuffer } from "../src/types";
 
 // ── Helpers: lifecycle via the new plugin interface ───────────────────────────
 
 /**
- * Wires the mock bridge into getWasmBridge and calls plugin.setup().
+ * Hands the mock bridge to the engine as `tryInject` and calls plugin.setup().
  */
 async function initPlugin(
   plugin: ReturnType<typeof Physics2DPlugin>,
   mockBridge: ReturnType<typeof makeMockBridge>,
   mockEngine: ReturnType<typeof makeMockEngine>,
 ) {
-  (getWasmBridge as Mock).mockReturnValue(mockBridge);
+  Object.assign(mockEngine, { tryInject: mockBridge.tryInject });
   setActiveEngine(mockEngine as never);
   (mockEngine as { memory: unknown }).memory = {
     view(desc: { name: string; type: string; ptr: () => number; length: () => number }) {
@@ -811,7 +807,7 @@ describe("Physics2DPlugin", () => {
   it("getCollisionEventsBatch throws when the bridge lacks physics_consume_event_metrics, never reports zero drops", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
-    Reflect.deleteProperty(mockWasmPlugin, "physics_consume_event_metrics");
+    dropExport(mockWasmPlugin.table, "physics_consume_event_metrics");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.getCollisionEventsBatch()).toThrow(TypeError);
@@ -2070,7 +2066,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("setLinearDamping throws when the bridge lacks physics_set_linear_damping", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
-    Reflect.deleteProperty(mockWasmPlugin, "physics_set_linear_damping");
+    dropExport(mockWasmPlugin.table, "physics_set_linear_damping");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       physics.addRigidBody(slotId(10), "dynamic", 0, 0);
@@ -2103,7 +2099,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("queryRadius throws when the bridge lacks physics_query_radius, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
-    Reflect.deleteProperty(mockWasmPlugin, "physics_query_radius");
+    dropExport(mockWasmPlugin.table, "physics_query_radius");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.queryRadius(0, 0, 1.0)).toThrow(TypeError);
@@ -2162,7 +2158,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("queryRect throws when the bridge lacks physics_query_rect, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
-    Reflect.deleteProperty(mockWasmPlugin, "physics_query_rect");
+    dropExport(mockWasmPlugin.table, "physics_query_rect");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.queryRect(0, 0, 1.0, 1.0)).toThrow(TypeError);
@@ -2209,7 +2205,7 @@ describe("Physics2DPlugin — shape queries, linear damping & oneWay", () => {
   it("pointQuery throws when the bridge lacks physics_point_query, never an empty list", async () => {
     const plugin = Physics2DPlugin();
     await initPlugin(plugin, mockBridge, mockEngine);
-    Reflect.deleteProperty(mockWasmPlugin, "physics_point_query");
+    dropExport(mockWasmPlugin.table, "physics_point_query");
     const physics = mockEngine._provided["physics2d"] as import("../src").Physics2DAPI;
     try {
       expect(() => physics.pointQuery(0, 0)).toThrow(TypeError);
