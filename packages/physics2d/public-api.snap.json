@@ -142,7 +142,7 @@
     "types": ["CollisionEvent"]
   },
   "./internal": {
-    "values": ["PHYSICS2D_BRIDGE_SCHEMA_VERSION", "ShapeComponent"],
+    "values": ["PHYSICS2D_BRIDGE_SCHEMA_VERSION", "ShapeComponent", "_dispatchSensorEnter"],
     "types": ["ShapeData"]
   }
 }

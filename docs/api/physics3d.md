@@ -449,7 +449,7 @@ try {
 | `INVALID_QUERY` | A ray or point coordinate is not finite or sits outside ±1e7, a direction is not finite or is zero, or a max distance is not finite or is negative |
 | `INVALID_STEP_DELTA` | A step `delta` is not finite or sits outside 0 to 1. The world is unchanged |
 
-`findPath3D` is the one exception: with no navigation grid uploaded it returns an empty array instead of throwing `NAVGRID_NOT_INITIALIZED`.
+`findPath3D` is the one exception: with no navigation grid uploaded it returns an empty array of `PathWaypoint3D` instead of throwing `NAVGRID_NOT_INITIALIZED`.
 
 A bulk read whose output pointer is not a live shared buffer throws `CORE:INVALID_SHARED_BUFFER`.
 

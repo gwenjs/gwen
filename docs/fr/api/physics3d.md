@@ -449,7 +449,7 @@ try {
 | `INVALID_QUERY` | Une coordonnée de rayon ou de point n'est pas finie ou sort de ±1e7, une direction n'est pas finie ou est nulle, ou une distance max n'est pas finie ou est négative |
 | `INVALID_STEP_DELTA` | Un `delta` de pas n'est pas fini ou sort de 0 à 1. Le monde ne change pas |
 
-`findPath3D` fait exception : sans grille de navigation envoyée, elle renvoie un tableau vide au lieu de lever `NAVGRID_NOT_INITIALIZED`.
+`findPath3D` fait exception : sans grille de navigation envoyée, elle renvoie un tableau vide de `PathWaypoint3D` au lieu de lever `NAVGRID_NOT_INITIALIZED`.
 
 Une lecture groupée dont le pointeur de sortie n'est pas un tampon partagé actif lève `CORE:INVALID_SHARED_BUFFER`.
 

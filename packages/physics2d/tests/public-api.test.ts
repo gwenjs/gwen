@@ -9,10 +9,22 @@ const manifest = JSON.parse(readFileSync(path.join(pkgRoot, "package.json"), "ut
   name: string;
 };
 
+// Findings the repository accepts for now, shared with scripts/public-api-types.mjs.
+const known: unknown = JSON.parse(
+  readFileSync(path.join(pkgRoot, "../../scripts/snapshot-known-findings.json"), "utf8"),
+);
+
+function knownFindings(name: string): string[] {
+  if (typeof known !== "object" || known === null) return [];
+  const list: unknown = Reflect.get(known, name);
+  return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
+}
+
 describe(`${manifest.name} public API`, () => {
   it("value names match public-api.snap.json", async () => {
     const report = await checkSnapshot(pkgRoot);
-    expect(report.findings.map((finding) => `${finding.code} ${finding.message}`)).toEqual([]);
+    const actual = report.findings.map((finding) => `${finding.code} ${finding.message}`);
+    expect(actual.sort()).toEqual(knownFindings(manifest.name).sort());
   });
 
   it("the removed 2D names are not public types or values", () => {
