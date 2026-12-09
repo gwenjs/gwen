@@ -61,6 +61,7 @@ import { parseMod } from "./move-proof-syntax.mjs";
 import { markGlue } from "./move-proof-syntax.mjs";
 import { touchesMove } from "./move-proof-syntax.mjs";
 import { tsFile } from "./move-proof-syntax.mjs";
+import { acceptJoinedImports } from "./move-proof-joined.mjs";
 import { baseLinesOf } from "./move-proof-rust.mjs";
 import { acceptRustImpls } from "./move-proof-rust.mjs";
 import { acceptRustMods } from "./move-proof-rust.mjs";
@@ -228,6 +229,7 @@ function judgeClass(parsed, keep, baseText = null) {
     line.match = hit;
   }
   releaseTwins(added, removed, baseText);
+  acceptJoinedImports(added, removed, parsed, imports.statementAt);
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
     const masked = maskModulePath(line.text);
