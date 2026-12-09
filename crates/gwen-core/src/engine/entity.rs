@@ -115,4 +115,197 @@ impl EngineCore {
             None => Ok(false),
         }
     }
+
+    // ─── Component registry ───────────────────────────────────────────────────
+
+    /// Register a component layout and return its type id.
+    ///
+    /// Lane bytes are the `LaneKind` discriminants, in schema field order.
+    /// `data` passed to [`Self::add_component`] must be exactly `rowBytes` long.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::ComponentTypeLimitReached`] on the 129th layout with no
+    /// released id.
+    /// [`CoreError::ComponentLayoutInvalid`] when a lane byte is unknown, the
+    /// list is longer than 64, or the row is wider than 512 bytes. The table
+    /// is unchanged.
+    pub fn register_component(&mut self, lane_kinds: &[u8]) -> Result<u32, CoreError> {
+        self.storage.register(lane_kinds)
+    }
+
+    /// Frees a component type id that no longer has rows.
+    ///
+    /// An unknown id, or an id that is already free, returns `Ok(())`.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::ComponentTypeInUse`] when a row of `type_id` is still
+    /// stored or a live query lists it. Nothing changes.
+    pub fn release_component(&mut self, type_id: u32) -> Result<(), CoreError> {
+        self.storage.release(type_id)
+    }
+
+    /// Add or overwrite one component row.
+    ///
+    /// `Ok(false)` is a dead or stale entity. A wrong length or an unregistered
+    /// type is [`CoreError::ComponentLayoutInvalid`] and writes nothing.
+    /// An in-place overwrite does not bump [`Self::storage_generation`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of the store.
+    pub fn add_component(
+        &mut self,
+        index: u32,
+        generation: u32,
+        component_type_id: u32,
+        data: &[u8],
+    ) -> Result<bool, CoreError> {
+        if !self
+            .entity_manager
+            .is_alive(EntityId::from_parts(index, generation))
+        {
+            return Ok(false);
+        }
+        self.storage.add(index, generation, component_type_id, data)
+    }
+
+    /// Remove a component from an entity.
+    ///
+    /// `Ok(false)` is a dead entity, a stale generation, or a type the entity
+    /// does not have.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of the store.
+    pub fn remove_component(
+        &mut self,
+        index: u32,
+        generation: u32,
+        component_type_id: u32,
+    ) -> Result<bool, CoreError> {
+        if !self
+            .entity_manager
+            .is_alive(EntityId::from_parts(index, generation))
+        {
+            return Ok(false);
+        }
+        self.storage.remove(index, generation, component_type_id)
+    }
+
+    /// Check if an entity has a component. A dead or stale entity has none.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of the store.
+    pub fn has_component(
+        &self,
+        index: u32,
+        generation: u32,
+        component_type_id: u32,
+    ) -> Result<bool, CoreError> {
+        if !self
+            .entity_manager
+            .is_alive(EntityId::from_parts(index, generation))
+        {
+            return Ok(false);
+        }
+        self.storage.has(index, generation, component_type_id)
+    }
+
+    /// Get raw component bytes for an entity (an empty `Vec` if not found).
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of the store.
+    pub fn get_component_raw(
+        &self,
+        index: u32,
+        generation: u32,
+        component_type_id: u32,
+    ) -> Result<Vec<u8>, CoreError> {
+        if !self
+            .entity_manager
+            .is_alive(EntityId::from_parts(index, generation))
+        {
+            return Ok(Vec::new());
+        }
+        let width = self
+            .storage
+            .layout(component_type_id)
+            .map(|layout| usize::from(layout.row_bytes))
+            .unwrap_or(0);
+        if width == 0 {
+            return Ok(Vec::new());
+        }
+        let mut bytes = vec![0u8; width];
+        if self
+            .storage
+            .copy_row(index, generation, component_type_id, &mut bytes)?
+        {
+            Ok(bytes)
+        } else {
+            Ok(Vec::new())
+        }
+    }
+
+    /// Storage generation. A lane write does not change it.
+    pub fn storage_generation(&self) -> u32 {
+        self.storage.generation()
+    }
+
+    /// Address of the 512-byte staging buffer.
+    ///
+    /// wasm32 returns the real address. A 64-bit host returns 0 when the
+    /// address does not fit in `u32`.
+    pub fn component_staging_ptr(&self) -> u32 {
+        u32::try_from(self.storage.staging().as_ptr() as usize).unwrap_or(0)
+    }
+
+    /// Upsert from `staging[0..rowBytes]`.
+    ///
+    /// `Ok(false)` is a dead or stale entity. The staging bytes stay as the
+    /// caller left them.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of the store.
+    pub fn write_component_staged(
+        &mut self,
+        index: u32,
+        generation: u32,
+        type_id: u32,
+    ) -> Result<bool, CoreError> {
+        if !self
+            .entity_manager
+            .is_alive(EntityId::from_parts(index, generation))
+        {
+            return Ok(false);
+        }
+        self.storage.write_staged(index, generation, type_id)
+    }
+
+    /// Copy the row into the staging buffer.
+    ///
+    /// `Ok(false)` is a dead entity, a stale generation, or a missing component.
+    /// The staging bytes are then unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`CoreError`] of the store.
+    pub fn read_component_staged(
+        &mut self,
+        index: u32,
+        generation: u32,
+        type_id: u32,
+    ) -> Result<bool, CoreError> {
+        if !self
+            .entity_manager
+            .is_alive(EntityId::from_parts(index, generation))
+        {
+            return Ok(false);
+        }
+        self.storage.read_staged(index, generation, type_id)
+    }
 }
