@@ -1093,8 +1093,7 @@ function git(args) {
 }
 
 /**
- * Reads a file at the merge base of `base` and HEAD. It throws for a path the
- * merge base lacks, without printing.
+ * Reads a file at the merge base of `base` and HEAD; throws, silently, when absent.
  * @param {string} base
  * @returns {(file: string) => string}
  */

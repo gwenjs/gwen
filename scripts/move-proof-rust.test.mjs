@@ -14,48 +14,30 @@ const verdict = (proof) => [proof.pass, proof.edited, proof.failures];
 
 test("case 1 accepts impl, brace and use", () => {
   const { diff, baseText } = rustSplit();
-  const proof = moveProof(diff, baseText);
-  assert.deepEqual(verdict(proof), [true, 0, []]);
+  assert.deepEqual(verdict(moveProof(diff, baseText)), [true, 0, []]);
   assert.equal(moveProof(diff).pass, false);
 });
 
 test("case 1 impl absent from base fails once", () => {
   const { diff, baseText, child, childLines } = withChild(["impl U {"]);
   const proof = moveProof(diff, baseText);
-  const line = childLines.length;
-  assert.deepEqual(proof.failures, [failure(child, "added", line, "impl U {")]);
-  assert.ok(formatMoveSummary(proof).split("\n").includes(`${child} added ${line} changed impl U {`));
+  assert.deepEqual(proof.failures, [failure(child, "added", childLines.length, "impl U {")]);
+  assert.ok(formatMoveSummary(proof).includes(`${child} added ${childLines.length} changed impl U {`));
 });
 
 const CFG = "#[cfg(x)]";
 function cfgSplit({ before = [], moved = [], childExtra = [] } = {}) {
   const former = "src/engine.rs";
-  const rows = [
-    " pub struct T;",
-    " ",
-    ...before,
-    `-${CFG}`,
-    "-fn a() {}",
-    `-${CFG}`,
-    "-fn b() {}",
-    ...moved,
-    `+${CFG}`,
-    "+mod m;",
-    " ",
-    " pub fn keep() {}",
-  ];
+  const rows = [" pub struct T;", " ", ...before, `-${CFG}`, "-fn a() {}", `-${CFG}`, "-fn b() {}", ...moved];
+  rows.push(`+${CFG}`, "+mod m;", " ", " pub fn keep() {}");
   const old = rows.filter((row) => row[0] !== "+").map((row) => row.slice(1));
-  const diff = [
-    patchFile(former, rows),
-    addFile("src/engine/m.rs", ["fn a() {}", "fn b() {}", ...childExtra]),
-  ].join("\n");
+  const diff = [patchFile(former, rows), addFile("src/engine/m.rs", ["fn a() {}", "fn b() {}", ...childExtra])].join("\n");
   return { former, diff: `${diff}\n`, baseText: { [former]: `${old.join("\n")}\n` }, old };
 }
 
 test("case 2 accepts moved cfg lines", () => {
   const { diff, baseText } = cfgSplit();
-  const proof = moveProof(diff, baseText);
-  assert.deepEqual(verdict(proof), [true, 0, []]);
+  assert.deepEqual(verdict(moveProof(diff, baseText)), [true, 0, []]);
 });
 
 test("case 2 other cfg expression fails once", () => {
