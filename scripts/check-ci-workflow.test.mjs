@@ -1935,6 +1935,104 @@ test("the Allocation gate filter lists physics3d source", () => {
   }
 });
 
+test("the alloc filter lists the integration package and every gate folder", () => {
+  const owner = filterOwner(jobBlock(readCi(), "changes"), "alloc");
+  const globs = owner.filters.alloc ?? [];
+  // Exact asserts stay outside the picomatch guard: without node_modules they still run.
+  assert.ok(globs.includes("packages/*/bench/alloc/**"), "gate folders");
+  assert.ok(globs.includes("packages/*/vitest.alloc.config.ts"), "alloc configs");
+  assert.ok(globs.includes("packages/integration/**"), "integration package");
+  if (picomatch) {
+    for (const file of [
+      "packages/physics2d/vitest.alloc.config.ts",
+      "packages/physics2d/bench/alloc/x.gate.ts",
+      "packages/integration/bench/alloc/smoke.gate.ts",
+      "packages/integration/tests/integration-wasm/physics2d-smoke.test.ts",
+    ]) {
+      assert.equal(matches("alloc", [file]), true, file);
+      assert.equal(matches("code", [file]), true, file);
+    }
+    // A docs-only diff selects no alloc run.
+    assert.equal(matches("alloc", ["docs/index.md", "docs/fr/index.md"]), false);
+  }
+});
+
+/**
+ * Runs the select step's `git diff` blocks on a fixture and returns the `$GITHUB_OUTPUT` text.
+ * @param {string[]} changed files the fixture branch changes
+ * @returns {string}
+ */
+function selectOutputs(changed) {
+  const select = stepText(jobBlock(readCi(), "ts-plan"), "Select packages").split("\n");
+  const from = select.findIndex((line) => line.includes('-- packages/core)"'));
+  const to = select.findIndex((line) => line.trim() === "FILTERS=$filters");
+  assert.ok(from !== -1 && to > from, "the diff blocks of the select step");
+  const dir = mkdtempSync(join(tmpdir(), "select-outputs-"));
+  try {
+    const run = (cmd, args) => {
+      const result = spawnSync(cmd, args, {
+        cwd: dir,
+        encoding: "utf8",
+        env: withoutGitHookEnv({ ...process.env, BASE: "main", GITHUB_OUTPUT: join(dir, "out") }),
+      });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    const git = (...args) =>
+      run("git", [
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "commit.gpgsign=false",
+        ...args,
+      ]);
+    git("init", "-q", "-b", "main");
+    writeFileSync(join(dir, "base.txt"), "base\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-q", "-b", "feature");
+    for (const file of changed) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), "changed\n");
+    }
+    git("add", "-A");
+    git("commit", "-q", "-m", "change");
+    writeFileSync(join(dir, "out"), "");
+    run("bash", ["-c", `set -euo pipefail\n${select.slice(from, to).join("\n")}\n`]);
+    return readFileSync(join(dir, "out"), "utf8");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("the Test WASM step runs on an integration diff", () => {
+  const lines = readCi().split("\n");
+  const diff = lines.filter(
+    (line) => line.includes("git diff --name-only") && line.includes("-- packages/integration"),
+  );
+  assert.equal(diff.length, 1, "one separate integration diff block");
+  assert.equal(
+    diff[0]?.trim(),
+    'if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/integration)" ]; then',
+  );
+  assert.equal(
+    selectOutputs(["packages/integration/tests/a.test.ts"]).includes("physics=true"),
+    true,
+  );
+  // The physics diff line stays as it is, and a docs-only diff selects no Test WASM.
+  assert.ok(
+    lines.some(
+      (line) =>
+        line.trim() ===
+        'if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/physics2d packages/physics3d)" ]; then',
+    ),
+  );
+  assert.equal(selectOutputs(["docs/index.md"]).includes("physics=true"), false);
+  assert.equal(selectOutputs(["packages/physics3d/src/a.ts"]).includes("physics=true"), true);
+});
+
 test("rust-miri-full is skipped unless the mode selects it and runs the lib and integration tests", () => {
   const job = jobBlock(readCi(), "rust-miri-full");
   assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
