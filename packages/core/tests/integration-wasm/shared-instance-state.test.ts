@@ -3,10 +3,10 @@
  * The three real core binaries export none of the free path or collision buffers.
  */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { wasmArtifactPath } from "../../src/testing.js";
 import type {
   WasmEnginePhysics2D,
   WasmEnginePhysics3D,
@@ -35,10 +35,7 @@ const PRIMED_PATH: readonly PathWaypoint3D[] = [
 ];
 
 function wasmBytes(variant: Variant): Uint8Array<ArrayBuffer> {
-  const wasmPath = fileURLToPath(
-    new URL(`../../wasm/${variant}/gwen_core_bg.wasm`, import.meta.url),
-  );
-  const file = readFileSync(wasmPath);
+  const file = readFileSync(wasmArtifactPath(variant, "gwen_core_bg.wasm"));
   const bytes = new Uint8Array(file.byteLength);
   bytes.set(file);
   return bytes;

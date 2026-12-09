@@ -1,8 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-import type { CoreVariant } from "../../../src/engine/wasm-bridge-types.js";
+/** `file:` glue URL and `data:` wasm URL for the built binary. */
+export { nodeArtefactUrls } from "../../../src/testing.js";
 
 /** Three `gc()` passes, each followed by a macrotask, so a dropped ref can be collected. */
 export async function forceGc(): Promise<void> {
@@ -16,24 +13,4 @@ export async function forceGc(): Promise<void> {
       setTimeout(resolve, 0);
     });
   }
-}
-
-/**
- * `file:` glue URL and `data:` wasm URL for the packaged binary.
- * `setupGwen` does not resolve them on its own.
- */
-export function nodeArtefactUrls(variant: CoreVariant): { jsUrl: string; wasmUrl: string } {
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  const candidates = ["../../../wasm", "../../../../wasm", "../../wasm"].map((relative) =>
-    path.join(here, relative, variant),
-  );
-  const root = candidates.find((dir) => existsSync(path.join(dir, "gwen_core_factory.js")));
-  if (root === undefined) {
-    throw new Error(`WASM artefacts missing for ${variant}`);
-  }
-  const wasmBytes = readFileSync(path.join(root, "gwen_core_bg.wasm"));
-  return {
-    jsUrl: pathToFileURL(path.join(root, "gwen_core_factory.js")).href,
-    wasmUrl: `data:application/wasm;base64,${wasmBytes.toString("base64")}`,
-  };
 }
