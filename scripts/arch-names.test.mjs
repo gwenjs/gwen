@@ -15,10 +15,6 @@ const REL = "keep the relative import inside the unit";
 const ADR = "internals-docs/adr/0008-package-layering.md";
 const TITLE = "# ADR 0008 — Package layering\n";
 const LAYER = [
-  ["packages/schema/src/runtime-hooks.ts", "@gwenjs/renderer-core"],
-  ["packages/schema/src/runtime-hooks.ts", "@gwenjs/camera-core"],
-  ["packages/schema/src/runtime-hooks.ts", "@gwenjs/physics-core"],
-  ["packages/schema/src/runtime-hooks.ts", "@gwenjs/physics3d"],
   ["packages/core/src/utils/variant-detector.ts", "@gwenjs/physics3d"],
   ["packages/core/src/utils/variant-detector.ts", "@gwenjs/physics2d"],
 ];
@@ -129,7 +125,11 @@ test("A2 output names rule, file line, name and allowed set", () => {
     assert.match(result.stdout, /\n@gwenjs\/vite\n/);
     assert.match(result.stdout, /allowed: none\n/);
   });
-  const open = mapOf(ids, [edge("@gwenjs/schema", ["@gwenjs/math"]), edge("@gwenjs/vite", []), wide()]);
+  const open = mapOf(ids, [
+    edge("@gwenjs/schema", ["@gwenjs/math"]),
+    edge("@gwenjs/vite", []),
+    wide(),
+  ]);
   withRepo({ ...packages(ids), "packages/schema/src/a.ts": quote("@gwenjs/vite") }, (dir) => {
     assert.match(DependencyCheck(open, { entries: [] }, dir).stdout, /allowed: @gwenjs\/math\n/);
   });
@@ -154,10 +154,13 @@ test("A3 allowed and self names pass, own names rule and sibling are reported", 
     (dir) => {
       const found = findViolations(map, dir);
       assert.equal(found.length, 2);
-      assert.deepEqual(found.map((item) => [item.rule, item.file, item.to]), [
-        ["names:@gwenjs/math", "packages/math/src/bad.ts", "@gwenjs/schema"],
-        ["names", "packages/schema/src/bad.ts", "@gwenjs/math"],
-      ]);
+      assert.deepEqual(
+        found.map((item) => [item.rule, item.file, item.to]),
+        [
+          ["names:@gwenjs/math", "packages/math/src/bad.ts", "@gwenjs/schema"],
+          ["names", "packages/schema/src/bad.ts", "@gwenjs/math"],
+        ],
+      );
       assert.deepEqual(found[0].allowed, ["@gwenjs/core"]);
     },
   );
@@ -180,10 +183,13 @@ test("A4 comments and declare module are skipped, strings and imports counted on
     const named = found.filter((item) => item.rule === "names" || item.rule.startsWith("names"));
     const edges = found.filter((item) => item.rule.startsWith("edge:"));
     assert.equal(named.length, 2);
-    assert.deepEqual(named.map((item) => [item.line, item.specifier, item.to]), [
-      [4, "@gwenjs/vite", "@gwenjs/vite"],
-      [7, "@gwenjs/other", "@gwenjs/other"],
-    ]);
+    assert.deepEqual(
+      named.map((item) => [item.line, item.specifier, item.to]),
+      [
+        [4, "@gwenjs/vite", "@gwenjs/vite"],
+        [7, "@gwenjs/other", "@gwenjs/other"],
+      ],
+    );
     assert.equal(edges.length, 1);
     assert.equal(edges[0].specifier, "@gwenjs/vite");
     assert.equal(edges[0].line, 5);
@@ -211,7 +217,12 @@ test("A5 baseline entry passes, count plus one fails, stale fails", () => {
 });
 test("A6 map errors for names rules", () => {
   const names = (id, extra) => ({ id, kind: "names", record: "0008", fix: FIX, ...extra });
-  const units = ["@gwenjs/a", "@gwenjs/b"].map((id) => ({ id, kind: "package", path: `packages/${id.slice("@gwenjs/".length)}`, role: "core" }));
+  const units = ["@gwenjs/a", "@gwenjs/b"].map((id) => ({
+    id,
+    kind: "package",
+    path: `packages/${id.slice("@gwenjs/".length)}`,
+    role: "core",
+  }));
   const body = `${JSON.stringify({
     units,
     rules: [
@@ -265,12 +276,20 @@ test("A7 test, bench, helper and generated files are skipped", () => {
       ".gitattributes": "packages/schema/src/gen.ts generated\n",
     },
     (dir) => {
-      assert.deepEqual(findViolations(map, dir).map((item) => item.file), ["packages/schema/src/prod.ts"]);
+      assert.deepEqual(
+        findViolations(map, dir).map((item) => item.file),
+        ["packages/schema/src/prod.ts"],
+      );
     },
   );
 });
 test("A8 explain prints the names set", () => {
-  const unit = (id) => ({ id, kind: "package", path: `packages/${id.slice("@gwenjs/".length)}`, role: "core" });
+  const unit = (id) => ({
+    id,
+    kind: "package",
+    path: `packages/${id.slice("@gwenjs/".length)}`,
+    role: "core",
+  });
   const units = [unit("@gwenjs/kit"), unit("@gwenjs/math")];
   const rules = [
     edge("@gwenjs/kit", ["@gwenjs/schema"]),
@@ -300,7 +319,7 @@ test("A8 explain prints the names set", () => {
     },
   );
 });
-test("A9 baseline holds the six layer names entries", () => {
+test("A9 baseline holds the two layer names entries and no schema hook entry", () => {
   const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
   const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
   const recorded = new Map();
@@ -310,6 +329,8 @@ test("A9 baseline holds the six layer names entries", () => {
   }
   for (const [file, to] of LAYER)
     assert.equal(recorded.has(`${file}\0${to}`), true, `${file} ${to}`);
+  for (const key of recorded.keys())
+    assert.equal(key.startsWith("packages/schema/src/runtime-hooks.ts\0"), false, key);
   const measured = new Map();
   for (const item of findViolations(map, root)) {
     if (item.rule !== "names") continue;
