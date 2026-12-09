@@ -2,6 +2,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { engineFindings } from "./errors-engine.mjs";
+import {
+  anchorFindings,
+  duplicateFindings,
+  languageFindings,
+  pagesFindings,
+} from "./errors-rules.mjs";
 const WRITE = "node scripts/errors-table.mjs --write";
 function commandOf(pkg) {
   return pkg === undefined ? WRITE : `${WRITE} --package ${pkg}`;
@@ -270,6 +276,8 @@ export function generate(options) {
     if (!Array.isArray(table.codes)) return { pass: false, findings: [], invalid: name };
     tables.push({ name, table });
   }
+  const duplicate = duplicateFindings(tables);
+  if (duplicate.length > 0) return { pass: false, findings: duplicate };
   const pageText = new Map();
   const regionFindings = [];
   if (tables.length > 0) {
@@ -301,6 +309,8 @@ export function generate(options) {
   if (options.mode !== "write") {
     const emitter = emitterFindings(rootDir, tables);
     if (emitter.length > 0) return { pass: false, findings: emitter };
+    const language = languageFindings(tables, pageText);
+    if (language.length > 0) return { pass: false, findings: language };
   }
   if (options.mode === "write") {
     for (const item of ready) {
@@ -332,6 +342,9 @@ export function generate(options) {
     }
   }
   for (const rel of stalePages) findings.push({ rule: "stale", subject: rel, command });
+  if (tables.length > 0 && pkg === undefined) {
+    findings.push(...pagesFindings(pageText), ...anchorFindings(rootDir, pageText));
+  }
   return { pass: findings.length === 0, findings };
 }
 function parseArgs(argv) {

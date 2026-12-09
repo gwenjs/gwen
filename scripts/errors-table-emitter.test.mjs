@@ -58,6 +58,7 @@ function fixture(root, tables, files) {
   for (const [pkg, table] of Object.entries(tables)) {
     put(root, `packages/${pkg}/errors.table.json`, `${JSON.stringify(table)}\n`);
     marks.push(
+      `## @gwenjs/${pkg}`,
       `<!-- errors-table:start ${table.prefix} | node scripts/errors-table.mjs --write -->`,
       `<!-- errors-table:end ${table.prefix} -->`,
     );

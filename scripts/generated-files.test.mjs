@@ -325,7 +325,7 @@ function tableFixture(dir) {
   writeFileSync(path.join(dir, "packages/demo/errors.table.json"), `${JSON.stringify(body)}\n`);
   const open = `<!-- errors-table:start DEMO | ${errorsCommand} -->`;
   const close = "<!-- errors-table:end DEMO -->";
-  const page = `${open}\n${close}\n`;
+  const page = `## @gwenjs/demo\n\n${open}\n${close}\n`;
   mkdirSync(path.join(dir, "docs/api"), { recursive: true });
   mkdirSync(path.join(dir, "docs/fr/api"), { recursive: true });
   writeFileSync(path.join(dir, englishPage), page);
