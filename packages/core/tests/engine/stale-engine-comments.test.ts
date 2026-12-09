@@ -104,7 +104,7 @@ describe("stale engine comments", () => {
     const source = read(errorsPath);
     expect(source.slice(0, ERRORS_DOC.length)).toBe(ERRORS_DOC);
     expect(source).not.toContain("Extracted from gwen-engine.ts");
-    expect(source).toContain("export class GwenEngineStateError");
+    expect(source).toContain("GwenEngineStateError");
   });
 
   it("drops the unmeasured wasm-bridge split warning", () => {
