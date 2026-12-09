@@ -224,6 +224,7 @@
       "kind": "forbidden-specifier",
       "from": "@gwenjs/physics-core",
       "specifier": "@gwenjs/core/internal",
+      "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     },
     {
@@ -231,6 +232,7 @@
       "kind": "forbidden-specifier",
       "from": "@gwenjs/physics2d",
       "specifier": "@gwenjs/core/internal",
+      "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     },
     {
@@ -238,6 +240,7 @@
       "kind": "forbidden-specifier",
       "from": "@gwenjs/physics3d",
       "specifier": "@gwenjs/core/internal",
+      "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     },
     {
@@ -245,6 +248,7 @@
       "kind": "forbidden-specifier",
       "from": "@gwenjs/physics3d-fracture",
       "specifier": "@gwenjs/core/internal",
+      "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     },
     {
@@ -252,6 +256,7 @@
       "kind": "forbidden-specifier",
       "from": "@gwenjs/renderer-core",
       "specifier": "@gwenjs/core/internal",
+      "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     },
     {
@@ -259,6 +264,7 @@
       "kind": "forbidden-specifier",
       "from": "@gwenjs/camera-core",
       "specifier": "@gwenjs/core/internal",
+      "files": "all",
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     }
   ]
