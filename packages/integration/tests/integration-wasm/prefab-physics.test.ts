@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { defineComponent, Types } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
+import { type EntityId } from "@gwenjs/core";
 import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import { useQuery } from "@gwenjs/core/system";
 import { createRealEngine } from "@gwenjs/core/testing";
