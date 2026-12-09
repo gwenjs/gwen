@@ -8,23 +8,23 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { GwenLogEntry } from "@gwenjs/schema";
 
-import { defineActor, definePrefab } from "../../src/actor/index.js";
-import { defineLayout } from "../../src/actor/runtime/define-layout.js";
-import { placeActor, placeGroup, placePrefab } from "../../src/actor/runtime/place.js";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types.js";
-import { useLayout } from "../../src/actor/runtime/use-layout.js";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { entityIndex } from "../../src/engine/engine-api.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { useBoxCollider } from "../../../physics2d/src/composables/use-box-collider";
-import { useCapsuleCollider } from "../../../physics2d/src/composables/use-capsule-collider";
-import { useDynamicBody } from "../../../physics2d/src/composables/use-dynamic-body";
-import { useKinematicBody } from "../../../physics2d/src/composables/use-kinematic-body";
-import { useSphereCollider } from "../../../physics2d/src/composables/use-sphere-collider";
-import { useStaticBody } from "../../../physics2d/src/composables/use-static-body";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { CollisionContact, Physics2DAPI, Physics2DConfig } from "../../../physics2d/src/types";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineLayout } from "@gwenjs/core/actor";
+import { placeActor, placeGroup, placePrefab } from "@gwenjs/core/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
+import { useLayout } from "@gwenjs/core/actor";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/schema";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
+import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { useKinematicBody } from "../../src/composables/use-kinematic-body";
+import { useSphereCollider } from "../../src/composables/use-sphere-collider";
+import { useStaticBody } from "../../src/composables/use-static-body";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { CollisionContact, Physics2DAPI, Physics2DConfig } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

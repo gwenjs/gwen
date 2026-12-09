@@ -1,11 +1,11 @@
 /** On real wasm, an actor spawned inside an open chunk loop runs its factory once the entity exists. */
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types } from "../../src/schema";
-import type { EntityId } from "../../src/types/entity.js";
-import type { GwenEngine, GwenPlugin } from "../../src/engine/engine-types";
-import { ActorErrorCodes } from "../../src/engine/engine-errors";
-import { entityIndex } from "../../src/internal.js";
+import { defineComponent, Types } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/core";
+import type { GwenEngine, GwenPlugin } from "@gwenjs/core";
+import { ActorErrorCodes } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/schema";
 import {
   defineActor,
   defineActorPool,
@@ -18,17 +18,17 @@ import {
   useTransform,
   useTransform3D,
   type ChildrenHandle,
-} from "../../src/actor/index";
-import { useQuery } from "../../src/system/index";
+} from "@gwenjs/core/actor";
+import { useQuery } from "@gwenjs/core/system";
 import {
   createRealEngine,
   type CreateRealEngineOptions,
   type RealEngineHandle,
-} from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { useDynamicBody } from "../../../physics2d/src/composables/use-dynamic-body";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
+} from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import type { Physics2DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

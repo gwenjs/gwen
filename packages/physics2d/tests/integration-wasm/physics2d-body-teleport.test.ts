@@ -7,22 +7,22 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import { defineActor, definePrefab } from "../../src/actor/index.js";
-import { defineLayout } from "../../src/actor/runtime/define-layout.js";
-import { placeActor } from "../../src/actor/runtime/place.js";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types.js";
-import { useLayout } from "../../src/actor/runtime/use-layout.js";
-import { defineComponent, GwenWasmError, Types, type EntityId } from "../../src/index.js";
-import { entityIndex } from "../../src/engine/engine-api.js";
-import { onUpdate } from "../../src/system/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { useDynamicBody } from "../../../physics2d/src/composables/use-dynamic-body";
-import { useKinematicBody } from "../../../physics2d/src/composables/use-kinematic-body";
-import { useStaticBody } from "../../../physics2d/src/composables/use-static-body";
-import { Physics2DErrorCodes } from "../../../physics2d/src/errors";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI, Physics2DConfig } from "../../../physics2d/src/types";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineLayout } from "@gwenjs/core/actor";
+import { placeActor } from "@gwenjs/core/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
+import { useLayout } from "@gwenjs/core/actor";
+import { defineComponent, GwenWasmError, Types, type EntityId } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/schema";
+import { onUpdate } from "@gwenjs/core/system";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { useKinematicBody } from "../../src/composables/use-kinematic-body";
+import { useStaticBody } from "../../src/composables/use-static-body";
+import { Physics2DErrorCodes } from "../../src/errors";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI, Physics2DConfig } from "../../src/types";
 
 const STEP = 1 / 60;
 const NO_GRAVITY: Physics2DConfig = { gravity: { x: 0, y: 0 } };

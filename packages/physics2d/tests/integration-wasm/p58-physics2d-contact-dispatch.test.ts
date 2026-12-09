@@ -4,24 +4,21 @@
  */
 import { describe, expect, it } from "vitest";
 import { createEntityId, type EntityId } from "@gwenjs/schema";
-import { defineComponent, Types } from "../../src/index.js";
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { createRealEngine } from "./harness.js";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { createRealEngine } from "@gwenjs/core/testing";
 import {
   createContactRegistry,
   createSensorRegistry,
   onContact as coreOnContact,
   onSensorEnter as coreOnSensorEnter,
 } from "@gwenjs/physics-core";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { onContact } from "../../../physics2d/src/composables/on-contact.js";
-import { onSensorEnter } from "../../../physics2d/src/composables/on-sensor.js";
-import {
-  tilemapChunkIdFromKey,
-  tilemapPseudoEntityFromChunkId,
-} from "../../../physics2d/src/utils";
-import type { CollisionContact, Physics2DAPI } from "../../../physics2d/src/types";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { onContact } from "../../src/composables/on-contact.js";
+import { onSensorEnter } from "../../src/composables/on-sensor.js";
+import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../../src/utils";
+import type { CollisionContact, Physics2DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
