@@ -9,5 +9,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["tests/types", "tests/integration-wasm"]
+  "include": ["tests/types", "tests/integration-wasm", "bench/alloc"]
 }

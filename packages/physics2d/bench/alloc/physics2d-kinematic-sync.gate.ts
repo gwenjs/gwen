@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
 
-import { defineComponent, Types } from "../../src/index";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics2d/src/systems";
-import { createRealEngine } from "../../tests/integration-wasm/harness";
-import { measureAllocations } from "./measure";
+import { defineComponent, Types } from "@gwenjs/core";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { createPhysicsKinematicSyncSystem } from "../../src/systems";
+import { createRealEngine } from "@gwenjs/core/testing";
+import { measureAllocations } from "@gwenjs/core/testing";
 
 const DT = 1 / 60;
 const FRAMES = 12;
