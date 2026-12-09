@@ -10,15 +10,15 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { defineComponent, Types, type EngineErrorPayload } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics3d/src/augment";
-import * as Physics3D from "../../../physics3d/src/index";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics3d/src/systems";
-import { moveKinematicByVelocity } from "../../../physics3d/src/helpers/movement";
-import type { BodyKind, Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent, Types, type EngineErrorPayload } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import * as Physics3D from "../../src/index";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { createPhysicsKinematicSyncSystem } from "../../src/systems";
+import { moveKinematicByVelocity } from "../../src/helpers/movement";
+import type { BodyKind, Physics3DAPI } from "../../src/types";
 
 const STEP = 1 / 60;
 const ROTATION = { x: 0, y: 0, z: 0, w: 1 };

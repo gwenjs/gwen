@@ -6,18 +6,18 @@
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { onContact } from "../../../physics3d/src/composables/on-contact.js";
-import { useDynamicBody } from "../../../physics3d/src/composables/use-dynamic-body";
-import { useStaticBody } from "../../../physics3d/src/composables/use-static-body";
-import { useBoxCollider } from "../../../physics3d/src/composables/use-box-collider";
-import { useCompoundCollider } from "../../../physics3d/src/composables/use-compound-collider";
-import { useConvexCollider } from "../../../physics3d/src/composables/use-convex-collider";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { onContact } from "../../src/composables/on-contact.js";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { useStaticBody } from "../../src/composables/use-static-body";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
+import { useCompoundCollider } from "../../src/composables/use-compound-collider";
+import { useConvexCollider } from "../../src/composables/use-convex-collider";
+import type { Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

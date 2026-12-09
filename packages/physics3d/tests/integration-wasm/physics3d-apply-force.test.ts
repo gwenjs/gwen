@@ -4,13 +4,13 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { useDynamicBody } from "../../../physics3d/src/composables/use-dynamic-body";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import type { Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

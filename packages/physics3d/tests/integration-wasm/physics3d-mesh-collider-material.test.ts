@@ -4,19 +4,19 @@
  * ground is the observable effect.
  */
 import { describe, expect, it } from "vitest";
-import { GwenWasmError } from "../../src/index.js";
+import { GwenWasmError } from "@gwenjs/core";
 import { GwenError } from "@gwenjs/schema";
-import { defineActor, definePrefab, useEntityId } from "../../src/actor/index.js";
-import { defineComponent, Types, type EntityId } from "../../src/index.js";
-import { createRealEngine } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { useDynamicBody } from "../../../physics3d/src/composables/use-dynamic-body";
-import { useStaticBody } from "../../../physics3d/src/composables/use-static-body";
-import { useBoxCollider } from "../../../physics3d/src/composables/use-box-collider";
-import { useSphereCollider } from "../../../physics3d/src/composables/use-sphere-collider";
-import { useMeshCollider } from "../../../physics3d/src/composables/use-mesh-collider";
-import type { MeshColliderHandle3D, Physics3DAPI } from "../../../physics3d/src/types";
+import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { useStaticBody } from "../../src/composables/use-static-body";
+import { useBoxCollider } from "../../src/composables/use-box-collider";
+import { useSphereCollider } from "../../src/composables/use-sphere-collider";
+import { useMeshCollider } from "../../src/composables/use-mesh-collider";
+import type { MeshColliderHandle3D, Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

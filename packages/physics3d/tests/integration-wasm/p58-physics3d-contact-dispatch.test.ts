@@ -8,12 +8,12 @@
  * (packages/physics3d/src/plugin/index.ts:559-569).
  */
 import { describe, expect, it } from "vitest";
-import { createRealEngine } from "./harness.js";
-import "../../../physics3d/src/augment";
-import { Physics3DPlugin } from "../../../physics3d/src/plugin/index";
-import { onContact } from "../../../physics3d/src/composables/on-contact.js";
-import { onSensorEnter } from "../../../physics3d/src/composables/on-sensor.js";
-import type { Physics3DAPI } from "../../../physics3d/src/types";
+import { createRealEngine } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics3DPlugin } from "../../src/plugin/index";
+import { onContact } from "../../src/composables/on-contact.js";
+import { onSensorEnter } from "../../src/composables/on-sensor.js";
+import type { Physics3DAPI } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
