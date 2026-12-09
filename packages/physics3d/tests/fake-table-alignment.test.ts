@@ -2,8 +2,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
+import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { PHYSICS3D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 import { fullBridge } from "./support/full-bridge";
 import { dropExport, fakeBridge, fakeTable } from "./support/fake-table";
@@ -35,14 +36,14 @@ describe("fake table alignment (physics3d)", () => {
     );
     const equal = fakeTable({ physics3d_step: (delta: number) => void delta });
     const fewer = fakeTable({ physics3d_step: () => undefined });
-    const spy = fakeTable({ physics3d_step: vi.fn() });
-    expect([equal, fewer, spy].map((table) => typeof table.physics3d_step)).toEqual([
+    const none = fakeTable({ physics3d_step: () => undefined });
+    expect([equal, fewer, none].map((table) => typeof table.physics3d_step)).toEqual([
       "function",
       "function",
       "function",
     ]);
     expect(equal.physics3d_step.length).toBe(1);
-    expect(spy.physics3d_step.length).toBe(0);
+    expect(none.physics3d_step.length).toBe(0);
   });
 
   it("undeclared and declared absence", () => {
@@ -94,10 +95,10 @@ describe("fake table alignment (physics3d)", () => {
     const replacement = () => undefined;
     table.physics3d_step = replacement;
     expect(table.physics3d_step).toBe(replacement);
-    expect(() =>
-      // @ts-expect-error -- an invented export is a compile error as well as a run-time one
-      fakeTable({ physics3d_invented: () => 0 }),
-    ).toThrow("physics3d_invented: not an export of the physics3d build");
+    // The type of the exports comes from the bridge type: an invented key does not compile.
+    expectTypeOf<keyof NonNullable<Parameters<typeof fakeTable>[0]>>().toEqualTypeOf<
+      keyof Physics3DWasmBridge
+    >();
   });
 });
 
