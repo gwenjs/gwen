@@ -141,13 +141,21 @@ Resolves any node of the program to the import it comes from. It returns a `bind
 
 Visits every node of the program. `visit(node, parent)` gets the node and its parent, or `null` at the root. Return `"skip"` to skip the children of that node. Nodes expose `type`, `start` and `end`. Every other field is `unknown`.
 
+### `ctx.isModuleScopeBinding(name, at)` {#ctx-is-module-scope-binding}
+
+Returns `true` when `name`, used at offset `at`, is declared at module scope. It returns `false` when an inner scope declares the name, such as a function, a block or a parameter, and when `at` is outside the source.
+
+### `ctx.resolveConstString(node)` {#ctx-resolve-const-string}
+
+Takes an identifier node and returns the text of `const x = "text"`. It returns `undefined` for a `let`, for a template literal, for an init that is not a string, and for a name that a `var` also declares anywhere in the module.
+
 ### `ctx.raise(code, at, what, options?)` {#ctx-raise}
 
 Stops the build. It throws an error with your `code`, built from `what`. The error carries the file, the line and the column of `at.start`. The call never returns.
 
-`options.composable` names the API that failed. `options.hint` adds a fix hint, shown outside production builds.
+`options.composable` names the API that failed. `options.hint` adds a fix hint, shown outside production builds. `options.cause` becomes the `cause` of the error. Without it, the error has no cause.
 
-The code must look like `NAMESPACE:REASON`. Use upper case letters, digits and `_`, with exactly one `:`. A framework prefix, or a code that does not have this form, is refused with `VITE:TRANSFORM_UNSUPPORTED`. See [Errors](#errors).
+The code must look like `NAMESPACE:REASON`. Use upper case letters, digits and `_`, with exactly one `:`. A framework prefix, or a code that does not have this form, is refused with `VITE:TRANSFORM_UNSUPPORTED`. The one exception: a unit named `physics2d:<transform>` may raise `PHYSICS2D:` codes, and a unit named `physics3d:<transform>` may raise `PHYSICS3D:` codes. The namespace must match exactly. See [Errors](#errors).
 
 ### `ctx.warn(code, at, what, options?)` {#ctx-warn}
 
@@ -265,7 +273,7 @@ Each Message cell is the `what` part. The full message is `[<composable>()] <wha
 
 `VITE:TRANSFORM_UNSUPPORTED` has one message for each cause:
 
-- A code with a framework prefix, or not `NAMESPACE:REASON`: `Transform "<name>" raised "<code>", which is not one of its own codes.`
+- A code with a framework prefix that the unit does not own, or not `NAMESPACE:REASON`: `Transform "<name>" raised "<code>", which is not one of its own codes.`
 - `ctx.emitAsset` outside a build: `emitAsset is only available in a build.`
 - A registration after `buildStart`: `register() was called after buildStart.`
 - A name that another unit already holds: `register() was called with a different unit named <name>.`
@@ -276,7 +284,7 @@ The reasons of `KIT:SOURCE_TRANSFORM_INVALID` are:
 - `the "gwen:" namespace is reserved for built-in transforms`
 - `run is not a function`
 
-A code that you raise or warn must follow `NAMESPACE:REASON`. These prefixes belong to the framework and are refused: `CORE`, `SCHEMA`, `KIT`, `APP`, `VITE`, `MATH`, `RENDERER`, `CAMERA`, `PHYSICS2D`, `PHYSICS3D` and `CONFORMANCE`. Pick your own prefix, as the example does with `TINT`.
+A code that you raise or warn must follow `NAMESPACE:REASON`. These prefixes belong to the framework and are refused: `CORE`, `SCHEMA`, `KIT`, `APP`, `VITE`, `MATH`, `RENDERER`, `CAMERA`, `PHYSICS2D`, `PHYSICS3D` and `CONFORMANCE`. Pick your own prefix, as the example does with `TINT`. A unit in the `physics2d` or `physics3d` namespace may use its own `PHYSICS2D` or `PHYSICS3D` prefix. A name such as `physics3d-extra` or `physics3dx` does not.
 
 ## Testing a transform {#testing}
 
@@ -298,7 +306,7 @@ The page you are reading is tested the same way. A vite test writes the two file
 - A transform never imports `@gwenjs/vite`. It also needs no parser: the program and the context are enough.
 - `gwenVitePlugin()` runs the built-in transforms only. It does not load modules, so a kit transform does not run through it. Use `gwen()`.
 - `ctx.emitAsset` works in a build only.
-- A code that raises or warns with a framework prefix is refused.
+- A code that raises or warns with a framework prefix is refused, except the own prefix of a `physics2d:` or `physics3d:` unit.
 - Names in the `gwen:` namespace are reserved.
 - A transform edits the original source only. It cannot read or change what another transform wrote.
 

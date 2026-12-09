@@ -58,7 +58,10 @@ export type GwenTransformEdit =
     }
   | { readonly kind: "remove"; readonly start: number; readonly end: number };
 
-/** `NAMESPACE:REASON`. The pipeline rejects a framework prefix. */
+/**
+ * `NAMESPACE:REASON`. The pipeline rejects a framework prefix.
+ * A `physics2d:` or `physics3d:` unit may raise its own `PHYSICS2D:` or `PHYSICS3D:` prefix.
+ */
 export type GwenErrorCodeString = `${string}:${string}`;
 
 /**
@@ -71,11 +74,22 @@ export interface GwenTransformContext {
   calls(): readonly GwenCallSite[];
   resolveImport(node: GwenAstNode): GwenImportBinding | null;
   walk(visit: (node: GwenAstNode, parent: GwenAstNode | null) => void | "skip"): void;
+  /** True when `name`, used at offset `at`, is declared at module scope. */
+  isModuleScopeBinding(name: string, at: number): boolean;
+  /**
+   * The text of `const x = "text"` for the identifier `node`.
+   * `undefined` for a `let`, a template, a non-string init, or a name also declared with `var`.
+   */
+  resolveConstString(node: GwenAstNode): string | undefined;
   raise(
     code: GwenErrorCodeString,
     at: GwenSourceRange,
     what: string,
-    options?: { readonly composable?: string; readonly hint?: string | undefined },
+    options?: {
+      readonly composable?: string;
+      readonly hint?: string | undefined;
+      readonly cause?: unknown;
+    },
   ): never;
   warn(
     code: GwenErrorCodeString,

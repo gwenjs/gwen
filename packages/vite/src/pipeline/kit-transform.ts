@@ -61,7 +61,14 @@ interface KitHost {
 interface RaiseOptions {
   readonly composable?: string;
   readonly hint?: string | undefined;
+  readonly cause?: unknown;
 }
+
+/** Unit namespaces that may raise their own framework prefix. Exact match only. */
+const OWN_FRAMEWORK_PREFIX: ReadonlyMap<string, string> = new Map([
+  ["physics2d", "PHYSICS2D"],
+  ["physics3d", "PHYSICS3D"],
+]);
 
 function nodeKey(node: { type: string; start: number; end: number }): string {
   return `${node.type}:${node.start}:${node.end}`;
@@ -112,8 +119,16 @@ function frameworkPrefix(code: string): boolean {
   return false;
 }
 
-function acceptableKitCode(code: string): boolean {
-  return isKitErrorCode(code) && !frameworkPrefix(code);
+function ownFrameworkCode(unitName: string, code: string): boolean {
+  const colon = unitName.indexOf(":");
+  if (colon <= 0) return false;
+  const own = OWN_FRAMEWORK_PREFIX.get(unitName.slice(0, colon));
+  return own !== undefined && code.slice(0, code.indexOf(":")) === own;
+}
+
+function acceptableKitCode(unitName: string, code: string): boolean {
+  if (!isKitErrorCode(code)) return false;
+  return !frameworkPrefix(code) || ownFrameworkCode(unitName, code);
 }
 
 function grammarOptions(options: RaiseOptions | undefined): GwenErrorOptions {
@@ -123,6 +138,7 @@ function grammarOptions(options: RaiseOptions | undefined): GwenErrorOptions {
     const hint = devHint(options.hint);
     if (hint !== undefined) built.hint = hint;
   }
+  if (options?.cause !== undefined) built.cause = options.cause;
   return built;
 }
 
@@ -141,7 +157,7 @@ function locatedError(
 }
 
 function rejectForeignCode(unitName: string, code: string): void {
-  if (acceptableKitCode(code)) return;
+  if (acceptableKitCode(unitName, code)) return;
   const error = new GwenError(
     ViteErrorCodes.TRANSFORM_UNSUPPORTED,
     `Transform "${unitName}" raised "${code}", which is not one of its own codes.`,
@@ -155,7 +171,7 @@ export function rethrowKitFailure(unitName: string, id: string, caught: unknown)
   if (caught instanceof GwenError) {
     if (ownKitErrors.has(caught)) throw caught;
     if (!invalidKitEdits.has(caught)) {
-      if (!acceptableKitCode(caught.code)) rejectForeignCode(unitName, caught.code);
+      if (!acceptableKitCode(unitName, caught.code)) rejectForeignCode(unitName, caught.code);
       throw caught;
     }
   }
@@ -243,6 +259,12 @@ export function createKitContext(host: KitHost): GwenTransformContext {
           if (visit(node, owner) === "skip") this.skip();
         },
       });
+    },
+    isModuleScopeBinding: (name, at) => host.resolver.isModuleScopeBinding(name, at),
+    resolveConstString(node: GwenAstNode): string | undefined {
+      const name = node.type === "Identifier" ? node["name"] : undefined;
+      if (typeof name !== "string") return undefined;
+      return host.resolver.resolveConstString({ name, start: node.start });
     },
     raise(code: GwenErrorCodeString, at, what, options): never {
       rejectForeignCode(host.unitName, code);

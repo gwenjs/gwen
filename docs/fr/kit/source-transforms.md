@@ -141,13 +141,21 @@ Résout n'importe quel nœud du programme vers l'import dont il vient. Renvoie u
 
 Visite chaque nœud du programme. `visit(node, parent)` reçoit le nœud et son parent, ou `null` à la racine. Renvoyez `"skip"` pour ignorer les enfants de ce nœud. Un nœud expose `type`, `start` et `end`. Tous les autres champs sont `unknown`.
 
+### `ctx.isModuleScopeBinding(name, at)` {#ctx-is-module-scope-binding}
+
+Renvoie `true` quand `name`, utilisé à l'offset `at`, est déclaré au niveau du module. Renvoie `false` quand une portée interne déclare ce nom, comme une fonction, un bloc ou un paramètre, et quand `at` est hors du source.
+
+### `ctx.resolveConstString(node)` {#ctx-resolve-const-string}
+
+Prend un nœud identifiant et renvoie le texte de `const x = "text"`. Renvoie `undefined` pour un `let`, pour un gabarit de chaîne, pour une valeur qui n'est pas une chaîne, et pour un nom qu'un `var` déclare aussi, n'importe où dans le module.
+
 ### `ctx.raise(code, at, what, options?)` {#ctx-raise}
 
 Arrête le build. Lève une erreur avec votre `code`, construite à partir de `what`. L'erreur porte le fichier, la ligne et la colonne de `at.start`. L'appel ne revient jamais.
 
-`options.composable` nomme l'API en échec. `options.hint` ajoute une piste de correction, affichée hors build de production.
+`options.composable` nomme l'API en échec. `options.hint` ajoute une piste de correction, affichée hors build de production. `options.cause` devient la `cause` de l'erreur. Sans elle, l'erreur n'a pas de cause.
 
-Le code doit avoir la forme `NAMESPACE:REASON`. Utilisez des majuscules, des chiffres et `_`, avec exactement un `:`. Un préfixe du framework, ou un code qui n'a pas cette forme, est refusé avec `VITE:TRANSFORM_UNSUPPORTED`. Voir [Erreurs](#errors).
+Le code doit avoir la forme `NAMESPACE:REASON`. Utilisez des majuscules, des chiffres et `_`, avec exactement un `:`. Un préfixe du framework, ou un code qui n'a pas cette forme, est refusé avec `VITE:TRANSFORM_UNSUPPORTED`. Une seule exception : une unité nommée `physics2d:<transform>` peut lever des codes `PHYSICS2D:`, et une unité nommée `physics3d:<transform>` des codes `PHYSICS3D:`. Le namespace doit correspondre exactement. Voir [Erreurs](#errors).
 
 ### `ctx.warn(code, at, what, options?)` {#ctx-warn}
 
@@ -265,7 +273,7 @@ Chaque cellule Message est la partie `what`. Le message complet est `[<composabl
 
 `VITE:TRANSFORM_UNSUPPORTED` a un message pour chaque cause :
 
-- Un code au préfixe du framework, ou qui n'est pas `NAMESPACE:REASON` : `Transform "<name>" raised "<code>", which is not one of its own codes.`
+- Un code au préfixe du framework que l'unité ne possède pas, ou qui n'est pas `NAMESPACE:REASON` : `Transform "<name>" raised "<code>", which is not one of its own codes.`
 - `ctx.emitAsset` hors d'un build : `emitAsset is only available in a build.`
 - Un enregistrement après `buildStart` : `register() was called after buildStart.`
 - Un nom qu'une autre unité porte déjà : `register() was called with a different unit named <name>.`
@@ -276,7 +284,7 @@ Les raisons de `KIT:SOURCE_TRANSFORM_INVALID` sont :
 - `the "gwen:" namespace is reserved for built-in transforms`
 - `run is not a function`
 
-Un code que vous levez avec `raise` ou signalez avec `warn` doit suivre `NAMESPACE:REASON`. Ces préfixes appartiennent au framework et sont refusés : `CORE`, `SCHEMA`, `KIT`, `APP`, `VITE`, `MATH`, `RENDERER`, `CAMERA`, `PHYSICS2D`, `PHYSICS3D` et `CONFORMANCE`. Choisissez votre propre préfixe, comme l'exemple avec `TINT`.
+Un code que vous levez avec `raise` ou signalez avec `warn` doit suivre `NAMESPACE:REASON`. Ces préfixes appartiennent au framework et sont refusés : `CORE`, `SCHEMA`, `KIT`, `APP`, `VITE`, `MATH`, `RENDERER`, `CAMERA`, `PHYSICS2D`, `PHYSICS3D` et `CONFORMANCE`. Choisissez votre propre préfixe, comme l'exemple avec `TINT`. Une unité des namespaces `physics2d` ou `physics3d` peut utiliser son propre préfixe `PHYSICS2D` ou `PHYSICS3D`. Un nom comme `physics3d-extra` ou `physics3dx` ne le peut pas.
 
 ## Tester une transformation {#testing}
 
@@ -298,7 +306,7 @@ La page que vous lisez est testée de la même façon. Un test Vite écrit les d
 - Une transformation n'importe jamais `@gwenjs/vite`. Elle n'a pas non plus besoin d'analyseur : le programme et le contexte suffisent.
 - `gwenVitePlugin()` exécute seulement les transformations intégrées. Il ne charge pas les modules, donc une transformation du kit ne passe pas par lui. Utilisez `gwen()`.
 - `ctx.emitAsset` fonctionne uniquement dans un build.
-- Un code levé avec `raise` ou signalé avec `warn` au préfixe du framework est refusé.
+- Un code levé avec `raise` ou signalé avec `warn` au préfixe du framework est refusé, sauf le préfixe propre d'une unité `physics2d:` ou `physics3d:`.
 - Les noms du namespace `gwen:` sont réservés.
 - Une transformation modifie seulement le code source d'origine. Elle ne peut ni lire ni changer ce qu'une autre a écrit.
 
