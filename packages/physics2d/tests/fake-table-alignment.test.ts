@@ -273,4 +273,16 @@ describe("fake table pin (physics2d)", () => {
     });
     expect(typeof dropExport).toBe("function");
   });
+
+  it("entity-api and physics2d use fakeTable and hold no core internal entry", () => {
+    const converted = TICKET_FILES.map((file) => ({
+      file,
+      internalEntry: holdsInternalEntry(file),
+      importsFakeTable: readSource(file).importsFakeTable,
+    }));
+    expect(converted).toEqual([
+      { file: "tests/entity-api.test.ts", internalEntry: false, importsFakeTable: true },
+      { file: "tests/physics2d.test.ts", internalEntry: false, importsFakeTable: true },
+    ]);
+  });
 });
