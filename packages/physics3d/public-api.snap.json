@@ -105,7 +105,8 @@
       "MAX_EVENTS_3D",
       "QUALITY_PRESET_CODE",
       "_dispatchSensorEnter",
-      "normalizePhysics3DConfig"
+      "normalizePhysics3DConfig",
+      "onSensorEnter"
     ],
     "types": []
   }
