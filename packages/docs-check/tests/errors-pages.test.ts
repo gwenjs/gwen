@@ -41,7 +41,7 @@ function pull(source: string, pattern: RegExp): string[] {
 }
 
 describe("errors pages", () => {
-  it("the EN and FR errors pages hold the same anchors and the prefixes of the tables", async () => {
+  it("the EN and FR errors pages hold the same anchors", async () => {
     const english = text("docs/api/errors.md");
     const french = text("docs/fr/api/errors.md");
     const anchors = pull(english, /\{#([a-z0-9-]+)\}/g).sort();
@@ -54,7 +54,7 @@ describe("errors pages", () => {
   });
 
   it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
-    "%s documents CORE:ACTOR_SPAWN_PENDING and names its readers",
+    "%s documents CORE:ACTOR_SPAWN_PENDING with Cause and Fix and does not list it as reserved",
     (rel) => {
       const page = text(rel);
       const head = "### CORE:ACTOR_SPAWN_PENDING {#core-actor-spawn-pending}";

@@ -236,7 +236,7 @@ describe("core errors table", () => {
     expect(readFileSync(file, "utf8")).toBe(edited);
   });
 
-  it("engine marks equal the Rust literals and no known difference is left", () => {
+  it("engine marks equal the 15 Rust literals and no known difference is left", () => {
     const { head, codes } = readTable();
     const marked = codes
       .filter((entry) => entry.engine === true)
@@ -275,7 +275,7 @@ describe("core errors table", () => {
     expect([checked.status, checked.rules, checked.subjects]).toEqual([1, ["engine"], [HISTORY]]);
   });
 
-  it("generated ENGINE_CODES lists the literals isCoreWasmErrorCode accepts", () => {
+  it("generated ENGINE_CODES lists the 15 literals isCoreWasmErrorCode accepts", () => {
     const text = generatedText();
     const engineCount = readTable().codes.filter((entry) => entry.engine === true).length;
     const line = text.split("\n").find((row) => row.startsWith("export const ENGINE_CODES = ["));
