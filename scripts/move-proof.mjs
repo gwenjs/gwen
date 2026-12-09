@@ -9,7 +9,8 @@
  * `baseText` (path to text) adds Rust glue, each guarded by the base text of
  * the former file: in a created child module `impl T {` with its attributes,
  * its `}` and a `use` line; and a removed `#[cfg(x)]` the diff adds above
- * `mod m;` when the base line under it moved into `m`. Without it, none.
+ * `mod m;` when the base line under it moved into `m`. For a TypeScript former file it guards
+ * the imports of a created part (case 10 a, see `move-proof-imports.mjs`). Without it, none of these.
  * An inline `mod m {` of a Rust file that becomes `mod n;` plus a created `n.rs` passes:
  * the wrapper is the `mod` line and the first removed `}` that balances braces by depth
  * (counted on removed lines only). Another name than `m` needs the created file to hold
@@ -19,6 +20,8 @@
  * the base. An `export {` ... `} from "./m";` multi-line statement is read as one.
  * An import or Rust `use` whose only change is its path is glue in a file with no moved line
  * when the old path lost moved lines to the new one; names must be moved declarations.
+ * `move-proof-imports.mjs` adds the `"<path>",` line of the cast exemption list (case 9) and the
+ * import of moved names in the source file (case 10 b).
  *
  * @typedef {'changed' | 'different-symbol' | 'visibility-widened'} MoveReason
  * @typedef {{ file: string, side: 'added' | 'removed', line: number, text: string, reason: MoveReason }} MoveFailure
@@ -35,7 +38,10 @@
  *   tests: TestMove[],
  * }} MoveProof
  */
+import { createImportRules } from "./move-proof-imports.mjs";
 import { isProductionPath, isTestPath } from "./move-proof-paths.mjs";
+
+const imports = createImportRules({ specifierFiles, tsFile, declaredName, markGlue, baseLinesOf });
 
 function normalize(text) {
   let out = "";
@@ -67,7 +73,7 @@ function normalize(text) {
 // only change is the module path. Names, aliases and the `type` word must
 // stay equal. An import is read line by line: the last line of a multi-line
 // import (`} from "x";`) is masked like a one-line import. A re-export is read
-// as a whole statement (`exportStatement`).
+// as a whole statement (`statementAt`).
 
 const DYNAMIC = /^(.*?\bimport\(\s*)(['"`])[^'"`]*\2(\s*\).*)$/;
 const SIDE_EFFECT = /^(import\s+)(['"`])[^'"`]*\2(\s*;?)$/;
@@ -499,52 +505,12 @@ function acceptRustMods(added, removed, created, keep) {
   }
 }
 
-const EXPORT_ONE = /^export\s+(?:type\s+)?\{([^{}]*)\}\s*from\s+["']([^"']+)["']\s*;?$/;
-const EXPORT_STAR = /^export\s+\*\s*from\s+["']([^"']+)["']\s*;?$/;
-const EXPORT_OPEN = /^export\s+(?:type\s+)?\{$/;
-const EXPORT_CLOSE = /^\}\s*from\s+["']([^"']+)["']\s*;?$/;
-const NAME_LIST = /^[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*\s*,?$/;
-const namesOf = (text) =>
-  text
-    .split(",")
-    .map((part) => part.trim())
-    .filter((part) => part !== "");
-
-// The re-export statement that starts at `added[index]`, on one line or on
-// consecutive added lines: its path, its `shell` lines (open and close, or the
-// `export *` line) and its `rows` (a line and the names it holds), or null.
-function exportStatement(added, index) {
-  const head = added[index];
-  const text = head.text.trim();
-  const star = text.match(EXPORT_STAR);
-  if (star) return { spec: star[1] ?? "", star: true, shell: [head], rows: [] };
-  const one = text.match(EXPORT_ONE);
-  if (one) {
-    const names = namesOf(one[1] ?? "");
-    if (names.length === 0 || !names.every((name) => IDENT.test(name))) return null;
-    return { spec: one[2] ?? "", star: false, shell: [], rows: [{ line: head, names }] };
-  }
-  if (!EXPORT_OPEN.test(text)) return null;
-  const rows = [];
-  let prev = head;
-  for (const line of added.slice(index + 1)) {
-    const item = line.text.trim();
-    if (line.used || line.file !== head.file || line.line !== prev.line + 1) return null;
-    const close = item.match(EXPORT_CLOSE);
-    if (close) return rows.length === 0 ? null : { spec: close[1] ?? "", star: false, shell: [head, line], rows };
-    if (!NAME_LIST.test(item)) return null;
-    rows.push({ line, names: namesOf(item) });
-    prev = line;
-  }
-  return null;
-}
-
 // Case 5, after the moves: a re-export at the old path of names that moved, exported at the base.
 function acceptReexports(added, created) {
   const from = (home, old) => (line) => line.file === home && line.match !== null && line.match.file === old;
   added.forEach((head, index) => {
     if (head.used || !tsFile(head.file)) return;
-    const statement = exportStatement(added, index);
+    const statement = imports.statementAt(added, index, "export");
     if (statement === null) return;
     const home = specifierFiles(head.file, statement.spec).find((file) =>
       added.some((line) => line.kind === "moved" && from(file, head.file)(line)),
@@ -914,6 +880,7 @@ function judgeClass(parsed, keep, baseText = null) {
     markGlue(line);
   }
   acceptImportSwaps(added, removed, parsed);
+  imports.accept(added, removed, created, parsed, baseText);
   acceptRustUses(added, removed, created, baseText, movedNames);
   acceptCfgLines(added, removed, baseText);
   pairSameHunk(added, removed, failures);
@@ -984,13 +951,13 @@ export function formatMoveSummary(proof) {
   return [head, ...rows].join("\n");
 }
 
-/** The base text of the `.rs` files a diff names, from `read(path)`. A path it cannot read gives no entry. */
+/** The base text of the `.rs` and TypeScript files a diff names, from `read(path)`. A path it cannot read gives no entry. */
 export function baseTextOf(diffText, read) {
   const out = {};
   for (const line of String(diffText).split("\n")) {
     const match = line.match(/^diff --git a\/(.+) b\/(.+)$/);
     const file = match ? (match[1] ?? "") : "";
-    if (!file.endsWith(".rs") || Object.hasOwn(out, file)) continue;
+    if (!(file.endsWith(".rs") || tsFile(file)) || Object.hasOwn(out, file)) continue;
     let text = null;
     try {
       text = read(file);
