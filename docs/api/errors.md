@@ -58,6 +58,18 @@ Cause. Dev builds only. `lookup.columns` of `useComponentLookup` was read after 
 
 Cause. `requireExports()` found a declared name the live glue does not export as a function. The message lists those names, for example `Missing WASM exports: physics3d_init, physics3d_step.` Getting the handle does not throw. Fix. Declare only exports of the active variant, or load the variant that provides them.
 
+### CORE:ALLOC_OPS_INVALID {#core-alloc-ops-invalid}
+
+Cause. `measureAllocations(run, opts)` got `opts.ops` that is not a positive integer. The message is `measureAllocations: ops must be a positive integer.` Nothing is measured. Fix. Pass `opts.ops` as an integer of 1 or more.
+
+### CORE:ALLOC_WARMUP_INVALID {#core-alloc-warmup-invalid}
+
+Cause. `measureAllocations(run, opts)` got `opts.warmup` that is not an integer of 0 or more. The message is `measureAllocations: warmup must be a non-negative integer.` Nothing is measured. Fix. Pass `opts.warmup` as an integer of 0 or more.
+
+### CORE:ALLOC_GC_MISSING {#core-alloc-gc-missing}
+
+Cause. `measureAllocations` ran without `globalThis.gc`: Node was not started with `--expose-gc`. The message is `measureAllocations: run via pnpm test:alloc, --expose-gc is missing.` Nothing is measured. Fix. Run the code through `pnpm test:alloc`, or start Node with `--expose-gc`.
+
 ### CORE:ACTOR_SPAWN_PENDING {#core-actor-spawn-pending}
 
 Cause. An actor api was read inside an open chunk loop before its factory ran. An actor spawned in an open chunk loop runs its factory and `onStart` when the outermost loop closes. Until then these readers throw, and the message names the actor: the `api` of a `placeActor` or `useChildren().add` handle, a public method called through `useActor`, `useActor(Def).getAll()` and `[...useActor(Def)]`, and `useActorQuery`. `useActor(Def).get()` returns `undefined` instead. While the outermost loop runs the deferred factories, `getAll()`, the iterator and `useActorQuery` skip an instance whose factory has not returned: a deferred factory or an `onStart` does not throw there, it does not list its own instance or a later sibling. Fix. Read the api after the loop closes. `moveTo()` and `despawn()` of the handle work before. A despawned actor, or one whose deferred factory threw, no longer throws: its api reads `undefined`.

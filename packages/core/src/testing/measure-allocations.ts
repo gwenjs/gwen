@@ -1,9 +1,21 @@
 import { PerformanceObserver } from "node:perf_hooks";
 
+import { GwenError } from "@gwenjs/schema";
+
+/** Thrown by `measureAllocations` and `requireGc`. */
+const AllocErrorCodes = {
+  OPS_INVALID: "CORE:ALLOC_OPS_INVALID",
+  WARMUP_INVALID: "CORE:ALLOC_WARMUP_INVALID",
+  GC_MISSING: "CORE:ALLOC_GC_MISSING",
+} as const;
+
 export function requireGc(): () => void {
   const gc = globalThis.gc;
   if (typeof gc !== "function") {
-    throw new Error("[ALLOC GATE] run via pnpm test:alloc (--expose-gc missing)");
+    throw new GwenError(
+      AllocErrorCodes.GC_MISSING,
+      "measureAllocations: run via pnpm test:alloc, --expose-gc is missing.",
+    );
   }
   return gc;
 }
@@ -48,10 +60,16 @@ export async function measureAllocations(
   opts: MeasureAllocOptions,
 ): Promise<AllocationReport> {
   if (!Number.isInteger(opts.warmup) || opts.warmup < 0) {
-    throw new Error("[ALLOC GATE] measureAllocations: warmup must be >= 0");
+    throw new GwenError(
+      AllocErrorCodes.WARMUP_INVALID,
+      "measureAllocations: warmup must be a non-negative integer.",
+    );
   }
   if (!Number.isInteger(opts.ops) || opts.ops <= 0) {
-    throw new Error("[ALLOC GATE] measureAllocations: ops must be > 0");
+    throw new GwenError(
+      AllocErrorCodes.OPS_INVALID,
+      "measureAllocations: ops must be a positive integer.",
+    );
   }
 
   const gc = requireGc();
