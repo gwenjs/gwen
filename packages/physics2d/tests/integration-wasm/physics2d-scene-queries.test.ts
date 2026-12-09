@@ -5,12 +5,12 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError, type EntityId } from "../../src/index.js";
-import "../../../physics2d/src/augment";
-import { Physics2DErrorCodes } from "../../../physics2d/src/errors";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import { GwenWasmError, type EntityId } from "@gwenjs/core";
+import "../../src/augment";
+import { Physics2DErrorCodes } from "../../src/errors";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 const DT = 1 / 60;
 /** `MAX_WORLD_EXTENT` of the Rust query guard. */

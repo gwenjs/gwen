@@ -5,12 +5,12 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useEngine } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { buildTilemapPhysicsChunks } from "../../../physics2d/src/helpers/tilemap";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
+import { useEngine } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { buildTilemapPhysicsChunks } from "../../src/helpers/tilemap";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI } from "../../src/types";
 
 const opened: RealEngineHandle[] = [];
 

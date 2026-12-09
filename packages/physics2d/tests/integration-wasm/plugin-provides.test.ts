@@ -9,11 +9,11 @@ import {
   GwenPluginOptionsError,
   GwenPluginProvideError,
   Types,
-} from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import { createPhysicsKinematicSyncSystem } from "../../../physics2d/src/systems";
+} from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import { createPhysicsKinematicSyncSystem } from "../../src/systems";
 
 const Position2D = defineComponent({
   name: "plugin-provides-position-2d",
