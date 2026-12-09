@@ -46,9 +46,6 @@ pub mod transform_math;
 pub mod physics_common;
 
 #[cfg(feature = "physics2d")]
-mod bulk_ops_physics2d;
-
-#[cfg(feature = "physics2d")]
 pub mod physics2d;
 
 #[cfg(feature = "physics3d")]
