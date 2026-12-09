@@ -199,6 +199,13 @@ describe("fake table pin (physics3d)", () => {
     expect(typeof dropExport).toBe("function");
   });
 
+  it("entity-api holds no core internal entry and nothing is left unconverted", () => {
+    expect({
+      entityApiHoldsInternalEntry: holdsInternalEntry("tests/entity-api.test.ts"),
+      unconverted: UNCONVERTED,
+    }).toEqual({ entityApiHoldsInternalEntry: false, unconverted: [] });
+  });
+
   it("converted files hold no core internal entry", () => {
     const stillHold = CONVERTED.filter((file) => holdsInternalEntry(file));
     expect(stillHold).toEqual([]);
