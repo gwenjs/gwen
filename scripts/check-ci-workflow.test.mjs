@@ -3656,6 +3656,33 @@ test("Resolve mode selects the script tests for a TypeScript-only change and not
   }
 });
 
+test("Script tests runs the no-raw-throw scan for a change in a package source", () => {
+  const yaml = readCi();
+  const job = jobBlock(yaml, "script-tests");
+  assert.equal(jobIf(job), "    if: needs.changes.outputs.scripts == 'true'");
+  const steps = job.split(/\n(?= {6}- )/).slice(1);
+  const scan = steps.filter((step) => {
+    const run = step.split("\n").find((line) => /^ {8}run:/.test(line)) ?? "";
+    return run.includes("--filter @gwenjs/schema") && run.includes("tests/no-raw-throw.test.ts");
+  });
+  assert.equal(scan.length, 1, "one step runs the no-raw-throw scan");
+  assert.ok(
+    !scan[0].split("\n").some((line) => /^ {8}if:/.test(line)),
+    "the scan step has no if of its own",
+  );
+  assert.ok(existsSync(join(root, "packages/schema/tests/no-raw-throw.test.ts")));
+  if (picomatch) {
+    const script = resolveModeScript(yaml);
+    const vite = runResolveMode(script, pullEnv(["packages/vite/src/transforms/package-build.ts"]));
+    assert.equal(vite.scripts, "true");
+    const schema = runResolveMode(script, pullEnv(["packages/schema/src/x.ts"]));
+    assert.equal(schema.scripts, "true");
+    assert.equal(runResolveMode(script, pullEnv(["docs/index.md"])).scripts, "false");
+    assert.equal(runResolveMode(script, pullEnv(["packages/x/tests/a.test.ts"])).scripts, "false");
+    assert.equal(runResolveMode(script, pullEnv([])).scripts, "false");
+  }
+});
+
 test("Resolve mode selects only the benchmark steps whose input changed", () => {
   const yaml = readCi();
   const changes = jobBlock(yaml, "changes");

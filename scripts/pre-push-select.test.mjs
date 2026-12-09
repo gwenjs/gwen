@@ -31,6 +31,7 @@ const PHYS3D_WASM = "pnpm --filter @gwenjs/physics3d test:wasm";
 const INTEG_WASM = "pnpm --filter @gwenjs/integration test:wasm";
 const BUNDLE = "pnpm --filter @gwenjs/vite test:bundle";
 const SCRIPTS = "pnpm test:scripts";
+const RAW_THROW = "pnpm --filter @gwenjs/schema exec vitest run tests/no-raw-throw.test.ts";
 const EX_BUILD =
   "pnpm --filter example-hello-3d --workspace-concurrency=1 --if-present example:build";
 const EX_TEST =
@@ -176,6 +177,34 @@ test("a leaf package change runs the four gates and only its own tests", () => {
     assert.deepEqual(result.runs, [...GATES, testLine(cwd)]);
     assert.equal(result.mode, "mode: selective");
     assert.equal(result.selected, "selected: @gwenjs/physics3d-fracture");
+  });
+});
+
+test("a package source change runs the no-raw-throw scan once", () => {
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    const runs = plan(cwd).runs;
+    assert.equal(runs.filter((line) => line === RAW_THROW).length, 1);
+    assert.equal(runs[runs.indexOf(testLine(cwd)) + 1], RAW_THROW);
+  });
+  withFixture((cwd) => {
+    change(cwd, "docs/index.md");
+    assert.deepEqual(plan(cwd).runs, GATES);
+  });
+  withFixture((cwd) => {
+    change(cwd, "packages/physics3d-fracture/tests/a.test.ts");
+    assert.deepEqual(plan(cwd).runs, [...GATES, testLine(cwd)]);
+  });
+  withFixture((cwd) => {
+    change(cwd, "packages/schema/src/a.ts");
+    const result = plan(cwd);
+    assert.ok(result.runs.includes(testLine(cwd)));
+    assert.ok(!result.runs.includes(RAW_THROW));
+  });
+  withFixture((cwd) => {
+    change(cwd, LEAF);
+    const result = plan(cwd, { PRE_PUSH_FULL: "1" });
+    assert.deepEqual(result.runs, [...GATES, "pnpm test"]);
   });
 });
 
