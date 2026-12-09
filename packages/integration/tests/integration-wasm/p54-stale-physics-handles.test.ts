@@ -18,12 +18,30 @@ const BOX = { type: "box" as const, halfX: 0.5, halfY: 0.5, halfZ: 0.5 };
 type Variant = "physics2d" | "physics3d";
 type Contact = { entityA: EntityId; entityB: EntityId };
 
+/** The count export a 2D engine may hold. */
+interface Count2D {
+  physics_get_collision_event_count(): number;
+}
+
+/** The count export a 3D engine holds. */
+interface Count3D {
+  physics3d_get_collision_event_count(): number;
+}
+
+function hasCount2D(engine: object): engine is Count2D {
+  return "physics_get_collision_event_count" in engine;
+}
+
+function hasCount3D(engine: object): engine is Count3D {
+  return "physics3d_get_collision_event_count" in engine;
+}
+
 function eventCount(handle: RealEngineHandle, variant: Variant): number {
-  const bridge = handle.bridge.getPhysicsBridge() as {
-    physics_get_collision_event_count?: () => number;
-    physics3d_get_collision_event_count: () => number;
-  };
-  if (variant === "physics2d") return bridge.physics_get_collision_event_count?.() ?? 0;
+  const bridge = handle.bridge.engine();
+  if (variant === "physics2d") {
+    return hasCount2D(bridge) ? bridge.physics_get_collision_event_count() : 0;
+  }
+  if (!hasCount3D(bridge)) throw new Error("expected the physics3d bridge");
   return bridge.physics3d_get_collision_event_count();
 }
 

@@ -7,13 +7,14 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";
 import { CoreErrorCodes, createEngine, GwenContextError } from "../../src/index.js";
 import type { GwenEngine, GwenProvides } from "../../src/engine/engine-types.js";
+import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 
 /**
  * `expectTypeOf` does not run under vitest.wasm.config.ts (that project does not typecheck).
  * The pins below are proved by `pnpm typecheck` (`tsconfig.test.json` includes this file).
  * `exports` is the live glue object, so a name the surface does not declare is still
- * present at runtime. The `not.toHaveProperty` and `keyof` pins are type-level only.
+ * present at runtime. The `toEqualTypeOf` pins are type-level only.
  */
 
 interface CountSurface {
@@ -109,16 +110,12 @@ describe("wasm surface", () => {
       const stats = second.engine.run(() => useWasmSurface(text));
       expect(onFirst.variant).toBe("light");
       expect(onSecond.variant).toBe("light");
-      expectTypeOf(onFirst.exports.count_entities).returns.toEqualTypeOf<number>();
-      expectTypeOf(onFirst.exports.component_staging_ptr).returns.toEqualTypeOf<number>();
-      expectTypeOf(stats.exports.stats).returns.toEqualTypeOf<string>();
-      expectTypeOf(onFirst.exports).not.toHaveProperty("create_entity");
-      expectTypeOf(onFirst.exports).not.toHaveProperty("stats");
-      expectTypeOf(stats.exports).not.toHaveProperty("count_entities");
-      expectTypeOf<keyof typeof onFirst.exports>().toEqualTypeOf<
-        "count_entities" | "component_staging_ptr"
-      >();
-      expectTypeOf<keyof typeof stats.exports>().toEqualTypeOf<"stats">();
+      expectTypeOf(onFirst.exports).toEqualTypeOf<WasmEngineBase & CountSurface>();
+      expectTypeOf(stats.exports).toEqualTypeOf<WasmEngineBase & StatsSurface>();
+      expectTypeOf(onFirst.exports.count_entities()).toEqualTypeOf<number>();
+      expectTypeOf(onFirst.exports.component_staging_ptr()).toEqualTypeOf<number>();
+      expectTypeOf(stats.exports.stats()).toEqualTypeOf<string>();
+      expectTypeOf(onFirst.exports).toHaveProperty("create_entity");
       expect(onFirst.exports.count_entities()).toBe(0);
       expect(again.exports.count_entities()).toBe(0);
       first.engine.createEntity();

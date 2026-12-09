@@ -159,9 +159,9 @@ describe("fake table alignment (physics2d)", () => {
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
-/** The own members of `WasmEnginePhysics2D` and their parameter counts, optional ones counted. */
+/** The members of `Physics2DWasmBridge` and their parameter counts, optional ones counted. */
 function interfaceParamCounts(): ReadonlyMap<string, number> {
-  const file = `${ROOT}../core/src/engine/wasm-bridge-types.ts`;
+  const file = `${ROOT}src/plugin/bridge.ts`;
   const source = ts.createSourceFile(
     file,
     readFileSync(file, "utf8"),
@@ -170,7 +170,7 @@ function interfaceParamCounts(): ReadonlyMap<string, number> {
   );
   const counts = new Map<string, number>();
   source.forEachChild((node) => {
-    if (!ts.isInterfaceDeclaration(node) || node.name.text !== "WasmEnginePhysics2D") return;
+    if (!ts.isInterfaceDeclaration(node) || node.name.text !== "Physics2DWasmBridge") return;
     for (const member of node.members) {
       if (ts.isMethodSignature(member))
         counts.set(member.name.getText(source), member.parameters.length);

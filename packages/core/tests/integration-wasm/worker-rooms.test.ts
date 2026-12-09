@@ -15,10 +15,6 @@ import { Worker } from "node:worker_threads";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import type { GwenEngine } from "../../src/engine/engine-types.js";
-import type {
-  WasmEnginePhysics2D,
-  WasmEnginePhysics3D,
-} from "../../src/engine/wasm-bridge-types.js";
 import { loadGwenModule, setupGwen } from "../../src/node.js";
 
 const NODE_DIST = fileURLToPath(new URL("../../dist/node.js", import.meta.url));
@@ -29,9 +25,39 @@ const TEST_TIMEOUT_MS = 120_000;
 const FNV_OFFSET = 0x811c9dc5;
 const FNV_PRIME = 0x01000193;
 
+/** The physics2d exports a room calls, as the plugin declares them (`packages/physics2d/src/plugin/bridge.ts`). */
+interface RoomPhysics {
+  physics_init(gx: number, gy: number, maxEntities: number): void;
+  physics_add_rigid_body(
+    slot: number,
+    x: number | null | undefined,
+    y: number | null | undefined,
+    bodyType: number,
+    mass: number,
+    gravityScale: number,
+    linearDamping: number,
+    angularDamping: number,
+    vx: number,
+    vy: number,
+  ): number;
+  physics_add_ball_collider(
+    bodyHandle: number,
+    radius: number,
+    restitution: number,
+    friction: number,
+    isSensor: number,
+    density: number,
+    membership: number,
+    filter: number,
+  ): void;
+  physics_step(delta: number): void;
+  physics_read_position(slot: number): boolean;
+  physics_get_read_scratch_ptr(): number;
+}
+
 interface Room {
   readonly engine: GwenEngine;
-  readonly physics: WasmEnginePhysics2D;
+  readonly physics: RoomPhysics;
   readonly memory: WebAssembly.Memory;
   readonly slot: number;
 }
@@ -63,9 +89,7 @@ const workers: Worker[] = [];
 const exitCodes = new Map<Worker, number>();
 const exitListeners = new Map<Worker, (code: number) => void>();
 
-function isPhysics2d(
-  value: WasmEnginePhysics2D | WasmEnginePhysics3D,
-): value is WasmEnginePhysics2D {
+function isPhysics2d(value: object): value is RoomPhysics {
   return "physics_add_ball_collider" in value;
 }
 
@@ -206,7 +230,7 @@ async function openRoom(
   if (bridge === undefined) {
     throw new Error('tryInject("wasm:bridge") returned undefined');
   }
-  const physics = bridge.getPhysicsBridge();
+  const physics = bridge.engine();
   if (!isPhysics2d(physics)) {
     throw new Error("physics bridge is not physics2d");
   }

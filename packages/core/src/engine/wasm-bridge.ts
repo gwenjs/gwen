@@ -65,7 +65,6 @@ export type {
   WasmEntityId,
   GwenCoreWasm,
   WasmEngineBase,
-  WasmEnginePhysics2D,
   WasmEnginePhysics3D,
   WasmEngine,
   InitWasmOptions,
@@ -78,8 +77,6 @@ import type {
   GwenCoreGlueFactoryModule,
   GwenCoreGlueInstance,
   WasmEngineBase,
-  WasmEnginePhysics2D,
-  WasmEnginePhysics3D,
   WasmEngine,
   InitWasmOptions,
   WasmBridge,
@@ -735,24 +732,6 @@ export class WasmBridgeImpl implements WasmBridge {
 
   get variant(): CoreVariant {
     return this._activeVariant;
-  }
-
-  hasPhysics(): boolean {
-    return this._activeVariant === "physics2d" || this._activeVariant === "physics3d";
-  }
-
-  getPhysicsBridge(): WasmEnginePhysics2D | WasmEnginePhysics3D {
-    if (!this.hasPhysics()) {
-      throw new GwenError(
-        CoreErrorCodes.WASM_VARIANT_MISMATCH,
-        `Physics is not available in the "${this._activeVariant}" variant.`,
-        {
-          composable: "getPhysicsBridge",
-          hint: __GWEN_DEV__ ? 'Use the "physics2d" or "physics3d" variant.' : undefined,
-        },
-      );
-    }
-    return this._requireWasm() as WasmEnginePhysics2D | WasmEnginePhysics3D; // boundary: the variant was checked by hasPhysics() above
   }
 
   engine(): WasmEngine {

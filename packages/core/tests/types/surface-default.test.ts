@@ -132,8 +132,11 @@ describe("the surface API, compiled against the core sources", () => {
   });
 
   it("internal drops WasmEnginePhysics2D", () => {
-    // TS2305: the module has no exported member of that name.
-    expect(reported.get("internal")).toEqual([{ line: 1, code: 2305 }]);
+    // The import line alone is refused. TS2305 says the module has no such member. TS2724 says the
+    // same and names the 3D type as the closest one, while that type is still exported.
+    const refused = reported.get("internal") ?? [];
+    expect(refused.map((d) => d.line)).toEqual([1]);
+    expect([2305, 2724]).toContain(refused[0]?.code);
   });
 
   it("caller-owned exports type keeps its members", () => {

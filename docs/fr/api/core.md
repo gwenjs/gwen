@@ -1288,3 +1288,15 @@ Bun et Deno avec la compatibilité Node ne sont pas testés.
 `GwenWasmMismatchError` est l'erreur publique d'un écart entre la glue et le binaire (`CORE:WASM_GLUE_MISMATCH`). `reason` vaut `build`, `fingerprint`, `exports` ou `imports`. `expected` et `actual` nomment les deux côtés. `checkGwenModule` (internal, non exporté depuis `@gwenjs/core` ; `packages/core/src/engine/wasm-contract.ts:3`) la lève sur le module compilé, avant toute instance. `init` appelle ce contrôle avant d'acquérir une instance (#263).
 
 En développement, l'indice est `Load the binary with the factory of the same build (pnpm build:wasm rebuilds both).` Une build de production omet l'indice.
+
+## Migration
+
+Noms retirés du bridge WASM de core. La physique est une surface qu'un plugin déclare et lit avec `useWasmSurface` de `@gwenjs/core/bridge`. `WasmEngine` est désormais l'ensemble des exports de base de chaque variante.
+
+| Genre | Ancien | Nouveau |
+| --- | --- | --- |
+| membre | `hasPhysics` (`WasmBridge`) | `useWasmSurface(...).variant` |
+| membre | `getPhysicsBridge` (`WasmBridge`) | `useWasmSurface(...).exports`, ou `.requireExports()` pour vérifier d'abord les noms déclarés |
+| type | `WasmEnginePhysics2D` (`@gwenjs/core/internal`) | `Physics2DWasmBridge` (`@gwenjs/physics2d`) |
+| type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge` (`@gwenjs/physics3d`). Encore exporté par core, retiré par core-nophys-2 |
+| type | `WasmEngine` avec les membres physique optionnels | `WasmEngine` ne tient que les exports de base |

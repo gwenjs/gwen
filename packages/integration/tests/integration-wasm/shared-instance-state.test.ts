@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { wasmArtifactPath } from "@gwenjs/core/testing";
-import type { WasmEnginePhysics2D, WasmEnginePhysics3D } from "@gwenjs/core/internal";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
 import type { PathWaypoint3D, Physics3DAPI } from "@gwenjs/physics3d";
@@ -47,17 +46,36 @@ function linearMemory(handle: RealEngineHandle): WebAssembly.Memory {
   return memory;
 }
 
-function physics2d(handle: RealEngineHandle): WasmEnginePhysics2D {
-  const bridge = handle.bridge.getPhysicsBridge();
-  if (!("path_find_2d" in bridge)) {
+/** The two physics2d exports this test calls, as the plugin declares them. */
+interface Path2D {
+  path_find_2d(fx: number, fy: number, tx: number, ty: number, cellSize?: number | null): number;
+  path_get_result_ptr(): number;
+}
+
+/** The physics3d export this test reads, as the plugin declares it. */
+interface Path3D {
+  physics3d_get_path_buffer_ptr_3d: () => number;
+}
+
+function hasPath2D(engine: object): engine is Path2D {
+  return "path_find_2d" in engine;
+}
+
+function hasPath3D(engine: object): engine is Path3D {
+  return "physics3d_get_path_buffer_ptr_3d" in engine;
+}
+
+function physics2d(handle: RealEngineHandle): Path2D {
+  const bridge = handle.bridge.engine();
+  if (!hasPath2D(bridge)) {
     throw new Error("expected the physics2d bridge");
   }
   return bridge;
 }
 
-function physics3d(handle: RealEngineHandle): WasmEnginePhysics3D {
-  const bridge = handle.bridge.getPhysicsBridge();
-  if (!("physics3d_get_path_buffer_ptr_3d" in bridge)) {
+function physics3d(handle: RealEngineHandle): Path3D {
+  const bridge = handle.bridge.engine();
+  if (!hasPath3D(bridge)) {
     throw new Error("expected the physics3d bridge");
   }
   return bridge;

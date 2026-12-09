@@ -68,7 +68,7 @@ async function boot(wasmModule, rooms) {
     if (bridge === undefined) {
       throw new Error('tryInject("wasm:bridge") returned undefined');
     }
-    const physics = bridge.getPhysicsBridge();
+    const physics = bridge.engine();
     const memory = bridge.getLinearMemory();
     if (memory === null) {
       throw new Error("physics bridge has no linear memory");

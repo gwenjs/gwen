@@ -5,16 +5,12 @@
  * `useWasmSurface(PHYSICS2D_SURFACE)` from `@gwenjs/core/bridge`.
  */
 
-import type { WasmBridge } from "@gwenjs/core";
 import { defineWasmSurface } from "@gwenjs/core/bridge";
 import type { WasmSurfaceHandle, WasmSurfaceSpec } from "@gwenjs/core/bridge";
+import type { Physics2DWasmBridge } from "./bridge";
 import { PHYSICS2D_WASM_EXPORTS } from "./wasm-export-names";
 
-/** The 2D member of the public bridge type: the one that declares `physics_init`. */
-export type Physics2DWasmBridge = Extract<
-  ReturnType<WasmBridge["getPhysicsBridge"]>,
-  { physics_init: unknown }
->;
+export type { Physics2DWasmBridge };
 
 /** The physics2d surface: its glue type, its declared exports and its error-code prefix. */
 export const PHYSICS2D_SURFACE: WasmSurfaceSpec<Physics2DWasmBridge> =
