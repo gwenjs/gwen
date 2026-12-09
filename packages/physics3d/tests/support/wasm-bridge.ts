@@ -1,5 +1,5 @@
 import { useWasmSurface } from "@gwenjs/core/bridge";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import type { Physics3DWasmBridge } from "../../src/plugin/bridge";
 import { PHYSICS3D_SURFACE, type Physics3DSurface } from "../../src/plugin/wasm-surface";
@@ -44,10 +44,10 @@ export function surfaceOf(service: ReturnType<typeof wasmBridgeService>): Physic
   const engine = fakeEngine({
     tryInject: (name: string) => (name === "wasm:bridge" ? service : undefined),
   });
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   try {
     return useWasmSurface(PHYSICS3D_SURFACE, "test");
   } finally {
-    engineContext.unset();
+    clearActiveEngine();
   }
 }

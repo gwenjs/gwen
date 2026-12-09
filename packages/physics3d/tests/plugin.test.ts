@@ -3,12 +3,12 @@ import { withSetupExports } from "./support/complete-bridge";
 import { createEntityId, createLogger } from "@gwenjs/core";
 import type { Physics3DAPI } from "../src/index";
 import type { GwenLogEntry } from "@gwenjs/schema";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { fakeEngine } from "./support/fake-engine";
 import Physics3DPlugin, { Physics3DPlugin as NamedPhysics3DPlugin } from "../src/index";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 describe("Physics3DPlugin foundation", () => {
@@ -56,7 +56,7 @@ describe("Physics3DPlugin foundation", () => {
       isAlive: () => true,
       disposables: { add() {} },
     });
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     try {
       const plugin = Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
       await plugin.setup(engine);
@@ -68,7 +68,7 @@ describe("Physics3DPlugin foundation", () => {
         initialLinearVelocity: { x: 10, y: 0, z: 0 },
       });
       // No current engine: teardown returns (`packages/physics-core/src/plugin.ts:169`).
-      engineContext.unset();
+      clearActiveEngine();
       let code = "";
       try {
         plugin.teardown?.();
@@ -82,7 +82,7 @@ describe("Physics3DPlugin foundation", () => {
         }
       }
       expect(code).toBe("none");
-      engineContext.set(engine, true);
+      setActiveEngine(engine);
       expect(service.isReady()).toBe(true);
       const before = hookMap.get("engine:before-update");
       if (before === undefined) throw new Error("engine:before-update missing");
@@ -90,7 +90,7 @@ describe("Physics3DPlugin foundation", () => {
       expect(stepped).toEqual([1 / 60]);
       expect(service.getBodyState(createEntityId(1, 0))?.position.x).toBeCloseTo(10 / 60, 6);
     } finally {
-      engineContext.unset();
+      clearActiveEngine();
     }
   });
 
@@ -130,7 +130,7 @@ describe("Physics3DPlugin foundation", () => {
       isAlive: () => true,
       disposables: { add() {} },
     });
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     const plugin = Physics3DPlugin({ maxLinearVelocity: 50 });
     await plugin.setup(engine);
     expect(seen).toEqual([50]);

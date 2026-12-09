@@ -60,10 +60,10 @@ import { asFullEngine, useEngine, GwenContextError } from "../../core/src/engine
 import { CoreErrorCodes, GwenPluginNotFoundError } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI, type Physics3DConfig } from "../src/index";
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 // ─── Test factory ─────────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ function makeEngine() {
 function setup(config?: Physics3DConfig) {
   const plugin = Physics3DPlugin(config);
   const { engine, services, hookMap, callHook } = makeEngine();
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   plugin.setup(engine);
   const service = services.get("physics3d") as Physics3DAPI;
   return { plugin, service, engine, hookMap, callHook };

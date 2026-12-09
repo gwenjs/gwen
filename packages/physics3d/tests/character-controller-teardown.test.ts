@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { withSetupExports } from "./support/complete-bridge";
 import { createEntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes, Physics3DPlugin, type Physics3DAPI } from "../src/index";
@@ -17,7 +17,7 @@ import { wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 function isPhysicsApi(value: unknown): value is Physics3DAPI {
@@ -85,7 +85,7 @@ function openPhysicsPlugin(moves: number[][], opts: { readonly local?: boolean }
   const plugin = Physics3DPlugin();
   let installed = 0;
   const setup = (): Physics3DAPI => {
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     installed += 1;
     const api = services.get("physics3d");
@@ -97,7 +97,7 @@ function openPhysicsPlugin(moves: number[][], opts: { readonly local?: boolean }
     installed -= 1;
     const run = plugin.teardown;
     if (run === undefined) throw new Error("physics3d teardown missing");
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     run();
   };
   return { setup, teardown };

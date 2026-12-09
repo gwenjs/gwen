@@ -142,7 +142,8 @@ vi.mock("@gwenjs/core/internal", async (importOriginal) => {
 
 import { createEntityId, createLogger } from "@gwenjs/core";
 import type { GwenLogEntry } from "@gwenjs/schema";
-import { engineContext, getWasmBridge } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
+import { getWasmBridge } from "@gwenjs/core/internal";
 import { onContact, Physics2DPlugin } from "../src";
 import { fullBridge } from "./support/full-bridge";
 import { physics2D } from "../src/plugin/index.js";
@@ -167,7 +168,7 @@ async function initPlugin(
   mockEngine: ReturnType<typeof makeMockEngine>,
 ) {
   (getWasmBridge as Mock).mockReturnValue(mockBridge);
-  engineContext.set(mockEngine as never, true);
+  setActiveEngine(mockEngine as never);
   (mockEngine as { memory: unknown }).memory = {
     view(desc: { name: string; type: string; ptr: () => number; length: () => number }) {
       let cached: DataView | Float32Array | Uint32Array | null = null;
@@ -407,7 +408,7 @@ describe("Physics2DPlugin", () => {
   });
 
   it("Physics2DPlugin().teardown() outside an engine does not throw", () => {
-    engineContext.unset();
+    clearActiveEngine();
     const plugin = Physics2DPlugin();
     let code = "";
     try {
@@ -1831,7 +1832,7 @@ describe("LayerRegistry — layer resolution", () => {
     } catch (error) {
       overError = error;
     } finally {
-      engineContext.unset();
+      clearActiveEngine();
     }
     expect(overError).toMatchObject({ code: "PHYSICS2D:INVALID_LAYERS" });
     expect(overError instanceof Error ? overError.message : "").toContain(
@@ -1846,7 +1847,7 @@ describe("LayerRegistry — layer resolution", () => {
     } catch (error) {
       bitError = error;
     } finally {
-      engineContext.unset();
+      clearActiveEngine();
     }
     expect(bitError).toMatchObject({ code: "PHYSICS2D:INVALID_LAYERS" });
     expect(bitError instanceof Error ? bitError.message : "").toContain("outside 0..31");

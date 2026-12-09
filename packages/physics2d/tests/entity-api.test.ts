@@ -16,7 +16,9 @@ import type {
 import { GwenWasmError, type EntityId } from "@gwenjs/core";
 import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { engineContext, entityIndex, getWasmBridge } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
+import { entityIndex } from "@gwenjs/schema";
+import { getWasmBridge } from "@gwenjs/core/internal";
 import { Physics2DErrorCodes, Physics2DPlugin, Physics2DStaleEntityError } from "../src";
 import { fullBridge } from "./support/full-bridge";
 
@@ -214,10 +216,10 @@ function installPhysics2D(wasm = mockPhysicsWasm()) {
     disposables: { add() {} },
   };
   const plugin = Physics2DPlugin();
-  engineContext.set(engine as never, true);
+  setActiveEngine(engine as never);
   installed.push(() => {
     plugin.teardown?.();
-    engineContext.unset();
+    clearActiveEngine();
   });
   plugin.setup!(engine as never);
   return {

@@ -35,10 +35,10 @@ import {
 } from "../src/index";
 import { createEngine } from "@gwenjs/core/node";
 import { type GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 describe("Physics3D entity API (foundation)", () => {
@@ -75,7 +75,7 @@ describe("Physics3D entity API (foundation)", () => {
       disposables: { add() {} },
     } as unknown as GwenEngine;
 
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
 
     const service = services.get("physics3d") as Physics3DAPI;

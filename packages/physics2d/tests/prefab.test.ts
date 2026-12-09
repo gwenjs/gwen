@@ -3,13 +3,13 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { Physics2DPlugin } from "../src/index.js";
 import { fullBridge } from "./support/full-bridge";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 function boot(): {
@@ -66,7 +66,7 @@ function boot(): {
       },
     },
   };
-  engineContext.set(engine as never, true);
+  setActiveEngine(engine as never);
   const plugin = Physics2DPlugin();
   plugin.setup!(engine as never);
   return {

@@ -10,7 +10,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";
 import type { EntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
@@ -27,7 +27,7 @@ const SLOT = 5;
 const ENTITY: EntityId = createEntityId(SLOT, 0);
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 /** A wasm-mode context whose bridge lists only `exports`, with one body owned by `ENTITY`. */
@@ -54,7 +54,7 @@ function makeContext(exports: Partial<Physics3DWasmBridge>): PluginContext {
 
 /** Make the engine context that `addCharacterController` reads (`useEngine`). */
 function openEngineContext(): void {
-  engineContext.set(fakeEngine({}), true);
+  setActiveEngine(fakeEngine({}));
 }
 
 type Row = {

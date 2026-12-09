@@ -1,5 +1,5 @@
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import { Physics2DPlugin } from "../../src/index";
 import type { Physics2DAPI } from "../../src/types";
@@ -30,7 +30,7 @@ export function engineWithTable(first: Partial<Physics2DWasmBridge>) {
     hooks: { hook: () => () => undefined, callHook: () => undefined },
   };
   const engine = members as GwenEngine; // boundary: a fake lists only the engine members its path reads
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   const plugin = Physics2DPlugin();
   return {
     useTable(next: Partial<Physics2DWasmBridge>): void {
@@ -43,7 +43,7 @@ export function engineWithTable(first: Partial<Physics2DWasmBridge>) {
       return api;
     },
     release(): void {
-      engineContext.unset();
+      clearActiveEngine();
     },
   };
 }

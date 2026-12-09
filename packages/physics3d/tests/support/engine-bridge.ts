@@ -1,4 +1,4 @@
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import type { Physics3DAPI } from "../../src/index";
 import { Physics3DPlugin } from "../../src/index";
@@ -37,7 +37,7 @@ export function engineWithTable(
     isAlive: () => true,
     disposables: { add() {} },
   });
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   const plugin = Physics3DPlugin();
   return {
     setup: () => {
@@ -46,6 +46,6 @@ export function engineWithTable(
       if (!isPhysicsApi(api)) throw new Error("physics3d service missing");
       return api;
     },
-    release: () => engineContext.unset(),
+    release: () => clearActiveEngine(),
   };
 }

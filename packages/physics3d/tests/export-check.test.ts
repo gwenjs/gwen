@@ -6,7 +6,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { createEntityId } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes } from "../src/errors/codes";
@@ -21,7 +21,7 @@ const CORE_CODE = "CORE:WASM_EXPORT_MISSING";
 const SLOT = 7;
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 /** The error `run` raised, or `undefined` when it returned. */

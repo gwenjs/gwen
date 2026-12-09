@@ -3,7 +3,7 @@
  * setup, then removed from the live record. A frame throws a TypeError that names it.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { Physics3DPlugin } from "../src/index";
@@ -13,7 +13,7 @@ import { partialBridge } from "./support/partial-bridge";
 import { withSetupExports } from "./support/complete-bridge";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 /** The error a call raised, or `undefined` when it returned. */
@@ -52,7 +52,7 @@ function startPlugin() {
     isAlive: () => true,
     disposables: { add() {} },
   });
-  engineContext.set(engine, true);
+  setActiveEngine(engine);
   const plugin = Physics3DPlugin();
   return {
     record,

@@ -49,10 +49,10 @@ import { asFullEngine, useEngine, GwenContextError } from "../../core/src/engine
 import { CoreErrorCodes, GwenPluginNotFoundError } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 function makeEngine() {
   const services = new Map<string, unknown>();
@@ -91,7 +91,7 @@ describe("Physics3D colliders — local mode", () => {
   function setup() {
     const { engine, services } = makeEngine();
     const plugin = Physics3DPlugin();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     return { plugin, service, engine };
@@ -282,7 +282,7 @@ describe("Physics3D colliders — local mode", () => {
       layers: { default: 0, player: 1, enemy: 2 },
     });
     const { engine, services } = makeEngine();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
 
@@ -333,7 +333,7 @@ describe("Physics3D colliders — local mode", () => {
       layers: { default: 0, player: 1, enemy: 2 },
     });
     const { engine, services } = makeEngine();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
@@ -381,7 +381,7 @@ describe("Physics3D colliders — local mode", () => {
     mockBridge.getPhysicsBridge.mockImplementationOnce(table).mockImplementationOnce(table);
     const plugin = Physics3DPlugin();
     const { engine, services } = makeEngine();
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);

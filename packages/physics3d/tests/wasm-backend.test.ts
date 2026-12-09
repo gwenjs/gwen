@@ -198,10 +198,10 @@ import {
 } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine } from "@gwenjs/core";
-import { engineContext } from "@gwenjs/core/internal";
+import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
-  engineContext.unset();
+  clearActiveEngine();
 });
 
 describe("Physics3D plugin — WASM backend mode", () => {
@@ -235,7 +235,7 @@ describe("Physics3D plugin — WASM backend mode", () => {
       wasmBridge: null,
       disposables: { add() {} },
     } as unknown as GwenEngine;
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     return { plugin, service };
@@ -424,7 +424,7 @@ describe("Physics3D WASM backend — mesh and convex colliders", () => {
       wasmBridge: null,
       disposables: { add() {} },
     } as unknown as GwenEngine;
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     service.createBody(entityId);
@@ -496,7 +496,7 @@ describe("Group A — RFC-09: forces, gravity, locks, sleep", () => {
       wasmBridge: null,
       disposables: { add() {} },
     } as unknown as GwenEngine;
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     service.createBody(entityId);
@@ -658,7 +658,7 @@ describe("Group B — RFC-08: joints", () => {
       wasmBridge: null,
       disposables: { add() {} },
     } as unknown as GwenEngine;
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
     service.createBody(entityId);
@@ -891,7 +891,7 @@ describe("Group C — RFC-07: spatial queries", () => {
       wasmBridge: null,
       disposables: { add() {} },
     } as unknown as GwenEngine;
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const api = services.get("physics3d") as Physics3DAPI;
     return { api };
@@ -1177,7 +1177,7 @@ describe("Group D — RFC-09: character controller", () => {
       wasmBridge: null,
       disposables: { add() {} },
     } as unknown as GwenEngine;
-    engineContext.set(engine, true);
+    setActiveEngine(engine);
     plugin.setup(engine);
     const api = services.get("physics3d") as Physics3DAPI;
     api.createBody(entityId);
