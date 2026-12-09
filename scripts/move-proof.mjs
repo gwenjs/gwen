@@ -6,6 +6,10 @@
  * a glue line is consumed. A same-file visibility edit stays `changed`.
  * Production lines and test lines are judged apart: `tests` holds one entry
  * per test path, the other fields count production lines only.
+ * `baseText` (path to text) adds Rust glue, each guarded by the base text of
+ * the former file: in a created child module `impl T {` with its attributes,
+ * its `}` and a `use` line; and a removed `#[cfg(x)]` the diff adds above
+ * `mod m;` when the base line under it moved into `m`. Without it, none.
  *
  * @typedef {'changed' | 'different-symbol' | 'visibility-widened'} MoveReason
  * @typedef {{ file: string, side: 'added' | 'removed', line: number, text: string, reason: MoveReason }} MoveFailure
@@ -260,6 +264,192 @@ function tsFile(file) {
   return /\.(?:tsx|ts|jsx|js|mjs|cjs|mts|cts)$/.test(file);
 }
 
+const RUST_IMPL_HEAD = /^impl(?:<[^>]*>)?\s+[A-Za-z_][\w:]*(?:<[^>]*>)?\s*\{$/;
+const RUST_USE_LINE = /^(?:pub(?:\s*\([^)]*\))?\s+)?use\s/;
+const RUST_ATTR = /^#\[.*\]$/;
+const RUST_CFG = /^#\[cfg\(.*\)\]$/;
+const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function baseLinesOf(baseText, file) {
+  if (baseText === null || typeof baseText !== "object" || !Object.hasOwn(baseText, file)) return null;
+  const text = baseText[file];
+  return typeof text === "string" ? text.split("\n") : null;
+}
+function moduleDir(file) {
+  return isModRoot(file) ? parentDir(file) : joinPath(parentDir(file), stemOf(file));
+}
+// The module path of `dest` below that of `former`, or null.
+function relativeModule(former, dest) {
+  const root = moduleDir(former);
+  const prefix = root === "" ? "" : `${root}/`;
+  if (dest === former || !dest.startsWith(prefix)) return null;
+  const rest = dest.slice(prefix.length).replace(/\.rs$/, "").split("/");
+  if (rest[rest.length - 1] === "mod") rest.pop();
+  return rest;
+}
+// The crate path of the module `former` holds, from its path below `src/`.
+function crateModule(former) {
+  const parts = former.split("/");
+  const rel = parts.slice(parts.lastIndexOf("src") + 1);
+  const last = (rel.pop() ?? "").replace(/\.rs$/, "");
+  return ["lib", "main", "mod"].includes(last) ? rel : [...rel, last];
+}
+// `use a::b::{c, d};` as its module path and its names, or null.
+function parseUsePath(text) {
+  const match = text.trim().match(/^(?:pub(?:\s*\([^)]*\))?\s+)?use\s+([^;]+);$/);
+  if (!match) return null;
+  const body = (match[1] ?? "").trim();
+  const brace = body.match(/^(.*)::\{([^{}]*)\}$/);
+  const parts = body.split("::");
+  const last = parts.pop() ?? "";
+  const items = brace ? (brace[2] ?? "").split(",") : [last];
+  const segments = (brace ? (brace[1] ?? "") : parts.join("::")).split("::").map((part) => part.trim());
+  const names = items.map((item) => (item.split(/\s+as\s+/)[0] ?? "").trim()).filter((item) => item !== "" && item !== "*");
+  if (!segments.concat(names).every((part) => IDENT.test(part))) return null;
+  return { segments, names };
+}
+// The module a `use` path reaches, below the module of `former`, as seen from
+// the child `dest`: [] is `former` itself. Null when the path leaves it.
+function resolveUse(former, dest, segments) {
+  const at = relativeModule(former, dest);
+  if (at === null) return null;
+  const first = segments[0];
+  if (first === "crate") {
+    const own = crateModule(former);
+    const rest = segments.slice(1);
+    return own.every((part, index) => rest[index] === part) ? rest.slice(own.length) : null;
+  }
+  let skip = first === "self" ? 1 : 0;
+  while (segments[skip] === "super") {
+    if (at.length === 0) return null;
+    at.pop();
+    skip += 1;
+  }
+  return [...at, ...segments.slice(skip)];
+}
+
+// The net `{` minus `}` of a line.
+function braceDelta(text) {
+  return (text.match(/\{/g) ?? []).length - (text.match(/\}/g) ?? []).length;
+}
+
+// The files with a base text that lose a line the created child holds.
+function formersOf(dest, lines, removed, baseText) {
+  const held = new Set(lines.map((line) => normalize(line.text)));
+  held.delete("}");
+  const formers = [];
+  for (const file of new Set(removed.map((old) => old.file))) {
+    const base = baseLinesOf(baseText, file);
+    if (base === null || !isChildModule(file, dest)) continue;
+    if (removed.some((old) => old.file === file && held.has(normalize(old.text))))
+      formers.push({ file, base: base.map(normalize) });
+  }
+  return formers;
+}
+
+// Case 1, before any pairing, so that no other file lends a twin to a wrapper
+// line: in a created `.rs` child, an `impl T {` line of the former file, the
+// attributes above it as in the base, and the `}` that closes it.
+function acceptRustImpls(added, removed, created, baseText) {
+  for (const dest of created) {
+    if (!dest.endsWith(".rs")) continue;
+    const lines = added.filter((line) => line.file === dest);
+    const formers = formersOf(dest, lines, removed, baseText);
+    if (formers.length === 0) continue;
+    lines.forEach((head, at) => {
+      const text = head.text.trim();
+      if (head.used || !RUST_IMPL_HEAD.test(text)) return;
+      let spots = [];
+      for (const former of formers)
+        former.base.forEach((entry, index) => {
+          if (entry === normalize(text)) spots.push({ base: former.base, index });
+        });
+      if (spots.length === 0) return;
+      markGlue(head);
+      for (let up = 1; ; up += 1) {
+        const attr = lines.find((item) => item.line === head.line - up);
+        if (!attr || attr.used || !RUST_ATTR.test(attr.text.trim())) break;
+        spots = spots.filter((spot) => spot.base[spot.index - up] === normalize(attr.text));
+        if (spots.length === 0) break;
+        markGlue(attr);
+      }
+      let depth = braceDelta(head.text);
+      for (const line of lines.slice(at + 1)) {
+        depth += braceDelta(line.text);
+        if (depth > 0) continue;
+        if (!line.used && line.text.trim() === "}") markGlue(line);
+        break;
+      }
+    });
+  }
+}
+
+// Case 1, once the moves are known: a `use` line of the former file, one that
+// leads to its module, or to a module that now declares every name it lists.
+function acceptRustUses(added, removed, created, baseText, movedNames) {
+  for (const dest of created) {
+    if (!dest.endsWith(".rs")) continue;
+    const lines = added.filter((line) => line.file === dest);
+    const formers = formersOf(dest, lines, removed, baseText);
+    for (const line of lines) {
+      const text = line.text.trim();
+      if (line.used || !RUST_USE_LINE.test(text)) continue;
+      if (formers.some((former) => former.base.includes(normalize(text)))) {
+        markGlue(line);
+        continue;
+      }
+      const use = parseUsePath(text);
+      const reaches = formers.some((former) => {
+        const module = use === null ? null : resolveUse(former.file, dest, use.segments);
+        if (module === null) return false;
+        if (module.length === 0) return true;
+        if (use.names.length === 0) return false;
+        const dir = moduleDir(former.file);
+        const files = [joinPath(dir, `${module.join("/")}.rs`), joinPath(dir, `${module.join("/")}/mod.rs`)];
+        return use.names.every((name) => (movedNames.get(name) ?? []).some((home) => files.includes(home)));
+      });
+      if (reaches) markGlue(line);
+    }
+  }
+}
+
+// Case 2. A removed `#[cfg(x)]` is accepted when the diff adds it directly
+// above an accepted `mod m;` and the base line under it moved into `m` or a
+// file under it. The added line twins the first removed one: swap it for one
+// that holds the guard.
+function acceptCfgLines(added, removed, baseText) {
+  const partner = new Map();
+  for (const line of added) if (line.kind === "moved" && line.match !== null) partner.set(line.match, line);
+  for (const mod of added) {
+    const name = mod.kind === "glue" ? parseMod(mod.text) : null;
+    const base = name === null ? null : baseLinesOf(baseText, mod.file);
+    if (name === null || base === null) continue;
+    const above = added.find((item) => item.file === mod.file && item.line === mod.line - 1);
+    if (!above || above.kind !== "moved" || above.match === null || !RUST_CFG.test(above.text.trim())) continue;
+    const key = normalize(above.text);
+    const targets = moduleFiles(mod.file, name);
+    const inside = (file) =>
+      targets.some((target) => file === target || file.startsWith(`${target.endsWith("/mod.rs") ? parentDir(target) : target.slice(0, -3)}/`));
+    const atBase = (old) => normalize(base[old.line - 1] ?? "") === normalize(old.text);
+    const holds = (old) => {
+      if (old.file !== mod.file || normalize(old.text) !== key || !atBase(old)) return false;
+      const next = removed.find((item) => item.file === old.file && item.line === old.line + 1);
+      const home = next ? partner.get(next) : undefined;
+      return home !== undefined && atBase(next) && inside(home.file);
+    };
+    const same = removed.filter((old) => old.file === mod.file && normalize(old.text) === key);
+    if (!holds(above.match)) {
+      const swap = same.find((old) => !old.used && holds(old));
+      if (swap) {
+        above.match.used = false;
+        swap.used = true;
+        above.match = swap;
+      }
+    }
+    for (const old of same) if (!old.used && holds(old)) old.used = true;
+  }
+}
+
 function parseDiff(diffText) {
     const files = [];
     const added = [];
@@ -437,13 +627,14 @@ function pairSameHunk(added, removed, failures) {
     }
   }
 }
-function judgeClass(parsed, keep) {
+function judgeClass(parsed, keep, baseText = null) {
   const added = parsed.added.filter((line) => keep(line.file));
   const removed = parsed.removed.filter((line) => keep(line.file));
   const created = parsed.created;
     const failures = [];
+  acceptRustImpls(added, removed, created, baseText);
   for (const line of added) {
-    if (line.text.trim() === "") continue;
+    if (line.used || line.text.trim() === "") continue;
     const hit = removed.find(
       (old) => !old.used && old.text.trim() !== "" && normalize(old.text) === normalize(line.text),
     );
@@ -556,6 +747,8 @@ function judgeClass(parsed, keep) {
     if (!ok) continue;
     markGlue(line);
   }
+  acceptRustUses(added, removed, created, baseText, movedNames);
+  acceptCfgLines(added, removed, baseText);
   pairSameHunk(added, removed, failures);
   pairBlocks(added, removed, failures);
   for (const line of added) {
@@ -582,10 +775,10 @@ function judgeClass(parsed, keep) {
   }
   return { added, failures };
 }
-export function moveProof(diffText) {
+export function moveProof(diffText, baseText) {
   const parsed = parseDiff(diffText);
   const files = parsed.files.filter((file) => isProductionPath(file));
-  const prod = judgeClass(parsed, isProductionPath);
+  const prod = judgeClass(parsed, isProductionPath, baseText ?? null);
   const test = judgeClass(parsed, isTestPath);
   const { failures } = prod;
   const counted = prod.added.filter((line) => line.text.trim() !== "");
@@ -622,4 +815,22 @@ export function formatMoveSummary(proof) {
       `${failure.file} ${failure.side} ${failure.line} ${failure.reason} ${failure.text}`,
   );
   return [head, ...rows].join("\n");
+}
+
+/** The base text of the `.rs` files a diff names, from `read(path)`. A path it cannot read gives no entry. */
+export function baseTextOf(diffText, read) {
+  const out = {};
+  for (const line of String(diffText).split("\n")) {
+    const match = line.match(/^diff --git a\/(.+) b\/(.+)$/);
+    const file = match ? (match[1] ?? "") : "";
+    if (!file.endsWith(".rs") || Object.hasOwn(out, file)) continue;
+    let text = null;
+    try {
+      text = read(file);
+    } catch {
+      text = null;
+    }
+    if (typeof text === "string") out[file] = text;
+  }
+  return out;
 }

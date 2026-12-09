@@ -21,7 +21,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { hasAttribution } from './commitlint-gwen.mjs';
-import { formatMoveSummary, isProductionPath, moveProof } from './move-proof.mjs';
+import { baseTextOf, formatMoveSummary, isProductionPath, moveProof } from './move-proof.mjs';
 import { generatedPaths } from './generated-files.mjs';
 
 export { formatMoveSummary, isProductionPath, moveProof };
@@ -927,12 +927,13 @@ function recordHunk(file, removed, added, entries, hits, skip = new Set()) {
  * @param {AllowEntry[]} [entries]
  * @param {Record<string, string> | null} [contents]
  * @param {Set<string>} [generated]
+ * @param {Record<string, string>} [baseText] base text of the files, keyed by path
  * @returns {Hit[]}
  */
-export function findDiffViolations(diffText, entries = [], contents = null, generated = new Set()) {
+export function findDiffViolations(diffText, entries = [], contents = null, generated = new Set(), baseText = undefined) {
   /** @type {Hit[]} */
   const hits = [];
-  const proof = moveProof(diffText);
+  const proof = moveProof(diffText, baseText);
   const exempt = new Set(proof.pass ? proof.exempt.map((line) => `${line.file}:${line.line}`) : []);
   let file = '';
   let binary = false;
@@ -1092,6 +1093,23 @@ function git(args) {
 }
 
 /**
+ * Reads a file at the merge base of `base` and HEAD. It throws for a path the
+ * merge base lacks, without printing.
+ * @param {string} base
+ * @returns {(file: string) => string}
+ */
+function baseReader(base) {
+  let rev = base;
+  try {
+    rev = git(['merge-base', base, 'HEAD']).trim();
+  } catch {
+    rev = base;
+  }
+  const options = { encoding: /** @type {const} */ ('utf8'), maxBuffer: GIT_MAX, stdio: /** @type {const} */ (['ignore', 'pipe', 'ignore']) };
+  return (file) => execFileSync('git', ['show', `${rev}:${file}`], options);
+}
+
+/**
  * @param {string} base
  */
 function ensureBase(base) {
@@ -1213,14 +1231,18 @@ function main() {
   const log = git(['log', `${base}..HEAD`, '--format=%B%x1e']);
   const headEntries = loadAllowlistEntries();
   const generated = new Set(generatedPaths(process.cwd(), pathsInDiff(diff)));
-  const hits = [...findDiffViolations(diff, headEntries, readWasmContents(diff), generated), ...findLogViolations(log)];
+  const baseText = baseTextOf(diff, baseReader(base));
+  const hits = [
+    ...findDiffViolations(diff, headEntries, readWasmContents(diff), generated, baseText),
+    ...findLogViolations(log),
+  ];
   const baseEntries = diffChangesAllowlist(diff) ? loadBaseAllowlistEntries(base) : [];
   const needsLabel =
     diffChangesAllowlist(diff) &&
     (baseEntries === null || addedAllowlistEntries(baseEntries, headEntries).length > 0);
   const approved = needsLabel ? resolveAllowlistApproved() : false;
   const allowErrors = reviewAllowlistChange(diff, approved, baseEntries, headEntries);
-  const proof = moveProof(diff);
+  const proof = moveProof(diff, baseText);
   const summary = formatMoveSummary(proof);
   const summaryFile = process.env.GITHUB_STEP_SUMMARY;
   if (typeof summaryFile === 'string' && summaryFile !== '') {
