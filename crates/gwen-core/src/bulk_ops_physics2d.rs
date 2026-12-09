@@ -11,8 +11,8 @@
 //! For now, these are type-safe aliases over the Tier 1 bulk API that expose
 //! physics-specific names and document physics-specific semantics.
 
-use crate::bindings::Engine;
 use crate::ecs::error::CoreError;
+use crate::engine::EngineCore;
 
 /// Bulk-sync Rapier rigid-body positions/rotations → ECS Transform components.
 ///
@@ -21,7 +21,7 @@ use crate::ecs::error::CoreError;
 /// each entity into `out_buf`.
 ///
 /// # Arguments
-/// * `engine`            — mutable engine reference (needed for archetype query cache)
+/// * `engine`            — mutable engine core (needed for archetype query cache)
 /// * `transform_type_id` — ComponentTypeId of the Transform component (3×f32 = 12 bytes)
 /// * `out_slots`         — slot buffer. Same length as `out_gens`. That length caps the result.
 /// * `out_gens`          — pre-allocated gen buffer (same length as `out_slots`)
@@ -31,14 +31,14 @@ use crate::ecs::error::CoreError;
 /// `(entity_count, bytes_written)` when the read succeeds.
 ///
 /// # Errors
-/// Returns the [`CoreError`] from [`Engine::query_read_bulk`]. A length
+/// Returns the [`CoreError`] from [`EngineCore::query_read_bulk`]. A length
 /// mismatch is [`CoreError::BufferLengthMismatch`] and writes nothing.
 ///
 /// # Phase 0 note
-/// Delegates to the archetype-cached [`Engine::query_read_bulk`]. Future versions
+/// Delegates to the archetype-cached [`EngineCore::query_read_bulk`]. Future versions
 /// will iterate Rapier bodies directly, skipping ECS components for kinematic entities.
 pub fn physics2d_bulk_sync_from_rapier(
-    engine: &mut Engine,
+    engine: &mut EngineCore,
     transform_type_id: u32,
     out_slots: &mut [u32],
     out_gens: &mut [u32],
@@ -66,10 +66,10 @@ pub fn physics2d_bulk_sync_from_rapier(
 /// * `data`              — packed transform bytes matching WASM memory layout
 ///
 /// # Errors
-/// Returns the [`CoreError`] from [`Engine::set_components_bulk`].
+/// Returns the [`CoreError`] from [`EngineCore::set_components_bulk`].
 /// A length mismatch is [`CoreError::BufferLengthMismatch`] and writes nothing.
 pub fn physics2d_bulk_sync_to_rapier(
-    engine: &mut Engine,
+    engine: &mut EngineCore,
     slots: &[u32],
     gens: &[u32],
     transform_type_id: u32,
@@ -87,10 +87,10 @@ pub fn physics2d_bulk_sync_to_rapier(
 /// Dead entities (stale generation) are silently skipped by `set_components_bulk`.
 ///
 /// # Errors
-/// Returns the [`CoreError`] from [`Engine::set_components_bulk`].
+/// Returns the [`CoreError`] from [`EngineCore::set_components_bulk`].
 /// A length mismatch is [`CoreError::BufferLengthMismatch`] and writes nothing.
 pub fn physics2d_bulk_apply_impulse(
-    engine: &mut Engine,
+    engine: &mut EngineCore,
     slots: &[u32],
     gens: &[u32],
     rigidbody_type_id: u32,
@@ -121,16 +121,16 @@ mod tests {
         reason = "test-only code"
     )]
     use super::*;
-    use crate::bindings::Engine;
     use crate::ecs::error::CoreError;
+    use crate::engine::EngineCore;
 
-    fn make_engine() -> Engine {
-        Engine::new(1000).expect("max entities")
+    fn make_engine() -> Result<EngineCore, CoreError> {
+        EngineCore::new(1000)
     }
 
     #[test]
     fn test_physics2d_sync_from_rapier_empty_engine() -> Result<(), CoreError> {
-        let mut engine = make_engine();
+        let mut engine = make_engine()?;
         let mut slots = vec![0u32; 16];
         let mut gens = vec![0u32; 16];
         let mut buf = vec![0u8; 256];
@@ -143,14 +143,14 @@ mod tests {
 
     #[test]
     fn test_physics2d_apply_impulse_no_panic_empty() -> Result<(), CoreError> {
-        let mut engine = make_engine();
+        let mut engine = make_engine()?;
         physics2d_bulk_apply_impulse(&mut engine, &[], &[], 0, &[])?;
         Ok(())
     }
 
     #[test]
     fn test_physics2d_sync_roundtrip() -> Result<(), CoreError> {
-        let mut engine = make_engine();
+        let mut engine = make_engine()?;
         let transform_type_id = engine.register_component(&[0, 0, 0])?;
 
         let e = engine.create_entity().expect("entity limit");
@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn physics2d_bulk_sync_from_rapier_returns_the_core_length_error_on_a_longer_generation_list(
     ) -> Result<(), CoreError> {
-        let mut engine = make_engine();
+        let mut engine = make_engine()?;
         let type_id = engine.register_component(&[0])?;
         assert_eq!(
             engine
@@ -203,7 +203,7 @@ mod tests {
         );
         assert_eq!(engine.add_component(0, 0, type_id, &[1, 2, 3, 4]), Ok(true));
 
-        let mut other = make_engine();
+        let mut other = make_engine()?;
         let other_type_id = other.register_component(&[0])?;
         assert_eq!(
             other

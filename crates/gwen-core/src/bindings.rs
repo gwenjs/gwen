@@ -3704,7 +3704,7 @@ impl Engine {
         out_buf: &mut [u8],
     ) -> Result<Vec<u32>, CoreError> {
         let (count, bytes) = crate::bulk_ops_physics2d::physics2d_bulk_sync_from_rapier(
-            self,
+            &mut self.core,
             transform_type_id,
             out_slots,
             out_gens,
@@ -3732,7 +3732,7 @@ impl Engine {
         data: &[u8],
     ) -> Result<(), CoreError> {
         crate::bulk_ops_physics2d::physics2d_bulk_sync_to_rapier(
-            self,
+            &mut self.core,
             slots,
             gens,
             transform_type_id,
@@ -3759,7 +3759,7 @@ impl Engine {
         impulse_data: &[u8],
     ) -> Result<(), CoreError> {
         crate::bulk_ops_physics2d::physics2d_bulk_apply_impulse(
-            self,
+            &mut self.core,
             slots,
             gens,
             rigidbody_type_id,
