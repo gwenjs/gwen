@@ -7,16 +7,16 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { EntityId } from "@gwenjs/schema";
-import type { KinematicBodyHandle } from "../../../physics2d/src/types";
+import type { KinematicBodyHandle } from "../../src/types";
 
-import { defineActor, definePrefab } from "../../src/actor/index.js";
-import { defineComponent, Types } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { useKinematicBody } from "../../../physics2d/src/composables/use-kinematic-body";
-import { moveKinematicByVelocity } from "../../../physics2d/src/helpers/movement";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI, Physics2DPose } from "../../../physics2d/src/types";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineComponent, Types } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { useKinematicBody } from "../../src/composables/use-kinematic-body";
+import { moveKinematicByVelocity } from "../../src/helpers/movement";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI, Physics2DPose } from "../../src/types";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

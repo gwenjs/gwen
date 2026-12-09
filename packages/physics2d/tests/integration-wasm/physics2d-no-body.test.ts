@@ -7,18 +7,18 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
-import { defineActor, definePrefab } from "../../src/actor/index.js";
-import { defineLayout } from "../../src/actor/runtime/define-layout.js";
-import { placeActor } from "../../src/actor/runtime/place.js";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types.js";
-import { useLayout } from "../../src/actor/runtime/use-layout.js";
-import { defineComponent, Types } from "../../src/index.js";
-import { entityIndex } from "../../src/engine/engine-api.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { useDynamicBody } from "../../../physics2d/src/composables/use-dynamic-body";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI, Physics2DConfig } from "../../../physics2d/src/types";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineLayout } from "@gwenjs/core/actor";
+import { placeActor } from "@gwenjs/core/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
+import { useLayout } from "@gwenjs/core/actor";
+import { defineComponent, Types } from "@gwenjs/core";
+import { entityIndex } from "@gwenjs/schema";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI, Physics2DConfig } from "../../src/types";
 
 const NO_GRAVITY: Physics2DConfig = { gravity: { x: 0, y: 0 } };
 

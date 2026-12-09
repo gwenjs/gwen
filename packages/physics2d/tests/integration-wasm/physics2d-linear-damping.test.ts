@@ -4,11 +4,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { EntityId } from "../../src/index.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { Physics2DAPI } from "../../../physics2d/src/types";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
+import type { EntityId } from "@gwenjs/core";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { Physics2DAPI } from "../../src/types";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 const DT = 1 / 60;
 const LAUNCH_SPEED = 10;
