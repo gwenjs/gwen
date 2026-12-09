@@ -4,11 +4,11 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { GwenWasmError } from "../../src/index.js";
-import { createRealEngine, type RealEngineHandle } from "./harness.js";
-import "../../../physics2d/src/augment";
-import { Physics2DPlugin } from "../../../physics2d/src/plugin/index";
-import type { FindPathOptions, Physics2DAPI, Physics2DConfig } from "../../../physics2d/src/types";
+import { GwenWasmError } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
+import "../../src/augment";
+import { Physics2DPlugin } from "../../src/plugin/index";
+import type { FindPathOptions, Physics2DAPI, Physics2DConfig } from "../../src/types";
 
 type Point = { x: number; y: number };
 
