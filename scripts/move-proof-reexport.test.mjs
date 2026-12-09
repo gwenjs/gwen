@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { addFile, move, patchFile } from "./move-proof-fixtures.mjs";
+import { addFile, deleteFile, move, patchFile } from "./move-proof-fixtures.mjs";
 import { moveProof } from "./move-proof.mjs";
 
 const fn = (name) => `export function ${name}() {}`;
@@ -252,6 +252,52 @@ test("Rust swap of name not moved fails", () => {
     [proof.failures[0].file, proof.failures[0].line, proof.failures[0].text],
     ["src/x.rs", 2, swapped],
   );
+});
+
+const rustFixture = { x: "src/x.rs", from: "src/a.rs", to: "src/b.rs", lost: ["pub fn f() {}"] };
+const brief = (proof) => proof.failures.map((item) => [item.file, item.line, item.text]);
+
+test("Rust swap to an unrelated module fails", () => {
+  // The first swap is accepted; the guard line is the second one.
+  const away = moveProof(
+    diffOf(...swapFixture(["-use a::f;", "-use a::f;", "+use b::f;", "+use zzz::f;"], rustFixture)),
+  );
+  assert.deepEqual(brief(away), [["src/x.rs", 2, "use zzz::f;"]]);
+  const from = moveProof(
+    diffOf(...swapFixture(["-use a::f;", "-use q::f;", "+use b::f;", "+use b::f;"], rustFixture)),
+  );
+  assert.deepEqual(brief(from), [["src/x.rs", 2, "use b::f;"]]);
+});
+
+test("export star over lines of another file fails", () => {
+  const star = 'export * from "./c";';
+  const proof = moveProof(
+    diffOf(
+      ...fixtureF([named, star], {
+        lost: [fn("h")],
+        extra: [patchFile("d.ts", rows("-", [fn("k")])), addFile("c.ts", [fn("h"), fn("k")])],
+      }),
+    ),
+  );
+  assert.deepEqual(proof.failures, [failure("a.ts", 2, star)]);
+});
+
+test("swap with old file deleted needs each name", () => {
+  const swapped = imp("f, k", "./b");
+  const proof = moveProof(
+    diffOf(
+      deleteFile("a.ts", [fn("f"), fn("k")]),
+      addFile("b.ts", [fn("f")]),
+      addFile("c.ts", [fn("k")]),
+      patchFile("x.ts", [
+        `-${imp("f", "./a")}`,
+        `-${imp("f, k", "./a")}`,
+        `+${imp("f", "./b")}`,
+        `+${swapped}`,
+      ]),
+    ),
+  );
+  assert.deepEqual(proof.failures, [failure("x.ts", 2, swapped)]);
 });
 
 test("two moved files pass", () => {
