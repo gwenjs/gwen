@@ -7,7 +7,7 @@
 import type { Vec3 } from "@gwenjs/math";
 import type { PathWaypoint3D } from "../types";
 import type { PluginContext } from "./plugin-context";
-import { uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 
 // ─── MinHeap ───────────────────────────────────────────────────────────────────
 

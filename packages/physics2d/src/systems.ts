@@ -6,7 +6,7 @@ import type {} from "./augment";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
 import { kinematicBodyCheckOf } from "./internal/body-owner";
-import { uncheckedAt } from "./internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 
 type NumberColumn = Float32Array | Float64Array | Int32Array | Uint32Array;
 

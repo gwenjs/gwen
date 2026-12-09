@@ -34,7 +34,8 @@ import { callPhysics3DExport, hasPhysics3DCode } from "./wasm-errors";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { copyForTransfer } from "../internal/array-buffer";
-import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
+import { liveWasmBridge } from "../internal/unchecked";
 
 // ─── Helper ────────────────────────────────────────────────────────────────────
 

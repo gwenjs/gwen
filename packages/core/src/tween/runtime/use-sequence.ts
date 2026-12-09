@@ -10,7 +10,7 @@
 import { useEngine } from "../../engine/context";
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
-import { uncheckedAt } from "../../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 import { getTweenManager } from "./tween-manager";
 import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 

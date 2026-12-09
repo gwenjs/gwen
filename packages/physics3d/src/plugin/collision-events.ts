@@ -6,7 +6,7 @@ import type { InternalCollisionEvent3D } from "./bridge";
 import { EVENT_STRIDE_3D, MAX_EVENTS_3D } from "./constants";
 import { computeColliderAABB, aabbOverlap } from "./physics3d-utils";
 import type { PluginContext } from "./plugin-context";
-import { uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
 
 // ─── AABB collision detection (local mode) ────────────────────────────────────
 

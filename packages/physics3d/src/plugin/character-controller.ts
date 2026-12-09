@@ -10,7 +10,8 @@ import { guardOwned, ownedSlot } from "./entity-owner";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport, mapPhysics3DError } from "./wasm-errors";
-import { liveWasmBridge, uncheckedAt } from "../internal/unchecked";
+import { uncheckedAt } from "@gwenjs/kit";
+import { liveWasmBridge } from "../internal/unchecked";
 
 /**
  * Returns a {@link CharacterControllerHandle} whose `move()` is a no-op and

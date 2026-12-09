@@ -42,7 +42,7 @@ import {
 } from "./entity-trace.js";
 import { getWasmModule } from "./wasm-module-cache.js";
 import { checkGwenModule } from "./wasm-contract.js";
-import { uncheckedAt } from "../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 import {
   autoProvider,
   isolatedProvider,

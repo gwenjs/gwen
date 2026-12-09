@@ -1,4 +1,4 @@
-import { uncheckedAt } from "../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 import type { ComponentDef } from "../system/runtime/define-system.js";
 import { buildColumns, planQuery, type DefPlan } from "./chunk-query.js";
 import { laneArray, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.js";

@@ -10,6 +10,7 @@
       "_setCurrentScope",
       "getCurrentScope",
       "tryUseEngine",
+      "uncheckedAt",
       "useErrorReporter",
       "useLogger",
       "usePerfMark"

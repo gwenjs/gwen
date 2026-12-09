@@ -26,7 +26,7 @@ import {
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
 import type {} from "../augment";
-import { uncheckedAt } from "../internal/unchecked.js";
+import { uncheckedAt } from "@gwenjs/kit";
 import { registerKinematicBodyCheck } from "../internal/body-owner.js";
 
 import type {
