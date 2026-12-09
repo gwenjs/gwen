@@ -158,9 +158,54 @@ fn root_declared(lib: &str) -> BTreeSet<String> {
     names
 }
 
-/// Crate-root modules gated by a physics feature (stub).
-fn physics_modules(_lib: &str) -> BTreeSet<String> {
-    BTreeSet::new()
+/// Crate-root modules gated by a physics feature: a column-0 `#[cfg(..)]` line that names
+/// `physics2d` or `physics3d` outside `not(..)`, then, past other attributes, a `mod` line.
+fn physics_modules(lib: &str) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    let mut gated = false;
+    for line in lib.lines() {
+        if line.starts_with("#[cfg(") {
+            gated |= !line.contains("not(")
+                && ["physics2d", "physics3d"]
+                    .iter()
+                    .any(|feature| line.contains(&format!("feature = \"{feature}\"")));
+            continue;
+        }
+        if line.trim().is_empty() || line.starts_with("#[") || is_comment(line) {
+            continue;
+        }
+        let rest = line
+            .strip_prefix("pub(crate) ")
+            .or_else(|| line.strip_prefix("pub "))
+            .unwrap_or(line);
+        if let Some(after) = rest.strip_prefix("mod ").filter(|_| gated) {
+            names.insert(after.chars().take_while(|c| is_ident(*c)).collect());
+        }
+        gated = false;
+    }
+    names
+}
+
+/// `file` is `module.rs` or sits under `module/`.
+fn is_module_file(file: &str, module: &str) -> bool {
+    file.strip_prefix(module)
+        .is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
+}
+
+/// Files `physics-ref` does not scan: the physics side, the link layer, the surface.
+fn physics_side(file: &str, physics: &BTreeSet<String>) -> bool {
+    ["link", "build_tools", "bin", "bindings"]
+        .iter()
+        .any(|module| is_module_file(file, module))
+        || physics.iter().any(|module| is_module_file(file, module))
+}
+
+/// A `<physics module>::` path segment that starts at an identifier boundary.
+fn names_physics(line: &str, physics: &BTreeSet<String>) -> bool {
+    physics.iter().any(|module| {
+        line.match_indices(&format!("{module}::"))
+            .any(|(at, _)| !line[..at].chars().next_back().is_some_and(is_ident))
+    })
 }
 
 /// First segments named by the `crate::` paths of one line.
@@ -200,7 +245,12 @@ fn crate_segments(line: &str) -> Vec<String> {
 
 /// 1-based lines of `text` that break `rule` in the file labelled `file`.
 fn hit_lines(rule: Rule, file: &str, text: &str, declared: &BTreeSet<String>) -> Vec<usize> {
-    if rule != Rule::RootAlias && in_surface(file) {
+    let skipped = match rule {
+        Rule::RootAlias => false,
+        Rule::PhysicsRef => physics_side(file, declared),
+        _ => in_surface(file),
+    };
+    if skipped {
         return Vec::new();
     }
     let broken = |line: &str| match rule {
@@ -217,7 +267,7 @@ fn hit_lines(rule: Rule, file: &str, text: &str, declared: &BTreeSet<String>) ->
                     .iter()
                     .any(|name| !name.is_empty() && name != "self" && !declared.contains(name))
         }
-        Rule::PhysicsRef => false,
+        Rule::PhysicsRef => names_physics(line, declared),
     };
     text.lines()
         .enumerate()
