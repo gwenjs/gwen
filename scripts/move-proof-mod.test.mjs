@@ -18,13 +18,14 @@ function modSplit({
   to = name,
   child = BODY,
   stray = false,
+  vis = "",
 } = {}) {
   const root = /\/(?:lib|main|mod)\.rs$/.test(former);
   const dir = root ? former.replace(/\/[^/]*$/, "") : former.replace(/\.rs$/, "");
   const created = `${dir}/${to}.rs`;
   const rows = [" pub struct T;", `-mod ${name} {`, ...BODY.map((line) => `-${line}`), "-}"];
   if (stray) rows.push("-}");
-  rows.push(`+mod ${to};`, " pub fn keep() {}");
+  rows.push(`+${vis}mod ${to};`, " pub fn keep() {}");
   const diff = `${patchFile(former, rows)}\n${addFile(created, child)}\n`;
   return { former, created, diff };
 }
@@ -136,4 +137,22 @@ test("case 3 accepts a module with an empty body", () => {
   const proof = moveProof(diff);
   assert.deepEqual(verdict(proof), [true, 0, []]);
   assert.equal(proof.glue, 1);
+});
+
+test("case 3 a private mod made pub fails the wrapper", () => {
+  const main = modSplit({ vis: "pub " });
+  const proof = moveProof(main.diff);
+  assert.deepEqual(proof.failures, [
+    failure(main.former, "removed", 2, "mod tests {"),
+    failure(main.former, "removed", 6, "}"),
+  ]);
+});
+
+test("case 3 a private mod renamed and made pub fails the wrapper", () => {
+  const main = modSplit({ to: "world_tests", vis: "pub " });
+  const proof = moveProof(main.diff);
+  assert.deepEqual(proof.failures, [
+    failure(main.former, "removed", 2, "mod tests {"),
+    failure(main.former, "removed", 6, "}"),
+  ]);
 });
