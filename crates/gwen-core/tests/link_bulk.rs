@@ -12,6 +12,7 @@ const WRAPPERS: [&str; 3] = [
     "physics2d_bulk_apply_impulse",
 ];
 const GENERIC: [&str; 3] = ["sync_from_rapier", "sync_to_rapier", "apply_impulse"];
+const LINKS: [&str; 2] = ["Physics2DLink", "Physics3DLink"];
 
 fn crate_path(relative: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join(relative)
@@ -244,4 +245,252 @@ fn no_source_names_the_generic_bulk_path() -> Result<(), io::Error> {
         "these files name the generic bulk path instead of `crate::link::`"
     );
     Ok(())
+}
+
+/// Text of a source file under the crate root, empty when the file is missing,
+/// so a missing file fails on an assertion about its content.
+fn read_or_empty(relative: &str) -> String {
+    read_source(relative).unwrap_or_default()
+}
+
+/// Whether the crate root holds `relative`.
+fn crate_has(relative: &str) -> bool {
+    crate_path(relative).exists()
+}
+
+/// The six bulk functions and the two links `src/link.rs` re-exports, sorted.
+fn expected_link_names() -> Vec<String> {
+    let mut names: Vec<String> = WRAPPERS
+        .iter()
+        .chain(GENERIC.iter())
+        .chain(LINKS.iter())
+        .map(|name| (*name).to_string())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Whether the `pub use` statements of `text` bring in a glob.
+fn has_pub_glob(text: &str) -> bool {
+    pub_use_names(text).iter().any(|name| name == "*")
+}
+
+/// Whether code declares `mod name;` (private or `pub`).
+fn declares_mod(text: &str, name: &str) -> bool {
+    let plain = format!("mod {name};");
+    let public = format!("pub mod {name};");
+    code_only(text)
+        .lines()
+        .any(|line| line.trim() == plain || line.trim() == public)
+}
+
+/// Whether code declares `mod name;` with no `#[cfg` line right above it.
+fn declares_ungated_mod(text: &str, name: &str) -> bool {
+    let wanted = format!("mod {name};");
+    let code = code_only(text);
+    let lines: Vec<&str> = code
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect();
+    lines
+        .iter()
+        .enumerate()
+        .any(|(at, line)| *line == wanted && !(at > 0 && lines[at - 1].starts_with("#[cfg")))
+}
+
+/// Code of `text` outside its `use` statements, one line or several.
+fn code_outside_use(text: &str) -> String {
+    let mut kept = Vec::new();
+    let mut in_use = false;
+    let code = code_only(text);
+    for line in code.lines() {
+        let trimmed = line.trim_start();
+        if in_use || trimmed.starts_with("use ") || trimmed.starts_with("pub use ") {
+            in_use = !line.contains(';');
+            continue;
+        }
+        kept.push(line);
+    }
+    kept.join("\n")
+}
+
+/// Whether some line of `text` starts with `use `, or holds `#[cfg(doc)]`.
+fn has_use_or_cfg_doc(text: &str) -> bool {
+    text.lines()
+        .any(|line| line.trim_start().starts_with("use ") || line.contains("#[cfg(doc)]"))
+}
+
+/// What is wrong with the `**Bulk ops**` line of a crate doc. Empty when it is right.
+fn bulk_line_problems(text: &str, exists: impl Fn(&str) -> bool) -> Vec<String> {
+    let Some(line) = text.lines().find(|line| line.contains("**Bulk ops**")) else {
+        return vec!["no `**Bulk ops**` line".to_string()];
+    };
+    let mut problems = Vec::new();
+    if line.replacen("**Bulk ops**", "", 1).contains('*') {
+        problems.push("the line holds a `*`".to_string());
+    }
+    let paths: Vec<&str> = line.split('`').skip(1).step_by(2).collect();
+    if !paths.contains(&"bulk_ops.rs") {
+        problems.push("no `bulk_ops.rs`".to_string());
+    }
+    if !paths.iter().any(|path| path.starts_with("link/")) {
+        problems.push("no path under `link/`".to_string());
+    }
+    for path in paths {
+        if !exists(path) {
+            problems.push(format!("`{path}` does not exist under src/"));
+        }
+    }
+    problems
+}
+
+#[test]
+fn link_has_no_glob_re_export() -> Result<(), io::Error> {
+    assert_eq!(u8::from(has_pub_glob("pub use a::*;")), 1);
+    assert_eq!(u8::from(has_pub_glob("pub use a::{b, *};")), 1);
+    assert_eq!(u8::from(has_pub_glob("use super::*;")), 0);
+    assert_eq!(u8::from(has_pub_glob("pub use a::{b, c};")), 0);
+    assert_eq!(u8::from(has_pub_glob("")), 0);
+
+    let mut sources = vec![(PathBuf::from("src/link.rs"), read_or_empty("src/link.rs"))];
+    rust_sources(&crate_path("src/link"), &mut sources)?;
+    assert_ne!(sources.len(), 1);
+    let globs: Vec<String> = sources
+        .iter()
+        .filter(|(_, text)| has_pub_glob(text))
+        .map(|(path, _)| path.display().to_string())
+        .collect();
+    assert_eq!(
+        globs,
+        Vec::<String>::new(),
+        "these files under `link` re-export with a glob"
+    );
+    Ok(())
+}
+
+#[test]
+fn link_re_exports_only_the_six_functions_and_two_types() {
+    let mut names = pub_use_names(&read_or_empty("src/link.rs"));
+    names.sort();
+    assert_eq!(names, expected_link_names());
+}
+
+#[test]
+fn wrappers_sit_in_link_physics2d_bulk() {
+    let ungated = "//! doc\n\nmod bulk;\n\npub use bulk::f;";
+    assert_eq!(u8::from(declares_ungated_mod(ungated, "bulk")), 1);
+    assert_eq!(
+        u8::from(declares_ungated_mod("#[cfg(a)]\nmod bulk;", "bulk")),
+        0
+    );
+    assert_eq!(u8::from(declares_ungated_mod("// mod bulk;", "bulk")), 0);
+    assert_eq!(u8::from(declares_ungated_mod("mod bulk_more;", "bulk")), 0);
+    assert_eq!(u8::from(declares_ungated_mod("", "bulk")), 0);
+    assert_eq!(u8::from(declares_mod("#[cfg(a)]\nmod bulk;", "bulk")), 1);
+    assert_eq!(u8::from(declares_mod("pub mod bulk;", "bulk")), 1);
+    assert_eq!(u8::from(declares_mod("// mod bulk;", "bulk")), 0);
+    assert_eq!(u8::from(declares_mod("", "bulk")), 0);
+
+    let wrappers = read_or_empty("src/link/physics2d/bulk.rs");
+    assert_eq!(
+        u8::from(WRAPPERS.iter().all(|name| has_word(&wrappers, name))),
+        1,
+        "src/link/physics2d/bulk.rs misses a wrapper, or is absent"
+    );
+    assert_eq!(
+        u8::from(crate_has("src/link/bulk_ops_physics2d.rs")),
+        0,
+        "src/link/bulk_ops_physics2d.rs is still there"
+    );
+    assert_eq!(
+        u8::from(declares_ungated_mod(
+            &read_or_empty("src/link/physics2d.rs"),
+            "bulk"
+        )),
+        1,
+        "src/link/physics2d.rs must declare `mod bulk;` without a cfg"
+    );
+    assert_eq!(
+        u8::from(declares_mod(
+            &read_or_empty("src/link.rs"),
+            "bulk_ops_physics2d"
+        )),
+        0,
+        "src/link.rs still declares `mod bulk_ops_physics2d;`"
+    );
+}
+
+#[test]
+fn link_bulk_names_its_types_through_imports() {
+    let imported = "use crate::engine::EngineCore;\nfn f(e: &mut EngineCore) {}";
+    assert_eq!(code_outside_use(imported), "fn f(e: &mut EngineCore) {}");
+    let listed = "use crate::{\n    ecs::error::CoreError,\n};\nfn f() {}";
+    assert_eq!(code_outside_use(listed), "fn f() {}");
+    let full = "fn f(e: &mut crate::engine::EngineCore) -> crate::ecs::error::CoreError {}";
+    assert_eq!(code_outside_use(full), full);
+    assert_eq!(code_outside_use("/// [`crate::engine::EngineCore`]"), "");
+    assert_eq!(code_outside_use(""), "");
+
+    let bulk = read_or_empty("src/link/bulk.rs");
+    assert_ne!(bulk.len(), 0);
+    let code = code_outside_use(&bulk);
+    for path in ["crate::engine::", "crate::ecs::"] {
+        assert_eq!(
+            count(&code, path),
+            0,
+            "src/link/bulk.rs names `{path}` outside a `use` line"
+        );
+    }
+}
+
+#[test]
+fn physics_common_bulk_holds_no_cfg_doc_or_use() {
+    assert_eq!(u8::from(has_use_or_cfg_doc("use a::b;")), 1);
+    assert_eq!(u8::from(has_use_or_cfg_doc("    use a::b;")), 1);
+    assert_eq!(u8::from(has_use_or_cfg_doc("#[cfg(doc)]\nfn f() {}")), 1);
+    assert_eq!(
+        u8::from(has_use_or_cfg_doc("//! use the rows\nfn f() {}")),
+        0
+    );
+    assert_eq!(u8::from(has_use_or_cfg_doc("")), 0);
+
+    let bulk = read_or_empty("src/physics_common/bulk.rs");
+    assert_ne!(bulk.len(), 0);
+    assert_eq!(
+        u8::from(has_use_or_cfg_doc(&bulk)),
+        0,
+        "src/physics_common/bulk.rs holds a `use` line or `#[cfg(doc)]`"
+    );
+}
+
+#[test]
+fn lib_doc_names_real_bulk_files() {
+    let exists = |path: &str| {
+        matches!(
+            path,
+            "bulk_ops.rs" | "link/bulk.rs" | "link/physics2d/bulk.rs"
+        )
+    };
+    let good = "//! - **Bulk ops** (`bulk_ops.rs`, `link/bulk.rs`): batch transfers.";
+    assert_eq!(bulk_line_problems(good, exists), Vec::<String>::new());
+    let missing = "//! - **Engine core** (`engine.rs`)";
+    assert_eq!(bulk_line_problems(missing, exists).len(), 1);
+    assert_eq!(bulk_line_problems("", exists).len(), 1);
+    let none = "//! - **Bulk ops**: batch transfers.";
+    assert_eq!(bulk_line_problems(none, exists).len(), 2);
+    let only = "//! - **Bulk ops** (`bulk_ops.rs`): batch transfers.";
+    assert_eq!(bulk_line_problems(only, exists).len(), 1);
+    let glob = "//! - **Bulk ops** (`bulk_ops*.rs`, `link/bulk.rs`): batch transfers.";
+    assert_eq!(bulk_line_problems(glob, exists).len(), 3);
+    let absent = "//! - **Bulk ops** (`bulk_ops.rs`, `link/gone.rs`): batch transfers.";
+    assert_eq!(bulk_line_problems(absent, exists).len(), 1);
+
+    let lib = read_or_empty("src/lib.rs");
+    assert_ne!(lib.len(), 0);
+    assert_eq!(
+        bulk_line_problems(&lib, |path| crate_has(&format!("src/{path}"))),
+        Vec::<String>::new(),
+        "the `**Bulk ops**` line of src/lib.rs"
+    );
 }
