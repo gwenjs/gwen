@@ -115,6 +115,18 @@ test("language: page without a package heading fails, both pages", () => {
     });
   });
 });
+test("language: second package heading removed under a neighbour heading fails, both pages", () => {
+  for (const rel of PAGES) {
+    withFixture({ a: table("CORE", [entry("X")]), b: table("KIT", [entry("Y")]) }, (root) => {
+      replaceIn(root, rel, "## @gwenjs/b\n", "");
+      assert.deepEqual(found(root), {
+        status: 1,
+        pass: false,
+        hits: [["language", `${rel}:KIT`]],
+      });
+    });
+  }
+});
 test("language: note and listed cause in one language only fail both ways", () => {
   const cases = [
     [entry("N", { en: { cause: "C.", fix: "F.", note: "Note." } }), "CORE:N"],
