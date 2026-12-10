@@ -308,12 +308,13 @@ export const url = preloadMeshCollider("./x.glb");
   const name = names[0];
   expect(assetNamesIn(first.codes.get("b.ts") ?? "")).toEqual([name]);
   expect(first.assets.filter((file) => file === name)).toHaveLength(1);
-  // One bake per module: the two calls of a.ts share one, and b.ts bakes its own.
-  expect(calls.get(key)).toBe(2);
+  // Three calls in two modules, one glb: one bake, even though the modules build at once.
+  expect(calls.get(key)).toBe(1);
   const second = await buildInputs(root, ["a.ts", "b.ts"], units);
   expect(second.codes.get("a.ts")).toBe(first.codes.get("a.ts"));
   expect(second.codes.get("b.ts")).toBe(first.codes.get("b.ts"));
   expect([...second.assets].sort()).toEqual([...first.assets].sort());
+  expect(calls.get(key)).toBe(1);
 });
 
 function getBytes(port: number, path: string): Promise<{ status: number; body: Uint8Array }> {
