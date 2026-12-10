@@ -349,7 +349,7 @@ function importedPackages() {
 test("the core wasm run covers every package the integration-wasm tests import", () => {
   const imported = importedPackages();
   assert.ok(imported.includes("@gwenjs/core"), `core not scanned: ${imported}`);
-  assert.ok(imported.includes("@gwenjs/physics3d"), `physics3d not scanned: ${imported}`);
+  assert.ok(imported.includes("@gwenjs/kit"), `kit not scanned: ${imported}`);
   /** @param {string} name */
   const dirOf = (name) => `packages/${name.replace("@gwenjs/", "")}`;
   withFixture((cwd) => {

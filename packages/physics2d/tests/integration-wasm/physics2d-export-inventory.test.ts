@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
+import { wasmArtifactPath } from "@gwenjs/core/testing";
 import { Physics2DErrorCodes } from "@gwenjs/physics2d";
 import { describe, expect, it } from "vitest";
 
@@ -154,7 +155,7 @@ type Physics2dEngine = {
 };
 
 async function loadPhysics2dGlue(): Promise<Physics2dGlue> {
-  const jsPath = fileURLToPath(new URL("../../wasm/physics2d/gwen_core.js", import.meta.url));
+  const jsPath = wasmArtifactPath("physics2d", "gwen_core.js");
   const loaded: unknown = await import(pathToFileURL(jsPath).href);
   if (!isPhysics2dGlue(loaded)) {
     throw new Error("physics2d glue is missing Engine");
@@ -171,9 +172,7 @@ function isPhysics2dGlue(value: unknown): value is Physics2dGlue {
 }
 
 function physics2dWasmBytes(): Uint8Array<ArrayBuffer> {
-  const wasmPath = fileURLToPath(
-    new URL("../../wasm/physics2d/gwen_core_bg.wasm", import.meta.url),
-  );
+  const wasmPath = wasmArtifactPath("physics2d", "gwen_core_bg.wasm");
   const file = readFileSync(wasmPath);
   const bytes = new Uint8Array(file.byteLength);
   bytes.set(file);

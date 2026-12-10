@@ -28,8 +28,8 @@ const GLUE = {
 } as const;
 
 // physics2d Engine.physics_get_sensor_state returns Uint32Array
-// (packages/core/wasm/physics2d/gwen_core.d.ts:372) while WasmEngine declares
-// Int32Array (packages/core/src/engine/wasm-bridge-types.ts:491).
+// (packages/core/wasm/physics2d/gwen_core.d.ts:372) and Physics2DWasmBridge declares
+// Uint32Array (packages/physics2d/src/plugin/bridge.ts:141).
 function isGlueModule(value: unknown): value is GwenCoreGlueFactoryModule {
   if (typeof value !== "object" || value === null) return false;
   if (!("createGlue" in value) || typeof value.createGlue !== "function") return false;

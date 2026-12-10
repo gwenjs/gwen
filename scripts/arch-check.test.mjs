@@ -524,6 +524,7 @@ function gateTree(source) {
   return {
     ...names,
     "scripts/arch-check.mjs": readFileSync(script, "utf8"),
+    "scripts/arch-identifiers.mjs": readFileSync(join(root, "scripts/arch-identifiers.mjs"), "utf8"),
     "scripts/arch-map.mjs": readFileSync(join(root, "scripts/arch-map.mjs"), "utf8"),
     "scripts/arch-size.mjs": readFileSync(join(root, "scripts/arch-size.mjs"), "utf8"),
     "scripts/generated-files.mjs": readFileSync(join(root, "scripts/generated-files.mjs"), "utf8"),
