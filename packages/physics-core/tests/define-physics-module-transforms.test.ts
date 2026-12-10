@@ -10,7 +10,8 @@ interface Options {
   readonly extra: boolean;
 }
 
-const EXTRA: GwenSourceTransform = { name: "physics3d:extra", run: () => [] };
+const FIRST: GwenSourceTransform = { name: "physics3d:a", run: () => [] };
+const SECOND: GwenSourceTransform = { name: "physics3d:b", run: () => [] };
 
 function unitsOf(
   sourceTransforms: ((options: Readonly<Options>) => readonly GwenSourceTransform[]) | undefined,
@@ -49,11 +50,11 @@ it("setup registers the layer unit then those of sourceTransforms, and only the 
   const given = unitsOf(
     (options) => {
       seen.push(options);
-      return options.extra ? [EXTRA] : [];
+      return options.extra ? [FIRST, SECOND] : [];
     },
     { extra: true },
   );
-  expect(given).toEqual(["physics:layer-inline", "physics3d:extra"]);
+  expect(given).toEqual(["physics:layer-inline", "physics3d:a", "physics3d:b"]);
   expect(seen).toEqual([{ extra: true }]);
   expect(unitsOf(undefined, { extra: true })).toEqual(["physics:layer-inline"]);
   expect(unitsOf(() => [], { extra: true })).toEqual(["physics:layer-inline"]);
