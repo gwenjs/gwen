@@ -192,13 +192,15 @@ The build-time API passed to `setup()`:
 
 | Method | Purpose |
 |--------|---------|
-| `addPlugin(declaration)` | Declare a runtime plugin: { src, export?, name?, options?, requires?, provides?, devOnly? } |
+| `addPlugin(declaration)` | Declare a runtime plugin: { src, export?, name?, options?, optionsFrom?, requires?, provides?, devOnly? } |
 | `addAutoImports(imports)` | Declare auto-imported utilities |
 | `addVitePlugin(plugin)` | Add a Vite plugin to the build |
 | `addSourceTransform(transform)` | Register a build transform named `<namespace>:<transform>` |
 | `extendViteConfig(fn)` | Extend Vite configuration |
 | `hook(event, fn)` | Subscribe to a build-time event |
 | `options` | Access resolved config options |
+
+`optionsFrom` replaces `options` when the plugin options live in `gwen.config`. A string is a top-level key: the generated entry passes `gwenConfig[key] ?? {}` to the factory at run time. A map `{ field: key }` passes `{ field: gwenConfig[key] }`; a field whose key has no value stays `undefined`. Do not set `options` and `optionsFrom` together: `kit.addPlugin()` throws `APP:PLUGIN_NOT_DECLARATIVE`, as it does for an empty string, an empty map or a non-string value.
 
 #### GwenBuildHooks
 

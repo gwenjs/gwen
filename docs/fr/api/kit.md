@@ -190,6 +190,8 @@ interface GwenKit {
 |---------|-----|
 | `addSourceTransform(transform)` | Enregistre une transformation de build nommée `<namespace>:<transform>` |
 
+`optionsFrom` remplace `options` quand les options du plugin vivent dans `gwen.config`. Une chaîne est une clé de premier niveau : l'entrée générée passe `gwenConfig[clé] ?? {}` à la fabrique à l'exécution. Une table `{ champ: clé }` passe `{ champ: gwenConfig[clé] }` ; un champ dont la clé n'a pas de valeur reste `undefined`. Ne mettez pas `options` et `optionsFrom` ensemble : `kit.addPlugin()` lève `APP:PLUGIN_NOT_DECLARATIVE`, comme pour une chaîne vide, une table vide ou une valeur qui n'est pas une chaîne.
+
 ### GwenBuildHooks
 
 **Signature:**
