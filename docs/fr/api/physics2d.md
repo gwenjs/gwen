@@ -606,7 +606,7 @@ function physics2dVitePlugin(options?: Physics2DVitePluginOptions): Plugin
 // import { physics2dVitePlugin } from '@gwenjs/physics2d/module'
 ```
 
-**Description.** Enregistre l'unité `gwen:layer-inline` sur `gwen:transform-pipeline`. Enregistré automatiquement quand le module physics2d est utilisé. Une config Vite manuelle exige `gwen()` de `@gwenjs/vite` dans la config Vite. `Physics2DVitePluginOptions` est vide.
+**Description.** `physics2dVitePlugin` est déprécié. Il n'enregistre aucune unité ; il lève seulement `PHYSICS2D:VITE_PIPELINE_MISSING` quand `gwen:transform-pipeline` n'est pas dans la config Vite. Le module physics2d enregistre l'unité `physics:layer-inline` sur `gwen:transform-pipeline`. Une config Vite manuelle exige le module physics et `gwen()` de `@gwenjs/vite` dans la config Vite. `Physics2DVitePluginOptions` est vide.
 
 **Paramètres:**
 | Paramètre | Type | Description |

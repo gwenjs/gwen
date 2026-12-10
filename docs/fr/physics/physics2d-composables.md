@@ -64,7 +64,7 @@ export default defineConfig({
 | `debug` | `boolean` | `false` | Activer le renderer de débogage |
 
 :::tip Intégration des couches
-`gwen:physics2d` enregistre l'unité `gwen:layer-inline` sur le pipeline de transformation. Une config Vite manuelle exige `gwen()` dans la config Vite.
+Le module physics2d enregistre l'unité `physics:layer-inline` sur le pipeline de transformation. `physics2dVitePlugin` est déprécié et n'enregistre aucune unité. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
 :::
 
 ## Comportement Rapier 0.36

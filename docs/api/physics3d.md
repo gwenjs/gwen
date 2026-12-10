@@ -472,7 +472,7 @@ interface GwenPhysics3DPluginOptions {
 
 The plugin does two build-time jobs:
 
-1. **Layer inlining** — registers `gwen:layer-inline` on `gwen:transform-pipeline`. `Layers.player` becomes its bitmask. A manual Vite config needs `gwen()` in the Vite config.
+1. **Layer inlining** — the physics3d module registers `physics:layer-inline` on `gwen:transform-pipeline`; this plugin registers nothing for it. `Layers.player` becomes its bitmask. A manual Vite config needs the physics module and `gwen()` in the Vite config.
 2. **BVH pre-baking** (opt-in) — `useMeshCollider('./terrain.glb')` (a `../` path too, or `useMeshCollider(path)` with `const path = './terrain.glb'` in scope) is rewritten to `useMeshCollider({ __bvhUrl: import.meta.env.BASE_URL + "bvh-<hash>.bin" })`. The other keys of the second argument are kept; `mesh` is consumed. The build emits that file at the root of the output directory, and `import.meta.env.BASE_URL` is Vite's resolved `base`, so the url honours `base`. Dev serves the same bytes from memory. An absent file or a failed bake throws `VITE:BVH_PREBAKE_FAILED`. A call the transform does not rewrite (the option is off, a path held in anything but a literal or a `const` string binding, variable options, a spread, a computed key, a `mesh` that is not a string literal or is repeated) stays in the code and throws when it runs, as described under `useMeshCollider`. `useConvexCollider` is not rewritten.
 
 :::tip BVH pre-bake workflow

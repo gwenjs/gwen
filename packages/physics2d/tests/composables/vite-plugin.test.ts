@@ -6,7 +6,9 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { createServer, resolveConfig, type Plugin, type ViteDevServer } from "vite";
 import { describe, it, expect } from "vitest";
+import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import { gwen } from "@gwenjs/vite";
+import physicsModule from "../../src/module.js";
 import { physics2dVitePlugin } from "../../src/vite-plugin.js";
 
 const MODULE_ID = "/src/layers.ts";
@@ -37,6 +39,33 @@ function layerNames(plugin: Plugin): string[] {
     if (typeof name === "string" && name.endsWith(":layer-inline")) found.push(name);
   }
   return found;
+}
+
+/** The build transforms the real physics module registers, through a recording kit. */
+function moduleUnits(): GwenSourceTransform[] {
+  const units: GwenSourceTransform[] = [];
+  const kit: GwenKit = {
+    addPlugin() {},
+    addAutoImports() {},
+    addVitePlugin() {},
+    addSourceTransform(unit) {
+      units.push(unit);
+    },
+    extendViteConfig() {},
+    hook() {},
+    options: {},
+  };
+  physicsModule.setup({}, kit);
+  return units;
+}
+
+/** Registers the module units on the pipeline the way `gwen()` does for a loaded module. */
+function registerModuleUnits(pipeline: Plugin): void {
+  const api: unknown = pipeline.api;
+  const register: unknown =
+    typeof api === "object" && api !== null && "registerKit" in api ? api.registerKit : undefined;
+  if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
+  for (const unit of moduleUnits()) Reflect.apply(register, api, [unit]);
 }
 
 const VLQ_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -154,14 +183,24 @@ function aliasSource(): string {
   ].join("\n");
 }
 
+/** `withServer` plus the units of the physics2d module on the pipeline. */
+function withModule(
+  source: string,
+  run: (server: ViteDevServer, pipeline: Plugin) => Promise<void>,
+): Promise<void> {
+  return withServer(source, 1, run, true);
+}
+
 async function withServer(
   source: string,
   copies: number,
   run: (server: ViteDevServer, pipeline: Plugin) => Promise<void>,
+  withModuleUnits = false,
 ): Promise<void> {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
   if (pipeline === undefined) return;
+  if (withModuleUnits) registerModuleUnits(pipeline);
   const physics: Plugin[] = [];
   for (let index = 0; index < copies; index += 1) physics.push(physics2dVitePlugin());
   let server: ViteDevServer | undefined;
@@ -197,7 +236,7 @@ describe("physics2dVitePlugin on the transform pipeline", () => {
 
   it("a layer reference inside a string is kept and the map is valid", async () => {
     const source = stringSource();
-    await withServer(source, 1, async (server) => {
+    await withModule(source, async (server) => {
       const result = await server.transformRequest(MODULE_ID);
       const code = result?.code ?? "";
       expect(code).toContain('const label = "Layers.wall";');
@@ -226,7 +265,7 @@ describe("physics2dVitePlugin on the transform pipeline", () => {
   });
 
   it("an aliased defineLayers import and a shifted expression are inlined", async () => {
-    await withServer(aliasSource(), 1, async (server) => {
+    await withModule(aliasSource(), async (server) => {
       const result = await server.transformRequest(MODULE_ID);
       expect(result?.code).toContain("const label = 5;");
       expect(result?.code).not.toContain("Layers.wall");
@@ -243,7 +282,12 @@ describe("physics2dVitePlugin on the transform pipeline", () => {
 
   it("is marked @deprecated in the JSDoc of the exported function", () => {
     const file = fileURLToPath(new URL("../../src/vite-plugin.ts", import.meta.url));
-    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    const source = ts.createSourceFile(
+      file,
+      readFileSync(file, "utf8"),
+      ts.ScriptTarget.Latest,
+      true,
+    );
     let deprecated: ts.JSDocDeprecatedTag | undefined;
     let found = false;
     source.forEachChild((node) => {

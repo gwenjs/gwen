@@ -211,6 +211,8 @@
     {"rule":"names","file":"packages/plugin-conformance/src/check-peers.ts","to":"@gwenjs/renderer-core","from":"@gwenjs/plugin-conformance","count":1},
     {"rule":"names","file":"packages/vite/src/pipeline/canonical.ts","to":"@gwenjs/physics2d","from":"@gwenjs/vite","count":1},
     {"rule":"names","file":"packages/vite/src/pipeline/canonical.ts","to":"@gwenjs/physics3d","from":"@gwenjs/vite","count":3},
+    {"rule":"names","file":"packages/physics-core/src/transforms/layer-inline.ts","to":"@gwenjs/physics2d","from":"@gwenjs/physics-core","count":1,"ticket":"#840","reason":"the unit names the import sources of defineLayers, as the copy in @gwenjs/vite does; that copy leaves in pull request 4"},
+    {"rule":"names","file":"packages/physics-core/src/transforms/layer-inline.ts","to":"@gwenjs/physics3d","from":"@gwenjs/physics-core","count":1,"ticket":"#840","reason":"the unit names the import sources of defineLayers, as the copy in @gwenjs/vite does; that copy leaves in pull request 4"},
     {"rule":"relative-import","file":"packages/camera-core/tests/module-globals.test.ts","to":"@gwenjs/app","from":"@gwenjs/camera-core","count":2},
     {"rule":"relative-import","file":"packages/docs-check/tests/docs-conformance.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/docs-check","count":3},
     {"rule":"relative-import","file":"packages/docs-check/tests/docs-source-transforms.test.ts","to":"@gwenjs/vite","from":"@gwenjs/docs-check","count":1},

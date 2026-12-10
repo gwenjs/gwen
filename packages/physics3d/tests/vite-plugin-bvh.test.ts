@@ -9,7 +9,9 @@ import { basename, dirname, join } from "node:path";
 import { runInNewContext } from "node:vm";
 import { build, createServer, type Plugin, type ViteDevServer } from "vite";
 import { afterEach, expect, it } from "vitest";
+import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import { gwen } from "@gwenjs/vite";
+import physicsModule from "../src/module.js";
 import { _setBuildToolsLoader, physics3dVitePlugin } from "../src/vite-plugin.js";
 import { localVitePlugin } from "./support/local-vite-plugin";
 
@@ -124,11 +126,40 @@ function preloadCall(name: string, url: string = devUrl(name)): string {
   return `preloadMeshCollider(${url})`;
 }
 
-function pipelineOf(): Plugin {
+/** The build transforms the real physics3d module registers, through a recording kit. */
+function moduleUnits(): GwenSourceTransform[] {
+  const units: GwenSourceTransform[] = [];
+  const kit: GwenKit = {
+    addPlugin() {},
+    addAutoImports() {},
+    addVitePlugin() {},
+    addSourceTransform(unit) {
+      units.push(unit);
+    },
+    extendViteConfig() {},
+    hook() {},
+    options: {},
+  };
+  physicsModule.setup({}, kit);
+  return units;
+}
+
+/** Registers the module units on the pipeline the way `gwen()` does for a loaded module. */
+function registerModuleUnits(pipeline: Plugin): void {
+  const api: unknown = pipeline.api;
+  const register: unknown =
+    typeof api === "object" && api !== null && "registerKit" in api ? api.registerKit : undefined;
+  if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
+  for (const unit of moduleUnits()) Reflect.apply(register, api, [unit]);
+}
+
+function pipelineOf(withModuleUnits = false): Plugin {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
   if (pipeline === undefined) throw new Error("gwen:transform-pipeline is absent");
-  return localVitePlugin(pipeline);
+  const local = localVitePlugin(pipeline);
+  if (withModuleUnits) registerModuleUnits(local);
+  return local;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -227,11 +258,12 @@ async function withServer(
   plugins: Plugin[],
   run: (server: ViteDevServer, pipeline: Plugin) => Promise<void>,
   config?: {
+    readonly moduleUnits?: boolean;
     readonly base?: string;
     readonly fs?: { readonly strict: true; readonly allow: readonly string[] };
   },
 ): Promise<void> {
-  const pipeline = pipelineOf();
+  const pipeline = pipelineOf(config?.moduleUnits === true);
   let server: ViteDevServer | undefined;
   try {
     server = await createServer({
@@ -902,15 +934,20 @@ const Layers = defineLayers({ ground: 1, player: 2 });
 export const anchor = useMeshCollider("./x.glb", { friction: 2, layer: Layers.ground });
 `;
   const root = project({ "src/game.ts": source, "src/x.glb": GLB });
-  await withServer(root, [physics3dVitePlugin({ bvhPrebake: true })], async (server) => {
-    const code = server
-      .transformRequest("/src/game.ts")
-      .then((result) => (result?.code ?? "").replace(/\s+/g, " "));
-    await expect(code).resolves.toContain(
-      `__bvhUrl: ${devUrl(assetName(BAKED))}, friction: 2, layer: 1`,
-    );
-    await expect(code).resolves.not.toContain("Layers.");
-  });
+  await withServer(
+    root,
+    [physics3dVitePlugin({ bvhPrebake: true })],
+    async (server) => {
+      const code = server
+        .transformRequest("/src/game.ts")
+        .then((result) => (result?.code ?? "").replace(/\s+/g, " "));
+      await expect(code).resolves.toContain(
+        `__bvhUrl: ${devUrl(assetName(BAKED))}, friction: 2, layer: 1`,
+      );
+      await expect(code).resolves.not.toContain("Layers.");
+    },
+    { moduleUnits: true },
+  );
 });
 
 it.each([

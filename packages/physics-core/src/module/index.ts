@@ -5,12 +5,14 @@
 import { defineGwenModule } from "@gwenjs/kit/module";
 import type { GwenModule } from "@gwenjs/kit/module";
 import type { AutoImport, DeepPartial, GwenConfigIssue, VitePlugin } from "@gwenjs/schema";
+import { layerInlineTransform } from "../transforms/layer-inline.js";
 
 /**
  * Input of {@link definePhysicsModule}.
  *
  * `setup` registers `plugin` with the resolved options, copies `autoImports`,
- * and copies the fields of the Vite plugin built from those options.
+ * copies the fields of the Vite plugin built from those options, and registers the
+ * `physics:layer-inline` build transform.
  *
  * @template Options - Options stored under `configKey`.
  */
@@ -80,6 +82,7 @@ export function definePhysicsModule<Options extends object = Record<string, unkn
       kit.addPlugin({ ...plugin, options });
       kit.addAutoImports([...autoImports]);
       kit.addVitePlugin({ ...vitePlugin(options) });
+      kit.addSourceTransform(layerInlineTransform);
     },
   };
   if (coreBuild !== undefined) moduleDefinition.meta.coreBuild = coreBuild;
