@@ -154,7 +154,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
   let projectRoot = process.cwd();
   let entryProfile: EntryProfile = "release";
   let _declarations: PluginDeclaration[] = [];
-  let _bootstrapDeclarations: PluginDeclaration[] = [];
   let _resolved: ResolvedGwenConfig | undefined;
   let _app: GwenApp | undefined;
   let _loadPromise: Promise<void> | undefined;
@@ -218,7 +217,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     _resolved = gwenConfig;
     _app = app;
     _declarations = app.pluginDeclarations;
-    _bootstrapDeclarations = app.bootstrapDeclarations;
     _sceneState = undefined;
     localPluginsScan.root = root;
     localPluginsScan.dir = gwenConfig.localPluginsDir ?? "src/plugins";
@@ -334,7 +332,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             cssFiles,
             _resolved,
             entryProfile,
-            _bootstrapDeclarations,
+            _app?.bootstrapDeclarations,
           );
         }
 
