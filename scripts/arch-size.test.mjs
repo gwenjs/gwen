@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -221,4 +229,81 @@ test("S9 stacked attributes, string braces and a middle block", () => {
     status: 1,
     stdout: over(RS, MAX + 1),
   });
+});
+
+test("S10 the map holds the two size rules with record 0010", () => {
+  const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  const rules = map.rules.filter((rule) => rule.kind === "size");
+  assert.deepEqual(
+    rules.map((rule) => [rule.id, rule.max, rule.record]),
+    [
+      ["size:rust", MAX, "0010"],
+      ["size:ts", MAX, "0010"],
+    ],
+  );
+  for (const rule of rules) assert.ok(rule.fix.length > 0, rule.id);
+  const records = readdirSync(join(root, "internals-docs/adr")).filter((name) =>
+    name.startsWith("0010-"),
+  );
+  assert.equal(records.length, 1);
+});
+
+test("S11 the real repo passes and entries equal the measured size", () => {
+  const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
+  const sized = baseline.entries.filter((item) => item.rule.startsWith("size:"));
+  assert.ok(sized.length > 0, "the baseline records the oversized files");
+  const splitBy = {
+    "crates/gwen-core/src/bindings.rs": "#810",
+    "crates/gwen-core/src/ecs/chunk_store.rs": "#816",
+    "crates/gwen-core/src/physics2d/world.rs": "#815",
+    "crates/gwen-core/src/physics3d/world.rs": "#814",
+    "packages/app/src/app.ts": "#830",
+    "packages/core/src/actor/runtime/define-actor.ts": "#829",
+    "packages/core/src/engine/wasm-bridge.ts": "#825",
+  };
+  for (const item of sized) {
+    assert.equal(item.ticket, splitBy[item.file] ?? "#759", item.file);
+    assert.ok(item.reason.length > 0, item.file);
+    assert.ok(item.count > MAX, item.file);
+  }
+  assert.ok(sized.some((item) => item.file === "crates/gwen-core/src/bindings.rs"));
+  const args = [
+    script,
+    "--map",
+    "architecture/map.json",
+    "--baseline",
+    "architecture/baseline.json",
+  ];
+  const result = spawnSync(process.execPath, [...args, "--root", "."], {
+    cwd: root,
+    encoding: "utf8",
+    env: gitEnv(),
+  });
+  assert.equal(result.stdout, OK);
+  assert.equal(result.status, 0);
+});
+
+test("S12 the surface-ceiling test, helpers and share files are gone", () => {
+  const dir = join(root, "crates/gwen-core/tests");
+  const text = readFileSync(join(dir, "module_direction.rs"), "utf8");
+  const removed = [
+    "fn surface_ceiling_holds_day_one_shares",
+    "fn code_line_numbers",
+    "fn code_lines",
+    "fn ceiling_failure",
+    "fn item_end",
+    "fn requires_test",
+    "mod share_",
+    "surface-ceiling",
+  ];
+  for (const name of removed) assert.equal(text.includes(name), false, name);
+  for (const name of ["fn is_comment", "fn code_part"])
+    assert.equal(text.includes(name), true, name);
+  for (const name of ["owner_758", "owner_786", "owner_787", "owner_788"])
+    assert.equal(text.includes(`mod ${name};`), true, name);
+  const shares = readdirSync(join(dir, "module_direction")).filter((name) =>
+    name.startsWith("share_"),
+  );
+  assert.deepEqual(shares, []);
+  assert.equal(existsSync(join(dir, "module_direction/share_bulk_test.rs")), false);
 });
