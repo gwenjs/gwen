@@ -303,6 +303,22 @@
       "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
     },
     {
+      "id": "forbidden-specifier:@gwenjs/physics2d:vite",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/physics2d",
+      "specifier": "@gwenjs/vite",
+      "files": "src",
+      "record": "0008", "fix": "keep @gwenjs/vite out of src; import it in tests only"
+    },
+    {
+      "id": "forbidden-specifier:@gwenjs/physics3d:vite",
+      "kind": "forbidden-specifier",
+      "from": "@gwenjs/physics3d",
+      "specifier": "@gwenjs/vite",
+      "files": "src",
+      "record": "0008", "fix": "keep @gwenjs/vite out of src; import it in tests only"
+    },
+    {
       "id": "layers:@gwenjs/core",
       "kind": "layers",
       "unit": "@gwenjs/core",

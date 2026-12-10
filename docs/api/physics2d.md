@@ -598,34 +598,7 @@ function patchTilemapPhysicsChunk(
 
 ## Vite Integration
 
-### physics2dVitePlugin(options?)
-
-**Signature:**
-```ts
-function physics2dVitePlugin(options?: Physics2DVitePluginOptions): Plugin
-// import { physics2dVitePlugin } from '@gwenjs/physics2d/module'
-```
-
-**Description.** `physics2dVitePlugin` is deprecated. It registers no unit; it only throws `PHYSICS2D:VITE_PIPELINE_MISSING` when `gwen:transform-pipeline` is not in the Vite config. The physics2d module registers the `physics:layer-inline` unit on `gwen:transform-pipeline`. A manual Vite config needs the physics module and `gwen()` from `@gwenjs/vite` in the Vite config. `Physics2DVitePluginOptions` is empty.
-
-**Parameters:**
-| Param | Type | Description |
-|---|---|---|
-| options | `Physics2DVitePluginOptions` | Empty. The plugin takes no options |
-
-**Returns:** `Plugin` (the Vite plugin type). `Physics2DVitePluginOptions` is an empty record.
-
-> **Note:** `Physics2DConfig` has no `vite` key. The module calls `physics2dVitePlugin()` with no options.
-> ```ts
-> // gwen.config.ts
-> export default defineConfig({
->   modules: ['@gwenjs/physics2d'],
->   physics2d: {
->     gravity: { y: +490.5 },
->     maxLinearVelocity: 20000, // world units per second; also Rapier's per-substep cap
->   },
-> })
-> ```
+`physics2dVitePlugin` is removed. The `@gwenjs/physics2d` module adds its own Vite plugin and registers the `physics:layer-inline` unit on `gwen:transform-pipeline`. A manual Vite config needs the physics module and `gwen()` from `@gwenjs/vite`.
 
 ## Rapier 0.36
 

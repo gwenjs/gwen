@@ -428,7 +428,9 @@ test("A12 stale entry prints remove it from the baseline", () => {
 });
 
 test("A13 real map holds the six rules", () => {
-  const rules = readMap().rules.filter((rule) => rule.kind === "forbidden-specifier");
+  const rules = readMap().rules.filter(
+    (rule) => rule.kind === "forbidden-specifier" && rule.specifier === SPEC,
+  );
   assert.equal(rules.length, 6);
   assert.deepEqual(rules.map((rule) => rule.from).sort(), [...UNITS].sort());
   for (const rule of rules) {

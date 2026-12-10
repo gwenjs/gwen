@@ -15,11 +15,8 @@
 import { definePhysicsModule } from "@gwenjs/physics-core/module";
 import { PHYSICS2D_DEFAULTS, checkPhysics2DConfig } from "./config";
 import type { Physics2DConfig } from "./types";
-import { physics2dVitePlugin, type Physics2DVitePluginOptions } from "./vite-plugin";
+import { physics2dVitePlugin } from "./vite-plugin";
 import type {} from "./augment";
-
-export { physics2dVitePlugin };
-export type { Physics2DVitePluginOptions };
 
 /**
  * GWEN module for the Physics 2D plugin.
