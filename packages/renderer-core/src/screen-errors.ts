@@ -30,7 +30,7 @@ export class ScreenResizeObserverError extends GwenError {
       "ResizeObserver is not available in this environment.",
       {
         hint: __GWEN_DEV__
-          ? "Pass `screen: { sizeProvider: StaticSizeProvider({ width: W, height: H }) }` in gwen.config.ts for Node.js or server environments."
+          ? "Provide `screenSizeProvider` from a runtime plugin, for example `StaticSizeProvider({ width: W, height: H })`, for Node.js or server environments."
           : undefined,
       },
     );

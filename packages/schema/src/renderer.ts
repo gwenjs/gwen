@@ -504,6 +504,29 @@ export interface ViewportBoundsProvider {
 }
 
 /**
+ * Controls how `ScreenPlugin` discovers and tracks the game container size.
+ *
+ * A runtime plugin provides it as the `screenSizeProvider` service. Implement it to support
+ * custom environments (Electron, native WebViews, game servers, etc.).
+ */
+export interface ScreenSizeProvider {
+  /**
+   * Returns the current container size in CSS pixels and, when the provider knows it,
+   * the device pixel ratio. Called once at engine initialisation and whenever the size changes.
+   */
+  getSize(): { width: number; height: number; dpr?: number };
+
+  /**
+   * Subscribes to size changes. Called once at `engine:init`.
+   *
+   * @param callback - Invoked with new dimensions, and the device pixel ratio when known,
+   *   whenever the container resizes.
+   * @returns A cleanup function. Called automatically by `ScreenPlugin` on `engine:stop`.
+   */
+  subscribe(callback: (width: number, height: number, dpr?: number) => void): () => void;
+}
+
+/**
  * Runtime interface for the screen service.
  * Accessible to plugin authors via `engine.inject("screenService")`.
  * Game code should use `useScreen()` instead.

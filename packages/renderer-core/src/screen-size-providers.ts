@@ -18,29 +18,9 @@
  * ```
  */
 
-/**
- * Controls how `ScreenPlugin` discovers and tracks the game container size.
- *
- * Implement this interface to support custom environments (Electron, native
- * WebViews, game servers, etc.). Pass your implementation via the `screen.sizeProvider`
- * option in `gwen.config.ts`.
- */
-export interface ScreenSizeProvider {
-  /**
-   * Returns the current container size in CSS pixels and, when the provider knows it,
-   * the device pixel ratio. Called once at engine initialisation and whenever the size changes.
-   */
-  getSize(): { width: number; height: number; dpr?: number };
+import type { ScreenSizeProvider } from "@gwenjs/schema";
 
-  /**
-   * Subscribes to size changes. Called once at `engine:init`.
-   *
-   * @param callback - Invoked with new dimensions, and the device pixel ratio when known,
-   *   whenever the container resizes.
-   * @returns A cleanup function. Called automatically by `ScreenPlugin` on `engine:stop`.
-   */
-  subscribe(callback: (width: number, height: number, dpr?: number) => void): () => void;
-}
+export type { ScreenSizeProvider };
 
 /**
  * A `ScreenSizeProvider` that never changes — always returns the same dimensions.

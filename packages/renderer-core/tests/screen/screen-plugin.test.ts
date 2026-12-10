@@ -142,6 +142,7 @@ describe("ScreenPlugin", () => {
     const engine = makeEngine();
     const warnSpy = vi.spyOn(engine.logger.child("renderer-core:screen"), "warn");
     ScreenPlugin().setup(engine);
+    engine._fire("engine:init");
     const text = warnSpy.mock.calls.map((call) => String(call[0])).join("\n");
     expect(text).toContain("RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE");
     expect(text).not.toContain("http");
