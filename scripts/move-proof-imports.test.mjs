@@ -133,7 +133,7 @@ test("case 10 a guards fail once and with no base text", () => {
 test("case 10 b accepts moved names and guards fail once", () => {
   const stay = 'import type { Stay } from "./b";';
   const wrong = 'import type { Moved } from "./c";';
-  const js = 'import type { Moved } from "./b.js";';
+  const js = 'import type { Moved } from "./c.js";';
   const decls = [
     "export interface Moved {}",
     "export interface Moved2 {}",

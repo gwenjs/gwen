@@ -74,6 +74,24 @@ const imports = createImportRules({ specifierFiles, tsFile, declaredName, markGl
 
 export { isProductionPath, isTestPath };
 
+// The names of the re-export statements of `old` that moved whole into `home`: each line of the
+// statement is a moved line of `old`, and the lines follow one another at the base, in order.
+function reexportedNames(added, home, old) {
+  const names = new Set();
+  const lines = added
+    .filter((line) => line.file === home && line.kind === "moved" && line.match?.file === old)
+    .map((line) => ({ ...line, used: false }));
+  lines.forEach((_, index) => {
+    const statement = imports.statementAt(lines, index, "export");
+    if (statement === null) return;
+    const rows = statement.rows.map((row) => row.line);
+    const parts = [...statement.shell, ...rows].sort((a, b) => a.line - b.line);
+    if (!parts.every((line, i) => i === 0 || line.match.line === parts[i - 1].match.line + 1)) return;
+    for (const row of statement.rows) for (const name of row.names) names.add(name);
+  });
+  return names;
+}
+
 // Case 5, after the moves: a re-export at the old path of names that moved, exported at the base.
 function acceptReexports(added, created) {
   const from = (home, old) => (line) => line.file === home && line.match !== null && line.match.file === old;
@@ -90,7 +108,9 @@ function acceptReexports(added, created) {
       const only = own.every((line) => line.kind === "moved" && line.match.file === head.file);
       if (!created.has(home) || !only) return;
     }
+    const kept = reexportedNames(added, home, head.file);
     const moved = (name) =>
+      kept.has(name) ||
       added.some(
         (line) =>
           line.kind === "moved" &&

@@ -173,6 +173,13 @@ export function parseTsImport(text) {
 export function nameKey(names) {
   return names.slice().sort().join("\0");
 }
+// A JavaScript specifier of a TypeScript file also names its twin: `./x.js` is `x.ts` or `x.tsx`.
+const TWINS = new Map([
+  [".js", [".ts", ".tsx"]],
+  [".jsx", [".tsx"]],
+  [".mjs", [".mts"]],
+  [".cjs", [".cts"]],
+]);
 export function specifierFiles(fromFile, spec) {
   if (!spec.startsWith(".")) return [];
   const parts = [];
@@ -182,6 +189,9 @@ export function specifierFiles(fromFile, spec) {
     else parts.push(part);
   }
   const joined = parts.join("/");
+  const dot = joined.lastIndexOf(".");
+  const twins = TWINS.get(joined.slice(dot));
+  if (twins !== undefined) return [joined, ...twins.map((ext) => `${joined.slice(0, dot)}${ext}`)];
   if (/\.(?:tsx|ts|jsx|js|mjs|cjs|mts|cts)$/.test(joined)) return [joined];
   return [".ts", ".tsx", ".js", ".jsx", ".mjs"].map((ext) => `${joined}${ext}`);
 }
