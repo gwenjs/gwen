@@ -56,17 +56,10 @@ const BODY_METHODS: readonly string[] = [
   "setLinearDamping",
 ];
 
-/** The two types the body methods take, declared at module level of body-management, not exported. */
+/** The two bridge types of body-management: module level, not exported. */
 const BRIDGE_TYPES: readonly string[] = ["LiveBridge", "ReadScratch"];
-
-/** The type alias declarations that are statements of the module. */
-function moduleTypeAliases(source: ts.SourceFile): Map<string, ts.TypeAliasDeclaration> {
-  const found = new Map<string, ts.TypeAliasDeclaration>();
-  for (const statement of source.statements) {
-    if (ts.isTypeAliasDeclaration(statement)) found.set(statement.name.text, statement);
-  }
-  return found;
-}
+const moduleTypeAliases = (file: ts.SourceFile) =>
+  new Map(file.statements.filter(ts.isTypeAliasDeclaration).map((n) => [n.name.text, n] as const));
 
 /** The function and interface declarations that are statements of the module. */
 function moduleDeclarations(source: ts.SourceFile): Map<string, ts.Node> {
@@ -217,56 +210,34 @@ describe("Physics2D plugin hoist", () => {
   it("the thirteen body methods and the two bridge types are module level declarations of body-management and none is declared in index", () => {
     const declared = moduleDeclarations(bodies);
     const types = moduleTypeAliases(bodies);
-    const missing: string[] = [];
-    const notStateFirst: string[] = [];
-    for (const name of BODY_METHODS) {
-      const declaration = declared.get(name);
-      if (declaration === undefined) missing.push(name);
-      else if (
-        parameterNames(bodies, declaration)[0] !== "st" ||
-        parameterTypes(bodies, declaration)[0] !== "P2State"
-      ) {
-        notStateFirst.push(name);
-      }
-    }
-    for (const name of BRIDGE_TYPES) {
-      if (!types.has(name)) missing.push(name);
-    }
-    expect(missing).toEqual([]);
-    expect(notStateFirst).toEqual([]);
-
-    const exportedTypes = BRIDGE_TYPES.filter((name) => {
-      const node = types.get(name);
-      return (
-        node !== undefined && (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) !== 0
-      );
-    });
-    expect(exportedTypes).toEqual([]);
-
-    const stillInIndex = [...BODY_METHODS, ...BRIDGE_TYPES].filter(
-      (name) => declaredUnder(index).has(name) || moduleTypeAliases(index).has(name),
-    );
-    expect(stillInIndex).toEqual([]);
+    const stateFirst = (name: string): boolean =>
+      parameterNames(bodies, declared.get(name))[0] === "st" &&
+      parameterTypes(bodies, declared.get(name))[0] === "P2State";
+    expect(BODY_METHODS.filter((name) => !stateFirst(name))).toEqual([]);
+    expect(BRIDGE_TYPES.filter((name) => !types.has(name))).toEqual([]);
+    expect(
+      BRIDGE_TYPES.filter((name) => types.get(name)?.getText(bodies).startsWith("export")),
+    ).toEqual([]);
+    const names = [...BODY_METHODS, ...BRIDGE_TYPES];
+    expect(
+      names.filter((name) => declaredUnder(index).has(name) || moduleTypeAliases(index).has(name)),
+    ).toEqual([]);
   });
 
   it("index imports the thirteen body methods from body-management and each api member is one call to the imported name", () => {
-    const imported = new Set<string>();
-    let importCount = 0;
-    for (const statement of index.statements) {
-      if (
-        ts.isImportDeclaration(statement) &&
-        ts.isStringLiteral(statement.moduleSpecifier) &&
-        statement.moduleSpecifier.text === "./body-management"
-      ) {
-        importCount += 1;
-        const bindings = statement.importClause?.namedBindings;
-        if (bindings !== undefined && ts.isNamedImports(bindings)) {
-          for (const element of bindings.elements) imported.add(element.name.text);
-        }
-      }
-    }
-    expect(importCount).toBe(1);
-    expect(BODY_METHODS.filter((name) => !imported.has(name))).toEqual([]);
+    const imports = index.statements.filter(
+      (node): node is ts.ImportDeclaration =>
+        ts.isImportDeclaration(node) &&
+        node.moduleSpecifier.getText(index) === '"./body-management"',
+    );
+    const imported = imports.flatMap((node) => {
+      const bindings = node.importClause?.namedBindings;
+      return bindings !== undefined && ts.isNamedImports(bindings)
+        ? bindings.elements.map((element) => element.name.text)
+        : [];
+    });
+    expect(imports).toHaveLength(1);
+    expect(BODY_METHODS.filter((name) => !imported.includes(name))).toEqual([]);
 
     const literal = apiLiteral();
     expect(literal).toBeDefined();
