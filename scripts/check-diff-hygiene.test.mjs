@@ -1086,7 +1086,7 @@ function runHygiene(dir, env) {
   return spawnSync(process.execPath, [hygieneScript], { cwd: dir, env, encoding: 'utf8' });
 }
 
-test('a renamed file is read as a rename', () => {
+test('a renamed file is scanned as a rename and proven as a move', () => {
   const { dir, env } = initFixture();
   try {
     const lines = [
@@ -1110,9 +1110,104 @@ test('a renamed file is read as a rename', () => {
     gitFixture(dir, ['commit', '-m', 'rename a'], env);
     const result = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout ?? '', /moved 0 glue 0 edited 1/, result.stdout ?? '');
+    assert.match(result.stdout ?? '', /moved 6 glue 0 edited 1/, result.stdout ?? '');
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const disable = `  // ${['eslint', 'disable'].join('-')}-next-line no-console`;
+const tLines = (importPath) => [
+  `import { a } from '${importPath}';`,
+  'export const t1 = 1;',
+  'export const t2 = 2;',
+  'export const t3 = 3;',
+  'export const t4 = 4;',
+  'export const t5 = 5;',
+  'export const t6 = 6;',
+  'export const t7 = 7;',
+  'export const t8 = a;',
+];
+const consts = ['export const s1 = 1;', 'export const s2 = 2;', 'export const s3 = 3;', 'export const s4 = 4;'];
+const fLines = (log) => ['export function f() {', disable, `  console.log('${log}');`, '}'];
+
+/**
+ * Commits `files` (a null content deletes the file) and returns the new HEAD.
+ * @param {string} dir
+ * @param {Record<string, string | undefined>} env
+ * @param {Record<string, string[] | null>} files
+ */
+function commitFiles(dir, env, files) {
+  for (const [name, lines] of Object.entries(files)) {
+    if (lines === null) {
+      rmSync(path.join(dir, name));
+      continue;
+    }
+    mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
+    writeFileSync(path.join(dir, name), `${lines.join('\n')}\n`);
+  }
+  gitFixture(dir, ['add', '-A'], env);
+  gitFixture(dir, ['commit', '-m', 'step'], env);
+  return gitFixture(dir, ['rev-parse', 'HEAD'], env);
+}
+
+/**
+ * Base: a near-total rename source and a file holding `f`. Head: the rename
+ * (one import rewritten) and `extra` files.
+ * @param {Record<string, string[] | null>} extra
+ * @param {string[]} [tail] lines kept unchanged at the end of the renamed file
+ * @param {boolean} [edit] also edit one const line of the renamed file, so the proof fails
+ */
+function renameFixture(extra, tail = [], edit = false) {
+  const { dir, env } = initFixture();
+  const base = commitFiles(dir, env, {
+    'src/hooks/t.ts': [...tLines('./a'), ...tail],
+    'src/hooks/s.ts': [...consts, ...fLines('x')],
+  });
+  commitFiles(dir, env, { 'src/hooks/t.ts': null, 'src/bridge/t.ts': [...tLines('../hooks/a').map((line) => (edit ? line.replace('t5 = 5', 't5 = 50') : line)), ...tail], ...extra });
+  return { dir, run: () => runHygiene(dir, childEnv({ HYGIENE_BASE: base })) };
+}
+
+test('a move read as a rename is proven on the no-renames diff', () => {
+  const cases = [
+    {
+      name: 'moved function',
+      extra: { 'src/hooks/s.ts': consts, 'src/bridge/f.ts': fLines('x') },
+      status: 0,
+      summary: /edited 0/,
+    },
+    {
+      name: 'edited line next to the lint directive',
+      extra: { 'src/hooks/s.ts': consts, 'src/bridge/f.ts': fLines('y') },
+      status: 1,
+      summary: /edited 1/,
+      stderr: new RegExp(lintDisable),
+    },
+    {
+      name: 'added lint directive',
+      extra: { 'src/bridge/g.ts': fLines('z') },
+      status: 1,
+      stderr: new RegExp(`src/bridge/g\\.ts: ${lintDisable}`),
+    },
+    {
+      name: 'unchanged lint directive inside a renamed file is context for the scans',
+      extra: {},
+      tail: fLines('x'),
+      edit: true,
+      status: 0,
+      summary: /edited 1/,
+    },
+  ];
+  for (const item of cases) {
+    const { dir, run } = renameFixture(item.extra, item.tail, item.edit);
+    try {
+      const result = run();
+      assert.equal(result.status, item.status, `${item.name}: ${result.stderr}${result.stdout}`);
+      if (item.summary) assert.match(`${result.stdout}${result.stderr}`, item.summary, item.name);
+      if (item.stderr) assert.match(result.stderr ?? '', item.stderr, item.name);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 
