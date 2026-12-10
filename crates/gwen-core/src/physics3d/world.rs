@@ -50,14 +50,13 @@ mod shapes;
 mod validate;
 
 use shapes::{bvh_builder, compound_part, heightfield_builder, trimesh_builder};
+use validate::sort_disabled_pairs_by_slot;
 use validate::translation_leaves_world;
 use validate::{check_bulk_len, check_cc_skin_width, check_collider_coefficient};
 use validate::{check_collider_coordinate, check_collider_density, check_collider_params};
 use validate::{check_collider_size, check_joint_limits, check_joint_values, disable_recorded};
 use validate::{linear_speed_exceeds, predicted_position_leaves_world, reject_query_direction};
-use validate::{
-    reject_query_max_dist, reject_step_delta, scale_linvel, sort_disabled_pairs_by_slot,
-};
+use validate::{reject_query_max_dist, reject_step_delta, scale_linvel};
 
 /// Maximum number of simultaneously active character controllers.
 pub const MAX_CC_ENTITIES: usize = 32;
