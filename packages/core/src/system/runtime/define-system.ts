@@ -25,6 +25,7 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
+import type { ComponentDef } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
 import { useEngine, GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import type {
@@ -35,7 +36,7 @@ import type {
   WasmModuleHandle,
 } from "../../engine/engine-types";
 import type { EntityId } from "../../engine/engine-api";
-import type { ComponentDefinition, ComponentSchema, InferComponent } from "../../schema";
+import type { InferComponent } from "../../schema";
 import { ScopedHookable, releaseSlots, type HookSlots } from "../../hooks/scoped-hookable.js";
 import { forgetTarget, isIsolated, targetFromScopeMeta } from "../../engine/error-isolation.js";
 import {
@@ -55,8 +56,7 @@ import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { dropTiming, timingFor } from "../../introspection/timing-store.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
 
-/** A component selector accepted by {@link useQuery}. */
-export type ComponentDef = ComponentDefinition<ComponentSchema>;
+export type { ComponentDef } from "@gwenjs/schema";
 
 // ─── Internal types ──────────────────────────────────────────────────────────
 
