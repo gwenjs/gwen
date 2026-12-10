@@ -1,6 +1,6 @@
 //! Layout of the 3D collider and kinematic exports: `bindings/physics3d/collider.rs` holds the
-//! collider management exports and `kinematic.rs` the kinematic exports. `bindings.rs` keeps the
-//! two body helpers.
+//! collider management exports and `kinematic.rs` the kinematic exports. `bindings/physics3d.rs`
+//! holds the two body helpers.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -59,8 +59,9 @@ fn collider_holds_the_twelve_collider_exports_and_bindings_holds_none() {
     clippy::bool_assert_comparison,
     reason = "diff hygiene rejects a new assert! line"
 )]
-fn collider_and_kinematic_hold_no_cfg_line_and_bindings_keeps_the_helpers() {
+fn collider_and_kinematic_hold_no_cfg_line_and_helpers_live_in_physics3d() {
     let bindings = source("bindings.rs");
+    let physics3d = source("bindings/physics3d.rs");
     let header = "Physics 3D \u{2014} Collider management";
     let collider = source("bindings/physics3d/collider.rs");
     assert_eq!(
@@ -89,11 +90,31 @@ fn collider_and_kinematic_hold_no_cfg_line_and_bindings_keeps_the_helpers() {
             );
         }
     }
+    let kinematic = source("bindings/physics3d/kinematic.rs");
+    assert_eq!(
+        kinematic
+            .lines()
+            .any(|line| line == "use super::body_found;"),
+        true,
+        "kinematic.rs imports `body_found` from physics3d.rs"
+    );
+    assert_eq!(
+        kinematic
+            .lines()
+            .any(|line| line == "use super::super::{Engine, Physics3DError};"),
+        true,
+        "kinematic.rs imports `Engine` and `Physics3DError` from bindings.rs"
+    );
     for helper in ["body_found", "check_body_kind"] {
         assert_eq!(
             bindings.matches(&format!("fn {helper}(")).count(),
+            0,
+            "bindings.rs does not define `{helper}`"
+        );
+        assert_eq!(
+            physics3d.matches(&format!("fn {helper}(")).count(),
             1,
-            "bindings.rs still defines `{helper}` once"
+            "physics3d.rs defines `{helper}` once"
         );
     }
 }

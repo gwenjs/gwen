@@ -1,5 +1,5 @@
 //! Layout of the 3D body exports: `bindings/physics3d/body.rs` holds the body management
-//! exports. `bindings.rs` keeps the two body helpers for the collider and forces exports.
+//! exports. `bindings/physics3d.rs` holds the two body helpers.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -57,14 +57,27 @@ fn body_holds_the_eleven_body_exports_and_bindings_holds_none() {
     clippy::bool_assert_comparison,
     reason = "diff hygiene rejects a new assert! line"
 )]
-fn body_holds_no_cfg_line_and_uses_the_helpers_of_bindings() {
+fn body_holds_no_cfg_line_and_imports_the_helpers_of_physics3d() {
     let body = source("bindings/physics3d/body.rs");
+    let physics3d = source("bindings/physics3d.rs");
     let bindings = source("bindings.rs");
     assert_eq!(body.is_empty(), false, "body.rs exists");
     assert_eq!(
         body.matches("cfg(feature = \"physics3d\")").count(),
         0,
         "body.rs holds no physics3d cfg line"
+    );
+    assert_eq!(
+        body.lines()
+            .any(|line| line == "use super::{body_found, check_body_kind};"),
+        true,
+        "body.rs imports both helpers from physics3d.rs"
+    );
+    assert_eq!(
+        body.lines()
+            .any(|line| line == "use super::super::{Engine, Physics3DError};"),
+        true,
+        "body.rs imports `Engine` and `Physics3DError` from bindings.rs"
     );
     for helper in ["body_found", "check_body_kind"] {
         assert_eq!(
@@ -78,9 +91,14 @@ fn body_holds_no_cfg_line_and_uses_the_helpers_of_bindings() {
             "body.rs calls `{helper}`"
         );
         assert_eq!(
-            bindings.matches(&format!("fn {helper}(")).count(),
+            physics3d.matches(&format!("fn {helper}(")).count(),
             1,
-            "bindings.rs still defines `{helper}` once"
+            "physics3d.rs defines `{helper}` once"
+        );
+        assert_eq!(
+            bindings.matches(&format!("fn {helper}(")).count(),
+            0,
+            "bindings.rs does not define `{helper}`"
         );
     }
 }

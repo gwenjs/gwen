@@ -1,6 +1,6 @@
 //! Layout of the 3D joint and event exports: `bindings/physics3d/joint.rs` holds the joint
-//! exports, `event.rs` the sensor, quality, coalescing and event exports. `bindings.rs` keeps the
-//! two body helpers.
+//! exports, `event.rs` the sensor, quality, coalescing and event exports. `bindings/physics3d.rs` holds
+//! the two body helpers.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -84,8 +84,9 @@ fn event_holds_the_seven_event_exports_and_bindings_holds_none() {
     clippy::bool_assert_comparison,
     reason = "diff hygiene rejects a new assert! line"
 )]
-fn joint_and_event_hold_their_headers_no_cfg_line_and_bindings_keeps_the_helpers() {
+fn joint_and_event_hold_their_headers_no_cfg_line_and_helpers_live_in_physics3d() {
     let bindings = source("bindings.rs");
+    let physics3d = source("bindings/physics3d.rs");
     let joint = source("bindings/physics3d/joint.rs");
     let event = source("bindings/physics3d/event.rs");
     assert_eq!(joint.is_empty(), false, "joint.rs exists");
@@ -131,8 +132,13 @@ fn joint_and_event_hold_their_headers_no_cfg_line_and_bindings_keeps_the_helpers
     for helper in ["body_found", "check_body_kind"] {
         assert_eq!(
             bindings.matches(&format!("fn {helper}(")).count(),
+            0,
+            "bindings.rs does not define `{helper}`"
+        );
+        assert_eq!(
+            physics3d.matches(&format!("fn {helper}(")).count(),
             1,
-            "bindings.rs still defines `{helper}` once"
+            "physics3d.rs defines `{helper}` once"
         );
     }
 }
