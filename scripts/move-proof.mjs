@@ -72,7 +72,7 @@ import { acceptRustUses } from "./move-proof-rust.mjs";
 import { acceptCfgLines } from "./move-proof-rust.mjs";
 
 const imports = createImportRules({ specifierFiles, tsFile, declaredName, markGlue, baseLinesOf });
-const gaps = createGapRules({ statementAt: imports.statementAt, baseLinesOf });
+const gaps = createGapRules({ statementAt: imports.statementAt, baseLinesOf, normalize });
 
 export { isProductionPath, isTestPath };
 
@@ -122,8 +122,8 @@ function acceptReexports(added, created, context) {
           declaredName(line.text) === name &&
           visRank(line.match.text) === 5,
       );
-    for (const line of statement.shell) markGlue(line);
-    for (const row of statement.rows) if (row.names.every(moved)) markGlue(row.line);
+    for (const line of statement.shell) markGlue(line.src);
+    for (const row of statement.rows) if (row.names.every(moved)) markGlue(row.line.src);
   });
 }
 
@@ -266,16 +266,31 @@ function judgeClass(parsed, keep, baseText = null) {
   releaseTwins(added, removed, baseText);
   gaps.acceptContextTwins(added, removed, context);
   acceptJoinedImports(added, removed, parsed, imports.statementAt);
+  // The (file, masked row) pairs of the rows that still wait for a removed row of their file.
+  const waits = new Set();
+  for (const line of added) {
+    const masked = line.used || line.text.trim() === "" ? null : maskModulePath(line.text);
+    if (masked !== null) waits.add(`${line.file}\0${normalize(masked)}`);
+  }
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
     const masked = maskModulePath(line.text);
     if (masked === null) continue;
     const key = normalize(masked);
-    const hit = removed.find((old) => {
+    const equal = (old) => {
       if (old.used || old.text.trim() === "") return false;
       const other = maskModulePath(old.text);
       return other !== null && normalize(other) === key;
-    });
+    };
+    // The row of the file itself, or of a file it received moved lines from, comes first; then
+    // a row no other file waits for: the row of another file is the one its own path swap needs.
+    const sources = new Set(
+      added.filter((item) => item.file === line.file && item.match).map((item) => item.match.file),
+    );
+    sources.add(line.file);
+    const hit =
+      removed.find((old) => sources.has(old.file) && equal(old)) ??
+      removed.find((old) => equal(old) && !waits.has(`${old.file}\0${key}`));
     if (!hit || !touchesMove(line.file, added)) continue;
     hit.used = true;
     markGlue(line);

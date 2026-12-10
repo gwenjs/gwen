@@ -42,6 +42,7 @@ const textOf = (statement) =>
  * @param {{
  *   statementAt: (rows: object[], index: number, word: string) => object | null,
  *   baseLinesOf: (baseText: object | null, file: string) => string[] | null,
+ *   normalize: (text: string) => string,
  * }} h
  */
 export function createGapRules(h) {
@@ -52,7 +53,8 @@ export function createGapRules(h) {
     if (lines === null) return null;
     const rows = lines.map((text, index) => ({ text, file, line: index + 1, used: false }));
     for (let start = tail.line - 2; start >= 0; start -= 1) {
-      const statement = h.statementAt(rows, start, "export");
+      const statement =
+        h.statementAt(rows, start, "export") ?? h.statementAt(rows, start, "import");
       if (
         statement !== null &&
         statement.shell.length === 2 &&
@@ -63,81 +65,105 @@ export function createGapRules(h) {
     return null;
   }
 
-  // The rows of the shim hunks of a file: its added rows and its context rows, by line, so
-  // that a statement kept in part as context reads as one. A context row is never counted.
+  // The rows a statement is read from at the old path: its added rows and its context rows, by
+  // line, as copies (`src` is the row), so that a statement kept in part as context reads as one,
+  // and a row already glue (a path swap) reads as part of it. A context row is never counted.
   function withContext(added, context) {
-    const rows = [...added, ...context];
+    const rows = [...added, ...context].map((line) => ({
+      ...line,
+      used: line.kind === "glue" ? false : line.used,
+      src: line,
+    }));
     return rows.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1));
   }
 
-  // The base rows (removed or context) of the hunk of `tail`, by old line.
-  const baseRows = (removed, context, tail) =>
-    [
-      ...removed.filter((row) => row.file === tail.file && row.hunk === tail.hunk),
-      ...context.filter((row) => row.file === tail.file && row.hunk === tail.hunk),
-    ]
-      .map((row) => ({
-        text: row.text,
-        file: row.file,
-        line: row.oldLine ?? row.line,
-        used: false,
-        src: row,
-      }))
+  // The statements of the base file `file`, read from its removed and context rows by old line.
+  // A twin of a row is that row: removed, or context (it has an `oldLine`).
+  function baseStatements(removed, context, file, word) {
+    const rows = [...removed, ...context]
+      .filter((row) => row.file === file)
+      .map((row) => ({ text: row.text, file, line: row.oldLine ?? row.line, used: false, src: row }))
       .sort((a, b) => a.line - b.line);
-
-  // The base statement of the removed `tail` row, read from the hunk, or null.
-  function hunkStatement(rows, tail) {
-    for (let start = 0; start < rows.length; start += 1) {
-      const statement = h.statementAt(rows, start, "export");
-      if (statement !== null && statement.shell.length === 2 && statement.shell[1].src === tail)
-        return statement;
-    }
-    return null;
+    return rows.flatMap((_, start) => {
+      const statement = h.statementAt(rows, start, word);
+      return statement !== null && statement.shell.length === 2 ? [statement] : [];
+    });
   }
+  const rowsOf = (item) => [item.shell[0], ...item.rows.map((row) => row.line), item.shell[1]];
+  const isContext = (twin) => twin.oldLine !== undefined;
 
-  // A statement of a created or edited file that moved whole from `old`: its tail is a moved
-  // row paired with the removed old tail, its text equals the base statement of the hunk of
-  // that tail, row by row and in that order. A home row with no removed twin whose base row
-  // stayed in the hunk as a context row is moved too; each context row serves once.
+  // A re-export or import statement that moved whole from `old` into another file: its tail is a moved
+  // row of `old` and its text equals, row by row and in that order, a base statement of `old`
+  // whose old tail was removed. Each row takes the base row at its place: a removed row (a
+  // row that held another equal removed row hands it back) or a context row of the shim hunk,
+  // once. A repeated line, such as the names of a second block, pairs inside its own block.
   function acceptContextTwins(added, removed, context) {
-    for (const file of new Set(added.map((line) => line.file))) {
+    const bases = new Map();
+    const released = [];
+    for (const [file, word] of [...new Set(added.map((line) => line.file))].flatMap((name) => [
+      [name, "export"],
+      [name, "import"],
+    ])) {
       const view = added
         .filter((line) => line.file === file)
         .map((line) => ({ ...line, used: false, src: line }));
       view.forEach((_, index) => {
-        const statement = h.statementAt(view, index, "export");
+        const statement = h.statementAt(view, index, word);
         if (statement === null || statement.shell.length !== 2) return;
         const tail = statement.shell[1].src;
         if (tail.kind !== "moved" || tail.match === null || tail.match.file === file) return;
-        const base = hunkStatement(baseRows(removed, context, tail.match), tail.match);
-        if (base === null) return;
+        const old = tail.match.file;
+        const key = `${old}\0${word}`;
+        if (!bases.has(key)) bases.set(key, baseStatements(removed, context, old, word));
         const home = textOf(statement);
-        const twins = textOf(base);
-        if (home.length !== twins.length || home.some((text, i) => text !== twins[i])) return;
-        const rowsOf = (item) => [
-          item.shell[0],
-          ...item.rows.map((row) => row.line),
-          item.shell[1],
-        ];
-        const pairs = rowsOf(statement).map((line, i) => [line.src, rowsOf(base)[i].src]);
-        const fits = pairs.every(([line, twin]) =>
-          twin.oldLine === undefined ? line.match === twin : !line.used && !twin.taken,
-        );
-        if (!fits) return;
-        for (const [line, twin] of pairs) {
-          if (twin.oldLine === undefined) continue;
-          twin.taken = true;
+        const same = (base) => textOf(base).every((text, i) => text === home[i]);
+        const fits = (base) => {
+          const twins = rowsOf(base).map((row) => row.src);
+          const last = twins[twins.length - 1];
+          const held = (line) => line.used && line.kind !== "moved";
+          return (
+            same(base) &&
+            twins.length === home.length &&
+            !isContext(last) &&
+            twins.every((twin) => !twin.claimed) &&
+            rowsOf(statement).every((line) => !held(line.src))
+          );
+        };
+        const base = bases.get(key).find(fits);
+        if (base === undefined) return;
+        rowsOf(statement).forEach((row, i) => {
+          const line = row.src;
+          const twin = rowsOf(base)[i].src;
+          twin.claimed = true;
+          if (line.match === twin) return;
+          if (line.used && line.match !== null && !isContext(line.match)) {
+            line.match.used = false;
+            released.push(line.match);
+          }
+          const other = isContext(twin) ? null : added.find((item) => item.match === twin);
+          if (other !== undefined && other !== null) {
+            other.used = false;
+            other.kind = "";
+            other.match = null;
+          }
           line.used = true;
           line.kind = "moved";
-          line.match = {
-            text: twin.text,
-            file: twin.file,
-            line: twin.oldLine,
-            used: true,
-            hunk: twin.hunk,
-          };
-        }
+          line.match = isContext(twin) ? { ...twin, line: twin.oldLine, used: true } : twin;
+          if (!isContext(twin)) twin.used = true;
+        });
       });
+    }
+    // A line that handed its twin back takes one of the rows handed back, if an equal one is free.
+    for (const line of added) {
+      if (line.used || line.text.trim() === "") continue;
+      const hit = released.find(
+        (old) => !old.used && h.normalize(old.text) === h.normalize(line.text),
+      );
+      if (hit === undefined) continue;
+      hit.used = true;
+      line.used = true;
+      line.kind = "moved";
+      line.match = hit;
     }
   }
 
