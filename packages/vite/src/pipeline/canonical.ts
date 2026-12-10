@@ -3,7 +3,7 @@
  * One table. Later passes only append a source.
  */
 
-import engineEntryRows from "./engine-entries.json";
+import { ENGINE_ENTRY_ROWS } from "./engine-entries.js";
 import type { GwenCallee } from "./types.js";
 
 /** Every framework callee, in union order. */
@@ -43,7 +43,7 @@ export interface EngineEntry {
  * The one table of engine entries. The build plugin resolves each id to its target. The pipeline
  * reads a callee imported from an id as the callee of its target.
  */
-export const ENGINE_ENTRIES: readonly EngineEntry[] = engineEntryRows;
+export const ENGINE_ENTRIES: readonly EngineEntry[] = ENGINE_ENTRY_ROWS;
 
 /** Core module an engine entry id stands for, or null when `id` is not an engine entry. */
 export function engineEntryTarget(id: string): string | null {

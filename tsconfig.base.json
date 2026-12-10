@@ -12,6 +12,7 @@
     "declarationMap": true,
     "sourceMap": true,
     "isolatedModules": true,
+    "rewriteRelativeImportExtensions": true,
     "skipLibCheck": false,
     "paths": {
       "#gwen/core": ["./packages/core/src/index.ts"],
