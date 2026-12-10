@@ -101,10 +101,8 @@ pub(super) fn trimesh_builder(
 }
 
 /// Build a convex-hull collider with the fallible `try_convex_hull`.
-pub(super) fn convex_builder(
-    vertices_flat: &[f32],
-    density: f32,
-) -> Result<ColliderBuilder, Physics3DError> {
+#[rustfmt::skip]
+pub(super) fn convex_builder(vertices_flat: &[f32], density: f32) -> Result<ColliderBuilder, Physics3DError> {
     check_collider_density(density)?;
     let chunks = vertices_flat.as_chunks::<3>().0;
     if chunks.len() < 4 {
