@@ -1,4 +1,4 @@
-import { defineLayers } from "@gwenjs/physics2d";
+import { defineLayers } from "@gwenjs/physics-core";
 const A = defineLayers({ x: foo() });
 const B = defineLayers({ x: `1` });
 const C = defineLayers({ x: 1 / 2 });

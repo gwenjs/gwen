@@ -17,8 +17,8 @@ import { ViteErrorCodes } from "../error-codes.js";
 import {
   calleeFor,
   CANONICAL,
-  isTerminalPhysicsSource,
   isVirtualSource,
+  TERMINAL_SOURCES,
   terminalExports,
 } from "./canonical.js";
 import { buildImportTable, type ImportBinding } from "./import-table.js";
@@ -57,7 +57,7 @@ function exportName(name: ModuleExportName): string {
 }
 
 function isCanonicalSource(source: string): boolean {
-  if (isTerminalPhysicsSource(source)) return true;
+  if (Object.hasOwn(TERMINAL_SOURCES, source)) return true;
   for (const sources of Object.values(CANONICAL)) {
     for (const item of sources) {
       if (item === source) return true;
