@@ -3,6 +3,7 @@
  * One table. Later passes only append a source.
  */
 
+import engineEntryRows from "./engine-entries.json";
 import type { GwenCallee } from "./types.js";
 
 /** Every framework callee, in union order. */
@@ -42,14 +43,7 @@ export interface EngineEntry {
  * The one table of engine entries. The build plugin resolves each id to its target. The pipeline
  * reads a callee imported from an id as the callee of its target.
  */
-export const ENGINE_ENTRIES: readonly EngineEntry[] = [
-  { id: "#gwen/core", target: "@gwenjs/core" },
-  { id: "#gwen/bridge", target: "@gwenjs/core/bridge" },
-  { id: "#gwen/system", target: "@gwenjs/core/system" },
-  { id: "#gwen/actor", target: "@gwenjs/core/actor" },
-  { id: "#gwen/scene", target: "@gwenjs/core/scene" },
-  { id: "#gwen/tween", target: "@gwenjs/core/tween" },
-];
+export const ENGINE_ENTRIES: readonly EngineEntry[] = engineEntryRows;
 
 /** Core module an engine entry id stands for, or null when `id` is not an engine entry. */
 export function engineEntryTarget(id: string): string | null {
