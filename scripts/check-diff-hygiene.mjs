@@ -928,12 +928,13 @@ function recordHunk(file, removed, added, entries, hits, skip = new Set()) {
  * @param {Record<string, string> | null} [contents]
  * @param {Set<string>} [generated]
  * @param {Record<string, string>} [baseText] base text of the files, keyed by path
+ * @param {string} [proofText] diff the move proof reads (the no-renames diff), `diffText` by default
  * @returns {Hit[]}
  */
-export function findDiffViolations(diffText, entries = [], contents = null, generated = new Set(), baseText = undefined) {
+export function findDiffViolations(diffText, entries = [], contents = null, generated = new Set(), baseText = undefined, proofText = diffText) {
   /** @type {Hit[]} */
   const hits = [];
-  const proof = moveProof(diffText, baseText);
+  const proof = moveProof(proofText, baseText);
   const exempt = new Set(proof.pass ? proof.exempt.map((line) => `${line.file}:${line.line}`) : []);
   let file = '';
   let binary = false;
@@ -1227,12 +1228,13 @@ function main() {
   const base = process.env.HYGIENE_BASE ?? 'origin/v1-alpha';
   ensureBase(base);
   const diff = git(['diff', '--find-renames', `${base}...HEAD`]);
+  const proofDiff = git(['diff', '--no-renames', `${base}...HEAD`]);
   const log = git(['log', `${base}..HEAD`, '--format=%B%x1e']);
   const headEntries = loadAllowlistEntries();
   const generated = new Set(generatedPaths(process.cwd(), pathsInDiff(diff)));
-  const baseText = baseTextOf(diff, baseReader(base));
+  const baseText = baseTextOf(proofDiff, baseReader(base));
   const hits = [
-    ...findDiffViolations(diff, headEntries, readWasmContents(diff), generated, baseText),
+    ...findDiffViolations(diff, headEntries, readWasmContents(diff), generated, baseText, proofDiff),
     ...findLogViolations(log),
   ];
   const baseEntries = diffChangesAllowlist(diff) ? loadBaseAllowlistEntries(base) : [];
@@ -1241,7 +1243,7 @@ function main() {
     (baseEntries === null || addedAllowlistEntries(baseEntries, headEntries).length > 0);
   const approved = needsLabel ? resolveAllowlistApproved() : false;
   const allowErrors = reviewAllowlistChange(diff, approved, baseEntries, headEntries);
-  const proof = moveProof(diff, baseText);
+  const proof = moveProof(proofDiff, baseText);
   const summary = formatMoveSummary(proof);
   const summaryFile = process.env.GITHUB_STEP_SUMMARY;
   if (typeof summaryFile === 'string' && summaryFile !== '') {
