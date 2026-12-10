@@ -60,8 +60,9 @@ describe("engine.ts facets", () => {
     expect(engine?.members.map((member) => member.getText())).toEqual([]);
     const bases = (engine?.heritageClauses ?? [])
       .flatMap((clause) => clause.types)
-      .map((type) => type.expression.getText())
-      .sort();
-    expect(bases).toEqual(["GwenPluginEngine", ...FACETS].sort());
+      .map((type) => type.getText());
+    const plain = bases.filter((text) => !text.includes("GwenPluginEngine")).sort();
+    expect(plain).toEqual([...FACETS].sort());
+    expect(bases.filter((text) => text.includes("GwenPluginEngine"))).toHaveLength(1);
   });
 });
