@@ -187,18 +187,18 @@ fn bindings_reaches_the_wrappers_through_link() -> Result<(), io::Error> {
     assert_eq!(count("crate::link::f", "crate::link::f"), 1);
     assert_eq!(count("", "crate::link::f"), 0);
 
-    let bindings = read_source("src/bindings.rs")?;
+    let bindings = read_source("src/bindings/physics2d/bulk.rs")?;
     assert_ne!(bindings.len(), 0);
     assert_eq!(
         count(&bindings, "crate::bulk_ops_physics2d"),
         0,
-        "src/bindings.rs still names `crate::bulk_ops_physics2d`"
+        "src/bindings/physics2d/bulk.rs still names `crate::bulk_ops_physics2d`"
     );
     for wrapper in WRAPPERS {
         assert_eq!(
             count(&bindings, &format!("crate::link::{wrapper}")),
             2,
-            "src/bindings.rs: `crate::link::{wrapper}` must stand in the doc link and the call"
+            "src/bindings/physics2d/bulk.rs: `crate::link::{wrapper}` must stand in the doc link and the call"
         );
     }
     Ok(())
