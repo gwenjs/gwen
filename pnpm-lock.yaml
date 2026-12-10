@@ -502,6 +502,9 @@ importers:
       '@gwenjs/kit':
         specifier: workspace:^
         version: link:../kit
+      '@gwenjs/renderer-core':
+        specifier: workspace:^
+        version: link:../renderer-core
       '@gwenjs/schema':
         specifier: workspace:^
         version: link:../schema

@@ -194,6 +194,7 @@
         "@gwenjs/camera-core",
         "@gwenjs/core",
         "@gwenjs/kit",
+        "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
       "record": "0008", "fix": "import only an allowed unit"
