@@ -202,11 +202,8 @@ describe("bridge folder", () => {
     }
   });
 
-  it("removes the hooks/wasm transform-imports path", () => {
-    expect(existsSync(path.join(srcRoot, "hooks/wasm/transform-imports.ts"))).toBe(false);
-  });
-
   it("moves shared-memory to the bridge folder and removes the hooks/wasm path", () => {
+    expect(existsSync(path.join(srcRoot, "hooks/wasm/transform-imports.ts"))).toBe(false);
     expect(existsSync(path.join(srcRoot, "hooks/wasm/shared-memory.ts"))).toBe(false);
     expect(existsSync(path.join(srcRoot, "hooks/wasm"))).toBe(false);
     expect(existsSync(path.join(srcRoot, "bridge/shared-memory.ts"))).toBe(true);
