@@ -1,10 +1,10 @@
 /**
- * @file physics3dVitePlugin registers gwen:layer-inline on the transform pipeline.
+ * @file physics3dVitePlugin registers no layer-inline unit; the physics module does.
  */
 import { createServer, resolveConfig, type Plugin, type ViteDevServer } from "vite";
 import { describe, it, expect } from "vitest";
 import { gwen } from "@gwenjs/vite";
-import { physics3dVitePlugin } from "../src/vite-plugin.js";
+import { physics3dVitePlugin, type GwenPhysics3DPluginOptions } from "../src/vite-plugin.js";
 import { localVitePlugin } from "./support/local-vite-plugin";
 
 const MODULE_ID = "/src/layers.ts";
@@ -32,7 +32,7 @@ function layerNames(plugin: Plugin): string[] {
   if (!Array.isArray(names)) return [];
   const found: string[] = [];
   for (const name of names) {
-    if (name === "gwen:layer-inline") found.push(name);
+    if (typeof name === "string" && name.endsWith(":layer-inline")) found.push(name);
   }
   return found;
 }
@@ -156,13 +156,14 @@ async function withServer(
   source: string,
   copies: number,
   run: (server: ViteDevServer, pipeline: Plugin) => Promise<void>,
+  options: GwenPhysics3DPluginOptions = {},
 ): Promise<void> {
   const pipeline = gwen().find((plugin) => plugin.name === "gwen:transform-pipeline");
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
   if (pipeline === undefined) return;
   const localPipeline = localVitePlugin(pipeline);
   const physics: Plugin[] = [];
-  for (let index = 0; index < copies; index += 1) physics.push(physics3dVitePlugin());
+  for (let index = 0; index < copies; index += 1) physics.push(physics3dVitePlugin(options));
   let server: ViteDevServer | undefined;
   try {
     server = await createServer({
@@ -178,11 +179,18 @@ async function withServer(
 }
 
 describe("physics3dVitePlugin on the transform pipeline", () => {
-  it("registers gwen:layer-inline on the pipeline api", async () => {
-    await withServer(stringSource(), 1, async (server, pipeline) => {
-      await server.transformRequest(MODULE_ID);
-      expect(layerNames(pipeline)).toEqual(["gwen:layer-inline"]);
-    });
+  it("registers no layer-inline unit, bvhPrebake off and on", async () => {
+    for (const bvhPrebake of [false, true]) {
+      await withServer(
+        stringSource(),
+        1,
+        async (server, pipeline) => {
+          await server.transformRequest(MODULE_ID);
+          expect(layerNames(pipeline), `bvhPrebake ${String(bvhPrebake)}`).toEqual([]);
+        },
+        { bvhPrebake },
+      );
+    }
   });
 
   it("throws the pipeline-absent error without gwen:transform-pipeline", async () => {
@@ -232,12 +240,11 @@ describe("physics3dVitePlugin on the transform pipeline", () => {
     });
   });
 
-  it("registering the plugin twice does not duplicate edits", async () => {
+  it("twice registers no layer-inline unit", async () => {
     await withServer(aliasSource(), 2, async (server, pipeline) => {
       const result = await server.transformRequest(MODULE_ID);
-      expect(layerNames(pipeline)).toEqual(["gwen:layer-inline"]);
-      const code = result?.code ?? "";
-      expect(code.split("const label = 5;").length - 1).toBe(1);
+      expect(layerNames(pipeline)).toEqual([]);
+      expect(result?.code ?? "").toContain("const label = Layers.wall;");
     });
   });
 });
