@@ -12,7 +12,7 @@ import {
   reportRejectedHook,
 } from "@gwenjs/core";
 import { useWasmSurface } from "@gwenjs/core/bridge";
-import type { GwenEngine, IGwenLogger, MemoryView } from "@gwenjs/core";
+import type { GwenEngine } from "@gwenjs/core";
 import { tryUseEngine } from "@gwenjs/kit";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 import {
@@ -59,6 +59,9 @@ import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../utils"
 import { _clearContactCallbacks, clearEngineContacts } from "../composables/on-contact";
 import { _clearSensorCallbacks, clearEngineSensors } from "../composables/on-sensor";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
+import type { P2State } from "./plugin-context";
+import { clearOwner, entityIsDead, guard, resolveOwner, setOwner } from "./entity-owner";
+import { callPhysicsExport, failExport, noBodyError, notKinematicError } from "./wasm-errors";
 
 // Public exports
 export {
@@ -148,100 +151,6 @@ function processSensorId(
 // ─── Plugin implementation ───────────────────────────────────────────────────
 
 const physics2dDefaults: Physics2DConfig = PHYSICS2D_DEFAULTS;
-
-interface P2State {
-  loadedTilemapChunks: Map<string, { chunkId: number; checksum: string; bodyHandle: number }>;
-  activeSensors: Map<number, Set<number>>;
-  entityCollisionCallbacks: Map<number, NonNullable<Physics2DPrefabExtension["onCollision"]>>;
-  ownerBySlot: Map<number, EntityId>;
-  ownerByHandle: Map<number, EntityId>;
-  /** The kind of the body of each owned slot. A 2D body never changes kind. */
-  kindBySlot: Map<number, BodyKind>;
-  handleBySlot: Map<number, number>;
-  /** Chunk body handles. Absent from `ownerBySlot`, so contacts with a chunk are dropped. */
-  tilemapHandleBySlot: Map<number, number>;
-  ownerChangedSinceStep: Set<number>;
-  surface: Physics2DSurface | null;
-  currentEngine: GwenEngine | null;
-  physicsService: Physics2DAPI | null;
-  log: IGwenLogger;
-  collisionEvents: MemoryView<"dataview"> | null;
-  pooledCollisionEvents: InternalCollisionEvent[];
-  cachedCollisionBatch: InternalCollisionEventsBatch | null;
-}
-
-function entityIsDead(st: P2State, id: EntityId): boolean {
-  return st.currentEngine !== null && !st.currentEngine.isAlive(id);
-}
-
-function setOwner(st: P2State, slot: number, id: EntityId, handle: number): void {
-  const prev = st.handleBySlot.get(slot);
-  if (prev !== undefined && prev !== handle) st.ownerByHandle.delete(prev);
-  st.ownerBySlot.set(slot, id);
-  st.ownerByHandle.set(handle, id);
-  st.handleBySlot.set(slot, handle);
-  st.ownerChangedSinceStep.add(slot);
-}
-
-function clearOwner(st: P2State, slot: number): void {
-  const handle = st.handleBySlot.get(slot);
-  if (handle !== undefined) st.ownerByHandle.delete(handle);
-  st.handleBySlot.delete(slot);
-  st.ownerBySlot.delete(slot);
-  st.kindBySlot.delete(slot);
-  st.ownerChangedSinceStep.add(slot);
-}
-
-/** The slot of the body `id` owns, `undefined` for a live entity with none. Allocates nothing. */
-function guard(st: P2State, id: EntityId, operation: string): number | undefined {
-  const slot = entityIndex(id);
-  if (st.ownerBySlot.get(slot) === id) return slot;
-  if (entityIsDead(st, id)) throw new Physics2DStaleEntityError(id, operation);
-  return undefined;
-}
-
-/** Rethrows what a physics export threw. A catch block calls it, so no closure is made per call. */
-function failExport(st: P2State, exportName: string, err: unknown): never {
-  const surface = st.surface;
-  if (surface === null) throw err;
-  throw surface.mapError(err, exportName);
-}
-
-/** The `PHYSICS2D:BODY_NOT_FOUND` error of `operation` on a live entity with no rigid body. */
-function noBodyError(operation: string): GwenError {
-  return new GwenError(
-    Physics2DErrorCodes.BODY_NOT_FOUND,
-    `${operation} rejected an entity with no rigid body.`,
-  );
-}
-
-/** The `PHYSICS2D:BODY_NOT_KINEMATIC` error of a kinematic `operation` on a fixed or dynamic body. */
-function notKinematicError(
-  operation: string,
-  entityId: EntityId,
-  kind: BodyKind | undefined,
-): GwenError {
-  return new GwenError(
-    Physics2DErrorCodes.BODY_NOT_KINEMATIC,
-    // "unknown" is unreachable: addRigidBody, the only setOwner caller, calls kindBySlot.set right after it.
-    `${operation} rejected a ${kind ?? "unknown"} body of entity ${entityId}: only a kinematic body can be aimed.`,
-  );
-}
-
-/** Registry checks stay outside this helper. A trap still poisons the bridge. */
-function callPhysicsExport<T>(st: P2State, exportName: string, run: () => T): T {
-  try {
-    return run();
-  } catch (err) {
-    return failExport(st, exportName, err);
-  }
-}
-
-/** Owner record only. Drops a slot with no owner or one changed since the last step. */
-function resolveOwner(st: P2State, slot: number): EntityId | undefined {
-  if (st.ownerChangedSinceStep.has(slot)) return undefined;
-  return st.ownerBySlot.get(slot);
-}
 
 /**
  * GWEN plugin providing 2D rigid-body physics via Rapier2D integrated in the core WASM.
