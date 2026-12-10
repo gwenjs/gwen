@@ -49,14 +49,15 @@ use crate::physics_common::quality::{solver_config, QualityPreset, SolverConfig}
 mod shapes;
 mod validate;
 
-use shapes::{bvh_builder, compound_part, convex_builder, heightfield_builder, trimesh_builder};
+use shapes::{bvh_builder, compound_part, heightfield_builder, trimesh_builder};
 use validate::translation_leaves_world;
-use validate::{buffer_mismatch, check_bulk_len, check_cc_skin_width, check_collider_coefficient};
-use validate::{check_collider_coordinate, check_collider_params, check_collider_size};
-use validate::{check_joint_limits, check_joint_values, disable_recorded, linear_speed_exceeds};
-use validate::{linear_state_is_non_finite, predicted_position_leaves_world};
-use validate::{reject_query_coordinate, reject_query_direction, reject_query_max_dist};
-use validate::{reject_step_delta, scale_linvel, sort_disabled_pairs_by_slot};
+use validate::{check_bulk_len, check_cc_skin_width, check_collider_coefficient};
+use validate::{check_collider_coordinate, check_collider_density, check_collider_params};
+use validate::{check_collider_size, check_joint_limits, check_joint_values, disable_recorded};
+use validate::{linear_speed_exceeds, predicted_position_leaves_world, reject_query_direction};
+use validate::{
+    reject_query_max_dist, reject_step_delta, scale_linvel, sort_disabled_pairs_by_slot,
+};
 
 /// Maximum number of simultaneously active character controllers.
 pub const MAX_CC_ENTITIES: usize = 32;
@@ -342,6 +343,41 @@ const REASON_OUT_OF_BOUNDS: u32 = 1;
 const REASON_VELOCITY: u32 = 2;
 /// Room for 16 `[slot, reason]` pairs. `step` does not grow this buffer when nothing is disabled.
 const DISABLED_SLOT_CAPACITY: usize = 32;
+
+fn buffer_mismatch(buffer: &'static str, expected: usize, actual: usize) -> Physics3DError {
+    Physics3DError::BufferLengthMismatch {
+        buffer,
+        expected: bulk_len_u32(expected),
+        actual: bulk_len_u32(actual),
+    }
+}
+
+/// Build a convex-hull collider with the fallible `try_convex_hull`.
+fn convex_builder(vertices_flat: &[f32], density: f32) -> Result<ColliderBuilder, Physics3DError> {
+    check_collider_density(density)?;
+    let chunks = vertices_flat.as_chunks::<3>().0;
+    if chunks.len() < 4 {
+        return Err(Physics3DError::InvalidShape {
+            reason: InvalidShapeReason::ConvexTooFewPoints,
+        });
+    }
+    for coordinate in chunks.iter().flatten() {
+        check_collider_coordinate(*coordinate)?;
+    }
+    let points: Vec<Vector> = chunks
+        .iter()
+        .map(|c| Vector::new(c[0], c[1], c[2]))
+        .collect();
+    let degenerate = || Physics3DError::InvalidShape {
+        reason: InvalidShapeReason::ConvexDegenerate,
+    };
+    let (hull_points, hull_triangles) =
+        rapier3d::parry::transformation::try_convex_hull(&points).map_err(|_| degenerate())?;
+    let polyhedron =
+        rapier3d::parry::shape::ConvexPolyhedron::from_convex_mesh(hull_points, &hull_triangles)
+            .ok_or_else(degenerate)?;
+    Ok(ColliderBuilder::new(rapier3d::geometry::SharedShape::new(polyhedron)).density(density))
+}
 
 impl PhysicsWorld3D {
     /// Create a new 3D physics world with the given gravity vector.
@@ -3495,6 +3531,25 @@ impl PhysicsWorld3D {
 /// Returns the maximum number of simultaneous character controllers.
 pub fn max_cc_entities() -> u32 {
     MAX_CC_ENTITIES as u32
+}
+
+fn reject_query_coordinate(field: &'static str, value: f32) -> Result<(), Physics3DError> {
+    if !value.is_finite() {
+        return Err(Physics3DError::InvalidQuery { field, value });
+    }
+    if value.abs() > MAX_WORLD_EXTENT {
+        return Err(Physics3DError::InvalidQuery { field, value });
+    }
+    Ok(())
+}
+
+fn linear_state_is_non_finite(tx: f32, ty: f32, tz: f32, vx: f32, vy: f32, vz: f32) -> bool {
+    !tx.is_finite()
+        || !ty.is_finite()
+        || !tz.is_finite()
+        || !vx.is_finite()
+        || !vy.is_finite()
+        || !vz.is_finite()
 }
 
 // ─── Tests ────────────────────────────────────────────────────────────────────
