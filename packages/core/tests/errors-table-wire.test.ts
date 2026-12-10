@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { GwenContextErrorCodes } from "@gwenjs/kit";
@@ -11,6 +11,15 @@ const TABLE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../err
 const ENGINE_ERRORS = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../src/core/error-classes/wasm.ts",
+);
+
+const ENGINE_ERRORS_BARREL = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../src/engine/engine-errors.ts",
+);
+const ERROR_CLASSES_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../src/core/error-classes",
 );
 
 function tableCodes(): string[] {
@@ -76,5 +85,27 @@ describe("core error codes wired to errors.generated.ts", () => {
     expect(text).toContain("export type CoreWasmErrorCode = (typeof ENGINE_CODES)[number];");
     expect(text).not.toContain('"CORE:');
     expect(text).not.toContain("CORE_WASM_ERROR_CODE_LIST");
+
+    const barrel = readFileSync(ENGINE_ERRORS_BARREL, "utf8");
+    const reexports = [
+      ...barrel.matchAll(/export\s*\{([^}]*)\}\s*from\s*"\.\.\/errors\.generated(?:\.js)?"\s*;/g),
+    ];
+    expect(reexports).toHaveLength(1);
+    const reexported = (reexports[0]?.[1] ?? "")
+      .split(",")
+      .map((name) => name.trim())
+      .filter((name) => name !== "")
+      .sort();
+    expect(reexported).toEqual(["ActorErrorCodes", "CoreErrorCodes"]);
+
+    const classFiles = readdirSync(ERROR_CLASSES_DIR).filter((file) => file.endsWith(".ts"));
+    expect(classFiles.length).toBeGreaterThan(0);
+    for (const file of classFiles) {
+      const source = readFileSync(path.join(ERROR_CLASSES_DIR, file), "utf8");
+      expect(source, file).not.toMatch(
+        /\b(?:const|let|var|enum)\s+(?:ActorErrorCodes|CoreErrorCodes)\b/,
+      );
+      expect(source, file).not.toMatch(/\bas\s+(?:ActorErrorCodes|CoreErrorCodes)\b/);
+    }
   });
 });
