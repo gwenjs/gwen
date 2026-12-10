@@ -35,8 +35,6 @@ import type {
   GwenWasmModules,
   WasmModuleHandle,
 } from "../../engine/engine-types";
-import type { EntityId } from "../../engine/engine-api";
-import type { InferComponent } from "../../schema";
 import { ScopedHookable, releaseSlots, type HookSlots } from "../../hooks/scoped-hookable.js";
 import { forgetTarget, isIsolated, targetFromScopeMeta } from "../../engine/error-isolation.js";
 import {
@@ -493,47 +491,7 @@ export function defineSystem<Args extends unknown[]>(
 
 // ─── useQuery ─────────────────────────────────────────────────────────────────
 
-/**
- * Provides read access to a single entity's components during query iteration.
- *
- * Returned by {@link Query.each} or `createLiveQuery` on each iteration step.
- * {@link useQuery} yields chunks, not accessors. The accessor is valid only
- * for the duration of the current iteration — do not cache it across frames.
- *
- * @example
- * ```typescript
- * onUpdate(() => {
- *   for (const e of entities) {
- *     const pos = e.get(Position)
- *     console.log(e.id, pos.x, pos.y)
- *   }
- * })
- * ```
- */
-export interface EntityAccessor<C extends readonly ComponentDef[]> {
-  /** The entity's unique ID. */
-  readonly id: EntityId;
-  /**
-   * Retrieve a readonly snapshot of one component in this query. Dev builds deep-freeze it.
-   * A definition that was not queried is a compile error.
-   * A missing value at runtime is a bug: the query only yields entities that have every def.
-   *
-   * @param def - One of the component definitions passed to the query
-   */
-  get<D extends C[number]>(def: D): Readonly<InferComponent<D>>;
-}
-
-/**
- * Iterable of entity accessors from {@link Query.each} or `createLiveQuery`.
- * {@link useQuery} returns a {@link Query}, not this type.
- *
- * The iterable is re-evaluated each time you iterate, reflecting the current
- * ECS state at that moment.
- *
- * @typeParam T - Entity accessor type
- */
-export type { Query, QueryChunk, ChunkColumns } from "../../engine/chunk-query.js";
-export type LiveQuery<T> = Iterable<T>;
+export type { Query, QueryChunk, ChunkColumns, EntityAccessor, LiveQuery } from "@gwenjs/schema";
 
 /**
  * Defines a chunk query inside a {@link defineSystem} setup callback.

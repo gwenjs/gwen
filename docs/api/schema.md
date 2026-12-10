@@ -331,3 +331,17 @@ Each counter only grows. Compare a counter with the value you read last time. A 
 | value | `key in GWEN_FRAMEWORK_HOOK_NAMESPACES` | `GWEN_FRAMEWORK_HOOK_NAMESPACES.includes(key)` |
 
 The diagnostics of `@gwenjs/plugin-conformance` keep their messages, including `owned by <package>`.
+
+### Engine contracts now declared in `@gwenjs/schema`
+
+A plugin names the engine, its hook bus and its query types from `@gwenjs/schema` alone. `@gwenjs/core` re-exports every name below from the same entry it used before, so no import needs to change. `GwenEngine` in core extends `GwenPluginEngine`.
+
+| Kind | Names now available from `@gwenjs/schema` |
+| --- | --- |
+| engine | `GwenPluginEngine`, `PluginHookBus`, `EngineLocal`, `EngineErrorBus`, `EngineFrame`, `EngineMemory`, `GwenWasmError` |
+| query | `Query`, `QueryChunk`, `ChunkColumns`, `LiveQuery`, `EntityAccessor` |
+| memory | `MemoryView`, `MemoryViewArray`, `MemoryViewDescriptor`, `MemoryViewType`, `WasmMemoryRegion` |
+| component | `Types`, `ComponentDefinition`, `ComponentSchema`, `InferComponent`, `InferSchemaType`, `SchemaType`, `ComponentBody`, `ComponentDef` |
+| error | `CoreErrorCodes`, `GwenPluginNotFoundError`, `GwenConfigError` |
+
+`GwenPluginEngine` has no `start` and no `loadWasmModule`: a plugin does not start the engine or load a module through it. `EngineLocal.get` and `EngineLocal.peek` take a `GwenPluginEngine`.
