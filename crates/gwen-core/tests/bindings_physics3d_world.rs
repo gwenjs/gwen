@@ -1,5 +1,5 @@
-//! Layout of the 3D world lifecycle exports: `bindings/physics3d.rs` declares `nav` and
-//! `world`. `world` holds the lifecycle exports.
+//! Layout of the 3D world lifecycle exports: `bindings/physics3d.rs` declares the ten modules
+//! and holds the two body helpers. `world` holds the lifecycle exports.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -53,26 +53,46 @@ fn world_holds_the_five_lifecycle_exports_and_bindings_holds_none() {
     );
 }
 
+const HELPER_SIGNATURES: [&str; 2] = [
+    "fn body_found(found: bool, slot: u32) -> Result<bool, Physics3DError> {",
+    "fn check_body_kind(kind: u8) -> Result<(), Physics3DError> {",
+];
+
 #[test]
-fn physics3d_declares_the_ten_modules_only() {
+fn physics3d_declares_the_ten_modules_and_the_two_helpers() {
     let physics3d = source("bindings/physics3d.rs");
     let mut lines = code_lines(&physics3d);
     lines.sort_unstable();
+    let mut expected = vec![
+        "mod body;",
+        "mod character;",
+        "mod collider;",
+        "mod event;",
+        "mod force;",
+        "mod joint;",
+        "mod kinematic;",
+        "mod nav;",
+        "mod query;",
+        "mod world;",
+        "use super::Physics3DError;",
+        HELPER_SIGNATURES[0],
+        HELPER_SIGNATURES[1],
+        "if found {",
+        "Ok(true)",
+        "} else {",
+        "Err(Physics3DError::BodyNotFound { slot })",
+        "}",
+        "}",
+        "if kind > 2 {",
+        "return Err(Physics3DError::InvalidBodyKind { kind });",
+        "}",
+        "Ok(())",
+        "}",
+    ];
+    expected.sort_unstable();
     assert_eq!(
-        lines,
-        vec![
-            "mod body;",
-            "mod character;",
-            "mod collider;",
-            "mod event;",
-            "mod force;",
-            "mod joint;",
-            "mod kinematic;",
-            "mod nav;",
-            "mod query;",
-            "mod world;"
-        ],
-        "bindings/physics3d.rs holds only the ten module declarations"
+        lines, expected,
+        "bindings/physics3d.rs holds the ten module declarations, one import and the two helpers"
     );
     assert_eq!(
         physics3d.matches("wasm_bindgen").count(),
@@ -86,8 +106,9 @@ fn physics3d_declares_the_ten_modules_only() {
     clippy::bool_assert_comparison,
     reason = "diff hygiene rejects a new assert! line"
 )]
-fn world_holds_no_cfg_line_and_helpers_stay_in_bindings() {
+fn world_holds_no_cfg_line_and_helpers_live_in_physics3d() {
     let world = source("bindings/physics3d/world.rs");
+    let physics3d = source("bindings/physics3d.rs");
     let bindings = source("bindings.rs");
     assert_eq!(world.is_empty(), false, "world.rs exists");
     assert_eq!(
@@ -103,8 +124,30 @@ fn world_holds_no_cfg_line_and_helpers_stay_in_bindings() {
         );
         assert_eq!(
             bindings.matches(&format!("fn {helper}(")).count(),
-            1,
-            "bindings.rs still defines `{helper}` once"
+            0,
+            "bindings.rs does not define `{helper}`"
+        );
+        assert_eq!(
+            physics3d.matches(&format!("pub fn {helper}(")).count(),
+            0,
+            "physics3d.rs keeps `{helper}` private"
         );
     }
+    for signature in HELPER_SIGNATURES {
+        assert_eq!(
+            physics3d.matches(signature).count(),
+            1,
+            "physics3d.rs defines `{signature}` once"
+        );
+    }
+    assert_eq!(
+        physics3d.matches("pub(").count(),
+        0,
+        "physics3d.rs holds no `pub(` item"
+    );
+    assert_eq!(
+        physics3d.matches("cfg(feature = \"physics3d\")").count(),
+        0,
+        "physics3d.rs holds no physics3d cfg line"
+    );
 }

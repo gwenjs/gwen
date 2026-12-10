@@ -1,6 +1,6 @@
 //! Layout of the 3D force, query and character exports: `bindings/physics3d/force.rs` holds the
 //! force, torque, gravity, lock and sleep exports, `query.rs` the spatial queries and
-//! `character.rs` the character controller. `bindings.rs` keeps the two body helpers.
+//! `character.rs` the character controller. `bindings/physics3d.rs` holds the two body helpers.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -73,8 +73,9 @@ fn force_holds_the_eleven_force_exports_and_bindings_holds_none() {
     clippy::bool_assert_comparison,
     reason = "diff hygiene rejects a new assert! line"
 )]
-fn force_query_and_character_hold_their_headers_no_cfg_line_and_bindings_keeps_the_helpers() {
+fn force_query_and_character_hold_their_headers_no_cfg_line_and_helpers_live_in_physics3d() {
     let bindings = source("bindings.rs");
+    let physics3d = source("bindings/physics3d.rs");
     for (file, header) in HEADERS {
         let text = source(file);
         assert_eq!(text.is_empty(), false, "{file} exists");
@@ -101,11 +102,29 @@ fn force_query_and_character_hold_their_headers_no_cfg_line_and_bindings_keeps_t
             );
         }
     }
+    let force = source("bindings/physics3d/force.rs");
+    assert_eq!(
+        force.lines().any(|line| line == "use super::body_found;"),
+        true,
+        "force.rs imports `body_found` from physics3d.rs"
+    );
+    assert_eq!(
+        force
+            .lines()
+            .any(|line| line == "use super::super::{Engine, Physics3DError};"),
+        true,
+        "force.rs imports `Engine` and `Physics3DError` from bindings.rs"
+    );
     for helper in ["body_found", "check_body_kind"] {
         assert_eq!(
             bindings.matches(&format!("fn {helper}(")).count(),
+            0,
+            "bindings.rs does not define `{helper}`"
+        );
+        assert_eq!(
+            physics3d.matches(&format!("fn {helper}(")).count(),
             1,
-            "bindings.rs still defines `{helper}` once"
+            "physics3d.rs defines `{helper}` once"
         );
     }
 }
