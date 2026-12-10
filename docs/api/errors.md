@@ -286,10 +286,6 @@ Cause. Thrown from these sites. `register()` and `registerKit()` were called aft
 
 Cause. A pipeline unit threw a value that was not raised with `ctx.raise`. The message is `Transform "<name>" failed on <id>.` (`packages/vite/src/pipeline/kit-transform.ts`). `cause` is the thrown value. The wrap covers built-in units and kit transforms. Fix. Raise a `GwenError` from the unit, or fix the throw.
 
-### VITE:BVH_PREBAKE_FAILED {#vite-bvh-prebake-failed}
-
-Cause. `gwen:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/vite/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/vite/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. The `Fix:` line is present only when `NODE_ENV` is not `production` (`packages/vite/src/pipeline/dev-hint.ts:7`). Fix. Check the path relative to the importing file. Export the mesh as triangles.
-
 ### VITE:WASM_MODULE_DUPLICATE {#vite-wasm-module-duplicate}
 
 Cause. `gwen:wasm-modules-dts` throws this when two `loadWasmModule` calls give one name two different types. The message is `loadWasmModule name "<name>" is declared with two types (<file>:<line>, <file>:<line>).` with paths relative to the project root (`packages/vite/src/plugins/wasm-modules-dts.ts`). The error is raised before any write, so the previous `wasm-modules.d.ts` stays. The `Fix:` line is present only when `NODE_ENV` is not `production`. Fix. Give each name one type, or rename one of the modules.

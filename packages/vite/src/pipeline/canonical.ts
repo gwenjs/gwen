@@ -23,9 +23,6 @@ const CALLEE_NAMES: readonly GwenCallee[] = [
   "defineLayout",
   "defineComponent",
   "withAsyncContext",
-  "defineLayers",
-  "useMeshCollider",
-  "preloadMeshCollider",
   "defineHooks",
   "useTween",
   "onBeforeUpdate",
@@ -52,9 +49,6 @@ export const CANONICAL: Record<GwenCallee, readonly string[]> = {
   defineLayout: ["@gwenjs/core/actor"],
   defineComponent: ["@gwenjs/core"],
   withAsyncContext: ["@gwenjs/core"],
-  defineLayers: ["@gwenjs/physics2d", "@gwenjs/physics3d", "@gwenjs/physics-core"],
-  useMeshCollider: ["@gwenjs/physics3d"],
-  preloadMeshCollider: ["@gwenjs/physics3d"],
   defineHooks: ["@gwenjs/core"],
   useTween: ["@gwenjs/core/tween"],
   onBeforeUpdate: ["@gwenjs/core/system"],
@@ -63,6 +57,31 @@ export const CANONICAL: Record<GwenCallee, readonly string[]> = {
   useService: ["@gwenjs/core/system"],
   useWasmModule: ["@gwenjs/core/system"],
 };
+
+/**
+ * Sources the physics modules own. The pipeline reads no callee of them: the physics units resolve
+ * their own imports. A barrel that re-exports one stays terminal, and a star re-export binds only
+ * the names listed here, so `export * from "@gwenjs/physics2d"` still binds `defineLayers`.
+ */
+export const TERMINAL_SOURCES: Readonly<Record<string, readonly string[]>> = {
+  "@gwenjs/physics2d": ["defineLayers"],
+  "@gwenjs/physics3d": ["defineLayers", "useMeshCollider", "preloadMeshCollider"],
+  "@gwenjs/physics-core": ["defineLayers"],
+};
+
+/** True when `source` is one of the terminal physics sources. */
+export function isTerminalPhysicsSource(source: string): boolean {
+  return Object.hasOwn(TERMINAL_SOURCES, source);
+}
+
+/** True when a star re-export of `source` binds `name`. */
+export function terminalExports(source: string, name: string): boolean {
+  if (!isTerminalPhysicsSource(source)) return false;
+  for (const item of TERMINAL_SOURCES[source] ?? []) {
+    if (item === name) return true;
+  }
+  return false;
+}
 
 /** Virtual modules that re-export the auto-import list. Not canonical sources. */
 export const VIRTUAL_SOURCES: readonly string[] = ["#gwen", "virtual:gwen/auto-imports"];

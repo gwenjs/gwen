@@ -9,10 +9,6 @@
       "GwenViteOptions"
     ]
   },
-  "./shared/layer-utils": {
-    "values": ["createBvhPrebakeTransform", "evalConstInt", "layerInlineTransform"],
-    "types": []
-  },
   "./scanners": {
     "values": [
       "resolveMainScene",

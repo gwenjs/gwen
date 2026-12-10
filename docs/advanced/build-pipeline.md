@@ -35,7 +35,7 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. A
 | Unit | Registered by | What it does |
 |---|---|---|
 | `physics:layer-inline` | the `physics2d` and `physics3d` modules: `definePhysicsModule` through `kit.addSourceTransform` (`packages/physics-core/src/module/index.ts:85`, `packages/physics-core/src/transforms/layer-inline.ts:318`) | Replaces `L.name`, from `const L = defineLayers({ ... })`, with its numeric value. |
-| `physics3d:bvh-prebake` | the `physics3d` module through `sourceTransforms` of `definePhysicsModule`, when `bvhPrebake` is `true` (`packages/physics3d/src/module.ts:44`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Rewrites a relative `.glb` path given to `useMeshCollider` or `preloadMeshCollider`. |
+| `physics3d:bvh-prebake` | the `physics3d` module through `sourceTransforms` of `definePhysicsModule`, when `bvhPrebake` is `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Rewrites a relative `.glb` path given to `useMeshCollider` or `preloadMeshCollider`. |
 | `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:209-215`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build or `modules` does not allow it. It reads the declaration from `<root>/node_modules` on demand. It never edits. |
 
 `gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Only modules under the project root are checked.
@@ -178,7 +178,6 @@ The pipeline raises or logs these codes. Each page entry gives the cause and the
 | [`VITE:TRANSFORM_PARSE_FAILED`](/api/errors#vite-transform-parse-failed) | A module has a syntax error. The message starts with `<file>:<line>:<column>`. |
 | [`VITE:TRANSFORM_EDIT_CONFLICT`](/api/errors#vite-transform-edit-conflict) | Two units edit overlapping ranges in one module. |
 | [`VITE:TRANSFORM_UNSUPPORTED`](/api/errors#vite-transform-unsupported) | `register()` is called after `buildStart`, or a unit meets a shape it cannot rewrite, such as a nested `await`. |
-| [`VITE:BVH_PREBAKE_FAILED`](/api/errors#vite-bvh-prebake-failed) | The BVH bake of a `.glb` mesh failed. |
 | [`VITE:VARIANT_REQUIRED`](/api/errors#vite-variant-required) | A module value-imports a package whose `./module` declares a core build that the resolved build or `modules` does not allow. |
 | [`VITE:HOT_PATH_LOOKUP`](/api/errors#vite-hot-path-lookup) | A warning, not an error: a lookup runs inside a frame callback. The build goes on. |
 

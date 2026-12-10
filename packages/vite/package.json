@@ -15,10 +15,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./shared/layer-utils": {
-      "types": "./dist/shared/layer-utils.d.ts",
-      "import": "./dist/shared/layer-utils.js"
-    },
     "./scanners": {
       "types": "./dist/scanners/index.d.ts",
       "import": "./dist/scanners/index.js"

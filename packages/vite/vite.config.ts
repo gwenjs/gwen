@@ -22,7 +22,6 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, "src/index.ts"),
         internal: resolve(__dirname, "src/internal.ts"),
-        "shared/layer-utils": resolve(__dirname, "src/shared/layer-utils.ts"),
         "scanners/index": resolve(__dirname, "src/scanners/index.ts"),
         "hmr/runtime": resolve(__dirname, "src/hmr/runtime.ts"),
       },

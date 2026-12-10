@@ -14,7 +14,13 @@ import type { ExportNamedDeclaration, ModuleExportName, Program } from "oxc-pars
 import { GwenError } from "@gwenjs/schema";
 import type { Alias } from "vite";
 import { ViteErrorCodes } from "../error-codes.js";
-import { calleeFor, CANONICAL, isVirtualSource } from "./canonical.js";
+import {
+  calleeFor,
+  CANONICAL,
+  isTerminalPhysicsSource,
+  isVirtualSource,
+  terminalExports,
+} from "./canonical.js";
 import { buildImportTable, type ImportBinding } from "./import-table.js";
 import { isScriptModule, parseModule, pathWithoutQuery } from "./parse.js";
 import type { GwenImportBinding } from "./types.js";
@@ -51,6 +57,7 @@ function exportName(name: ModuleExportName): string {
 }
 
 function isCanonicalSource(source: string): boolean {
+  if (isTerminalPhysicsSource(source)) return true;
   for (const sources of Object.values(CANONICAL)) {
     for (const item of sources) {
       if (item === source) return true;
@@ -229,7 +236,9 @@ async function walkBarrel(
   if (named !== undefined) return followRef(named, id, deps, depth, seen);
   for (const star of barrels.stars) {
     if (isCanonicalSource(star)) {
-      if (calleeFor(star, exported) !== null) return { source: star, imported: exported };
+      if (calleeFor(star, exported) !== null || terminalExports(star, exported)) {
+        return { source: star, imported: exported };
+      }
       continue;
     }
     if (!isProjectSpecifier(star, deps.aliases)) continue;
