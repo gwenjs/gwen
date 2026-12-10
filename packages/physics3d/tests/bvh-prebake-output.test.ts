@@ -267,6 +267,47 @@ it("every fixture output and asset name equals output.ts", async () => {
     const emitted = built.assets.filter((file) => /^bvh-[0-9a-f]{8}\.bin$/.test(file)).sort();
     expect(emitted, item.name).toEqual(assetNamesIn(output));
   }
+  // `var` rows stay strings: lint bans `var` in a fixture file. Each negative stays as written.
+  const vars: readonly (readonly [string, string])[] = [
+    ["a var binding", `var p = "./a.glb";\nexport const a = useMeshCollider(p);\n`],
+    [
+      "a var in a nested block",
+      `const p = "./a.glb";\nexport function f() {\n  { var p = "./gone.glb"; }\n  return useMeshCollider(p);\n}\n`,
+    ],
+    [
+      "a var in a for loop",
+      `const p = "./a.glb";\nexport function f() {\n  for (var p = "./gone.glb"; false;) {}\n  return useMeshCollider(p);\n}\n`,
+    ],
+    [
+      "a var in an if",
+      `const p = "./a.glb";\nexport function f() {\n  if (c) { var p = "./gone.glb"; }\n  return useMeshCollider(p);\n}\n`,
+    ],
+    [
+      "a destructured var in a nested block",
+      `const p = "./a.glb";\nexport function f() {\n  { var { p } = o; }\n  return useMeshCollider(p);\n}\n`,
+    ],
+  ];
+  const head = `import { useMeshCollider } from "${SPECIFIER}";\nexport const anchor = "./anchor.glb";\nexport const ok = useMeshCollider(`;
+  const glbs = join(fixturesRoot, "const-negatives");
+  for (const [name, negative] of vars) {
+    const root = project({
+      "anchor.glb": readFileSync(join(glbs, "anchor.glb")),
+      "a.glb": readFileSync(join(glbs, "a.glb")),
+      "input.ts": `${head}anchor);\n${negative}`,
+    });
+    installBaker();
+    const built = await buildInputs(
+      root,
+      ["input.ts"],
+      moduleUnits({ vite: { bvhPrebake: true } }),
+    );
+    const url = 'import.meta.env.BASE_URL + "bvh-d2cbac40.bin"';
+    expect(built.codes.get("input.ts"), name).toBe(`${head}{ __bvhUrl: ${url} });\n${negative}`);
+    expect(
+      built.assets.filter((file) => /^bvh-[0-9a-f]{8}\.bin$/.test(file)),
+      name,
+    ).toHaveLength(1);
+  }
 });
 
 it("a missing glb raises the PHYSICS3D code the fixture names", async () => {
