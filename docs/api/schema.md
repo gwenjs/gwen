@@ -343,4 +343,6 @@ A plugin names its engine contracts and its query types from `@gwenjs/schema` al
 | memory | `MemoryView`, `MemoryViewArray`, `MemoryViewDescriptor`, `MemoryViewType`, `WasmMemoryRegion` |
 | component | `Types`, `ComponentDefinition`, `ComponentSchema`, `InferComponent`, `InferSchemaType`, `SchemaType`, `ComponentBody`, `ComponentDef` |
 | error | `CoreErrorCodes`, `GwenPluginNotFoundError`, `GwenConfigError` |
+| plugin engine | `GwenPluginEngine`, `PluginHookBus`, `EngineLocal` |
+| wasm surface | `WasmEntityId`, `WasmEngineBase`, `WasmSurfaceSpec`, `WasmSurfaceHandle` |
 

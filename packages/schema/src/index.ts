@@ -58,6 +58,8 @@ export type {
   WasmSurfaceSpec,
 } from "./wasm-surface";
 
+export type { EngineLocal, GwenPluginEngine, PluginHookBus } from "./plugin-engine";
+
 // ─── Logger ──────────────────────────────────────────────────────────────────
 
 export type {
