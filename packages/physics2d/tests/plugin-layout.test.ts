@@ -34,7 +34,7 @@ function declaresP2StateAtModuleLevel(source: ts.SourceFile): boolean {
 }
 
 describe("Physics2D plugin layout", () => {
-  it("missing in 2D is the three collider, event and query files while P2State sits in plugin-context", () => {
+  it("missing in 2D is the three collider, event and query files while body-management holds the body functions", () => {
     const missing = TARGET_FILES.filter((file) => !existsSync(join(pluginDir, file)));
 
     expect(missing).toEqual([
