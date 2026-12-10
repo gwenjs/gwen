@@ -404,7 +404,8 @@ test("A6 real map has the rules, ADR 0008 and its index link", () => {
   }
   const kit = edges.find((rule) => rule.from === "@gwenjs/kit");
   assert.equal((kit?.allow ?? []).includes("@gwenjs/core"), false);
-  for (const rule of rules) assert.equal(rule.record, rule.kind === "layers" ? "0009" : "0008");
+  const records = { layers: "0009", size: "0010" };
+  for (const rule of rules) assert.equal(rule.record, records[rule.kind] ?? "0008");
   const names = readdirSync(join(root, "internals-docs/adr")).filter((name) =>
     name.startsWith("0008-"),
   );

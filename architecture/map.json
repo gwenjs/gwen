@@ -316,6 +316,18 @@
         }
       ],
       "record": "0009", "fix": "import only the same layer or a lower one; move the shared code down to the lower layer"
+    },
+    {
+      "id": "size:rust",
+      "kind": "size",
+      "max": 500,
+      "record": "0010", "fix": "split the file by responsibility"
+    },
+    {
+      "id": "size:ts",
+      "kind": "size",
+      "max": 500,
+      "record": "0010", "fix": "split the file by responsibility"
     }
   ]
 }
