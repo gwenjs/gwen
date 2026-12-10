@@ -1,10 +1,4 @@
-//! Input validation helpers of the 3D physics world.
-
-use crate::ecs::error::bulk_len_u32;
-use crate::physics3d::error::{InvalidColliderReason, InvalidJointReason, Physics3DError};
-use rapier3d::prelude::*;
-
-use super::{ColliderParams, MAX_COLLIDER_MAGNITUDE, MAX_WORLD_EXTENT};
+use super::*;
 
 /// Refuse a joint value that is NaN or infinite.
 pub(super) fn check_joint_values(values: &[f32]) -> Result<(), Physics3DError> {

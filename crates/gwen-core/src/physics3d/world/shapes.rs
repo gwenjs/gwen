@@ -1,15 +1,5 @@
-//! Collider shape builders of the 3D physics world.
-
-use crate::ecs::error::bulk_len_u32;
-use crate::physics3d::error::{
-    BvhLoadReason, InvalidCompoundReason, InvalidShapeReason, Physics3DError,
-};
-use rapier3d::prelude::*;
-
-use super::validate::{
-    check_collider_coordinate, check_collider_density, check_collider_params, check_collider_size,
-};
-use super::{ColliderParams, COMPOUND_SHAPE_BOX, COMPOUND_SHAPE_CAPSULE, COMPOUND_SHAPE_SPHERE};
+use super::validate::check_collider_density;
+use super::*;
 
 /// Build a heightfield collider after validating the grid, the heights and the scale.
 ///
