@@ -89,43 +89,6 @@ gwenVitePlugin({ optimizer: { debug: true } })
 
 ---
 
-## `physics2dVitePlugin()`
-
-Plugin Vite de build pour la physique 2D. L'inlining des layers est l'unité `gwen:layer-inline`, enregistrée sur `gwen:transform-pipeline` depuis le `configResolved` de ce plugin. Une référence comme `Layers.wall` devient sa valeur numérique. La source map vient de la transformation du pipeline.
-
-:::tip Enregistrement automatique
-Lorsque vous utilisez le module `@gwenjs/physics2d` dans `gwen.config.ts`, ce plugin est enregistré automatiquement. Vous n'avez pas besoin de l'ajouter manuellement dans la plupart des cas.
-:::
-
-`Physics2DConfig` n'a pas de clé `vite`. Le module appelle `physics2dVitePlugin()` sans option.
-
-```ts
-// gwen.config.ts
-export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
-  physics2d: {
-    pixelsPerMeter: 50,
-  },
-})
-```
-
-### Utilisation manuelle
-
-`gwen()` doit être dans la config Vite, pour que `gwen:transform-pipeline` y figure. Sinon, le plugin lève `PHYSICS2D:VITE_PIPELINE_MISSING`.
-
-```ts
-// vite.config.ts
-import { defineConfig } from 'vite'
-import { gwen } from '@gwenjs/vite'
-import { physics2dVitePlugin } from '@gwenjs/physics2d/module'
-
-export default defineConfig({
-  plugins: [gwen(), physics2dVitePlugin()],
-})
-```
-
----
-
 ## `physics3dVitePlugin(options?)`
 
 Plugin Vite de build pour le support de la physique 3D. Fournit deux fonctionnalités :
@@ -251,9 +214,10 @@ interface GwenViteOptions {
 
 ## Migration
 
-Noms retirés de `@gwenjs/vite`. Le plugin d'avertissement sur les requêtes fait désormais partie du module physique 3D.
+Noms retirés de `@gwenjs/vite`. Le plugin d'avertissement sur les requêtes fait désormais partie du module physique 3D. `physics2dVitePlugin` est supprimé de `@gwenjs/physics2d`.
 
 | Genre | Ancien | Nouveau |
 | --- | --- | --- |
 | fonction | `gwenPhysics3DOptimizerPlugin` (`@gwenjs/vite`) | `gwenPhysics3DOptimizerPlugin`, importé depuis `@gwenjs/physics3d/module`. Même nom de plugin `gwen:physics3d-optimizer`, mêmes avertissements |
 | type | `GwenPhysics3DOptimizerOptions` (`@gwenjs/vite`) | `GwenPhysics3DOptimizerOptions`, importé depuis `@gwenjs/physics3d/module` |
+| fonction | `physics2dVitePlugin` (`@gwenjs/physics2d/module`) | Supprimé. Utilisez le module `@gwenjs/physics2d` dans `gwen.config.ts`. Il ajoute lui-même le plugin Vite, avec le même contrôle `PHYSICS2D:VITE_PIPELINE_MISSING` |

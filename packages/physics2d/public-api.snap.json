@@ -66,8 +66,8 @@
     ]
   },
   "./module": {
-    "values": ["default", "physics2dVitePlugin"],
-    "types": ["Physics2DVitePluginOptions"]
+    "values": ["default"],
+    "types": []
   },
   "./helpers": {
     "values": [

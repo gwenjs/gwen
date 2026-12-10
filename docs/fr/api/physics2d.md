@@ -598,34 +598,7 @@ function patchTilemapPhysicsChunk(
 
 ## Intégration Vite
 
-### physics2dVitePlugin(options?)
-
-**Signature:**
-```ts
-function physics2dVitePlugin(options?: Physics2DVitePluginOptions): Plugin
-// import { physics2dVitePlugin } from '@gwenjs/physics2d/module'
-```
-
-**Description.** `physics2dVitePlugin` est déprécié. Il n'enregistre aucune unité ; il lève seulement `PHYSICS2D:VITE_PIPELINE_MISSING` quand `gwen:transform-pipeline` n'est pas dans la config Vite. Le module physics2d enregistre l'unité `physics:layer-inline` sur `gwen:transform-pipeline`. Une config Vite manuelle exige le module physics et `gwen()` de `@gwenjs/vite` dans la config Vite. `Physics2DVitePluginOptions` est vide.
-
-**Paramètres:**
-| Paramètre | Type | Description |
-|---|---|---|
-| options | `Physics2DVitePluginOptions` | Vide. Le plugin ne prend aucune option |
-
-**Retourne :** `Plugin` (le type de plugin Vite). `Physics2DVitePluginOptions` est un enregistrement vide.
-
-> **Note :** `Physics2DConfig` n'a pas de clé `vite`. Le module appelle `physics2dVitePlugin()` sans option.
-> ```ts
-> // gwen.config.ts
-> export default defineConfig({
->   modules: ['@gwenjs/physics2d'],
->   physics2d: {
->     gravity: { y: +490.5 },
->     maxLinearVelocity: 20000, // unités monde par seconde ; aussi le plafond Rapier après chaque sous-pas
->   },
-> })
-> ```
+`physics2dVitePlugin` est supprimé. Le module `@gwenjs/physics2d` ajoute son propre plugin Vite et enregistre l'unité `physics:layer-inline` sur `gwen:transform-pipeline`. Une config Vite manuelle exige le module physics et `gwen()` de `@gwenjs/vite`.
 
 ## Comportement Rapier 0.36
 

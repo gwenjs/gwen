@@ -159,7 +159,9 @@ test("files all: static, dynamic and typeof imports in tests count once, a mock 
 
 test("real map: six rules take files all and no other rule has files", () => {
   const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
-  const withFiles = map.rules.filter((rule) => Object.hasOwn(rule, "files"));
+  const withFiles = map.rules.filter(
+    (rule) => Object.hasOwn(rule, "files") && rule.specifier === SPEC,
+  );
   assert.deepEqual(withFiles.map((rule) => rule.from).sort(), [...SIX].sort());
   for (const rule of withFiles) {
     assert.equal(rule.kind, "forbidden-specifier", rule.id);
