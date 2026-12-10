@@ -1,22 +1,7 @@
+import type { EngineFrame } from "@gwenjs/schema";
 import type { TransformPair2D } from "../transform-pair.js";
 
-/**
- * Interpolation state for the display frame currently running.
- * The same object is returned for the life of the engine.
- */
-export interface EngineFrame {
-  /** Value passed to the latest `engine:render`. `1` before the first render. */
-  readonly alpha: number;
-  /** `true` after `start()` or `startExternal()` captured `physicsHz > 0`. */
-  readonly fixedStep: boolean;
-  /**
-   * Fixed steps run in the current display frame, from 0 to `maxCatchupSteps`.
-   * `1` after a variable (`physicsHz === 0`) frame.
-   */
-  readonly steps: number;
-  /** `true` only while `engine:render` handlers run. */
-  readonly rendering: boolean;
-}
+export type { EngineFrame };
 
 /**
  * Internal read-only view of the loop-owned frame (adds `transforms2D`).

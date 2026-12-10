@@ -3,25 +3,14 @@
  *
  * Provides live typed views into WASM linear memory that automatically
  * reflect the current buffer after `memory.grow()` calls.
+
  */
+
+import type { WasmMemoryRegion } from "@gwenjs/schema";
 
 // ─── Memory region types ─────────────────────────────────────────────────────
 
-/**
- * A named slice of WASM linear memory.
- *
- * Accessible on a loaded handle via `handle.region('agents').f32`.
- */
-export interface WasmMemoryRegion {
-  /** Stable name used to access the view. */
-  name: string;
-  /** Byte offset from the start of WASM linear memory. */
-  byteOffset: number;
-  /** Byte length of the region. */
-  byteLength: number;
-  /** Primary element type for the typed accessor. */
-  type: "u8" | "u16" | "u32" | "i8" | "i16" | "i32" | "f32" | "f64";
-}
+export type { WasmMemoryRegion };
 
 /**
  * Configuration for a ring-buffer channel between TypeScript and WASM.

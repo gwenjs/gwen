@@ -19,6 +19,7 @@ import type { TransformReader2D, TransformReader3D } from "./transforms.js";
 import type { AssetsService } from "./assets.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenIntrospection } from "./introspection.js";
+import type { EngineErrorBus, EngineMemory } from "./engine-contracts.js";
 
 /**
  * Services the engine itself registers. A plugin never declares them in
@@ -42,6 +43,10 @@ export interface GwenEngineServices {
   "transform:2d": TransformReader2D;
   /** 3D transform reader. Inject via `engine.inject('transform:3d')`. */
   "transform:3d": TransformReader3D;
+  /** The engine-level error bus. Inject via `engine.inject('errors')`. */
+  errors: EngineErrorBus;
+  /** Linear-memory views. Same object as `engine.memory`. */
+  memory: EngineMemory;
   /** Read-only view of the engine. Dev only: absent in a prod build. Read it via `engine.tryInject('introspection')` or `requires.services`. */
   introspection: GwenIntrospection;
 }

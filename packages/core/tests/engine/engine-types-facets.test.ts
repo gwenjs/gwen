@@ -24,6 +24,9 @@ const FACETS: Readonly<Record<string, readonly string[]>> = {
   "engine.ts": ["GwenEngine"],
 };
 
+/** Names declared once in `@gwenjs/schema`; the facet module re-exports them. */
+const DECLARED_IN_SCHEMA: ReadonlySet<string> = new Set(["EngineErrorBus", "EngineFrame"]);
+
 const EXPORT_FROM = /export\s+(?:type\s+)?\{([^}]*)\}\s+from\s+["']([^"']+)["']/g;
 
 function read(path: string): string {
@@ -60,8 +63,16 @@ describe("engine-types facets", () => {
     expect(present).toEqual(Object.keys(FACETS).sort());
     for (const [file, names] of Object.entries(FACETS)) {
       const source = read(join(typesDir, file));
-      for (const name of names)
-        expect(declares(source, name), `${file} declares ${name}`).toBe(true);
+      for (const name of names) {
+        if (DECLARED_IN_SCHEMA.has(name)) {
+          expect(source, `${file} re-exports ${name}`).toMatch(
+            new RegExp(`export\\s+type\\s+\\{\\s*${name}\\s*\\}`),
+          );
+          expect(declares(source, name), `${file} does not redeclare ${name}`).toBe(false);
+        } else {
+          expect(declares(source, name), `${file} declares ${name}`).toBe(true);
+        }
+      }
       expect(source, `${file} is not a re-export`).not.toMatch(/^export\s+\*/m);
     }
   });
