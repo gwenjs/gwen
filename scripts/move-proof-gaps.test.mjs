@@ -66,6 +66,31 @@ test("a re-export block kept as shim context is moved whole and a reordered bloc
   const dropped = moveProof(shimDiff({ home: ["C", "A", "E", "B"] }));
   assert.equal(dropped.pass, false, "a name dropped");
   assert.ok(dropped.failures.some((item) => item.file === "src/sub/x.ts"));
+  // The real shape: an `export` block and an `import` block of the same names. Git keeps a row of
+  // the import block as context although the export block is the one that stays as a shim.
+  const names = ["CoreVariant", "WasmEntityId", "GwenCoreWasm", "WasmEngineBase", "WasmEngine"];
+  const more = ["InitWasmOptions", "WasmBridge"];
+  const twice = [
+    ...block([...names, ...more]),
+    "",
+    ...block([...names, "GlueFactory", "GlueInstance", ...more]).map((row) =>
+      row.replace(/^export/, "import"),
+    ),
+  ];
+  const both = gitDiff({
+    base: { "src/x.ts": twice, "src/types.ts": TYPES },
+    head: {
+      "src/sub/x.ts": twice,
+      "src/x.ts": block([...names, ...more].sort(), "./sub/x.js"),
+      "src/sub/types.ts": TYPES,
+    },
+    gone: ["src/types.ts"],
+  });
+  const importRow = (parseDiff(both).context ?? []).some((row) => row.text === "  WasmEngine,");
+  assert.ok(importRow, `the import block keeps no context row in:\n${both}`);
+  const twin = moveProof(both);
+  assert.deepEqual(twin.failures, []);
+  assert.equal(twin.pass, true);
   // A context row of a file with no moved statement does not pair with an equal added line.
   const copied = moveProof(
     diffOf(
@@ -175,6 +200,25 @@ test("case 6 swaps the tail of a multi-line export-from read from the base text"
   assert.equal(proof.pass, true);
   assert.equal(proof.edited, 0);
   assert.ok(failedAt(moveProof(ok.diff), "src/x.ts", tail), "without baseText");
+  // The same tail of a multi-line import, and a file sorted before the home of a moved line whose
+  // own changed tail must not take the removed tail of the file.
+  const imported = (file, word, dep) => {
+    const rowsOf = (to) => [`${word} {`, "  Err,", "  Bridge,", `} from "${to}";`];
+    const old = {
+      "src/e/c.ts": [ERR, BRIDGE, "import {", "  Dep,", '} from "./dep.js";', "export const keep = 1;"],
+      [file]: rowsOf("./e/c"),
+    };
+    const head = {
+      "src/e/c.ts": ["export const keep = 1;"],
+      "src/h/c.ts": [ERR, BRIDGE, "import {", "  Dep,", '} from "../e/dep.js";'],
+      [file]: rowsOf(dep),
+    };
+    const diff = gitDiff({ base: old, head, context: 1 });
+    const text = Object.fromEntries(Object.entries(old).map(([f, l]) => [f, `${l.join("\n")}\n`]));
+    return moveProof(diff, text);
+  };
+  assert.deepEqual(imported("src/a.ts", "export", "./h/c").failures, [], "a stolen tail");
+  assert.deepEqual(imported("src/x.ts", "import", "./h/c").failures, [], "an import tail");
   const ghost = run(["Err", "Bridge", "Ghost"]);
   assert.ok(failedAt(moveProof(ghost.diff, ghost.text), "src/x.ts", tail), "an undeclared name");
   const away = run(["Err", "Bridge"], "./h/z");
