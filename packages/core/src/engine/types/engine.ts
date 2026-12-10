@@ -10,7 +10,12 @@ import type {
   EntityAccessor,
   Query,
 } from "../../system/runtime/define-system";
-import type { GwenPlugin, GwenEngineBase, GwenEngineState, GwenErrorTarget } from "@gwenjs/schema";
+import type {
+  GwenPlugin,
+  GwenPluginEngine,
+  GwenEngineState,
+  GwenErrorTarget,
+} from "@gwenjs/schema";
 import type { CoreVariant } from "../../bridge/wasm-bridge-types.js";
 import type { EngineMemory } from "../engine-memory.js";
 import { DisposableRegistry } from "../../disposable";
@@ -30,7 +35,7 @@ import type { GwenWasmModules, WasmModuleHandle, WasmModuleOptions } from "./was
  * engine.start()
  * ```
  */
-export interface GwenEngine extends GwenEngineBase {
+export interface GwenEngine extends GwenPluginEngine {
   /** Current lifecycle state. Starts at `idle`. Getter only. */
   readonly state: GwenEngineState;
   /** Resolved WASM placement. An uninitialised bridge reports `"shared"`. */

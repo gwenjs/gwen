@@ -12,15 +12,14 @@ import type {
   QueryChunk as SchemaQueryChunk,
 } from "@gwenjs/schema";
 
+import type { EngineLocal, GwenEngine } from "../../src/index";
 import type {
   ChunkColumns,
-  EngineLocal,
   EntityAccessor,
-  GwenEngine,
   LiveQuery,
   Query,
   QueryChunk,
-} from "../../src/index";
+} from "../../src/system/runtime/define-system";
 import { defineComponent, Types } from "../../src/schema";
 
 const Position = defineComponent({
