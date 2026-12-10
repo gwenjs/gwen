@@ -164,6 +164,7 @@
       "ScenePreloadProgress",
       "SchemaType",
       "ScreenInfoStore",
+      "ScreenSizeProvider",
       "ServiceChangeEvent",
       "ServiceChangeReason",
       "SurfaceRendererService",
