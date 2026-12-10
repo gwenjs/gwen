@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
 import { PHYSICS2D_WASM_EXPORTS } from "../../src/plugin/wasm-export-names";
 import { fullBridge } from "./full-bridge";
@@ -164,4 +165,19 @@ export function fakeBridge(table: FakeTable, options: FakeBridgeOptions = {}) {
       return service;
     },
   };
+}
+
+/**
+ * The sources of `tests/` and `bench/` under `root` (the package root, with a trailing slash),
+ * outside `tests/support`, the alignment tests and any `tmp-` directory a test creates there.
+ */
+export function scannedFiles(root: string): string[] {
+  return ["tests", "bench"].flatMap((dir) =>
+    readdirSync(`${root}${dir}`, { recursive: true, encoding: "utf8" })
+      .map((entry) => `${dir}/${entry}`)
+      .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
+      .filter((file) => !file.startsWith("tests/support/"))
+      .filter((file) => !file.split("/").some((part) => part.startsWith("tmp-")))
+      .filter((file) => !file.endsWith("fake-table-alignment.test.ts")),
+  );
 }
