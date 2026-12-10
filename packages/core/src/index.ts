@@ -107,7 +107,7 @@ export type { GwenRuntimeHooks, EngineErrorPayload } from "./engine/runtime-hook
 export { useEngine, GwenContextError, withAsyncContext, asFullEngine } from "./engine/context";
 export { createEngineLocal } from "./engine/engine-local";
 export { isEntityDormant } from "./engine/entity-dormancy";
-export type { EngineLocal } from "@gwenjs/schema";
+export type { EngineLocal } from "./engine/engine-local";
 
 export type { WasmBridge, CoreVariant } from "./bridge/wasm-bridge";
 
