@@ -57,4 +57,65 @@ describe("vite migration note", () => {
     }
     expect({ missing }).toEqual({ missing: [] });
   });
+
+  it("both vite pages list the removed units, entry and code in Migration", () => {
+    const rows: readonly (readonly [string, readonly string[]])[] = [
+      ["layerInlineTransform", ["physics:layer-inline", "@gwenjs/physics-core"]],
+      ["evalConstInt", ["physics:layer-inline", "@gwenjs/physics-core"]],
+      ["createBvhPrebakeTransform", ["physics3d:bvh-prebake", "bvhPrebake: true"]],
+      ["@gwenjs/vite/shared/layer-utils", ["physics:layer-inline", "physics3d:bvh-prebake"]],
+      ["VITE:BVH_PREBAKE_FAILED", ["PHYSICS3D:BVH_PREBAKE_FAILED"]],
+    ];
+    const missing: string[] = [];
+    for (const rel of ["docs/api/vite.md", "docs/fr/api/vite.md"]) {
+      const lines = migrationLines(text(rel));
+      for (const [old, tokens] of rows) {
+        const row = rowOf(lines, old);
+        if (row === "") missing.push(`${rel}: ${old} has no row`);
+        else
+          for (const token of tokens)
+            if (!row.includes(token)) missing.push(`${rel}: ${old} row has no ${token}`);
+      }
+    }
+    expect({ missing }).toEqual({ missing: [] });
+  });
+
+  it("no page names the vite bvh code or unit", () => {
+    const pages = [
+      "docs/api/vite.md",
+      "docs/fr/api/vite.md",
+      "docs/api/errors.md",
+      "docs/fr/api/errors.md",
+      "docs/advanced/build-pipeline.md",
+      "docs/fr/advanced/build-pipeline.md",
+      "docs/api/physics3d.md",
+      "docs/fr/api/physics3d.md",
+    ];
+    const needles = [
+      "VITE:BVH_PREBAKE_FAILED",
+      "vite-bvh-prebake-failed",
+      "packages/vite/src/transforms/bvh-prebake.ts",
+      "packages/vite/src/transforms/layer-inline.ts",
+    ];
+    const found: string[] = [];
+    for (const rel of pages) {
+      const page = text(rel);
+      // A Migration row names what left. It is the one place the old name stays.
+      const migration = migrationLines(page).join("\n");
+      const rest = migration === "" ? page : page.replace(migration, "");
+      for (const needle of needles) if (rest.includes(needle)) found.push(`${rel}: ${needle}`);
+    }
+    expect({ found }).toEqual({ found: [] });
+  });
+
+  it("build-pipeline cites the bvh-prebake module by symbol", () => {
+    for (const rel of ["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"]) {
+      const row = text(rel)
+        .split("\n")
+        .find((line) => line.startsWith("| `physics3d:bvh-prebake` |"));
+      expect(row, rel).toBeDefined();
+      expect(row, rel).not.toMatch(/module\.ts:\d/);
+      expect(row, rel).toContain("`packages/physics3d/src/module.ts#sourceTransforms`");
+    }
+  });
 });

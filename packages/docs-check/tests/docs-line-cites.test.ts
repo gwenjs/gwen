@@ -122,11 +122,11 @@ const DOCS: readonly { doc: string; pins: readonly Pin[]; full?: false }[] = [
  * The FR twin must hold the same count. Lower an entry when a cite is pinned.
  */
 const BASELINE: Readonly<Record<string, number>> = {
-  "docs/advanced/build-pipeline.md": 43,
+  "docs/advanced/build-pipeline.md": 42,
   "docs/api/app.md": 8,
   "docs/api/camera-core.md": 4,
   "docs/api/core.md": 1,
-  "docs/api/errors.md": 119,
+  "docs/api/errors.md": 118,
   "docs/api/vite.md": 35,
   "docs/essentials/engine.md": 93,
   "docs/essentials/scenes.md": 11,
@@ -232,9 +232,9 @@ describe("doc cites name a symbol, not a line", () => {
 });
 
 describe("line cite ratchet", () => {
-  it("errors pages hold 119 line cites", () => {
-    expect(citeCount(read("docs/api/errors.md"))).toBe(119);
-    expect(citeCount(read("docs/fr/api/errors.md"))).toBe(119);
+  it("errors pages hold 118 line cites", () => {
+    expect(citeCount(read("docs/api/errors.md"))).toBe(118);
+    expect(citeCount(read("docs/fr/api/errors.md"))).toBe(118);
   });
 
   it("no page gains a line cite, and a page that lost one lowers its baseline", () => {
