@@ -98,9 +98,9 @@ describe("glb prebake docs", () => {
   );
 
   it.each(["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"])(
-    "%s lists preloadMeshCollider in the gwen:bvh-prebake row",
+    "%s lists preloadMeshCollider in the physics3d:bvh-prebake row",
     (file) => {
-      const row = block(pageText(file), "| `gwen:bvh-prebake` |", "\n", file);
+      const row = block(pageText(file), "| `physics3d:bvh-prebake` |", "\n", file);
       expect(row, file).toContain("preloadMeshCollider");
     },
   );
