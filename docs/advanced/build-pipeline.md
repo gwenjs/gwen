@@ -36,7 +36,7 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. A
 |---|---|---|
 | `physics:layer-inline` | the `physics2d` and `physics3d` modules: `definePhysicsModule` through `kit.addSourceTransform` (`packages/physics-core/src/module/index.ts:85`, `packages/physics-core/src/transforms/layer-inline.ts:318`) | Replaces `L.name`, from `const L = defineLayers({ ... })`, with its numeric value. |
 | `physics3d:bvh-prebake` | the `physics3d` module through `sourceTransforms` of `definePhysicsModule`, when `bvhPrebake` is `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Rewrites a relative `.glb` path given to `useMeshCollider` or `preloadMeshCollider`. |
-| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:209-215`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build or `modules` does not allow it. It reads the declaration from `<root>/node_modules` on demand. It never edits. |
+| `gwen:variant-guard` | `gwen()`, once the config is resolved (`packages/vite/src/index.ts:210-216`) | Raises `VITE:VARIANT_REQUIRED` for a value import of a package whose `./module` declares a core build in `meta.coreBuild.id` (for example `physics2d`), when the resolved build or `modules` does not allow it. It reads the declaration from `<root>/node_modules` on demand. It never edits. |
 
 `gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Only modules under the project root are checked.
 
