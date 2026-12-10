@@ -28,12 +28,12 @@ const fixturesRoot = join(coreRoot, "tests", "fixtures", "layer-inline");
 const UNIT = "physics:layer-inline";
 const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
-/** Temp project under `tests/`, so jiti resolves the workspace packages from this package. */
+/** Temp project in the package dir, outside the `tests` include of tsc; jiti resolves the workspace packages from here. */
 async function withProject(
   withModule: boolean,
   run: (root: string) => Promise<void>,
 ): Promise<void> {
-  const root = realpathSync(mkdtempSync(join(here, "tmp-layer-inline-")));
+  const root = realpathSync(mkdtempSync(join(here, "..", ".tmp-layer-inline-")));
   try {
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
