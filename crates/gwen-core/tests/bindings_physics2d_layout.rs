@@ -1,5 +1,6 @@
-//! Layout of the 2D physics and path exports: `bindings/physics2d.rs` declares the five modules
-//! `world`, `body`, `collider`, `event` and `path`. Each holds its section of `Engine`.
+//! Layout of the 2D physics, path and bulk exports: `bindings/physics2d.rs` declares the six
+//! modules `world`, `body`, `collider`, `event`, `path` and `bulk`. Each holds its section of
+//! `Engine`.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -93,6 +94,12 @@ const EVENT_EXPORTS: [&str; 11] = [
 
 const PATH_EXPORTS: [&str; 2] = ["path_find_2d", "path_get_result_ptr"];
 
+const BULK_EXPORTS: [&str; 3] = [
+    "physics2d_bulk_sync_from_rapier",
+    "physics2d_bulk_sync_to_rapier",
+    "physics2d_bulk_apply_impulse",
+];
+
 #[test]
 fn world_holds_the_nine_world_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/world.rs", &WORLD_EXPORTS);
@@ -116,6 +123,11 @@ fn event_holds_the_eleven_event_exports_and_bindings_holds_none() {
 #[test]
 fn path_holds_the_two_path_exports_and_bindings_holds_none() {
     assert_section("bindings/physics2d/path.rs", &PATH_EXPORTS);
+}
+
+#[test]
+fn bulk_holds_the_three_bulk_exports_and_bindings_holds_none() {
+    assert_section("bindings/physics2d/bulk.rs", &BULK_EXPORTS);
 }
 
 const HEADERS: [(&str, &str); 5] = [
@@ -169,8 +181,37 @@ fn children_hold_their_headers_and_no_physics2d_cfg_line() {
     }
 }
 
+const BULK_HEADER: &str =
+    "// ─── Bulk physics 2D API (Tier 2) ─────────────────────────────────────────";
+
 #[test]
-fn physics2d_holds_five_mod_lines_and_bindings_declares_it_under_cfg() {
+#[allow(
+    clippy::bool_assert_comparison,
+    reason = "diff hygiene rejects a new assert! line"
+)]
+fn bulk_holds_its_header_and_no_physics2d_cfg_line() {
+    let bulk = source("bindings/physics2d/bulk.rs");
+    let bindings = source("bindings.rs");
+    assert_eq!(bulk.is_empty(), false, "bulk.rs exists");
+    assert_eq!(
+        bulk.matches(BULK_HEADER).count(),
+        1,
+        "bulk.rs holds its header comment once"
+    );
+    assert_eq!(
+        bindings.matches(BULK_HEADER).count(),
+        0,
+        "bindings.rs no longer holds the header of bulk.rs"
+    );
+    assert_eq!(
+        bulk.matches("cfg(feature = \"physics2d\")").count(),
+        0,
+        "bulk.rs holds no physics2d cfg line"
+    );
+}
+
+#[test]
+fn physics2d_holds_six_mod_lines_and_bindings_declares_it_under_cfg() {
     let physics2d = source("bindings/physics2d.rs");
     let bindings = source("bindings.rs");
     let mut lines = code_lines(&physics2d);
@@ -179,12 +220,13 @@ fn physics2d_holds_five_mod_lines_and_bindings_declares_it_under_cfg() {
         lines,
         vec![
             "mod body;",
+            "mod bulk;",
             "mod collider;",
             "mod event;",
             "mod path;",
             "mod world;"
         ],
-        "bindings/physics2d.rs holds the five module declarations"
+        "bindings/physics2d.rs holds the six module declarations"
     );
     assert_eq!(
         physics2d.matches("wasm_bindgen").count(),
