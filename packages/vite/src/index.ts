@@ -50,6 +50,7 @@ import {
   optimizerEnabled,
 } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
+import { engineEntryTarget } from "./pipeline/canonical.js";
 import { createVariantGuard } from "./transforms/variant-guard.js";
 import { coversCore } from "./ssr-no-external.js";
 
@@ -304,6 +305,14 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       if (id === VIRTUAL_MANIFEST_ID) return RESOLVED_VIRTUAL_MANIFEST;
       if (id === GWEN_ENTRY_ID) return RESOLVED_ENTRY;
       if (id === GWEN_SCENES_ID) return RESOLVED_SCENES;
+      // An engine entry (`#gwen/<x>`) resolves from the project root, so a plugin package in
+      // `node_modules` and the project share one core instance. A bare `#gwen` is not an entry.
+      const entryTarget = engineEntryTarget(id);
+      if (entryTarget !== null) {
+        return this.resolve(entryTarget, path.join(projectRoot, "package.json"), {
+          skipSelf: true,
+        });
+      }
       // A framework provider is inserted by the build, so the project root does not list it.
       // Resolve its `src` from @gwenjs/app, which depends on it.
       if (importer === RESOLVED_ENTRY && _app?.frameworkProviderSources.has(id) === true) {

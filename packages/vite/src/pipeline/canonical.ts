@@ -32,6 +32,61 @@ const CALLEE_NAMES: readonly GwenCallee[] = [
   "useWasmModule",
 ];
 
+/** An engine entry: the id a plugin package writes, and the core module it stands for. */
+export interface EngineEntry {
+  readonly id: string;
+  readonly target: string;
+}
+
+/**
+ * The one table of engine entries. The build plugin resolves each id to its target. The pipeline
+ * reads a callee imported from an id as the callee of its target.
+ */
+export const ENGINE_ENTRIES: readonly EngineEntry[] = [
+  { id: "#gwen/core", target: "@gwenjs/core" },
+  { id: "#gwen/bridge", target: "@gwenjs/core/bridge" },
+  { id: "#gwen/system", target: "@gwenjs/core/system" },
+  { id: "#gwen/actor", target: "@gwenjs/core/actor" },
+  { id: "#gwen/scene", target: "@gwenjs/core/scene" },
+  { id: "#gwen/tween", target: "@gwenjs/core/tween" },
+];
+
+/** Core module an engine entry id stands for, or null when `id` is not an engine entry. */
+export function engineEntryTarget(id: string): string | null {
+  for (const entry of ENGINE_ENTRIES) {
+    if (entry.id === id) return entry.target;
+  }
+  return null;
+}
+
+/** Core `exports` keys that are not runtime subpaths: tooling, wasm artefacts, build modules. */
+function isRuntimeExportKey(key: string): boolean {
+  if (key === "./testing" || key === "./internal" || key === "./node") return false;
+  if (key === "./package.json") return false;
+  if (key.startsWith("./wasm/")) return false;
+  return !key.endsWith("/module");
+}
+
+/** True when `rows` hold one entry per runtime subpath of core `exportKeys`, no more, no less. */
+export function engineEntriesAgree(
+  rows: readonly EngineEntry[],
+  exportKeys: readonly string[],
+): boolean {
+  const expected = new Map<string, string>();
+  for (const key of exportKeys) {
+    if (!isRuntimeExportKey(key)) continue;
+    if (key === ".") expected.set("#gwen/core", "@gwenjs/core");
+    else expected.set(`#gwen/${key.slice(2)}`, `@gwenjs/core/${key.slice(2)}`);
+  }
+  if (rows.length === 0 || rows.length !== expected.size) return false;
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (seen.has(row.id) || expected.get(row.id) !== row.target) return false;
+    seen.add(row.id);
+  }
+  return true;
+}
+
 export const CANONICAL: Record<GwenCallee, readonly string[]> = {
   defineSystem: ["@gwenjs/core/system"],
   onUpdate: ["@gwenjs/core/system"],
@@ -94,8 +149,9 @@ function knownCallee(name: string): GwenCallee | null {
 export function calleeFor(source: string, imported: string): GwenCallee | null {
   const name = knownCallee(imported);
   if (name === null) return null;
+  const module = engineEntryTarget(source) ?? source;
   for (const item of CANONICAL[name]) {
-    if (item === source) return name;
+    if (item === module) return name;
   }
   return null;
 }
