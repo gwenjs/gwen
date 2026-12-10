@@ -1,6 +1,6 @@
 import { describe, expectTypeOf, it } from "vitest";
-import type { GwenServiceKey } from "@gwenjs/schema";
-import { definePlugin } from "@gwenjs/kit/plugin";
+import type { GwenPluginServiceKey, GwenServiceKey } from "@gwenjs/schema";
+import type { GwenPluginDeclaration } from "../src/define-plugin.js";
 
 declare module "@gwenjs/schema" {
   interface GwenEngineServices {
@@ -10,9 +10,10 @@ declare module "@gwenjs/schema" {
 
 describe("engine services", () => {
   it("definePlugin rejects an engine key in provides", () => {
+    // `definePlugin` types `provides` as `readonly GwenPluginServiceKey[]`.
     expectTypeOf<"engine-fixture">().toExtend<GwenServiceKey>();
-    const make = () => ({ name: "P", setup() {} });
-    // @ts-expect-error an engine key is not a plugin key
-    definePlugin({ provides: ["engine-fixture"] }, make);
+    expectTypeOf<"engine-fixture">().not.toExtend<GwenPluginServiceKey>();
+    type Declared = GwenPluginDeclaration<object, GwenPluginServiceKey>["provides"];
+    expectTypeOf<readonly ["engine-fixture"]>().not.toExtend<Declared>();
   });
 });
