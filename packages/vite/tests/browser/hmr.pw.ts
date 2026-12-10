@@ -361,7 +361,7 @@ test("an edit of a pre-bundled package plugin changes nothing and says nothing",
 test("physics2d: a system edit is applied in place", async ({ page }) => {
   app = await openApp({ modules: ["@gwenjs/physics2d"] });
   const lines = await boot(page, app);
-  expect(lines.some((line) => line.includes("Physics2D variant active"))).toBe(true);
+  expect(lines.some((line) => line.includes("physics2d variant active"))).toBe(true);
   const start = await remember(page);
   app.edit("src/systems/Counter.ts", (text) => text.replace('"v1"', '"v2"'));
   await expect.poll(() => page.evaluate(() => globalThis.__systemVersion)).toBe("v2");
@@ -371,7 +371,7 @@ test("physics2d: a system edit is applied in place", async ({ page }) => {
 test("physics3d: a system edit is applied in place", async ({ page }) => {
   app = await openApp({ modules: ["@gwenjs/physics3d"] });
   const lines = await boot(page, app);
-  expect(lines.some((line) => line.includes("Physics3D variant active"))).toBe(true);
+  expect(lines.some((line) => line.includes("physics3d variant active"))).toBe(true);
   const start = await remember(page);
   app.edit("src/systems/Counter.ts", (text) => text.replace('"v1"', '"v2"'));
   await expect.poll(() => page.evaluate(() => globalThis.__systemVersion)).toBe("v2");
