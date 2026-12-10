@@ -1,5 +1,6 @@
 import type { GwenLogLevel, IGwenLogProvider } from "@gwenjs/schema";
 import type { WasmBridgeImpl } from "../../bridge/wasm-bridge";
+import type { CoreVariant } from "../../bridge/wasm-bridge-types.js";
 import type { EngineErrorBus } from "./error-bus";
 
 /**
@@ -31,7 +32,7 @@ export interface GwenEngineOptions {
    * WASM variant to load.
    * @default 'light'
    */
-  variant?: "light" | "physics2d" | "physics3d";
+  variant?: CoreVariant;
 
   /**
    * Error bus for structured engine errors.

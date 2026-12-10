@@ -48,8 +48,6 @@ export {
 
 export { StringPoolManager, StringPool, stringPoolFor } from "./utils/string-pool";
 
-export { detectCoreVariant } from "./utils/variant-detector";
-
 export { createDisposable } from "./disposable";
 
 export { EASING_MAP } from "./tween/runtime/easing";

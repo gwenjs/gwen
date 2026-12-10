@@ -38,7 +38,7 @@ describe("API surface (RFC-V2-013)", () => {
   it("exposes internals from @gwenjs/core/internal", () => {
     expect(typeof internal.getWasmBridge).toBe("function");
     expect(typeof internal.WasmBridgeImpl).toBe("function");
-    expect(typeof internal.detectCoreVariant).toBe("function");
+    expect("detectCoreVariant" in internal).toBe(false);
     expect("detectSharedMemoryRequired" in internal).toBe(false);
     expect(typeof internal.engineContext).toBe("object");
     expect(typeof internal.executeAsync).toBe("function");
@@ -110,12 +110,6 @@ describe("API surface (RFC-V2-013)", () => {
       "utf8",
     );
     expect(options).not.toContain("requireSAB");
-    const variant = readFileSync(
-      path.join(REPO_ROOT, "packages/core/src/utils/variant-detector.ts"),
-      "utf8",
-    );
-    expect(variant).not.toContain("sharedMemory");
-    expect(variant).not.toContain("detectSharedMemoryRequired");
   });
 
   it("exposes GwenScenePreloadError on the root and CORE:SCENE_PRELOAD_FAILED in CoreErrorCodes", () => {

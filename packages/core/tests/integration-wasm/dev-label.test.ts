@@ -40,7 +40,7 @@ function dataUrl(variant: CoreVariant): string {
 }
 
 /** The lines `console.log` received while `bridge` booted `variant`. */
-async function bootLines(variant: CoreVariant): Promise<string[]> {
+async function bootLines(variant: (typeof VARIANTS)[number]): Promise<string[]> {
   const lines: string[] = [];
   const bridge = new WasmBridgeImpl();
   try {

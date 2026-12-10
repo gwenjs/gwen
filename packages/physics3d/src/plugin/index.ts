@@ -297,14 +297,13 @@ function makeAdapter(
   ctx._engine = real;
   ctx.log = engine.logger?.child("@gwenjs/physics3d") ?? ctx.log;
   const surface = useWasmSurface(PHYSICS3D_SURFACE, "Physics3DPlugin");
-  ctx._variant = surface.variant;
   // Same object as coreBridge. Teardown clears bridgeRuntime, not coreBridge.
   ctx.bridgeRuntime = surface;
 
-  if (ctx._variant !== "physics3d") {
+  if (surface.variant !== "physics3d") {
     throw new GwenError(
       Physics3DErrorCodes.WASM_VARIANT_MISMATCH,
-      `Active core variant is "${ctx._variant}".`,
+      `Active core variant is "${surface.variant}".`,
       {
         hint: __GWEN_DEV__
           ? 'Pass variant: "physics3d" when initialising WasmBridgeImpl.'
@@ -312,6 +311,7 @@ function makeAdapter(
       },
     );
   }
+  ctx._variant = "physics3d";
 
   ctx.coreBridge = surface;
 

@@ -554,9 +554,7 @@ export class WasmBridgeImpl implements WasmBridge {
       this._captureMemoryBaseline();
 
       if (__GWEN_DEV__) {
-        const label =
-          variant === "physics2d" ? "Physics2D" : variant === "physics3d" ? "Physics3D" : "Light";
-        console.log(`[GWEN] WASM core loaded — ${label} variant active`);
+        console.log(`[GWEN] WASM core loaded — ${variant} variant active`);
       }
     })().catch((err: unknown) => {
       const release = this._release;

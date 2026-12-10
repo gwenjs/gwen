@@ -1300,3 +1300,4 @@ Noms retirés du bridge WASM de core. La physique est une surface qu'un plugin d
 | type | `WasmEnginePhysics2D` (`@gwenjs/core/internal`) | `Physics2DWasmBridge` (`@gwenjs/physics2d`) |
 | type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge`, défini dans `@gwenjs/physics3d` |
 | type | `WasmEngine` avec les membres physique optionnels | `WasmEngine` ne tient que les exports de base |
+| fonction | `detectCoreVariant` (`@gwenjs/core/internal`) | Déclarer `meta.coreBuild` sur le module. L'app résout le build (`CoreBuildResolution`). `CoreVariant` est désormais le type de nom de build du schéma, il accepte donc tout nom déclaré |
