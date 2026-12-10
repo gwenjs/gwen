@@ -4,15 +4,21 @@
 
 import { defineGwenModule } from "@gwenjs/kit/module";
 import type { GwenModule } from "@gwenjs/kit/module";
-import type { AutoImport, DeepPartial, GwenConfigIssue, VitePlugin } from "@gwenjs/schema";
+import type {
+  AutoImport,
+  DeepPartial,
+  GwenConfigIssue,
+  GwenSourceTransform,
+  VitePlugin,
+} from "@gwenjs/schema";
 import { layerInlineTransform } from "../transforms/layer-inline.js";
 
 /**
  * Input of {@link definePhysicsModule}.
  *
  * `setup` registers `plugin` with the resolved options, copies `autoImports`,
- * copies the fields of the Vite plugin built from those options, and registers the
- * `physics:layer-inline` build transform.
+ * copies the fields of the Vite plugin built from those options, registers the
+ * `physics:layer-inline` build transform, then the transforms of `sourceTransforms`.
  *
  * @template Options - Options stored under `configKey`.
  */
@@ -59,6 +65,16 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
 
   /** Auto-imports copied into the kit at setup, in this order. */
   readonly autoImports: readonly AutoImport[];
+
+  /**
+   * Extra build transforms built from the resolved options.
+   * Setup registers them after `physics:layer-inline`, in the order returned.
+   * The property is absent when the caller has none.
+   *
+   * @param options - Resolved options.
+   * @returns The transforms to register.
+   */
+  readonly sourceTransforms?: (options: Readonly<Options>) => readonly GwenSourceTransform[];
 }
 
 /**
@@ -73,8 +89,17 @@ export interface PhysicsModuleDefinition<Options extends object = Record<string,
 export function definePhysicsModule<Options extends object = Record<string, unknown>>(
   definition: PhysicsModuleDefinition<Options>,
 ): GwenModule<Options> {
-  const { name, configKey, coreBuild, defaults, validate, plugin, vitePlugin, autoImports } =
-    definition;
+  const {
+    name,
+    configKey,
+    coreBuild,
+    defaults,
+    validate,
+    plugin,
+    vitePlugin,
+    autoImports,
+    sourceTransforms,
+  } = definition;
   const moduleDefinition: GwenModule<Options> = {
     meta: { name, configKey },
     defaults,
@@ -83,6 +108,8 @@ export function definePhysicsModule<Options extends object = Record<string, unkn
       kit.addAutoImports([...autoImports]);
       kit.addVitePlugin({ ...vitePlugin(options) });
       kit.addSourceTransform(layerInlineTransform);
+      if (sourceTransforms === undefined) return;
+      for (const unit of sourceTransforms(options)) kit.addSourceTransform(unit);
     },
   };
   if (coreBuild !== undefined) moduleDefinition.meta.coreBuild = coreBuild;
