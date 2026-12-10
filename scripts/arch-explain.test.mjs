@@ -354,3 +354,32 @@ test("explain answers every unit of the committed map from another cwd", () => {
     }
   }
 });
+
+test("explain prints the words and the allowed names of an identifiers rule of the unit", () => {
+  const rule = {
+    id: "identifiers-a",
+    kind: "identifiers",
+    from: "@gwenjs/a",
+    words: ["physics", "Physics"],
+    allow: ["physicsHz"],
+    record: "0008",
+    fix: "rename it",
+  };
+  withTree(
+    {
+      "architecture/map.json": map(owned, [edge("edge-a", "@gwenjs/a", []), rule, relative()]),
+      ...record,
+    },
+    (dir) => {
+      const own = run(dir, ["--root", dir, "packages/a/src/x.ts"]);
+      assert.equal(own.status, 0, own.stderr);
+      assert.match(
+        own.stdout,
+        /rule: identifiers-a\nkind: identifiers\nwords: physics, Physics\nallow: physicsHz\nscope: all\nrecord: 0008 /,
+      );
+      const other = run(dir, ["--root", dir, "packages/b/src/x.ts"]);
+      assert.equal(other.status, 0, other.stderr);
+      assert.equal(other.stdout.includes("identifiers-a"), false);
+    },
+  );
+});
