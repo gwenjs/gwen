@@ -1,11 +1,11 @@
 import { GwenError } from "@gwenjs/schema";
-import { WasmBridgeImpl } from "./wasm-bridge";
+import { WasmBridgeImpl } from "../bridge/wasm-bridge";
 import { validateEngineConfig } from "./engine-config-validator";
 import { CoreErrorCodes } from "./engine-errors.js";
 import type { GwenEngine, GwenEngineOptions } from "./engine-types.js";
-import type { InitWasmOptions } from "./wasm-bridge-types.js";
+import type { InitWasmOptions } from "../bridge/wasm-bridge-types.js";
 import { GwenEngineImpl } from "./gwen-engine.js";
-import { claimAutoFallback } from "./wasm-instance-provider";
+import { claimAutoFallback } from "../bridge/wasm-instance-provider";
 
 function engineFieldsOf(opts: GwenEngineOptions & InitWasmOptions): GwenEngineOptions {
   const {

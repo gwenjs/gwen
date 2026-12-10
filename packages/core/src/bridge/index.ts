@@ -1,6 +1,6 @@
 import { GwenError } from "@gwenjs/schema";
 
-import type { CoreVariant, WasmBridge, WasmEngineBase } from "../engine/wasm-bridge-types.js";
+import type { CoreVariant, WasmBridge, WasmEngineBase } from "./wasm-bridge-types.js";
 import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "../internal.js";
 
 /** Thrown by `requireExports` when a declared name is absent. */

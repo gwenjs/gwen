@@ -59,8 +59,8 @@ export type {
   GwenEngineStateMethod,
   TransformRefInvalidReason,
 } from "./engine/engine-errors";
-export { GwenWasmMismatchError } from "./engine/wasm-contract";
-export type { GwenWasmMismatchReason } from "./engine/wasm-contract";
+export { GwenWasmMismatchError } from "./bridge/wasm-contract";
+export type { GwenWasmMismatchReason } from "./bridge/wasm-contract";
 export { EngineMemory } from "./engine/engine-memory";
 export type {
   MemoryView,
@@ -112,7 +112,7 @@ export { createEngineLocal } from "./engine/engine-local";
 export { isEntityDormant } from "./engine/entity-dormancy";
 export type { EngineLocal } from "./engine/engine-local";
 
-export type { WasmBridge, CoreVariant } from "./engine/wasm-bridge";
+export type { WasmBridge, CoreVariant } from "./bridge/wasm-bridge";
 
 export type { MemoryRegion } from "./hooks/wasm/shared-memory";
 export { FLAG_TELEPORT } from "./hooks/wasm/shared-memory";

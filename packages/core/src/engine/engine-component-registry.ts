@@ -19,7 +19,7 @@ import type { ComponentType } from "../types";
 import type { GwenEngine } from "./engine-types";
 import { createEngineLocal } from "./engine-local";
 import { CoreErrorCodes, GwenComponentLimitError, GwenWasmError } from "./engine-errors";
-import type { WasmBridge } from "./wasm-bridge";
+import type { WasmBridge } from "../bridge/wasm-bridge";
 
 /** Rust bit cap. Every slot is a user name. */
 export const MAX_COMPONENT_TYPES = 128;

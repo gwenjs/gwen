@@ -1,7 +1,7 @@
 import { GwenError } from "@gwenjs/schema";
 import type { EngineErrorBus } from "./engine-types.js";
 import { CoreErrorCodes } from "./engine-errors.js";
-import type { WasmBridgeImpl } from "./wasm-bridge.js";
+import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import type { WasmMemoryRegion } from "./wasm-module-handle.js";
 
 export type MemoryViewType = WasmMemoryRegion["type"] | "dataview";

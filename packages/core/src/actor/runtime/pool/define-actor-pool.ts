@@ -8,7 +8,7 @@ import type { GwenEngineBase } from "@gwenjs/schema";
 import { createEntityId, entityGeneration, entityIndex } from "../../../types/entity";
 import { componentRegistryFor } from "../../../engine/engine-component-registry";
 import { componentStaging } from "../../../engine/chunk-lanes";
-import type { WasmBridgeImpl } from "../../../engine/wasm-bridge";
+import type { WasmBridgeImpl } from "../../../bridge/wasm-bridge";
 import { computeSchemaLayout } from "../../../schema.js";
 import { stringPoolFor } from "../../../utils/string-pool.js";
 import type { ActorDefinition, ActorInstance } from "../types";

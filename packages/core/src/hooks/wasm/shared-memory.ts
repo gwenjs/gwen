@@ -38,7 +38,7 @@
  */
 
 import { GwenConfigError } from "../../engine/config-error";
-import type { WasmBridge } from "../../engine/wasm-bridge";
+import type { WasmBridge } from "../../bridge/wasm-bridge";
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
 

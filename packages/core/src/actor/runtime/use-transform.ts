@@ -53,7 +53,7 @@
  */
 
 import { _getActorEntityId, _getActorEngine } from "./define-actor";
-import { getWasmBridge, WasmBridgeImpl } from "../../engine/wasm-bridge";
+import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import { entityIndex, type EntityId } from "../../engine/engine-api";
 import { TransformReader2DImpl } from "../../engine/transform-reader-2d";
 

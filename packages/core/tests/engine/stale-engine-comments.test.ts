@@ -14,7 +14,7 @@ const collaboratorsPath = join(srcRoot, "engine/engine-collaborators.ts");
 const typesPath = join(srcRoot, "engine/engine-types.ts");
 const errorsPath = join(srcRoot, "engine/engine-errors.ts");
 const engineStatePath = join(srcRoot, "core/error-classes/engine-state.ts");
-const bridgePath = join(srcRoot, "engine/wasm-bridge.ts");
+const bridgePath = join(srcRoot, "bridge/wasm-bridge.ts");
 const readmePath = join(srcRoot, "README.md");
 
 const ATTACH_DOC = [

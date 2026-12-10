@@ -15,12 +15,12 @@ export {
   getWasmBridge,
   poisonWasmBridge,
   toGwenWasmError,
-} from "./engine/wasm-bridge";
-export type { WasmEntityId, WasmEngine, GwenCoreWasm, InitWasmOptions } from "./engine/wasm-bridge";
-export type { GwenCoreGlueFactoryModule, GwenCoreGlueInstance } from "./engine/wasm-bridge-types";
-export { invalidateWasmModule } from "./engine/wasm-module-cache";
-export { autoProvider, isolatedProvider, sharedProvider } from "./engine/wasm-instance-provider";
-export type { WasmInstanceMode, WasmInstanceProvider } from "./engine/wasm-instance-provider";
+} from "./bridge/wasm-bridge";
+export type { WasmEntityId, WasmEngine, GwenCoreWasm, InitWasmOptions } from "./bridge/wasm-bridge";
+export type { GwenCoreGlueFactoryModule, GwenCoreGlueInstance } from "./bridge/wasm-bridge-types";
+export { invalidateWasmModule } from "./bridge/wasm-module-cache";
+export { autoProvider, isolatedProvider, sharedProvider } from "./bridge/wasm-instance-provider";
+export type { WasmInstanceMode, WasmInstanceProvider } from "./bridge/wasm-instance-provider";
 
 export {
   SharedMemoryManager,
@@ -32,8 +32,8 @@ export {
   MAX_SAB_BYTES,
 } from "./hooks/wasm/shared-memory";
 
-export { buildTransformImports } from "./hooks/wasm/transform-imports";
-export type { GwenTransformImports } from "./hooks/wasm/transform-imports";
+export { buildTransformImports } from "./bridge/transform-imports";
+export type { GwenTransformImports } from "./bridge/transform-imports";
 
 export {
   TRANSFORM_OFFSETS,

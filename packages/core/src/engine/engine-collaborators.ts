@@ -14,7 +14,7 @@ import type { GwenRuntimeHooks } from "./runtime-hooks";
 import { stringPoolFor } from "../utils/string-pool";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
-import { WasmBridgeImpl } from "./wasm-bridge";
+import { WasmBridgeImpl } from "../bridge/wasm-bridge";
 import { EngineMemory } from "./engine-memory.js";
 import type { EntityId } from "./engine-api";
 import { createErrorBus } from "./error-bus.js";

@@ -24,7 +24,7 @@
 
 import { useEngine } from "../../engine/context";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch";
-import { getWasmBridge, WasmBridgeImpl } from "../../engine/wasm-bridge";
+import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import type { PlaceHandle, ActorDefinition } from "./types";
 import type { PrefabDefinition, PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";

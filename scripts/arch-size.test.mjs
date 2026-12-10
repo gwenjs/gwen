@@ -259,7 +259,7 @@ test("S11 the real repo passes and entries equal the measured size", () => {
     "crates/gwen-core/src/physics3d/world.rs": "#814",
     "packages/app/src/app.ts": "#830",
     "packages/core/src/actor/runtime/define-actor.ts": "#829",
-    "packages/core/src/engine/wasm-bridge.ts": "#825",
+    "packages/core/src/bridge/wasm-bridge.ts": "#825",
   };
   for (const item of sized) {
     assert.equal(item.ticket, splitBy[item.file] ?? "#759", item.file);

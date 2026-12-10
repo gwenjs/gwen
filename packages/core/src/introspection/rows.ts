@@ -12,7 +12,7 @@ import { createChunkQuery } from "../engine/chunk-query.js";
 import { componentSources } from "../engine/engine-component-registry.js";
 import type { EngineEntities } from "../engine/engine-entities.js";
 import type { GwenEngine } from "../engine/engine-types.js";
-import type { WasmBridgeImpl } from "../engine/wasm-bridge.js";
+import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { entityGeneration, entityIndex } from "../types/entity.js";
 import type { EntityReaderDeps } from "./entities.js";
 

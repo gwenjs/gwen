@@ -106,7 +106,7 @@ describe("API surface (RFC-V2-013)", () => {
       }
     }
     const options = readFileSync(
-      path.join(REPO_ROOT, "packages/core/src/engine/wasm-bridge-types.ts"),
+      path.join(REPO_ROOT, "packages/core/src/bridge/wasm-bridge-types.ts"),
       "utf8",
     );
     expect(options).not.toContain("requireSAB");
