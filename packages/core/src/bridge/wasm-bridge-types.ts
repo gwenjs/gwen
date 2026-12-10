@@ -7,18 +7,17 @@
  */
 
 import type { EntityId } from "../engine/engine-api";
+import type { GwenCoreBuildName } from "@gwenjs/schema";
 import type { GlueContract } from "./wasm-contract.js";
 import type { WasmInstanceMode } from "./wasm-instance-provider.js";
 
 // ─── Core variant ───────────────────────────────────────────────────────────
 
 /**
- * Available core WASM variants.
- * - light: Minimal ECS core (default)
- * - physics2d: ECS + Rapier2D + Pathfinding 2D
- * - physics3d: ECS + Rapier3D + Pathfinding 3D
+ * Name of a core WASM build: `"light"` (the minimal ECS core, default), or any name a module
+ * declares in `meta.coreBuild.id`. One definition, shared with the schema.
  */
-export type CoreVariant = "light" | "physics2d" | "physics3d";
+export type CoreVariant = GwenCoreBuildName;
 
 // ─── WASM entity handle ─────────────────────────────────────────────────────
 

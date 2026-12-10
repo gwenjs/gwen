@@ -324,7 +324,6 @@
       "buildTransformImports",
       "createDisposable",
       "createGwenHooks",
-      "detectCoreVariant",
       "engineContext",
       "entityIndex",
       "executeAsync",

@@ -11,6 +11,7 @@ import type {
   Query,
 } from "../../system/runtime/define-system";
 import type { GwenPlugin, GwenEngineBase, GwenEngineState, GwenErrorTarget } from "@gwenjs/schema";
+import type { CoreVariant } from "../../bridge/wasm-bridge-types.js";
 import type { EngineMemory } from "../engine-memory.js";
 import { DisposableRegistry } from "../../disposable";
 import type { EngineErrorBus } from "./error-bus";
@@ -147,7 +148,7 @@ export interface GwenEngine extends GwenEngineBase {
   getPlacementBridge(): PlacementBridge;
 
   // ─── Config ──────────────────────────────────────────────────────────────
-  readonly variant: "light" | "physics2d" | "physics3d";
+  readonly variant: CoreVariant;
   readonly debug: boolean;
   readonly maxEntities: number;
   readonly targetFPS: number;

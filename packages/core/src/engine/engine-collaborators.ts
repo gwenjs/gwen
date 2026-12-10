@@ -15,6 +15,7 @@ import { stringPoolFor } from "../utils/string-pool";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge";
+import type { CoreVariant } from "../bridge/wasm-bridge-types.js";
 import { EngineMemory } from "./engine-memory.js";
 import type { EntityId } from "./engine-api";
 import { createErrorBus } from "./error-bus.js";
@@ -56,7 +57,7 @@ export abstract class EngineCollaborators {
   readonly targetFPS: number;
   readonly maxDeltaSeconds: number;
   timeScale: number = 1;
-  readonly variant: "light" | "physics2d" | "physics3d";
+  readonly variant: CoreVariant;
   readonly debug: boolean;
   readonly logger: IGwenLogger;
   physicsHz: number;
