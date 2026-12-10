@@ -14,10 +14,7 @@ const EDGE = "import only an allowed unit";
 const REL = "keep the relative import inside the unit";
 const ADR = "internals-docs/adr/0008-package-layering.md";
 const TITLE = "# ADR 0008 — Package layering\n";
-const LAYER = [
-  ["packages/core/src/utils/variant-detector.ts", "@gwenjs/physics3d"],
-  ["packages/core/src/utils/variant-detector.ts", "@gwenjs/physics2d"],
-];
+const REMOVED = "packages/core/src/utils/variant-detector.ts";
 const RELATIVE = { id: "relative-import", kind: "relative-import", record: "0008", fix: REL };
 function git(cwd, args) {
   const env = { ...process.env };
@@ -319,7 +316,7 @@ test("A8 explain prints the names set", () => {
     },
   );
 });
-test("A9 baseline holds the two layer names entries and no schema hook entry", () => {
+test("A9 baseline and scan hold no names entry for the removed build detector file", () => {
   const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
   const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
   const recorded = new Map();
@@ -327,16 +324,17 @@ test("A9 baseline holds the two layer names entries and no schema hook entry", (
     if (entry.rule !== "names") continue;
     recorded.set(`${entry.file}\0${entry.to}`, entry.count);
   }
-  for (const [file, to] of LAYER)
-    assert.equal(recorded.has(`${file}\0${to}`), true, `${file} ${to}`);
-  for (const key of recorded.keys())
+  for (const key of recorded.keys()) {
+    assert.equal(key.startsWith(`${REMOVED}\0`), false, key);
     assert.equal(key.startsWith("packages/schema/src/runtime-hooks.ts\0"), false, key);
+  }
   const measured = new Map();
   for (const item of findViolations(map, root)) {
     if (item.rule !== "names") continue;
     const key = `${item.file}\0${item.to}`;
     measured.set(key, (measured.get(key) ?? 0) + 1);
   }
+  for (const key of measured.keys()) assert.equal(key.startsWith(`${REMOVED}\0`), false, key);
   assert.deepEqual([...recorded.keys()].sort(), [...measured.keys()].sort());
   for (const [key, count] of measured) assert.equal(recorded.get(key), count, key);
 });
