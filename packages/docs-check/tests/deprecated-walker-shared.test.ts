@@ -33,9 +33,11 @@ describe("the deprecated-export walker is shared, not copied", () => {
     expect(text).toContain("export function deprecatedPublicMembers(");
   });
 
-  it("the shared helper returns the exact sets the consumers use", () => {
+  it("the shared helper returns the plugin engine createLiveQuery as the only deprecated member", () => {
     expect(deprecatedPublicExports()).toEqual([]);
-    expect(deprecatedPublicMembers()).toEqual(["@gwenjs/core . GwenEngine.createLiveQuery"]);
+    expect(deprecatedPublicMembers()).toEqual([
+      "@gwenjs/schema . GwenPluginEngine.createLiveQuery",
+    ]);
   });
 
   it("docs-deprecated.test.ts takes its deprecated names from the helper", () => {
