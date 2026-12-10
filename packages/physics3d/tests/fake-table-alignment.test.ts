@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
@@ -141,17 +141,6 @@ function holdsInternalEntry(file: string): boolean {
   return readFileSync(`${ROOT}${file}`, "utf8").includes("@gwenjs/core/internal");
 }
 
-/** The sources of `tests/` and `bench/` outside `tests/support` and the alignment tests. */
-function scannedFiles(): string[] {
-  return ["tests", "bench"].flatMap((dir) =>
-    readdirSync(`${ROOT}${dir}`, { recursive: true, encoding: "utf8" })
-      .map((entry) => `${dir}/${entry}`)
-      .filter((file) => file.endsWith(".ts") && !file.endsWith(".d.ts"))
-      .filter((file) => !file.startsWith("tests/support/"))
-      .filter((file) => !file.endsWith("fake-table-alignment.test.ts")),
-  );
-}
-
 /** What a source file does that the pin cares about, read from the syntax tree, not from text. */
 function readSource(file: string): { importsFakeTable: boolean; deletesExports: boolean } {
   const source = ts.createSourceFile(
@@ -186,7 +175,7 @@ describe("fake table pin (physics3d)", () => {
     const staleEntries = UNCONVERTED.filter(
       (file) => !existsSync(`${ROOT}${file}`) || !holdsInternalEntry(file),
     );
-    const convertedWithDeletion = scannedFiles().filter((file) => {
+    const convertedWithDeletion = support.scannedFiles(ROOT).filter((file) => {
       const read = readSource(file);
       return read.importsFakeTable && read.deletesExports;
     });
