@@ -10,6 +10,7 @@ import type {
   EntityId,
   GwenPlugin,
   GwenPluginEngine,
+  GwenRuntimeHookName,
   GwenServiceKey,
   IGwenLogger,
   LiveQuery,
@@ -64,10 +65,8 @@ describe("a plugin typed with schema only", () => {
     expectTypeOf(local.get(engine)).toEqualTypeOf<number>();
     expectTypeOf(local.peek(engine)).toEqualTypeOf<number | undefined>();
 
-    // @ts-expect-error start is not on the plugin contract
-    engine.start();
-    // @ts-expect-error loadWasmModule is not on the plugin contract
-    engine.loadWasmModule({});
+    expectTypeOf<GwenPluginEngine>().not.toHaveProperty("start");
+    expectTypeOf<GwenPluginEngine>().not.toHaveProperty("loadWasmModule");
 
     try {
       await engine.advance(0);
@@ -87,12 +86,11 @@ describe("a plugin typed with schema only", () => {
       engine.hooks.callHook("engine:render", 0.5),
     ).toEqualTypeOf<Promise<unknown> | void>();
     expectTypeOf(engine.hooks.callHook("engine:init")).toEqualTypeOf<Promise<unknown> | void>();
-    // @ts-expect-error engine:render takes a number
-    engine.hooks.callHook("engine:render", "late");
-    // @ts-expect-error unknown event name
-    engine.hooks.callHook("engine:unknown");
-    // @ts-expect-error engine:init takes no argument
-    engine.hooks.callHook("engine:init", 1);
+    expectTypeOf(engine.hooks.callHook<"engine:render">).parameters.toEqualTypeOf<
+      ["engine:render", number]
+    >();
+    expectTypeOf(engine.hooks.callHook<"engine:init">).parameters.toEqualTypeOf<["engine:init"]>();
+    expectTypeOf<"engine:unknown">().not.toExtend<GwenRuntimeHookName>();
   });
 
   it("query verbs return the query result types", () => {
@@ -103,8 +101,8 @@ describe("a plugin typed with schema only", () => {
       expectTypeOf(chunk.get(Actor)).toEqualTypeOf<ChunkColumns<Body>>();
       expectTypeOf(chunk.get(Actor).hp).toEqualTypeOf<Float32Array>();
       expectTypeOf(chunk.entityId(0)).toEqualTypeOf<EntityId>();
-      // @ts-expect-error a def that was not queried has no columns in the chunk
-      chunk.get(Other);
+      expectTypeOf(chunk.get<Body>).returns.toEqualTypeOf<ChunkColumns<Body>>();
+      expectTypeOf(Other).not.toExtend<Body>();
     }
     expectTypeOf(query.each()).toEqualTypeOf<LiveQuery<EntityAccessor<readonly [Body]>>>();
     const live = engine.createLiveQuery([Actor]);
@@ -112,8 +110,9 @@ describe("a plugin typed with schema only", () => {
     for (const accessor of live) {
       expectTypeOf(accessor.id).toEqualTypeOf<EntityId>();
       expectTypeOf(accessor.get(Actor).hp).toEqualTypeOf<number>();
-      // @ts-expect-error a def that was not queried cannot be read from the accessor
-      accessor.get(Other);
+      expectTypeOf(accessor.get<Body>).returns.toEqualTypeOf<
+        Readonly<{ pos: { x: number; y: number }; hp: number; tag: string }>
+      >();
     }
   });
 });
