@@ -33,6 +33,8 @@ import type {
   BodyKind,
   Physics2DConfig,
   Physics2DAPI,
+  Physics2DPose,
+  Physics2DVelocity,
   Physics2DPrefabExtension,
   CollisionContact,
   InternalCollisionEvent,
@@ -146,6 +148,257 @@ function processSensorId(
   if (!entitySensors) return reportedId;
   if (reportedId !== undefined) return entitySensors.has(reportedId) ? reportedId : undefined;
   return entitySensors.size === 1 ? entitySensors.values().next().value : undefined;
+}
+
+// ─── Body methods ────────────────────────────────────────────────────────────
+
+/** The bridge of this engine. It throws when the engine is torn down, so each method calls it first. */
+type LiveBridge = () => Physics2DWasmBridge;
+/** The scratch the last read wrote, or `null` for a bridge without linear memory. */
+type ReadScratch = (pb: Physics2DWasmBridge) => Float32Array | null;
+
+function addRigidBody(
+  st: P2State,
+  live: LiveBridge,
+  debug: boolean,
+  id: EntityId,
+  type: BodyKind,
+  x?: number,
+  y?: number,
+  opts: NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]> = {},
+): number {
+  const pb = live();
+  if (entityIsDead(st, id)) throw new Physics2DStaleEntityError(id, "addRigidBody");
+  const s = entityIndex(id);
+  const handle = callPhysicsExport(st, "physics_add_rigid_body", () =>
+    pb.physics_add_rigid_body(
+      s,
+      x,
+      y,
+      BODY_KIND_CODE[type],
+      opts.mass ?? 1.0,
+      opts.gravityScale ?? 1.0,
+      opts.linearDamping ?? 0.0,
+      opts.angularDamping ?? 0.0,
+      opts.initialVelocity?.vx ?? 0.0,
+      opts.initialVelocity?.vy ?? 0.0,
+      opts.ccdEnabled === undefined ? undefined : opts.ccdEnabled ? 1 : 0,
+      opts.additionalSolverIterations,
+    ),
+  );
+  if (opts.fixedRotation === true) {
+    callPhysicsExport(st, "physics_set_fixed_rotation", () =>
+      pb.physics_set_fixed_rotation(s, true),
+    );
+  }
+  if (debug)
+    st.log.debug(
+      `addRigidBody entity=${s} type=${type}${x === undefined || y === undefined ? "" : ` x=${x.toFixed(3)} y=${y.toFixed(3)}`} -> handle=${handle}`,
+    );
+  setOwner(st, s, id, handle);
+  st.kindBySlot.set(s, type);
+  return handle;
+}
+
+function removeBody(st: P2State, live: LiveBridge, entityId: EntityId): void {
+  const pb = live();
+  const s = entityIndex(entityId);
+  if (st.ownerBySlot.get(s) !== entityId) return;
+  callPhysicsExport(st, "physics_remove_rigid_body", () => pb.physics_remove_rigid_body(s));
+  clearOwner(st, s);
+}
+
+function hasBody(st: P2State, live: LiveBridge, entityId: EntityId): boolean {
+  live();
+  return st.ownerBySlot.get(entityIndex(entityId)) === entityId;
+}
+
+function getBodyKind(st: P2State, live: LiveBridge, entityId: EntityId): BodyKind | undefined {
+  live();
+  const owned = guard(st, entityId, "getBodyKind");
+  return owned === undefined ? undefined : st.kindBySlot.get(owned);
+}
+
+function setKinematicPosition(
+  st: P2State,
+  live: LiveBridge,
+  entityId: EntityId,
+  x: number,
+  y: number,
+): void {
+  const pb = live();
+  const owned = guard(st, entityId, "setKinematicPosition");
+  if (owned === undefined) throw noBodyError("setKinematicPosition");
+  const kind = st.kindBySlot.get(owned);
+  if (kind !== "kinematic") throw notKinematicError("setKinematicPosition", entityId, kind);
+  try {
+    pb.physics_set_kinematic_position(owned, x, y, 0);
+  } catch (err) {
+    failExport(st, "physics_set_kinematic_position", err);
+  }
+}
+
+function setKinematicPositionWithAngle(
+  st: P2State,
+  live: LiveBridge,
+  entityId: EntityId,
+  x: number,
+  y: number,
+  angle: number,
+): void {
+  const pb = live();
+  const owned = guard(st, entityId, "setKinematicPositionWithAngle");
+  if (owned === undefined) throw noBodyError("setKinematicPositionWithAngle");
+  const kind = st.kindBySlot.get(owned);
+  if (kind !== "kinematic") {
+    throw notKinematicError("setKinematicPositionWithAngle", entityId, kind);
+  }
+  try {
+    pb.physics_set_kinematic_position(owned, x, y, angle);
+  } catch (err) {
+    failExport(st, "physics_set_kinematic_position", err);
+  }
+}
+
+function teleportBody(
+  st: P2State,
+  live: LiveBridge,
+  entityId: EntityId,
+  x: number,
+  y: number,
+): void {
+  const pb = live();
+  const owned = guard(st, entityId, "teleportBody");
+  if (owned === undefined) throw noBodyError("teleportBody");
+  try {
+    pb.physics_teleport_body(owned, x, y);
+  } catch (err) {
+    failExport(st, "physics_teleport_body", err);
+  }
+}
+
+function bulkStepKinematics(
+  st: P2State,
+  live: LiveBridge,
+  slots: Uint32Array,
+  vx: Float32Array,
+  vy: Float32Array,
+  dt: number,
+): number {
+  const pb = live();
+  return callPhysicsExport(st, "physics_bulk_step_kinematics", () =>
+    pb.physics_bulk_step_kinematics(slots, vx, vy, dt),
+  );
+}
+
+function applyImpulse(
+  st: P2State,
+  live: LiveBridge,
+  entityId: EntityId,
+  x: number,
+  y: number,
+): void {
+  const pb = live();
+  const owned = guard(st, entityId, "applyImpulse");
+  if (owned === undefined) throw noBodyError("applyImpulse");
+  try {
+    pb.physics_apply_impulse(owned, x, y);
+  } catch (err) {
+    failExport(st, "physics_apply_impulse", err);
+  }
+}
+
+function setLinearVelocity(
+  st: P2State,
+  live: LiveBridge,
+  entityId: EntityId,
+  vx: number,
+  vy: number,
+): void {
+  const pb = live();
+  const owned = guard(st, entityId, "setLinearVelocity");
+  if (owned === undefined) throw noBodyError("setLinearVelocity");
+  try {
+    pb.physics_set_linear_velocity(owned, vx, vy);
+  } catch (err) {
+    failExport(st, "physics_set_linear_velocity", err);
+  }
+}
+
+function getLinearVelocity(
+  st: P2State,
+  live: LiveBridge,
+  readScratch: ReadScratch,
+  entityId: EntityId,
+  out?: Physics2DVelocity,
+): Physics2DVelocity | null {
+  const pb = live();
+  const owned = guard(st, entityId, "getLinearVelocity");
+  if (owned === undefined) return null;
+  let found: boolean;
+  try {
+    found = pb.physics_read_linear_velocity(owned);
+  } catch (err) {
+    return failExport(st, "physics_read_linear_velocity", err);
+  }
+  const cells = found ? readScratch(pb) : null;
+  if (cells === null) return null;
+  const x = uncheckedAt(cells, 0);
+  const y = uncheckedAt(cells, 1);
+  if (out === undefined) return { x, y };
+  out.x = x;
+  out.y = y;
+  return out;
+}
+
+function getPosition(
+  st: P2State,
+  live: LiveBridge,
+  readScratch: ReadScratch,
+  entityId: EntityId,
+  out?: Physics2DPose,
+): Physics2DPose | null {
+  const pb = live();
+  const owned = guard(st, entityId, "getPosition");
+  if (owned === undefined) return null;
+  let found: boolean;
+  try {
+    found = pb.physics_read_position(owned);
+  } catch (err) {
+    return failExport(st, "physics_read_position", err);
+  }
+  const cells = found ? readScratch(pb) : null;
+  if (cells === null) return null;
+  const x = uncheckedAt(cells, 0);
+  const y = uncheckedAt(cells, 1);
+  const rotation = uncheckedAt(cells, 2);
+  if (out === undefined) return { x, y, rotation };
+  out.x = x;
+  out.y = y;
+  out.rotation = rotation;
+  return out;
+}
+
+/**
+ * Update the linear damping coefficient of a dynamic body at runtime.
+ * @param entityId - The entity whose body to update.
+ * @param damping  - New damping value ≥ 0. 0 = no damping.
+ * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
+ */
+function setLinearDamping(
+  st: P2State,
+  live: LiveBridge,
+  entityId: EntityId,
+  damping: number,
+): void {
+  const pb = live();
+  const owned = guard(st, entityId, "setLinearDamping");
+  if (owned === undefined) throw noBodyError("setLinearDamping");
+  try {
+    pb.physics_set_linear_damping(owned, damping);
+  } catch (err) {
+    failExport(st, "physics_set_linear_damping", err);
+  }
 }
 
 // ─── Plugin implementation ───────────────────────────────────────────────────
@@ -452,45 +705,8 @@ function makeAdapter(
         live();
         return cfg.debug;
       },
-      addRigidBody: (
-        id: EntityId,
-        type: BodyKind,
-        x?: number,
-        y?: number,
-        opts: NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]> = {},
-      ) => {
-        const pb = live();
-        if (entityIsDead(st, id)) throw new Physics2DStaleEntityError(id, "addRigidBody");
-        const s = entityIndex(id);
-        const handle = callPhysicsExport(st, "physics_add_rigid_body", () =>
-          pb.physics_add_rigid_body(
-            s,
-            x,
-            y,
-            BODY_KIND_CODE[type],
-            opts.mass ?? 1.0,
-            opts.gravityScale ?? 1.0,
-            opts.linearDamping ?? 0.0,
-            opts.angularDamping ?? 0.0,
-            opts.initialVelocity?.vx ?? 0.0,
-            opts.initialVelocity?.vy ?? 0.0,
-            opts.ccdEnabled === undefined ? undefined : opts.ccdEnabled ? 1 : 0,
-            opts.additionalSolverIterations,
-          ),
-        );
-        if (opts.fixedRotation === true) {
-          callPhysicsExport(st, "physics_set_fixed_rotation", () =>
-            pb.physics_set_fixed_rotation(s, true),
-          );
-        }
-        if (cfg.debug)
-          st.log.debug(
-            `addRigidBody entity=${s} type=${type}${x === undefined || y === undefined ? "" : ` x=${x.toFixed(3)} y=${y.toFixed(3)}`} -> handle=${handle}`,
-          );
-        setOwner(st, s, id, handle);
-        st.kindBySlot.set(s, type);
-        return handle;
-      },
+      addRigidBody: (id, type, x, y, opts) =>
+        addRigidBody(st, live, cfg.debug, id, type, x, y, opts),
       addBoxCollider: (entityId, hw, hh, opts = {}) => {
         const pb = live();
         const handle = colliderHandle(entityId, "addBoxCollider");
@@ -537,124 +753,18 @@ function makeAdapter(
         );
         if (__GWEN_DEV__) warnSuspectCollider(2 * radius, 2 * radius);
       },
-      removeBody: (entityId) => {
-        const pb = live();
-        const s = entityIndex(entityId);
-        if (st.ownerBySlot.get(s) !== entityId) return;
-        callPhysicsExport(st, "physics_remove_rigid_body", () => pb.physics_remove_rigid_body(s));
-        clearOwner(st, s);
-      },
-      hasBody: (entityId) => {
-        live();
-        return st.ownerBySlot.get(entityIndex(entityId)) === entityId;
-      },
-      getBodyKind: (entityId) => {
-        live();
-        const owned = guard(st, entityId, "getBodyKind");
-        return owned === undefined ? undefined : st.kindBySlot.get(owned);
-      },
-      setKinematicPosition: (entityId, x, y) => {
-        const pb = live();
-        const owned = guard(st, entityId, "setKinematicPosition");
-        if (owned === undefined) throw noBodyError("setKinematicPosition");
-        const kind = st.kindBySlot.get(owned);
-        if (kind !== "kinematic") throw notKinematicError("setKinematicPosition", entityId, kind);
-        try {
-          pb.physics_set_kinematic_position(owned, x, y, 0);
-        } catch (err) {
-          failExport(st, "physics_set_kinematic_position", err);
-        }
-      },
-      setKinematicPositionWithAngle: (entityId, x, y, angle) => {
-        const pb = live();
-        const owned = guard(st, entityId, "setKinematicPositionWithAngle");
-        if (owned === undefined) throw noBodyError("setKinematicPositionWithAngle");
-        const kind = st.kindBySlot.get(owned);
-        if (kind !== "kinematic") {
-          throw notKinematicError("setKinematicPositionWithAngle", entityId, kind);
-        }
-        try {
-          pb.physics_set_kinematic_position(owned, x, y, angle);
-        } catch (err) {
-          failExport(st, "physics_set_kinematic_position", err);
-        }
-      },
-      teleportBody: (entityId, x, y) => {
-        const pb = live();
-        const owned = guard(st, entityId, "teleportBody");
-        if (owned === undefined) throw noBodyError("teleportBody");
-        try {
-          pb.physics_teleport_body(owned, x, y);
-        } catch (err) {
-          failExport(st, "physics_teleport_body", err);
-        }
-      },
-      bulkStepKinematics: (slots, vx, vy, dt) => {
-        const pb = live();
-        return callPhysicsExport(st, "physics_bulk_step_kinematics", () =>
-          pb.physics_bulk_step_kinematics(slots, vx, vy, dt),
-        );
-      },
-      applyImpulse: (entityId, x, y) => {
-        const pb = live();
-        const owned = guard(st, entityId, "applyImpulse");
-        if (owned === undefined) throw noBodyError("applyImpulse");
-        try {
-          pb.physics_apply_impulse(owned, x, y);
-        } catch (err) {
-          failExport(st, "physics_apply_impulse", err);
-        }
-      },
-      setLinearVelocity: (entityId, vx, vy) => {
-        const pb = live();
-        const owned = guard(st, entityId, "setLinearVelocity");
-        if (owned === undefined) throw noBodyError("setLinearVelocity");
-        try {
-          pb.physics_set_linear_velocity(owned, vx, vy);
-        } catch (err) {
-          failExport(st, "physics_set_linear_velocity", err);
-        }
-      },
-      getLinearVelocity: (entityId, out) => {
-        const pb = live();
-        const owned = guard(st, entityId, "getLinearVelocity");
-        if (owned === undefined) return null;
-        let found: boolean;
-        try {
-          found = pb.physics_read_linear_velocity(owned);
-        } catch (err) {
-          return failExport(st, "physics_read_linear_velocity", err);
-        }
-        const cells = found ? readScratch(pb) : null;
-        if (cells === null) return null;
-        const x = uncheckedAt(cells, 0);
-        const y = uncheckedAt(cells, 1);
-        if (out === undefined) return { x, y };
-        out.x = x;
-        out.y = y;
-        return out;
-      },
-      getPosition: (entityId, out) => {
-        const pb = live();
-        const owned = guard(st, entityId, "getPosition");
-        if (owned === undefined) return null;
-        let found: boolean;
-        try {
-          found = pb.physics_read_position(owned);
-        } catch (err) {
-          return failExport(st, "physics_read_position", err);
-        }
-        const cells = found ? readScratch(pb) : null;
-        if (cells === null) return null;
-        const x = uncheckedAt(cells, 0);
-        const y = uncheckedAt(cells, 1);
-        const rotation = uncheckedAt(cells, 2);
-        if (out === undefined) return { x, y, rotation };
-        out.x = x;
-        out.y = y;
-        out.rotation = rotation;
-        return out;
-      },
+      removeBody: (entityId) => removeBody(st, live, entityId),
+      hasBody: (entityId) => hasBody(st, live, entityId),
+      getBodyKind: (entityId) => getBodyKind(st, live, entityId),
+      setKinematicPosition: (entityId, x, y) => setKinematicPosition(st, live, entityId, x, y),
+      setKinematicPositionWithAngle: (entityId, x, y, angle) =>
+        setKinematicPositionWithAngle(st, live, entityId, x, y, angle),
+      teleportBody: (entityId, x, y) => teleportBody(st, live, entityId, x, y),
+      bulkStepKinematics: (slots, vx, vy, dt) => bulkStepKinematics(st, live, slots, vx, vy, dt),
+      applyImpulse: (entityId, x, y) => applyImpulse(st, live, entityId, x, y),
+      setLinearVelocity: (entityId, vx, vy) => setLinearVelocity(st, live, entityId, vx, vy),
+      getLinearVelocity: (entityId, out) => getLinearVelocity(st, live, readScratch, entityId, out),
+      getPosition: (entityId, out) => getPosition(st, live, readScratch, entityId, out),
       getSensorState: (entityId, colliderId) => {
         live();
         const owned = guard(st, entityId, "getSensorState");
@@ -676,22 +786,7 @@ function makeAdapter(
         const batch = readCollisionEvents(opts?.max);
         return resolveContacts(batch.events);
       },
-      /**
-       * Update the linear damping coefficient of a dynamic body at runtime.
-       * @param entityId - The entity whose body to update.
-       * @param damping  - New damping value ≥ 0. 0 = no damping.
-       * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
-       */
-      setLinearDamping: (entityId, damping) => {
-        const pb = live();
-        const owned = guard(st, entityId, "setLinearDamping");
-        if (owned === undefined) throw noBodyError("setLinearDamping");
-        try {
-          pb.physics_set_linear_damping(owned, damping);
-        } catch (err) {
-          failExport(st, "physics_set_linear_damping", err);
-        }
-      },
+      setLinearDamping: (entityId, damping) => setLinearDamping(st, live, entityId, damping),
 
       /**
        * Return all entities whose colliders intersect a circle.
