@@ -1,5 +1,5 @@
 /**
- * Core declares no 3D export type: the type is `Physics3DWasmBridge` in `@gwenjs/physics3d`. Both
+ * Core and the schema wasm surface declare no 3D export type: the type is `Physics3DWasmBridge` in `@gwenjs/physics3d`. Both
  * files are read with the TypeScript parser, the same way as `wasm-bridge-physics3d-exports.test.ts`.
  */
 import { existsSync, readFileSync } from "node:fs";
@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const CORE_BRIDGE_TS = "packages/core/src/bridge/wasm-bridge-types.ts";
+const SCHEMA_SURFACE_TS = "packages/schema/src/wasm-surface.ts";
 const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
 
 function sourceOf(file: string): ts.SourceFile {
@@ -48,15 +49,22 @@ function jsdocOf(source: ts.SourceFile, name: string): string[] {
 
 describe("core and the 3D export type", () => {
   it("core declares no 3D export interface", () => {
-    const found: { interfaces: string[]; members: string[] } = { interfaces: [], members: [] };
-    declaredNames(sourceOf(CORE_BRIDGE_TS), found);
-    expect(found.interfaces, "the parser read the core bridge types").toEqual(
+    const core: { interfaces: string[]; members: string[] } = { interfaces: [], members: [] };
+    const schema: { interfaces: string[]; members: string[] } = { interfaces: [], members: [] };
+    declaredNames(sourceOf(CORE_BRIDGE_TS), core);
+    declaredNames(sourceOf(SCHEMA_SURFACE_TS), schema);
+    expect(core.interfaces, "the parser read the core bridge types").toEqual(
+      expect.arrayContaining(["GwenCoreWasm"]),
+    );
+    expect(schema.interfaces, "the parser read the schema wasm surface types").toEqual(
       expect.arrayContaining(["WasmEngineBase"]),
     );
-    expect({
-      interfaces: found.interfaces.filter((name) => name === "WasmEnginePhysics3D"),
-      members: found.members.filter((name) => name.startsWith("physics3d_")),
-    }).toEqual({ interfaces: [], members: [] });
+    for (const found of [core, schema]) {
+      expect({
+        interfaces: found.interfaces.filter((name) => name === "WasmEnginePhysics3D"),
+        members: found.members.filter((name) => name.startsWith("physics3d_")),
+      }).toEqual({ interfaces: [], members: [] });
+    }
   });
 
   it("Physics3DWasmBridge documents the body kind encoding", () => {
