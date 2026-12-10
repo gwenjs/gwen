@@ -1,4 +1,4 @@
-/* oxlint-disable no-var, no-unused-vars */
+/* oxlint-disable no-var, no-unused-vars, prefer-const */
 import { useMeshCollider } from "@gwenjs/physics3d";
 const anchor = "./anchor.glb";
 export const ok = useMeshCollider(anchor);
