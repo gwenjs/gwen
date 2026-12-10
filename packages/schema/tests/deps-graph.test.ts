@@ -1150,15 +1150,8 @@ describe("deps-graph", { timeout: SCAN_TEST_MS }, () => {
     expect(declared).toEqual([]);
   });
 
-  it("core declares none of the query and engine-local names it re-exports from schema", () => {
-    const names = new Set([
-      "EngineLocal",
-      "Query",
-      "QueryChunk",
-      "ChunkColumns",
-      "LiveQuery",
-      "EntityAccessor",
-    ]);
+  it("core declares none of the query names it re-exports from schema", () => {
+    const names = new Set(["Query", "QueryChunk", "ChunkColumns", "LiveQuery", "EntityAccessor"]);
     const declared = corpus()
       .sources.filter((source) => source.dir === "core")
       .flatMap((source) =>

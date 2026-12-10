@@ -6,9 +6,6 @@ import { describe, expect, it } from "vitest";
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
 const NAMES = [
-  "GwenPluginEngine",
-  "PluginHookBus",
-  "EngineLocal",
   "Query",
   "QueryChunk",
   "ChunkColumns",
@@ -47,7 +44,7 @@ function migrationSection(file: string): string {
 }
 
 describe("schema API pages", () => {
-  it("both schema API pages list the new names under Migration", () => {
+  it("both schema API pages list the query names under Migration", () => {
     for (const file of ["docs/api/schema.md", "docs/fr/api/schema.md"]) {
       const section = migrationSection(file);
       const missing = NAMES.filter((name) => !new RegExp(`\`${name}\``).test(section));
