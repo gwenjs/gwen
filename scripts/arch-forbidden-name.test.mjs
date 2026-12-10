@@ -16,18 +16,14 @@ const RULE = "forbidden-name:GwenEngine";
 const FIX = "name the facet you use";
 const A = "packages/core/src/a.ts";
 
-function gitEnv() {
+function git(cwd, args) {
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
-  return env;
-}
-
-function git(cwd, args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", env: gitEnv() });
+  const result = spawnSync("git", args, { cwd, encoding: "utf8", env });
   if ((result.status ?? 1) !== 0) throw new Error(result.stderr || "git failed");
 }
 
-function withRepo(files, fn) {
+function withRepo(files, fn, { init = true } = {}) {
   const dir = join(tmpdir(), `arch-fname-${process.pid}-${Math.random().toString(16).slice(2)}`);
   mkdirSync(dir, { recursive: true });
   try {
@@ -35,8 +31,10 @@ function withRepo(files, fn) {
       mkdirSync(join(dir, dirname(rel)), { recursive: true });
       writeFileSync(join(dir, rel), text);
     }
-    git(dir, ["init", "-b", "main"]);
-    git(dir, ["add", "--", ...Object.keys(files)]);
+    if (init) {
+      git(dir, ["init", "-b", "main"]);
+      git(dir, ["add", "--", ...Object.keys(files)]);
+    }
     fn(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -52,17 +50,6 @@ function rule(extra = {}) {
     record: "0012",
     fix: FIX,
     ...extra,
-  };
-}
-
-function edge() {
-  return {
-    id: `edge:${CORE}`,
-    kind: "edge",
-    from: CORE,
-    allow: [],
-    record: "0008",
-    fix: "import only an allowed unit",
   };
 }
 
@@ -157,39 +144,30 @@ test("A6 recorded file passes, then the name removed makes the row stale", () =>
   });
 });
 
+const ADRS = {
+  "internals-docs/adr/0008-package-layering.md": "# layering\n",
+  "internals-docs/adr/0012-facets.md": "# Facets title\n",
+};
+
 test("A7 map rejects an empty name and an unknown unit naming the rule id", () => {
-  const files = {
-    "architecture/map.json": `${JSON.stringify(
-      mapOf([
-        edge(),
-        rule({ id: "forbidden-name:empty", name: "" }),
-        rule({ id: "forbidden-name:unit", from: "@gwenjs/nope" }),
-      ]),
-    )}\n`,
-    "packages/core/package.json": "{}\n",
-    "internals-docs/adr/0008-package-layering.md": "layering\n",
-    "internals-docs/adr/0012-facets.md": "# facets\n",
-    "Cargo.toml": "[workspace]\nmembers = []\n",
-  };
-  const dir = join(
-    tmpdir(),
-    `arch-fname-map-${process.pid}-${Math.random().toString(16).slice(2)}`,
+  const bad = mapOf([
+    rule({ id: "forbidden-name:empty", name: "" }),
+    rule({ id: "forbidden-name:unit", from: "@gwenjs/nope" }),
+  ]);
+  const files = { ...tree({}, [], bad), ...ADRS, "Cargo.toml": "[workspace]\nmembers = []\n" };
+  withRepo(
+    files,
+    (dir) => {
+      const result = spawnSync(process.execPath, [mapScript, "--check"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /^rule forbidden-name:empty: .*name/m);
+      assert.match(result.stderr, /^rule forbidden-name:unit: unknown unit @gwenjs\/nope$/m);
+    },
+    { init: false },
   );
-  try {
-    for (const [rel, text] of Object.entries(files)) {
-      mkdirSync(join(dir, dirname(rel)), { recursive: true });
-      writeFileSync(join(dir, rel), text);
-    }
-    const result = spawnSync(process.execPath, [mapScript, "--check"], {
-      cwd: dir,
-      encoding: "utf8",
-    });
-    assert.equal(result.status, 1, result.stderr);
-    assert.match(result.stderr, /^rule forbidden-name:empty: .*name/m);
-    assert.match(result.stderr, /^rule forbidden-name:unit: unknown unit @gwenjs\/nope$/m);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 });
 
 test("A8 real map holds the rule and ADR 0012, baseline rows match the checker with ticket and reason", () => {
@@ -222,12 +200,7 @@ test("A8 real map holds the rule and ADR 0012, baseline rows match the checker w
 });
 
 test("A9 explain lists forbidden-name for core", () => {
-  const files = {
-    ...tree({ [A]: "export const x = 1;\n" }, [], mapOf([edge(), rule()])),
-    "internals-docs/adr/0008-package-layering.md": "# layering\n",
-    "internals-docs/adr/0012-facets.md": "# Facets title\n",
-  };
-  withRepo(files, (dir) => {
+  withRepo({ ...tree({ [A]: "export const x = 1;\n" }), ...ADRS }, (dir) => {
     const result = spawnSync(process.execPath, [explainScript, "--root", dir, A], {
       cwd: dir,
       encoding: "utf8",
