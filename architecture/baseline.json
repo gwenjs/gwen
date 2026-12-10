@@ -231,7 +231,7 @@
     {"rule":"relative-import","file":"packages/physics3d/tests/wasm-errors.test.ts","to":"@gwenjs/physics-core","from":"@gwenjs/physics3d","count":1},
     {"rule":"relative-import","file":"packages/schema/tests/entity.test.ts","to":"@gwenjs/core","from":"@gwenjs/schema","count":1},
     {"rule":"relative-import","file":"packages/vite/tests/transform-pipeline/kit-transform.test.ts","to":"@gwenjs/docs-check","from":"@gwenjs/vite","count":1},
-    {"rule":"size:rust","file":"crates/gwen-core/src/bindings.rs","to":"gwen-core","from":"gwen-core","count":1970,"ticket":"#810","reason":"the export surface of the Rust engine, split by domain by #810 to #813"},
+    {"rule":"size:rust","file":"crates/gwen-core/src/bindings.rs","to":"gwen-core","from":"gwen-core","count":1839,"ticket":"#810","reason":"the export surface of the Rust engine, split by domain by #810 to #813"},
     {"rule":"size:rust","file":"crates/gwen-core/src/ecs/chunk_store.rs","to":"gwen-core","from":"gwen-core","count":1832,"ticket":"#816","reason":"the entity storage file, split by responsibility by #816"},
     {"rule":"size:rust","file":"crates/gwen-core/src/physics2d/world.rs","to":"gwen-core","from":"gwen-core","count":859,"ticket":"#815","reason":"the 2D physics world file, split by responsibility by #815"},
     {"rule":"size:rust","file":"crates/gwen-core/src/physics3d/world.rs","to":"gwen-core","from":"gwen-core","count":2541,"ticket":"#814","reason":"the 3D physics world file, split by responsibility by #814"},
