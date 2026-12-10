@@ -198,18 +198,21 @@ describe("physics:layer-inline from the physics2d module", () => {
     expect(await layerUnitsOf(true)).toEqual([UNIT]);
   });
 
-  it("every fixture output equals output.ts", async () => {
-    const cases = fixtureCases();
-    expect(cases.length).toBeGreaterThan(0);
-    for (const item of cases) {
-      const built = await buildCase(item);
-      if (item.errorCode !== undefined) {
-        expect(built, item.name).toEqual({ code: item.errorCode });
-        continue;
-      }
-      expect(built, item.name).toBe(item.output);
+  it("has at least one fixture case", () => {
+    expect(fixtureCases().length).toBeGreaterThan(0);
+  });
+
+  it.each(fixtureCases())("builds fixture $name to its expected output", async (item) => {
+    const built = await buildCase(item);
+    if (item.errorCode !== undefined) {
+      expect(built, item.name).toEqual({ code: item.errorCode });
+      return;
     }
-    // A string row: the output names a core-internal import, which no fixture file of this package may hold.
+    expect(built, item.name).toBe(item.output);
+  });
+
+  // A string row: the output names a core-internal import, which no fixture file of this package may hold.
+  it("builds the string row layer-ref-in-await", async () => {
     const id = join(fixturesRoot, "layer-ref-in-await", "input.ts");
     const row: Case = {
       name: "layer-ref-in-await",
