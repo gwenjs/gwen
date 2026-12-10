@@ -1,4 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
+import type { WasmSurfaceHandle, WasmSurfaceSpec } from "@gwenjs/schema";
 
 import type { CoreVariant, WasmBridge, WasmEngineBase } from "./wasm-bridge-types.js";
 import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "../internal.js";
@@ -8,28 +9,8 @@ const BridgeErrorCodes = {
   WASM_EXPORT_MISSING: "CORE:WASM_EXPORT_MISSING",
 } as const;
 
-/**
- * One plugin-owned surface.
- * `Exports` is the plugin's glue type. It defaults to the base exports.
- * Core holds no 2D or 3D type here.
- */
-export interface WasmSurfaceSpec<Exports extends object = WasmEngineBase> {
-  readonly id: string;
-  readonly exports: readonly (keyof Exports & string)[];
-  readonly codePrefix: string;
-}
-
-/** One surface bound to the current engine. `exports` is the base exports and that plugin's live glue. */
-export interface WasmSurfaceHandle<Exports extends object = WasmEngineBase> {
-  readonly variant: CoreVariant;
-  readonly exports: WasmEngineBase & Exports;
-  requireExports(): void;
-  readonly memory: WebAssembly.Memory | null;
-  mapError(err: unknown, exportName: string): unknown;
-  call<R>(exportName: keyof Exports & string, fn: () => R): R;
-  allocSharedBuffer(byteLength: number): number;
-  freeSharedBuffer(ptr: number, byteLength: number): void;
-}
+// Declared once in `@gwenjs/schema`. Core re-exports them from this entry.
+export type { WasmSurfaceHandle, WasmSurfaceSpec };
 
 export function defineWasmSurface<Exports extends object = WasmEngineBase>(
   spec: WasmSurfaceSpec<Exports>,
