@@ -556,7 +556,6 @@ export class WasmBridgeImpl implements WasmBridge {
       if (__GWEN_DEV__) {
         const label =
           variant === "physics2d" ? "Physics2D" : variant === "physics3d" ? "Physics3D" : "Light";
-        // eslint-disable-next-line no-console
         console.log(`[GWEN] WASM core loaded — ${label} variant active`);
       }
     })().catch((err: unknown) => {
