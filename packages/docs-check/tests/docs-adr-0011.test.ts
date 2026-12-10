@@ -54,26 +54,39 @@ describe("ADR 0011 separate crates trial", () => {
     expect(section(adr, "Recommendation").join("\n")).toMatch(/\bno-go\b/);
   });
 
-  it("ADR 0011 Decision holds no verdict and names feature 761 and tickets 843 to 850", () => {
-    const adr = readAdr();
-    const decision = section(adr, "Decision");
+  it("ADR 0011 Status is Accepted no-go and closes 842", () => {
+    const status = section(readAdr(), "Status").join("\n");
+    expect(status).toContain("Accepted (no-go). 2026-12-10. Owner: Jonathan Moutier.");
+    expect(status, "the ADR is still proposed").not.toContain("Proposed");
+    expect(status, "the ADR still says the maintainer has not decided").not.toContain(
+      "has not decided",
+    );
+    expect(status, "the ADR still says it does not close the issue").not.toContain(
+      "does not close it",
+    );
+    expect(status).toContain("closes #842");
+  });
+
+  it("ADR 0011 Decision is no-go and names feature 761 and tickets 843 to 850 as not planned", () => {
+    const decision = section(readAdr(), "Decision");
     const text = decision.join("\n");
-    for (const line of decision) {
-      expect(line, "a line that answers go or no-go").not.toMatch(
-        /^\W*(decision|verdict|go|no-go)\b\W*$/i,
-      );
-      expect(line, "a filled decision or verdict").not.toMatch(/^\W*(decision|verdict)\s*:/i);
-    }
-    expect(text, "the maintainer decision is pre-filled").not.toMatch(/decided|chose|chosen/i);
-    expect(text).toContain("The maintainer writes go or no-go here.");
+    expect(decision, "the exact no-go line").toContain(
+      "no-go. Decided by the maintainer on 2026-12-10.",
+    );
+    expect(text, "the placeholder is still there").not.toContain(
+      "The maintainer writes go or no-go here.",
+    );
     expect(text).toContain("#761");
     expect(text).toContain("#843-#850");
     expect(text).toContain("not planned");
+    expect(text).toContain("closed by the maintainer");
   });
 
-  it("ADR 0011 names its status and the trial branch, head and base", () => {
+  it("ADR 0011 Status says the trial branches were deleted and names branch, head and base", () => {
     const adr = readAdr();
-    expect(section(adr, "Status").join("\n")).toContain("Proposed");
+    expect(section(adr, "Status").join("\n")).toContain(
+      "The trial branches were deleted after the decision.",
+    );
     for (const ref of ["trial/842-physics3d-crate", "4a00ac7e3", "284e9dd0d"]) {
       expect(adr, `the ADR does not name ${ref}`).toContain(ref);
     }
