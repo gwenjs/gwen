@@ -165,6 +165,8 @@ describe("engine entry resolution", () => {
         logLevel: "silent",
         plugins: [gwen()],
         mode: "production",
+        // Stand-in of an installed core: Vite bundles the workspace link of this test project.
+        ssr: { external: ["@gwenjs/core"] },
         build: { ssr: "src/server.ts", outDir: out, emptyOutDir: true },
       });
       const run = spawnSync(process.execPath, [join(out, "server.js")], {
