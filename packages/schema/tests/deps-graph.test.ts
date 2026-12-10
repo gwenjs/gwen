@@ -1150,6 +1150,25 @@ describe("deps-graph", { timeout: SCAN_TEST_MS }, () => {
     expect(declared).toEqual([]);
   });
 
+  it("core declares none of the query and engine-local names it re-exports from schema", () => {
+    const names = new Set([
+      "EngineLocal",
+      "Query",
+      "QueryChunk",
+      "ChunkColumns",
+      "LiveQuery",
+      "EntityAccessor",
+    ]);
+    const declared = corpus()
+      .sources.filter((source) => source.dir === "core")
+      .flatMap((source) =>
+        source.analysis.declarations
+          .filter((declaration) => names.has(declaration.name))
+          .map((declaration) => `${source.file}: ${declaration.text}`),
+      );
+    expect(declared).toEqual([]);
+  });
+
   it("every rule has zero hits outside the deferred list", async () => {
     const problems: string[] = [];
     if (existsSync(path.join(repoRoot, "packages/schema/tests/deps-graph.known.json"))) {
