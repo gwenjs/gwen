@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/app";
+import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
 import { FRAMEWORK_PLUGIN_NAMES } from "@gwenjs/plugin-conformance";

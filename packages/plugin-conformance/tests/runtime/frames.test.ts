@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { RenderHostPlugin } from "@gwenjs/app";
+import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
 import { defineComponent, Types, type GwenEngine } from "@gwenjs/core";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
