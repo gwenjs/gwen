@@ -187,9 +187,13 @@ test("A4 comments and declare module are skipped, strings and imports counted on
         [7, "@gwenjs/other", "@gwenjs/other"],
       ],
     );
-    assert.equal(edges.length, 1);
-    assert.equal(edges[0].specifier, "@gwenjs/vite");
-    assert.equal(edges[0].line, 5);
+    assert.deepEqual(
+      edges.map((item) => [item.line, item.specifier, item.to]),
+      [
+        [5, "@gwenjs/vite", "@gwenjs/vite"],
+        [6, "@gwenjs/other", "@gwenjs/other"],
+      ],
+    );
   });
 });
 test("A5 baseline entry passes, count plus one fails, stale fails", () => {
