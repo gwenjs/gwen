@@ -9,6 +9,10 @@ import { generatedPaths } from "./generated-files.mjs";
 import { isProductionPath } from "./move-proof-paths.mjs";
 
 const SOURCE = /\.(?:ts|tsx|mts|cts)$/;
+const REFERENCE = /^\/\/\/\s*<reference\s+types\s*=\s*(["'])([^"'\n]*)\1/;
+const REGEX_KEYWORDS = new Set(["return", "typeof", "case", "in", "of", "delete", "void", "throw"]);
+const MANIFEST_UNIT = "@gwenjs/schema";
+const MANIFEST_FIELDS = ["dependencies", "peerDependencies", "optionalDependencies"];
 
 function gitEnv() {
   const env = { ...process.env };
@@ -74,6 +78,18 @@ function importSpecifiers(text) {
     while (end < n && /[A-Za-z0-9_$]/.test(text[end])) end += 1;
     return text.slice(at, end);
   };
+  const reported = new Set();
+  const reference = (at, ln) => {
+    if (text[at + 2] !== "/" || reported.has(at)) return;
+    for (let back = at - 1; back >= 0 && text[back] !== "\n"; back -= 1)
+      if (text[back] !== " " && text[back] !== "\t" && text[back] !== "\r") return;
+    let end = at;
+    while (end < n && text[end] !== "\n") end += 1;
+    const match = REFERENCE.exec(text.slice(at, end));
+    if (!match) return;
+    reported.add(at);
+    found.push({ line: ln, specifier: match[2], start: at, form: "reference" });
+  };
   const space = (at, ln) => {
     while (at < n) {
       const ch = text[at];
@@ -81,8 +97,10 @@ function importSpecifiers(text) {
       else if (ch === "\n") {
         ln += 1;
         at += 1;
-      } else if (ch === "/" && text[at + 1] === "/") while (at < n && text[at] !== "\n") at += 1;
-      else if (ch === "/" && text[at + 1] === "*") {
+      } else if (ch === "/" && text[at + 1] === "/") {
+        reference(at, ln);
+        while (at < n && text[at] !== "\n") at += 1;
+      } else if (ch === "/" && text[at + 1] === "*") {
         at += 2;
         while (at < n && !(text[at] === "*" && text[at + 1] === "/")) {
           if (text[at] === "\n") ln += 1;
@@ -92,6 +110,30 @@ function importSpecifiers(text) {
       } else break;
     }
     return [at, ln];
+  };
+  const regexStarts = (at) => {
+    let back = at - 1;
+    while (back >= 0 && /\s/.test(text[back])) back -= 1;
+    if (back < 0) return true;
+    if (/[A-Za-z0-9_$]/.test(text[back])) {
+      let begin = back;
+      while (begin > 0 && /[A-Za-z0-9_$]/.test(text[begin - 1])) begin -= 1;
+      return REGEX_KEYWORDS.has(text.slice(begin, back + 1));
+    }
+    return !")]}".includes(text[back]);
+  };
+  const regexEnd = (at) => {
+    let inClass = false;
+    at += 1;
+    while (at < n && text[at] !== "\n") {
+      const ch = text[at];
+      if (ch === "\\") at += 1;
+      else if (ch === "[") inClass = true;
+      else if (ch === "]") inClass = false;
+      else if (ch === "/" && !inClass) return at + 1;
+      at += 1;
+    }
+    return at;
   };
   const stringAt = (at, ln) => {
     const q = text[at];
@@ -164,12 +206,30 @@ function importSpecifiers(text) {
       line = str.lineAt;
       continue;
     }
+    if (text[i] === "/" && regexStarts(i)) {
+      i = regexEnd(i);
+      continue;
+    }
     if (!/[A-Za-z_$]/.test(text[i]) || (i > 0 && /[A-Za-z0-9_$]/.test(text[i - 1]))) {
       i += 1;
       continue;
     }
     const name = word(i);
     const after = i + name.length;
+    if (name === "declare") {
+      let [at, ln] = space(after, line);
+      if (word(at) === "module") [at, ln] = space(at + 6, ln);
+      else at = -1;
+      if (at >= 0 && (text[at] === "'" || text[at] === '"')) {
+        const str = stringAt(at, ln);
+        found.push({ line: str.line, specifier: str.value, start: at, form: "declare" });
+        i = str.index;
+        line = str.lineAt;
+        continue;
+      }
+      i = after;
+      continue;
+    }
     if (name !== "import" && name !== "export") {
       i = after;
       continue;
@@ -455,6 +515,40 @@ function nameSpecifiers(text, skipAt, catalog) {
   return found;
 }
 
+function manifestLine(text, field, name) {
+  const start = new RegExp(`"${field}"\\s*:`).exec(text);
+  if (!start) return 1;
+  const key = new RegExp(`"${name.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")}"\\s*:`).exec(
+    text.slice(start.index),
+  );
+  const at = start.index + (key ? key.index : 0);
+  return text.slice(0, at).split("\n").length;
+}
+
+function manifestViolations(map, names, root) {
+  const unit = (map.units ?? []).find((item) => item.id === MANIFEST_UNIT);
+  const rule = edgeRule(map, MANIFEST_UNIT);
+  if (!unit || typeof unit.path !== "string" || !rule) return [];
+  const file = `${unit.path}/package.json`;
+  const path = join(root, file);
+  if (!existsSync(path)) return [];
+  const text = readFileSync(path, "utf8");
+  const parsed = JSON.parse(text);
+  const allow = Array.isArray(rule.allow) ? rule.allow : [];
+  const found = [];
+  for (const field of MANIFEST_FIELDS) {
+    const block = parsed[field];
+    if (!block || typeof block !== "object") continue;
+    for (const name of Object.keys(block)) {
+      if (!name.startsWith("@gwenjs/")) continue;
+      const to = unitForSpecifier(names, name) ?? name;
+      if (to === MANIFEST_UNIT || allow.includes(to)) continue;
+      found.push(asViolation(rule, file, manifestLine(text, field, name), name, MANIFEST_UNIT, to));
+    }
+  }
+  return found;
+}
+
 export function findViolations(map, root) {
   const names = packageNames(map, root);
   const files = trackedSources(root);
@@ -480,6 +574,13 @@ export function findViolations(map, root) {
     }
     const hits = importSpecifiers(text);
     for (const hit of hits) {
+      if (hit.form !== undefined) {
+        const ambient = hit.specifier.startsWith(".")
+          ? null
+          : classify(map, names, file, from, hit);
+        if (ambient) found.push(ambient);
+        continue;
+      }
       const item = classify(map, names, file, from, hit);
       if (item) found.push(item);
       const banned = classifyForbidden(map, names, file, from, hit);
@@ -495,6 +596,7 @@ export function findViolations(map, root) {
     }
     found.push(...identifierViolations(map, file, from, text));
   }
+  found.push(...manifestViolations(map, names, root));
   found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   return found;
 }
