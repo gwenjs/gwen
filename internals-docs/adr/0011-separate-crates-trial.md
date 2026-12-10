@@ -4,10 +4,10 @@ Contributor note. Not an end-user guide.
 
 ## Status
 
-Proposed. 2026-12-10. Owner: Jonathan Moutier.
+Accepted (no-go). 2026-12-10. Owner: Jonathan Moutier.
 
-The maintainer has not decided. The author recommends no-go (see "Recommendation").
-This record is `Part of #842`. It does not close it.
+The maintainer decided no-go (see "Decision"). This record closes #842.
+The trial branches were deleted after the decision.
 
 ## Context
 
@@ -115,6 +115,6 @@ The numbers show no measurable gain:
 
 ## Decision
 
-The maintainer writes go or no-go here.
+no-go. Decided by the maintainer on 2026-12-10.
 
-On no-go, the maintainer closes feature #761 and tickets #843-#850 as not planned.
+Feature #761 and tickets #843-#850 are closed by the maintainer as not planned.
