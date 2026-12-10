@@ -472,7 +472,7 @@ interface GwenPhysics3DPluginOptions {
 
 Le plugin fait deux travaux au moment du build :
 
-1. **Intégration des calques** — enregistre `gwen:layer-inline` sur `gwen:transform-pipeline`. `Layers.player` devient son masque de bits. Une config Vite manuelle exige `gwen()` dans la config Vite.
+1. **Intégration des calques** — le module physics3d enregistre `physics:layer-inline` sur `gwen:transform-pipeline` ; ce plugin n'enregistre rien pour cela. `Layers.player` devient son masque de bits. Une config Vite manuelle exige le module physics et `gwen()` dans la config Vite.
 2. **Pré-calcul BVH** (opt-in) — `useMeshCollider('./terrain.glb')` (un chemin `../` aussi, ou `useMeshCollider(path)` avec `const path = './terrain.glb'` dans la portée) est réécrit en `useMeshCollider({ __bvhUrl: import.meta.env.BASE_URL + "bvh-<hash>.bin" })`. Les autres clés du second argument sont conservées ; `mesh` est consommé. Le build émet ce fichier à la racine du dossier de sortie, et `import.meta.env.BASE_URL` est le `base` résolu de Vite : l'url respecte donc `base`. En dev, les mêmes octets sont servis en mémoire. Un fichier absent ou un calcul en échec lève `VITE:BVH_PREBAKE_FAILED`. Un appel que la transformation ne réécrit pas (option désactivée, chemin tenu dans autre chose qu'un littéral ou qu'une liaison `const` de chaîne, options variables, spread, clé calculée, `mesh` qui n'est pas un littéral de chaîne ou qui est répété) reste dans le code et lève à l'exécution, comme décrit sous `useMeshCollider`. `useConvexCollider` n'est pas réécrit.
 
 :::tip Flux de travail BVH pre-bake

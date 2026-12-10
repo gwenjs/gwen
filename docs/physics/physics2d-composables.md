@@ -64,7 +64,7 @@ export default defineConfig({
 | `debug` | `boolean` | `false` | Enable debug renderer |
 
 :::tip Layer inlining
-`gwen:physics2d` registers the `gwen:layer-inline` unit on the transform pipeline. A manual Vite config needs `gwen()` in the Vite config.
+The physics2d module registers the `physics:layer-inline` unit on the transform pipeline. `physics2dVitePlugin` is deprecated and registers no unit. A manual Vite config needs the physics module and `gwen()` in the Vite config.
 :::
 
 ## Rapier 0.36

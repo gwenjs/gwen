@@ -30,12 +30,12 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 | `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module. |
 | `gwen:hot-path-warn` | Avertit quand `useQuery`, `useService` ou `useWasmModule` est appelé dans un callback de frame. Elle ne modifie jamais la source. |
 
-Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pipeline. Les plugins de physique et `gwen()` le font :
+Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pipeline. Un module en ajoute une avec `kit.addSourceTransform`. Le module de physique, les plugins de physique et `gwen()` le font :
 
 | Unité | Enregistrée par | Rôle |
 |---|---|---|
-| `gwen:layer-inline` | `physics2d` et `physics3d` (`packages/physics2d/src/vite-plugin.ts:68`, `packages/physics3d/src/vite-plugin.ts:181`) | Remplace `L.name`, issu de `const L = defineLayers({ ... })`, par sa valeur numérique. |
-| `gwen:bvh-prebake` | `physics3d`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/vite-plugin.ts:182`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
+| `physics:layer-inline` | les modules `physics2d` et `physics3d` : `definePhysicsModule` via `kit.addSourceTransform` (`packages/physics-core/src/module/index.ts:85`, `packages/physics-core/src/transforms/layer-inline.ts:318`) | Remplace `L.name`, issu de `const L = defineLayers({ ... })`, par sa valeur numérique. |
+| `gwen:bvh-prebake` | `physics3d`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/vite-plugin.ts:183`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
 | `gwen:variant-guard` | `gwen()`, une fois la config résolue (`packages/vite/src/index.ts:209-215`) | Lève `VITE:VARIANT_REQUIRED` pour un import par valeur d'un paquet dont le `./module` déclare un build du cœur dans `meta.coreBuild.id` (par exemple `physics2d`), quand le build résolu ou `modules` ne l'autorise pas. Elle lit la déclaration dans `<root>/node_modules`, à la demande. Elle n'édite jamais. |
 
 `gwenVitePlugin()` n'a pas de config résolue : il n'exécute pas la garde (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Seuls les modules sous la racine du projet sont vérifiés.

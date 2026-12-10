@@ -1,9 +1,10 @@
 /**
- * @file gwen:physics3d — Vite plugin for layer inlining and BVH pre-baking.
+ * @file gwen:physics3d — Vite plugin for BVH pre-baking. Layer inlining is the
+ * `physics:layer-inline` unit of the physics module.
  */
 import type { Plugin } from "vite";
 import { GwenError } from "@gwenjs/schema";
-import { createBvhPrebakeTransform, layerInlineTransform } from "@gwenjs/vite/shared/layer-utils";
+import { createBvhPrebakeTransform } from "@gwenjs/vite/shared/layer-utils";
 import { Physics3DErrorCodes } from "./errors/codes";
 
 /**
@@ -129,9 +130,10 @@ function pipelineApi(
 /**
  * `gwen:physics3d` — Vite plugin for Physics 3D build-time optimizations.
  *
- * Performs the following transformations:
- * - **Layer inlining**: registers `gwen:layer-inline` on `gwen:transform-pipeline`.
- *   `gwen()` must be in the Vite config.
+ * Layer inlining is not done here: the physics module registers `physics:layer-inline`.
+ * A manual Vite config needs the module for it.
+ *
+ * Performs the following transformation:
  * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): registers `gwen:bvh-prebake`.
  *   A relative `useMeshCollider("./f.glb", options?)` becomes `{ __bvhUrl, ...options }` (no `mesh`);
  *   `preloadMeshCollider("./f.glb", { mesh: "<name>" }?)` becomes the url. Both write `import.meta.env.BASE_URL` plus the asset name, so they honour Vite `base`. Dev serves that asset from memory.
@@ -178,7 +180,6 @@ export function physics3dVitePlugin(options: GwenPhysics3DPluginOptions = {}): P
           },
         );
       }
-      api.register(layerInlineTransform);
       if (bvhPrebake) api.register(bvhPrebakeTransform);
     },
 

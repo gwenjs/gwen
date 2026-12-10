@@ -1,48 +1,41 @@
 /**
- * @file gwen:physics2d — registers `gwen:layer-inline` on the transform pipeline.
+ * @file gwen:physics2d — deprecated Vite plugin. It registers nothing.
  *
- * Registered automatically via physics2d module.ts.
+ * Layer inlining is the `physics:layer-inline` unit of the physics2d module.
  * `gwen()` must be in the Vite config.
  */
 
 import type { Plugin } from "vite";
 import { GwenError } from "@gwenjs/schema";
-import { layerInlineTransform } from "@gwenjs/vite/shared/layer-utils";
 import { Physics2DErrorCodes } from "./errors";
 
-/** Options for {@link physics2dVitePlugin}. Layer inlining takes none. */
+/** Options for {@link physics2dVitePlugin}. The plugin takes none. */
 export type Physics2DVitePluginOptions = Record<never, never>;
 
-function isLayerRegister(value: unknown): value is (unit: typeof layerInlineTransform) => void {
-  return typeof value === "function";
-}
-
-function pipelineApi(
-  plugins: readonly Plugin[],
-): { register: (unit: typeof layerInlineTransform) => void } | undefined {
+function hasPipeline(plugins: readonly Plugin[]): boolean {
   for (const plugin of plugins) {
     if (plugin.name !== "gwen:transform-pipeline") continue;
     const candidate: unknown = plugin.api;
     if (typeof candidate !== "object" || candidate === null || !("register" in candidate)) {
-      return undefined;
+      return false;
     }
-    const register: unknown = candidate.register;
-    if (!isLayerRegister(register)) return undefined;
-    return { register };
+    return typeof candidate.register === "function";
   }
-  return undefined;
+  return false;
 }
 
 /**
- * `gwen:physics2d` — Vite plugin that registers layer inlining on the pipeline.
+ * `gwen:physics2d` — Vite plugin that checks `gwen:transform-pipeline` is in the Vite config.
+ * It registers no unit: the physics2d module registers `physics:layer-inline`.
+ *
+ * @deprecated Use the `@gwenjs/physics2d` module. It is removed in a later release.
  *
  * @param _options - Kept so {@link Physics2DVitePluginOptions} stays on the signature.
  * @returns A Vite {@link Plugin}.
  *
  * @example
  * ```ts
- * // Registered automatically by physics2d module.ts.
- * // Manual setup: gwen() from @gwenjs/vite, then physics2dVitePlugin().
+ * // Layer inlining needs the physics2d module in gwen.config.ts.
  * ```
  *
  * @since 1.0.0
@@ -51,8 +44,7 @@ export function physics2dVitePlugin(_options: Physics2DVitePluginOptions = {}): 
   return {
     name: "gwen:physics2d",
     configResolved(config) {
-      const api = pipelineApi(config.plugins);
-      if (api === undefined) {
+      if (!hasPipeline(config.plugins)) {
         throw new GwenError(
           Physics2DErrorCodes.VITE_PIPELINE_MISSING,
           "gwen:transform-pipeline is not in the Vite config.",
@@ -65,7 +57,6 @@ export function physics2dVitePlugin(_options: Physics2DVitePluginOptions = {}): 
           },
         );
       }
-      api.register(layerInlineTransform);
     },
   };
 }
