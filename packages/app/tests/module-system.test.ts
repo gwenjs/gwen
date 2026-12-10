@@ -14,8 +14,6 @@ import { fileURLToPath } from "node:url";
 import { defineGwenModule, GwenModuleDefinitionError } from "@gwenjs/kit/module";
 import type { GwenModule } from "@gwenjs/kit/module";
 import type { AutoImport } from "@gwenjs/kit";
-import { createEngine } from "@gwenjs/core/node";
-import { RENDERER_CONTRACT_VERSION } from "@gwenjs/renderer-core";
 import { GwenError } from "@gwenjs/schema";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
@@ -258,8 +256,8 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     await app.setupModules(config, makeLoader({ "@test/decl-mod": mod }));
 
     expect(app.pluginDeclarations).toEqual([SCENE_DECLARATION, TWEEN_DECLARATION, decl]);
-    // The declaration does not become a runtime plugin. GwenApp still installs viewports and screen.
-    expect(app.plugins.map((plugin) => plugin.name)).toEqual(["gwen:viewports", "gwen:screen"]);
+    // The declaration does not become a runtime plugin. GwenApp installs no instance itself.
+    expect(app.plugins).toEqual([]);
   });
 });
 
@@ -783,60 +781,32 @@ describe("GwenApp — build hooks", () => {
     expect(hookFired).toHaveBeenCalledOnce();
   });
 
-  it("registers gwen:screen plugin automatically", async () => {
+  it("declares the gwen:screen bootstrap plugin automatically", async () => {
     const app = new GwenApp();
-    const config = resolveConfig({});
-    await app.setupModules(config);
-    const names = app.plugins.map((p) => p.name);
-    expect(names).toContain("gwen:screen");
+    await app.setupModules(resolveConfig({}));
+    expect(app.bootstrapDeclarations).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: "gwen:screen" })]),
+    );
   });
 
-  it("gwen:screen plugin appears after gwen:viewports", async () => {
+  it("gwen:screen declaration appears after gwen:viewports", async () => {
     const app = new GwenApp();
-    const config = resolveConfig({});
-    await app.setupModules(config);
-    const names = app.plugins.map((p) => p.name);
-    const viewportsIdx = names.indexOf("gwen:viewports");
-    const screenIdx = names.indexOf("gwen:screen");
-    expect(screenIdx).toBeGreaterThan(viewportsIdx);
+    await app.setupModules(resolveConfig({}));
+    expect(app.bootstrapDeclarations).toEqual([
+      expect.objectContaining({ name: "gwen:viewports" }),
+      expect.objectContaining({ name: "gwen:screen" }),
+    ]);
   });
 
-  it("setupModules replaces existing gwen:viewports plugin on second call", async () => {
+  it("setupModules keeps one gwen:viewports declaration on second call", async () => {
     const app = new GwenApp();
     const config = resolveConfig({});
-
     await app.setupModules(config);
-    const countAfterFirst = app.plugins.filter((plugin) => plugin.name === "gwen:viewports").length;
     await app.setupModules(config);
-    const hosts = app.plugins.filter((plugin) => plugin.name === "gwen:viewports");
-
-    expect([countAfterFirst, hosts.length]).toEqual([1, 1]);
-
-    // The surviving plugin is the render host: `engine.stop()` unmounts what is registered.
-    const [host] = hosts;
-    if (host === undefined) throw new Error("gwen:viewports is missing");
-    const engine = await createEngine({ maxEntities: 32 });
-    try {
-      await engine.use(host);
-      let unmounts = 0;
-      engine.inject("layerManager").register({
-        name: "renderer:probe",
-        contractVersion: RENDERER_CONTRACT_VERSION,
-        layers: { main: { order: 0 } },
-        mount() {},
-        unmount() {
-          unmounts += 1;
-        },
-        resize() {},
-        getLayerElement() {
-          throw new Error("never mounted");
-        },
-      });
-      await engine.stop();
-      expect(unmounts).toBe(1);
-    } finally {
-      await engine.stop();
-    }
+    expect(app.bootstrapDeclarations).toEqual([
+      expect.objectContaining({ name: "gwen:viewports" }),
+      expect.objectContaining({ name: "gwen:screen" }),
+    ]);
   });
 
   it("includes useScreen in auto-imports", async () => {
@@ -872,6 +842,12 @@ describe("GwenApp.setupModules — Vite plugin collection", () => {
 // ─── GwenApp — getter immutability ───────────────────────────────────────────
 
 describe("GwenApp — getter immutability", () => {
+  it("GwenApp.plugins is empty after setupModules on an empty config", async () => {
+    const app = new GwenApp();
+    await app.setupModules(resolveConfig({}));
+    expect(app.plugins).toEqual([]);
+  });
+
   it("plugins getter returns a defensive copy", async () => {
     const app = new GwenApp();
     await app.setupModules(resolveConfig({}));
@@ -879,9 +855,8 @@ describe("GwenApp — getter immutability", () => {
     const snap1 = app.plugins;
     snap1.push({ name: "injected", setup() {} });
 
-    // gwen:viewports + gwen:screen. Module plugins are declarations.
-    expect(app.plugins).toHaveLength(2);
-    expect(app.plugins.map((plugin) => plugin.name)).toEqual(["gwen:viewports", "gwen:screen"]);
+    // GwenApp installs no instance itself. Module plugins are declarations.
+    expect(app.plugins).toEqual([]);
   });
 });
 
