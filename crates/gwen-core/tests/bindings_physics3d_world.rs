@@ -54,14 +54,20 @@ fn world_holds_the_five_lifecycle_exports_and_bindings_holds_none() {
 }
 
 #[test]
-fn physics3d_declares_body_nav_and_world_only() {
+fn physics3d_declares_body_collider_kinematic_nav_and_world_only() {
     let physics3d = source("bindings/physics3d.rs");
     let mut lines = code_lines(&physics3d);
     lines.sort_unstable();
     assert_eq!(
         lines,
-        vec!["mod body;", "mod nav;", "mod world;"],
-        "bindings/physics3d.rs holds only the three module declarations"
+        vec![
+            "mod body;",
+            "mod collider;",
+            "mod kinematic;",
+            "mod nav;",
+            "mod world;"
+        ],
+        "bindings/physics3d.rs holds only the five module declarations"
     );
     assert_eq!(
         physics3d.matches("wasm_bindgen").count(),
