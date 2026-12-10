@@ -72,6 +72,8 @@ describe("ScreenPlugin", () => {
 
   it("calls setContainerSize with initial size on engine:init", () => {
     const engine = makeEngine();
+    // A screenSizeProvider service is present: the sizeProvider option still wins over it.
+    engine.provide("screenSizeProvider", StaticSizeProvider({ width: 800, height: 600 }));
     const plugin = ScreenPlugin({ sizeProvider: StaticSizeProvider({ width: 1024, height: 768 }) });
     plugin.setup(engine);
 
@@ -79,6 +81,7 @@ describe("ScreenPlugin", () => {
     const setSpy = vi.spyOn(svc, "setContainerSize");
 
     engine._fire("engine:init");
+    expect(setSpy).toHaveBeenCalledTimes(1);
     expect(setSpy).toHaveBeenCalledWith(1024, 768, undefined);
   });
 

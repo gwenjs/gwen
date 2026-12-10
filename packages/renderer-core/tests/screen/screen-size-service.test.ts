@@ -7,7 +7,6 @@ import type { GwenEngine } from "@gwenjs/core";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { ScreenPlugin } from "../../src/screen-plugin.js";
 import { ScreenResizeObserverError } from "../../src/screen-errors.js";
-import { StaticSizeProvider } from "../../src/screen-size-providers.js";
 import { renderHost } from "../helpers/render-host.js";
 import { sizeService } from "../helpers/screen-size-service.js";
 
@@ -48,16 +47,6 @@ describe("screenSizeProvider service", () => {
     await engine.use(sizeService(800, 600));
     await engine.startExternal();
     expect(mainPixels(engine)).toEqual([800, 600]);
-
-    // The `sizeProvider` option wins over the service.
-    const optioned = await open();
-    await optioned.use(renderHost());
-    await optioned.use(
-      ScreenPlugin({ sizeProvider: StaticSizeProvider({ width: 640, height: 480 }) }),
-    );
-    await optioned.use(sizeService(800, 600));
-    await optioned.startExternal();
-    expect(mainPixels(optioned)).toEqual([640, 480]);
   });
 
   it("a second screenSizeProvider provider rejects CORE:PLUGIN_PROVIDE_DUPLICATE and the first one sets the size", async () => {
