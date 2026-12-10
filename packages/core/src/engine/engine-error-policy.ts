@@ -19,7 +19,7 @@ import {
   phaseForHook,
   clearIsolated,
 } from "./error-isolation.js";
-import { poisonWasmBridge } from "../bridge/wasm-bridge.js";
+import { poisonWasmBridge } from "../bridge/wasm-errors.js";
 import { createDisposable, DisposableRegistry } from "../disposable.js";
 
 /**
