@@ -30,7 +30,9 @@ import { LayerManager } from "./layer-manager.js";
 /** Options accepted by `ScreenPlugin`. */
 export interface ScreenPluginOptions {
   /**
-   * Custom size provider. When absent, `ScreenPlugin` auto-detects the environment:
+   * Custom size provider. Wins over the `screenSizeProvider` service. When absent, `ScreenPlugin`
+   * resolves the provider at `engine:init`:
+   * - A plugin provided the `screenSizeProvider` service: uses it.
    * - Browser with `ResizeObserver`: uses `BrowserSizeProvider()` on `document.documentElement`.
    * - No DOM / no `ResizeObserver`: logs a warning and uses `StaticSizeProvider({ width: 0, height: 0 })`.
    */
@@ -54,28 +56,29 @@ const screenPluginDeclaration: GwenPluginDeclaration<ScreenPluginOptions, "scree
  */
 export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
   name: "gwen:screen",
-  requires: { services: ["viewportManager"], optional: ["layerManager"] },
+  requires: { services: ["viewportManager"], optional: ["layerManager", "screenSizeProvider"] },
   setup(engine: GwenEngine) {
     const log = engine.logger.child("renderer-core:screen");
     const viewports = engine.inject("viewportManager");
     const service = new ScreenServiceImpl(log, viewports);
     engine.provide("screenService", service);
 
-    // Determine size provider
-    let sizeProvider: ScreenSizeProvider;
-    if (opts.sizeProvider) {
-      sizeProvider = opts.sizeProvider;
-    } else if (typeof ResizeObserver !== "undefined" && typeof document !== "undefined") {
-      sizeProvider = BrowserSizeProvider();
-    } else {
+    // Resolved at `engine:init`, so a plugin installed after this one can still provide the service.
+    let sizeProvider: ScreenSizeProvider | undefined;
+    const resolveSizeProvider = (): ScreenSizeProvider => {
+      const provided = opts.sizeProvider ?? engine.tryInject("screenSizeProvider");
+      if (provided) return provided;
+      if (typeof ResizeObserver !== "undefined" && typeof document !== "undefined") {
+        return BrowserSizeProvider();
+      }
       log.warn(
         `[${ScreenErrorCodes.ResizeObserverNotAvailable}] ` +
-          "No DOM and no sizeProvider configured. " +
+          "No DOM, no sizeProvider option and no screenSizeProvider service. " +
           "Screen size will be { width: 0, height: 0 }. " +
-          "Configure screen.sizeProvider in gwen.config.ts for non-browser environments.",
+          "Provide `screenSizeProvider` from a runtime plugin for non-browser environments.",
       );
-      sizeProvider = StaticSizeProvider({ width: 0, height: 0 });
-    }
+      return StaticSizeProvider({ width: 0, height: 0 });
+    };
 
     // Record the size, then send it with its dpr to every renderer of the render host.
     const applySize = (width: number, height: number, dpr?: number): void => {
@@ -85,12 +88,15 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
     };
 
     engine.hooks.hook("engine:init", () => {
+      const provider = resolveSizeProvider();
+      sizeProvider = provider;
+
       // Apply initial size
-      const { width, height, dpr } = sizeProvider.getSize();
+      const { width, height, dpr } = provider.getSize();
       applySize(width, height, dpr);
 
       // Subscribe to resize events — cleanup on engine:stop
-      const cleanup = sizeProvider.subscribe((w, h, d) => {
+      const cleanup = provider.subscribe((w, h, d) => {
         applySize(w, h, d);
       });
       engine.hooks.hook("engine:stop", () => {
@@ -98,8 +104,10 @@ export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
       });
     });
 
-    // Refresh pixels when a new viewport is added (may have been called before engine:init)
+    // Refresh pixels when a new viewport is added. Before engine:init there is no provider yet:
+    // the size is applied at engine:init.
     engine.hooks.hook("viewport:add", (_payload) => {
+      if (sizeProvider === undefined) return;
       const { width, height } = sizeProvider.getSize();
       service.setContainerSize(width, height);
     });

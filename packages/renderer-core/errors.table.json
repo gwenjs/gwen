@@ -129,11 +129,11 @@
       "key": "ResizeObserverNotAvailable",
       "en": {
         "cause": "`ResizeObserver` is missing and no `sizeProvider` was set.",
-        "fix": "Pass `screen.sizeProvider` in `gwen.config.ts`."
+        "fix": "Provide `screenSizeProvider` from a runtime plugin, or pass `screen.sizeProvider` in `gwen.config.ts`."
       },
       "fr": {
         "cause": "`ResizeObserver` est absent et aucun `sizeProvider` n'est défini.",
-        "fix": "Passez `screen.sizeProvider` dans `gwen.config.ts`."
+        "fix": "Fournissez `screenSizeProvider` depuis un plugin runtime, ou passez `screen.sizeProvider` dans `gwen.config.ts`."
       }
     },
     {

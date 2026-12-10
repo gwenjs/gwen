@@ -159,6 +159,8 @@ export default defineConfig({
 })
 ```
 
+Un plugin runtime peut aussi fournir la taille comme service `screenSizeProvider`. `ScreenPlugin` résout son provider à `engine:init` : l'option `sizeProvider`, puis le service, puis le navigateur, puis un 0x0 statique avec un avertissement.
+
 Les bornes monde sont toujours calculées si un plugin caméra est installé.
 
 ## Environnement personnalisé
@@ -226,5 +228,5 @@ Voir [Contexte Async](/fr/advanced/async-context) pour les détails.
 
 | Code | Quand | Solution |
 |---|---|---|
-| `RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE` | Navigateur sans `ResizeObserver`, ou Node.js sans `sizeProvider` | Ajouter `screen.sizeProvider` dans `gwen.config.ts` |
+| `RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE` | Navigateur sans `ResizeObserver`, ou Node.js sans `sizeProvider` | Fournir `screenSizeProvider` depuis un plugin runtime, ou ajouter `screen.sizeProvider` dans `gwen.config.ts` |
 | `RENDERER:SCREEN_VIEWPORT_NOT_FOUND` | `useScreen('inconnu')` pour un id non enregistré | Vérifier l'id ou déclarer le viewport dans `gwen.config.ts` |

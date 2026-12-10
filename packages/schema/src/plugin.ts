@@ -14,7 +14,13 @@
 import type { IGwenLogger } from "./logger-structured.js";
 import type { DisposableRegistryBase } from "./disposable.js";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "./runtime-hooks.js";
-import type { CameraStateStore, LayerHost, ScreenInfoStore, ViewportStore } from "./renderer.js";
+import type {
+  CameraStateStore,
+  LayerHost,
+  ScreenInfoStore,
+  ScreenSizeProvider,
+  ViewportStore,
+} from "./renderer.js";
 import type { TransformReader2D, TransformReader3D } from "./transforms.js";
 import type { AssetsService } from "./assets.js";
 import type { GwenConfigIssue } from "./engine-config.js";
@@ -70,6 +76,8 @@ export interface GwenProvides extends GwenEngineServices {
   layerManager: LayerHost;
   /** Shared screen info. Inject via `engine.inject('screenService')`. */
   screenService: ScreenInfoStore;
+  /** Container size source for `ScreenPlugin`. Provided by a runtime plugin; read at `engine:init`. Inject via `engine.tryInject('screenSizeProvider')`. */
+  screenSizeProvider: ScreenSizeProvider;
   /** Shared viewport registry. Inject via `engine.inject('viewportManager')`. */
   viewportManager: ViewportStore;
   /** Shared camera state. Inject via `engine.inject('cameraManager')`. */

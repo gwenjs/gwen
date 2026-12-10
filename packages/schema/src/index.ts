@@ -148,6 +148,7 @@ export type {
   RendererStats,
   RendererStatsCollector,
   ScreenInfoStore,
+  ScreenSizeProvider,
   SurfaceRendererService,
   Vec3Like,
   ViewportBounds,
