@@ -120,13 +120,11 @@ export function createGapRules(h) {
         const fits = (base) => {
           const twins = rowsOf(base).map((row) => row.src);
           const last = twins[twins.length - 1];
-          const held = (line) => line.used && line.kind !== "moved";
           return (
             same(base) &&
             twins.length === home.length &&
             !isContext(last) &&
-            twins.every((twin) => !twin.claimed) &&
-            rowsOf(statement).every((line) => !held(line.src))
+            twins.every((twin) => !twin.claimed)
           );
         };
         const base = bases.get(key).find(fits);
