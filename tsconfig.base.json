@@ -14,6 +14,12 @@
     "isolatedModules": true,
     "skipLibCheck": false,
     "paths": {
+      "#gwen/core": ["./packages/core/src/index.ts"],
+      "#gwen/bridge": ["./packages/core/src/bridge/index.ts"],
+      "#gwen/system": ["./packages/core/src/system/index.ts"],
+      "#gwen/actor": ["./packages/core/src/actor/index.ts"],
+      "#gwen/scene": ["./packages/core/src/scene/index.ts"],
+      "#gwen/tween": ["./packages/core/src/tween/index.ts"],
       "@gwenjs/core/system/module": ["./packages/core/src/system/module.ts"],
       "@gwenjs/core/actor/module": ["./packages/core/src/actor/module.ts"],
       "@gwenjs/core/scene/module": ["./packages/core/src/scene/module.ts"],

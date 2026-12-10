@@ -1,6 +1,6 @@
 {
   ".": {
-    "values": ["ViteErrorCodes", "default", "gwen", "gwenVitePlugin"],
+    "values": ["ViteErrorCodes", "default", "engineEntryAliases", "gwen", "gwenVitePlugin"],
     "types": [
       "ActorPluginOptions",
       "CoreVariant",
@@ -31,5 +31,9 @@
   "./internal": {
     "values": ["generateEntryModule", "generateScenesModule"],
     "types": ["EntryResolvedConfig"]
+  },
+  "./virtual": {
+    "values": [],
+    "types": []
   }
 }
