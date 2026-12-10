@@ -8,39 +8,9 @@ import {
 } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated.js";
 
-// ─── Error options ──────────────────────────────────────────────────────────
-
-/**
- * Options object accepted by the {@link GwenPluginNotFoundError} constructor.
- * Use this form when constructing the error from plugin composables.
- */
-export interface GwenPluginNotFoundErrorOptions {
-  /** The npm package name or service key of the missing plugin. */
-  pluginName: string;
-  /** Replaces the default sentence. */
-  what?: string;
-  /** Human-readable hint explaining how to fix the issue. */
-  hint?: string | undefined;
-  /** Public name rendered in front of the message. */
-  composable?: string;
-}
-
-export class GwenPluginNotFoundError extends GwenError {
-  readonly pluginName: string;
-
-  constructor(opts: GwenPluginNotFoundErrorOptions) {
-    const pluginName = opts.pluginName;
-    const what = opts.what ?? `Plugin or service "${pluginName}" is not installed.`;
-    super(CoreErrorCodes.PLUGIN_NOT_FOUND, what, {
-      ...(opts.composable !== undefined ? { composable: opts.composable } : {}),
-      hint: __GWEN_DEV__
-        ? (opts.hint ?? `Add the "${pluginName}" plugin via engine.use() or in gwen.config.ts.`)
-        : undefined,
-    });
-    this.name = "GwenPluginNotFoundError";
-    this.pluginName = pluginName;
-  }
-}
+// Declared once in `@gwenjs/schema`; core re-exports the same class and options type.
+export { GwenPluginNotFoundError } from "@gwenjs/schema";
+export type { GwenPluginNotFoundErrorOptions } from "@gwenjs/schema";
 
 /**
  * A plugin requirement is missing at `engine.use`, or `engine.unuse` was asked
