@@ -67,7 +67,7 @@ export type {
   MemoryViewArray,
   MemoryViewDescriptor,
   MemoryViewType,
-} from "./engine/engine-memory";
+} from "@gwenjs/schema";
 export { createErrorBus } from "./engine/error-bus";
 export { GwenConfigError, GwenActorError, ActorErrorCodes } from "./errors";
 
@@ -95,11 +95,8 @@ export type {
   GwenExtensionApiMismatch,
   GwenPluginNotFoundErrorOptions,
 } from "./engine/engine-errors";
-export type {
-  WasmMemoryRegion,
-  WasmMemoryOptions,
-  WasmChannelOptions,
-} from "./engine/wasm-module-handle";
+export type { WasmMemoryRegion } from "@gwenjs/schema";
+export type { WasmMemoryOptions, WasmChannelOptions } from "./engine/wasm-module-handle";
 export type { WasmRegionView, WasmRingBuffer } from "./engine/wasm-module-handle";
 
 export { createLogger, GwenLogger, consoleLogProvider } from "./logger/index";

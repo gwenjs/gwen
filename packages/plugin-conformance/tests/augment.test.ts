@@ -173,7 +173,7 @@ describe("augment check", () => {
       expect(rest).toEqual([]);
       expect(finding?.line).toBe(4);
       expect(finding?.message).toBe(
-        'GwenProvides key "errors" is already declared by @gwenjs/core',
+        'GwenProvides key "errors" is already declared by @gwenjs/schema',
       );
     },
   );

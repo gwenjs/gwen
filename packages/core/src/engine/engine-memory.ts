@@ -1,46 +1,16 @@
 import { GwenError } from "@gwenjs/schema";
+import type {
+  EngineMemory as SchemaEngineMemory,
+  MemoryView,
+  MemoryViewArray,
+  MemoryViewDescriptor,
+  MemoryViewType,
+} from "@gwenjs/schema";
 import type { EngineErrorBus } from "./engine-types.js";
 import { CoreErrorCodes } from "./engine-errors.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
-import type { WasmMemoryRegion } from "./wasm-module-handle.js";
 
-export type MemoryViewType = WasmMemoryRegion["type"] | "dataview";
-
-export interface MemoryViewDescriptor<T extends MemoryViewType> {
-  name: string;
-  type: T;
-  ptr: () => number;
-  length: () => number;
-}
-
-type MemoryViewArrayOf<T extends MemoryViewType> = T extends "u8"
-  ? Uint8Array
-  : T extends "u16"
-    ? Uint16Array
-    : T extends "u32"
-      ? Uint32Array
-      : T extends "i8"
-        ? Int8Array
-        : T extends "i16"
-          ? Int16Array
-          : T extends "i32"
-            ? Int32Array
-            : T extends "f32"
-              ? Float32Array
-              : T extends "f64"
-                ? Float64Array
-                : T extends "dataview"
-                  ? DataView
-                  : never;
-
-export type MemoryViewArray<T extends MemoryViewType> = MemoryViewArrayOf<T>;
-
-export interface MemoryView<T extends MemoryViewType> {
-  readonly name: string;
-  readonly array: MemoryViewArray<T>;
-  readonly epoch: number;
-  dispose(): void;
-}
+export type { MemoryView, MemoryViewArray, MemoryViewDescriptor, MemoryViewType };
 
 const ELEMENT_BYTES: Record<MemoryViewType, number> = {
   u8: 1,
@@ -198,7 +168,7 @@ class MemoryViewImpl<T extends MemoryViewType> implements MemoryView<T> {
  * Per-engine views over gwen-core linear memory.
  * `epoch` starts at 0 after bridge init and increases once per growth the engine sees.
  */
-export class EngineMemory {
+export class EngineMemory implements SchemaEngineMemory {
   private _epoch = 0;
   private _closed = false;
   private readonly _views = new Map<string, MemoryViewImpl<MemoryViewType>>();

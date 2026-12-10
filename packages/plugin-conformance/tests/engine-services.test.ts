@@ -122,7 +122,7 @@ describe("engine services", () => {
       await checkWith((root) =>
         writeSource(root, "src/a.ts", augmentation("GwenProvides", "memory: number;")),
       ),
-    ).toEqual(['src/a.ts:4 GwenProvides key "memory" is already declared by @gwenjs/core']);
+    ).toEqual(['src/a.ts:4 GwenProvides key "memory" is already declared by @gwenjs/schema']);
   });
 
   it("reads GwenEngineServices keys into the provides table", async () => {
@@ -167,8 +167,9 @@ describe("engine services", () => {
     for (const key of ["logger", "introspection", "transform:2d", "transform:3d"]) {
       expect(FRAMEWORK_PROVIDES_KEYS[key]).toBe("@gwenjs/schema");
     }
-    for (const key of ["errors", "wasm:bridge", "memory"]) {
-      expect(FRAMEWORK_PROVIDES_KEYS[key]).toBe("@gwenjs/core");
+    for (const key of ["errors", "memory"]) {
+      expect(FRAMEWORK_PROVIDES_KEYS[key]).toBe("@gwenjs/schema");
     }
+    expect(FRAMEWORK_PROVIDES_KEYS["wasm:bridge"]).toBe("@gwenjs/core");
   });
 });

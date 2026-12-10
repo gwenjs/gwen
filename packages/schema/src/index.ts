@@ -35,6 +35,20 @@ export type {
   GwenErrorOptions,
 } from "./errors";
 
+// ─── Engine contracts ────────────────────────────────────────────────────────
+
+export type {
+  EngineErrorBus,
+  EngineFrame,
+  EngineMemory,
+  GwenWasmError,
+  MemoryView,
+  MemoryViewArray,
+  MemoryViewDescriptor,
+  MemoryViewType,
+  WasmMemoryRegion,
+} from "./engine-contracts";
+
 // ─── Logger ──────────────────────────────────────────────────────────────────
 
 export type {

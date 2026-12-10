@@ -48,7 +48,10 @@
       "ComponentType",
       "DeepPartial",
       "DisposableRegistryBase",
+      "EngineErrorBus",
       "EngineErrorPayload",
+      "EngineFrame",
+      "EngineMemory",
       "EngineStateChangePayload",
       "EntityId",
       "ForbiddenPluginKey",
@@ -121,6 +124,7 @@
       "GwenTransformEdit",
       "GwenUIExtensions",
       "GwenUserHookName",
+      "GwenWasmError",
       "HookBusBase",
       "HookHandlerMap",
       "HookMapKeyErrors",
@@ -133,6 +137,10 @@
       "IsHookName",
       "LayerDef",
       "LayerHost",
+      "MemoryView",
+      "MemoryViewArray",
+      "MemoryViewDescriptor",
+      "MemoryViewType",
       "PluginDeclaration",
       "PluginErrorContext",
       "PluginErrorEvent",
@@ -167,6 +175,7 @@
       "ViewportStore",
       "VitePlugin",
       "ViteUserConfig",
+      "WasmMemoryRegion",
       "WorldTransform"
     ]
   }

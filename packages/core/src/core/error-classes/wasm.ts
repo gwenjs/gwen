@@ -1,4 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
+import type { GwenWasmError as SchemaGwenWasmError } from "@gwenjs/schema";
 import { CoreErrorCodes, ENGINE_CODES } from "../../errors.generated.js";
 
 /**
@@ -27,7 +28,10 @@ export function toSentence(text: string): string {
  * The type parameter defaults to `` `CORE:${string}` `` so other packages can
  * instantiate it with their own code union. Core never names a physics code.
  */
-export class GwenWasmError<C extends string = `CORE:${string}`> extends GwenError {
+export class GwenWasmError<C extends string = `CORE:${string}`>
+  extends GwenError
+  implements SchemaGwenWasmError<C>
+{
   override readonly code: C;
   readonly exportName: string;
   readonly cause: unknown;
