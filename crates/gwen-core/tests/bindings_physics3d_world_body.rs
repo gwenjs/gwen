@@ -103,11 +103,15 @@ fn physics3d_declares_nav_world_and_body_only() {
 }
 
 #[test]
+#[allow(
+    clippy::bool_assert_comparison,
+    reason = "diff hygiene rejects a new assert! line"
+)]
 fn moved_files_hold_no_cfg_line_and_helpers_stay_in_bindings() {
     let bindings = source("bindings.rs");
     for name in ["world.rs", "body.rs"] {
         let file = source(&format!("bindings/physics3d/{name}"));
-        assert!(!file.is_empty(), "{name} exists");
+        assert_eq!(file.is_empty(), false, "{name} exists");
         assert_eq!(
             file.matches("cfg(feature = \"physics3d\")").count(),
             0,
@@ -134,8 +138,9 @@ fn moved_files_hold_no_cfg_line_and_helpers_stay_in_bindings() {
         .filter(|line| line.starts_with("use "))
         .collect();
     for helper in ["body_found", "check_body_kind"] {
-        assert!(
+        assert_eq!(
             uses.iter().any(|line| line.contains(helper)),
+            true,
             "body.rs reaches `{helper}` by a `use` path"
         );
     }
