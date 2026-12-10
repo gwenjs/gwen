@@ -192,7 +192,7 @@
     {"rule":"size:ts","file":"packages/core/src/engine/chunk-query.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":566,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/core/src/engine/engine-entities.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":946,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/core/src/engine/plugin-registry.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":662,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
-    {"rule":"size:ts","file":"packages/core/src/bridge/wasm-bridge.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":848,"ticket":"#825","reason":"the WASM bridge class file, loader and errors leave it in #825"},
+    {"rule":"size:ts","file":"packages/core/src/bridge/wasm-bridge.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":813,"ticket":"#825","reason":"the WASM bridge class file, loader and errors leave it in #825"},
     {"rule":"size:ts","file":"packages/core/src/engine/wasm-module-runner.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":553,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/physics2d/src/plugin/index.ts","to":"@gwenjs/physics2d","from":"@gwenjs/physics2d","count":953,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/physics3d/src/plugin/body-management.ts","to":"@gwenjs/physics3d","from":"@gwenjs/physics3d","count":658,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},

@@ -10,12 +10,8 @@ export { reportRejectedHook } from "./hooks/report-rejected-hook";
 
 export { asFullEngine, engineContext, executeAsync } from "./engine/context";
 
-export {
-  WasmBridgeImpl,
-  getWasmBridge,
-  poisonWasmBridge,
-  toGwenWasmError,
-} from "./bridge/wasm-bridge";
+export { WasmBridgeImpl, getWasmBridge } from "./bridge/wasm-bridge";
+export { poisonWasmBridge, toGwenWasmError } from "./bridge/wasm-errors";
 export type { WasmEntityId, WasmEngine, GwenCoreWasm, InitWasmOptions } from "./bridge/wasm-bridge";
 export type { GwenCoreGlueFactoryModule, GwenCoreGlueInstance } from "./bridge/wasm-bridge-types";
 export { invalidateWasmModule } from "./bridge/wasm-module-cache";
