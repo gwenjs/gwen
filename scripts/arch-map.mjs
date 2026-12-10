@@ -125,6 +125,12 @@ function errorsFor(root, units, rules = []) {
       if (typeof rule.specifier !== "string" || rule.specifier.length === 0)
         errors.push(`rule ${rule.id}: empty specifier`);
     }
+    if (rule.kind === "forbidden-name") {
+      const from = typeof rule.from === "string" ? rule.from : "";
+      if (!ids.has(from)) errors.push(`rule ${rule.id}: unknown unit ${from}`);
+      if (typeof rule.name !== "string" || rule.name.length === 0)
+        errors.push(`rule ${rule.id}: empty name`);
+    }
     const found = recordNames(root, rule.record);
     if (found.length === 0) errors.push(`rule ${rule.id}: record ${rule.record} matches no file`);
     else if (found.length === 2)

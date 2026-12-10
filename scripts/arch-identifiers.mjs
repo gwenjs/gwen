@@ -139,3 +139,46 @@ export function identifierFaults(map) {
   }
   return lines;
 }
+
+/**
+ * Violations of the `forbidden-name` rules of the unit `from` in one production `src` file:
+ * one hit per file, on the first exact word of code equal to the name.
+ */
+export function forbiddenNameViolations(map, file, from, text) {
+  const found = [];
+  const words = (map.rules ?? []).some(
+    (rule) => rule.kind === "forbidden-name" && rule.from === from,
+  )
+    ? identifierWords(text)
+    : [];
+  for (const rule of map.rules ?? []) {
+    if (rule.kind !== "forbidden-name" || rule.from !== from || !filled(rule.name)) continue;
+    const hit = words.find((word) => word.name === rule.name);
+    if (hit === undefined) continue;
+    found.push({
+      rule: rule.id,
+      file,
+      line: hit.line,
+      specifier: rule.name,
+      from,
+      to: from,
+      allowed: [],
+      fix: typeof rule.fix === "string" ? rule.fix : "",
+    });
+  }
+  return found;
+}
+
+/** Map faults of the `forbidden-name` rules, one printed line each. */
+export function forbiddenNameFaults(map) {
+  const units = new Set((map.units ?? []).map((unit) => unit.id));
+  const lines = [];
+  for (const rule of map.rules ?? []) {
+    if (rule.kind !== "forbidden-name") continue;
+    if (!filled(rule.name)) lines.push(`${rule.id}: name must be a non-empty string`);
+    if (!units.has(rule.from)) lines.push(`${rule.id}: from names no unit`);
+    if (!filled(rule.record) || !filled(rule.fix))
+      lines.push(`${rule.id}: record and fix are required`);
+  }
+  return lines;
+}

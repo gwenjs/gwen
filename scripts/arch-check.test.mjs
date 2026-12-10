@@ -588,7 +588,10 @@ test("C6 no baseline entry sits under packages src", () => {
   const src = /^packages\/[^/]+\/src\//;
   for (const entry of readBaseline().entries) {
     assert.ok(entry.count >= 1, entry.file);
-    if (entry.rule === "names" || /^(?:forbidden-specifier|layers|size):/.test(entry.rule))
+    if (
+      entry.rule === "names" ||
+      /^(?:forbidden-specifier|forbidden-name|layers|size):/.test(entry.rule)
+    )
       continue;
     assert.equal(src.test(entry.file), false, entry.file);
   }

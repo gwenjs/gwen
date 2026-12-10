@@ -124,6 +124,7 @@ function appliedRules(unit, rules) {
       (rule.kind === "edge" && rule.from === unit.id) ||
       (rule.kind === "forbidden-specifier" && rule.from === unit.id) ||
       (rule.kind === "identifiers" && rule.from === unit.id) ||
+      (rule.kind === "forbidden-name" && rule.from === unit.id) ||
       rule.kind === "relative-import" ||
       rule === names,
   );
@@ -183,6 +184,7 @@ function main() {
         `allow: ${allow.length === 0 ? "none" : allow.join(", ")}`,
       );
     }
+    if (rule.kind === "forbidden-name") lines.push(`name: ${rule.name}`);
     lines.push(
       `scope: ${rule.scope === "test" ? "from tests and bench only" : "all"}`,
       `record: ${rule.record} internals-docs/adr/${names[0]} ${titleOf(rootAbs, names[0] ?? "")}`,
