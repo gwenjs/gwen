@@ -2,8 +2,6 @@
   ".": {
     "values": [
       "GwenAppConfigError",
-      "RenderHostPlugin",
-      "ScreenPlugin",
       "defineConfig",
       "defineGwenModule",
       "generateScenesDts",

@@ -156,3 +156,8 @@ The core build comes from the modules, not from package names. Each module decla
 - A project that loads two modules that declare different core builds is refused with `APP:CONFIG_CONFLICT` on `engine.variant`, before any `setup` runs. Fix: load modules of one core build, or remove the module that declares the other.
 - `resolveGwenConfig` alone no longer derives `engine.variant` from `modules`. It returns the written value, or `light`. Fix: read `engine.variant` after `GwenApp.setupModules`, or read `GwenApp.coreBuild`.
 - An explicit `engine.variant` that differs from the declared core build is still refused with `APP:CONFIG_CONFLICT`. It is now checked in `GwenApp.setupModules`.
+
+`RenderHostPlugin` and `ScreenPlugin` are no longer exports of `@gwenjs/app`, and `GwenApp.plugins` is now `[]`. The default modules of the app declare the two plugins: after `GwenApp.setupModules`, `GwenApp.bootstrapDeclarations` holds `gwen:viewports` and `gwen:screen`, and the generated entry installs them from `@gwenjs/renderer-core` before `gwenConfig.plugins`, with the `viewports` and `screen` keys of `gwen.config.ts`.
+
+- Code that imports `RenderHostPlugin` or `ScreenPlugin` from `@gwenjs/app` no longer compiles. Fix: import them from `@gwenjs/renderer-core`, their home.
+- Code that reads the two plugin instances from `GwenApp.plugins` finds none. Fix: read `GwenApp.bootstrapDeclarations`, which holds declarations, not instances.

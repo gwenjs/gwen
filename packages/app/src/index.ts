@@ -19,10 +19,6 @@
  * ```
  */
 
-// ─── Runtime plugins (browser-safe) ──────────────────────────────────────────
-
-export { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
-
 // ─── Config helpers (browser-safe) ───────────────────────────────────────────
 
 export { defineConfig } from "./types";

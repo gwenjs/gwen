@@ -80,7 +80,6 @@
         "@gwenjs/kit",
         "@gwenjs/math",
         "@gwenjs/physics-core",
-        "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],
       "record": "0008", "fix": "import only an allowed unit"
@@ -237,6 +236,21 @@
     {
       "id": "names",
       "kind": "names",
+      "record": "0008", "fix": "name only an allowed unit"
+    },
+    {
+      "id": "names:@gwenjs/app",
+      "kind": "names",
+      "from": "@gwenjs/app",
+      "allow": [
+        "@gwenjs/camera-core",
+        "@gwenjs/core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
+        "@gwenjs/physics-core",
+        "@gwenjs/renderer-core",
+        "@gwenjs/schema"
+      ],
       "record": "0008", "fix": "name only an allowed unit"
     },
     {
