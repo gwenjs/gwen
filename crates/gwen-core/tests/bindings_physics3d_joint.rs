@@ -37,9 +37,12 @@ const EVENT_EXPORTS: [&str; 7] = [
     "physics3d_consume_events",
 ];
 
-const JOINTS_HEADER: &str = "// ─── Physics 3D — Joints (RFC-08) ─────────────────────────────────────────";
-const GETTERS_HEADER: &str = "// ─── Physics 3D — Getters (read-only) ─────────────────────────────────────";
-const EVENTS_HEADER: &str = "// ─── Physics 3D — Events ─────────────────────────────────────────────────";
+const JOINTS_HEADER: &str =
+    "// ─── Physics 3D — Joints (RFC-08) ─────────────────────────────────────────";
+const GETTERS_HEADER: &str =
+    "// ─── Physics 3D — Getters (read-only) ─────────────────────────────────────";
+const EVENTS_HEADER: &str =
+    "// ─── Physics 3D — Events ─────────────────────────────────────────────────";
 
 /// Assert that `file` defines each export once, that `bindings.rs` defines none, and that the
 /// file holds one column-0 `#[wasm_bindgen]` `impl Engine {` block.

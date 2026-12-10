@@ -1,7 +1,9 @@
 mod body;
 mod character;
 mod collider;
+mod event;
 mod force;
+mod joint;
 mod kinematic;
 mod nav;
 mod query;
