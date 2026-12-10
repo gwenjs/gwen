@@ -91,6 +91,29 @@ test("a re-export block kept as shim context is moved whole and a reordered bloc
   const twin = moveProof(both);
   assert.deepEqual(twin.failures, []);
   assert.equal(twin.pass, true);
+  // Two equal blocks at the old path. The home block pairs with the block whose old tail moved:
+  // a block kept whole as context (tail included) is not its twin, or the removed block is left.
+  const pair = block(["A", "B"]);
+  const kept = gitDiff({
+    base: { "src/x.ts": [...pair, "", ...pair] },
+    head: { "src/x.ts": pair, "src/sub/x.ts": pair },
+    context: 20,
+  });
+  const whole = parseDiff(kept).context ?? [];
+  assert.ok(whole.some((row) => row.text === pair[3]), "a block keeps its tail as context");
+  const tailKept = moveProof(kept);
+  assert.deepEqual(tailKept.failures, []);
+  assert.equal(tailKept.pass, true);
+  // Two equal home blocks and two equal base blocks, one kept in part as context: each base block
+  // is the twin of one home block, once, or the second home block shares the context rows.
+  const copies = gitDiff({
+    base: { "src/x.ts": [...pair, "", ...pair] },
+    head: { "src/x.ts": block(["A", "B"], "./h1.js"), "src/h1.ts": pair, "src/h2.ts": pair },
+    context: 20,
+  });
+  const claimed = moveProof(copies);
+  assert.deepEqual(claimed.failures, []);
+  assert.equal(claimed.pass, true);
   // A context row of a file with no moved statement does not pair with an equal added line.
   const copied = moveProof(
     diffOf(
