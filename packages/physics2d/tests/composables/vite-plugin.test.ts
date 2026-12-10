@@ -1,6 +1,9 @@
 /**
- * @file physics2dVitePlugin registers gwen:layer-inline on the transform pipeline.
+ * @file physics2dVitePlugin registers no layer-inline unit; the physics module does.
  */
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { createServer, resolveConfig, type Plugin, type ViteDevServer } from "vite";
 import { describe, it, expect } from "vitest";
 import { gwen } from "@gwenjs/vite";
@@ -31,7 +34,7 @@ function layerNames(plugin: Plugin): string[] {
   if (!Array.isArray(names)) return [];
   const found: string[] = [];
   for (const name of names) {
-    if (name === "gwen:layer-inline") found.push(name);
+    if (typeof name === "string" && name.endsWith(":layer-inline")) found.push(name);
   }
   return found;
 }
@@ -176,10 +179,10 @@ async function withServer(
 }
 
 describe("physics2dVitePlugin on the transform pipeline", () => {
-  it("registers gwen:layer-inline on the pipeline api", async () => {
+  it("registers no unit on the pipeline api", async () => {
     await withServer(stringSource(), 1, async (server, pipeline) => {
       await server.transformRequest(MODULE_ID);
-      expect(layerNames(pipeline)).toEqual(["gwen:layer-inline"]);
+      expect(layerNames(pipeline)).toEqual([]);
     });
   });
 
@@ -230,12 +233,25 @@ describe("physics2dVitePlugin on the transform pipeline", () => {
     });
   });
 
-  it("registering the plugin twice does not duplicate edits", async () => {
+  it("twice registers no unit", async () => {
     await withServer(aliasSource(), 2, async (server, pipeline) => {
       const result = await server.transformRequest(MODULE_ID);
-      expect(layerNames(pipeline)).toEqual(["gwen:layer-inline"]);
-      const code = result?.code ?? "";
-      expect(code.split("const label = 5;").length - 1).toBe(1);
+      expect(layerNames(pipeline)).toEqual([]);
+      expect(result?.code ?? "").toContain("const label = Layers.wall;");
     });
+  });
+
+  it("is marked @deprecated in the JSDoc of the exported function", () => {
+    const file = fileURLToPath(new URL("../../src/vite-plugin.ts", import.meta.url));
+    const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
+    let deprecated: ts.JSDocDeprecatedTag | undefined;
+    let found = false;
+    source.forEachChild((node) => {
+      if (!ts.isFunctionDeclaration(node) || node.name?.text !== "physics2dVitePlugin") return;
+      found = true;
+      deprecated = ts.getJSDocDeprecatedTag(node);
+    });
+    expect(found).toBe(true);
+    expect(deprecated?.tagName.text).toBe("deprecated");
   });
 });

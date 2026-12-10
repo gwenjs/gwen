@@ -98,6 +98,6 @@ describe("@gwenjs/physics3d module export", () => {
     const calls: string[] = [];
     const loaded = await import("@gwenjs/physics3d/module");
     await loaded.default.setup({}, recordingKit(calls));
-    expect(calls).toEqual(["addPlugin", "addAutoImports", "addVitePlugin"]);
+    expect(calls).toEqual(["addPlugin", "addAutoImports", "addVitePlugin", "addSourceTransform"]);
   });
 });
