@@ -18,9 +18,7 @@ declare module "@gwenjs/schema" {
     a: { n: number };
     b: { n: number };
     audio: { n: number };
-    errors: { n: number };
     "wasm:bridge": { n: number };
-    memory: { n: number };
   }
 }
 
