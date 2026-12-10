@@ -19,23 +19,16 @@ import type { EngineCapacity, EngineFrame, EngineStats } from "./frame";
 import type { PlacementBridge } from "./placement";
 import type { GwenWasmModules, WasmModuleHandle, WasmModuleOptions } from "./wasm-module";
 
-/**
- * The GWEN engine instance returned by {@link createEngine}.
- *
- * @example Standalone (no framework)
- * ```typescript
- * import { createEngine } from '@gwenjs/core'
- * const engine = await createEngine({ maxEntities: 5_000 })
- * await engine.use(MyPlugin())
- * engine.start()
- * ```
- */
-export interface GwenEngine extends GwenPluginEngine {
+/** State and placement of the engine instance. */
+export interface GwenEngineInstanceFacet {
   /** Current lifecycle state. Starts at `idle`. Getter only. */
   readonly state: GwenEngineState;
   /** Resolved WASM placement. An uninitialised bridge reports `"shared"`. */
   readonly wasmInstance: "shared" | "isolated";
-  // ─── Plugin runner ──────────────────────────────────────────────────────
+}
+
+/** Plugin runner: install and remove plugins. */
+export interface GwenEnginePluginsFacet {
   /**
    * Register and initialise a plugin. Installs once per name; a duplicate call
    * resolves and warns in debug. Rejects `CORE:PLUGIN_DEPENDENCY_MISSING` before
@@ -59,8 +52,10 @@ export interface GwenEngine extends GwenPluginEngine {
    * `starting`, `stopping`, `stopped` and `faulted`.
    */
   unuse(name: string): Promise<void>;
+}
 
-  // ─── Hooks (narrows HookBusBase to full Hookable) ────────────────────────
+/** Hooks, logger, error bus, isolation, memory views and frame state. */
+export interface GwenEngineHooksFacet {
   readonly hooks: Hookable<GwenRuntimeHooks>;
 
   readonly logger: IGwenLogger;
@@ -88,25 +83,33 @@ export interface GwenEngine extends GwenPluginEngine {
    * Read a render pose through the `transform:2d` service.
    */
   readonly frame: EngineFrame;
+}
 
-  // ─── Context ─────────────────────────────────────────────────────────────
+/** Engine context: run a function under this engine, activate, deactivate. */
+export interface GwenEngineContextFacet {
   run<T>(fn: () => T): T;
   activate(): void;
   deactivate(): void;
+}
 
-  // ─── Lifecycle ───────────────────────────────────────────────────────────
+/** Lifecycle: start, stop, external start and manual advance. */
+export interface GwenEngineLifecycleFacet {
   start(): Promise<void>;
   stop(): Promise<void>;
   startExternal(): Promise<void>;
   advance(dt: number): Promise<void>;
+}
 
-  // ─── WASM modules ────────────────────────────────────────────────────────
+/** Load and read side WASM modules. */
+export interface GwenEngineWasmModulesFacet {
   loadWasmModule<Exports extends WebAssembly.Exports = WebAssembly.Exports>(
     options: WasmModuleOptions<Exports>,
   ): Promise<WasmModuleHandle<Exports>>;
   getWasmModule<K extends keyof GwenWasmModules>(name: K): WasmModuleHandle<GwenWasmModules[K]>;
+}
 
-  // ─── ECS ─────────────────────────────────────────────────────────────────
+/** ECS: entities, components and queries. */
+export interface GwenEngineEcsFacet {
   createEntity(): EntityId;
   destroyEntity(id: EntityId): boolean;
   isAlive(id: EntityId): boolean;
@@ -138,8 +141,10 @@ export interface GwenEngine extends GwenPluginEngine {
     _precomputedKey?: string,
   ): Query<C>;
   getPlacementBridge(): PlacementBridge;
+}
 
-  // ─── Config ──────────────────────────────────────────────────────────────
+/** Resolved configuration and the time scale. */
+export interface GwenEngineConfigFacet {
   readonly variant: CoreVariant;
   readonly debug: boolean;
   readonly maxEntities: number;
@@ -167,16 +172,20 @@ export interface GwenEngine extends GwenPluginEngine {
    * ```
    */
   timeScale: number;
+}
 
-  // ─── Disposables (concrete type for internal use) ─────────────────────────
+/** Engine-level disposables. */
+export interface GwenEngineDisposablesFacet {
   /**
    * Named LIFO registry of engine-level disposables.
    * Typed as `DisposableRegistry` (concrete class) here; exposed as
    * `DisposableRegistryBase` via `GwenEngineBase` to plugin authors.
    */
   readonly disposables: DisposableRegistry;
+}
 
-  // ─── Stats ───────────────────────────────────────────────────────────────
+/** Frame timing, counters and capacity. */
+export interface GwenEngineStatsFacet {
   /** Scaled simulation dt in seconds, after the maxDeltaSeconds cap and timeScale. */
   readonly deltaTime: number;
   /** Uncapped, unscaled wall-frame duration in seconds. */
@@ -191,3 +200,29 @@ export interface GwenEngine extends GwenPluginEngine {
    */
   getCapacity(): EngineCapacity;
 }
+
+/**
+ * The GWEN engine instance returned by {@link createEngine}.
+ *
+ * @example Standalone (no framework)
+ * ```typescript
+ * import { createEngine } from '@gwenjs/core'
+ * const engine = await createEngine({ maxEntities: 5_000 })
+ * await engine.use(MyPlugin())
+ * engine.start()
+ * ```
+ */
+export interface GwenEngine
+  // `hooks`, `memory` and `disposables` are narrowed by their facets, so the base leaves them out.
+  extends
+    Omit<GwenPluginEngine, "hooks" | "memory" | "disposables">,
+    GwenEngineInstanceFacet,
+    GwenEnginePluginsFacet,
+    GwenEngineHooksFacet,
+    GwenEngineContextFacet,
+    GwenEngineLifecycleFacet,
+    GwenEngineWasmModulesFacet,
+    GwenEngineEcsFacet,
+    GwenEngineConfigFacet,
+    GwenEngineDisposablesFacet,
+    GwenEngineStatsFacet {}

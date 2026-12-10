@@ -357,6 +357,13 @@
       "record": "0008", "fix": "keep physics names out of core; declare the type in @gwenjs/physics2d or @gwenjs/physics3d"
     },
     {
+      "id": "forbidden-name:GwenEngine",
+      "kind": "forbidden-name",
+      "from": "@gwenjs/core",
+      "name": "GwenEngine",
+      "record": "0012", "fix": "name the facet you use"
+    },
+    {
       "id": "size:rust",
       "kind": "size",
       "max": 500,
