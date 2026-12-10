@@ -16,8 +16,12 @@ import type {
 } from "oxc-parser";
 import { GwenError } from "@gwenjs/schema";
 
-/** Code raised when a module that names a watched method cannot be parsed. Same code as the build pipeline. */
-const TRANSFORM_PARSE_FAILED = "VITE:TRANSFORM_PARSE_FAILED";
+/**
+ * Code raised when a module that names a watched method cannot be parsed. It is the code of the
+ * build pipeline, `VITE` plus this reason. A whole code is written once, in the table of its package.
+ */
+const PARSE_FAILED_REASON = ":TRANSFORM_PARSE_FAILED";
+const TRANSFORM_PARSE_FAILED = `VITE${PARSE_FAILED_REASON}`;
 
 const PARSE_HINT = "Fix the syntax error; the GWEN build never skips a module it cannot parse.";
 
@@ -50,7 +54,7 @@ function failParse(id: string, code: string, offset: number, message: string): n
     `${id}:${place.line}:${place.column} ${message}.`,
     {
       composable: "gwen",
-      hint: process.env["NODE_ENV"] !== "production" ? PARSE_HINT : undefined,
+      hint: __GWEN_DEV__ ? PARSE_HINT : undefined,
     },
   );
   // Vite's `generateCodeFrame` takes a 0-based column. The message keeps the 1-based one.
