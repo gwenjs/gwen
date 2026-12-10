@@ -123,6 +123,7 @@ function appliedRules(unit, rules) {
     (rule) =>
       (rule.kind === "edge" && rule.from === unit.id) ||
       (rule.kind === "forbidden-specifier" && rule.from === unit.id) ||
+      (rule.kind === "identifiers" && rule.from === unit.id) ||
       rule.kind === "relative-import" ||
       rule === names,
   );
@@ -173,6 +174,14 @@ function main() {
         allow = edge && Array.isArray(edge.allow) ? edge.allow : [];
       }
       lines.push(`allow: ${allow.length === 0 ? "none" : allow.join(", ")}`);
+    }
+    if (rule.kind === "identifiers") {
+      const words = Array.isArray(rule.words) ? rule.words : [];
+      const allow = Array.isArray(rule.allow) ? rule.allow : [];
+      lines.push(
+        `words: ${words.join(", ")}`,
+        `allow: ${allow.length === 0 ? "none" : allow.join(", ")}`,
+      );
     }
     lines.push(
       `scope: ${rule.scope === "test" ? "from tests and bench only" : "all"}`,

@@ -318,6 +318,14 @@
       "record": "0009", "fix": "import only the same layer or a lower one; move the shared code down to the lower layer"
     },
     {
+      "id": "identifiers:@gwenjs/core",
+      "kind": "identifiers",
+      "from": "@gwenjs/core",
+      "words": ["physics", "Physics"],
+      "allow": ["physicsHz"],
+      "record": "0008", "fix": "keep physics names out of core; declare the type in @gwenjs/physics2d or @gwenjs/physics3d"
+    },
+    {
       "id": "size:rust",
       "kind": "size",
       "max": 500,

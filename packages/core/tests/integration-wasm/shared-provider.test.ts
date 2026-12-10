@@ -21,7 +21,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-// physics2d is narrowed here: Engine.physics_get_sensor_state returns Uint32Array (packages/core/wasm/physics2d/gwen_core.d.ts:372, crates/gwen-core/src/bindings.rs:1592) while WasmEngine declares Int32Array (packages/core/src/engine/wasm-bridge-types.ts:490).
+// physics2d is narrowed here: Engine.physics_get_sensor_state returns Uint32Array (packages/core/wasm/physics2d/gwen_core.d.ts:372, crates/gwen-core/src/bindings.rs:1592) and Physics2DWasmBridge declares Uint32Array (packages/physics2d/src/plugin/bridge.ts:141).
 function isGlueFactoryModule(value: unknown): value is GwenCoreGlueFactoryModule {
   if (!isRecord(value)) return false;
   if (typeof value.createGlue !== "function") return false;

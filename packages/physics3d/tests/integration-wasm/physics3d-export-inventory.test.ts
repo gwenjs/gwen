@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
 
+import { wasmArtifactPath } from "@gwenjs/core/testing";
 import { Physics3DErrorCodes } from "@gwenjs/physics3d";
 import { describe, expect, it } from "vitest";
 
@@ -184,7 +185,7 @@ function glueThrows(mod: object, ctor: WasmCtor, name: string): boolean {
 
 describe("physics3d export inventory", () => {
   it("classifies every physics3d export and the new PHYSICS3D codes", async () => {
-    const jsPath = fileURLToPath(new URL("../../wasm/physics3d/gwen_core.js", import.meta.url));
+    const jsPath = wasmArtifactPath("physics3d", "gwen_core.js");
     const glue = (await import(pathToFileURL(jsPath).href)) as { Engine: WasmCtor };
     const actual = [
       ...new Set([
@@ -287,7 +288,7 @@ interface Physics3dEngine {
 }
 
 async function loadPhysics3dGlue(): Promise<Physics3dGlue> {
-  const jsPath = fileURLToPath(new URL("../../wasm/physics3d/gwen_core.js", import.meta.url));
+  const jsPath = wasmArtifactPath("physics3d", "gwen_core.js");
   const loaded: unknown = await import(pathToFileURL(jsPath).href);
   if (!isPhysics3dGlue(loaded)) {
     throw new Error("physics3d glue is missing Engine");
@@ -304,9 +305,7 @@ function isPhysics3dGlue(value: unknown): value is Physics3dGlue {
 }
 
 function physics3dWasmBytes(): Uint8Array<ArrayBuffer> {
-  const wasmPath = fileURLToPath(
-    new URL("../../wasm/physics3d/gwen_core_bg.wasm", import.meta.url),
-  );
+  const wasmPath = wasmArtifactPath("physics3d", "gwen_core_bg.wasm");
   const file = readFileSync(wasmPath);
   const bytes = new Uint8Array(file.byteLength);
   bytes.set(file);

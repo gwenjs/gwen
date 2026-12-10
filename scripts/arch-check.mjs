@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { layerIndex, layersRuleOf, unitOfFile } from "./arch-map.mjs";
 import { sizeReport, splitSizeEntries } from "./arch-size.mjs";
+import { identifierFaults, identifierViolations } from "./arch-identifiers.mjs";
 import { generatedPaths } from "./generated-files.mjs";
 import { isProductionPath } from "./move-proof-paths.mjs";
 
@@ -492,6 +493,7 @@ export function findViolations(map, root) {
       const item = classifyName(map, file, from, hit);
       if (item) found.push(item);
     }
+    found.push(...identifierViolations(map, file, from, text));
   }
   found.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
   return found;
@@ -607,7 +609,7 @@ export function dependencyRun(entries, found) {
 }
 
 function ruleFaults(map) {
-  const lines = [];
+  const lines = identifierFaults(map);
   for (const rule of map.rules ?? []) {
     if (rule.kind !== "forbidden-specifier" || !Object.hasOwn(rule, "files")) continue;
     if (rule.files !== "src" && rule.files !== "all")
