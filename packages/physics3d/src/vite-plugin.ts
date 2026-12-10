@@ -53,6 +53,7 @@ export function _setBuildToolsLoader(
 ): void {
   _buildToolsLoaderOverride = loader;
   buildToolsWasm = null; // reset so the new loader is picked up
+  bakedByContent.clear(); // a bake of the old loader is not a bake of this one
 }
 
 /**
@@ -77,6 +78,7 @@ async function getBuildTools(): Promise<{
 }
 
 const bakedAssets = new Map<string, Uint8Array>();
+const bakedByContent = new Map<string, Promise<Uint8Array>>();
 
 async function bakeWithBuildTools(
   bytes: Uint8Array,
@@ -93,6 +95,7 @@ async function bakeWithBuildTools(
 export const bvhPrebakeTransform: GwenSourceTransform = createBvhPrebakeTransform({
   bake: bakeWithBuildTools,
   assets: bakedAssets,
+  baked: bakedByContent,
 });
 
 function stripQuery(url: string): string {

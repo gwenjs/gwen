@@ -5,7 +5,8 @@
  * (`const p = "./a.glb"`: the declaration stays, only the argument changes). A `let`, a
  * parameter, an import, a destructured name, and a name also declared with `var`, `enum`,
  * `namespace` or `import name =` in the module are not followed. The callee text stays.
- * One bake per distinct content and mesh name in one module, whichever callee names it.
+ * One bake per distinct content and mesh name, whichever callee names it and whichever module
+ * holds the call.
  *
  * Written on the public transform context only: `calls()` gives the callee and its arguments,
  * `resolveConstString` follows a `const` path, `emitAsset` writes the baked file.
@@ -32,6 +33,8 @@ import { Physics3DErrorCodes } from "../errors/codes";
 export interface BvhPrebakeDeps {
   bake(glb: Uint8Array, mesh: string | undefined): Promise<Uint8Array>;
   assets: Map<string, Uint8Array>;
+  /** Bakes started or done, by glb content and mesh name. Shared by every module of a run. */
+  baked: Map<string, Promise<Uint8Array>>;
 }
 
 /** `collider` gets `{ __bvhUrl }`; `preload` gets the url string alone. */
@@ -274,6 +277,21 @@ function collectCandidates(ctx: GwenTransformContext): Candidate[] {
   return candidates;
 }
 
+/** One bake per key: a second module waits for the first. A failed bake is not kept. */
+function bakeOnce(
+  deps: BvhPrebakeDeps,
+  key: string,
+  glb: Uint8Array,
+  mesh: string | undefined,
+): Promise<Uint8Array> {
+  const known = deps.baked.get(key);
+  if (known !== undefined) return known;
+  const started = deps.bake(glb, mesh);
+  deps.baked.set(key, started);
+  started.catch(() => deps.baked.delete(key));
+  return started;
+}
+
 /**
  * Builds the `physics3d:bvh-prebake` unit.
  *
@@ -312,7 +330,7 @@ export function createBvhPrebakeTransform(deps: BvhPrebakeDeps): GwenSourceTrans
         }
         let bytes: Uint8Array;
         try {
-          bytes = await deps.bake(glb, candidate.mesh);
+          bytes = await bakeOnce(deps, key, glb, candidate.mesh);
         } catch (caught) {
           failBake(ctx, candidate.call, candidate.rel, caught);
         }
