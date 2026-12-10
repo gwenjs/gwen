@@ -49,7 +49,6 @@ export type {
   WasmMemoryRegion,
 } from "./engine-contracts";
 
-export type { PluginHookBus, GwenPluginEngine, EngineLocal } from "./plugin-engine";
 export type { ChunkColumns, QueryChunk, Query, EntityAccessor, LiveQuery } from "./query-types";
 
 // ─── Logger ──────────────────────────────────────────────────────────────────

@@ -334,14 +334,13 @@ Les diagnostics de `@gwenjs/plugin-conformance` gardent leurs messages, dont `ow
 
 ### Contrats du moteur désormais déclarés dans `@gwenjs/schema`
 
-Un plugin nomme le moteur, son bus de hooks et ses types de requête depuis `@gwenjs/schema` seul. `@gwenjs/core` réexporte chaque nom ci-dessous depuis la même entrée qu'avant : aucun import ne change. `GwenEngine` dans core étend `GwenPluginEngine`.
+Un plugin nomme ses contrats du moteur et ses types de requête depuis `@gwenjs/schema` seul. `@gwenjs/core` réexporte chaque nom ci-dessous depuis la même entrée qu'avant : aucun import ne change.
 
 | Genre | Noms désormais disponibles depuis `@gwenjs/schema` |
 | --- | --- |
-| moteur | `GwenPluginEngine`, `PluginHookBus`, `EngineLocal`, `EngineErrorBus`, `EngineFrame`, `EngineMemory`, `GwenWasmError` |
+| moteur | `EngineErrorBus`, `EngineFrame`, `EngineMemory`, `GwenWasmError` |
 | requête | `Query`, `QueryChunk`, `ChunkColumns`, `LiveQuery`, `EntityAccessor` |
 | mémoire | `MemoryView`, `MemoryViewArray`, `MemoryViewDescriptor`, `MemoryViewType`, `WasmMemoryRegion` |
 | composant | `Types`, `ComponentDefinition`, `ComponentSchema`, `InferComponent`, `InferSchemaType`, `SchemaType`, `ComponentBody`, `ComponentDef` |
 | erreur | `CoreErrorCodes`, `GwenPluginNotFoundError`, `GwenConfigError` |
 
-`GwenPluginEngine` n'a ni `start` ni `loadWasmModule` : un plugin ne démarre pas le moteur et ne charge pas de module par lui. `EngineLocal.get` et `EngineLocal.peek` prennent un `GwenPluginEngine`.
