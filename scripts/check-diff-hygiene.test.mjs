@@ -1189,17 +1189,9 @@ test('a move read as a rename is proven on the no-renames diff', () => {
       status: 1,
       stderr: new RegExp(`src/bridge/g\\.ts: ${lintDisable}`),
     },
-    {
-      name: 'unchanged lint directive inside a renamed file is context for the scans',
-      extra: {},
-      tail: fLines('x'),
-      edit: true,
-      status: 0,
-      summary: /edited 1/,
-    },
   ];
   for (const item of cases) {
-    const { dir, run } = renameFixture(item.extra, item.tail, item.edit);
+    const { dir, run } = renameFixture(item.extra);
     try {
       const result = run();
       assert.equal(result.status, item.status, `${item.name}: ${result.stderr}${result.stdout}`);
@@ -1208,6 +1200,17 @@ test('a move read as a rename is proven on the no-renames diff', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }
+});
+
+test('the scans read a rename as a rename, so an unchanged line of a renamed file is not flagged', () => {
+  const { dir, run } = renameFixture({}, fLines('x'), true);
+  try {
+    const result = run();
+    assert.equal(result.status, 0, `${result.stderr}${result.stdout}`);
+    assert.match(result.stdout ?? '', /edited 1/, result.stdout ?? '');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 
