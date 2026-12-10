@@ -1,6 +1,7 @@
 import path from "node:path";
 import { declaredTypes, readBuilt } from "./built-exports.js";
 import { ConformanceErrorCodes } from "./error-codes.js";
+import { ENGINE_ENTRY_PACKAGE, engineEntryTarget, isEngineEntryId } from "./engine-entries.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import { FRAMEWORK_ENTRIES, FRAMEWORK_TEST_ONLY_ENTRIES } from "./framework-entries.generated.js";
 import { FRAMEWORK_PACKAGES } from "./framework-packages.js";
@@ -408,17 +409,22 @@ function undeclaredFindings(
   ];
 }
 
+/**
+ * Findings of an import of a framework entry. `entry` is the module whose public names apply: the
+ * specifier itself, or the target of a `#gwen/<x>` id. Messages name the specifier as written.
+ */
 function checkFrameworkEntry(
   run: ImportRun,
   file: SourceFile,
   kind: ScanKind,
   site: ImportSite,
   pkg: string,
+  entry: string = site.specifier,
 ): readonly ConformanceFinding[] {
   const { specifier } = site;
-  const names = FRAMEWORK_ENTRIES[specifier];
+  const names = FRAMEWORK_ENTRIES[entry];
   if (names === undefined) return [notAnEntry(file, site, pkg)];
-  if (TEST_ONLY.has(specifier) && kind === "src") {
+  if (TEST_ONLY.has(entry) && kind === "src") {
     return [
       finding(
         ConformanceErrorCodes.IMPORT_FORBIDDEN_ENTRY,
@@ -448,6 +454,23 @@ function checkFrameworkEntry(
   return findings;
 }
 
+/**
+ * `#gwen/<x>` is an import of its target: the target's package must be declared, and the target's
+ * names and verdict apply. An id with no row is not an entry of `@gwenjs/core`. A dist file is
+ * silent, as for any `@gwenjs/...` specifier.
+ */
+function checkEngineEntry(
+  run: ImportRun,
+  file: SourceFile,
+  kind: ScanKind,
+  site: ImportSite,
+): readonly ConformanceFinding[] {
+  if (kind === "dist") return [];
+  const target = engineEntryTarget(site.specifier);
+  if (target === undefined) return [notAnEntry(file, site, ENGINE_ENTRY_PACKAGE)];
+  return checkFrameworkEntry(run, file, kind, site, splitSpecifier(target).pkg, target);
+}
+
 /** Findings of one import. A dist file only reports internal specifiers. */
 async function checkSite(
   run: ImportRun,
@@ -469,6 +492,7 @@ async function checkSite(
       ),
     ];
   }
+  if (isEngineEntryId(specifier)) return checkEngineEntry(run, file, kind, site);
   if (specifier.startsWith("#") || URL_SCHEME.test(specifier)) return [];
   if (isRelative(specifier)) {
     if (dist || !escapesRoot(run, file, specifier)) return [];
