@@ -8,7 +8,6 @@
     "**/build-tools/**",
     "**/node_modules/**",
     "packages/vite/tests/fixtures/async-context/**",
-    "packages/physics-core/tests/fixtures/layer-inline/layer-ref-in-await/**",
     "packages/physics3d/tests/fixtures/bvh-prebake/**/output.*",
     "packages/*/errors.table.json",
     "packages/*/src/errors.generated.ts",
