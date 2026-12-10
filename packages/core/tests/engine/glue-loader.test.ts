@@ -19,12 +19,17 @@ const MINIMAL_WASM_URL = `data:application/wasm;base64,${Buffer.from(
   "hex",
 ).toString("base64")}`;
 
-const BRIDGE_SOURCE = fileURLToPath(new URL("../../src/bridge/wasm-bridge.ts", import.meta.url));
+const BRIDGE_SOURCE = fileURLToPath(new URL("../../src/bridge/wasm-loader.ts", import.meta.url));
 const GLUE_URL = "https://gwenjs.github.io/gwen/api/errors#core-wasm-load-error";
 const GLUE_SEE = `See ${GLUE_URL} (CORE:WASM_LOAD_ERROR)`;
 const CAPACITY_URL = "https://gwenjs.github.io/gwen/api/errors#core-wasm-capacity-exhausted";
 const CAPACITY_SEE = `See ${CAPACITY_URL} (CORE:WASM_CAPACITY_EXHAUSTED)`;
-const SOURCES = ["wasm-bridge.ts", "wasm-instance-provider.ts", "wasm-module-cache.ts"] as const;
+const SOURCES = [
+  "wasm-bridge.ts",
+  "wasm-loader.ts",
+  "wasm-instance-provider.ts",
+  "wasm-module-cache.ts",
+] as const;
 
 describe("loadWasmGlue", () => {
   it("source builds no module source", () => {
