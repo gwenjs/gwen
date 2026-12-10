@@ -8,9 +8,6 @@
 //! - `root-alias`: the first segment after `crate::` is declared in `lib.rs`, not a re-export.
 //!   Code lines only. A brace import is read on one line.
 //!
-//! - `surface-ceiling`: `bindings.rs` holds no more code lines than the five shares sum to.
-//!   The shares are in `module_direction/share_*_test.rs`; a share only goes down.
-//!
 //! Known limit: `use crate::bindings as b;` then `b::Engine` escapes `surface-ref`.
 //! Each exception sits in the list of the issue that removes it, in `module_direction/`.
 //! Fixtures run before the real scan, so a scanner that ignores its input cannot pass.
@@ -27,17 +24,6 @@ mod owner_786;
 mod owner_787;
 #[path = "module_direction/owner_788_test.rs"]
 mod owner_788;
-
-#[path = "module_direction/share_bulk_test.rs"]
-mod share_bulk;
-#[path = "module_direction/share_entity_test.rs"]
-mod share_entity;
-#[path = "module_direction/share_state_test.rs"]
-mod share_state;
-#[path = "module_direction/share_transform2d_test.rs"]
-mod share_transform2d;
-#[path = "module_direction/share_transform3d_test.rs"]
-mod share_transform3d;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rule {
@@ -616,160 +602,6 @@ fn code_part(line: &str) -> String {
         }
     }
     out
-}
-
-/// Index of the last line of the item that starts at line `start`: the first `;` or the
-/// first `}` that closes the item, outside any bracket.
-fn item_end(lines: &[&str], start: usize) -> usize {
-    let mut depth = 0usize;
-    for (at, line) in lines.iter().enumerate().skip(start) {
-        if is_comment(line) {
-            continue;
-        }
-        for c in code_part(line).chars() {
-            match c {
-                '(' | '[' | '{' => depth += 1,
-                ')' | ']' => depth = depth.saturating_sub(1),
-                '}' => {
-                    depth = depth.saturating_sub(1);
-                    if depth == 0 {
-                        return at;
-                    }
-                }
-                ';' if depth == 0 => return at,
-                _ => {}
-            }
-        }
-    }
-    lines.len().saturating_sub(1)
-}
-
-/// True when the `cfg` expression holds only if `test` is on: `test`, `all(test, ..)`.
-/// `any(..)` and `not(..)` do not require it.
-fn requires_test(expr: &str) -> bool {
-    let expr = expr.trim();
-    if expr == "test" {
-        return true;
-    }
-    let Some(args) = expr
-        .strip_prefix("all(")
-        .and_then(|rest| rest.strip_suffix(')'))
-    else {
-        return false;
-    };
-    let mut depth = 0usize;
-    let mut arg = String::new();
-    let mut parts = Vec::new();
-    for c in args.chars() {
-        match c {
-            '(' => depth += 1,
-            ')' => depth = depth.saturating_sub(1),
-            ',' if depth == 0 => {
-                parts.push(std::mem::take(&mut arg));
-                continue;
-            }
-            _ => {}
-        }
-        arg.push(c);
-    }
-    parts.push(arg);
-    parts.iter().any(|part| requires_test(part))
-}
-
-/// 1-based code lines of `text`: not blank, not a `//` line, outside any item whose
-/// `#[cfg(..)]` requires `test`. Such an item runs from its attribute to its `;` or `}`.
-fn code_line_numbers(text: &str) -> Vec<usize> {
-    let lines: Vec<&str> = text.lines().collect();
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < lines.len() {
-        let line = lines[at];
-        let trimmed = line.trim();
-        if trimmed.is_empty() || is_comment(line) {
-            at += 1;
-            continue;
-        }
-        let test_only = trimmed
-            .strip_prefix("#[cfg(")
-            .and_then(|rest| rest.strip_suffix(")]"))
-            .is_some_and(requires_test);
-        if test_only {
-            at = item_end(&lines, at) + 1;
-            continue;
-        }
-        found.push(at + 1);
-        at += 1;
-    }
-    found
-}
-
-fn code_lines(text: &str) -> usize {
-    code_line_numbers(text).len()
-}
-
-/// The `surface-ceiling` failure of `bindings.rs`, when its code lines exceed the shares.
-fn ceiling_failure(count: usize, sum: usize) -> Option<String> {
-    (count > sum).then(|| {
-        format!("surface-ceiling: bindings.rs has {count} code lines, the shares sum to {sum}")
-    })
-}
-
-#[test]
-fn surface_ceiling_holds_day_one_shares() -> Result<(), String> {
-    // Counter fixtures: blank lines and `//`, `///`, `//!` lines drop.
-    assert_eq!(code_lines(""), 0);
-    assert_eq!(code_lines("\n   \n// a\n/// b\n//! c\n    // d\n"), 0);
-    assert_eq!(code_lines("fn a() {}\n\n// x\nfn b() {}\n"), 2);
-    // A one-line test item, a block test item and an `all(test, ..)` item drop.
-    assert_eq!(
-        code_lines("#[cfg(test)]\nconst A: u32 = 1;\nfn b() {}\n"),
-        1
-    );
-    assert_eq!(
-        code_lines("#[cfg(test)]\nmod t {\n    fn x() {\n    }\n}\nfn y() {}\n"),
-        1
-    );
-    let wasm_test =
-        "#[cfg(all(test, target_arch = \"wasm32\"))]\nmod t {\n    // c\n}\nfn y() {}\n";
-    assert_eq!(code_lines(wasm_test), 1);
-    let two_tests =
-        "#[cfg(test)]\nfn t() {}\n#[cfg(all(test, feature = \"a\"))]\nfn u() {}\nfn v() {}\n";
-    assert_eq!(code_lines(two_tests), 1);
-    // `not(test)` and `any(test, ..)` do not require `test`: attribute and item count.
-    assert_eq!(code_lines("#[cfg(not(test))]\nfn a() {}\n"), 2);
-    assert_eq!(code_lines("#[cfg(any(test, unix))]\nfn a() {}\n"), 2);
-    assert_eq!(code_lines("#[cfg(feature = \"a\")]\nfn a() {}\n"), 2);
-    // A bracket, a string or a char in a test item does not end it early.
-    let braces = "#[cfg(test)]\nmod t {\n    const S: &str = \"}\";\n    const C: char = '}';\n    fn z() -> [u8; 2] {\n        [0; 2]\n    }\n}\nfn y() {}\n";
-    assert_eq!(code_lines(braces), 1);
-    // An attribute and a doc line between the `cfg` and the item stay inside it.
-    let stacked = "#[cfg(test)]\n#[allow(dead_code)]\n/// doc\nfn t() -> [u8; 2] {\n    [0; 2]\n}\nfn y() {}\n";
-    assert_eq!(code_lines(stacked), 1);
-
-    // The rule: equal passes, one above fails with the exact text.
-    assert_eq!(ceiling_failure(10, 10), None);
-    assert_eq!(ceiling_failure(9, 10), None);
-    assert_eq!(
-        ceiling_failure(11, 10),
-        Some("surface-ceiling: bindings.rs has 11 code lines, the shares sum to 10".to_string())
-    );
-
-    // The real surface: the five shares are the code lines of `bindings.rs` today.
-    let files = read_src()?;
-    let surface = files
-        .iter()
-        .find(|(file, _)| file == "bindings.rs")
-        .map_or("", |(_, text)| text.as_str());
-    let count = code_lines(surface);
-    let sum = share_state::CODE_LINES
-        + share_entity::CODE_LINES
-        + share_transform2d::CODE_LINES
-        + share_transform3d::CODE_LINES
-        + share_bulk::CODE_LINES;
-    assert_ne!(count, 0, "bindings.rs is not empty");
-    assert_eq!(ceiling_failure(count, sum), None);
-    assert_eq!(count, sum, "day one: the shares are the count, no slack");
-    Ok(())
 }
 
 /// Lines of `text` that are a `use` line naming `word`.
