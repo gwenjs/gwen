@@ -4,13 +4,13 @@ import type { IGwenLogger } from "@gwenjs/schema";
 import type { EntityId } from "../engine-api";
 import type { ComponentDefinition, ComponentSchema, InferComponent } from "../../schema";
 import type { ComponentType } from "../../types";
+import type { ComponentDef, Query } from "../../system/runtime/define-system";
 import type {
-  ComponentDef,
-  LiveQuery,
-  EntityAccessor,
-  Query,
-} from "../../system/runtime/define-system";
-import type { GwenPlugin, GwenEngineBase, GwenEngineState, GwenErrorTarget } from "@gwenjs/schema";
+  GwenPlugin,
+  GwenPluginEngine,
+  GwenEngineState,
+  GwenErrorTarget,
+} from "@gwenjs/schema";
 import type { CoreVariant } from "../../bridge/wasm-bridge-types.js";
 import type { EngineMemory } from "../engine-memory.js";
 import { DisposableRegistry } from "../../disposable";
@@ -30,7 +30,7 @@ import type { GwenWasmModules, WasmModuleHandle, WasmModuleOptions } from "./was
  * engine.start()
  * ```
  */
-export interface GwenEngine extends GwenEngineBase {
+export interface GwenEngine extends GwenPluginEngine {
   /** Current lifecycle state. Starts at `idle`. Getter only. */
   readonly state: GwenEngineState;
   /** Resolved WASM placement. An uninitialised bridge reports `"shared"`. */
@@ -137,14 +137,6 @@ export interface GwenEngine extends GwenEngineBase {
     components: C,
     _precomputedKey?: string,
   ): Query<C>;
-  /**
-   * @deprecated For systems, use {@link createQuery} and iterate by chunk.
-   * The signature is unchanged. In dev, iterating the result from a system or a plugin's own update hook warns.
-   */
-  createLiveQuery<const C extends readonly ComponentDef[]>(
-    components: C,
-    _precomputedKey?: string,
-  ): LiveQuery<EntityAccessor<C>>;
   getPlacementBridge(): PlacementBridge;
 
   // ─── Config ──────────────────────────────────────────────────────────────

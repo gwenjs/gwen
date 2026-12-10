@@ -7,6 +7,7 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
+import type { EngineLocal } from "@gwenjs/schema";
 import type { GwenEngine } from "./engine-types";
 import { engineContext, useEngine } from "./context";
 import { createDisposable } from "../disposable";
@@ -31,17 +32,7 @@ function describeNonEngine(value: unknown): string {
   return kind;
 }
 
-export interface EngineLocal<T> {
-  /**
-   * Return this engine's value, creating it on first access.
-   * Throws `CORE:INVALID_ENGINE`, `CORE:ENGINE_LOCAL_REENTRANT`, or `CORE:ENGINE_DISPOSED`.
-   */
-  get(engine: GwenEngine): T;
-  /** Return the value without creating it. */
-  peek(engine: GwenEngine): T | undefined;
-  /** `get(useEngine())`. Throws `GwenContextError` `CORE:OUTSIDE_ENGINE_CONTEXT` with no engine. */
-  use(): T;
-}
+export type { EngineLocal };
 
 export function createEngineLocal<T>(
   init: (engine: GwenEngine) => T,
