@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
@@ -8,6 +8,7 @@ import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { PHYSICS3D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 import { fullBridge } from "./support/full-bridge";
 import { dropExport, fakeBridge, fakeTable } from "./support/fake-table";
+import * as support from "./support/fake-table";
 import { partialBridge } from "./support/partial-bridge";
 
 /** A `physics3d_step` fake with two parameters, as written: `length` is 2 at run time. */
@@ -224,5 +225,21 @@ describe("fake table pin (physics3d)", () => {
       "tests/wasm-backend.test.ts",
     ];
     expect(files.filter((file) => holdsInternalEntry(file))).toEqual([]);
+  });
+});
+
+describe("scanned files (physics3d)", () => {
+  it("a tmp- directory under tests is not scanned", () => {
+    expect(typeof support.scannedFiles, "support.scannedFiles").toBe("function");
+    const dir = mkdtempSync(`${ROOT}tests/tmp-scan-`);
+    let listed: string[] = [];
+    try {
+      writeFileSync(`${dir}/a.ts`, "export const a = 1;\n");
+      listed = support.scannedFiles(ROOT);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+    const name = dir.slice(ROOT.length);
+    expect(listed.filter((file) => file.startsWith(name))).toEqual([]);
   });
 });
