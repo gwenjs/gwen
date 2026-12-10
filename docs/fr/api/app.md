@@ -161,3 +161,4 @@ Le build du noyau vient des modules, pas des noms de paquets. Chaque module déc
 
 - Le code qui importe `RenderHostPlugin` ou `ScreenPlugin` depuis `@gwenjs/app` ne compile plus. Correctif : importez-les depuis `@gwenjs/renderer-core`, leur paquet d'origine.
 - Le code qui lit les deux instances dans `GwenApp.plugins` n'en trouve plus. Correctif : lisez `GwenApp.bootstrapDeclarations`, qui contient des déclarations, pas des instances.
+- Les clés `viewports` et `screen` de `defineConfig` sont typées par `@gwenjs/renderer-core/module`, plus par `GwenUserConfig`. `gwen prepare` écrit `.gwen/types/default-modules.d.ts`, qui importe ce module par type : un projet préparé garde les deux clés typées. Correctif : lancez `gwen prepare` ; un projet qui n'utilise pas `.gwen/tsconfig.json` ajoute `import type {} from "@gwenjs/renderer-core/module"` dans un fichier `.d.ts` de son programme.
