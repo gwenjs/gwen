@@ -1,4 +1,7 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 import type { ResolvedConfig } from "vite";
+import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
 
 const CORE = "@gwenjs/core";
 
@@ -22,4 +25,83 @@ export function coversCore(noExternal: NoExternal, external: External): boolean 
   if (noExternal === true) return true;
   if (noExternal === undefined) return false;
   return Array.isArray(noExternal) ? noExternal.some(matches) : matches(noExternal);
+}
+
+const QUOTES = ['"', "'", "`"];
+
+/** True when `source` holds a quoted engine entry id of the table (`"#gwen/system"`). */
+function namesEngineEntry(source: string): boolean {
+  return ENGINE_ENTRIES.some((entry) =>
+    QUOTES.some((quote) => source.includes(`${quote}${entry.id}${quote}`)),
+  );
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** True when the manifest of `dir` lists `@gwenjs/core` in `peerDependencies`. */
+function peersOnCore(dir: string): boolean {
+  try {
+    const manifest: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
+    if (typeof manifest !== "object" || manifest === null) return false;
+    const peers: unknown = Reflect.get(manifest, "peerDependencies");
+    return typeof peers === "object" && peers !== null && Reflect.has(peers, CORE);
+  } catch {
+    return false;
+  }
+}
+
+/** True when a `.js` or `.mjs` file under `dir` (nested `node_modules` skipped) names an engine entry. */
+function importsEngineEntry(dir: string): boolean {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name !== "node_modules" && importsEngineEntry(path)) return true;
+    } else if (entry.isFile() && (entry.name.endsWith(".js") || entry.name.endsWith(".mjs"))) {
+      if (namesEngineEntry(readFileSync(path, "utf8"))) return true;
+    }
+  }
+  return false;
+}
+
+/** `dir` is a plugin package of the project: it peers on core and one of its files imports `#gwen/<x>`. */
+function isEnginePlugin(dir: string): boolean {
+  return peersOnCore(dir) && importsEngineEntry(dir);
+}
+
+/**
+ * Names of the packages of `<root>/node_modules` (top level and `@scope/*`, links followed) that peer
+ * on `@gwenjs/core` and import an engine entry. Node cannot load them natively: `#gwen/<x>` is not in
+ * their `imports`. The SSR config bundles them so the build plugin resolves the entry.
+ * Never `@gwenjs/core`: bundling it hides its `wasm/` directory.
+ */
+export function enginePluginPackages(root: string): string[] {
+  const modules = join(root, "node_modules");
+  const found: string[] = [];
+  let names: string[];
+  try {
+    names = readdirSync(modules);
+  } catch {
+    return found;
+  }
+  for (const name of names) {
+    if (name.startsWith(".")) continue;
+    const dir = join(modules, name);
+    if (!isDirectory(dir)) continue;
+    if (!name.startsWith("@")) {
+      if (isEnginePlugin(dir)) found.push(name);
+      continue;
+    }
+    for (const inner of readdirSync(dir)) {
+      const scoped = `${name}/${inner}`;
+      if (scoped === CORE) continue;
+      if (isDirectory(join(dir, inner)) && isEnginePlugin(join(dir, inner))) found.push(scoped);
+    }
+  }
+  return found.sort();
 }
