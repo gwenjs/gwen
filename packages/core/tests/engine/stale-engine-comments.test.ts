@@ -13,6 +13,7 @@ const enginePath = join(srcRoot, "engine/gwen-engine.ts");
 const collaboratorsPath = join(srcRoot, "engine/engine-collaborators.ts");
 const typesPath = join(srcRoot, "engine/engine-types.ts");
 const errorsPath = join(srcRoot, "engine/engine-errors.ts");
+const engineStatePath = join(srcRoot, "core/error-classes/engine-state.ts");
 const bridgePath = join(srcRoot, "engine/wasm-bridge.ts");
 const readmePath = join(srcRoot, "README.md");
 
@@ -105,6 +106,7 @@ describe("stale engine comments", () => {
     expect(source.slice(0, ERRORS_DOC.length)).toBe(ERRORS_DOC);
     expect(source).not.toContain("Extracted from gwen-engine.ts");
     expect(source).toContain("GwenEngineStateError");
+    expect(read(engineStatePath)).toContain("export class GwenEngineStateError");
   });
 
   it("drops the unmeasured wasm-bridge split warning", () => {
