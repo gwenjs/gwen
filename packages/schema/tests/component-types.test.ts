@@ -31,6 +31,42 @@ describe("component types in schema", () => {
       read: "getFloat32",
       write: "setFloat32",
     });
+    expect(schema.Types.f64).toEqual({
+      type: "f64",
+      byteLength: 8,
+      read: "getFloat64",
+      write: "setFloat64",
+    });
+    expect(schema.Types.i32).toEqual({
+      type: "i32",
+      byteLength: 4,
+      read: "getInt32",
+      write: "setInt32",
+    });
+    expect(schema.Types.u32).toEqual({
+      type: "u32",
+      byteLength: 4,
+      read: "getUint32",
+      write: "setUint32",
+    });
+    expect(schema.Types.u64).toEqual({
+      type: "u64",
+      byteLength: 8,
+      read: "getBigUint64",
+      write: "setBigUint64",
+    });
+    expect(schema.Types.string).toEqual({
+      type: "string",
+      byteLength: 4,
+      read: "getString",
+      write: "setString",
+    });
+    expect(schema.Types.vec2).toEqual({ type: "vec2", byteLength: 8, fields: ["x", "y"] });
+    expect(schema.Types.vec4).toEqual({
+      type: "vec4",
+      byteLength: 16,
+      fields: ["x", "y", "z", "w"],
+    });
     expect(schema.Types.i64).toEqual({
       type: "i64",
       byteLength: 8,
