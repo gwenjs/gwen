@@ -81,6 +81,8 @@ describe("a plugin typed with schema only", () => {
   });
 
   it("the hook bus types callHook by event name", () => {
+    expectTypeOf<PluginHookBus>().not.toBeAny();
+    expectTypeOf(engine.hooks).not.toBeAny();
     expectTypeOf<PluginHookBus>().toExtend<GwenPluginEngine["hooks"]>();
     expectTypeOf(
       engine.hooks.callHook("engine:render", 0.5),
@@ -94,6 +96,8 @@ describe("a plugin typed with schema only", () => {
   });
 
   it("query verbs return the query result types", () => {
+    expectTypeOf<Query<readonly [Body]>>().not.toBeAny();
+    expectTypeOf<LiveQuery<number>>().not.toBeAny();
     const query = engine.createQuery([Actor]);
     expectTypeOf(query).toEqualTypeOf<Query<readonly [Body]>>();
     for (const chunk of query) {
