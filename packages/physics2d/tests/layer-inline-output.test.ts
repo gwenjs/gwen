@@ -183,6 +183,11 @@ async function buildCase(item: Case): Promise<string | { readonly code: string }
   return built;
 }
 
+const AWAIT_INPUT =
+  'import { defineLayers } from "@gwenjs/physics2d";\nimport { onEnter } from "@gwenjs/core/scene";\n\nexport const layers = defineLayers;\nconst Layers = defineLayers({ wall: 4 });\n\nonEnter(async () => {\n  const value = await load(Layers.wall + /*@map*/ mark);\n  await next();\n  report(value);\n});\n';
+const AWAIT_OUTPUT =
+  'import { executeAsync as __executeAsync } from "@gwenjs/core/internal";\nimport { defineLayers } from "@gwenjs/physics2d";\nimport { onEnter } from "@gwenjs/core/scene";\n\nexport const layers = defineLayers;\n\n\nonEnter(async () => { let __temp, __restore;\n  const value = (([__temp,__restore]=__executeAsync(()=>load(4 + /*@map*/ mark))),__temp=await __temp,__restore(),__temp);\n  ;(([__temp,__restore]=__executeAsync(()=>next())),await __temp,__restore());\n  report(value);\n});\n';
+
 describe("physics:layer-inline from the physics2d module", () => {
   it("2D module registers exactly one physics:layer-inline", async () => {
     expect(await layerUnitsOf(true)).toEqual([UNIT]);
@@ -204,6 +209,17 @@ describe("physics:layer-inline from the physics2d module", () => {
       }
       expect(built, item.name).toBe(item.output);
     }
+    // A string row: the output names a core-internal import, which no fixture file of this package may hold.
+    const id = join(fixturesRoot, "layer-ref-in-await", "input.ts");
+    const row: Case = {
+      name: "layer-ref-in-await",
+      dir: join(fixturesRoot, "layer-ref-in-await"),
+      id,
+      input: AWAIT_INPUT,
+      output: AWAIT_OUTPUT,
+      errorCode: undefined,
+    };
+    expect(await buildCase(row), row.name).toBe(AWAIT_OUTPUT);
   });
 
   it("a second build gives equal output", async () => {
