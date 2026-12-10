@@ -1,4 +1,5 @@
 import ts from "typescript";
+import { engineEntryTarget } from "./engine-entries.js";
 import { scanImports } from "./import-sources.js";
 import {
   listDeclarationFiles,
@@ -30,7 +31,8 @@ function packageOf(specifier: string): string | undefined {
 }
 
 function addPackage(names: Set<string>, specifier: string): void {
-  const name = packageOf(specifier);
+  // `#gwen/<x>` is an import of its target; an id with no row names no package.
+  const name = packageOf(engineEntryTarget(specifier) ?? specifier);
   if (name !== undefined) names.add(name);
 }
 
