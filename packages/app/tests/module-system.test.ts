@@ -314,7 +314,7 @@ describe("GwenApp.setupModules — a module runs once", () => {
     expect(calls).toBe(1);
   });
 
-  it("a default module listed in modules runs setup once", async () => {
+  it("a built-in module listed in modules runs setup once", async () => {
     const tween: GwenModule = TweenModule;
     let calls = 0;
     const previous = tween.setup;
