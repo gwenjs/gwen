@@ -587,3 +587,21 @@ test("plain check names the README when its region is stale", needsTypescript, (
     assert.equal(readFileSync(file, "utf8"), stale);
   });
 });
+
+function ignored(patterns, file) {
+  return patterns.some((pattern) => {
+    const source = pattern
+      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+      .replace(/\*\*/g, "\0")
+      .replace(/\*/g, "[^/]*")
+      .replace(/\0/g, ".*");
+    return new RegExp(`^${source}$`).test(file);
+  });
+}
+
+test("the formatter ignores the emitted core codes file", () => {
+  const config = JSON.parse(readFileSync(path.join(repo, ".oxfmtrc.json"), "utf8"));
+  assert.equal(ignored(config.ignorePatterns, "packages/schema/src/core-codes.generated.ts"), true);
+  assert.equal(ignored(config.ignorePatterns, "packages/core/src/errors.generated.ts"), true);
+  assert.equal(ignored(config.ignorePatterns, "packages/schema/src/plugin.ts"), false);
+});

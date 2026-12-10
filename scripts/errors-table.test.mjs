@@ -465,12 +465,100 @@ test("write: engine codes by reference", () => {
   withRoot({ core: coreTable() }, (root) => {
     const result = run(root, ["--write", "--package", "core"]);
     const text = textOf(root, "core");
-    assert.match(text, /^export const ENGINE_CODES = \[CoreErrorCodes\.FRAME_LOOP_ERROR\] as const;$/m);
+    assert.match(
+      text,
+      /^export const ENGINE_CODES = \[CoreErrorCodes\.FRAME_LOOP_ERROR\] as const;$/m,
+    );
     assert.equal(text.slice(text.indexOf("ENGINE_CODES")).includes('"CORE:'), false);
     assert.equal(result.status, 0);
   });
   withRoot({ core: table("CORE", "CoreErrorCodes", []) }, (root) => {
     run(root, ["--write"]);
     assert.match(textOf(root, "core"), /^export const ENGINE_CODES = \[\] as const;$/m);
+  });
+});
+const EMIT = "packages/schema/src/core-codes.generated.ts";
+function emitTable() {
+  return { ...coreTable(), emitTo: { CoreErrorCodes: EMIT } };
+}
+function emittedFile() {
+  return [
+    "// @generated",
+    "export const CoreErrorCodes = {",
+    `  /** ${FRAME} */`,
+    '  FRAME_LOOP_ERROR: "CORE:FRAME_LOOP_ERROR",',
+    `  /** ${PLUGIN} */`,
+    '  PLUGIN_SETUP_ERROR: "CORE:PLUGIN_SETUP_ERROR",',
+    "} as const;",
+    "",
+  ].join("\n");
+}
+function importingFile() {
+  return [
+    "// @generated",
+    'import { CoreErrorCodes } from "@gwenjs/schema";',
+    "export { CoreErrorCodes };",
+    "",
+    "export const ENGINE_CODES = [CoreErrorCodes.FRAME_LOOP_ERROR] as const;",
+    "",
+  ].join("\n");
+}
+function emittedPair() {
+  return {
+    core: emitTable(),
+    schema: table("SCH", "SchemaErrorCodes", [errorEntry("ONE", "One.")]),
+  };
+}
+function emittedStale(pkg) {
+  return { pass: false, findings: [{ rule: "stale", subject: EMIT, command: writeCmd(pkg) }] };
+}
+test("write: a const emitted into another package", () => {
+  withRoot({ core: emitTable() }, (root) => {
+    const result = run(root, ["--write", "--package", "core"]);
+    const file = path.join(root, EMIT);
+    assert.equal(existsSync(file) ? readFileSync(file, "utf8") : "", emittedFile());
+    assert.equal(textOf(root, "core"), importingFile());
+    assert.equal(result.status, 0);
+  });
+});
+test("check: --package core names a stale emitted file, --package schema ignores it", () => {
+  withRoot(emittedPair(), (root) => {
+    run(root, ["--write"]);
+    const file = path.join(root, EMIT);
+    assert.equal(existsSync(file) ? readFileSync(file, "utf8") : "", emittedFile());
+    const mutated = readFileSync(file, "utf8").replace("@generated", "Xgenerated");
+    writeFileSync(file, mutated);
+    const core = run(root, ["--check", "--package", "core"]);
+    assert.deepEqual(parsed(core), emittedStale("core"));
+    assert.equal(core.status, 1);
+    const schema = run(root, ["--check", "--package", "schema"]);
+    assert.deepEqual(parsed(schema), { pass: true, findings: [] });
+    assert.equal(schema.status, 0);
+    run(root, ["--write", "--package", "schema"]);
+    assert.equal(readFileSync(file, "utf8"), mutated);
+    const full = run(root, ["--check"]);
+    assert.ok(
+      parsed(full)?.findings.some((item) => item.subject === EMIT && item.rule === "stale"),
+    );
+    assert.equal(full.status, 1);
+  });
+});
+test("check: an emitted file is not read as source", () => {
+  withRoot({ core: emitTable() }, (root) => {
+    run(root, ["--write", "--package", "core"]);
+    mkdirSync(path.dirname(path.join(root, EMIT)), { recursive: true });
+    writeFileSync(path.join(root, EMIT), emittedFile());
+    const own = path.join(root, "packages", "core", "src");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(
+      path.join(own, "use.ts"),
+      "export const used = CoreErrorCodes.FRAME_LOOP_ERROR;\n",
+    );
+    const result = run(root, ["--check", "--package", "core"]);
+    assert.deepEqual(parsed(result), {
+      pass: false,
+      findings: [{ rule: "emitter", subject: "CORE:PLUGIN_SETUP_ERROR" }],
+    });
+    assert.equal(result.status, 1);
   });
 });
