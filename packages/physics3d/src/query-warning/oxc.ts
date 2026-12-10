@@ -17,12 +17,21 @@ import type {
 import { GwenError } from "@gwenjs/schema";
 
 /**
- * Code raised when a module that names a watched method cannot be parsed. It is the code of the
- * build pipeline, `VITE` plus this reason. A whole code is written once, in the table of its package.
+ * Codes the query-warning helpers raise. The one code is the parse failure of the build pipeline,
+ * kept as is: the moved walker test pins it. It belongs to `@gwenjs/vite` (`packages/vite/errors.table.json`)
+ * and has its anchors in the errors pages. It is written here whole, in a codes map the repository
+ * scan can see, until a table of its own records it.
  */
-const PARSE_FAILED_REASON = ":TRANSFORM_PARSE_FAILED";
-const TRANSFORM_PARSE_FAILED = `VITE${PARSE_FAILED_REASON}`;
+const QueryWarningErrorCodes = {
+  TRANSFORM_PARSE_FAILED: "VITE:TRANSFORM_PARSE_FAILED",
+} as const;
 
+/**
+ * Debt: `pathWithoutQuery`, `lineColumn`, `failParse`, `parseModule` and this hint copy
+ * `packages/vite/src/pipeline/parse.ts`, because `@gwenjs/physics3d` does not import `@gwenjs/vite`.
+ * A fix to the dialect, the error location or the hint must reach both copies until a package
+ * both import holds one parse. That package and a table code for this failure are a later line.
+ */
 const PARSE_HINT = "Fix the syntax error; the GWEN build never skips a module it cannot parse.";
 
 /** Path used for the dialect. A query is not part of the extension. */
@@ -50,7 +59,7 @@ function lineColumn(code: string, offset: number): { line: number; column: numbe
 function failParse(id: string, code: string, offset: number, message: string): never {
   const place = lineColumn(code, offset);
   const error = new GwenError(
-    TRANSFORM_PARSE_FAILED,
+    QueryWarningErrorCodes.TRANSFORM_PARSE_FAILED,
     `${id}:${place.line}:${place.column} ${message}.`,
     {
       composable: "gwen",
