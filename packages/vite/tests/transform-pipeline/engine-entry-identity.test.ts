@@ -31,9 +31,7 @@ describe("engine entry identity", () => {
   it("a callee from #gwen/system is the callee from the core subpath", async () => {
     const viaEntry = await calleesOf("#gwen/system", "defineSystem");
     expect(viaEntry).toEqual([{ callee: "defineSystem", call: "defineSystem(() => 1)" }]);
-  });
-
-  it("bare #gwen stays virtual: it resolves only through the auto-import list", async () => {
+    // Bare `#gwen` stays virtual: it resolves only through the auto-import list.
     expect(await calleesOf("#gwen", "defineSystem")).toEqual([]);
     const listed: readonly AutoImport[] = [{ name: "defineSystem", from: "@gwenjs/core/system" }];
     expect((await calleesOf("#gwen", "defineSystem", listed)).map((r) => r.callee)).toEqual([
