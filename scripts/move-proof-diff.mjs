@@ -2,6 +2,8 @@ export function parseDiff(diffText) {
     const files = [];
     const added = [];
     const removed = [];
+  // The unchanged rows of the hunks, kept apart: only the statement rules read them.
+  const context = [];
   const created = new Set();
   const touched = [];
   let oldPath = "";
@@ -106,10 +108,13 @@ export function parseDiff(diffText) {
       continue;
     }
     if (line.startsWith(" ")) {
+      if (headPath) {
+        context.push({ text: line.slice(1), file: headPath, line: newLine, oldLine, used: false, hunk });
+      }
       oldLine += 1;
       newLine += 1;
     }
   }
   finish();
-  return { files, added, removed, created, touched };
+  return { files, added, removed, context, created, touched };
 }

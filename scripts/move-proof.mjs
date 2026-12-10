@@ -61,6 +61,7 @@ import { parseMod } from "./move-proof-syntax.mjs";
 import { markGlue } from "./move-proof-syntax.mjs";
 import { touchesMove } from "./move-proof-syntax.mjs";
 import { tsFile } from "./move-proof-syntax.mjs";
+import { createGapRules, readExportFrom, tailOf } from "./move-proof-gaps.mjs";
 import { acceptJoinedImports, acceptRemovedImports } from "./move-proof-joined.mjs";
 import { acceptSiblingImports, acceptSideEffectImports } from "./move-proof-siblings.mjs";
 import { baseLinesOf } from "./move-proof-rust.mjs";
@@ -71,6 +72,7 @@ import { acceptRustUses } from "./move-proof-rust.mjs";
 import { acceptCfgLines } from "./move-proof-rust.mjs";
 
 const imports = createImportRules({ specifierFiles, tsFile, declaredName, markGlue, baseLinesOf });
+const gaps = createGapRules({ statementAt: imports.statementAt, baseLinesOf });
 
 export { isProductionPath, isTestPath };
 
@@ -93,11 +95,13 @@ function reexportedNames(added, home, old) {
 }
 
 // Case 5, after the moves: a re-export at the old path of names that moved, exported at the base.
-function acceptReexports(added, created) {
+// A statement kept in part as context rows of its hunk is read with them.
+function acceptReexports(added, created, context) {
   const from = (home, old) => (line) => line.file === home && line.match !== null && line.match.file === old;
-  added.forEach((head, index) => {
+  const rows = gaps.withContext(added, context.filter((line) => tsFile(line.file)));
+  rows.forEach((head, index) => {
     if (head.used || !tsFile(head.file)) return;
-    const statement = imports.statementAt(added, index, "export");
+    const statement = imports.statementAt(rows, index, "export");
     if (statement === null) return;
     const home = specifierFiles(head.file, statement.spec).find((file) =>
       added.some((line) => line.kind === "moved" && from(file, head.file)(line)),
@@ -126,7 +130,7 @@ function acceptReexports(added, created) {
 // Case 6, after the moves: an import or `use` whose only change is its path, in a file
 // with no moved line. The old path lost moved lines to the new one, and each name is
 // declared by one of them; with the old file deleted, a name in the text of one is enough.
-function acceptImportSwaps(added, removed, parsed) {
+function acceptImportSwaps(added, removed, parsed, baseText) {
   const deleted = (file) => parsed.touched.includes(file) && !parsed.files.includes(file);
   const moves = (from, to) => added.filter((line) => line.kind === "moved" && line.file === to && line.match.file === from);
   const rustFiles = (file, name) => [
@@ -136,20 +140,29 @@ function acceptImportSwaps(added, removed, parsed) {
   ];
   const read = (text, file) => {
     if (tsFile(file)) {
-      const found = parseTsImport(text);
-      return found && { names: found.names, files: specifierFiles(file, found.spec) };
+      const found = parseTsImport(text) ?? readExportFrom(text);
+      const names = found?.names.map((name) => name.replace(/^type\s+(?=\w)/, ""));
+      return found && { names, files: specifierFiles(file, found.spec) };
     }
     const found = file.endsWith(".rs") ? parseRustUse(text) : null;
     return found && { names: found.names, files: rustFiles(file, found.module) };
   };
+  // The `} from "<path>"` tail of a multi-line export: its names come from the base statement.
+  const readTail = (line, old) => {
+    const [next, prev] = [tailOf(line.text), tailOf(old.text)];
+    const names = next === null || prev === null ? null : gaps.baseNames(baseText, old.file, old);
+    if (names === null || !tsFile(line.file)) return null;
+    return [next, prev].map((spec, i) => ({ names, files: specifierFiles(i === 0 ? line.file : old.file, spec) }));
+  };
   const swaps = (line, old) => {
-    const next = read(line.text, line.file);
-    const prev = read(old.text, line.file);
+    const [next, prev] = readTail(line, old) ?? [read(line.text, line.file), read(old.text, line.file)];
     if (next === null || prev === null || next.names.length === 0) return false;
     return prev.files.some((from) =>
       next.files.some((to) => {
         const lines = moves(from, to);
+        const kept = reexportedNames(added, to, from);
         const named = (name) =>
+          kept.has(name) ||
           lines.some((item) => declaredName(item.text) === name || (deleted(from) && new RegExp(`\\b${name}\\b`).test(item.text)));
         return lines.length > 0 && next.names.every(named);
       }),
@@ -235,6 +248,7 @@ function judgeClass(parsed, keep, baseText = null) {
   const added = parsed.added.filter((line) => keep(line.file));
   const removed = parsed.removed.filter((line) => keep(line.file));
   const created = parsed.created;
+  const context = parsed.context.filter((line) => keep(line.file));
     const failures = [];
   acceptRustImpls(added, removed, created, baseText);
   acceptRustMods(added, removed, created, keep);
@@ -250,6 +264,7 @@ function judgeClass(parsed, keep, baseText = null) {
     line.match = hit;
   }
   releaseTwins(added, removed, baseText);
+  gaps.acceptContextTwins(added, removed, context);
   acceptJoinedImports(added, removed, parsed, imports.statementAt);
   for (const line of added) {
     if (line.used || line.text.trim() === "") continue;
@@ -335,7 +350,7 @@ function judgeClass(parsed, keep, baseText = null) {
       reason: "visibility-widened",
     });
   }
-  acceptReexports(added, created);
+  acceptReexports(added, created, context);
   const movedNames = new Map();
   for (const line of added) {
     if (line.kind !== "moved") continue;
@@ -354,7 +369,7 @@ function judgeClass(parsed, keep, baseText = null) {
     if (!ok) continue;
     markGlue(line);
   }
-  acceptImportSwaps(added, removed, parsed);
+  acceptImportSwaps(added, removed, parsed, baseText);
   imports.accept(added, removed, created, parsed, baseText);
   acceptSiblingImports(added, created, imports.statementAt);
   acceptSideEffectImports(added);
