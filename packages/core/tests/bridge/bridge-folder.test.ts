@@ -3,7 +3,6 @@
  * re-export files. Every file is read as text with the TypeScript parser; the name lists below are the
  * names each base file exported.
  */
-import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -78,11 +77,6 @@ const OLD_PATHS = [
   ...ENGINE_FILES.map((file) => `engine/${file.replace(/\.ts$/, "")}`),
   "hooks/wasm/transform-imports",
 ];
-
-/** sha256 of base `hooks/wasm/shared-memory.ts`. */
-const SHARED_MEMORY_BASE_SHA256 =
-  "82f4e13297d3e2ddd0f4ea55c57c80065817dcf3fb3c0f92c7c74c5b731a410a";
-const SHARED_MEMORY_BASE_IMPORT = 'import type { WasmBridge } from "../../engine/wasm-bridge";';
 
 function parse(file: string): ts.SourceFile {
   return ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true);
@@ -208,17 +202,14 @@ describe("bridge folder", () => {
     }
   });
 
-  it("removes the hooks/wasm transform-imports path and keeps shared-memory", () => {
+  it("removes the hooks/wasm transform-imports path", () => {
     expect(existsSync(path.join(srcRoot, "hooks/wasm/transform-imports.ts"))).toBe(false);
-    const sharedMemory = readFileSync(path.join(srcRoot, "hooks/wasm/shared-memory.ts"), "utf8");
-    expect(sharedMemory).toMatch(
-      /^import type \{ WasmBridge \} from "\.\.\/\.\.\/bridge\/wasm-bridge(?:\.js)?";$/m,
-    );
-    const restored = sharedMemory.replace(
-      /^import type \{ WasmBridge \} from "\.\.\/\.\.\/bridge\/wasm-bridge(?:\.js)?";$/m,
-      SHARED_MEMORY_BASE_IMPORT,
-    );
-    expect(createHash("sha256").update(restored).digest("hex")).toBe(SHARED_MEMORY_BASE_SHA256);
+  });
+
+  it("moves shared-memory to the bridge folder and removes the hooks/wasm path", () => {
+    expect(existsSync(path.join(srcRoot, "hooks/wasm/shared-memory.ts"))).toBe(false);
+    expect(existsSync(path.join(srcRoot, "hooks/wasm"))).toBe(false);
+    expect(existsSync(path.join(srcRoot, "bridge/shared-memory.ts"))).toBe(true);
   });
 
   it("imports the bridge folder from production code", async () => {
