@@ -35,7 +35,7 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 | Unité | Enregistrée par | Rôle |
 |---|---|---|
 | `physics:layer-inline` | les modules `physics2d` et `physics3d` : `definePhysicsModule` via `kit.addSourceTransform` (`packages/physics-core/src/module/index.ts:85`, `packages/physics-core/src/transforms/layer-inline.ts:318`) | Remplace `L.name`, issu de `const L = defineLayers({ ... })`, par sa valeur numérique. |
-| `physics3d:bvh-prebake` | le module `physics3d` par `sourceTransforms` de `definePhysicsModule`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/module.ts:44`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
+| `physics3d:bvh-prebake` | le module `physics3d` par `sourceTransforms` de `definePhysicsModule`, quand `bvhPrebake` vaut `true` (`packages/physics3d/src/module.ts#sourceTransforms`, `packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`) | Réécrit un chemin `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider`. |
 | `gwen:variant-guard` | `gwen()`, une fois la config résolue (`packages/vite/src/index.ts:209-215`) | Lève `VITE:VARIANT_REQUIRED` pour un import par valeur d'un paquet dont le `./module` déclare un build du cœur dans `meta.coreBuild.id` (par exemple `physics2d`), quand le build résolu ou `modules` ne l'autorise pas. Elle lit la déclaration dans `<root>/node_modules`, à la demande. Elle n'édite jamais. |
 
 `gwenVitePlugin()` n'a pas de config résolue : il n'exécute pas la garde (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Seuls les modules sous la racine du projet sont vérifiés.
@@ -178,7 +178,6 @@ Le pipeline lève ou journalise ces codes. Chaque entrée de la page donne la ca
 | [`VITE:TRANSFORM_PARSE_FAILED`](/fr/api/errors#vite-transform-parse-failed) | Un module a une erreur de syntaxe. Le message commence par `<fichier>:<ligne>:<colonne>`. |
 | [`VITE:TRANSFORM_EDIT_CONFLICT`](/fr/api/errors#vite-transform-edit-conflict) | Deux unités éditent des plages qui se chevauchent dans un module. |
 | [`VITE:TRANSFORM_UNSUPPORTED`](/fr/api/errors#vite-transform-unsupported) | `register()` est appelé après `buildStart`, ou une unité rencontre une forme qu'elle ne sait pas réécrire, comme un `await` imbriqué. |
-| [`VITE:BVH_PREBAKE_FAILED`](/fr/api/errors#vite-bvh-prebake-failed) | Le calcul BVH d'un maillage `.glb` a échoué. |
 | [`VITE:VARIANT_REQUIRED`](/fr/api/errors#vite-variant-required) | Un module importe par valeur un paquet dont le `./module` déclare un build du cœur que le build résolu ou `modules` n'autorise pas. |
 | [`VITE:HOT_PATH_LOOKUP`](/fr/api/errors#vite-hot-path-lookup) | Un avertissement, pas une erreur : une recherche s'exécute dans un callback de frame. Le build continue. |
 

@@ -23,8 +23,8 @@ import { gwen } from "@gwenjs/vite";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
-const viteRoot = join(here, "..", "..", "vite");
-const fixturesRoot = join(viteRoot, "tests", "fixtures", "layer-inline");
+const coreRoot = join(here, "..", "..", "physics-core");
+const fixturesRoot = join(coreRoot, "tests", "fixtures", "layer-inline");
 const UNIT = "physics:layer-inline";
 const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
@@ -171,8 +171,8 @@ async function buildCase(item: Case): Promise<string | { readonly code: string }
   let built: string | { readonly code: string } = { code: "" };
   await withProject(true, async (root) => {
     const pipeline = await loadPipeline(root);
-    // The fixture barrels live under the vite package: a barrel is followed inside the project root.
-    await prepare(pipeline, viteRoot);
+    // The fixture barrels live under the physics-core package: a barrel is followed inside the project root.
+    await prepare(pipeline, coreRoot);
     try {
       const code = await transform(pipeline, item.input, item.id);
       built = code === null ? item.input : code;
