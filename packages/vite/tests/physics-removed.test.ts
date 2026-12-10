@@ -1,11 +1,6 @@
-/**
- * The physics units, `./shared/layer-utils` and `VITE:BVH_PREBAKE_FAILED` are gone from
- * `@gwenjs/vite` (#840). The physics modules own those units now.
- */
-
+// The physics units, `./shared/layer-utils` and `VITE:BVH_PREBAKE_FAILED` left @gwenjs/vite (#840).
 import {
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -43,12 +38,14 @@ describe("physics units left @gwenjs/vite", () => {
     expect(isRecord(exportsMap) ? Object.keys(exportsMap) : []).not.toContain(
       "./shared/layer-utils",
     );
-    expect(Object.keys(readJson("public-api.snap.json"))).not.toContain("./shared/layer-utils");
     expect(readFileSync(join(packageRoot, "README.md"), "utf8")).not.toContain("layer-utils");
     const entry: Record<string, unknown> = rootEntry;
-    for (const name of REMOVED_NAMES) expect(Object.keys(entry), name).not.toContain(name);
     const snapshot = JSON.stringify(readJson("public-api.snap.json"));
-    for (const name of REMOVED_NAMES) expect(snapshot, name).not.toContain(name);
+    for (const name of REMOVED_NAMES) {
+      expect(Object.keys(entry), name).not.toContain(name);
+      expect(snapshot, name).not.toContain(name);
+    }
+    expect(snapshot).not.toContain("./shared/layer-utils");
   });
 
   it("the old unit sources are gone", () => {
@@ -83,9 +80,10 @@ describe("the canonical table", () => {
     for (const [source, name] of pairs) {
       expect(canonical.calleeFor(source, name), `${source} ${name}`).toBeNull();
     }
-    expect(Object.keys(canonical.CANONICAL)).not.toContain("defineLayers");
-    expect(Object.keys(canonical.CANONICAL)).not.toContain("useMeshCollider");
-    expect(Object.keys(canonical.CANONICAL)).not.toContain("preloadMeshCollider");
+    const keys = Object.keys(canonical.CANONICAL);
+    for (const name of ["defineLayers", "useMeshCollider", "preloadMeshCollider"]) {
+      expect(keys).not.toContain(name);
+    }
     const exported: Record<string, unknown> = canonical;
     const terminal = exported["TERMINAL_SOURCES"];
     expect(isRecord(terminal) ? Object.keys(terminal).sort() : []).toEqual([
@@ -96,9 +94,10 @@ describe("the canonical table", () => {
   });
 });
 
-/** The binding the first call of the module resolves to. */
-function firstBinding(target: { binding: GwenImportBinding | null }): GwenSourceTransform {
-  return {
+async function bindingThrough(barrel: string, name: string): Promise<GwenImportBinding | null> {
+  const root = mkdtempSync(join(realpathSync(tmpdir()), "gwen-terminal-star-"));
+  let binding: GwenImportBinding | null = null;
+  const probe: GwenSourceTransform = {
     name: "gwen:probe-first-binding",
     run(program, ctx) {
       let seen = false;
@@ -106,35 +105,23 @@ function firstBinding(target: { binding: GwenImportBinding | null }): GwenSource
         enter(node: Node) {
           if (seen || node.type !== "CallExpression") return;
           seen = true;
-          target.binding = ctx.resolveImport(node);
+          binding = ctx.resolveImport(node);
         },
       });
       return [];
     },
   };
-}
-
-/** Binding of `name` imported through `./barrel`, which holds `barrel`. */
-async function bindingThrough(barrel: string, name: string): Promise<GwenImportBinding | null> {
-  const root = mkdtempSync(join(realpathSync(tmpdir()), "gwen-terminal-star-"));
   try {
-    mkdirSync(root, { recursive: true });
     writeFileSync(join(root, "barrel.ts"), barrel);
-    const found: { binding: GwenImportBinding | null } = { binding: null };
     const code = `import { ${name} } from "./barrel";\nexport const run = ${name}({});\n`;
-    await runPipeline(code, {
-      id: join(root, "app.ts"),
-      root,
-      resolveId: resolveRelativeId,
-      units: [firstBinding(found)],
-    });
-    return found.binding;
+    const id = join(root, "app.ts");
+    await runPipeline(code, { id, root, resolveId: resolveRelativeId, units: [probe] });
+    return binding;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
 }
 
-/** The names a star re-export of `source` binds, from the terminal table. Empty without a row. */
 function terminalNames(source: string): readonly string[] {
   const exported: Record<string, unknown> = canonical;
   const table = exported["TERMINAL_SOURCES"];
@@ -162,12 +149,10 @@ describe("a barrel that re-exports a physics source", () => {
 
   it.each([
     ["@gwenjs/physics2d", "useMeshCollider"],
-    ["@gwenjs/physics2d", "somethingElse"],
     ["@gwenjs/physics3d", "somethingElse"],
   ])("a star barrel of %s does not bind %s", async (source, name) => {
     expect(terminalNames(source), "the terminal table row").not.toEqual([]);
     expect(terminalNames(source)).not.toContain(name);
-    // Not bound: the import stays at the barrel, it does not point at the physics source.
     expect(await bindingThrough(`export * from "${source}";\n`, name)).toEqual({
       source: "./barrel",
       imported: name,

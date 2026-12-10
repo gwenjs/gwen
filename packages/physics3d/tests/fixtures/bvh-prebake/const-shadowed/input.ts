@@ -1,3 +1,4 @@
+/* oxlint-disable no-var, no-unused-vars */
 import { useMeshCollider } from "@gwenjs/physics3d";
 const anchor = "./anchor.glb";
 export const ok = useMeshCollider(anchor);
@@ -11,23 +12,26 @@ export function f2() {
   return useMeshCollider(byLet);
 }
 const byBlock = "./a.glb";
-export function f3() {
+const byFor = "./a.glb";
+const byIf = "./a.glb";
+const byPattern = "./a.glb";
+export function hoisted() {
   {
     var byBlock = "./gone.glb";
   }
-  return useMeshCollider(byBlock);
-}
-const byFor = "./a.glb";
-export function f4() {
   for (var byFor = "./gone.glb"; false; ) {}
-  return useMeshCollider(byFor);
-}
-const byIf = "./a.glb";
-export function f5() {
   if (c) {
     var byIf = "./gone.glb";
   }
-  return useMeshCollider(byIf);
+  {
+    var { byPattern } = o;
+  }
+  return [
+    useMeshCollider(byBlock),
+    useMeshCollider(byFor),
+    useMeshCollider(byIf),
+    useMeshCollider(byPattern),
+  ];
 }
 const byEnum = "./a.glb";
 export function f6() {
@@ -35,13 +39,6 @@ export function f6() {
     A,
   }
   return useMeshCollider(byEnum);
-}
-const byPattern = "./a.glb";
-export function f7() {
-  {
-    var { byPattern } = o;
-  }
-  return useMeshCollider(byPattern);
 }
 const byImportEquals = "./a.glb";
 namespace N1 {

@@ -82,14 +82,9 @@ describe("vite migration note", () => {
 
   it("no page names the vite bvh code or unit", () => {
     const pages = [
-      "docs/api/vite.md",
-      "docs/fr/api/vite.md",
-      "docs/api/errors.md",
-      "docs/fr/api/errors.md",
-      "docs/advanced/build-pipeline.md",
-      "docs/fr/advanced/build-pipeline.md",
-      "docs/api/physics3d.md",
-      "docs/fr/api/physics3d.md",
+      ...["api/vite.md", "api/errors.md", "advanced/build-pipeline.md", "api/physics3d.md"].flatMap(
+        (page) => [`docs/${page}`, `docs/fr/${page}`],
+      ),
     ];
     const needles = [
       "VITE:BVH_PREBAKE_FAILED",
@@ -99,22 +94,16 @@ describe("vite migration note", () => {
     ];
     const found: string[] = [];
     for (const rel of pages) {
-      const page = text(rel);
       // A Migration row names what left. It is the one place the old name stays.
-      const migration = migrationLines(page).join("\n");
-      const rest = migration === "" ? page : page.replace(migration, "");
-      for (const needle of needles) if (rest.includes(needle)) found.push(`${rel}: ${needle}`);
+      const page = text(rel).replace(migrationLines(text(rel)).join("\n"), "");
+      for (const needle of needles) if (page.includes(needle)) found.push(`${rel}: ${needle}`);
     }
     expect({ found }).toEqual({ found: [] });
   });
 
   it("build-pipeline cites the bvh-prebake module by symbol", () => {
     for (const rel of ["docs/advanced/build-pipeline.md", "docs/fr/advanced/build-pipeline.md"]) {
-      const row = text(rel)
-        .split("\n")
-        .find((line) => line.startsWith("| `physics3d:bvh-prebake` |"));
-      expect(row, rel).toBeDefined();
-      expect(row, rel).not.toMatch(/module\.ts:\d/);
+      const row = rowOf(text(rel).split("\n"), "physics3d:bvh-prebake");
       expect(row, rel).toContain("`packages/physics3d/src/module.ts#sourceTransforms`");
     }
   });

@@ -1,3 +1,4 @@
+/* oxlint-disable no-var, no-unused-vars */
 import { useMeshCollider } from "@gwenjs/physics3d";
 const nearest = "./gone.glb";
 export function near() {
@@ -6,7 +7,6 @@ export function near() {
 }
 const outer = "./a.glb";
 export function enclosing() {
-  const unrelated = 1;
   return useMeshCollider(outer);
 }
 const other = "./gone.glb",
