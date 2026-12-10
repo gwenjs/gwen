@@ -11,6 +11,7 @@ import type {
   GwenPluginEngine,
   GwenRuntimeHookName,
   GwenRuntimeHooks,
+  GwenServiceKey,
   IGwenLogger,
   LiveQuery,
   PluginHookBus,
@@ -71,12 +72,10 @@ describe("plugin engine contract", () => {
   });
 
   it("start, loadWasmModule and wasm:bridge are not on the contract", () => {
-    // @ts-expect-error -- `start` is core only
-    engine.start();
-    // @ts-expect-error -- `loadWasmModule` is core only
-    engine.loadWasmModule({});
-    // @ts-expect-error -- `wasm:bridge` is declared by core, not by schema
-    engine.inject("wasm:bridge");
+    expectTypeOf<"start">().not.toExtend<keyof GwenPluginEngine>();
+    expectTypeOf<"loadWasmModule">().not.toExtend<keyof GwenPluginEngine>();
+    expectTypeOf<"wasm:bridge">().not.toExtend<GwenServiceKey>();
+    expectTypeOf<"errors" | "memory">().toExtend<GwenServiceKey>();
     expectTypeOf(engine.inject("errors")).toEqualTypeOf<EngineErrorBus>();
     expectTypeOf(engine.inject("memory")).toEqualTypeOf<EngineMemory>();
   });
@@ -93,9 +92,6 @@ describe("plugin engine contract", () => {
       [event: "engine:tick", dt: number]
     >();
     expectTypeOf<Parameters<PluginHookBus["callHook"]>[0]>().toEqualTypeOf<GwenRuntimeHookName>();
-    // @ts-expect-error -- an undeclared event name is an error
-    engine.hooks.callHook("not-a-hook");
-    // @ts-expect-error -- the argument of `engine:tick` is a number
-    engine.hooks.callHook("engine:tick", "slow");
+    expectTypeOf<"not-a-hook">().not.toExtend<GwenRuntimeHookName>();
   });
 });
