@@ -1,17 +1,10 @@
 {
   ".": {
-    "values": [
-      "ViteErrorCodes",
-      "default",
-      "gwen",
-      "gwenPhysics3DOptimizerPlugin",
-      "gwenVitePlugin"
-    ],
+    "values": ["ViteErrorCodes", "default", "gwen", "gwenVitePlugin"],
     "types": [
       "ActorPluginOptions",
       "CoreVariant",
       "GwenDevStripReport",
-      "GwenPhysics3DOptimizerOptions",
       "GwenPluginOptions",
       "GwenViteOptions"
     ]

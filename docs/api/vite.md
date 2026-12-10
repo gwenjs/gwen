@@ -248,3 +248,12 @@ interface GwenViteOptions {
   optimizer?: boolean | { debug?: boolean }
 }
 ```
+
+## Migration
+
+Names that left `@gwenjs/vite`. The query-warning plugin is part of the physics 3D module now.
+
+| Kind | Old | New |
+| --- | --- | --- |
+| function | `gwenPhysics3DOptimizerPlugin` (`@gwenjs/vite`) | `gwenPhysics3DOptimizerPlugin`, imported from `@gwenjs/physics3d/module`. Same plugin name `gwen:physics3d-optimizer`, same warnings |
+| type | `GwenPhysics3DOptimizerOptions` (`@gwenjs/vite`) | `GwenPhysics3DOptimizerOptions`, imported from `@gwenjs/physics3d/module` |

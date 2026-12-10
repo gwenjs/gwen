@@ -479,6 +479,35 @@ The plugin does two build-time jobs:
 Enable `bvhPrebake: true` (via `vite.bvhPrebake` in module config) for large terrain meshes. The BVH is compiled once at build time and served as a binary asset, so raycast initialisation at runtime is nearly instant — no per-frame BVH rebuild cost.
 :::
 
+### gwenPhysics3DOptimizerPlugin(options?)
+
+```ts
+function gwenPhysics3DOptimizerPlugin(options?: GwenPhysics3DOptimizerOptions): VitePlugin
+// import { gwenPhysics3DOptimizerPlugin } from '@gwenjs/physics3d/module'
+```
+
+Opt-in Vite plugin named `gwen:physics3d-optimizer`. It warns when `physics.castRay`, `physics.castShape` or `physics.overlapShape` is called inside `onUpdate`, `onBeforeUpdate` or `onAfterUpdate`, and points to `useRaycast`, `useShapeCast` or `useOverlap`. It never changes the source. It is not registered by the module: add it to the Vite config. It moved from `@gwenjs/vite` (see its Migration section).
+
+```ts
+interface GwenPhysics3DOptimizerOptions {
+  mode?: 'warn' // default: 'warn'
+  debug?: boolean // default: false — also log each warning to the console
+  extensions?: string[] // default: ['.ts', '.tsx']
+}
+```
+
+```ts
+// vite.config.ts
+import { gwen } from '@gwenjs/vite'
+import { gwenPhysics3DOptimizerPlugin } from '@gwenjs/physics3d/module'
+
+export default defineConfig({
+  plugins: [gwen(), gwenPhysics3DOptimizerPlugin({ debug: true })],
+})
+```
+
+A module that names one of the three methods and has a syntax error fails the build with `VITE:TRANSFORM_PARSE_FAILED`.
+
 ## Type Definitions
 
 ### Physics3DConfig

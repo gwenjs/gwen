@@ -95,8 +95,8 @@
     ]
   },
   "./module": {
-    "values": ["default", "physics3dVitePlugin"],
-    "types": ["GwenPhysics3DPluginOptions"]
+    "values": ["default", "gwenPhysics3DOptimizerPlugin", "physics3dVitePlugin"],
+    "types": ["GwenPhysics3DOptimizerOptions", "GwenPhysics3DPluginOptions"]
   },
   "./internal": {
     "values": [

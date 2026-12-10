@@ -19,10 +19,14 @@ import {
   physics3dVitePlugin,
   type GwenPhysics3DPluginOptions,
 } from "./vite-plugin";
+import {
+  gwenPhysics3DOptimizerPlugin,
+  type GwenPhysics3DOptimizerOptions,
+} from "./query-warning/optimizer";
 import type {} from "./augment";
 
-export { physics3dVitePlugin };
-export type { GwenPhysics3DPluginOptions };
+export { physics3dVitePlugin, gwenPhysics3DOptimizerPlugin };
+export type { GwenPhysics3DPluginOptions, GwenPhysics3DOptimizerOptions };
 
 /**
  * GWEN module for the Physics 3D plugin.

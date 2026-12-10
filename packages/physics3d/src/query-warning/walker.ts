@@ -4,13 +4,13 @@
  * frame-loop callbacks (`onUpdate`, `onBeforeUpdate`, `onAfterUpdate`) within
  * `defineSystem` bodies.
  *
- * Used by the GWEN Vite physics3d optimizer to emit warnings about anti-patterns
+ * Used by the physics3d optimizer plugin to emit warnings about anti-patterns
  * that bypass the composable query system.
  */
 
 import { walk } from "oxc-walker";
 import type { CallExpression, Node } from "oxc-parser";
-import { parseModule, isCallTo, getCallArgs, getFunctionBodyStatements } from "../oxc/index.js";
+import { parseModule, isCallTo, getCallArgs, getFunctionBodyStatements } from "./oxc";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
