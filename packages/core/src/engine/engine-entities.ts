@@ -14,7 +14,7 @@ import { CoreErrorCodes, GwenWasmError } from "./engine-errors.js";
 import type { GwenEngine } from "./engine-types.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { componentStaging } from "./chunk-lanes.js";
-import type { WasmBridgeImpl } from "./wasm-bridge.js";
+import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { stringPoolFor } from "../utils/string-pool.js";
 import { unwrapEngine } from "./engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";

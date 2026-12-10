@@ -19,7 +19,7 @@ const MINIMAL_WASM_URL = `data:application/wasm;base64,${Buffer.from(
   "hex",
 ).toString("base64")}`;
 
-const BRIDGE_SOURCE = fileURLToPath(new URL("../../src/engine/wasm-bridge.ts", import.meta.url));
+const BRIDGE_SOURCE = fileURLToPath(new URL("../../src/bridge/wasm-bridge.ts", import.meta.url));
 const GLUE_URL = "https://gwenjs.github.io/gwen/api/errors#core-wasm-load-error";
 const GLUE_SEE = `See ${GLUE_URL} (CORE:WASM_LOAD_ERROR)`;
 const CAPACITY_URL = "https://gwenjs.github.io/gwen/api/errors#core-wasm-capacity-exhausted";
@@ -142,7 +142,7 @@ describe("loadWasmGlue", () => {
 
   it("no process.versions read in the bridge, the provider and the module cache", () => {
     const source = SOURCES.map((name) =>
-      readFileSync(fileURLToPath(new URL(`../../src/engine/${name}`, import.meta.url)), "utf8"),
+      readFileSync(fileURLToPath(new URL(`../../src/bridge/${name}`, import.meta.url)), "utf8"),
     ).join("\n");
     expect(source).toContain("getWasmModule");
     expect(source).not.toContain("process.versions");

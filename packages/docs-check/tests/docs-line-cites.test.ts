@@ -21,7 +21,7 @@ const T2 = "crates/gwen-core/tests/physics2d_rapier_036.rs";
 const RAPIER = "rapier3d-0.36.1/src/dynamics/rigid_body_components.rs";
 const API2 = "packages/physics2d/src/types/api.ts";
 const BODY3 = "packages/physics3d/src/plugin/body-management.ts";
-const BRIDGE_TYPES = "packages/core/src/engine/wasm-bridge-types.ts";
+const BRIDGE_TYPES = "packages/core/src/bridge/wasm-bridge-types.ts";
 
 /** A source file (null: a vendored crate that is not in the repo), a symbol, and the name the doc gives the file. */
 type Pin = readonly [file: string | null, symbol: string, named?: string];

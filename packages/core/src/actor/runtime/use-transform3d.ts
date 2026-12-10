@@ -12,7 +12,7 @@ import type { TransformSample3D } from "@gwenjs/schema";
 import { createDisposable } from "../../disposable";
 import type { GwenEngine } from "../../engine/engine-types";
 import type { MemoryView } from "../../engine/engine-memory";
-import { getWasmBridge, type WasmBridge } from "../../engine/wasm-bridge";
+import { getWasmBridge, type WasmBridge } from "../../bridge/wasm-bridge";
 import { entityIndex } from "../../engine/engine-api";
 import { TransformReader3DImpl } from "../../engine/transform-reader-3d";
 import { _getActorEngine, _getActorEntityId } from "./define-actor";

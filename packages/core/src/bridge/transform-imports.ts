@@ -1,4 +1,4 @@
-import { GWEN_PLUGIN_API_VERSION } from "../../engine/engine-types.js";
+import { GWEN_PLUGIN_API_VERSION } from "../engine/engine-types.js";
 
 /**
  * Host-function imports for a community WASM module's own transform region.

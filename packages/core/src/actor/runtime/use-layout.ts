@@ -21,7 +21,7 @@
 
 import { useEngine } from "../../engine/context";
 import { popEngine, pushEngine } from "../../engine/engine-local";
-import { toGwenWasmError } from "../../engine/wasm-bridge";
+import { toGwenWasmError } from "../../bridge/wasm-bridge";
 import { _withLayoutContext } from "./place";
 import { actorTablesFor } from "./define-actor";
 import { GwenError } from "@gwenjs/schema";

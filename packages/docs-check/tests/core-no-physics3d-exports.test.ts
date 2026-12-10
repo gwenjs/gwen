@@ -9,7 +9,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const CORE_BRIDGE_TS = "packages/core/src/engine/wasm-bridge-types.ts";
+const CORE_BRIDGE_TS = "packages/core/src/bridge/wasm-bridge-types.ts";
 const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
 
 function sourceOf(file: string): ts.SourceFile {

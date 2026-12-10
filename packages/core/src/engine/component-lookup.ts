@@ -5,7 +5,7 @@ import { laneArray, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { createEngineLocal } from "./engine-local.js";
 import type { GwenEngine } from "./engine-types.js";
-import type { WasmBridgeImpl } from "./wasm-bridge.js";
+import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 
 /** Columns of one chunk, keyed by field name. Shape comes from the schema at run time. */
 export type ColumnRecord = Record<string, unknown>;

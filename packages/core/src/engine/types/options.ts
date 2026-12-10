@@ -1,5 +1,5 @@
 import type { GwenLogLevel, IGwenLogProvider } from "@gwenjs/schema";
-import type { WasmBridgeImpl } from "../wasm-bridge";
+import type { WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import type { EngineErrorBus } from "./error-bus";
 
 /**

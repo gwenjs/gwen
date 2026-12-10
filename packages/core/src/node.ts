@@ -19,7 +19,7 @@ import type {
   CoreVariant,
   GwenCoreGlueFactoryModule,
   InitWasmOptions,
-} from "./engine/wasm-bridge-types.js";
+} from "./bridge/wasm-bridge-types.js";
 
 // `../wasm` is the package `wasm/` directory seen from `dist/node.js` and from `src/node.ts`; the two other relatives are fallbacks for a deeper layout.
 const here = path.dirname(fileURLToPath(import.meta.url));

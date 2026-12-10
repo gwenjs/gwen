@@ -5,7 +5,7 @@
  * from the modules declared in the project configuration.
  */
 
-import type { CoreVariant } from "../engine/wasm-bridge";
+import type { CoreVariant } from "../bridge/wasm-bridge";
 
 /**
  * Plugins and modules read from the loaded gwen.config object.

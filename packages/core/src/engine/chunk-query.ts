@@ -8,7 +8,7 @@ import { CoreErrorCodes } from "./engine-errors.js";
 import { rememberQueryEngine, warnPerEntityPath } from "./engine-internals.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { chunkLaneViews, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.js";
-import type { WasmBridgeImpl } from "./wasm-bridge.js";
+import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 
 /**
  * Column views for one component in one chunk.

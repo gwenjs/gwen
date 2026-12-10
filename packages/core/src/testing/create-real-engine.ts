@@ -3,9 +3,9 @@
 import { createEngine } from "../engine/engine-factory.js";
 import { SceneEnginePlugin } from "../scene/engine-plugin.js";
 import type { GwenEngine, GwenEngineOptions } from "../engine/engine-types.js";
-import { WasmBridgeImpl } from "../engine/wasm-bridge.js";
-import { resetAutoFallbackLog as clearAutoFallbackFlags } from "../engine/wasm-instance-provider.js";
-import type { CoreVariant } from "../engine/wasm-bridge-types.js";
+import { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
+import { resetAutoFallbackLog as clearAutoFallbackFlags } from "../bridge/wasm-instance-provider.js";
+import type { CoreVariant } from "../bridge/wasm-bridge-types.js";
 import { nodeArtefactUrls } from "./wasm-artifacts.js";
 
 export interface RealEngineHandle {
