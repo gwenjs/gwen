@@ -30,7 +30,7 @@ export {
   FLAGS_OFFSET,
   SENTINEL,
   MAX_SAB_BYTES,
-} from "./hooks/wasm/shared-memory";
+} from "./bridge/shared-memory";
 
 export { buildTransformImports } from "./bridge/transform-imports";
 export type { GwenTransformImports } from "./bridge/transform-imports";

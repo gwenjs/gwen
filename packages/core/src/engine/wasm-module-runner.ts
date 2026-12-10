@@ -1,6 +1,6 @@
 import { GwenError, type GwenErrorPayload, type GwenErrorTarget } from "@gwenjs/schema";
 import { buildTransformImports } from "../bridge/transform-imports.js";
-import { SharedMemoryManager, TRANSFORM_STRIDE } from "../hooks/wasm/shared-memory.js";
+import { SharedMemoryManager, TRANSFORM_STRIDE } from "../bridge/shared-memory.js";
 import { DisposableRegistry, createDisposable } from "../disposable.js";
 import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError, toSentence } from "./engine-errors.js";
 import type { EngineMemory, MemoryView } from "./engine-memory.js";

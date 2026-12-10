@@ -291,7 +291,7 @@ describe("2D unit contract docs", () => {
   });
 
   it("the shared transform buffer documents its position slots in world units, not metres", () => {
-    const lines = read("packages/core/src/hooks/wasm/shared-memory.ts")
+    const lines = read("packages/core/src/bridge/shared-memory.ts")
       .split("\n")
       .filter((line) => /^\s*\*\s*slot_offset \+\s*\d+ : pos_[xy]\b.*—/.test(line));
     expect(lines.length).toBe(2);

@@ -1,4 +1,4 @@
-import { FLAG_HAS_TRANSFORM, FLAG_TELEPORT } from "../hooks/wasm/shared-memory.js";
+import { FLAG_HAS_TRANSFORM, FLAG_TELEPORT } from "../bridge/shared-memory.js";
 import type { TransformSample3D } from "@gwenjs/schema";
 import type { RenderFrame2D } from "./transform-pair.js";
 

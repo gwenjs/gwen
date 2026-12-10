@@ -7,7 +7,7 @@ import {
   type InterpolatedTransform2D,
   type TransformPair2D,
 } from "../src/internal.js";
-import { FLAG_HAS_TRANSFORM } from "../src/hooks/wasm/shared-memory.js";
+import { FLAG_HAS_TRANSFORM } from "../src/bridge/shared-memory.js";
 
 const SLOT_BYTES = 32;
 const SLOT_FLOATS = 8;

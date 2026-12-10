@@ -8,7 +8,7 @@ import { type GwenEngine, type GwenEngineOptions } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
 import { GwenConfigError } from "../../src/engine/config-error";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
-import { SharedMemoryManager } from "../../src/hooks/wasm/shared-memory";
+import { SharedMemoryManager } from "../../src/bridge/shared-memory";
 import { entityIdFromString } from "../../src/engine/engine-api";
 
 declare module "@gwenjs/schema" {
