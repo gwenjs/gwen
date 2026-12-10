@@ -54,7 +54,7 @@ fn world_holds_the_five_lifecycle_exports_and_bindings_holds_none() {
 }
 
 #[test]
-fn physics3d_declares_body_collider_kinematic_nav_and_world_only() {
+fn physics3d_declares_the_eight_modules_only() {
     let physics3d = source("bindings/physics3d.rs");
     let mut lines = code_lines(&physics3d);
     lines.sort_unstable();
@@ -62,12 +62,15 @@ fn physics3d_declares_body_collider_kinematic_nav_and_world_only() {
         lines,
         vec![
             "mod body;",
+            "mod character;",
             "mod collider;",
+            "mod force;",
             "mod kinematic;",
             "mod nav;",
+            "mod query;",
             "mod world;"
         ],
-        "bindings/physics3d.rs holds only the five module declarations"
+        "bindings/physics3d.rs holds only the eight module declarations"
     );
     assert_eq!(
         physics3d.matches("wasm_bindgen").count(),
