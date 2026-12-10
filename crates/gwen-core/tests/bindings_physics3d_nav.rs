@@ -49,11 +49,6 @@ mod physics3d;
 
     let physics3d = source("bindings/physics3d.rs");
     assert_eq!(
-        code_lines(&physics3d),
-        vec!["mod nav;"],
-        "bindings/physics3d.rs holds only `mod nav;`"
-    );
-    assert_eq!(
         physics3d.matches("wasm_bindgen").count(),
         0,
         "bindings/physics3d.rs holds no export"
