@@ -253,7 +253,6 @@ test("S11 the real repo passes and entries equal the measured size", () => {
   const sized = baseline.entries.filter((item) => item.rule.startsWith("size:"));
   assert.ok(sized.length > 0, "the baseline records the oversized files");
   const splitBy = {
-    "crates/gwen-core/src/bindings.rs": "#810",
     "crates/gwen-core/src/ecs/chunk_store.rs": "#816",
     "crates/gwen-core/src/physics2d/world.rs": "#815",
     "crates/gwen-core/src/physics3d/world.rs": "#814",
@@ -266,7 +265,7 @@ test("S11 the real repo passes and entries equal the measured size", () => {
     assert.ok(item.reason.length > 0, item.file);
     assert.ok(item.count > MAX, item.file);
   }
-  assert.ok(sized.some((item) => item.file === "crates/gwen-core/src/bindings.rs"));
+  assert.ok(sized.every((item) => item.file !== "crates/gwen-core/src/bindings.rs"));
   const args = [
     script,
     "--map",
