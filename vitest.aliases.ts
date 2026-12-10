@@ -1,7 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { engineEntryAliases } from "./packages/vite/src/engine-entry-aliases.js";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -56,15 +55,17 @@ export function gwenSourceAliases(): GwenAlias[] {
       });
     }
   }
-  // `#gwen/<x>` stands for a core module: resolve it to the source of that module.
+  // `#gwen/<x>` stands for a core module: resolve it to the source of that module. The table is
+  // the JSON file `ENGINE_ENTRIES` is read from, so plain Node loads this file with no TS import.
+  const entries = JSON.parse(
+    readFileSync(path.join(root, "packages/vite/src/pipeline/engine-entries.json"), "utf8"),
+  ) as { id: string; target: string }[];
   const sources = [...aliases];
-  aliases.push(
-    ...engineEntryAliases((target) => {
-      const found = sources.find((alias) => alias.find.test(target));
-      if (!found) throw new Error(`No source alias for ${target}`);
-      return found.replacement;
-    }),
-  );
+  for (const entry of entries) {
+    const found = sources.find((alias) => alias.find.test(entry.target));
+    if (!found) throw new Error(`No source alias for ${entry.target}`);
+    aliases.push({ find: new RegExp(`^${entry.id}$`), replacement: found.replacement });
+  }
   aliases.sort((a, b) => b.find.source.length - a.find.source.length);
   return aliases;
 }

@@ -1,0 +1,26 @@
+[
+  {
+    "id": "#gwen/core",
+    "target": "@gwenjs/core"
+  },
+  {
+    "id": "#gwen/bridge",
+    "target": "@gwenjs/core/bridge"
+  },
+  {
+    "id": "#gwen/system",
+    "target": "@gwenjs/core/system"
+  },
+  {
+    "id": "#gwen/actor",
+    "target": "@gwenjs/core/actor"
+  },
+  {
+    "id": "#gwen/scene",
+    "target": "@gwenjs/core/scene"
+  },
+  {
+    "id": "#gwen/tween",
+    "target": "@gwenjs/core/tween"
+  }
+]
