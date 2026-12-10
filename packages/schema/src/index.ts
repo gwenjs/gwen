@@ -15,6 +15,16 @@ export type { GwenDisposable, DisposableRegistryBase } from "./disposable";
 
 export { GwenError, GWEN_DOCS_BASE, errorDocsAnchor, errorDocsUrl } from "./errors";
 export { CoreErrorCodes } from "./core-codes.generated";
+export { Types } from "./component-types";
+export type {
+  SchemaType,
+  ComponentSchema,
+  InferSchemaType,
+  InferComponent,
+  ComponentDefinition,
+  ComponentBody,
+  ComponentDef,
+} from "./component-types";
 export { GwenPluginNotFoundError, GwenConfigError } from "./plugin-errors";
 export type { GwenPluginNotFoundErrorOptions } from "./plugin-errors";
 export type {
