@@ -703,3 +703,189 @@ test("D2 deps-graph and kit package tests hold no kit-to-core scan", () => {
   assert.equal(committedKit.includes("coreImportStatements"), false);
   assert.equal(committedKit.includes("no kit src or test file imports @gwenjs/core"), false);
 });
+
+const SCHEMA_SRC = "packages/schema/src";
+const CORE = "@gwenjs/core";
+
+function schemaHit(file, extra = {}) {
+  return {
+    rule: "edge:@gwenjs/schema",
+    file,
+    line: 1,
+    specifier: CORE,
+    from: "@gwenjs/schema",
+    to: CORE,
+    allowed: [],
+    fix: FIX,
+    ...extra,
+  };
+}
+
+function forms(specifier) {
+  return {
+    static: `import { a } from "${specifier}";\n`,
+    type: `import type { T } from "${specifier}";\n`,
+    reexport: `export * from "${specifier}";\n`,
+    dynamic: `const load = import("${specifier}");\n`,
+    typeImport: `type T = import("${specifier}").X;\n`,
+    declare: `declare module "${specifier}" {}\n`,
+    reference: `/// <reference types="${specifier}" />\n`,
+  };
+}
+
+test("E1 every import form of a schema source naming a higher package is one edge violation", () => {
+  const files = {};
+  for (const [kind, text] of Object.entries(forms(CORE)))
+    files[`${SCHEMA_SRC}/bad-${kind}.ts`] = text;
+  for (const [kind, text] of Object.entries(forms("@gwenjs/schema")))
+    files[`${SCHEMA_SRC}/self-${kind}.ts`] = text;
+  const quiet = {
+    "line-comment": `// import "${CORE}"\n// declare module "${CORE}"\n// /// <reference types="${CORE}" />\n`,
+    "block-comment": `/* import "${CORE}" */\n/* declare module "${CORE}" {} */\n/* /// <reference types="${CORE}" /> */\n`,
+    "block-multi": `/*\n/// <reference types="${CORE}" />\n*/\nconst a = 1;\n`,
+    "block-tail": `/* a\nb */ /// <reference types="${CORE}" />\n`,
+    string: `const a = 'import "${CORE}"';\nconst b = "declare module '${CORE}'";\n`,
+    "template-multi": `const a = \`\n/// <reference types="${CORE}" />\n\`;\n`,
+    "template-declare": `const a = \`\ndeclare module "${CORE}"\n\`;\n`,
+    "ref-path": `/// <reference path="${CORE}" />\n`,
+    "ref-lib": `/// <reference lib="${CORE}" />\n`,
+    "ref-after-code": `const a = 1; /// <reference types="${CORE}" />\n`,
+    "declare-namespace": `declare module Foo {}\ndeclare global {}\n`,
+    member: "export interface Holder {\n  cameraManager: unknown;\n}\n",
+  };
+  for (const [kind, text] of Object.entries(quiet)) files[`${SCHEMA_SRC}/quiet-${kind}.ts`] = text;
+  const loose = {
+    tight: `///<reference types="${CORE}"/>\n`,
+    single: `/// <reference types='${CORE}'/>\n`,
+    indented: `const a = 1;\n   \t/// <reference types="${CORE}" />\n`,
+  };
+  for (const [kind, text] of Object.entries(loose)) files[`${SCHEMA_SRC}/loose-${kind}.ts`] = text;
+  withRepo({ ...names, ...files }, (dir) => {
+    const found = findViolations(kitMap, dir);
+    const one = (file) => found.filter((item) => item.file === file);
+    for (const kind of Object.keys(forms(CORE))) {
+      const file = `${SCHEMA_SRC}/bad-${kind}.ts`;
+      assert.deepEqual(one(file), [schemaHit(file)], kind);
+    }
+    for (const file of Object.keys(files).filter((name) => /\/(?:self|quiet)-/.test(name)))
+      assert.deepEqual(one(file), [], file);
+    for (const kind of Object.keys(loose)) {
+      const file = `${SCHEMA_SRC}/loose-${kind}.ts`;
+      assert.deepEqual(one(file), [schemaHit(file, { line: kind === "indented" ? 2 : 1 })], kind);
+    }
+  });
+});
+
+test("E2 a higher package in a schema manifest dependency field is an edge violation", () => {
+  const manifest = [
+    "{",
+    '  "name": "@gwenjs/schema",',
+    '  "devDependencies": {',
+    '    "@gwenjs/core": "workspace:*",',
+    '    "vite": "^8.0.0"',
+    "  },",
+    '  "dependencies": {',
+    '    "@gwenjs/core": "workspace:*",',
+    '    "@gwenjs/schema": "workspace:*",',
+    '    "zod": "^4.0.0"',
+    "  },",
+    '  "peerDependencies": {',
+    '    "@gwenjs/input": "^1.0.0"',
+    "  },",
+    '  "optionalDependencies": {',
+    '    "@gwenjs/kit": "workspace:*",',
+    '    "@gwenjs/math": "workspace:*"',
+    "  }",
+    "}",
+    "",
+  ].join("\n");
+  const file = "packages/schema/package.json";
+  const kitManifest = `${JSON.stringify({ name: "@gwenjs/kit", dependencies: { [CORE]: "1" } })}\n`;
+  withRepo({ ...names, [file]: manifest, "packages/kit/package.json": kitManifest }, (dir) => {
+    const shape = findViolations(kitMap, dir).map((item) => ({
+      rule: item.rule,
+      file: item.file,
+      line: item.line,
+      specifier: item.specifier,
+      from: item.from,
+      to: item.to,
+      allowed: item.allowed,
+      fix: item.fix,
+    }));
+    const row = (line, specifier, to) => ({
+      rule: "edge:@gwenjs/schema",
+      file,
+      line,
+      specifier,
+      from: "@gwenjs/schema",
+      to,
+      allowed: [],
+      fix: FIX,
+    });
+    assert.deepEqual(shape, [
+      row(8, CORE, CORE),
+      row(13, "@gwenjs/input", "@gwenjs/input"),
+      row(16, "@gwenjs/kit", "@gwenjs/kit"),
+      row(17, "@gwenjs/math", "@gwenjs/math"),
+    ]);
+  });
+  const rows = readBaseline().entries.filter(
+    (entry) => entry.file === file || entry.file.startsWith("packages/schema/src/"),
+  );
+  assert.deepEqual(rows, []);
+});
+
+test("E3 declare module of core in a schema source exits 1 with the edge block", () => {
+  const file = `${SCHEMA_SRC}/bad.ts`;
+  withRepo({ ...names, [file]: `declare module "${CORE}" {}\n` }, (dir) => {
+    assert.deepEqual(seen(check(dir, kitMap, { entries: [] })), {
+      status: 1,
+      stdout: `${block("edge:@gwenjs/schema", file, 1, CORE, CORE, "none", FIX)}\n`,
+      stderr: "",
+    });
+  });
+});
+
+test("E4 the new forms count for every edge rule and feed only edge", () => {
+  const forbidden = {
+    id: "forbidden-specifier:@gwenjs/kit",
+    kind: "forbidden-specifier",
+    from: "@gwenjs/kit",
+    specifier: "@gwenjs/core/internal",
+    files: "all",
+    record: "0008",
+    fix: "use a public entry",
+  };
+  const map = { ...kitMap, rules: [...kitMap.rules, forbidden] };
+  const at = (name) => `packages/kit/src/${name}.ts`;
+  withRepo(
+    {
+      ...names,
+      [at("declare")]: `declare module "${CORE}" {}\n`,
+      [at("reference")]: `/// <reference types="${CORE}" />\n`,
+      [at("declare-rel")]: 'declare module "../../core/src/x" {}\n',
+      [at("reference-rel")]: '/// <reference types="../../core/src/x" />\n',
+      [at("declare-internal")]: 'declare module "@gwenjs/core/internal" {}\n',
+      [at("reference-internal")]: '/// <reference types="@gwenjs/core/internal" />\n',
+      [at("import-internal")]: 'import "@gwenjs/core/internal";\n',
+    },
+    (dir) => {
+      const found = findViolations(map, dir);
+      const rules = (name) =>
+        found.filter((item) => item.file === at(name)).map((item) => item.rule);
+      assert.deepEqual(
+        found.filter((item) => item.file === at("declare")),
+        [hit(at("declare"))],
+      );
+      assert.deepEqual(
+        found.filter((item) => item.file === at("reference")),
+        [hit(at("reference"))],
+      );
+      assert.deepEqual(rules("declare-rel"), []);
+      assert.deepEqual(rules("reference-rel"), []);
+      assert.deepEqual(rules("declare-internal"), ["edge:@gwenjs/kit"]);
+      assert.deepEqual(rules("reference-internal"), ["edge:@gwenjs/kit"]);
+      assert.deepEqual(rules("import-internal"), ["edge:@gwenjs/kit", forbidden.id]);
+    },
+  );
+});
