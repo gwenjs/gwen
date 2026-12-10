@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const UNIT = "packages/vite/src/transforms/bvh-prebake.ts";
+const UNIT = "packages/physics3d/src/transforms/bvh-prebake.ts";
 
 function pageText(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -48,7 +48,7 @@ describe("glb prebake docs", () => {
   it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
     "%s cites the prebake unit by symbol, not by line",
     (file) => {
-      const section = block(pageText(file), "{#vite-bvh-prebake-failed}", "\n### ", file);
+      const section = block(pageText(file), "{#physics3d-bvh-prebake-failed}", "\n### ", file);
       expect(section, file).not.toMatch(/bvh-prebake\.ts:\d/);
       const source = pageText(UNIT);
       for (const symbol of ["createBvhPrebakeTransform", "failBake"]) {
@@ -92,7 +92,7 @@ describe("glb prebake docs", () => {
   it.each(["docs/api/errors.md", "docs/fr/api/errors.md"])(
     "%s names preloadMeshCollider in the prebake failure cause",
     (file) => {
-      const section = block(pageText(file), "{#vite-bvh-prebake-failed}", "\n### ", file);
+      const section = block(pageText(file), "{#physics3d-bvh-prebake-failed}", "\n### ", file);
       expect(section, file).toContain("preloadMeshCollider");
     },
   );

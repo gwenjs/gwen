@@ -271,11 +271,11 @@ it("every fixture output and asset name equals output.ts", async () => {
   }
 });
 
-it("a missing glb and error fixtures raise PHYSICS3D:BVH_PREBAKE_FAILED", async () => {
+it("a missing glb raises the PHYSICS3D code the fixture names", async () => {
   const cases = readCases().filter((item) => item.errorCode !== undefined);
   expect(cases.map((item) => item.name)).toEqual(["absent-file"]);
   for (const item of cases) {
-    expect(item.errorCode, item.name).toBe("VITE:BVH_PREBAKE_FAILED");
+    expect(item.errorCode, item.name).toBe(CODE);
     installBaker();
     const error = await failure(
       buildInputs(item.dir, [item.input], moduleUnits({ vite: { bvhPrebake: true } })),
