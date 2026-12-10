@@ -13,7 +13,7 @@ import { createErrorBus } from "../../src/engine/error-bus";
 import { EngineMemory } from "../../src/engine/engine-memory";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
 import { DisposableRegistry } from "../../src/disposable";
-import { TRANSFORM_STRIDE } from "../../src/hooks/wasm/shared-memory";
+import { TRANSFORM_STRIDE } from "../../src/bridge/shared-memory";
 import { WasmModuleRunner, type WasmModuleRunnerDeps } from "../../src/engine/wasm-module-runner";
 
 function moduleMessage(code: string, what: string, composable: string, hint?: string): string {

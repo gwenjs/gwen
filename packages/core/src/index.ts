@@ -114,5 +114,5 @@ export type { EngineLocal } from "./engine/engine-local";
 
 export type { WasmBridge, CoreVariant } from "./bridge/wasm-bridge";
 
-export type { MemoryRegion } from "./hooks/wasm/shared-memory";
-export { FLAG_TELEPORT } from "./hooks/wasm/shared-memory";
+export type { MemoryRegion } from "./bridge/shared-memory";
+export { FLAG_TELEPORT } from "./bridge/shared-memory";

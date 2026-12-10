@@ -1,6 +1,6 @@
 import { wrapAngle } from "@gwenjs/math";
 
-import { FLAG_HAS_TRANSFORM, FLAG_TELEPORT } from "../hooks/wasm/shared-memory.js";
+import { FLAG_HAS_TRANSFORM, FLAG_TELEPORT } from "../bridge/shared-memory.js";
 import type { EngineFrame, EngineFrameInternal, GwenEngine } from "./engine-types.js";
 
 /** Caller-owned sample. The helper writes these fields and allocates nothing. */

@@ -37,10 +37,10 @@
  * ```
  */
 
-import { GwenConfigError } from "../../engine/config-error";
-import type { WasmBridge } from "../../bridge/wasm-bridge";
+import { GwenConfigError } from "../engine/config-error";
+import type { WasmBridge } from "./wasm-bridge";
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../engine/engine-errors";
 
 // ─── Public constants ─────────────────────────────────────────────────────────
 
@@ -250,8 +250,9 @@ export class SharedMemoryManager {
     }
 
     // Idempotent — return existing region without re-allocating
-    if (this.regions.has(pluginId)) {
-      return this.regions.get(pluginId)!;
+    const existing = this.regions.get(pluginId);
+    if (existing !== undefined) {
+      return existing;
     }
 
     // Round up to 8-byte alignment (required by wasm-bindgen allocator)
