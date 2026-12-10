@@ -23,6 +23,7 @@ const COMPILER_OPTIONS = {
 };
 
 const EXCLUDE = [
+  "tests/fixtures",
   "tests/types-compat",
   "tests/types/**/*.test-d.ts",
   "tests/entity-api.test.ts",
@@ -81,7 +82,7 @@ describe("physics3d tests typecheck", () => {
     expect(existsSync(join(packageDir, "bench", "alloc", "physics3d-service.gate.ts"))).toBe(true);
   });
 
-  it("tests tsconfig excludes exactly the 13 large files", () => {
+  it("tests tsconfig excludes the fixtures and exactly the 13 large files", () => {
     const read = readTestsConfig();
     expect(read.error).toBe(false);
     expect(read.config["exclude"]).toEqual(EXCLUDE);

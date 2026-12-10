@@ -11,6 +11,7 @@
   },
   "include": ["src", "tests", "bench/alloc"],
   "exclude": [
+    "tests/fixtures",
     "tests/types-compat",
     "tests/types/**/*.test-d.ts",
     "tests/entity-api.test.ts",
