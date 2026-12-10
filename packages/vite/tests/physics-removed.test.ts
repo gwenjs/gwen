@@ -134,6 +134,14 @@ async function bindingThrough(barrel: string, name: string): Promise<GwenImportB
   }
 }
 
+/** The names a star re-export of `source` binds, from the terminal table. Empty without a row. */
+function terminalNames(source: string): readonly string[] {
+  const exported: Record<string, unknown> = canonical;
+  const table = exported["TERMINAL_SOURCES"];
+  const row = isRecord(table) ? table[source] : undefined;
+  return Array.isArray(row) ? row.filter((item): item is string => typeof item === "string") : [];
+}
+
 describe("a barrel that re-exports a physics source", () => {
   it.each([
     ["@gwenjs/physics2d", "defineLayers"],
@@ -144,6 +152,7 @@ describe("a barrel that re-exports a physics source", () => {
   ])(
     "a star barrel of a physics source binds its callee to that source: %s %s",
     async (source, name) => {
+      expect(terminalNames(source), "the terminal table row").toContain(name);
       expect(await bindingThrough(`export * from "${source}";\n`, name)).toEqual({
         source,
         imported: name,
@@ -156,6 +165,8 @@ describe("a barrel that re-exports a physics source", () => {
     ["@gwenjs/physics2d", "somethingElse"],
     ["@gwenjs/physics3d", "somethingElse"],
   ])("a star barrel of %s does not bind %s", async (source, name) => {
+    expect(terminalNames(source), "the terminal table row").not.toEqual([]);
+    expect(terminalNames(source)).not.toContain(name);
     // Not bound: the import stays at the barrel, it does not point at the physics source.
     expect(await bindingThrough(`export * from "${source}";\n`, name)).toEqual({
       source: "./barrel",
@@ -164,6 +175,7 @@ describe("a barrel that re-exports a physics source", () => {
   });
 
   it("a named re-export of a physics source still binds", async () => {
+    expect(terminalNames("@gwenjs/physics2d"), "the terminal table row").toContain("defineLayers");
     expect(
       await bindingThrough(`export { defineLayers } from "@gwenjs/physics2d";\n`, "defineLayers"),
     ).toEqual({ source: "@gwenjs/physics2d", imported: "defineLayers" });
