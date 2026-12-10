@@ -37,9 +37,11 @@ use rapier3d::geometry::{ColliderHandle, Group, InteractionGroups};
 use rapier3d::parry::query::ShapeCastOptions;
 use rapier3d::prelude::*;
 
-#[cfg(test)]
-use crate::physics3d::error::{BvhLoadReason, InvalidShapeReason};
-use crate::physics3d::error::{InvalidCompoundReason, Physics3DError};
+use crate::ecs::error::bulk_len_u32;
+use crate::physics3d::error::{
+    BvhLoadReason, InvalidColliderReason, InvalidCompoundReason, InvalidJointReason,
+    InvalidShapeReason, Physics3DError,
+};
 use crate::physics3d::events::{CollisionEventBuffer3D, PhysicsCollisionEvent3D};
 use crate::physics3d::pathfinding::{NavGrid3D, MAX_PATH_NODES_3D};
 use crate::physics_common::quality::{solver_config, QualityPreset, SolverConfig};
@@ -48,14 +50,13 @@ mod shapes;
 mod validate;
 
 use shapes::{bvh_builder, compound_part, convex_builder, heightfield_builder, trimesh_builder};
-use validate::{
-    buffer_mismatch, check_bulk_len, check_cc_skin_width, check_collider_coefficient,
-    check_collider_coordinate, check_collider_params, check_collider_size, check_joint_limits,
-    check_joint_values, disable_recorded, linear_speed_exceeds, linear_state_is_non_finite,
-    predicted_position_leaves_world, reject_query_coordinate, reject_query_direction,
-    reject_query_max_dist, reject_step_delta, scale_linvel, sort_disabled_pairs_by_slot,
-    translation_leaves_world,
-};
+use validate::translation_leaves_world;
+use validate::{buffer_mismatch, check_bulk_len, check_cc_skin_width, check_collider_coefficient};
+use validate::{check_collider_coordinate, check_collider_params, check_collider_size};
+use validate::{check_joint_limits, check_joint_values, disable_recorded, linear_speed_exceeds};
+use validate::{linear_state_is_non_finite, predicted_position_leaves_world};
+use validate::{reject_query_coordinate, reject_query_direction, reject_query_max_dist};
+use validate::{reject_step_delta, scale_linvel, sort_disabled_pairs_by_slot};
 
 /// Maximum number of simultaneously active character controllers.
 pub const MAX_CC_ENTITIES: usize = 32;
