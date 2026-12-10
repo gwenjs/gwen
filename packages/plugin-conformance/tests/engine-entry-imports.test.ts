@@ -199,7 +199,9 @@ async function runScript(
     await run(process.execPath, [script, ...args]);
     return { code: 0, stderr: "" };
   } catch (error) {
-    const failure = error as { code?: number; stderr?: string };
-    return { code: failure.code ?? -1, stderr: failure.stderr ?? "" };
+    if (typeof error !== "object" || error === null) throw error;
+    const code = "code" in error && typeof error.code === "number" ? error.code : -1;
+    const stderr = "stderr" in error && typeof error.stderr === "string" ? error.stderr : "";
+    return { code, stderr };
   }
 }
