@@ -91,15 +91,6 @@ pub(super) fn check_collider_params(params: &ColliderParams) -> Result<(), Physi
     check_collider_coefficient(params.restitution)
 }
 
-#[rustfmt::skip]
-pub(super) fn buffer_mismatch(buffer: &'static str, expected: usize, actual: usize) -> Physics3DError {
-    Physics3DError::BufferLengthMismatch {
-        buffer,
-        expected: bulk_len_u32(expected),
-        actual: bulk_len_u32(actual),
-    }
-}
-
 /// Refuse a bulk buffer whose length differs from the slot list.
 pub(super) fn check_bulk_len(
     buffer: &'static str,
@@ -119,17 +110,6 @@ pub(super) fn reject_step_delta(delta: f32) -> Result<(), Physics3DError> {
     }
     if delta.is_infinite() || delta < 0.0 || delta > 1.0 {
         return Err(Physics3DError::InvalidStepDelta { delta });
-    }
-    Ok(())
-}
-
-#[rustfmt::skip]
-pub(super) fn reject_query_coordinate(field: &'static str, value: f32) -> Result<(), Physics3DError> {
-    if !value.is_finite() {
-        return Err(Physics3DError::InvalidQuery { field, value });
-    }
-    if value.abs() > MAX_WORLD_EXTENT {
-        return Err(Physics3DError::InvalidQuery { field, value });
     }
     Ok(())
 }
@@ -176,16 +156,6 @@ pub(super) fn reject_query_max_dist(max_dist: f32) -> Result<(), Physics3DError>
         });
     }
     Ok(())
-}
-
-#[rustfmt::skip]
-pub(super) fn linear_state_is_non_finite(tx: f32, ty: f32, tz: f32, vx: f32, vy: f32, vz: f32) -> bool {
-    !tx.is_finite()
-        || !ty.is_finite()
-        || !tz.is_finite()
-        || !vx.is_finite()
-        || !vy.is_finite()
-        || !vz.is_finite()
 }
 
 pub(super) fn translation_leaves_world(x: f32, y: f32, z: f32) -> bool {
