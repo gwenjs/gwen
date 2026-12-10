@@ -1,5 +1,10 @@
 [
   {
+    "file": "packages/vite/src/engine-entry-aliases.ts",
+    "pattern": "new RegExp(`^${entry.id}$`)",
+    "on": "module id"
+  },
+  {
     "file": "packages/vite/src/pipeline/parse.ts",
     "pattern": "/\\.(ts|tsx|js|jsx|mts|cts)$/",
     "on": "file path"

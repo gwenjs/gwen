@@ -501,3 +501,4 @@ export { gwenVitePlugin, type GwenDevStripReport } from "./plugins/index.js";
 export type { GwenViteOptions, ActorPluginOptions } from "./types.js";
 
 export { ViteErrorCodes } from "./error-codes.js";
+export { engineEntryAliases } from "./engine-entry-aliases.js";

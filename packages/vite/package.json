@@ -23,6 +23,9 @@
       "types": "./dist/internal.d.ts",
       "import": "./dist/internal.js"
     },
+    "./virtual": {
+      "types": "./dist/virtual.d.ts"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

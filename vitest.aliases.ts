@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { engineEntryAliases } from "./packages/vite/src/engine-entry-aliases.js";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 
@@ -55,6 +56,15 @@ export function gwenSourceAliases(): GwenAlias[] {
       });
     }
   }
+  // `#gwen/<x>` stands for a core module: resolve it to the source of that module.
+  const sources = [...aliases];
+  aliases.push(
+    ...engineEntryAliases((target) => {
+      const found = sources.find((alias) => alias.find.test(target));
+      if (!found) throw new Error(`No source alias for ${target}`);
+      return found.replacement;
+    }),
+  );
   aliases.sort((a, b) => b.find.source.length - a.find.source.length);
   return aliases;
 }

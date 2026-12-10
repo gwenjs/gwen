@@ -3,12 +3,14 @@ import { defineConfig } from "vite";
 import { resolve } from "path";
 import dts from "vite-plugin-dts";
 import { gwenLibDevGuard } from "../../scripts/lib-dev-guard.ts";
+import { gwenVirtualTypes } from "./src/virtual-types.ts";
 
 const vitePackageJson = fileURLToPath(new URL("./package.json", import.meta.url));
 
 export default defineConfig({
   plugins: [
     gwenLibDevGuard(vitePackageJson),
+    gwenVirtualTypes(),
     dts({
       include: ["src"],
       outDir: "dist",
