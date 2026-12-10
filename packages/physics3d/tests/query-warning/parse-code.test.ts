@@ -41,7 +41,8 @@ function codesMapOf(node: ts.Node): string | undefined {
   const assignment = node.parent;
   if (!ts.isPropertyAssignment(assignment) || assignment.initializer !== node) return undefined;
   const object = assignment.parent;
-  const declaration = ts.isObjectLiteralExpression(object) ? object.parent : undefined;
+  if (!ts.isObjectLiteralExpression(object)) return undefined;
+  const declaration = ts.isAsExpression(object.parent) ? object.parent.parent : object.parent;
   if (declaration === undefined || !ts.isVariableDeclaration(declaration)) return undefined;
   return ts.isIdentifier(declaration.name) ? declaration.name.text : undefined;
 }
@@ -64,7 +65,8 @@ describe("parse failure code of the query-warning helpers", () => {
   it("says in a TSDoc that the parse copy is a debt of packages/vite/src/pipeline/parse.ts", () => {
     const docs = [...text.matchAll(/\/\*\*[\s\S]*?\*\//g)].map((match) => match[0]);
     const debt = docs.filter(
-      (doc) => doc.includes("packages/vite/src/pipeline/parse.ts") && doc.includes("debt"),
+      (doc) =>
+        doc.includes("packages/vite/src/pipeline/parse.ts") && doc.toLowerCase().includes("debt"),
     );
     expect(debt).toHaveLength(1);
   });
