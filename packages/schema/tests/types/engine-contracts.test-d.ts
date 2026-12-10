@@ -23,7 +23,7 @@ declare const f32Desc: MemoryViewDescriptor<"f32">;
 declare const rawDesc: MemoryViewDescriptor<"dataview">;
 
 describe("engine contracts in schema", () => {
-  it("a plugin names the engine contracts from schema alone", () => {
+  it("a plugin names the engine contracts from schema", () => {
     expectTypeOf<EngineErrorBus>().toExtend<GwenErrorBusBase>();
     expectTypeOf<EngineErrorBus["emit"]>().toEqualTypeOf<(event: GwenErrorPayload) => void>();
     expectTypeOf<EngineErrorBus["on"]>().toEqualTypeOf<
@@ -60,7 +60,7 @@ describe("engine contracts in schema", () => {
     expectTypeOf<GwenWasmError["code"]>().toEqualTypeOf<`CORE:${string}`>();
   });
 
-  it("schema alone types the errors and memory service keys", () => {
+  it("schema types the errors and memory keys", () => {
     expectTypeOf<GwenEngineServices["errors"]>().toEqualTypeOf<EngineErrorBus>();
     expectTypeOf<GwenEngineServices["memory"]>().toEqualTypeOf<EngineMemory>();
     expectTypeOf(engine.inject("errors")).toEqualTypeOf<EngineErrorBus>();
@@ -68,7 +68,7 @@ describe("engine contracts in schema", () => {
     expectTypeOf<"wasm:bridge">().not.toExtend<GwenServiceKey>();
   });
 
-  it("memory view keeps the array type per descriptor", () => {
+  it("memory view keeps the array type", () => {
     expectTypeOf(memory.view(f32Desc).array).toEqualTypeOf<Float32Array>();
     expectTypeOf(memory.view(rawDesc).array).toEqualTypeOf<DataView>();
   });
