@@ -12,10 +12,10 @@ import SystemModule from "@gwenjs/core/system/module";
 import ActorModule from "@gwenjs/core/actor/module";
 import SceneModule from "@gwenjs/core/scene/module";
 import RouterModule from "@gwenjs/core/router/module";
-import TweenModule from "@gwenjs/core/tween/module";
 
 /**
- * Built-in modules loaded before user modules in `setupModules()`.
+ * Built-in modules loaded before user modules in `setupModules()`. The default modules
+ * (tween, renderer base) load right after them, see `default-modules.ts`.
  * Order is guaranteed — each module can depend on the previous ones.
  *
  * Processed through the same code path as user modules:
@@ -26,5 +26,4 @@ export const BUILT_IN_MODULES: GwenModule[] = [
   ActorModule,
   SceneModule,
   RouterModule,
-  TweenModule,
 ];

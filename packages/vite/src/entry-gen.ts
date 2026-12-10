@@ -173,6 +173,8 @@ function declarationAccept(index: number, declaration: PluginDeclaration): strin
  * @param cssFiles     - Root-relative CSS paths to inject as top-level imports.
  * @param resolved     - Resolved GWEN config. Engine values and module sections are inlined.
  * @param profile      - Core build the entry imports. Defaults to `"release"`.
+ * @param bootstrapDeclarations - Declarations the entry installs first, before `gwenConfig.plugins`
+ *   (`gwen:viewports` and `gwen:screen`, from the default modules). They are not hot-updated.
  */
 export function generateEntryModule(
   hasScenesDir: boolean,
@@ -180,6 +182,7 @@ export function generateEntryModule(
   cssFiles: string[] = [],
   resolved: EntryResolvedConfig,
   profile: EntryProfile = "release",
+  bootstrapDeclarations: PluginDeclaration[] = [],
 ): string {
   const lines: string[] = [];
   const variant = resolved.engine.variant;
@@ -193,7 +196,11 @@ export function generateEntryModule(
     hasScenesDir
       ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/internal";'
       : 'import { WasmBridgeImpl } from "@gwenjs/core/internal";',
-    'import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/app";',
+    ...bootstrapDeclarations.map((d, i) =>
+      d.export
+        ? `import { ${d.export} as _gwenBoot${i} } from ${JSON.stringify(d.src)};`
+        : `import _gwenBoot${i} from ${JSON.stringify(d.src)};`,
+    ),
     `import * as __gwenGlue from ${JSON.stringify(wasmFactorySpecifier(variant, profile))};`,
     'import gwenConfig from "/gwen.config.ts";',
     'import { plugins as _localPlugins } from "virtual:gwen/local-plugins";',
@@ -224,8 +231,9 @@ export function generateEntryModule(
     "  engine = await createEngine({ ...__gwenResolved.engine, logger: gwenConfig.logger, _bridge: bridge, _ownsBridge: true });",
     ...(devProfile(profile) ? ["  __gwenEngine = engine;"] : []),
     "",
-    "  await engine.use(RenderHostPlugin({ viewports: gwenConfig.viewports }));",
-    "  await engine.use(ScreenPlugin(gwenConfig.screen ?? {}));",
+    ...bootstrapDeclarations.map(
+      (d, i) => `  await engine.use(_gwenBoot${i}(${optionsArgument(d) ?? ""}));`,
+    ),
     "",
     "  for (const p of gwenConfig.plugins ?? []) await engine.use(p);",
     "",

@@ -17,7 +17,7 @@ import type { AutoImport } from "@gwenjs/kit";
 import { GwenError } from "@gwenjs/schema";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
-import { BUILT_IN_MODULES } from "../src/built-in-modules.js";
+import TweenModule from "@gwenjs/core/tween/module";
 import { resolveLoadedConfig as resolveConfig } from "../src/config.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -314,9 +314,8 @@ describe("GwenApp.setupModules — a module runs once", () => {
     expect(calls).toBe(1);
   });
 
-  it("a built-in module listed in modules runs setup once", async () => {
-    const tween = BUILT_IN_MODULES.find((mod) => mod.meta.name === "@gwenjs/core:tween");
-    if (tween === undefined) throw new Error("missing @gwenjs/core:tween");
+  it("a default module listed in modules runs setup once", async () => {
+    const tween: GwenModule = TweenModule;
     let calls = 0;
     const previous = tween.setup;
     tween.setup = (options, kit) => {
@@ -709,10 +708,11 @@ describe("GwenApp — build hooks", () => {
 
     await app.setupModules(config, makeLoader({ "@test/a": modA, "@test/b": modB }));
 
-    // Built-in modules (system, actor, scene, router, tween) = 5 modules
-    // + 2 user modules = 7 modules total
-    expect(beforeFn).toHaveBeenCalledTimes(7);
-    expect(doneFn).toHaveBeenCalledTimes(7);
+    // Built-in modules (system, actor, scene, router) = 4 modules
+    // + default modules (tween, renderer base) = 2 modules
+    // + 2 user modules = 8 modules total
+    expect(beforeFn).toHaveBeenCalledTimes(8);
+    expect(doneFn).toHaveBeenCalledTimes(8);
   });
 
   it("build:before fires before any module setup", async () => {

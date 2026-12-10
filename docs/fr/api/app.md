@@ -156,3 +156,8 @@ Le build du noyau vient des modules, pas des noms de paquets. Chaque module déc
 - Un projet qui charge deux modules qui déclarent des builds du noyau différents est refusé avec `APP:CONFIG_CONFLICT` sur `engine.variant`, avant l'exécution de tout `setup`. Correctif : chargez des modules d'un seul build du noyau, ou retirez le module qui déclare l'autre.
 - `resolveGwenConfig` seul ne déduit plus `engine.variant` depuis `modules`. Il renvoie la valeur écrite, ou `light`. Correctif : lisez `engine.variant` après `GwenApp.setupModules`, ou lisez `GwenApp.coreBuild`.
 - Un `engine.variant` explicite qui diffère du build du noyau déclaré reste refusé avec `APP:CONFIG_CONFLICT`. Il est maintenant vérifié dans `GwenApp.setupModules`.
+
+`RenderHostPlugin` et `ScreenPlugin` ne sont plus des exports de `@gwenjs/app`, et `GwenApp.plugins` vaut maintenant `[]`. Les modules par défaut de l'app déclarent les deux plugins : après `GwenApp.setupModules`, `GwenApp.bootstrapDeclarations` contient `gwen:viewports` et `gwen:screen`, et l'entrée générée les installe depuis `@gwenjs/renderer-core` avant `gwenConfig.plugins`, avec les clés `viewports` et `screen` de `gwen.config.ts`.
+
+- Le code qui importe `RenderHostPlugin` ou `ScreenPlugin` depuis `@gwenjs/app` ne compile plus. Correctif : importez-les depuis `@gwenjs/renderer-core`, leur paquet d'origine.
+- Le code qui lit les deux instances dans `GwenApp.plugins` n'en trouve plus. Correctif : lisez `GwenApp.bootstrapDeclarations`, qui contient des déclarations, pas des instances.

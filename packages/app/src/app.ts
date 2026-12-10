@@ -30,7 +30,8 @@ import { GwenAppConfigError } from "./config-error";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import { isOptionsFrom, isPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BUILT_IN_MODULES } from "./built-in-modules";
-import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
+import { BOOTSTRAP_PLUGIN_NAMES, DEFAULT_MODULES } from "./default-modules";
+import { loadDefaultModule, packageLoadError } from "./module-load";
 import { GwenError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
@@ -77,7 +78,6 @@ const RESERVED_KEYS = new Set([
  * ```
  */
 export class GwenApp {
-  private readonly _plugins: GwenPlugin[] = [];
   private readonly _autoImports: AutoImport[] = [];
   private readonly _vitePlugins: VitePlugin[] = [];
   private readonly _sourceTransforms: GwenSourceTransform[] = [];
@@ -85,6 +85,8 @@ export class GwenApp {
   private readonly _viteConfigExtenders: Array<(c: ViteUserConfig) => Partial<ViteUserConfig>> = [];
   /** Collected path-based plugin declarations (used by @gwenjs/vite for static imports). */
   private _pluginDeclarations: PluginDeclaration[] = [];
+  /** `gwen:viewports` and `gwen:screen`, which the entry installs before `gwenConfig.plugins`. */
+  private _bootstrapDeclarations: PluginDeclaration[] = [];
   /** Core build picked from the modules by the last {@link setupModules}. */
   private _coreBuild: CoreBuildResolution = defaultCoreBuild();
   /** `meta.name` of the module that registered each declaration, same index. */
@@ -107,16 +109,27 @@ export class GwenApp {
   // ── Getters (defensive copies) ──────────────────────────────────────────────
 
   /**
-   * Returns a snapshot of the plugins GwenApp installs itself
-   * (`gwen:viewports` and `gwen:screen`). Modules register declarations, not instances.
+   * Returns the plugin instances GwenApp installs itself: none. Modules register declarations,
+   * not instances, and the entry installs `gwen:viewports` and `gwen:screen` from
+   * {@link GwenApp.bootstrapDeclarations}.
    * Each call returns a fresh array — safe to mutate.
    */
   get plugins(): GwenPlugin[] {
-    return [...this._plugins];
+    return [];
   }
 
   /**
-   * The `src` of every framework provider row, plugins and services.
+   * Returns the declarations named `gwen:viewports` and `gwen:screen`, in setup order. The
+   * generated entry installs them before `gwenConfig.plugins`; every other declaration is
+   * in {@link GwenApp.pluginDeclarations}. A second declaration with the same name replaces
+   * the first. Each call returns a fresh array — safe to mutate.
+   */
+  get bootstrapDeclarations(): PluginDeclaration[] {
+    return [...this._bootstrapDeclarations];
+  }
+
+  /**
+   * The `src` of every framework provider row, plugins and services, and of every bootstrap declaration.
    * The build resolves these specifiers from `@gwenjs/app`, not from the project root.
    * Each call returns a fresh set — safe to mutate.
    */
@@ -124,6 +137,7 @@ export class GwenApp {
     const rows = [
       ...Object.values(this._providers.plugins),
       ...Object.values(this._providers.services),
+      ...this._bootstrapDeclarations,
     ];
     return new Set(rows.map((row) => row.src));
   }
@@ -153,7 +167,8 @@ export class GwenApp {
   }
 
   /**
-   * Returns a snapshot of the plugin declarations registered by modules, in setup order.
+   * Returns a snapshot of the plugin declarations registered by modules, in setup order, except
+   * `gwen:viewports` and `gwen:screen` ({@link GwenApp.bootstrapDeclarations}).
    * Built-in scene and tween declarations come first, then config modules, then local
    * `src/modules` loaded through jiti after the config modules (`options.root` on
    * {@link setupModules}).
@@ -261,7 +276,13 @@ export class GwenApp {
       }
     }
 
-    const prepared = prepareModules(config, loaded);
+    const defaults: LoadedModule[] = [];
+    for (const row of DEFAULT_MODULES) {
+      const mod = await loadDefaultModule(row.module);
+      defaults.push({ name: mod.meta.name, mod });
+    }
+
+    const prepared = prepareModules(config, defaults, loaded);
     const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
     const issues = [...prepared.issues, ...picked.issues];
     if (issues.length > 0) {
@@ -277,29 +298,6 @@ export class GwenApp {
       await this.runSetup(view, run.mod, run.options, `Built-in module "${run.mod.meta.name}"`);
     }
 
-    // 2. viewports + screen plugins (existing code, unchanged)
-    // Register the viewports plugin first so it runs before camera/renderer plugins.
-    // The host registers viewports in setup, so every later plugin setup and every
-    // scene, system or actor factory can read them.
-    // Replace if already registered (idempotent for watch-mode / multi-call scenarios).
-    const viewportsPlugin = RenderHostPlugin({ viewports: config.viewports });
-    const existingIndex = this._plugins.findIndex((plugin) => plugin.name === "gwen:viewports");
-    if (existingIndex >= 0) {
-      this._plugins[existingIndex] = viewportsPlugin;
-    } else {
-      this._plugins.unshift(viewportsPlugin);
-    }
-    // Register the screen plugin after gwen:viewports so ViewportManager exists.
-    const screenPlugin = ScreenPlugin(config.screen ?? {});
-    const existingScreenIndex = this._plugins.findIndex((plugin) => plugin.name === "gwen:screen");
-    if (existingScreenIndex >= 0) {
-      this._plugins[existingScreenIndex] = screenPlugin;
-    } else {
-      // Insert after gwen:viewports (index 1 if viewports is at 0, otherwise append near start)
-      const viewportsIndex = this._plugins.findIndex((p) => p.name === "gwen:viewports");
-      this._plugins.splice(viewportsIndex + 1, 0, screenPlugin);
-    }
-
     for (const run of prepared.users) {
       await this.runSetup(view, run.mod, run.options, `Module "${run.label}"`);
     }
@@ -311,14 +309,15 @@ export class GwenApp {
       this._viteConfigExtenders.push(() => config.vite as Partial<ViteUserConfig>); // boundary: the user vite config is an untyped record in GwenUserConfig
     }
 
-    this._autoImports.push({ name: "useScreen", from: "@gwenjs/renderer-core" });
-
     await this.buildHooks.callHook("build:done");
   }
 
   /** Installs the framework providers the declarations require, see `provider-resolution.ts`. */
   private insertFrameworkProviders(config: ResolvedGwenConfig): void {
-    const installed = [...this._plugins, ...(config.plugins ?? [])];
+    const installed: readonly { name?: string; provides?: readonly string[] }[] = [
+      ...this._bootstrapDeclarations,
+      ...(config.plugins ?? []),
+    ];
     const entries: OwnedDeclaration[] = this._pluginDeclarations.map((declaration, index) => ({
       declaration,
       owner: this._pluginDeclarationOwners[index] ?? "",
@@ -326,7 +325,7 @@ export class GwenApp {
     const resolved = insertFrameworkProviders(
       entries,
       {
-        plugins: new Set(installed.map((plugin) => plugin.name)),
+        plugins: new Set(installed.flatMap((plugin) => plugin.name ?? [])),
         services: new Set([
           ...engineServiceKeys,
           ...installed.flatMap((plugin) => plugin.provides ?? []),
@@ -471,7 +470,14 @@ export class GwenApp {
             "Pass a gwen.config key, or a map from option field to gwen.config key.",
           );
         }
-        app._pluginDeclarations.push(storedPluginDeclaration(value));
+        const stored = storedPluginDeclaration(value);
+        if (stored.name !== undefined && BOOTSTRAP_PLUGIN_NAMES.has(stored.name)) {
+          const same = app._bootstrapDeclarations.findIndex((entry) => entry.name === stored.name);
+          if (same >= 0) app._bootstrapDeclarations[same] = stored;
+          else app._bootstrapDeclarations.push(stored);
+          return;
+        }
+        app._pluginDeclarations.push(stored);
         app._pluginDeclarationOwners.push(moduleName);
       },
 
@@ -681,12 +687,21 @@ function configIssue(
   return { path, expected, received, owner, conflictsWith };
 }
 
-function prepareModules(config: ResolvedGwenConfig, loaded: readonly LoadedModule[]) {
+function prepareModules(
+  config: ResolvedGwenConfig,
+  defaults: readonly LoadedModule[],
+  loaded: readonly LoadedModule[],
+) {
   const record = recordOf(config);
   const all: LoadedModule[] = [
     ...BUILT_IN_MODULES.map((mod) => ({ name: mod.meta.name, mod })),
+    ...defaults,
     ...loaded,
   ];
+  const earlyMods = new Set<GwenModule>([
+    ...BUILT_IN_MODULES,
+    ...defaults.map((entry) => entry.mod),
+  ]);
   const owners = new Map<string, string>();
   for (const { mod } of all) {
     const key = mod.meta.configKey;
@@ -732,7 +747,7 @@ function prepareModules(config: ResolvedGwenConfig, loaded: readonly LoadedModul
     if (seenNames.has(moduleName)) continue;
     seenNames.add(moduleName);
     const run = resolveModuleRun(entry, record, owners, issues);
-    if (BUILT_IN_MODULES.includes(entry.mod)) builtIn.push(run);
+    if (earlyMods.has(entry.mod)) builtIn.push(run);
     else users.push({ ...run, label: entry.name });
   }
   return { issues, builtIn, users };
@@ -863,30 +878,6 @@ function freezeResolved(config: ResolvedGwenConfig): Readonly<ResolvedGwenConfig
   const frozen = copyFrozenValue(config, new WeakMap());
   if (!isPlainRecord(frozen)) return config;
   return frozen as Readonly<ResolvedGwenConfig>; // boundary: the deep copy has the shape of the config it copies
-}
-
-/**
- * `APP:MODULE_LOAD_FAILED` for a package import.
- * `missingPackage` is the install hint: a missing `package.json` has no
- * "Cannot find package" text, and the dev hint still names `gwen add`.
- */
-function packageLoadError(name: string, cause: unknown, missingPackage: boolean): GwenError {
-  const missing =
-    missingPackage || (cause instanceof Error && cause.message.includes("Cannot find package"));
-  return new GwenError(
-    AppErrorCodes.MODULE_LOAD_FAILED,
-    `Failed to load module "${name}". ` +
-      `Check that the package is installed and the name is spelled correctly. ` +
-      `Cause: ${causeText(cause)}`,
-    {
-      cause,
-      hint: __GWEN_DEV__
-        ? missing
-          ? `run 'gwen add ${name}' to install it.`
-          : undefined
-        : undefined,
-    },
-  );
 }
 
 /**

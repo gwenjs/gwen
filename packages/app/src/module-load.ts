@@ -1,0 +1,49 @@
+/**
+ * @file Load errors and the loader of the default modules (Node.js only).
+ */
+
+import { GwenError } from "@gwenjs/schema";
+import { validateGwenModule, type GwenModule } from "@gwenjs/kit/module";
+import { AppErrorCodes, causeText } from "./error-codes";
+
+/**
+ * `APP:MODULE_LOAD_FAILED` for a package import.
+ * `missingPackage` is the install hint: a missing `package.json` has no
+ * "Cannot find package" text, and the dev hint still names `gwen add`.
+ */
+export function packageLoadError(name: string, cause: unknown, missingPackage: boolean): GwenError {
+  const missing =
+    missingPackage || (cause instanceof Error && cause.message.includes("Cannot find package"));
+  return new GwenError(
+    AppErrorCodes.MODULE_LOAD_FAILED,
+    `Failed to load module "${name}". ` +
+      `Check that the package is installed and the name is spelled correctly. ` +
+      `Cause: ${causeText(cause)}`,
+    {
+      cause,
+      hint: __GWEN_DEV__
+        ? missing
+          ? `run 'gwen add ${name}' to install it.`
+          : undefined
+        : undefined,
+    },
+  );
+}
+
+/**
+ * Loads a default module from `@gwenjs/app`, not from the project root.
+ * The specifier is a package subpath the app lists as a dependency.
+ */
+export async function loadDefaultModule(specifier: string): Promise<GwenModule> {
+  let value: unknown;
+  try {
+    value = await import(/* @vite-ignore */ specifier);
+  } catch (cause) {
+    throw packageLoadError(specifier, cause, false);
+  }
+  const definition: unknown =
+    (typeof value === "object" && value !== null ? Reflect.get(value, "default") : undefined) ??
+    value;
+  validateGwenModule(definition, specifier);
+  return definition;
+}
