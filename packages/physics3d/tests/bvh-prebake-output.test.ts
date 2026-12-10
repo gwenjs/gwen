@@ -254,7 +254,7 @@ it("bvhPrebake registers physics3d:bvh-prebake once, and off registers none", ()
 
 it("every fixture output and asset name equals output.ts", async () => {
   const cases = readCases().filter((item) => item.output !== undefined);
-  expect(cases).toHaveLength(23);
+  expect(cases).toHaveLength(27);
   for (const item of cases) {
     installBaker();
     const built = await buildInputs(
@@ -271,7 +271,7 @@ it("every fixture output and asset name equals output.ts", async () => {
 
 it("a missing glb raises the PHYSICS3D code the fixture names", async () => {
   const cases = readCases().filter((item) => item.errorCode !== undefined);
-  expect(cases.map((item) => item.name)).toEqual(["absent-file"]);
+  expect(cases.map((item) => item.name)).toEqual(["absent-file", "absent-preload"]);
   for (const item of cases) {
     expect(item.errorCode, item.name).toBe(CODE);
     installBaker();
@@ -281,8 +281,11 @@ it("a missing glb raises the PHYSICS3D code the fixture names", async () => {
     expect(error, item.name).toBeDefined();
     expect(errorCodes(error), item.name).toContain(CODE);
     expect(errorCodes(error), item.name).not.toContain("VITE:BVH_PREBAKE_FAILED");
+    const callee = readFileSync(join(item.dir, item.input), "utf8").includes("preloadMeshCollider(")
+      ? "preloadMeshCollider"
+      : "useMeshCollider";
     expect(errorText(error), item.name).toContain(
-      `useMeshCollider: ${join(item.dir, "gone.glb")} does not exist.`,
+      `${callee}: ${join(item.dir, "gone.glb")} does not exist.`,
     );
   }
 });
@@ -423,165 +426,4 @@ it("the pages name PHYSICS3D:BVH_PREBAKE_FAILED in EN and FR", () => {
       expect(text, page).not.toContain("| `gwen:bvh-prebake` |");
     }
   }
-});
-
-const HEAD = `import { defineLayers, preloadMeshCollider, useMeshCollider } from "${SPECIFIER}";\n`;
-let sourceRuns = 0;
-
-/**
- * One inline module through the pipeline and the 3D module. Each run has its own glb: the unit
- * keeps what it baked per glb content and mesh, so a shared glb would skip the baker.
- */
-async function runSource(body: string) {
-  sourceRuns += 1;
-  const glb = new Uint8Array([7, sourceRuns & 255, sourceRuns >> 8, 4]);
-  const root = project({
-    "app/input.ts": `${HEAD}${body}`,
-    "app/a.glb": glb,
-    "app/anchor.glb": glb,
-    "mesh-option/a.glb": glb,
-    "app/paths.js": `export const p = "./a.glb";\n`,
-  });
-  const meshes: (string | undefined)[] = [];
-  _setBuildToolsLoader(async () => ({
-    build_bvh_from_glb: (bytes: Uint8Array, mesh?: string) => {
-      meshes.push(mesh);
-      return bakeBody(bytes, mesh);
-    },
-  }));
-  const built = await buildInputs(
-    root,
-    ["app/input.ts"],
-    moduleUnits({ vite: { bvhPrebake: true } }),
-  );
-  const assets = built.assets.filter((file) => /^bvh-[0-9a-f]{8}\.bin$/.test(file));
-  return { code: built.codes.get("app/input.ts") ?? "", meshes, assets, name: assets[0] ?? "" };
-}
-
-const urlOf = (name: string): string => `import.meta.env.BASE_URL + "${name}"`;
-
-it.each([
-  [
-    "the const nearest to the call is the one that is read",
-    `const p = "./gone.glb";\nexport function load() {\n  const p = "./a.glb";\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a const in an enclosing scope of the same module is followed",
-    `const p = "./a.glb";\nexport function load() {\n  const q = 1;\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "the declarator of the name is read, not its neighbour",
-    `const other = "./gone.glb", p = "./a.glb";\nexport function load() {\n  return useMeshCollider(p);\n}\n`,
-  ],
-])("%s", async (_name, source) => {
-  const { code, name } = await runSource(source);
-  const call = code.split("\n").find((line) => line.includes("return useMeshCollider"));
-  expect(call).toBe(`  return useMeshCollider({ __bvhUrl: ${urlOf(name)} });`);
-});
-
-it.each([
-  ["a let binding", `let p = "./a.glb";\nexport const a = useMeshCollider(p);\n`],
-  ["a var binding", `var p = "./a.glb";\nexport const a = useMeshCollider(p);\n`],
-  ["a const number", `const p = 1;\nexport const a = useMeshCollider(p);\n`],
-  ["a const template", "const p = `./a.glb`;\nexport const a = useMeshCollider(p);\n"],
-  ["a const absolute path", `const p = "/a.glb";\nexport const a = useMeshCollider(p);\n`],
-  ["a const that is not a glb", `const p = "./a.gltf";\nexport const a = useMeshCollider(p);\n`],
-  [
-    "a const shadowed by a parameter",
-    `const p = "./a.glb";\nexport function f(p: string) {\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a const shadowed by an inner let",
-    `const p = "./a.glb";\nexport function f() {\n  let p = "./a.glb";\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a destructured const",
-    `const { p } = { p: "./a.glb" };\nexport const a = useMeshCollider(p);\n`,
-  ],
-  [
-    "an imported binding",
-    `import { p } from "./paths.js";\nexport const a = useMeshCollider(p);\n`,
-  ],
-  [
-    "a const that holds another identifier",
-    `const q = "./a.glb";\nconst p = q;\nexport const a = useMeshCollider(p);\n`,
-  ],
-  [
-    "a const of a ternary",
-    `const p = flag ? "./a.glb" : "./b.glb";\nexport const a = useMeshCollider(p);\n`,
-  ],
-  [
-    "a var in a nested block",
-    `const p = "./a.glb";\nexport function f() {\n  { var p = "./gone.glb"; }\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a var in a for loop",
-    `const p = "./a.glb";\nexport function f() {\n  for (var p = "./gone.glb"; false;) {}\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a var in an if",
-    `const p = "./a.glb";\nexport function f() {\n  if (c) { var p = "./gone.glb"; }\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "an enum in a function",
-    `const p = "./a.glb";\nexport function f() {\n  enum p { A }\n  return useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "an import-equals in a namespace",
-    `const p = "./a.glb";\nnamespace N {\n  import p = M.x;\n  export const a = useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a namespace in a namespace",
-    `const p = "./a.glb";\nnamespace N {\n  namespace p {\n    export const x = 1;\n  }\n  export const a = useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a dotted namespace in a namespace",
-    `const p = "./a.glb";\nnamespace N {\n  namespace p.q {\n    export const x = 1;\n  }\n  export const a = useMeshCollider(p);\n}\n`,
-  ],
-  [
-    "a destructured var in a nested block",
-    `const p = "./a.glb";\nexport function f() {\n  { var { p } = o; }\n  return useMeshCollider(p);\n}\n`,
-  ],
-])("%s stays as written next to a const path that is baked", async (_name, negative) => {
-  const anchor = `const anchor = "./anchor.glb";\nexport const ok = useMeshCollider(anchor);\n`;
-  const { code, meshes, assets, name } = await runSource(`${anchor}${negative}`);
-  const baked = anchor.replace(
-    "useMeshCollider(anchor)",
-    `useMeshCollider({ __bvhUrl: ${urlOf(name)} })`,
-  );
-  expect(code).toBe(`${HEAD}${baked}${negative}`);
-  expect(meshes).toEqual([undefined]);
-  expect(assets).toHaveLength(1);
-});
-
-it("mesh sits between two keys: it is dropped and the other keys keep their order", async () => {
-  const { code, name } = await runSource(
-    `export const a = useMeshCollider("./a.glb", { friction: 2, mesh: "T", isSensor: true });\n`,
-  );
-  expect(code.split("\n")[1]).toBe(
-    `export const a = useMeshCollider({ __bvhUrl: ${urlOf(name)}, friction: 2, isSensor: true });`,
-  );
-});
-
-it("a defineLayers reference next to the baked url is inlined without an edit conflict", async () => {
-  const { code, name } = await runSource(`const Layers = defineLayers({ ground: 1, player: 2 });
-export const a = useMeshCollider("./a.glb", { mesh: "T", layer: Layers.ground, mask: Layers.player });
-`);
-  expect(code).toContain(`useMeshCollider({ __bvhUrl: ${urlOf(name)}, layer: `);
-  expect(code).not.toContain("Layers.");
-  expect(code).not.toContain("mesh:");
-});
-
-it("a computed key leaves the call untouched and bakes nothing", async () => {
-  const source = `const key = "friction";\nexport const a = useMeshCollider("./a.glb", { [key]: 1, friction: 2 });\n`;
-  const { code, meshes } = await runSource(source);
-  expect(code).toBe(`${HEAD}${source}`);
-  expect(meshes).toEqual([]);
-});
-
-it("an absent glb raises PHYSICS3D:BVH_PREBAKE_FAILED naming preloadMeshCollider", async () => {
-  const error = await failure(runSource(`export const h = preloadMeshCollider("./gone.glb");\n`));
-  expect(errorCodes(error)).toContain(CODE);
-  expect(errorText(error)).toContain(`preloadMeshCollider: `);
-  expect(errorText(error)).toContain(`gone.glb does not exist.`);
 });
