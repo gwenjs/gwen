@@ -51,6 +51,13 @@ export type {
 
 export type { ChunkColumns, QueryChunk, Query, EntityAccessor, LiveQuery } from "./query-types";
 
+export type {
+  WasmEngineBase,
+  WasmEntityId,
+  WasmSurfaceHandle,
+  WasmSurfaceSpec,
+} from "./wasm-surface";
+
 // ─── Logger ──────────────────────────────────────────────────────────────────
 
 export type {

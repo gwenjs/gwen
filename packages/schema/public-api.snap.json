@@ -180,7 +180,11 @@
       "ViewportStore",
       "VitePlugin",
       "ViteUserConfig",
+      "WasmEngineBase",
+      "WasmEntityId",
       "WasmMemoryRegion",
+      "WasmSurfaceHandle",
+      "WasmSurfaceSpec",
       "WorldTransform"
     ]
   }
