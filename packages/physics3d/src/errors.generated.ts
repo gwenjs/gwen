@@ -68,6 +68,8 @@ export const Physics3DErrorCodes = {
   INVALID_STEP_DELTA: "PHYSICS3D:INVALID_STEP_DELTA",
   /** The Vite config has no gwen:transform-pipeline. */
   VITE_PIPELINE_MISSING: "PHYSICS3D:VITE_PIPELINE_MISSING",
+  /** `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. The `Fix:` line is present only when `NODE_ENV` is not `production`. */
+  BVH_PREBAKE_FAILED: "PHYSICS3D:BVH_PREBAKE_FAILED",
 } as const;
 
 export const ENGINE_CODES = [Physics3DErrorCodes.INVALID_COMPOUND, Physics3DErrorCodes.BVH_LOAD_FAILED, Physics3DErrorCodes.NOT_INITIALIZED, Physics3DErrorCodes.INVALID_MESH_BUFFER, Physics3DErrorCodes.BODY_NOT_FOUND, Physics3DErrorCodes.BODY_ALREADY_EXISTS, Physics3DErrorCodes.INVALID_BODY_KIND, Physics3DErrorCodes.BUFFER_LENGTH_MISMATCH, Physics3DErrorCodes.COLLIDER_NOT_FOUND, Physics3DErrorCodes.COLLIDER_ALREADY_EXISTS, Physics3DErrorCodes.INVALID_SHAPE, Physics3DErrorCodes.JOINT_NOT_FOUND, Physics3DErrorCodes.CHARACTER_CONTROLLER_NOT_FOUND, Physics3DErrorCodes.CHARACTER_CONTROLLER_LIMIT_REACHED, Physics3DErrorCodes.NAVGRID_NOT_INITIALIZED, Physics3DErrorCodes.INVALID_NAVGRID, Physics3DErrorCodes.INVALID_PATH_REQUEST, Physics3DErrorCodes.INVALID_COLLIDER, Physics3DErrorCodes.INVALID_JOINT, Physics3DErrorCodes.INVALID_QUERY, Physics3DErrorCodes.INVALID_STEP_DELTA] as const;

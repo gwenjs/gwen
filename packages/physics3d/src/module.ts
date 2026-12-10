@@ -14,7 +14,11 @@
 
 import { definePhysicsModule } from "@gwenjs/physics-core/module";
 import type { Physics3DConfig } from "./types";
-import { physics3dVitePlugin, type GwenPhysics3DPluginOptions } from "./vite-plugin";
+import {
+  bvhPrebakeTransform,
+  physics3dVitePlugin,
+  type GwenPhysics3DPluginOptions,
+} from "./vite-plugin";
 import type {} from "./augment";
 
 export { physics3dVitePlugin };
@@ -37,6 +41,7 @@ export default definePhysicsModule<Physics3DConfig>({
       options.vite?.bvhPrebake !== undefined ? { bvhPrebake: options.vite.bvhPrebake } : {};
     return { ...physics3dVitePlugin(viteOptions) };
   },
+  sourceTransforms: (options) => (options.vite?.bvhPrebake === true ? [bvhPrebakeTransform] : []),
   autoImports: [
     { name: "usePhysics3D", from: "@gwenjs/physics3d" },
     { name: "useStaticBody", from: "@gwenjs/physics3d" },

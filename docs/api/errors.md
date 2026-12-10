@@ -605,6 +605,10 @@ Cause. A step delta is not finite or is outside 0 to 1. Fix. Pass a delta in tha
 ### PHYSICS3D:VITE_PIPELINE_MISSING {#physics3d-vite-pipeline-missing}
 
 Cause. The Vite config has no gwen:transform-pipeline. Fix. Add gwen() from @gwenjs/vite to the Vite config.
+
+### PHYSICS3D:BVH_PREBAKE_FAILED {#physics3d-bvh-prebake-failed}
+
+Cause. `physics3d:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. The `Fix:` line is present only when `NODE_ENV` is not `production`. Fix. Check the path relative to the importing file. Export the mesh as triangles.
 <!-- errors-table:end PHYSICS3D -->
 
 ## @gwenjs/renderer-core
