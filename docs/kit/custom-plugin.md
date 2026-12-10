@@ -137,7 +137,7 @@ export const Gravity = definePlugin(
 const plugin = Gravity({ value: -20 })
 ```
 
-- Each `provides` key must be a key of `GwenProvides` and not an engine key (`logger`, `errors`, `wasm:bridge`, `memory`, `transform:2d`, `transform:3d`, `introspection` (development builds only)). In `setup`, `engine.provide` accepts only the declared keys at compile time. `provides` may be a function of the resolved options, `(opts) => [...]`.
+- Each `provides` key must be a key of `GwenProvides` and not a key of `GwenEngineServices`, the engine keys (`logger`, `errors`, `wasm:bridge`, `memory`, `transform:2d`, `transform:3d`, `introspection` (development builds only)). Augmenting `GwenEngineServices` in a plugin is reported as `AUGMENT_TARGET`: augment `GwenProvides`. In `setup`, `engine.provide` accepts only the declared keys at compile time. `provides` may be a function of the resolved options, `(opts) => [...]`.
 - `options.defaults` gives the resolved shape and every default. The factory receives a frozen object: `defaults` merged one level deep with the caller's argument. A key the caller sets to `undefined` keeps its default. A nested object the caller passes replaces the nested default whole. The types reject an explicit `undefined` unless the option's type includes it.
 - `options.validate` is an optional pure function that returns `GwenConfigIssue[]`. The factory never calls it and never throws for bad options. The plugin exposes the result as `plugin.validateOptions()`, and `plugin.provides` holds the deduplicated, frozen keys.
 - `provides`, `validateOptions`, and `extensionApi` in the object the factory returns are type errors: `definePlugin` writes them.

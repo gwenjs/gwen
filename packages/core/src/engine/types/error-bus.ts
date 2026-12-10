@@ -42,18 +42,21 @@ export interface EngineErrorBus extends GwenErrorBusBase {
 }
 
 declare module "@gwenjs/schema" {
-  interface GwenProvides {
+  interface GwenEngineServices {
     /** The engine-level error bus. Inject via `engine.inject('errors')`. */
     errors: EngineErrorBus;
+    /** Per-engine WASM bridge. Retrieve via `engine.tryInject("wasm:bridge")`. @internal */
+    "wasm:bridge": WasmBridgeImpl;
+    /** Linear-memory views. Same object as `engine.memory`. */
+    memory: EngineMemory;
+  }
+
+  interface GwenProvides {
     /**
      * The per-engine TweenManager singleton. Provided by TweenPlugin.
      * Retrieve via `engine.inject('tween:manager')` or `getTweenManager(engine)`.
      */
     "tween:manager": import("../../tween/runtime/tween-manager.js").TweenManager;
-    /** Per-engine WASM bridge. Retrieve via `engine.tryInject("wasm:bridge")`. @internal */
-    "wasm:bridge": WasmBridgeImpl;
-    /** Linear-memory views. Same object as `engine.memory`. */
-    memory: EngineMemory;
   }
 
   /**
