@@ -15,6 +15,7 @@ import { useStaticBody } from "../src/composables/use-static-body";
 import { Physics3DErrorCodes } from "../src/errors/codes";
 import { encodeCompoundShapes } from "../src/helpers/compound";
 import { Physics3DPlugin, preloadMeshCollider } from "../src/index";
+import physicsModule from "../src/module.js";
 import { _setBuildToolsLoader, physics3dVitePlugin } from "../src/vite-plugin.js";
 import { Physics3DStaleEntityError } from "../src/plugin/entity-owner";
 import type { MeshColliderHandle3D } from "../src/types";
@@ -268,6 +269,27 @@ export const anchor = useMeshCollider("./x.glb");
       const pipeline = gwenPlugins().find((plugin) => plugin.name === "gwen:transform-pipeline");
       expect(pipeline?.name).toBe("gwen:transform-pipeline");
       if (pipeline === undefined) return;
+      const api: unknown = pipeline.api;
+      const register: unknown =
+        typeof api === "object" && api !== null && "registerKit" in api
+          ? api.registerKit
+          : undefined;
+      if (typeof register !== "function")
+        throw new Error("registerKit is absent from the pipeline");
+      physicsModule.setup(
+        { vite: { bvhPrebake: true } },
+        {
+          addPlugin() {},
+          addAutoImports() {},
+          addVitePlugin() {},
+          addSourceTransform(unit) {
+            Reflect.apply(register, api, [unit]);
+          },
+          extendViteConfig() {},
+          hook() {},
+          options: {},
+        },
+      );
       server = await createServer({
         configFile: false,
         root,
@@ -294,7 +316,7 @@ export const anchor = useMeshCollider("./x.glb");
         const fix = message.split("\n").some((line) => line.startsWith("Fix:"));
         const hint = "Fix: Export the mesh as triangles; see the physics3d docs.";
         return (
-          code === "VITE:BVH_PREBAKE_FAILED" &&
+          code === "PHYSICS3D:BVH_PREBAKE_FAILED" &&
           message.includes("./x.glb") &&
           fix === __GWEN_DEV__ &&
           (__GWEN_DEV__ ? message.includes(hint) : true)

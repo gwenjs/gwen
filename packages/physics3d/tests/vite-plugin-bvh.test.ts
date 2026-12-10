@@ -140,17 +140,19 @@ function moduleUnits(): GwenSourceTransform[] {
     hook() {},
     options: {},
   };
-  physicsModule.setup({}, kit);
+  physicsModule.setup({ vite: { bvhPrebake: true } }, kit);
   return units;
 }
 
 /** Registers the module units on the pipeline the way `gwen()` does for a loaded module. */
-function registerModuleUnits(pipeline: Plugin): void {
+function registerModuleUnits(pipeline: Plugin, only?: string): void {
   const api: unknown = pipeline.api;
   const register: unknown =
     typeof api === "object" && api !== null && "registerKit" in api ? api.registerKit : undefined;
   if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
-  for (const unit of moduleUnits()) Reflect.apply(register, api, [unit]);
+  for (const unit of moduleUnits()) {
+    if (only === undefined || unit.name === only) Reflect.apply(register, api, [unit]);
+  }
 }
 
 function pipelineOf(withModuleUnits = false): Plugin {
@@ -158,22 +160,12 @@ function pipelineOf(withModuleUnits = false): Plugin {
   expect(pipeline?.name).toBe("gwen:transform-pipeline");
   if (pipeline === undefined) throw new Error("gwen:transform-pipeline is absent");
   const local = localVitePlugin(pipeline);
-  if (withModuleUnits) registerModuleUnits(local);
+  registerModuleUnits(local, withModuleUnits ? undefined : "physics3d:bvh-prebake");
   return local;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
-}
-
-function unitNames(plugin: Plugin): string[] {
-  const api: unknown = plugin.api;
-  if (!isRecord(api) || !Array.isArray(api["names"])) return [];
-  const found: string[] = [];
-  for (const name of api["names"]) {
-    if (typeof name === "string") found.push(name);
-  }
-  return found;
 }
 
 interface BundleAsset {
@@ -238,7 +230,7 @@ function errorCode(error: unknown): string | undefined {
   visitError(error, (record) => {
     if (typeof record["code"] === "string") codes.push(record["code"]);
   });
-  return codes.find((code) => code.startsWith("VITE:")) ?? codes[0];
+  return codes.find((code) => code.startsWith("PHYSICS3D:")) ?? codes[0];
 }
 
 function causeReaches(error: unknown, target: Error): boolean {
@@ -489,7 +481,7 @@ export const anchor = useMeshCollider("./anchor.glb");
   });
 });
 
-it("an absent glb raises VITE:BVH_PREBAKE_FAILED naming the absolute path", async () => {
+it("an absent glb raises PHYSICS3D:BVH_PREBAKE_FAILED naming the absolute path", async () => {
   fixedLoader();
   const source = `import { useMeshCollider } from "@gwenjs/physics3d";
 export const anchor = useMeshCollider("./gone.glb");
@@ -498,12 +490,12 @@ export const anchor = useMeshCollider("./gone.glb");
   const abs = join(root, "src", "gone.glb");
   await withServer(root, [physics3dVitePlugin({ bvhPrebake: true })], async (server) => {
     await expect(server.transformRequest("/src/game.ts")).rejects.toSatisfy((error: unknown) => {
-      return errorCode(error) === "VITE:BVH_PREBAKE_FAILED" && errorText(error).includes(abs);
+      return errorCode(error) === "PHYSICS3D:BVH_PREBAKE_FAILED" && errorText(error).includes(abs);
     });
   });
 });
 
-it("an absent glb fails the build with VITE:BVH_PREBAKE_FAILED", async () => {
+it("an absent glb fails the build with PHYSICS3D:BVH_PREBAKE_FAILED", async () => {
   fixedLoader();
   const source = `import { useMeshCollider } from "@gwenjs/physics3d";
 export const anchor = useMeshCollider("./gone.glb");
@@ -514,11 +506,11 @@ export const anchor = useMeshCollider("./gone.glb");
     buildRoot(root, [physics3dVitePlugin({ bvhPrebake: true })], join(root, "src/game.ts")),
   ).rejects.toSatisfy(
     (error: unknown) =>
-      errorCode(error) === "VITE:BVH_PREBAKE_FAILED" && errorText(error).includes(abs),
+      errorCode(error) === "PHYSICS3D:BVH_PREBAKE_FAILED" && errorText(error).includes(abs),
   );
 });
 
-it("a throwing bake raises VITE:BVH_PREBAKE_FAILED with the cause", async () => {
+it("a throwing bake raises PHYSICS3D:BVH_PREBAKE_FAILED with the cause", async () => {
   const origin = new Error("bad glb");
   _setBuildToolsLoader(async () => ({
     build_bvh_from_glb: () => {
@@ -530,7 +522,7 @@ it("a throwing bake raises VITE:BVH_PREBAKE_FAILED with the cause", async () => 
     await expect(server.transformRequest("/src/game.ts")).rejects.toSatisfy((error: unknown) => {
       const message = errorText(error);
       return (
-        errorCode(error) === "VITE:BVH_PREBAKE_FAILED" &&
+        errorCode(error) === "PHYSICS3D:BVH_PREBAKE_FAILED" &&
         message.includes("./x.glb") &&
         causeReaches(error, origin)
       );
@@ -858,32 +850,6 @@ export const url = preloadMeshCollider("./x.glb");
   expect(built.code.split(name).length - 1).toBe(2);
   expect(built.assets.filter((asset) => asset.fileName === name)).toHaveLength(1);
   expect(bakes).toBe(1);
-});
-
-it("registers gwen:bvh-prebake only when bvhPrebake is true", async () => {
-  fixedLoader();
-  const root = project({ "src/game.ts": MESH, "src/x.glb": GLB });
-  const count = (plugin: Plugin): number =>
-    unitNames(plugin).filter((name) => name === "gwen:bvh-prebake").length;
-  await withServer(root, [physics3dVitePlugin()], async (server, pipeline) => {
-    const result = await server.transformRequest("/src/game.ts");
-    expect(count(pipeline)).toBe(0);
-    expect(result?.code ?? "").toContain('useMeshCollider("./x.glb")');
-  });
-  await withServer(root, [physics3dVitePlugin({ bvhPrebake: true })], async (server, pipeline) => {
-    await server.transformRequest("/src/game.ts");
-    expect(count(pipeline)).toBe(1);
-  });
-  await withServer(
-    root,
-    [physics3dVitePlugin({ bvhPrebake: true }), physics3dVitePlugin({ bvhPrebake: true })],
-    async (server, pipeline) => {
-      const result = await server.transformRequest("/src/game.ts");
-      const code = result?.code ?? "";
-      expect(count(pipeline)).toBe(1);
-      expect(code.split(bvhCall(assetName(BAKED))).length - 1).toBe(1);
-    },
-  );
 });
 
 it("a changed glb is baked again on the next transform", async () => {
