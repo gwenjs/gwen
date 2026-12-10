@@ -52,7 +52,7 @@ import {
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
 import { engineEntryTarget } from "./pipeline/canonical.js";
 import { createVariantGuard } from "./transforms/variant-guard.js";
-import { coversCore } from "./ssr-no-external.js";
+import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -253,6 +253,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
       }
       await _loadModules(root);
       const base = {
+        ssr: { noExternal: enginePluginPackages(root) },
         plugins: _moduleVitePlugins.length > 0 ? _moduleVitePlugins : undefined,
         optimizeDeps: {
           include: [
@@ -274,8 +275,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],
         },
       };
-      if (_app === undefined) return base;
-      return _app.resolveViteConfig(base, deepMergeVite);
+      return _app === undefined ? base : _app.resolveViteConfig(base, deepMergeVite);
     },
 
     configResolved(config) {
