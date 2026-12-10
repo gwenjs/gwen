@@ -43,4 +43,18 @@ describe("vite migration note", () => {
     }
     expect({ missing }).toEqual({ missing: [] });
   });
+
+  it("both vite pages list physics2dVitePlugin as removed", () => {
+    const missing: string[] = [];
+    for (const rel of ["docs/api/vite.md", "docs/fr/api/vite.md"]) {
+      const page = text(rel);
+      const row = rowOf(migrationLines(page), "physics2dVitePlugin");
+      if (row === "") missing.push(`${rel}: physics2dVitePlugin has no row`);
+      else if (!row.includes("`@gwenjs/physics2d`"))
+        missing.push(`${rel}: physics2dVitePlugin row has no @gwenjs/physics2d`);
+      if (page.split("\n").some((line) => line.startsWith("## `physics2dVitePlugin()`")))
+        missing.push(`${rel}: the physics2dVitePlugin() section is still there`);
+    }
+    expect({ missing }).toEqual({ missing: [] });
+  });
 });

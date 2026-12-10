@@ -16,8 +16,9 @@ describe("@gwenjs/physics2d root entry", () => {
 });
 
 describe("@gwenjs/physics2d ./module entry", () => {
-  it("exports physics2dVitePlugin as a function", async () => {
+  it("does not export physics2dVitePlugin from ./module", async () => {
     const loaded = await import("../src/module");
-    expect(typeof Reflect.get(loaded, "physics2dVitePlugin")).toBe("function");
+    expect("physics2dVitePlugin" in loaded).toBe(false);
+    expect(Reflect.get(loaded, "physics2dVitePlugin")).toBeUndefined();
   });
 });
