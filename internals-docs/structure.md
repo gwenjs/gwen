@@ -5,7 +5,7 @@
 
 ## Packages
 
-- `@gwenjs/app` `packages/app` tooling allows `@gwenjs/camera-core`, `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics-core`, `@gwenjs/renderer-core`, `@gwenjs/schema`
+- `@gwenjs/app` `packages/app` tooling allows `@gwenjs/camera-core`, `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics-core`, `@gwenjs/schema`
 - `@gwenjs/camera-core` `packages/camera-core` plugin allows `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/renderer-core`, `@gwenjs/schema`
 - `@gwenjs/core` `packages/core` core allows `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/schema`
 - `@gwenjs/docs-check` `packages/docs-check` tooling allows `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/schema`
