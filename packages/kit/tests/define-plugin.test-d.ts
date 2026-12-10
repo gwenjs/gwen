@@ -15,9 +15,7 @@ declare module "@gwenjs/schema" {
     y: { n: number };
   }
   interface GwenEngineServices {
-    errors: { n: number };
     "wasm:bridge": { n: number };
-    memory: { n: number };
   }
   interface GwenPluginRegistry {
     other: {};
