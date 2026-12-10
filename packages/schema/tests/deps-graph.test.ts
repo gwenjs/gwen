@@ -1129,6 +1129,27 @@ describe("deps-graph", { timeout: SCAN_TEST_MS }, () => {
     expect(await unrecordedHits("R11")).toEqual([]);
   });
 
+  it("core declares none of the component names it re-exports from schema", () => {
+    const names = new Set([
+      "Types",
+      "SchemaType",
+      "ComponentSchema",
+      "InferSchemaType",
+      "InferComponent",
+      "ComponentDefinition",
+      "ComponentBody",
+      "ComponentDef",
+    ]);
+    const declared = corpus()
+      .sources.filter((source) => source.dir === "core")
+      .flatMap((source) =>
+        source.analysis.declarations
+          .filter((declaration) => names.has(declaration.name))
+          .map((declaration) => `${source.file}: ${declaration.text}`),
+      );
+    expect(declared).toEqual([]);
+  });
+
   it("every rule has zero hits outside the deferred list", async () => {
     const problems: string[] = [];
     if (existsSync(path.join(repoRoot, "packages/schema/tests/deps-graph.known.json"))) {
