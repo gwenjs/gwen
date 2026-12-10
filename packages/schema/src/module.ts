@@ -169,6 +169,15 @@ export interface PluginDeclaration {
   /** Options passed as the first argument to the factory. Must be JSON-serializable. */
   options?: unknown;
   /**
+   * Where the options come from at run time, instead of `options`.
+   * A string is a top-level key of `gwen.config`: its run-time value is the options, `{}` when absent.
+   * A map goes from an option field to a `gwen.config` key: the options are `{ field: gwenConfig[key] }`,
+   * and a field whose key has no value stays `undefined`.
+   * Exclusive with `options`: a declaration with both is refused with `APP:PLUGIN_NOT_DECLARATIVE`.
+   * The type allows both so the run-time check stays the guard.
+   */
+  optionsFrom?: string | { readonly [optionField: string]: string };
+  /**
    * Runtime plugin name of what this declaration builds. Data only, read at build time.
    * Keep it equal to the `name` of the plugin instance. A later declaration lists it in
    * `requires.plugins` and the build checks it is installed before. Absent = this declaration

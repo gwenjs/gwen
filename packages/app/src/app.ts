@@ -28,10 +28,10 @@ import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./
 import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
+import { isOptionsFrom, isPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BUILT_IN_MODULES } from "./built-in-modules";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
-import { GwenError } from "@gwenjs/schema";
-import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
+import { GwenError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
@@ -437,7 +437,9 @@ export class GwenApp {
        * `export`, an empty `src`, a malformed `name`, non-JSON options, or a malformed `requires` or `provides`
        * throw `APP:PLUGIN_NOT_DECLARATIVE`.
        * A `devOnly` other than `true` or `undefined` throws the same error.
-       * `options: undefined` is stored like an absent `options`.
+       * `options: undefined` is stored like an absent `options`, and so is `optionsFrom: undefined`.
+       * `options` together with `optionsFrom`, or an `optionsFrom` that is not a non-empty string
+       * or a map of non-empty strings, throws the same error.
        */
       addPlugin(decl: PluginDeclaration): void {
         const value: unknown = decl;
@@ -455,6 +457,18 @@ export class GwenApp {
           throw pluginNotDeclarative(
             `Plugin declaration "${value.src}" has options that are not JSON-serializable.`,
             "Pass JSON data only: objects, arrays, strings, finite numbers, booleans, and null.",
+          );
+        }
+        if (value.options !== undefined && value.optionsFrom !== undefined) {
+          throw pluginNotDeclarative(
+            `Plugin declaration "${value.src}" has both options and optionsFrom.`,
+            "Use options for fixed JSON data, or optionsFrom for a gwen.config key, not both.",
+          );
+        }
+        if (value.optionsFrom !== undefined && !isOptionsFrom(value.optionsFrom)) {
+          throw pluginNotDeclarative(
+            `Plugin declaration "${value.src}" has an optionsFrom that is not a non-empty string or a map of non-empty strings.`,
+            "Pass a gwen.config key, or a map from option field to gwen.config key.",
           );
         }
         app._pluginDeclarations.push(storedPluginDeclaration(value));
@@ -536,66 +550,6 @@ export class GwenApp {
     }
     await this.buildHooks.callHook("module:done", mod);
   }
-}
-
-function isStringList(value: unknown): value is readonly string[] {
-  return Array.isArray(value) && value.every((item) => typeof item === "string");
-}
-
-/** Same rule as the runtime check of core: `major` is an integer >= 1, `minor` an integer >= 0. */
-function isExtensionApi(value: unknown): boolean {
-  if (!isPlainRecord(value)) return false;
-  const { major, minor } = value;
-  return (
-    typeof major === "number" &&
-    Number.isInteger(major) &&
-    major >= 1 &&
-    typeof minor === "number" &&
-    Number.isInteger(minor) &&
-    minor >= 0
-  );
-}
-
-/** `requires.plugins` holds names or `{ name, extensionApi }` extension objects. */
-function isPluginRequirementList(value: unknown): boolean {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (item) =>
-        typeof item === "string" ||
-        (isPlainRecord(item) && typeof item.name === "string" && isExtensionApi(item.extensionApi)),
-    )
-  );
-}
-
-function isRequires(value: unknown): boolean {
-  if (!isPlainRecord(value)) return false;
-  const { plugins, services, optional } = value;
-  return (
-    (plugins === undefined || isPluginRequirementList(plugins)) &&
-    (services === undefined || isStringList(services)) &&
-    (optional === undefined || isStringList(optional))
-  );
-}
-
-function isPluginDeclaration(value: unknown): value is PluginDeclaration {
-  if (!isPlainRecord(value)) return false;
-  if (typeof value.src !== "string") return false;
-  if (value.src.length === 0) return false;
-  if ("export" in value && typeof value.export !== "string") return false;
-  if ("name" in value && (typeof value.name !== "string" || value.name.length === 0)) return false;
-  if (value.requires !== undefined && !isRequires(value.requires)) return false;
-  if (value.provides !== undefined && !isStringList(value.provides)) return false;
-  if ("devOnly" in value && value.devOnly !== undefined && value.devOnly !== true) return false;
-  return true;
-}
-
-/** Keeps every field of the declaration. Drops an explicit `options: undefined` so the stored row matches an absent field. */
-function storedPluginDeclaration(value: PluginDeclaration): PluginDeclaration {
-  if (value.options !== undefined) return value;
-  const stored: PluginDeclaration = { ...value };
-  delete stored.options;
-  return stored;
 }
 
 const REASON_NAME = 'the name must be "<namespace>:<transform>" in lower case';

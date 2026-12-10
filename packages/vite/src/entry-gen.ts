@@ -126,8 +126,26 @@ export function wasmFactorySpecifier(variant: string, profile: EntryProfile): st
 /** Id of the resolved generated entry. `gwen:dev-strip` reads it: this module has no file name. */
 export const RESOLVED_ENTRY_ID = "\0/@gwenjs/gwen-entry";
 
+/**
+ * The source of the factory's first argument, or `undefined` for no argument.
+ * `options` are inlined as JSON. `optionsFrom` reads `gwenConfig` at run time:
+ * a key gives its value or `{}`, a map gives `{ field: value }` with a computed key,
+ * so a field named `__proto__` stays an own property.
+ */
+function optionsArgument(declaration: PluginDeclaration): string | undefined {
+  const from = declaration.optionsFrom;
+  if (typeof from === "string") return `gwenConfig[${JSON.stringify(from)}] ?? {}`;
+  if (from !== undefined) {
+    const fields = Object.entries(from).map(
+      ([field, key]) => `[${JSON.stringify(field)}]: gwenConfig[${JSON.stringify(key)}]`,
+    );
+    return `{ ${fields.join(", ")} }`;
+  }
+  return declaration.options !== undefined ? JSON.stringify(declaration.options) : undefined;
+}
+
 function declarationAccept(index: number, declaration: PluginDeclaration): string {
-  const opts = declaration.options !== undefined ? JSON.stringify(declaration.options) : "";
+  const opts = optionsArgument(declaration) ?? "";
   const call = opts === "" ? "()" : `(${opts})`;
   const nextFactory =
     declaration.export === undefined ? "mod.default" : `mod.${declaration.export} ?? mod.default`;
@@ -214,7 +232,7 @@ export function generateEntryModule(
   ];
 
   for (const [i, d] of declarations.entries()) {
-    const opts = d.options !== undefined ? JSON.stringify(d.options) : undefined;
+    const opts = optionsArgument(d);
     if (d.devOnly === true) {
       const factory = d.export ? `_gwenMod${i}.${d.export}` : `_gwenMod${i}.default`;
       bootstrapLines.push(
