@@ -42,9 +42,25 @@ function textFinding(table, entry, pkg) {
   if (!present(en.fix) || !present(fr.fix)) return hit;
   return undefined;
 }
+function constLines(name, members) {
+  if (members.length === 0) return [`export const ${name} = {} as const;`, ""];
+  const lines = [`export const ${name} = {`];
+  for (const member of members) {
+    if (member.cause !== undefined) lines.push(`  /** ${member.cause} */`);
+    lines.push(`  ${member.key}: ${JSON.stringify(member.code)},`);
+  }
+  lines.push("} as const;", "");
+  return lines;
+}
+/** The package that owns `packages/<dir>/src/...`, as its import specifier. */
+function specifierOf(rel) {
+  return `@gwenjs/${rel.split("/")[1]}`;
+}
+/** The text of the table file, and of each const the table emits into another file. */
 function render(table) {
   const groups = new Map();
   const codes = [];
+  const emitTo = table.emitTo ?? {};
   for (const entry of table.codes) {
     const code = `${table.prefix}:${entry.name}`;
     if (entry.engine === true && entry.constant === false) codes.push(JSON.stringify(code));
@@ -58,21 +74,27 @@ function render(table) {
   }
   if (groups.size === 0 && present(table.const)) groups.set(table.const, []);
   const lines = ["// @generated"];
+  const emitted = [];
+  const bySpecifier = new Map();
   for (const [name, members] of groups) {
-    if (members.length === 0) lines.push(`export const ${name} = {} as const;`);
-    else {
-      lines.push(`export const ${name} = {`);
-      for (const member of members) {
-        if (member.cause !== undefined) lines.push(`  /** ${member.cause} */`);
-        lines.push(`  ${member.key}: ${JSON.stringify(member.code)},`);
-      }
-      lines.push("} as const;");
-    }
-    lines.push("");
+    if (!present(emitTo[name])) continue;
+    emitted.push({
+      rel: emitTo[name],
+      text: ["// @generated", ...constLines(name, members)].join("\n"),
+    });
+    const specifier = specifierOf(emitTo[name]);
+    bySpecifier.set(specifier, [...(bySpecifier.get(specifier) ?? []), name]);
+  }
+  for (const [specifier, names] of bySpecifier) {
+    lines.push(`import { ${names.join(", ")} } from ${JSON.stringify(specifier)};`);
+    lines.push(`export { ${names.join(", ")} };`, "");
+  }
+  for (const [name, members] of groups) {
+    if (!present(emitTo[name])) lines.push(...constLines(name, members));
   }
   lines.push(`export const ENGINE_CODES = [${codes.join(", ")}] as const;`);
   lines.push("");
-  return lines.join("\n");
+  return { text: lines.join("\n"), emitted };
 }
 const PAGES = [
   ["docs/api/errors.md", "en"],
@@ -177,13 +199,14 @@ function readRegion(text, prefix) {
 }
 const SOURCE = /\.(ts|mjs)$/;
 const NOT_SOURCE = /(^errors\.generated\.ts$|\.d\.ts$|\.(test|spec|test-d)\.(ts|mjs)$)/;
-function sourceFiles(dir, out) {
+function sourceFiles(dir, out, skip = new Set()) {
   if (!existsSync(dir)) return out;
   for (const item of readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, item.name);
     if (item.isDirectory()) {
-      if (!["tests", "__tests__", "node_modules"].includes(item.name)) sourceFiles(full, out);
-    } else if (SOURCE.test(item.name) && !NOT_SOURCE.test(item.name)) out.push(full);
+      if (!["tests", "__tests__", "node_modules"].includes(item.name)) sourceFiles(full, out, skip);
+    } else if (SOURCE.test(item.name) && !NOT_SOURCE.test(item.name) && !skip.has(full))
+      out.push(full);
   }
   return out;
 }
@@ -221,8 +244,12 @@ function aliasesOf(text, name) {
 function emitterFindings(rootDir, tables) {
   const files = [];
   const dir = path.join(rootDir, "packages");
+  const emitted = new Set();
+  for (const name of packageNames(rootDir))
+    for (const rel of Object.values(readTable(rootDir, name).emitTo ?? {}))
+      emitted.add(path.join(rootDir, rel));
   for (const pkg of existsSync(dir) ? readdirSync(dir) : [])
-    sourceFiles(path.join(dir, pkg, "src"), files);
+    sourceFiles(path.join(dir, pkg, "src"), files, emitted);
   const text = files.map((file) => readFileSync(file, "utf8")).join("\n");
   const literals = new Set(
     [...text.matchAll(/(?<![A-Z0-9_:])[A-Z][A-Z0-9_]*:[A-Z0-9_]+(?![A-Z0-9_])/g)].map(
@@ -236,7 +263,8 @@ function emitterFindings(rootDir, tables) {
   );
   const findings = [];
   for (const { name, table } of tables) {
-    if (sourceFiles(path.join(rootDir, "packages", name, "src"), []).length === 0) continue;
+    if (sourceFiles(path.join(rootDir, "packages", name, "src"), [], emitted).length === 0)
+      continue;
     const aliases = new Map();
     for (const entry of table.codes) {
       if (!isListable(entry)) continue;
@@ -302,7 +330,10 @@ export function generate(options) {
         bad = true;
       }
     }
-    if (!bad) ready.push({ name: item.name, table: item.table, text: render(item.table) });
+    if (!bad) {
+      const { text, emitted } = render(item.table);
+      ready.push({ name: item.name, table: item.table, text, emitted });
+    }
   }
   if (findings.length > 0) return { pass: false, findings };
   const engine = engineFindings(rootDir, tables, command);
@@ -318,6 +349,11 @@ export function generate(options) {
       const file = path.join(rootDir, relativeFile(item.name));
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, item.text);
+      for (const out of item.emitted) {
+        const target = path.join(rootDir, out.rel);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, out.text);
+      }
       for (const [rel, lang] of PAGES) {
         const next = writeRegion(
           pageText.get(rel),
@@ -334,6 +370,10 @@ export function generate(options) {
     const current = readOptional(path.join(rootDir, relativeFile(item.name)));
     if (current !== item.text)
       findings.push({ rule: "stale", subject: relativeFile(item.name), command });
+    for (const out of item.emitted) {
+      if (readOptional(path.join(rootDir, out.rel)) !== out.text)
+        findings.push({ rule: "stale", subject: out.rel, command });
+    }
   }
   const stalePages = new Set();
   for (const item of ready) {

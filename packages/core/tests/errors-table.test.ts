@@ -21,6 +21,7 @@ const script = path.join(repo, "scripts/errors-table.mjs");
 
 const TABLE = "packages/core/errors.table.json";
 const GENERATED = "packages/core/src/errors.generated.ts";
+const EMITTED = "packages/schema/src/core-codes.generated.ts";
 const BRIDGE_FILE = "packages/core/src/bridge/index.ts";
 const ENGINE_DIR = "crates/gwen-core/src";
 const EN_PAGE = "docs/api/errors.md";
@@ -97,7 +98,7 @@ function engineLiterals(): string[] {
 function copyRoot(): string {
   const root = mkdtempSync(path.join(tmpdir(), "core-errors-table-"));
   roots.push(root);
-  for (const rel of [TABLE, GENERATED, EN_PAGE, FR_PAGE, ENGINE_DIR, ...OTHER]) {
+  for (const rel of [TABLE, GENERATED, EMITTED, EN_PAGE, FR_PAGE, ENGINE_DIR, ...OTHER]) {
     if (!existsSync(path.join(repo, rel))) continue;
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     cpSync(path.join(repo, rel), path.join(root, rel), { recursive: true });
@@ -150,7 +151,8 @@ function sortedPairs(value: object): [string, unknown][] {
 /** The generated file, read as text after an existence check: nothing imports it in this part. */
 function generatedText(): string {
   expect(existsSync(path.join(repo, GENERATED))).toBe(true);
-  return readText(GENERATED);
+  expect(existsSync(path.join(repo, EMITTED))).toBe(true);
+  return `${readText(GENERATED)}\n${readText(EMITTED)}`;
 }
 
 /** The `key: "CORE:…"` pairs of one generated constants object. */
@@ -188,7 +190,7 @@ describe("core errors table", () => {
     const { codes } = readTable();
     for (const name of NO_CONSTANT) expect(entryOf(codes, name).constant).toBe(false);
     for (const name of ACTOR_KEYS) expect(entryOf(codes, name).const).toBe("ActorErrorCodes");
-    expect(readText(GENERATED)).not.toContain("CORE:WASM_EXPORT_MISSING");
+    expect(generatedText()).not.toContain("CORE:WASM_EXPORT_MISSING");
     expect(readText(BRIDGE_FILE)).toMatch(
       /const BridgeErrorCodes = \{\s+WASM_EXPORT_MISSING: "CORE:WASM_EXPORT_MISSING"/,
     );
@@ -310,13 +312,13 @@ describe("core errors table", () => {
     const written = run(root, "--write");
 
     expect(written.status).toBe(0);
-    expect(readText(GENERATED, root)).toContain('  NEW_ONE: "CORE:NEW_ONE",');
+    expect(readText(EMITTED, root)).toContain('  NEW_ONE: "CORE:NEW_ONE",');
     for (const page of [EN_PAGE, FR_PAGE]) {
       expect(readText(page, root)).toContain("### CORE:NEW_ONE {#core-new-one}");
       expect(anchorNames(readText(page, root))).toHaveLength(countBefore + 1);
     }
     const after = snapshot(root);
     const changed = [...after.keys()].filter((rel) => after.get(rel) !== before.get(rel));
-    expect(changed.sort()).toEqual([EN_PAGE, FR_PAGE, GENERATED].sort());
+    expect(changed.sort()).toEqual([EN_PAGE, FR_PAGE, EMITTED].sort());
   });
 });

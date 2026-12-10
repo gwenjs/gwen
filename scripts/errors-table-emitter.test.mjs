@@ -73,6 +73,10 @@ function copyRepo(root) {
   for (const pkg of readdirSync(path.join(repo, "packages"))) {
     const own = [`packages/${pkg}/errors.table.json`, `packages/${pkg}/src/errors.generated.ts`];
     for (const rel of own) if (existsSync(path.join(repo, rel))) copy(root, rel);
+    const table = path.join(repo, own[0]);
+    if (!existsSync(table)) continue;
+    const emitted = JSON.parse(readFileSync(table, "utf8")).emitTo ?? {};
+    for (const rel of Object.values(emitted)) copy(root, rel);
   }
   for (const rel of PAGES) copy(root, rel);
   for (const crate of readdirSync(path.join(repo, "crates"))) {

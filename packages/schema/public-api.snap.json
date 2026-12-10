@@ -2,6 +2,7 @@
   ".": {
     "values": [
       "CORE_RANGE",
+      "CoreErrorCodes",
       "ENGINE_DEFAULTS",
       "FRAMEWORK_RANGES",
       "GWEN_DOCS_BASE",

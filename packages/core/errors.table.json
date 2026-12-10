@@ -1,5 +1,5 @@
 {
-  "prefix": "CORE", "const": "CoreErrorCodes",
+  "prefix": "CORE", "const": "CoreErrorCodes", "emitTo": {"CoreErrorCodes": "packages/schema/src/core-codes.generated.ts"},
   "codes": [
     { "name": "HOOK_NAME_INVALID", "kind": "error", "engine": false,
       "en": {"cause":"The name is not `namespace:action` (`reason` `\"format\"`), or `emit` / a plugin `engine.hooks.callHook*` used a reserved namespace (`reason` `\"reserved\"`): `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, `service`.","fix":"Use `\"namespace:action\"`, for example `\"enemy:died\"`. Listen to a reserved name with `useHook`. Emit a name from your own namespace, declared with `defineHooks`."},
