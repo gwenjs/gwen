@@ -24,12 +24,35 @@ function gwenPlugin(options?: Parameters<typeof gwen>[0]) {
   return plugin;
 }
 
+/** The two bootstrap declarations the renderer base module registers. */
+const BOOTSTRAP: Parameters<typeof generateEntryModule>[5] = [
+  {
+    src: "@gwenjs/renderer-core",
+    export: "RenderHostPlugin",
+    name: "gwen:viewports",
+    optionsFrom: { viewports: "viewports" },
+  },
+  {
+    src: "@gwenjs/renderer-core",
+    export: "ScreenPlugin",
+    name: "gwen:screen",
+    optionsFrom: "screen",
+  },
+];
+
 function entryModule(
   hasScenesDir: boolean,
   declarations: Parameters<typeof generateEntryModule>[1] = [],
   cssFiles: Parameters<typeof generateEntryModule>[2] = [],
 ): string {
-  return generateEntryModule(hasScenesDir, declarations, cssFiles, entryResolvedFixture);
+  return generateEntryModule(
+    hasScenesDir,
+    declarations,
+    cssFiles,
+    entryResolvedFixture,
+    "release",
+    BOOTSTRAP,
+  );
 }
 
 // ── Plugin instantiation ──────────────────────────────────────────────────────
@@ -414,11 +437,13 @@ describe("generateEntryModule — bootstrap correctness", () => {
     }
   });
 
-  it("imports RenderHostPlugin and ScreenPlugin from @gwenjs/app", () => {
+  it("imports RenderHostPlugin and ScreenPlugin from @gwenjs/renderer-core", () => {
     const code = entryModule(false);
-    expect(code).toContain('from "@gwenjs/app"');
-    expect(code).toContain("RenderHostPlugin");
-    expect(code).toContain("ScreenPlugin");
+    expect(code).not.toContain('from "@gwenjs/app"');
+    expect(code).toContain(
+      'import { RenderHostPlugin as _gwenBoot0 } from "@gwenjs/renderer-core"',
+    );
+    expect(code).toContain('import { ScreenPlugin as _gwenBoot1 } from "@gwenjs/renderer-core"');
   });
 
   it("no declarations: no extra static plugin imports", () => {
@@ -616,7 +641,7 @@ describe("generateEntryModule — bootstrap correctness", () => {
       const letIdx = code.indexOf("let engine;");
       const tryIdx = code.indexOf("try {");
       const createIdx = code.indexOf("engine = await createEngine(");
-      const viewportsIdx = code.indexOf("engine.use(RenderHostPlugin");
+      const viewportsIdx = code.indexOf("engine.use(_gwenBoot0(");
       const startIdx = code.indexOf("await engine.start");
       const lastUseIdx = code.lastIndexOf("engine.use(");
       const stopIdx = code.indexOf("if (engine) await engine.stop().catch(() => {});");
@@ -641,8 +666,8 @@ describe("generateEntryModule — bootstrap correctness", () => {
 
   it("declarations are installed after gwenConfig.plugins and before local plugins", () => {
     const code = entryModule(true, [{ src: "@gwenjs/audio" }]);
-    const viewports = code.indexOf("engine.use(RenderHostPlugin");
-    const screen = code.indexOf("engine.use(ScreenPlugin");
+    const viewports = code.indexOf("engine.use(_gwenBoot0(");
+    const screen = code.indexOf("engine.use(_gwenBoot1(");
     const configPlugins = code.indexOf("gwenConfig.plugins");
     const declared = code.indexOf("engine.use(_gwenPlugin0");
     const local = code.indexOf("for (const factory of _localPlugins) await engine.use(factory());");

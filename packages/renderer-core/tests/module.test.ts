@@ -23,11 +23,11 @@ function recordingKit(calls: string[]): GwenKit {
 }
 
 describe("@gwenjs/renderer-core module", () => {
-  it("the module claims no config key and installs no plugin", async () => {
+  it("the module claims no config key and only records declarations", async () => {
     const loaded = await import("@gwenjs/renderer-core/module");
     expect(loaded.default.meta.configKey).toBeUndefined();
     const calls: string[] = [];
     await loaded.default.setup({}, recordingKit(calls));
-    expect(calls).toEqual(["addAutoImports"]);
+    expect(calls).toEqual(["addAutoImports", "addPlugin", "addPlugin"]);
   });
 });

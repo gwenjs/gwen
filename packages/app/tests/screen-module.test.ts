@@ -41,7 +41,7 @@ describe("renderer-core screen module", () => {
     }
     expect(conflict).toBeUndefined();
     expect(
-      app.plugins.map((plugin) => plugin.name).filter((name) => name === "gwen:screen"),
+      app.bootstrapDeclarations.map((entry) => entry.name).filter((name) => name === "gwen:screen"),
     ).toEqual(["gwen:screen"]);
   });
 });
