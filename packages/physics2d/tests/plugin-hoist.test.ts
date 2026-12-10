@@ -38,6 +38,23 @@ const TAKE_NONE: ReadonlyArray<readonly [string, ts.SourceFile]> = HOISTED.filte
   ([name]) => name === "noBodyError" || name === "notKinematicError",
 );
 
+/** The thirteen body methods of `createAPI`, each a module function of index taking `st` first. */
+const BODY_METHODS: readonly string[] = [
+  "addRigidBody",
+  "removeBody",
+  "hasBody",
+  "getBodyKind",
+  "setKinematicPosition",
+  "setKinematicPositionWithAngle",
+  "teleportBody",
+  "bulkStepKinematics",
+  "applyImpulse",
+  "setLinearVelocity",
+  "getLinearVelocity",
+  "getPosition",
+  "setLinearDamping",
+];
+
 /** The function and interface declarations that are statements of the module. */
 function moduleDeclarations(source: ts.SourceFile): Map<string, ts.Node> {
   const found = new Map<string, ts.Node>();
@@ -76,6 +93,45 @@ function declaredUnder(root: ts.Node): Set<string> {
   };
   visit(root);
   return names;
+}
+
+/** The object literal that initialises `const api` in createAPI, or undefined. */
+function apiLiteral(): ts.ObjectLiteralExpression | undefined {
+  let found: ts.ObjectLiteralExpression | undefined;
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      node.name.getText(index) === "api" &&
+      node.initializer !== undefined &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      found = node.initializer;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(index);
+  return found;
+}
+
+/**
+ * The one call an `api` arrow makes: its expression body, or the only `return` of its block.
+ * Undefined for anything else (a second statement, a member that is not an arrow).
+ */
+function singleCall(
+  member: ts.ObjectLiteralElementLike | undefined,
+): ts.CallExpression | undefined {
+  if (member === undefined || !ts.isPropertyAssignment(member)) return undefined;
+  const arrow = member.initializer;
+  if (!ts.isArrowFunction(arrow)) return undefined;
+  let body: ts.Node = arrow.body;
+  if (ts.isBlock(body)) {
+    const only = body.statements.length === 1 ? body.statements[0] : undefined;
+    if (only === undefined || !ts.isReturnStatement(only) || only.expression === undefined) {
+      return undefined;
+    }
+    body = only.expression;
+  }
+  return ts.isCallExpression(body) ? body : undefined;
 }
 
 /** The type text of each parameter of a function declaration. */
@@ -144,5 +200,68 @@ describe("Physics2D plugin hoist", () => {
     if (body !== undefined) ts.forEachChild(body, visit);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain("cfg.debug");
+  });
+  it("the thirteen body methods are module functions of index taking P2State first and each api member is one call to its function", () => {
+    const declared = moduleDeclarations(index);
+    const literal = apiLiteral();
+    expect(literal).toBeDefined();
+    const members = new Map<string, ts.ObjectLiteralElementLike>();
+    for (const member of literal?.properties ?? []) {
+      if (member.name !== undefined) members.set(member.name.getText(index), member);
+    }
+
+    const notModuleFunctions: string[] = [];
+    const notStateFirst: string[] = [];
+    const notOneCall: string[] = [];
+    const wrongFirstArgument: string[] = [];
+    const strayArguments: string[] = [];
+    const insideMakeAdapter = declaredUnder(makeAdapterBody() ?? index);
+    for (const name of BODY_METHODS) {
+      const declaration = declared.get(name);
+      if (declaration === undefined || insideMakeAdapter.has(name)) notModuleFunctions.push(name);
+      else if (
+        parameterNames(index, declaration)[0] !== "st" ||
+        parameterTypes(index, declaration)[0] !== "P2State"
+      ) {
+        notStateFirst.push(name);
+      }
+
+      const call = singleCall(members.get(name));
+      if (call === undefined || call.expression.getText(index) !== name) {
+        notOneCall.push(name);
+        continue;
+      }
+      if (call.arguments[0]?.getText(index) !== "st") wrongFirstArgument.push(name);
+      // The bridge getter reaches the function (live or live()), and no other call hides in the
+      // arguments: live() must still run before any other effect.
+      const texts = call.arguments.map((argument) => argument.getText(index));
+      const nested: string[] = [];
+      for (const argument of call.arguments) {
+        const visit = (node: ts.Node): void => {
+          if (ts.isCallExpression(node) && node.getText(index) !== "live()") {
+            nested.push(node.getText(index));
+          }
+          ts.forEachChild(node, visit);
+        };
+        visit(argument);
+      }
+      if (!(texts.includes("live") || texts.includes("live()")) || nested.length > 0) {
+        strayArguments.push(name);
+      }
+    }
+    expect(notModuleFunctions).toEqual([]);
+    expect(notStateFirst).toEqual([]);
+    expect(notOneCall).toEqual([]);
+    expect(wrongFirstArgument).toEqual([]);
+    expect(strayArguments).toEqual([]);
+
+    const moduleLets = index.statements
+      .filter(
+        (statement) =>
+          ts.isVariableStatement(statement) &&
+          (statement.declarationList.flags & ts.NodeFlags.Const) === 0,
+      )
+      .map((statement) => statement.getText(index));
+    expect(moduleLets).toEqual([]);
   });
 });
