@@ -719,6 +719,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CameraState",
     "CameraStateStore",
     "ComponentType",
+    "CoreErrorCodes",
     "DeepPartial",
     "DisposableRegistryBase",
     "ENGINE_DEFAULTS",
