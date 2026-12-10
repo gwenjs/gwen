@@ -290,6 +290,7 @@ function scanFile(
           const interfaceName = statement.name.text;
           if (
             interfaceName !== "GwenProvides" &&
+            interfaceName !== "GwenEngineServices" &&
             interfaceName !== "GwenRuntimeHooks" &&
             interfaceName !== "GwenPluginRegistry"
           ) {
@@ -299,6 +300,16 @@ function scanFile(
             if (!ts.isPropertySignature(member) && !ts.isMethodSignature(member)) continue;
             const key = memberName(member.name);
             if (key === undefined) continue;
+            if (interfaceName === "GwenEngineServices") {
+              findings.push({
+                code: ConformanceErrorCodes.AUGMENT_TARGET,
+                message: `GwenEngineServices key "${key}" is engine-owned and cannot be declared by a plugin`,
+                hint: SERVICE_HINT,
+                file: file.relative,
+                line: lineOf(source, member.name),
+              });
+              continue;
+            }
             if (interfaceName === "GwenProvides" && Object.hasOwn(FRAMEWORK_PROVIDES_KEYS, key)) {
               findings.push({
                 code: ConformanceErrorCodes.AUGMENT_TARGET,

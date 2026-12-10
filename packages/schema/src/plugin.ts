@@ -21,6 +21,32 @@ import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenIntrospection } from "./introspection.js";
 
 /**
+ * Services the engine itself registers. A plugin never declares them in
+ * {@link GwenPlugin.provides}. `@gwenjs/core` adds its own keys through
+ * declaration merging; {@link GwenProvides} extends this interface.
+ *
+ * @example
+ * ```typescript
+ * // In @gwenjs/core:
+ * declare module "@gwenjs/schema" {
+ *   interface GwenEngineServices {
+ *     errors: EngineErrorBus
+ *   }
+ * }
+ * ```
+ */
+export interface GwenEngineServices {
+  /** The engine-level structured logger. Inject via `engine.inject('logger')`. */
+  logger: IGwenLogger;
+  /** 2D transform reader. Inject via `engine.inject('transform:2d')`. */
+  "transform:2d": TransformReader2D;
+  /** 3D transform reader. Inject via `engine.inject('transform:3d')`. */
+  "transform:3d": TransformReader3D;
+  /** Read-only view of the engine. Dev only: absent in a prod build. Read it via `engine.tryInject('introspection')` or `requires.services`. */
+  introspection: GwenIntrospection;
+}
+
+/**
  * Augmentable interface for the typed provide/inject registry.
  * Plugin packages extend this via declaration merging.
  *
@@ -34,9 +60,7 @@ import type { GwenIntrospection } from "./introspection.js";
  * }
  * ```
  */
-export interface GwenProvides {
-  /** The engine-level structured logger. Inject via `engine.inject('logger')`. */
-  logger: IGwenLogger;
+export interface GwenProvides extends GwenEngineServices {
   /** Shared layer host. Inject via `engine.inject('layerManager')`. */
   layerManager: LayerHost;
   /** Shared screen info. Inject via `engine.inject('screenService')`. */
@@ -45,14 +69,8 @@ export interface GwenProvides {
   viewportManager: ViewportStore;
   /** Shared camera state. Inject via `engine.inject('cameraManager')`. */
   cameraManager: CameraStateStore;
-  /** 2D transform reader. Inject via `engine.inject('transform:2d')`. */
-  "transform:2d": TransformReader2D;
-  /** 3D transform reader. Inject via `engine.inject('transform:3d')`. */
-  "transform:3d": TransformReader3D;
   /** Asset registry. Inject via `engine.inject('assets')`. */
   assets: AssetsService;
-  /** Read-only view of the engine. Dev only: absent in a prod build. Read it via `engine.tryInject('introspection')` or `requires.services`. */
-  introspection: GwenIntrospection;
 }
 
 /**
@@ -69,14 +87,7 @@ export type GwenServiceKey = keyof GwenProvides & string;
  * {@link GwenPlugin.provides}. `introspection` only in a dev build, once the engine provides it.
  * `transform:2d` and `transform:3d` are provided by every core engine.
  */
-export type GwenEngineServiceKey =
-  | "logger"
-  | "errors"
-  | "wasm:bridge"
-  | "memory"
-  | "introspection"
-  | "transform:2d"
-  | "transform:3d";
+export type GwenEngineServiceKey = keyof GwenEngineServices & string;
 
 /**
  * Service keys a plugin may declare in {@link GwenPlugin.provides}:

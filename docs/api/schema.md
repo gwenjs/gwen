@@ -44,6 +44,31 @@ type GwenServiceKey = keyof GwenProvides & string
 
 **Description.** A key of `GwenProvides`. Service keys have no naming rule except the reserved prefix `renderer:<name>`. Only a `RendererService` value may use that prefix. Nothing checks this prefix yet.
 
+### GwenEngineServices
+
+**Signature:**
+```ts
+interface GwenEngineServices {
+  logger: IGwenLogger
+  'transform:2d': TransformReader2D
+  'transform:3d': TransformReader3D
+  introspection: GwenIntrospection
+}
+type GwenEngineServiceKey = keyof GwenEngineServices & string
+```
+
+**Description.** The services the engine registers itself. `GwenProvides` extends this interface, so each key is also a `GwenServiceKey`. A plugin never declares one in `provides`. `GwenPluginServiceKey` is every `GwenServiceKey` that is not a `GwenEngineServiceKey`. `@gwenjs/core` adds `errors`, `wasm:bridge` and `memory` through declaration merging. Only the framework packages augment it:
+
+```ts
+declare module "@gwenjs/schema" {
+  interface GwenEngineServices {
+    errors: EngineErrorBus
+  }
+}
+```
+
+A plugin that augments `GwenEngineServices` gets `AUGMENT_TARGET` from `@gwenjs/plugin-conformance`. A plugin augments `GwenProvides` instead.
+
 ### GwenEngineBase
 
 Service registry methods on the engine surface plugins receive. Each key is a `GwenServiceKey`. The value type is `GwenProvides[K]`.

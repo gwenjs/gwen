@@ -41,6 +41,7 @@ export type {
   GwenPluginName,
   GwenPluginRegistry,
   GwenEngineServiceKey,
+  GwenEngineServices,
   GwenExtensionApi,
   GwenExtensionRequirement,
   GwenExtensionService,

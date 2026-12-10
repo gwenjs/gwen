@@ -62,6 +62,7 @@ interface Hit extends HitLike {
 const AUGMENTED_CONTRACTS = new Set([
   "GwenRuntimeHooks",
   "GwenProvides",
+  "GwenEngineServices",
   "GwenModuleOptions",
   "GwenPrefabExtensions",
   "GwenSceneExtensions",

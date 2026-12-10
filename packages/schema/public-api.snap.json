@@ -56,6 +56,7 @@
       "GwenEngineBase",
       "GwenEngineConfig",
       "GwenEngineServiceKey",
+      "GwenEngineServices",
       "GwenEngineState",
       "GwenEngineStateChangeReason",
       "GwenErrorBusBase",
