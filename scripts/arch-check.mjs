@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { layerIndex, layersRuleOf, unitOfFile } from "./arch-map.mjs";
+import { sizeReport, splitSizeEntries } from "./arch-size.mjs";
 import { generatedPaths } from "./generated-files.mjs";
 import { isProductionPath } from "./move-proof-paths.mjs";
 
@@ -618,7 +619,8 @@ function ruleFaults(map) {
 export function DependencyCheck(map, baseline, root) {
   const faults = [...ruleFaults(map), ...entryFaults(map, baseline.entries)];
   if (faults.length > 0) return { code: 1, stdout: `${faults.join("\n")}\n` };
-  const report = reportDiff(baseline.entries, findViolations(map, root));
+  const { sized, rest } = splitSizeEntries(map, baseline.entries);
+  const report = reportDiff(rest, findViolations(map, root)) + sizeReport(map, sized, root);
   if (report === "") return { code: 0, stdout: "arch-check: ok\n" };
   return { code: 1, stdout: report };
 }
