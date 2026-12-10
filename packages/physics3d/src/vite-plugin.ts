@@ -1,11 +1,12 @@
 /**
- * @file gwen:physics3d — Vite plugin for BVH pre-baking. Layer inlining is the
- * `physics:layer-inline` unit of the physics module.
+ * @file gwen:physics3d — dev middleware of the BVH pre-bake, and the baker. The prebake unit
+ * `physics3d:bvh-prebake` and layer inlining are units of the physics module.
  */
 import type { Plugin } from "vite";
 import { GwenError } from "@gwenjs/schema";
-import { createBvhPrebakeTransform } from "@gwenjs/vite/shared/layer-utils";
+import type { GwenSourceTransform } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "./errors/codes";
+import { createBvhPrebakeTransform } from "./transforms/bvh-prebake";
 
 /**
  * Options accepted by {@link physics3dVitePlugin}.
@@ -85,7 +86,11 @@ async function bakeWithBuildTools(
   return tools.build_bvh_from_glb(bytes, mesh);
 }
 
-const bvhPrebakeTransform = createBvhPrebakeTransform({
+/**
+ * The `physics3d:bvh-prebake` unit. The 3D module registers it when `vite.bvhPrebake` is true;
+ * it shares `bakedAssets` with the dev middleware of {@link physics3dVitePlugin}.
+ */
+export const bvhPrebakeTransform: GwenSourceTransform = createBvhPrebakeTransform({
   bake: bakeWithBuildTools,
   assets: bakedAssets,
 });
@@ -103,40 +108,34 @@ function nameUnderBase(pathname: string, base: string): string | undefined {
   return name;
 }
 
-interface PipelineUnit {
-  readonly name: string;
-}
-
-function isPipelineRegister(value: unknown): value is (unit: PipelineUnit) => void {
+function isPipelineRegister(value: unknown): value is (unit: { readonly name: string }) => void {
   return typeof value === "function";
 }
 
-function pipelineApi(
-  plugins: readonly Plugin[],
-): { register: (unit: PipelineUnit) => void } | undefined {
+/** True when `gwen:transform-pipeline` is in the config and exposes its `register` api. */
+function hasPipelineApi(plugins: readonly Plugin[]): boolean {
   for (const plugin of plugins) {
     if (plugin.name !== "gwen:transform-pipeline") continue;
     const candidate: unknown = plugin.api;
     if (typeof candidate !== "object" || candidate === null || !("register" in candidate)) {
-      return undefined;
+      return false;
     }
-    const register: unknown = candidate.register;
-    if (!isPipelineRegister(register)) return undefined;
-    return { register };
+    return isPipelineRegister(candidate.register);
   }
-  return undefined;
+  return false;
 }
 
 /**
  * `gwen:physics3d` — Vite plugin for Physics 3D build-time optimizations.
  *
- * Layer inlining is not done here: the physics module registers `physics:layer-inline`.
- * A manual Vite config needs the module for it.
+ * It registers no unit. The physics module registers `physics:layer-inline`, and
+ * `physics3d:bvh-prebake` when `vite.bvhPrebake` is true. A manual Vite config needs the module
+ * for both.
  *
- * Performs the following transformation:
- * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): registers `gwen:bvh-prebake`.
- *   A relative `useMeshCollider("./f.glb", options?)` becomes `{ __bvhUrl, ...options }` (no `mesh`);
- *   `preloadMeshCollider("./f.glb", { mesh: "<name>" }?)` becomes the url. Both write `import.meta.env.BASE_URL` plus the asset name, so they honour Vite `base`. Dev serves that asset from memory.
+ * - **BVH pre-baking** (opt-in via `bvhPrebake: true`): the dev middleware serves the baked files
+ *   from memory. The unit `physics3d:bvh-prebake` rewrites a relative `useMeshCollider("./f.glb", options?)`
+ *   to `{ __bvhUrl, ...options }` (no `mesh`), and `preloadMeshCollider("./f.glb", { mesh: "<name>" }?)`
+ *   to the url. Both write `import.meta.env.BASE_URL` plus the asset name, so they honour Vite `base`.
  *
  * Registered automatically by the `physics3dModule` when added to the GWEN config.
  * Can also be added manually to a plain Vite config:
@@ -166,8 +165,7 @@ export function physics3dVitePlugin(options: GwenPhysics3DPluginOptions = {}): P
 
     configResolved(config) {
       assetBase = config.base;
-      const api = pipelineApi(config.plugins);
-      if (api === undefined) {
+      if (!hasPipelineApi(config.plugins)) {
         throw new GwenError(
           Physics3DErrorCodes.VITE_PIPELINE_MISSING,
           "gwen:transform-pipeline is not in the Vite config.",
@@ -180,7 +178,6 @@ export function physics3dVitePlugin(options: GwenPhysics3DPluginOptions = {}): P
           },
         );
       }
-      if (bvhPrebake) api.register(bvhPrebakeTransform);
     },
 
     configureServer(server) {

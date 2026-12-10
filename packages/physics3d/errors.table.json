@@ -103,6 +103,9 @@
       "fr": { "cause": "Un delta de pas n'est pas fini ou sort de 0 à 1.", "fix": "Restez dans cet intervalle." } },
     { "name": "VITE_PIPELINE_MISSING", "kind": "error", "engine": false,
       "en": { "cause": "The Vite config has no gwen:transform-pipeline.", "fix": "Add gwen() from @gwenjs/vite to the Vite config." },
-      "fr": { "cause": "La config Vite n'a pas gwen:transform-pipeline.", "fix": "Ajoutez gwen() de @gwenjs/vite à la config Vite." } }
+      "fr": { "cause": "La config Vite n'a pas gwen:transform-pipeline.", "fix": "Ajoutez gwen() de @gwenjs/vite à la config Vite." } },
+    { "name": "BVH_PREBAKE_FAILED", "kind": "error", "engine": false,
+      "en": { "cause": "`physics3d:bvh-prebake` throws this when a relative `.glb` given to `useMeshCollider` or `preloadMeshCollider` is not on disk (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), or when reading that file or baking it throws (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). An absent file names the absolute path. A thrown bake names the relative path and keeps the original error as `cause`. The `Fix:` line is present only when `NODE_ENV` is not `production`.", "fix": "Check the path relative to the importing file. Export the mesh as triangles." },
+      "fr": { "cause": "`physics3d:bvh-prebake` lève ce code quand un `.glb` relatif passé à `useMeshCollider` ou `preloadMeshCollider` n'est pas sur le disque (`packages/physics3d/src/transforms/bvh-prebake.ts#createBvhPrebakeTransform`), ou quand la lecture ou le calcul lève (`packages/physics3d/src/transforms/bvh-prebake.ts#failBake`). Un fichier absent nomme le chemin absolu. Un calcul qui lève nomme le chemin relatif et garde l'erreur d'origine dans `cause`. La ligne `Fix:` n'est présente que si `NODE_ENV` n'est pas `production`.", "fix": "Vérifiez le chemin par rapport au fichier qui importe. Exportez le maillage en triangles." } }
   ]
 }
