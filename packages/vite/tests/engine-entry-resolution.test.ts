@@ -50,7 +50,10 @@ function isRan(value: unknown): value is Ran {
   return typeof value === "object" && value !== null && "counter" in value && "engines" in value;
 }
 
-async function devRun(optimize: "include" | "exclude"): Promise<{ ran: Ran; deps: string[] }> {
+async function devRun(
+  optimize: "include" | "exclude",
+  handNoExternal = true,
+): Promise<{ ran: Ran; deps: string[] }> {
   const root = openProject();
   const cacheDir = join(root, "node_modules", ".vite");
   const server = await createServer({
@@ -63,7 +66,10 @@ async function devRun(optimize: "include" | "exclude"): Promise<{ ran: Ran; deps
     server: { middlewareMode: true, hmr: false, watch: null },
     // The test config makes the plugin non-external in the dev `ssr` environment: Node would
     // load an external plugin natively and fail on `#gwen/system`. Core stays external.
-    ssr: { noExternal: [PLUGIN], optimizeDeps: { [optimize]: [PLUGIN] } },
+    ssr: {
+      ...(handNoExternal ? { noExternal: [PLUGIN] } : {}),
+      optimizeDeps: { [optimize]: [PLUGIN] },
+    },
   });
   try {
     const mod = await server.ssrLoadModule("/src/main.ts");
@@ -136,6 +142,42 @@ describe("engine entry resolution", () => {
         "counter:3 sameEngine:true",
         "",
       ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it("dev server runs the plugin system through #gwen/system with no ssr.noExternal in the project config", async () => {
+    for (const optimize of ["include", "exclude"] as const) {
+      const { ran } = await devRun(optimize, false);
+      expect([optimize, ran.counter, ran.engines.length]).toEqual([optimize, 3, 3]);
+      for (const seen of ran.engines) expect(seen).toBe(ran.engine);
+    }
+  });
+
+  it("SSR build runs the plugin system through #gwen/system with no ssr.noExternal in the project config", async () => {
+    const root = openProject();
+    try {
+      const out = join(root, "dist/ssr");
+      await build({
+        root,
+        configFile: false,
+        logLevel: "silent",
+        plugins: [gwen()],
+        mode: "production",
+        build: { ssr: "src/server.ts", outDir: out, emptyOutDir: true },
+      });
+      const run = spawnSync(process.execPath, [join(out, "server.js")], {
+        encoding: "utf8",
+        timeout: 60_000,
+      });
+      const lines = run.stdout.trim().split("\n");
+      expect([run.status, lines[lines.length - 1], run.stderr]).toEqual([
+        0,
+        "counter:3 sameEngine:true",
+        "",
+      ]);
+      expect(readFileSync(join(out, "server.js"), "utf8")).toMatch(/from ["']@gwenjs\/core/);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
