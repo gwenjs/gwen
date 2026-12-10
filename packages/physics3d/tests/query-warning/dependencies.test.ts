@@ -102,10 +102,9 @@ describe("query-warning dependencies", () => {
       expect(helpers, name).toContain(name);
     }
     const warningSpecifiers = warningFiles.flatMap(specifiersOf);
+    const allowed = new Set(["oxc-parser", "oxc-walker", "@gwenjs/schema", "vite"]);
     const external = warningSpecifiers.filter((specifier) => !specifier.startsWith("."));
-    expect(
-      external.filter((s) => s !== "oxc-parser" && s !== "oxc-walker" && s !== "vite"),
-    ).toEqual([]);
+    expect(external.filter((specifier) => !allowed.has(specifier))).toEqual([]);
     expect(warningSpecifiers.filter((s) => s.startsWith("..") && s.includes("oxc"))).toEqual([]);
   });
 });

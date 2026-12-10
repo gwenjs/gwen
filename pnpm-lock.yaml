@@ -419,6 +419,13 @@ importers:
         version: 4.1.2(@types/node@20.19.39)(happy-dom@18.0.1)(vite@8.0.5(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)(@types/node@20.19.39)(jiti@2.6.1))
 
   packages/physics3d:
+    dependencies:
+      oxc-parser:
+        specifier: ^0.123.0
+        version: 0.123.0(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2)
+      oxc-walker:
+        specifier: ^0.7.0
+        version: 0.7.0(oxc-parser@0.123.0(@emnapi/core@1.9.2)(@emnapi/runtime@1.9.2))
     devDependencies:
       '@gwenjs/core':
         specifier: workspace:^

@@ -248,3 +248,12 @@ interface GwenViteOptions {
   optimizer?: boolean | { debug?: boolean }
 }
 ```
+
+## Migration
+
+Noms retirés de `@gwenjs/vite`. Le plugin d'avertissement sur les requêtes fait désormais partie du module physique 3D.
+
+| Genre | Ancien | Nouveau |
+| --- | --- | --- |
+| fonction | `gwenPhysics3DOptimizerPlugin` (`@gwenjs/vite`) | `gwenPhysics3DOptimizerPlugin`, importé depuis `@gwenjs/physics3d/module`. Même nom de plugin `gwen:physics3d-optimizer`, mêmes avertissements |
+| type | `GwenPhysics3DOptimizerOptions` (`@gwenjs/vite`) | `GwenPhysics3DOptimizerOptions`, importé depuis `@gwenjs/physics3d/module` |

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { ViteErrorCodes } from "../src/error-codes.js";
-import { PhysicsQueryWalker } from "../src/plugins/physics3d-walker";
+import { ViteErrorCodes } from "@gwenjs/vite";
+import { PhysicsQueryWalker } from "../../src/query-warning/walker";
 
 /** Runs `run` and returns the `code` of what it throws, or `undefined` when it returns. */
 function thrownCode(run: () => unknown): string | undefined {

@@ -37,6 +37,10 @@
     "test:alloc": "vitest run --config vitest.alloc.config.ts",
     "bench:ci": "BENCH_SLOW=1 vitest run --reporter=verbose bench/timing-gate.test.ts"
   },
+  "dependencies": {
+    "oxc-parser": "^0.123.0",
+    "oxc-walker": "^0.7.0"
+  },
   "devDependencies": {
     "@gwenjs/core": "workspace:^",
     "@gwenjs/kit": "workspace:^",

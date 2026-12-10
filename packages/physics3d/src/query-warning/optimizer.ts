@@ -1,5 +1,5 @@
 /**
- * @file `gwen:physics3d-optimizer` Vite plugin — Phase 1.
+ * @file `gwen:physics3d-optimizer` Vite plugin — Phase 1. Exported from `@gwenjs/physics3d/module`.
  *
  * Detects imperative spatial query calls (`physics.castRay`, `physics.castShape`,
  * `physics.overlapShape`) inside `onUpdate`/`onBeforeUpdate`/`onAfterUpdate`
@@ -8,8 +8,8 @@
  */
 
 import type { Plugin } from "vite";
-import { PhysicsQueryWalker } from "./physics3d-walker.js";
-import type { PhysicsMethod } from "./physics3d-walker.js";
+import { PhysicsQueryWalker } from "./walker";
+import type { PhysicsMethod } from "./walker";
 
 // ─── Options ─────────────────────────────────────────────────────────────────
 
@@ -64,16 +64,17 @@ const METHOD_TO_COMPOSABLE: Record<PhysicsMethod, string> = {
  * `physics.overlapShape` inside `onUpdate` / `onBeforeUpdate` / `onAfterUpdate`
  * and emits a Vite warning pointing developers to the equivalent composable.
  *
- * **Opt-in:** this plugin is NOT included in `gwenVitePlugin()` automatically.
+ * **Opt-in:** this plugin is NOT included in `gwen()` automatically.
  * Add it explicitly to your Vite config:
  *
  * ```ts
  * // vite.config.ts
- * import { gwenVitePlugin, gwenPhysics3DOptimizerPlugin } from '@gwenjs/vite';
+ * import { gwen } from '@gwenjs/vite';
+ * import { gwenPhysics3DOptimizerPlugin } from '@gwenjs/physics3d/module';
  *
  * export default defineConfig({
  *   plugins: [
- *     gwenVitePlugin(),
+ *     gwen(),
  *     gwenPhysics3DOptimizerPlugin({ debug: true }), // ← opt-in
  *   ],
  * });

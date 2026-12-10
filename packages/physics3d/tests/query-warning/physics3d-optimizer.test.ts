@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { gwenPhysics3DOptimizerPlugin } from "../src/plugins/physics3d-optimizer";
-import type { GwenPhysics3DOptimizerOptions } from "../src/plugins/physics3d-optimizer";
+import { gwenPhysics3DOptimizerPlugin } from "../../src/query-warning/optimizer";
+import type { GwenPhysics3DOptimizerOptions } from "../../src/query-warning/optimizer";
 
 const PHYSICS_SOURCE = `
 import { defineSystem, onUpdate } from '@gwenjs/core';

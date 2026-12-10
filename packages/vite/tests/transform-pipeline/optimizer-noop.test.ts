@@ -128,6 +128,6 @@ describe("optimizer is a no-op until #69", () => {
   it("gwenOptimizerPlugin and gwenTransform are not exported", () => {
     expect("gwenOptimizerPlugin" in entry).toBe(false);
     expect("gwenTransform" in entry).toBe(false);
-    expect("gwenPhysics3DOptimizerPlugin" in entry).toBe(true);
+    expect("gwenPhysics3DOptimizerPlugin" in entry).toBe(false);
   });
 });
