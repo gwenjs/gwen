@@ -35,7 +35,10 @@ describe("the deprecated-export walker is shared, not copied", () => {
 
   it("the shared helper returns the exact sets the consumers use", () => {
     expect(deprecatedPublicExports()).toEqual([]);
-    expect(deprecatedPublicMembers()).toEqual(["@gwenjs/core . GwenEngine.createLiveQuery"]);
+    expect(deprecatedPublicMembers()).toEqual([
+      "@gwenjs/core . GwenEngine.createLiveQuery",
+      "@gwenjs/schema . GwenPluginEngine.createLiveQuery",
+    ]);
   });
 
   it("docs-deprecated.test.ts takes its deprecated names from the helper", () => {
