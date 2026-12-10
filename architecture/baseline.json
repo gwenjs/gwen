@@ -235,7 +235,7 @@
     {"rule":"size:rust","file":"crates/gwen-core/src/ecs/chunk_store.rs","to":"gwen-core","from":"gwen-core","count":1832,"ticket":"#816","reason":"the entity storage file, split by responsibility by #816"},
     {"rule":"size:rust","file":"crates/gwen-core/src/physics2d/world.rs","to":"gwen-core","from":"gwen-core","count":859,"ticket":"#815","reason":"the 2D physics world file, split by responsibility by #815"},
     {"rule":"size:rust","file":"crates/gwen-core/src/physics3d/world.rs","to":"gwen-core","from":"gwen-core","count":2541,"ticket":"#814","reason":"the 3D physics world file, split by responsibility by #814"},
-    {"rule":"size:ts","file":"packages/app/src/app.ts","to":"@gwenjs/app","from":"@gwenjs/app","count":727,"ticket":"#830","reason":"the application bootstrap file, split by responsibility by #830"},
+    {"rule":"size:ts","file":"packages/app/src/app.ts","to":"@gwenjs/app","from":"@gwenjs/app","count":709,"ticket":"#830","reason":"the application bootstrap file, split by responsibility by #830"},
     {"rule":"size:ts","file":"packages/core/src/actor/runtime/define-actor.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":657,"ticket":"#829","reason":"the actor definition file, split by responsibility by #829"},
     {"rule":"size:ts","file":"packages/core/src/actor/runtime/pool/define-actor-pool.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":699,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/core/src/engine/chunk-query.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":618,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},

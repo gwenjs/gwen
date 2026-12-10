@@ -161,3 +161,4 @@ The core build comes from the modules, not from package names. Each module decla
 
 - Code that imports `RenderHostPlugin` or `ScreenPlugin` from `@gwenjs/app` no longer compiles. Fix: import them from `@gwenjs/renderer-core`, their home.
 - Code that reads the two plugin instances from `GwenApp.plugins` finds none. Fix: read `GwenApp.bootstrapDeclarations`, which holds declarations, not instances.
+- The `viewports` and `screen` keys of `defineConfig` are typed by `@gwenjs/renderer-core/module`, no longer by `GwenUserConfig`. `gwen prepare` writes `.gwen/types/default-modules.d.ts`, which type-imports that module, so a prepared project keeps both keys typed. Fix: run `gwen prepare`; a project that does not use `.gwen/tsconfig.json` adds `import type {} from "@gwenjs/renderer-core/module"` to a `.d.ts` file of its program.
