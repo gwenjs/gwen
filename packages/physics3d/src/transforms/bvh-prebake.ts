@@ -45,8 +45,8 @@ const CALLEE_OF: Record<Form, string> = {
 /** The one source that exports both callees. */
 const CALLEE_SOURCE = "@gwenjs/physics3d";
 
-/** Code `emitAsset` throws during serve: the dev server has no bundle to write to. */
-const BUILD_ONLY = "VITE:TRANSFORM_UNSUPPORTED";
+/** Reason `emitAsset` throws with during serve: the dev server has no bundle to write to. */
+const BUILD_ONLY_REASON = ":TRANSFORM_UNSUPPORTED";
 
 interface Candidate {
   readonly call: GwenSourceRange;
@@ -255,7 +255,7 @@ function emitBaked(ctx: GwenTransformContext, name: string, bytes: Uint8Array): 
   try {
     ctx.emitAsset(name, bytes);
   } catch (caught) {
-    if (caught instanceof GwenError && caught.code === BUILD_ONLY) return;
+    if (caught instanceof GwenError && caught.code.endsWith(BUILD_ONLY_REASON)) return;
     throw caught;
   }
 }
