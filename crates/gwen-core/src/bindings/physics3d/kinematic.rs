@@ -1,4 +1,5 @@
-use super::super::{body_found, Engine, Physics3DError};
+use super::super::{Engine, Physics3DError};
+use super::body_found;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]

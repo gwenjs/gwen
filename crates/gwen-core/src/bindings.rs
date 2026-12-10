@@ -1813,25 +1813,6 @@ impl Engine {
     }
 }
 
-/// Map a world call that reports "no such body" with `false` to a typed result.
-#[cfg(feature = "physics3d")]
-fn body_found(found: bool, slot: u32) -> Result<bool, Physics3DError> {
-    if found {
-        Ok(true)
-    } else {
-        Err(Physics3DError::BodyNotFound { slot })
-    }
-}
-
-/// Refuse a body kind that is not 0 (fixed), 1 (dynamic) or 2 (kinematic).
-#[cfg(feature = "physics3d")]
-fn check_body_kind(kind: u8) -> Result<(), Physics3DError> {
-    if kind > 2 {
-        return Err(Physics3DError::InvalidBodyKind { kind });
-    }
-    Ok(())
-}
-
 // ─── build-tools exports ──────────────────────────────────────────────────────
 
 #[cfg(feature = "build-tools")]
