@@ -7,6 +7,7 @@ import { gwenHooksPlugin } from "./hooks.js";
 import { gwenLocalPluginsPlugin } from "./local-plugins.js";
 import { gwenLocalModulesPlugin } from "./local-modules.js";
 import { gwenDevStripPlugin } from "./dev-strip.js";
+import { gwenEngineEntryPlugin } from "./engine-entry.js";
 import { gwenWasmModulesDtsPlugin } from "./wasm-modules-dts.js";
 import { gwenHmrPlugin } from "./hmr.js";
 import {
@@ -38,6 +39,7 @@ export {
   generateLocalModulesModule,
 } from "./local-modules.js";
 export { gwenDevStripPlugin, type GwenDevStripReport } from "./dev-strip.js";
+export { gwenEngineEntryPlugin } from "./engine-entry.js";
 export { gwenWasmModulesDtsPlugin, type WasmModulesDtsOptions } from "./wasm-modules-dts.js";
 
 /** Built-in units, minus the name units a `disableNameInjection` option turns off. */
@@ -69,6 +71,7 @@ function enabledUnits(options: GwenViteOptions): typeof BUILT_IN_UNITS {
  * - `gwen:hooks` — generates `hooks.d.ts` from `src/hooks.ts`
  * - `gwen:local-plugins` — auto-discovers `src/plugins/`, generates `virtual:gwen/local-plugins`
  * - `gwen:local-modules` — auto-discovers `src/modules/`, generates `virtual:gwen/local-modules`
+ * - `gwen:engine-entry` — resolves `#gwen/<x>` from the project root
  * - `gwen:wasm-modules-dts` — generates `wasm-modules.d.ts` from `loadWasmModule<T>({ name })` calls
  *
  * @param options - Plugin configuration. All sub-options are optional.
@@ -110,6 +113,7 @@ export function gwenVitePlugin(options: GwenViteOptions = {}): PluginOption {
         options.localModules === false ? false : options.localModules?.dir,
       ],
     }),
+    gwenEngineEntryPlugin(),
     gwenDevStripPlugin(),
   ];
 }
