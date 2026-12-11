@@ -15,6 +15,10 @@ const NAME = "wasm-export-signatures";
 const CORE_TEST = "packages/core/tests/integration-wasm/wasm-export-signature.test.ts";
 const DOC_CHECK_2D = "packages/docs-check/tests/wasm-bridge-physics2d-exports.test.ts";
 const DOC_CHECK_3D = "packages/docs-check/tests/wasm-bridge-physics3d-exports.test.ts";
+const HAND_COMPARISONS = [
+  "packages/docs-check/tests/wasm-bridge-physics2d-exports.test.ts",
+  "packages/docs-check/tests/wasm-bridge-physics3d-exports.test.ts",
+];
 
 function source(file) {
   return readFileSync(join(repoRoot, file), "utf8");
@@ -67,6 +71,19 @@ test("no tracked file but the hand list names the hand-typed signature list", ()
     "the scan without the test file exclusion finds this file",
   );
   assert.deepEqual(filesNamingTheHandList([HAND_LIST, THIS_FILE]), []);
+});
+
+test("the hand comparison tests of the physics bridges are absent", () => {
+  const tracked = execFileSync("git", ["ls-files", "-z", "--", ...HAND_COMPARISONS], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  })
+    .split("\0")
+    .filter((file) => file !== "");
+  assert.deepEqual(tracked, [], "git ls-files still lists a hand comparison test");
+  for (const file of HAND_COMPARISONS) {
+    assert.equal(existsSync(join(repoRoot, file)), false, `${file} is still on disk`);
+  }
 });
 
 test("the signature test reads the three locks and their js, wasm and dts", () => {
