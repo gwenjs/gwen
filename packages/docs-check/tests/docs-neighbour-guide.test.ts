@@ -37,6 +37,19 @@ function migrationOf(markdown: string): string {
   return next === -1 ? rest : rest.slice(0, next);
 }
 
+/** The text of the `## ... {#id}` section: from its heading to the next `## ` heading. */
+function sectionOf(markdown: string, id: string): string {
+  const match = new RegExp(`^## .*\\{#${id}\\}\\s*$`, "m").exec(markdown);
+  expect(match, `the page has a {#${id}} section`).not.toBeNull();
+  const rest = markdown.slice(match?.index ?? 0);
+  const next = rest.indexOf("\n## ", 1);
+  return next === -1 ? rest : rest.slice(0, next);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 describe("leaving-core guide", () => {
   it("guide pages exist with the same sections", () => {
     expect(sectionIds(read(EN))).toEqual(SECTIONS);
@@ -83,5 +96,54 @@ describe("leaving-core guide", () => {
       code: 'import { defineSystem } from "#gwen/internal";\nexport const x = defineSystem;',
     });
     expect(internal?.message).toContain("#gwen/internal");
+  });
+
+  it("the vitest config fence of both pages inlines plugin-conformance", () => {
+    for (const file of [EN, FR]) {
+      const markdown = read(file);
+      const hits = extractFences(markdown, file).filter(
+        (fence) => fence.tag === "check" && fence.code.startsWith("// vitest.config.ts"),
+      );
+      expect(hits.length, `${file}: one vitest config fence`).toBe(1);
+      const inline = /inline:\s*\[([^\]]*)\]/.exec(hits[0]?.code ?? "");
+      expect(inline, `${file}: the fence has a server.deps.inline array`).not.toBeNull();
+      expect(inline?.[1] ?? "", `${file}: inline lists plugin-conformance`).toContain(
+        '"@gwenjs/plugin-conformance"',
+      );
+      expect(sectionOf(markdown, "tests"), `${file}: the reason is named`).toContain(
+        "ERR_PACKAGE_IMPORT_NOT_DEFINED",
+      );
+    }
+  });
+
+  it("the Tests section of both pages states extends true", () => {
+    for (const file of [EN, FR]) {
+      expect(sectionOf(read(file), "tests"), `${file} {#tests}`).toContain("extends: true");
+    }
+  });
+
+  it("the Manifest section of both pages lists @gwenjs/vite as a devDependency", () => {
+    for (const file of [EN, FR]) {
+      const fences = extractFences(sectionOf(read(file), "manifest"), file).filter(
+        (fence) => fence.language === "json",
+      );
+      expect(fences.length, `${file}: one json fence in {#manifest}`).toBe(1);
+      const manifest: unknown = JSON.parse(fences[0]?.code ?? "null");
+      const dev = isRecord(manifest) ? manifest.devDependencies : undefined;
+      expect(isRecord(dev), `${file}: the fence has devDependencies`).toBe(true);
+      if (!isRecord(dev)) continue;
+      expect(Object.keys(dev), `${file}: devDependencies has @gwenjs/vite`).toContain(
+        "@gwenjs/vite",
+      );
+      expect(dev["@gwenjs/vite"], `${file}: the same exact pin as core`).toBe(dev["@gwenjs/core"]);
+    }
+  });
+
+  it("the Replacements section of both pages shows the dts fix", () => {
+    for (const file of [EN, FR]) {
+      const section = sectionOf(read(file), "replacements");
+      expect(section, `${file} aliasesExclude`).toContain("aliasesExclude");
+      expect(section, `${file} beforeWriteFile`).toContain("beforeWriteFile");
+    }
   });
 });
