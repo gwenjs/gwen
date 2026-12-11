@@ -4,7 +4,7 @@
  */
 
 import { afterEach, expect, it } from "vitest";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import * as api from "../src/index.js";

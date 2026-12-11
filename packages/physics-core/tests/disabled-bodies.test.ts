@@ -1,7 +1,7 @@
 /** The disabled-body decoder and emit loop, shared by both dimensions. */
 
 import { afterEach, describe, expect, it } from "vitest";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { createEntityId, type EntityId } from "@gwenjs/schema";
 import * as api from "../src/index.js";
