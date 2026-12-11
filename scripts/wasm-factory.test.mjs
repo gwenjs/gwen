@@ -528,3 +528,42 @@ test("the dev-checked glue of each variant transforms", async (t) => {
     assert.deepEqual(names, glueApiNames(source));
   }
 });
+
+test("the factory drops every JSDoc block and keeps the code around it", async () => {
+  const transformGlue = requireTransform(await loadFactory());
+  const marker = "export class Engine {";
+  assert.equal(devGlue.includes(marker), true, "fixture class missing");
+  const source = devGlue.replace(
+    marker,
+    [
+      "// keep this line comment",
+      "/** one line doc */",
+      "/**",
+      " * many",
+      " * lines",
+      " */",
+      marker,
+      "  /**",
+      "   * indented doc",
+      "   */",
+    ].join("\n"),
+  );
+  const { js, names } = readOutput(transformGlue(source, glueOpts("dev-physics2d.js")));
+  assert.equal(js.includes("/**"), false, "a JSDoc block is still in the factory");
+  for (const text of [
+    "one line doc",
+    "many",
+    "indented doc",
+    "Main engine exported to JavaScript",
+  ]) {
+    assert.equal(js.includes(text), false, `the doc text "${text}" is still in the factory`);
+  }
+  for (const code of [
+    "// keep this line comment",
+    "class Engine {",
+    "wasm.__wbg_engine_free(ptr, 0);",
+  ]) {
+    assert.equal(js.includes(code), true, `"${code}" was dropped`);
+  }
+  assert.deepEqual(names, glueApiNames(devGlue));
+});
