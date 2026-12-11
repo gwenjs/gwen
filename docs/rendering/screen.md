@@ -106,8 +106,11 @@ interface ViewportBounds {
 
 Each viewport gets its own `useScreen()` instance with independent pixel dimensions and bounds:
 
-```ts
+```ts check
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import type {} from '@gwenjs/renderer-core/module'
+
 export default defineConfig({
   viewports: {
     p1: { x: 0,   y: 0, width: 0.5, height: 1 },
@@ -144,20 +147,31 @@ export const Player1System = defineSystem(() => {
 
 ## Node.js / server
 
-For game servers or non-browser environments, provide a `StaticSizeProvider`:
+For game servers or non-browser environments, a runtime plugin provides the size as the `screenSizeProvider` service. `gwen.config.ts` holds data only, so it declares that plugin:
 
-```ts
-// gwen.config.ts
+```ts check
+// src/server-size.ts
+import { definePlugin } from '@gwenjs/kit/plugin'
 import { StaticSizeProvider } from '@gwenjs/renderer-core'
 
+export const ServerSize = definePlugin({ provides: ['screenSizeProvider'] }, () => ({
+  name: 'server-size',
+  setup(engine) {
+    engine.provide('screenSizeProvider', StaticSizeProvider({ width: 1920, height: 1080 }))
+  },
+}))
+```
+
+```ts check
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
-  screen: {
-    sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 })
-  }
+  plugins: [{ src: './src/server-size', export: 'ServerSize' }],
 })
 ```
 
-A runtime plugin can also provide the size as the `screenSizeProvider` service. `ScreenPlugin` resolves its provider at `engine:init`: the `sizeProvider` option, then the service, then the browser, then a static 0x0 with a warning.
+`ScreenPlugin` resolves its provider at `engine:init`: the `screenSizeProvider` service, then the browser, then a static 0x0 with a warning.
 
 World bounds are still computed if a camera plugin is installed.
 
@@ -165,11 +179,23 @@ World bounds are still computed if a camera plugin is installed.
 
 For Electron, native WebViews, or any host that provides its own resize events:
 
-```ts
-// gwen.config.ts
-export default defineConfig({
-  screen: {
-    sizeProvider: {
+The same runtime plugin provides your own `getSize` and `subscribe`, and the config declares it as above:
+
+```ts check
+// src/host-size.ts
+import { definePlugin } from '@gwenjs/kit/plugin'
+
+declare const myApp: {
+  windowWidth: number
+  windowHeight: number
+  on(event: 'resize', callback: (width: number, height: number) => void): void
+  off(event: 'resize', callback: (width: number, height: number) => void): void
+}
+
+export const HostSize = definePlugin({ provides: ['screenSizeProvider'] }, () => ({
+  name: 'host-size',
+  setup(engine) {
+    engine.provide('screenSizeProvider', {
       getSize() {
         return { width: myApp.windowWidth, height: myApp.windowHeight }
       },
@@ -177,9 +203,9 @@ export default defineConfig({
         myApp.on('resize', callback)
         return () => myApp.off('resize', callback)
       },
-    },
+    })
   },
-})
+}))
 ```
 
 The `subscribe` function must return a cleanup function — GWEN calls it automatically on `engine:stop`.
@@ -226,5 +252,5 @@ See [Async Context](/advanced/async-context) for details.
 
 | Code | When | Fix |
 |---|---|---|
-| `RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE` | Browser without `ResizeObserver`, or Node.js without `sizeProvider` | Provide `screenSizeProvider` from a runtime plugin, or add `screen.sizeProvider` in `gwen.config.ts` |
+| `RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE` | Browser without `ResizeObserver`, or Node.js without a `screenSizeProvider` service | Provide `screenSizeProvider` from a runtime plugin and declare that plugin in `plugins` |
 | `RENDERER:SCREEN_VIEWPORT_NOT_FOUND` | `useScreen('unknown')` for an unregistered id | Check the id or declare the viewport in `gwen.config.ts` |

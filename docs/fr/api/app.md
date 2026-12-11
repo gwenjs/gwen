@@ -56,16 +56,19 @@ export default defineConfig({
 | `engine.physicsHz` | `number` | `0` | Fréquence de simulation fixe en Hz. Si non nul, chaque frame d'affichage exécute au plus `maxCatchupSteps` pas et un `engine:render(alpha)`. `advance(dt)` partage l'accumulateur. |
 | `engine.maxCatchupSteps` | `number` | `2` | Nombre maximum de pas fixes par frame d'affichage. Les pas entiers au-delà du plafond sont abandonnés. |
 | `engine.debug` | `boolean` | `false` | Quand `logger.minLevel` est omis, `true` abaisse le niveau minimum du logger du moteur à `debug` (logs d'initialisation des plugins inclus). Un `logger.minLevel` fixé l'emporte. Les vérifications sentinelles par frame, le timing de phase et l'avertissement d'isolation ne tournent que si `__GWEN_DEV__` est aussi vrai (`true` avec `vite` et `vite build --mode development`, `false` avec `vite build`). |
-| `logger.providers` | `IGwenLogProvider[]` | fournisseur console | Fournisseurs du logger du moteur. Passés à `createEngine`. `[]` ne livre rien. |
+| `logger.providers` | `PluginDeclaration[]` | fournisseur console | Déclarations `{ src, export?, options? }` des fournisseurs du logger du moteur. `createEngine` reçoit les instances qu'elles construisent. `[]` ne livre rien. |
 | `logger.minLevel` | `'debug' \| 'info' \| 'warn' \| 'error'` | `debug` quand `engine.debug` est vrai et que ceci est omis, sinon `warn` | Niveau minimum livré aux fournisseurs. Quand il est fixé, il l'emporte sur `engine.debug`. |
 | `globalCss` | `string[]` | `[]` | Fichiers CSS injectés dans chaque page, relatifs à la racine du projet (ex. `'./src/styles/global.css'`). |
 | `viewports` | `Record<string, ViewportRegion>` | — | Déclarations statiques de viewports (régions normalisées 0–1). Si absent, un viewport `'main'` plein écran est créé automatiquement. |
-| `screen.sizeProvider` | `ScreenSizeProvider` | auto | Fournisseur de taille personnalisé pour `ScreenPlugin`. Détecté automatiquement en navigateur (ResizeObserver). Requis pour Node.js ou les environnements sans DOM. |
 | `hooks` | `Partial<GwenBuildHooks>` | — | Abonnements aux hooks de build. |
-| `plugins` | `GwenPlugin[]` | — | Plugins runtime à enregistrer directement, sans module wrapper. |
+| `plugins` | `PluginDeclaration[]` | — | Plugins runtime à enregistrer directement, sans module wrapper, sous forme de déclarations `{ src, export?, options? }`. Une instance ou une fonction échoue avec `APP:CONFIG_INVALID`. |
 
 **Exemple:**
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+import type {} from '@gwenjs/physics2d/module'
+import type {} from '@gwenjs/renderer-core/module'
+
 export default defineConfig({
   modules: ['@gwenjs/physics2d'],
   physics2d: { pixelsPerMeter: 50 },
@@ -79,8 +82,6 @@ export default defineConfig({
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },
-  // Node.js uniquement — le navigateur détecte la taille automatiquement via ResizeObserver
-  // screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) },
 })
 ```
 

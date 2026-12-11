@@ -76,7 +76,10 @@ function isExtensionApiCompatible(required: GwenExtensionApi, actual: GwenExtens
 **Description.** Pure. Vrai quand `actual` est défini, `actual.major === required.major`, et `actual.minor >= required.minor`. C'est le contrôle de `engine.use` pour une entrée objet de `requires.plugins`.
 
 **Exemple:**
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app';
+import { definePlugin } from '@gwenjs/kit/plugin';
+
 export const MyPlugin = definePlugin(
   { provides: [], options: { defaults: { debug: false } } },
   (opts) => ({
@@ -87,10 +90,9 @@ export const MyPlugin = definePlugin(
   })
 );
 
-// Dans votre configuration d'app:
-defineConfig({
-  plugins: [MyPlugin()],
-  // ...
+// Dans votre configuration d'app, déclarez le plugin par paquet et export :
+export default defineConfig({
+  plugins: [{ src: './src/my-plugin', export: 'MyPlugin', options: { debug: true } }],
 });
 ```
 

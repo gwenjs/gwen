@@ -73,9 +73,13 @@ void plugin;
 `options.layers` maps each name to a bit index in `[0, 31]`, at most 32 names. A bit outside that range, or more than 32 layers, makes `engine.use(Physics2DPlugin(...))` reject `CORE:PLUGIN_OPTIONS_INVALID`. The issue path is `layers.<name>` for a bit and `layers` for the count. Calling `Physics2DPlugin(...)` does not throw for layers.
 
 **Example:**
-```ts
+```ts check
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
-  plugins: [Physics2DPlugin({ gravity: { y: +490.5 } })],
+  plugins: [
+    { src: "@gwenjs/physics2d", export: "Physics2DPlugin", options: { gravity: { y: +490.5 } } },
+  ],
 });
 ```
 
