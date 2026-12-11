@@ -10,7 +10,6 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const INTEGRATION = "@gwenjs/integration";
 const ALLOWED = [
   "@gwenjs/camera-core",
-  "@gwenjs/core",
   "@gwenjs/physics2d",
   "@gwenjs/physics3d",
   "@gwenjs/renderer-core",
