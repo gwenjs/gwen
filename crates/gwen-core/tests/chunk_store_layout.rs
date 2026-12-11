@@ -67,6 +67,31 @@ const COMPACT_ITEMS: [&str; 7] = [
     "repair",
 ];
 
+const ACCESS_ITEMS: [&str; 22] = [
+    "generation",
+    "is_dormant",
+    "copy_row",
+    "location",
+    "chunk_awake",
+    "chunk_len",
+    "chunk_entity",
+    "chunk_slot_count",
+    "lane_ptr",
+    "entity_index_ptr",
+    "archetype_count",
+    "layout_count",
+    "slot_generation",
+    "entity_archetype",
+    "archetype_chunk_count",
+    "layout",
+    "live_layout",
+    "entity_generation_ptr",
+    "has",
+    "count_awake",
+    "listed_awake",
+    "write_awake",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/ecs")
@@ -139,4 +164,9 @@ fn row_items_live_in_chunk_store_rows() {
 #[test]
 fn compact_items_live_in_chunk_store_compact() {
     assert_lives_in(&COMPACT_ITEMS, "chunk_store/compact.rs");
+}
+
+#[test]
+fn access_items_live_in_chunk_store_access() {
+    assert_lives_in(&ACCESS_ITEMS, "chunk_store/access.rs");
 }
