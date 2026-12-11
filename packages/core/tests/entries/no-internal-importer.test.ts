@@ -18,8 +18,6 @@ const SKIPPED_DIRS = new Set(["node_modules", "dist", ".turbo", "coverage"]);
 const ALLOW_LIST: readonly string[] = [
   "packages/core/tests/entries/no-internal-importer.test.ts",
   "packages/integration/tests/integration-wasm/core-imports.test.ts",
-  "packages/physics2d/tests/composables/entity-id-public.test.ts",
-  "packages/physics3d/tests/composables/entity-id-public.test.ts",
   "packages/physics3d/tests/types/core-internal-no-3d-export.test.ts",
   "packages/plugin-conformance/tests/imports.test.ts",
 ];
