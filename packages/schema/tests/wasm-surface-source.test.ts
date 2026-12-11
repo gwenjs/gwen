@@ -32,7 +32,12 @@ describe("wasm surface source", () => {
   it("core declares none of the wasm surface types and schema declares each once", () => {
     for (const name of NAMES) {
       expect(declaring(coreSrc, name), `core declares ${name}`).toEqual([]);
-      expect(declaring(schemaSrc, name), `schema declares ${name}`).toEqual(["wasm-surface.ts"]);
+      // The generated base declares WasmEngineBase beside the hand body (parts 2 to 4 remove it).
+      const expected =
+        name === "WasmEngineBase"
+          ? ["wasm-exports.generated.ts", "wasm-surface.ts"]
+          : ["wasm-surface.ts"];
+      expect(declaring(schemaSrc, name), `schema declares ${name}`).toEqual(expected);
     }
   });
 });

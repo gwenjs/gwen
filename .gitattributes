@@ -24,3 +24,4 @@ scripts/wasm-interface/physics3d.lock.json generated
 packages/*/src/errors.generated.ts generated
 packages/schema/src/core-codes.generated.ts generated
 packages/*/src/**/wasm-exports.generated.ts generated
+packages/docs-check/tests/fixtures/inert-generated/marked.ts generated

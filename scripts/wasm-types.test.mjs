@@ -118,7 +118,7 @@ function written(root) {
 }
 
 describe("wasm-types", () => {
-  test("new export in physics3d lands in its file only", () => {
+  test("new physics3d export lands in its file only", () => {
     const root = makeRoot();
     const before = written(root);
     const added = m(
@@ -139,7 +139,7 @@ describe("wasm-types", () => {
     assert.equal(after[OUTPUTS.physics2d], before[OUTPUTS.physics2d]);
   });
 
-  test("member in all three builds goes to the base file only", () => {
+  test("common member goes to the base only", () => {
     const root = makeRoot();
     const shared = m("shared_new(x: number): void", "Present in every build.");
     for (const build of BUILDS) appendMember(root, build, shared);
@@ -149,7 +149,7 @@ describe("wasm-types", () => {
     assert.doesNotMatch(after[OUTPUTS.physics3d], /shared_new/);
   });
 
-  test("physics build with no own member gives an empty interface", () => {
+  test("build with no own member gives an empty interface", () => {
     const root = makeRoot({ own2d: [] });
     const after = written(root);
     const code = after[OUTPUTS.physics2d].replace(/^\/\/.*$/gm, "");
@@ -157,7 +157,7 @@ describe("wasm-types", () => {
     assert.doesNotMatch(code, /\(/);
   });
 
-  test("second write is byte-identical and skips constructor and dispose", () => {
+  test("second write is identical, no constructor or dispose", () => {
     const root = makeRoot();
     const first = written(root);
     const second = written(root);
@@ -178,7 +178,7 @@ describe("wasm-types", () => {
     for (const rel of Object.values(OUTPUTS)) assert.equal(existsSync(join(root, rel)), false);
   });
 
-  test("check on a stale file exits 1, names file and command, changes nothing", () => {
+  test("check on a stale file exits 1 and changes nothing", () => {
     const root = makeRoot();
     written(root);
     const file = join(root, OUTPUTS.physics2d);
@@ -191,7 +191,7 @@ describe("wasm-types", () => {
     assert.deepEqual(snapshot(root), before);
   });
 
-  test("check on a fresh tree exits 0 and writes nothing", () => {
+  test("fresh check exits 0, writes nothing", () => {
     const root = makeRoot();
     written(root);
     const before = snapshot(root);
@@ -214,7 +214,7 @@ describe("wasm-types", () => {
     assert.ok(result.stderr.includes("packages/core/wasm/physics2d/gwen_core.d.ts"), result.stderr);
   });
 
-  test("missing generated file fails and names it", () => {
+  test("missing generated file fails", () => {
     const root = makeRoot();
     written(root);
     rmSync(join(root, OUTPUTS.physics3d));
@@ -223,7 +223,7 @@ describe("wasm-types", () => {
     assert.ok(result.stderr.includes(OUTPUTS.physics3d), result.stderr);
   });
 
-  test("each output starts with the generated mark", () => {
+  test("each output starts with the mark", () => {
     const source = readFileSync(join(repoRoot, "scripts/generated-files.mjs"), "utf8");
     const found = /const mark = \/(.+)\/;/.exec(source);
     assert.ok(found?.[1], "mark regex not found in generated-files.mjs");
@@ -247,7 +247,7 @@ describe("wasm-types", () => {
     }
   });
 
-  test("long signatures are wrapped and stable under oxfmt", () => {
+  test("long signatures are stable under oxfmt", () => {
     const params = "first_parameter: number, second_parameter: number, third_parameter: number";
     const long = m(
       `physics3d_long_one(${params}, fourth_parameter: number): bigint`,
@@ -265,7 +265,7 @@ describe("wasm-types", () => {
     assert.equal(result.status, 0, result.stderr);
   });
 
-  test("referenced glue class is declared and each file compiles alone", () => {
+  test("glue class is declared and each file compiles alone", () => {
     const root = makeRoot();
     const after = written(root);
     const base = after[OUTPUTS.base];
