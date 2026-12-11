@@ -9,6 +9,7 @@ const enSidebar = [
       { text: 'Installation', link: '/guide/installation' },
       { text: 'Project Structure', link: '/guide/project-structure' },
       { text: 'Browser Support', link: '/guide/browser-support' },
+      { text: 'Migration: config is data', link: '/guide/migration-config' },
     ],
   },
   {
@@ -102,6 +103,7 @@ const frSidebar = [
       { text: 'Installation', link: '/fr/guide/installation' },
       { text: 'Structure du projet', link: '/fr/guide/project-structure' },
       { text: 'Support navigateur', link: '/fr/guide/browser-support' },
+      { text: 'Migration : config en données', link: '/fr/guide/migration-config' },
     ],
   },
   {

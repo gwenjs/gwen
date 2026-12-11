@@ -2,9 +2,10 @@
  * @file GWEN Module for @gwenjs/renderer-core.
  *
  * The app loads this module in every project, as a default module. It declares the
- * `gwen:viewports` and `gwen:screen` plugins the entry installs before `gwenConfig.plugins`,
- * and it types the `viewports` and `screen` keys of `gwen.config.ts`. Both keys stay
- * reserved in the app: this module claims no `configKey`.
+ * `gwen:viewports` and `gwen:screen` plugins the entry installs before the `plugins` of the config,
+ * and it types the `viewports` key of `gwen.config.ts`. The key stays reserved in the app: this
+ * module claims no `configKey`. The screen size is not a config key: a runtime plugin provides
+ * the `screenSizeProvider` service.
  *
  * ```ts
  * export default defineConfig({
@@ -15,7 +16,6 @@
 
 import { defineGwenModule } from "@gwenjs/kit/module";
 import type { ViewportRegion } from "./camera-types.js";
-import type { ScreenSizeProvider } from "./screen-size-providers.js";
 
 declare module "@gwenjs/schema" {
   interface GwenModuleOptions {
@@ -35,24 +35,6 @@ declare module "@gwenjs/schema" {
      * ```
      */
     viewports?: Record<string, ViewportRegion>;
-
-    /**
-     * Screen size configuration. By default, `ScreenPlugin` auto-detects the environment:
-     * - Browser with `ResizeObserver`: uses `BrowserSizeProvider()` on `document.documentElement`.
-     * - No DOM: logs a warning and uses size `{ width: 0, height: 0 }`.
-     *
-     * Provide a `sizeProvider` to override this behaviour for Node.js servers,
-     * Electron apps, or embedded games with a specific container element.
-     *
-     * @example Node.js game server
-     * ```ts
-     * import { StaticSizeProvider } from '@gwenjs/renderer-core'
-     * screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) }
-     * ```
-     */
-    screen?: {
-      sizeProvider?: ScreenSizeProvider;
-    };
   }
 }
 
@@ -64,8 +46,7 @@ export default defineGwenModule({
       { name: "useCameraManager", from: "@gwenjs/renderer-core" },
       { name: "useViewportManager", from: "@gwenjs/renderer-core" },
     ]);
-    // The options are run-time values of the config (`screen.sizeProvider` is an object
-    // with methods), so each plugin reads them from the config key, not from JSON.
+    // `gwen:viewports` reads its options from the `viewports` key. `gwen:screen` takes none.
     kit.addPlugin({
       src: "@gwenjs/renderer-core",
       export: "RenderHostPlugin",
@@ -77,7 +58,6 @@ export default defineGwenModule({
       src: "@gwenjs/renderer-core",
       export: "ScreenPlugin",
       name: "gwen:screen",
-      optionsFrom: "screen",
       provides: ["screenService"],
     });
   },

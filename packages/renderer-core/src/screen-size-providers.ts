@@ -13,8 +13,8 @@
  * @example Node.js / server
  * ```ts
  * import { StaticSizeProvider } from '@gwenjs/renderer-core'
- * // gwen.config.ts:
- * screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) }
+ * // In a runtime plugin: the `screenSizeProvider` service
+ * engine.provide('screenSizeProvider', StaticSizeProvider({ width: 1920, height: 1080 }))
  * ```
  */
 
@@ -28,8 +28,8 @@ export type { ScreenSizeProvider };
  *
  * @example
  * ```ts
- * // gwen.config.ts
- * screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) }
+ * // In a runtime plugin: the `screenSizeProvider` service
+ * engine.provide('screenSizeProvider', StaticSizeProvider({ width: 1920, height: 1080 }))
  * ```
  */
 export function StaticSizeProvider(size: {
@@ -66,7 +66,7 @@ export function StaticSizeProvider(size: {
  * @example Embedded game
  * ```ts
  * const container = document.getElementById('game-container')!
- * screen: { sizeProvider: BrowserSizeProvider(container) }
+ * engine.provide('screenSizeProvider', BrowserSizeProvider(container))
  * ```
  */
 export function BrowserSizeProvider(element?: HTMLElement | null): ScreenSizeProvider {

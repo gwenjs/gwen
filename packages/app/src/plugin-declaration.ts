@@ -1,4 +1,5 @@
-import type { PluginDeclaration } from "@gwenjs/schema";
+import { GwenError, type PluginDeclaration } from "@gwenjs/schema";
+import { AppErrorCodes } from "./error-codes";
 import { isPlainRecord } from "./merge";
 
 function isStringList(value: unknown): value is readonly string[] {
@@ -75,4 +76,86 @@ export function storedPluginDeclaration(value: PluginDeclaration): PluginDeclara
   if (stored.options === undefined) delete stored.options;
   if (stored.optionsFrom === undefined) delete stored.optionsFrom;
   return stored;
+}
+
+function notDeclarative(composable: string, what: string, hint: string): GwenError {
+  return new GwenError(AppErrorCodes.PLUGIN_NOT_DECLARATIVE, what, {
+    composable,
+    hint: __GWEN_DEV__ ? hint : undefined,
+  });
+}
+
+function jsonRoundTripEquals(value: unknown): boolean {
+  try {
+    const encoded = JSON.stringify(value);
+    if (typeof encoded !== "string") return false;
+    const parsed: unknown = JSON.parse(encoded);
+    return sameJsonValue(parsed, value);
+  } catch {
+    return false;
+  }
+}
+
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
+    for (let index = 0; index < left.length; index += 1) {
+      if (!sameJsonValue(left[index], right[index])) return false;
+    }
+    return true;
+  }
+  if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
+  const leftKeys = Object.keys(left);
+  const rightKeys = Object.keys(right);
+  if (leftKeys.length !== rightKeys.length) return false;
+  for (const key of leftKeys) {
+    if (!Object.prototype.hasOwnProperty.call(right, key)) return false;
+    if (!sameJsonValue(left[key], right[key])) return false;
+  }
+  return true;
+}
+
+/**
+ * The one check of a plugin declaration, for `kit.addPlugin` and for the config keys that hold
+ * declarations (`plugins`, `logger.providers`).
+ *
+ * @param shape - First sentence of the error when `value` is not a declaration at all.
+ * @throws {GwenError} `APP:PLUGIN_NOT_DECLARATIVE` when `value` is not a declaration, its `options`
+ *   are not JSON, it has both `options` and `optionsFrom`, or its `optionsFrom` is malformed.
+ */
+export function checkPluginDeclaration(
+  value: unknown,
+  composable: string,
+  shape: string,
+): PluginDeclaration {
+  if (!isPluginDeclaration(value)) {
+    throw notDeclarative(
+      composable,
+      shape,
+      "Declare the package and its export instead of passing a plugin instance or factory.",
+    );
+  }
+  if ("options" in value && value.options !== undefined && !jsonRoundTripEquals(value.options)) {
+    throw notDeclarative(
+      composable,
+      `Plugin declaration "${value.src}" has options that are not JSON-serializable.`,
+      "Pass JSON data only: objects, arrays, strings, finite numbers, booleans, and null.",
+    );
+  }
+  if (value.options !== undefined && value.optionsFrom !== undefined) {
+    throw notDeclarative(
+      composable,
+      `Plugin declaration "${value.src}" has both options and optionsFrom.`,
+      "Use options for fixed JSON data, or optionsFrom for a gwen.config key, not both.",
+    );
+  }
+  if (value.optionsFrom !== undefined && !isOptionsFrom(value.optionsFrom)) {
+    throw notDeclarative(
+      composable,
+      `Plugin declaration "${value.src}" has an optionsFrom that is not a non-empty string or a map of non-empty strings.`,
+      "Pass a gwen.config key, or a map from option field to gwen.config key.",
+    );
+  }
+  return value;
 }

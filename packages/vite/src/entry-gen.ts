@@ -10,11 +10,19 @@ import type { SceneInfo } from "./scanners/index.js";
  * Resolved config the entry inlines.
  * Own keys other than the reserved set become `sections`.
  * The reserved set matches `RESERVED_KEYS` in `packages/app/src/app.ts:29`.
+ * `plugins` and `logger.providers` are declarations the entry imports: they are not inlined.
  */
 export interface EntryResolvedConfig {
   readonly engine: {
     readonly variant: GwenEngineConfig["variant"];
     readonly loop: string;
+  };
+  /** Declarations of `gwen.config.ts`, installed after the bootstrap ones and before the module ones. */
+  readonly plugins?: readonly PluginDeclaration[];
+  readonly logger?: {
+    readonly minLevel?: string;
+    /** Declarations of log providers. `createEngine` gets their instances. */
+    readonly providers?: readonly PluginDeclaration[];
   };
 }
 
@@ -42,6 +50,19 @@ function resolvedSections(resolved: EntryResolvedConfig): Record<string, unknown
     if (value !== undefined) sections[key] = value;
   }
   return sections;
+}
+
+/**
+ * The one JSON object the browser reads config keys from: module sections, `viewports`, and `logger`
+ * without its providers. `plugins`, `vite` and `hooks` never reach it.
+ */
+function configData(resolved: EntryResolvedConfig): Record<string, unknown> {
+  const data = resolvedSections(resolved);
+  const viewports: unknown = Reflect.get(resolved, "viewports");
+  if (viewports !== undefined) data.viewports = viewports;
+  const { providers: _providers, ...logger } = resolved.logger ?? {};
+  if (Object.keys(logger).length > 0) data.logger = logger;
+  return data;
 }
 
 // ── Virtual module generation ─────────────────────────────────────────────────
@@ -128,20 +149,62 @@ export const RESOLVED_ENTRY_ID = "\0/@gwenjs/gwen-entry";
 
 /**
  * The source of the factory's first argument, or `undefined` for no argument.
- * `options` are inlined as JSON. `optionsFrom` reads `gwenConfig` at run time:
+ * `options` are inlined as JSON. `optionsFrom` reads `__gwenConfig` at run time:
  * a key gives its value or `{}`, a map gives `{ field: value }` with a computed key,
  * so a field named `__proto__` stays an own property.
  */
 function optionsArgument(declaration: PluginDeclaration): string | undefined {
   const from = declaration.optionsFrom;
-  if (typeof from === "string") return `gwenConfig[${JSON.stringify(from)}] ?? {}`;
+  if (typeof from === "string") return `__gwenConfig[${JSON.stringify(from)}] ?? {}`;
   if (from !== undefined) {
     const fields = Object.entries(from).map(
-      ([field, key]) => `[${JSON.stringify(field)}]: gwenConfig[${JSON.stringify(key)}]`,
+      ([field, key]) => `[${JSON.stringify(field)}]: __gwenConfig[${JSON.stringify(key)}]`,
     );
     return `{ ${fields.join(", ")} }`;
   }
   return declaration.options !== undefined ? JSON.stringify(declaration.options) : undefined;
+}
+
+/** One static import per declaration, named `<prefix><index>`. A `devOnly` declaration has none: the entry imports it on demand. */
+function declarationImports(declarations: readonly PluginDeclaration[], prefix: string): string[] {
+  const lines: string[] = [];
+  for (const [i, d] of declarations.entries()) {
+    if (d.devOnly === true) continue;
+    lines.push(
+      d.export
+        ? `import { ${d.export} as ${prefix}${i} } from ${JSON.stringify(d.src)};`
+        : `import ${prefix}${i} from ${JSON.stringify(d.src)};`,
+    );
+  }
+  return lines;
+}
+
+/** One install per declaration, in order. A `devOnly` one is imported inside an `if (__GWEN_DEV__)` block. */
+function declarationInstalls(
+  declarations: readonly PluginDeclaration[],
+  prefix: string,
+  devPrefix: string,
+): string[] {
+  const lines: string[] = [];
+  for (const [i, d] of declarations.entries()) {
+    const opts = optionsArgument(d);
+    if (d.devOnly === true) {
+      const factory = d.export ? `${devPrefix}${i}.${d.export}` : `${devPrefix}${i}.default`;
+      lines.push(
+        "  if (__GWEN_DEV__) {",
+        `    const ${devPrefix}${i} = await import(${JSON.stringify(d.src)});`,
+        `    await engine.use(${factory}(${opts ?? ""}));`,
+        "  }",
+      );
+      continue;
+    }
+    lines.push(
+      opts !== undefined
+        ? `  await engine.use(${prefix}${i}(${opts}));`
+        : `  await engine.use(${prefix}${i}());`,
+    );
+  }
+  return lines;
 }
 
 function declarationAccept(index: number, declaration: PluginDeclaration): string {
@@ -173,7 +236,7 @@ function declarationAccept(index: number, declaration: PluginDeclaration): strin
  * @param cssFiles     - Root-relative CSS paths to inject as top-level imports.
  * @param resolved     - Resolved GWEN config. Engine values and module sections are inlined.
  * @param profile      - Core build the entry imports. Defaults to `"release"`.
- * @param bootstrapDeclarations - Declarations the entry installs first, before `gwenConfig.plugins`
+ * @param bootstrapDeclarations - Declarations the entry installs first, before `resolved.plugins`
  *   (`gwen:viewports` and `gwen:screen`, from the default modules). They are not hot-updated.
  */
 export function generateEntryModule(
@@ -202,7 +265,6 @@ export function generateEntryModule(
         : `import _gwenBoot${i} from ${JSON.stringify(d.src)};`,
     ),
     `import * as __gwenGlue from ${JSON.stringify(wasmFactorySpecifier(variant, profile))};`,
-    'import gwenConfig from "/gwen.config.ts";',
     'import { plugins as _localPlugins } from "virtual:gwen/local-plugins";',
   );
 
@@ -210,14 +272,23 @@ export function generateEntryModule(
     lines.push('import { registerScenes, mainScene } from "/@gwenjs/gwen-scenes";');
   }
 
-  for (const [i, d] of declarations.entries()) {
-    if (d.devOnly === true) continue;
-    if (d.export) {
-      lines.push(`import { ${d.export} as _gwenPlugin${i} } from ${JSON.stringify(d.src)};`);
-    } else {
-      lines.push(`import _gwenPlugin${i} from ${JSON.stringify(d.src)};`);
-    }
-  }
+  const configDeclarations = resolved.plugins ?? [];
+  const providers = resolved.logger?.providers ?? [];
+  lines.push(
+    ...declarationImports(configDeclarations, "_gwenCfg"),
+    ...declarationImports(declarations, "_gwenPlugin"),
+    ...providers.map((d, i) =>
+      d.export
+        ? `import { ${d.export} as _gwenLog${i} } from ${JSON.stringify(d.src)};`
+        : `import _gwenLog${i} from ${JSON.stringify(d.src)};`,
+    ),
+    "",
+    `const __gwenConfig = JSON.parse(${JSON.stringify(JSON.stringify(configData(resolved)))});`,
+  );
+  const logger =
+    providers.length > 0
+      ? `{ ...__gwenConfig.logger, providers: [${providers.map((d, i) => `_gwenLog${i}(${optionsArgument(d) ?? ""})`).join(", ")}] }`
+      : "__gwenConfig.logger";
 
   const inlined = JSON.stringify({ engine: resolved.engine, sections: resolvedSections(resolved) });
   const bootstrapLines: string[] = [
@@ -228,35 +299,17 @@ export function generateEntryModule(
     `  await bridge.init(${JSON.stringify(variant)}, { glue: __gwenGlue, maxEntities: __gwenResolved.engine.maxEntities });`,
     "  let engine;",
     "  try {",
-    "  engine = await createEngine({ ...__gwenResolved.engine, logger: gwenConfig.logger, _bridge: bridge, _ownsBridge: true });",
+    `  engine = await createEngine({ ...__gwenResolved.engine, logger: ${logger}, _bridge: bridge, _ownsBridge: true });`,
     ...(devProfile(profile) ? ["  __gwenEngine = engine;"] : []),
     "",
     ...bootstrapDeclarations.map(
       (d, i) => `  await engine.use(_gwenBoot${i}(${optionsArgument(d) ?? ""}));`,
     ),
     "",
-    "  for (const p of gwenConfig.plugins ?? []) await engine.use(p);",
+    ...declarationInstalls(configDeclarations, "_gwenCfg", "_gwenCfgMod"),
     "",
+    ...declarationInstalls(declarations, "_gwenPlugin", "_gwenMod"),
   ];
-
-  for (const [i, d] of declarations.entries()) {
-    const opts = optionsArgument(d);
-    if (d.devOnly === true) {
-      const factory = d.export ? `_gwenMod${i}.${d.export}` : `_gwenMod${i}.default`;
-      bootstrapLines.push(
-        "  if (__GWEN_DEV__) {",
-        `    const _gwenMod${i} = await import(${JSON.stringify(d.src)});`,
-        `    await engine.use(${factory}(${opts ?? ""}));`,
-        "  }",
-      );
-      continue;
-    }
-    bootstrapLines.push(
-      opts !== undefined
-        ? `  await engine.use(_gwenPlugin${i}(${opts}));`
-        : `  await engine.use(_gwenPlugin${i}());`,
-    );
-  }
 
   bootstrapLines.push("  for (const factory of _localPlugins) await engine.use(factory());");
 

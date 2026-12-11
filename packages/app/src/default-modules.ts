@@ -23,7 +23,7 @@ export const DEFAULT_MODULES: readonly DefaultModule[] = [
   { module: "@gwenjs/renderer-core/module" },
 ];
 
-/** Plugin names the entry installs before `gwenConfig.plugins`: `GwenApp.bootstrapDeclarations` holds them. */
+/** Plugin names the entry installs before the `plugins` of the config: `GwenApp.bootstrapDeclarations` holds them. */
 export const BOOTSTRAP_PLUGIN_NAMES: ReadonlySet<string> = new Set([
   "gwen:viewports",
   "gwen:screen",

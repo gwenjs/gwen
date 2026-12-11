@@ -30,7 +30,7 @@ import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./
 import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
-import { isOptionsFrom, isPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
+import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BUILT_IN_MODULES } from "./built-in-modules";
 import { BOOTSTRAP_PLUGIN_NAMES, DEFAULT_MODULES } from "./default-modules";
 import { loadDefaultModule, packageLoadError } from "./module-load";
@@ -87,7 +87,7 @@ export class GwenApp {
   private readonly _viteConfigExtenders: Array<(c: ViteUserConfig) => Partial<ViteUserConfig>> = [];
   /** Collected path-based plugin declarations (used by @gwenjs/vite for static imports). */
   private _pluginDeclarations: PluginDeclaration[] = [];
-  /** `gwen:viewports` and `gwen:screen`, which the entry installs before `gwenConfig.plugins`. */
+  /** `gwen:viewports` and `gwen:screen`, which the entry installs before the `plugins` of the config. */
   private _bootstrapDeclarations: PluginDeclaration[] = [];
   /** Core build picked from the modules by the last {@link setupModules}. */
   private _coreBuild: CoreBuildResolution = defaultCoreBuild();
@@ -122,7 +122,7 @@ export class GwenApp {
 
   /**
    * Returns the declarations named `gwen:viewports` and `gwen:screen`, in setup order. The
-   * generated entry installs them before `gwenConfig.plugins`; every other declaration is
+   * generated entry installs them before the `plugins` of the config; every other declaration is
    * in {@link GwenApp.pluginDeclarations}. A second declaration with the same name replaces
    * the first. Each call returns a fresh array — safe to mutate.
    */
@@ -446,36 +446,13 @@ export class GwenApp {
        * or a map of non-empty strings, throws the same error.
        */
       addPlugin(decl: PluginDeclaration): void {
-        const value: unknown = decl;
-        if (!isPluginDeclaration(value)) {
-          throw pluginNotDeclarative(
+        const stored = storedPluginDeclaration(
+          checkPluginDeclaration(
+            decl,
+            "kit.addPlugin",
             "kit.addPlugin() takes a PluginDeclaration { src, export?, options? }.",
-            "Declare the package and its export instead of passing a plugin instance or factory.",
-          );
-        }
-        if (
-          "options" in value &&
-          value.options !== undefined &&
-          !jsonRoundTripEquals(value.options)
-        ) {
-          throw pluginNotDeclarative(
-            `Plugin declaration "${value.src}" has options that are not JSON-serializable.`,
-            "Pass JSON data only: objects, arrays, strings, finite numbers, booleans, and null.",
-          );
-        }
-        if (value.options !== undefined && value.optionsFrom !== undefined) {
-          throw pluginNotDeclarative(
-            `Plugin declaration "${value.src}" has both options and optionsFrom.`,
-            "Use options for fixed JSON data, or optionsFrom for a gwen.config key, not both.",
-          );
-        }
-        if (value.optionsFrom !== undefined && !isOptionsFrom(value.optionsFrom)) {
-          throw pluginNotDeclarative(
-            `Plugin declaration "${value.src}" has an optionsFrom that is not a non-empty string or a map of non-empty strings.`,
-            "Pass a gwen.config key, or a map from option field to gwen.config key.",
-          );
-        }
-        const stored = storedPluginDeclaration(value);
+          ),
+        );
         if (stored.name !== undefined && BOOTSTRAP_PLUGIN_NAMES.has(stored.name)) {
           const same = app._bootstrapDeclarations.findIndex((entry) => entry.name === stored.name);
           if (same >= 0) app._bootstrapDeclarations[same] = stored;
@@ -629,44 +606,6 @@ function sourceTransformDuplicate(name: string, firstModule: string): GwenError 
     `Source transform "${name}" is already registered by module "${firstModule}".`,
     { composable: "kit.addSourceTransform", hint: __GWEN_DEV__ ? HINT_DUPLICATE : undefined },
   );
-}
-
-function pluginNotDeclarative(what: string, hint: string): GwenError {
-  return new GwenError(AppErrorCodes.PLUGIN_NOT_DECLARATIVE, what, {
-    composable: "kit.addPlugin",
-    hint: __GWEN_DEV__ ? hint : undefined,
-  });
-}
-
-function jsonRoundTripEquals(value: unknown): boolean {
-  try {
-    const encoded = JSON.stringify(value);
-    if (typeof encoded !== "string") return false;
-    const parsed: unknown = JSON.parse(encoded);
-    return sameJsonValue(parsed, value);
-  } catch {
-    return false;
-  }
-}
-
-function sameJsonValue(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (Array.isArray(left) || Array.isArray(right)) {
-    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false;
-    for (let index = 0; index < left.length; index += 1) {
-      if (!sameJsonValue(left[index], right[index])) return false;
-    }
-    return true;
-  }
-  if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
-  const leftKeys = Object.keys(left);
-  const rightKeys = Object.keys(right);
-  if (leftKeys.length !== rightKeys.length) return false;
-  for (const key of leftKeys) {
-    if (!Object.prototype.hasOwnProperty.call(right, key)) return false;
-    if (!sameJsonValue(left[key], right[key])) return false;
-  }
-  return true;
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
@@ -866,9 +805,8 @@ function copyFrozenNode(value: unknown, seen: WeakMap<object, unknown>, root: bo
 }
 
 function copyRootField(key: string, child: unknown, seen: WeakMap<object, unknown>): unknown {
-  if (key === "plugins" && Array.isArray(child)) return Object.freeze(child.slice());
   if (key === "modules" && Array.isArray(child)) return Object.freeze(child.slice());
-  if (key === "plugins" || key === "vite" || key === "hooks") return child;
+  if (key === "vite" || key === "hooks") return child;
   return copyFrozenNode(child, seen, false);
 }
 

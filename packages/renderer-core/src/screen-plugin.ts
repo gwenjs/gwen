@@ -12,10 +12,15 @@
  *
  * @example Node.js / server
  * ```ts
+ * import { definePlugin } from '@gwenjs/kit/plugin'
  * import { StaticSizeProvider } from '@gwenjs/renderer-core'
- * export default defineConfig({
- *   screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) }
- * })
+ * // A runtime plugin provides the `screenSizeProvider` service. Declare it in `plugins`.
+ * export const ServerSize = definePlugin({ provides: ['screenSizeProvider'] }, () => ({
+ *   name: 'server-size',
+ *   setup(engine) {
+ *     engine.provide('screenSizeProvider', StaticSizeProvider({ width: 1920, height: 1080 }))
+ *   },
+ * }))
  * ```
  */
 

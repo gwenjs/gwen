@@ -145,9 +145,14 @@ export async function loadRawGwenConfig(
   } catch (error) {
     if (error instanceof GwenConfigLoadError) throw error;
 
+    const cause = causeText(error);
+    // The config no longer imports the runtime of a plugin: `#gwen/` ids do not resolve there.
+    const fix = cause.includes("#gwen/")
+      ? " To use a plugin, declare plugins by package and export: { src, export?, options? }."
+      : "";
     throw new GwenConfigLoadError(
-      `Failed to load gwen config from ${configFile ?? cwd}: ${causeText(error)} ` +
-        `Check for syntax errors or missing imports in your config file.`,
+      `Failed to load gwen config from ${configFile ?? cwd}: ${cause} ` +
+        `Check for syntax errors or missing imports in your config file.${fix}`,
       configFile,
       error,
     );
