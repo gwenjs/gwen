@@ -1,0 +1,33 @@
+# inspector d4073428d4a7c5a547f1570e2fc0fa5dc6669d93 29
+README.md:15:It never imports `@gwenjs/core`.	*|value|keep: documentation text
+oxlint.json:29:                  "@gwenjs/core",	*|value|keep: lint rule that bans the core import in src
+oxlint.json:30:                  "@gwenjs/core/*",	*|value|keep: lint rule that bans the core import in src
+package.json:49:    "@gwenjs/core": "1.0.0-integration.20261202194056.g2134c62",	*|value|keep: pinned dev dependency
+pnpm-lock.yaml:14:      '@gwenjs/core':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:22:        version: 1.0.0-integration.20261202194056.g2134c62(@gwenjs/core@1.0.0-integration.20261202194056.g2134c62)(@gwenjs/kit@1.0.0-integration.20261202194056.g2134c62)(@gwenjs/schema@1.0.0-integration.20261202194056.g2134c62)(vitest@4.1.12(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.9.12)(jiti@2.6.1)))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:28:        version: 1.0.0-integration.20261202194056.g2134c62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20261202194056.g2134c62)(rolldown@1.3.4)(rollup@4.69.3)(vite@8.4.1(@types/node@25.9.12)(jiti@2.6.1))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:344:  '@gwenjs/core@1.0.0-integration.20261202194056.g2134c62':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:357:      '@gwenjs/core': ^1.0.0-integration.20261202194056.g2134c62	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:371:      '@gwenjs/core': ^1.0.0-integration.20261202194056.g2134c62	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2699:      '@gwenjs/core': 1.0.0-integration.20261202194056.g2134c62	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2713:  '@gwenjs/core@1.0.0-integration.20261202194056.g2134c62':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2726:  '@gwenjs/plugin-conformance@1.0.0-integration.20261202194056.g2134c62(@gwenjs/core@1.0.0-integration.20261202194056.g2134c62)(@gwenjs/kit@1.0.0-integration.20261202194056.g2134c62)(@gwenjs/schema@1.0.0-integration.20261202194056.g2134c62)(vitest@4.1.12(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.1(@types/node@25.9.12)(jiti@2.6.1)))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2729:      '@gwenjs/core': 1.0.0-integration.20261202194056.g2134c62	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2739:      '@gwenjs/core': 1.0.0-integration.20261202194056.g2134c62	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2746:  '@gwenjs/vite@1.0.0-integration.20261202194056.g2134c62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20261202194056.g2134c62)(rolldown@1.3.4)(rollup@4.69.3)(vite@8.4.1(@types/node@25.9.12)(jiti@2.6.1))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2749:      '@gwenjs/core': 1.0.0-integration.20261202194056.g2134c62	*|value|keep: lockfile, rewritten by pnpm install
+tests/fixtures/app-with-inspector/src/scenes/main.ts:1:import { defineScene } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene
+tests/integration/stack.test.ts:1:import { defineComponent, Types, type EntityId, type GwenEngine } from "@gwenjs/core";	defineComponent|value|#gwen/core;Types|value|@gwenjs/schema;EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/panel.test.ts:2:import { defineComponent, Types, type GwenEngine } from "@gwenjs/core";	defineComponent|value|#gwen/core;Types|value|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/plugin.test.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/repo-shape.test.ts:27:      "@gwenjs/core",	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:53:  it("oxlint refuses @gwenjs/core, renderer-core and camera-core imports in src", () => {	*|value|keep: test title
+tests/repo-shape.test.ts:56:    for (const name of ["@gwenjs/core", "@gwenjs/renderer-core", "@gwenjs/camera-core"]) {	*|value|keep: package name in a test string
+tests/support/build.ts:21:const LINKED = ["@gwenjs/app", "@gwenjs/core"];	*|value|keep: package name in a test string
+tests/support/engines.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/support/engines.ts:2:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/support/engines.ts:7:} from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests;CreateRealEngineOptions|type|keep: testing stays allowed in tests;RealEngineHandle|type|keep: testing stays allowed in tests
+tests/support/panel.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+~ tests/panel.test.ts:288	logger: { providers: [{ handle }] } passed to createEngine	none: createEngine still takes instances
+~ tests/panel.test.ts:314	logger: { providers: [{ handle }] } passed to createEngine	none: createEngine still takes instances
+~ tests/panel.test.ts:340	logger: { providers: [{ handle }] } passed to createEngine	none: createEngine still takes instances
