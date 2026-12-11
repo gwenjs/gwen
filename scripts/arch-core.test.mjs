@@ -399,12 +399,13 @@ test("real map holds the rule and the baseline is empty for it", () => {
     const edgeRule = map.rules.find((item) => item.id === `edge:${id}`);
     assert.equal(edgeRule.allow.includes(CORE), false, `${id} still allows core`);
   }
-  // The two checkers that write the core name in strings keep it in a names rule of their own.
+  // A string is not an import: the names rule skips core strings, so no unit needs a names rule of its own.
   for (const id of [CONF, DOCS]) {
-    const names = map.rules.find((item) => item.id === `names:${id}`);
-    assert.equal(names?.kind, "names", id);
-    assert.equal(names.from, id);
-    assert.equal(names.allow.includes(CORE), true, id);
+    assert.equal(
+      map.rules.some((item) => item.id === `names:${id}`),
+      false,
+      id,
+    );
   }
   assert.deepEqual(
     baseline.entries.filter((entry) => entry.rule === ID),
