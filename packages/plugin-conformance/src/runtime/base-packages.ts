@@ -6,6 +6,7 @@ import { isRecord } from "../json.js";
 import { resolveInstalledPackage } from "../installed-package.js";
 import type { ConformanceFinding } from "../types.js";
 import { isPlugin } from "./call-factory.js";
+import { thrownMessage } from "./lifecycle.js";
 import { locateBuiltFile, readGwenExtends, readRuntimeManifest } from "./package-manifest.js";
 import type { PluginConformanceSpec, RuntimeCheckContext } from "./types.js";
 
@@ -65,17 +66,19 @@ async function isFile(file: string): Promise<boolean> {
   }
 }
 
-/** Dynamic-import `file`. A failure is `undefined`, not a throw. */
-async function importBuilt(file: string): Promise<Record<string, unknown> | undefined> {
+/** Dynamic-import `file`. A failure is its message, not a throw. */
+async function importBuilt(
+  file: string,
+): Promise<{ readonly view: Record<string, unknown> | undefined; readonly cause: string }> {
   try {
     const href = pathToFileURL(file).href;
     const loaded: unknown = await import(href);
-    if (!isRecord(loaded)) return undefined;
+    if (!isRecord(loaded)) return { view: undefined, cause: "" };
     const view: Record<string, unknown> = {};
     for (const key of Object.keys(loaded)) view[key] = loaded[key];
-    return view;
-  } catch {
-    return undefined;
+    return { view, cause: "" };
+  } catch (error: unknown) {
+    return { view: undefined, cause: `: ${thrownMessage(error)}` };
   }
 }
 
@@ -117,9 +120,9 @@ async function loadOne(root: string, entry: BaseEntry): Promise<BasesLoad | Load
   if (!(await isFile(located.file))) {
     return rejected([baseLoadFailed(entry.packageName, `${located.file} is not a file`)]);
   }
-  const namespace = await importBuilt(located.file);
+  const { view: namespace, cause } = await importBuilt(located.file);
   if (namespace === undefined) {
-    return rejected([baseLoadFailed(entry.packageName, "could not be loaded")]);
+    return rejected([baseLoadFailed(entry.packageName, `could not be loaded${cause}`)]);
   }
   const exported: unknown = namespace[entry.export];
   if (typeof exported !== "function") {
