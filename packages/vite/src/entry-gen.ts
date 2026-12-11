@@ -273,7 +273,9 @@ export function generateEntryModule(
   }
 
   const configDeclarations = resolved.plugins ?? [];
-  const providers = resolved.logger?.providers ?? [];
+  // An empty list stays empty: `[]` delivers nothing, an absent key keeps the console default.
+  const providerList = resolved.logger?.providers;
+  const providers = providerList ?? [];
   lines.push(
     ...declarationImports(configDeclarations, "_gwenCfg"),
     ...declarationImports(declarations, "_gwenPlugin"),
@@ -286,7 +288,7 @@ export function generateEntryModule(
     `const __gwenConfig = JSON.parse(${JSON.stringify(JSON.stringify(configData(resolved)))});`,
   );
   const logger =
-    providers.length > 0
+    providerList !== undefined
       ? `{ ...__gwenConfig.logger, providers: [${providers.map((d, i) => `_gwenLog${i}(${optionsArgument(d) ?? ""})`).join(", ")}] }`
       : "__gwenConfig.logger";
 
