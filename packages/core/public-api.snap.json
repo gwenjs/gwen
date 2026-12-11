@@ -428,5 +428,27 @@
   "./node": {
     "values": ["createEngine", "loadGwenModule", "setupGwen"],
     "types": ["CoreVariant", "InitWasmOptions"]
+  },
+  "./bootstrap": {
+    "values": [
+      "SceneEnginePlugin",
+      "TweenPlugin",
+      "WasmBridgeImpl",
+      "executeAsync",
+      "registerSceneHandles",
+      "runScenePreload"
+    ],
+    "types": ["TweenPluginOptions"]
+  },
+  "./hmr": {
+    "values": [
+      "hotCompareComponent",
+      "hotReplaceActor",
+      "hotReplaceLayout",
+      "hotReplacePlugin",
+      "hotReplaceScene",
+      "hotReplaceSystem"
+    ],
+    "types": ["GwenHotKind", "GwenHotReloadReason", "GwenHotReport"]
   }
 }

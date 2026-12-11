@@ -9,8 +9,9 @@
  *   2. runtime probe: `core.GwenContextError === kit.GwenContextError` and
  *      `new core.GwenContextError("CORE:OUTSIDE_ENGINE_CONTEXT", "probe") instanceof schema.GwenError`.
  *
- * The scope slot (owner kit) is the rolldown comment `//#region src/scope-slot.ts`.
- * It may occur in one dist file, counted across every package.
+ * The scope slot and the engine slot (owner kit) and the bridge wasm-errors module (owner core)
+ * are the rolldown comments `//#region src/scope-slot.ts`, `src/engine-slot.ts` and
+ * `src/bridge/wasm-errors.ts`. Each may occur in one dist file, counted across every package.
  *
  * Run: node scripts/check-dist-identity.mjs [--root <repo>]
  */
@@ -51,6 +52,17 @@ export const MARKERS = [
 ];
 
 /**
+ * Modules that may occur in one dist file only, counted across every package: each holds
+ * module-level state, so a second copy splits it. `comment` is the rolldown region comment.
+ * @type {{ comment: string, label: string }[]}
+ */
+const REGIONS = [
+  { comment: "//#region src/scope-slot.ts", label: "scope slot module" },
+  { comment: "//#region src/engine-slot.ts", label: "engine slot module" },
+  { comment: "//#region src/bridge/wasm-errors.ts", label: "bridge wasm-errors module" },
+];
+
+/**
  * @param {DistFile[]} distFiles
  * @param {Marker[]} [markers]
  * @returns {string[]} one line per dist file that holds a marker it does not own
@@ -68,13 +80,12 @@ export function judge(distFiles, markers = MARKERS) {
       }
     }
   }
-  // Rolldown minifies `getCurrentScope` / `_setCurrentScope`. This comment survives the build.
-  const scopeSlotCopies = distFiles.filter((file) =>
-    file.text.includes("//#region src/scope-slot.ts"),
-  );
-  if (scopeSlotCopies.length > 1) {
-    const second = scopeSlotCopies[1];
-    problems.push(`${second.path}: scope slot module appears ${scopeSlotCopies.length} times`);
+  // Rolldown minifies `getCurrentScope` / `_setCurrentScope`. These comments survive the build.
+  for (const region of REGIONS) {
+    const copies = distFiles.filter((file) => file.text.includes(region.comment));
+    if (copies.length > 1) {
+      problems.push(`${copies[1].path}: ${region.label} appears ${copies.length} times`);
+    }
   }
   return problems;
 }

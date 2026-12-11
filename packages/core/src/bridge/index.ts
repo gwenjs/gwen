@@ -2,7 +2,8 @@ import { GwenError } from "@gwenjs/schema";
 import type { WasmSurfaceHandle, WasmSurfaceSpec } from "@gwenjs/schema";
 
 import type { CoreVariant, WasmBridge, WasmEngineBase } from "./wasm-bridge-types.js";
-import { getWasmBridge, poisonWasmBridge, toGwenWasmError } from "../internal.js";
+import { getWasmBridge } from "./wasm-bridge.js";
+import { poisonWasmBridge, toGwenWasmError } from "./wasm-errors.js";
 
 /** Thrown by `requireExports` when a declared name is absent. */
 const BridgeErrorCodes = {

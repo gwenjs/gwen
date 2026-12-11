@@ -13,7 +13,7 @@ export default {
   defaults: { poolSize: 256 } satisfies TweenPluginOptions,
   setup(opts: TweenPluginOptions, gwen) {
     gwen.addPlugin({
-      src: "@gwenjs/core/internal",
+      src: "@gwenjs/core/bootstrap",
       export: "TweenPlugin",
       name: "gwen:tween",
       options: opts,
