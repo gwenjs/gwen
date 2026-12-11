@@ -111,6 +111,16 @@ const FORCE_ITEMS: [&str; 11] = [
     "set_body_solver_iterations",
 ];
 
+const QUERY_ITEMS: [&str; 7] = [
+    "decode_shape",
+    "make_query_filter",
+    "query_pipeline",
+    "cast_ray",
+    "cast_shape",
+    "overlap_shape",
+    "project_point",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -196,4 +206,9 @@ fn kinematic_items_live_in_world_kinematic() {
 #[test]
 fn force_items_live_in_world_forces() {
     assert_lives_in(&FORCE_ITEMS, "world/forces.rs");
+}
+
+#[test]
+fn query_items_live_in_world_queries() {
+    assert_lives_in(&QUERY_ITEMS, "world/queries.rs");
 }
