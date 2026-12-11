@@ -10,8 +10,8 @@
  * it reads a pose.
  */
 
-import { createEngineLocal, isEntityDormant } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { asFullEngine, createEngineLocal, isEntityDormant } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import {
   createEntityId,
   type EntityId,
@@ -84,16 +84,16 @@ class TargetReader implements CameraTargetReader {
   private readonly unhookTick: () => void;
   private tick = 0;
 
-  constructor(private readonly engine: GwenEngine) {
+  constructor(private readonly engine: GwenPluginEngine) {
     this.reader2D = engine.inject("transform:2d");
     this.reader3D = engine.inject("transform:3d");
-    this.unhookTick = engine.hooks.hook("engine:before-update", this.onTick);
+    this.unhookTick = asFullEngine(engine).hooks.hook("engine:before-update", this.onTick);
   }
 
   read2D(index: number, generation: number, out: TransformSample2D): CameraTargetStatus {
     const slot = this.slotOf(index, generation);
     if (slot === undefined || slot.dead) return CameraTargetStatus.Gone;
-    if (isEntityDormant(this.engine, slot.id)) return CameraTargetStatus.Dormant;
+    if (isEntityDormant(asFullEngine(this.engine), slot.id)) return CameraTargetStatus.Dormant;
     const reader = this.reader2D;
     slot.ref2D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
     if (slot.ref2D === undefined) return this.lost(slot);
@@ -104,7 +104,7 @@ class TargetReader implements CameraTargetReader {
   read3D(index: number, generation: number, out: TransformSample3D): CameraTargetStatus {
     const slot = this.slotOf(index, generation);
     if (slot === undefined || slot.dead) return CameraTargetStatus.Gone;
-    if (isEntityDormant(this.engine, slot.id)) return CameraTargetStatus.Dormant;
+    if (isEntityDormant(asFullEngine(this.engine), slot.id)) return CameraTargetStatus.Dormant;
     const reader = this.reader3D;
     slot.ref3D ??= reader.has(slot.id) ? reader.track(slot.id) : undefined;
     if (slot.ref3D === undefined) return this.lost(slot);
@@ -201,6 +201,6 @@ const readers = createEngineLocal<TargetReader>(
  * }
  * ```
  */
-export function getCameraTargetReader(engine: GwenEngine): CameraTargetReader {
+export function getCameraTargetReader(engine: GwenPluginEngine): CameraTargetReader {
   return readers.get(engine);
 }

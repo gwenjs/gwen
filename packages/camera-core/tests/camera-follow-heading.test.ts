@@ -13,7 +13,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { quatFromAxisAngle, quatMultiply } from "@gwenjs/math";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraPath } from "../src/components.js";

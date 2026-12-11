@@ -5,7 +5,7 @@
  * Matrices are column-major Float32Arrays. `@gwenjs/math` Mat4 is not used here.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { CameraState, ViewportContext } from "./camera-types.js";
 import type { ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
@@ -19,7 +19,7 @@ import type { RenderView } from "./types.js";
  * and left unchanged. The returned count can therefore include a stale or missing
  * view. Size `out` and both matrices to length 16 before reading the slots.
  */
-export function writeCameraViews(engine: GwenEngine, out: RenderView[]): number {
+export function writeCameraViews(engine: GwenPluginEngine, out: RenderView[]): number {
   const viewports = engine.tryInject("viewportManager");
   const cameras = engine.tryInject("cameraManager");
   const screen = engine.tryInject("screenService");

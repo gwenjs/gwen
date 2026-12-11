@@ -1,7 +1,7 @@
 // packages/camera-core/tests/camera-follow-transform.test.ts
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
+import { unpackEntityId, type GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, FollowTarget } from "../src/components.js";
 import { CameraSystem } from "../src/camera-system.js";

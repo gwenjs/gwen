@@ -5,7 +5,7 @@
  * three follow verbs write the `FollowTarget` component.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import {
   createEntityId,
   unpackEntityId,
@@ -50,7 +50,7 @@ const pose3D: TransformSample3D = {
 
 /** Bind `cameraId` to `viewportId` on `engine`. Does not check that the viewport exists. */
 export function setCameraViewport(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   cameraId: EntityId,
   viewportId: string,
 ): void {
@@ -58,7 +58,10 @@ export function setCameraViewport(
 }
 
 /** Viewport id bound to `cameraId` on `engine`, or `undefined` when none is bound. */
-export function getCameraViewport(engine: GwenEngine, cameraId: EntityId): string | undefined {
+export function getCameraViewport(
+  engine: GwenPluginEngine,
+  cameraId: EntityId,
+): string | undefined {
   return getCameraStores(engine).viewports.get(cameraId);
 }
 
@@ -66,7 +69,11 @@ export function getCameraViewport(engine: GwenEngine, cameraId: EntityId): strin
  * Store `path` on `engine` for `cameraId`, by reference.
  * Throws `CameraEmptyPathError` when `path.waypoints` is empty.
  */
-export function setCameraPath(engine: GwenEngine, cameraId: EntityId, path: CameraPathData): void {
+export function setCameraPath(
+  engine: GwenPluginEngine,
+  cameraId: EntityId,
+  path: CameraPathData,
+): void {
   if (path.waypoints.length === 0) {
     throw new CameraEmptyPathError();
   }
@@ -74,12 +81,15 @@ export function setCameraPath(engine: GwenEngine, cameraId: EntityId, path: Came
 }
 
 /** Path stored for `cameraId` on `engine`, or `undefined` when none is set. */
-export function getCameraPath(engine: GwenEngine, cameraId: EntityId): CameraPathData | undefined {
+export function getCameraPath(
+  engine: GwenPluginEngine,
+  cameraId: EntityId,
+): CameraPathData | undefined {
   return getCameraStores(engine).paths.get(cameraId);
 }
 
 /** Drop the path stored for `cameraId` on `engine`. No path is a no-op. */
-export function clearCameraPath(engine: GwenEngine, cameraId: EntityId): void {
+export function clearCameraPath(engine: GwenPluginEngine, cameraId: EntityId): void {
   getCameraStores(engine).paths.delete(cameraId);
 }
 
@@ -96,7 +106,7 @@ export function clearCameraPath(engine: GwenEngine, cameraId: EntityId): void {
  * camera that has one is written at once (`:385`), so a second call adds to it.
  */
 export function addCameraShake(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   cameraId: EntityId,
   intensity: number,
   opts?: ShakeOpts,
@@ -119,7 +129,7 @@ export function addCameraShake(
  * A live camera with no `CameraShake` is left as it is. Throws `CameraNotACameraError` when
  * `cameraId` is not a live camera.
  */
-export function clearCameraShake(engine: GwenEngine, cameraId: EntityId): void {
+export function clearCameraShake(engine: GwenPluginEngine, cameraId: EntityId): void {
   if (!engine.hasComponent(cameraId, Camera)) {
     throw new CameraNotACameraError(cameraId, "clearCameraShake");
   }
@@ -129,7 +139,11 @@ export function clearCameraShake(engine: GwenEngine, cameraId: EntityId): void {
 }
 
 /** What a read of the target says now, through the reader `CameraSystem` shares. */
-function readTarget(engine: GwenEngine, targetId: EntityId, reads3D: boolean): CameraTargetStatus {
+function readTarget(
+  engine: GwenPluginEngine,
+  targetId: EntityId,
+  reads3D: boolean,
+): CameraTargetStatus {
   const { index, generation } = unpackEntityId(targetId);
   const reader = getCameraTargetReader(engine);
   return reads3D
@@ -141,7 +155,7 @@ function readTarget(engine: GwenEngine, targetId: EntityId, reads3D: boolean): C
  * Whether `targetId` has the wanted transform. `has` ignores dormancy
  * (docs/essentials/engine.md:308, :337): a released pooled target keeps its answer.
  */
-function hasTransform(engine: GwenEngine, targetId: EntityId, reads3D: boolean): boolean {
+function hasTransform(engine: GwenPluginEngine, targetId: EntityId, reads3D: boolean): boolean {
   return reads3D
     ? engine.inject("transform:3d").has(targetId)
     : engine.inject("transform:2d").has(targetId);
@@ -165,7 +179,7 @@ function hasTransform(engine: GwenEngine, targetId: EntityId, reads3D: boolean):
  * the target is alive, and the frame leaves the camera alone.
  */
 export function setCameraFollow(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   cameraId: EntityId,
   targetId: EntityId,
   opts?: FollowOpts,
@@ -207,7 +221,7 @@ export function setCameraFollow(
  * Stop the follow of `cameraId`: the camera stays where it is. A live camera with no follow is
  * left as it is. Throws `CameraNotACameraError` when `cameraId` is not a live camera.
  */
-export function clearCameraFollow(engine: GwenEngine, cameraId: EntityId): void {
+export function clearCameraFollow(engine: GwenPluginEngine, cameraId: EntityId): void {
   if (!engine.hasComponent(cameraId, Camera)) {
     throw new CameraNotACameraError(cameraId, "clearCameraFollow");
   }
@@ -222,7 +236,7 @@ export function clearCameraFollow(engine: GwenEngine, cameraId: EntityId): void 
  * `lerp` and `offset` are 32-bit floats.
  */
 export function getCameraFollow(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   cameraId: EntityId,
 ): CameraFollowInfo | undefined {
   const camera = engine.getComponent(cameraId, Camera);

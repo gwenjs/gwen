@@ -1,7 +1,7 @@
 // packages/camera-core/src/use-xr-camera.ts
-import { onCleanup, useEngine } from "@gwenjs/core";
-import { useEntityId } from "@gwenjs/core/actor";
-import { useComponent } from "@gwenjs/core/system";
+import { onCleanup, useEngine } from "#gwen/core";
+import { useEntityId } from "#gwen/actor";
+import { useComponent } from "#gwen/system";
 import { Camera } from "./components";
 import { getCameraStores } from "./camera-stores";
 import { uncheckedAt } from "@gwenjs/kit";

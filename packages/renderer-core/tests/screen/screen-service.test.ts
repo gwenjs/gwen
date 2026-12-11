@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { ScreenServiceImpl } from "../../src/screen-service.js";
 import { ViewportManagerImpl } from "../../src/viewport-manager.js";
-import type { GwenLogger } from "@gwenjs/core";
+import type { GwenLogger } from "#gwen/core";
 
 function makeLogger(): GwenLogger {
   const child: GwenLogger = {

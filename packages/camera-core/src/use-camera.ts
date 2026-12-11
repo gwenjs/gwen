@@ -1,6 +1,6 @@
-import { onCleanup, useEngine } from "@gwenjs/core";
-import { useEntityId } from "@gwenjs/core/actor";
-import { useComponent } from "@gwenjs/core/system";
+import { onCleanup, useEngine } from "#gwen/core";
+import { useEntityId } from "#gwen/actor";
+import { useComponent } from "#gwen/system";
 import { Camera, CameraBounds } from "./components";
 import { getCameraStores } from "./camera-stores";
 import { addCameraShake } from "./engine-verbs";

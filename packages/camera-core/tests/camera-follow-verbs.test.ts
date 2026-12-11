@@ -11,7 +11,7 @@
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
+import { unpackEntityId, type GwenEngine } from "#gwen/core";
 import { createEntityId, type EntityId } from "@gwenjs/schema";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraPath, FollowTarget } from "../src/components.js";

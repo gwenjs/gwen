@@ -1,7 +1,7 @@
 // packages/camera-core/tests/camera-core-plugin.test.ts
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraCorePlugin } from "../src/camera-core-plugin.js";
 

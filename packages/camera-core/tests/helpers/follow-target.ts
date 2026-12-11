@@ -1,12 +1,6 @@
 // packages/camera-core/tests/helpers/follow-target.ts
-import { unpackEntityId, type EntityId, type GwenEngine } from "@gwenjs/core";
-import {
-  defineActor,
-  definePrefab,
-  useEntityId,
-  useTransform,
-  useTransform3D,
-} from "@gwenjs/core/actor";
+import { unpackEntityId, type EntityId, type GwenEngine } from "#gwen/core";
+import { defineActor, definePrefab, useEntityId, useTransform, useTransform3D } from "#gwen/actor";
 import { Camera, FollowTarget } from "../../src/components.js";
 import { getCameraStores } from "../../src/camera-stores.js";
 

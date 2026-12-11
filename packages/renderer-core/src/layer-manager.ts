@@ -7,8 +7,8 @@
  * and validates contract versions.
  */
 
-import { createLogger } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { asFullEngine, createLogger } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { GwenError, type IGwenLogger as GwenLogger } from "@gwenjs/schema";
 import {
   EmptyLayersError,
@@ -70,7 +70,7 @@ function makeRenderView(): RenderView {
 export class LayerManager {
   private _root: HTMLElement | undefined;
   private readonly _log: GwenLogger;
-  private readonly _engine: GwenEngine | undefined;
+  private readonly _engine: GwenPluginEngine | undefined;
   private readonly _renderers = new Map<string, RegisteredRenderer>();
   private readonly _stats: RendererStats = createRendererStats();
   private readonly _views: RenderView[] = [];
@@ -82,12 +82,12 @@ export class LayerManager {
   /** The last `resize()` arguments, replayed to a renderer mounted afterwards. */
   private _lastSize: readonly [number, number, number] | undefined;
 
-  constructor(root?: HTMLElement, logger?: GwenLogger, engine?: GwenEngine) {
+  constructor(root?: HTMLElement, logger?: GwenLogger, engine?: GwenPluginEngine) {
     this._root = root;
     this._log = logger ?? createLogger("renderer-core:layer-manager");
     this._engine = engine;
     if (engine !== undefined) {
-      this._unhookRender = engine.hooks.hook("engine:render", () => {
+      this._unhookRender = asFullEngine(engine).hooks.hook("engine:render", () => {
         this._renderSurfaceViews();
       });
     }

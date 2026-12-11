@@ -1,7 +1,7 @@
 // packages/camera-core/tests/camera-system.test.ts
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { Camera, CameraBounds, CameraPath, CameraShake } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";

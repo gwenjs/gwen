@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { unpackEntityId, type EntityId, type GwenEngine } from "@gwenjs/core";
+import { unpackEntityId, type EntityId, type GwenEngine } from "#gwen/core";
 import type { TransformSample2D } from "@gwenjs/schema";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraSystem } from "../src/camera-system.js";

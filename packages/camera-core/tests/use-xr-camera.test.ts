@@ -1,7 +1,7 @@
 // packages/camera-core/tests/use-xr-camera.test.ts
 import { describe, it, expect } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { defineActor, useActor } from "@gwenjs/core/actor";
+import { defineActor, useActor } from "#gwen/actor";
 import { Camera } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";
 import { XRCameraPrefab } from "../src/xr-camera-prefab.js";

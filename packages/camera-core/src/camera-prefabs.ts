@@ -1,4 +1,4 @@
-import { definePrefab } from "@gwenjs/core/actor";
+import { definePrefab } from "#gwen/actor";
 import { Camera, CameraBounds, CameraShake } from "./components";
 import { SHAKE_DEFAULTS } from "./shake";
 

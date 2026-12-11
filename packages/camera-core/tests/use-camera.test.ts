@@ -1,8 +1,8 @@
 // packages/camera-core/tests/use-camera.test.ts
 import { afterEach, describe, it, expect } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
-import { defineActor, useActor } from "@gwenjs/core/actor";
+import type { GwenEngine } from "#gwen/core";
+import { defineActor, useActor } from "#gwen/actor";
 import { Camera, CameraBounds, CameraShake } from "../src/components.js";
 import { getCameraStores } from "../src/camera-stores.js";
 import { OrthographicCameraPrefab, PerspectiveCameraPrefab } from "../src/camera-prefabs.js";

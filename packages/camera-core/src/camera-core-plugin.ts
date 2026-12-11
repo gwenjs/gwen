@@ -22,7 +22,7 @@
  */
 
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { CameraManager, ViewportBoundsProvider } from "@gwenjs/renderer-core";
 import { CameraSystem } from "./camera-system.js";
 
@@ -63,7 +63,7 @@ export const CameraCorePlugin = definePlugin(() => ({
     // screenService stays optional so unuse("gwen:screen") is legal while this plugin remains.
     optional: ["screenService"],
   },
-  async setup(engine: GwenEngine) {
+  async setup(engine: GwenPluginEngine) {
     const cameras = engine.inject("cameraManager");
     const screen = engine.tryInject("screenService");
     // External camera plugins may replace this provider from their own setup.

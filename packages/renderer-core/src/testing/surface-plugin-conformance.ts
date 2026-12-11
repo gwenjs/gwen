@@ -6,7 +6,7 @@
  * and checks mount, draw, resize, teardown, two engines and a late install.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { RealEngineHandle } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 import type { CameraState, GwenPlugin, GwenPluginServiceKey } from "@gwenjs/schema";
@@ -39,7 +39,7 @@ interface Draw {
 
 interface Session {
   readonly handle: RealEngineHandle;
-  readonly engine: GwenEngine;
+  readonly engine: GwenPluginEngine;
   readonly container: HTMLElement;
   readonly sizes: MockSizeProviderHandle;
   readonly draws: Draw[];

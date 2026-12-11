@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import type { GwenErrorPayload, ViewportRegion } from "@gwenjs/schema";
 import { useViewportManager } from "../src/use-viewport-manager.js";
