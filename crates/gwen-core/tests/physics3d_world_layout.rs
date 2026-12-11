@@ -80,6 +80,15 @@ const COLLIDER_ITEMS: [&str; 4] = [
     "remove_collider",
 ];
 
+const MESH_ITEMS: [&str; 6] = [
+    "add_heightfield_collider",
+    "update_heightfield_collider",
+    "add_mesh_collider",
+    "rebuild_mesh_collider",
+    "add_convex_collider",
+    "load_bvh_collider",
+];
+
 const BATCH_ITEMS: [&str; 2] = ["bulk_add_static_boxes", "add_compound_collider"];
 
 fn source(relative: &str) -> String {
@@ -152,4 +161,9 @@ fn collider_items_live_in_world_colliders() {
 #[test]
 fn batch_items_live_in_world_batch() {
     assert_lives_in(&BATCH_ITEMS, "world/batch.rs");
+}
+
+#[test]
+fn mesh_items_live_in_world_meshes() {
+    assert_lives_in(&MESH_ITEMS, "world/meshes.rs");
 }
