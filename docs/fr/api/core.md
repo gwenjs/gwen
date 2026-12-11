@@ -1291,6 +1291,8 @@ En développement, l'indice est `Load the binary with the factory of the same bu
 
 ## Migration
 
+Un plugin qui importe `@gwenjs/core` déplace ses imports vers `@gwenjs/schema` et les entrées `#gwen/<x>` : voir [Sortir un plugin du core](/fr/kit/leaving-core).
+
 Noms retirés du bridge WASM de core. La physique est une surface qu'un plugin déclare et lit avec `useWasmSurface` de `@gwenjs/core/bridge`. `WasmEngine` est désormais l'ensemble des exports de base de chaque variante.
 
 | Genre | Ancien | Nouveau |
