@@ -36,7 +36,7 @@ async function recorded(setup: (kit: GwenKit) => void | Promise<void>): Promise<
 }
 
 describe("built-in scene and tween modules", () => {
-  it("scene and tween modules declare their plugins from bootstrap", async () => {
+  it("scene and tween modules declare bootstrap", async () => {
     expect(await recorded((kit) => sceneModule.setup({}, kit))).toEqual([
       {
         src: "@gwenjs/core/bootstrap",
