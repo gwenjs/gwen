@@ -1,0 +1,73 @@
+# camera3D 279dd522a9e249e32ea9e4f34bb30280aee3c7bd 71
+README.md:11:The framework packages are peer dependencies: `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/camera-core`, `@gwenjs/math` and `@gwenjs/schema`.	*|value|keep: documentation text
+package.json:41:    "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: CORE_RANGE peer
+package.json:48:    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",	*|value|keep: pinned dev dependency
+pnpm-lock.yaml:14:      '@gwenjs/core':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:25:        version: 1.0.0-integration.20261201082923.gd69acf0(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:338:  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:351:      '@gwenjs/core': ^1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2492:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2498:  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2511:  '@gwenjs/plugin-conformance@1.0.0-integration.20261201082923.gd69acf0(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0)(vitest@5.1.2(@types/node@26.6.11)(vite@8.4.0(@types/node@26.6.11)))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2514:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2524:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+src/camera3d-extension-system.ts:23:import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";	defineSystem|value|#gwen/system;onBeforeUpdate|value|#gwen/system;useQuery|value|#gwen/system
+src/camera3d-extension-system.ts:24:import { createEntityId, unpackEntityId, useEngine } from "@gwenjs/core";	createEntityId|value|@gwenjs/schema;unpackEntityId|value|@gwenjs/schema;useEngine|value|#gwen/core
+src/camera3d-extension-system.ts:25:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+src/camera3d-handle.ts:8:import { unpackEntityId } from "@gwenjs/core";	unpackEntityId|value|@gwenjs/schema
+src/camera3d-handle.ts:9:import type { GwenEngine, EntityId } from "@gwenjs/core";	GwenEngine|type|#gwen/core;EntityId|type|@gwenjs/schema
+src/camera3d-handle.ts:10:import type { IGwenLogger } from "@gwenjs/core";	IGwenLogger|type|@gwenjs/schema
+src/components.ts:10:import { defineComponent, Types } from "@gwenjs/core";	defineComponent|value|#gwen/core;Types|value|@gwenjs/schema
+src/hooks.ts:1:import { defineHooks } from "@gwenjs/core";	defineHooks|value|#gwen/core
+src/hooks.ts:2:import type { EntityId } from "@gwenjs/core";	EntityId|type|@gwenjs/schema
+src/plugin.ts:8:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+src/types.ts:7:import type { EntityId } from "@gwenjs/core";	EntityId|type|@gwenjs/schema
+src/use-3d-camera.ts:14:import { useEngine, onCleanup } from "@gwenjs/core";	useEngine|value|#gwen/core;onCleanup|value|#gwen/core
+src/use-3d-camera.ts:15:import { useService } from "@gwenjs/core/system";	useService|value|#gwen/system
+tests/camera-faces-target.test.ts:14:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/camera-faces-target.test.ts:15:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/camera3d-extension-system.test.ts:3:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/camera3d-extension-system.test.ts:4:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/camera3d-follow-verbs.test.ts:3:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/camera3d-handle.test.ts:2:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/camera3d-handle.test.ts:3:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/camera3d-handle.test.ts:4:import { unpackEntityId } from "@gwenjs/core";	unpackEntityId|value|@gwenjs/schema
+tests/camera3d-look-at-dormant.test.ts:3:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/camera3d-look-at-transform.test.ts:2:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/camera3d-service.test.ts:2:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/camera3d-service.test.ts:3:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/camera3d-shake.test.ts:2:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/conformance-hooks.test.ts:13:import { GwenPluginDependencyError, unpackEntityId } from "@gwenjs/core";	GwenPluginDependencyError|value|#gwen/core;unpackEntityId|value|@gwenjs/schema
+tests/conformance-hooks.test.ts:14:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/conformance-hooks.test.ts:15:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/conformance-hooks.test.ts:16:import { defineSystem, onBeforeUpdate, useQuery } from "@gwenjs/core/system";	defineSystem|value|#gwen/system;onBeforeUpdate|value|#gwen/system;useQuery|value|#gwen/system
+tests/follow-entity-ref.test.ts:3:import { unpackEntityId } from "@gwenjs/core";	unpackEntityId|value|@gwenjs/schema
+tests/follow-entity-ref.test.ts:4:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/follow-entity-ref.test.ts:5:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	defineActor|value|#gwen/actor;definePrefab|value|#gwen/actor;useTransform3D|value|#gwen/actor
+tests/follow-entity-ref.test.ts:6:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/look-at-entity-ref.test.ts:8:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/look-at-entity-ref.test.ts:9:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/look-at-entity.test.ts:3:import { unpackEntityId } from "@gwenjs/core";	unpackEntityId|value|@gwenjs/schema
+tests/look-at-entity.test.ts:4:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/look-at-entity.test.ts:5:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/package-manifest.test.ts:12:  "@gwenjs/core",	*|value|keep: package name in a test string
+tests/package-manifest.test.ts:31:      "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: package name in a test string
+tests/plugin.conformance.test.ts:2:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/requires-camera-core.test.ts:3:import { GwenPluginDependencyError } from "@gwenjs/core";	GwenPluginDependencyError|value|#gwen/core
+tests/requires-camera-core.test.ts:4:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/requires-camera-core.test.ts:5:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/support/cameras.ts:2:import { withCleanup } from "@gwenjs/core";	withCleanup|value|#gwen/core
+tests/support/cameras.ts:3:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/support/cameras.ts:4:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	defineActor|value|#gwen/actor;definePrefab|value|#gwen/actor;useTransform3D|value|#gwen/actor
+tests/support/cameras.ts:5:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/support/pooled-targets.ts:1:import { defineComponent, Types } from "@gwenjs/core";	defineComponent|value|#gwen/core;Types|value|@gwenjs/schema
+tests/support/pooled-targets.ts:2:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/support/pooled-targets.ts:10:} from "@gwenjs/core/actor";	defineActor|value|#gwen/actor;defineActorPool|value|#gwen/actor;definePrefab|value|#gwen/actor;useActorPool|value|#gwen/actor;useEntityId|value|#gwen/actor;useTransform3D|value|#gwen/actor
+tests/use-3d-camera-before-start.test.ts:3:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+tests/use-3d-camera-before-start.test.ts:4:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/use-3d-camera-before-start.test.ts:5:import { defineSystem } from "@gwenjs/core/system";	defineSystem|value|#gwen/system
+tests/use-3d-camera.test.ts:2:import { withCleanup } from "@gwenjs/core";	withCleanup|value|#gwen/core
+tests/use-3d-camera.test.ts:3:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/use-3d-camera.test.ts:4:import type { EntityId, GwenEngine } from "@gwenjs/core";	EntityId|type|@gwenjs/schema;GwenEngine|type|#gwen/core
+vite.config.ts:29:        "@gwenjs/core",	*|value|keep: build external of the library
+~ tests/camera-faces-target.test.ts:39	ScreenPlugin({ sizeProvider: StaticSizeProvider(...) })	a test plugin that provides screenSizeProvider

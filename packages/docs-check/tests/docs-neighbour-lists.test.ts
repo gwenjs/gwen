@@ -13,7 +13,16 @@ import {
 } from "../src/neighbour-lists.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const REPOS = ["input", "renderer-html", "audio", "inspector"];
+const REPOS = [
+  "input",
+  "renderer-html",
+  "camera2D",
+  "camera3D",
+  "renderer-three",
+  "assets",
+  "audio",
+  "inspector",
+];
 /** The eight neighbours of the hook-only cut (ci.yml), spelled out: they do not follow REPOS. */
 const EIGHT = [
   "input",
@@ -40,6 +49,8 @@ const TABLE = "packages/vite/src/pipeline/engine-entries.ts";
 const SHAPES: readonly { repo: string; file: string; lines: readonly number[] }[] = [
   { repo: "renderer-html", file: "tests/support/host.ts", lines: [42] },
   { repo: "inspector", file: "tests/panel.test.ts", lines: [288, 314, 340] },
+  { repo: "camera3D", file: "tests/camera-faces-target.test.ts", lines: [39] },
+  { repo: "renderer-three", file: "tests/support/host.ts", lines: [80, 98] },
 ];
 
 function read(file: string): string {

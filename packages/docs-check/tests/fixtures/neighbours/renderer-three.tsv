@@ -1,0 +1,61 @@
+# renderer-three ab8c7cf8df4b50331656f501786a7cfe0efc24a6 58
+README.md:12:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+README.md:29:| `@gwenjs/core` | `^1.0.0-alpha.0` |	*|value|keep: documentation text
+docs/api/index.md:51:import type { GwenEngine } from "@gwenjs/core";	*|value|keep: documentation text
+docs/fr/api/index.md:51:import type { GwenEngine } from "@gwenjs/core";	*|value|keep: documentation text
+docs/fr/getting-started.md:34:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/fr/getting-started.md:55:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/fr/guide/lifecycle.md:20:import type { GwenEngine } from "@gwenjs/core";	*|value|keep: documentation text
+docs/fr/guide/poses.md:16:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/fr/guide/poses.md:17:import { onUpdate } from "@gwenjs/core/system";	*|value|keep: documentation text
+docs/fr/guide/poses.md:38:import { defineActor, definePrefab, useTransform } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/fr/guide/poses.md:56:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/fr/guide/poses.md:89:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/getting-started.md:34:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/getting-started.md:55:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/guide/lifecycle.md:20:import type { GwenEngine } from "@gwenjs/core";	*|value|keep: documentation text
+docs/guide/poses.md:16:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/guide/poses.md:17:import { onUpdate } from "@gwenjs/core/system";	*|value|keep: documentation text
+docs/guide/poses.md:38:import { defineActor, definePrefab, useTransform } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/guide/poses.md:56:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/guide/poses.md:89:import { defineActor, definePrefab, useTransform3D } from "@gwenjs/core/actor";	*|value|keep: documentation text
+fixtures/app-3d-base/src/scenes/main.ts:1:import { defineScene } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene
+fixtures/app-3d-three/src/scenes/main.ts:1:import { defineScene } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene
+package.json:49:    "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: CORE_RANGE peer
+package.json:59:    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",	*|value|keep: pinned dev dependency
+pnpm-lock.yaml:21:      '@gwenjs/core':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:29:        version: 1.0.0-integration.20261201082923.gd69acf0(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0)(vitest@4.1.12(@types/node@25.9.12)(happy-dom@18.0.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:38:        version: 1.0.0-integration.20261201082923.gd69acf0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(rolldown@1.3.4)(rollup@4.69.2)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:357:  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:370:      '@gwenjs/core': ^1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:384:      '@gwenjs/core': ^1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2719:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2733:  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2746:  '@gwenjs/plugin-conformance@1.0.0-integration.20261201082923.gd69acf0(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0)(vitest@4.1.12(@types/node@25.9.12)(happy-dom@18.0.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2749:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2759:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2766:  '@gwenjs/vite@1.0.0-integration.20261201082923.gd69acf0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(rolldown@1.3.4)(rollup@4.69.2)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2769:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+src/use-three.ts:1:import { onCleanup } from "@gwenjs/core";	onCleanup|value|#gwen/core
+src/use-three.ts:2:import { useEntityId } from "@gwenjs/core/actor";	useEntityId|value|#gwen/actor
+src/use-three.ts:3:import { useService } from "@gwenjs/core/system";	useService|value|#gwen/system
+tests/imports.test.ts:10:  "@gwenjs/core",	*|value|keep: package name in a test string
+tests/imports.test.ts:11:  "@gwenjs/core/actor",	*|value|keep: package name in a test string
+tests/imports.test.ts:12:  "@gwenjs/core/system",	*|value|keep: package name in a test string
+tests/imports.test.ts:13:  "@gwenjs/core/scene",	*|value|keep: package name in a test string
+tests/imports.test.ts:23:  return `${specifier} is not @gwenjs/schema, @gwenjs/kit, a public @gwenjs/core entry or three`;	*|value|keep: package name in a test string
+tests/imports.test.ts:79:  it("src imports only @gwenjs/schema, @gwenjs/kit, public @gwenjs/core entries and three", () => {	*|value|keep: test title
+tests/imports.test.ts:86:      expect.arrayContaining(["@gwenjs/schema", "@gwenjs/kit/plugin", "@gwenjs/core", "three"]),	*|value|keep: package name in a test string
+tests/imports.test.ts:101:      'import type { y } from "@gwenjs/core/internal";\nconst z = await import("@gwenjs/physics3d");\nexport type T = import("@gwenjs/core/testing").Q;\n',	*|value|keep: package name in a test string
+tests/imports.test.ts:111:        "@gwenjs/core/internal",	*|value|keep: package name in a test string
+tests/imports.test.ts:113:        "@gwenjs/core/testing",	*|value|keep: package name in a test string
+tests/imports.test.ts:127:      'import { a } from "./a.js";\nimport type { b } from "three";\nimport { c } from "@gwenjs/schema";\nimport { d } from "@gwenjs/kit/plugin";\nimport { e } from "@gwenjs/core/actor";\n',	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:33:      "@gwenjs/core": CORE_RANGE,	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:41:    expect(Object.keys(section(manifest, "peerDependencies"))).toContain("@gwenjs/core");	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:62:      "@gwenjs/core",	*|value|keep: package name in a test string
+tests/support/actors.ts:7:} from "@gwenjs/core/actor";	defineActor|value|#gwen/actor;definePrefab|value|#gwen/actor;useActor|value|#gwen/actor;useTransform|value|#gwen/actor;useTransform3D|value|#gwen/actor
+tests/support/actors.ts:8:import { onUpdate } from "@gwenjs/core/system";	onUpdate|value|#gwen/system
+tests/support/host.ts:1:import { createRealEngine } from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests
+tests/support/host.ts:2:import type { RealEngineHandle } from "@gwenjs/core/testing";	RealEngineHandle|type|keep: testing stays allowed in tests
+~ tests/support/host.ts:80	logger: { providers: [provider], minLevel: "warn" } passed to createRealEngine	none: createRealEngine still takes instances
+~ tests/support/host.ts:98	ScreenPlugin({ sizeProvider: MockSizeProvider(...) })	a test plugin that provides screenSizeProvider
