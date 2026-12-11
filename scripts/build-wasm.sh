@@ -1,9 +1,9 @@
 #!/bin/bash
 # build-wasm.sh — Build multi-variant WASM artifacts (RFC-V2-006)
 #
-# Builds the browser variants, a dev-checked copy of each, the Node build-tools
-# binary, the BVH worker, and the fracture module. Every browser binary is
-# optimised with the wasm-opt version pinned in wasm-size.json.
+# Builds every row of the `builds` key of wasm-size.json, in order. A row marked dev also
+# gets a dev-checked copy. Every binary of an optimised row is run through the wasm-opt
+# version pinned in wasm-size.json.
 # GWEN_SKIP_WASM_OPT=1 skips that pass for local dev and is refused when CI=true.
 # GWEN_DRY_RUN=1 prints the commands and does not run them, delete outputs, or write the stamp.
 # RUSTFLAGS and CARGO_TARGET_DIR from the environment are overridden for each build.
@@ -19,7 +19,6 @@ NC='\033[0m'
 
 # Paths
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CRATE_DIR="$PROJECT_ROOT/crates/gwen-core"
 ENGINE_CORE_WASM="$PROJECT_ROOT/packages/core/wasm"
 
 # rustc 1.99.0 target features for wasm32-unknown-unknown (`rustc --print cfg`).
@@ -38,18 +37,27 @@ ONLY=""
 CELL=""
 
 # profile|cargo-opt|target-feature|rapier-simd|wasm-opt
-# rapier-simd 1 enables Rapier's `simd8` feature (there is no `simd-stable`).
-# --cell stores one override row. CELL_FOR is one variant, or * for all three.
+# rapier-simd 1 adds the row's simdFeature (Rapier's `simd8`; there is no `simd-stable`).
+# --cell stores one override row. CELL_FOR is one build, or * for every factory build.
 CELL_FOR=""
 CELL_ROW=""
+
+# The rows of the manifest, one entry per row, filled by load_builds.
+B_COUNT=0
+B_NAME=()
+B_CRATE=()
+B_FEATURES=()
+B_SIMD=()
+B_TARGET=()
+B_OUT_DIR=()
+B_OUT_NAME=()
+B_OPTIMIZE=()
+B_DEV=()
+B_FACTORY=()
 
 variant_row() {
   local name="$1"
   local row="release|||0|-Oz"
-  case "$name" in
-    light|physics2d|physics3d) ;;
-    *) return 1 ;;
-  esac
   if [ -n "$CELL_ROW" ]; then
     case "$CELL_FOR" in
       "*"|"$name") row="$CELL_ROW" ;;
@@ -276,7 +284,7 @@ PY
   fi
 }
 
-# Stamp gwen.build, then the per-instance factory. BVH and build-tools do not call this.
+# Stamp gwen.build, then the per-instance factory. Only a factory row calls this.
 finish_variant() {
   local out_dir="$1"
   local label="$2"
@@ -289,19 +297,55 @@ finish_variant() {
   ls -lh "$out_dir" | awk '{print "    - " $9 " (" $5 ")"}'
 }
 
-# dev=1 is the checked core. Release and dev share this body, pack_wasm and finish_variant.
-build_variant() {
-  local variant="$1"
-  local features="$2"
-  local dev="${3:-0}"
-  local label="$variant"
-  local out_dir="$ENGINE_CORE_WASM/$variant"
-  local opt_level debug_assertions="" overflow_checks="" cargo_target="" level packed extra=""
-  opt_level="$(row_field "$variant" 1)"
-  level="$(row_field "$variant" 4)"
+# Load the rows of the manifest into the B_* arrays.
+load_builds() {
+  local rows
+  rows="$(read_builds)" || exit 1
+  local name crate features simd target out_dir out_name optimize dev factory
+  while IFS='|' read -r name crate features simd target out_dir out_name optimize dev factory _; do
+    [ -n "$name" ] || continue
+    B_NAME[B_COUNT]="$name"
+    B_CRATE[B_COUNT]="$crate"
+    B_FEATURES[B_COUNT]="$features"
+    B_SIMD[B_COUNT]="$simd"
+    B_TARGET[B_COUNT]="$target"
+    B_OUT_DIR[B_COUNT]="$out_dir"
+    B_OUT_NAME[B_COUNT]="$out_name"
+    B_OPTIMIZE[B_COUNT]="$optimize"
+    B_DEV[B_COUNT]="$dev"
+    B_FACTORY[B_COUNT]="$factory"
+    B_COUNT=$((B_COUNT + 1))
+  done <<<"$rows"
+}
+
+# Print the index of the row called $1, or fail.
+build_index() {
+  local i=0
+  while [ "$i" -lt "$B_COUNT" ]; do
+    if [ "${B_NAME[$i]}" = "$1" ]; then
+      printf '%s' "$i"
+      return 0
+    fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+# Build row $1 of the manifest. dev=1 is the checked copy in <outDir>-dev.
+# Release and dev share this body, pack_wasm and finish_variant.
+build_row() {
+  local index="$1"
+  local dev="${2:-0}"
+  local name="${B_NAME[$index]}"
+  local label="$name"
+  local out_dir="$PROJECT_ROOT/${B_OUT_DIR[$index]}"
+  local target="${B_TARGET[$index]}"
+  local opt_level debug_assertions="" overflow_checks="" cargo_target="" level packed
+  opt_level="$(row_field "$name" 1)"
+  level="$(row_field "$name" 4)"
   if [ "$dev" = "1" ]; then
-    label="${variant}-dev"
-    out_dir="$ENGINE_CORE_WASM/${variant}-dev"
+    label="${name}-dev"
+    out_dir="${out_dir}-dev"
     opt_level="1"
     debug_assertions="true"
     overflow_checks="true"
@@ -309,31 +353,36 @@ build_variant() {
     cargo_target="$PROJECT_ROOT/target/dev-checked"
     level="-O1"
   fi
-  if [ "$(row_field "$variant" 3)" = "1" ]; then
-    case "$variant" in
-      physics2d) extra="physics2d-simd" ;;
-      physics3d) extra="physics3d-simd" ;;
-    esac
+  packed="${B_FEATURES[$index]}"
+  if [ "$(row_field "$name" 3)" = "1" ] && [ -n "${B_SIMD[$index]}" ]; then
+    if [ -n "$packed" ]; then packed="${packed},${B_SIMD[$index]}"; else packed="${B_SIMD[$index]}"; fi
   fi
-  if [ -n "$extra" ]; then
-    if [ -n "$features" ]; then packed="${features},${extra}"; else packed="$extra"; fi
-  else
-    packed="$features"
-  fi
-  local -a cargo_tail=(--no-default-features)
+  local -a cargo_tail=()
   if [ -n "$packed" ]; then cargo_tail=(--features "$packed"); fi
-  log_info "Building variant: ${label} ($(row_field "$variant" 0))"
-  prepare_out_dir "$out_dir"
-  pack_wasm "$(rustflags_for "$variant")" "$opt_level" "$debug_assertions" "$overflow_checks" "$cargo_target" \
-    wasm-pack build "$CRATE_DIR" --target web --release --no-opt \
-    --out-dir "$out_dir" --out-name gwen_core -- ${cargo_tail[@]+"${cargo_tail[@]}"}
-  clean_out "$out_dir"
-  optimize_wasm "$out_dir/gwen_core_bg.wasm" "$label" "$level"
-  finish_variant "$out_dir" "$label"
-}
-
-build_dev_variant() {
-  build_variant "$1" "$2" 1
+  # A factory build with features is built as before: the flag changes its binary.
+  if [ -z "$packed" ] || [ "${B_FACTORY[$index]}" != "1" ]; then cargo_tail+=(--no-default-features); fi
+  log_info "Building variant: ${label} ($(row_field "$name" 0))"
+  if [ "$target" != "nodejs" ]; then prepare_out_dir "$out_dir"; fi
+  pack_wasm "$(rustflags_for "$name")" "$opt_level" "$debug_assertions" "$overflow_checks" "$cargo_target" \
+    wasm-pack build "$PROJECT_ROOT/${B_CRATE[$index]}" --target "$target" --release --no-opt \
+    --out-dir "$out_dir" --out-name "${B_OUT_NAME[$index]}" -- "${cargo_tail[@]}"
+  if [ "$target" = "nodejs" ]; then
+    if [ "${GWEN_DRY_RUN:-}" != "1" ]; then rm -f "$out_dir/.gitignore"; fi
+  else
+    clean_out "$out_dir"
+  fi
+  if [ "${B_OPTIMIZE[$index]}" = "1" ]; then
+    optimize_wasm "$out_dir/${B_OUT_NAME[$index]}_bg.wasm" "$label" "$level"
+  fi
+  if [ "${B_FACTORY[$index]}" = "1" ]; then
+    finish_variant "$out_dir" "$label"
+    return
+  fi
+  if [ "${GWEN_DRY_RUN:-}" = "1" ]; then
+    return
+  fi
+  log_success "Built ${label}"
+  ls -lh "$out_dir" | awk '{print "    - " $9 " (" $5 ")"}'
 }
 
 apply_cell() {
@@ -357,48 +406,6 @@ apply_cell() {
     CELL_FOR="$variant"
   fi
   CELL_ROW="${prof}|${cargo}|${target}|${rapier}|${wopt}"
-}
-
-build_node_tools() {
-  log_info "Building gwen-core build-tools (Node.js target)..."
-  pack_wasm "$(rustflags_for)" "" "" "" "" \
-    wasm-pack build "$CRATE_DIR" --target nodejs --release --no-opt \
-    --out-dir "$PROJECT_ROOT/packages/physics3d/build-tools" --out-name gwen_core \
-    -- --features "build-tools" --no-default-features
-  if [ "${GWEN_DRY_RUN:-}" != "1" ]; then
-    rm -f "$PROJECT_ROOT/packages/physics3d/build-tools/.gitignore"
-  fi
-  log_info "Build-tools WASM built successfully"
-}
-
-build_bvh() {
-  local bvh_out_dir="$PROJECT_ROOT/packages/physics3d/wasm/bvh"
-  log_info "Building gwen-core BVH worker (web target)..."
-  prepare_out_dir "$bvh_out_dir"
-  pack_wasm "$(rustflags_for)" "" "" "" "" \
-    wasm-pack build "$CRATE_DIR" --target web --release --no-opt \
-    --out-dir "$bvh_out_dir" --out-name gwen_core \
-    -- --features "build-tools" --no-default-features
-  clean_out "$bvh_out_dir"
-  optimize_wasm "$bvh_out_dir/gwen_core_bg.wasm" "bvh" "-Oz"
-  log_info "BVH worker WASM built successfully"
-}
-
-build_fracture() {
-  local out_dir="$PROJECT_ROOT/packages/physics3d-fracture/wasm"
-  local crate_dir="$PROJECT_ROOT/crates/gwen-physics3d-fracture"
-  log_info "Building fracture variant (gwen-physics3d-fracture)"
-  prepare_out_dir "$out_dir"
-  pack_wasm "$(rustflags_for)" "" "" "" "" \
-    wasm-pack build "$crate_dir" --target web --release --no-opt \
-    --out-dir "$out_dir" --out-name gwen_physics3d_fracture
-  clean_out "$out_dir"
-  optimize_wasm "$out_dir/gwen_physics3d_fracture_bg.wasm" "fracture" "-Oz"
-  if [ "${GWEN_DRY_RUN:-}" = "1" ]; then
-    return
-  fi
-  log_success "Built fracture variant"
-  ls -lh "$out_dir" | awk '{print "    - " $9 " (" $5 ")"}'
 }
 
 # Main
@@ -430,14 +437,6 @@ main() {
         ;;
     esac
   done
-  case "$ONLY" in
-    ""|light|physics2d|physics3d) ;;
-    *)
-      printf 'unknown variant: %s\n' "$ONLY" >&2
-      exit 1
-      ;;
-  esac
-
   if [ "${GWEN_WRITE_STAMP_ONLY:-}" = "1" ]; then
     write_toolchain_stamp
     exit 0
@@ -454,46 +453,55 @@ main() {
   fi
   echo ""
 
-  local with_dev=1
-  local with_tools=1
-  if [ -n "$ONLY" ] || [ -n "$CELL" ]; then
-    with_dev=0
-    with_tools=0
+  load_builds
+
+  # --only and --cell take a factory row and build no dev copy and no other row.
+  local only_index=""
+  if [ -n "$ONLY" ]; then
+    if ! only_index="$(build_index "$ONLY")"; then
+      printf 'unknown variant: %s\n' "$ONLY" >&2
+      exit 1
+    fi
+    if [ "${B_FACTORY[$only_index]}" != "1" ]; then
+      printf '%s is not a factory build\n' "$ONLY" >&2
+      exit 1
+    fi
   fi
+  local restricted=0
+  if [ -n "$ONLY" ] || [ -n "$CELL" ]; then
+    restricted=1
+  fi
+  local index=0
   if [ -n "$CELL" ]; then
     if [ -n "$ONLY" ]; then
       apply_cell "$CELL" "$ONLY"
     else
-      apply_cell "$CELL" "light"
-      apply_cell "$CELL" "physics2d"
-      apply_cell "$CELL" "physics3d"
+      while [ "$index" -lt "$B_COUNT" ]; do
+        if [ "${B_FACTORY[$index]}" = "1" ]; then apply_cell "$CELL" "${B_NAME[$index]}"; fi
+        index=$((index + 1))
+      done
     fi
   fi
 
-  local variant features index=0
-  local names=(light physics2d physics3d)
-  local feature_list=("" physics2d physics3d)
-  for variant in ${names[@]+"${names[@]}"}; do
-    features="${feature_list[$index]}"
+  index=0
+  while [ "$index" -lt "$B_COUNT" ]; do
+    if [ "$restricted" = "1" ]; then
+      if [ "${B_FACTORY[$index]}" != "1" ]; then
+        index=$((index + 1))
+        continue
+      fi
+      if [ -n "$ONLY" ] && [ "$ONLY" != "${B_NAME[$index]}" ]; then
+        index=$((index + 1))
+        continue
+      fi
+    fi
+    build_row "$index"
+    if [ "$restricted" = "0" ] && [ "${B_DEV[$index]}" = "1" ]; then
+      build_row "$index" 1
+    fi
+    echo ""
     index=$((index + 1))
-    if [ -n "$ONLY" ] && [ "$ONLY" != "$variant" ]; then
-      continue
-    fi
-    build_variant "$variant" "$features"
-    if [ "$with_dev" = "1" ]; then
-      build_dev_variant "$variant" "$features"
-    fi
-    echo ""
   done
-
-  if [ "$with_tools" = "1" ]; then
-    build_node_tools
-    echo ""
-    build_bvh
-    echo ""
-    build_fracture
-    echo ""
-  fi
 
   if [ "${GWEN_DRY_RUN:-}" != "1" ]; then
     write_toolchain_stamp

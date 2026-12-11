@@ -5,6 +5,82 @@
     "wasmPack": "0.13.1",
     "wasmOpt": "133"
   },
+  "builds": [
+    {
+      "name": "light",
+      "crate": "crates/gwen-core",
+      "features": [],
+      "target": "web",
+      "outDir": "packages/core/wasm/light",
+      "outName": "gwen_core",
+      "optimize": true,
+      "dev": true,
+      "factory": true,
+      "lock": true
+    },
+    {
+      "name": "physics2d",
+      "crate": "crates/gwen-core",
+      "features": ["physics2d"],
+      "simdFeature": "physics2d-simd",
+      "target": "web",
+      "outDir": "packages/core/wasm/physics2d",
+      "outName": "gwen_core",
+      "optimize": true,
+      "dev": true,
+      "factory": true,
+      "lock": true
+    },
+    {
+      "name": "physics3d",
+      "crate": "crates/gwen-core",
+      "features": ["physics3d"],
+      "simdFeature": "physics3d-simd",
+      "target": "web",
+      "outDir": "packages/core/wasm/physics3d",
+      "outName": "gwen_core",
+      "optimize": true,
+      "dev": true,
+      "factory": true,
+      "lock": true
+    },
+    {
+      "name": "build-tools",
+      "crate": "crates/gwen-core",
+      "features": ["build-tools"],
+      "target": "nodejs",
+      "outDir": "packages/physics3d/build-tools",
+      "outName": "gwen_core",
+      "optimize": false,
+      "dev": false,
+      "factory": false,
+      "lock": false
+    },
+    {
+      "name": "physics3d-bvh",
+      "crate": "crates/gwen-core",
+      "features": ["build-tools"],
+      "target": "web",
+      "outDir": "packages/physics3d/wasm/bvh",
+      "outName": "gwen_core",
+      "optimize": true,
+      "dev": false,
+      "factory": false,
+      "lock": false
+    },
+    {
+      "name": "physics3d-fracture",
+      "crate": "crates/gwen-physics3d-fracture",
+      "features": [],
+      "target": "web",
+      "outDir": "packages/physics3d-fracture/wasm",
+      "outName": "gwen_physics3d_fracture",
+      "optimize": true,
+      "dev": false,
+      "factory": false,
+      "lock": false
+    }
+  ],
   "binaryen": {
     "linux-x86_64": {
       "url": "https://github.com/WebAssembly/binaryen/releases/download/version_133/binaryen-version_133-x86_64-linux.tar.gz",
