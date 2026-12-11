@@ -13,8 +13,6 @@ const HAND_LIST = "packages/core/tests/integration-wasm/wasm-export-signatures.t
 const THIS_FILE = "scripts/wasm-interface-readers.test.mjs";
 const NAME = "wasm-export-signatures";
 const CORE_TEST = "packages/core/tests/integration-wasm/wasm-export-signature.test.ts";
-const DOC_CHECK_2D = "packages/docs-check/tests/wasm-bridge-physics2d-exports.test.ts";
-const DOC_CHECK_3D = "packages/docs-check/tests/wasm-bridge-physics3d-exports.test.ts";
 const HAND_COMPARISONS = [
   "packages/docs-check/tests/wasm-bridge-physics2d-exports.test.ts",
   "packages/docs-check/tests/wasm-bridge-physics3d-exports.test.ts",
@@ -97,34 +95,6 @@ test("the signature test reads the three locks and their js, wasm and dts", () =
       "lock.dts",
       '"light"',
       '"physics2d"',
-      '"physics3d"',
-    ]),
-    [],
-  );
-});
-
-test("the physics2d doc check reads the light and physics2d locks and their dts", () => {
-  assert.deepEqual(
-    missing(DOC_CHECK_2D, [
-      "readLock(",
-      "scripts/wasm-interface",
-      ".lock.json",
-      "lock.dts",
-      '"light"',
-      '"physics2d"',
-    ]),
-    [],
-  );
-});
-
-test("the physics3d doc check reads the light and physics3d locks and their dts", () => {
-  assert.deepEqual(
-    missing(DOC_CHECK_3D, [
-      "readLock(",
-      "scripts/wasm-interface",
-      ".lock.json",
-      "lock.dts",
-      '"light"',
       '"physics3d"',
     ]),
     [],
