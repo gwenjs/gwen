@@ -14,7 +14,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_add_force(
         &mut self,
         entity_index: u32,
@@ -34,7 +34,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_add_torque(
         &mut self,
         entity_index: u32,
@@ -82,7 +82,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_set_gravity_scale(
         &mut self,
         entity_index: u32,
@@ -101,7 +101,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_get_gravity_scale(&self, entity_index: u32) -> Result<f32, Physics3DError> {
         let world = self.world3d()?;
         if !world.has_body(entity_index) {
@@ -118,7 +118,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_lock_translations(
         &mut self,
         entity_index: u32,
@@ -138,7 +138,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_lock_rotations(
         &mut self,
         entity_index: u32,
@@ -158,7 +158,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_set_body_sleeping(
         &mut self,
         entity_index: u32,
@@ -180,7 +180,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_is_body_sleeping(&self, entity_index: u32) -> Result<bool, Physics3DError> {
         let world = self.world3d()?;
         if !world.has_body(entity_index) {
@@ -213,7 +213,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_set_body_solver_iterations(
         &mut self,
         entity_index: u32,

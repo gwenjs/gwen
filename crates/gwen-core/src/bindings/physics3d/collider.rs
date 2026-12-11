@@ -420,7 +420,8 @@ impl Engine {
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init`,
     /// [`Physics3DError::BodyNotFound`] when the entity has no body, and typed shape errors:
-    /// INVALID_SHAPE for fewer than 4 points or a cloud that `try_convex_hull` rejects, and INVALID_COLLIDER.
+    /// `InvalidShape` (`PHYSICS3D:INVALID_SHAPE`) for fewer than 4 points or a cloud that
+    /// `try_convex_hull` rejects, and INVALID_COLLIDER.
     /// COLLIDER_ALREADY_EXISTS when `(entity_index, collider_id)` is already registered; this is checked after the shape and values, and before anything is inserted.
     /// The world is unchanged on error. The success value is `true`.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
@@ -533,10 +534,11 @@ impl Engine {
     /// * `mask_bits`         — Collision filter bitmask.
     ///
     /// # Errors
-    /// Returns [`Physics3DError::WorldNotInitialized`]; `BUFFER_LENGTH_MISMATCH` naming `positions`
-    /// or `half_extents` when a buffer is shorter than `N * 3`; `BODY_ALREADY_EXISTS` when a slot is
-    /// registered or listed twice; `INVALID_COLLIDER` for a refused position, extent or coefficient.
-    /// Nothing is written on error.
+    /// Returns [`Physics3DError::WorldNotInitialized`]; `BUFFER_LENGTH_MISMATCH`
+    /// (`PHYSICS3D:BUFFER_LENGTH_MISMATCH`) naming `positions` or `half_extents` when a buffer is
+    /// shorter than `N * 3`; `BODY_ALREADY_EXISTS` (`PHYSICS3D:BODY_ALREADY_EXISTS`) when a slot is
+    /// registered or listed twice; `INVALID_COLLIDER` for a refused position, extent or
+    /// coefficient. Nothing is written on error.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_bulk_spawn_static_boxes(
         &mut self,
@@ -602,7 +604,8 @@ impl Engine {
     ///
     /// # Errors
     /// Returns [`Physics3DError::WorldNotInitialized`] before `physics3d_init` and
-    /// [`Physics3DError::ColliderNotFound`] when no collider is registered under the pair.
+    /// [`Physics3DError::ColliderNotFound`] (`PHYSICS3D:COLLIDER_NOT_FOUND`) when no collider is
+    /// registered under the pair.
     pub fn physics3d_remove_collider(
         &mut self,
         entity_index: u32,

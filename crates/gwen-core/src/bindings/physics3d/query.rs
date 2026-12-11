@@ -12,6 +12,8 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `InvalidQuery` (`PHYSICS3D:INVALID_QUERY`) when the origin is not finite or sits outside
+    /// `±1e7`, the direction is not finite or is zero, or `max_dist` is not finite or is negative.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_cast_ray(
         &self,
@@ -38,6 +40,9 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `InvalidCollider` (`PHYSICS3D:INVALID_COLLIDER`) when the pose or a box, ball or capsule
+    /// size is refused.
+    /// `InvalidQuery` (`PHYSICS3D:INVALID_QUERY`) when the direction or `max_dist` is refused.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_cast_shape(
         &self,
@@ -79,9 +84,9 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `Core(InvalidSharedBuffer)` when `out_ptr` is null, is not the start of a live shared
-    /// allocation of this engine, or the allocation is shorter than `max_results * 4` bytes.
-    /// A refusal writes nothing.
+    /// `Core(InvalidSharedBuffer)` (`CORE:INVALID_SHARED_BUFFER`) when `out_ptr` is null, is not
+    /// the start of a live shared allocation of this engine, or the allocation is shorter than
+    /// `max_results * 4` bytes. A refusal writes nothing.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_overlap_shape(
         &mut self,
@@ -128,6 +133,8 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `InvalidQuery` (`PHYSICS3D:INVALID_QUERY`) when the point is not finite or sits outside
+    /// `±1e7`.
     pub fn physics3d_project_point(
         &self,
         px: f32,
