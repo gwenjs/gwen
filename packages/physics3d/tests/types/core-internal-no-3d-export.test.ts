@@ -59,7 +59,7 @@ function compileSnippet(): Reported[] {
     .sort((a, b) => a.line - b.line || a.code - b.code);
 }
 
-describe("@gwenjs/core/bridge, compiled against the core and physics3d sources", () => {
+describe("@gwenjs/core/internal, compiled against the core and physics3d sources", () => {
   let reported: Reported[] = [];
 
   // One program; building it type-loads the package sources.
