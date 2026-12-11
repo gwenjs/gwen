@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { unpackEntityId } from "@gwenjs/core";
+import { unpackEntityId } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";

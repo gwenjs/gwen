@@ -2,8 +2,9 @@
  * Contact payload and per-entity sensor callbacks on a real WASM engine.
  */
 import { describe, expect, it } from "vitest";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { Types, type EntityId } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";

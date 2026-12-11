@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { Types, type EntityId } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";

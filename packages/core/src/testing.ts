@@ -18,3 +18,7 @@ export { computeSchemaLayout } from "./schema";
 export type { SchemaLayout } from "./schema";
 export { componentRegistryFor } from "./engine/engine-component-registry";
 export { setEntityDormant } from "./engine/engine-internals";
+export { WasmBridgeImpl } from "./bridge/wasm-bridge";
+export { invalidateWasmModule } from "./bridge/wasm-module-cache";
+export { createDisposable } from "./disposable";
+export { StringPoolManager } from "./utils/string-pool";

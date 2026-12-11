@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { EntityId } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
@@ -10,7 +10,7 @@ import type { Physics2DAPI } from "@gwenjs/physics2d";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import { onContact as onContact2d } from "@gwenjs/physics2d";
-import { useEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

@@ -4,9 +4,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes, type GwenEngine } from "@gwenjs/core";
+import { CoreErrorCodes } from "@gwenjs/schema";
+import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
-import type { MemoryView } from "@gwenjs/core";
+import type { MemoryView } from "@gwenjs/schema";
 import { forceGc } from "./helpers.js";
 import { resetAutoFallbackLog } from "@gwenjs/core/testing";
 import "@gwenjs/physics2d";

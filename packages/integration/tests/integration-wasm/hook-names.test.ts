@@ -1,8 +1,9 @@
 import { expect, it } from "vitest";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
-import { GwenHookNameError } from "@gwenjs/core";
-import { defineComponent, Types } from "@gwenjs/core";
+import { GwenHookNameError } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import { createPhysicsKinematicSyncSystem as createSync2d } from "@gwenjs/physics2d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";

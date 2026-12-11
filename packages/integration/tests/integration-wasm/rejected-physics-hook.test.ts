@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { GwenErrorPayload } from "@gwenjs/schema";
-import { CoreErrorCodes, type EngineErrorPayload } from "@gwenjs/core";
+import { CoreErrorCodes, type EngineErrorPayload } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
