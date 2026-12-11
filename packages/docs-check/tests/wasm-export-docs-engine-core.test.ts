@@ -14,7 +14,7 @@ import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const BINDINGS = ["crates/gwen-core/src/bindings.rs"];
-const SURFACE_TS = "packages/schema/src/wasm-surface.ts";
+const SURFACE_TS = "packages/schema/src/wasm-exports.generated.ts";
 const INTERFACE = "WasmEngineBase";
 const CODE = /CORE:[A-Z_]+/g;
 
