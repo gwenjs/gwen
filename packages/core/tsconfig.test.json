@@ -23,17 +23,15 @@
     "bench/fixtures",
     "vitest.alloc.config.ts"
   ],
-  // The three integration-wasm files are excluded until their type errors are fixed (#70):
+  // The two integration-wasm files are excluded until their type errors are fixed (#70):
   // - netcode-ready.test.ts: :91 reads `physicsHz`, absent from the public GwenEngine type
   //   (it exists on the class at src/engine/gwen-engine.ts:194).
   // - p1-memory-growth.test.ts: :140 passes `source: string | undefined` under
   //   exactOptionalPropertyTypes.
-  // - wasm-export-inventory.test.ts: :11, :69 widen a "result" | "infallible" literal to string.
   "exclude": [
     "tests/error-policy.test.ts",
     "tests/storage-models.test.ts",
     "tests/integration-wasm/netcode-ready.test.ts",
-    "tests/integration-wasm/p1-memory-growth.test.ts",
-    "tests/integration-wasm/wasm-export-inventory.test.ts"
+    "tests/integration-wasm/p1-memory-growth.test.ts"
   ]
 }
