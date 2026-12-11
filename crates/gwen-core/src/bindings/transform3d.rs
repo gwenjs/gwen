@@ -10,7 +10,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::EntityNotAlive`] when `index` has no live entity. No node is stored.
+    /// Returns [`CoreError::EntityNotAlive`] (`CORE:ENTITY_NOT_ALIVE`) when `index` has no
+    /// live entity. No node is stored.
     #[wasm_bindgen]
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn transform3d_add(
@@ -58,7 +59,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`CoreError::InvalidParent`] when the parent is the child or one of its descendants.
+    /// [`CoreError::InvalidParent`] (`CORE:INVALID_PARENT`) when the parent is the child or
+    /// one of its descendants.
     #[wasm_bindgen]
     pub fn transform3d_set_parent(
         &mut self,
@@ -88,7 +90,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`CoreError::InvalidSharedBuffer`] when `ptr` is not a live buffer, or is shorter than 40 bytes.
+    /// [`CoreError::InvalidSharedBuffer`] (`CORE:INVALID_SHARED_BUFFER`) when `ptr` is not a
+    /// live buffer, or is shorter than 40 bytes.
     #[wasm_bindgen]
     pub fn transform3d_read_world(&mut self, index: u32, ptr: usize) -> Result<bool, CoreError> {
         self.core.transform3d_read_world(index, ptr)
@@ -109,7 +112,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`CoreError::HistoryBuffersUnavailable`] when the buffers cannot be allocated.
+    /// [`CoreError::HistoryBuffersUnavailable`] (`CORE:HISTORY_BUFFERS_UNAVAILABLE`) when the
+    /// buffers cannot be allocated.
     #[wasm_bindgen]
     pub fn transform3d_history_commit(&mut self) -> Result<u32, CoreError> {
         self.core.transform3d_history_commit()

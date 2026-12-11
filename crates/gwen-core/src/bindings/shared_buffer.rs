@@ -50,9 +50,9 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::InvalidSharedBuffer`] when `ptr` is unknown, already
-    /// freed, or `byte_length` is not the recorded length. Those cases do not
-    /// deallocate and leave the registry unchanged.
+    /// Returns [`CoreError::InvalidSharedBuffer`] (`CORE:INVALID_SHARED_BUFFER`) when `ptr`
+    /// is unknown, already freed, or `byte_length` is not the recorded length. Those cases
+    /// do not deallocate and leave the registry unchanged.
     pub fn free_shared_buffer(&mut self, ptr: usize, byte_length: usize) -> Result<(), CoreError> {
         self.core.free_shared_buffer(ptr, byte_length)
     }
