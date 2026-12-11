@@ -92,6 +92,15 @@ const ACCESS_ITEMS: [&str; 22] = [
     "write_awake",
 ];
 
+const ENTITY_ITEMS: [&str; 6] = [
+    "add",
+    "remove",
+    "delete_entity",
+    "set_dormant",
+    "write_in_place",
+    "remove_sorted",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/ecs")
@@ -169,4 +178,9 @@ fn compact_items_live_in_chunk_store_compact() {
 #[test]
 fn access_items_live_in_chunk_store_access() {
     assert_lives_in(&ACCESS_ITEMS, "chunk_store/access.rs");
+}
+
+#[test]
+fn entity_items_live_in_chunk_store_entities() {
+    assert_lives_in(&ENTITY_ITEMS, "chunk_store/entities.rs");
 }
