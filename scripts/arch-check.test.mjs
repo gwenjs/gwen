@@ -524,12 +524,18 @@ function gateTree(source) {
   return {
     ...names,
     "scripts/arch-check.mjs": readFileSync(script, "utf8"),
-    "scripts/arch-identifiers.mjs": readFileSync(join(root, "scripts/arch-identifiers.mjs"), "utf8"),
+    "scripts/arch-identifiers.mjs": readFileSync(
+      join(root, "scripts/arch-identifiers.mjs"),
+      "utf8",
+    ),
     "scripts/arch-map.mjs": readFileSync(join(root, "scripts/arch-map.mjs"), "utf8"),
     "scripts/arch-size.mjs": readFileSync(join(root, "scripts/arch-size.mjs"), "utf8"),
     "scripts/generated-files.mjs": readFileSync(join(root, "scripts/generated-files.mjs"), "utf8"),
     "scripts/move-proof.mjs": readFileSync(join(root, "scripts/move-proof.mjs"), "utf8"),
-    "scripts/move-proof-paths.mjs": readFileSync(join(root, "scripts/move-proof-paths.mjs"), "utf8"),
+    "scripts/move-proof-paths.mjs": readFileSync(
+      join(root, "scripts/move-proof-paths.mjs"),
+      "utf8",
+    ),
     "architecture/map.json": `${JSON.stringify(kitMap)}\n`,
     "architecture/baseline.json": '{"entries":[]}\n',
     [FILE]: source,
@@ -665,13 +671,19 @@ test("D1 no oxlint override duplicates an edge rule and the real map still catch
     const found = findViolations(map, dir);
     const edges = (file, rule) => found.filter((item) => item.file === file && item.rule === rule);
     for (const file of [kitSrc, kitTest]) {
-      const hits = edges(file, "edge:@gwenjs/kit");
+      // The core name is judged by the core-dependency rule alone: one verdict per import.
+      const hits = edges(file, "core-dependency");
       assert.equal(hits.length, 1, file);
       assert.equal(hits[0].to, "@gwenjs/core");
+      assert.equal(edges(file, "edge:@gwenjs/kit").length, 0, file);
     }
     assert.deepEqual(
       edges(schema, "edge:@gwenjs/schema").map((item) => item.to),
-      SCHEMA_UNITS,
+      SCHEMA_UNITS.filter((id) => id !== "@gwenjs/core"),
+    );
+    assert.deepEqual(
+      edges(schema, "core-dependency").map((item) => item.to),
+      ["@gwenjs/core"],
     );
   });
 });
