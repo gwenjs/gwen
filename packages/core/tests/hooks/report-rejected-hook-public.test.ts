@@ -186,7 +186,6 @@ describe("reportRejectedHook from @gwenjs/core", () => {
     const parsed: unknown = JSON.parse(readText("packages/core/public-api.snap.json"));
     const names = ["asFullEngine", "reportRejectedHook"];
     expect(snapValues(parsed, ".")).toEqual(expect.arrayContaining(names));
-    expect(snapValues(parsed, "./internal")).toEqual(expect.arrayContaining(names));
     const values = rootReadmeValues(readText("packages/core/README.md"));
     expect(values).toContain("`asFullEngine`");
     expect(values).toContain("`reportRejectedHook`");

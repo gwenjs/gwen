@@ -1,8 +1,8 @@
 /**
  * @file GWEN Tween & Animation System — public barrel
  *
- * Import from `@gwenjs/core/tween`. Pool and plugin types live in
- * `@gwenjs/core/internal`.
+ * Import from `@gwenjs/core/tween`. The plugin and its options live in
+ * `@gwenjs/core/bootstrap`.
  */
 
 export {

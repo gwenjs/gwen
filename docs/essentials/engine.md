@@ -79,7 +79,7 @@ Vite is a separate stack. The GWEN base comes first, then extenders registered b
 | `APP:CONFIG_LOAD_FAILED` | `[GWEN] No gwen.config.ts (or .js / .mjs / .cjs) found in <cwd>.` and `See https://gwenjs.github.io/gwen/api/errors#app-config-load-failed (APP:CONFIG_LOAD_FAILED)` |
 | `CORE:INVALID_CONFIG` | `Invalid config "maxEntities": -1.` |
 
-Sources: `packages/app/src/app.ts:472`, `packages/app/src/config.ts:79-91`, `packages/app/src/config.ts:93-99`, `packages/vite/src/index.ts:248-285`, `packages/app/src/app.ts:213-215`, `packages/app/src/app.ts:270`, `packages/app/src/merge.ts:21-22`, `packages/app/src/config-error.ts:14-22`, `packages/app/tests/config-layering.test.ts:128-130`, `packages/app/tests/config-layering.test.ts:133-138`, `packages/app/tests/config-layering.test.ts:541-549`, `packages/app/tests/config-layering.test.ts:154-157`, `packages/app/src/config-loader.ts:118`, `packages/app/tests/config-loader.test.ts:123-126`, `packages/core/src/engine/config-error.ts:30`, `packages/core/tests/engine/config-validator.test.ts:33`.
+Sources: `packages/app/src/app.ts:472`, `packages/app/src/config.ts:79-91`, `packages/app/src/config.ts:93-99`, `packages/vite/src/index.ts:248-284`, `packages/app/src/app.ts:213-215`, `packages/app/src/app.ts:270`, `packages/app/src/merge.ts:21-22`, `packages/app/src/config-error.ts:14-22`, `packages/app/tests/config-layering.test.ts:128-130`, `packages/app/tests/config-layering.test.ts:133-138`, `packages/app/tests/config-layering.test.ts:541-549`, `packages/app/tests/config-layering.test.ts:154-157`, `packages/app/src/config-loader.ts:118`, `packages/app/tests/config-loader.test.ts:123-126`, `packages/core/src/engine/config-error.ts:30`, `packages/core/tests/engine/config-validator.test.ts:33`.
 
 ## Extending Vite
 
@@ -429,7 +429,7 @@ To control every source yourself, use the low-level `setupGwen` from `@gwenjs/co
 ```ts check
 import { readFile } from "node:fs/promises";
 import { setupGwen } from "@gwenjs/core";
-import type { GwenCoreGlueFactoryModule } from "@gwenjs/core/internal";
+import type { GwenCoreGlueFactoryModule } from "@gwenjs/core";
 
 async function runServer(glue: GwenCoreGlueFactoryModule): Promise<number> {
   const wasmBytes = await readFile(glue.wasmUrl);

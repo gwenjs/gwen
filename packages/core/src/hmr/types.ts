@@ -1,7 +1,7 @@
 /**
  * @file Hot-reload report types shared by every `hotReplace*` function.
  *
- * Dev only. They live in `@gwenjs/core/internal`: the Vite runtime maps a report to its
+ * Dev only. They are exported by `@gwenjs/core/hmr`: the Vite runtime maps a report to its
  * own codes, and plugin authors never read them.
  *
  * @module

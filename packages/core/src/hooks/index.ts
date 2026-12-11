@@ -7,7 +7,7 @@
  *
  * @example Basic usage
  * ```typescript
- * import { createGwenHooks } from '@gwenjs/core/internal';
+ * import { createGwenHooks } from './hooks';
  *
  * const hooks = createGwenHooks();
  *
@@ -91,14 +91,14 @@ export type { HookHandlerMap, InferHooks } from "./define-hooks.js";
  *
  * @example Basic initialization
  * ```typescript
- * import { createGwenHooks } from '@gwenjs/core/internal';
+ * import { createGwenHooks } from './hooks';
  *
  * const hooks = createGwenHooks();
  * ```
  *
  * @example Registering and calling hooks
  * ```typescript
- * import { createGwenHooks } from '@gwenjs/core/internal';
+ * import { createGwenHooks } from './hooks';
  *
  * const hooks = createGwenHooks();
  *
@@ -116,7 +116,7 @@ export type { HookHandlerMap, InferHooks } from "./define-hooks.js";
  *
  * @example Custom hooks usage
  * ```typescript
- * import { createGwenHooks } from '@gwenjs/core/internal';
+ * import { createGwenHooks } from './hooks';
  *
  * const hooks = createGwenHooks();
  *

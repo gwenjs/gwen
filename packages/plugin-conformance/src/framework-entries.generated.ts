@@ -90,6 +90,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "GwenConfigError",
     "GwenContextError",
     "GwenCoreAbiError",
+    "GwenCoreGlueFactoryModule",
     "GwenDisposable",
     "GwenEngine",
     "GwenEngineOptions",

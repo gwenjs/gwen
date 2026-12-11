@@ -1147,17 +1147,6 @@ const seq = useSequence([
 seq.play()
 ```
 
-### createGwenHooks()
-
-**Signature:**
-```ts
-function createGwenHooks(): GwenHookable<GwenRuntimeHooks>
-```
-
-**Description.** Crée une instance de hooks pour le développement de plugins avancés. Elle s'importe depuis `@gwenjs/core/internal`. Le paramètre de type `H` (une table de hooks, `GwenRuntimeHooks` par défaut) permet de typer une table personnalisée.
-
-**Retourne:** `GwenHookable<H>` — par défaut `GwenHookable<GwenRuntimeHooks>`.
-
 ### useService(key)
 
 **Signature:**
@@ -1303,3 +1292,4 @@ Noms retirés du bridge WASM de core. La physique est une surface qu'un plugin d
 | type | `WasmEnginePhysics3D` (`@gwenjs/core/internal`) | `Physics3DWasmBridge`, défini dans `@gwenjs/physics3d` |
 | type | `WasmEngine` avec les membres physique optionnels | `WasmEngine` ne tient que les exports de base |
 | fonction | `detectCoreVariant` (`@gwenjs/core/internal`) | Déclarer `meta.coreBuild` sur le module. L'app résout le build (`CoreBuildResolution`). `CoreVariant` est désormais le type de nom de build du schéma, il accepte donc tout nom déclaré |
+| entrée | `@gwenjs/core/internal` | Supprimée. `WasmBridgeImpl`, `executeAsync`, `SceneEnginePlugin`, `runScenePreload`, `registerSceneHandles`, `TweenPlugin`, `TweenPluginOptions` -> `@gwenjs/core/bootstrap`. `hotCompareComponent`, `hotReplaceActor`, `hotReplaceLayout`, `hotReplacePlugin`, `hotReplaceScene`, `hotReplaceSystem`, `GwenHotKind`, `GwenHotReloadReason`, `GwenHotReport` -> `@gwenjs/core/hmr`. `asFullEngine`, `reportRejectedHook`, `GwenCoreGlueFactoryModule` -> `@gwenjs/core`. Tout autre nom n'a pas de point d'entrée public |

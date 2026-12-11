@@ -9,9 +9,10 @@
  *   2. runtime probe: `core.GwenContextError === kit.GwenContextError` and
  *      `new core.GwenContextError("CORE:OUTSIDE_ENGINE_CONTEXT", "probe") instanceof schema.GwenError`.
  *
- * The scope slot and the engine slot (owner kit) and the bridge wasm-errors module (owner core)
- * are the rolldown comments `//#region src/scope-slot.ts`, `src/engine-slot.ts` and
- * `src/bridge/wasm-errors.ts`. Each may occur in one dist file, counted across every package.
+ * The scope slot and the engine slot (owner kit) and the bridge wasm-bridge and wasm-errors modules
+ * (owner core) are the rolldown comments `//#region src/scope-slot.ts`, `src/engine-slot.ts`,
+ * `src/bridge/wasm-bridge.ts` and `src/bridge/wasm-errors.ts`. Each may occur in one dist file,
+ * counted across every package. No core dist file imports `internal.js`: that entry is deleted.
  *
  * Run: node scripts/check-dist-identity.mjs [--root <repo>]
  */
@@ -59,8 +60,12 @@ export const MARKERS = [
 const REGIONS = [
   { comment: "//#region src/scope-slot.ts", label: "scope slot module" },
   { comment: "//#region src/engine-slot.ts", label: "engine slot module" },
+  { comment: "//#region src/bridge/wasm-bridge.ts", label: "bridge wasm-bridge module" },
   { comment: "//#region src/bridge/wasm-errors.ts", label: "bridge wasm-errors module" },
 ];
+
+/** An import, re-export or dynamic import of a module file named `internal.js`. */
+const INTERNAL_IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*)["'][^"']*\/internal\.js["']/;
 
 /**
  * @param {DistFile[]} distFiles
@@ -78,6 +83,11 @@ export function judge(distFiles, markers = MARKERS) {
           `${file.path}: bundles ${marker.name}, which only packages/${marker.owner}/dist may hold`,
         );
       }
+    }
+  }
+  for (const file of distFiles) {
+    if (file.pkg === "core" && INTERNAL_IMPORT.test(file.text)) {
+      problems.push(`${file.path}: imports internal.js, an entry of core that no longer exists`);
     }
   }
   // Rolldown minifies `getCurrentScope` / `_setCurrentScope`. These comments survive the build.

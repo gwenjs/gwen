@@ -25,7 +25,7 @@ export interface CreateRealEngineOptions {
   readonly logger?: GwenEngineOptions["logger"];
   /**
    * Installs `SceneEnginePlugin` the way the bootstrap does, so plugin repositories
-   * test scenes through `@gwenjs/core/testing` and never import `@gwenjs/core/internal`.
+   * test scenes through `@gwenjs/core/testing` and never import `@gwenjs/core/bootstrap`.
    */
   readonly scenes?: true;
 }

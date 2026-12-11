@@ -21,8 +21,7 @@ export type { GwenContextErrorCode } from "@gwenjs/kit";
  *
  * Kit types the slot as `GwenEngineBase` (`packages/schema/src/plugin.ts:106`).
  * Core narrows it to `GwenEngine` (`packages/core/src/engine/engine-types.ts:480`)
- * because only code typed against core writes the slot: core, and physics
- * through `@gwenjs/core/internal`. Those writers all pass a `GwenEngine`.
+ * because only code typed against core writes the slot. Those writers all pass a `GwenEngine`.
  *
  * Active during:
  * - `engine.run(fn)` — explicit context scoping
@@ -44,7 +43,7 @@ export const engineContext = _engineSlot as EngineSlot<GwenEngine>; // boundary:
  *
  * @param base - The engine a plugin `setup()` received.
  * @returns The same object, typed as the full engine.
- * Public export of `@gwenjs/core`. The same function stays on `@gwenjs/core/internal`.
+ * Public export of `@gwenjs/core`.
  */
 export function asFullEngine(base: GwenEngineBase): GwenEngine {
   return base as GwenEngine; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine

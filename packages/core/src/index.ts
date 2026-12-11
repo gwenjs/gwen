@@ -4,7 +4,7 @@
 //   @gwenjs/core/actor   — defineActor, onStart, onDestroy, definePrefab, ...
 //   @gwenjs/core/scene   — defineScene, defineSceneRouter, ...
 //   @gwenjs/core/tween   — useTween, useSequence, easing functions
-// Framework-only symbols live in @gwenjs/core/internal.
+// Framework bootstrap lives in @gwenjs/core/bootstrap, dev hot-reload in @gwenjs/core/hmr.
 
 export type {
   EntityId,
@@ -53,6 +53,7 @@ export {
   GwenSceneRouterError,
   GwenTransformRefError,
 } from "./engine/engine-errors";
+export type { GwenCoreGlueFactoryModule } from "./bridge/wasm-bridge-types";
 export { GwenScenePreloadError } from "./scene/scene-preload-error";
 export type {
   CoreWasmErrorCode,

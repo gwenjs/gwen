@@ -23,7 +23,7 @@ import { createLogger } from "./logger/gwen-logger.js";
  *
  * @example
  * ```ts
- * import { createDisposable } from '@gwenjs/core/internal'
+ * import { createDisposable } from './disposable'
  *
  * const timer = setInterval(tick, 100)
  * const d = createDisposable(() => clearInterval(timer))

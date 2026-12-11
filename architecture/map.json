@@ -343,7 +343,7 @@
         { "name": "dev", "paths": ["hmr/", "introspection/", "testing/"] },
         {
           "name": "entries",
-          "paths": ["index.ts", "internal.ts", "bootstrap.ts", "hmr-entry.ts", "node.ts", "testing.ts", "errors.ts", "bridge/index.ts"]
+          "paths": ["index.ts", "bootstrap.ts", "hmr-entry.ts", "node.ts", "testing.ts", "errors.ts", "bridge/index.ts"]
         }
       ],
       "record": "0009", "fix": "import only the same layer or a lower one; move the shared code down to the lower layer"

@@ -7,7 +7,7 @@
  * (`packages/core/src/testing/create-real-engine.ts:93`,
  * `packages/core/src/scene/engine-plugin.ts:113`).
  * `gwen:tween` is not a member. `TweenPlugin` is not a public factory
- * (`packages/core/src/internal.ts:68`), and no official plugin should name it.
+ * (`packages/core/src/bootstrap.ts:10`), and no official plugin should name it.
  */
 export const FRAMEWORK_PLUGIN_NAMES: readonly string[] = Object.freeze([
   "camera-core",
