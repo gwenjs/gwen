@@ -1,8 +1,7 @@
 /**
  * The 2D force rule for `dt`: a frame whose `dt` is not above zero drops the force, as in 3D.
- * A real engine and a real actor run the real `onBeforeUpdate`. The `physics2d` service is the
- * real one with `applyImpulse` replaced by a recorder, because the real engine never hands the
- * hook a `dt` of 0.
+ * A real engine and actor run the real `onBeforeUpdate`. The real `physics2d` service gets an
+ * `applyImpulse` recorder, because the real wasm engine never hands the hook a `dt` of 0.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { defineComponent, Types, type EntityId } from "@gwenjs/core";
@@ -12,20 +11,9 @@ import { Physics2DPlugin } from "../../src/index.js";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body.js";
 
 const Marker = defineComponent({ name: "ForceRuleDtMarker", schema: { v: Types.u32 } });
-const Prefab = definePrefab([{ def: Marker, defaults: { v: 1 } }]);
-
-interface ForceHandle {
-  applyForce(fx: number, fy: number): void;
-}
-
-const Pusher = defineActor(Prefab, (): ForceHandle => {
-  const body = useDynamicBody({ gravityScale: 0 });
-  return {
-    applyForce: (fx, fy) => {
-      body.applyForce(fx, fy);
-    },
-  };
-});
+const Pusher = defineActor(definePrefab([{ def: Marker, defaults: { v: 1 } }]), () =>
+  useDynamicBody({ gravityScale: 0 }),
+);
 
 let engine: Awaited<ReturnType<typeof createEngine>> | undefined;
 
@@ -47,8 +35,7 @@ describe("useDynamicBody force dt rule", () => {
       },
     });
     await running.use(Pusher._plugin);
-    const id = Pusher._plugin.spawn();
-    const body = Pusher._instances.get(id)?.api;
+    const body = Pusher._instances.get(Pusher._plugin.spawn())?.api;
     if (body === undefined) throw new Error("expected the actor instance");
 
     body.applyForce(100, 0);

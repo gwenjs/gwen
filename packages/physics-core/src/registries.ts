@@ -123,114 +123,112 @@ function dropOwned(entries: SensorEntry[], entityId: EntityId, sensorId: number 
   }
 }
 
-/** Drop contact and sensor callbacks that belong to `engine`. */
-export function clearEngineContacts(engine: GwenEngine): void {
-  const contacts = contactLocals().peek(engine);
-  if (contacts !== undefined) contacts.entries.length = 0;
-  const sensors = sensorLocals().peek(engine);
-  if (sensors !== undefined) sensors.entries.length = 0;
-}
-
 /**
- * Runs `make` on the first call and keeps its value. The engine locals below wait for their first
- * use, so loading this module does not call `createEngineLocal`.
+ * An engine local that calls `createEngineLocal` on its first use, not when this module loads:
+ * a test may mock `@gwenjs/core` with no `createEngineLocal`. One local per call, as before.
  */
-function once<T>(make: () => T): () => T {
-  let made: { readonly value: T } | undefined;
-  return () => {
-    made ??= { value: make() };
-    return made.value;
+function lazyEngineLocal<T>(init: () => T, dispose: (value: T) => void): EngineLocal<T> {
+  let local: EngineLocal<T> | undefined;
+  const real = (): EngineLocal<T> => (local ??= createEngineLocal(init, dispose));
+  return {
+    get: (engine) => real().get(engine),
+    peek: (engine) => real().peek(engine),
+    use: () => real().use(),
   };
 }
 
-const contactLocals = once(() =>
-  createEngineLocal<ContactRegistry>(
-    () => {
-      const entries: ContactEntry[] = [];
-      const registry: ContactRegistry = {
-        entries,
-        emit(contact: CollisionContact): void {
-          const gate = removalGate(contactGates, registry);
-          gate.depth += 1;
-          try {
-            for (const entry of entries) {
-              if (
-                entry.entityId !== undefined &&
-                entry.entityId !== contact.entityA &&
-                entry.entityId !== contact.entityB
-              ) {
-                continue;
-              }
-              entry.cb(contact);
+/** Drop contact and sensor callbacks that belong to `engine`. */
+export function clearEngineContacts(engine: GwenEngine): void {
+  const contacts = contactLocals.peek(engine);
+  if (contacts !== undefined) contacts.entries.length = 0;
+  const sensors = sensorLocals.peek(engine);
+  if (sensors !== undefined) sensors.entries.length = 0;
+}
+
+const contactLocals = lazyEngineLocal<ContactRegistry>(
+  () => {
+    const entries: ContactEntry[] = [];
+    const registry: ContactRegistry = {
+      entries,
+      emit(contact: CollisionContact): void {
+        const gate = removalGate(contactGates, registry);
+        gate.depth += 1;
+        try {
+          for (const entry of entries) {
+            if (
+              entry.entityId !== undefined &&
+              entry.entityId !== contact.entityA &&
+              entry.entityId !== contact.entityB
+            ) {
+              continue;
             }
-          } finally {
-            finishEmit(gate);
+            entry.cb(contact);
           }
-        },
-        removeEntity(entityId: EntityId): void {
-          const gate = removalGate(contactGates, registry);
-          schedule(gate, () => {
-            dropEntityFrom(entries, entityId);
-          });
-        },
-      };
-      return registry;
-    },
-    (registry) => {
-      registry.entries.length = 0;
-    },
-  ),
+        } finally {
+          finishEmit(gate);
+        }
+      },
+      removeEntity(entityId: EntityId): void {
+        const gate = removalGate(contactGates, registry);
+        schedule(gate, () => {
+          dropEntityFrom(entries, entityId);
+        });
+      },
+    };
+    return registry;
+  },
+  (registry) => {
+    registry.entries.length = 0;
+  },
 );
 
-const sensorLocals = once(() =>
-  createEngineLocal<SensorRegistry>(
-    () => {
-      const entries: SensorEntry[] = [];
-      const registry: SensorRegistry = {
-        entries,
-        emit(sensorId: number, entityId: EntityId, phase: "enter" | "exit"): void {
-          const gate = removalGate(sensorGates, registry);
-          gate.depth += 1;
-          try {
-            for (const entry of entries) {
-              if (entry.sensorId !== sensorId || entry.phase !== phase) continue;
-              if (entry.ownerEntityId !== undefined && entry.ownerEntityId !== entityId) continue;
-              entry.cb(entityId);
-            }
-          } finally {
-            finishEmit(gate);
+const sensorLocals = lazyEngineLocal<SensorRegistry>(
+  () => {
+    const entries: SensorEntry[] = [];
+    const registry: SensorRegistry = {
+      entries,
+      emit(sensorId: number, entityId: EntityId, phase: "enter" | "exit"): void {
+        const gate = removalGate(sensorGates, registry);
+        gate.depth += 1;
+        try {
+          for (const entry of entries) {
+            if (entry.sensorId !== sensorId || entry.phase !== phase) continue;
+            if (entry.ownerEntityId !== undefined && entry.ownerEntityId !== entityId) continue;
+            entry.cb(entityId);
           }
-        },
-        remove(callbacks: readonly ((entityId: EntityId) => void)[]): void {
-          if (callbacks.length === 0) return;
-          const gate = removalGate(sensorGates, registry);
-          schedule(gate, () => {
-            dropSensorCallbacks(entries, callbacks);
-          });
-        },
-        removeOwned(entityId: EntityId, sensorId?: number): void {
-          const gate = removalGate(sensorGates, registry);
-          schedule(gate, () => {
-            dropOwned(entries, entityId, sensorId);
-          });
-        },
-      };
-      return registry;
-    },
-    (registry) => {
-      registry.entries.length = 0;
-    },
-  ),
+        } finally {
+          finishEmit(gate);
+        }
+      },
+      remove(callbacks: readonly ((entityId: EntityId) => void)[]): void {
+        if (callbacks.length === 0) return;
+        const gate = removalGate(sensorGates, registry);
+        schedule(gate, () => {
+          dropSensorCallbacks(entries, callbacks);
+        });
+      },
+      removeOwned(entityId: EntityId, sensorId?: number): void {
+        const gate = removalGate(sensorGates, registry);
+        schedule(gate, () => {
+          dropOwned(entries, entityId, sensorId);
+        });
+      },
+    };
+    return registry;
+  },
+  (registry) => {
+    registry.entries.length = 0;
+  },
 );
 
 /** The contact list for each engine. The same value is returned on every call. */
 export function createContactRegistry(): EngineLocal<ContactRegistry> {
-  return contactLocals();
+  return contactLocals;
 }
 
 /** The sensor list for each engine. The same value is returned on every call. */
 export function createSensorRegistry(): EngineLocal<SensorRegistry> {
-  return sensorLocals();
+  return sensorLocals;
 }
 
 /**
@@ -246,7 +244,7 @@ export function onContact(
   entityId?: EntityId,
 ): () => void {
   const engine = useEngine("onContact");
-  const registry = contactLocals().get(engine);
+  const registry = contactLocals.get(engine);
   const entry: ContactEntry = { cb, entityId: entityId ?? tryUseEntityId() };
   registry.entries.push(entry);
   const gate = removalGate(contactGates, registry);
@@ -305,7 +303,7 @@ function addSensor(
   cb: (entityId: EntityId) => void,
   ownerEntityId?: EntityId,
 ): () => void {
-  const registry = sensorLocals().get(engine);
+  const registry = sensorLocals.get(engine);
   const owner = ownerEntityId ?? tryUseEntityId();
   const entry: SensorEntry =
     owner === undefined ? { sensorId, phase, cb } : { sensorId, phase, cb, ownerEntityId: owner };
