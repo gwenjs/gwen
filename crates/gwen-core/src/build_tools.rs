@@ -1,7 +1,7 @@
 //! Build-time mesh processing utilities.
 //!
 //! This module is compiled only when the `build-tools` feature is enabled.
-//! It contains pure-Rust helpers; their wasm-bindgen exports live in `bindings.rs`
+//! It contains pure-Rust helpers; their wasm-bindgen exports live in `bindings/build_tools.rs`
 //! (gated by `#[cfg(feature = "build-tools")]`) to keep all public WASM exports
 //! centralised and auditable.
 //!

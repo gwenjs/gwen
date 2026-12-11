@@ -27,7 +27,7 @@
 //! - **Transforms** (`transform.rs`, `transform3d.rs`): 2D and 3D hierarchies with dirty tracking.
 //! - **Physics 2D** (`physics2d/`): Rapier2D integration (enabled via `physics2d` feature).
 //! - **Physics 3D** (`physics3d/`): Rapier3D integration (enabled via `physics3d` feature).
-//! - **Bindings** (`bindings.rs`): all `#[wasm_bindgen]` exports — the public WASM API.
+//! - **Bindings** (`bindings.rs`, `bindings/`): all `#[wasm_bindgen]` exports — the public WASM API.
 
 mod shared_buffer;
 

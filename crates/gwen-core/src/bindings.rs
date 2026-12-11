@@ -125,8 +125,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::InvalidMaxEntities`] when `max_entities` is outside
-    /// `[1, 2_000_000]`. Nothing is allocated in that case.
+    /// Returns [`CoreError::InvalidMaxEntities`] (`CORE:INVALID_MAX_ENTITIES`) when
+    /// `max_entities` is outside `[1, 2_000_000]`. Nothing is allocated in that case.
     #[wasm_bindgen(constructor)]
     pub fn new(max_entities: u32) -> Result<Engine, CoreError> {
         panic_hook::install_panic_hook();
