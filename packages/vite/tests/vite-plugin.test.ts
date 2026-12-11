@@ -401,7 +401,7 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(code).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
   });
 
-  it("the entry imports its helpers from @gwenjs/core/bootstrap with and without scenes", () => {
+  it("the entry imports from @gwenjs/core/bootstrap with or without scenes", () => {
     const without = entryModule(false);
     const withScenes = entryModule(true);
     expect(without).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');

@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 
 const entrySource = fileURLToPath(new URL("../../src/bridge/index.ts", import.meta.url));
 
-it("the bridge entry source imports no internal specifier", () => {
+it("the bridge entry imports no internal specifier", () => {
   const source = readFileSync(entrySource, "utf8");
   const specifiers = [...source.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
   expect(specifiers.filter((spec) => spec?.includes("internal"))).toEqual([]);

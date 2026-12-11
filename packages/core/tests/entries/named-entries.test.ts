@@ -89,7 +89,7 @@ describe("named core entries", () => {
     expect(snapshotBlock("./hmr")).toEqual({ values: HMR_VALUES, types: HMR_TYPES });
   });
 
-  it("the two entries load and share executeAsync with ./internal", async () => {
+  it("the two entries load and share executeAsync", async () => {
     const bootstrap = await load("@gwenjs/core/bootstrap");
     const hmr = await load("@gwenjs/core/hmr");
     const internal = await load("@gwenjs/core/internal");
