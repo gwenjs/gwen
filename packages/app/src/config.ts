@@ -72,6 +72,17 @@ function pushObjectIssue(path: string, value: unknown, issues: GwenConfigIssue[]
   });
 }
 
+/**
+ * Merges the defaults under the user config and checks it.
+ *
+ * @param user - The raw user config.
+ * @param configFile - Path of the config file, for the messages.
+ * @throws {GwenAppConfigError} `APP:CONFIG_INVALID` when an engine field is wrong, or when a key the
+ *   browser reads holds a runtime value: an instance or a function in `plugins` or `logger.providers`,
+ *   a class instance in `viewports`, `screen.sizeProvider`. `vite` and `hooks` are free.
+ * @throws {GwenError} `APP:PLUGIN_NOT_DECLARATIVE` when an entry of `plugins` or `logger.providers`
+ *   is JSON but not a plugin declaration. It is thrown as it is, not wrapped.
+ */
 export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): ResolvedGwenConfig {
   const issues: GwenConfigIssue[] = [];
   pushTupleIssues(user.modules, issues);
@@ -100,6 +111,13 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
   return attachConfigFile(merged, configFile);
 }
 
+/**
+ * Loads `gwen.config.ts` from `rootDir` and resolves it with {@link resolveLoadedConfig}.
+ *
+ * @throws {GwenConfigLoadError} `APP:CONFIG_LOAD_FAILED` when the file is missing or cannot be evaluated.
+ * @throws {GwenAppConfigError} `APP:CONFIG_INVALID`, see {@link resolveLoadedConfig}.
+ * @throws {GwenError} `APP:PLUGIN_NOT_DECLARATIVE`, see {@link resolveLoadedConfig}.
+ */
 export async function resolveGwenConfig(
   rootDir?: string,
   options?: { readonly fresh?: boolean },
