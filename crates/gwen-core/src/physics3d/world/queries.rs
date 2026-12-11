@@ -1,0 +1,263 @@
+use super::*;
+
+impl PhysicsWorld3D {
+    // ── RFC-07: Spatial queries ───────────────────────────────────────────────
+
+    /// Build a Rapier [`SharedShape`] from a compact 4-value encoding.
+    ///
+    /// Encoding (matches TypeScript `encodeShape`):
+    /// - `0` — Box: `[0, half_x, half_y, half_z]`
+    /// - `1` — Ball: `[1, radius, _, _]`
+    /// - `2` — Capsule (Y-axis): `[2, radius, half_height, _]`
+    ///
+    /// Returns a unit-sphere as fallback for unknown shape types.
+    fn decode_shape(shape_type: u32, p0: f32, p1: f32, p2: f32) -> SharedShape {
+        match shape_type {
+            0 => SharedShape::cuboid(p0, p1, p2),
+            1 => SharedShape::ball(p0),
+            2 => SharedShape::capsule_y(p1, p0),
+            _ => SharedShape::ball(0.5),
+        }
+    }
+
+    /// Build a [`QueryFilter`] from layer/mask bitmasks.
+    ///
+    /// An [`InteractionGroups`] is used so that only colliders whose membership
+    /// bits overlap the filter mask are considered.
+    fn make_query_filter(layers: u32, mask: u32) -> QueryFilter<'static> {
+        QueryFilter::new().groups(InteractionGroups::new(
+            Group::from_bits_truncate(layers),
+            Group::from_bits_truncate(mask),
+            InteractionTestMode::And,
+        ))
+    }
+
+    fn query_pipeline<'a>(&'a self, filter: QueryFilter<'a>) -> QueryPipeline<'a> {
+        self.broad_phase.as_query_pipeline(
+            self.narrow_phase.query_dispatcher(),
+            &self.rigid_body_set,
+            &self.collider_set,
+            filter,
+        )
+    }
+
+    /// Cast a ray and return the first hit.
+    ///
+    /// # Arguments
+    /// * `ox/oy/oz`  — Ray origin (world space).
+    /// * `dx/dy/dz`  — Ray direction (need not be normalised).
+    /// * `max_dist`  — Maximum travel distance.
+    /// * `layers`    — Collision layer bitmask (membership).
+    /// * `mask`      — Collision filter bitmask.
+    /// * `solid`     — If `true`, hitting the interior of a solid shape counts.
+    ///
+    /// # Returns
+    /// A `Vec<f32>` of 9 elements on hit, or a single `[0.0]` on miss:
+    /// `[hit(1.0), entity_index, distance, nx, ny, nz, px, py, pz]`
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub fn cast_ray(
+        &self,
+        ox: f32,
+        oy: f32,
+        oz: f32,
+        dx: f32,
+        dy: f32,
+        dz: f32,
+        max_dist: f32,
+        layers: u32,
+        mask: u32,
+        solid: bool,
+    ) -> Vec<f32> {
+        let ray = Ray::new(Vector::new(ox, oy, oz), Vector::new(dx, dy, dz));
+        let filter = Self::make_query_filter(layers, mask);
+        let pipeline = self.query_pipeline(filter);
+        let Some((ch, intersection)) = pipeline.cast_ray_and_get_normal(&ray, max_dist, solid)
+        else {
+            return vec![0.0];
+        };
+        let entity_index = self
+            .collider_set
+            .get(ch)
+            .map(|c| unpack_user_data(c.user_data).0)
+            .unwrap_or(u32::MAX);
+        let hit_point = ray.point_at(intersection.time_of_impact);
+        vec![
+            1.0,
+            entity_index as f32,
+            intersection.time_of_impact,
+            intersection.normal.x,
+            intersection.normal.y,
+            intersection.normal.z,
+            hit_point.x,
+            hit_point.y,
+            hit_point.z,
+        ]
+    }
+
+    /// Cast a shape along a direction and return the first collision.
+    ///
+    /// # Arguments
+    /// * `pos_x/y/z`       — Shape origin.
+    /// * `rot_x/y/z/w`     — Shape orientation (unit quaternion).
+    /// * `dir_x/y/z`       — Cast direction.
+    /// * `shape_type`      — Shape encoding type (0=box, 1=ball, 2=capsule).
+    /// * `p0/p1/p2`        — Shape parameters.
+    /// * `max_dist`        — Maximum travel distance.
+    /// * `layers` / `mask` — Collision filter.
+    ///
+    /// # Returns
+    /// 15 floats on hit:
+    /// `[hit, entity, toi, nx,ny,nz, w1x,w1y,w1z, w1x,w1y,w1z, w2x,w2y,w2z]`
+    /// Single `[0.0]` on miss.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub fn cast_shape(
+        &self,
+        pos_x: f32,
+        pos_y: f32,
+        pos_z: f32,
+        rot_x: f32,
+        rot_y: f32,
+        rot_z: f32,
+        rot_w: f32,
+        dir_x: f32,
+        dir_y: f32,
+        dir_z: f32,
+        shape_type: u32,
+        p0: f32,
+        p1: f32,
+        p2: f32,
+        max_dist: f32,
+        layers: u32,
+        mask: u32,
+    ) -> Vec<f32> {
+        let shape = Self::decode_shape(shape_type, p0, p1, p2);
+        let iso = Pose::from_parts(
+            Vector::new(pos_x, pos_y, pos_z),
+            Rotation::from_xyzw(rot_x, rot_y, rot_z, rot_w).normalize(),
+        );
+        let dir = Vector::new(dir_x, dir_y, dir_z);
+        let filter = Self::make_query_filter(layers, mask);
+        let opts = ShapeCastOptions {
+            max_time_of_impact: max_dist,
+            stop_at_penetration: true,
+            ..ShapeCastOptions::default()
+        };
+        let pipeline = self.query_pipeline(filter);
+        let Some((ch, hit)) = pipeline.cast_shape(&iso, dir, shape.as_ref(), opts) else {
+            return vec![0.0];
+        };
+        let entity_index = self
+            .collider_set
+            .get(ch)
+            .map(|c| unpack_user_data(c.user_data).0)
+            .unwrap_or(u32::MAX);
+        vec![
+            1.0,
+            entity_index as f32,
+            hit.time_of_impact,
+            hit.normal1.x,
+            hit.normal1.y,
+            hit.normal1.z,
+            hit.witness1.x,
+            hit.witness1.y,
+            hit.witness1.z,
+            hit.witness1.x,
+            hit.witness1.y,
+            hit.witness1.z,
+            hit.witness2.x,
+            hit.witness2.y,
+            hit.witness2.z,
+        ]
+    }
+
+    /// Find all colliders overlapping a shape, writing entity indices into `out`.
+    ///
+    /// # Arguments
+    /// * `pos_x/y/z`   — Shape origin.
+    /// * `rot_x/y/z/w` — Shape orientation (unit quaternion).
+    /// * `shape_type` / `p0/p1/p2` — Shape encoding.
+    /// * `layers` / `mask` — Collision filter.
+    /// * `out`         - Destination for entity indices. Its length is the result cap.
+    ///
+    /// # Returns
+    /// Number of overlapping entities written to `out`.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub fn overlap_shape(
+        &self,
+        pos_x: f32,
+        pos_y: f32,
+        pos_z: f32,
+        rot_x: f32,
+        rot_y: f32,
+        rot_z: f32,
+        rot_w: f32,
+        shape_type: u32,
+        p0: f32,
+        p1: f32,
+        p2: f32,
+        layers: u32,
+        mask: u32,
+        out: &mut [u32],
+    ) -> u32 {
+        let shape = Self::decode_shape(shape_type, p0, p1, p2);
+        let iso = Pose::from_parts(
+            Vector::new(pos_x, pos_y, pos_z),
+            Rotation::from_xyzw(rot_x, rot_y, rot_z, rot_w).normalize(),
+        );
+        let filter = Self::make_query_filter(layers, mask);
+        let mut count: u32 = 0;
+        let pipeline = self.query_pipeline(filter);
+        for (_, collider) in pipeline.intersect_shape(iso, shape.as_ref()) {
+            let Some(slot) = out.get_mut(count as usize) else {
+                break;
+            };
+            *slot = unpack_user_data(collider.user_data).0;
+            count += 1;
+        }
+        count
+    }
+
+    /// Project a world-space point onto the nearest collider.
+    ///
+    /// Query points outside [`MAX_WORLD_EXTENT`] are refused. `trimesh_builder` refuses each
+    /// vertex above `1e9`. `decoded_mesh_is_valid` applies that cap on the `load_bvh_collider`
+    /// path. The query passes `f32::MAX` so the nearest collider is returned at any distance.
+    ///
+    /// # Arguments
+    /// * `px/py/pz`        — Point to project.
+    /// * `layers` / `mask` — Collision filter.
+    /// * `solid`           — If `true`, points inside solid shapes project to themselves.
+    ///
+    /// # Returns
+    /// 6 floats on hit: `[hit(1.0), entity_index, proj_x, proj_y, proj_z, is_inside(0/1)]`
+    /// Single `[0.0]` on miss.
+    pub fn project_point(
+        &self,
+        px: f32,
+        py: f32,
+        pz: f32,
+        layers: u32,
+        mask: u32,
+        solid: bool,
+    ) -> Vec<f32> {
+        let filter = Self::make_query_filter(layers, mask);
+        let pipeline = self.query_pipeline(filter);
+        let Some((ch, proj)) = pipeline.project_point(Vector::new(px, py, pz), f32::MAX, solid)
+        else {
+            return vec![0.0];
+        };
+        let entity_index = self
+            .collider_set
+            .get(ch)
+            .map(|c| unpack_user_data(c.user_data).0)
+            .unwrap_or(u32::MAX);
+        vec![
+            1.0,
+            entity_index as f32,
+            proj.point.x,
+            proj.point.y,
+            proj.point.z,
+            if proj.is_inside { 1.0 } else { 0.0 },
+        ]
+    }
+}
