@@ -220,7 +220,7 @@ impl Engine {
     /// reason (`bindings.rs:4333`).
     #[doc(hidden)]
     pub fn physics3d_path_buffer(&self) -> Result<&[f32], Physics3DError> {
-        Ok(self.world3d()?.path_buffer())
+        self.physics3d.path_buffer()
     }
 
     /// Mutably borrow the 3D world, or refuse when `physics3d_init` has not run.
