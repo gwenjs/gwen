@@ -16,6 +16,8 @@ use rapier2d::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
 use std::sync::{Mutex, PoisonError};
 
+mod step;
+
 const COLLIDER_ID_ABSENT: u32 = u32::MAX;
 const MAX_BODY_ADDITIONAL_SOLVER_ITERATIONS: usize = 16;
 
@@ -70,58 +72,6 @@ struct EventCollector<'a> {
     buf: Mutex<&'a mut CollisionEventBuffer>,
 }
 
-/// The event the handler stores, or `None` when a collider is unknown or its entity is `u32::MAX`.
-fn collision_record(
-    colliders: &ColliderSet,
-    event: CollisionEvent,
-) -> Option<StaticCollisionEvent> {
-    let (ea, ca) = colliders
-        .get(event.collider1())
-        .map(|c| unpack_collider_user_data(c.user_data))
-        .unwrap_or((u32::MAX, None));
-    let (eb, cb) = colliders
-        .get(event.collider2())
-        .map(|c| unpack_collider_user_data(c.user_data))
-        .unwrap_or((u32::MAX, None));
-    if ea == u32::MAX || eb == u32::MAX {
-        return None;
-    }
-    Some(StaticCollisionEvent {
-        entity_a: ea,
-        entity_b: eb,
-        collider_a_id: ca.unwrap_or(u32::MAX),
-        collider_b_id: cb.unwrap_or(u32::MAX),
-        flags: if event.started() { 1 } else { 0 },
-    })
-}
-
-impl EventHandler for EventCollector<'_> {
-    fn handle_collision_event(
-        &self,
-        _bodies: &RigidBodySet,
-        colliders: &ColliderSet,
-        event: CollisionEvent,
-        _contact_pair: Option<&ContactPair>,
-    ) {
-        if let Some(record) = collision_record(colliders, event) {
-            let mut guard = self.buf.lock().unwrap_or_else(PoisonError::into_inner);
-            guard.push(record);
-        }
-    }
-
-    fn handle_contact_force_event(
-        &self,
-        _dt: f32,
-        _bodies: &RigidBodySet,
-        _colliders: &ColliderSet,
-        _contact_pair: &ContactPair,
-        _total_force_magnitude: f32,
-    ) {
-    }
-
-    fn handle_soft_body_tear_event(&self, _soft_bodies: &SoftBodySet, _event: &SoftBodyTearEvent) {}
-}
-
 // ─── PhysicsWorld ─────────────────────────────────────────────────────────────
 
 /// Manages the 2D physics simulation and its integration with the ECS.
@@ -160,20 +110,6 @@ pub struct PhysicsWorld {
 
 struct OneWayHooks<'a> {
     set: &'a FxHashSet<ColliderHandle>,
-}
-
-impl PhysicsHooks for OneWayHooks<'_> {
-    fn modify_solver_contacts(&self, context: &mut ContactModificationContext) {
-        let is_c1 = self.set.contains(&context.collider1);
-        let is_c2 = self.set.contains(&context.collider2);
-        if !is_c1 && !is_c2 {
-            return;
-        }
-        // Platform is c1 → allowed_local_n1 = +Y (normal points up from platform toward character)
-        // Platform is c2 → allowed_local_n1 = -Y (local_n1 is from c1/character perspective, points down)
-        let allowed = if is_c1 { Vector::Y } else { -Vector::Y };
-        context.update_as_oneway_platform(allowed, std::f32::consts::FRAC_PI_4);
-    }
 }
 
 impl PhysicsWorld {
@@ -741,49 +677,6 @@ impl PhysicsWorld {
         self.collision_events.len() as u32
     }
 
-    /// Whether the rigid body in `slot` is enabled.
-    ///
-    /// A missing slot is `false`. Reads Rapier `RigidBody::is_enabled` and
-    /// does not change the body.
-    pub fn is_body_enabled(&self, slot: u32) -> bool {
-        let Some(&handle) = self.entity_to_body.get(&slot) else {
-            return false;
-        };
-        let Some(body) = self.rigid_body_set.get(handle) else {
-            return false;
-        };
-        body.is_enabled()
-    }
-
-    /// Drains disabled-slot records as interleaved `[slot, code, ...]` pairs.
-    ///
-    /// Codes are `0` non-finite, `1` out-of-bounds, `2` velocity.
-    /// A Rapier-quarantined body is code `0` in this list.
-    /// An empty list returns `Vec::new` and keeps this world's spare capacity.
-    pub fn take_disabled_slots(&mut self) -> Vec<u32> {
-        if self.disabled_slots.is_empty() {
-            return Vec::new();
-        }
-        std::mem::replace(
-            &mut self.disabled_slots,
-            Vec::with_capacity(DISABLED_SLOT_CAPACITY),
-        )
-    }
-
-    /// Stores `value`, in world units per second, when it is finite and greater than zero.
-    ///
-    /// Also gives Rapier the per-substep linear cap `value / length_unit`: Rapier
-    /// multiplies it by the length unit again.
-    /// Returns `false` and keeps both caps otherwise.
-    pub fn set_max_linear_velocity(&mut self, value: f32) -> bool {
-        if !value.is_finite() || value <= 0.0 {
-            return false;
-        }
-        self.max_linear_velocity = value;
-        self.integration_params.normalized_max_linear_velocity = value / self.length_unit;
-        true
-    }
-
     /// Refuse a point that is not finite or sits outside [`MAX_WORLD_EXTENT`].
     ///
     /// `x` is checked before `y`. The world is not touched.
@@ -827,172 +720,6 @@ impl PhysicsWorld {
             });
         }
         Ok(())
-    }
-
-    /// Advances the simulation by `delta` seconds.
-    ///
-    /// A delta that is not finite, or is outside `0..=1`, is refused and the
-    /// world is not stepped. Dynamic bodies that are non-finite or past
-    /// [`MAX_WORLD_EXTENT`] are disabled and recorded. A faster body is scaled
-    /// to [`Self::set_max_linear_velocity`]'s cap and is not disabled for that
-    /// alone. Rapier-quarantined bodies are reported too, as non-finite.
-    /// Pairs appended during this step are then ordered by slot.
-    /// The other bodies still step.
-    ///
-    /// # Errors
-    /// Returns [`Physics2DError::InvalidStepDelta`] when `delta` is refused.
-    pub fn step(&mut self, delta: f32) -> Result<(), Physics2DError> {
-        reject_step_delta(delta)?;
-        let recorded = self.disabled_slots.len();
-        self.guard_dynamic_bodies(delta);
-        self.integration_params.dt = delta;
-        self.collision_events.clear();
-        {
-            let collector = EventCollector {
-                buf: Mutex::new(&mut self.collision_events),
-            };
-
-            self.pipeline.step(
-                self.gravity,
-                &self.integration_params,
-                &mut self.island_manager,
-                &mut self.broad_phase,
-                &mut self.narrow_phase,
-                &mut self.rigid_body_set,
-                &mut self.collider_set,
-                &mut self.impulse_joint_set,
-                &mut self.multibody_joint_set,
-                &mut self.soft_bodies,
-                &mut self.ccd_solver,
-                &OneWayHooks {
-                    set: &self.one_way_colliders,
-                },
-                &collector,
-            );
-        }
-        self.record_rapier_quarantine();
-        if self.disabled_slots.len() > recorded {
-            sort_disabled_pairs_by_slot(&mut self.disabled_slots, recorded);
-        }
-        Ok(())
-    }
-
-    /// Disable or clamp dynamic bodies before the broad phase.
-    ///
-    /// A disabled body is skipped before its pose is read. A push into
-    /// `disabled_slots` happens only when a body is disabled.
-    fn guard_dynamic_bodies(&mut self, delta: f32) {
-        let max_speed = self.max_linear_velocity;
-        let PhysicsWorld {
-            entity_to_body,
-            rigid_body_set,
-            disabled_slots,
-            ..
-        } = self;
-        for (&slot, &handle) in entity_to_body.iter() {
-            let Some(body) = rigid_body_set.get(handle) else {
-                continue;
-            };
-            if !body.is_dynamic() {
-                continue;
-            }
-            if !body.is_enabled() {
-                continue;
-            }
-            let tx = body.translation().x;
-            let ty = body.translation().y;
-            let mut vx = body.linvel().x;
-            let mut vy = body.linvel().y;
-            if linear_state_is_non_finite(tx, ty, vx, vy) {
-                disable_recorded(
-                    rigid_body_set,
-                    disabled_slots,
-                    handle,
-                    slot,
-                    REASON_NON_FINITE,
-                );
-                continue;
-            }
-            if translation_leaves_world(tx, ty) {
-                disable_recorded(
-                    rigid_body_set,
-                    disabled_slots,
-                    handle,
-                    slot,
-                    REASON_OUT_OF_BOUNDS,
-                );
-                continue;
-            }
-            if linear_speed_exceeds(vx, vy, max_speed) {
-                let scaled = scale_linvel(vx, vy, max_speed);
-                vx = scaled.0;
-                vy = scaled.1;
-                if let Some(body) = rigid_body_set.get_mut(handle) {
-                    body.set_linvel(Vector::new(vx, vy), true);
-                }
-            }
-            let next_x = tx + vx * delta;
-            let next_y = ty + vy * delta;
-            if predicted_position_leaves_world(next_x, next_y) {
-                disable_recorded(
-                    rigid_body_set,
-                    disabled_slots,
-                    handle,
-                    slot,
-                    REASON_VELOCITY,
-                );
-            }
-        }
-    }
-
-    /// Append `[slot, 0]` for each body Rapier quarantined during the last step.
-    ///
-    /// An empty report returns before any allocation. A handle with no slot is skipped.
-    /// rapier2d 0.36.1 `pipeline/physics_pipeline/quarantine.rs:37`.
-    fn record_rapier_quarantine(&mut self) {
-        let handles = {
-            let bodies = self.pipeline.quarantine().bodies();
-            if bodies.is_empty() {
-                return;
-            }
-            bodies.to_vec()
-        };
-        for handle in handles {
-            let Some(&slot) = self.body_to_entity.get(&handle) else {
-                continue;
-            };
-            self.disabled_slots.push(slot);
-            self.disabled_slots.push(REASON_NON_FINITE);
-        }
-    }
-
-    /// Takes the pose scratch and fills it with the poses of the last step (fixed bodies only
-    /// with `with_fixed`). [`Self::restore_pose_scratch`] puts the allocation back.
-    pub fn take_filled_poses(&mut self, with_fixed: bool) -> Vec<PoseRow> {
-        let mut out = std::mem::take(&mut self.pose_scratch);
-        out.clear();
-        for (&slot, &handle) in &self.entity_to_body {
-            let Some(body) = self.rigid_body_set.get(handle) else {
-                continue;
-            };
-            let (pos, rot, fixed) = (body.translation(), body.rotation().angle(), body.is_fixed());
-            if !fixed || with_fixed {
-                let (x, y, depth) = (pos.x, pos.y, 0);
-                out.push(PoseRow {
-                    slot,
-                    x,
-                    y,
-                    rot,
-                    fixed,
-                    depth,
-                });
-            }
-        }
-        out
-    }
-
-    pub fn restore_pose_scratch(&mut self, poses: Vec<PoseRow>) {
-        self.pose_scratch = poses;
     }
 
     fn body_mut(&mut self, slot: u32) -> Option<&mut RigidBody> {
@@ -1049,83 +776,6 @@ fn reject_query_coordinate(field: &'static str, value: f32) -> Result<(), Physic
         return Err(Physics2DError::InvalidQuery { field, value });
     }
     Ok(())
-}
-
-fn linear_state_is_non_finite(tx: f32, ty: f32, vx: f32, vy: f32) -> bool {
-    !tx.is_finite() || !ty.is_finite() || !vx.is_finite() || !vy.is_finite()
-}
-
-fn translation_leaves_world(x: f32, y: f32) -> bool {
-    x.abs() > MAX_WORLD_EXTENT || y.abs() > MAX_WORLD_EXTENT
-}
-
-fn predicted_position_leaves_world(x: f32, y: f32) -> bool {
-    x.abs() > MAX_WORLD_EXTENT || y.abs() > MAX_WORLD_EXTENT
-}
-
-fn axis_is_zero(value: f32) -> bool {
-    value.to_bits() == 0 || value.to_bits() == (-0.0f32).to_bits()
-}
-
-fn linear_speed_exceeds(vx: f32, vy: f32, max_speed: f32) -> bool {
-    if axis_is_zero(vx) {
-        return vy.abs() > max_speed;
-    }
-    if axis_is_zero(vy) {
-        return vx.abs() > max_speed;
-    }
-    let largest = vx.abs().max(vy.abs());
-    let norm = (vx / largest).hypot(vy / largest);
-    largest * norm > max_speed
-}
-
-/// Scales `(vx, vy)` onto the circle of radius `max_speed`.
-///
-/// The larger component divides both axes first, so a huge finite pair does
-/// not overflow to infinity and collapse to zero.
-fn scale_linvel(vx: f32, vy: f32, max_speed: f32) -> (f32, f32) {
-    if axis_is_zero(vy) {
-        return (max_speed.copysign(vx), 0.0);
-    }
-    if axis_is_zero(vx) {
-        return (0.0, max_speed.copysign(vy));
-    }
-    let largest = vx.abs().max(vy.abs());
-    let nx = vx / largest;
-    let ny = vy / largest;
-    let norm = nx.hypot(ny);
-    let scaled = max_speed / norm;
-    (nx * scaled, ny * scaled)
-}
-
-/// Orders the `[slot, reason]` pairs appended since `start` by ascending slot.
-///
-/// Insertion sort. No allocation. Called only when this step disabled a body.
-fn sort_disabled_pairs_by_slot(slots: &mut [u32], start: usize) {
-    let mut index = start.saturating_add(2);
-    while index + 1 < slots.len() {
-        let mut cursor = index;
-        while cursor >= start + 2 && slots[cursor] < slots[cursor - 2] {
-            slots.swap(cursor - 2, cursor);
-            slots.swap(cursor - 1, cursor + 1);
-            cursor -= 2;
-        }
-        index += 2;
-    }
-}
-
-fn disable_recorded(
-    rigid_body_set: &mut RigidBodySet,
-    disabled_slots: &mut Vec<u32>,
-    handle: RigidBodyHandle,
-    slot: u32,
-    reason: u32,
-) {
-    if let Some(body) = rigid_body_set.get_mut(handle) {
-        body.set_enabled(false);
-    }
-    disabled_slots.push(slot);
-    disabled_slots.push(reason);
 }
 
 #[cfg(test)]
