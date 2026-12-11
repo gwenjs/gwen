@@ -116,7 +116,7 @@ describe("config holds data only", () => {
     expect(otherImport?.message).not.toContain("declare plugins by package and export");
   });
 
-  it("logger.minLevel defaults to debug with engine.debug", async () => {
+  it("logger.minLevel is debug with engine.debug", async () => {
     expect((await resolved("export default { engine: { debug: true } };\n")).logger.minLevel).toBe(
       "debug",
     );
