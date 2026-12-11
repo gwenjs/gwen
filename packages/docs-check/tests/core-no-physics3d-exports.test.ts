@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const CORE_BRIDGE_TS = "packages/core/src/bridge/wasm-bridge-types.ts";
 const SCHEMA_SURFACE_TS = "packages/schema/src/wasm-surface.ts";
+const SCHEMA_GENERATED_TS = "packages/schema/src/wasm-exports.generated.ts";
 const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
 
 function sourceOf(file: string): ts.SourceFile {
@@ -53,6 +54,7 @@ describe("core and the 3D export type", () => {
     const schema: { interfaces: string[]; members: string[] } = { interfaces: [], members: [] };
     declaredNames(sourceOf(CORE_BRIDGE_TS), core);
     declaredNames(sourceOf(SCHEMA_SURFACE_TS), schema);
+    declaredNames(sourceOf(SCHEMA_GENERATED_TS), schema);
     expect(core.interfaces, "the parser read the core bridge types").toEqual(
       expect.arrayContaining(["GwenCoreWasm"]),
     );
