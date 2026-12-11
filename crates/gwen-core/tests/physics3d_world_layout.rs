@@ -73,6 +73,15 @@ const BODY_ITEMS: [&str; 11] = [
     "apply_angular_impulse",
 ];
 
+const COLLIDER_ITEMS: [&str; 4] = [
+    "add_box_collider",
+    "add_sphere_collider",
+    "add_capsule_collider",
+    "remove_collider",
+];
+
+const BATCH_ITEMS: [&str; 2] = ["bulk_add_static_boxes", "add_compound_collider"];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -133,4 +142,14 @@ fn step_items_live_in_world_step() {
 #[test]
 fn body_items_live_in_world_bodies() {
     assert_lives_in(&BODY_ITEMS, "world/bodies.rs");
+}
+
+#[test]
+fn collider_items_live_in_world_colliders() {
+    assert_lives_in(&COLLIDER_ITEMS, "world/colliders.rs");
+}
+
+#[test]
+fn batch_items_live_in_world_batch() {
+    assert_lives_in(&BATCH_ITEMS, "world/batch.rs");
 }
