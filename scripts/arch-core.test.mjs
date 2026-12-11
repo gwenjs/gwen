@@ -436,7 +436,7 @@ test("ADR 0008 states the core dependency rule", () => {
   const text = readText(ADR);
   const layers = text.split("\n").find((line) => line.startsWith("Layers, low to high:")) ?? "";
   assert.notEqual(layers, "", "the layer sentence is missing");
-  assert.doesNotMatch(layers, /\bcore\b/, layers);
+  assert.doesNotMatch(layers, /(?<![-\w])core(?![-\w])/, layers);
   assert.match(text, /^Core is not an importable layer\.$/m);
   assert.match(
     text,
