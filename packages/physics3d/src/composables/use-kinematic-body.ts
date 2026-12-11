@@ -8,6 +8,7 @@
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
 import { useEntityId } from "@gwenjs/core/actor";
+import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { KinematicBodyOptions3D, KinematicBodyHandle3D, Physics3DBodyOptions } from "../types";
 
@@ -49,8 +50,13 @@ export function useKinematicBody(options: KinematicBodyOptions3D = {}): Kinemati
     ...(options.initialRotation !== undefined ? { initialRotation: options.initialRotation } : {}),
   };
 
-  let _handle = physics.createBody(entityId, creationOptions);
-  let _active = true;
+  let _handle: ReturnType<typeof physics.createBody>;
+  const lifecycle = new BodyLifecycle(
+    () => {
+      _handle = physics.createBody(entityId, creationOptions);
+    },
+    () => physics.removeBody(entityId),
+  );
   let _vx = 0,
     _vy = 0,
     _vz = 0;
@@ -59,7 +65,7 @@ export function useKinematicBody(options: KinematicBodyOptions3D = {}): Kinemati
     _wz = 0;
 
   onBeforeUpdate((dt: number) => {
-    if (!_active || !Number.isFinite(dt) || dt <= 0) return;
+    if (!lifecycle.active || !Number.isFinite(dt) || dt <= 0) return;
     const state = physics.getBodyState(entityId);
     if (!state) return;
 
@@ -95,7 +101,7 @@ export function useKinematicBody(options: KinematicBodyOptions3D = {}): Kinemati
       return _handle.bodyId;
     },
     get active() {
-      return _active;
+      return lifecycle.active;
     },
     get velocity(): Vec3 {
       return { x: _vx, y: _vy, z: _vz };
@@ -105,7 +111,7 @@ export function useKinematicBody(options: KinematicBodyOptions3D = {}): Kinemati
     },
 
     moveTo(x: number, y: number, z: number, qx = 0, qy = 0, qz = 0, qw = 1): void {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.setKinematicPosition(entityId, { x, y, z }, { x: qx, y: qy, z: qz, w: qw });
     },
 
@@ -123,15 +129,11 @@ export function useKinematicBody(options: KinematicBodyOptions3D = {}): Kinemati
     },
 
     enable(): void {
-      if (_active) return;
-      _handle = physics.createBody(entityId, creationOptions);
-      _active = true;
+      lifecycle.enable();
     },
 
     disable(): void {
-      if (!_active) return;
-      physics.removeBody(entityId);
-      _active = false;
+      lifecycle.disable();
     },
   };
 }

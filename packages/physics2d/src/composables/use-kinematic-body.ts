@@ -9,6 +9,7 @@
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
 import { useEntityId } from "@gwenjs/core/actor";
+import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types";
 import { usePhysics2D } from "../composables";
 
@@ -52,30 +53,31 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
   // read is consumed before the next one fills it, and `getPosition` leaves it alone with no body.
   const _pose: Physics2DPose = { x: 0, y: 0, rotation: 0 };
 
-  function _createBody(): number {
+  let _bodyHandle: number;
+
+  function _createBody(): void {
     if (_initPos === undefined) {
       // No pose and no aim now: an aim here would send the body to the origin.
       _aimAngle = options.initialRotation;
-      return physics.addRigidBody(entityId, "kinematic");
+      _bodyHandle = physics.addRigidBody(entityId, "kinematic");
+      return;
     }
-    const handle = physics.addRigidBody(entityId, "kinematic", _initPos.x, _initPos.y);
+    _bodyHandle = physics.addRigidBody(entityId, "kinematic", _initPos.x, _initPos.y);
     physics.setKinematicPositionWithAngle(
       entityId,
       _initPos.x,
       _initPos.y,
       options.initialRotation ?? 0,
     );
-    return handle;
   }
 
-  let _bodyHandle = _createBody();
-  let _active = true;
+  const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
   let _vx = 0;
   let _vy = 0;
   let _omega = 0;
 
   onBeforeUpdate((dt: number) => {
-    if (!_active) return;
+    if (!lifecycle.active) return;
     // The aim runs before the dt guard: it places the body, it does not integrate, so any frame
     // with an active body may do it. It runs once, and `enable()` arms it again.
     const aimed = _aimAngle;
@@ -98,7 +100,7 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
       return _bodyHandle;
     },
     get active() {
-      return _active;
+      return lifecycle.active;
     },
     get velocity() {
       return { x: _vx, y: _vy };
@@ -108,7 +110,7 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
     },
 
     moveTo(x, y, angle = 0) {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.setKinematicPositionWithAngle(entityId, x, y, _fixedRotation ? 0 : angle);
     },
 
@@ -123,20 +125,16 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
     },
 
     enable() {
-      if (_active) return;
-      _bodyHandle = _createBody();
-      _active = true;
+      lifecycle.enable();
     },
 
     disable() {
-      if (!_active) return;
-      physics.removeBody(entityId);
-      _active = false;
+      lifecycle.disable();
     },
 
     teleport(x, y) {
       // Not through setKinematicPositionWithAngle: that is an aim for the next step and sets the angle.
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.teleportBody(entityId, x, y);
     },
   };

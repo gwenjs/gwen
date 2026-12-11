@@ -3,17 +3,13 @@
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
 import { useEntityId } from "@gwenjs/core/actor";
+import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
 import type { Vec3 } from "@gwenjs/math";
 import type { DynamicBodyOptions3D, DynamicBodyHandle3D, Physics3DBodyOptions } from "../types";
 import { usePhysics3D } from "../composables";
 
 /** Zero vector returned when body is inactive. Reused to avoid allocation. */
 const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
-
-/** Fresh sums for one body. Two actors must not share this object. */
-function newForceAccum(): { x: number; y: number; z: number } {
-  return { x: 0, y: 0, z: 0 };
-}
 
 /**
  * Registers the current actor's entity as a fully simulated 3D physics body.
@@ -61,22 +57,24 @@ export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyH
     ...(options.quality !== undefined ? { quality: options.quality } : {}),
   };
 
-  let _handle = physics.createBody(entityId, creationOptions);
-  let _active = true;
-  const acc = newForceAccum();
+  let _handle: ReturnType<typeof physics.createBody>;
+  const lifecycle = new BodyLifecycle(
+    () => {
+      _handle = physics.createBody(entityId, creationOptions);
+    },
+    () => physics.removeBody(entityId),
+  );
+  // One object per body, refilled by each flush: a frame allocates no impulse.
   const impulse = { x: 0, y: 0, z: 0 };
+  const forces = new ForceAccumulator(lifecycle, (x, y, z) => {
+    impulse.x = x;
+    impulse.y = y;
+    impulse.z = z;
+    physics.applyImpulse(entityId, impulse);
+  });
 
   onBeforeUpdate((dt: number) => {
-    const usable = _active && Number.isFinite(dt) && dt > 0;
-    if (usable && (acc.x !== 0 || acc.y !== 0 || acc.z !== 0)) {
-      impulse.x = acc.x * dt;
-      impulse.y = acc.y * dt;
-      impulse.z = acc.z * dt;
-      physics.applyImpulse(entityId, impulse);
-    }
-    acc.x = 0;
-    acc.y = 0;
-    acc.z = 0;
+    forces.flush(dt);
   });
 
   return {
@@ -84,19 +82,15 @@ export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyH
       return _handle.bodyId;
     },
     get active() {
-      return _active;
+      return lifecycle.active;
     },
 
     enable() {
-      if (_active) return;
-      _handle = physics.createBody(entityId, creationOptions);
-      _active = true;
+      lifecycle.enable();
     },
 
     disable() {
-      if (!_active) return;
-      physics.removeBody(entityId);
-      _active = false;
+      lifecycle.disable();
     },
 
     /**
@@ -110,10 +104,7 @@ export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyH
      * @param fz - Force Z component in N.
      */
     applyForce(fx: number, fy: number, fz: number): void {
-      if (!_active) return;
-      acc.x += fx;
-      acc.y += fy;
-      acc.z += fz;
+      forces.add(fx, fy, fz);
     },
 
     /**
@@ -124,7 +115,7 @@ export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyH
      * @param iz - Impulse Z component in N·s.
      */
     applyImpulse(ix: number, iy: number, iz: number): void {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.applyImpulse(entityId, { x: ix, y: iy, z: iz });
     },
 
@@ -136,7 +127,7 @@ export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyH
      * @param tz - Torque Z component in N·m.
      */
     applyTorque(tx: number, ty: number, tz: number): void {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.applyTorque(entityId, { x: tx, y: ty, z: tz });
     },
 
@@ -148,7 +139,7 @@ export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyH
      * @param vz - Velocity Z component in m/s.
      */
     setVelocity(vx: number, vy: number, vz: number): void {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.setLinearVelocity(entityId, { x: vx, y: vy, z: vz });
     },
 

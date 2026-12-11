@@ -4,6 +4,7 @@
 import type { StaticBodyOptions3D, StaticBodyHandle3D } from "../types";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "@gwenjs/core/actor";
+import { BodyLifecycle } from "@gwenjs/physics-core";
 
 /**
  * Registers the current actor's entity as a static (non-moving) 3D physics body.
@@ -36,25 +37,26 @@ export function useStaticBody(options: StaticBodyOptions3D = {}): StaticBodyHand
   // for convenience and forward it to any colliders added separately.
   void options;
 
-  let _handle = physics.createBody(entityId, { kind: "fixed" });
-  let _active = true;
+  let _handle: ReturnType<typeof physics.createBody>;
+  const lifecycle = new BodyLifecycle(
+    () => {
+      _handle = physics.createBody(entityId, { kind: "fixed" });
+    },
+    () => physics.removeBody(entityId),
+  );
 
   return {
     get bodyId() {
       return _handle.bodyId;
     },
     get active() {
-      return _active;
+      return lifecycle.active;
     },
     enable() {
-      if (_active) return;
-      _handle = physics.createBody(entityId, { kind: "fixed" });
-      _active = true;
+      lifecycle.enable();
     },
     disable() {
-      if (!_active) return;
-      physics.removeBody(entityId);
-      _active = false;
+      lifecycle.disable();
     },
   };
 }

@@ -2,6 +2,7 @@
  * @file useStaticBody() — registers a static (non-moving) physics body for the current actor.
  */
 import { useEntityId } from "@gwenjs/core/actor";
+import { BodyLifecycle } from "@gwenjs/physics-core";
 import { useEngine } from "@gwenjs/core";
 import type { StaticBodyHandle, StaticBodyOptions, ColliderOptions } from "../types";
 import { usePhysics2D } from "../composables";
@@ -63,31 +64,24 @@ export function useStaticBody(options: StaticBodyOptions = {}): StaticBodyHandle
     }
   }
 
-  _createBody();
-  let _active = true;
+  const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
 
   return {
     get bodyId() {
       return _bodyHandle;
     },
     get active() {
-      return _active;
+      return lifecycle.active;
     },
     enable() {
-      if (!_active) {
-        // Re-register the body so physics calls operate on a valid body handle.
-        _createBody();
-        _active = true;
-      }
+      // Re-registers the body so physics calls operate on a valid body handle.
+      lifecycle.enable();
     },
     disable() {
-      if (_active) {
-        physics.removeBody(entityId);
-        _active = false;
-      }
+      lifecycle.disable();
     },
     teleport(x: number, y: number) {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.teleportBody(entityId, x, y);
     },
   };

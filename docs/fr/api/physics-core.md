@@ -88,6 +88,9 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | --- | --- |
 | Pas 2D | Pas de pas quand `dt` est NaN, ou vaut 0 ou est négatif. Un delta au-dessus de 1 s, `Infinity` compris, lève `PHYSICS2D:INVALID_STEP_DELTA`. |
 | Force 3D | `applyForce` range la force et l'applique une fois par frame, force fois `dt`. |
+| Force 2D | Une force est perdue quand `dt` n'est pas fini ou n'est pas au-dessus de zéro : `applyImpulse` n'est pas appelé avec une impulsion nulle, et la somme est vidée. |
+| `applyForce` 2D | Sur un corps désactivé, `applyForce` ne fait rien, comme en 3D. Une force ajoutée pendant la désactivation n'atteint plus le corps après `enable()`. |
+| Force restante 2D | Une force restante quand une frame passe sur un corps désactivé est perdue à cette frame. Elle n'est pas appliquée après `enable()`. |
 | Filtres 3D | Le `layer` et le `mask` d'un collider prennent effet. |
 | Matériau 3D | Un nom de matériau inconnu lève `PHYSICS3D:UNKNOWN_MATERIAL`. |
 | Contacts 2D | Les callbacks du registre reçoivent `aColliderId` et `bColliderId`. Le `onCollision` d'un prefab part après chaque `onContact`. Une frame sans contact possédé n'émet pas `physics:collision`. Voir [Plugin](#plugin). |

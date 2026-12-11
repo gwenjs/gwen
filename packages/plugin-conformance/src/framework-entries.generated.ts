@@ -597,6 +597,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
   "@gwenjs/physics-core": [
     "BODY_KIND_CODE",
     "BodyKind",
+    "BodyLifecycle",
     "BodyOptions",
     "BodyOwnership",
     "BoxColliderOptions",
@@ -612,6 +613,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "DisabledBodyHost",
     "DisabledBodyReason",
     "EntityLiveness",
+    "ForceAccumulator",
     "InternalCollisionEvent",
     "KinematicBodyOptions",
     "LAYER_ALL",

@@ -428,7 +428,7 @@ onUpdate(() => {
 - `get velocity(): { x: number, y: number }` — Current linear velocity.
 - `setVelocity(vx: number, vy: number): void` — Set velocity directly.
 - `applyImpulse(ix: number, iy: number): void` — Apply instantaneous impulse.
-- `applyForce(fx: number, fy: number): void` — Accumulate continuous force (applied as impulse each frame, scaled by dt). Use for sustained pushes.
+- `applyForce(fx: number, fy: number): void` — Accumulate continuous force (applied as impulse each frame, scaled by dt). Use for sustained pushes. Does nothing on a disabled body, and a frame whose `dt` is not finite or not above zero drops the force.
 - `enable(): void` — Re-enable the body if disabled.
 - `disable(): void` — Remove the body from simulation.
 - `get active(): boolean` — Whether the body is currently in the simulation.

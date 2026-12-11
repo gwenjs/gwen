@@ -428,7 +428,7 @@ onUpdate(() => {
 - `get velocity(): { x: number, y: number }` — Vélocité linéaire actuelle.
 - `setVelocity(vx: number, vy: number): void` — Définir la vélocité directement.
 - `applyImpulse(ix: number, iy: number): void` — Appliquer une impulsion instantanée.
-- `applyForce(fx: number, fy: number): void` — Accumule une force continue (appliquée comme impulsion chaque frame, × dt). Pour les poussées soutenues.
+- `applyForce(fx: number, fy: number): void` — Accumule une force continue (appliquée comme impulsion chaque frame, × dt). Pour les poussées soutenues. Ne fait rien sur un corps désactivé, et une frame dont le `dt` n'est pas fini ou n'est pas au-dessus de zéro perd la force.
 - `enable(): void` — Réactiver le corps s'il est désactivé.
 - `disable(): void` — Supprimer le corps de la simulation.
 - `get active(): boolean` — Si le corps est actuellement dans la simulation.
