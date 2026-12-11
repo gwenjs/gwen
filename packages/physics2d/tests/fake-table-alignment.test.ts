@@ -162,7 +162,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** The members of `Physics2DWasmBridge` and their parameter counts, optional ones counted. */
 function interfaceParamCounts(): ReadonlyMap<string, number> {
-  const file = `${ROOT}src/plugin/bridge.ts`;
+  const file = `${ROOT}src/plugin/wasm-exports.generated.ts`;
   const source = ts.createSourceFile(
     file,
     readFileSync(file, "utf8"),

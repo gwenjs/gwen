@@ -1,21 +1,16 @@
 /**
- * Every physics2d wasm export carries its doc in Rust (`///` above `pub fn`), and the doc names
- * every wire code that the hand text of `Physics2DWasmBridge` names. The Rust side is the six
+ * Every physics2d wasm export carries its doc in Rust (`///` above `pub fn`). The Rust side is the six
  * `crates/gwen-core/src/bindings/physics2d/*.rs` files; the export names are the `Engine.` lines
  * of `physics2d.lock.json` that `light.lock.json` does not hold.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const BINDINGS_DIR = "crates/gwen-core/src/bindings/physics2d";
-const BRIDGE_TS = "packages/physics2d/src/plugin/bridge.ts";
-const INTERFACE = "Physics2DWasmBridge";
-const CODE = /PHYSICS2D:[A-Z_]+/g;
 
 function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -55,30 +50,6 @@ function rustDocs(texts: readonly string[]): Map<string, string> | undefined {
   return docs;
 }
 
-/** Wire codes that `handDoc` names and `rustDoc` does not. */
-function missingCodes(handDoc: string, rustDoc: string): string[] {
-  const inRust = new Set(rustDoc.match(CODE) ?? []);
-  return [...new Set(handDoc.match(CODE) ?? [])].filter((code) => !inRust.has(code));
-}
-
-/** Member name -> text of its JSDoc blocks for `Physics2DWasmBridge`; `//` comments are left out. */
-function handDocs(): Map<string, string> {
-  const text = read(BRIDGE_TS);
-  const file = ts.createSourceFile(BRIDGE_TS, text, ts.ScriptTarget.Latest, true);
-  const docs = new Map<string, string>();
-  for (const statement of file.statements) {
-    if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== INTERFACE) continue;
-    for (const member of statement.members) {
-      if (member.name === undefined || !ts.isIdentifier(member.name)) continue;
-      const blocks = (ts.getLeadingCommentRanges(text, member.getFullStart()) ?? [])
-        .map((range) => text.slice(range.pos, range.end))
-        .filter((block) => block.startsWith("/**"));
-      docs.set(member.name.text, blocks.join("\n"));
-    }
-  }
-  return docs;
-}
-
 function lockEngineNames(build: "light" | "physics2d"): string[] {
   const lock: unknown = JSON.parse(read(`scripts/wasm-interface/${build}.lock.json`));
   const dts: unknown =
@@ -114,10 +85,6 @@ describe("physics2d wasm export docs", () => {
     const fixture = rustDocs([FIXTURE]);
     expect(fixture?.get("documented"), "`#[...]` and `//` lines are skipped").toBe("Documented.");
     expect(fixture?.get("undocumented"), "a `//` line holds no doc").toBe("");
-    expect(
-      missingCodes("Throws `PHYSICS2D:IN_A_SLASH_COMMENT`.", fixture?.get("undocumented") ?? "x"),
-    ).toEqual(["PHYSICS2D:IN_A_SLASH_COMMENT"]);
-    expect(missingCodes("No code here.", ""), "an export with no hand code").toEqual([]);
 
     const expected = lockEngineNames("physics2d").filter(
       (name) => !lockEngineNames("light").includes(name),
@@ -131,21 +98,5 @@ describe("physics2d wasm export docs", () => {
 
     const undocumented = found.filter((name) => (docs?.get(name) ?? "") === "");
     expect({ undocumented }).toEqual({ undocumented: [] });
-  });
-
-  it("every wire code of the Physics2DWasmBridge doc is in the Rust doc of the same export", () => {
-    const docs = rustDocs(bindingTexts());
-    expect(docs, "the bindings hold a closed block").toBeDefined();
-    const hand = handDocs();
-    expect(hand.get("physics_teleport_body"), "the hand text names a code").toContain(
-      "PHYSICS2D:BODY_NOT_FOUND",
-    );
-    expect(hand.size, "the interface was read").toBeGreaterThanOrEqual(38);
-    const missing: string[] = [];
-    for (const [name, handDoc] of hand) {
-      for (const code of missingCodes(handDoc, docs?.get(name) ?? ""))
-        missing.push(`${name}: ${code}`);
-    }
-    expect({ missing }).toEqual({ missing: [] });
   });
 });

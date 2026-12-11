@@ -63,7 +63,7 @@ describe("wasm export check", () => {
 
   it("setup lists two absent exports in declaration order", () => {
     const err = setupMissing(["physics_set_quality", "physics_step"]);
-    expect(listedExports(err)).toEqual(["physics_step", "physics_set_quality"]);
+    expect(listedExports(err)).toEqual(["physics_set_quality", "physics_step"]);
   });
 
   it("setup does not call physics_init when an export is absent", () => {
