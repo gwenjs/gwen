@@ -71,7 +71,7 @@ async function chunksOf(mode: "production" | "development"): Promise<string> {
 }
 
 describe("the entry installs config declarations", () => {
-  it("declarations imported, not deduped, no runtime in Node", async () => {
+  it("declarations imported, not deduped, no Node runtime", async () => {
     const once = entryOf({ plugins: [{ src: "@scope/a", export: "A" }] });
     const [only] = localNames(once, "@scope/a");
     expect(localNames(once, "@scope/a")).toHaveLength(1);
@@ -105,7 +105,7 @@ describe("the entry installs config declarations", () => {
     expect(await chunksOf("production")).not.toContain("config-file-sentinel");
   }, 120_000);
 
-  it("order is screen, A, B, C; devOnly stays out of production", async () => {
+  it("order screen, A, B, C; devOnly not in production", async () => {
     const code = await fixtureEntry();
     const [a] = localNames(code, "/src/plugin-a.ts");
     const [b] = localNames(code, "/src/plugin-b.ts");
@@ -160,7 +160,7 @@ describe("the entry installs logger declarations", () => {
 });
 
 describe("the entry reads options from one JSON config", () => {
-  it("optionsFrom reads __gwenConfig and keeps __proto__ own", () => {
+  it("optionsFrom reads __gwenConfig, __proto__ own", () => {
     const sections = JSON.parse('{"audio": {"__proto__": {"polluted": true}, "volume": 3}}');
     const code = entryOf(sections, [
       { src: "@gwenjs/audio", optionsFrom: "audio" },

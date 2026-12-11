@@ -46,6 +46,7 @@ describe("config migration note", () => {
     const unquoted: string[] = [];
     for (const rel of [EN, FR]) {
       const front = text(rel).split("\n---\n")[0]?.split("\n").slice(1) ?? [];
+      expect(front.length, `${rel} has front matter`).toBeGreaterThan(0);
       for (const line of front) {
         const value = line.slice(line.indexOf(":") + 1).trim();
         if (value.includes(": ") && !/^(".*"|'.*')$/.test(value)) unquoted.push(`${rel}: ${line}`);
