@@ -19,7 +19,6 @@
         "packages/core/src/engine/engine-entities.ts",
         "packages/core/src/engine/engine-local.ts",
         "packages/core/src/engine/engine-memory.ts",
-        "packages/core/src/engine/gwen-engine.ts",
         "packages/core/src/engine/hook-dispatch.ts",
         "packages/core/src/engine/service-change.ts",
         "packages/core/src/engine/service-container.ts",
