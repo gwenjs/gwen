@@ -47,6 +47,34 @@ An id that is not in the table is not an entry. `#gwen/internal` does not resolv
 
 The GWEN build plugin resolves the entries in an app. A build of the plugin library has no GWEN plugin, so it rejects `#gwen/system` and names the id. Give that build the alias list that `@gwenjs/vite` exports: `engineEntryAliases()` returns one `resolve.alias` row per entry, and the built file then imports `@gwenjs/core/system`.
 
+The same alias list breaks the declarations. With `engineEntryAliases()` in `vite.config.ts`, `vite-plugin-dts` rewrites `#gwen/core` to a relative path such as `'../@gwenjs/core'` in each `.d.ts`. Two options of the plugin fix it. `aliasesExclude` keeps the entry ids out of the alias rewrite, and `beforeWriteFile` writes the core module (`@gwenjs/core`, `@gwenjs/core/system`) in their place:
+
+```ts
+// vite.config.ts
+import { engineEntryAliases } from "@gwenjs/vite";
+import { defineConfig } from "vite";
+import dts from "vite-plugin-dts";
+
+const entries = engineEntryAliases();
+
+function coreSpecifiers(content: string): string {
+  return content.replace(/(["'])(#gwen\/[^"']+)\1/g, (whole, quote: string, id: string) => {
+    const row = entries.find((entry) => entry.find.test(id));
+    return row === undefined ? whole : `${quote}${row.replacement}${quote}`;
+  });
+}
+
+export default defineConfig({
+  plugins: [
+    dts({
+      aliasesExclude: entries.map((entry) => entry.find),
+      beforeWriteFile: (filePath, content) => ({ filePath, content: coreSpecifiers(content) }),
+    }),
+  ],
+  resolve: { alias: engineEntryAliases() },
+});
+```
+
 ## Editor types {#editor-types}
 
 The editor needs the module declarations of the six entries. `@gwenjs/vite/virtual` holds them, next to the `virtual:gwen/*` ones. List it in the `types` of `tsconfig.json`:
@@ -63,11 +91,12 @@ Each entry then exports what its core module exports, with the same types.
 
 ## Manifest {#manifest}
 
-The manifest of the plugin says three things about the core:
+The manifest of the plugin says four things about the core and the build:
 
 - `@gwenjs/core` stays a peer, on `CORE_RANGE` (`^1.0.0-alpha.0`).
 - `@gwenjs/core` is also a `devDependencies` entry, pinned to an exact version.
 - `@gwenjs/core` is not in `dependencies`, and the manifest has no `imports` field. The `#gwen/<x>` ids are not Node package imports: the GWEN build plugin or the alias list resolves them.
+- `@gwenjs/vite` is a `devDependencies` entry too, pinned to the same exact version. The stack rewrites only the `@gwenjs/*` packages a manifest declares, and `engineEntryAliases()` comes from `@gwenjs/vite`.
 
 ```json
 {
@@ -75,7 +104,8 @@ The manifest of the plugin says three things about the core:
     "@gwenjs/core": "^1.0.0-alpha.0"
   },
   "devDependencies": {
-    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0"
+    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/vite": "1.0.0-integration.20261201082923.gd69acf0"
   }
 }
 ```
@@ -110,8 +140,25 @@ import { engineEntryAliases } from "@gwenjs/vite";
 
 export default defineConfig({
   resolve: { alias: engineEntryAliases() },
-  test: { server: { deps: { inline: ["@gwenjs/renderer-core"] } } },
+  test: { server: { deps: { inline: ["@gwenjs/renderer-core", "@gwenjs/plugin-conformance"] } } },
 });
 ```
 
 Add each dependency whose built file imports an engine entry. `@gwenjs/renderer-core` is one.
+
+Add `@gwenjs/plugin-conformance` too. Its `import()` of the `dist` of your plugin runs in plain Node, which fails with `ERR_PACKAGE_IMPORT_NOT_DEFINED` on `"#gwen/core"`. Inlined, that import goes through Vite, and the built entry and the tests share one copy of each inlined package. Without it, a test can load two copies of the same package.
+
+A config with vitest `projects` needs one more line. An inline project entry does not inherit `resolve.alias` from the root config unless it sets `extends: true`, so `#gwen/system` does not resolve in its tests. Set it on each entry:
+
+```ts check
+import { defineConfig } from "vitest/config";
+import { engineEntryAliases } from "@gwenjs/vite";
+
+export default defineConfig({
+  resolve: { alias: engineEntryAliases() },
+  test: {
+    projects: [{ extends: true, test: { name: "unit" } }],
+  },
+});
+```
+
