@@ -35,8 +35,11 @@ describe("core wasm surface types", () => {
     >();
   });
 
-  it("core WasmEngineBase keeps create_entity returning WasmEntityId", () => {
-    expectTypeOf(base.create_entity).returns.toEqualTypeOf<SchemaWasmEntityId>();
-    expectTypeOf(base.create_entity()).toEqualTypeOf<WasmEntityId>();
+  it("core WasmEngineBase create_entity returns the handle the glue declares", () => {
+    expectTypeOf(base.create_entity).returns.toEqualTypeOf<{
+      readonly index: number;
+      readonly generation: number;
+      free(): void;
+    }>();
   });
 });

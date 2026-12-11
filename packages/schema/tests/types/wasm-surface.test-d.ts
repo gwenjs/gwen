@@ -20,7 +20,6 @@ describe("wasm surface types in schema", () => {
     expectTypeOf<WasmSurfaceSpec>().toEqualTypeOf<WasmSurfaceSpec<WasmEngineBase>>();
     expectTypeOf<WasmSurfaceHandle>().toEqualTypeOf<WasmSurfaceHandle<WasmEngineBase>>();
 
-    expectTypeOf(base.create_entity()).toEqualTypeOf<WasmEntityId>();
     expectTypeOf<WasmEntityId["index"]>().toEqualTypeOf<number>();
     expectTypeOf<WasmEntityId["generation"]>().toEqualTypeOf<number>();
 
@@ -31,5 +30,13 @@ describe("wasm surface types in schema", () => {
     expectTypeOf(pluginHandle.call<number>)
       .parameter(0)
       .toEqualTypeOf<keyof PluginExports & string>();
+  });
+
+  it("create_entity returns the handle the glue declares", () => {
+    expectTypeOf(base.create_entity()).toEqualTypeOf<{
+      readonly index: number;
+      readonly generation: number;
+      free(): void;
+    }>();
   });
 });
