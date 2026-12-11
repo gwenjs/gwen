@@ -14,6 +14,24 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const REPOS = ["input", "renderer-html", "audio", "inspector"];
+/** The eight neighbours of the hook-only cut (ci.yml), spelled out: they do not follow REPOS. */
+const EIGHT = [
+  "input",
+  "renderer-html",
+  "camera2D",
+  "camera3D",
+  "renderer-three",
+  "assets",
+  "audio",
+  "inspector",
+];
+/** The commit of `integration/hooks` and the `git grep -n @gwenjs/core` count of the four lists of part 2. */
+const PART2: readonly { repo: string; commit: string; hits: number }[] = [
+  { repo: "camera2D", commit: "6c7623fcbcb55cc4555b9dc7513ef0cce055395b", hits: 67 },
+  { repo: "camera3D", commit: "279dd522a9e249e32ea9e4f34bb30280aee3c7bd", hits: 71 },
+  { repo: "renderer-three", commit: "ab8c7cf8df4b50331656f501786a7cfe0efc24a6", hits: 58 },
+  { repo: "assets", commit: "c82f488a9592a20b531ad5bd2fe2bc7104a9d255", hits: 51 },
+];
 const LISTS = "packages/docs-check/tests/fixtures/neighbours";
 const SNAPSHOT = "packages/core/public-api.snap.json";
 const SCHEMA = "packages/schema/src/index.ts";
@@ -101,6 +119,75 @@ describe("neighbour import lists", () => {
       const first = read(file).split("\n")[0] ?? "";
       expect(first, `${file} line 1`).toMatch(new RegExp(`^# ${repo} [0-9a-f]{40} [0-9]+$`));
       expect(listOf(repo).hits, `${repo} has hits`).toBeGreaterThan(0);
+    }
+  });
+
+  it("the eight neighbours each have a list", () => {
+    for (const repo of EIGHT) {
+      const file = `${LISTS}/${repo}.tsv`;
+      const first = read(file).split("\n")[0] ?? "";
+      expect(first, `${file} line 1`).toMatch(new RegExp(`^# ${repo} [0-9a-f]{40} [0-9]+$`));
+    }
+    expect([...REPOS].sort(), "REPOS is the set of the eight neighbours").toEqual(
+      [...EIGHT].sort(),
+    );
+  });
+
+  it("the four new lists record their commit and hit count", () => {
+    for (const { repo, commit, hits } of PART2) {
+      const file = `${LISTS}/${repo}.tsv`;
+      expect(read(file).split("\n")[0], `${file} line 1`).toBe(`# ${repo} ${commit} ${hits}`);
+      const list = listOf(repo);
+      expect(list.commit, `${repo} commit`).toBe(commit);
+      expect(list.hits, `${repo} hits`).toBe(hits);
+      expect(list.lines.length, `${repo} lists one line per hit`).toBe(hits);
+    }
+  });
+
+  it("the new lists hold their config-shape rows", () => {
+    const shapes = (repo: string, file: string): number[] =>
+      listOf(repo)
+        .shapes.filter((shape) => shape.file === file)
+        .map((shape) => shape.line);
+    expect(shapes("camera3D", "tests/camera-faces-target.test.ts")).toEqual([39]);
+    expect(shapes("renderer-three", "tests/support/host.ts")).toEqual([80, 98]);
+    expect(listOf("camera2D").shapes, "camera2D has no config-shape row").toEqual([]);
+    expect(listOf("assets").shapes, "assets has no config-shape row").toEqual([]);
+  });
+
+  it("a multi-line import lists every name of its block", () => {
+    const block = (repo: string, file: string, line: number, names: readonly string[]): void => {
+      const hit = listOf(repo).lines.find((item) => item.file === file && item.line === line);
+      expect(hit, `${repo} ${file}:${line} is a hit`).toBeDefined();
+      expect(hit?.text, `${repo} ${file}:${line} is the "} from" line`).toMatch(/^\}\s+from\s/);
+      expect(
+        hit?.entries.map((entry) => `${entry.name}|${entry.kind}|${entry.replacement}`),
+        `${repo} ${file}:${line} lists its block`,
+      ).toEqual(names.map((name) => `${name}|value|#gwen/actor`));
+    };
+    block("camera3D", "tests/support/pooled-targets.ts", 10, [
+      "defineActor",
+      "defineActorPool",
+      "definePrefab",
+      "useActorPool",
+      "useEntityId",
+      "useTransform3D",
+    ]);
+    block("renderer-three", "tests/support/actors.ts", 7, [
+      "defineActor",
+      "definePrefab",
+      "useActor",
+      "useTransform",
+      "useTransform3D",
+    ]);
+    // A block is never kept as `*`: that stays for text, a namespace or a mock.
+    for (const repo of EIGHT) {
+      for (const hit of listOf(repo).lines.filter((item) => item.text.startsWith("}"))) {
+        expect(
+          hit.entries.map((entry) => entry.name),
+          `${repo} ${hit.file}:${hit.line} is not kept as *`,
+        ).not.toContain("*");
+      }
     }
   });
 
