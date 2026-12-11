@@ -18,7 +18,7 @@ function listTs(dir: string): string[] {
   return files;
 }
 
-/** Every module specifier of a file: import, import type, import(), export from, vi.mock. */
+/** Every module specifier of a file: import, import type, import(), export from, and the mock helpers of vitest. */
 function specifiersOf(file: string): string[] {
   const source = ts.createSourceFile(
     file,
