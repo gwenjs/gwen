@@ -37,6 +37,36 @@ const MIGRATE_ITEMS: [&str; 8] = [
     "insert_sorted",
 ];
 
+const QUERY_ITEMS: [&str; 7] = [
+    "register_query",
+    "release_query",
+    "query_table",
+    "query_chunks",
+    "fill_query",
+    "rebuild_query",
+    "arch_has_types",
+];
+
+const ROW_ITEMS: [&str; 7] = [
+    "copy_intersection",
+    "copy_type",
+    "write_type",
+    "read_cell",
+    "write_cell",
+    "swap_rows",
+    "move_row",
+];
+
+const COMPACT_ITEMS: [&str; 7] = [
+    "can_fill",
+    "type_fits",
+    "last_live",
+    "keeps_another_empty",
+    "last_row",
+    "pop_last",
+    "repair",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/ecs")
@@ -94,4 +124,19 @@ fn archetype_items_live_in_chunk_store_archetype() {
 #[test]
 fn migrate_items_live_in_chunk_store_migrate() {
     assert_lives_in(&MIGRATE_ITEMS, "chunk_store/migrate.rs");
+}
+
+#[test]
+fn query_items_live_in_chunk_store_query() {
+    assert_lives_in(&QUERY_ITEMS, "chunk_store/query.rs");
+}
+
+#[test]
+fn row_items_live_in_chunk_store_rows() {
+    assert_lives_in(&ROW_ITEMS, "chunk_store/rows.rs");
+}
+
+#[test]
+fn compact_items_live_in_chunk_store_compact() {
+    assert_lives_in(&COMPACT_ITEMS, "chunk_store/compact.rs");
 }
