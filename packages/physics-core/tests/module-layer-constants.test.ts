@@ -3,8 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { LAYER_ALL, MAX_LAYERS } from "../src/index.js";
-import { LAYER_ALL as moduleLayerAll, MAX_LAYERS as moduleMaxLayers } from "../src/module/index.js";
+import { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "../src/index.js";
+import {
+  LAYER_ALL as moduleLayerAll,
+  LAYER_ERROR_CODES as moduleLayerErrorCodes,
+  LayerRegistry as moduleLayerRegistry,
+  MAX_LAYERS as moduleMaxLayers,
+} from "../src/module/index.js";
 
 const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ENGINE_SPECIFIER = /^(#gwen\/|@gwenjs\/core(\/|$))/;
@@ -59,6 +64,8 @@ describe("module entry layer constants", () => {
   it("module entry exports the layer constants from engine-free files", () => {
     expect(moduleLayerAll).toBe(LAYER_ALL);
     expect(moduleMaxLayers).toBe(MAX_LAYERS);
+    expect(moduleLayerErrorCodes).toBe(LAYER_ERROR_CODES);
+    expect(moduleLayerRegistry).toBe(LayerRegistry);
     expect(engineHitsFrom(path.join(srcRoot, "module", "index.ts"))).toEqual([]);
   });
 });
