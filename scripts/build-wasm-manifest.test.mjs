@@ -10,6 +10,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const CORE = "crates/gwen-core";
 const FRACTURE = "crates/gwen-physics3d-fracture";
 const TOOLCHAIN = { rust: "1.99.0", wasmPack: "0.13.1", wasmOpt: "133" };
+const PLAIN = { dev: false, factory: false, lock: false };
 const row = (fields) => ({
   crate: CORE,
   features: [],
@@ -37,31 +38,25 @@ const REAL_ROWS = [
     outDir: "packages/core/wasm/physics3d",
   }),
   row({
+    ...PLAIN,
     name: "build-tools",
     features: ["build-tools"],
     target: "nodejs",
-    outDir: "packages/physics3d/build-tools",
     optimize: false,
-    dev: false,
-    factory: false,
-    lock: false,
+    outDir: "packages/physics3d/build-tools",
   }),
   row({
+    ...PLAIN,
     name: "physics3d-bvh",
     features: ["build-tools"],
     outDir: "packages/physics3d/wasm/bvh",
-    dev: false,
-    factory: false,
-    lock: false,
   }),
   row({
+    ...PLAIN,
     name: "physics3d-fracture",
     crate: FRACTURE,
     outDir: "packages/physics3d-fracture/wasm",
     outName: "gwen_physics3d_fracture",
-    dev: false,
-    factory: false,
-    lock: false,
   }),
 ];
 const EXTRA = row({
@@ -208,19 +203,10 @@ test("the real wasm-size.json lists the six full build rows in order", () => {
 
 test("build-wasm.sh holds no build name", () => {
   const text = fs.readFileSync(join(root, "scripts/build-wasm.sh"), "utf8");
-  const names = [
-    /\blight\b/i,
-    /physics2d/i,
-    /physics3d/i,
-    /build-tools/i,
-    /bvh/i,
-    /fracture/i,
-    /crates\/gwen-physics3d/,
-    /packages\/physics3d/,
-    /packages\/core\/wasm\/[a-z]/,
-  ];
+  const names =
+    /\blight\b|physics[23]d|build-tools|bvh|fracture|crates\/gwen-physics3d|packages\/core\/wasm\/[a-z]/i;
   const hits = text
     .split("\n")
-    .flatMap((line, i) => (names.some((name) => name.test(line)) ? [`${i + 1}: ${line}`] : []));
+    .flatMap((line, i) => (names.test(line) ? [`${i + 1}: ${line}`] : []));
   assert.deepEqual(hits, []);
 });
