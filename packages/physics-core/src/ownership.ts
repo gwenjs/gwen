@@ -1,8 +1,3 @@
-/**
- * The body owner record, the stale entity guard and the stale entity class.
- * 2D and 3D delegate here. Neither keeps a second copy of the rule.
- */
-
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 
 /** Thrown when a physics call targets an entity that is not alive. The dimension gives the code. */
@@ -29,7 +24,6 @@ export interface BodyOwnership {
   readonly ownerChangedSinceStep: Set<number>;
 }
 
-/** The part of an engine the stale guard reads. */
 export interface EntityLiveness {
   isAlive(id: EntityId): boolean;
 }
@@ -44,7 +38,7 @@ export function ownsBody(ownership: BodyOwnership, id: EntityId): boolean {
   return ownership.ownerBySlot.get(entityIndex(id)) === id;
 }
 
-/** Owner record only. Drops a slot with no owner or one changed since the last step. */
+/** Drops a slot with no owner or one changed since the last step. */
 export function ownerOf(ownership: BodyOwnership, slot: number): EntityId | undefined {
   if (ownership.ownerChangedSinceStep.has(slot)) return undefined;
   return ownership.ownerBySlot.get(slot);

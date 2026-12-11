@@ -77,36 +77,31 @@ describe("stale entity errors share one parent", () => {
 
   it("old classes keep name, fields and parent", async () => {
     const id = (await boot2d()).engine.createEntity();
-    const error2d = new Physics2DStaleEntityError(id, "applyImpulse");
-    const error3d = new Physics3DStaleEntityError(id, "applyImpulse");
+    const rows = [
+      [new Physics2DStaleEntityError(id, "applyImpulse"), "Physics2DStaleEntityError", "PHYSICS2D"],
+      [new Physics3DStaleEntityError(id, "applyImpulse"), "Physics3DStaleEntityError", "PHYSICS3D"],
+    ] as const;
 
-    expect(error2d.name).toBe("Physics2DStaleEntityError");
-    expect(error2d.code).toBe("PHYSICS2D:STALE_ENTITY");
-    expect(error2d.entityId).toBe(id);
-    expect(error2d.operation).toBe("applyImpulse");
-    expect(error2d.message).toContain("applyImpulse rejected a stale entity.");
-    expect(parentClassOf(error2d)?.name).toBe(SHARED_PARENT);
-
-    expect(error3d.name).toBe("Physics3DStaleEntityError");
-    expect(error3d.code).toBe("PHYSICS3D:STALE_ENTITY");
-    expect(error3d.entityId).toBe(id);
-    expect(error3d.operation).toBe("applyImpulse");
-    expect(error3d.message).toContain("applyImpulse rejected a stale entity.");
-    expect(parentClassOf(error3d)?.name).toBe(SHARED_PARENT);
+    for (const [error, name, prefix] of rows) {
+      expect(error.name).toBe(name);
+      expect(error.code).toBe(`${prefix}:STALE_ENTITY`);
+      expect(error.entityId).toBe(id);
+      expect(error.operation).toBe("applyImpulse");
+      expect(error.message).toContain("applyImpulse rejected a stale entity.");
+      expect(parentClassOf(error)?.name).toBe(SHARED_PARENT);
+    }
   });
 
   it("second stale call, same parent", async () => {
     const call2d = staleCall2d(await boot2d());
-    const first2d = thrownBy(call2d);
+    expect(thrownBy(call2d)).toBeInstanceOf(Physics2DStaleEntityError);
     const second2d = thrownBy(call2d);
-    expect(first2d).toBeInstanceOf(Physics2DStaleEntityError);
     expect(second2d).toBeInstanceOf(Physics2DStaleEntityError);
     expect(parentClassOf(second2d)?.name).toBe(SHARED_PARENT);
 
     const call3d = staleCall3d(await boot3d());
-    const first3d = thrownBy(call3d);
+    expect(thrownBy(call3d)).toBeInstanceOf(Physics3DStaleEntityError);
     const second3d = thrownBy(call3d);
-    expect(first3d).toBeInstanceOf(Physics3DStaleEntityError);
     expect(second3d).toBeInstanceOf(Physics3DStaleEntityError);
     expect(parentClassOf(second3d)?.name).toBe(SHARED_PARENT);
   });
@@ -114,7 +109,6 @@ describe("stale entity errors share one parent", () => {
   it("2D and 3D engines throw their own subclass", async () => {
     const call2d = staleCall2d(await boot2d());
     const call3d = staleCall3d(await boot3d());
-
     const error2d = thrownBy(call2d);
     const error3d = thrownBy(call3d);
 

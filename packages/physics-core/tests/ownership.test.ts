@@ -1,12 +1,7 @@
-/**
- * The owner record, the stale guard and the stale entity class, once for 2D and 3D.
- */
-
 import { createEntityId, type EntityId } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 import * as api from "../src/index.js";
 
-/** An engine that knows which ids are alive. */
 function engineWith(...alive: EntityId[]): { isAlive(id: EntityId): boolean } {
   const set = new Set<EntityId>(alive);
   return { isAlive: (id) => set.has(id) };
@@ -40,7 +35,6 @@ describe("physics-core ownership", () => {
     };
     const engine = engineWith(owner, live);
 
-    // Slot 0 is a valid slot: the owner of slot 0 gets 0, not undefined.
     expect(api.guardOwner(ownership, engine, owner, "applyImpulse", TestStaleError)).toBe(0);
     expect(api.guardOwner(ownership, engine, live, "applyImpulse", TestStaleError)).toBeUndefined();
 
@@ -78,7 +72,6 @@ describe("physics-core ownership", () => {
 
     ownership.ownerChangedSinceStep.add(2);
     expect(api.ownerOf(ownership, 2)).toBeUndefined();
-    // The record itself still holds the owner: only the step view drops it.
     expect(api.ownsBody(ownership, id)).toBe(true);
   });
 

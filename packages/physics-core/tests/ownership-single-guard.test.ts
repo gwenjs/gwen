@@ -1,8 +1,3 @@
-/**
- * The guard and the owner record live once, in physics-core. These scans read the source of the
- * two dimension packages.
- */
-
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

@@ -9,7 +9,6 @@ function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
 }
 
-/** The lines of one `<key>:` filter list of a `filters: |` block. */
 function filterList(yaml: string, key: string): string[] {
   const lines = yaml.split("\n");
   const start = lines.findIndex((line) => line.trim() === `${key}:`);
@@ -24,7 +23,6 @@ function filterList(yaml: string, key: string): string[] {
   return found;
 }
 
-/** The text of the `### CODE` section, up to the next `###` or `##` heading. */
 function section(markdown: string, code: string): string {
   const lines = markdown.split("\n");
   const start = lines.findIndex((line) => line.startsWith(`### ${code} `));
