@@ -67,6 +67,7 @@ const enSidebar = [
       { text: 'Extending a Plugin', link: '/kit/extending-a-plugin' },
       { text: 'Source Transforms', link: '/kit/source-transforms' },
       { text: 'Plugin Conformance', link: '/kit/plugin-conformance' },
+      { text: 'Moving a Plugin Off the Core', link: '/kit/leaving-core' },
     ],
   },
   {
@@ -161,6 +162,7 @@ const frSidebar = [
       { text: 'Étendre un plugin', link: '/fr/kit/extending-a-plugin' },
       { text: 'Transformations de source', link: '/fr/kit/source-transforms' },
       { text: 'Conformité des plugins', link: '/fr/kit/plugin-conformance' },
+      { text: 'Sortir un plugin du core', link: '/fr/kit/leaving-core' },
     ],
   },
   {

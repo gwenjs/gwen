@@ -322,6 +322,8 @@ Chaque compteur ne fait que croître. Comparez un compteur à la valeur lue la f
 
 ## Migration
 
+Un plugin qui importe `@gwenjs/core` déplace ses imports vers `@gwenjs/schema` et les entrées `#gwen/<x>` : voir [Sortir un plugin du core](/fr/kit/leaving-core).
+
 `GWEN_FRAMEWORK_HOOK_NAMESPACES` garde son nom et change de forme. C'était un objet figé qui associait chaque espace de noms du framework à son paquet propriétaire. C'est désormais une liste figée des quatre noms : `["viewport", "camera", "physics", "physics3d"]`. `FrameworkHookNamespace` reste l'union de ces quatre noms.
 
 | Genre | Ancien | Nouveau |

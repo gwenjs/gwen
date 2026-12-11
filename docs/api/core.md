@@ -1255,6 +1255,8 @@ In development the hint is `Load the binary with the factory of the same build (
 
 ## Migration
 
+A plugin that imports `@gwenjs/core` moves its imports to `@gwenjs/schema` and the `#gwen/<x>` entries: see [Moving a Plugin Off the Core](/kit/leaving-core).
+
 Names removed from the core WASM bridge. Physics is a surface a plugin declares and reads with `useWasmSurface` from `@gwenjs/core/bridge`. `WasmEngine` is now the base exports of every variant.
 
 | Kind | Old | New |
