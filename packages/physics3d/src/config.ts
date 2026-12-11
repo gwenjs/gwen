@@ -4,7 +4,7 @@
 
 import type { Vec3 } from "@gwenjs/math";
 import { GwenConfigError } from "@gwenjs/core";
-import { LAYER_ERROR_CODES, LayerRegistry, type LayerSelector } from "@gwenjs/physics-core";
+import { LAYER_ERROR_CODES, LayerRegistry, type LayerSelector } from "@gwenjs/physics-core/module";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "./errors/codes";
 import type { Physics3DConfig, QualityPreset, ResolvedPhysics3DConfig } from "./types";

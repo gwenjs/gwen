@@ -13,8 +13,12 @@ import type {
 } from "@gwenjs/schema";
 import { layerInlineTransform } from "../transforms/layer-inline.js";
 
-/** Layer constants, re-exported from the engine-free registry file so a build tool reads them without the engine. */
-export { LAYER_ALL, MAX_LAYERS } from "../layer-registry.js";
+/**
+ * Layer names a dimension config needs at build time, re-exported from engine-free files so a
+ * build tool reads them without the engine.
+ */
+export { LAYER_ALL, LAYER_ERROR_CODES, LayerRegistry, MAX_LAYERS } from "../layer-registry.js";
+export type { LayerSelector } from "../types.js";
 
 /**
  * Input of {@link definePhysicsModule}.
