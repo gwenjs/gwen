@@ -10,7 +10,7 @@ impl Engine {
     /// `cell_size` is world units per grid cell; `None` means 1.
     ///
     /// # Errors
-    /// Returns [`Physics2DError::InvalidPathRequest`] when the cell size is not
+    /// Returns [`Physics2DError::InvalidPathRequest`] (`PHYSICS2D:INVALID_PATH_REQUEST`) when the cell size is not
     /// finite or not above 0, a coordinate is not finite, a coordinate's cell is
     /// outside the accepted bound, or the Manhattan distance in cells is past
     /// the accepted bound. A refusal does not write the path buffer.

@@ -11,7 +11,7 @@ impl Engine {
     /// Density and the speed cap follow it, and no position or velocity is converted.
     ///
     /// `InvalidLengthUnit` when `length_unit` is not finite or is not greater than 0.
-    /// The previous world is kept in that case.
+    /// The previous world is kept in that case. Its wire code is `PHYSICS2D:INVALID_LENGTH_UNIT`.
     pub fn physics_init(
         &mut self,
         grav_x: f32,
@@ -35,6 +35,8 @@ impl Engine {
         self.physics2d.set_transform_checks(enabled);
     }
 
+    /// Drains the slots whose node was written under their body, as the checks of
+    /// `physics_set_transform_checks` record them.
     pub fn physics_take_transform_conflicts(&mut self) -> Vec<u32> {
         self.physics2d.take_transform_conflicts()
     }
@@ -62,6 +64,9 @@ impl Engine {
         u32::from(world.set_max_linear_velocity(value))
     }
 
+    /// Set the quality preset of the world (`preset` as `QualityPreset::from_u8`).
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
     pub fn physics_set_quality(&mut self, preset: u8) -> Result<(), Physics2DError> {
         if let Some(ref mut world) = self.physics2d.world {
             world.set_quality_preset(QualityPreset::from_u8(preset));
@@ -71,10 +76,12 @@ impl Engine {
         }
     }
 
+    /// ABI shim. Does nothing; `_enabled` is ignored.
     pub fn physics_set_event_coalescing(&mut self, _enabled: u32) {
         // Coalescing logic is handled in the event buffer or world
     }
 
+    /// ABI shim. Does nothing; `_enabled` is ignored.
     pub fn physics_set_global_ccd_enabled(&mut self, _enabled: u32) {
         // CCD logic handled in the world
     }

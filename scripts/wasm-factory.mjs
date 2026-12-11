@@ -240,6 +240,32 @@ function dropDevMarkers(rows) {
 }
 
 /**
+ * Rule 3b. Drop every `/** ... *\/` block that sits on its own lines. The docs stay in
+ * `gwen_core.d.ts`; the factory keeps the code and the `//` lines. An unclosed block throws.
+ * @param {SourceRow[]} rows
+ * @returns {SourceRow[]}
+ */
+function dropDocBlocks(rows) {
+  /** @type {SourceRow[]} */
+  const kept = [];
+  /** @type {SourceRow | undefined} */
+  let open;
+  for (const row of rows) {
+    const text = row.text.trim();
+    if (open === undefined && text.startsWith("/**")) {
+      open = row;
+    }
+    if (open !== undefined) {
+      if (text.endsWith("*/") && (open !== row || text.length >= 5)) open = undefined;
+      continue;
+    }
+    kept.push(row);
+  }
+  if (open !== undefined) throw ruleError("jsdoc", open.line, open.text);
+  return kept;
+}
+
+/**
  * Rule 4. Collect `export class` / `export function` names and strip `export`.
  * @param {SourceRow[]} rows
  * @returns {string[]}
@@ -340,7 +366,7 @@ export function transformGlue(source, options) {
   // Rules 2–7 keep the original line number on each row.
   let rows = dropTail(sourceRows(source));
   const dropped = dropDevMarkers(rows);
-  rows = dropped.rows;
+  rows = dropDocBlocks(dropped.rows);
   const names = collectNames(rows);
   rejectUnexpected(rows);
   requireWasmBinding(rows);
