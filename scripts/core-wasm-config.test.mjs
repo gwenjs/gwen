@@ -34,5 +34,5 @@ test("core test tsconfig names no moved integration-wasm file", () => {
   ]) {
     assert.equal(text.includes(moved), false, `${moved} is still named`);
   }
-  assert.match(text, /The three integration-wasm files/);
+  assert.match(text, /The two integration-wasm files/);
 });
