@@ -20,6 +20,7 @@ const errors = load("wasm-errors.ts");
 const bodies = load("body-management.ts");
 const colliders = load("collider-management.ts");
 const queries = load("spatial-queries.ts");
+const events = load("collision-events.ts");
 
 /** Each name with the file that declares it at module level. */
 const HOISTED: ReadonlyArray<readonly [string, ts.SourceFile]> = [
@@ -452,24 +453,68 @@ describe("Physics2D plugin hoist", () => {
     expect(findPath?.arguments.map((argument) => argument.getText(index))).toContain("coreSlot");
   });
 
-  it("the three collision event functions are module level declarations of index, resolveContacts takes st, readCollisionEvents takes st, physicsCoreByEngine and max, emptyCollisionBatch takes none, and the call sites pass plain arguments", () => {
-    const moduleLevel = moduleDeclarations(index);
-    const body = makeAdapterBody();
-    expect(body).toBeDefined();
-    const underAdapter = body === undefined ? new Set<string>() : declaredUnder(body);
-    const names = ["resolveContacts", "emptyCollisionBatch", "readCollisionEvents"];
-    expect(names.filter((name) => !moduleLevel.has(name))).toEqual([]);
-    expect(names.filter((name) => underAdapter.has(name))).toEqual([]);
+  it("the four collision event functions and the two event constants are module level declarations of collision-events, exactly EVENT_STRIDE, readCollisionEvents and resolveContacts are exported, none is declared in index", () => {
+    const declared = moduleDeclarations(events);
+    const functions = [
+      "resolveContacts",
+      "emptyCollisionBatch",
+      "liveSurface",
+      "readCollisionEvents",
+    ];
+    const constants = ["EVENT_STRIDE", "MAX_EVENTS"];
+    expect(functions.filter((name) => !declared.has(name))).toEqual([]);
+    expect(constants.filter((name) => !moduleConstants(events).includes(name))).toEqual([]);
+    expect(exportedNames(events)).toEqual([
+      "EVENT_STRIDE",
+      "readCollisionEvents",
+      "resolveContacts",
+    ]);
 
-    expect(parameterNames(index, moduleLevel.get("resolveContacts"))).toEqual(["st", "events"]);
-    expect(parameterNames(index, moduleLevel.get("readCollisionEvents"))).toEqual([
+    expect(parameterNames(events, declared.get("resolveContacts"))).toEqual(["st", "events"]);
+    expect(parameterNames(events, declared.get("readCollisionEvents"))).toEqual([
       "st",
       "physicsCoreByEngine",
       "max",
     ]);
-    expect(parameterNames(index, moduleLevel.get("emptyCollisionBatch"))).toEqual([]);
-    expect(parameterTypes(index, moduleLevel.get("resolveContacts"))[0]).toBe("P2State");
-    expect(parameterTypes(index, moduleLevel.get("readCollisionEvents"))[0]).toBe("P2State");
+    expect(parameterNames(events, declared.get("liveSurface"))).toEqual([
+      "st",
+      "physicsCoreByEngine",
+    ]);
+    expect(parameterNames(events, declared.get("emptyCollisionBatch"))).toEqual([]);
+    expect(parameterTypes(events, declared.get("resolveContacts"))[0]).toBe("P2State");
+    expect(parameterTypes(events, declared.get("readCollisionEvents"))[0]).toBe("P2State");
+
+    expect(functions.filter((name) => declaredUnder(index).has(name))).toEqual([]);
+    expect(constants.filter((name) => moduleConstants(index).includes(name))).toEqual([]);
+  });
+
+  it("index imports exactly EVENT_STRIDE, readCollisionEvents and resolveContacts from collision-events, one line each, with plain call sites, and collision-events imports nothing from index", () => {
+    const lines = index.statements
+      .filter(
+        (node): node is ts.ImportDeclaration =>
+          ts.isImportDeclaration(node) &&
+          node.moduleSpecifier.getText(index) === '"./collision-events"',
+      )
+      .map((node) => {
+        const bindings = node.importClause?.namedBindings;
+        return bindings !== undefined && ts.isNamedImports(bindings)
+          ? bindings.elements.map((element) => element.getText(index)).join(",")
+          : "";
+      });
+    expect(lines.sort()).toEqual(["EVENT_STRIDE", "readCollisionEvents", "resolveContacts"]);
+
+    // The packed reader of physics-core is imported by collision-events only.
+    expect(index.getText(index)).not.toContain("readPackedCollisionEvents");
+    expect(events.getText(events)).toContain("readPackedCollisionEvents");
+
+    const importsIndex = events.statements
+      .filter(ts.isImportDeclaration)
+      .map((node) => node.moduleSpecifier.getText(events).slice(1, -1))
+      .filter((specifier) =>
+        /^(\.|\.\/|\.\/index(\.[jt]s)?|\.\.\/plugin(\/index(\.[jt]s)?)?)$/.test(specifier),
+      );
+    expect(events.statements.length).toBeGreaterThan(0);
+    expect(importsIndex).toEqual([]);
 
     /** An identifier, or a property access chain of identifiers (`opts?.max`, `batch.events`). */
     const plain = (node: ts.Expression): boolean =>
