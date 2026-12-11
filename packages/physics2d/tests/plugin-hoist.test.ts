@@ -18,6 +18,8 @@ const context = load("plugin-context.ts");
 const owner = load("entity-owner.ts");
 const errors = load("wasm-errors.ts");
 const bodies = load("body-management.ts");
+const colliders = load("collider-management.ts");
+const queries = load("spatial-queries.ts");
 
 /** Each name with the file that declares it at module level. */
 const HOISTED: ReadonlyArray<readonly [string, ts.SourceFile]> = [
@@ -56,7 +58,7 @@ const BODY_METHODS: readonly string[] = [
   "setLinearDamping",
 ];
 
-/** The eight collider and query functions of `makeAdapter`, each a module function of index taking `st` first. */
+/** The eight collider and query functions of `makeAdapter`: four in collider-management, four in spatial-queries, each taking `st` first. */
 const COLLIDER_QUERY_FUNCTIONS: readonly string[] = [
   "colliderHandle",
   "warnSuspectCollider",
@@ -87,6 +89,36 @@ function moduleDeclarations(source: ts.SourceFile): Map<string, ts.Node> {
     }
   }
   return found;
+}
+
+/** The names a module exports, sorted: functions, constants and type aliases. */
+function exportedNames(source: ts.SourceFile): string[] {
+  const names: string[] = [];
+  for (const statement of source.statements) {
+    const exported =
+      ts.canHaveModifiers(statement) &&
+      ts.getModifiers(statement)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) === true;
+    if (!exported) continue;
+    if (ts.isVariableStatement(statement)) {
+      for (const declaration of statement.declarationList.declarations) {
+        names.push(declaration.name.getText(source));
+      }
+    } else if (
+      (ts.isFunctionDeclaration(statement) || ts.isTypeAliasDeclaration(statement)) &&
+      statement.name !== undefined
+    ) {
+      names.push(statement.name.text);
+    }
+  }
+  return names.sort();
+}
+
+/** The names of the module level `const` declarations, exported or not. */
+function moduleConstants(source: ts.SourceFile): string[] {
+  return source.statements
+    .filter(ts.isVariableStatement)
+    .flatMap((statement) => statement.declarationList.declarations)
+    .map((declaration) => declaration.name.getText(source));
 }
 
 /** The body of the module function `makeAdapter` of index, or undefined when there is none. */
@@ -301,16 +333,74 @@ describe("Physics2D plugin hoist", () => {
     expect(moduleLets).toEqual([]);
   });
 
-  it("the eight collider and query functions are module level declarations of index taking the state first and none is declared inside makeAdapter", () => {
-    const declared = moduleDeclarations(index);
-    const body = makeAdapterBody();
-    expect(body).toBeDefined();
-    const inside = body === undefined ? new Set<string>() : declaredUnder(body);
+  it("the four collider functions are module level declarations of collider-management with only addBoxCollider, addBallCollider, show and suspectColliderWarned exported and none is declared in index", () => {
+    const declared = moduleDeclarations(colliders);
+    const colliderFunctions = COLLIDER_QUERY_FUNCTIONS.slice(0, 4);
     const stateFirst = (name: string): boolean =>
-      parameterNames(index, declared.get(name))[0] === "st" &&
-      parameterTypes(index, declared.get(name))[0] === "P2State";
-    expect(COLLIDER_QUERY_FUNCTIONS.filter((name) => !stateFirst(name))).toEqual([]);
-    expect(COLLIDER_QUERY_FUNCTIONS.filter((name) => inside.has(name))).toEqual([]);
+      parameterNames(colliders, declared.get(name))[0] === "st" &&
+      parameterTypes(colliders, declared.get(name))[0] === "P2State";
+    expect(colliderFunctions.filter((name) => !stateFirst(name))).toEqual([]);
+    expect(exportedNames(colliders)).toEqual([
+      "addBallCollider",
+      "addBoxCollider",
+      "show",
+      "suspectColliderWarned",
+    ]);
+    const constants = moduleConstants(colliders);
+    expect(constants).toContain("SUSPECT_COLLIDER_MIN_METRES");
+    expect(constants).toContain("SUSPECT_COLLIDER_MAX_METRES");
+    expect(colliderFunctions.filter((name) => declaredUnder(index).has(name))).toEqual([]);
+  });
+
+  it("the four query functions are exported module level declarations of spatial-queries and none is declared in index", () => {
+    const declared = moduleDeclarations(queries);
+    const queryFunctions = COLLIDER_QUERY_FUNCTIONS.slice(4);
+    const stateFirst = (name: string): boolean =>
+      parameterNames(queries, declared.get(name))[0] === "st" &&
+      parameterTypes(queries, declared.get(name))[0] === "P2State";
+    expect(queryFunctions.filter((name) => !stateFirst(name))).toEqual([]);
+    expect(queryFunctions.filter((name) => !exportedNames(queries).includes(name))).toEqual([]);
+    expect(queryFunctions.filter((name) => declaredUnder(index).has(name))).toEqual([]);
+  });
+
+  it("index imports the six api functions, show and suspectColliderWarned from the two new files and they import nothing from index", () => {
+    const fromFile = (specifier: string): string[] =>
+      index.statements
+        .filter(
+          (node): node is ts.ImportDeclaration =>
+            ts.isImportDeclaration(node) && node.moduleSpecifier.getText(index) === specifier,
+        )
+        .map((node) => {
+          const bindings = node.importClause?.namedBindings;
+          return bindings !== undefined && ts.isNamedImports(bindings)
+            ? bindings.elements.map((element) => element.name.text).join(",")
+            : "";
+        });
+    // One import line per name, in no particular order.
+    expect(fromFile('"./collider-management"').sort()).toEqual([
+      "addBallCollider",
+      "addBoxCollider",
+      "show",
+      "suspectColliderWarned",
+    ]);
+    expect(fromFile('"./spatial-queries"').sort()).toEqual([
+      "findPath",
+      "pointQuery",
+      "queryRadius",
+      "queryRect",
+    ]);
+
+    const importsIndex = (source: ts.SourceFile): string[] =>
+      source.statements
+        .filter(ts.isImportDeclaration)
+        .map((node) => node.moduleSpecifier.getText(source).slice(1, -1))
+        .filter((specifier) =>
+          /^(\.|\.\/|\.\/index(\.[jt]s)?|\.\.\/plugin(\/index(\.[jt]s)?)?)$/.test(specifier),
+        );
+    expect(colliders.statements.length).toBeGreaterThan(0);
+    expect(queries.statements.length).toBeGreaterThan(0);
+    expect(importsIndex(colliders)).toEqual([]);
+    expect(importsIndex(queries)).toEqual([]);
   });
 
   it("each collider and query api member is one call to its hoisted function with st first and only identifier or property access arguments", () => {
