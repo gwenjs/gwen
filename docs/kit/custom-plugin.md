@@ -587,7 +587,7 @@ export function logIfRunning(message: string): void {
 }
 ```
 
-`reportRejectedHook` and `asFullEngine` are exports of `@gwenjs/core`. The same two functions stay on `@gwenjs/core/internal`. `tryUseEngine` stays in `@gwenjs/kit`.
+`reportRejectedHook` and `asFullEngine` are exports of `@gwenjs/core`. `tryUseEngine` stays in `@gwenjs/kit`.
 
 ```ts
 import { asFullEngine, reportRejectedHook } from '@gwenjs/core'

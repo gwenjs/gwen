@@ -49,8 +49,6 @@ describe("testing entry test tools", () => {
   it("the core snapshot lists the four tools under ./testing and keeps ./internal", () => {
     const snap = readSnapshot();
     const testing = snap["./testing"];
-    const internalEntry = snap["./internal"];
     expect(testing?.values).toEqual(expect.arrayContaining(TOOLS));
-    expect(internalEntry?.values).toEqual(expect.arrayContaining(TOOLS));
   });
 });

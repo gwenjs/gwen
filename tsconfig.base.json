@@ -34,7 +34,6 @@
       "@gwenjs/core/bridge": ["./packages/core/src/bridge/index.ts"],
       "@gwenjs/core/bootstrap": ["./packages/core/src/bootstrap.ts"],
       "@gwenjs/core/hmr": ["./packages/core/src/hmr-entry.ts"],
-      "@gwenjs/core/internal": ["./packages/core/src/internal.ts"],
       "@gwenjs/core/node": ["./packages/core/src/node.ts"],
       "@gwenjs/core/wasm/light": ["./packages/core/wasm/light/gwen_core.d.ts"],
       "@gwenjs/core/wasm/physics2d": ["./packages/core/wasm/physics2d/gwen_core.d.ts"],

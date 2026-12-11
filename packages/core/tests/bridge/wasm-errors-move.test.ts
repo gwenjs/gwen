@@ -130,12 +130,5 @@ describe("wasm error mapping move", () => {
       i.names.includes("poisonWasmBridge"),
     );
     expect(policy).toEqual([{ from: "../bridge/wasm-errors.js", names: ["poisonWasmBridge"] }]);
-
-    const internal = reExports(parse("internal.ts")).filter((r) =>
-      r.names.some((n) => n === "poisonWasmBridge" || n === "toGwenWasmError"),
-    );
-    expect(internal).toEqual([
-      { from: "./bridge/wasm-errors", names: ["poisonWasmBridge", "toGwenWasmError"] },
-    ]);
   });
 });

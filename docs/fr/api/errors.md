@@ -308,7 +308,7 @@ Cause. `watchFileList` envoie ce code quand un fichier est ajouté ou retiré d'
 
 ### VITE:HMR_SCENE_SET_CHANGED {#vite-hmr-scene-set-changed}
 
-Cause. Le surveillant de scènes de `gwen()` envoie ce code quand les noms de scènes ou la scène principale diffèrent de la base prise dans `buildStart` (`packages/vite/src/index.ts:307`, `packages/vite/src/index.ts:407`). `file` est le chemin relatif du fichier de scène modifié. La raison est `the scene set changed: added "x", removed "y"` ou `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:150`, `packages/vite/src/index.ts:144`). `reloadCodeOf` associe encore `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:153`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
+Cause. Le surveillant de scènes de `gwen()` envoie ce code quand les noms de scènes ou la scène principale diffèrent de la base prise dans `buildStart` (`packages/vite/src/index.ts:306`, `packages/vite/src/index.ts:406`). `file` est le chemin relatif du fichier de scène modifié. La raison est `the scene set changed: added "x", removed "y"` ou `the main scene changed from "a" to "b"` (`packages/vite/src/index.ts:150`, `packages/vite/src/index.ts:144`). `reloadCodeOf` associe encore `scene-set-changed` (`packages/vite/src/hmr/runtime.ts:153`). Fix. Gardez le nom de la scène, ou laissez la page se recharger.
 
 ### VITE:HMR_ROUTER_CHANGED {#vite-hmr-router-changed}
 
@@ -336,11 +336,11 @@ Cause. Le moteur ne tourne pas, donc un échange de plugin ne s'est pas terminé
 
 ### VITE:HMR_MODULE_CHANGED {#vite-hmr-module-changed}
 
-Cause. `watchRestart` envoie ce code pour un fichier du dossier de modules locaux (`packages/vite/src/hmr/server.ts:155`). `gwen()` enregistre cette surveillance (`packages/vite/src/index.ts:427`). La raison est `<file> changed`, `<file> was added` ou `<file> was removed`. Le serveur redémarre après l'événement. La page enregistre la raison et ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:202`, indice `packages/vite/src/hmr/runtime.ts:107`). Fix. Laissez le serveur de développement redémarrer pour charger le nouveau module.
+Cause. `watchRestart` envoie ce code pour un fichier du dossier de modules locaux (`packages/vite/src/hmr/server.ts:155`). `gwen()` enregistre cette surveillance (`packages/vite/src/index.ts:426`). La raison est `<file> changed`, `<file> was added` ou `<file> was removed`. Le serveur redémarre après l'événement. La page enregistre la raison et ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:202`, indice `packages/vite/src/hmr/runtime.ts:107`). Fix. Laissez le serveur de développement redémarrer pour charger le nouveau module.
 
 ### VITE:HMR_CONFIG_CHANGED {#vite-hmr-config-changed}
 
-Cause. `gwen()` envoie ce code quand `gwen.config.ts` est modifié, ajouté ou retiré (`packages/vite/src/index.ts:421`). La raison est `gwen.config.ts changed`, `gwen.config.ts was added` ou `gwen.config.ts was removed`. Le serveur redémarre après l'événement. La page enregistre la raison et ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:202`, indice `packages/vite/src/hmr/runtime.ts:109`). Un import de `gwen.config.ts` est relu au redémarrage et n'est pas surveillé. Fix. Laissez le serveur de développement redémarrer pour lire la nouvelle config.
+Cause. `gwen()` envoie ce code quand `gwen.config.ts` est modifié, ajouté ou retiré (`packages/vite/src/index.ts:420`). La raison est `gwen.config.ts changed`, `gwen.config.ts was added` ou `gwen.config.ts was removed`. Le serveur redémarre après l'événement. La page enregistre la raison et ne se recharge pas d'elle-même (`packages/vite/src/hmr/runtime.ts:202`, indice `packages/vite/src/hmr/runtime.ts:109`). Un import de `gwen.config.ts` est relu au redémarrage et n'est pas surveillé. Fix. Laissez le serveur de développement redémarrer pour lire la nouvelle config.
 
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 

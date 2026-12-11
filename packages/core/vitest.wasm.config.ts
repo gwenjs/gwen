@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 import { gwenSourceAliases } from "../../vitest.aliases.ts";
 
-// Plugins import `@gwenjs/core/internal` and `@gwenjs/kit/plugin`.
+// Plugins import `@gwenjs/core/bridge` and `@gwenjs/kit/plugin`.
 // Those exports point at `dist/`. This config runs the TypeScript source,
 // so the plugin and the engine must share one `getWasmBridge` module.
 const alias = gwenSourceAliases();

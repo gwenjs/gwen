@@ -10,7 +10,7 @@
  *
  * @example
  * ```ts
- * import { Transform3D } from '@gwenjs/core/internal';
+ * import { Transform3D } from './transform3d';
  * import type { InferComponent } from '@gwenjs/core';
  *
  * type T3D = InferComponent<typeof Transform3D>;
