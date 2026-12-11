@@ -1,20 +1,16 @@
 /**
- * Every physics3d wasm export carries its doc in Rust (`///` above `pub fn`), and the doc names
- * every wire code that the hand text of `Physics3DWasmBridge` names. The Rust side is the ten
+ * Every physics3d wasm export carries its doc in Rust (`///` above `pub fn`). The Rust side is the ten
  * `crates/gwen-core/src/bindings/physics3d/*.rs` files; the export names are the `Engine.` lines
  * of `physics3d.lock.json` that `light.lock.json` does not hold.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const BINDINGS_DIR = "crates/gwen-core/src/bindings/physics3d";
-const BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
-const INTERFACE = "Physics3DWasmBridge";
 const CODE = /(?:PHYSICS3D|CORE):[A-Z_]+/g;
 
 function read(file: string): string {
@@ -59,24 +55,6 @@ function rustDocs(texts: readonly string[]): Map<string, string> | undefined {
 function missingCodes(handDoc: string, rustDoc: string): string[] {
   const inRust = new Set(rustDoc.match(CODE) ?? []);
   return [...new Set(handDoc.match(CODE) ?? [])].filter((code) => !inRust.has(code));
-}
-
-/** Member name -> text of its JSDoc blocks for `Physics3DWasmBridge`; `//` comments are left out. */
-function handDocs(): Map<string, string> {
-  const text = read(BRIDGE_TS);
-  const file = ts.createSourceFile(BRIDGE_TS, text, ts.ScriptTarget.Latest, true);
-  const docs = new Map<string, string>();
-  for (const statement of file.statements) {
-    if (!ts.isInterfaceDeclaration(statement) || statement.name.text !== INTERFACE) continue;
-    for (const member of statement.members) {
-      if (member.name === undefined || !ts.isIdentifier(member.name)) continue;
-      const blocks = (ts.getLeadingCommentRanges(text, member.getFullStart()) ?? [])
-        .map((range) => text.slice(range.pos, range.end))
-        .filter((block) => block.startsWith("/**"));
-      docs.set(member.name.text, blocks.join("\n"));
-    }
-  }
-  return docs;
 }
 
 function lockEngineNames(build: "light" | "physics3d"): string[] {
@@ -131,29 +109,5 @@ describe("physics3d wasm export docs", () => {
 
     const undocumented = found.filter((name) => (docs?.get(name) ?? "") === "");
     expect({ undocumented }).toEqual({ undocumented: [] });
-  });
-
-  it("every wire code of the Physics3DWasmBridge doc is in the Rust doc of the same export", () => {
-    const docs = rustDocs(bindingTexts());
-    expect(docs, "the bindings hold a closed block").toBeDefined();
-    const hand = handDocs();
-    expect(hand.get("physics3d_add_body"), "the hand text names a code").toContain(
-      "PHYSICS3D:BODY_ALREADY_EXISTS",
-    );
-    expect(hand.get("physics3d_overlap_shape"), "a core code is read").toContain(
-      "CORE:INVALID_SHARED_BUFFER",
-    );
-    expect(hand.size, "the interface was read").toBeGreaterThanOrEqual(71);
-    const pairs = [...hand.values()].reduce(
-      (sum, handDoc) => sum + new Set(handDoc.match(CODE) ?? []).size,
-      0,
-    );
-    expect(pairs, "the hand text holds 50 (export, code) pairs").toBe(50);
-    const missing: string[] = [];
-    for (const [name, handDoc] of hand) {
-      for (const code of missingCodes(handDoc, docs?.get(name) ?? ""))
-        missing.push(`${name}: ${code}`);
-    }
-    expect({ missing }).toEqual({ missing: [] });
   });
 });

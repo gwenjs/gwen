@@ -1,7 +1,7 @@
 import type { Physics3DWasmBridge } from "./bridge";
 
 /**
- * `Physics3DWasmBridge` export names, in interface order (bridge.ts).
+ * `Physics3DWasmBridge` export names, in the order of this list (the interface is sorted by name).
  * Setup walks this list once. It is not sorted.
  */
 export const PHYSICS3D_WASM_EXPORTS = [
