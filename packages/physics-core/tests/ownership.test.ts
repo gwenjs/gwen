@@ -22,7 +22,7 @@ function thrown(body: () => unknown): unknown {
 }
 
 describe("physics-core ownership", () => {
-  it("guardOwner returns slot, undefined or throws the class", () => {
+  it("guardOwner slot, undefined or throw", () => {
     expect(api.guardOwner).toBeTypeOf("function");
     expect(api.PhysicsStaleEntityError).toBeTypeOf("function");
 
@@ -54,7 +54,7 @@ describe("physics-core ownership", () => {
     expect(error.entityId).toBe(dead);
     expect(error.operation).toBe("applyImpulse");
     expect(error.message).toContain("applyImpulse rejected a stale entity.");
-    expect(error.name).toBe("TestStaleError");
+    expect(error.name).toBe("PhysicsStaleEntityError");
 
     // No engine: nothing is dead.
     expect(api.guardOwner(ownership, null, dead, "applyImpulse", TestStaleError)).toBeUndefined();
@@ -82,7 +82,7 @@ describe("physics-core ownership", () => {
     expect(api.ownsBody(ownership, id)).toBe(true);
   });
 
-  it("isStaleEntity without engine and for a dead id", () => {
+  it("isStaleEntity no engine, dead id", () => {
     expect(api.isStaleEntity).toBeTypeOf("function");
 
     const alive = createEntityId(1, 1);

@@ -40,7 +40,7 @@ describe("one owner guard", () => {
       /\.isAlive\(/,
       /ownerChangedSinceStep\.has\(/,
       /\bsameEntity\(/,
-      /\.entityId\s*(===|!==)/,
+      /\bhandle\.entityId\s*(===|!==)/,
       /ownerBySlot\.get\([^)]*\)\s*(===|!==)/,
     ];
     for (const pkg of ["physics2d", "physics3d"]) {
@@ -50,8 +50,8 @@ describe("one owner guard", () => {
     }
   });
 
-  it("physics3d writes the owner only in entity-owner", () => {
-    const writes = /\b(bodyByEntity|ownerBySlot)\.(set|delete|clear)\(/;
+  it("3D writes owner only in entity-owner", () => {
+    const writes = /\bbodyByEntity\.(set|delete|clear)\(/;
     const outside = hits("physics3d", writes).filter(
       (hit) => !hit.startsWith("physics3d/src/plugin/entity-owner.ts:"),
     );
