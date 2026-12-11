@@ -11,7 +11,6 @@ import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const BINDINGS_DIR = "crates/gwen-core/src/bindings/physics3d";
-const CODE = /(?:PHYSICS3D|CORE):[A-Z_]+/g;
 
 function read(file: string): string {
   return readFileSync(path.join(repoRoot, file), "utf8");
@@ -51,12 +50,6 @@ function rustDocs(texts: readonly string[]): Map<string, string> | undefined {
   return docs;
 }
 
-/** Wire codes that `handDoc` names and `rustDoc` does not. */
-function missingCodes(handDoc: string, rustDoc: string): string[] {
-  const inRust = new Set(rustDoc.match(CODE) ?? []);
-  return [...new Set(handDoc.match(CODE) ?? [])].filter((code) => !inRust.has(code));
-}
-
 function lockEngineNames(build: "light" | "physics3d"): string[] {
   const lock: unknown = JSON.parse(read(`scripts/wasm-interface/${build}.lock.json`));
   const dts: unknown =
@@ -92,10 +85,6 @@ describe("physics3d wasm export docs", () => {
     const fixture = rustDocs([FIXTURE]);
     expect(fixture?.get("documented"), "`#[...]` and `//` lines are skipped").toBe("Documented.");
     expect(fixture?.get("undocumented"), "a `//` line holds no doc").toBe("");
-    expect(
-      missingCodes("Throws `PHYSICS3D:IN_A_SLASH_COMMENT`.", fixture?.get("undocumented") ?? "x"),
-    ).toEqual(["PHYSICS3D:IN_A_SLASH_COMMENT"]);
-    expect(missingCodes("No code here.", ""), "an export with no hand code").toEqual([]);
 
     const expected = lockEngineNames("physics3d").filter(
       (name) => !lockEngineNames("light").includes(name),
