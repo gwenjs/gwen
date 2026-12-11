@@ -1,6 +1,6 @@
 /**
  * Every member that the physics3d bridge type declares is a `pub fn` of the Rust bindings. The type
- * is `Physics3DWasmBridge` in `packages/physics3d/src/plugin/bridge.ts`, read with the
+ * is `Physics3DWasmBridge` in `packages/physics3d/src/plugin/wasm-exports.generated.ts`, read with the
  * TypeScript parser; the Rust side is every `.rs` file under `crates/gwen-core/src` (it has no
  * `js_name`, so a name match is exact). Only the `#[wasm_bindgen]` `impl Engine {` block counts, up
  * to its column-0 `}`, with `//` comments removed: a `pub fn` of a plain `impl Engine` is not a glue
@@ -18,7 +18,7 @@ import { readRustFiles } from "../src/rust-pin.js";
 import { wasmBindgenEngineExports } from "../src/rust-exports.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
+const PLUGIN_BRIDGE_TS = "packages/physics3d/src/plugin/wasm-exports.generated.ts";
 const CORE_RS = "crates/gwen-core/src";
 
 /**
