@@ -31,8 +31,9 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::BufferLengthMismatch`] before any read or write
-    /// when `gens` differs in length from `slots`. The buffer name is
+    /// Returns [`CoreError::BufferLengthMismatch`] (`CORE:BUFFER_LENGTH_MISMATCH`)
+    /// before any read or write when `gens` differs in length from `slots`.
+    /// The buffer name is
     /// `"gens"`, `expected` is the `slots` length, and `actual` is the `gens`
     /// length.
     ///
@@ -124,8 +125,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::BufferLengthMismatch`] before the empty-type
-    /// shortcut when `out_gens` differs in length from `out_slots`.
+    /// Returns [`CoreError::BufferLengthMismatch`] (`CORE:BUFFER_LENGTH_MISMATCH`)
+    /// before the empty-type shortcut when `out_gens` differs in length from `out_slots`.
     /// Nothing is written.
     /// The buffer name is `"gens"`, `expected` is the `out_slots` length, and
     /// `actual` is the `out_gens` length.
@@ -222,11 +223,12 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::BufferLengthMismatch`] before any entity is created
-    /// when `positions` has an odd length (the message's expected value is the
+    /// Returns [`CoreError::BufferLengthMismatch`] (`CORE:BUFFER_LENGTH_MISMATCH`)
+    /// before any entity is created when `positions` has an odd length (the
+    /// message's expected value is the
     /// next even length) or when `rotations.len()` is not `N`.
-    /// Returns [`CoreError::EntityLimitReached`] when N is greater than the
-    /// remaining entity capacity. Nothing is created in that case.
+    /// Returns [`CoreError::EntityLimitReached`] (`CORE:ENTITY_LIMIT_REACHED`)
+    /// when N is greater than the remaining entity capacity. Nothing is created in that case.
     ///
     /// # Description
     /// This method spawns multiple entities with transforms in one call.
