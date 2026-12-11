@@ -121,6 +121,21 @@ const QUERY_ITEMS: [&str; 7] = [
     "project_point",
 ];
 
+const JOINT_ITEMS: [&str; 12] = [
+    "joint_bodies",
+    "require_joint",
+    "register_joint",
+    "add_fixed_joint",
+    "add_revolute_joint",
+    "add_prismatic_joint",
+    "add_ball_joint",
+    "add_spring_joint",
+    "remove_joint",
+    "set_joint_motor_velocity",
+    "set_joint_motor_position",
+    "set_joint_enabled",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -212,4 +227,9 @@ fn force_items_live_in_world_forces() {
 #[test]
 fn query_items_live_in_world_queries() {
     assert_lives_in(&QUERY_ITEMS, "world/queries.rs");
+}
+
+#[test]
+fn joint_items_live_in_world_joints() {
+    assert_lives_in(&JOINT_ITEMS, "world/joints.rs");
 }
