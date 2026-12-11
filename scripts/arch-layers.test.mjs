@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -15,6 +23,10 @@ const RULE = "layers:@gwenjs/core";
 const FIX = "import only the same or a lower layer";
 const UP = "packages/core/src/utils/up.ts";
 const OK = "arch-check: ok\n";
+/** Mapper args of the committed-map test: the layer scan reads the index, not the tree. */
+const COMMITTED_MAP_ARGS = ["--check", "--tracked"];
+const ORPHAN = "packages/core/src/orphan/x.ts";
+const NO_LAYER = /packages\/core\/src\/orphan\/x\.ts is in no layer/;
 
 function gitEnv() {
   const env = { ...process.env };
@@ -288,6 +300,80 @@ test("the map check refuses a file in no layer, a shared prefix, a second layers
   assert.equal(passing.status, 0, passing.stderr);
 });
 
+const TRACKED_FILES = {
+  "architecture/map.json": `${JSON.stringify({ units: [UNITS[0]], rules: [edge(CORE), layersRule()] })}\n`,
+  "packages/core/package.json": "{}\n",
+  "Cargo.toml": "[workspace]\nmembers = []\n",
+  "internals-docs/adr/0008-package-layering.md": "# layering\n",
+  "internals-docs/adr/0009-core-layers.md": "# core layers\n",
+  "packages/core/src/utils/a.ts": "export const a = 1;\n",
+  "packages/core/src/engine/b.ts": "export const b = 1;\n",
+};
+
+function runMapper(dir, args) {
+  return spawnSync(process.execPath, [mapper, ...args], {
+    cwd: dir,
+    encoding: "utf8",
+    env: gitEnv(),
+  });
+}
+
+/** A git repo whose tracked files are all in a layer, with the generated page already written. */
+function withTrackedMap(fn) {
+  return withDir(
+    TRACKED_FILES,
+    (dir) => {
+      assert.equal(runMapper(dir, ["--write"]).status, 0);
+      return fn(dir);
+    },
+    true,
+  );
+}
+
+test("the committed map args ignore an untracked file in no layer and refuse a tracked one", () => {
+  withTrackedMap((dir) => {
+    put(dir, { [ORPHAN]: "export {};\n" });
+    const untracked = runMapper(dir, COMMITTED_MAP_ARGS);
+    assert.equal(untracked.status, 0, untracked.stderr);
+    assert.equal(untracked.stderr, "");
+    git(dir, ["add", "--", ORPHAN]);
+    const tracked = runMapper(dir, COMMITTED_MAP_ARGS);
+    assert.equal(tracked.status, 1);
+    assert.match(tracked.stderr, NO_LAYER);
+  });
+});
+
+test("in a git repo the default map check refuses an untracked file in no layer that the tracked mode ignores", () => {
+  withTrackedMap((dir) => {
+    put(dir, { [ORPHAN]: "export {};\n" });
+    const tracked = runMapper(dir, ["--check", "--tracked"]);
+    assert.equal(tracked.status, 0, tracked.stderr);
+    const plain = runMapper(dir, ["--check"]);
+    assert.equal(plain.status, 1);
+    assert.match(plain.stderr, NO_LAYER);
+  });
+});
+
+test("the tracked map check outside a git work tree fails with not a git work tree", () => {
+  withDir(TRACKED_FILES, (dir) => {
+    assert.equal(runMapper(dir, ["--write"]).status, 0);
+    const result = runMapper(dir, COMMITTED_MAP_ARGS);
+    assert.equal(result.status, 1, result.stdout);
+    assert.ok(result.stderr.includes(`not a git work tree: ${realpathSync(dir)}`), result.stderr);
+  });
+});
+
+test("the tracked map check reads the index and not the tree", () => {
+  withTrackedMap((dir) => {
+    put(dir, { [ORPHAN]: "export {};\n" });
+    git(dir, ["add", "--", ORPHAN]);
+    rmSync(join(dir, ORPHAN));
+    const result = runMapper(dir, COMMITTED_MAP_ARGS);
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, NO_LAYER);
+  });
+});
+
 function explain(dir, path) {
   const args = [explainer, "--root", dir, path];
   const result = spawnSync(process.execPath, args, { cwd: dir, encoding: "utf8" });
@@ -354,7 +440,7 @@ test("the committed map holds the core layers in order with record 0009", () => 
     assert.deepEqual(paths(name), [`${name}/`], name);
   const adrs = readdirSync(join(root, "internals-docs/adr")).filter((n) => n.startsWith("0009-"));
   assert.equal(adrs.length, 1);
-  const result = spawnSync(process.execPath, [mapper, "--check"], {
+  const result = spawnSync(process.execPath, [mapper, ...COMMITTED_MAP_ARGS], {
     cwd: root,
     encoding: "utf8",
     env: gitEnv(),
