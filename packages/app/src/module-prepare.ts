@@ -1,0 +1,193 @@
+import type { GwenModule } from "@gwenjs/kit/module";
+import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
+import { BUILT_IN_MODULES } from "./built-in-modules";
+import type { ResolvedGwenConfig } from "./config";
+import { isPlainRecord, mergeLayers, recordOf } from "./merge";
+
+// ─── Constants ─────────────────────────────────────────────────────────────────
+
+/** Keys reserved by GwenUserConfig — must not be used as module configKey. */
+const RESERVED_KEYS = new Set([
+  "modules",
+  "engine",
+  "logger",
+  "vite",
+  "hooks",
+  "plugins",
+  "viewports",
+  "screen",
+  "globalCss",
+  "localPluginsDir",
+  "localModulesDir",
+  "mainScene",
+]);
+
+// ─── Internal helpers ─────────────────────────────────────────────────────────
+
+export interface LoadedModule {
+  name: string;
+  mod: GwenModule;
+}
+interface ModuleRun {
+  mod: GwenModule;
+  options: Record<string, unknown>;
+  label: string;
+}
+
+function configIssue(
+  path: string,
+  expected: string,
+  received: string,
+  owner: string,
+  conflictsWith?: string,
+): GwenConfigIssue {
+  if (conflictsWith === undefined) return { path, expected, received, owner };
+  return { path, expected, received, owner, conflictsWith };
+}
+
+export function prepareModules(
+  config: ResolvedGwenConfig,
+  defaults: readonly LoadedModule[],
+  loaded: readonly LoadedModule[],
+) {
+  const record = recordOf(config);
+  const all: LoadedModule[] = [
+    ...BUILT_IN_MODULES.map((mod) => ({ name: mod.meta.name, mod })),
+    ...defaults,
+    ...loaded,
+  ];
+  const earlyMods = new Set<GwenModule>([
+    ...BUILT_IN_MODULES,
+    ...defaults.map((entry) => entry.mod),
+  ]);
+  const owners = new Map<string, string>();
+  for (const { mod } of all) {
+    const key = mod.meta.configKey;
+    if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) owners.set(key, mod.meta.name);
+  }
+  const issues: GwenConfigIssue[] = [];
+  for (const key of Object.keys(record)) {
+    if (RESERVED_KEYS.has(key) || owners.has(key)) continue;
+    issues.push(
+      configIssue(key, "a known top-level key", formatReceived(record[key]), "@gwenjs/app"),
+    );
+  }
+  for (const { mod } of all) {
+    const key = mod.meta.configKey;
+    if (!key) continue;
+    const name = mod.meta.name;
+    const first = owners.get(key);
+    let issue: GwenConfigIssue | undefined;
+    if (RESERVED_KEYS.has(key)) {
+      issue = configIssue(
+        key,
+        "a configKey that is not reserved by gwen.config",
+        `"${key}" declared by module "${name}"`,
+        name,
+        "@gwenjs/app",
+      );
+    } else if (first !== undefined && first !== name) {
+      issue = configIssue(
+        key,
+        "a configKey owned by one module",
+        `declared by "${first}" and "${name}"`,
+        name,
+        first,
+      );
+    }
+    if (issue !== undefined) issues.push(issue);
+  }
+  const builtIn: ModuleRun[] = [];
+  const users: ModuleRun[] = [];
+  const seenNames = new Set<string>();
+  for (const entry of all) {
+    const moduleName = entry.mod.meta.name;
+    if (seenNames.has(moduleName)) continue;
+    seenNames.add(moduleName);
+    const run = resolveModuleRun(entry, record, owners, issues);
+    if (earlyMods.has(entry.mod)) builtIn.push(run);
+    else users.push({ ...run, label: entry.name });
+  }
+  return { issues, builtIn, users };
+}
+
+function resolveModuleRun(
+  entry: LoadedModule,
+  record: Record<string, unknown>,
+  owners: ReadonlyMap<string, string>,
+  issues: GwenConfigIssue[],
+): ModuleRun {
+  const { mod } = entry;
+  const key = mod.meta.configKey;
+  const defaults = mod.defaults ?? {};
+  const owned = key !== undefined && owners.get(key) === mod.meta.name;
+  const user = owned ? record[key] : undefined;
+  const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
+  if (owned && key !== undefined && user !== undefined && !isPlainRecord(user)) {
+    issues.push(configIssue(key, "an object", formatReceived(user), mod.meta.name));
+    return { mod, options: defaultsRecord, label: mod.meta.name };
+  }
+  const merged = mergeLayers(defaultsRecord, isPlainRecord(user) ? user : {});
+  const options = isPlainRecord(merged) ? merged : {};
+  if (owned && key !== undefined) {
+    pushSerializable(merged, defaults, key, mod.meta.name, issues);
+    if (isPlainRecord(merged) && mod.validate) {
+      for (const item of mod.validate(merged)) {
+        const path = item.path.length === 0 ? key : `${key}.${item.path}`;
+        issues.push(
+          configIssue(path, item.expected, item.received, mod.meta.name, item.conflictsWith),
+        );
+      }
+    }
+  }
+  return { mod, options, label: mod.meta.name };
+}
+
+function rejectSerializable(
+  path: string,
+  value: unknown,
+  owner: string,
+  issues: GwenConfigIssue[],
+): void {
+  issues.push(configIssue(path, "a JSON-serializable value", formatReceived(value), owner));
+}
+
+function pushSerializable(
+  value: unknown,
+  fallback: unknown,
+  path: string,
+  owner: string,
+  issues: GwenConfigIssue[],
+  stack?: WeakSet<object>,
+): void {
+  if (value === undefined || Object.is(value, fallback)) return;
+  if (value === null || typeof value === "string" || typeof value === "boolean") return;
+  if (typeof value === "number" && Number.isFinite(value)) return;
+  const seen = stack ?? new WeakSet<object>();
+  if (Array.isArray(value) || isPlainRecord(value)) {
+    if (seen.has(value)) {
+      rejectSerializable(path, value, owner, issues);
+      return;
+    }
+    seen.add(value);
+    if (Array.isArray(value)) {
+      const items = Array.isArray(fallback) ? fallback : [];
+      for (let index = 0; index < value.length; index += 1) {
+        const item = value[index];
+        if (item === undefined) {
+          rejectSerializable(`${path}.${index}`, item, owner, issues);
+          continue;
+        }
+        pushSerializable(item, items[index], `${path}.${index}`, owner, issues, seen);
+      }
+    } else {
+      const base = isPlainRecord(fallback) ? fallback : {};
+      for (const child of Object.keys(value)) {
+        pushSerializable(value[child], base[child], `${path}.${child}`, owner, issues, seen);
+      }
+    }
+    seen.delete(value);
+    return;
+  }
+  rejectSerializable(path, value, owner, issues);
+}

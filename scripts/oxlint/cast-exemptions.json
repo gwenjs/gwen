@@ -4,8 +4,10 @@
     {
       "files": [
         "packages/app/src/app.ts",
+        "packages/app/src/config-freeze.ts",
         "packages/app/src/config-loader.ts",
         "packages/app/src/merge.ts",
+        "packages/app/src/module-import.ts",
         "packages/core/src/actor/runtime/define-actor.ts",
         "packages/core/src/actor/runtime/define-prefab.ts",
         "packages/core/src/actor/runtime/instance-api.ts",
