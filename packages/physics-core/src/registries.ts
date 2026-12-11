@@ -6,7 +6,6 @@
  * `clearEngineContacts` and `stop()` empty the lists at once, even during a walk.
  * A sensor entry stores `ownerEntityId` only when that argument was passed.
  * `emit` keeps registration order and skips a set owner that is not the event entity.
- * Inside an actor, `onContact` and the sensor functions default the owner to that actor.
  */
 
 import { createEngineLocal, useEngine } from "@gwenjs/core";
@@ -221,9 +220,7 @@ export function createSensorRegistry(): EngineLocal<SensorRegistry> {
 /**
  * Subscribe to contacts on the current engine.
  * `entityId` limits the callback to contacts that include that entity.
- * Without `entityId`, inside an actor, the callback is bound to that actor.
- * Without `entityId` anywhere else, the callback receives every contact of the engine.
- * Destroying the entity drops its callbacks.
+ * Without `entityId`, inside an actor, the callback is bound to that actor; elsewhere it receives every contact.
  * The returned function drops this callback. During `emit` that drop waits until the outermost `emit` returns.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
@@ -248,13 +245,12 @@ export function onContact(
 /**
  * Subscribe to a sensor becoming active on the current engine.
  * Pass `ownerEntityId` to deliver this callback only for that entity.
- * Omit it inside an actor and the callback is bound to that actor.
- * Omit it anywhere else and the callback receives every entity. `emit` keeps registration order.
+ * Omit it: inside an actor it is that actor, elsewhere every entity. `emit` keeps registration order.
  * The returned function drops this callback. During `emit` that drop waits until the outermost `emit` returns.
  *
  * @param sensorId - Sensor whose enter events call `cb`.
  * @param cb - Called with the entity that entered.
- * @param ownerEntityId - When passed, `cb` runs only for this entity. Inside an actor it defaults to that actor.
+ * @param ownerEntityId - When passed, `cb` runs only for this entity.
  * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
  */
 export function onSensorEnter(
@@ -269,13 +265,12 @@ export function onSensorEnter(
 /**
  * Subscribe to a sensor becoming inactive on the current engine.
  * Pass `ownerEntityId` to deliver this callback only for that entity.
- * Omit it inside an actor and the callback is bound to that actor.
- * Omit it anywhere else and the callback receives every entity. `emit` keeps registration order.
+ * Omit it: inside an actor it is that actor, elsewhere every entity. `emit` keeps registration order.
  * The returned function drops this callback. During `emit` that drop waits until the outermost `emit` returns.
  *
  * @param sensorId - Sensor whose exit events call `cb`.
  * @param cb - Called with the entity that exited.
- * @param ownerEntityId - When passed, `cb` runs only for this entity. Inside an actor it defaults to that actor.
+ * @param ownerEntityId - When passed, `cb` runs only for this entity.
  * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
  */
 export function onSensorExit(

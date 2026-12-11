@@ -31,8 +31,7 @@ import type { CollisionContact, Dim } from "./types.js";
  * `onContact`, then `onContacts`.
  * A rejected `physics:collision` or `physics:sensor:changed` handler is reported.
  * `entity:destroy` forgets that entity's sensor counts, drops sensor callbacks
- * stored for that owner (`SensorRegistry.removeOwned`), drops contact callbacks
- * bound to that entity (`ContactRegistry.removeEntity`), and does not fire an exit.
+ * and contact callbacks bound to that owner, and does not fire an exit.
  * `teardown` clears that engine's contact and sensor callbacks, then calls `dispose`.
  * One plugin object installed on two engines keeps one adapter per engine.
  * Stopping one engine disposes only that engine's adapter.

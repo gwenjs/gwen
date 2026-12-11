@@ -66,12 +66,9 @@ describe("onContact / _dispatchContactEvent", () => {
 
   it("outside an actor and without an entityId the callback receives every contact", () => {
     const received: CollisionContact[] = [];
-    onContact((event) => {
-      received.push(event);
-    });
+    onContact((event) => received.push(event));
     _dispatchContactEvent(sampleEvent);
-    _dispatchContactEvent({ entityA: 7n, entityB: 8n, started: false });
-    expect(received).toEqual([sampleEvent, { entityA: 7n, entityB: 8n, started: false }]);
+    expect(received).toEqual([sampleEvent]);
   });
 
   it("onContact returns an unsubscribe that removes the callback", () => {

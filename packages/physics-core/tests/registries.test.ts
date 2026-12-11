@@ -3,10 +3,9 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { GwenContextError, type GwenEngine } from "@gwenjs/core";
+import { defineComponent, GwenContextError, Types, type GwenEngine } from "@gwenjs/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { createEngine } from "@gwenjs/core/node";
-import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import * as api from "../src/index.js";
 
@@ -646,17 +645,13 @@ describe("contact and sensor registries", () => {
     engines.push(engine);
     const seen: bigint[] = [];
     const Actor = defineActor(ActorPrefab, () => {
-      api.onSensorEnter(4, (entityId) => {
-        seen.push(entityId);
-      });
+      api.onSensorEnter(4, (entityId) => seen.push(entityId));
     });
     await engine.use(Actor._plugin);
     const actor = engine.run(() => Actor._plugin.spawn());
-    const other = engine.createEntity();
     const registry = api.createSensorRegistry().get(engine);
     expect(registry.entries.map((entry) => entry.ownerEntityId)).toEqual([actor]);
-    registry.emit(4, other, "enter");
-    expect(seen).toEqual([]);
+    registry.emit(4, engine.createEntity(), "enter");
     registry.emit(4, actor, "enter");
     expect(seen).toEqual([actor]);
   });

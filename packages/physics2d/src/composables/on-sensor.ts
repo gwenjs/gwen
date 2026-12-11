@@ -1,6 +1,5 @@
 /**
- * @file Sensor test seams of the 2D plugin. `onSensorEnter` and `onSensorExit` are the ones
- * of `@gwenjs/physics-core`.
+ * @file Sensor test seams of the 2D plugin. The composables come from `@gwenjs/physics-core`.
  */
 import { useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";

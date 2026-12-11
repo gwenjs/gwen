@@ -1,6 +1,5 @@
 /**
- * @file Sensor test seams of the 3D plugin. `onSensorEnter` and `onSensorExit` are the ones
- * of `@gwenjs/physics-core`.
+ * @file Sensor test seams of the 3D plugin. The composables come from `@gwenjs/physics-core`.
  *
  * Callbacks live on the current engine's shared sensor registry.
  */
