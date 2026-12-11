@@ -38,17 +38,8 @@ impl Engine {
         origin_y: f32,
         origin_z: f32,
     ) -> Result<(), Physics3DError> {
-        let world = self.world3d_mut()?;
-        crate::physics3d::pathfinding::init_navgrid_3d(
-            world.nav_grid_mut(),
-            Some(cells),
-            width,
-            height,
-            depth,
-            cell_size,
-            origin_x,
-            origin_y,
-            origin_z,
+        self.physics3d.init_navgrid(
+            cells, width, height, depth, cell_size, origin_x, origin_y, origin_z,
         )
     }
 
@@ -78,8 +69,7 @@ impl Engine {
         to_y: f32,
         to_z: f32,
     ) -> Result<u32, Physics3DError> {
-        let world = self.world3d_mut()?;
-        world
+        self.physics3d
             .find_path((from_x, from_y, from_z), (to_x, to_y, to_z))
             .map(|count| count as u32)
     }
@@ -87,13 +77,12 @@ impl Engine {
     /// Returns the WASM linear-memory pointer to this world's 3D path buffer.
     ///
     /// Each waypoint is three consecutive `f32` values `(x, y, z)`.
-    /// The buffer is allocated once in [`PhysicsWorld3D::new`].
+    /// The buffer is allocated once in `NavState3D::new`.
     /// Wrap the pointer in a `Float32Array` view over WASM linear memory.
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
     pub fn physics3d_get_path_buffer_ptr_3d(&mut self) -> Result<u32, Physics3DError> {
-        let world = self.world3d()?;
-        Ok(world.path_buffer_ptr() as u32)
+        Ok(self.physics3d.path_buffer_ptr()? as u32)
     }
 }

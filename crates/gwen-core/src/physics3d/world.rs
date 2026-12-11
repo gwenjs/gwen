@@ -43,7 +43,6 @@ use crate::physics3d::error::{
     InvalidShapeReason, Physics3DError,
 };
 use crate::physics3d::events::{CollisionEventBuffer3D, PhysicsCollisionEvent3D};
-use crate::physics3d::pathfinding::{NavGrid3D, MAX_PATH_NODES_3D};
 use crate::physics_common::quality::{solver_config, QualityPreset, SolverConfig};
 
 mod batch;
@@ -246,10 +245,6 @@ pub struct PhysicsWorld3D {
     handle_to_entity: FxHashMap<RigidBodyHandle, u32>,
     collision_events: CollisionEventBuffer3D,
     cc_state: [f32; MAX_CC_ENTITIES * CC_STATE_STRIDE],
-    nav_grid: Option<NavGrid3D>,
-    /// Waypoints of the last search. Three `f32` values per node.
-    /// Allocated once in [`Self::new`].
-    path_buffer: Box<[f32; MAX_PATH_NODES_3D * 3]>,
     /// Linear-speed cap in metres per second. A faster dynamic body is scaled, not disabled.
     max_linear_velocity: f32,
     /// Interleaved `[slot, reason]` pairs recorded by [`Self::guard_dynamic_bodies`].
@@ -365,8 +360,6 @@ impl PhysicsWorld3D {
             handle_to_entity: FxHashMap::default(),
             collision_events: CollisionEventBuffer3D::new(),
             cc_state: [0.0; MAX_CC_ENTITIES * CC_STATE_STRIDE],
-            nav_grid: None,
-            path_buffer: Box::new([0.0; MAX_PATH_NODES_3D * 3]),
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
             dynamic_pose_scratch: Vec::new(),
@@ -642,35 +635,6 @@ impl PhysicsWorld3D {
     /// Pointer to this world's character-controller state.
     pub fn cc_state_ptr(&self) -> *const f32 {
         self.cc_state.as_ptr()
-    }
-
-    /// Mutable slot for this world's navigation grid.
-    pub(crate) fn nav_grid_mut(&mut self) -> &mut Option<NavGrid3D> {
-        &mut self.nav_grid
-    }
-
-    /// This world's path waypoints, three `f32` values per node.
-    pub(crate) fn path_buffer(&self) -> &[f32] {
-        self.path_buffer.as_ref()
-    }
-
-    /// Pointer to [`Self::path_buffer`].
-    pub(crate) fn path_buffer_ptr(&self) -> *const f32 {
-        self.path_buffer.as_ptr()
-    }
-
-    /// Search this world's grid and write waypoints into its path buffer.
-    pub(crate) fn find_path(
-        &mut self,
-        from: (f32, f32, f32),
-        to: (f32, f32, f32),
-    ) -> Result<usize, Physics3DError> {
-        crate::physics3d::pathfinding::find_path_checked(
-            self.nav_grid.as_ref(),
-            self.path_buffer.as_mut(),
-            from,
-            to,
-        )
     }
 }
 

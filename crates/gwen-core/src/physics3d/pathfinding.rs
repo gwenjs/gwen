@@ -5,8 +5,9 @@
 //! Results are written to the path buffer as `[x, y, z, x, y, z, …]` f32 triples.
 //!
 //! # State ownership
-//! Each `PhysicsWorld3D` owns its nav grid and its path buffer. The buffer is
-//! allocated once in `PhysicsWorld3D::new` and reused for every search.
+//! Each `Physics3DLink` owns a [`NavState3D`]: its nav grid and its path buffer. The link
+//! renews it at every `physics3d_init`. The buffer is allocated once there and reused for every
+//! search.
 //!
 //! # Feature gate
 //! Full A* search is only available with the `pathfinding-3d` feature. Without
@@ -70,6 +71,76 @@ pub const MAX_NAVGRID_CELLS: usize = 262_144;
 /// `33_554_430`, which fits in `i32` and is not `i32::MIN`, so `.abs()` does not overflow. The
 /// sum of the three absolute differences is at most `100_663_290`, which fits in `i32` and `u32`.
 pub const MAX_PATH_COORD: i32 = 16_777_215;
+
+/// Navigation state of one 3D physics link: the grid and the path buffer.
+///
+/// The link creates it with the world and replaces it at every `physics3d_init`, so a new world
+/// starts with no grid and a new buffer.
+pub(crate) struct NavState3D {
+    /// Grid uploaded by [`Self::init_grid`], absent until the first upload.
+    grid: Option<NavGrid3D>,
+    /// Waypoints of the last search. Three `f32` values per node.
+    /// Allocated once in [`Self::new`].
+    path_buffer: Box<[f32; MAX_PATH_NODES_3D * 3]>,
+}
+
+impl NavState3D {
+    /// A state with no grid and a zeroed path buffer.
+    pub(crate) fn new() -> Self {
+        Self {
+            grid: None,
+            path_buffer: Box::new([0.0; MAX_PATH_NODES_3D * 3]),
+        }
+    }
+
+    /// Uploads a grid with [`init_navgrid_3d`]. A refusal keeps the previous grid.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "matches the navgrid upload signature"
+    )]
+    pub(crate) fn init_grid(
+        &mut self,
+        cells: Vec<u8>,
+        width: u32,
+        height: u32,
+        depth: u32,
+        cell_size: f32,
+        origin_x: f32,
+        origin_y: f32,
+        origin_z: f32,
+    ) -> Result<(), Physics3DError> {
+        init_navgrid_3d(
+            &mut self.grid,
+            Some(cells),
+            width,
+            height,
+            depth,
+            cell_size,
+            origin_x,
+            origin_y,
+            origin_z,
+        )
+    }
+
+    /// Searches the grid and writes the waypoints into the path buffer, see [`find_path_checked`].
+    pub(crate) fn find_path(
+        &mut self,
+        from: (f32, f32, f32),
+        to: (f32, f32, f32),
+    ) -> Result<usize, Physics3DError> {
+        find_path_checked(self.grid.as_ref(), self.path_buffer.as_mut(), from, to)
+    }
+
+    /// Waypoints of the last search, three `f32` values per node.
+    pub(crate) fn path_buffer(&self) -> &[f32] {
+        self.path_buffer.as_ref()
+    }
+
+    /// Pointer to [`Self::path_buffer`].
+    pub(crate) fn path_buffer_ptr(&self) -> *const f32 {
+        self.path_buffer.as_ptr()
+    }
+}
 
 /// Voxel grid state uploaded by [`init_navgrid_3d`].
 #[derive(Default)]

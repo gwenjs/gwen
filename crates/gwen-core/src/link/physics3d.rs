@@ -2,24 +2,78 @@
 
 use crate::ecs::entity::{EntityId, EntityManager};
 use crate::ecs::error::CoreError;
+use crate::physics3d::pathfinding::NavState3D;
 use crate::physics3d::{Physics3DError, PhysicsWorld3D};
 use crate::shared_buffer::SharedBuffers;
 use crate::transform3d::{Quat, Transform3D, TransformSystem3D, Vec3};
 
-/// 3D physics state of one engine: the world, absent until the first init.
+/// 3D physics state of one engine: the world and its navigation state, absent until the first init.
 pub struct Physics3DLink {
     pub(crate) world: Option<PhysicsWorld3D>,
+    /// Grid and path buffer. Present exactly when `world` is.
+    nav: Option<NavState3D>,
 }
 
 impl Physics3DLink {
     /// A link with no world.
     pub fn new() -> Self {
-        Self { world: None }
+        Self {
+            world: None,
+            nav: None,
+        }
     }
 
-    /// Replaces the world.
+    /// Replaces the world and the navigation state: the grid is dropped, the path buffer is new.
     pub fn init(&mut self, gx: f32, gy: f32, gz: f32) {
         self.world = Some(PhysicsWorld3D::new(gx, gy, gz));
+        self.nav = Some(NavState3D::new());
+    }
+
+    /// Mutably borrows the navigation state, or refuses when there is no world.
+    fn nav_mut(&mut self) -> Result<&mut NavState3D, Physics3DError> {
+        self.nav.as_mut().ok_or(Physics3DError::WorldNotInitialized)
+    }
+
+    /// Borrows the navigation state, or refuses when there is no world.
+    fn nav(&self) -> Result<&NavState3D, Physics3DError> {
+        self.nav.as_ref().ok_or(Physics3DError::WorldNotInitialized)
+    }
+
+    /// Uploads a navigation grid. Refused with `WorldNotInitialized` before the grid is checked.
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub(crate) fn init_navgrid(
+        &mut self,
+        cells: Vec<u8>,
+        width: u32,
+        height: u32,
+        depth: u32,
+        cell_size: f32,
+        origin_x: f32,
+        origin_y: f32,
+        origin_z: f32,
+    ) -> Result<(), Physics3DError> {
+        self.nav_mut()?.init_grid(
+            cells, width, height, depth, cell_size, origin_x, origin_y, origin_z,
+        )
+    }
+
+    /// Finds a path on the uploaded grid and writes it into the path buffer.
+    pub(crate) fn find_path(
+        &mut self,
+        from: (f32, f32, f32),
+        to: (f32, f32, f32),
+    ) -> Result<usize, Physics3DError> {
+        self.nav_mut()?.find_path(from, to)
+    }
+
+    /// Waypoints of the last search, three `f32` values per node.
+    pub(crate) fn path_buffer(&self) -> Result<&[f32], Physics3DError> {
+        Ok(self.nav()?.path_buffer())
+    }
+
+    /// Pointer to the path buffer.
+    pub(crate) fn path_buffer_ptr(&self) -> Result<*const f32, Physics3DError> {
+        Ok(self.nav()?.path_buffer_ptr())
     }
 
     /// Borrows the world, or refuses when it has not been initialised.
