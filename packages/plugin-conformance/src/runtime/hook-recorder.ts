@@ -1,4 +1,4 @@
-import type { GwenEngine } from "@gwenjs/core";
+import type { RuntimeEngine } from "./types.js";
 
 /** One `beforeEach` spy. `stop` removes it. */
 export interface HookRecording {
@@ -14,7 +14,7 @@ export interface HookRecording {
  * Names stay out until `arm`, so the caller can open the window at `use`.
  */
 export function startHookRecording(
-  engine: GwenEngine,
+  engine: RuntimeEngine,
   onName: (name: string) => void,
 ): HookRecording {
   let armed = false;

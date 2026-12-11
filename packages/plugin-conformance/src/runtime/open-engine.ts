@@ -1,11 +1,10 @@
 import { createRealEngine, isFrameBudgetAdvisory } from "@gwenjs/core/testing";
-import type { GwenEngine } from "@gwenjs/core";
 import type { GwenErrorPayload, GwenLogEntry, IGwenLogProvider } from "@gwenjs/schema";
-import type { PluginConformanceSpec } from "./types.js";
+import type { PluginConformanceSpec, RuntimeEngine } from "./types.js";
 
 /** One real engine. `events` and `logs` record the error bus and the logger minus the engine's frame-budget advisories. */
 export interface OpenedEngine {
-  readonly engine: GwenEngine;
+  readonly engine: RuntimeEngine;
   readonly events: readonly GwenErrorPayload[];
   readonly logs: readonly GwenLogEntry[];
   /**

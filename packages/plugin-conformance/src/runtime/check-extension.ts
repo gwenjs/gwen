@@ -1,5 +1,5 @@
-import { CoreErrorCodes, type GwenEngine } from "@gwenjs/core";
-import type { GwenPlugin, GwenServiceKey } from "@gwenjs/schema";
+import { CoreErrorCodes, type GwenPlugin, type GwenServiceKey } from "@gwenjs/schema";
+import type { RuntimeEngine } from "./types.js";
 import { ConformanceErrorCodes } from "../error-codes.js";
 import { isRecord } from "../json.js";
 import { installedHookNamespace, resolveInstalledPackage } from "../installed-package.js";
@@ -146,7 +146,7 @@ function isRuntimeServiceKey(key: string): key is GwenServiceKey {
   return key.length > 0;
 }
 
-function injectKey(engine: GwenEngine, key: string): unknown {
+function injectKey(engine: RuntimeEngine, key: string): unknown {
   if (!isRuntimeServiceKey(key)) return undefined;
   return engine.tryInject(key);
 }

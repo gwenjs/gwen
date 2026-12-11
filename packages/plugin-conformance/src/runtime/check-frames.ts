@@ -1,5 +1,9 @@
-import { CoreErrorCodes } from "@gwenjs/core";
-import type { GwenErrorPayload, GwenLogEntry, GwenPlugin } from "@gwenjs/schema";
+import {
+  CoreErrorCodes,
+  type GwenErrorPayload,
+  type GwenLogEntry,
+  type GwenPlugin,
+} from "@gwenjs/schema";
 import { ConformanceErrorCodes } from "../error-codes.js";
 import { isRecord } from "../json.js";
 import type { ConformanceFinding } from "../types.js";

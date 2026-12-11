@@ -1,5 +1,5 @@
-import type { GwenEngine } from "@gwenjs/core";
 import type { GwenPlugin, GwenPluginServiceKey } from "@gwenjs/schema";
+import type { RuntimeEngine } from "./types.js";
 import { buildBases } from "./base-packages.js";
 import type { OpenedEngine } from "./open-engine.js";
 import type { PluginConformanceSpec, RuntimeCheckContext } from "./types.js";
@@ -11,7 +11,7 @@ export interface EngineBaseline {
 }
 
 /** Snapshot `hookListeners` and `plugins`. `plugins` is a new array on each call (`packages/core/src/engine/engine-types.ts:502`). */
-export function baselineOf(engine: GwenEngine): EngineBaseline {
+export function baselineOf(engine: RuntimeEngine): EngineBaseline {
   const stats = engine.getStats();
   return { hookListeners: stats.hookListeners, plugins: stats.plugins };
 }
@@ -27,7 +27,7 @@ export async function advanceFrames(
 
 /** Install `frameworkProviders` in order. Each call builds a new plugin. */
 export async function installProviders(
-  engine: GwenEngine,
+  engine: RuntimeEngine,
   spec: PluginConformanceSpec,
 ): Promise<void> {
   for (const provider of spec.frameworkProviders ?? []) {
@@ -40,7 +40,7 @@ export async function installProviders(
  * R2 stays on `installProviders` and does not install bases.
  */
 export async function installPrerequisites(
-  engine: GwenEngine,
+  engine: RuntimeEngine,
   context: RuntimeCheckContext,
 ): Promise<void> {
   await installProviders(engine, context.spec);
@@ -78,7 +78,7 @@ export function sameNames(left: readonly string[], right: readonly string[]): bo
  * `engine.use`. A rejection returns false so the caller can skip.
  * Requires owns that rejection (`packages/core/src/engine/plugin-registry.ts:346`).
  */
-export async function usePlugin(engine: GwenEngine, plugin: GwenPlugin): Promise<boolean> {
+export async function usePlugin(engine: RuntimeEngine, plugin: GwenPlugin): Promise<boolean> {
   try {
     await engine.use(plugin);
     return true;

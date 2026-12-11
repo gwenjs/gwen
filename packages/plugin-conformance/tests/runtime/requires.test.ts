@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
-import { CoreErrorCodes } from "@gwenjs/core";
+import { CoreErrorCodes } from "@gwenjs/schema";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
