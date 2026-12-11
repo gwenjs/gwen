@@ -1,6 +1,5 @@
 /**
  * @file The actor composables name themselves in CORE:OUTSIDE_ACTOR_CONTEXT (P-64-2a).
- * `onContact` is not one of them: outside an actor it is global.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -40,11 +39,7 @@ describe("onContact context", () => {
     const engine = await createEngine();
     engines.push(engine);
     const received: bigint[] = [];
-    engine.run(() =>
-      onContact((contact) => {
-        received.push(contact.entityA);
-      }),
-    );
+    engine.run(() => onContact((contact) => received.push(contact.entityA)));
     createContactRegistry().get(engine).emit({ entityA: 3n, entityB: 4n, started: true });
     expect(received).toEqual([3n]);
   });
