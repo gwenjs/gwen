@@ -56,6 +56,20 @@ const BODY_METHODS: readonly string[] = [
   "setLinearDamping",
 ];
 
+/** The eight collider and query functions of `makeAdapter`, each a module function of index taking `st` first. */
+const COLLIDER_QUERY_FUNCTIONS: readonly string[] = [
+  "colliderHandle",
+  "warnSuspectCollider",
+  "addBoxCollider",
+  "addBallCollider",
+  "queryRadius",
+  "queryRect",
+  "pointQuery",
+  "findPath",
+];
+/** The six of them that an `api` member calls. */
+const COLLIDER_QUERY_MEMBERS: readonly string[] = COLLIDER_QUERY_FUNCTIONS.slice(2);
+
 /** The two bridge types of body-management: module level, not exported. */
 const BRIDGE_TYPES: readonly string[] = ["LiveBridge", "ReadScratch"];
 const moduleTypeAliases = (file: ts.SourceFile) =>
@@ -285,5 +299,66 @@ describe("Physics2D plugin hoist", () => {
       )
       .map((statement) => statement.getText(index));
     expect(moduleLets).toEqual([]);
+  });
+
+  it("the eight collider and query functions are module level declarations of index taking the state first and none is declared inside makeAdapter", () => {
+    const declared = moduleDeclarations(index);
+    const body = makeAdapterBody();
+    expect(body).toBeDefined();
+    const inside = body === undefined ? new Set<string>() : declaredUnder(body);
+    const stateFirst = (name: string): boolean =>
+      parameterNames(index, declared.get(name))[0] === "st" &&
+      parameterTypes(index, declared.get(name))[0] === "P2State";
+    expect(COLLIDER_QUERY_FUNCTIONS.filter((name) => !stateFirst(name))).toEqual([]);
+    expect(COLLIDER_QUERY_FUNCTIONS.filter((name) => inside.has(name))).toEqual([]);
+  });
+
+  it("each collider and query api member is one call to its hoisted function with st first and only identifier or property access arguments", () => {
+    const literal = apiLiteral();
+    expect(literal).toBeDefined();
+    const members = new Map<string, ts.ObjectLiteralElementLike>();
+    for (const member of literal?.properties ?? []) {
+      if (member.name !== undefined) members.set(member.name.getText(index), member);
+    }
+    /** An identifier, or a property access chain of identifiers (`cfg.pixelsPerMeter`). */
+    const plain = (node: ts.Expression): boolean =>
+      ts.isIdentifier(node) ||
+      (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.name) && plain(node.expression));
+
+    const notOneCall: string[] = [];
+    const wrongFirstArgument: string[] = [];
+    const missingLive: string[] = [];
+    const notPlain: string[] = [];
+    const defaultedParameter: string[] = [];
+    for (const name of COLLIDER_QUERY_MEMBERS) {
+      const member = members.get(name);
+      const call = singleCall(member);
+      if (call === undefined || call.expression.getText(index) !== name) {
+        notOneCall.push(name);
+        continue;
+      }
+      if (call.arguments[0]?.getText(index) !== "st") wrongFirstArgument.push(name);
+      if (!call.arguments.some((argument) => argument.getText(index) === "live")) {
+        missingLive.push(name);
+      }
+      if (!call.arguments.every(plain)) notPlain.push(name);
+      const arrow =
+        member !== undefined && ts.isPropertyAssignment(member) ? member.initializer : undefined;
+      if (
+        arrow !== undefined &&
+        ts.isArrowFunction(arrow) &&
+        arrow.parameters.some((parameter) => parameter.initializer !== undefined)
+      ) {
+        defaultedParameter.push(name);
+      }
+    }
+    expect(notOneCall).toEqual([]);
+    expect(wrongFirstArgument).toEqual([]);
+    expect(missingLive).toEqual([]);
+    expect(notPlain).toEqual([]);
+    expect(defaultedParameter).toEqual([]);
+
+    const findPath = singleCall(members.get("findPath"));
+    expect(findPath?.arguments.map((argument) => argument.getText(index))).toContain("coreSlot");
   });
 });
