@@ -20,6 +20,7 @@ import {
   LAYER_ERROR_CODES,
   LayerRegistry,
   createPhysicsPlugin,
+  emitDisabledBodies,
   type LayerSelector,
   type PhysicsAdapter,
   type PhysicsSensorTracker,
@@ -140,13 +141,6 @@ function layerError(code: string, what: string): never {
   );
 }
 
-function disabledBodyReason(code: number): "non-finite" | "out-of-bounds" | "velocity" | undefined {
-  if (code === 0) return "non-finite";
-  if (code === 1) return "out-of-bounds";
-  if (code === 2) return "velocity";
-  return undefined;
-}
-
 function processSensorId(
   activeSensors: Map<number, Set<number>>,
   slot: number,
@@ -211,25 +205,6 @@ function makeAdapter(
    */
   const st = p2States.get(host);
   // p59-state-end
-
-  function emitDisabledBodies(stepBridge: Physics2DWasmBridge): void {
-    const raw = stepBridge.physics_take_disabled_slots();
-    for (let index = 0; index + 1 < raw.length; index += 2) {
-      const slot = raw[index];
-      const code = raw[index + 1];
-      if (slot === undefined || code === undefined) continue;
-      const reason = disabledBodyReason(code);
-      if (reason === undefined) continue;
-      const entity = st.ownerBySlot.get(slot);
-      if (entity === undefined) continue;
-      reportRejectedHook(
-        st.currentEngine,
-        "@gwenjs/physics2d",
-        "physics2d:body-disabled",
-        st.currentEngine?.hooks.callHook("physics2d:body-disabled", { entity, reason }),
-      );
-    }
-  }
 
   /**
    * Dev only. Warns at init when the gravity magnitude is not 0 and is under
@@ -495,7 +470,13 @@ function makeAdapter(
       const stepBridge = st.surface === null ? undefined : st.surface.exports;
       if (stepBridge !== undefined) {
         callPhysicsExport(st, "physics_step", () => stepBridge.physics_step(dt));
-        emitDisabledBodies(stepBridge);
+        emitDisabledBodies(
+          stepBridge.physics_take_disabled_slots(),
+          st.ownerBySlot,
+          st.currentEngine,
+          "@gwenjs/physics2d",
+          "physics2d:body-disabled",
+        );
         if (__GWEN_DEV__) {
           if (cfg.suspectWarnings) warnTransformOwned(stepBridge);
         }

@@ -1,10 +1,11 @@
 import {
   createPhysicsPlugin,
+  emitDisabledBodies,
   type PhysicsAdapter,
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
 import { useWasmSurface } from "@gwenjs/core/bridge";
-import { createEngineLocal, reportRejectedHook, useEngine } from "@gwenjs/core";
+import { createEngineLocal, useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
 
 import type {
@@ -31,7 +32,7 @@ import {
   guardOwned,
   ownerEntityId,
 } from "./entity-owner";
-import { createPluginContext, type PluginContext } from "./plugin-context";
+import { createPluginContext } from "./plugin-context";
 
 // ─── Sub-module imports ────────────────────────────────────────────────────────
 
@@ -82,38 +83,6 @@ import { createPathfindingMethods } from "./pathfinding-service";
 import { callPhysics3DExport, mapPhysics3DError } from "./wasm-errors";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
-
-function disabledBodyReason(code: number): "non-finite" | "out-of-bounds" | "velocity" | undefined {
-  if (code === 0) return "non-finite";
-  if (code === 1) return "out-of-bounds";
-  if (code === 2) return "velocity";
-  return undefined;
-}
-
-/** Registry lookup only. A slot with no body is skipped. */
-function emitDisabledBodies(ctx: PluginContext): void {
-  const core = ctx.coreBridge;
-  if (core === null) return;
-  const bridge = core.exports;
-  const raw = bridge.physics3d_take_disabled_slots();
-  const engine = ctx._engine;
-  if (engine === null) return;
-  for (let index = 0; index + 1 < raw.length; index += 2) {
-    const slot = raw[index];
-    const code = raw[index + 1];
-    if (slot === undefined || code === undefined) continue;
-    const reason = disabledBodyReason(code);
-    if (reason === undefined) continue;
-    const entity = ctx.bodyByEntity.get(slot)?.entityId;
-    if (entity === undefined) continue;
-    reportRejectedHook(
-      engine,
-      "@gwenjs/physics3d",
-      "physics3d:body-disabled",
-      engine.hooks.callHook("physics3d:body-disabled", { entity, reason }),
-    );
-  }
-}
 
 // ─── Plugin implementation ──────────────────────────────────────────────────────
 
@@ -407,7 +376,15 @@ function makeAdapter(
     step(dt: number): void {
       if (!ctx.ready || !ctx.stepFn) return;
       ctx.stepFn(dt);
-      emitDisabledBodies(ctx);
+      if (ctx.coreBridge !== null) {
+        emitDisabledBodies(
+          ctx.coreBridge.exports.physics3d_take_disabled_slots(),
+          ctx.ownerBySlot,
+          ctx._engine,
+          "@gwenjs/physics3d",
+          "physics3d:body-disabled",
+        );
+      }
       if (ctx.backendMode === "local") {
         advanceLocalState(ctx, dt);
       }

@@ -95,6 +95,7 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | Retrait 3D | Retirer un callback `onContact` pendant le dispatch garde l'événement en cours. Les callbacks de capteur partent dans l'ordre d'inscription. |
 | Relecture 3D | `getCollisionContacts` est vide dans les handlers de collision et de capteur. |
 | `onContact` 2D | `onContact` (2D) appelé hors d'un acteur ne lève plus `CORE:OUTSIDE_ACTOR_CONTEXT`. Sans `entityId`, il reçoit tous les contacts du moteur. |
+| Corps désactivé 2D | `physics2d:body-disabled` ne part que si le plugin a un moteur courant, comme en 3D. Sans moteur, les corps désactivés de ce pas sont vidés puis perdus : aucun appel de hook, aucun signalement sur le bus d'erreurs. |
 | `onContact` 3D | `onContact` (3D) appelé dans un acteur se lie à cet acteur : il ne reçoit que les contacts qui incluent son `entityId`. Il ne reçoit plus tous les contacts. |
 | Teardown | `teardown()` hors d'un moteur ne lève pas. |
 | Tracker | `PhysicsSensorTracker` et `SensorRegistry` gagnent `set` et `removeOwned`. Voir [Plugin](#plugin). |

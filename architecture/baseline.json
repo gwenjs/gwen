@@ -193,7 +193,6 @@
     {"rule":"size:ts","file":"packages/core/src/engine/plugin-registry.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":662,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/core/src/bridge/wasm-bridge.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":813,"ticket":"#825","reason":"the WASM bridge class file, loader and errors leave it in #825"},
     {"rule":"size:ts","file":"packages/core/src/engine/wasm-module-runner.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":553,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
-    {"rule":"size:ts","file":"packages/physics2d/src/plugin/index.ts","to":"@gwenjs/physics2d","from":"@gwenjs/physics2d","count":513,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/physics3d/src/plugin/body-management.ts","to":"@gwenjs/physics3d","from":"@gwenjs/physics3d","count":654,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/physics3d/src/plugin/collider-management.ts","to":"@gwenjs/physics3d","from":"@gwenjs/physics3d","count":555,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/vite/src/transforms/hoist-chunk-columns.ts","to":"@gwenjs/vite","from":"@gwenjs/vite","count":518,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},

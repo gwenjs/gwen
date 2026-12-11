@@ -65,3 +65,6 @@ export {
   selectContactsForEntityId,
   selectResolvedContactsForEntityId,
 } from "./contact-helpers.js";
+
+export { decodeDisabledBodyReason, emitDisabledBodies } from "./disabled-bodies.js";
+export type { DisabledBodyEvent, DisabledBodyHost, DisabledBodyReason } from "./disabled-bodies.js";
