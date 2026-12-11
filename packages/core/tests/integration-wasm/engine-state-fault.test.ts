@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { CoreErrorCodes, GwenEngineStateError } from "../../src/index.js";
-import { entityIndex } from "../../src/internal.js";
+import { entityIndex } from "../../src/types.js";
 import { createRealEngine } from "./harness.js";
 
 /** Minimal module: `(func (export "trap") unreachable)`. */

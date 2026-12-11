@@ -57,7 +57,7 @@ describe("built-in scene and tween modules", () => {
   });
 
   it("the declared name and provides equal those of the plugin instances", async () => {
-    const mod = await import("../../src/internal.js");
+    const mod = await import("../../src/bootstrap.js");
     expect(await recorded((kit) => sceneModule.setup({}, kit))).toMatchObject([
       { name: mod.SceneEnginePlugin().name, provides: mod.SceneEnginePlugin().provides },
     ]);
@@ -67,7 +67,7 @@ describe("built-in scene and tween modules", () => {
   });
 
   it("the declared exports exist", async () => {
-    const mod = await import("../../src/internal.js");
+    const mod = await import("../../src/bootstrap.js");
     expect(typeof mod.SceneEnginePlugin).toBe("function");
     expect(typeof mod.TweenPlugin).toBe("function");
     if (typeof mod.SceneEnginePlugin !== "function" || typeof mod.TweenPlugin !== "function") {

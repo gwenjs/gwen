@@ -14,9 +14,9 @@ import {
   hotReplacePlugin,
   hotReplaceScene,
   hotReplaceSystem,
-  registerSceneHandles,
   type GwenHotReport,
-} from "../../src/internal.js";
+} from "../../src/hmr-entry.js";
+import { registerSceneHandles } from "../../src/bootstrap.js";
 import { defineScene } from "../../src/scene/runtime/define-scene.js";
 import { useSystem } from "../../src/scene/runtime/scene-context.js";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";

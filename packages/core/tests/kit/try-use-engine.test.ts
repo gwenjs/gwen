@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import { createEngineLocal, defineComponent, Types, useEngine } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
-import { engineContext, executeAsync } from "@gwenjs/core/internal";
+import { engineContext, executeAsync } from "../../src/engine/context";
 import { defineSystem } from "@gwenjs/core/system";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { defineScene } from "@gwenjs/core/scene";

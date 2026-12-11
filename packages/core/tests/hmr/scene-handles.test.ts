@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
 import { sceneHandles } from "../../src/hmr/scene-handles.js";
-import { registerSceneHandles } from "../../src/internal.js";
+import { registerSceneHandles } from "../../src/bootstrap.js";
 import { createEngine } from "../../src/node.js";
 import { defineScene } from "../../src/scene/runtime/define-scene.js";
 import { useSystem } from "../../src/scene/runtime/scene-context.js";

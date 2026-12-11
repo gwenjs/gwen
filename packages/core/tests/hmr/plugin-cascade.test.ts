@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngineBase, GwenExtensionApi, GwenPluginRequires } from "@gwenjs/schema";
 import type { GwenEngine, GwenPlugin } from "../../src/engine/engine-types.js";
-import { hotReplacePlugin, type GwenHotReport } from "../../src/internal.js";
+import { hotReplacePlugin, type GwenHotReport } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";
 import { defineSystem, onUpdate, useService } from "../../src/system/runtime/define-system";
 

@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { buildTransformImports, type GwenTransformImports } from "@gwenjs/core/internal";
+import { buildTransformImports, type GwenTransformImports } from "../../src/bridge/transform-imports";
 import { GWEN_PLUGIN_API_VERSION } from "../../src/engine/engine-types";
 
 describe("buildTransformImports", () => {

@@ -6,7 +6,7 @@ import type { GwenEngine, GwenPlugin } from "../../src/engine/engine-types.js";
 import { onCleanup } from "../../src/hooks/index.js";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin";
 import { defineScene } from "../../src/scene/runtime/define-scene";
-import { hotReplacePlugin, type GwenHotReport } from "../../src/internal.js";
+import { hotReplacePlugin, type GwenHotReport } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
 import { defineSystem, onUpdate, useService } from "../../src/system/runtime/define-system";

@@ -13,7 +13,7 @@ import { useActor } from "../../src/actor/runtime/use-actor";
 import { useChildren } from "../../src/actor/runtime/use-children";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
 import { onCleanup } from "../../src/hooks/index";
-import { hotReplaceActor } from "../../src/internal.js";
+import { hotReplaceActor } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";
 import { defineComponent, Types } from "../../src/schema";
 import {

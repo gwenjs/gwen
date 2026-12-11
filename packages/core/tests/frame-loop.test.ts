@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createEngine } from "../src/node.js";
 import type { GwenEngine, GwenPlugin, WasmModuleHandle } from "../src/index.js";
 import { WasmBridgeImpl } from "../src/engine/wasm-bridge.js";
-import { SharedMemoryManager } from "@gwenjs/core/internal";
+import { SharedMemoryManager } from "../src/bridge/shared-memory";
 import { activateTestWasm } from "./helpers/activate-test-wasm";
 
 declare module "../src/engine/engine-types.js" {

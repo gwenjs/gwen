@@ -15,7 +15,7 @@ import {
   writeTransform3DRotation,
   writeTransform3DScale,
 } from "../src/components/transform3d";
-import { TRANSFORM3D_STRIDE } from "@gwenjs/core/internal";
+import { TRANSFORM3D_STRIDE } from "../src/bridge/shared-memory";
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SharedMemoryManager } from "@gwenjs/core/internal";
+import { SharedMemoryManager } from "../../src/bridge/shared-memory";
 import { CoreErrorCodes } from "../../src/index.js";
 import { createRealEngine } from "./harness.js";
 

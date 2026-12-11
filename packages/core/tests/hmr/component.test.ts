@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
-import { hotCompareComponent } from "../../src/internal.js";
+import { hotCompareComponent } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";
 import { defineComponent, Types } from "../../src/schema";
 

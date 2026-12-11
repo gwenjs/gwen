@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { createEngine } from "../../src/node";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin";
-import { engineContext } from "../../src/internal";
+import { engineContext } from "../../src/engine/context";
 import { defineScene } from "../../src/scene/runtime/define-scene";
 import { onEnter, onExit } from "../../src/scene/runtime/scene-context";
 import { defineSceneRouter } from "../../src/router/defines/define-scene-router";

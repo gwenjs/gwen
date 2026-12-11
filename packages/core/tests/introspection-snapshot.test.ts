@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GWEN_INTROSPECTION_VERSION } from "@gwenjs/schema";
 import type { GwenEngine, GwenEngineOptions, GwenPlugin } from "../src/index.js";
 import { createEngine } from "../src/node.js";
-import { hotReplaceSystem } from "../src/internal.js";
+import { hotReplaceSystem } from "../src/hmr-entry.js";
 import { defineComponent, Types } from "../src/schema.js";
 import { createSystemHandle } from "../src/scene/runtime/system-handle.js";
 import { defineSystem, onRender, onUpdate } from "../src/system/index.js";

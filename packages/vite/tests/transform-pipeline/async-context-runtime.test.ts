@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { engineContext, runScenePreload, SceneEnginePlugin } from "@gwenjs/core/internal";
+import { runScenePreload, SceneEnginePlugin } from "@gwenjs/core/bootstrap";
+import { _engineSlot } from "@gwenjs/kit";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { runPipeline } from "./helpers.js";
 
@@ -64,7 +65,7 @@ const engines: { stop: () => Promise<void> }[] = [];
 const dirs: string[] = [];
 
 afterEach(async () => {
-  engineContext.unset();
+  _engineSlot.unset();
   const pending = engines.splice(0);
   for (const engine of pending) await engine.stop();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });

@@ -11,7 +11,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { defineComponent, Types } from "../src/index";
 import { createEngine } from "../src/node";
-import { engineContext } from "../src/internal";
+import { engineContext } from "../src/engine/context";
 import { defineSystem, onUpdate, useQuery } from "../src/system/index";
 import type { GwenEngine } from "../src/index";
 import type { ComponentDef, EntityAccessor } from "../src/system/index";

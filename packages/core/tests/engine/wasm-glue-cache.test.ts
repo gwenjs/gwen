@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { WasmBridgeImpl } from "../../src/internal";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { createEngine } from "../../src/engine/engine-factory";
 import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
 

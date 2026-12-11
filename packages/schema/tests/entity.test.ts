@@ -4,10 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import * as core from "@gwenjs/core";
-import { entityIndex } from "@gwenjs/core/internal";
 import * as schema from "@gwenjs/schema";
-// entityGeneration has no public path.
-import { entityGeneration } from "../../core/src/types/entity.ts";
+// entityGeneration and entityIndex: the core module that re-exports them from schema.
+import { entityGeneration, entityIndex } from "../../core/src/types/entity.ts";
 
 describe("entity ids", () => {
   it("schema exports createEntityId and it packs the generation in the high 32 bits", () => {

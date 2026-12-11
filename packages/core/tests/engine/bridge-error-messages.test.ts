@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { GwenError } from "@gwenjs/schema";
-import { WasmBridgeImpl } from "../../src/internal";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
 
 const MINIMAL_WASM_URL = `data:application/wasm;base64,${Buffer.from(

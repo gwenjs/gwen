@@ -3,11 +3,11 @@ import { describe, expect, it } from "vitest";
 import { defineActor, definePrefab, useTransform } from "../../src/actor/index.js";
 import { onRender, onUpdate } from "../../src/system/index.js";
 import {
-  entityIndex,
   readInterpolatedTransform2D,
   transformPairOf,
   type InterpolatedTransform2D,
-} from "../../src/internal.js";
+} from "../../src/engine/transform-pair.js";
+import { entityIndex } from "../../src/types.js";
 import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
 import { createRealEngine } from "./harness.js";
 

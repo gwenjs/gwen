@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { GwenEngine } from "@gwenjs/core";
 import * as core from "@gwenjs/core";
-import * as internal from "@gwenjs/core/internal";
+import * as contextModule from "../../src/engine/context";
+import * as rejectedHookModule from "../../src/hooks/report-rejected-hook";
 import { createEngine } from "@gwenjs/core/node";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -65,8 +66,10 @@ describe("asFullEngine from @gwenjs/core", () => {
   it("root and internal export the same two functions", () => {
     expect(typeof readExport(core, "reportRejectedHook")).toBe("function");
     expect(typeof readExport(core, "asFullEngine")).toBe("function");
-    expect(readExport(core, "reportRejectedHook")).toBe(readExport(internal, "reportRejectedHook"));
-    expect(readExport(core, "asFullEngine")).toBe(readExport(internal, "asFullEngine"));
+    expect(readExport(core, "reportRejectedHook")).toBe(
+      readExport(rejectedHookModule, "reportRejectedHook"),
+    );
+    expect(readExport(core, "asFullEngine")).toBe(readExport(contextModule, "asFullEngine"));
   });
 
   it("overview docs and CLAUDE.md name the root entry for asFullEngine", () => {

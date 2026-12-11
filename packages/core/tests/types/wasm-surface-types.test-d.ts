@@ -8,7 +8,7 @@ import type {
 
 import type { WasmSurfaceHandle, WasmSurfaceSpec } from "../../src/bridge/index";
 import type { WasmEngineBase } from "../../src/bridge/wasm-bridge-types";
-import type { WasmEntityId } from "../../src/internal";
+import type { WasmEntityId } from "../../src/bridge/wasm-bridge";
 
 interface PluginExports {
   plugin_step(dt: number): void;

@@ -12,7 +12,7 @@
 import { describe, it, expect } from "vitest";
 import { GwenContextError, GwenPluginNotFoundError } from "../src/index";
 import { createEngine } from "../src/node";
-import { engineContext } from "../src/internal";
+import { engineContext } from "../src/engine/context";
 import { useService, defineSystem, onUpdate } from "../src/system/index";
 
 // ─── Declaration merging for test scope ───────────────────────────────────────

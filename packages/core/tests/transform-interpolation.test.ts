@@ -6,7 +6,7 @@ import {
   transformPairOf,
   type InterpolatedTransform2D,
   type TransformPair2D,
-} from "../src/internal.js";
+} from "../src/engine/transform-pair.js";
 import { FLAG_HAS_TRANSFORM } from "../src/bridge/shared-memory.js";
 
 const SLOT_BYTES = 32;

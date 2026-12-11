@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { createEngine } from "../../src/node";
 import { defineSystem, onUpdate } from "@gwenjs/core/system";
-import { transformPairOf } from "../../src/internal";
+import { transformPairOf } from "../../src/engine/transform-pair";
 import { activateTestWasm } from "../helpers/activate-test-wasm";
 
 /**

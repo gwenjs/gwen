@@ -36,7 +36,7 @@ const snippets = {
     "export const ownedSpec: Equal<typeof owned, WasmSurfaceSpec<Owned>> = true;",
   ],
   internal: [
-    'import type { WasmEnginePhysics2D } from "../../src/internal.js";',
+    'import type { WasmEnginePhysics2D } from "../../src/bridge/wasm-bridge.js";',
     "export type Kept = WasmEnginePhysics2D;",
   ],
   // `create_entity` is a base export and `owned_export` is the caller's: the handle has both.
@@ -52,7 +52,7 @@ const snippets = {
     "export const both: Equal<typeof handle.exports, WasmEngineBase & Owned> = true;",
   ],
   engine: [
-    'import type { WasmEngine } from "../../src/internal.js";',
+    'import type { WasmEngine } from "../../src/bridge/wasm-bridge.js";',
     'import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";',
     EQUAL,
     "export const sameAsBase: Equal<WasmEngine, WasmEngineBase> = true;",
