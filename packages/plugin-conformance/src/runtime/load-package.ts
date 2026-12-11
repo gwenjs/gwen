@@ -3,6 +3,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { isRecord } from "../json.js";
 import { loadSpecBases } from "./base-packages.js";
+import { ensureEngineEntryHook } from "./engine-entry-hook.js";
+import { thrownMessage } from "./lifecycle.js";
 import { locateBuiltFile, readRuntimeManifest } from "./package-manifest.js";
 import { runtimeFinding } from "./spec.js";
 import type { PluginConformanceSpec, PluginFactorySpec, RuntimeCheckContext } from "./types.js";
@@ -49,14 +51,16 @@ function namespaceView(loaded: unknown): Record<string, unknown> | undefined {
   return view;
 }
 
-/** Dynamic-import `file`. A failure is `undefined`, not a throw. */
-async function importEntry(file: string): Promise<Record<string, unknown> | undefined> {
+/** Dynamic-import `file`. A failure is its message, not a throw. */
+async function importEntry(
+  file: string,
+): Promise<{ readonly view: Record<string, unknown> | undefined; readonly cause: string }> {
   try {
     const href = pathToFileURL(file).href;
     const loaded: unknown = await import(href);
-    return namespaceView(loaded);
-  } catch {
-    return undefined;
+    return { view: namespaceView(loaded), cause: "" };
+  } catch (error: unknown) {
+    return { view: undefined, cause: `: ${thrownMessage(error)}` };
   }
 }
 
@@ -113,11 +117,13 @@ export async function loadRuntimePackage(spec: PluginConformanceSpec): Promise<L
       ),
     ]);
   }
-  const entry = await importEntry(entryFile);
+  const hookFinding = ensureEngineEntryHook();
+  if (hookFinding !== undefined) return report([hookFinding]);
+  const { view: entry, cause } = await importEntry(entryFile);
   if (entry === undefined) {
     return report([
       runtimeFinding(
-        `exports["."].import ${JSON.stringify(manifest.rootTarget)} could not be loaded`,
+        `exports["."].import ${JSON.stringify(manifest.rootTarget)} could not be loaded${cause}`,
         "Build the package to an ECMAScript module and point import at that file.",
       ),
     ]);

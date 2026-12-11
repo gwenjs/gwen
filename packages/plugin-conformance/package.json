@@ -64,6 +64,9 @@
     "@gwenjs/schema": "workspace:^",
     "vitest": "^4.1.2"
   },
+  "engines": {
+    "node": ">=22.15"
+  },
   "gwen": {
     "type": "kit"
   }
