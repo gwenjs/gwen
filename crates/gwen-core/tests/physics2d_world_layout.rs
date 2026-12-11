@@ -28,6 +28,45 @@ const STEP_ITEMS: [&str; 17] = [
     "disable_recorded",
 ];
 
+const BODY_ITEMS: [&str; 14] = [
+    "add_rigid_body",
+    "remove_rigid_body",
+    "contains_body",
+    "lock_body_rotation",
+    "get_position",
+    "get_linear_velocity",
+    "set_linear_velocity",
+    "apply_impulse",
+    "set_kinematic_position",
+    "bulk_step_kinematics",
+    "set_linear_damping",
+    "body_mut",
+    "set_body_pose",
+    "teleport_body",
+];
+
+const COLLIDER_ITEMS: [&str; 5] = [
+    "add_box_collider",
+    "add_ball_collider",
+    "get_sensor_state",
+    "load_tilemap_chunk_body",
+    "unload_tilemap_chunk_body",
+];
+
+const QUERY_ITEMS: [&str; 11] = [
+    "query_radius",
+    "query_rect",
+    "point_query",
+    "intersect_shape",
+    "query_pipeline",
+    "make_query_filter",
+    "push_entity",
+    "reject_point_query",
+    "reject_query_radius",
+    "reject_query_rect",
+    "reject_query_coordinate",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics2d")
@@ -35,9 +74,10 @@ fn source(relative: &str) -> String {
     fs::read_to_string(path).unwrap_or_default()
 }
 
-/// Number of lines that define `fn <name>(`, with any `pub(..)` prefix.
+/// Number of lines that define `fn <name>(` or `fn <name><`, with any `pub(..)` prefix.
 fn definitions(text: &str, name: &str) -> usize {
     let head = format!("fn {name}(");
+    let generic_head = format!("fn {name}<");
     text.lines()
         .filter(|line| {
             let mut rest = line.trim_start();
@@ -48,7 +88,7 @@ fn definitions(text: &str, name: &str) -> usize {
                 }
                 .trim_start();
             }
-            rest.starts_with(&head)
+            rest.starts_with(&head) || rest.starts_with(&generic_head)
         })
         .count()
 }
@@ -73,4 +113,19 @@ fn assert_lives_in(items: &[&str], home: &str) {
 #[test]
 fn step_items_live_in_world_step() {
     assert_lives_in(&STEP_ITEMS, "world/step.rs");
+}
+
+#[test]
+fn body_items_live_in_world_bodies() {
+    assert_lives_in(&BODY_ITEMS, "world/bodies.rs");
+}
+
+#[test]
+fn collider_items_live_in_world_colliders() {
+    assert_lives_in(&COLLIDER_ITEMS, "world/colliders.rs");
+}
+
+#[test]
+fn query_items_live_in_world_queries() {
+    assert_lives_in(&QUERY_ITEMS, "world/queries.rs");
 }
