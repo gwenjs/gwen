@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { CoreErrorCodes, type EngineErrorPayload } from "@gwenjs/core";
-import { defineSystem, onUpdate } from "@gwenjs/core/system";
+import { CoreErrorCodes, type EngineErrorPayload } from "@gwenjs/schema";
+import { defineSystem, onUpdate } from "#gwen/system";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";

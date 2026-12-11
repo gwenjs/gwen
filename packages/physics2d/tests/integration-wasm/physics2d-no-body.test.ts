@@ -7,12 +7,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { defineLayout } from "@gwenjs/core/actor";
-import { placeActor } from "@gwenjs/core/actor";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
-import { useLayout } from "@gwenjs/core/actor";
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "#gwen/actor";
+import { defineLayout } from "#gwen/actor";
+import { placeActor } from "#gwen/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "#gwen/actor";
+import { useLayout } from "#gwen/actor";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";

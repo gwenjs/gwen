@@ -1,10 +1,12 @@
 /** On real wasm, an actor spawned inside an open chunk loop runs its factory once the entity exists. */
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
-import type { GwenEngine, GwenPlugin } from "@gwenjs/core";
-import { ActorErrorCodes } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
+import type { GwenPlugin } from "@gwenjs/schema";
+import { ActorErrorCodes } from "#gwen/core";
 import { entityIndex } from "@gwenjs/schema";
 import {
   defineActor,
@@ -18,8 +20,8 @@ import {
   useTransform,
   useTransform3D,
   type ChildrenHandle,
-} from "@gwenjs/core/actor";
-import { useQuery } from "@gwenjs/core/system";
+} from "#gwen/actor";
+import { useQuery } from "#gwen/system";
 import {
   createRealEngine,
   type CreateRealEngineOptions,

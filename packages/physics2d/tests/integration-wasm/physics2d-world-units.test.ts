@@ -7,9 +7,10 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type GwenLogEntry } from "@gwenjs/schema";
 
-import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
-import { GwenPluginOptionsError } from "@gwenjs/core";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "#gwen/actor";
+import { GwenPluginOptionsError } from "#gwen/core";
+import { defineComponent } from "#gwen/core";
+import { Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { useBoxCollider } from "../../src/composables/use-box-collider";

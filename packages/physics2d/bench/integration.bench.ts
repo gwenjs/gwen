@@ -15,7 +15,7 @@
  */
 
 import { describe, bench } from "vitest";
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 
 import { buildTilemapPhysicsChunks } from "../src/helpers/tilemap";

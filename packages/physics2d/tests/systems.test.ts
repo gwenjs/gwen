@@ -8,10 +8,12 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import type { Mock } from "vitest";
-import type { ComponentSchema, EntityId, GwenEngine } from "@gwenjs/core";
-import { defineComponent, Types } from "@gwenjs/core";
+import type { ComponentSchema, EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import type { ComponentDef } from "@gwenjs/core/system";
+import type { ComponentDef } from "@gwenjs/schema";
 import {
   createPhysicsKinematicSyncSystem,
   createPlatformerGroundedSystem,

@@ -1,5 +1,5 @@
-import type { GwenEngine, IGwenLogger, MemoryView } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/schema";
+import type { GwenEngine } from "#gwen/core";
+import type { EntityId, IGwenLogger, MemoryView } from "@gwenjs/schema";
 
 import type {
   BodyKind,

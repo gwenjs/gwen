@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GwenConfigError } from "@gwenjs/core";
+import { GwenConfigError } from "@gwenjs/schema";
 import { normalizeConfig } from "../src/config";
 
 describe("normalizeConfig maxLinearVelocity", () => {

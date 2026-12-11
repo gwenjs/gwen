@@ -5,8 +5,9 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab } from "#gwen/actor";
+import { defineComponent } from "#gwen/core";
+import { Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";

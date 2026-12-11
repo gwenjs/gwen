@@ -1,6 +1,6 @@
 import { bench } from "vitest";
 
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "@gwenjs/schema";
 import {
   FRAME_LOOP_BOX_HALF,
   FRAME_LOOP_MAX_ENTITIES,

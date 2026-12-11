@@ -1,8 +1,8 @@
 /**
  * @file useDynamicBody() — registers a dynamic physics body for the current actor.
  */
-import { onBeforeUpdate } from "@gwenjs/core/system";
-import { useEntityId } from "@gwenjs/core/actor";
+import { onBeforeUpdate } from "#gwen/system";
+import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
 import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types";
 import { usePhysics2D } from "../composables";

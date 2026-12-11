@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types, type GwenPlugin } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types, type GwenPlugin } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";

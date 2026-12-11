@@ -3,13 +3,13 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 
 // ── Mocks ────────────────────────────────────────────────────────────────────
 
-vi.mock("@gwenjs/core", () => ({}));
+vi.mock("#gwen/core", () => ({}));
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 10n),
 }));
 

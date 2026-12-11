@@ -28,11 +28,11 @@ vi.mock("../../src/composables.js", () => ({
   usePhysics2D: vi.fn(() => mockPhysics),
 }));
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 42n),
 }));
 
-vi.mock("@gwenjs/core", () => ({
+vi.mock("#gwen/core", () => ({
   useEngine: vi.fn(() => mockEngine),
 }));
 

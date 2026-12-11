@@ -1,8 +1,8 @@
 /**
  * @file useShape() — sets shared shape dimensions on the current actor entity.
  */
-import { useEntityId } from "@gwenjs/core/actor";
-import { useEngine } from "@gwenjs/core";
+import { useEntityId } from "#gwen/actor";
+import { useEngine } from "#gwen/core";
 import { ShapeComponent } from "../shape-component";
 
 /**

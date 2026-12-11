@@ -1,4 +1,4 @@
-import { createEntityId, unpackEntityId } from "@gwenjs/core";
+import { createEntityId, unpackEntityId } from "@gwenjs/schema";
 import { selectResolvedContactsForEntityId } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import type {

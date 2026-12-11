@@ -1,4 +1,4 @@
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { readCollisionEvents as readPackedCollisionEvents } from "@gwenjs/physics-core";
 import type {
   CollisionContact,
@@ -49,7 +49,7 @@ function emptyCollisionBatch(): InternalCollisionEventsBatch {
 /** The core surface of the engine now current, or undefined when none is or none was started. */
 function liveSurface(
   st: P2State,
-  physicsCoreByEngine: WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>,
+  physicsCoreByEngine: WeakMap<GwenPluginEngine, { readonly surface: Physics2DSurface }>,
 ): Physics2DSurface | undefined {
   return st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine)?.surface;
 }
@@ -59,7 +59,7 @@ function liveSurface(
  */
 export function readCollisionEvents(
   st: P2State,
-  physicsCoreByEngine: WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>,
+  physicsCoreByEngine: WeakMap<GwenPluginEngine, { readonly surface: Physics2DSurface }>,
   max?: number,
 ): InternalCollisionEventsBatch {
   if (st.cachedCollisionBatch && max === undefined) return st.cachedCollisionBatch;

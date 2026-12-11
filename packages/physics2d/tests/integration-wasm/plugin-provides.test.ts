@@ -8,8 +8,8 @@ import {
   GwenPluginDependencyError,
   GwenPluginOptionsError,
   GwenPluginProvideError,
-  Types,
-} from "@gwenjs/core";
+} from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";

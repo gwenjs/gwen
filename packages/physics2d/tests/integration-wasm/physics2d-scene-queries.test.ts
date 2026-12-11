@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError, type EntityId } from "@gwenjs/core";
+import { GwenWasmError, type EntityId } from "#gwen/core";
 import "../../src/augment";
 import { Physics2DErrorCodes } from "../../src/errors";
 import { Physics2DPlugin } from "../../src/plugin/index";

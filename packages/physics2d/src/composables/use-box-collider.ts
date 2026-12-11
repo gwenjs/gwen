@@ -1,7 +1,7 @@
 /**
  * @file useBoxCollider() — explicit box collider shape composable.
  */
-import { useEntityId } from "@gwenjs/core/actor";
+import { useEntityId } from "#gwen/actor";
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
 import type { BoxColliderHandle } from "../types";
 import { usePhysics2D } from "../composables";

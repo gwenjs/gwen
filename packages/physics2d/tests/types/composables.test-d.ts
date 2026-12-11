@@ -1,7 +1,7 @@
 import { describe, expectTypeOf, it } from "vitest";
 
 import type { Vec2 } from "@gwenjs/math";
-import { useService } from "@gwenjs/core/system";
+import { useService } from "#gwen/system";
 import {
   onContact,
   useBoxCollider,

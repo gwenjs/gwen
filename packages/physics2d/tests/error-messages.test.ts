@@ -1,6 +1,7 @@
 import { resolveConfig } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
-import { GwenContextError, type GwenEngine } from "@gwenjs/core";
+import { GwenContextError } from "@gwenjs/kit";
+import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { createEntityId, GwenError } from "@gwenjs/schema";
 import { LAYER_ERROR_CODES, LayerRegistry, PhysicsStaleEntityError } from "@gwenjs/physics-core";

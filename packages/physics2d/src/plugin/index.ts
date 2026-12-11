@@ -4,17 +4,11 @@
  * 2D physics plugin for GWEN — pure adapter providing 2D rigid-body physics via the core WASM.
  */
 
-import {
-  asFullEngine,
-  createLogger,
-  createEntityId,
-  createEngineLocal,
-  reportRejectedHook,
-} from "@gwenjs/core";
-import { useWasmSurface } from "@gwenjs/core/bridge";
-import type { GwenEngine } from "@gwenjs/core";
+import { asFullEngine, createLogger, createEngineLocal, reportRejectedHook } from "#gwen/core";
+import type { GwenEngine } from "#gwen/core";
+import { useWasmSurface } from "#gwen/bridge";
 import { tryUseEngine } from "@gwenjs/kit";
-import { entityIndex, GwenError } from "@gwenjs/schema";
+import { createEntityId, entityIndex, GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import {
   LAYER_ALL,
   LAYER_ERROR_CODES,
@@ -177,7 +171,10 @@ function makeAdapter(
   }
 
   /** One core surface per engine. `dispose` does not clear `surface` — a held service still reads it. */
-  const physicsCoreByEngine = new WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>();
+  const physicsCoreByEngine = new WeakMap<
+    GwenPluginEngine,
+    { readonly surface: Physics2DSurface }
+  >();
 
   // p59-state-start
   const p2States = createEngineLocal<P2State>(() => ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "@gwenjs/schema";
 import { GwenError } from "@gwenjs/schema";
 
 import { PHYSICS2D_DEFAULTS } from "../src/config";

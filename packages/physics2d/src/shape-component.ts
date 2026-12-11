@@ -1,7 +1,8 @@
 /**
  * @file ShapeComponent — shared shape dimensions ECS component for @gwenjs/physics2d.
  */
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 
 /**
  * Shared shape dimensions ECS component.
