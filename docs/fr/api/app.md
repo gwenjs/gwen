@@ -78,6 +78,9 @@ export default defineConfig({
     variant: 'physics2d',
     debug: true,
   },
+  logger: {
+    providers: [{ src: '@gwenjs/core', export: 'consoleLogProvider' }],
+  },
   globalCss: ['./src/styles/reset.css'],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
