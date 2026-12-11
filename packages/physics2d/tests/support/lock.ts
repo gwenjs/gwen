@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 /** The build whose WASM interface lock this package's tests read. */
 export const BUILD = "physics2d";
 
-/** One list of rows (`js` or `dts`) of `scripts/wasm-interface/physics2d.lock.json`. */
-function lockRows(list: "js" | "dts"): readonly string[] {
+/** One list of rows (`js`, `dts` or `fallible`) of `scripts/wasm-interface/physics2d.lock.json`. */
+function lockRows(list: "js" | "dts" | "fallible"): readonly string[] {
   const path = fileURLToPath(
     new URL("../../../../scripts/wasm-interface/physics2d.lock.json", import.meta.url),
   );
@@ -21,6 +21,11 @@ function lockRows(list: "js" | "dts"): readonly string[] {
 /** Every `<name>(<p1, p2, …>)` row of the `js` list of `scripts/wasm-interface/physics2d.lock.json`. */
 export function lockJsRows(): readonly string[] {
   return lockRows("js");
+}
+
+/** The `Class.member` names of the `fallible` list of `scripts/wasm-interface/physics2d.lock.json`. */
+export function lockFallible(): readonly string[] {
+  return lockRows("fallible");
 }
 
 /** The parameter count of each export the lock names, by export name. */
