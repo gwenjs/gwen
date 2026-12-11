@@ -1,6 +1,6 @@
 // @generated
 export const Physics2DErrorCodes = {
-  /** The entity is not alive, or its id was recycled by a newer entity. The guard throws `Physics2DStaleEntityError`, which extends `PhysicsStaleEntityError` from `@gwenjs/physics-core`. */
+  /** The entity is not alive, or its id was recycled by a newer entity. The guard throws `PhysicsStaleEntityError` from `@gwenjs/physics-core`. */
   STALE_ENTITY: "PHYSICS2D:STALE_ENTITY",
   /** The code stays in `Physics2DErrorCodes` (`packages/physics2d/src/errors.generated.ts#STALE_BODY_HANDLE`) and `Physics2DStaleBodyHandleError` stays exported (`packages/physics2d/src/errors.ts#Physics2DStaleBodyHandleError`). The plugin does not throw that class. A collider call on an entity with no rigid body throws `PHYSICS2D:BODY_NOT_FOUND` (`packages/physics2d/src/plugin/collider-management.ts#colliderHandle`). A call on an entity that is not alive throws `PHYSICS2D:STALE_ENTITY` (`packages/physics2d/src/plugin/entity-owner.ts#guard`). WASM `physics_add_box_collider` and `physics_add_ball_collider` still return `PHYSICS2D:STALE_BODY_HANDLE` when the numeric body handle is not registered (`crates/gwen-core/src/physics2d/world.rs#add_box_collider`, `crates/gwen-core/src/physics2d/world.rs#add_ball_collider`). `callPhysicsExport` forwards every `PHYSICS2D:` code (`packages/physics2d/src/plugin/wasm-surface.ts#PHYSICS2D_SURFACE`, `packages/physics2d/src/plugin/wasm-errors.ts#callPhysicsExport`), so that code can still reach the caller. */
   STALE_BODY_HANDLE: "PHYSICS2D:STALE_BODY_HANDLE",

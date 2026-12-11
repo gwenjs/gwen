@@ -8,7 +8,7 @@ export const Physics3DErrorCodes = {
   MESH_FALLBACK: "PHYSICS3D:MESH_FALLBACK",
   /** The warning is logged without this code: a local convex hull falls back to a box. */
   CONVEX_FALLBACK: "PHYSICS3D:CONVEX_FALLBACK",
-  /** The entity is not alive, or its id was recycled by a newer entity. The guard throws `Physics3DStaleEntityError`, which extends `PhysicsStaleEntityError` from `@gwenjs/physics-core`. */
+  /** The entity is not alive, or its id was recycled by a newer entity. The guard throws `PhysicsStaleEntityError` from `@gwenjs/physics-core`. */
   STALE_ENTITY: "PHYSICS3D:STALE_ENTITY",
   /** `buildLayerRegistry` (`packages/physics3d/src/config.ts`) received more than 32 layers, or a bit that is not an integer in `0..31`. The shared registry reports `LAYER_LIMIT` or `LAYER_BIT_RANGE` (`packages/physics-core/src/layer-registry.ts:34-46`). The plugin maps both to this code (`packages/physics3d/src/config.ts:78-80`, `packages/physics3d/src/errors/codes.ts:13`). */
   INVALID_LAYERS: "PHYSICS3D:INVALID_LAYERS",

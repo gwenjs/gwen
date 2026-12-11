@@ -1,7 +1,7 @@
-import { guardOwner, isStaleEntity, ownerOf } from "@gwenjs/physics-core";
-import type { EntityId } from "@gwenjs/schema";
+import { isStaleEntity, ownerOf, ownsBody, PhysicsStaleEntityError } from "@gwenjs/physics-core";
+import { entityIndex, type EntityId } from "@gwenjs/schema";
 
-import { Physics2DStaleEntityError } from "../errors";
+import { Physics2DErrorCodes } from "../errors";
 import type { P2State } from "./plugin-context";
 
 export function entityIsDead(st: P2State, id: EntityId): boolean {
@@ -26,9 +26,19 @@ export function clearOwner(st: P2State, slot: number): void {
   st.ownerChangedSinceStep.add(slot);
 }
 
-/** The slot of the body `id` owns, `undefined` for a live entity with none. Allocates nothing. */
+/** The error a Physics2D call throws for a dead entity. */
+export function staleEntityError(id: EntityId, operation: string): PhysicsStaleEntityError {
+  return new PhysicsStaleEntityError(Physics2DErrorCodes.STALE_ENTITY, id, operation);
+}
+
+/**
+ * The slot of the body `id` owns, `undefined` for a live entity with none.
+ * Throws `PhysicsStaleEntityError` when `id` is dead. Allocates nothing.
+ */
 export function guard(st: P2State, id: EntityId, operation: string): number | undefined {
-  return guardOwner(st, st.currentEngine, id, operation, Physics2DStaleEntityError);
+  if (ownsBody(st, id)) return entityIndex(id);
+  if (entityIsDead(st, id)) throw staleEntityError(id, operation);
+  return undefined;
 }
 
 /** Owner record only. Drops a slot with no owner or one changed since the last step. */

@@ -287,7 +287,7 @@ export interface Physics3DAPI {
    * @param position - Target world-space position.
    * @param rotation - Optional target rotation. Identity quaternion is used when omitted.
    * @returns `true` when applied; `false` when the entity has no body.
-   * @throws {Physics3DStaleEntityError} `PHYSICS3D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS3D:STALE_ENTITY` when the entity is not alive.
    * @throws {Physics3DBodyNotKinematicError} `PHYSICS3D:BODY_NOT_KINEMATIC` when the body is fixed
    * or dynamic. The body stays where it is.
    */

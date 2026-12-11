@@ -17,7 +17,8 @@ import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { entityIndex } from "@gwenjs/schema";
-import { Physics2DErrorCodes, Physics2DPlugin, Physics2DStaleEntityError } from "../src";
+import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
+import { Physics2DErrorCodes, Physics2DPlugin } from "../src";
 import { fakeBridge, fakeTable } from "./support/fake-table";
 
 // ── API method signatures use EntityId, not number slots ─────────────────────
@@ -224,8 +225,10 @@ function expectStaleEntity(operation: string, id: EntityId, run: () => unknown):
     run();
     expect.fail(`${operation} should throw`);
   } catch (error) {
-    expect(error).toBeInstanceOf(Physics2DStaleEntityError);
-    const stale = error as Physics2DStaleEntityError;
+    expect(error).toBeInstanceOf(PhysicsStaleEntityError);
+    expect(Object.getPrototypeOf(error)).toBe(PhysicsStaleEntityError.prototype);
+    if (!(error instanceof PhysicsStaleEntityError)) return;
+    const stale = error;
     expect(stale.code).toBe(Physics2DErrorCodes.STALE_ENTITY);
     expect(stale.operation).toBe(operation);
     expect(stale.entityId).toBe(id);
@@ -245,7 +248,7 @@ function captureError(run: () => unknown): GwenError | undefined {
 describe("Physics2D stale entity guards", () => {
   const dead = 5n as EntityId;
 
-  it("throws Physics2DStaleEntityError from every guarded method", () => {
+  it("throws PhysicsStaleEntityError from every guarded method", () => {
     const { api } = installPhysics2D();
     const calls: Array<[string, () => unknown]> = [
       ["addRigidBody", () => api.addRigidBody(dead, "dynamic", 0, 0)],
@@ -380,7 +383,7 @@ describe("Physics2D stale entity guards", () => {
     try {
       api.addBoxCollider(dead, 0.5, 0.5);
     } catch (error) {
-      if (error instanceof Physics2DStaleEntityError) message = error.message;
+      if (error instanceof PhysicsStaleEntityError) message = error.message;
     }
     expect(message).toContain("addBoxCollider rejected a stale entity.");
   });
@@ -392,7 +395,7 @@ describe("Physics2D stale entity guards", () => {
     try {
       api.addBallCollider(dead, 0.5);
     } catch (error) {
-      if (error instanceof Physics2DStaleEntityError) message = error.message;
+      if (error instanceof PhysicsStaleEntityError) message = error.message;
     }
     expect(message).toContain("addBallCollider rejected a stale entity.");
   });

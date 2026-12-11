@@ -1,5 +1,4 @@
 import {
-  guardOwner,
   isStaleEntity,
   ownerOf,
   ownsBody as ownsSlot,
@@ -11,12 +10,9 @@ import { Physics3DErrorCodes } from "../errors/codes";
 import type { BodyKind, Physics3DBodyHandle } from "../types";
 import type { PluginContext } from "./plugin-context";
 
-/** Thrown when a Physics3D call targets an entity that is not alive. */
-export class Physics3DStaleEntityError extends PhysicsStaleEntityError {
-  constructor(entityId: EntityId, operation: string) {
-    super(Physics3DErrorCodes.STALE_ENTITY, entityId, operation);
-    this.name = "Physics3DStaleEntityError";
-  }
+/** The error a Physics3D call throws for a dead entity. */
+function staleEntityError(id: EntityId, operation: string): PhysicsStaleEntityError {
+  return new PhysicsStaleEntityError(Physics3DErrorCodes.STALE_ENTITY, id, operation);
 }
 
 /** Thrown when a kinematic command targets a fixed or dynamic body. The body stays where it is. */
@@ -98,7 +94,9 @@ export function guardOwned(
   id: EntityId,
   operation: string,
 ): number | undefined {
-  return guardOwner(ctx, ctx._engine, id, operation, Physics3DStaleEntityError);
+  if (ownsSlot(ctx, id)) return entitySlot(id);
+  if (isStaleEntity(ctx._engine, id)) throw staleEntityError(id, operation);
+  return undefined;
 }
 
 /** Throws when `id` is dead. Does not require a body. */
@@ -107,6 +105,6 @@ export function guardAlive(
   id: EntityId,
   operation: string,
 ): { eid: EntityId; slot: number } {
-  if (isStaleEntity(ctx._engine, id)) throw new Physics3DStaleEntityError(id, operation);
+  if (isStaleEntity(ctx._engine, id)) throw staleEntityError(id, operation);
   return { eid: id, slot: entitySlot(id) };
 }

@@ -5,7 +5,6 @@
       "Physics3DBodyNotKinematicError",
       "Physics3DErrorCodes",
       "Physics3DPlugin",
-      "Physics3DStaleEntityError",
       "QUALITY_PRESET_CODE",
       "SENSOR_ID_FOOT",
       "SENSOR_ID_HEAD",

@@ -17,7 +17,7 @@ import { encodeCompoundShapes } from "../src/helpers/compound";
 import { Physics3DPlugin, preloadMeshCollider } from "../src/index";
 import physicsModule from "../src/module.js";
 import { _setBuildToolsLoader, physics3dVitePlugin } from "../src/vite-plugin.js";
-import { Physics3DStaleEntityError } from "../src/plugin/entity-owner";
+import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import type { MeshColliderHandle3D } from "../src/types";
 
 const engines: GwenEngine[] = [];
@@ -162,7 +162,7 @@ describe("physics3d error messages", () => {
     const id = engine.createEntity();
     expect(engine.destroyEntity(id)).toBe(true);
     const error = gwen(() => physics.applyImpulse(id, { x: 1 }));
-    expect(error).toBeInstanceOf(Physics3DStaleEntityError);
+    expect(error).toBeInstanceOf(PhysicsStaleEntityError);
     expect(error.code).toBe(Physics3DErrorCodes.STALE_ENTITY);
     expect(head(error)).toContain("applyImpulse");
     expect(head(error)).not.toContain("PHYSICS3D:");
@@ -337,8 +337,9 @@ export const anchor = useMeshCollider("./x.glb");
 describe("exported error classes", () => {
   const rows: ReadonlyArray<{ readonly name: string; make: () => object }> = [
     {
-      name: "Physics3DStaleEntityError",
-      make: () => new Physics3DStaleEntityError(createEntityId(1, 1), "step"),
+      name: "PhysicsStaleEntityError",
+      make: () =>
+        new PhysicsStaleEntityError(Physics3DErrorCodes.STALE_ENTITY, createEntityId(1, 1), "step"),
     },
   ];
 

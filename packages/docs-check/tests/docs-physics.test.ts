@@ -97,6 +97,8 @@ const MIGRATION_OLD = [
   "Physics3DEntityId",
   "Physics3DCollisionContact",
   "Physics3DSensorState",
+  "Physics2DStaleEntityError",
+  "Physics3DStaleEntityError",
   "ContactEvent",
   "ContactEvent3D",
   "membershipLayers",
