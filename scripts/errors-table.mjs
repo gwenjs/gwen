@@ -199,9 +199,27 @@ function readRegion(text, prefix) {
 }
 const SOURCE = /\.(ts|mjs)$/;
 const NOT_SOURCE = /(^errors\.generated\.ts$|\.d\.ts$|\.(test|spec|test-d)\.(ts|mjs)$)/;
+/** The entries of `dir`, or none when it vanished between the listing of its parent and now. */
+function entriesOf(dir) {
+  try {
+    return readdirSync(dir, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+/** The text of `file`, or nothing when it vanished after it was listed; any other error throws. */
+function readSource(file) {
+  try {
+    return readFileSync(file, "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return "";
+    throw error;
+  }
+}
 function sourceFiles(dir, out, skip = new Set()) {
   if (!existsSync(dir)) return out;
-  for (const item of readdirSync(dir, { withFileTypes: true })) {
+  for (const item of entriesOf(dir)) {
     const full = path.join(dir, item.name);
     if (item.isDirectory()) {
       if (!["tests", "__tests__", "node_modules"].includes(item.name)) sourceFiles(full, out, skip);
@@ -250,7 +268,7 @@ function emitterFindings(rootDir, tables) {
       emitted.add(path.join(rootDir, rel));
   for (const pkg of existsSync(dir) ? readdirSync(dir) : [])
     sourceFiles(path.join(dir, pkg, "src"), files, emitted);
-  const text = files.map((file) => readFileSync(file, "utf8")).join("\n");
+  const text = files.map(readSource).join("\n");
   const literals = new Set(
     [...text.matchAll(/(?<![A-Z0-9_:])[A-Z][A-Z0-9_]*:[A-Z0-9_]+(?![A-Z0-9_])/g)].map(
       (hit) => hit[0],
