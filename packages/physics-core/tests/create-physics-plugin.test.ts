@@ -514,3 +514,37 @@ it("one plugin object installed on two engines disposes only the stopped engine'
   expect(recordB.disposes).toEqual([]);
   expect(count).toBe(1);
 });
+
+it("entity:destroy drops the contact entries of that entity", async () => {
+  expect(typeof api.createPhysicsPlugin).toBe("function");
+  const engine = await openEngine();
+  const record = recording("contact-destroy");
+  const plugin = api.createPhysicsPlugin(
+    "contact-destroy-plugin",
+    SERVICE_KEY,
+    () => record.adapter,
+    {
+      defaults: {},
+    },
+  )();
+  await engine.use(plugin);
+  const doomed = engine.createEntity();
+  const kept = engine.createEntity();
+  const global = engine.createEntity();
+  engine.run(() => {
+    api.onContact(() => undefined, doomed);
+    api.onContact(() => undefined, doomed);
+    api.onContact(() => undefined, kept);
+    api.onContact(() => undefined);
+  });
+  const registry = api.createContactRegistry().get(engine);
+  expect(registry.entries.map((entry) => entry.entityId)).toEqual([
+    doomed,
+    doomed,
+    kept,
+    undefined,
+  ]);
+  await engine.hooks.callHook("entity:destroy", doomed);
+  expect(registry.entries.map((entry) => entry.entityId)).toEqual([kept, undefined]);
+  expect(global).not.toBe(doomed);
+});

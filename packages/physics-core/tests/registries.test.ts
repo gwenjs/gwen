@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GwenContextError, type GwenEngine } from "@gwenjs/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { createEngine } from "@gwenjs/core/node";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import * as api from "../src/index.js";
 
 const engines: GwenEngine[] = [];
@@ -22,6 +24,9 @@ function contactPair(entity: bigint): {
 } {
   return { entityA: entity, entityB: entity, started: true };
 }
+
+const ActorPos = defineComponent({ name: "RegistriesActorPos", schema: { x: Types.f32 } });
+const ActorPrefab = definePrefab([{ def: ActorPos, defaults: { x: 0 } }]);
 
 describe("contact and sensor registries", () => {
   it("two engines are isolated", async () => {
@@ -634,5 +639,25 @@ describe("contact and sensor registries", () => {
     expect(otherSensor).toBe(1);
     registry.emit(4, other, "enter");
     expect(unowned).toBe(4);
+  });
+
+  it("onSensorEnter in an actor binds to the actor", async () => {
+    const engine = await createEngine({ maxEntities: 8 });
+    engines.push(engine);
+    const seen: bigint[] = [];
+    const Actor = defineActor(ActorPrefab, () => {
+      api.onSensorEnter(4, (entityId) => {
+        seen.push(entityId);
+      });
+    });
+    await engine.use(Actor._plugin);
+    const actor = engine.run(() => Actor._plugin.spawn());
+    const other = engine.createEntity();
+    const registry = api.createSensorRegistry().get(engine);
+    expect(registry.entries.map((entry) => entry.ownerEntityId)).toEqual([actor]);
+    registry.emit(4, other, "enter");
+    expect(seen).toEqual([]);
+    registry.emit(4, actor, "enter");
+    expect(seen).toEqual([actor]);
   });
 });
