@@ -100,6 +100,18 @@ describe("raw engine calls", () => {
       await engine.advance(2 / 60);
       expect(engine.state).toBe("running");
       expect(seen).toEqual([]);
+      // A view name registers once per engine: this succeeds only if no 3D history view exists.
+      const probe = engine.memory.view({
+        name: "core:transform3d-history-0",
+        type: "f32",
+        ptr: () => 16,
+        length: () => 1,
+      });
+      try {
+        expect(probe.array).toHaveLength(1);
+      } finally {
+        probe.dispose();
+      }
     } finally {
       if (engine.state !== "stopped") await engine.stop();
     }
