@@ -8,6 +8,8 @@ import { runComposableSurfaceSuite } from "@gwenjs/plugin-conformance";
 import * as api from "../src/index.js";
 
 const ALLOW: Readonly<Record<string, string>> = {
+  decodeDisabledBodyReason: "pure decoder; it takes a code and does not touch an engine",
+  emitDisabledBodies: "engine is an argument; the emit prefix is not a composable prefix",
   dedupeContactsByPair: "pure list filter; it takes a contact array and does not touch an engine",
   selectContactsForEntityId:
     "pure list filter; it takes a contact array and does not touch an engine",

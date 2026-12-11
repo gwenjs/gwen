@@ -95,6 +95,7 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | 3D removal | Removing an `onContact` callback during dispatch keeps the current event. Sensor callbacks run in registration order. |
 | 3D readback | `getCollisionContacts` is empty inside collision and sensor handlers. |
 | 2D `onContact` | `onContact` (2D) called outside an actor no longer throws `CORE:OUTSIDE_ACTOR_CONTEXT`. Without `entityId` it receives every contact of the engine. |
+| 2D disabled body | `physics2d:body-disabled` fires only when the plugin has a current engine, as in 3D. With no engine, the disabled bodies of that step are drained and dropped: no hook call, no error-bus report. |
 | 3D `onContact` | `onContact` (3D) called inside an actor binds to that actor: it receives only the contacts that include its `entityId`. It no longer receives every contact. |
 | Teardown | `teardown()` outside an engine does not throw. |
 | Tracker | `PhysicsSensorTracker` and `SensorRegistry` gain `set` and `removeOwned`. See [Plugin](#plugin). |
