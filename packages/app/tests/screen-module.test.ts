@@ -4,23 +4,10 @@ import { GwenApp } from "../src/app.js";
 import { GwenAppConfigError } from "../src/config-error.js";
 import { resolveLoadedConfig } from "../src/config.js";
 
-class FixedSize {
-  getSize(): { width: number; height: number } {
-    return { width: 320, height: 240 };
-  }
-
-  subscribe(): () => void {
-    return () => undefined;
-  }
-}
-
 describe("renderer-core screen module", () => {
   it("one screen plugin when renderer-core is listed", async () => {
-    const sizeProvider = new FixedSize();
-    // The `screen` key is typed by the renderer base, which the app does not import.
-    const raw = { modules: ["@gwenjs/renderer-core"], screen: { sizeProvider } };
-    const loaded = resolveLoadedConfig(raw);
-    expect(Reflect.get(Reflect.get(loaded, "screen"), "sizeProvider")).toBe(sizeProvider);
+    const loaded = resolveLoadedConfig({ modules: ["@gwenjs/renderer-core"] });
+    expect(Reflect.get(loaded, "screen")).toBeUndefined();
 
     // A variable specifier: the app names the renderer base only as a string.
     const specifier = "@gwenjs/renderer-core/module";

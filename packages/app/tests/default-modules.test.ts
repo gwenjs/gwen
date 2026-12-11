@@ -38,7 +38,6 @@ const SCREEN = {
   src: "@gwenjs/renderer-core",
   export: "ScreenPlugin",
   name: "gwen:screen",
-  optionsFrom: "screen",
   provides: ["screenService"],
 };
 

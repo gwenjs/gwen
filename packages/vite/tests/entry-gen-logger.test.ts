@@ -28,7 +28,7 @@ describe("generateEntryModule logger", () => {
     const argument = createEngineArgument(source);
     expect([
       source.includes("engine.logger ="),
-      argument.includes("logger: gwenConfig.logger"),
+      argument.includes("logger: __gwenConfig.logger"),
     ]).toEqual([false, true]);
   });
 });

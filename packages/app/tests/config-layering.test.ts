@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import { checkEngineConfig, ENGINE_DEFAULTS, formatReceived } from "@gwenjs/schema";
-import type { GwenConfigIssue, GwenPlugin } from "@gwenjs/schema";
+import type { GwenConfigIssue, PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { readConfigFile, resolveGwenConfig, resolveLoadedConfig } from "../src/config.js";
 import { isPlainRecord, mergeLayers } from "../src/merge.js";
@@ -170,7 +170,9 @@ describe("config layering", () => {
     expect(both.issues?.find((item) => item.owner === "@gwenjs/physics3d")?.conflictsWith).toBe(
       "@gwenjs/physics2d",
     );
-    const named = await load(js('plugins: [{ name: "Physics2D" }]'));
+    const named = await load(
+      js('plugins: [{ src: "@gwenjs/physics2d", export: "Physics2DPlugin", name: "Physics2D" }]'),
+    );
     expect(failure(named).code).toBeUndefined();
     expect(engineOf(named).variant).toBe("light");
   });
@@ -413,11 +415,9 @@ describe("config layering", () => {
           const max: unknown = Reflect.get(engine, "maxEntities");
           kept = typeof max === "number" ? max : 0;
         }
-        const screen: unknown = Reflect.get(first, "screen");
+        const vite: unknown = Reflect.get(first, "vite");
         const provider: unknown =
-          typeof screen === "object" && screen !== null
-            ? Reflect.get(screen, "sizeProvider")
-            : undefined;
+          typeof vite === "object" && vite !== null ? Reflect.get(vite, "provider") : undefined;
         providerFrozen =
           typeof provider === "object" && provider !== null && Object.isFrozen(provider);
         if (typeof provider === "object" && provider !== null) read = readBox(provider);
@@ -435,7 +435,7 @@ describe("config layering", () => {
       "export default {",
       '  modules: ["@test/opts"],',
       "  engine: { maxEntities: 40 },",
-      "  screen: { sizeProvider: box },",
+      "  vite: { provider: box },",
       '  hooks: { "build:before"() {} },',
       "};",
     ].join("\n");
@@ -453,8 +453,8 @@ describe("config layering", () => {
     expect(read).toBe(4);
     expect(Object.isFrozen(loaded)).toBe(false);
   });
-  it("kit.options.plugins keeps the same plugin", async () => {
-    const somePlugin: GwenPlugin = { name: "mine", setup() {} };
+  it("kit.options.plugins is a frozen copy of the declarations; vite and hooks stay the same", async () => {
+    const somePlugin: PluginDeclaration = { src: "@scope/mine", export: "Mine", name: "mine" };
     const hooks = { "build:before"() {} };
     const vite: Record<string, unknown> = {};
     vite.port = 1;
@@ -480,7 +480,8 @@ describe("config layering", () => {
         return 9;
       },
     });
-    let seen: GwenPlugin | undefined;
+    let seen: PluginDeclaration | undefined;
+    let seenFrozen = false;
     let viteSame = false;
     let hooksSame = false;
     let liveGetter = false;
@@ -493,7 +494,10 @@ describe("config layering", () => {
         const listed: unknown = Reflect.get(gwen.options, "plugins");
         const plugin: unknown =
           typeof listed === "object" && listed !== null ? Reflect.get(listed, 0) : undefined;
-        if (isPlugin(plugin)) seen = plugin;
+        if (isDeclaration(plugin)) {
+          seen = plugin;
+          seenFrozen = Object.isFrozen(plugin);
+        }
         viteSame = gwen.options.vite === mergedVite;
         hooksSame = gwen.options.hooks === loaded.hooks;
         const viewVite: unknown = gwen.options.vite;
@@ -510,7 +514,7 @@ describe("config layering", () => {
           kept = typeof max === "number" ? max : 0;
         }
         fileOnView = readConfigFile(gwen.options);
-        if (isPlugin(plugin)) Reflect.apply(gwen.addPlugin, gwen, [plugin]);
+        Reflect.apply(gwen.addPlugin, gwen, [{ name: "mine", setup() {} }]);
       },
     });
     const open = async (name: string): Promise<GwenModule> =>
@@ -519,7 +523,9 @@ describe("config layering", () => {
     const found = failure(await settle(app.setupModules(loaded, open)));
     expect(found.code).toBe("APP:MODULE_SETUP_FAILED");
     expect(causeCode(found)).toBe("APP:PLUGIN_NOT_DECLARATIVE");
-    expect(seen).toBe(somePlugin);
+    expect(seen).toEqual(somePlugin);
+    expect(seen).not.toBe(somePlugin);
+    expect(seenFrozen).toBe(true);
     expect(app.plugins.find((item) => item.name === "mine")).toBeUndefined();
     expect(viteSame).toBe(true);
     expect(hooksSame).toBe(true);
@@ -586,11 +592,9 @@ function causeCode(value: unknown): string | undefined {
   return typeof code === "string" ? code : undefined;
 }
 
-function isPlugin(value: unknown): value is GwenPlugin {
+function isDeclaration(value: unknown): value is PluginDeclaration {
   if (typeof value !== "object" || value === null) return false;
-  const name: unknown = Reflect.get(value, "name");
-  const setup: unknown = Reflect.get(value, "setup");
-  return typeof name === "string" && typeof setup === "function";
+  return typeof Reflect.get(value, "src") === "string";
 }
 
 function readBox(value: object): number {

@@ -9,7 +9,11 @@ import os from "node:os";
 import * as path from "node:path";
 import type { ConfigEnv, Plugin, UserConfig } from "vite";
 import { gwen, type GwenPluginOptions } from "../src/index";
-import { generateEntryModule, generateScenesModule } from "../src/entry-gen.js";
+import {
+  generateEntryModule,
+  generateScenesModule,
+  type EntryResolvedConfig,
+} from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
 import { createServer } from "./isolated-server.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
@@ -44,12 +48,13 @@ function entryModule(
   hasScenesDir: boolean,
   declarations: Parameters<typeof generateEntryModule>[1] = [],
   cssFiles: Parameters<typeof generateEntryModule>[2] = [],
+  configPlugins: NonNullable<EntryResolvedConfig["plugins"]> = [],
 ): string {
   return generateEntryModule(
     hasScenesDir,
     declarations,
     cssFiles,
-    entryResolvedFixture,
+    { ...entryResolvedFixture, plugins: configPlugins },
     "release",
     BOOTSTRAP,
   );
@@ -486,10 +491,10 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(use1Idx).toBeGreaterThan(use0Idx);
   });
 
-  it("registers user config plugins via gwenConfig.plugins loop", () => {
-    const code = entryModule(false);
-    expect(code).toContain("gwenConfig.plugins");
-    expect(code).toContain("for (const p of gwenConfig.plugins");
+  it("registers user config plugins from their declarations", () => {
+    const code = entryModule(false, [], [], [{ src: "@scope/cfg", export: "Cfg" }]);
+    expect(code).toContain('import { Cfg as _gwenCfg0 } from "@scope/cfg";');
+    expect(code).toContain("await engine.use(_gwenCfg0());");
   });
 
   it("awaits engine.start()", () => {
@@ -664,11 +669,11 @@ describe("generateEntryModule — bootstrap correctness", () => {
     }
   });
 
-  it("declarations are installed after gwenConfig.plugins and before local plugins", () => {
-    const code = entryModule(true, [{ src: "@gwenjs/audio" }]);
+  it("declarations are installed after config plugins and before local plugins", () => {
+    const code = entryModule(true, [{ src: "@gwenjs/audio" }], [], [{ src: "@scope/cfg" }]);
     const viewports = code.indexOf("engine.use(_gwenBoot0(");
     const screen = code.indexOf("engine.use(_gwenBoot1(");
-    const configPlugins = code.indexOf("gwenConfig.plugins");
+    const configPlugins = code.indexOf("engine.use(_gwenCfg0(");
     const declared = code.indexOf("engine.use(_gwenPlugin0");
     const local = code.indexOf("for (const factory of _localPlugins) await engine.use(factory());");
     const scene = code.indexOf("for (const _s of _sceneSystems) await engine.use(_s);");
