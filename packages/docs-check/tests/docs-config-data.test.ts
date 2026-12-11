@@ -30,14 +30,20 @@ function fencesOf(file: string): Fence[] {
   return extractFences(read(file), file);
 }
 
-/** Every markdown page of `docs/`, EN and FR, except the two config migration notes. */
+const SKIPPED_PAGES = new Set(["migration-config.md", "errors.md"]);
+
+/**
+ * Every markdown page of `docs/`, EN and FR, except the two config migration notes and the
+ * errors pages. The errors pages are generated from `errors.table.json` files and name the
+ * removed key in the text of its error.
+ */
 function docPages(dir = "docs"): string[] {
   const pages: string[] = [];
   for (const entry of readdirSync(path.join(root, dir), { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name.startsWith(".")) continue;
     const rel = `${dir}/${entry.name}`;
     if (entry.isDirectory()) pages.push(...docPages(rel));
-    else if (entry.name.endsWith(".md") && entry.name !== "migration-config.md") pages.push(rel);
+    else if (entry.name.endsWith(".md") && !SKIPPED_PAGES.has(entry.name)) pages.push(rel);
   }
   return pages.sort();
 }
