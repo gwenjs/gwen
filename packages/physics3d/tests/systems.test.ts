@@ -242,6 +242,36 @@ describe("createPhysicsKinematicSyncSystem", () => {
     expect(physics.setKinematicPosition).not.toHaveBeenCalled();
   });
 
+  it("removes its engine:before-update listener from the hook bus on teardown", () => {
+    const factory = createPhysicsKinematicSyncSystem({ positionComponent: position });
+    const instance = factory();
+    const physics = makePhysicsMock();
+    const engine = makeEngine([liveEntity(1n, () => ({ x: 0, y: 0, z: 0 }))], physics);
+    // A real hook bus that also keeps the set of listeners it holds.
+    const bus = createHooks();
+    const held = new Set<unknown>();
+    engine.hooks = {
+      hook(event: string, fn: () => void) {
+        held.add(fn);
+        bus.hook(event, fn);
+      },
+      removeHook(event: string, fn: () => void) {
+        held.delete(fn);
+        bus.removeHook(event, fn);
+      },
+      callHook: (event: string, ...args: unknown[]) => bus.callHook(event, ...args),
+    };
+
+    instance.setup(engine);
+    expect(held.size).toBe(1);
+
+    instance.teardown();
+    expect(held.size).toBe(0);
+
+    // A second teardown must stay safe.
+    expect(() => instance.teardown()).not.toThrow();
+  });
+
   it("does not sync on engine:before-update before setup", () => {
     const factory = createPhysicsKinematicSyncSystem({ positionComponent: position });
     const instance = factory() as any;
