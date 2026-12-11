@@ -7,7 +7,7 @@
 
 import { defineWasmSurface } from "#gwen/bridge";
 import type { WasmSurfaceHandle, WasmSurfaceSpec } from "#gwen/bridge";
-import type { Physics2DWasmBridge } from "./bridge";
+import type { Physics2DWasmBridge } from "./wasm-exports.generated";
 import { PHYSICS2D_WASM_EXPORTS } from "./wasm-export-names";
 
 export type { Physics2DWasmBridge };
