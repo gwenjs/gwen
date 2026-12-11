@@ -2,13 +2,16 @@
 /**
  * node scripts/wasm-interface.mjs --write|--check [--root <dir>]
  *
- * `--check` writes nothing: it rebuilds the eight lock fields of each build and
+ * `--check` writes nothing: it rebuilds the nine lock fields of each build and
  * compares them with the lock. The -dev builds are compared on names,
- * rawExports and imports with the release lock; they may add imports.
+ * rawExports, imports and fallible with the release lock; they may add imports.
  * `--write` writes scripts/wasm-interface/<build>.lock.json for light, physics2d and
  * physics3d. Fields: build, wasmBindgen from Cargo.lock, sorted names,
  * rawExports, imports from gwen_core_factory.js CONTRACT, and sorted js, wasm,
- * dts from the glue. rustc and wasm-pack must match wasm-size.json.
+ * dts from the glue, then fallible: the sorted `Class.member` names (constructor
+ * and getters too) and bare module functions whose glue body holds
+ * `throw takeObject(`, that is the exports that can return a Rust error.
+ * rustc and wasm-pack must match wasm-size.json.
  * No dependency.
  */
 
@@ -325,10 +328,9 @@ function prototypeLines(proto, label) {
 
 /**
  * @param {string} root
- * @param {string} build
+ * @param {string} rel
  */
-async function jsLines(root, build) {
-  const rel = glueRel(build, "gwen_core.js");
+async function loadGlue(root, rel) {
   let loaded;
   try {
     loaded = await import(pathToFileURL(requireGlue(root, rel)).href);
@@ -344,11 +346,75 @@ async function jsLines(root, build) {
   if (typeof engine !== "function" || typeof entity !== "function") {
     fail(`[wasm-interface] ${rel} failed to load: missing Engine or JsEntityId`);
   }
+  return { loaded, engine, entity };
+}
+
+/**
+ * @param {string} root
+ * @param {string} build
+ */
+async function jsLines(root, build) {
+  const { loaded, engine, entity } = await loadGlue(root, glueRel(build, "gwen_core.js"));
   return [
     ...prototypeLines(engine.prototype, `${build} Engine`),
     ...prototypeLines(entity.prototype, `${build} JsEntityId`),
     ...freeLines(loaded, `${build} glue`),
   ].sort();
+}
+
+const THROWS = "throw takeObject(";
+
+/** The constructor text of a class source, or "" when the class has none. @param {string} source */
+function constructorSource(source) {
+  const head = /(?<![\w.])constructor\s*\([^)]*\)\s*\{/.exec(source);
+  if (head === null) return "";
+  let depth = 0;
+  for (let index = head.index + head[0].length - 1; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    else if (source[index] === "}") depth -= 1;
+    if (depth === 0) return source.slice(head.index, index + 1);
+  }
+  return "";
+}
+
+/**
+ * Members whose glue body holds `throw takeObject(`, named as the dts names them.
+ * @param {Function} cls
+ * @param {string} owner
+ */
+function fallibleMembers(cls, owner) {
+  /** @type {string[]} */
+  const out = [];
+  if (constructorSource(Function.prototype.toString.call(cls)).includes(THROWS)) {
+    out.push(`${owner}.constructor`);
+  }
+  for (const name of Object.getOwnPropertyNames(cls.prototype)) {
+    if (name === "constructor") continue;
+    const desc = Object.getOwnPropertyDescriptor(cls.prototype, name);
+    const fn = desc?.get ?? desc?.value;
+    if (typeof fn === "function" && Function.prototype.toString.call(fn).includes(THROWS)) {
+      out.push(`${owner}.${name}`);
+    }
+  }
+  return out;
+}
+
+/**
+ * @param {string} root
+ * @param {string} dir the build folder, `light` or `light-dev`
+ */
+async function fallibleLines(root, dir) {
+  const { loaded, engine, entity } = await loadGlue(root, glueRel(dir, "gwen_core.js"));
+  /** @type {string[]} */
+  const out = [...fallibleMembers(engine, "Engine"), ...fallibleMembers(entity, "JsEntityId")];
+  for (const name of Object.keys(loaded)) {
+    if (GLUE_RUNTIME.has(name)) continue;
+    const fn = loaded[name];
+    if (typeof fn === "function" && Function.prototype.toString.call(fn).includes(THROWS)) {
+      out.push(name);
+    }
+  }
+  return out.sort();
 }
 
 /**
@@ -402,7 +468,7 @@ async function writeLocks(root) {
       `[wasm-interface] --write needs rustc ${pins.rust} and wasm-pack ${pins.wasmPack} (found rustc ${foundRust}, wasm-pack ${foundPack}): the lock is generated with the pinned toolchain, never by hand`,
     );
   }
-  /** @type {{ build: string, names: string[], rawExports: string[], imports: string[], js: string[], wasm: string[], dts: string[] }[]} */
+  /** @type {{ build: string, names: string[], rawExports: string[], imports: string[], js: string[], wasm: string[], dts: string[], fallible: string[] }[]} */
   const shapes = [];
   for (const build of BUILDS) {
     shapes.push({
@@ -411,6 +477,7 @@ async function writeLocks(root) {
       js: await jsLines(root, build),
       wasm: wasmLines(root, build),
       dts: dtsLines(root, build),
+      fallible: await fallibleLines(root, build),
     });
   }
   const wasmBindgen = lockVersion(root);
@@ -428,6 +495,7 @@ async function writeLocks(root) {
         js: shape.js,
         wasm: shape.wasm,
         dts: shape.dts,
+        fallible: shape.fallible,
       })}\n`,
     );
   }
@@ -487,6 +555,7 @@ function readLock(root, build) {
   const js = parsed && typeof parsed === "object" ? stringList(parsed.js) : null;
   const wasm = parsed && typeof parsed === "object" ? stringList(parsed.wasm) : null;
   const dts = parsed && typeof parsed === "object" ? stringList(parsed.dts) : null;
+  const fallible = parsed && typeof parsed === "object" ? stringList(parsed.fallible) : null;
   if (
     !names ||
     !rawExports ||
@@ -494,6 +563,7 @@ function readLock(root, build) {
     !js ||
     !wasm ||
     !dts ||
+    !fallible ||
     typeof parsed.build !== "string" ||
     typeof parsed.wasmBindgen !== "string"
   ) {
@@ -509,6 +579,7 @@ function readLock(root, build) {
       js,
       wasm,
       dts,
+      fallible,
     },
   };
 }
@@ -528,8 +599,10 @@ async function checkLocks(root) {
       js: await jsLines(root, build),
       wasm: wasmLines(root, build),
       dts: dtsLines(root, build),
+      fallible: await fallibleLines(root, build),
     };
     const dev = await loadContract(root, `${build}-dev`);
+    const devFallible = await fallibleLines(root, `${build}-dev`);
     if ("error" in read) {
       diffs.push(read.error);
       continue;
@@ -543,7 +616,7 @@ async function checkLocks(root) {
         `[wasm-interface] ${build}.wasmBindgen differs: Cargo.lock ${version} != lock ${lock.wasmBindgen}`,
       );
     }
-    for (const field of ["names", "rawExports", "imports", "js", "wasm", "dts"]) {
+    for (const field of ["names", "rawExports", "imports", "js", "wasm", "dts", "fallible"]) {
       const line = diffLine(build, field, built[field], lock[field], false);
       if (line) diffs.push(line);
     }
@@ -551,8 +624,9 @@ async function checkLocks(root) {
       names: [...dev.names].sort(),
       rawExports: [...dev.rawExports].sort(),
       imports: [...dev.imports].sort(),
+      fallible: devFallible,
     };
-    for (const field of ["names", "rawExports", "imports"]) {
+    for (const field of ["names", "rawExports", "imports", "fallible"]) {
       const line = diffLine(
         `${build}-dev`,
         field,

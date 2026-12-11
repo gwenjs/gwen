@@ -21,7 +21,17 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixtureRoot = join(repoRoot, "scripts/fixtures/wasm-interface");
 const scriptPath = join(repoRoot, "scripts/wasm-interface.mjs");
 const BUILDS = ["light", "physics2d", "physics3d"];
-const KEYS = ["build", "wasmBindgen", "names", "rawExports", "imports", "js", "wasm", "dts"];
+const KEYS = [
+  "build",
+  "wasmBindgen",
+  "names",
+  "rawExports",
+  "imports",
+  "js",
+  "wasm",
+  "dts",
+  "fallible",
+];
 const SENTINEL = '{"wasmBindgen":"do-not-touch"}\n';
 const JS_VIEW = ["create_entity(a, b)", "get ptr()", "gwen_abi_fingerprint()"];
 const WASM_VIEW = ["engine_new ()->(f64)", "gwen_abi_fingerprint (i32)->(i32)"];
@@ -39,6 +49,7 @@ const LIGHT_LOCK = `${JSON.stringify({
   js: JS_VIEW,
   wasm: WASM_VIEW,
   dts: DTS_VIEW,
+  fallible: [],
 })}\n`;
 const SORTED_NAMES = ["Engine", "Zebra"];
 
