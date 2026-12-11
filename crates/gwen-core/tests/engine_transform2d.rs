@@ -185,7 +185,7 @@ fn export_body(text: &str, name: &str) -> Result<String, String> {
     let head = format!("pub fn {name}(");
     let mut starts = text.match_indices(&head).map(|(at, _)| at);
     let (Some(at), None) = (starts.next(), starts.next()) else {
-        return Err(format!("`{head}` is not found exactly once in bindings.rs"));
+        return Err(format!("`{head}` is not found exactly once in the source"));
     };
     let rest = &text[at..];
     let open = rest.find('{').ok_or(format!("`{head}` has no body"))?;
@@ -207,7 +207,7 @@ fn export_body(text: &str, name: &str) -> Result<String, String> {
 
 #[test]
 fn the_sixteen_transform_exports_only_delegate_to_the_core() -> Result<(), String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bindings.rs");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bindings/transform2d.rs");
     let text = fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?;
     let mut failures = Vec::new();
     for name in [
@@ -427,7 +427,7 @@ fn core_history_writes_last_index_and_refuses_max_entities_index() -> Result<(),
 
 #[test]
 fn the_two_history_exports_only_delegate_to_the_core() -> Result<(), String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bindings.rs");
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bindings/transform2d.rs");
     let text = fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?;
     let mut failures = Vec::new();
     for name in ["transform_history_commit", "transform_history_ptr"] {

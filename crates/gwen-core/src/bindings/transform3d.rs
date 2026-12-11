@@ -1,0 +1,125 @@
+use super::{CoreError, Engine};
+use wasm_bindgen::prelude::*;
+
+#[wasm_bindgen]
+impl Engine {
+    /// Inserts a root 3D node at the local pose.
+    ///
+    /// A zero or non-finite quaternion is stored as the identity. An existing
+    /// node for this generation is kept. The first history commit snaps.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CoreError::EntityNotAlive`] when `index` has no live entity. No node is stored.
+    #[wasm_bindgen]
+    #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
+    pub fn transform3d_add(
+        &mut self,
+        index: u32,
+        x: f32,
+        y: f32,
+        z: f32,
+        qx: f32,
+        qy: f32,
+        qz: f32,
+        qw: f32,
+        sx: f32,
+        sy: f32,
+        sz: f32,
+    ) -> Result<(), CoreError> {
+        self.core
+            .transform3d_add(index, x, y, z, qx, qy, qz, qw, sx, sy, sz)
+    }
+
+    /// Sets the local position. No 3D node: the call changes nothing.
+    #[wasm_bindgen]
+    pub fn transform3d_set_position(&mut self, index: u32, x: f32, y: f32, z: f32) {
+        self.core.transform3d_set_position(index, x, y, z)
+    }
+
+    /// Sets the local rotation. A zero or non-finite quaternion becomes the identity.
+    ///
+    /// No 3D node: the call changes nothing.
+    #[wasm_bindgen]
+    pub fn transform3d_set_rotation(&mut self, index: u32, qx: f32, qy: f32, qz: f32, qw: f32) {
+        self.core.transform3d_set_rotation(index, qx, qy, qz, qw)
+    }
+
+    /// Sets the local scale. No 3D node: the call changes nothing.
+    #[wasm_bindgen]
+    pub fn transform3d_set_scale(&mut self, index: u32, sx: f32, sy: f32, sz: f32) {
+        self.core.transform3d_set_scale(index, sx, sy, sz)
+    }
+
+    /// Parents `child_index`, or detaches it when `parent_index` is `u32::MAX`.
+    ///
+    /// Local pose is kept. A missing node on either side returns `Ok` and changes
+    /// nothing. Self-parent and a cycle return [`CoreError::InvalidParent`].
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::InvalidParent`] when the parent is the child or one of its descendants.
+    #[wasm_bindgen]
+    pub fn transform3d_set_parent(
+        &mut self,
+        child_index: u32,
+        parent_index: u32,
+    ) -> Result<(), CoreError> {
+        self.core.transform3d_set_parent(child_index, parent_index)
+    }
+
+    /// The next 3D history commit sets bit 2. No node: the call changes nothing.
+    #[wasm_bindgen]
+    pub fn transform3d_mark_teleport(&mut self, index: u32) {
+        self.core.transform3d_mark_teleport(index)
+    }
+
+    /// Returns true if the entity has a 3D transform node. Never reads the 2D store.
+    #[wasm_bindgen]
+    pub fn transform3d_has(&self, index: u32) -> bool {
+        self.core.transform3d_has(index)
+    }
+
+    /// Writes 10 little-endian `f32` values at `ptr`: position xyz, quaternion xyzw, scale xyz.
+    ///
+    /// Propagates dirty 3D nodes first. `ptr` must be a live `alloc_shared_buffer`
+    /// of at least 40 bytes. That check runs before the node lookup. No node:
+    /// `Ok(false)` and the buffer is left unchanged.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::InvalidSharedBuffer`] when `ptr` is not a live buffer, or is shorter than 40 bytes.
+    #[wasm_bindgen]
+    pub fn transform3d_read_world(&mut self, index: u32, ptr: usize) -> Result<bool, CoreError> {
+        self.core.transform3d_read_world(index, ptr)
+    }
+
+    /// Packs every 3D node into the buffer that was not written last.
+    ///
+    /// The first call allocates two zeroed buffers of `2 * max_entities * 48` bytes.
+    /// When that product overflows, or `try_reserve_exact` fails, this returns
+    /// [`CoreError::HistoryBuffersUnavailable`] and stores nothing.
+    ///
+    /// A successful call returns only `0` or `1`. Each slot is 48 bytes. Bit 0
+    /// means the slot has a live node. Bit 2 is set for a node created, re-parented,
+    /// or marked since the previous commit, and that mark clears once the slot is
+    /// stored. A slot with no node is 48 zero bytes. A deleted wasm entity keeps
+    /// its record and the next commit leaves that slot zero. The 2D history buffers
+    /// are not touched. `update_transforms` does not commit this history.
+    ///
+    /// # Errors
+    ///
+    /// [`CoreError::HistoryBuffersUnavailable`] when the buffers cannot be allocated.
+    #[wasm_bindgen]
+    pub fn transform3d_history_commit(&mut self) -> Result<u32, CoreError> {
+        self.core.transform3d_history_commit()
+    }
+
+    /// Byte address of 3D history buffer `0` or `1`.
+    ///
+    /// Returns `0` before the first successful 3D commit, and when `buffer` is greater than 1.
+    #[wasm_bindgen]
+    pub fn transform3d_history_ptr(&self, buffer: u32) -> usize {
+        self.core.transform3d_history_ptr(buffer)
+    }
+}
