@@ -252,7 +252,7 @@ src/modules/
 
 ### Hot Reload in Dev
 
-A change, an addition, or a removal under `src/modules/` sends `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:436`). A change of `gwen.config.ts` sends `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:426`). The dev server restarts and the page does not reload by itself (`packages/vite/src/hmr/runtime.ts:202`). Modules of an npm package, under `node_modules`, are not watched (`packages/vite/src/index.ts:434`). An import of `gwen.config.ts` is re-read when the server restarts and is not watched (`packages/vite/src/index.ts:425`, `packages/vite/src/index.ts:247`).
+A change, an addition, or a removal under `src/modules/` sends `VITE:HMR_MODULE_CHANGED` (`packages/vite/src/index.ts:433`). A change of `gwen.config.ts` sends `VITE:HMR_CONFIG_CHANGED` (`packages/vite/src/index.ts:423`). The dev server restarts and the page does not reload by itself (`packages/vite/src/hmr/runtime.ts:202`). Modules of an npm package, under `node_modules`, are not watched (`packages/vite/src/index.ts:431`). An import of `gwen.config.ts` is re-read when the server restarts and is not watched (`packages/vite/src/index.ts:422`, `packages/vite/src/index.ts:248`).
 
 ## Build-Time API (GwenKit)
 
