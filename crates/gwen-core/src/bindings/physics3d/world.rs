@@ -5,6 +5,10 @@ use wasm_bindgen::prelude::*;
 impl Engine {
     // ─── Physics 3D — World lifecycle ─────────────────────────────────────────
 
+    /// Create the 3D physics world with gravity `(gx, gy, gz)` in metres per second squared.
+    ///
+    /// An export that needs the world refuses with `WorldNotInitialized`
+    /// (`PHYSICS3D:NOT_INITIALIZED`) until this has run. `_max_entities` is not used.
     pub fn physics3d_init(&mut self, gx: f32, gy: f32, gz: f32, _max_entities: u32) {
         self.physics3d.init(gx, gy, gz);
     }
@@ -15,8 +19,9 @@ impl Engine {
     /// 3D node. A root is refreshed from that local pose. A child keeps its parent.
     ///
     /// # Errors
-    /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `InvalidStepDelta` when `delta` is not finite or is outside `0..=1`.
+    /// `WorldNotInitialized` (`PHYSICS3D:NOT_INITIALIZED`) when `physics3d_init` has not run.
+    /// `InvalidStepDelta` (`PHYSICS3D:INVALID_STEP_DELTA`) when `delta` is not finite or is
+    /// outside `0..=1`.
     /// The world is not stepped.
     pub fn physics3d_step(&mut self, delta: f32) -> Result<(), Physics3DError> {
         let core = &mut self.core;
@@ -59,7 +64,8 @@ impl Engine {
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
     /// `InvalidBodyKind` when `kind` is not 0, 1 or 2.
-    /// `BodyAlreadyExists` when the slot already has a body; the first body is kept.
+    /// `BodyAlreadyExists` (`PHYSICS3D:BODY_ALREADY_EXISTS`) when the slot already has a body; the
+    /// first body is kept.
     ///
     /// # Arguments
     /// * `entity_index`    — ECS entity slot index.

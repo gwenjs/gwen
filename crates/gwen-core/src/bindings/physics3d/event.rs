@@ -16,7 +16,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_get_sensor_state(
         &self,
         entity_index: u32,
@@ -132,7 +132,7 @@ impl Engine {
     /// [`physics3d_step`] call also implicitly clears the buffer.
     ///
     /// # Errors
-    /// `WorldNotInitialized` when `physics3d_init` has not run.
+    /// `WorldNotInitialized` (`PHYSICS3D:NOT_INITIALIZED`) when `physics3d_init` has not run.
     pub fn physics3d_consume_events(&mut self) -> Result<(), Physics3DError> {
         let world = self.world3d_mut()?;
         world.consume_events();

@@ -12,7 +12,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     pub fn physics3d_remove_body(&mut self, entity_index: u32) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         body_found(world.remove_body(entity_index), entity_index)
@@ -192,7 +192,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the slot has no body.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the slot has no body.
     /// `InvalidBodyKind` when Rapier reports a body type this API never creates.
     pub fn physics3d_get_body_kind(&self, entity_index: u32) -> Result<u8, Physics3DError> {
         let world = self.world3d()?;

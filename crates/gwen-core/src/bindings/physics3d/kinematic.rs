@@ -53,8 +53,9 @@ impl Engine {
     /// Number of bodies updated.
     ///
     /// # Errors
-    /// Returns [`Physics3DError::WorldNotInitialized`] and `BUFFER_LENGTH_MISMATCH` naming `vx`,
-    /// `vy` or `vz` (checked in that order). No body moves on error.
+    /// Returns [`Physics3DError::WorldNotInitialized`] and `BUFFER_LENGTH_MISMATCH`
+    /// (`PHYSICS3D:BUFFER_LENGTH_MISMATCH`) naming `vx`, `vy` or `vz` (checked in that order).
+    /// No body moves on error.
     pub fn physics3d_bulk_step_kinematics(
         &mut self,
         slots: &[u32],
@@ -81,8 +82,9 @@ impl Engine {
     /// Number of bodies updated.
     ///
     /// # Errors
-    /// Returns [`Physics3DError::WorldNotInitialized`] and `BUFFER_LENGTH_MISMATCH` naming `wx`,
-    /// `wy` or `wz` (checked in that order). No body moves on error.
+    /// Returns [`Physics3DError::WorldNotInitialized`] and `BUFFER_LENGTH_MISMATCH`
+    /// (`PHYSICS3D:BUFFER_LENGTH_MISMATCH`) naming `wx`, `wy` or `wz` (checked in that order).
+    /// No body moves on error.
     pub fn physics3d_bulk_step_kinematic_rotations(
         &mut self,
         slots: &[u32],

@@ -17,10 +17,11 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when either entity has no body. The error names the first one missing,
-    /// `entity_a` before `entity_b`.
-    /// `InvalidJoint` when an anchor, axis, spring value or used joint limit is NaN or infinite
-    /// (a limit may be infinite on one side). The check runs after the body check.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when either entity has no body. The error names
+    /// the first one missing, `entity_a` before `entity_b`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when an anchor, axis, spring value or used joint
+    /// limit is NaN or infinite (a limit may be infinite on one side). The check runs after the
+    /// body check.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_add_fixed_joint(
         &mut self,
@@ -52,10 +53,11 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when either entity has no body. The error names the first one missing,
-    /// `entity_a` before `entity_b`.
-    /// `InvalidJoint` when an anchor, axis, spring value or used joint limit is NaN or infinite
-    /// (a limit may be infinite on one side). The check runs after the body check.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when either entity has no body. The error names
+    /// the first one missing, `entity_a` before `entity_b`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when an anchor, axis, spring value or used joint
+    /// limit is NaN or infinite (a limit may be infinite on one side). The check runs after the
+    /// body check.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_add_revolute_joint(
         &mut self,
@@ -96,10 +98,11 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when either entity has no body. The error names the first one missing,
-    /// `entity_a` before `entity_b`.
-    /// `InvalidJoint` when an anchor, axis, spring value or used joint limit is NaN or infinite
-    /// (a limit may be infinite on one side). The check runs after the body check.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when either entity has no body. The error names
+    /// the first one missing, `entity_a` before `entity_b`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when an anchor, axis, spring value or used joint
+    /// limit is NaN or infinite (a limit may be infinite on one side). The check runs after the
+    /// body check.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_add_prismatic_joint(
         &mut self,
@@ -137,10 +140,11 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when either entity has no body. The error names the first one missing,
-    /// `entity_a` before `entity_b`.
-    /// `InvalidJoint` when an anchor, axis, spring value or used joint limit is NaN or infinite
-    /// (a limit may be infinite on one side). The check runs after the body check.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when either entity has no body. The error names
+    /// the first one missing, `entity_a` before `entity_b`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when an anchor, axis, spring value or used joint
+    /// limit is NaN or infinite (a limit may be infinite on one side). The check runs after the
+    /// body check.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_add_ball_joint(
         &mut self,
@@ -172,10 +176,11 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when either entity has no body. The error names the first one missing,
-    /// `entity_a` before `entity_b`.
-    /// `InvalidJoint` when an anchor, axis, spring value or used joint limit is NaN or infinite
-    /// (a limit may be infinite on one side). The check runs after the body check.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when either entity has no body. The error names
+    /// the first one missing, `entity_a` before `entity_b`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when an anchor, axis, spring value or used joint
+    /// limit is NaN or infinite (a limit may be infinite on one side). The check runs after the
+    /// body check.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_add_spring_joint(
         &mut self,
@@ -217,7 +222,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `JointNotFound` when no joint is registered for `id`.
+    /// `JointNotFound` (`PHYSICS3D:JOINT_NOT_FOUND`) when no joint is registered for `id`.
     pub fn physics3d_remove_joint(&mut self, id: u32) -> Result<bool, Physics3DError> {
         let world = self.world3d_mut()?;
         world.remove_joint(id)?;
@@ -236,8 +241,9 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `JointNotFound` when no joint is registered for `id`.
-    /// `InvalidJoint` when a float is NaN or infinite. The check runs after the joint check.
+    /// `JointNotFound` (`PHYSICS3D:JOINT_NOT_FOUND`) when no joint is registered for `id`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when a float is NaN or infinite. The check runs
+    /// after the joint check.
     pub fn physics3d_set_joint_motor_velocity(
         &mut self,
         id: u32,
@@ -262,8 +268,9 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `JointNotFound` when no joint is registered for `id`.
-    /// `InvalidJoint` when a float is NaN or infinite. The check runs after the joint check.
+    /// `JointNotFound` (`PHYSICS3D:JOINT_NOT_FOUND`) when no joint is registered for `id`.
+    /// `InvalidJoint` (`PHYSICS3D:INVALID_JOINT`) when a float is NaN or infinite. The check runs
+    /// after the joint check.
     pub fn physics3d_set_joint_motor_position(
         &mut self,
         id: u32,
@@ -287,7 +294,7 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `JointNotFound` when no joint is registered for `id`.
+    /// `JointNotFound` (`PHYSICS3D:JOINT_NOT_FOUND`) when no joint is registered for `id`.
     pub fn physics3d_set_joint_enabled(
         &mut self,
         id: u32,

@@ -23,9 +23,10 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run. It wins over `InvalidNavGrid`.
-    /// `InvalidNavGrid` when a dimension is zero, the cell count overflows, the cell count is
-    /// above `MAX_NAVGRID_CELLS`, or the number of cell bytes differs from the cell count.
-    /// A dimension error wins over a length error. A refusal keeps the grid that was uploaded before.
+    /// `InvalidNavGrid` (`PHYSICS3D:INVALID_NAVGRID`) when a dimension is zero, the cell count
+    /// overflows, the cell count is above `MAX_NAVGRID_CELLS`, or the number of cell bytes differs
+    /// from the cell count. A dimension error wins over a length error. A refusal keeps the grid
+    /// that was uploaded before.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_init_navgrid_3d(
         &mut self,
@@ -57,9 +58,10 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `NavGridNotInitialized` when no grid has been uploaded.
-    /// `InvalidPathRequest` when a rounded cell coordinate is not finite or is past
-    /// `MAX_PATH_COORD`. A refusal does not write the path buffer.
+    /// `NavGridNotInitialized` (`PHYSICS3D:NAVGRID_NOT_INITIALIZED`) when no grid has been
+    /// uploaded.
+    /// `InvalidPathRequest` (`PHYSICS3D:INVALID_PATH_REQUEST`) when a rounded cell coordinate is
+    /// not finite or is past `MAX_PATH_COORD`. A refusal does not write the path buffer.
     pub fn physics3d_find_path_3d(
         &mut self,
         from_x: f32,

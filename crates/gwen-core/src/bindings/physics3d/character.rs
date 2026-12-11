@@ -22,9 +22,9 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `BodyNotFound` when the entity has no body.
-    /// `CharacterControllerLimitReached` when all slots are taken. The check runs before any
-    /// insert, so a refusal leaves the pool as it was.
+    /// `BodyNotFound` (`PHYSICS3D:BODY_NOT_FOUND`) when the entity has no body.
+    /// `CharacterControllerLimitReached` (`PHYSICS3D:CHARACTER_CONTROLLER_LIMIT_REACHED`) when all
+    /// slots are taken. The check runs before any insert, so a refusal leaves the pool as it was.
     /// `InvalidCollider` when `skin_width` is NaN or negative, which rapier asserts on.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics3d_add_character_controller(
@@ -54,7 +54,8 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `CharacterControllerNotFound` when the entity has no controller.
+    /// `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) when the entity
+    /// has no controller.
     /// `BodyNotFound` when the controller's body was removed.
     pub fn physics3d_character_controller_move(
         &mut self,
@@ -94,7 +95,8 @@ impl Engine {
     ///
     /// # Errors
     /// `WorldNotInitialized` when `physics3d_init` has not run.
-    /// `CharacterControllerNotFound` when the entity has no controller.
+    /// `CharacterControllerNotFound` (`PHYSICS3D:CHARACTER_CONTROLLER_NOT_FOUND`) when the entity
+    /// has no controller.
     pub fn physics3d_remove_character_controller(
         &mut self,
         entity_index: u32,
