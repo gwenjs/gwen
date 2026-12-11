@@ -244,6 +244,32 @@ test("loadStructural skips a diff with no moved test file", () => {
   }
 });
 
+test("loadStructural does not report a size row as stale", () => {
+  const big = "packages/kit/src/big.ts";
+  const edge = { rule: "edge:x", file: "packages/kit/src/a.ts", to: "@gwenjs/core", from: "@gwenjs/kit", count: 1 };
+  const size = { rule: "size:ts", file: big, to: "@gwenjs/kit", from: "@gwenjs/kit", count: 3 };
+  const map = JSON.parse(ARCH_MAP);
+  map.rules.push({ id: "size:ts", kind: "size", max: 2, record: "0010", fix: "split" });
+  const cwd = baseRepo({
+    "architecture/map.json": `${JSON.stringify(map)}\n`,
+    "architecture/baseline.json": `${JSON.stringify({ entries: [edge, size] })}\n`,
+    [big]: "export const a = 1;\nexport const b = 2;\nexport const c = 3;\n",
+  });
+  const saved = process.env.HYGIENE_BASE;
+  try {
+    const changed = "packages/kit/src/other.ts";
+    writeRel(cwd, changed, "export const other = 1;\n");
+    commitAll(cwd, "head");
+    process.env.HYGIENE_BASE = "base";
+    const run = loadStructural(cwd, [changed], []).structural?.headRun;
+    assert.deepEqual(run?.stale, [edge]);
+  } finally {
+    if (saved === undefined) delete process.env.HYGIENE_BASE;
+    else process.env.HYGIENE_BASE = saved;
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
 test("docs state the matched file rule", () => {
   const claude = readFileSync(join(REPO_ROOT, "CLAUDE.md"), "utf8");
   const header = readFileSync(join(REPO_ROOT, "scripts/check-pr-contract.mjs"), "utf8")
