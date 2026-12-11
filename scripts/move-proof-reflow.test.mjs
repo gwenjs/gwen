@@ -196,3 +196,16 @@ test("reflow refuses a changed char literal", () => {
   );
   refuses({ removed: LITERALS, added: LITERALS_REFLOWED, mutated, at: 9 });
 });
+
+test("reflow refuses a multi-char operator split in two", () => {
+  const removed = ["    let n =", "        a && b;"];
+  refuses({ removed, added: ["let n = a && b;"], mutated: ["let n = a & &b;"], at: 1 });
+  const arrow = ["fn t() -> R", "{", "}"];
+  refuses({ removed: arrow, added: ["fn t() -> R {", "}"], mutated: ["fn t() - > R {", "}"], at: 1 });
+});
+
+test("reflow still joins a method chain split after a question mark", () => {
+  const removed = ["    let n = x?", "        .f();"];
+  const { diff } = reflow({ removed, added: ["let n = x?.f();"] });
+  assert.deepEqual(verdict(moveProof(diff)), [true, 0, []]);
+});
