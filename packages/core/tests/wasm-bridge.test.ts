@@ -207,7 +207,11 @@ describe("WasmBridge — with injected mock", () => {
     expect((first as GwenWasmPanicError).exportName).toBe("sync_transforms_to_buffer");
     expect((first as GwenWasmPanicError).cause).toBe(trap);
 
-    mock.create_entity = vi.fn(() => ({ index: 1, generation: 0, free: () => {} }));
+    let entered = 0;
+    mock.create_entity = () => {
+      entered += 1;
+      return { index: 1, generation: 0, free: () => {} };
+    };
     let second: unknown;
     try {
       poisoned.createEntity();
@@ -215,7 +219,7 @@ describe("WasmBridge — with injected mock", () => {
       second = error;
     }
     expect(second).toBeInstanceOf(GwenWasmPanicError);
-    expect(mock.create_entity).not.toHaveBeenCalled();
+    expect(entered).toBe(0);
 
     poisoned._reset();
     poisoned._injectMock(mock);
