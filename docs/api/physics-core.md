@@ -88,6 +88,9 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | --- | --- |
 | 2D step | No step when `dt` is NaN, or is 0 or negative. A delta above 1 s, `Infinity` included, throws `PHYSICS2D:INVALID_STEP_DELTA`. |
 | 3D force | `applyForce` stores the force and applies it once per frame as force times `dt`. |
+| 2D force | A force is dropped when `dt` is not finite or not above zero: `applyImpulse` is not called with a zero impulse, and the sum is cleared. |
+| 2D `applyForce` | On a disabled body `applyForce` does nothing, as in 3D. A force added while disabled no longer reaches the body after `enable()`. |
+| 2D leftover force | A force left over when a frame runs on a disabled body is dropped in that frame. It is not applied after `enable()`. |
 | 3D filters | A collider `layer` and `mask` take effect. |
 | 3D material | An unknown material name throws `PHYSICS3D:UNKNOWN_MATERIAL`. |
 | 2D contacts | Registry callbacks receive `aColliderId` and `bColliderId`. Prefab `onCollision` runs after every `onContact`. A frame with no owned contact emits no `physics:collision`. See [Plugin](#plugin). |

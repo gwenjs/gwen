@@ -68,3 +68,5 @@ export {
 
 export { decodeDisabledBodyReason, emitDisabledBodies } from "./disabled-bodies.js";
 export type { DisabledBodyEvent, DisabledBodyHost, DisabledBodyReason } from "./disabled-bodies.js";
+
+export { BodyLifecycle, ForceAccumulator } from "./body-lifecycle.js";

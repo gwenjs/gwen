@@ -3,6 +3,7 @@
  */
 import { onBeforeUpdate } from "@gwenjs/core/system";
 import { useEntityId } from "@gwenjs/core/actor";
+import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
 import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types";
 import { usePhysics2D } from "../composables";
 
@@ -60,17 +61,11 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
     }
   }
 
-  _createBody();
-  let _active = true;
-  let _accFx = 0;
-  let _accFy = 0;
+  const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
+  const forces = new ForceAccumulator(lifecycle, (x, y) => physics.applyImpulse(entityId, x, y));
 
   onBeforeUpdate((dt) => {
-    if (_active && (_accFx !== 0 || _accFy !== 0)) {
-      physics.applyImpulse(entityId, _accFx * dt, _accFy * dt);
-      _accFx = 0;
-      _accFy = 0;
-    }
+    forces.flush(dt);
   });
 
   return {
@@ -78,7 +73,7 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
       return _bodyHandle;
     },
     get active() {
-      return _active;
+      return lifecycle.active;
     },
     get velocity() {
       return physics.getLinearVelocity(entityId) ?? { x: 0, y: 0 };
@@ -88,34 +83,29 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
      * Forces are accumulated each frame and converted to an impulse (`force * dt`)
      * via `applyImpulse` in the `onBeforeUpdate` hook. The accumulator is reset
      * after each flush, so this must be called every frame to sustain a force.
+     * A frame whose `dt` is not finite or not above zero drops the force. Does nothing
+     * while the body is disabled.
      */
     applyForce(fx: number, fy: number) {
-      _accFx += fx;
-      _accFy += fy;
+      forces.add(fx, fy);
     },
     applyImpulse(ix: number, iy: number) {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.applyImpulse(entityId, ix, iy);
     },
     setVelocity(vx: number, vy: number) {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.setLinearVelocity(entityId, vx, vy);
     },
     enable() {
-      if (!_active) {
-        // Re-register the body so physics calls operate on a valid body handle.
-        _createBody();
-        _active = true;
-      }
+      // Re-registers the body so physics calls operate on a valid body handle.
+      lifecycle.enable();
     },
     disable() {
-      if (_active) {
-        physics.removeBody(entityId);
-        _active = false;
-      }
+      lifecycle.disable();
     },
     teleport(x: number, y: number) {
-      if (!_active) return;
+      if (!lifecycle.active) return;
       physics.teleportBody(entityId, x, y);
     },
   };
