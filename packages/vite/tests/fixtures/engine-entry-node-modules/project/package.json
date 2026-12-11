@@ -1,0 +1,5 @@
+{
+  "name": "engine-entry-node-modules-project",
+  "private": true,
+  "type": "module"
+}
