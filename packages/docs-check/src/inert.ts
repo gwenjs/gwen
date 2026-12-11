@@ -1,6 +1,18 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
+// The one generated-file mark of the repo. A variable specifier keeps the untyped script out of tsc.
+const generatedFiles: unknown = await import(
+  new URL("../../../scripts/generated-files.mjs", import.meta.url).href
+);
+const mark =
+  typeof generatedFiles === "object" && generatedFiles !== null && "mark" in generatedFiles
+    ? generatedFiles.mark
+    : undefined;
+
+/** A file whose first line has the `@generated` mark copies docs from its source. */
+const isGenerated = (firstLine: string): boolean => mark instanceof RegExp && mark.test(firstLine);
+
 const PHRASES = [
   "not yet " + "supported",
   "not yet " + "implemented",
@@ -24,6 +36,7 @@ export function findInertPhrases(dir: string): string[] {
       if (!SOURCE.has(path.extname(name))) continue;
       const text = readFileSync(full, "utf8");
       const lines = text.split(/\r?\n/);
+      if (isGenerated(lines[0] ?? "")) continue;
       for (let index = 0; index < lines.length; index += 1) {
         const line = lines[index] ?? "";
         for (const phrase of PHRASES) {
