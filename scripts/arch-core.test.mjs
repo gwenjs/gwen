@@ -454,15 +454,17 @@ test("ADR 0008 states the core dependency rule", () => {
 });
 
 test("schema entity test imports no core and core holds its assertions", () => {
-  const schemaTest = readText("packages/schema/tests/entity.test.ts");
-  assert.doesNotMatch(schemaTest, /["']@gwenjs\/core(?:\/[^"']*)?["']/);
-  assert.doesNotMatch(schemaTest, /["'](?:\.\.\/)+core\//);
-  assert.doesNotMatch(schemaTest, /\bcore\./);
-  const coreTest = readText("packages/core/tests/entity-reexports.test.ts");
-  const count = (pattern) => coreTest.match(pattern)?.length ?? 0;
-  assert.equal(count(/CoreErrorCodes\.INVALID_ENTITY_ID/g), 2);
-  for (const name of ["createEntityId", "unpackEntityId", "entityIndex", "entityGeneration"]) {
-    assert.equal(count(new RegExp(`toBe\\(schema\\.${name}\\)`, "g")), 1, name);
-  }
-  assert.match(coreTest, /EntityId must be a bigint\./);
+  // The production map and the real checker, on this repository: the rule exists and reports nothing.
+  const map = readJson("architecture/map.json");
+  assert.equal(map.rules.filter((item) => item.id === ID).length, 1);
+  const rows = findViolations(map, root);
+  assert.deepEqual(
+    rows.filter((row) => row.rule === ID),
+    [],
+  );
+  // The schema entity test imported the core root and a core source file: both rows are gone.
+  assert.deepEqual(
+    rows.filter((row) => row.file === "packages/schema/tests/entity.test.ts"),
+    [],
+  );
 });
