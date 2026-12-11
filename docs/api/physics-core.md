@@ -10,16 +10,16 @@ description: Shared physics types, layer masks and collision-event readers for b
 One declaration of a collider option, a sensor callback and a layer mask. `@gwenjs/physics2d` and `@gwenjs/physics3d` adapt this package. They do not declare those shapes again.
 
 ```ts check
-import { defineLayers } from "@gwenjs/physics-core";
-import type { KinematicBodyOptions } from "@gwenjs/physics-core";
+import { defineLayers } from '@gwenjs/physics-core'
+import type { KinematicBodyOptions } from '@gwenjs/physics-core'
 
-const masks = defineLayers({ ground: 1 << 0, player: 1 << 1 });
-const player: number = masks.player;
+const masks = defineLayers({ ground: 1 << 0, player: 1 << 1 })
+const player: number = masks.player
 
-const pose: KinematicBodyOptions<"2d"> = {
+const pose: KinematicBodyOptions<'2d'> = {
   initialPosition: { x: 0, y: 2 },
   initialRotation: 0,
-};
+}
 ```
 
 ## Layers
@@ -60,43 +60,43 @@ A count of 0 writes nothing. A count past the pool stops at the pool.
 
 Names that landed with the shared physics layer. Hook order, the empty-contact rule, and `set` / `removeOwned` stay in [Plugin](#plugin) and [Callbacks](#callbacks).
 
-| Kind      | Old                                                                                                                                        | New                                                                                                                               |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| export    | `RigidBodyType`, `BODY_TYPE` (2D), `Physics3DBodyKind` (3D)                                                                                | `BodyKind`, `BODY_KIND_CODE` (`@gwenjs/physics-core`)                                                                             |
-| export    | `PhysicsQualityPreset`, `Physics3DQualityPreset`, `QUALITY_PRESETS`                                                                        | `QualityPreset`, `QUALITY_PRESET_CODE` (`@gwenjs/physics-core`)                                                                   |
-| export    | `Physics3DVec3`, `Physics3DQuat`, `Physics3DEntityId`                                                                                      | `Vec3`, `Quat` (`@gwenjs/math`), `EntityId` (`@gwenjs/schema`)                                                                    |
-| export    | `Physics3DCollisionContact`, `Physics3DSensorState` (3D). The 2D declarations used those contact and sensor names.                         | `CollisionContact`, `SensorState` (`@gwenjs/physics-core`)                                                                        |
-| export    | `ContactEvent` (2D), `ContactEvent3D`                                                                                                      | removed. The payload is `CollisionContact` (`@gwenjs/physics-core`)                                                               |
-| export    | `Physics2DStaleEntityError` (2D)                                                                                                           | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS2D:STALE_ENTITY                                        |
-| export    | `Physics3DStaleEntityError` (3D)                                                                                                           | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS3D:STALE_ENTITY                                        |
-| option    | `membershipLayers` / `filterLayers` (2D collider), `layers` (3D collider, compound collider, bulk static boxes, and spatial query bitmask) | `layer` / `mask`                                                                                                                  |
-| option    | `materialPreset` (3D)                                                                                                                      | `material`, a string                                                                                                              |
-| option    | `initialAngle` (2D kinematic)                                                                                                              | `initialRotation`                                                                                                                 |
-| option    | prefab field `initialVelocity` with components vx and vy (2D)                                                                              | `initialLinearVelocity`                                                                                                           |
-| option    | a numeric gravity plus `gravityX` (2D)                                                                                                     | `gravity` as a partial `Vec2`                                                                                                     |
-| option    | 3D config `layers` typed as a list of strings                                                                                              | `layers` as `Record<string, number>`. Past 32 names, or a bit outside 0..31, the call throws `PHYSICS3D:INVALID_LAYERS`           |
-| option    | `BoxColliderOptions.d` (2D)                                                                                                                | removed                                                                                                                           |
-| hook      | `physics3d:collision`, `physics3d:sensor:changed`                                                                                          | `physics:collision`, `physics:sensor:changed`                                                                                     |
-| hook      | `physics3d:step`, `physics3d:collisionStart`, `physics3d:collisionEnd` (never fired)                                                       | removed                                                                                                                           |
-| key       | prefab extension `physics` (2D)                                                                                                            | `physics2d`                                                                                                                       |
-| signature | `addBoxCollider` / `addBallCollider` taking a body handle first (2D)                                                                       | the first argument is `entityId`                                                                                                  |
-| signature | `createPhysicsKinematicSyncSystem` as a plain object                                                                                       | a `definePlugin` value. It needs the `physics2d` or `physics3d` service, or `engine.use` rejects `CORE:PLUGIN_DEPENDENCY_MISSING` |
+| Kind | Old | New |
+| --- | --- | --- |
+| export | `RigidBodyType`, `BODY_TYPE` (2D), `Physics3DBodyKind` (3D) | `BodyKind`, `BODY_KIND_CODE` (`@gwenjs/physics-core`) |
+| export | `PhysicsQualityPreset`, `Physics3DQualityPreset`, `QUALITY_PRESETS` | `QualityPreset`, `QUALITY_PRESET_CODE` (`@gwenjs/physics-core`) |
+| export | `Physics3DVec3`, `Physics3DQuat`, `Physics3DEntityId` | `Vec3`, `Quat` (`@gwenjs/math`), `EntityId` (`@gwenjs/schema`) |
+| export | `Physics3DCollisionContact`, `Physics3DSensorState` (3D). The 2D declarations used those contact and sensor names. | `CollisionContact`, `SensorState` (`@gwenjs/physics-core`) |
+| export | `ContactEvent` (2D), `ContactEvent3D` | removed. The payload is `CollisionContact` (`@gwenjs/physics-core`) |
+| export | `Physics2DStaleEntityError` (2D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS2D:STALE_ENTITY |
+| export | `Physics3DStaleEntityError` (3D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS3D:STALE_ENTITY |
+| option | `membershipLayers` / `filterLayers` (2D collider), `layers` (3D collider, compound collider, bulk static boxes, and spatial query bitmask) | `layer` / `mask` |
+| option | `materialPreset` (3D) | `material`, a string |
+| option | `initialAngle` (2D kinematic) | `initialRotation` |
+| option | prefab field `initialVelocity` with components vx and vy (2D) | `initialLinearVelocity` |
+| option | a numeric gravity plus `gravityX` (2D) | `gravity` as a partial `Vec2` |
+| option | 3D config `layers` typed as a list of strings | `layers` as `Record<string, number>`. Past 32 names, or a bit outside 0..31, the call throws `PHYSICS3D:INVALID_LAYERS` |
+| option | `BoxColliderOptions.d` (2D) | removed |
+| hook | `physics3d:collision`, `physics3d:sensor:changed` | `physics:collision`, `physics:sensor:changed` |
+| hook | `physics3d:step`, `physics3d:collisionStart`, `physics3d:collisionEnd` (never fired) | removed |
+| key | prefab extension `physics` (2D) | `physics2d` |
+| signature | `addBoxCollider` / `addBallCollider` taking a body handle first (2D) | the first argument is `entityId` |
+| signature | `createPhysicsKinematicSyncSystem` as a plain object | a `definePlugin` value. It needs the `physics2d` or `physics3d` service, or `engine.use` rejects `CORE:PLUGIN_DEPENDENCY_MISSING` |
 
 ### Behaviour changes
 
-| Topic       | What changed                                                                                                                                                                                                   |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2D step     | No step when `dt` is NaN, or is 0 or negative. A delta above 1 s, `Infinity` included, throws `PHYSICS2D:INVALID_STEP_DELTA`.                                                                                  |
-| 3D force    | `applyForce` stores the force and applies it once per frame as force times `dt`.                                                                                                                               |
-| 3D filters  | A collider `layer` and `mask` take effect.                                                                                                                                                                     |
-| 3D material | An unknown material name throws `PHYSICS3D:UNKNOWN_MATERIAL`.                                                                                                                                                  |
-| 2D contacts | Registry callbacks receive `aColliderId` and `bColliderId`. Prefab `onCollision` runs after every `onContact`. A frame with no owned contact emits no `physics:collision`. See [Plugin](#plugin).              |
-| 3D order    | Sensor transitions run before `physics:collision` and `onContact`. Sensor callbacks run before `physics:sensor:changed`. Sensor transitions still run on a frame with no owned contact. See [Plugin](#plugin). |
-| 3D removal  | Removing an `onContact` callback during dispatch keeps the current event. Sensor callbacks run in registration order.                                                                                          |
-| 3D readback | `getCollisionContacts` is empty inside collision and sensor handlers.                                                                                                                                          |
-| Teardown    | `teardown()` outside an engine does not throw.                                                                                                                                                                 |
-| Tracker     | `PhysicsSensorTracker` and `SensorRegistry` gain `set` and `removeOwned`. See [Plugin](#plugin).                                                                                                               |
-| Vite        | The Vite plugin factories are imported from the package `module` entry.                                                                                                                                        |
-| Speed cap   | The default `maxLinearVelocity` is 400 metres per second.                                                                                                                                                      |
+| Topic | What changed |
+| --- | --- |
+| 2D step | No step when `dt` is NaN, or is 0 or negative. A delta above 1 s, `Infinity` included, throws `PHYSICS2D:INVALID_STEP_DELTA`. |
+| 3D force | `applyForce` stores the force and applies it once per frame as force times `dt`. |
+| 3D filters | A collider `layer` and `mask` take effect. |
+| 3D material | An unknown material name throws `PHYSICS3D:UNKNOWN_MATERIAL`. |
+| 2D contacts | Registry callbacks receive `aColliderId` and `bColliderId`. Prefab `onCollision` runs after every `onContact`. A frame with no owned contact emits no `physics:collision`. See [Plugin](#plugin). |
+| 3D order | Sensor transitions run before `physics:collision` and `onContact`. Sensor callbacks run before `physics:sensor:changed`. Sensor transitions still run on a frame with no owned contact. See [Plugin](#plugin). |
+| 3D removal | Removing an `onContact` callback during dispatch keeps the current event. Sensor callbacks run in registration order. |
+| 3D readback | `getCollisionContacts` is empty inside collision and sensor handlers. |
+| Teardown | `teardown()` outside an engine does not throw. |
+| Tracker | `PhysicsSensorTracker` and `SensorRegistry` gain `set` and `removeOwned`. See [Plugin](#plugin). |
+| Vite | The Vite plugin factories are imported from the package `module` entry. |
+| Speed cap | The default `maxLinearVelocity` is 400 metres per second. |
 
 Not renamed. The generic dimension parameter did not ship. `BoxColliderOptions3D`, `DynamicBodyOptions3D`, `DynamicBodyHandle3D`, `KinematicBodyOptions3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` and `CircleColliderHandle` stay exported. No row owns that rename.
