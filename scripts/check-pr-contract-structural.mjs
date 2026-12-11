@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dependencyRun, findViolations } from "./arch-check.mjs";
+import { splitSizeEntries } from "./arch-size.mjs";
 import { removed as removedEntries, shrunk as shrunkGroups } from "./arch-guard.mjs";
 import { baseTextOf, isProductionPath, moveProof } from "./move-proof.mjs";
 
@@ -363,7 +364,8 @@ export function loadStructural(root, changedFiles, changedTestFiles = []) {
   } catch {
     return none();
   }
-  const headRun = dependencyRun(headEntries, headFound);
+  const { rest } = splitSizeEntries(map, headEntries);
+  const headRun = dependencyRun(rest, headFound);
   if (!baselineChanged(changedFiles))
     return { structural: { moveProof: proof, delta: { shrunk: [], removed: [] }, baseRun: emptyRun(), headRun }, report: failed };
   let baseEntries = null;
@@ -393,7 +395,7 @@ export function loadStructural(root, changedFiles, changedTestFiles = []) {
     }
   }
   if (baseFound === null) return none();
-  const baseRun = dependencyRun(headEntries, baseFound);
+  const baseRun = dependencyRun(rest, baseFound);
   const red = covers(baseRun.violations ?? [], delta.removed);
   const green = headGreen(headRun);
   const shrink = delta.shrunk.length > 0 ? `redOnBase ${red} greenOnHead ${green}` : "";
