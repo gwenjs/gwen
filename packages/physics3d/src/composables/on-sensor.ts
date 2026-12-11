@@ -1,66 +1,16 @@
 /**
- * @file onSensorEnter / onSensorExit — register callbacks for sensor zone events.
+ * @file Sensor test seams of the 3D plugin. `onSensorEnter` and `onSensorExit` are the ones
+ * of `@gwenjs/physics-core`.
  *
  * Callbacks live on the current engine's shared sensor registry.
  */
 import { useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
-import { tryUseEntityId } from "@gwenjs/core/actor";
 import type { EntityId } from "@gwenjs/schema";
-import {
-  createSensorRegistry,
-  onSensorEnter as coreOnSensorEnter,
-  onSensorExit as coreOnSensorExit,
-} from "@gwenjs/physics-core";
+import { createSensorRegistry } from "@gwenjs/physics-core";
 import type { SensorRegistry } from "@gwenjs/physics-core";
 
-/**
- * Register a callback invoked when an entity enters a physics sensor zone.
- *
- * Callbacks are keyed by `sensorId` so that multiple sensors can coexist
- * within the same actor without interfering with one another.
- * Inside `defineActor`, the callback is stored for that actor's entity.
- *
- * @param sensorId - The collider ID of the sensor (from {@link useBoxCollider} or similar).
- * @param callback - Function invoked with the entering entity's packed slot index as a `bigint`.
- *
- * @example
- * ```typescript
- * const TriggerActor = defineActor(TriggerPrefab, () => {
- *   useStaticBody()
- *   const zone = useBoxCollider({ w: 4, h: 2, d: 4, isSensor: true })
- *   onSensorEnter(zone.colliderId, (entityId) => {
- *     console.log('Entity entered:', entityId)
- *   })
- * })
- * ```
- *
- * @since 1.0.0
- */
-export function onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void {
-  return coreOnSensorEnter(sensorId, callback, tryUseEntityId());
-}
-
-/**
- * Register a callback invoked when an entity exits a physics sensor zone.
- *
- * Inside `defineActor`, the callback is stored for that actor's entity.
- *
- * @param sensorId - The collider ID of the sensor.
- * @param callback - Function invoked with the exiting entity's packed slot index as a `bigint`.
- *
- * @example
- * ```typescript
- * onSensorExit(zone.colliderId, (entityId) => {
- *   console.log('Entity left the zone:', entityId)
- * })
- * ```
- *
- * @since 1.0.0
- */
-export function onSensorExit(sensorId: number, callback: (entityId: bigint) => void): () => void {
-  return coreOnSensorExit(sensorId, callback, tryUseEntityId());
-}
+export { onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
 
 /**
  * Dispatch a sensor-enter event to all callbacks registered for `sensorId`.

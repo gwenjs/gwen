@@ -52,8 +52,8 @@ import {
 import { addPrefabCollider } from "../prefab";
 import { Physics2DErrorCodes } from "../errors";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../utils";
-import { _clearContactCallbacks, clearEngineContacts } from "../composables/on-contact";
-import { _clearSensorCallbacks, clearEngineSensors } from "../composables/on-sensor";
+import { clearEngineContacts } from "../composables/on-contact";
+import { clearEngineSensors } from "../composables/on-sensor";
 import { PHYSICS2D_SURFACE, type Physics2DSurface, type Physics2DWasmBridge } from "./wasm-surface";
 import type { P2State } from "./plugin-context";
 import { guard, resolveOwner } from "./entity-owner";
@@ -570,11 +570,6 @@ function makeAdapter(
       const owner = st.ownerBySlot.get(slot);
       // Another live id already owns the slot. Leave its callbacks and body alone.
       if (owner !== undefined && owner !== entityId) return;
-      _clearContactCallbacks(entityId);
-      const dyingSensors = st.activeSensors.get(slot);
-      if (dyingSensors) {
-        for (const sensorId of dyingSensors) _clearSensorCallbacks(entityId, sensorId);
-      }
       st.entityCollisionCallbacks.delete(slot);
       st.activeSensors.delete(slot);
       if (owner === entityId) st.physicsService?.removeBody(entityId);

@@ -269,15 +269,15 @@ useConvexCollider({ vertices: new Float32Array(12) })
 
 ### Events
 
-Sensor callbacks registered inside an actor are dropped when that actor is destroyed. `onContact` stays until the function it returns runs, or until the plugin tears down.
+Sensor callbacks registered inside an actor are dropped when that actor is destroyed. Contact callbacks registered inside an actor are dropped the same way. A callback registered anywhere else stays until the function it returns runs, or until the plugin tears down.
 
-#### onContact(callback)
+#### onContact(callback, entityId?)
 
 ```ts
-function onContact(callback: (contact: CollisionContact) => void): () => void
+function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
 ```
 
-Registers a callback for every contact on this engine. It is not limited to one actor. The callback receives `entityA`, `entityB`, optional `aColliderId` and `bColliderId`, and `started`.
+Inside an actor the callback is bound to that actor: it receives only the contacts that include it. `entityId` limits it to one entity. Anywhere else it receives every contact on this engine. The callback receives `entityA`, `entityB`, optional `aColliderId` and `bColliderId`, and `started`.
 
 ```ts
 import { onContact } from '@gwenjs/physics3d'

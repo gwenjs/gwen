@@ -12,6 +12,7 @@ import { defineSystem } from "@gwenjs/core/system";
 
 vi.mock("@gwenjs/core/actor", () => ({
   useEntityId: vi.fn(() => 1n),
+  tryUseEntityId: () => undefined,
 }));
 
 const mockBodyHandle = {

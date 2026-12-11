@@ -1,10 +1,12 @@
 /**
- * @file onContact names the composable and CORE:OUTSIDE_ACTOR_CONTEXT (P-64-2a).
+ * @file The actor composables name themselves in CORE:OUTSIDE_ACTOR_CONTEXT (P-64-2a).
+ * `onContact` is not one of them: outside an actor it is global.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
 import { GwenContextError, type GwenEngine } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
+import { createContactRegistry } from "@gwenjs/physics-core";
 import { Physics2DPlugin } from "../src/index.js";
 import { onContact } from "../src/composables/on-contact.js";
 import { useBoxCollider } from "../src/composables/use-box-collider.js";
@@ -34,12 +36,17 @@ describe("onContact context", () => {
     for (const engine of engines.splice(0)) await engine.stop();
   });
 
-  it("onContact without an actor names onContact and CORE:OUTSIDE_ACTOR_CONTEXT", async () => {
+  it("onContact without an actor is global and does not throw CORE:OUTSIDE_ACTOR_CONTEXT", async () => {
     const engine = await createEngine();
     engines.push(engine);
-    expect(() => engine.run(() => onContact(() => {}))).toThrow(
-      /^\[onContact\(\)\] Called outside defineActor\(\)\.[\s\S]*\(CORE:OUTSIDE_ACTOR_CONTEXT\)$/,
+    const received: bigint[] = [];
+    engine.run(() =>
+      onContact((contact) => {
+        received.push(contact.entityA);
+      }),
     );
+    createContactRegistry().get(engine).emit({ entityA: 3n, entityB: 4n, started: true });
+    expect(received).toEqual([3n]);
   });
 });
 
