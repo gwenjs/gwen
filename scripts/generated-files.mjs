@@ -14,7 +14,7 @@ const readmeScript = path.join(repoRoot, "scripts/readme-exports.mjs");
 const rangesRel = "packages/schema/src/framework-ranges.generated.ts";
 const entriesRel = "packages/plugin-conformance/src/framework-entries.generated.ts";
 const writeLine = "node scripts/generated-files.mjs --write";
-const mark = /^(\/\/|#|<!--)\s*@generated\b/;
+export const mark = /^(\/\/|#|<!--)\s*@generated\b/;
 
 /** @param {Record<string, string | undefined>} [extra] */
 export function gitEnv(extra = {}) {
