@@ -27,11 +27,11 @@ function keysAt(value: unknown, key: string): string[] {
 }
 
 describe("core has no internal entry", () => {
-  it("core package.json exports has no ./internal", () => {
+  it("exports has no ./internal", () => {
     expect(keysAt(readJson(`${coreDir}package.json`), "exports")).not.toContain("./internal");
   });
 
-  it("public-api snapshot has no ./internal block", () => {
+  it("snapshot has no ./internal block", () => {
     expect(
       Object.keys(
         recordAt({ snapshot: readJson(`${coreDir}public-api.snap.json`) }, "snapshot") ?? {},
@@ -39,7 +39,7 @@ describe("core has no internal entry", () => {
     ).not.toContain("./internal");
   });
 
-  it("tsconfig.base paths has no @gwenjs/core/internal", () => {
+  it("tsconfig paths has no internal", () => {
     const options = recordAt(readJson(`${repoRoot}tsconfig.base.json`), "compilerOptions");
     expect(keysAt(options, "paths")).not.toContain("@gwenjs/core/internal");
   });
@@ -48,7 +48,7 @@ describe("core has no internal entry", () => {
     expect(existsSync(`${coreDir}src/internal.ts`)).toBe(false);
   });
 
-  it("root entry exports type GwenCoreGlueFactoryModule", () => {
+  it("root exports GwenCoreGlueFactoryModule", () => {
     const root = recordAt(readJson(`${coreDir}public-api.snap.json`), ".");
     expect(root?.types).toContain("GwenCoreGlueFactoryModule");
   });

@@ -35,11 +35,10 @@ function missingEntries(rel: string): string[] {
 }
 
 describe("core internal entry migration note", () => {
-  it("docs/api/core.md Migration maps the internal names", () => {
-    expect(missingEntries("docs/api/core.md")).toEqual([]);
-  });
-
-  it("docs/fr/api/core.md Migration maps the internal names", () => {
-    expect(missingEntries("docs/fr/api/core.md")).toEqual([]);
+  it("EN and FR Migration map the internal names", () => {
+    expect({
+      en: missingEntries("docs/api/core.md"),
+      fr: missingEntries("docs/fr/api/core.md"),
+    }).toEqual({ en: [], fr: [] });
   });
 });
