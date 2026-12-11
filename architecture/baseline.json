@@ -183,7 +183,7 @@
     {"rule":"relative-import","file":"packages/physics3d/tests/wasm-errors.test.ts","to":"@gwenjs/physics-core","from":"@gwenjs/physics3d","count":1},
     {"rule":"relative-import","file":"packages/schema/tests/entity.test.ts","to":"@gwenjs/core","from":"@gwenjs/schema","count":1},
     {"rule":"relative-import","file":"packages/vite/tests/transform-pipeline/kit-transform.test.ts","to":"@gwenjs/docs-check","from":"@gwenjs/vite","count":1},
-    {"rule":"size:rust","file":"crates/gwen-core/src/ecs/chunk_store.rs","to":"gwen-core","from":"gwen-core","count":832,"ticket":"#816","reason":"the entity storage file, split by responsibility by #816"},
+    {"rule":"size:rust","file":"crates/gwen-core/src/ecs/chunk_store.rs","to":"gwen-core","from":"gwen-core","count":552,"ticket":"#816","reason":"the entity storage file, split by responsibility by #816"},
     {"rule":"size:rust","file":"crates/gwen-core/src/physics3d/world.rs","to":"gwen-core","from":"gwen-core","count":940,"ticket":"#814","reason":"the 3D physics world file, split by responsibility by #814"},
     {"rule":"size:ts","file":"packages/app/src/app.ts","to":"@gwenjs/app","from":"@gwenjs/app","count":637,"ticket":"#830","reason":"the application bootstrap file, split by responsibility by #830"},
     {"rule":"size:ts","file":"packages/core/src/actor/runtime/define-actor.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":657,"ticket":"#829","reason":"the actor definition file, split by responsibility by #829"},
