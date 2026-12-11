@@ -13,7 +13,7 @@ const mapScript = join(root, "scripts/arch-map.mjs");
 const explainScript = join(root, "scripts/arch-explain.mjs");
 const SPEC = "@gwenjs/core/internal";
 const FIX =
-  "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit";
+  "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry";
 const RULE = "forbidden-specifier:@gwenjs/physics2d";
 const UNITS = [
   "@gwenjs/physics-core",
