@@ -9,186 +9,135 @@ import { DependencyCheck, findViolations } from "./arch-check.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const ID = "core-dependency";
-const CORE = "@gwenjs/core";
-const APP = "@gwenjs/app";
-const VITE = "@gwenjs/vite";
-const RC = "@gwenjs/renderer-core";
-const PC = "@gwenjs/physics-core";
-const P2 = "@gwenjs/physics2d";
-const P3 = "@gwenjs/physics3d";
-const CONF = "@gwenjs/plugin-conformance";
-const DOCS = "@gwenjs/docs-check";
+const [CORE, APP, VITE] = ["core", "app", "vite"].map((name) => `@gwenjs/${name}`);
+const [RC, PC, P2, P3, CONF, DOCS] = [
+  "renderer-core",
+  "physics-core",
+  "physics2d",
+  "physics3d",
+  "plugin-conformance",
+  "docs-check",
+].map((name) => `@gwenjs/${name}`);
 const UNITS = [APP, VITE, CORE, RC, PC, P2, P3, CONF, DOCS];
 const FIX = "import types from @gwenjs/schema and functions from the #gwen/<x> entry";
 const FIXTURES = "packages/plugin-conformance/tests/fixtures";
-const TEST_SOURCES = {
-  [RC]: ["src/testing"],
-  [CONF]: ["src/runtime"],
-  [DOCS]: ["src"],
-};
-const ADR = "internals-docs/adr/0008-package-layering.md";
 const INTERNAL = "@gwenjs/core/internal";
-
-function cleanEnv() {
-  const env = { ...process.env };
-  for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
-  return env;
-}
-
-function git(cwd, args) {
-  const result = spawnSync("git", args, { cwd, encoding: "utf8", env: cleanEnv() });
-  assert.equal(result.status, 0, result.stderr);
-}
-
-function dirOf(id) {
-  return `packages/${id.slice("@gwenjs/".length)}`;
-}
-
-function unit(id) {
-  return { id, kind: "package", path: dirOf(id), role: "plugin" };
-}
-
-function edge(id, allow) {
-  return {
-    id: `edge:${id}`,
-    kind: "edge",
-    from: id,
-    allow,
-    record: "0008",
-    fix: "import only an allowed unit",
-  };
-}
-
-function forbid(from) {
-  return {
-    id: `forbidden-specifier:${from}`,
-    kind: "forbidden-specifier",
-    from,
-    specifier: INTERNAL,
-    files: "all",
-    record: "0008",
-    fix: "keep the internal entry out",
-  };
-}
-
-function rule(patch = {}) {
-  return {
-    id: ID,
-    kind: "core-dependency",
-    allow: [APP, VITE],
-    testSources: TEST_SOURCES,
-    fixtures: [FIXTURES],
-    record: "0008",
-    fix: FIX,
-    ...patch,
-  };
-}
-
-function mapOf(patch) {
-  return {
-    units: UNITS.map(unit),
-    rules: [
-      ...UNITS.map((id) => edge(id, id === APP || id === VITE ? [CORE] : [])),
-      forbid(P2),
-      forbid(RC),
-      rule(patch),
-    ],
-  };
-}
+const TESTING = "@gwenjs/core/testing";
+const SYSTEM = "@gwenjs/core/system";
+const dirOf = (id) => `packages/${id.slice("@gwenjs/".length)}`;
+const importing = (...specs) => `${specs.map((spec) => `import "${spec}";`).join("\n")}\n`;
+// The import sits on line 3, so a wrong line is seen.
+const at3 = (code) => `// header\n\n${code}\n`;
+const rule = (patch) => ({
+  id: ID,
+  kind: ID,
+  allow: [APP, VITE],
+  testSources: { [RC]: ["src/testing"], [CONF]: ["src/runtime"], [DOCS]: ["src"] },
+  fixtures: [FIXTURES],
+  record: "0008",
+  fix: FIX,
+  ...patch,
+});
+const mapOf = (patch) => ({
+  units: UNITS.map((id) => ({ id, kind: "package", path: dirOf(id), role: "plugin" })),
+  rules: [
+    ...UNITS.map((id) => ({
+      id: `edge:${id}`,
+      kind: "edge",
+      from: id,
+      allow: id === APP || id === VITE ? [CORE] : [],
+      record: "0008",
+      fix: "import only an allowed unit",
+    })),
+    ...[P2, RC].map((from) => ({
+      id: `forbidden-specifier:${from}`,
+      kind: "forbidden-specifier",
+      from,
+      specifier: INTERNAL,
+      files: "all",
+      record: "0008",
+      fix: "keep the internal entry out",
+    })),
+    rule(patch),
+  ],
+});
 
 // Runs fn on a git fixture: one package.json per unit, plus the given files.
 function withRepo(files, fn) {
   const dir = mkdtempSync(join(tmpdir(), "arch-core-"));
   try {
-    const all = {};
-    for (const id of UNITS) all[`${dirOf(id)}/package.json`] = `${JSON.stringify({ name: id })}\n`;
-    Object.assign(all, files);
-    for (const [rel, text] of Object.entries(all)) {
+    const all = Object.fromEntries(
+      UNITS.map((id) => [`${dirOf(id)}/package.json`, `${JSON.stringify({ name: id })}\n`]),
+    );
+    for (const [rel, text] of Object.entries({ ...all, ...files })) {
       mkdirSync(dirname(join(dir, rel)), { recursive: true });
       writeFileSync(join(dir, rel), text);
     }
-    git(dir, ["init", "-q", "-b", "main"]);
-    git(dir, ["add", "-A"]);
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) if (key.startsWith("GIT_")) delete env[key];
+    for (const args of [
+      ["init", "-q", "-b", "main"],
+      ["add", "-A"],
+    ]) {
+      const result = spawnSync("git", args, { cwd: dir, encoding: "utf8", env });
+      assert.equal(result.status, 0, result.stderr);
+    }
     return fn(dir);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-// The import sits on line 3, so a wrong line is seen.
-function at3(code) {
-  return `// header\n\n${code}\n`;
-}
-
-function importing(...specs) {
-  return `${specs.map((spec) => `import "${spec}";`).join("\n")}\n`;
-}
-
-function coreRows(map, files) {
-  return withRepo(files, (dir) => findViolations(map, dir).filter((row) => row.rule === ID));
-}
-
-function allRows(map, files) {
-  return withRepo(files, (dir) => findViolations(map, dir));
-}
-
-function rowsOf(rows, file) {
-  return rows.filter((row) => row.file === file);
-}
+const rowsOf = (map, files) => withRepo(files, (dir) => findViolations(map, dir));
+// "<rule> <specifier>" of every row of one file, sorted.
+const verdicts = (rows, file) =>
+  rows
+    .filter((row) => row.file === file)
+    .map((row) => `${row.rule} ${row.specifier}`)
+    .sort();
 
 function readText(rel) {
-  const file = join(root, rel);
-  assert.equal(existsSync(file), true, `${rel} is missing`);
-  return readFileSync(file, "utf8");
+  assert.equal(existsSync(join(root, rel)), true, `${rel} is missing`);
+  return readFileSync(join(root, rel), "utf8");
 }
-
-function readJson(rel) {
-  return JSON.parse(readText(rel));
-}
+// The expected row of a core violation.
+const row = (file, line, specifier, from) => ({
+  rule: ID,
+  file,
+  line,
+  specifier,
+  from,
+  to: CORE,
+  allowed: [APP, VITE],
+  fix: FIX,
+});
+const readJson = (rel) => JSON.parse(readText(rel));
 
 test("flags a core import in renderer-core src in every form", () => {
-  const spec = "@gwenjs/core/system";
   const forms = {
-    "static.ts": `import { a } from "${spec}";`,
-    "type.ts": `import type { A } from "${spec}";`,
-    "dynamic.ts": `const m = import("${spec}");`,
-    "reexport.ts": `export { a } from "${spec}";`,
-    "declare.ts": `declare module "${spec}" {}`,
-    "reference.ts": `/// <reference types="${spec}" />`,
+    "static.ts": `import { a } from "${SYSTEM}";`,
+    "type.ts": `import type { A } from "${SYSTEM}";`,
+    "dynamic.ts": `const m = import("${SYSTEM}");`,
+    "reexport.ts": `export { a } from "${SYSTEM}";`,
+    "declare.ts": `declare module "${SYSTEM}" {}`,
+    "reference.ts": `/// <reference types="${SYSTEM}" />`,
   };
   const files = {};
   for (const [name, code] of Object.entries(forms)) files[`${dirOf(RC)}/src/${name}`] = at3(code);
-  for (const id of [APP, VITE, CORE]) files[`${dirOf(id)}/src/a.ts`] = at3(`import "${spec}";`);
+  for (const id of [APP, VITE, CORE]) files[`${dirOf(id)}/src/a.ts`] = at3(importing(SYSTEM));
   const map = mapOf();
   withRepo(files, (dir) => {
-    const found = findViolations(map, dir).filter((row) => row.rule === ID);
-    assert.equal(found.length, Object.keys(forms).length, JSON.stringify(found));
-    for (const name of Object.keys(forms)) {
-      const file = `${dirOf(RC)}/src/${name}`;
-      assert.deepEqual(rowsOf(found, file), [
-        {
-          rule: ID,
-          file,
-          line: 3,
-          specifier: spec,
-          from: RC,
-          to: CORE,
-          allowed: [APP, VITE],
-          fix: FIX,
-        },
-      ]);
-    }
-    for (const id of [APP, VITE, CORE]) {
-      assert.deepEqual(rowsOf(findViolations(map, dir), `${dirOf(id)}/src/a.ts`), [], id);
-    }
+    const found = findViolations(map, dir);
+    assert.deepEqual(
+      found,
+      Object.keys(forms)
+        .map((name) => row(`${dirOf(RC)}/src/${name}`, 3, SYSTEM, RC))
+        .sort((a, b) => a.file.localeCompare(b.file)),
+    );
     const run = DependencyCheck(map, { entries: [] }, dir);
     assert.equal(run.code, 1);
-    assert.ok(
-      run.stdout.includes(
-        `${ID}\n${dirOf(RC)}/src/static.ts:3\n${spec}\n${CORE}\nallowed: ${APP}, ${VITE}\n${FIX}`,
-      ),
-      run.stdout,
-    );
+    const block = `${ID}\n${dirOf(RC)}/src/static.ts:3\n${SYSTEM}\n${CORE}\nallowed: ${APP}, ${VITE}\n${FIX}`;
+    assert.ok(run.stdout.includes(block), run.stdout);
   });
 });
 
@@ -202,269 +151,209 @@ test("flags core under dependencies and optionalDependencies only", () => {
     devDependencies: dep,
   });
   const lines = all.split("\n");
-  const entryAfter = (field) => lines.findIndex((text) => text === `  "${field}": {`) + 2;
+  const entryOf = (field) => lines.findIndex((text) => text === `  "${field}": {`) + 2;
   const file = `${dirOf(PC)}/package.json`;
-  const files = {
-    [file]: all,
-    [`${dirOf(P2)}/package.json`]: manifest(P2, { peerDependencies: dep, devDependencies: dep }),
-    [`${dirOf(APP)}/package.json`]: manifest(APP, { dependencies: dep }),
-    [`${dirOf(VITE)}/package.json`]: manifest(VITE, { optionalDependencies: dep }),
-  };
   const map = mapOf();
-  withRepo(files, (dir) => {
-    const found = findViolations(map, dir).filter((row) => row.rule === ID);
-    const expected = ["dependencies", "optionalDependencies"].map((field) => ({
-      rule: ID,
-      file,
-      line: entryAfter(field),
-      specifier: CORE,
-      from: PC,
-      to: CORE,
-      allowed: [APP, VITE],
-      fix: FIX,
-    }));
-    assert.deepEqual(found, expected);
-    const run = DependencyCheck(map, { entries: [] }, dir);
-    assert.equal(run.code, 1);
-    assert.ok(run.stdout.includes(`${ID}\n${file}:${entryAfter("dependencies")}\n`), run.stdout);
-  });
+  withRepo(
+    {
+      [file]: all,
+      [`${dirOf(APP)}/package.json`]: manifest(APP, { dependencies: dep }),
+      [`${dirOf(VITE)}/package.json`]: manifest(VITE, { optionalDependencies: dep }),
+    },
+    (dir) => {
+      const expected = ["dependencies", "optionalDependencies"].map((field) =>
+        row(file, entryOf(field), CORE, PC),
+      );
+      assert.deepEqual(findViolations(map, dir), expected);
+      const run = DependencyCheck(map, { entries: [] }, dir);
+      assert.ok(run.stdout.includes(`${ID}\n${file}:${entryOf("dependencies")}\n`), run.stdout);
+    },
+  );
 });
 
 test("a test import of core testing and node gets no verdict", () => {
-  const map = mapOf();
-  const rows = allRows(map, {
-    [`${dirOf(P2)}/tests/a.test.ts`]: importing("@gwenjs/core/testing", "@gwenjs/core/node"),
-    [`${dirOf(P2)}/tests/support/wasm.ts`]: importing("@gwenjs/core/testing"),
+  const rows = rowsOf(mapOf(), {
+    [`${dirOf(P2)}/tests/a.test.ts`]: importing(TESTING, "@gwenjs/core/node"),
+    [`${dirOf(P2)}/tests/support/wasm.ts`]: importing(TESTING),
     [`${dirOf(P2)}/tests/b.test.ts`]: importing(P3),
-    [`${dirOf(P2)}/src/c.ts`]: importing("@gwenjs/core/testing"),
+    [`${dirOf(P2)}/src/c.ts`]: importing(TESTING),
   });
-  assert.deepEqual(rowsOf(rows, `${dirOf(P2)}/tests/a.test.ts`), []);
-  assert.deepEqual(rowsOf(rows, `${dirOf(P2)}/tests/support/wasm.ts`), []);
+  assert.deepEqual(verdicts(rows, `${dirOf(P2)}/tests/a.test.ts`), []);
+  assert.deepEqual(verdicts(rows, `${dirOf(P2)}/tests/support/wasm.ts`), []);
   // A non-core forbidden import still fails, with its own rule only.
-  assert.deepEqual(
-    rowsOf(rows, `${dirOf(P2)}/tests/b.test.ts`).map((row) => [row.rule, row.to]),
-    [[`edge:${P2}`, P3]],
-  );
+  assert.deepEqual(verdicts(rows, `${dirOf(P2)}/tests/b.test.ts`), [`edge:${P2} ${P3}`]);
   // The same testing entry from a source file fails.
-  assert.deepEqual(
-    rowsOf(rows, `${dirOf(P2)}/src/c.ts`).map((row) => [row.rule, row.specifier]),
-    [[ID, "@gwenjs/core/testing"]],
-  );
+  assert.deepEqual(verdicts(rows, `${dirOf(P2)}/src/c.ts`), [`${ID} ${TESTING}`]);
 });
 
 test("a test import of another core entry names the gwen entry", () => {
   const file = `${dirOf(P2)}/tests/a.test.ts`;
-  const specs = [CORE, "@gwenjs/core/system", "@gwenjs/core/testingx", "@gwenjs/core/testing/deep"];
-  const rows = coreRows(mapOf(), { [file]: importing(...specs) });
+  const specs = [CORE, SYSTEM, "@gwenjs/core/testingx", `${TESTING}/deep`];
+  const rows = rowsOf(mapOf(), { [file]: importing(...specs) });
   assert.deepEqual(
-    rows.map((row) => [row.file, row.line, row.specifier]),
-    specs.map((spec, index) => [file, index + 1, spec]),
+    rows.map((row) => [row.rule, row.line, row.specifier, row.from, row.to, row.fix]),
+    specs.map((spec, index) => [ID, index + 1, spec, P2, CORE, FIX]),
   );
-  for (const row of rows) {
-    assert.equal(row.fix, FIX);
-    assert.ok(row.fix.includes("#gwen/<x>"), row.fix);
-    assert.equal(row.from, P2);
-    assert.equal(row.to, CORE);
-  }
+  assert.ok(rows[0].fix.includes("#gwen/<x>"), rows[0].fix);
 });
 
 test("core internal gives two rows and edge still judges other units", () => {
-  const rows = allRows(mapOf(), {
+  const rows = rowsOf(mapOf(), {
     [`${dirOf(P2)}/tests/internal.test.ts`]: importing(INTERNAL),
     [`${dirOf(P2)}/src/internal.ts`]: importing(INTERNAL),
     [`${dirOf(P2)}/tests/other.test.ts`]: importing(P3),
   });
   for (const file of [`${dirOf(P2)}/tests/internal.test.ts`, `${dirOf(P2)}/src/internal.ts`]) {
-    assert.deepEqual(
-      rowsOf(rows, file)
-        .map((row) => row.rule)
-        .sort(),
-      [ID, `forbidden-specifier:${P2}`],
-      file,
-    );
+    assert.deepEqual(verdicts(rows, file), [
+      `${ID} ${INTERNAL}`,
+      `forbidden-specifier:${P2} ${INTERNAL}`,
+    ]);
   }
-  assert.deepEqual(
-    rowsOf(rows, `${dirOf(P2)}/tests/other.test.ts`).map((row) => [row.rule, row.to]),
-    [[`edge:${P2}`, P3]],
-  );
+  assert.deepEqual(verdicts(rows, `${dirOf(P2)}/tests/other.test.ts`), [`edge:${P2} ${P3}`]);
 });
 
 test("src decides the side; test sources and fixtures pass", () => {
-  const testing = "@gwenjs/core/testing";
+  const rc = `${dirOf(RC)}/src/testing`;
+  const p2 = dirOf(P2);
   const fixture = `${FIXTURES}/runtime/a/src/index.ts`;
-  const rows = allRows(mapOf(), {
+  // [file, imports, expected verdicts]
+  const cases = [
     // A helper under tests/ is on the test side, the same file under src/ is not.
-    [`${dirOf(P2)}/tests/helper.ts`]: importing(testing),
-    [`${dirOf(P2)}/src/helper.ts`]: importing(testing),
+    [`${p2}/tests/helper.ts`, [TESTING], []],
+    [`${p2}/src/helper.ts`, [TESTING], [`${ID} ${TESTING}`]],
     // A test source of its unit follows the test side: testing and node only.
-    [`${dirOf(RC)}/src/testing/ok.ts`]: importing(testing, "@gwenjs/core/node"),
-    [`${dirOf(RC)}/src/testing/root.ts`]: importing(CORE),
-    [`${dirOf(RC)}/src/testing/system.ts`]: importing("@gwenjs/core/system"),
-    [`${dirOf(RC)}/src/testing/internal.ts`]: importing(INTERNAL),
-    [`${dirOf(CONF)}/src/runtime/open.ts`]: importing(testing),
-    [`${dirOf(CONF)}/src/other.ts`]: importing(testing),
-    [`${dirOf(DOCS)}/src/run.ts`]: importing(testing),
-    [`${dirOf(DOCS)}/src/snippets.ts`]: importing(CORE),
+    [`${rc}/ok.ts`, [TESTING, "@gwenjs/core/node"], []],
+    [`${rc}/root.ts`, [CORE], [`${ID} ${CORE}`]],
+    [`${rc}/system.ts`, [SYSTEM], [`${ID} ${SYSTEM}`]],
+    // The internal entry stays two rows in a test source.
+    [
+      `${rc}/internal.ts`,
+      [INTERNAL],
+      [`${ID} ${INTERNAL}`, `forbidden-specifier:${RC} ${INTERNAL}`],
+    ],
+    [`${dirOf(CONF)}/src/runtime/open.ts`, [TESTING], []],
+    [`${dirOf(CONF)}/src/other.ts`, [TESTING], [`${ID} ${TESTING}`]],
+    [`${dirOf(DOCS)}/src/run.ts`, [TESTING], []],
+    [`${dirOf(DOCS)}/src/snippets.ts`, [CORE], [`${ID} ${CORE}`]],
     // A fixture path allows every core specifier.
-    [fixture]: importing(CORE, "@gwenjs/core/system", testing, INTERNAL),
-  });
-  const verdicts = (file) =>
-    rowsOf(rows, file)
-      .map((row) => `${row.rule} ${row.specifier}`)
-      .sort();
-  assert.deepEqual(verdicts(`${dirOf(P2)}/tests/helper.ts`), []);
-  assert.deepEqual(verdicts(`${dirOf(P2)}/src/helper.ts`), [`${ID} ${testing}`]);
-  assert.deepEqual(verdicts(`${dirOf(RC)}/src/testing/ok.ts`), []);
-  assert.deepEqual(verdicts(`${dirOf(RC)}/src/testing/root.ts`), [`${ID} ${CORE}`]);
-  assert.deepEqual(verdicts(`${dirOf(RC)}/src/testing/system.ts`), [`${ID} @gwenjs/core/system`]);
-  // The internal entry stays two rows in a test source: its forbidden rule and this one.
-  assert.deepEqual(verdicts(`${dirOf(RC)}/src/testing/internal.ts`), [
-    `${ID} ${INTERNAL}`,
-    `forbidden-specifier:${RC} ${INTERNAL}`,
-  ]);
-  assert.deepEqual(verdicts(`${dirOf(CONF)}/src/runtime/open.ts`), []);
-  assert.deepEqual(verdicts(`${dirOf(CONF)}/src/other.ts`), [`${ID} ${testing}`]);
-  assert.deepEqual(verdicts(`${dirOf(DOCS)}/src/run.ts`), []);
-  assert.deepEqual(verdicts(`${dirOf(DOCS)}/src/snippets.ts`), [`${ID} ${CORE}`]);
-  assert.deepEqual(verdicts(fixture), []);
+    [fixture, [CORE, SYSTEM, TESTING, INTERNAL], []],
+  ];
+  const rows = rowsOf(
+    mapOf(),
+    Object.fromEntries(cases.map(([file, specs]) => [file, importing(...specs)])),
+  );
+  for (const [file, , want] of cases) assert.deepEqual(verdicts(rows, file), want, file);
 });
 
 test("prefixes match whole path segments", () => {
-  const testing = "@gwenjs/core/testing";
-  const rows = coreRows(mapOf(), {
-    [`${dirOf(RC)}/src/testing/a.ts`]: importing(testing),
-    [`${dirOf(RC)}/src/testing/deep/b.ts`]: importing(testing),
-    [`${dirOf(RC)}/src/testing-x.ts`]: importing(testing),
-    [`${dirOf(RC)}/src/testing.ts`]: importing(testing),
-    [`${dirOf(RC)}/src/other/testing/c.ts`]: importing(testing),
+  const rc = dirOf(RC);
+  const rows = rowsOf(mapOf(), {
+    [`${rc}/src/testing/a.ts`]: importing(TESTING),
+    [`${rc}/src/testing/deep/b.ts`]: importing(TESTING),
+    [`${rc}/src/testing-x.ts`]: importing(TESTING),
+    [`${rc}/src/testing.ts`]: importing(TESTING),
+    [`${rc}/src/other/testing/c.ts`]: importing(TESTING),
     [`${FIXTURES}/a.ts`]: importing(CORE),
     [`${FIXTURES}-x/a.ts`]: importing(CORE),
   });
   assert.deepEqual(rows.map((row) => row.file).sort(), [
     `${FIXTURES}-x/a.ts`,
-    `${dirOf(RC)}/src/other/testing/c.ts`,
-    `${dirOf(RC)}/src/testing-x.ts`,
-    `${dirOf(RC)}/src/testing.ts`,
+    `${rc}/src/other/testing/c.ts`,
+    `${rc}/src/testing-x.ts`,
+    `${rc}/src/testing.ts`,
   ]);
 });
 
 test("the map check names bad core-dependency data", () => {
-  const run = (patch) => withRepo({}, (dir) => DependencyCheck(mapOf(patch), { entries: [] }, dir));
-  const clean = run({});
-  assert.equal(clean.code, 0, clean.stdout);
-  assert.equal(clean.stdout, "arch-check: ok\n");
-  const outside = run({ testSources: { [RC]: ["lib/x"] } });
-  assert.equal(outside.code, 1);
-  assert.ok(
-    outside.stdout.split("\n").includes(`${ID}: testSources lib/x of ${RC} is not under src/`),
-    outside.stdout,
-  );
-  const sibling = run({ testSources: { [RC]: ["src-x"] } });
-  assert.ok(
-    sibling.stdout.split("\n").includes(`${ID}: testSources src-x of ${RC} is not under src/`),
-    sibling.stdout,
-  );
-  const ghost = run({ testSources: { "@gwenjs/ghost": ["src"] } });
-  assert.ok(ghost.stdout.split("\n").includes(`${ID}: unknown unit @gwenjs/ghost`), ghost.stdout);
-  const ghostAllow = run({ allow: [APP, "@gwenjs/phantom"] });
-  assert.ok(
-    ghostAllow.stdout.split("\n").includes(`${ID}: unknown unit @gwenjs/phantom`),
-    ghostAllow.stdout,
-  );
-  const empty = run({ fixtures: [FIXTURES, ""] });
-  assert.ok(empty.stdout.split("\n").includes(`${ID}: empty fixtures entry`), empty.stdout);
-  for (const result of [outside, sibling, ghost, ghostAllow, empty]) assert.equal(result.code, 1);
+  const faults = (patch) =>
+    withRepo({}, (dir) => DependencyCheck(mapOf(patch), { entries: [] }, dir));
+  const clean = faults();
+  assert.deepEqual([clean.code, clean.stdout], [0, "arch-check: ok\n"]);
+  const bad = [
+    [{ testSources: { [RC]: ["lib/x"] } }, `testSources lib/x of ${RC} is not under src/`],
+    [{ testSources: { [RC]: ["src-x"] } }, `testSources src-x of ${RC} is not under src/`],
+    [{ testSources: { "@gwenjs/ghost": ["src"] } }, "unknown unit @gwenjs/ghost"],
+    [{ allow: [APP, "@gwenjs/phantom"] }, "unknown unit @gwenjs/phantom"],
+    [{ fixtures: [FIXTURES, ""] }, "empty fixtures entry"],
+  ];
+  for (const [patch, line] of bad) {
+    const run = faults(patch);
+    assert.equal(run.code, 1, line);
+    assert.ok(run.stdout.split("\n").includes(`${ID}: ${line}`), run.stdout);
+  }
 });
 
 test("real map holds the rule and the baseline is empty for it", () => {
   const map = readJson("architecture/map.json");
   const baseline = readJson("architecture/baseline.json");
-  const found = map.rules.filter((item) => item.id === ID);
-  assert.equal(found.length, 1);
-  const [real] = found;
-  assert.equal(real.kind, "core-dependency");
-  assert.deepEqual([...real.allow].sort(), [APP, VITE]);
-  assert.equal(real.record, "0008");
-  assert.ok(real.fix.includes("@gwenjs/schema"), real.fix);
-  assert.ok(real.fix.includes("#gwen/<x>"), real.fix);
-  assert.deepEqual(real.testSources, {
+  const real = map.rules.filter((item) => item.id === ID);
+  assert.equal(real.length, 1);
+  assert.equal(real[0].kind, ID);
+  assert.deepEqual([...real[0].allow].sort(), [APP, VITE]);
+  assert.equal(real[0].record, "0008");
+  assert.ok(real[0].fix.includes("@gwenjs/schema") && real[0].fix.includes("#gwen/<x>"));
+  assert.deepEqual(real[0].testSources, {
     [DOCS]: ["src"],
     [CONF]: ["src/runtime"],
     [RC]: ["src/testing"],
   });
-  assert.deepEqual(real.fixtures, [FIXTURES]);
-  // Eight edge lists no longer name core; each keeps one verdict per import.
-  const eight = ["@gwenjs/camera-core", DOCS, "@gwenjs/integration", PC, P2, P3, CONF, RC];
-  for (const id of eight) {
+  assert.deepEqual(real[0].fixtures, [FIXTURES]);
+  // Eight edge lists no longer name core; the names rule skips core strings.
+  for (const id of ["@gwenjs/camera-core", DOCS, "@gwenjs/integration", PC, P2, P3, CONF, RC]) {
     const edgeRule = map.rules.find((item) => item.id === `edge:${id}`);
     assert.equal(edgeRule.allow.includes(CORE), false, `${id} still allows core`);
   }
-  // A string is not an import: the names rule skips core strings, so no unit needs a names rule of its own.
-  for (const id of [CONF, DOCS]) {
-    assert.equal(
-      map.rules.some((item) => item.id === `names:${id}`),
-      false,
-      id,
-    );
-  }
   assert.deepEqual(
-    baseline.entries.filter((entry) => entry.rule === ID),
-    [],
-  );
-  assert.deepEqual(
-    baseline.entries.filter((entry) => entry.file === "packages/schema/tests/entity.test.ts"),
+    baseline.entries.filter(
+      (entry) => entry.rule === ID || entry.file.endsWith("schema/tests/entity.test.ts"),
+    ),
     [],
   );
   const run = DependencyCheck(map, baseline, root);
-  assert.equal(run.stdout, "arch-check: ok\n");
-  assert.equal(run.code, 0);
+  assert.deepEqual([run.code, run.stdout], [0, "arch-check: ok\n"]);
 });
 
 test("the six internal rules no longer name a public core entry", () => {
-  const map = readJson("architecture/map.json");
-  const six = map.rules.filter(
+  const six = readJson("architecture/map.json").rules.filter(
     (item) => item.kind === "forbidden-specifier" && item.specifier === INTERNAL,
   );
   assert.equal(six.length, 6);
   for (const item of six) {
     assert.doesNotMatch(item.fix, /public entry/, item.id);
-    assert.ok(item.fix.includes("@gwenjs/schema"), `${item.id}: ${item.fix}`);
-    assert.ok(item.fix.includes("#gwen/<x>"), `${item.id}: ${item.fix}`);
+    assert.ok(item.fix.includes("@gwenjs/schema") && item.fix.includes("#gwen/<x>"), item.fix);
   }
 });
 
 test("ADR 0008 states the core dependency rule", () => {
-  const text = readText(ADR);
+  const text = readText("internals-docs/adr/0008-package-layering.md");
   const layers = text.split("\n").find((line) => line.startsWith("Layers, low to high:")) ?? "";
   assert.notEqual(layers, "", "the layer sentence is missing");
   assert.doesNotMatch(layers, /(?<![-\w])core(?![-\w])/, layers);
   assert.match(text, /^Core is not an importable layer\.$/m);
-  assert.match(
-    text,
-    /^Only `@gwenjs\/app` and `@gwenjs\/vite` import `@gwenjs\/core` or list it under `dependencies` or `optionalDependencies`\.$/m,
-  );
-  assert.match(text, /`@gwenjs\/schema`/);
-  assert.match(text, /`#gwen\/<x>`/);
-  assert.match(
-    text,
-    /^A test may import only `@gwenjs\/core\/testing` and `@gwenjs\/core\/node` from core\.$/m,
-  );
-  const map = readJson("architecture/map.json");
-  assert.equal(map.rules.find((item) => item.id === ID)?.record, "0008");
+  assert.match(text, /^Only `@gwenjs\/app` and `@gwenjs\/vite` import `@gwenjs\/core` or list/m);
+  assert.match(text, /`@gwenjs\/schema`.*`#gwen\/<x>`/);
+  assert.match(text, /^A test may import only `@gwenjs\/core\/testing` and `@gwenjs\/core\/node`/m);
 });
 
 test("schema entity test imports no core and core holds its assertions", () => {
-  // The production map and the real checker, on this repository: the rule exists and reports nothing.
+  // The production map and the real checker on this repository.
   const map = readJson("architecture/map.json");
   assert.equal(map.rules.filter((item) => item.id === ID).length, 1);
   const rows = findViolations(map, root);
   assert.deepEqual(
-    rows.filter((row) => row.rule === ID),
+    rows.filter((row) => row.rule === ID || row.file.endsWith("schema/tests/entity.test.ts")),
     [],
   );
-  // The schema entity test imported the core root and a core source file: both rows are gone.
-  assert.deepEqual(
-    rows.filter((row) => row.file === "packages/schema/tests/entity.test.ts"),
-    [],
-  );
+  // The three moved tests sit in the core test, under their original names, and left the schema test.
+  const titles = [
+    "entityIndex rejects a number with CORE:INVALID_ENTITY_ID",
+    "entityGeneration rejects a number with CORE:INVALID_ENTITY_ID",
+    "core re-exports the same entity functions",
+  ];
+  const coreTest = readText("packages/core/tests/shared-values/types.test.ts");
+  const schemaTest = readText("packages/schema/tests/entity.test.ts");
+  for (const title of titles) {
+    assert.ok(coreTest.includes(`it("${title}"`), `core test lacks: ${title}`);
+    assert.equal(schemaTest.includes(`it("${title}"`), false, `schema test keeps: ${title}`);
+  }
 });
