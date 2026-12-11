@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types } from "@gwenjs/core";
-import { type EntityId } from "@gwenjs/core";
-import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
-import { useQuery } from "@gwenjs/core/system";
+import { Types } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
+import { type EntityId } from "@gwenjs/schema";
+import { defineActor, definePrefab, useActor } from "#gwen/actor";
+import { useQuery } from "#gwen/system";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";

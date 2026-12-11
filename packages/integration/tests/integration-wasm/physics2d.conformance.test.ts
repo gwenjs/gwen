@@ -1,5 +1,6 @@
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { Types, type EntityId } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
+import type { GwenEngine } from "#gwen/core";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import { createPhysicsKinematicSyncSystem } from "@gwenjs/physics2d";

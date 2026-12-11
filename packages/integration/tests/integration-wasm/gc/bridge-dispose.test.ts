@@ -6,17 +6,13 @@
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 
-import {
-  CoreErrorCodes,
-  GwenEngineStateError,
-  unpackEntityId,
-  type GwenEngine,
-} from "@gwenjs/core";
+import { CoreErrorCodes, unpackEntityId } from "@gwenjs/schema";
+import { GwenEngineStateError, type GwenEngine } from "#gwen/core";
 import { createEngine, setupGwen } from "@gwenjs/core/node";
-import type { MemoryView } from "@gwenjs/core";
-import { createDisposable } from "@gwenjs/core/internal";
-import { WasmBridgeImpl } from "@gwenjs/core/internal";
-import type { CoreVariant } from "@gwenjs/core";
+import type { MemoryView } from "@gwenjs/schema";
+import { createDisposable } from "@gwenjs/core/testing";
+import { WasmBridgeImpl } from "@gwenjs/core/testing";
+import type { CoreVariant } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import { forceGc, nodeArtefactUrls } from "./helpers.js";
 import "@gwenjs/physics2d";

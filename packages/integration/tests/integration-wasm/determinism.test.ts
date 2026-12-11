@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import { computeSchemaLayout, type SchemaLayout } from "@gwenjs/core/testing";
-import { StringPoolManager } from "@gwenjs/core/internal";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
-import { entityIndex } from "@gwenjs/core/internal";
+import { StringPoolManager } from "@gwenjs/core/testing";
+import { Types, type EntityId } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
+import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import type { CoreVariant } from "@gwenjs/core";
+import type { CoreVariant } from "#gwen/core";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineActor, defineActorPool, definePrefab, useActorPool } from "@gwenjs/core/actor";
-import type { EntityId } from "@gwenjs/core";
-import { entityIndex } from "@gwenjs/core/internal";
+import { defineActor, defineActorPool, definePrefab, useActorPool } from "#gwen/actor";
+import type { EntityId } from "@gwenjs/schema";
+import { entityIndex } from "@gwenjs/schema";
 import "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";

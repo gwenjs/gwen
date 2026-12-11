@@ -6,16 +6,17 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { defineActor, definePrefab, usePrefab } from "@gwenjs/core/actor";
-import { defineLayout } from "@gwenjs/core/actor";
-import { placeActor, placeGroup, placePrefab } from "@gwenjs/core/actor";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
-import { useLayout } from "@gwenjs/core/actor";
-import { entityIndex } from "@gwenjs/core/internal";
+import { defineActor, definePrefab, usePrefab } from "#gwen/actor";
+import { defineLayout } from "#gwen/actor";
+import { placeActor, placeGroup, placePrefab } from "#gwen/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "#gwen/actor";
+import { useLayout } from "#gwen/actor";
+import { entityIndex } from "@gwenjs/schema";
 import { setEntityDormant } from "@gwenjs/core/testing";
 import { entityGeneration } from "@gwenjs/schema";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
-import { useQuery } from "@gwenjs/core/system";
+import { Types, type EntityId } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
+import { useQuery } from "#gwen/system";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "@gwenjs/physics2d";
 import { useDynamicBody } from "@gwenjs/physics2d";

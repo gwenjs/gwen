@@ -1,7 +1,7 @@
 /** `onContact` and the sensors bind to the actor inside an actor, and are global elsewhere. */
 import { afterEach, describe, expect, it } from "vitest";
-import type { EntityId } from "@gwenjs/core";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import type { EntityId } from "@gwenjs/schema";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import * as p2 from "@gwenjs/physics2d";
 import { _dispatchSensorEnter as dispatch2d } from "@gwenjs/physics2d/internal";

@@ -275,10 +275,14 @@
   "./testing": {
     "values": [
       "NO_MEMORY_WASM",
+      "StringPoolManager",
+      "WasmBridgeImpl",
       "clearActiveEngine",
       "componentRegistryFor",
       "computeSchemaLayout",
+      "createDisposable",
       "createRealEngine",
+      "invalidateWasmModule",
       "isFrameBudgetAdvisory",
       "measureAllocations",
       "nodeArtefactUrls",
