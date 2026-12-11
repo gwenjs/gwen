@@ -48,6 +48,11 @@ describe("engine entry table", () => {
     expect(canonical.engineEntriesAgree([], keys)).toBe(false);
   });
 
+  it("ignores the bootstrap and hmr core keys", () => {
+    const keys = [".", "./bridge", "./system", "./actor", "./scene", "./tween"];
+    expect(canonical.engineEntriesAgree(SIX, [...keys, "./bootstrap", "./hmr"])).toBe(true);
+  });
+
   it("ignores the excluded core keys", () => {
     expect(typeof canonical.engineEntriesAgree).toBe("function");
     const excluded = [

@@ -1,4 +1,4 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/internal";
+import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
 import { onPreload } from "@gwenjs/core/scene";
 
 onPreload(async (event) => { let __temp, __restore;

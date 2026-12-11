@@ -186,7 +186,7 @@ async function buildCase(item: Case): Promise<string | { readonly code: string }
 const AWAIT_INPUT =
   'import { defineLayers } from "@gwenjs/physics2d";\nimport { onEnter } from "@gwenjs/core/scene";\n\nexport const layers = defineLayers;\nconst Layers = defineLayers({ wall: 4 });\n\nonEnter(async () => {\n  const value = await load(Layers.wall + /*@map*/ mark);\n  await next();\n  report(value);\n});\n';
 const AWAIT_OUTPUT =
-  'import { executeAsync as __executeAsync } from "@gwenjs/core/internal";\nimport { defineLayers } from "@gwenjs/physics2d";\nimport { onEnter } from "@gwenjs/core/scene";\n\nexport const layers = defineLayers;\n\n\nonEnter(async () => { let __temp, __restore;\n  const value = (([__temp,__restore]=__executeAsync(()=>load(4 + /*@map*/ mark))),__temp=await __temp,__restore(),__temp);\n  ;(([__temp,__restore]=__executeAsync(()=>next())),await __temp,__restore());\n  report(value);\n});\n';
+  'import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";\nimport { defineLayers } from "@gwenjs/physics2d";\nimport { onEnter } from "@gwenjs/core/scene";\n\nexport const layers = defineLayers;\n\n\nonEnter(async () => { let __temp, __restore;\n  const value = (([__temp,__restore]=__executeAsync(()=>load(4 + /*@map*/ mark))),__temp=await __temp,__restore(),__temp);\n  ;(([__temp,__restore]=__executeAsync(()=>next())),await __temp,__restore());\n  report(value);\n});\n';
 
 describe("physics:layer-inline from the physics2d module", () => {
   it("2D module registers exactly one physics:layer-inline", async () => {

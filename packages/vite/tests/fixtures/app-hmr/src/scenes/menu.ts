@@ -1,3 +1,4 @@
+import { useEngine } from "@gwenjs/core";
 import { defineScene, onEnter, useSystem } from "@gwenjs/core/scene";
 import { CounterSystem } from "../systems/Counter";
 import { Extra } from "../actors/Extra";
@@ -15,5 +16,7 @@ export const menu = defineScene("menu", () => {
     marker.spawnOnce({ tag: "scene" });
     extra.spawnOnce();
     await hud.load();
+    // The await above is rewritten to restore the engine context through `@gwenjs/core/bootstrap`.
+    globalThis.__engineIdentity = useEngine() === globalThis.__factoryEngine;
   });
 });

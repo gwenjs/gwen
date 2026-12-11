@@ -1,4 +1,4 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/internal";
+import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
 import { withAsyncContext } from "@gwenjs/core";
 
 withAsyncContext(async () => { let __temp, __restore;

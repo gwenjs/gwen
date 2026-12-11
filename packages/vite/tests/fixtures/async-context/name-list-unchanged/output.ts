@@ -1,4 +1,4 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/internal";
+import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
 import { onUpdate } from "@gwenjs/core/system";
 import { onEnter, onTransitionEnter, onTransitionExit } from "@gwenjs/core/scene";
 

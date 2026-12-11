@@ -36,10 +36,10 @@ async function recorded(setup: (kit: GwenKit) => void | Promise<void>): Promise<
 }
 
 describe("built-in scene and tween modules", () => {
-  it("scene and tween modules declare their plugins from @gwenjs/core/internal", async () => {
+  it("scene and tween modules declare their plugins from bootstrap", async () => {
     expect(await recorded((kit) => sceneModule.setup({}, kit))).toEqual([
       {
-        src: "@gwenjs/core/internal",
+        src: "@gwenjs/core/bootstrap",
         export: "SceneEnginePlugin",
         name: "gwen:scene",
         provides: ["scene:hook-registry"],
@@ -47,7 +47,7 @@ describe("built-in scene and tween modules", () => {
     ]);
     expect(await recorded((kit) => tweenModule.setup({ poolSize: 256 }, kit))).toEqual([
       {
-        src: "@gwenjs/core/internal",
+        src: "@gwenjs/core/bootstrap",
         export: "TweenPlugin",
         name: "gwen:tween",
         options: { poolSize: 256 },
