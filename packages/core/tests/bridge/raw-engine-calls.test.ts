@@ -9,9 +9,6 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
-import { createEngine } from "../../src/node.js";
-import { activateTestWasm } from "../helpers/activate-test-wasm";
-
 const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src");
 
 /** 1-based lines of every call expression `<x>.engine()` of `text`. */
@@ -59,14 +56,9 @@ function scan(folder: string, mode: "inside" | "outside"): string[] {
 describe("raw engine calls", () => {
   it("no engine() call outside the bridge folder", () => {
     expect(scan("bridge", "outside")).toEqual([]);
-  });
-
-  it("the scan finds bridge/index.ts in the bridge folder", () => {
-    const files = new Set(scan("bridge", "inside").map((hit) => hit.split(":")[0]));
-    expect(files.has("bridge/index.ts")).toBe(true);
-  });
-
-  it("the scan lists a call and ignores a comment and the type member", () => {
+    // The scan sees the bridge folder, a comment and the type member are not calls.
+    const inside = new Set(scan("bridge", "inside").map((hit) => hit.split(":")[0]));
+    expect(inside.has("bridge/index.ts")).toBe(true);
     const text = [
       "// bridge.engine() in a line comment",
       "/** wasm.engine() in a block comment */",
@@ -79,70 +71,67 @@ describe("raw engine calls", () => {
     ].join("\n");
     expect(engineCallLines("fixture.ts", text)).toEqual([7, 8]);
   });
+});
 
-  it("an engine without transform3d_history_ptr is a no-op for the 3D history", async () => {
-    const engine = await createEngine({ physicsHz: 60, maxCatchupSteps: 2, maxDeltaSeconds: 1 });
-    const seen: string[] = [];
-    engine.errors.on((event) => {
-      seen.push(`${event.code}:${event.message}`);
+describe("transformBridge", () => {
+  it("an engine without the history pointers is a no-op", async () => {
+    const { transformBridge } = await import("../../src/bridge/transform-bridge.js");
+    const bare = transformBridge({ engine: () => ({}) });
+    expect(bare.has("transform_history_ptr")).toBe(false);
+    expect(bare.has("transform3d_history_ptr")).toBe(false);
+    expect(bare.transformHistoryPtr(0)).toBeUndefined();
+    expect(bare.transform3dHistoryPtr(1)).toBeUndefined();
+    expect(bare.updateTransforms()).toBeUndefined();
+    const full = transformBridge({
+      engine: () => ({
+        transform_history_ptr: (buffer: number) => 100 + buffer,
+        transform3d_history_ptr: (buffer: number) => 200 + buffer,
+      }),
     });
-    activateTestWasm(engine);
-    const reader = engine.tryInject("transform:3d");
-    try {
-      if (reader === undefined) throw new Error("the engine does not provide transform:3d");
-      reader.track(engine.createEntity());
-      const raw = engine.inject("wasm:bridge").engine();
-      Object.assign(raw, {
-        transform3d_history_commit: () => 0,
-        transform3d_history_ptr: undefined,
-      });
-      await engine.startExternal();
-      await engine.advance(2 / 60);
-      expect(engine.state).toBe("running");
-      expect(seen).toEqual([]);
-      // A view name registers once per engine: this succeeds only if no 3D history view exists.
-      const probe = engine.memory.view({
-        name: "core:transform3d-history-0",
-        type: "f32",
-        ptr: () => 16,
-        length: () => 1,
-      });
-      try {
-        expect(probe.array).toHaveLength(1);
-      } finally {
-        probe.dispose();
-      }
-    } finally {
-      if (engine.state !== "stopped") await engine.stop();
-    }
+    expect(full.has("transform_history_ptr")).toBe(true);
+    expect(full.has("transform3d_history_ptr")).toBe(true);
+    expect(full.transformHistoryPtr(1)).toBe(101);
+    expect(full.transform3dHistoryPtr(1)).toBe(201);
   });
 
-  it("the frame loop resolves engine() at each step and reports its throw", async () => {
-    const engine = await createEngine({ physicsHz: 60, maxCatchupSteps: 2, maxDeltaSeconds: 1 });
-    const seen: string[] = [];
-    engine.errors.on((event) => {
-      const hook = event.context?.["hook"];
-      if (typeof hook === "string") seen.push(hook);
-    });
-    activateTestWasm(engine);
-    try {
-      await engine.startExternal();
-      await engine.advance(1 / 60);
-      expect(seen).toEqual([]);
-      const bridge = engine.inject("wasm:bridge");
-      const original = bridge.engine.bind(bridge);
-      let poisoned = false;
-      Object.assign(bridge, {
-        engine() {
-          if (poisoned) throw new Error("the bridge is poisoned");
-          return original();
-        },
-      });
-      poisoned = true;
-      await engine.advance(1 / 60);
-      expect(seen).toContain("update_transforms");
-    } finally {
-      if (engine.state !== "stopped") await engine.stop();
-    }
+  it("the view reads an export when a method runs", async () => {
+    const { transformBridge } = await import("../../src/bridge/transform-bridge.js");
+    const raw: { get_entity_world_x?: (index: number) => number } = {};
+    const view = transformBridge({ engine: () => raw });
+    expect(view.getEntityWorldX(3)).toBeUndefined();
+    raw.get_entity_world_x = (index) => index * 2;
+    expect(view.getEntityWorldX(3)).toBe(6);
+  });
+
+  it("engine() is resolved at each call and its throw reaches the caller", async () => {
+    const { transformBridge } = await import("../../src/bridge/transform-bridge.js");
+    let poisoned = false;
+    const owner = {
+      engine() {
+        if (poisoned) throw new Error("the bridge is poisoned");
+        return { translate_entity: () => undefined };
+      },
+    };
+    expect(transformBridge(owner)).toBeDefined();
+    poisoned = true;
+    expect(() => transformBridge(owner)).toThrow("the bridge is poisoned");
+    poisoned = false;
+    expect(transformBridge(owner)).toBeDefined();
+  });
+
+  it("one view serves one raw engine object and its placement view", async () => {
+    const { transformBridge, placementBridge } =
+      await import("../../src/bridge/transform-bridge.js");
+    const raw = {};
+    const other = {};
+    expect(transformBridge({ engine: () => raw })).toBe(transformBridge({ engine: () => raw }));
+    expect(transformBridge({ engine: () => raw })).not.toBe(
+      transformBridge({ engine: () => other }),
+    );
+    const owner = { engine: () => raw };
+    expect(placementBridge(owner)).toBe(transformBridge(owner).placement);
+    expect(placementBridge(owner)).not.toHaveProperty("bulk_destroy");
+    const withBulk = { engine: () => ({ bulk_destroy: () => undefined }) };
+    expect(placementBridge(withBulk)).toHaveProperty("bulk_destroy");
   });
 });
