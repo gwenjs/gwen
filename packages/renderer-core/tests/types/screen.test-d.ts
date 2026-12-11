@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { expectTypeOf, test } from "vitest";
-import { useService } from "@gwenjs/core/system";
+import { useService } from "#gwen/system";
 import type { ScreenSizeProvider as SchemaScreenSizeProvider } from "@gwenjs/schema";
 import type { ScreenService } from "../../src/screen-service.js";
 import type { ScreenSizeProvider } from "../../src/index.js";

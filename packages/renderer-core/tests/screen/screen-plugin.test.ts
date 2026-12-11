@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { createManagerServices } from "../../src/create-manager-services.js";
 import { ScreenPlugin } from "../../src/screen-plugin.js";
 import { StaticSizeProvider } from "../../src/screen-size-providers.js";
-import type { GwenEngine, GwenLogger } from "@gwenjs/core";
+import type { GwenEngine, GwenLogger } from "#gwen/core";
 
 function makeRawEngine() {
   const services = new Map<string, unknown>();

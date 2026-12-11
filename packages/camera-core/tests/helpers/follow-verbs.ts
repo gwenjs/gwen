@@ -6,7 +6,7 @@
  * does, with no `FollowTarget` (`addFollower` in `follow-target.ts` always adds one).
  */
 import { expect } from "vitest";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Camera } from "../../src/components.js";
 import { setCameraViewport } from "../../src/engine-verbs.js";

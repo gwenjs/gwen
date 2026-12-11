@@ -9,7 +9,7 @@ import { RendererErrorCodes } from "../src/errors.js";
 import type { RendererService, SurfaceRendererService } from "../src/types.js";
 import { RENDERER_CONTRACT_VERSION } from "../src/types.js";
 import { RenderHostPlugin } from "../src/render-host-plugin.js";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 
 function makeCompliantService(): RendererService {
   const elements: Record<string, HTMLElement> = {};

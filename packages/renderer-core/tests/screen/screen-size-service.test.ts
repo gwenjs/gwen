@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { ScreenPlugin } from "../../src/screen-plugin.js";
 import { ScreenResizeObserverError } from "../../src/screen-errors.js";

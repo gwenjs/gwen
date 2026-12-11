@@ -5,7 +5,7 @@
  * This function does not provide anything. It is not a package export.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { CameraManager } from "./camera-manager.js";
 import { CameraManagerImpl } from "./camera-manager.js";
 import { createViewportManager } from "./get-or-create-viewport-manager.js";
@@ -17,7 +17,7 @@ import type { ViewportManager } from "./viewport-manager.js";
  * Registers `engine:tick` → {@link LayerManager.beginFrame} once.
  * The layer manager stays unbound until {@link LayerManager.bindRoot}.
  */
-export function createManagerServices(engine: GwenEngine): {
+export function createManagerServices(engine: GwenPluginEngine): {
   readonly viewportManager: ViewportManager;
   readonly cameraManager: CameraManager;
   readonly layerManager: LayerManager;

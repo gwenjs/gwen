@@ -21,8 +21,8 @@ import {
   useComponentLookup,
   useQuery,
   type DiscoverablePlugin,
-} from "@gwenjs/core/system";
-import { useEngine, emit } from "@gwenjs/core";
+} from "#gwen/system";
+import { useEngine, emit } from "#gwen/core";
 import {
   createEntityId,
   entityGeneration,

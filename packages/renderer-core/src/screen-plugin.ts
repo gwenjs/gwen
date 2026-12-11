@@ -24,7 +24,7 @@
  * ```
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { definePlugin, type GwenPluginDeclaration } from "@gwenjs/kit/plugin";
 import { BrowserSizeProvider, StaticSizeProvider } from "./screen-size-providers.js";
 import type { ScreenSizeProvider } from "./screen-size-providers.js";
@@ -62,7 +62,7 @@ const screenPluginDeclaration: GwenPluginDeclaration<ScreenPluginOptions, "scree
 export const ScreenPlugin = definePlugin(screenPluginDeclaration, (opts) => ({
   name: "gwen:screen",
   requires: { services: ["viewportManager"], optional: ["layerManager", "screenSizeProvider"] },
-  setup(engine: GwenEngine) {
+  setup(engine: GwenPluginEngine) {
     const log = engine.logger.child("renderer-core:screen");
     const viewports = engine.inject("viewportManager");
     const service = new ScreenServiceImpl(log, viewports);

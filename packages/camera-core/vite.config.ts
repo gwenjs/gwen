@@ -31,7 +31,7 @@ export default defineConfig({
       fileName: (_format, entryName) => `${entryName}.js`,
     },
     rollupOptions: {
-      external: [/^@gwenjs\//],
+      external: [/^@gwenjs\//, /^#gwen\/(core|system|actor)$/],
     },
   },
 });

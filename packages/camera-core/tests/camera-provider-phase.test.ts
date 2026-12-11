@@ -1,7 +1,7 @@
 // packages/camera-core/tests/camera-provider-phase.test.ts
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { unpackEntityId, type GwenEngine } from "@gwenjs/core";
+import { unpackEntityId, type GwenEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import * as testing from "@gwenjs/renderer-core/testing";

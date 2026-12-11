@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CoreErrorCodes } from "@gwenjs/core";
+import { CoreErrorCodes } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { RenderHostPlugin } from "../src/render-host-plugin.js";

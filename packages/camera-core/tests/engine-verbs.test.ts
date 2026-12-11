@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { getCameraStores } from "../src/camera-stores.js";
 import { CameraEmptyPathError } from "../src/errors.js";
 import {

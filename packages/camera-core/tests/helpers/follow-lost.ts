@@ -4,7 +4,7 @@
  * by name through `Reflect.get`, so an absent export fails an assertion and never a TypeError.
  */
 import { expect } from "vitest";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import type { EntityId, TransformSample2D, TransformSample3D } from "@gwenjs/schema";
 import * as root from "../../src/index.js";
 

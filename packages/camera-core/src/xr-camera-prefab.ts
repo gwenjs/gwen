@@ -7,7 +7,7 @@
  * per-eye rendering and `CameraManager` updates instead.
  */
 
-import { definePrefab } from "@gwenjs/core/actor";
+import { definePrefab } from "#gwen/actor";
 import { Camera } from "./components";
 
 /**

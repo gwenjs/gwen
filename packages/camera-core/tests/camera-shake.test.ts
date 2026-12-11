@@ -12,9 +12,9 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
-import { defineActor, useActor } from "@gwenjs/core/actor";
-import { useQuery } from "@gwenjs/core/system";
+import type { GwenEngine } from "#gwen/core";
+import { defineActor, useActor } from "#gwen/actor";
+import { useQuery } from "#gwen/system";
 import { quatFromEuler, quatRotateVec3, type Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import {

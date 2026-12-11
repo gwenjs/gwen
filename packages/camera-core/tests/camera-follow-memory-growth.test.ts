@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraSystem } from "../src/camera-system.js";
 import { Camera } from "../src/components.js";

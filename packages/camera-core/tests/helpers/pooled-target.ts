@@ -4,7 +4,7 @@
  * has a row dormant (packages/core/src/engine/entity-dormancy.ts:18-19). Kind `"none"` keeps the
  * row and adds no transform.
  */
-import { defineComponent, Types, type EntityId, type GwenEngine } from "@gwenjs/core";
+import { defineComponent, Types, type EntityId, type GwenEngine } from "#gwen/core";
 import {
   defineActor,
   defineActorPool,
@@ -13,7 +13,7 @@ import {
   useEntityId,
   useTransform,
   useTransform3D,
-} from "@gwenjs/core/actor";
+} from "#gwen/actor";
 import { primeReads, type TargetKind } from "./follow-target.js";
 
 /** The transform a pooled target holds: `"none"` is a component row with no transform. */

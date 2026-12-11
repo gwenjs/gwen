@@ -7,16 +7,16 @@
  * `scripts/oxlint/cast-exemptions.json` lists this exact path for the `callHook` cast below.
  */
 
-import { reportRejectedHook } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { asFullEngine, reportRejectedHook } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { ViewportManagerImpl } from "./viewport-manager.js";
 import type { ViewportManager } from "./viewport-manager.js";
 
 /** Build a viewport manager wired to this engine's hook bus. Not a package export. */
-export function createViewportManager(engine: GwenEngine): ViewportManager {
+export function createViewportManager(engine: GwenPluginEngine): ViewportManager {
   return new ViewportManagerImpl((event, payload) => {
     reportRejectedHook(
-      engine,
+      asFullEngine(engine),
       "@gwenjs/renderer-core",
       event,
       (engine.hooks.callHook as (name: string, ...args: unknown[]) => unknown)(event, payload), // boundary: the manager hands over a plain string event and an unknown payload, while callHook accepts only the keys of the hook map and each hook's own arguments

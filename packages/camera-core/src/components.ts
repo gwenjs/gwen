@@ -7,7 +7,7 @@
  * Maps — see `getCameraStores` in camera-stores.ts.
  */
 
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineComponent, Types } from "#gwen/core";
 
 /**
  * Core camera component. One per camera entity.

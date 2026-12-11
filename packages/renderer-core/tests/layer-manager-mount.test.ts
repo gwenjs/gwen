@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { LayerManager } from "../src/layer-manager.js";
 import { recorder, surface } from "./helpers/render-host.js";

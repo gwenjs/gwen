@@ -5,7 +5,8 @@
  * Renderers read it in `engine:render`.
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import { asFullEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { GwenError, type CameraState } from "@gwenjs/schema";
 import { RendererErrorCodes } from "../errors.js";
 
@@ -28,7 +29,7 @@ export interface CameraProviderConformanceOptions {
  * @throws {GwenError} `RENDERER:CONFORMANCE_FAILED` on the first violation.
  */
 export async function runCameraProviderConformance(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   options: CameraProviderConformanceOptions,
 ): Promise<void> {
   const cameras = engine.tryInject("cameraManager");
@@ -42,10 +43,10 @@ export async function runCameraProviderConformance(
   let afterUpdate: CameraState | undefined;
   let render: CameraState | undefined;
   // Registered last, so these probes run after the provider's own handlers.
-  const offAfterUpdate = engine.hooks.hook("engine:after-update", () => {
+  const offAfterUpdate = asFullEngine(engine).hooks.hook("engine:after-update", () => {
     afterUpdate = cameras.get(options.viewportId);
   });
-  const offRender = engine.hooks.hook("engine:render", () => {
+  const offRender = asFullEngine(engine).hooks.hook("engine:render", () => {
     render = cameras.get(options.viewportId);
   });
   try {

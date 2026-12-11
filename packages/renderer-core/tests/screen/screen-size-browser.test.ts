@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { ScreenPlugin } from "../../src/screen-plugin.js";
 import { renderHost } from "../helpers/render-host.js";
 import { sizeService } from "../helpers/screen-size-service.js";

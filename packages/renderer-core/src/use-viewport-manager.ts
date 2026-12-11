@@ -15,7 +15,7 @@
  * ```
  */
 
-import { useService } from "@gwenjs/core/system";
+import { useService } from "#gwen/system";
 import type { ViewportManager } from "./viewport-manager.js";
 
 /** Resolve the shared {@link ViewportManager} from the current engine context. */

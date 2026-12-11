@@ -15,7 +15,7 @@
  * ```
  */
 
-import { useService } from "@gwenjs/core/system";
+import { useService } from "#gwen/system";
 import type { CameraManager } from "./camera-manager.js";
 
 /** Resolve the shared {@link CameraManager} from the current engine context. */

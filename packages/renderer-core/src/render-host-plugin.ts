@@ -15,7 +15,7 @@
  * ```
  */
 
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { definePlugin, type GwenPluginDeclaration } from "@gwenjs/kit/plugin";
 import type { ViewportRegion } from "./camera-types.js";
 import { createManagerServices } from "./create-manager-services.js";
@@ -53,7 +53,7 @@ export const RenderHostPlugin = definePlugin(renderHostDeclaration, (opts) => {
   let layers: LayerManager | undefined;
   return {
     name: "gwen:viewports",
-    setup(engine: GwenEngine) {
+    setup(engine: GwenPluginEngine) {
       const managers = createManagerServices(engine);
       engine.provide("viewportManager", managers.viewportManager);
       engine.provide("cameraManager", managers.cameraManager);

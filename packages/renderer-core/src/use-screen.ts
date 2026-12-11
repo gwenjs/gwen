@@ -48,7 +48,7 @@
  * ```
  */
 
-import { useService } from "@gwenjs/core/system";
+import { useService } from "#gwen/system";
 import type { ViewportScreenInfo } from "./screen-service.js";
 
 /**

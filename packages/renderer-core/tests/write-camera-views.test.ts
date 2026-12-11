@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { GwenEngine, GwenLogger } from "@gwenjs/core";
+import type { GwenEngine, GwenLogger } from "#gwen/core";
 import { createManagerServices } from "../src/create-manager-services.js";
 import { ScreenServiceImpl } from "../src/screen-service.js";
 import { writeCameraViews } from "../src/write-camera-views.js";
