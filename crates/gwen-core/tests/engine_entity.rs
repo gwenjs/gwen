@@ -134,12 +134,34 @@ fn dormancy_of_a_dead_stale_or_row_less_entity_is_false() -> Result<(), CoreErro
     Ok(())
 }
 
+/// `bindings.rs` and every file under `bindings/`, joined with `\n`.
+fn surface_text() -> Result<String, String> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut paths = vec![src.join("bindings.rs")];
+    let dir = src.join("bindings");
+    let entries = fs::read_dir(&dir).map_err(|err| format!("{}: {err}", dir.display()))?;
+    for entry in entries {
+        let path = entry.map_err(|err| err.to_string())?.path();
+        if path.extension().is_some_and(|ext| ext == "rs") {
+            paths.push(path);
+        }
+    }
+    paths.sort();
+    let mut texts = Vec::new();
+    for path in paths {
+        texts.push(fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?);
+    }
+    Ok(texts.join("\n"))
+}
+
 /// The body of `pub fn <name>(` in `text`, or why it cannot be read.
 fn export_body(text: &str, name: &str) -> Result<String, String> {
     let head = format!("pub fn {name}(");
     let mut starts = text.match_indices(&head).map(|(at, _)| at);
     let (Some(at), None) = (starts.next(), starts.next()) else {
-        return Err(format!("`{head}` is not found exactly once in bindings.rs"));
+        return Err(format!(
+            "`{head}` is not found exactly once in the bindings surface"
+        ));
     };
     let rest = &text[at..];
     let open = rest.find('{').ok_or(format!("`{head}` has no body"))?;
@@ -161,8 +183,7 @@ fn export_body(text: &str, name: &str) -> Result<String, String> {
 
 #[test]
 fn the_five_entity_exports_only_delegate_to_the_core() -> Result<(), String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bindings.rs");
-    let text = fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let text = surface_text()?;
     let mut failures = Vec::new();
     for name in [
         "create_entity",
@@ -385,8 +406,7 @@ fn staged_pair_round_trips_a_row() -> Result<(), CoreError> {
 
 #[test]
 fn the_ten_component_exports_only_delegate_to_the_core() -> Result<(), String> {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/bindings.rs");
-    let text = fs::read_to_string(&path).map_err(|err| format!("{}: {err}", path.display()))?;
+    let text = surface_text()?;
     let mut failures = Vec::new();
     for name in [
         "register_component",
