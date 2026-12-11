@@ -89,7 +89,6 @@
       "kind": "edge",
       "from": "@gwenjs/camera-core",
       "allow": [
-        "@gwenjs/core",
         "@gwenjs/kit",
         "@gwenjs/math",
         "@gwenjs/renderer-core",
@@ -108,7 +107,7 @@
       "id": "edge:@gwenjs/docs-check",
       "kind": "edge",
       "from": "@gwenjs/docs-check",
-      "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/schema"],
+      "allow": ["@gwenjs/kit", "@gwenjs/schema"],
       "record": "0008", "fix": "import only an allowed unit"
     },
     {
@@ -117,7 +116,6 @@
       "from": "@gwenjs/integration",
       "allow": [
         "@gwenjs/camera-core",
-        "@gwenjs/core",
         "@gwenjs/physics2d",
         "@gwenjs/physics3d",
         "@gwenjs/renderer-core",
@@ -143,7 +141,7 @@
       "id": "edge:@gwenjs/physics-core",
       "kind": "edge",
       "from": "@gwenjs/physics-core",
-      "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
+      "allow": ["@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
       "record": "0008", "fix": "import only an allowed unit"
     },
     {
@@ -152,7 +150,6 @@
       "from": "@gwenjs/physics2d",
       "allow": [
         "@gwenjs/camera-core",
-        "@gwenjs/core",
         "@gwenjs/kit",
         "@gwenjs/math",
         "@gwenjs/physics-core",
@@ -168,7 +165,6 @@
       "from": "@gwenjs/physics3d",
       "allow": [
         "@gwenjs/camera-core",
-        "@gwenjs/core",
         "@gwenjs/kit",
         "@gwenjs/math",
         "@gwenjs/physics-core",
@@ -192,7 +188,6 @@
       "allow": [
         "@gwenjs/app",
         "@gwenjs/camera-core",
-        "@gwenjs/core",
         "@gwenjs/kit",
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
@@ -203,7 +198,7 @@
       "id": "edge:@gwenjs/renderer-core",
       "kind": "edge",
       "from": "@gwenjs/renderer-core",
-      "allow": ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
+      "allow": ["@gwenjs/kit", "@gwenjs/math", "@gwenjs/schema"],
       "record": "0008", "fix": "import only an allowed unit"
     },
     {
@@ -255,12 +250,27 @@
       "record": "0008", "fix": "name only an allowed unit"
     },
     {
+      "id": "core-dependency",
+      "kind": "core-dependency",
+      "allow": [
+        "@gwenjs/app",
+        "@gwenjs/vite"
+      ],
+      "testSources": {
+        "@gwenjs/docs-check": ["src"],
+        "@gwenjs/plugin-conformance": ["src/runtime"],
+        "@gwenjs/renderer-core": ["src/testing"]
+      },
+      "fixtures": ["packages/plugin-conformance/tests/fixtures"],
+      "record": "0008", "fix": "import types from @gwenjs/schema and functions from the #gwen/<x> entry; only @gwenjs/app and @gwenjs/vite import @gwenjs/core"
+    },
+    {
       "id": "forbidden-specifier:@gwenjs/physics-core",
       "kind": "forbidden-specifier",
       "from": "@gwenjs/physics-core",
       "specifier": "@gwenjs/core/internal",
       "files": "all",
-      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+      "record": "0008", "fix": "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry"
     },
     {
       "id": "forbidden-specifier:@gwenjs/physics2d",
@@ -268,7 +278,7 @@
       "from": "@gwenjs/physics2d",
       "specifier": "@gwenjs/core/internal",
       "files": "all",
-      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+      "record": "0008", "fix": "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry"
     },
     {
       "id": "forbidden-specifier:@gwenjs/physics3d",
@@ -276,7 +286,7 @@
       "from": "@gwenjs/physics3d",
       "specifier": "@gwenjs/core/internal",
       "files": "all",
-      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+      "record": "0008", "fix": "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry"
     },
     {
       "id": "forbidden-specifier:@gwenjs/physics3d-fracture",
@@ -284,7 +294,7 @@
       "from": "@gwenjs/physics3d-fracture",
       "specifier": "@gwenjs/core/internal",
       "files": "all",
-      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+      "record": "0008", "fix": "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry"
     },
     {
       "id": "forbidden-specifier:@gwenjs/renderer-core",
@@ -292,7 +302,7 @@
       "from": "@gwenjs/renderer-core",
       "specifier": "@gwenjs/core/internal",
       "files": "all",
-      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+      "record": "0008", "fix": "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry"
     },
     {
       "id": "forbidden-specifier:@gwenjs/camera-core",
@@ -300,7 +310,7 @@
       "from": "@gwenjs/camera-core",
       "specifier": "@gwenjs/core/internal",
       "files": "all",
-      "record": "0008", "fix": "import a public entry of @gwenjs/core, not @gwenjs/core/internal; look the engine up with tryUseEngine from @gwenjs/kit"
+      "record": "0008", "fix": "do not import @gwenjs/core/internal; import types from @gwenjs/schema and functions from the #gwen/<x> entry"
     },
     {
       "id": "forbidden-specifier:@gwenjs/physics2d:vite",
