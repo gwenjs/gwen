@@ -3559,11 +3559,13 @@ const BENCH_PATTERNS = {
   bench_core: ["packages/core/src/**", "packages/kit/src/**", "packages/core/bench/**"],
   bench_physics2d: [
     "packages/physics2d/src/**",
+    "packages/physics-core/src/**",
     "packages/kit/src/**",
     "packages/physics2d/bench/**",
   ],
   bench_physics3d: [
     "packages/physics3d/src/**",
+    "packages/physics-core/src/**",
     "packages/kit/src/**",
     "packages/physics3d/bench/**",
   ],
