@@ -194,6 +194,14 @@ function emptyCollisionBatch(): InternalCollisionEventsBatch {
   };
 }
 
+/** The core surface of the engine now current, or undefined when none is or none was started. */
+function liveSurface(
+  st: P2State,
+  physicsCoreByEngine: WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>,
+): Physics2DSurface | undefined {
+  return st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine)?.surface;
+}
+
 /**
  * Reads pending collision events from the static WASM buffer.
  */
@@ -202,29 +210,19 @@ function readCollisionEvents(
   physicsCoreByEngine: WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>,
   max?: number,
 ): InternalCollisionEventsBatch {
-  if (st.cachedCollisionBatch && max === undefined) {
-    return st.cachedCollisionBatch;
-  }
+  if (st.cachedCollisionBatch && max === undefined) return st.cachedCollisionBatch;
 
-  const coreSlot =
-    st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-  if (coreSlot === undefined) return emptyCollisionBatch();
-  const pb = coreSlot.surface.exports;
-  const memory = coreSlot.surface.memory;
-  if (!memory) return emptyCollisionBatch();
+  const core = liveSurface(st, physicsCoreByEngine);
+  if (core === undefined || !core.memory) return emptyCollisionBatch();
+  const pb = core.exports;
   const count = pb.physics_get_collision_event_count();
   const visibleCount = max !== undefined && max >= 0 ? Math.min(max, count) : count;
   const length = (): number => {
-    const liveSlot =
-      st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-    const liveCore = liveSlot?.surface;
-    if (liveCore === undefined) return 0;
-    const live = liveCore.memory;
-    if (live === null) return 0;
-    const bytes = live.buffer.byteLength - liveCore.exports.physics_get_collision_events_ptr();
-    const cap = MAX_EVENTS * EVENT_STRIDE;
-    if (bytes <= 0) return 0;
-    return bytes > cap ? cap : bytes;
+    const liveCore = liveSurface(st, physicsCoreByEngine);
+    if (liveCore === undefined || liveCore.memory === null) return 0;
+    const bytes =
+      liveCore.memory.buffer.byteLength - liveCore.exports.physics_get_collision_events_ptr();
+    return Math.max(0, Math.min(bytes, MAX_EVENTS * EVENT_STRIDE));
   };
   if (visibleCount > 0) {
     if (st.collisionEvents === null && st.currentEngine !== null) {
@@ -232,11 +230,8 @@ function readCollisionEvents(
         name: "physics2d:collision-events",
         type: "dataview",
         ptr: () => {
-          const liveSlot =
-            st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-          const liveCore = liveSlot?.surface;
-          if (liveCore === undefined) return 0;
-          return liveCore.exports.physics_get_collision_events_ptr();
+          const liveCore = liveSurface(st, physicsCoreByEngine);
+          return liveCore === undefined ? 0 : liveCore.exports.physics_get_collision_events_ptr();
         },
         length,
       });
@@ -246,11 +241,11 @@ function readCollisionEvents(
 
     st.pooledCollisionEvents.length = visibleCount;
     for (let i = 0; i < visibleCount; i++) {
-      let ev = st.pooledCollisionEvents[i];
-      if (!ev) {
-        ev = { slotA: 0, slotB: 0, started: false } satisfies InternalCollisionEvent;
-        st.pooledCollisionEvents[i] = ev;
-      }
+      st.pooledCollisionEvents[i] ??= {
+        slotA: 0,
+        slotB: 0,
+        started: false,
+      } satisfies InternalCollisionEvent;
     }
     readPackedCollisionEvents(eventsView, visibleCount, st.pooledCollisionEvents, {
       stride: EVENT_STRIDE,
