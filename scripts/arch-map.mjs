@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -83,7 +84,7 @@ function cycleErrors(rules) {
   return errors;
 }
 
-function errorsFor(root, units, rules = []) {
+function errorsFor(root, units, rules = [], tracked = false) {
   const errors = [];
   const seen = new Set();
   const byPath = new Map();
@@ -161,7 +162,7 @@ function errorsFor(root, units, rules = []) {
   }
   for (const id of wide.slice(1)) errors.push(`rule ${id}: duplicate names rule`);
   errors.push(...cycleErrors(rules));
-  errors.push(...layerErrors(root, units, rules));
+  errors.push(...layerErrors(root, units, rules, tracked));
   return errors;
 }
 
@@ -169,7 +170,27 @@ function layerPrefix(path) {
   return String(path).replace(/\/+$/, "");
 }
 
-function layerSources(root, unit) {
+const TS_SOURCE = /\.(?:ts|tsx|mts|cts)$/;
+
+class GitListError extends Error {}
+
+/** Sources of the unit that git tracks: the index, never the tree. */
+function trackedSources(root, unit) {
+  const result = spawnSync("git", ["ls-files", "-z", "--", `${unit.path}/src`], {
+    cwd: root,
+    encoding: "utf8",
+  });
+  if (result.error) throw new GitListError(`git ls-files failed: ${result.error.message}`);
+  if (result.status !== 0)
+    throw new GitListError(`not a git work tree: ${root}\n${String(result.stderr).trim()}`);
+  return result.stdout
+    .split("\0")
+    .filter((rel) => TS_SOURCE.test(rel))
+    .sort();
+}
+
+function layerSources(root, unit, tracked) {
+  if (tracked) return trackedSources(root, unit);
   const found = [];
   const stack = [`${unit.path}/src`];
   while (stack.length > 0) {
@@ -179,13 +200,13 @@ function layerSources(root, unit) {
     for (const name of readdirSync(abs)) {
       const rel = `${current}/${name}`;
       if (statSync(join(root, rel)).isDirectory()) stack.push(rel);
-      else if (/\.(?:ts|tsx|mts|cts)$/.test(name)) found.push(rel);
+      else if (TS_SOURCE.test(name)) found.push(rel);
     }
   }
   return found.sort();
 }
 
-function layerErrors(root, units, rules) {
+function layerErrors(root, units, rules, tracked) {
   const errors = [];
   const covered = new Set();
   for (const rule of rules) {
@@ -216,7 +237,15 @@ function layerErrors(root, units, rules) {
         else owner.set(prefix, layer.name);
       }
     }
-    for (const file of layerSources(root, unit)) {
+    let sources;
+    try {
+      sources = layerSources(root, unit, tracked);
+    } catch (error) {
+      if (!(error instanceof GitListError)) throw error;
+      errors.push(error.message);
+      continue;
+    }
+    for (const file of sources) {
       if (isProductionPath(file) && layerIndex(rule, unit.path, file) < 0)
         errors.push(`rule ${rule.id}: ${file} is in no layer`);
     }
@@ -305,7 +334,7 @@ function main() {
   const parsed = JSON.parse(readFileSync(mapPath, "utf8"));
   const units = Array.isArray(parsed.units) ? parsed.units : [];
   const rules = Array.isArray(parsed.rules) ? parsed.rules : [];
-  const errors = errorsFor(root, units, rules);
+  const errors = errorsFor(root, units, rules, process.argv.includes("--tracked"));
   if (errors.length > 0) {
     process.stderr.write(`${errors.join("\n")}\n`);
     process.exit(1);
