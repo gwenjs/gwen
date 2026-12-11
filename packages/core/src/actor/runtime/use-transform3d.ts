@@ -13,6 +13,7 @@ import { createDisposable } from "../../disposable";
 import type { GwenEngine } from "../../engine/engine-types";
 import type { MemoryView } from "../../engine/engine-memory";
 import { getWasmBridge, type WasmBridge } from "../../bridge/wasm-bridge";
+import { transformBridge } from "../../bridge/transform-bridge";
 import { entityIndex } from "../../engine/engine-api";
 import { TransformReader3DImpl } from "../../engine/transform-reader-3d";
 import { _getActorEngine, _getActorEntityId } from "./define-actor";
@@ -106,7 +107,7 @@ function openScratch(engine: GwenEngine, bridge: WasmBridge): RawScratch {
   );
   return {
     read(slot: number): TransformSample3D | undefined {
-      if (!bridge.engine().transform3d_read_world(slot, ptr)) return undefined;
+      if (!transformBridge(bridge).transform3dReadWorld(slot, ptr)) return undefined;
       writeSample(sample, view.array);
       return sample;
     },
@@ -140,8 +141,8 @@ export function useTransform3D(): Transform3DHandle {
   const engine = _getActorEngine("useTransform3D");
   const idx = entityIndex(entityId);
   const bridge = getWasmBridge("useTransform3D");
-  const wasm = bridge.engine();
-  wasm.transform3d_add(idx, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1);
+  const wasm = transformBridge(bridge);
+  wasm.transform3dAdd(idx, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1);
 
   const reader = engine.tryInject("transform:3d");
   const rendered = reader instanceof TransformReader3DImpl ? reader : undefined;
@@ -149,17 +150,17 @@ export function useTransform3D(): Transform3DHandle {
 
   return {
     setPosition(x, y, z) {
-      wasm.transform3d_set_position(idx, x, y, z);
+      wasm.transform3dSetPosition(idx, x, y, z);
     },
     setRotation(qx, qy, qz, qw) {
-      wasm.transform3d_set_rotation(idx, qx, qy, qz, qw);
+      wasm.transform3dSetRotation(idx, qx, qy, qz, qw);
     },
     setScale(sx, sy, sz) {
-      wasm.transform3d_set_scale(idx, sx, sy, sz);
+      wasm.transform3dSetScale(idx, sx, sy, sz);
     },
     teleport(x, y, z) {
-      wasm.transform3d_set_position(idx, x, y, z);
-      wasm.transform3d_mark_teleport(idx);
+      wasm.transform3dSetPosition(idx, x, y, z);
+      wasm.transform3dMarkTeleport(idx);
     },
     get world() {
       return rendered?.renderedPose(idx) ?? rawPose(engine, bridge, idx) ?? IDENTITY;

@@ -15,6 +15,7 @@ import { stringPoolFor } from "../utils/string-pool";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge";
+import { transformBridge } from "../bridge/transform-bridge.js";
 import type { CoreVariant } from "../bridge/wasm-bridge-types.js";
 import { EngineMemory } from "./engine-memory.js";
 import type { EntityId } from "./engine-api";
@@ -232,7 +233,7 @@ export abstract class EngineCollaborators {
         hooks: this.hooks,
         fixed: this._loop._fixed,
         isAlive: (id) => this._entities.isAlive(id),
-        hasNode: (slot) => this._bridge.engine().has_entity_transform(slot),
+        hasNode: (slot) => transformBridge(this._bridge).hasEntityTransform(slot) ?? false,
         isStopped: () => {
           const state = this._stateMachine.state;
           return state === "stopping" || state === "stopped";
@@ -245,7 +246,7 @@ export abstract class EngineCollaborators {
         hooks: this.hooks,
         fixed: this._loop._fixed,
         isAlive: (id) => this._entities.isAlive(id),
-        hasNode: (slot) => this._bridge.engine().transform3d_has(slot),
+        hasNode: (slot) => transformBridge(this._bridge).transform3dHas(slot) ?? false,
         isStopped: () => {
           const state = this._stateMachine.state;
           return state === "stopping" || state === "stopped";

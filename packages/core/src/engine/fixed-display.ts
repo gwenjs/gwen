@@ -1,6 +1,7 @@
 import { clamp } from "@gwenjs/math";
 
 import type { EngineFramePhaseMs } from "./engine-types.js";
+import { transformBridge } from "../bridge/transform-bridge.js";
 import { installHistoryViews, type HistoryViews } from "./history-views.js";
 import { installHistoryViews3D, type HistoryViews3D } from "./history-views-3d.js";
 import type { TransformPair2D } from "./transform-pair.js";
@@ -197,7 +198,7 @@ function thrownCode(err: unknown): string | undefined {
 
 function commitHistory(deps: EngineLoopDeps): number | undefined {
   try {
-    const parity = deps.bridge.engine().transform_history_commit?.();
+    const parity = transformBridge(deps.bridge).transformHistoryCommit();
     return typeof parity === "number" ? parity : undefined;
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -220,7 +221,7 @@ function commitHistory(deps: EngineLoopDeps): number | undefined {
  */
 function seedHistory(state: FixedStepState, deps: EngineLoopDeps, publish: boolean): void {
   try {
-    deps.bridge.engine().update_transforms?.();
+    transformBridge(deps.bridge).updateTransforms();
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     deps.policy.reportCaught(err, "update_transforms", {
@@ -230,13 +231,12 @@ function seedHistory(state: FixedStepState, deps: EngineLoopDeps, publish: boole
   commitHistory(deps);
   const parity = commitHistory(deps);
   if (parity === undefined || state.history !== null) return;
-  const wasm = deps.bridge.engine();
-  const readPtr = wasm.transform_history_ptr;
-  if (readPtr === undefined) return;
+  const wasm = transformBridge(deps.bridge);
+  if (!wasm.has("transform_history_ptr")) return;
   const installed = installHistoryViews(
     deps.memory,
     deps.owner.maxEntities,
-    (buffer) => readPtr.call(wasm, buffer),
+    (buffer) => wasm.transformHistoryPtr(buffer) ?? 0,
     parity,
   );
   if (installed === undefined) return;
@@ -316,7 +316,7 @@ export function releaseHistoryViews(state: FixedStepState): void {
 
 function commitHistory3DOnce(deps: EngineLoopDeps, report: boolean): number | undefined {
   try {
-    const parity = deps.bridge.engine().transform3d_history_commit?.();
+    const parity = transformBridge(deps.bridge).transform3dHistoryCommit();
     return typeof parity === "number" ? parity : undefined;
   } catch (err) {
     if (!report) return undefined;
@@ -342,7 +342,7 @@ function commitHistory3DOnce(deps: EngineLoopDeps, report: boolean): number | un
 function seedHistory3D(state: FixedStepState, deps: EngineLoopDeps): void {
   if (state.history3d !== null) return;
   try {
-    deps.bridge.engine().update_transforms?.();
+    transformBridge(deps.bridge).updateTransforms();
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     deps.policy.reportCaught(err, "update_transforms", {
@@ -352,13 +352,12 @@ function seedHistory3D(state: FixedStepState, deps: EngineLoopDeps): void {
   commitHistory3DOnce(deps, false);
   const parity = commitHistory3DOnce(deps, false);
   if (parity === undefined) return;
-  const wasm = deps.bridge.engine();
-  const readPtr = wasm.transform3d_history_ptr;
-  if (readPtr === undefined) return;
+  const wasm = transformBridge(deps.bridge);
+  if (!wasm.has("transform3d_history_ptr")) return;
   const installed = installHistoryViews3D(
     deps.memory,
     deps.owner.maxEntities,
-    (buffer) => readPtr.call(wasm, buffer),
+    (buffer) => wasm.transform3dHistoryPtr(buffer) ?? 0,
     parity,
   );
   if (installed === undefined) return;

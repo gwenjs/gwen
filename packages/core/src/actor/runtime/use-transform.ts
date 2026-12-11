@@ -54,6 +54,7 @@
 
 import { _getActorEntityId, _getActorEngine } from "./define-actor";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
+import { transformBridge } from "../../bridge/transform-bridge";
 import { entityIndex, type EntityId } from "../../engine/engine-api";
 import { TransformReader2DImpl } from "../../engine/transform-reader-2d";
 
@@ -84,19 +85,19 @@ export function useTransform(): TransformHandle {
   const idx = entityIndex(entityId);
 
   const bridgeOwner = getWasmBridge("useTransform");
-  const bridge = bridgeOwner.engine();
+  const bridge = transformBridge(bridgeOwner);
   const parentBridge = bridgeOwner instanceof WasmBridgeImpl ? bridgeOwner : null;
 
   // Register the entity in the WASM TransformSystem if not already present.
   // Without this call, translate_entity / get_entity_world_x are no-ops.
-  bridge.add_entity_transform?.(idx, 0, 0, 0, 1, 1);
+  bridge.addEntityTransform(idx, 0, 0, 0, 1, 1);
 
   // Stable world-transform view — created once per actor spawn, not on every
   // `transform.world` access. Getter functions close over `bridge` and `idx`
   // exactly like the other methods, so WASM reads happen lazily on property access.
-  const rawX = (): number => bridge.get_entity_world_x?.(idx) ?? 0;
-  const rawY = (): number => bridge.get_entity_world_y?.(idx) ?? 0;
-  const rawRotation = (): number => bridge.get_entity_world_rotation?.(idx) ?? 0;
+  const rawX = (): number => bridge.getEntityWorldX(idx) ?? 0;
+  const rawY = (): number => bridge.getEntityWorldY(idx) ?? 0;
+  const rawRotation = (): number => bridge.getEntityWorldRotation(idx) ?? 0;
 
   // The engine's reader, resolved once. `renderedPose` is the interpolated pose while rendering.
   const reader = engine.tryInject("transform:2d");
@@ -146,24 +147,24 @@ export function useTransform(): TransformHandle {
 
   return {
     translate(dx, dy) {
-      bridge.translate_entity?.(idx, dx, dy ?? 0);
+      bridge.translateEntity(idx, dx, dy ?? 0);
     },
 
     setPosition(x, y) {
-      bridge.set_entity_local_position?.(idx, x, y ?? 0);
+      bridge.setEntityLocalPosition(idx, x, y ?? 0);
     },
 
     rotateTo(angle) {
-      bridge.set_entity_local_rotation?.(idx, angle);
+      bridge.setEntityLocalRotation(idx, angle);
     },
 
     rotate(delta) {
-      const current = bridge.get_entity_local_rotation?.(idx) ?? 0;
-      bridge.set_entity_local_rotation?.(idx, current + delta);
+      const current = bridge.getEntityLocalRotation(idx) ?? 0;
+      bridge.setEntityLocalRotation(idx, current + delta);
     },
 
     scaleTo(sx, sy) {
-      bridge.set_entity_local_scale?.(idx, sx, sy ?? sx);
+      bridge.setEntityLocalScale(idx, sx, sy ?? sx);
     },
 
     get world() {
@@ -175,12 +176,12 @@ export function useTransform(): TransformHandle {
     },
 
     teleport(x, y) {
-      bridge.set_entity_local_position?.(idx, x, y ?? 0);
-      bridge.mark_entity_teleport?.(idx);
+      bridge.setEntityLocalPosition(idx, x, y ?? 0);
+      bridge.markEntityTeleport(idx);
     },
 
     get hasParent() {
-      return bridge.has_entity_parent?.(idx) ?? false;
+      return bridge.hasEntityParent(idx) ?? false;
     },
 
     setParent(handleOrId, keepWorldPos = false) {
@@ -190,16 +191,16 @@ export function useTransform(): TransformHandle {
         parentBridge.setEntityParent(idx, parentIndex, keepWorldPos);
         return;
       }
-      bridge.set_entity_parent(idx, parentIndex, keepWorldPos);
+      bridge.setEntityParent(idx, parentIndex, keepWorldPos);
     },
 
     detach(keepWorldPos = false) {
-      if (!bridge.set_entity_parent) return;
+      if (!bridge.has("set_entity_parent")) return;
       if (parentBridge) {
         parentBridge.setEntityParent(idx, DETACH_SENTINEL, keepWorldPos);
         return;
       }
-      bridge.set_entity_parent(idx, DETACH_SENTINEL, keepWorldPos);
+      bridge.setEntityParent(idx, DETACH_SENTINEL, keepWorldPos);
     },
   };
 }

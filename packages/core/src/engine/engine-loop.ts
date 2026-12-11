@@ -25,6 +25,7 @@ import {
 } from "./fixed-display.js";
 import { recordPhaseBudget } from "./phase-budget.js";
 import { setFramePhase } from "./engine-internals.js";
+import { transformBridge } from "../bridge/transform-bridge.js";
 import { beginPass, setPassOn } from "../introspection/timing-store.js";
 
 /** The frame clock. The scope timer reads it through the engine's frame meter. */
@@ -387,7 +388,7 @@ export class EngineLoop {
       // update_transforms() propagates local→world transforms so that
       // get_entity_world_x/y/rotation return up-to-date values in onUpdate.
       try {
-        this.deps.bridge.engine().update_transforms?.();
+        transformBridge(this.deps.bridge).updateTransforms();
       } catch (err) {
         const detail = err instanceof Error ? err.message : String(err);
         this.deps.policy.reportCaught(err, "update_transforms", {
