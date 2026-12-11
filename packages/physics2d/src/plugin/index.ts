@@ -161,6 +161,120 @@ function processSensorId(
 
 // ─── Plugin implementation ───────────────────────────────────────────────────
 
+function resolveContacts(
+  st: P2State,
+  events: ReadonlyArray<InternalCollisionEvent>,
+): CollisionContact[] {
+  const out: CollisionContact[] = [];
+  for (const ev of events) {
+    const entityA = resolveOwner(st, ev.slotA);
+    const entityB = resolveOwner(st, ev.slotB);
+    if (entityA === undefined || entityB === undefined) continue;
+    out.push({
+      entityA,
+      entityB,
+      ...(ev.aColliderId !== undefined ? { aColliderId: ev.aColliderId } : {}),
+      ...(ev.bColliderId !== undefined ? { bColliderId: ev.bColliderId } : {}),
+      started: ev.started,
+    });
+  }
+  return out;
+}
+
+/** A batch with no events: nothing to read, or nothing to read it from. */
+function emptyCollisionBatch(): InternalCollisionEventsBatch {
+  return {
+    frame: 0,
+    count: 0,
+    droppedSinceLastRead: 0,
+    droppedCritical: 0,
+    droppedNonCritical: 0,
+    coalesced: false,
+    events: [],
+  };
+}
+
+/**
+ * Reads pending collision events from the static WASM buffer.
+ */
+function readCollisionEvents(
+  st: P2State,
+  physicsCoreByEngine: WeakMap<GwenEngine, { readonly surface: Physics2DSurface }>,
+  max?: number,
+): InternalCollisionEventsBatch {
+  if (st.cachedCollisionBatch && max === undefined) {
+    return st.cachedCollisionBatch;
+  }
+
+  const coreSlot =
+    st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
+  if (coreSlot === undefined) return emptyCollisionBatch();
+  const pb = coreSlot.surface.exports;
+  const memory = coreSlot.surface.memory;
+  if (!memory) return emptyCollisionBatch();
+  const count = pb.physics_get_collision_event_count();
+  const visibleCount = max !== undefined && max >= 0 ? Math.min(max, count) : count;
+  const length = (): number => {
+    const liveSlot =
+      st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
+    const liveCore = liveSlot?.surface;
+    if (liveCore === undefined) return 0;
+    const live = liveCore.memory;
+    if (live === null) return 0;
+    const bytes = live.buffer.byteLength - liveCore.exports.physics_get_collision_events_ptr();
+    const cap = MAX_EVENTS * EVENT_STRIDE;
+    if (bytes <= 0) return 0;
+    return bytes > cap ? cap : bytes;
+  };
+  if (visibleCount > 0) {
+    if (st.collisionEvents === null && st.currentEngine !== null) {
+      st.collisionEvents = st.currentEngine.memory.view({
+        name: "physics2d:collision-events",
+        type: "dataview",
+        ptr: () => {
+          const liveSlot =
+            st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
+          const liveCore = liveSlot?.surface;
+          if (liveCore === undefined) return 0;
+          return liveCore.exports.physics_get_collision_events_ptr();
+        },
+        length,
+      });
+    }
+    if (st.collisionEvents === null || length() <= 0) return emptyCollisionBatch();
+    const eventsView = st.collisionEvents.array;
+
+    st.pooledCollisionEvents.length = visibleCount;
+    for (let i = 0; i < visibleCount; i++) {
+      let ev = st.pooledCollisionEvents[i];
+      if (!ev) {
+        ev = { slotA: 0, slotB: 0, started: false } satisfies InternalCollisionEvent;
+        st.pooledCollisionEvents[i] = ev;
+      }
+    }
+    readPackedCollisionEvents(eventsView, visibleCount, st.pooledCollisionEvents, {
+      stride: EVENT_STRIDE,
+      idWidth: 4,
+    });
+  } else {
+    st.pooledCollisionEvents.length = visibleCount;
+  }
+
+  const metrics = pb.physics_consume_event_metrics();
+  const batch: InternalCollisionEventsBatch = {
+    frame: metrics[0] ?? 0,
+    count: visibleCount,
+    droppedSinceLastRead: (metrics[1] ?? 0) + (metrics[2] ?? 0),
+    droppedCritical: metrics[1] ?? 0,
+    droppedNonCritical: metrics[2] ?? 0,
+    coalesced: metrics[3] === 1,
+    events: st.pooledCollisionEvents,
+  };
+
+  if (max === undefined) st.cachedCollisionBatch = batch;
+  return batch;
+}
+
 const physics2dDefaults: Physics2DConfig = PHYSICS2D_DEFAULTS;
 
 /**
@@ -230,113 +344,6 @@ function makeAdapter(
         st.currentEngine?.hooks.callHook("physics2d:body-disabled", { entity, reason }),
       );
     }
-  }
-
-  function resolveContacts(events: ReadonlyArray<InternalCollisionEvent>): CollisionContact[] {
-    const out: CollisionContact[] = [];
-    for (const ev of events) {
-      const entityA = resolveOwner(st, ev.slotA);
-      const entityB = resolveOwner(st, ev.slotB);
-      if (entityA === undefined || entityB === undefined) continue;
-      out.push({
-        entityA,
-        entityB,
-        ...(ev.aColliderId !== undefined ? { aColliderId: ev.aColliderId } : {}),
-        ...(ev.bColliderId !== undefined ? { bColliderId: ev.bColliderId } : {}),
-        started: ev.started,
-      });
-    }
-    return out;
-  }
-
-  /** A batch with no events: nothing to read, or nothing to read it from. */
-  function emptyCollisionBatch(): InternalCollisionEventsBatch {
-    return {
-      frame: 0,
-      count: 0,
-      droppedSinceLastRead: 0,
-      droppedCritical: 0,
-      droppedNonCritical: 0,
-      coalesced: false,
-      events: [],
-    };
-  }
-
-  /**
-   * Reads pending collision events from the static WASM buffer.
-   */
-  function readCollisionEvents(max?: number): InternalCollisionEventsBatch {
-    if (st.cachedCollisionBatch && max === undefined) {
-      return st.cachedCollisionBatch;
-    }
-
-    const coreSlot =
-      st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-    if (coreSlot === undefined) return emptyCollisionBatch();
-    const pb = coreSlot.surface.exports;
-    const memory = coreSlot.surface.memory;
-    if (!memory) return emptyCollisionBatch();
-    const count = pb.physics_get_collision_event_count();
-    const visibleCount = max !== undefined && max >= 0 ? Math.min(max, count) : count;
-    const length = (): number => {
-      const liveSlot =
-        st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-      const liveCore = liveSlot?.surface;
-      if (liveCore === undefined) return 0;
-      const live = liveCore.memory;
-      if (live === null) return 0;
-      const bytes = live.buffer.byteLength - liveCore.exports.physics_get_collision_events_ptr();
-      const cap = MAX_EVENTS * EVENT_STRIDE;
-      if (bytes <= 0) return 0;
-      return bytes > cap ? cap : bytes;
-    };
-    if (visibleCount > 0) {
-      if (st.collisionEvents === null && st.currentEngine !== null) {
-        st.collisionEvents = st.currentEngine.memory.view({
-          name: "physics2d:collision-events",
-          type: "dataview",
-          ptr: () => {
-            const liveSlot =
-              st.currentEngine === null ? undefined : physicsCoreByEngine.get(st.currentEngine);
-            const liveCore = liveSlot?.surface;
-            if (liveCore === undefined) return 0;
-            return liveCore.exports.physics_get_collision_events_ptr();
-          },
-          length,
-        });
-      }
-      if (st.collisionEvents === null || length() <= 0) return emptyCollisionBatch();
-      const eventsView = st.collisionEvents.array;
-
-      st.pooledCollisionEvents.length = visibleCount;
-      for (let i = 0; i < visibleCount; i++) {
-        let ev = st.pooledCollisionEvents[i];
-        if (!ev) {
-          ev = { slotA: 0, slotB: 0, started: false } satisfies InternalCollisionEvent;
-          st.pooledCollisionEvents[i] = ev;
-        }
-      }
-      readPackedCollisionEvents(eventsView, visibleCount, st.pooledCollisionEvents, {
-        stride: EVENT_STRIDE,
-        idWidth: 4,
-      });
-    } else {
-      st.pooledCollisionEvents.length = visibleCount;
-    }
-
-    const metrics = pb.physics_consume_event_metrics();
-    const batch: InternalCollisionEventsBatch = {
-      frame: metrics[0] ?? 0,
-      count: visibleCount,
-      droppedSinceLastRead: (metrics[1] ?? 0) + (metrics[2] ?? 0),
-      droppedCritical: metrics[1] ?? 0,
-      droppedNonCritical: metrics[2] ?? 0,
-      coalesced: metrics[3] === 1,
-      events: st.pooledCollisionEvents,
-    };
-
-    if (max === undefined) st.cachedCollisionBatch = batch;
-    return batch;
   }
 
   /**
@@ -445,12 +452,12 @@ function makeAdapter(
       },
       getCollisionEventsBatch: (opts) => {
         live();
-        return readCollisionEvents(opts?.max);
+        return readCollisionEvents(st, physicsCoreByEngine, opts?.max);
       },
       getCollisionContacts: (opts) => {
         live();
-        const batch = readCollisionEvents(opts?.max);
-        return resolveContacts(batch.events);
+        const batch = readCollisionEvents(st, physicsCoreByEngine, opts?.max);
+        return resolveContacts(st, batch.events);
       },
       setLinearDamping: (entityId, damping) => setLinearDamping(st, live, entityId, damping),
 
@@ -611,7 +618,7 @@ function makeAdapter(
       st.ownerChangedSinceStep.clear();
     },
     eventView(): { readonly view: DataView; readonly count: number } | undefined {
-      const batch = readCollisionEvents();
+      const batch = readCollisionEvents(st, physicsCoreByEngine);
       if (batch.count === 0) return undefined;
       if (cfg.eventMode === "hybrid") {
         reportRejectedHook(
