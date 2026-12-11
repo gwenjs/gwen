@@ -154,6 +154,11 @@ function schemaNameHits(hits: Hit[]): string[] {
     );
 }
 
+/** Source text of a `vi` call that names a module, built so this file holds no literal mock call. */
+function viCall(method: string, specifier: string): string {
+  return `vi.${method}("${specifier}", () => ({}));`;
+}
+
 describe("integration core imports", () => {
   it("no integration file imports a core path that tests may not use", () => {
     const samples: [string, string][] = [
@@ -163,8 +168,8 @@ describe("integration core imports", () => {
       ['const m = await import("@gwenjs/core/internal");', "import() @gwenjs/core/internal"],
       ['export { a } from "@gwenjs/core/scene";', "export from @gwenjs/core/scene"],
       ['import { b } from "@gwenjs/core/tween";', "import @gwenjs/core/tween"],
-      ['vi.mock("@gwenjs/core/bridge", () => ({}));', "vi.mock @gwenjs/core/bridge"],
-      ['vi.doMock("@gwenjs/core", () => ({}));', "vi.doMock @gwenjs/core"],
+      [viCall("mock", "@gwenjs/core/bridge"), "vi.mock @gwenjs/core/bridge"],
+      [viCall("doMock", "@gwenjs/core"), "vi.doMock @gwenjs/core"],
     ];
     for (const [source, expected] of samples) {
       expect(bannedSpecifierHits(collectHits("sample.ts", source)), source).toEqual([expected]);
@@ -173,10 +178,10 @@ describe("integration core imports", () => {
       'import { createRealEngine } from "@gwenjs/core/testing";',
       'import { createEngine } from "@gwenjs/core/node";',
       'import { defineActor } from "#gwen/actor";',
-      'vi.mock("@gwenjs/core/testing", () => ({}));',
+      viCall("mock", "@gwenjs/core/testing"),
       'const text = "import { a } from \\"@gwenjs/core\\"";',
       '// import { a } from "@gwenjs/core/actor";',
-      '/* vi.mock("@gwenjs/core/internal") */',
+      `/* ${viCall("mock", "@gwenjs/core/internal")} */`,
     ];
     for (const source of clean) {
       expect(bannedSpecifierHits(collectHits("sample.ts", source)), source).toEqual([]);
