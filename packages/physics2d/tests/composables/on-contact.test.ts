@@ -64,17 +64,14 @@ describe("onContact / _dispatchContactEvent", () => {
     expect(() => _dispatchContactEvent(sampleEvent)).not.toThrow();
   });
 
-  it("throws CORE:OUTSIDE_ACTOR_CONTEXT when entityId is missing and no actor is current", () => {
-    let caught: unknown;
-    try {
-      onContact(() => {});
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(GwenContextError);
-    if (!(caught instanceof GwenContextError)) return;
-    expect(caught.code).toBe("CORE:OUTSIDE_ACTOR_CONTEXT");
-    expect(caught.composable).toBe("onContact");
+  it("outside an actor and without an entityId the callback receives every contact", () => {
+    const received: CollisionContact[] = [];
+    onContact((event) => {
+      received.push(event);
+    });
+    _dispatchContactEvent(sampleEvent);
+    _dispatchContactEvent({ entityA: 7n, entityB: 8n, started: false });
+    expect(received).toEqual([sampleEvent, { entityA: 7n, entityB: 8n, started: false }]);
   });
 
   it("onContact returns an unsubscribe that removes the callback", () => {

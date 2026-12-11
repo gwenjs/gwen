@@ -13,8 +13,6 @@ const callers: readonly (readonly [string, string, number])[] = [
   ["use-shape.ts", 'useEntityId("useShape")', 1],
   ["use-sphere-collider.ts", 'useEntityId("useSphereCollider")', 1],
   ["use-static-body.ts", 'useEntityId("useStaticBody")', 1],
-  ["on-contact.ts", "tryUseEntityId()", 1],
-  ["on-sensor.ts", "tryUseEntityId()", 1],
 ];
 
 describe("physics2d public actor entry", () => {

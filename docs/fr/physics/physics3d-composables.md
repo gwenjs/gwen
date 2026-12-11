@@ -594,7 +594,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Fonction | Signature du callback | Objectif |
 |---|---|---|
-| `onContact(callback)` | `(contact: CollisionContact) => void` | Chaque contact de ce moteur. Retourne `() => void`. |
+| `onContact(callback, entityId?)` | `(contact: CollisionContact) => void` | Dans un acteur, les contacts de cet acteur. Ailleurs, chaque contact de ce moteur. Retourne `() => void`. |
 | `onSensorEnter(sensorId, cb)` | `(entityId: bigint) => void` | Entrée de capteur. |
 | `onSensorExit(sensorId, cb)` | `(entityId: bigint) => void` | Sortie de capteur. |
 

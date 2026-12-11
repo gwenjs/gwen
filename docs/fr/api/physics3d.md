@@ -269,15 +269,15 @@ useConvexCollider({ vertices: new Float32Array(12) })
 
 ### Événements
 
-Les callbacks de capteur inscrits dans un acteur sont retirés à la destruction de cet acteur. `onContact` reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
+Les callbacks de capteur inscrits dans un acteur sont retirés à la destruction de cet acteur. Les callbacks de contact inscrits dans un acteur sont retirés de la même façon. Un callback inscrit ailleurs reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
 
-#### onContact(callback)
+#### onContact(callback, entityId?)
 
 ```ts
-function onContact(callback: (contact: CollisionContact) => void): () => void
+function onContact(callback: (contact: CollisionContact) => void, entityId?: EntityId): () => void
 ```
 
-Enregistre un callback pour chaque contact de ce moteur. Il n'est pas limité à un acteur. Le callback reçoit `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
+Dans un acteur, le callback est lié à cet acteur : il ne reçoit que les contacts qui l'incluent. `entityId` le limite à une entité. Ailleurs, il reçoit chaque contact de ce moteur. Le callback reçoit `entityA`, `entityB`, `aColliderId` et `bColliderId` optionnels, et `started`.
 
 ```ts
 import { onContact } from '@gwenjs/physics3d'

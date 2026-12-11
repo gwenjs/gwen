@@ -304,7 +304,7 @@ function onContact(callback: (contact: CollisionContact) => void, entityId?: Ent
 | Paramètre | Type | Description |
 |---|---|---|
 | handler | `function` | Appelé avec les informations de collision |
-| entityId | `EntityId` | Optionnel. Limite le callback aux contacts qui incluent cette entité. Dans `defineActor`, l'entité de l'acteur est utilisée quand ce paramètre est omis. |
+| entityId | `EntityId` | Optionnel. Limite le callback aux contacts qui incluent cette entité. Dans `defineActor`, l'entité de l'acteur est utilisée quand ce paramètre est omis. Ailleurs, le callback reçoit tous les contacts du moteur. |
 
 **Retourne:** `() => void`
 

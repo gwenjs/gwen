@@ -42,6 +42,7 @@ export * from "./systems";
 
 // ─── Module, composables & type augmentations ─────────────────────────────────
 export * from "./augment";
+export { onContact, onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
 export { usePhysics3D } from "./composables";
 
 // ─── RFC-06 DX composables ────────────────────────────────────────────────────
@@ -57,9 +58,6 @@ export {
   useCompoundCollider,
   useHeightfieldCollider,
   defineLayers,
-  onContact,
-  onSensorEnter,
-  onSensorExit,
   useBulkStaticBoxes,
   useRaycast,
   useShapeCast,

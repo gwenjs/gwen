@@ -1,41 +1,14 @@
 /**
- * @file onContact() — register a callback for 3D contact events this frame.
+ * @file Contact test seams of the 3D plugin. `onContact` is the one of `@gwenjs/physics-core`.
  *
  * Callbacks live on the current engine. Engine A never receives engine B's contacts.
  */
 import { useEngine } from "@gwenjs/core";
 import type { GwenEngine } from "@gwenjs/core";
-import { createContactRegistry, onContact as coreOnContact } from "@gwenjs/physics-core";
+import { createContactRegistry } from "@gwenjs/physics-core";
 import type { CollisionContact } from "../types";
 
-/**
- * Register a callback to be invoked for every 3D contact event dispatched this frame.
- *
- * Must be called inside an active engine context (inside `defineSystem()`,
- * `engine.run()`, or a plugin lifecycle hook).
- *
- * A {@link CollisionContact} includes the two participating entity IDs,
- * optional per-side collider IDs, and a flag indicating whether contact started
- * or ended this frame.
- *
- * @param callback - Function invoked with each {@link CollisionContact}.
- * @returns An unregister function. Call it to remove the callback (e.g. on actor
- *   despawn) and prevent stale-closure memory leaks.
- *
- * @example
- * ```typescript
- * onContact((contact) => {
- *   if (contact.started) {
- *     console.log('contact between', contact.entityA, 'and', contact.entityB)
- *   }
- * })
- * ```
- *
- * @since 1.0.0
- */
-export function onContact(callback: (contact: CollisionContact) => void): () => void {
-  return coreOnContact(callback);
-}
+export { onContact } from "@gwenjs/physics-core";
 
 /**
  * Dispatch a contact event to all registered callbacks.
