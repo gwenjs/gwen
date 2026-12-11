@@ -9,7 +9,7 @@
  * `gwen_abi_fingerprint` is in no generated file, so only its lock entry is read.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -118,6 +118,50 @@ function hasCannotFail(entry) {
 }
 
 /**
+ * The line before the closing `*\/` is the Cannot fail line: it is the last `///` line of
+ * the Rust block.
+ * @param {{ lines: string[] } | null | undefined} entry
+ */
+function endsWithCannotFail(entry) {
+  return entry !== undefined && entry !== null && CANNOT_FAIL.test(entry.lines.at(-2) ?? "");
+}
+
+const RUST_ROOT = "crates/gwen-core/src";
+const RUST_CANNOT_FAIL = /^\s*\/\/\/ Cannot fail: \S/;
+
+/** @param {string} dir @returns {string[]} */
+function rustFiles(dir) {
+  return readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((item) =>
+    item.isDirectory()
+      ? rustFiles(`${dir}/${item.name}`)
+      : item.name.endsWith(".rs")
+        ? [`${dir}/${item.name}`]
+        : [],
+  );
+}
+
+/**
+ * The last `///` line above `pub fn <name>` in the Rust source, attributes skipped, or
+ * `null` when no Rust file declares it. Module functions are in no generated file, so
+ * their doc line is read here.
+ * @param {string} name
+ * @returns {string | null | undefined} `undefined`: no `pub fn <name>`; `null`: no doc line
+ */
+function rustLastDocLine(name) {
+  const declaration = new RegExp(`^\\s*pub fn ${name}\\(`);
+  for (const file of rustFiles(RUST_ROOT)) {
+    const lines = read(file).split("\n");
+    const at = lines.findIndex((line) => declaration.test(line));
+    if (at < 0) continue;
+    let index = at - 1;
+    while (index >= 0 && /^\s*#\[/.test(lines[index] ?? "")) index -= 1;
+    const line = lines[index] ?? "";
+    return /^\s*\/\/\//.test(line) ? line : null;
+  }
+  return undefined;
+}
+
+/**
  * The members this build puts in its generated file: all of them for light, the ones
  * light does not have for a physics build.
  * @param {string} build
@@ -154,10 +198,19 @@ function check(target, text) {
     const exported = raw.has(
       member.cls === null ? member.name : `${member.cls.toLowerCase()}_${member.name}`,
     );
-    if (!exported || member.cls === null) continue;
+    if (!exported) continue;
+    if (member.cls === null) {
+      const last = rustLastDocLine(member.name);
+      if (last === undefined) {
+        found.push({ build, key: member.key, problem: "is not in the Rust source" });
+      } else if (last === null || !RUST_CANNOT_FAIL.test(last)) {
+        found.push({ build, key: member.key, problem: "has no Cannot fail line" });
+      }
+      continue;
+    }
     if (!docs.has(member.key)) {
       found.push({ build, key: member.key, problem: "is not in the generated file" });
-    } else if (!hasCannotFail(entry)) {
+    } else if (!endsWithCannotFail(entry)) {
       found.push({ build, key: member.key, problem: "has no Cannot fail line" });
     }
   }
@@ -180,7 +233,7 @@ test("a member missing its Cannot fail line is the only one reported and is name
   const docs = parseGenerated(text, LIGHT.engine);
   const fallible = new Set(readLock("light").fallible);
   const victim = ownMembers("light").find(
-    (member) => !fallible.has(member.key) && hasCannotFail(docs.get(member.key)),
+    (member) => !fallible.has(member.key) && endsWithCannotFail(docs.get(member.key)),
   );
   assert.ok(victim, "a non-fallible light member carries a Cannot fail line to remove");
   const entry = docs.get(victim.key);
