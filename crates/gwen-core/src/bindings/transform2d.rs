@@ -55,72 +55,84 @@ impl Engine {
     }
 
     /// Translate entity's local position by (dx, dy). Marks transform dirty.
+    /// Cannot fail: a missing transform is None and the call returns; the f32 add does not trap.
     #[wasm_bindgen]
     pub fn translate_entity(&mut self, index: u32, dx: f32, dy: f32) {
         self.core.translate_entity(index, dx, dy)
     }
 
     /// Set entity local position.
+    /// Cannot fail: a missing transform is None and the call returns; set_position stores the Vec2.
     #[wasm_bindgen]
     pub fn set_entity_local_position(&mut self, index: u32, x: f32, y: f32) {
         self.core.set_entity_local_position(index, x, y)
     }
 
     /// Set entity local rotation in radians.
+    /// Cannot fail: a missing transform is None and the call returns.
     #[wasm_bindgen]
     pub fn set_entity_local_rotation(&mut self, index: u32, rotation: f32) {
         self.core.set_entity_local_rotation(index, rotation)
     }
 
     /// Set entity local scale.
+    /// Cannot fail: a missing transform is None and the call returns.
     #[wasm_bindgen]
     pub fn set_entity_local_scale(&mut self, index: u32, scale_x: f32, scale_y: f32) {
         self.core.set_entity_local_scale(index, scale_x, scale_y)
     }
 
     /// Get entity local position x.
+    /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]
     pub fn get_entity_local_x(&self, index: u32) -> f32 {
         self.core.get_entity_local_x(index)
     }
 
     /// Get entity local position y.
+    /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]
     pub fn get_entity_local_y(&self, index: u32) -> f32 {
         self.core.get_entity_local_y(index)
     }
 
     /// Get entity world position x (requires `update_transforms` to have been called this frame).
+    /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]
     pub fn get_entity_world_x(&self, index: u32) -> f32 {
         self.core.get_entity_world_x(index)
     }
 
     /// Get entity world position y.
+    /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]
     pub fn get_entity_world_y(&self, index: u32) -> f32 {
         self.core.get_entity_world_y(index)
     }
 
     /// Get entity world rotation.
+    /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]
     pub fn get_entity_world_rotation(&self, index: u32) -> f32 {
         self.core.get_entity_world_rotation(index)
     }
 
     /// Get entity local rotation in radians.
+    /// Cannot fail: HashMap get, then unwrap_or(0.0).
     #[wasm_bindgen]
     pub fn get_entity_local_rotation(&self, index: u32) -> f32 {
         self.core.get_entity_local_rotation(index)
     }
 
     /// Returns true if the entity has a parent in the TransformSystem.
+    /// Cannot fail: HashMap get, then unwrap_or(false).
     #[wasm_bindgen]
     pub fn has_entity_parent(&self, index: u32) -> bool {
         self.core.has_entity_parent(index)
     }
 
     /// Returns true if the entity has a 2D transform node. Never reads the 3D store.
+    /// Cannot fail: get_entity_generation, then a HashMap get and is_some.
     #[wasm_bindgen]
     pub fn has_entity_transform(&self, index: u32) -> bool {
         self.core.has_entity_transform(index)
@@ -129,6 +141,7 @@ impl Engine {
     /// Propagate dirty transforms from roots to leaves. Call once per frame before rendering.
     ///
     /// After this call, `get_entity_world_x/y/rotation` return up-to-date world values.
+    /// Cannot fail: update walks a cloned id list with HashMap gets; the hierarchy walk is a loop.
     #[wasm_bindgen]
     pub fn update_transforms(&mut self) {
         self.core.update_transforms()
@@ -178,6 +191,7 @@ impl Engine {
     /// Returns `0` before the first successful commit, and when `buffer` is
     /// greater than 1. The address stays valid until the engine is dropped.
     /// The buffers are not reallocated after the first successful commit.
+    /// Cannot fail: buffer greater than 1 or an empty buffer returns 0; a stored buffer returns as_ptr cast to usize.
     #[wasm_bindgen]
     pub fn transform_history_ptr(&self, buffer: u32) -> usize {
         self.core.transform_history_ptr(buffer)
@@ -186,6 +200,7 @@ impl Engine {
     /// Marks the transform at `index` so the next history commit sets bit 2.
     ///
     /// No transform for the current generation: the call changes nothing.
+    /// Cannot fail: get_entity_generation then mark_pending_snap; a missing node is a no-op.
     #[wasm_bindgen]
     pub fn mark_entity_teleport(&mut self, index: u32) {
         self.core.mark_entity_teleport(index)

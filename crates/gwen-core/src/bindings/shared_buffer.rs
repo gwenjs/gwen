@@ -39,6 +39,8 @@ impl Engine {
     /// - If layout construction fails, returns 0.
     /// - If allocation fails (OOM), returns 0 instead of panicking.
     /// - Callers must check the return value for 0 and handle gracefully.
+    ///
+    /// Cannot fail: a zero length, a rejected layout, or a null alloc_zeroed each return 0.
     pub fn alloc_shared_buffer(&mut self, byte_length: usize) -> usize {
         self.core.alloc_shared_buffer(byte_length)
     }

@@ -802,12 +802,14 @@ export interface Physics3DWasmBridge {
    * `[grounded, normal_x, normal_y, normal_z, ground_entity_bits]`
    *
    * Slot index is returned by [`physics3d_add_character_controller`].
+   * Cannot fail: returns the address of the fixed cc_state array without reading it.
    */
   physics3d_get_cc_sab_ptr(): number;
   /**
    * Return the number of 3D collision events written since the last step.
    *
    * Returns `0` if the world is not initialised.
+   * Cannot fail: returns the event buffer length, or 0 when the world is absent.
    */
   physics3d_get_collision_event_count(): number;
   /**
@@ -818,6 +820,7 @@ export interface Physics3DWasmBridge {
    * array view of length `physics3d_get_collision_event_count() * EVENT_STRIDE_3D`.
    *
    * Returns `0` if the world is not initialised.
+   * Cannot fail: returns the event buffer address, or 0 when the world is absent.
    */
   physics3d_get_collision_events_ptr(): number;
   /**
@@ -844,6 +847,7 @@ export interface Physics3DWasmBridge {
   physics3d_get_linear_velocity(entity_index: number): Float32Array;
   /**
    * Returns the maximum number of concurrent character controllers.
+   * Cannot fail: returns the constant MAX_CC_ENTITIES.
    */
   physics3d_get_max_cc_entities(): number;
   /**
@@ -884,6 +888,7 @@ export interface Physics3DWasmBridge {
    *
    * An export that needs the world refuses with `WorldNotInitialized`
    * (`PHYSICS3D:NOT_INITIALIZED`) until this has run. `_max_entities` is not used.
+   * Cannot fail: PhysicsWorld3D::new stores the three gravity floats and builds empty rapier sets; the max_entities argument is unused.
    */
   physics3d_init(gx: number, gy: number, gz: number, _max_entities: number): void;
   /**
@@ -1357,6 +1362,7 @@ export interface Physics3DWasmBridge {
    * Returns `1` when `value` is finite and greater than zero.
    * Returns `0` and keeps the previous cap when the value is refused,
    * or when `physics3d_init` has not run.
+   * Cannot fail: returns 0 or 1 and has no Result; the world compares the float and does not index.
    */
   physics3d_set_max_linear_velocity(value: number): number;
   /**
@@ -1396,6 +1402,7 @@ export interface Physics3DWasmBridge {
    *
    * Codes are `0` non-finite, `1` out-of-bounds, `2` velocity.
    * An empty list returns `Vec::new`. No world returns an empty list.
+   * Cannot fail: returns a Vec and has no Result; the world replaces the buffer with mem::replace and does not index it.
    */
   physics3d_take_disabled_slots(): Uint32Array;
   /**

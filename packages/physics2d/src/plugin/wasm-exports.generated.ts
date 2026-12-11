@@ -25,6 +25,7 @@ export interface Physics2DWasmBridge {
    *
    * The buffer is allocated once in [`Engine::new`]. Each node is two `f32`
    * values `(x, y)`.
+   * Cannot fail: returns the address of this engine's path buffer, allocated once in Engine::new.
    */
   path_get_result_ptr(): number;
   /**
@@ -191,22 +192,27 @@ export interface Physics2DWasmBridge {
   ): number;
   /**
    * ABI shim. Returns four zeros; event metrics are not kept in this build.
+   * Cannot fail: returns a four-zero Vec and reads no world.
    */
   physics_consume_event_metrics(): Uint32Array;
   /**
    * Number of events in the collision event buffer. `0` when `physics_init` has not run.
+   * Cannot fail: returns the event buffer length, or 0 when the world is absent.
    */
   physics_get_collision_event_count(): number;
   /**
    * Pointer to the collision event buffer. A null pointer when `physics_init` has not run.
+   * Cannot fail: returns the event buffer pointer, or null when the world is absent.
    */
   physics_get_collision_events_ptr(): number;
   /**
    * Pointer to this engine's three-`f32` read scratch. Stable for the engine's life.
+   * Cannot fail: returns the address of the scratch boxed in Engine::new, and reads no world.
    */
   physics_get_read_scratch_ptr(): number;
   /**
    * ABI stub. Always `[0, 0]`: sensor contacts are tracked in the JavaScript plugin layer.
+   * Cannot fail: get_sensor_state returns the constant pair (0, false).
    */
   physics_get_sensor_state(slot: number, collider_id: number): Uint32Array;
   /**
@@ -303,6 +309,7 @@ export interface Physics2DWasmBridge {
   physics_remove_rigid_body(slot: number): void;
   /**
    * ABI shim. Does nothing; `_enabled` is ignored.
+   * Cannot fail: the body ignores the argument.
    */
   physics_set_event_coalescing(_enabled: number): void;
   /**
@@ -314,6 +321,7 @@ export interface Physics2DWasmBridge {
   physics_set_fixed_rotation(slot: number, fixed: boolean): void;
   /**
    * ABI shim. Does nothing; `_enabled` is ignored.
+   * Cannot fail: the body ignores the argument.
    */
   physics_set_global_ccd_enabled(_enabled: number): void;
   /**
@@ -361,6 +369,7 @@ export interface Physics2DWasmBridge {
    * Returns `1` when `value` is finite and greater than zero.
    * Returns `0` and keeps the previous cap when the value is refused,
    * or when `physics_init` has not run.
+   * Cannot fail: returns 0 or 1 from physics_set_max_linear_velocity; a refused value keeps the previous cap in set_max_linear_velocity.
    */
   physics_set_max_linear_velocity(value: number): number;
   /**
@@ -372,6 +381,7 @@ export interface Physics2DWasmBridge {
   /**
    * Dev check for a node written under its body: on (`1`) or off (`0`, default). A body that
    * has stepped is checked from its second step after the switch; a pending one from its first.
+   * Cannot fail: stores a flag on the engine and reads no world.
    */
   physics_set_transform_checks(enabled: number): void;
   /**
@@ -383,11 +393,13 @@ export interface Physics2DWasmBridge {
    *
    * Codes are `0` non-finite, `1` out-of-bounds, `2` velocity.
    * An empty list returns `Vec::new`. No world returns an empty list.
+   * Cannot fail: drains [slot, code] pairs recorded by guard_dynamic_bodies via physics_take_disabled_slots; an empty drain returns Vec::new from take_disabled_slots.
    */
   physics_take_disabled_slots(): Uint32Array;
   /**
    * Drains the slots whose node was written under their body, as the checks of
    * `physics_set_transform_checks` record them.
+   * Cannot fail: drains the engine's conflict list; empty is Vec::new.
    */
   physics_take_transform_conflicts(): Uint32Array;
   /**
@@ -409,6 +421,7 @@ export interface Physics2DWasmBridge {
    * No-op stub — sensor contact state is tracked entirely in the JavaScript plugin layer
    * via the `sensorContacts` Map. This function is exported for WASM ABI compatibility
    * but is never called by the plugin.
+   * Cannot fail: the body ignores its arguments.
    */
   physics_update_sensor_state(_slot: number, _collider_id: number, _active: number): void;
 }

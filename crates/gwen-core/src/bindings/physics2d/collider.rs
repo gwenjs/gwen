@@ -106,6 +106,7 @@ impl Engine {
 
     // A grown `ArrayBuffer` needs a new view. This address does not move.
     /// Pointer to this engine's three-`f32` read scratch. Stable for the engine's life.
+    /// Cannot fail: returns the address of the scratch boxed in Engine::new, and reads no world.
     pub fn physics_get_read_scratch_ptr(&self) -> *const f32 {
         self.physics2d.read_scratch_ptr()
     }
@@ -210,6 +211,7 @@ impl Engine {
     }
 
     /// ABI stub. Always `[0, 0]`: sensor contacts are tracked in the JavaScript plugin layer.
+    /// Cannot fail: get_sensor_state returns the constant pair (0, false).
     pub fn physics_get_sensor_state(&self, slot: u32, collider_id: u32) -> Vec<u32> {
         if let Some(ref world) = self.physics2d.world {
             let (count, active) = world.get_sensor_state(slot, collider_id);

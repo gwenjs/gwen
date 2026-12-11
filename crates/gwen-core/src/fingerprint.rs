@@ -131,6 +131,7 @@ static FINGERPRINT_SECTION: [u8; FINGERPRINT.len()] = {
 };
 
 /// FNV-1a 32-bit hash of [`FINGERPRINT`].
+/// Cannot fail: hashes the constant FINGERPRINT with a const fnv1a32 and returns the u32.
 #[wasm_bindgen]
 pub fn gwen_abi_fingerprint() -> u32 {
     const H: u32 = fnv1a32(FINGERPRINT.as_bytes());

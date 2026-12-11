@@ -69,6 +69,7 @@ pub struct JsEntityId {
 #[wasm_bindgen]
 impl JsEntityId {
     /// Slot index (stable while entity lives and after slot is recycled)
+    /// Cannot fail: returns the stored field.
     #[wasm_bindgen(getter)]
     pub fn index(&self) -> u32 {
         self.index
@@ -76,6 +77,7 @@ impl JsEntityId {
 
     /// Generation counter – incremented every time the slot is reused.
     /// Use this to detect dangling references.
+    /// Cannot fail: returns the stored field.
     #[wasm_bindgen(getter)]
     pub fn generation(&self) -> u32 {
         self.generation
@@ -146,6 +148,7 @@ impl Engine {
     /// Alive entity and transform-node counts: `{"entities":N,"transforms":M}`.
     ///
     /// `M` is [`TransformSystem::count`].
+    /// Cannot fail: formats the two counts entity_manager.count_entities() and transform_system.count() into a JSON string.
     pub fn stats(&self) -> String {
         format!(
             r#"{{"entities":{},"transforms":{}}}"#,

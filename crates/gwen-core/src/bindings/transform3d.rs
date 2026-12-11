@@ -33,6 +33,7 @@ impl Engine {
     }
 
     /// Sets the local position. No 3D node: the call changes nothing.
+    /// Cannot fail: a missing node skips the write; set_position stores the Vec3.
     #[wasm_bindgen]
     pub fn transform3d_set_position(&mut self, index: u32, x: f32, y: f32, z: f32) {
         self.core.transform3d_set_position(index, x, y, z)
@@ -41,12 +42,14 @@ impl Engine {
     /// Sets the local rotation. A zero or non-finite quaternion becomes the identity.
     ///
     /// No 3D node: the call changes nothing.
+    /// Cannot fail: a missing node skips the write; set_rotation normalises.
     #[wasm_bindgen]
     pub fn transform3d_set_rotation(&mut self, index: u32, qx: f32, qy: f32, qz: f32, qw: f32) {
         self.core.transform3d_set_rotation(index, qx, qy, qz, qw)
     }
 
     /// Sets the local scale. No 3D node: the call changes nothing.
+    /// Cannot fail: a missing node skips the write; set_scale stores the Vec3.
     #[wasm_bindgen]
     pub fn transform3d_set_scale(&mut self, index: u32, sx: f32, sy: f32, sz: f32) {
         self.core.transform3d_set_scale(index, sx, sy, sz)
@@ -71,12 +74,14 @@ impl Engine {
     }
 
     /// The next 3D history commit sets bit 2. No node: the call changes nothing.
+    /// Cannot fail: get_entity_generation then mark_pending_snap; a missing node is a no-op.
     #[wasm_bindgen]
     pub fn transform3d_mark_teleport(&mut self, index: u32) {
         self.core.transform3d_mark_teleport(index)
     }
 
     /// Returns true if the entity has a 3D transform node. Never reads the 2D store.
+    /// Cannot fail: get_entity_generation, then a HashMap get and is_some.
     #[wasm_bindgen]
     pub fn transform3d_has(&self, index: u32) -> bool {
         self.core.transform3d_has(index)
@@ -122,6 +127,7 @@ impl Engine {
     /// Byte address of 3D history buffer `0` or `1`.
     ///
     /// Returns `0` before the first successful 3D commit, and when `buffer` is greater than 1.
+    /// Cannot fail: buffer greater than 1 or an empty buffer returns 0; a stored buffer returns as_ptr cast to usize.
     #[wasm_bindgen]
     pub fn transform3d_history_ptr(&self, buffer: u32) -> usize {
         self.core.transform3d_history_ptr(buffer)

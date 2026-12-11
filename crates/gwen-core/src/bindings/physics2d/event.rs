@@ -79,6 +79,7 @@ impl Engine {
     /// No-op stub — sensor contact state is tracked entirely in the JavaScript plugin layer
     /// via the `sensorContacts` Map. This function is exported for WASM ABI compatibility
     /// but is never called by the plugin.
+    /// Cannot fail: the body ignores its arguments.
     pub fn physics_update_sensor_state(&mut self, _slot: u32, _collider_id: u32, _active: u32) {}
 
     /// Set the linear damping of the body in `slot`.
@@ -163,11 +164,13 @@ impl Engine {
     }
 
     /// ABI shim. Returns four zeros; event metrics are not kept in this build.
+    /// Cannot fail: returns a four-zero Vec and reads no world.
     pub fn physics_consume_event_metrics(&mut self) -> Vec<u32> {
         vec![0, 0, 0, 0]
     }
 
     /// Pointer to the collision event buffer. A null pointer when `physics_init` has not run.
+    /// Cannot fail: returns the event buffer pointer, or null when the world is absent.
     pub fn physics_get_collision_events_ptr(&self) -> *const u8 {
         if let Some(world) = self.physics2d.world.as_ref() {
             world.collision_events_ptr() as *const u8
@@ -177,6 +180,7 @@ impl Engine {
     }
 
     /// Number of events in the collision event buffer. `0` when `physics_init` has not run.
+    /// Cannot fail: returns the event buffer length, or 0 when the world is absent.
     pub fn physics_get_collision_event_count(&self) -> u32 {
         if let Some(world) = self.physics2d.world.as_ref() {
             world.collision_event_count()

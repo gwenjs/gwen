@@ -9,6 +9,7 @@ impl Engine {
     ///
     /// An export that needs the world refuses with `WorldNotInitialized`
     /// (`PHYSICS3D:NOT_INITIALIZED`) until this has run. `_max_entities` is not used.
+    /// Cannot fail: PhysicsWorld3D::new stores the three gravity floats and builds empty rapier sets; the max_entities argument is unused.
     pub fn physics3d_init(&mut self, gx: f32, gy: f32, gz: f32, _max_entities: u32) {
         self.physics3d.init(gx, gy, gz);
     }
@@ -33,6 +34,7 @@ impl Engine {
     ///
     /// Codes are `0` non-finite, `1` out-of-bounds, `2` velocity.
     /// An empty list returns `Vec::new`. No world returns an empty list.
+    /// Cannot fail: returns a Vec and has no Result; the world replaces the buffer with mem::replace and does not index it.
     pub fn physics3d_take_disabled_slots(&mut self) -> Vec<u32> {
         let Ok(world) = self.world3d_mut() else {
             return Vec::new();
@@ -45,6 +47,7 @@ impl Engine {
     /// Returns `1` when `value` is finite and greater than zero.
     /// Returns `0` and keeps the previous cap when the value is refused,
     /// or when `physics3d_init` has not run.
+    /// Cannot fail: returns 0 or 1 and has no Result; the world compares the float and does not index.
     pub fn physics3d_set_max_linear_velocity(&mut self, value: f32) -> u32 {
         let Ok(world) = self.world3d_mut() else {
             return 0;
