@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveGwenConfig } from "../src/config.js";
 import type { ResolvedGwenConfig } from "../src/types.js";
@@ -127,5 +128,27 @@ describe("config holds data only", () => {
         )
       ).logger.minLevel,
     ).toBe("error");
+  });
+
+  it("the error table and the TSDoc say the config raises both codes, unwrapped", () => {
+    const here = fileURLToPath(new URL("..", import.meta.url));
+    const table: unknown = JSON.parse(readFileSync(join(here, "errors.table.json"), "utf8"));
+    const codes: unknown = Reflect.get(Object(table), "codes");
+    const causeOf = (name: string, lang: "en" | "fr"): string => {
+      const entry: unknown = Array.isArray(codes)
+        ? codes.find((item: unknown) => Reflect.get(Object(item), "name") === name)
+        : undefined;
+      const cause: unknown = Reflect.get(Object(Reflect.get(Object(entry), lang)), "cause");
+      return typeof cause === "string" ? cause : "";
+    };
+    for (const lang of ["en", "fr"] as const) {
+      expect(causeOf("PLUGIN_NOT_DECLARATIVE", lang)).toContain("logger.providers");
+      expect(causeOf("PLUGIN_NOT_DECLARATIVE", lang)).toContain("resolveGwenConfig");
+      expect(causeOf("CONFIG_INVALID", lang)).toContain("plugins.0");
+    }
+    const source = readFileSync(join(here, "src/config.ts"), "utf8");
+    const doc = source.slice(0, source.indexOf("export function resolveLoadedConfig"));
+    expect(doc.slice(doc.lastIndexOf("/**"))).toContain("@throws {GwenAppConfigError}");
+    expect(doc.slice(doc.lastIndexOf("/**"))).toContain("APP:PLUGIN_NOT_DECLARATIVE");
   });
 });
