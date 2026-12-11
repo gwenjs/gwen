@@ -254,7 +254,6 @@ test("S11 the real repo passes and entries equal the measured size", () => {
   assert.ok(sized.length > 0, "the baseline records the oversized files");
   const splitBy = {
     "packages/app/src/app.ts": "#830",
-    "packages/core/src/actor/runtime/define-actor.ts": "#829",
     "packages/core/src/bridge/wasm-bridge.ts": "#825",
   };
   for (const item of sized) {

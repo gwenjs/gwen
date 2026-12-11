@@ -9,6 +9,7 @@
         "packages/core/src/actor/runtime/define-actor.ts",
         "packages/core/src/actor/runtime/define-prefab.ts",
         "packages/core/src/actor/runtime/instance-api.ts",
+        "packages/core/src/actor/runtime/lifecycle.ts",
         "packages/core/src/actor/runtime/pool/define-actor-pool.ts",
         "packages/core/src/actor/runtime/spawn-tuple.ts",
         "packages/core/src/actor/runtime/use-actor.ts",

@@ -45,28 +45,30 @@ import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
 import { isChunkLoopOpen } from "../../engine/engine-internals.js";
 import { createDisposable } from "../../disposable.js";
-import type { GwenEngine, GwenEngineInstanceFacet } from "../../engine/types/engine";
+import type { GwenEngine } from "../../engine/types/engine";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import { GwenError } from "@gwenjs/schema";
-import { GwenActorError, ActorErrorCodes, CoreErrorCodes } from "../../engine/engine-errors";
-import type { GwenPluginEngine, IGwenLogger } from "@gwenjs/schema";
-import type {
-  ActorDefinition,
-  ActorInstance,
-  ActorPlugin,
-  PrefabDefinition,
-  VoidFn,
-} from "./types";
+import { GwenActorError, ActorErrorCodes } from "../../engine/engine-errors";
+import type { IGwenLogger } from "@gwenjs/schema";
+import type { ActorDefinition, ActorInstance, ActorPlugin, PrefabDefinition } from "./types";
 import { ScopedHookable } from "../../hooks/scoped-hookable";
-import { createEngineLocal, popEngine, pushEngine } from "../../engine/engine-local";
-import { ContextSlot } from "../../engine/context-slot";
+import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
 import { HOT_ACTOR, type HotActorControl, type RespawnResult } from "../../hmr/actor-installs.js";
 import { HOT_ACTOR_OWNER } from "../../hmr/scene-installs.js";
 import { targetFromScopeMeta } from "../../engine/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
+import { _actorCtx } from "./actor-context";
+import { _actorScopes, actorTablesFor } from "./actor-context";
+import { DefinitionInstances } from "./definition-instances";
+import { incompleteActorDefinition } from "./incomplete-definition";
+
+export { actorIdentityFor, actorTablesFor, tryUseEntityId, useEntityId } from "./actor-context";
+export { _getActorEntityId } from "./actor-context";
+export type { ActorTables } from "./actor-context";
+export { DefinitionInstances } from "./definition-instances";
+export { onDestroy, onDisable, onEnable, onReset, onRelease, onStart } from "./lifecycle";
 
 // ─── Module-level actor context ───────────────────────────────────────────────
 
@@ -83,239 +85,6 @@ export interface ActorContext {
   entityId: EntityId;
   instance: ActorInstance<unknown>;
   engine: GwenEngine;
-}
-
-/**
- * Slot containing the active actor context, or `null` when no factory is running.
- * Updated atomically via {@link ContextSlot.run}.
- * @internal
- */
-const _actorCtx = new ContextSlot<ActorContext>();
-
-/**
- * Maps ActorInstance to its GwenScope for cleanup during despawn.
- * @internal
- */
-const _actorScopes = new WeakMap<ActorInstance<unknown>, GwenScope>();
-
-export interface ActorTables {
-  actors: Map<EntityId, ActorPlugin<unknown>>;
-  instances: Map<EntityId, ActorInstance<unknown>>;
-  owners: Map<EntityId, EntityId>;
-  poolRelease: Map<EntityId, (id: EntityId) => void>;
-}
-
-const actorTables = createEngineLocal<ActorTables>(() => ({
-  actors: new Map(),
-  instances: new Map(),
-  owners: new Map(),
-  poolRelease: new Map(),
-}));
-
-/** Actor lookup tables for one engine. Entity ids are not unique across engines. */
-export function actorTablesFor(engine: GwenPluginEngine): ActorTables {
-  return actorTables.get(engine);
-}
-
-/**
- * Id and name of the actor that owns `entityId` on `engine`.
- * `undefined` when no instance is stored. `peek` does not create a table,
- * so a stopped engine returns `undefined`. An empty `meta.name` falls back
- * to the scope id, the same rule as `targetFromScopeMeta`.
- * @internal
- */
-export function actorIdentityFor(
-  engine: GwenPluginEngine,
-  entityId: EntityId,
-): { readonly id: string; readonly name: string } | undefined {
-  const instance = actorTables.peek(engine)?.instances.get(entityId);
-  const scope = instance === undefined ? undefined : _actorScopes.get(instance);
-  if (scope === undefined) return undefined;
-  const { id, name } = scope.meta;
-  return { id, name: name !== undefined && name.length > 0 ? name : id };
-}
-
-/**
- * `ActorDefinition._instances` view.
- * Each engine has its own bucket. The same entity id on two engines does not collide.
- */
-export class DefinitionInstances<API> extends Map<EntityId, ActorInstance<API>> {
-  constructor(
-    private readonly buckets: WeakMap<GwenEngineInstanceFacet, Map<EntityId, ActorInstance<API>>>,
-    private readonly engines: Set<GwenEngineInstanceFacet>,
-  ) {
-    super();
-  }
-
-  /**
-   * Current engine only. One installed engine is used when none is current.
-   *
-   * @throws {GwenContextError} When no engine is current and the actor is
-   *   installed on two or more engines: the read would have no owner.
-   */
-  private bucket(): Map<EntityId, ActorInstance<API>> | undefined {
-    const current = engineContext.tryUse();
-    if (current) return this.buckets.get(unwrapEngine(current));
-    if (this.engines.size > 1) {
-      throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, "Actor.spawn", {
-        hint: __GWEN_DEV__
-          ? "An actor installed on several engines was read with no engine current.\n" +
-            "  read it inside engine.run(), or through a useActor() handle.\n" +
-            "  A useActor() handle's count() and getAll() follow this rule too: call them inside engine.run()."
-          : undefined,
-      });
-    }
-    for (const engine of this.engines) return this.buckets.get(engine);
-    return undefined;
-  }
-
-  private lookup(id: EntityId): ActorInstance<API> | undefined {
-    return this.bucket()?.get(id);
-  }
-
-  override get(id: EntityId): ActorInstance<API> | undefined {
-    return this.lookup(id);
-  }
-
-  override has(id: EntityId): boolean {
-    return this.lookup(id) !== undefined;
-  }
-
-  override get size(): number {
-    return this.bucket()?.size ?? 0;
-  }
-
-  override delete(id: EntityId): boolean {
-    return this.bucket()?.delete(id) ?? false;
-  }
-
-  override set(id: EntityId, value: ActorInstance<API>): this {
-    this.bucket()?.set(id, value);
-    return this;
-  }
-
-  override clear(): void {
-    this.bucket()?.clear();
-  }
-
-  override forEach(
-    callback: (
-      value: ActorInstance<API>,
-      key: EntityId,
-      map: Map<EntityId, ActorInstance<API>>,
-    ) => void,
-    thisArg?: unknown,
-  ): void {
-    const bucket = this.bucket();
-    if (!bucket) return;
-    for (const [key, value] of bucket) callback.call(thisArg, value, key, this);
-  }
-
-  override [Symbol.iterator](): MapIterator<[EntityId, ActorInstance<API>]> {
-    return this.entries();
-  }
-
-  override *keys(): MapIterator<EntityId> {
-    const bucket = this.bucket();
-    if (bucket) yield* bucket.keys();
-  }
-
-  override *values(): MapIterator<ActorInstance<API>> {
-    const bucket = this.bucket();
-    if (bucket) yield* bucket.values();
-  }
-
-  override *entries(): MapIterator<[EntityId, ActorInstance<API>]> {
-    const bucket = this.bucket();
-    if (bucket) yield* bucket.entries();
-  }
-}
-
-// ─── Actor context helpers ────────────────────────────────────────────────────
-
-/**
- * Returns the entity ID of the actor currently being spawned.
- *
- * @param composable - Public name reported when no actor factory is current.
- * @returns The active actor's entity ID as a `EntityId`.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` when no actor is current.
- * @internal
- */
-export function _getActorEntityId(composable: string): EntityId {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, composable);
-  }
-  return ctx.entityId;
-}
-
-/**
- * Returns the ECS entity ID of the actor currently being set up.
- *
- * Call this inside a `defineActor()` factory (or inside a composable called
- * from one) to obtain the `EntityId` identifier that uniquely names this actor
- * instance in the ECS world. The value is stable for the entire lifetime of
- * the actor — from spawn to despawn.
- *
- * ### When to use
- *
- * Use `useEntityId()` when a composable needs to key a per-instance resource
- * to the specific actor being spawned. The canonical example is a renderer
- * composable that must allocate a unique slot:
- *
- * ```ts
- * // Composable for a renderer plugin
- * export function useSprite(src: string): SpriteHandle {
- *   const id = useEntityId()
- *   const service = useService('renderer:canvas')
- *   const sprite = service.allocateSprite(String(id), src)
- *   onCleanup(() => sprite.destroy())
- *   return sprite
- * }
- * ```
- *
- * For singleton actors (HUD, score display…) a plain static string key is
- * simpler and preferred:
- *
- * ```ts
- * // ✅ Singleton — static key is clearest
- * export const HudActor = defineActor(HudPrefab, () => {
- *   const hud = useHTML('hud', 'score')
- * })
- *
- * // ✅ Multiple instances — entity ID guarantees a unique slot per actor
- * export const EnemyActor = defineActor(EnemyPrefab, () => {
- *   const id = useEntityId()
- *   const label = useHTML('ui', String(id))
- * })
- * ```
- *
- * ### Context requirement
- *
- * `useEntityId()` must be called during the **setup phase** of a
- * `defineActor()` factory — i.e., at the top level of the factory function,
- * not inside `onStart`, `onUpdate`, or other callbacks. Violating this throws
- * at runtime.
- *
- * @param composable - Public name reported when no actor factory is current.
- *   Defaults to `useEntityId`.
- * @returns The `EntityId` entity ID for the actor being set up.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` when called outside a `defineActor()` factory.
- *   The error names `composable`.
- */
-export function useEntityId(composable?: string): EntityId {
-  return _getActorEntityId(composable ?? "useEntityId");
-}
-
-/**
- * The entity id of the actor whose factory is running, or `undefined` when none is.
- * A system, a call with no engine, and a call after the factory has returned all
- * get `undefined`. This never throws.
- *
- * @returns The active actor's entity ID, or `undefined` outside a `defineActor()` factory.
- */
-export function tryUseEntityId(): EntityId | undefined {
-  return _actorCtx.get()?.entityId;
 }
 
 /**
@@ -346,144 +115,6 @@ export function _getActorEngine(composable: string): GwenEngine {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, composable);
   }
   return ctx.engine;
-}
-
-// ─── Actor-level lifecycle composables ────────────────────────────────────────
-
-/**
- * Registers a callback to run **once**, right after the factory. Inside an open
- * chunk loop it runs when the outermost loop closes.
- *
- * Must be called synchronously inside a {@link defineActor} factory function.
- *
- * @param fn - The callback to invoke on actor start.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
- *
- * @example
- * ```typescript
- * defineActor(MyPrefab, () => {
- *   onStart(() => console.log('actor started'))
- * })
- * ```
- */
-export function onStart(fn: VoidFn): void {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onStart");
-  }
-  ctx.instance._start.push(fn);
-}
-
-/**
- * Registers a callback to run **once** when the actor is despawned.
- *
- * Must be called synchronously inside a {@link defineActor} factory function.
- *
- * @param fn - The callback to invoke on actor destruction.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
- *
- * @example
- * ```typescript
- * defineActor(MyPrefab, () => {
- *   onDestroy(() => console.log('actor destroyed'))
- * })
- * ```
- */
-export function onDestroy(fn: VoidFn): void {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onDestroy");
-  }
-  ctx.instance._destroy.push(fn);
-}
-
-/**
- * Registers a callback invoked when this actor instance is returned to a pool
- * via `pool.release(id)`. Use it to clean up external state such as physics
- * bodies, audio, or tweens. Not called by `despawn()`. Also called, after
- * `onDisable`, when a reuse fails because an `onReset` or `onEnable` callback threw.
- * One that throws during a release flushed by `pool.release()` stops neither the other
- * callbacks nor that release.
- *
- * Must be called synchronously inside a `defineActor()` factory function.
- *
- * @param fn - Callback invoked on pool release.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
- */
-export function onRelease(fn: VoidFn): void {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onRelease");
-  }
-  ctx.instance._release.push(fn);
-}
-
-/**
- * Registers a callback invoked when this actor instance is reacquired from a
- * pool via `pool.acquire(props)`. Use it to reset component data and any
- * internal state using the new props. Called after component defaults, then
- * prefab defaults, are written into the existing components automatically.
- * If it throws, `acquire()` runs `onDisable` then `onRelease`, puts the slot back
- * dormant and rethrows the error.
- *
- * Must be called synchronously inside a `defineActor()` factory function.
- *
- * @param fn - Callback receiving the new props passed to `acquire()`.
- * @template Props - The props type inferred from `defineActor`.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
- */
-export function onReset<Props = unknown>(fn: (props: Props) => void): void {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onReset");
-  }
-  ctx.instance._reset.push(fn as (props: unknown) => void); // boundary: the instance registry erases the Props type of reset callbacks
-}
-
-/**
- * Registers a callback fired when this actor's scope is resumed — either
- * because the actor was re-acquired from a pool via `pool.acquire()` or
- * because `scope.resume()` was called explicitly.
- *
- * Use this to reset visual or audio state when a pooled actor becomes active
- * again. Called after `onReset` when re-acquiring from a pool. If it throws,
- * `acquire()` runs `onDisable` then `onRelease`, puts the slot back dormant and
- * rethrows the error.
- *
- * Must be called synchronously inside a `defineActor()` factory function.
- *
- * @param fn - Callback invoked when the actor is enabled.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
- */
-export function onEnable(fn: VoidFn): void {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onEnable");
-  }
-  ctx.instance._enable.push(fn);
-}
-
-/**
- * Registers a callback fired when this actor's scope is paused — either
- * because the actor was returned to a pool via `pool.release()` or because
- * `scope.pause()` was called explicitly.
- *
- * Use this to clean up or hide visual state when a pooled actor becomes
- * dormant. Called before `onRelease` when releasing to a pool, and when a reuse
- * fails because an `onReset` or `onEnable` callback threw. One that throws during
- * a release flushed by `pool.release()` stops neither the other callbacks nor that release.
- *
- * Must be called synchronously inside a `defineActor()` factory function.
- *
- * @param fn - Callback invoked when the actor is disabled.
- * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside an active actor factory.
- */
-export function onDisable(fn: VoidFn): void {
-  const ctx = _actorCtx.get();
-  if (ctx === null) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "onDisable");
-  }
-  ctx.instance._disable.push(fn);
 }
 
 // ─── defineActor ─────────────────────────────────────────────────────────────
@@ -533,15 +164,6 @@ export interface DefineActorOptions<
    * ```
    */
   deps?: ActorDefinition<unknown, unknown>[];
-}
-
-/** The arguments of `defineActor` do not hold a prefab followed by a factory. */
-function incompleteActorDefinition(name: string | undefined): GwenError {
-  return new GwenError(
-    CoreErrorCodes.DEFINITION_INCOMPLETE,
-    `defineActor(${name === undefined ? "" : `"${name}", `}prefab, factory) needs a prefab, then a factory function.`,
-    { composable: "defineActor" },
-  );
 }
 
 /**
