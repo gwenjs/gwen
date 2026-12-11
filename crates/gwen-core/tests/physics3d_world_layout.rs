@@ -91,6 +91,26 @@ const MESH_ITEMS: [&str; 6] = [
 
 const BATCH_ITEMS: [&str; 2] = ["bulk_add_static_boxes", "add_compound_collider"];
 
+const KINEMATIC_ITEMS: [&str; 3] = [
+    "set_kinematic_position",
+    "bulk_step_kinematics",
+    "bulk_step_kinematic_rotations",
+];
+
+const FORCE_ITEMS: [&str; 11] = [
+    "add_force",
+    "add_torque",
+    "add_force_at_point",
+    "set_gravity_scale",
+    "get_gravity_scale",
+    "lock_translations",
+    "lock_rotations",
+    "set_body_sleeping",
+    "is_body_sleeping",
+    "wake_all",
+    "set_body_solver_iterations",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -166,4 +186,14 @@ fn batch_items_live_in_world_batch() {
 #[test]
 fn mesh_items_live_in_world_meshes() {
     assert_lives_in(&MESH_ITEMS, "world/meshes.rs");
+}
+
+#[test]
+fn kinematic_items_live_in_world_kinematic() {
+    assert_lives_in(&KINEMATIC_ITEMS, "world/kinematic.rs");
+}
+
+#[test]
+fn force_items_live_in_world_forces() {
+    assert_lives_in(&FORCE_ITEMS, "world/forces.rs");
 }
