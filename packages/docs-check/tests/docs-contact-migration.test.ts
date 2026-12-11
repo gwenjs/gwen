@@ -11,7 +11,7 @@ const FR = "docs/fr/api/physics-core.md";
 const migration = (rel: string): string[] =>
   (readFileSync(path.join(root, rel), "utf8").split("\n## Migration")[1] ?? "")
     .split("\n## ")[0]
-    .split("\n");
+    ?.split("\n") ?? [];
 
 /** A page, then the words one Migration row must hold: the 2D change, then the 3D change. */
 const ROWS = [
