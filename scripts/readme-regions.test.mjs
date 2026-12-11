@@ -332,7 +332,7 @@ test("core README holds one region per snapshot subpath in snapshot order", () =
     readFileSync(path.join(repo, "packages/core/public-api.snap.json"), "utf8"),
   );
   const subpaths = Object.keys(snapshot);
-  assert.equal(subpaths.length, 26);
+  assert.equal(subpaths.length, 28);
   const lines = readFileSync(path.join(repo, "packages/core/README.md"), "utf8").split("\n");
   const from = lines.indexOf("## Public exports");
   assert.notEqual(from, -1, "no Public exports section");
