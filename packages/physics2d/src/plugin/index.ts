@@ -30,12 +30,15 @@ import { registerKinematicBodyCheck } from "../internal/body-owner.js";
 
 import type {
   BodyKind,
+  ColliderOptions,
+  FindPathOptions,
   Physics2DConfig,
   Physics2DAPI,
   Physics2DPrefabExtension,
   CollisionContact,
   InternalCollisionEvent,
   InternalCollisionEventsBatch,
+  QueryFilterOpts,
 } from "../types";
 
 import {
@@ -44,6 +47,7 @@ import {
   PHYSICS2D_WASM_EVENT_STRIDE,
 } from "../types";
 
+import type { NormalizedPhysics2DConfig } from "../config";
 import {
   PHYSICS2D_DEFAULTS,
   checkPhysics2DConfig,
@@ -161,6 +165,223 @@ function processSensorId(
   return entitySensors.size === 1 ? entitySensors.values().next().value : undefined;
 }
 
+/** The bridge of this engine. It throws when the engine is torn down, so each method calls it first. */
+type BridgeGetter = () => Physics2DWasmBridge;
+/** The layer selector of a collider or a query, as a bit mask. */
+type MaskOf = (sel: LayerSelector | undefined, role: string) => number;
+
+/** Rounds a value for a message: 0.1962, not 0.19620000000000001. */
+function show(value: number): string {
+  return String(Number(value.toPrecision(6)));
+}
+
+function colliderHandle(
+  st: P2State,
+  entityId: EntityId,
+  operation: "addBoxCollider" | "addBallCollider",
+): number {
+  const slot = entityIndex(entityId);
+  const tilemapHandle = st.tilemapHandleBySlot.get(slot);
+  if (tilemapHandle !== undefined && entityId === createEntityId(slot, 0)) return tilemapHandle;
+  const owned = guard(st, entityId, operation);
+  if (owned === undefined) throw noBodyError(operation);
+  const handle = st.handleBySlot.get(owned);
+  if (handle === undefined) throw noBodyError(operation);
+  return handle;
+}
+
+/**
+ * Dev only. Warns once per engine when the smallest dimension of a collider is under
+ * `0.04 * pixelsPerMeter` or over `200 * pixelsPerMeter` world units. The smallest
+ * dimension keeps a long thin floor quiet: only a collider big in every dimension trips
+ * the upper bound. A box passes `2 * hw` and `2 * hh`, a ball passes its diameter twice.
+ */
+function warnSuspectCollider(
+  st: P2State,
+  cfg: NormalizedPhysics2DConfig,
+  width: number,
+  height: number,
+): void {
+  if (__GWEN_DEV__) {
+    if (!cfg.suspectWarnings || suspectColliderWarned.has(st)) return;
+    const ppm = cfg.pixelsPerMeter;
+    const lower = SUSPECT_COLLIDER_MIN_METRES * ppm;
+    const upper = SUSPECT_COLLIDER_MAX_METRES * ppm;
+    const smallest = Math.min(width, height);
+    const tooSmall = smallest < lower;
+    const tooBig = smallest > upper;
+    if (!tooSmall && !tooBig) return;
+    suspectColliderWarned.add(st);
+    const bound = tooSmall ? `under ${show(lower)}` : `over ${show(upper)}`;
+    const fix = tooSmall
+      ? "Sizes are world units (pixels at zoom 1), not metres: " +
+        "multiply by pixelsPerMeter or set pixelsPerMeter: 1."
+      : "Sizes are world units (pixels at zoom 1): raise pixelsPerMeter if one metre is " +
+        "bigger than that in your game, or shrink the collider.";
+    st.log.warn(
+      `[PHYSICS2D:SUSPECT_COLLIDER_SIZE] A collider is ${show(smallest)} world units ` +
+        `(${show(smallest / ppm)} m) in its smallest dimension at pixelsPerMeter ${show(ppm)}, ` +
+        `${bound} world units. ${fix} Set suspectWarnings: false to silence this warning.`,
+    );
+  }
+}
+
+function addBoxCollider(
+  st: P2State,
+  live: BridgeGetter,
+  maskOf: MaskOf,
+  cfg: NormalizedPhysics2DConfig,
+  entityId: EntityId,
+  hw: number,
+  hh: number,
+  opts: ColliderOptions = {},
+): void {
+  const pb = live();
+  const handle = colliderHandle(st, entityId, "addBoxCollider");
+  const layer = maskOf(opts.layer, "layer");
+  const mask = maskOf(opts.mask, "mask");
+  callPhysicsExport(st, "physics_add_box_collider", () =>
+    pb.physics_add_box_collider(
+      handle,
+      hw,
+      hh,
+      opts.restitution ?? 0,
+      opts.friction ?? 0.5,
+      opts.isSensor ? 1 : 0,
+      opts.density ?? 1.0,
+      layer,
+      mask,
+      opts.colliderId,
+      opts.offsetX,
+      opts.offsetY,
+      opts.oneWay ? 1 : 0,
+    ),
+  );
+  if (__GWEN_DEV__) warnSuspectCollider(st, cfg, 2 * hw, 2 * hh);
+}
+
+function addBallCollider(
+  st: P2State,
+  live: BridgeGetter,
+  maskOf: MaskOf,
+  cfg: NormalizedPhysics2DConfig,
+  entityId: EntityId,
+  radius: number,
+  opts: ColliderOptions = {},
+): void {
+  const pb = live();
+  const handle = colliderHandle(st, entityId, "addBallCollider");
+  const layer = maskOf(opts.layer, "layer");
+  const mask = maskOf(opts.mask, "mask");
+  callPhysicsExport(st, "physics_add_ball_collider", () =>
+    pb.physics_add_ball_collider(
+      handle,
+      radius,
+      opts.restitution ?? 0,
+      opts.friction ?? 0.5,
+      opts.isSensor ? 1 : 0,
+      opts.density ?? 1.0,
+      layer,
+      mask,
+      opts.colliderId,
+      opts.offsetX,
+      opts.offsetY,
+    ),
+  );
+  if (__GWEN_DEV__) warnSuspectCollider(st, cfg, 2 * radius, 2 * radius);
+}
+
+function queryRadius(
+  st: P2State,
+  live: BridgeGetter,
+  maskOf: MaskOf,
+  x: number,
+  y: number,
+  radius: number,
+  opts?: QueryFilterOpts,
+): EntityId[] {
+  const pb = live();
+  const membership = maskOf(opts?.layer, "layer");
+  const filter = maskOf(opts?.mask, "mask");
+  return Array.from(
+    callPhysicsExport(st, "physics_query_radius", () =>
+      pb.physics_query_radius(x, y, radius, membership, filter),
+    ),
+  ).flatMap((s) => {
+    const id = resolveOwner(st, s);
+    return id !== undefined ? [id] : [];
+  });
+}
+
+function queryRect(
+  st: P2State,
+  live: BridgeGetter,
+  maskOf: MaskOf,
+  x: number,
+  y: number,
+  hw: number,
+  hh: number,
+  opts?: QueryFilterOpts,
+): EntityId[] {
+  const pb = live();
+  const membership = maskOf(opts?.layer, "layer");
+  const filter = maskOf(opts?.mask, "mask");
+  return Array.from(
+    callPhysicsExport(st, "physics_query_rect", () =>
+      pb.physics_query_rect(x, y, hw, hh, membership, filter),
+    ),
+  ).flatMap((s) => {
+    const id = resolveOwner(st, s);
+    return id !== undefined ? [id] : [];
+  });
+}
+
+function pointQuery(
+  st: P2State,
+  live: BridgeGetter,
+  maskOf: MaskOf,
+  x: number,
+  y: number,
+  opts?: QueryFilterOpts,
+): EntityId[] {
+  const pb = live();
+  const membership = maskOf(opts?.layer, "layer");
+  const filter = maskOf(opts?.mask, "mask");
+  return Array.from(
+    callPhysicsExport(st, "physics_point_query", () =>
+      pb.physics_point_query(x, y, membership, filter),
+    ),
+  ).flatMap((s) => {
+    const id = resolveOwner(st, s);
+    return id !== undefined ? [id] : [];
+  });
+}
+
+function findPath(
+  st: P2State,
+  live: BridgeGetter,
+  coreSlot: { readonly surface: Physics2DSurface },
+  pixelsPerMeter: number,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  opts?: FindPathOptions,
+): Array<{ x: number; y: number }> {
+  const pb = live();
+  const cellSize = opts?.cellSize ?? pixelsPerMeter;
+  const count = callPhysicsExport(st, "path_find_2d", () =>
+    pb.path_find_2d(from.x, from.y, to.x, to.y, cellSize),
+  );
+  const ptr = pb.path_get_result_ptr();
+  const memory = coreSlot.surface.memory;
+  if (memory === null) return [];
+  const view = new Float32Array(memory.buffer, ptr, count * 2);
+  const path: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < count; i++) {
+    path.push({ x: view[i * 2] ?? 0, y: view[i * 2 + 1] ?? 0 });
+  }
+  return path;
+}
+
 // ─── Plugin implementation ───────────────────────────────────────────────────
 
 const physics2dDefaults: Physics2DConfig = PHYSICS2D_DEFAULTS;
@@ -214,20 +435,6 @@ function makeAdapter(
    */
   const st = p2States.get(host);
   // p59-state-end
-
-  function colliderHandle(
-    entityId: EntityId,
-    operation: "addBoxCollider" | "addBallCollider",
-  ): number {
-    const slot = entityIndex(entityId);
-    const tilemapHandle = st.tilemapHandleBySlot.get(slot);
-    if (tilemapHandle !== undefined && entityId === createEntityId(slot, 0)) return tilemapHandle;
-    const owned = guard(st, entityId, operation);
-    if (owned === undefined) throw noBodyError(operation);
-    const handle = st.handleBySlot.get(owned);
-    if (handle === undefined) throw noBodyError(operation);
-    return handle;
-  }
 
   function emitDisabledBodies(stepBridge: Physics2DWasmBridge): void {
     const raw = stepBridge.physics_take_disabled_slots();
@@ -355,42 +562,6 @@ function makeAdapter(
     return batch;
   }
 
-  /** Rounds a value for a message: 0.1962, not 0.19620000000000001. */
-  function show(value: number): string {
-    return String(Number(value.toPrecision(6)));
-  }
-
-  /**
-   * Dev only. Warns once per engine when the smallest dimension of a collider is under
-   * `0.04 * pixelsPerMeter` or over `200 * pixelsPerMeter` world units. The smallest
-   * dimension keeps a long thin floor quiet: only a collider big in every dimension trips
-   * the upper bound. A box passes `2 * hw` and `2 * hh`, a ball passes its diameter twice.
-   */
-  function warnSuspectCollider(width: number, height: number): void {
-    if (__GWEN_DEV__) {
-      if (!cfg.suspectWarnings || suspectColliderWarned.has(st)) return;
-      const ppm = cfg.pixelsPerMeter;
-      const lower = SUSPECT_COLLIDER_MIN_METRES * ppm;
-      const upper = SUSPECT_COLLIDER_MAX_METRES * ppm;
-      const smallest = Math.min(width, height);
-      const tooSmall = smallest < lower;
-      const tooBig = smallest > upper;
-      if (!tooSmall && !tooBig) return;
-      suspectColliderWarned.add(st);
-      const bound = tooSmall ? `under ${show(lower)}` : `over ${show(upper)}`;
-      const fix = tooSmall
-        ? "Sizes are world units (pixels at zoom 1), not metres: " +
-          "multiply by pixelsPerMeter or set pixelsPerMeter: 1."
-        : "Sizes are world units (pixels at zoom 1): raise pixelsPerMeter if one metre is " +
-          "bigger than that in your game, or shrink the collider.";
-      st.log.warn(
-        `[PHYSICS2D:SUSPECT_COLLIDER_SIZE] A collider is ${show(smallest)} world units ` +
-          `(${show(smallest / ppm)} m) in its smallest dimension at pixelsPerMeter ${show(ppm)}, ` +
-          `${bound} world units. ${fix} Set suspectWarnings: false to silence this warning.`,
-      );
-    }
-  }
-
   /**
    * Dev only. Warns at init when the gravity magnitude is not 0 and is under
    * `2 * pixelsPerMeter` world units per second squared.
@@ -467,52 +638,10 @@ function makeAdapter(
       },
       addRigidBody: (id, type, x, y, opts) =>
         addRigidBody(st, live, cfg.debug, id, type, x, y, opts),
-      addBoxCollider: (entityId, hw, hh, opts = {}) => {
-        const pb = live();
-        const handle = colliderHandle(entityId, "addBoxCollider");
-        const layer = maskOf(opts.layer, "layer");
-        const mask = maskOf(opts.mask, "mask");
-        callPhysicsExport(st, "physics_add_box_collider", () =>
-          pb.physics_add_box_collider(
-            handle,
-            hw,
-            hh,
-            opts.restitution ?? 0,
-            opts.friction ?? 0.5,
-            opts.isSensor ? 1 : 0,
-            opts.density ?? 1.0,
-            layer,
-            mask,
-            opts.colliderId,
-            opts.offsetX,
-            opts.offsetY,
-            opts.oneWay ? 1 : 0,
-          ),
-        );
-        if (__GWEN_DEV__) warnSuspectCollider(2 * hw, 2 * hh);
-      },
-      addBallCollider: (entityId, radius, opts = {}) => {
-        const pb = live();
-        const handle = colliderHandle(entityId, "addBallCollider");
-        const layer = maskOf(opts.layer, "layer");
-        const mask = maskOf(opts.mask, "mask");
-        callPhysicsExport(st, "physics_add_ball_collider", () =>
-          pb.physics_add_ball_collider(
-            handle,
-            radius,
-            opts.restitution ?? 0,
-            opts.friction ?? 0.5,
-            opts.isSensor ? 1 : 0,
-            opts.density ?? 1.0,
-            layer,
-            mask,
-            opts.colliderId,
-            opts.offsetX,
-            opts.offsetY,
-          ),
-        );
-        if (__GWEN_DEV__) warnSuspectCollider(2 * radius, 2 * radius);
-      },
+      addBoxCollider: (entityId, hw, hh, opts) =>
+        addBoxCollider(st, live, maskOf, cfg, entityId, hw, hh, opts),
+      addBallCollider: (entityId, radius, opts) =>
+        addBallCollider(st, live, maskOf, cfg, entityId, radius, opts),
       removeBody: (entityId) => removeBody(st, live, entityId),
       hasBody: (entityId) => hasBody(st, live, entityId),
       getBodyKind: (entityId) => getBodyKind(st, live, entityId),
@@ -555,19 +684,7 @@ function makeAdapter(
        * @param radius - Radius in world units.
        * @param opts   - Optional layer filter.
        */
-      queryRadius: (x, y, radius, opts) => {
-        const pb = live();
-        const membership = maskOf(opts?.layer, "layer");
-        const filter = maskOf(opts?.mask, "mask");
-        return Array.from(
-          callPhysicsExport(st, "physics_query_radius", () =>
-            pb.physics_query_radius(x, y, radius, membership, filter),
-          ),
-        ).flatMap((s) => {
-          const id = resolveOwner(st, s);
-          return id !== undefined ? [id] : [];
-        });
-      },
+      queryRadius: (x, y, radius, opts) => queryRadius(st, live, maskOf, x, y, radius, opts),
 
       /**
        * Return all entities whose colliders intersect an axis-aligned rectangle.
@@ -577,19 +694,7 @@ function makeAdapter(
        * @param hh - Half-height in world units.
        * @param opts - Optional layer filter.
        */
-      queryRect: (x, y, hw, hh, opts) => {
-        const pb = live();
-        const membership = maskOf(opts?.layer, "layer");
-        const filter = maskOf(opts?.mask, "mask");
-        return Array.from(
-          callPhysicsExport(st, "physics_query_rect", () =>
-            pb.physics_query_rect(x, y, hw, hh, membership, filter),
-          ),
-        ).flatMap((s) => {
-          const id = resolveOwner(st, s);
-          return id !== undefined ? [id] : [];
-        });
-      },
+      queryRect: (x, y, hw, hh, opts) => queryRect(st, live, maskOf, x, y, hw, hh, opts),
 
       /**
        * Return all entities whose colliders contain the given point.
@@ -597,35 +702,9 @@ function makeAdapter(
        * @param y    - World-space Y in world units.
        * @param opts - Optional layer filter.
        */
-      pointQuery: (x, y, opts) => {
-        const pb = live();
-        const membership = maskOf(opts?.layer, "layer");
-        const filter = maskOf(opts?.mask, "mask");
-        return Array.from(
-          callPhysicsExport(st, "physics_point_query", () =>
-            pb.physics_point_query(x, y, membership, filter),
-          ),
-        ).flatMap((s) => {
-          const id = resolveOwner(st, s);
-          return id !== undefined ? [id] : [];
-        });
-      },
-      findPath: (from, to, opts) => {
-        const pb = live();
-        const cellSize = opts?.cellSize ?? cfg.pixelsPerMeter;
-        const count = callPhysicsExport(st, "path_find_2d", () =>
-          pb.path_find_2d(from.x, from.y, to.x, to.y, cellSize),
-        );
-        const ptr = pb.path_get_result_ptr();
-        const memory = coreSlot.surface.memory;
-        if (memory === null) return [];
-        const view = new Float32Array(memory.buffer, ptr, count * 2);
-        const path: Array<{ x: number; y: number }> = [];
-        for (let i = 0; i < count; i++) {
-          path.push({ x: view[i * 2] ?? 0, y: view[i * 2 + 1] ?? 0 });
-        }
-        return path;
-      },
+      pointQuery: (x, y, opts) => pointQuery(st, live, maskOf, x, y, opts),
+      findPath: (from, to, opts) =>
+        findPath(st, live, coreSlot, cfg.pixelsPerMeter, from, to, opts),
       loadTilemapPhysicsChunk(chunk, x, y, opts = {}) {
         const pb = live();
         const existing = st.loadedTilemapChunks.get(chunk.key);
