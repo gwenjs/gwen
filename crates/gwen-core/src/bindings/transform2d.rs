@@ -15,7 +15,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns [`CoreError::EntityNotAlive`] when `index` has no live entity. No node is stored.
+    /// Returns [`CoreError::EntityNotAlive`] (`CORE:ENTITY_NOT_ALIVE`) when `index` has no
+    /// live entity. No node is stored.
     #[wasm_bindgen]
     pub fn add_entity_transform(
         &mut self,
