@@ -41,4 +41,16 @@ describe("config migration note", () => {
     expect(sidebar).toContain("link: '/guide/migration-config'");
     expect(sidebar).toContain("link: '/fr/guide/migration-config'");
   });
+
+  it("front matter values with a colon are quoted (valid YAML)", () => {
+    const unquoted: string[] = [];
+    for (const rel of [EN, FR]) {
+      const front = text(rel).split("\n---\n")[0]?.split("\n").slice(1) ?? [];
+      for (const line of front) {
+        const value = line.slice(line.indexOf(":") + 1).trim();
+        if (value.includes(": ") && !/^(".*"|'.*')$/.test(value)) unquoted.push(`${rel}: ${line}`);
+      }
+    }
+    expect(unquoted).toEqual([]);
+  });
 });
