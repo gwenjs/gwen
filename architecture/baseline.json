@@ -89,7 +89,7 @@
     {"rule":"edge:@gwenjs/renderer-core","file":"packages/renderer-core/tests/composable-surface.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/renderer-core","count":1},
     {"rule":"edge:@gwenjs/renderer-core","file":"packages/renderer-core/tests/framework-conformance.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/renderer-core","count":1},
     {"rule":"edge:@gwenjs/renderer-core","file":"packages/renderer-core/tests/public-api.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/renderer-core","count":1},
-    {"rule":"edge:@gwenjs/schema","file":"packages/schema/tests/entity.test.ts","to":"@gwenjs/core","from":"@gwenjs/schema","count":2},
+    {"rule":"edge:@gwenjs/schema","file":"packages/schema/tests/entity.test.ts","to":"@gwenjs/core","from":"@gwenjs/schema","count":1},
     {"rule":"edge:@gwenjs/schema","file":"packages/schema/tests/math-error-parity.test.ts","to":"@gwenjs/math","from":"@gwenjs/schema","count":2},
     {"rule":"edge:@gwenjs/schema","file":"packages/schema/tests/public-api.test.ts","to":"@gwenjs/plugin-conformance","from":"@gwenjs/schema","count":1},
     {"rule":"edge:@gwenjs/vite","file":"packages/vite/tests/fixtures/app-physics2d-uses-3d/src/probe.ts","to":"@gwenjs/physics3d","from":"@gwenjs/vite","count":1},

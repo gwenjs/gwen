@@ -9,8 +9,9 @@
 import { bench } from "vitest";
 
 import { defineComponent, Types } from "../src/index.js";
-import { entityIndex, readInterpolatedTransform2D, transformPairOf } from "../src/internal.js";
+import { readInterpolatedTransform2D, transformPairOf } from "../src/engine/transform-pair.js";
 import { createEngine } from "../src/node.js";
+import { entityIndex } from "../src/types.js";
 import { defineSystem, onUpdate, useQuery } from "../src/system/index.js";
 import { createRealEngine } from "../src/testing/create-real-engine.js";
 

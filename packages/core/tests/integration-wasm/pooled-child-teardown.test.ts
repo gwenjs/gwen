@@ -16,7 +16,7 @@ import {
   useEntityId,
 } from "../../src/actor/index";
 import type { ChildrenHandle } from "../../src/actor/index";
-import { hotReplaceActor } from "../../src/internal.js";
+import { hotReplaceActor } from "../../src/hmr-entry.js";
 import { useQuery } from "../../src/system/index";
 import { createRealEngine } from "./harness.js";
 const Body = defineComponent({

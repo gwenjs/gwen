@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors.js";
 import { toGwenWasmError } from "../../src/engine/wasm-bridge.js";
 import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";
-import { entityIndex } from "../../src/internal.js";
+import { entityIndex } from "../../src/types.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 /** Code and message of the error each export throws at `index`, mapped by the bridge. */

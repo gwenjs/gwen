@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import * as internal from "../src/internal";
+import * as bootstrap from "../src/bootstrap";
+import * as hmr from "../src/hmr-entry";
 
 const coreRoot = fileURLToPath(new URL("..", import.meta.url));
 
@@ -28,8 +29,15 @@ it("no entry of @gwenjs/core exports detectCoreVariant", () => {
     .map(([entry]) => entry);
   expect({
     entries: exporting,
-    internal: "detectCoreVariant" in internal,
+    bootstrap: "detectCoreVariant" in bootstrap,
+    hmr: "detectCoreVariant" in hmr,
     detector: existsSync(`${coreRoot}src/utils/variant-detector.ts`),
     detectorTest: existsSync(`${coreRoot}tests/variant-detector.test.ts`),
-  }).toEqual({ entries: [], internal: false, detector: false, detectorTest: false });
+  }).toEqual({
+    entries: [],
+    bootstrap: false,
+    hmr: false,
+    detector: false,
+    detectorTest: false,
+  });
 });

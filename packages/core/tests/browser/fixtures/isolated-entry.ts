@@ -1,7 +1,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "../../../src/engine/engine-factory";
 import type { GwenEngine } from "../../../src/engine/engine-types";
-import { WasmBridgeImpl } from "../../../src/internal";
+import { WasmBridgeImpl } from "../../../src/bridge/wasm-bridge";
 import type { InitWasmOptions } from "../../../src/engine/wasm-bridge-types";
 
 /**

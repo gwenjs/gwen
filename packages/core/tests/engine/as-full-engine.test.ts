@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asFullEngine } from "../../src/internal";
+import { asFullEngine } from "../../src/engine/context";
 import { createEngine } from "../../src/node";
 
 describe("asFullEngine", () => {

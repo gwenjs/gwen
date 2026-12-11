@@ -1,9 +1,20 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import * as internal from "../../src/internal.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
+import { invalidateWasmModule } from "../../src/bridge/wasm-module-cache.js";
+import { createDisposable } from "../../src/disposable.js";
+import { StringPoolManager } from "../../src/utils/string-pool.js";
 import * as entry from "../../src/testing.js";
 
 const TOOLS = ["WasmBridgeImpl", "invalidateWasmModule", "createDisposable", "StringPoolManager"];
+
+/** The four tools as their defining modules export them. */
+const DEFINED: Record<string, unknown> = {
+  WasmBridgeImpl,
+  invalidateWasmModule,
+  createDisposable,
+  StringPoolManager,
+};
 
 interface SnapEntry {
   values: string[];
@@ -30,9 +41,7 @@ describe("testing entry test tools", () => {
   it("the testing entry exports the four internal test tools as the same objects", () => {
     for (const name of TOOLS) {
       expect(Reflect.get(entry, name), `${name} on ./testing`).toBeDefined();
-      expect(Reflect.get(entry, name), `${name} is the ./internal object`).toBe(
-        Reflect.get(internal, name),
-      );
+      expect(Reflect.get(entry, name), `${name} is the defining module object`).toBe(DEFINED[name]);
     }
     expect(typeof entry.createDisposable).toBe("function");
   });

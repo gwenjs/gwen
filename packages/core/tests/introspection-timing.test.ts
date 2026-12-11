@@ -12,7 +12,7 @@ import {
 } from "../src/index.js";
 import { createEngine } from "../src/node.js";
 import { whenFrameIdle } from "../src/engine/engine-internals.js";
-import { hotReplaceSystem } from "../src/internal.js";
+import { hotReplaceSystem } from "../src/hmr-entry.js";
 import { defineActor, definePrefab, useActor } from "../src/actor/index.js";
 import { useHook } from "../src/hooks/index.js";
 import { createSystemHandle } from "../src/scene/runtime/system-handle.js";

@@ -1,5 +1,5 @@
 import { createEngine } from "@gwenjs/core";
-import { WasmBridgeImpl } from "@gwenjs/core/internal";
+import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";
 import * as glue from "@gwenjs/core/wasm/light-dev/factory";
 import { entrySystem, seen } from "gwen-engine-entry-plugin";
 

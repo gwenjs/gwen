@@ -23,7 +23,7 @@ import {
   SharedMemoryManager,
   MAX_SAB_BYTES,
   TRANSFORM_STRIDE,
-} from "@gwenjs/core/internal";
+} from "../../src/bridge/shared-memory";
 import { GwenConfigError } from "../../src/engine/config-error.js";
 import type { WasmBridge } from "../../src/engine/wasm-bridge.js";
 

@@ -3,7 +3,13 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, it, expect } from "vitest";
 import * as core from "../src/index";
-import * as internal from "../src/internal";
+import * as bootstrap from "../src/bootstrap";
+import * as hmr from "../src/hmr-entry";
+import * as bridge from "../src/bridge/wasm-bridge";
+import * as context from "../src/engine/context";
+import * as actorRuntime from "../src/actor/runtime/define-actor";
+import * as stringPool from "../src/utils/string-pool";
+import * as transformPair from "../src/engine/transform-pair";
 import * as system from "../src/system/index";
 import * as scene from "../src/scene/index";
 import * as actor from "../src/actor/index";
@@ -36,20 +42,26 @@ describe("API surface (RFC-V2-013)", () => {
   });
 
   it("exposes internals from @gwenjs/core/internal", () => {
-    expect(typeof internal.getWasmBridge).toBe("function");
-    expect(typeof internal.WasmBridgeImpl).toBe("function");
-    expect("detectCoreVariant" in internal).toBe(false);
-    expect("detectSharedMemoryRequired" in internal).toBe(false);
-    expect(typeof internal.engineContext).toBe("object");
-    expect(typeof internal.executeAsync).toBe("function");
-    expect(typeof internal._getActorEntityId).toBe("function");
+    expect(typeof bridge.getWasmBridge).toBe("function");
+    expect(typeof bridge.WasmBridgeImpl).toBe("function");
+    expect(typeof bootstrap.WasmBridgeImpl).toBe("function");
+    expect("detectCoreVariant" in bridge).toBe(false);
+    expect("detectCoreVariant" in bootstrap).toBe(false);
+    expect("detectCoreVariant" in hmr).toBe(false);
+    expect("detectSharedMemoryRequired" in bridge).toBe(false);
+    expect("detectSharedMemoryRequired" in bootstrap).toBe(false);
+    expect("detectSharedMemoryRequired" in hmr).toBe(false);
+    expect(typeof context.engineContext).toBe("object");
+    expect(typeof context.executeAsync).toBe("function");
+    expect(typeof bootstrap.executeAsync).toBe("function");
+    expect(typeof actorRuntime._getActorEntityId).toBe("function");
   });
 
   it("exposes per-engine state helpers and drops the global string pool (#59)", () => {
     expect(typeof core.createEngineLocal).toBe("function");
-    expect(typeof internal.stringPoolFor).toBe("function");
-    expect(typeof internal._getActorContext).toBe("function");
-    expect("GlobalStringPoolManager" in internal).toBe(false);
+    expect(typeof stringPool.stringPoolFor).toBe("function");
+    expect(typeof actorRuntime._getActorContext).toBe("function");
+    expect("GlobalStringPoolManager" in stringPool).toBe(false);
     expect("GlobalStringPoolManager" in core).toBe(false);
   });
 
@@ -132,7 +144,7 @@ describe("API surface (RFC-V2-013)", () => {
   });
 
   it("exposes runScenePreload from @gwenjs/core/internal only", () => {
-    expect(typeof internal.runScenePreload).toBe("function");
+    expect(typeof bootstrap.runScenePreload).toBe("function");
     expect("runScenePreload" in core).toBe(false);
     expect("runScenePreload" in scene).toBe(false);
     expect("runScenePreload" in system).toBe(false);
@@ -144,10 +156,10 @@ describe("API surface (RFC-V2-013)", () => {
   });
 
   it("exposes readInterpolatedTransform2D from @gwenjs/core/internal", () => {
-    expect(typeof Reflect.get(internal, "readInterpolatedTransform2D")).toBe("function");
+    expect(typeof Reflect.get(transformPair, "readInterpolatedTransform2D")).toBe("function");
   });
 
   it("exposes transformPairOf from @gwenjs/core/internal", () => {
-    expect(typeof Reflect.get(internal, "transformPairOf")).toBe("function");
+    expect(typeof Reflect.get(transformPair, "transformPairOf")).toBe("function");
   });
 });

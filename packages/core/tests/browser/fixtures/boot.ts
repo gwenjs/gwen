@@ -1,5 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
-import { WasmBridgeImpl } from "../../../src/internal";
+import { WasmBridgeImpl } from "../../../src/bridge/wasm-bridge";
 import { createEngine } from "../../../src/engine/engine-factory";
 
 /**

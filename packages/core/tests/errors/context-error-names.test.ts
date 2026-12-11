@@ -30,7 +30,7 @@ import {
   useTransform,
 } from "@gwenjs/core/actor";
 import * as actorEntry from "@gwenjs/core/actor";
-import { getWasmBridge } from "@gwenjs/core/internal";
+import { getWasmBridge } from "../../src/bridge/wasm-bridge";
 import {
   defineScene,
   defineSceneRouter,

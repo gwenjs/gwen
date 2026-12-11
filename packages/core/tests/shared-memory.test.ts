@@ -23,7 +23,7 @@ import {
   SENTINEL,
   FLAG_HAS_TRANSFORM,
   FLAGS_OFFSET,
-} from "@gwenjs/core/internal";
+} from "../src/bridge/shared-memory";
 import type { WasmBridge } from "../src/engine/wasm-bridge";
 
 // ─── Mock bridge ──────────────────────────────────────────────────────────────
