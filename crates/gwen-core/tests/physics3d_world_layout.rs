@@ -128,9 +128,9 @@ fn source(relative: &str) -> String {
     fs::read_to_string(path).unwrap_or_default()
 }
 
-/// Number of lines that define `fn <name>(`, with any `pub(..)` prefix.
+/// Number of lines that define `fn <name>(` or `fn <name><`, with any `pub(..)` prefix.
 fn definitions(text: &str, name: &str) -> usize {
-    let head = format!("fn {name}(");
+    let head = format!("fn {name}");
     text.lines()
         .filter(|line| {
             let mut rest = line.trim_start();
@@ -141,7 +141,8 @@ fn definitions(text: &str, name: &str) -> usize {
                 }
                 .trim_start();
             }
-            rest.starts_with(&head)
+            rest.strip_prefix(&head)
+                .is_some_and(|tail| tail.starts_with('(') || tail.starts_with('<'))
         })
         .count()
 }
