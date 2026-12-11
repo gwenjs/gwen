@@ -18,6 +18,8 @@ declare global {
   var __pluginLog: string[] | undefined;
   var __linkedVersion: string | undefined;
   var __prebundledVersion: string | undefined;
+  var __factoryEngine: unknown;
+  var __engineIdentity: boolean | undefined;
   var __scene: string | undefined;
   var __state: string | undefined;
 

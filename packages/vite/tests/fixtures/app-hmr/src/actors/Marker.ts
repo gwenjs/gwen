@@ -1,3 +1,4 @@
+import { useEngine } from "@gwenjs/core";
 import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
 import { Score } from "../components/Score";
 
@@ -6,6 +7,7 @@ export const Marker = defineActor(
   (props: { tag: string }) => {
     const id = String(useEntityId());
     globalThis.__actorVersion = "v1";
+    globalThis.__factoryEngine = useEngine();
     globalThis.__markerRuns = (globalThis.__markerRuns ?? 0) + 1;
     const byTag = globalThis.__markerByTag ?? {};
     byTag[props.tag] = id;

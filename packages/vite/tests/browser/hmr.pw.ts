@@ -152,6 +152,22 @@ test("editing a system keeps entity ids, runtime component values and the active
     .toBe(true);
 });
 
+test("the engine context set through @gwenjs/core/bootstrap is the one the root entry and an actor factory read", async ({
+  page,
+}) => {
+  app = await openApp();
+  await boot(page, app);
+  const start = await remember(page);
+  // The scene's await restored the engine through the bootstrap entry: `useEngine()` (root
+  // entry) still returns the engine the Marker factory saw. Two module copies would throw.
+  expect(await page.evaluate(() => globalThis.__engineIdentity)).toBe(true);
+  app.edit("src/systems/Counter.ts", (text) => text.replace('"v1"', '"v2"'));
+  await expect.poll(() => page.evaluate(() => globalThis.__systemVersion)).toBe("v2");
+  expect(await page.evaluate(() => globalThis.__engineIdentity)).toBe(true);
+  await stillThere(page, start);
+  expect(await loads(page)).toBe(1);
+});
+
 test("the applied line lists closure state as reset", async ({ page }) => {
   app = await openApp();
   const lines = await boot(page, app);

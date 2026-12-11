@@ -114,6 +114,13 @@ describe("gwen() config hook — optimizeDeps", () => {
     expect(config.optimizeDeps?.include).toContain("@gwenjs/core/tween/module");
   });
 
+  it("optimizeDeps.include holds bootstrap and hmr and keeps internal", async () => {
+    const config = await configFromTmp();
+    expect(config.optimizeDeps?.include).toContain("@gwenjs/core/bootstrap");
+    expect(config.optimizeDeps?.include).toContain("@gwenjs/core/hmr");
+    expect(config.optimizeDeps?.include).toContain("@gwenjs/core/internal");
+  });
+
   it("deduplicates @gwenjs/core in resolve.dedupe", async () => {
     const config = await configFromTmp();
     expect(config.resolve?.dedupe).toContain("@gwenjs/core");
@@ -388,10 +395,21 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(code).not.toContain("setupGwen");
   });
 
-  it("imports createEngine from @gwenjs/core and WasmBridgeImpl from @gwenjs/core/internal", () => {
+  it("imports createEngine from @gwenjs/core and WasmBridgeImpl from @gwenjs/core/bootstrap", () => {
     const code = entryModule(false);
     expect(code).toContain('import { createEngine } from "@gwenjs/core";');
-    expect(code).toContain('import { WasmBridgeImpl } from "@gwenjs/core/internal";');
+    expect(code).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
+  });
+
+  it("the entry imports its helpers from @gwenjs/core/bootstrap with and without scenes", () => {
+    const without = entryModule(false);
+    const withScenes = entryModule(true);
+    expect(without).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
+    expect(withScenes).toContain(
+      'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/bootstrap";',
+    );
+    expect(without).not.toContain("@gwenjs/core/internal");
+    expect(withScenes).not.toContain("@gwenjs/core/internal");
   });
 
   it("the bootstrap passes _ownsBridge: true to createEngine", () => {
@@ -536,7 +554,7 @@ describe("generateEntryModule — bootstrap correctness", () => {
   it("the entry registers scene handles through core and has no _sceneHandleMap local", () => {
     const code = entryModule(true);
     expect(code).toMatch(
-      /import \{[^}]*\bregisterSceneHandles\b[^}]*\} from "@gwenjs\/core\/internal";/,
+      /import \{[^}]*\bregisterSceneHandles\b[^}]*\} from "@gwenjs\/core\/bootstrap";/,
     );
     expect(code).toContain("registerSceneHandles(engine, scene.name,");
     expect(code).not.toContain("_sceneHandleMap");
@@ -560,10 +578,10 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(entryModule(true)).toContain("registerSceneHandles");
   });
 
-  it("with scenes: imports runScenePreload from @gwenjs/core/internal and awaits it for mainScene before scene:enter and start()", () => {
+  it("with scenes: imports runScenePreload from @gwenjs/core/bootstrap and awaits it for mainScene before scene:enter and start()", () => {
     const code = entryModule(true);
     expect(code).toMatch(
-      /import \{[^}]*\brunScenePreload\b[^}]*\} from "@gwenjs\/core\/internal";/,
+      /import \{[^}]*\brunScenePreload\b[^}]*\} from "@gwenjs\/core\/bootstrap";/,
     );
     const call = "if (mainScene) await runScenePreload(engine, null, mainScene);";
     expect(code.split(call)).toHaveLength(2);
@@ -601,7 +619,7 @@ describe("generateEntryModule — bootstrap correctness", () => {
   it("without scenes: no runScenePreload import or call, unlike the entry with scenes", () => {
     const without = entryModule(false);
     expect(without).not.toContain("runScenePreload");
-    expect(without).toContain('import { WasmBridgeImpl } from "@gwenjs/core/internal";');
+    expect(without).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
     expect(entryModule(true)).toContain("runScenePreload");
   });
 

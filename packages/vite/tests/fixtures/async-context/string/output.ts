@@ -1,4 +1,4 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/internal";
+import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
 import { onEnter } from "@gwenjs/core/scene";
 
 export const text = "onEnter(async () => { await skipped(); })";

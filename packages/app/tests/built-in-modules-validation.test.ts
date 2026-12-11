@@ -43,6 +43,6 @@ describe("built-in modules", () => {
       throw new Error("no user module");
     });
     const names = new Set(app.pluginDeclarations.map((item) => item.src));
-    expect(names.has("@gwenjs/core/internal")).toBe(true);
+    expect(names.has("@gwenjs/core/bootstrap")).toBe(true);
   });
 });

@@ -191,3 +191,34 @@ test("the CLI exits 1 when core declares its own GwenContextError without a name
   assert.equal(result.status, 1);
   assert.match(result.output, /is not the GwenContextError of kit\/dist/);
 });
+
+test("judge flags an engine slot module that appears twice", () => {
+  const slot = ["//#region src/engine-slot.ts", "var e = null;", "//#endregion"].join("\n");
+  const problems = judge([
+    { pkg: "kit", path: "packages/kit/dist/index.js", text: slot },
+    { pkg: "core", path: "packages/core/dist/chunks/engine-context.js", text: slot },
+  ]);
+  assert.equal(problems.length, 1);
+  assert.ok(problems[0].startsWith("packages/core/dist/chunks/engine-context.js:"), problems[0]);
+  assert.match(problems[0], /engine slot module appears 2 times/);
+  assert.deepEqual(judge([{ pkg: "kit", path: "packages/kit/dist/index.js", text: slot }]), []);
+});
+
+test("judge flags a bridge wasm-errors module that appears twice", () => {
+  const errors = [
+    "//#region src/bridge/wasm-errors.ts",
+    "var t = new WeakMap();",
+    "//#endregion",
+  ].join("\n");
+  const problems = judge([
+    { pkg: "core", path: "packages/core/dist/chunks/wasm-errors.js", text: errors },
+    { pkg: "core", path: "packages/core/dist/bridge/index.js", text: errors },
+  ]);
+  assert.equal(problems.length, 1);
+  assert.ok(problems[0].startsWith("packages/core/dist/bridge/index.js:"), problems[0]);
+  assert.match(problems[0], /bridge wasm-errors module appears 2 times/);
+  assert.deepEqual(
+    judge([{ pkg: "core", path: "packages/core/dist/chunks/wasm-errors.js", text: errors }]),
+    [],
+  );
+});

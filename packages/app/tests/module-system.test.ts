@@ -40,13 +40,13 @@ function addUnknown(gwen: GwenKit, value: unknown): void {
 }
 
 const SCENE_DECLARATION = {
-  src: "@gwenjs/core/internal",
+  src: "@gwenjs/core/bootstrap",
   export: "SceneEnginePlugin",
   name: "gwen:scene",
   provides: ["scene:hook-registry"],
 };
 const TWEEN_DECLARATION = {
-  src: "@gwenjs/core/internal",
+  src: "@gwenjs/core/bootstrap",
   export: "TweenPlugin",
   name: "gwen:tween",
   options: { poolSize: 256 },

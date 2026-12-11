@@ -1,4 +1,4 @@
-import { executeAsync as __executeAsync } from "@gwenjs/core/internal";
+import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";
 import * as S from "@gwenjs/core/scene";
 
 S.onEnter(async () => { let __temp, __restore;

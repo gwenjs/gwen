@@ -23,7 +23,7 @@ describe("GwenApp.setupModules — built-in modules", () => {
     await app.setupModules(resolveLoadedConfig({}));
 
     expect(app.pluginDeclarations).toContainEqual({
-      src: "@gwenjs/core/internal",
+      src: "@gwenjs/core/bootstrap",
       export: "SceneEnginePlugin",
       name: "gwen:scene",
       provides: ["scene:hook-registry"],
@@ -35,7 +35,7 @@ describe("GwenApp.setupModules — built-in modules", () => {
     await app.setupModules(resolveLoadedConfig({}));
 
     expect(app.pluginDeclarations).toContainEqual({
-      src: "@gwenjs/core/internal",
+      src: "@gwenjs/core/bootstrap",
       export: "TweenPlugin",
       name: "gwen:tween",
       options: { poolSize: 256 },
@@ -52,7 +52,7 @@ describe("GwenApp.setupModules — built-in modules", () => {
     );
 
     expect(app.pluginDeclarations).toContainEqual({
-      src: "@gwenjs/core/internal",
+      src: "@gwenjs/core/bootstrap",
       export: "TweenPlugin",
       name: "gwen:tween",
       options: { poolSize: 512 },
