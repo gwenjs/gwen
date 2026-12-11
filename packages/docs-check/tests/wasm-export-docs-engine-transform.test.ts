@@ -16,7 +16,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const BINDINGS = ["query.rs", "shared_buffer.rs", "transform2d.rs", "transform3d.rs"].map(
   (name) => `crates/gwen-core/src/bindings/${name}`,
 );
-const SURFACE_TS = "packages/schema/src/wasm-surface.ts";
+const SURFACE_TS = "packages/schema/src/wasm-exports.generated.ts";
 const INTERFACE = "WasmEngineBase";
 const CODE = /CORE:[A-Z_]+/g;
 
