@@ -30,6 +30,7 @@ const FORMS: ReadonlyArray<{ form: string; pattern: RegExp }> = [
   { form: "side-effect import", pattern: /\bimport\s*["']([^"']+)["']/g },
   { form: "export from", pattern: /\bexport\s+(?:type\s+)?[^"';()]*?\bfrom\s*["']([^"']+)["']/g },
   { form: "import()", pattern: /\bimport\s*\(\s*["']([^"']+)["']/g },
+  { form: "load()", pattern: /\bload\s*\(\s*["']([^"']+)["']/g },
   { form: "require()", pattern: /\brequire\s*\(\s*["']([^"']+)["']/g },
 ];
 
@@ -100,6 +101,7 @@ describe("the internal entry has no importer outside src", () => {
     expect(flagged('const m = await import("@gwenjs/core/internal");')).toEqual(["import()"]);
     expect(flagged('const m = require("@gwenjs/core/internal");')).toEqual(["require()"]);
     expect(flagged('import "@gwenjs/core/internal";')).toEqual(["side-effect import"]);
+    expect(flagged('const m = await load("@gwenjs/core/internal");')).toEqual(["load()"]);
     expect(flagged('import { a } from "../src/internal";')).toEqual(["static import"]);
     expect(flagged('import { a } from "../src/internal.js";')).toEqual(["static import"]);
     expect(flagged('import { a } from "../src/internal.ts";')).toEqual(["static import"]);
@@ -111,6 +113,13 @@ describe("the internal entry has no importer outside src", () => {
         join(packagesDir, "physics3d", "tests", "types", "core-internal-no-3d-export.test.ts"),
       ),
     ).toEqual([]);
+
+    const dead = ALLOW_LIST.filter(
+      (file) =>
+        internalImports(readFileSync(join(repoRoot, file), "utf8"), join(repoRoot, file)).length ===
+        0,
+    );
+    expect(dead).toEqual([]);
 
     const offenders = trackedFiles()
       .filter((file) => hitsIn(readFileSync(file, "utf8"), file).length > 0)
