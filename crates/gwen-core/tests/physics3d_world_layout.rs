@@ -136,6 +136,16 @@ const JOINT_ITEMS: [&str; 12] = [
     "set_joint_enabled",
 ];
 
+const CHARACTER_ITEMS: [&str; 7] = [
+    "add_character_controller",
+    "take_cc_slot",
+    "character_controller_count",
+    "write_cc_no_hit",
+    "write_cc_hit",
+    "character_controller_move",
+    "remove_character_controller",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -232,4 +242,9 @@ fn query_items_live_in_world_queries() {
 #[test]
 fn joint_items_live_in_world_joints() {
     assert_lives_in(&JOINT_ITEMS, "world/joints.rs");
+}
+
+#[test]
+fn character_items_live_in_world_character() {
+    assert_lives_in(&CHARACTER_ITEMS, "world/character.rs");
 }
