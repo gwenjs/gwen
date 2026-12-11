@@ -4,9 +4,9 @@ import {
   type PhysicsAdapter,
   type PhysicsSensorTracker,
 } from "@gwenjs/physics-core";
-import { useWasmSurface } from "@gwenjs/core/bridge";
-import { createEngineLocal, useEngine } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { useWasmSurface } from "#gwen/bridge";
+import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 
 import type {
   Physics3DAPI,
@@ -93,7 +93,7 @@ const physics3dDefaults: Physics3DConfig = DEFAULT_PHYSICS3D_CONFIG;
  * The shared plugin owns the engine hooks (`packages/physics-core/src/plugin.ts:92`).
  */
 function makeAdapter(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   config: Readonly<Physics3DConfig>,
   adapterCtx: { readonly sensors: PhysicsSensorTracker },
 ): PhysicsAdapter<"3d", Physics3DAPI> {
@@ -380,7 +380,7 @@ function makeAdapter(
         emitDisabledBodies(
           ctx.coreBridge.exports.physics3d_take_disabled_slots(),
           ctx.ownerBySlot,
-          ctx._engine,
+          ctx._engine === null ? null : asFullEngine(ctx._engine),
           "@gwenjs/physics3d",
           "physics3d:body-disabled",
         );

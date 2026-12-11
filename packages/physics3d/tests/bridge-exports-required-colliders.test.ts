@@ -7,8 +7,8 @@
  * `wasm-errors.test.ts` and the real-WASM collider files.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createEntityId } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
+import { createEntityId } from "#gwen/core";
+import type { EntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";

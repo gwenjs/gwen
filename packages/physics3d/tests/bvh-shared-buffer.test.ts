@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runInNewContext } from "node:vm";
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";

@@ -6,11 +6,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createEntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 
 // ─── Mocks for dynamic body test ─────────────────────────────────────
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 1n),
   tryUseEntityId: () => undefined,
 }));

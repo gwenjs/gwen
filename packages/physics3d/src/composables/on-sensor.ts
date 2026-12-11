@@ -3,8 +3,8 @@
  *
  * Callbacks live on the current engine's shared sensor registry.
  */
-import { useEngine } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import { createSensorRegistry } from "@gwenjs/physics-core";
 import type { SensorRegistry } from "@gwenjs/physics-core";
@@ -64,7 +64,7 @@ export function _clearSensorCallbacks(sensorOrEntity?: number | EntityId, sensor
 }
 
 /** Drop every sensor callback owned by `engine`. */
-export function clearEngineSensors(engine: GwenEngine): void {
+export function clearEngineSensors(engine: GwenPluginEngine): void {
   const registry = createSensorRegistry().peek(engine);
   if (registry === undefined) return;
   registry.entries.length = 0;

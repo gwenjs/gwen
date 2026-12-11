@@ -7,7 +7,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { withSetupExports } from "./support/complete-bridge";
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 

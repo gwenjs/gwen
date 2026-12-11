@@ -2,11 +2,11 @@
  * @fileoverview The physics3d surface on the core WASM bridge.
  *
  * The plugin reads its build name, exports, memory, shared buffers and error mapping
- * through `useWasmSurface(PHYSICS3D_SURFACE)` from `@gwenjs/core/bridge`.
+ * through `useWasmSurface(PHYSICS3D_SURFACE)` from the core bridge entry.
  */
 
-import { defineWasmSurface } from "@gwenjs/core/bridge";
-import type { WasmSurfaceHandle } from "@gwenjs/core/bridge";
+import { defineWasmSurface } from "#gwen/bridge";
+import type { WasmSurfaceHandle } from "@gwenjs/schema";
 import type { Physics3DWasmBridge } from "./bridge";
 import { PHYSICS3D_WASM_EXPORTS } from "./wasm-export-names";
 

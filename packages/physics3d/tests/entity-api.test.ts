@@ -15,7 +15,7 @@ const mockBridge = fakeBridge(
 import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { Physics3DPlugin, type Physics3DAPI, type Physics3DConfig } from "../src/index";
 import { createEngine } from "@gwenjs/core/node";
-import { type GwenEngine } from "@gwenjs/core";
+import { type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {

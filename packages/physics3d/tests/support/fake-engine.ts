@@ -1,4 +1,4 @@
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 
 /**
  * A fake engine that lists only the members the code under test reads.

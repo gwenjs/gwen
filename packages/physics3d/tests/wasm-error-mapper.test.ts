@@ -4,7 +4,7 @@
  * `GwenWasmPanicError`, anything else is returned as it was.
  */
 import { describe, expect, it } from "vitest";
-import { GwenWasmError, GwenWasmPanicError } from "@gwenjs/core";
+import { GwenWasmError, GwenWasmPanicError } from "#gwen/core";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";

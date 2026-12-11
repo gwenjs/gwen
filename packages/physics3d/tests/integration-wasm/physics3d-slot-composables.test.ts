@@ -4,9 +4,9 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
-import { defineActor, definePrefab, useActor, useEntityId } from "@gwenjs/core/actor";
-import { defineComponent, Types } from "@gwenjs/core";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineActor, definePrefab, useActor, useEntityId } from "#gwen/actor";
+import { defineComponent, Types } from "#gwen/core";
+import { defineSystem } from "#gwen/system";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";

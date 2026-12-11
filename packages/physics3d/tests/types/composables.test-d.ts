@@ -6,9 +6,9 @@ import type {
   PhysicsConfigBase,
   SensorState,
 } from "@gwenjs/physics-core";
-import { useHook, type GwenProvides } from "@gwenjs/core";
+import { useHook, type GwenProvides } from "#gwen/core";
 import type { EntityId } from "@gwenjs/schema";
-import { useService } from "@gwenjs/core/system";
+import { useService } from "#gwen/system";
 import {
   useBoxCollider,
   useCapsuleCollider,

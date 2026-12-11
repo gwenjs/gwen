@@ -5,11 +5,11 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createEntityId, entityGeneration } from "@gwenjs/schema";
 import type { TransformReader3D, TransformSample3D } from "@gwenjs/schema";
-import * as actor from "@gwenjs/core/actor";
-import { onRender, onUpdate } from "@gwenjs/core/system";
+import * as actor from "#gwen/actor";
+import { onRender, onUpdate } from "#gwen/system";
 import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";

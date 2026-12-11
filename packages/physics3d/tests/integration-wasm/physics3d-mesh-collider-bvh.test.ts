@@ -7,8 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
+import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";

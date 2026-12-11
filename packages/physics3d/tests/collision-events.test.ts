@@ -53,13 +53,13 @@ const mockBridge = fakeBridge(
   { extra: { getLinearMemory } },
 );
 
-type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+type Reporter = typeof import("#gwen/core").reportRejectedHook;
 const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
   return { report: original.reportRejectedHook };
 });
 
-vi.mock("@gwenjs/core", () => ({
+vi.mock("#gwen/core", () => ({
   unpackEntityId: (id: bigint) => ({
     index: Number(id & 0xffffffffn),
     generation: Number((id >> 32n) & 0xffffffffn),
@@ -88,7 +88,7 @@ import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { onContact } from "../src/composables/on-contact";
 import { createStagedEventBuffer, encodeLocalEvents } from "../src/plugin/event-staging";
 import type { CollisionContact } from "../src/types";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {

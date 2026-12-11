@@ -10,7 +10,7 @@ import { bench, describe } from "vitest";
 // No `physics3d_add_body` export → forces the plugin into TypeScript fallback.
 
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { fakeBridge, fakeTable } from "../tests/support/fake-table";
 

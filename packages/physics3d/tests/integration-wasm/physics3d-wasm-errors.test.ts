@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError, unpackEntityId } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
+import { GwenWasmError, unpackEntityId } from "#gwen/core";
+import type { EntityId } from "#gwen/core";
 import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";

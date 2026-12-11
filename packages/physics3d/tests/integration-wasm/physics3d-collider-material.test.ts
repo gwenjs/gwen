@@ -4,9 +4,9 @@
  * useConvexCollider. A bounce or a slide on a static ground is the observable effect.
  */
 import { describe, expect, it } from "vitest";
-import { GwenWasmError } from "@gwenjs/core";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { GwenWasmError } from "#gwen/core";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
+import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";

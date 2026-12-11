@@ -1,4 +1,4 @@
-import { useWasmSurface } from "@gwenjs/core/bridge";
+import { useWasmSurface } from "#gwen/bridge";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import type { Physics3DWasmBridge } from "../../src/plugin/bridge";

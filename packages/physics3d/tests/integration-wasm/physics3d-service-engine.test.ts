@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";

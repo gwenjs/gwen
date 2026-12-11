@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 import type { PreloadedBvhHandle } from "../../src/index.js";
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 1n),
 }));
 
@@ -39,7 +39,7 @@ vi.mock("../../src/composables.js", () => ({
 }));
 
 import { GwenError } from "@gwenjs/schema";
-import { useEntityId } from "@gwenjs/core/actor";
+import { useEntityId } from "#gwen/actor";
 import { GwenPluginNotFoundError, GwenWasmError } from "../../../core/src/engine/engine-errors.ts";
 import { usePhysics3D } from "../../src/composables.js";
 import { nextColliderId } from "../../src/composables/collider-id.js";

@@ -16,7 +16,7 @@
  */
 import type { CompoundColliderHandle3D, CompoundColliderOptions3D } from "../types";
 import { usePhysics3D } from "../composables";
-import { useEntityId } from "@gwenjs/core/actor";
+import { useEntityId } from "#gwen/actor";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 

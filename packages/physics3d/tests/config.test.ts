@@ -2,7 +2,7 @@
  * Tests for Physics3D plugin configuration normalization.
  */
 import { describe, it, expect } from "vitest";
-import { GwenConfigError } from "@gwenjs/core";
+import { GwenConfigError } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import {
   DEFAULT_PHYSICS3D_CONFIG,
