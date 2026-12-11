@@ -2,8 +2,8 @@
  * Shared physics plugin. A dimension package supplies the adapter.
  */
 
-import { asFullEngine, reportRejectedHook } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { asFullEngine, reportRejectedHook } from "#gwen/core";
+import type { GwenEngine } from "#gwen/core";
 import { tryUseEngine } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenConfigIssue, GwenPluginServiceKey, GwenProvides } from "@gwenjs/schema";

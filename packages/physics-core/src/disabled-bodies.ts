@@ -5,7 +5,7 @@
  * owner lookup, the plugin name and its own hook name.
  */
 
-import { reportRejectedHook } from "@gwenjs/core";
+import { reportRejectedHook } from "#gwen/core";
 import type { EntityId } from "@gwenjs/schema";
 import type { OwnerLookup } from "./ownership.js";
 

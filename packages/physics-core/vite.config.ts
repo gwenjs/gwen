@@ -15,6 +15,14 @@ export default defineConfig({
       rollupTypes: false,
       entryRoot: "src",
       pathsToAliases: false,
+      // A declaration names the engine through its package entry, not the `#gwen/<x>` build id
+      // (a consumer has no such id). `@gwenjs/core` stays a peer; the built `.js` keeps `#gwen/<x>`.
+      beforeWriteFile: (filePath, content) => ({
+        filePath,
+        content: content.replace(/#gwen\/([a-z]+)/g, (_id, entry: string) =>
+          entry === "core" ? "@gwenjs/core" : `@gwenjs/core/${entry}`,
+        ),
+      }),
     }),
   ],
   build: {
@@ -27,7 +35,7 @@ export default defineConfig({
       fileName: (_format, entryName) => `${entryName}.js`,
     },
     rollupOptions: {
-      external: [/^@gwenjs\//],
+      external: [/^@gwenjs\//, /^#gwen\/(core|system|actor)$/],
     },
   },
 });

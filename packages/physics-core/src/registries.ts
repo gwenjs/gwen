@@ -8,10 +8,9 @@
  * `emit` keeps registration order and skips a set owner that is not the event entity.
  */
 
-import { createEngineLocal, useEngine } from "@gwenjs/core";
-import type { EngineLocal, GwenEngine } from "@gwenjs/core";
-import { tryUseEntityId } from "@gwenjs/core/actor";
-import type { EntityId } from "@gwenjs/schema";
+import { createEngineLocal, useEngine } from "#gwen/core";
+import { tryUseEntityId } from "#gwen/actor";
+import type { EngineLocal, EntityId, GwenPluginEngine } from "@gwenjs/schema";
 import type { CollisionContact } from "./types.js";
 
 /** Well-known foot sensor id shared by both dimensions. */
@@ -138,7 +137,7 @@ function lazyEngineLocal<T>(init: () => T, dispose: (value: T) => void): EngineL
 }
 
 /** Drop contact and sensor callbacks that belong to `engine`. */
-export function clearEngineContacts(engine: GwenEngine): void {
+export function clearEngineContacts(engine: GwenPluginEngine): void {
   const contacts = contactLocals.peek(engine);
   if (contacts !== undefined) contacts.entries.length = 0;
   const sensors = sensorLocals.peek(engine);
@@ -297,7 +296,7 @@ export function onSensorExit(
 }
 
 function addSensor(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   sensorId: number,
   phase: "enter" | "exit",
   cb: (entityId: EntityId) => void,

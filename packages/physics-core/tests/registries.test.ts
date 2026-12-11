@@ -3,10 +3,12 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { defineComponent, GwenContextError, Types, type GwenEngine } from "@gwenjs/core";
+import { defineComponent, type GwenEngine } from "#gwen/core";
+import { GwenContextError } from "@gwenjs/kit";
+import { Types } from "@gwenjs/schema";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { createEngine } from "@gwenjs/core/node";
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineActor, definePrefab } from "#gwen/actor";
 import * as api from "../src/index.js";
 
 const engines: GwenEngine[] = [];
