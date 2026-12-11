@@ -45,13 +45,13 @@ import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
 import { isChunkLoopOpen } from "../../engine/engine-internals.js";
 import { createDisposable } from "../../disposable.js";
-import type { GwenEngine } from "../../engine/engine-types";
+import type { GwenEngine, GwenEngineInstanceFacet } from "../../engine/types/engine";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { GwenError } from "@gwenjs/schema";
 import { GwenActorError, ActorErrorCodes, CoreErrorCodes } from "../../engine/engine-errors";
-import type { IGwenLogger } from "@gwenjs/schema";
+import type { GwenPluginEngine, IGwenLogger } from "@gwenjs/schema";
 import type {
   ActorDefinition,
   ActorInstance,
@@ -79,7 +79,7 @@ import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
  *
  * @internal
  */
-interface ActorContext {
+export interface ActorContext {
   entityId: EntityId;
   instance: ActorInstance<unknown>;
   engine: GwenEngine;
@@ -113,7 +113,7 @@ const actorTables = createEngineLocal<ActorTables>(() => ({
 }));
 
 /** Actor lookup tables for one engine. Entity ids are not unique across engines. */
-export function actorTablesFor(engine: GwenEngine): ActorTables {
+export function actorTablesFor(engine: GwenPluginEngine): ActorTables {
   return actorTables.get(engine);
 }
 
@@ -125,7 +125,7 @@ export function actorTablesFor(engine: GwenEngine): ActorTables {
  * @internal
  */
 export function actorIdentityFor(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   entityId: EntityId,
 ): { readonly id: string; readonly name: string } | undefined {
   const instance = actorTables.peek(engine)?.instances.get(entityId);
@@ -139,10 +139,10 @@ export function actorIdentityFor(
  * `ActorDefinition._instances` view.
  * Each engine has its own bucket. The same entity id on two engines does not collide.
  */
-class DefinitionInstances<API> extends Map<EntityId, ActorInstance<API>> {
+export class DefinitionInstances<API> extends Map<EntityId, ActorInstance<API>> {
   constructor(
-    private readonly buckets: WeakMap<GwenEngine, Map<EntityId, ActorInstance<API>>>,
-    private readonly engines: Set<GwenEngine>,
+    private readonly buckets: WeakMap<GwenEngineInstanceFacet, Map<EntityId, ActorInstance<API>>>,
+    private readonly engines: Set<GwenEngineInstanceFacet>,
   ) {
     super();
   }
