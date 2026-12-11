@@ -34,7 +34,8 @@ impl Engine {
     }
 
     /// Moves the body and its node to `(x, y)` at once (a history snap); rotation and velocity
-    /// are kept. Refused with `WorldNotInitialized`, `InvalidPosition`, `BodyNotFound`, in that order.
+    /// are kept. Refused with `WorldNotInitialized` (`PHYSICS2D:NOT_INITIALIZED`), `InvalidPosition`
+    /// (`PHYSICS2D:INVALID_POSITION`), `BodyNotFound` (`PHYSICS2D:BODY_NOT_FOUND`), in that order.
     pub fn physics_teleport_body(
         &mut self,
         slot: u32,
@@ -80,6 +81,10 @@ impl Engine {
     /// but is never called by the plugin.
     pub fn physics_update_sensor_state(&mut self, _slot: u32, _collider_id: u32, _active: u32) {}
 
+    /// Set the linear damping of the body in `slot`.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `BodyNotFound` when the slot has no rigid body.
     pub fn physics_set_linear_damping(
         &mut self,
         slot: u32,
@@ -95,6 +100,12 @@ impl Engine {
         Ok(())
     }
 
+    /// Entities whose collider touches the circle at `(x, y)` of `radius`, kept by the
+    /// `membership` and `filter` groups.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `InvalidQuery` when `x`, `y` or `radius` is not finite, is past the world extent, or
+    /// `radius` is negative.
     pub fn physics_query_radius(
         &self,
         x: f32,
@@ -110,6 +121,12 @@ impl Engine {
         Ok(world.query_radius(x, y, radius, membership, filter))
     }
 
+    /// Entities whose collider touches the box at `(x, y)` of half extents `hw`, `hh`, kept by
+    /// the `membership` and `filter` groups.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `InvalidQuery` when `x`, `y`, `hw` or `hh` is not finite, is past the world extent, or a
+    /// half extent is negative.
     pub fn physics_query_rect(
         &self,
         x: f32,
@@ -126,6 +143,11 @@ impl Engine {
         Ok(world.query_rect(x, y, hw, hh, membership, filter))
     }
 
+    /// Entities whose collider holds the point `(x, y)`, kept by the `membership` and `filter`
+    /// groups.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `InvalidQuery` when `x` or `y` is not finite or is past the world extent.
     pub fn physics_point_query(
         &self,
         x: f32,
@@ -140,10 +162,12 @@ impl Engine {
         Ok(world.point_query(x, y, membership, filter))
     }
 
+    /// ABI shim. Returns four zeros; event metrics are not kept in this build.
     pub fn physics_consume_event_metrics(&mut self) -> Vec<u32> {
         vec![0, 0, 0, 0]
     }
 
+    /// Pointer to the collision event buffer. A null pointer when `physics_init` has not run.
     pub fn physics_get_collision_events_ptr(&self) -> *const u8 {
         if let Some(world) = self.physics2d.world.as_ref() {
             world.collision_events_ptr() as *const u8
@@ -152,6 +176,7 @@ impl Engine {
         }
     }
 
+    /// Number of events in the collision event buffer. `0` when `physics_init` has not run.
     pub fn physics_get_collision_event_count(&self) -> u32 {
         if let Some(world) = self.physics2d.world.as_ref() {
             world.collision_event_count()

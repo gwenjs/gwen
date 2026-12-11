@@ -5,6 +5,13 @@ use wasm_bindgen::prelude::*;
 impl Engine {
     // ─── Physics 2D — Collider management ──────────────────────────────────────
 
+    /// Attach a box collider of half extents `hw`, `hh` to the body of `handle`.
+    ///
+    /// `is_sensor` and `one_way` are flags (`0` off). `collider_id` defaults to `u32::MAX` and
+    /// the offsets to `0`.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `StaleBodyHandle` when `handle` is not a registered body.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics_add_box_collider(
         &mut self,
@@ -41,6 +48,12 @@ impl Engine {
         world.add_box_collider(handle, hw, hh, opts)
     }
 
+    /// Attach a ball collider of `radius` to the body of `handle`.
+    ///
+    /// `is_sensor` is a flag (`0` off). `collider_id` defaults to `u32::MAX` and the offsets to `0`.
+    ///
+    /// `WorldNotInitialized` when `physics_init` has not run.
+    /// `StaleBodyHandle` when `handle` is not a registered body.
     #[allow(clippy::too_many_arguments, reason = "flat wasm-bindgen ABI")]
     pub fn physics_add_ball_collider(
         &mut self,
@@ -196,6 +209,7 @@ impl Engine {
         world.unload_tilemap_chunk_body(chunk_id)
     }
 
+    /// ABI stub. Always `[0, 0]`: sensor contacts are tracked in the JavaScript plugin layer.
     pub fn physics_get_sensor_state(&self, slot: u32, collider_id: u32) -> Vec<u32> {
         if let Some(ref world) = self.physics2d.world {
             let (count, active) = world.get_sensor_state(slot, collider_id);

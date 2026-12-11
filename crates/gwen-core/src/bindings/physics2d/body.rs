@@ -69,6 +69,9 @@ impl Engine {
         world.lock_body_rotation(slot, fixed)
     }
 
+    /// Remove the rigid body of `slot`.
+    ///
+    /// `BodyNotFound` when the slot has no rigid body.
     pub fn physics_remove_rigid_body(&mut self, slot: u32) -> Result<(), Physics2DError> {
         self.physics2d.remove_rigid_body(slot)
     }
