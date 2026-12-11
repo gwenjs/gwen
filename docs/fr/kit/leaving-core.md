@@ -47,6 +47,34 @@ Un id absent du tableau n'est pas une entrée. `#gwen/internal` ne se résout pa
 
 Le plugin de build GWEN résout les entrées dans une app. Le build de la bibliothèque du plugin n'a pas de plugin GWEN : il rejette `#gwen/system` en nommant l'id. Donnez à ce build la liste d'alias qu'exporte `@gwenjs/vite` : `engineEntryAliases()` renvoie une ligne `resolve.alias` par entrée, et le fichier construit importe alors `@gwenjs/core/system`.
 
+La même liste d'alias abîme les déclarations. Avec `engineEntryAliases()` dans `vite.config.ts`, `vite-plugin-dts` réécrit `#gwen/core` en chemin relatif, comme `'../@gwenjs/core'`, dans chaque `.d.ts`. Deux options du plugin corrigent cela. `aliasesExclude` garde les ids d'entrée hors de la réécriture des alias, et `beforeWriteFile` écrit à leur place le module du core (`@gwenjs/core`, `@gwenjs/core/system`) :
+
+```ts
+// vite.config.ts
+import { engineEntryAliases } from "@gwenjs/vite";
+import { defineConfig } from "vite";
+import dts from "vite-plugin-dts";
+
+const entries = engineEntryAliases();
+
+function coreSpecifiers(content: string): string {
+  return content.replace(/(["'])(#gwen\/[^"']+)\1/g, (whole, quote: string, id: string) => {
+    const row = entries.find((entry) => entry.find.test(id));
+    return row === undefined ? whole : `${quote}${row.replacement}${quote}`;
+  });
+}
+
+export default defineConfig({
+  plugins: [
+    dts({
+      aliasesExclude: entries.map((entry) => entry.find),
+      beforeWriteFile: (filePath, content) => ({ filePath, content: coreSpecifiers(content) }),
+    }),
+  ],
+  resolve: { alias: engineEntryAliases() },
+});
+```
+
 ## Types de l'éditeur {#editor-types}
 
 L'éditeur a besoin des déclarations de module des six entrées. `@gwenjs/vite/virtual` les contient, à côté de celles de `virtual:gwen/*`. Listez-le dans `types` de `tsconfig.json` :
@@ -63,11 +91,12 @@ Chaque entrée exporte alors ce qu'exporte son module du core, avec les mêmes t
 
 ## Manifeste {#manifest}
 
-Le manifeste du plugin dit trois choses sur le core :
+Le manifeste du plugin dit quatre choses sur le core et le build :
 
 - `@gwenjs/core` reste un peer, sur `CORE_RANGE` (`^1.0.0-alpha.0`).
 - `@gwenjs/core` est aussi une entrée de `devDependencies`, épinglée à une version exacte.
 - `@gwenjs/core` n'est pas dans `dependencies`, et le manifeste n'a pas de champ `imports`. Les ids `#gwen/<x>` ne sont pas des imports de paquet Node : le plugin de build GWEN ou la liste d'alias les résout.
+- `@gwenjs/vite` est aussi une entrée de `devDependencies`, épinglée à la même version exacte. La pile ne réécrit que les paquets `@gwenjs/*` que le manifeste déclare, et `engineEntryAliases()` vient de `@gwenjs/vite`.
 
 ```json
 {
@@ -75,7 +104,8 @@ Le manifeste du plugin dit trois choses sur le core :
     "@gwenjs/core": "^1.0.0-alpha.0"
   },
   "devDependencies": {
-    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0"
+    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/vite": "1.0.0-integration.20261201082923.gd69acf0"
   }
 }
 ```
@@ -110,8 +140,25 @@ import { engineEntryAliases } from "@gwenjs/vite";
 
 export default defineConfig({
   resolve: { alias: engineEntryAliases() },
-  test: { server: { deps: { inline: ["@gwenjs/renderer-core"] } } },
+  test: { server: { deps: { inline: ["@gwenjs/renderer-core", "@gwenjs/plugin-conformance"] } } },
 });
 ```
 
 Ajoutez chaque dépendance dont le fichier construit importe une entrée moteur. `@gwenjs/renderer-core` en est une.
+
+Ajoutez aussi `@gwenjs/plugin-conformance`. Son `import()` du `dist` de votre plugin s'exécute dans Node seul, qui échoue avec `ERR_PACKAGE_IMPORT_NOT_DEFINED` sur `"#gwen/core"`. Une fois listé, cet import passe par Vite, et le fichier construit et les tests partagent une seule copie de chaque paquet listé. Sans cela, un test peut charger deux copies du même paquet.
+
+Une config avec des `projects` vitest demande une ligne de plus. Une entrée de projet inline n'hérite pas de `resolve.alias` de la config racine tant qu'elle ne pose pas `extends: true` : `#gwen/system` ne se résout alors pas dans ses tests. Posez-le sur chaque entrée :
+
+```ts check
+import { defineConfig } from "vitest/config";
+import { engineEntryAliases } from "@gwenjs/vite";
+
+export default defineConfig({
+  resolve: { alias: engineEntryAliases() },
+  test: {
+    projects: [{ extends: true, test: { name: "unit" } }],
+  },
+});
+```
+
