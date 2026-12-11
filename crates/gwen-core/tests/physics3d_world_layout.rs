@@ -59,6 +59,20 @@ const STEP_ITEMS: [&str; 15] = [
     "is_sensor_collider",
 ];
 
+const BODY_ITEMS: [&str; 11] = [
+    "add_body",
+    "remove_body",
+    "has_body",
+    "get_body_state",
+    "set_body_state",
+    "get_linear_velocity",
+    "set_linear_velocity",
+    "get_angular_velocity",
+    "set_angular_velocity",
+    "apply_impulse",
+    "apply_angular_impulse",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -114,4 +128,9 @@ fn shape_builders_live_in_world_shapes() {
 #[test]
 fn step_items_live_in_world_step() {
     assert_lives_in(&STEP_ITEMS, "world/step.rs");
+}
+
+#[test]
+fn body_items_live_in_world_bodies() {
+    assert_lives_in(&BODY_ITEMS, "world/bodies.rs");
 }
