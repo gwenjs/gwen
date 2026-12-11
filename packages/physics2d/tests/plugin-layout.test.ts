@@ -34,14 +34,10 @@ function declaresP2StateAtModuleLevel(source: ts.SourceFile): boolean {
 }
 
 describe("Physics2D plugin layout", () => {
-  it("missing in 2D is the three collider, event and query files while body-management holds the body functions", () => {
+  it("missing in 2D is the collision-events file only while body-management, collider-management and spatial-queries exist", () => {
     const missing = TARGET_FILES.filter((file) => !existsSync(join(pluginDir, file)));
 
-    expect(missing).toEqual([
-      "collider-management.ts",
-      "collision-events.ts",
-      "spatial-queries.ts",
-    ]);
+    expect(missing).toEqual(["collision-events.ts"]);
     expect(declaresP2StateAtModuleLevel(load("plugin-context.ts"))).toBe(true);
     expect(declaresP2StateAtModuleLevel(load("index.ts"))).toBe(false);
   });

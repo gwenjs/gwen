@@ -81,7 +81,7 @@ const DOCS: readonly { doc: string; pins: readonly Pin[]; full?: false }[] = [
     pins: [
       ...SPEED_PINS,
       ["packages/physics2d/src/plugin/index.ts", "physics_init"],
-      ["packages/physics2d/src/plugin/index.ts", "SUSPECT_COLLIDER_MIN_METRES"],
+      ["packages/physics2d/src/plugin/collider-management.ts", "SUSPECT_COLLIDER_MIN_METRES"],
       ["packages/physics2d/src/composables/use-dynamic-body.ts", "physics.pixelsPerMeter / 2"],
       [W2, "record_rapier_quarantine"],
     ],
