@@ -1,3 +1,4 @@
+import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
 import { Physics2DErrorCodes } from "./errors.generated.js";
@@ -7,15 +8,10 @@ export { Physics2DErrorCodes };
 export type Physics2DErrorCode = (typeof Physics2DErrorCodes)[keyof typeof Physics2DErrorCodes];
 
 /** Thrown when a Physics2D call targets an entity that is not alive. */
-export class Physics2DStaleEntityError extends GwenError {
-  readonly entityId: EntityId;
-  readonly operation: string;
-
+export class Physics2DStaleEntityError extends PhysicsStaleEntityError {
   constructor(entityId: EntityId, operation: string) {
-    super(Physics2DErrorCodes.STALE_ENTITY, `${operation} rejected a stale entity.`);
+    super(Physics2DErrorCodes.STALE_ENTITY, entityId, operation);
     this.name = "Physics2DStaleEntityError";
-    this.entityId = entityId;
-    this.operation = operation;
   }
 }
 

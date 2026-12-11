@@ -47,6 +47,15 @@ export {
 } from "./registries.js";
 export type { ContactRegistry, SensorRegistry } from "./registries.js";
 
+export {
+  PhysicsStaleEntityError,
+  guardOwner,
+  isStaleEntity,
+  ownerOf,
+  ownsBody,
+} from "./ownership.js";
+export type { BodyOwnership, EntityLiveness, OwnerLookup } from "./ownership.js";
+
 export { createPhysicsPlugin } from "./plugin.js";
 export type { PhysicsAdapter } from "./adapter.js";
 export type { PhysicsSensorTracker } from "./sensor-tracker.js";

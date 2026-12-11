@@ -1,4 +1,10 @@
-import type { GwenEngine } from "@gwenjs/core";
+import {
+  guardOwner,
+  isStaleEntity,
+  ownerOf,
+  ownsBody as ownsSlot,
+  PhysicsStaleEntityError,
+} from "@gwenjs/physics-core";
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes } from "../errors/codes";
@@ -6,15 +12,10 @@ import type { BodyKind, Physics3DBodyHandle } from "../types";
 import type { PluginContext } from "./plugin-context";
 
 /** Thrown when a Physics3D call targets an entity that is not alive. */
-export class Physics3DStaleEntityError extends GwenError {
-  readonly entityId: EntityId;
-  readonly operation: string;
-
+export class Physics3DStaleEntityError extends PhysicsStaleEntityError {
   constructor(entityId: EntityId, operation: string) {
-    super(Physics3DErrorCodes.STALE_ENTITY, `${operation} rejected a stale entity.`);
+    super(Physics3DErrorCodes.STALE_ENTITY, entityId, operation);
     this.name = "Physics3DStaleEntityError";
-    this.entityId = entityId;
-    this.operation = operation;
   }
 }
 
@@ -41,17 +42,7 @@ export function entitySlot(id: EntityId): number {
   return entityIndex(id);
 }
 
-function sameEntity(stored: EntityId, id: EntityId): boolean {
-  return stored === id;
-}
-
-/** No engine means "not dead". A real engine and every test mock provide `isAlive`. */
-export function isDeadEntity(engine: GwenEngine | null, id: EntityId): boolean {
-  if (!engine) return false;
-  return !engine.isAlive(id);
-}
-
-export function noteOwnerChange(ctx: PluginContext, slot: number): void {
+function noteOwnerChange(ctx: PluginContext, slot: number): void {
   ctx.ownerChangedSinceStep.add(slot);
 }
 
@@ -59,12 +50,27 @@ export function clearOwnerChanges(ctx: PluginContext): void {
   ctx.ownerChangedSinceStep.clear();
 }
 
+/** The only writer of the owner record. `ownerBySlot` is a view of `bodyByEntity`. */
+export function setBodyOwner(ctx: PluginContext, slot: number, handle: Physics3DBodyHandle): void {
+  ctx.bodyByEntity.set(slot, handle);
+  noteOwnerChange(ctx, slot);
+}
+
+/** Drops the body of `slot` from the owner record. True when it held one. */
+export function clearBodyOwner(ctx: PluginContext, slot: number): boolean {
+  const removed = ctx.bodyByEntity.delete(slot);
+  if (removed) noteOwnerChange(ctx, slot);
+  return removed;
+}
+
+/** Empties the owner record, for engine disposal. */
+export function clearAllBodyOwners(ctx: PluginContext): void {
+  ctx.bodyByEntity.clear();
+}
+
 /** Owner record only. Drops slots with no owner or changed since the last step. */
 export function ownerEntityId(ctx: PluginContext, slot: number): EntityId | undefined {
-  if (ctx.ownerChangedSinceStep.has(slot)) return undefined;
-  const handle = ctx.bodyByEntity.get(slot);
-  if (!handle) return undefined;
-  return handle.entityId;
+  return ownerOf(ctx, slot);
 }
 
 export function ownedSlot(
@@ -73,14 +79,13 @@ export function ownedSlot(
 ): { eid: EntityId; slot: number; handle: Physics3DBodyHandle } | null {
   const slot = entitySlot(id);
   const handle = ctx.bodyByEntity.get(slot);
-  if (!handle || !sameEntity(handle.entityId, id)) return null;
+  if (!handle || !ownsSlot(ctx, id)) return null;
   return { eid: id, slot, handle };
 }
 
 /** True when `id` owns its slot. Allocates nothing. */
 export function ownsBody(ctx: PluginContext, id: EntityId): boolean {
-  const handle = ctx.bodyByEntity.get(entitySlot(id));
-  return handle !== undefined && sameEntity(handle.entityId, id);
+  return ownsSlot(ctx, id);
 }
 
 /**
@@ -93,11 +98,7 @@ export function guardOwned(
   id: EntityId,
   operation: string,
 ): number | undefined {
-  const slot = entitySlot(id);
-  const handle = ctx.bodyByEntity.get(slot);
-  if (handle !== undefined && sameEntity(handle.entityId, id)) return slot;
-  if (isDeadEntity(ctx._engine, id)) throw new Physics3DStaleEntityError(id, operation);
-  return undefined;
+  return guardOwner(ctx, ctx._engine, id, operation, Physics3DStaleEntityError);
 }
 
 /** Throws when `id` is dead. Does not require a body. */
@@ -106,6 +107,6 @@ export function guardAlive(
   id: EntityId,
   operation: string,
 ): { eid: EntityId; slot: number } {
-  if (isDeadEntity(ctx._engine, id)) throw new Physics3DStaleEntityError(id, operation);
+  if (isStaleEntity(ctx._engine, id)) throw new Physics3DStaleEntityError(id, operation);
   return { eid: id, slot: entitySlot(id) };
 }

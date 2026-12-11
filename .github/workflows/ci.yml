@@ -105,6 +105,7 @@ jobs:
               - 'packages/integration/**'
               - 'packages/physics2d/src/**'
               - 'packages/physics3d/src/**'
+              - 'packages/physics-core/src/**'
       # Script tests, package benches, WASM capacity and the storage bench.
       - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter_select
@@ -124,10 +125,12 @@ jobs:
               - 'packages/core/bench/**'
             bench_physics2d:
               - 'packages/physics2d/src/**'
+              - 'packages/physics-core/src/**'
               - 'packages/kit/src/**'
               - 'packages/physics2d/bench/**'
             bench_physics3d:
               - 'packages/physics3d/src/**'
+              - 'packages/physics-core/src/**'
               - 'packages/kit/src/**'
               - 'packages/physics3d/bench/**'
             capacity:
