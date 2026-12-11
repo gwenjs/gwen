@@ -248,7 +248,7 @@ Cause. No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, or the file t
 
 ### APP:CONFIG_INVALID {#app-config-invalid}
 
-Cause. A field does not match the expected shape. `resolveGwenConfig` reports an engine field, a non-object `engine` or `logger`, a tuple module entry, and a variant shape. `resolveGwenConfig` also reports a value that is not JSON in a key the browser reads: an instance or a function in `plugins.0` or `logger.providers.0`, a class instance in `viewports`, and a size provider in `screen`. `GwenApp.setupModules` reports an unknown top-level key, a module section that is not an object, a `validate` issue, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. The message names the path, the expected shape, and the received value. An empty config path renders `Invalid gwen.config:` with no parentheses. Fix. Use a value the message names.
+Cause. A field does not match the expected shape. `resolveGwenConfig` reports an engine field, a non-object `engine` or `logger`, a tuple module entry, and a variant shape. `resolveGwenConfig` also reports a value that is not JSON in a key the browser reads: an instance or a function in `plugins.0` or `logger.providers.0`, a class instance in `viewports`, and `screen.sizeProvider`. `GwenApp.setupModules` reports an unknown top-level key, a module section that is not an object, a `validate` issue, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. The message names the path, the expected shape, and the received value. An empty config path renders `Invalid gwen.config:` with no parentheses. Fix. Use a value the message names.
 
 ### APP:CONFIG_CONFLICT {#app-config-conflict}
 
@@ -652,7 +652,7 @@ Cause. A renderer service failed `runConformanceTests`, `runSurfaceConformance` 
 
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
-Cause. `ResizeObserver` is missing and no `screenSizeProvider` service was provided. Fix. Provide `screenSizeProvider` from a runtime plugin.
+Cause. `ResizeObserver` is missing and no `sizeProvider` was set. Fix. Provide `screenSizeProvider` from a runtime plugin.
 
 ### RENDERER:SCREEN_VIEWPORT_NOT_FOUND {#renderer-screen-viewport-not-found}
 
