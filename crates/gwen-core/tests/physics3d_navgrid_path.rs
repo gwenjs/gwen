@@ -117,6 +117,22 @@ fn find_without_a_grid_returns_navgrid_not_initialized() -> Outcome {
     Ok(())
 }
 
+#[test]
+fn second_init_drops_the_grid_and_renews_the_path_buffer() -> Outcome {
+    let mut e = primed()?;
+    assert_eq!(path(&e, 3)?, PRIMED_PATH);
+    e.physics3d_init(0.0, -9.81, 0.0, 4);
+    assert_eq!(
+        find(&mut e, [1.0, 0.0, 0.0], [1.0, 0.0, 2.0]),
+        Err(Physics3DError::NavGridNotInitialized)
+    );
+    assert_eq!(path(&e, 3)?, [0.0; 9]);
+    upload(&mut e, &[0; 9], 3, 1, 3)?;
+    assert_eq!(find(&mut e, [1.0, 0.0, 0.0], [1.0, 0.0, 2.0]), Ok(3));
+    assert_eq!(path(&e, 3)?, PRIMED_PATH);
+    Ok(())
+}
+
 // --- dimensions ---
 
 #[test]
