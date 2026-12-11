@@ -67,7 +67,7 @@ describe("stale entity errors share one parent", () => {
     return () => physics.applyImpulse(id, { x: 1 });
   }
 
-  it("both stale errors share one parent", () => {
+  it("both errors share one parent", () => {
     const parent2d: object | null = Object.getPrototypeOf(Physics2DStaleEntityError.prototype);
     const parent3d: object | null = Object.getPrototypeOf(Physics3DStaleEntityError.prototype);
 
@@ -75,7 +75,7 @@ describe("stale entity errors share one parent", () => {
     expect(parent2d?.constructor.name).toBe(SHARED_PARENT);
   });
 
-  it("old classes keep name, entityId, operation and parent", async () => {
+  it("old classes keep name, fields and parent", async () => {
     const id = (await boot2d()).engine.createEntity();
     const error2d = new Physics2DStaleEntityError(id, "applyImpulse");
     const error3d = new Physics3DStaleEntityError(id, "applyImpulse");
@@ -95,7 +95,7 @@ describe("stale entity errors share one parent", () => {
     expect(parentClassOf(error3d)?.name).toBe(SHARED_PARENT);
   });
 
-  it("a second stale call, same parent", async () => {
+  it("second stale call, same parent", async () => {
     const call2d = staleCall2d(await boot2d());
     const first2d = thrownBy(call2d);
     const second2d = thrownBy(call2d);
@@ -111,7 +111,7 @@ describe("stale entity errors share one parent", () => {
     expect(parentClassOf(second3d)?.name).toBe(SHARED_PARENT);
   });
 
-  it("a 2D and a 3D engine throw their own subclass", async () => {
+  it("2D and 3D engines throw their own subclass", async () => {
     const call2d = staleCall2d(await boot2d());
     const call3d = staleCall3d(await boot3d());
 
