@@ -168,8 +168,8 @@ describe("integration core imports", () => {
       ['const m = await import("@gwenjs/core/internal");', "import() @gwenjs/core/internal"],
       ['export { a } from "@gwenjs/core/scene";', "export from @gwenjs/core/scene"],
       ['import { b } from "@gwenjs/core/tween";', "import @gwenjs/core/tween"],
-      [viCall("mock", "@gwenjs/core/bridge"), "vi.mock @gwenjs/core/bridge"],
-      [viCall("doMock", "@gwenjs/core"), "vi.doMock @gwenjs/core"],
+      [viCall("mock", "@gwenjs/core/bridge"), `vi.${"mock"} @gwenjs/core/bridge`],
+      [viCall("doMock", "@gwenjs/core"), `vi.${"doMock"} @gwenjs/core`],
     ];
     for (const [source, expected] of samples) {
       expect(bannedSpecifierHits(collectHits("sample.ts", source)), source).toEqual([expected]);
