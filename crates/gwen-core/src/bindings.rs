@@ -15,6 +15,7 @@ mod js_error;
 mod panic_hook;
 mod query;
 mod shared_buffer;
+mod testing;
 mod transform2d;
 mod transform3d;
 
@@ -170,18 +171,6 @@ impl Engine {
             return false;
         };
         world.is_body_enabled(slot)
-    }
-}
-
-impl Engine {
-    /// Shrink the query result buffer so tests can force
-    /// [`CoreError::QueryCapacityExceeded`].
-    ///
-    /// Not a `#[wasm_bindgen]` export. Production code never resizes this buffer:
-    /// its length is `max_entities`, so a normal query cannot exceed it.
-    #[doc(hidden)]
-    pub fn testing_shrink_query_buffer(&mut self, len: usize) {
-        self.query_result_buffer.truncate(len);
     }
 }
 
