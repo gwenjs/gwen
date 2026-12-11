@@ -148,6 +148,14 @@ describe("the entry installs logger declarations", () => {
       expect(none).not.toContain("consoleLogProvider");
       expect(none).toContain("createEngine({");
     }
+    // `[]` delivers nothing and stays `[]`; an absent key leaves the engine its console default.
+    const createEngineCall = (code: string): string => {
+      const at = code.indexOf("createEngine(");
+      return code.slice(at, code.indexOf("\n", at));
+    };
+    expect(createEngineCall(entryOf({ logger: { providers: [] } }))).toContain("providers: []");
+    expect(createEngineCall(entryOf({ logger: {} }))).not.toContain("providers:");
+    expect(createEngineCall(entryOf({}))).not.toContain("providers:");
   });
 });
 
