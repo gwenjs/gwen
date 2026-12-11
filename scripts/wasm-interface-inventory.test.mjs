@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -11,8 +12,24 @@ function repoText(rel) {
   return readFileSync(join(root, rel), "utf8");
 }
 
+/**
+ * The text of a file as committed at HEAD, never from the working tree: verify-red copies every
+ * changed test file onto the base, and the base HEAD still holds the row table. GIT_* variables are
+ * removed so a hook's GIT_DIR cannot point git at another repository.
+ * @param {string} rel
+ */
+function committedText(rel) {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
+  return execFileSync("git", ["show", `HEAD:${rel}`], {
+    cwd: root,
+    env,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+  });
+}
+
 test("the light inventory test holds no row table and reads the light lock fallible", () => {
-  const text = repoText("packages/core/tests/integration-wasm/wasm-export-inventory.test.ts");
+  const text = committedText("packages/core/tests/integration-wasm/wasm-export-inventory.test.ts");
   for (const gone of [
     "ExportRow",
     "infallible(",
