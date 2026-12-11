@@ -2,15 +2,17 @@
 /**
  * node scripts/wasm-interface.mjs --write|--check [--root <dir>]
  *
- * `--check` writes nothing: it rebuilds the nine lock fields of each build and
- * compares them with the lock. The -dev builds are compared on names,
- * rawExports, imports and fallible with the release lock; they may add imports.
- * `--write` writes scripts/wasm-interface/<build>.lock.json for light, physics2d and
- * physics3d. Fields: build, wasmBindgen from Cargo.lock, sorted names,
- * rawExports, imports from gwen_core_factory.js CONTRACT, and sorted js, wasm,
- * dts from the glue, then fallible: the sorted `Class.member` names (constructor
- * and getters too) and bare module functions whose glue body holds
- * `throw takeObject(`, that is the exports that can return a Rust error.
+ * The builds are the rows of `builds` in wasm-size.json with `lock: true`; none
+ * is an error. `--check` writes nothing: it rebuilds the nine lock fields of each
+ * build and compares them with the lock. The -dev build of a row with `dev: true`
+ * is compared on names, rawExports, imports and fallible with the release lock;
+ * it may add imports.
+ * `--write` writes scripts/wasm-interface/<build>.lock.json for each. Fields:
+ * build, wasmBindgen from Cargo.lock, sorted names, rawExports, imports from
+ * gwen_core_factory.js CONTRACT, and sorted js, wasm, dts from the glue, then
+ * fallible: the sorted `Class.member` names (constructor and getters too) and
+ * bare module functions whose glue body holds `throw takeObject(`, that is the
+ * exports that can return a Rust error.
  * rustc and wasm-pack must match wasm-size.json.
  * No dependency.
  */
@@ -19,9 +21,9 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { readBuilds } from "./wasm-manifest.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const BUILDS = ["light", "physics2d", "physics3d"];
 
 /** @param {string} message @returns {never} */
 function fail(message) {
@@ -458,8 +460,18 @@ function lockVersion(root) {
   return version;
 }
 
+/** @param {string} root The names of the `lock: true` rows; none is an error. */
+function lockRows(root) {
+  const rows = readBuilds(root).filter((row) => row.lock);
+  if (rows.length === 0) {
+    throw new Error("[wasm-interface] no build has lock: true in wasm-size.json builds");
+  }
+  return rows;
+}
+
 /** @param {string} root */
 async function writeLocks(root) {
+  const rows = lockRows(root);
   const pins = readPins(root);
   const foundRust = observedVersion("rustc");
   const foundPack = observedVersion("wasm-pack");
@@ -470,7 +482,7 @@ async function writeLocks(root) {
   }
   /** @type {{ build: string, names: string[], rawExports: string[], imports: string[], js: string[], wasm: string[], dts: string[], fallible: string[] }[]} */
   const shapes = [];
-  for (const build of BUILDS) {
+  for (const { name: build } of rows) {
     shapes.push({
       build,
       ...(await loadContract(root, build)),
@@ -586,10 +598,11 @@ function readLock(root, build) {
 
 /** @param {string} root */
 async function checkLocks(root) {
+  const rows = lockRows(root);
   const version = lockVersion(root);
   /** @type {string[]} */
   const diffs = [];
-  for (const build of BUILDS) {
+  for (const { name: build, dev: hasDev } of rows) {
     const read = readLock(root, build);
     const contract = await loadContract(root, build);
     const built = {
@@ -601,8 +614,12 @@ async function checkLocks(root) {
       dts: dtsLines(root, build),
       fallible: await fallibleLines(root, build),
     };
-    const dev = await loadContract(root, `${build}-dev`);
-    const devFallible = await fallibleLines(root, `${build}-dev`);
+    const dev = hasDev
+      ? {
+          contract: await loadContract(root, `${build}-dev`),
+          fallible: await fallibleLines(root, `${build}-dev`),
+        }
+      : null;
     if ("error" in read) {
       diffs.push(read.error);
       continue;
@@ -620,11 +637,12 @@ async function checkLocks(root) {
       const line = diffLine(build, field, built[field], lock[field], false);
       if (line) diffs.push(line);
     }
+    if (!dev) continue;
     const devBuilt = {
-      names: [...dev.names].sort(),
-      rawExports: [...dev.rawExports].sort(),
-      imports: [...dev.imports].sort(),
-      fallible: devFallible,
+      names: [...dev.contract.names].sort(),
+      rawExports: [...dev.contract.rawExports].sort(),
+      imports: [...dev.contract.imports].sort(),
+      fallible: dev.fallible,
     };
     for (const field of ["names", "rawExports", "imports", "fallible"]) {
       const line = diffLine(
