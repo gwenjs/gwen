@@ -74,7 +74,7 @@ export interface StaticBodyHandle {
    * @param y - Target Y position in world units, finite and within ±1e7.
    * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
    * outside ±1e7. The body stays where it is.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
    */
   teleport(x: number, y: number): void;
 }
@@ -137,7 +137,7 @@ export interface DynamicBodyHandle {
    * @param y - Target Y position in world units, finite and within ±1e7.
    * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
    * outside ±1e7. The body stays where it is.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
    */
   teleport(x: number, y: number): void;
 }
@@ -204,7 +204,7 @@ export interface KinematicBodyHandle {
    * @param y - Target Y position in world units, finite and within ±1e7.
    * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
    * outside ±1e7. The body stays where it is.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
    */
   teleport(x: number, y: number): void;
 }

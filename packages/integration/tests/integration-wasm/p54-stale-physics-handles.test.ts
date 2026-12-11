@@ -4,11 +4,9 @@ import { defineActor, defineActorPool, definePrefab, useActorPool } from "@gwenj
 import type { EntityId } from "@gwenjs/core";
 import { entityIndex } from "@gwenjs/core/internal";
 import "@gwenjs/physics2d";
-import { Physics2DStaleEntityError } from "@gwenjs/physics2d";
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 import type { Physics2DAPI } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";
-import { Physics3DStaleEntityError } from "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
 import type { Physics3DAPI } from "@gwenjs/physics3d";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
@@ -98,11 +96,8 @@ function readVelocity(
   return velocity.x;
 }
 
-function staleError(
-  variant: Variant,
-): typeof Physics2DStaleEntityError | typeof Physics3DStaleEntityError {
-  return variant === "physics2d" ? Physics2DStaleEntityError : Physics3DStaleEntityError;
-}
+/** What a stale call throws: `PhysicsStaleEntityError`, named. 2D and 3D share the class. */
+const STALE_ENTITY_ERROR = expect.objectContaining({ name: "PhysicsStaleEntityError" });
 
 describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%s)", (variant) => {
   // Each test opens one engine through boot(). afterEach releases it.
@@ -141,12 +136,12 @@ describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%
     if (variant === "physics2d") {
       expect((physics as Physics2DAPI).getPosition(second)).toBeNull();
       expect(() => (physics as Physics2DAPI).applyImpulse(first, 10, 0)).toThrow(
-        staleError(variant),
+        STALE_ENTITY_ERROR,
       );
     } else {
       expect((physics as Physics3DAPI).hasBody(second)).toBe(false);
       expect(() => (physics as Physics3DAPI).applyImpulse(first, { x: 10 })).toThrow(
-        staleError(variant),
+        STALE_ENTITY_ERROR,
       );
     }
   });
@@ -164,13 +159,13 @@ describe.each(["physics2d", "physics3d"] as const)("p54 stale physics handles (%
 
     if (variant === "physics2d") {
       const api = physics as Physics2DAPI;
-      expect(() => api.setLinearVelocity(first, 0, 0)).toThrow(Physics2DStaleEntityError);
-      expect(() => api.applyImpulse(first, 50, 0)).toThrow(Physics2DStaleEntityError);
+      expect(() => api.setLinearVelocity(first, 0, 0)).toThrow(STALE_ENTITY_ERROR);
+      expect(() => api.applyImpulse(first, 50, 0)).toThrow(STALE_ENTITY_ERROR);
       api.removeBody(first);
     } else {
       const api = physics as Physics3DAPI;
-      expect(() => api.setLinearVelocity(first, { x: 0 })).toThrow(Physics3DStaleEntityError);
-      expect(() => api.applyImpulse(first, { x: 50 })).toThrow(Physics3DStaleEntityError);
+      expect(() => api.setLinearVelocity(first, { x: 0 })).toThrow(STALE_ENTITY_ERROR);
+      expect(() => api.applyImpulse(first, { x: 50 })).toThrow(STALE_ENTITY_ERROR);
       expect(api.removeBody(first)).toBe(false);
     }
 

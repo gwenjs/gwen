@@ -22,34 +22,34 @@ A trap throws `GwenWasmPanicError` and poisons the bridge. The bus event `code` 
 Access the error bus through the engine:
 
 ```ts
-import { defineSystem } from '@gwenjs/core/system'
-import { useEngine } from '@gwenjs/core'
+import { defineSystem } from "@gwenjs/core/system";
+import { useEngine } from "@gwenjs/core";
 
 export const ErrorHandlingSystem = defineSystem(() => {
-  const engine = useEngine()
+  const engine = useEngine();
 
   // Listen for errors emitted by the engine or plugins
   engine.errors.on((error) => {
-    console.warn(`[${error.level}] ${error.code}: ${error.message}`)
+    console.warn(`[${error.level}] ${error.code}: ${error.message}`);
 
-    if (error.level === 'fatal') {
+    if (error.level === "fatal") {
       // Perform cleanup or show an error screen
-      showErrorDialog(error.message)
+      showErrorDialog(error.message);
     }
-  })
-})
+  });
+});
 ```
 
 The error bus emits events with a consistent structure:
 
 ```ts
 interface ErrorEvent {
-  level: 'fatal' | 'error' | 'warning' | 'info' | 'verbose'
-  code: string           // e.g., 'CORE:FRAME_LOOP_ERROR'
-  message: string        // Human-readable description
-  source?: string        // Which plugin emitted this
-  error?: unknown        // The underlying Error object, if any
-  context?: Record<string, unknown>  // Additional debug data
+  level: "fatal" | "error" | "warning" | "info" | "verbose";
+  code: string; // e.g., 'CORE:FRAME_LOOP_ERROR'
+  message: string; // Human-readable description
+  source?: string; // Which plugin emitted this
+  error?: unknown; // The underlying Error object, if any
+  context?: Record<string, unknown>; // Additional debug data
 }
 ```
 
@@ -59,16 +59,16 @@ Register a handler that receives all error events:
 
 ```ts
 engine.errors.on((event) => {
-  if (event.code === 'GAME:ASSET_MISSING') {
+  if (event.code === "GAME:ASSET_MISSING") {
     // Handle a code your game emitted
-    reloadAsset()
+    reloadAsset();
   }
 
-  if (event.level === 'error') {
+  if (event.level === "error") {
     // Log to telemetry service
-    analytics.logError(event.code, event.context)
+    analytics.logError(event.code, event.context);
   }
-})
+});
 ```
 
 ### Core Error Codes
@@ -76,16 +76,16 @@ engine.errors.on((event) => {
 The engine emits errors using `CoreErrorCodes`:
 
 ```ts
-import { CoreErrorCodes } from '@gwenjs/core'
+import { CoreErrorCodes } from "@gwenjs/core";
 
 // Available codes:
-CoreErrorCodes.FRAME_LOOP_ERROR     // Something went wrong during frame advance
-CoreErrorCodes.PLUGIN_SETUP_ERROR   // Plugin threw during engine.use()
-CoreErrorCodes.PLUGIN_RUNTIME_ERROR // Plugin threw during a frame callback
-CoreErrorCodes.WASM_LOAD_ERROR      // WASM module failed to load
-CoreErrorCodes.WASM_TIMEOUT         // WASM module did not initialise in time
-CoreErrorCodes.WASM_PANIC           // Rust panic propagated from WASM
-CoreErrorCodes.WASM_NOT_INITIALIZED // engine.start() before the bridge is active
+CoreErrorCodes.FRAME_LOOP_ERROR; // Something went wrong during frame advance
+CoreErrorCodes.PLUGIN_SETUP_ERROR; // Plugin threw during engine.use()
+CoreErrorCodes.PLUGIN_RUNTIME_ERROR; // Plugin threw during a frame callback
+CoreErrorCodes.WASM_LOAD_ERROR; // WASM module failed to load
+CoreErrorCodes.WASM_TIMEOUT; // WASM module did not initialise in time
+CoreErrorCodes.WASM_PANIC; // Rust panic propagated from WASM
+CoreErrorCodes.WASM_NOT_INITIALIZED; // engine.start() before the bridge is active
 ```
 
 `CORE:STORAGE_INCONSISTENT` means the component store broke an invariant a normal call cannot build (a slot pointing at a missing chunk or row, a lane that disappeared, a count above the row length, a moved entity with no slot). A dead entity, a stale generation, and an absent component are not this code. Treat it as a bug in the engine and report it. The Rust error carries a stable `site` number. A running engine moves to `faulted`.
@@ -101,30 +101,31 @@ Plugins define their own error codes following the same pattern: `'PLUGIN_NAME:E
 Plugins and game code can emit structured errors instead of throwing:
 
 ```ts
-import { defineSystem } from '@gwenjs/core/system'
-import { useEngine } from '@gwenjs/core'
+import { defineSystem } from "@gwenjs/core/system";
+import { useEngine } from "@gwenjs/core";
 
 export const CustomSystem = defineSystem(() => {
-  const engine = useEngine()
+  const engine = useEngine();
 
   onUpdate(() => {
     if (invalidState) {
       engine.errors.emit({
-        level: 'warning',
-        code: 'GAME:INVALID_STATE',
-        message: 'Entity has conflicting components',
-        source: 'game:validation',
+        level: "warning",
+        code: "GAME:INVALID_STATE",
+        message: "Entity has conflicting components",
+        source: "game:validation",
         context: {
           entityId: entity.id,
-          components: ['Health', 'DeadTag'],
-        }
-      })
+          components: ["Health", "DeadTag"],
+        },
+      });
     }
-  })
-})
+  });
+});
 ```
 
 By emitting instead of throwing:
+
 - The game loop continues uninterrupted
 - Other systems still update
 - Handlers can decide how to respond (log, alert, recover)
@@ -133,11 +134,13 @@ By emitting instead of throwing:
 ## Why Not Throw?
 
 Throwing exceptions halts the game immediately. In a live game, this means:
+
 - Players see a frozen screen
 - No recovery is possible
 - Telemetry is lost
 
 With the error bus:
+
 - The game stays responsive
 - Your error handler can attempt recovery (restart a subsystem, reload a scene)
 - Error events are structured for telemetry (Sentry, Datadog, custom analytics)
@@ -150,23 +153,23 @@ With the error bus:
 There is no `PHYSICS:STEP_FAILED` event and no `PHYSICS:INVALID_SHAPE` event. Catch the call you made. The plugin does not copy that throw onto the bus.
 
 ```ts
-import { GwenWasmError } from '@gwenjs/core'
-import { usePhysics2D } from '@gwenjs/physics2d'
-import { defineSystem, onUpdate } from '@gwenjs/core/system'
+import { GwenWasmError } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
 
 export const PathSystem = defineSystem(() => {
-  const physics = usePhysics2D()
+  const physics = usePhysics2D();
 
   onUpdate(() => {
     try {
-      physics.findPath({ x: 0, y: 0 }, { x: 10, y: 0 })
+      physics.findPath({ x: 0, y: 0 }, { x: 10, y: 0 });
     } catch (err) {
-      if (err instanceof GwenWasmError && err.code === 'PHYSICS2D:INVALID_PATH_REQUEST') {
+      if (err instanceof GwenWasmError && err.code === "PHYSICS2D:INVALID_PATH_REQUEST") {
         // Recover here. This call's throw is not a bus event.
       }
     }
-  })
-})
+  });
+});
 ```
 
 ### The physics step is a hook error
@@ -181,12 +184,12 @@ A trap is `GwenWasmPanicError`. The bridge is poisoned. The bus event `code` is 
 
 ```ts
 engine.errors.on((event) => {
-  if (event.context?.hook !== 'engine:before-update') return
-  const cause = event.error
-  if (cause instanceof GwenWasmError && cause.exportName === 'physics_step') {
+  if (event.context?.hook !== "engine:before-update") return;
+  const cause = event.error;
+  if (cause instanceof GwenWasmError && cause.exportName === "physics_step") {
     // The step was rejected. The frame still finished this hook.
   }
-})
+});
 ```
 
 ### Error Telemetry
@@ -194,31 +197,29 @@ engine.errors.on((event) => {
 Forward errors to your analytics backend:
 
 ```ts
-import { defineSystem } from '@gwenjs/core/system'
-import { useEngine } from '@gwenjs/core'
+import { defineSystem } from "@gwenjs/core/system";
+import { useEngine } from "@gwenjs/core";
 
 export const TelemetrySystem = defineSystem(() => {
-  const engine = useEngine()
+  const engine = useEngine();
 
   engine.errors.on((event) => {
     // Only report errors and above
-    if (['error', 'fatal'].includes(event.level)) {
-      fetch('/api/errors', {
-        method: 'POST',
+    if (["error", "fatal"].includes(event.level)) {
+      fetch("/api/errors", {
+        method: "POST",
         body: JSON.stringify({
           timestamp: Date.now(),
           code: event.code,
           message: event.message,
           level: event.level,
           context: event.context,
-          stacktrace: event.error instanceof Error
-            ? event.error.stack
-            : undefined
-        })
-      })
+          stacktrace: event.error instanceof Error ? event.error.stack : undefined,
+        }),
+      });
     }
-  })
-})
+  });
+});
 ```
 
 ### Fatal Error Recovery
@@ -227,16 +228,16 @@ When a fatal error occurs, show an error dialog and optionally reload:
 
 ```ts
 engine.errors.on((event) => {
-  if (event.level === 'fatal') {
+  if (event.level === "fatal") {
     showErrorDialog({
-      title: 'Game Error',
+      title: "Game Error",
       message: event.message,
       code: event.code,
       onRetry: () => location.reload(),
-      onMenu: () => loadScene('MainMenu')
-    })
+      onMenu: () => loadScene("MainMenu"),
+    });
   }
-})
+});
 ```
 
 ## Deep Dive
@@ -249,18 +250,18 @@ engine.errors.on((event) => {
 - **`error`** — A problem that needs attention
 - **`fatal`** — The engine enters `faulted` and the loop stops. `stop()` is not called. Create a new engine.
 
-| Case | What happens |
-|---|---|
-| level `fatal` | The engine enters `faulted`. `stop()` is not called |
-| a handler throws | Logged as `CORE:ERROR_HANDLER_FAILED`. The throw does not escape `emit` |
-| `engine.isolated()` | The `GwenErrorTarget` values skipped after an error (`kind`, `id`, `name`) |
+| Case                  | What happens                                                                                              |
+| --------------------- | --------------------------------------------------------------------------------------------------------- |
+| level `fatal`         | The engine enters `faulted`. `stop()` is not called                                                       |
+| a handler throws      | Logged as `CORE:ERROR_HANDLER_FAILED`. The throw does not escape `emit`                                   |
+| `engine.isolated()`   | The `GwenErrorTarget` values skipped after an error (`kind`, `id`, `name`)                                |
 | `engine.reenable(id)` | Clears that id. Returns `false` when the id is not isolated. A system `resume()` does not clear isolation |
-| dead physics2d entity | The call throws `Physics2DStaleEntityError` with code `PHYSICS2D:STALE_ENTITY` |
+| dead physics2d entity | The call throws `PhysicsStaleEntityError` with code `PHYSICS2D:STALE_ENTITY`                              |
 
 ```ts check
-import { Physics2DStaleEntityError } from "@gwenjs/physics2d";
+import type { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 
-export function staleCode(error: Physics2DStaleEntityError): string {
+export function staleCode(error: PhysicsStaleEntityError): string {
   return error.code;
 }
 ```
@@ -279,9 +280,9 @@ Register a callback that runs after every `on` handler when the event level is `
 ```ts
 engine.errors.onFatal(() => {
   // Cleanup: save game state, disconnect from server, etc.
-  saveGameState()
-  disconnectNetwork()
-})
+  saveGameState();
+  disconnectNetwork();
+});
 ```
 
 `emit` runs every `on` handler first, then every `onFatal` callback. Both run synchronously inside `emit`. A handler that throws is caught. The other handlers still run, and the frame loop keeps going.
@@ -296,12 +297,12 @@ A custom bus passed as `errorBus` must implement `on()` and `onFatal()`. The eng
 
 ## API Summary
 
-| Method | Description |
-|---|---|
+| Method                      | Description                                                                                                            |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `engine.errors.emit(event)` | Emit a structured error event. `on` handlers run first, then `onFatal` on a fatal event. A throwing handler is caught. |
-| `engine.errors.on(handler)` | Register an error listener. Required on every bus, including a custom `errorBus`. |
-| `engine.errors.onFatal(cb)` | Run cleanup after `on` handlers when the level is `fatal` |
-| `engine.errors.install?.()` | Install global error handlers. `createEngine()` does this when `window` exists. |
+| `engine.errors.on(handler)` | Register an error listener. Required on every bus, including a custom `errorBus`.                                      |
+| `engine.errors.onFatal(cb)` | Run cleanup after `on` handlers when the level is `fatal`                                                              |
+| `engine.errors.install?.()` | Install global error handlers. `createEngine()` does this when `window` exists.                                        |
 
 ## Next Steps
 

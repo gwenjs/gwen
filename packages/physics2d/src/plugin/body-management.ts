@@ -1,10 +1,9 @@
 import { uncheckedAt } from "@gwenjs/kit";
 import { ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
-import { Physics2DStaleEntityError } from "../errors";
 import { BODY_KIND_CODE } from "../types";
 import type { BodyKind, Physics2DAPI, Physics2DPose, Physics2DVelocity } from "../types";
-import { clearOwner, entityIsDead, guard, setOwner } from "./entity-owner";
+import { clearOwner, entityIsDead, guard, setOwner, staleEntityError } from "./entity-owner";
 import type { P2State } from "./plugin-context";
 import { callPhysicsExport, failExport, noBodyError, notKinematicError } from "./wasm-errors";
 import type { Physics2DWasmBridge } from "./wasm-surface";
@@ -25,7 +24,7 @@ export function addRigidBody(
   opts: NonNullable<Parameters<Physics2DAPI["addRigidBody"]>[4]> = {},
 ): number {
   const pb = live();
-  if (entityIsDead(st, id)) throw new Physics2DStaleEntityError(id, "addRigidBody");
+  if (entityIsDead(st, id)) throw staleEntityError(id, "addRigidBody");
   const s = entityIndex(id);
   const handle = callPhysicsExport(st, "physics_add_rigid_body", () =>
     pb.physics_add_rigid_body(

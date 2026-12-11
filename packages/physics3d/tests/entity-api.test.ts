@@ -12,12 +12,8 @@ const mockBridge = fakeBridge(
   ),
 );
 
-import {
-  Physics3DPlugin,
-  Physics3DStaleEntityError,
-  type Physics3DAPI,
-  type Physics3DConfig,
-} from "../src/index";
+import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
+import { Physics3DPlugin, type Physics3DAPI, type Physics3DConfig } from "../src/index";
 import { createEngine } from "@gwenjs/core/node";
 import { type GwenEngine } from "@gwenjs/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
@@ -453,7 +449,7 @@ describe("Physics3D entity API (foundation)", () => {
     expect(physics3dStep).not.toHaveBeenCalled();
   });
 
-  it("throws Physics3DStaleEntityError from every guarded method", () => {
+  it("throws PhysicsStaleEntityError from every guarded method", () => {
     const dead = 9n;
     const { service } = setup(undefined, { isAlive: () => false });
     const calls: Array<[string, () => unknown]> = [
@@ -526,8 +522,10 @@ describe("Physics3D entity API (foundation)", () => {
         run();
         expect.fail(`${operation} should throw`);
       } catch (error) {
-        expect(error).toBeInstanceOf(Physics3DStaleEntityError);
-        const stale = error as Physics3DStaleEntityError;
+        expect(error).toBeInstanceOf(PhysicsStaleEntityError);
+        expect(Object.getPrototypeOf(error)).toBe(PhysicsStaleEntityError.prototype);
+        if (!(error instanceof PhysicsStaleEntityError)) throw error;
+        const stale = error;
         expect(stale.code).toBe("PHYSICS3D:STALE_ENTITY");
         expect(stale.operation).toBe(operation);
         expect(stale.entityId).toBe(dead);

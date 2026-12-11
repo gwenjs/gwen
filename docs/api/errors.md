@@ -360,7 +360,7 @@ Cause. `colorFromHex` received a string that is not `#RGB`, `#RGBA`, `#RRGGBB`, 
 <!-- errors-table:start PHYSICS2D | node scripts/errors-table.mjs --write -->
 ### PHYSICS2D:STALE_ENTITY {#physics2d-stale-entity}
 
-Cause. The entity is not alive, or its id was recycled by a newer entity. The guard throws `Physics2DStaleEntityError`, which extends `PhysicsStaleEntityError` from `@gwenjs/physics-core`. Fix. Create it again before the call.
+Cause. The entity is not alive, or its id was recycled by a newer entity. The guard throws `PhysicsStaleEntityError` from `@gwenjs/physics-core`. Fix. Create it again before the call.
 
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
@@ -484,7 +484,7 @@ Cause. The warning is logged without this code: a local convex hull falls back t
 
 ### PHYSICS3D:STALE_ENTITY {#physics3d-stale-entity}
 
-Cause. The entity is not alive, or its id was recycled by a newer entity. The guard throws `Physics3DStaleEntityError`, which extends `PhysicsStaleEntityError` from `@gwenjs/physics-core`. Fix. Create it again before the call.
+Cause. The entity is not alive, or its id was recycled by a newer entity. The guard throws `PhysicsStaleEntityError` from `@gwenjs/physics-core`. Fix. Create it again before the call.
 
 ### PHYSICS3D:INVALID_LAYERS {#physics3d-invalid-layers}
 

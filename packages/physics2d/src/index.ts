@@ -7,11 +7,7 @@
 
 // ─── Plugin exports ─────────────────────────────────────────────────────────
 export { Physics2DPlugin } from "./plugin/index";
-export {
-  Physics2DErrorCodes,
-  Physics2DStaleEntityError,
-  Physics2DStaleBodyHandleError,
-} from "./errors";
+export { Physics2DErrorCodes, Physics2DStaleBodyHandleError } from "./errors";
 export type { Physics2DErrorCode } from "./errors";
 
 // ─── Module, composables & type augmentations ───────────────────────────────

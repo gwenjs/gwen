@@ -177,7 +177,7 @@ export interface Physics2DAPI {
    * @param entityId - Packed entity id.
    * @returns `"fixed"`, `"dynamic"` or `"kinematic"`, or `undefined` for a live entity with no
    * body.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    */
   getBodyKind(entityId: EntityId): BodyKind | undefined;
   /**
@@ -187,7 +187,7 @@ export interface Physics2DAPI {
    * @param entityId - Packed entity id.
    * @param x - Target X position in world units.
    * @param y - Target Y position in world units.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic. The
    * body stays where it is.
@@ -201,7 +201,7 @@ export interface Physics2DAPI {
    * @param x - Target X position in world units.
    * @param y - Target Y position in world units.
    * @param angle - Target orientation in radians.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_KINEMATIC` when the body is fixed or dynamic. The
    * body stays where it is.
@@ -220,7 +220,7 @@ export interface Physics2DAPI {
    * @param entityId - Packed entity id.
    * @param x - Target X position in world units, finite and within ±1e7.
    * @param y - Target Y position in world units, finite and within ±1e7.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when the entity has no rigid body. A live
    * entity with no body wins over a bad position: the position is checked by the world, after.
    * @throws {GwenWasmError} `PHYSICS2D:INVALID_POSITION` when `x` or `y` is not finite or is
@@ -246,7 +246,7 @@ export interface Physics2DAPI {
    * @param entityId - Packed entity id.
    * @param x - Impulse X component.
    * @param y - Impulse Y component.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body. The
    * value itself is not checked.
    */
@@ -257,7 +257,7 @@ export interface Physics2DAPI {
    * @param entityId - Packed entity id.
    * @param vx - X velocity in world units per second.
    * @param vy - Y velocity in world units per second.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body. The
    * value itself is not checked.
    */
@@ -270,7 +270,7 @@ export interface Physics2DAPI {
    * call returns a new object that nothing else holds.
    * @returns The velocity, or `null` when a live entity has no rigid body. `out` is then left
    * as it was.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    */
   getLinearVelocity(entityId: EntityId, out?: Physics2DVelocity): Physics2DVelocity | null;
   getCollisionEventsBatch(opts?: { max?: number; coalesced?: boolean }): CollisionEventsBatch;
@@ -283,7 +283,7 @@ export interface Physics2DAPI {
    *
    * @param entityId - Packed entity id.
    * @param damping - New damping value ≥ 0. 0 = no damping.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    * @throws {GwenError} `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no rigid body. The
    * value itself is not checked.
    */
@@ -298,7 +298,7 @@ export interface Physics2DAPI {
    * after it returns.
    * @returns The pose, or `null` when a live entity has no rigid body. `out` is then left as it
    * was.
-   * @throws {Physics2DStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
+   * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the entity is not alive.
    */
   getPosition(entityId: EntityId, out?: Physics2DPose): Physics2DPose | null;
   getSensorState(entityId: EntityId, sensorId: number): SensorState;

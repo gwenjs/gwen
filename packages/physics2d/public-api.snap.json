@@ -5,7 +5,6 @@
       "Physics2DErrorCodes",
       "Physics2DPlugin",
       "Physics2DStaleBodyHandleError",
-      "Physics2DStaleEntityError",
       "QUALITY_PRESET_CODE",
       "SENSOR_ID_FOOT",
       "buildTilemapPhysicsChunks",

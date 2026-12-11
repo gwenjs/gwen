@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GwenContextError, type GwenEngine } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
 import { createEntityId, GwenError } from "@gwenjs/schema";
-import { LAYER_ERROR_CODES, LayerRegistry } from "@gwenjs/physics-core";
+import { LAYER_ERROR_CODES, LayerRegistry, PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../src/composables";
 import * as contact from "../src/composables/on-contact";
 import * as sensor from "../src/composables/on-sensor";
@@ -94,7 +94,7 @@ describe("physics2d error messages", () => {
     const id = engine.createEntity();
     expect(engine.destroyEntity(id)).toBe(true);
     const error = gwen(() => api.addRigidBody(id, "dynamic", 0, 0));
-    expect(error).toBeInstanceOf(errors.Physics2DStaleEntityError);
+    expect(error).toBeInstanceOf(PhysicsStaleEntityError);
     expect(error.code).toBe(errors.Physics2DErrorCodes.STALE_ENTITY);
     seeCode(error, "addRigidBody", "PHYSICS2D:STALE_ENTITY");
   });
@@ -187,8 +187,13 @@ describe("physics2d error messages", () => {
 describe("exported error classes", () => {
   const rows: ReadonlyArray<{ readonly name: string; make: () => object }> = [
     {
-      name: "Physics2DStaleEntityError",
-      make: () => new errors.Physics2DStaleEntityError(createEntityId(1, 1), "step"),
+      name: "PhysicsStaleEntityError",
+      make: () =>
+        new PhysicsStaleEntityError(
+          errors.Physics2DErrorCodes.STALE_ENTITY,
+          createEntityId(1, 1),
+          "step",
+        ),
     },
     {
       name: "Physics2DStaleBodyHandleError",
