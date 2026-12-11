@@ -635,6 +635,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "createContactRegistry",
     "createPhysicsPlugin",
     "createSensorRegistry",
+    "dedupeContactsByPair",
     "defineLayers",
     "guardOwner",
     "isStaleEntity",
@@ -645,6 +646,8 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "ownsBody",
     "readCollisionEvents",
     "resolveMaterial",
+    "selectContactsForEntityId",
+    "selectResolvedContactsForEntityId",
   ],
   "@gwenjs/renderer-core": [
     "AnimOpts",

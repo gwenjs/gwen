@@ -1,4 +1,5 @@
 import { createEntityId, unpackEntityId } from "@gwenjs/core";
+import { selectResolvedContactsForEntityId } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import type {
   CollisionEvent,
@@ -116,18 +117,7 @@ export function toResolvedContacts(
   return out;
 }
 
-/**
- * Filter already-resolved contacts for one packed `EntityId`.
- *
- * Useful in gameplay systems that consume `physics.getCollisionContacts()` and
- * want an EntityId-first path without slot checks.
- */
-export function selectResolvedContactsForEntityId(
-  contacts: ReadonlyArray<ResolvedCollisionContact>,
-  entityId: EntityId,
-): ResolvedCollisionContact[] {
-  return contacts.filter((c) => c.entityA === entityId || c.entityB === entityId);
-}
+export { selectResolvedContactsForEntityId };
 
 /**
  * Pull and filter resolved contacts for one entity in a single call.
