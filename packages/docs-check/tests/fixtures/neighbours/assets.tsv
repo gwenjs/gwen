@@ -1,0 +1,52 @@
+# assets c82f488a9592a20b531ad5bd2fe2bc7104a9d255 51
+README.md:13:| `@gwenjs/core` | `^1.0.0-alpha.0` |	*|value|keep: documentation text
+README.md:31:import { defineScene, onEnter } from "@gwenjs/core/scene";	*|value|keep: documentation text
+docs/api/index.md:112:import { onCleanup } from "@gwenjs/core";	*|value|keep: documentation text
+docs/fr/api/index.md:112:import { onCleanup } from "@gwenjs/core";	*|value|keep: documentation text
+docs/fr/guide/getting-started.md:10:import { defineScene, onEnter } from "@gwenjs/core/scene";	*|value|keep: documentation text
+docs/guide/getting-started.md:10:import { defineScene, onEnter } from "@gwenjs/core/scene";	*|value|keep: documentation text
+package.json:48:    "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: CORE_RANGE peer
+package.json:54:    "@gwenjs/core": "1.0.0-integration.20261202011057.g0dd7f95",	*|value|keep: pinned dev dependency
+pnpm-lock.yaml:14:      '@gwenjs/core':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:22:        version: 1.0.0-integration.20261202011057.g0dd7f95(@gwenjs/core@1.0.0-integration.20261202011057.g0dd7f95)(@gwenjs/kit@1.0.0-integration.20261202011057.g0dd7f95)(@gwenjs/schema@1.0.0-integration.20261202011057.g0dd7f95)(vitest@4.1.12(@types/node@25.9.12)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:28:        version: 1.0.0-integration.20261202011057.g0dd7f95(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20261202011057.g0dd7f95)(rolldown@1.3.4)(rollup@4.69.2)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:341:  '@gwenjs/core@1.0.0-integration.20261202011057.g0dd7f95':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:354:      '@gwenjs/core': ^1.0.0-integration.20261202011057.g0dd7f95	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:368:      '@gwenjs/core': ^1.0.0-integration.20261202011057.g0dd7f95	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2666:      '@gwenjs/core': 1.0.0-integration.20261202011057.g0dd7f95	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2680:  '@gwenjs/core@1.0.0-integration.20261202011057.g0dd7f95':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2693:  '@gwenjs/plugin-conformance@1.0.0-integration.20261202011057.g0dd7f95(@gwenjs/core@1.0.0-integration.20261202011057.g0dd7f95)(@gwenjs/kit@1.0.0-integration.20261202011057.g0dd7f95)(@gwenjs/schema@1.0.0-integration.20261202011057.g0dd7f95)(vitest@4.1.12(@types/node@25.9.12)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2696:      '@gwenjs/core': 1.0.0-integration.20261202011057.g0dd7f95	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2706:      '@gwenjs/core': 1.0.0-integration.20261202011057.g0dd7f95	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2713:  '@gwenjs/vite@1.0.0-integration.20261202011057.g0dd7f95(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20261202011057.g0dd7f95)(rolldown@1.3.4)(rollup@4.69.2)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2716:      '@gwenjs/core': 1.0.0-integration.20261202011057.g0dd7f95	*|value|keep: lockfile, rewritten by pnpm install
+src/cache.ts:1:import { createEngineLocal } from "@gwenjs/core";	createEngineLocal|value|#gwen/core
+src/plugin.ts:1:import { onCleanup, useEngine } from "@gwenjs/core";	onCleanup|value|#gwen/core;useEngine|value|#gwen/core
+src/preload-asset.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+src/service.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+src/use-asset.ts:1:import { useEngine } from "@gwenjs/core";	useEngine|value|#gwen/core
+src/use-asset.ts:2:import { onPreload } from "@gwenjs/core/scene";	onPreload|value|#gwen/scene
+src/use-asset.ts:3:import { useService } from "@gwenjs/core/system";	useService|value|#gwen/system
+tests/extension/lifecycle.test.ts:1:import { onCleanup } from "@gwenjs/core";	onCleanup|value|#gwen/core
+tests/extension/scene.test.ts:1:import { defineScene, onEnter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;onEnter|value|#gwen/scene
+tests/failure.test.ts:2:import { defineScene, onEnter, onExit, useSystem } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;onEnter|value|#gwen/scene;onExit|value|#gwen/scene;useSystem|value|#gwen/scene
+tests/failure.test.ts:3:import { defineSystem, onUpdate } from "@gwenjs/core/system";	defineSystem|value|#gwen/system;onUpdate|value|#gwen/system
+tests/fixtures/app-with-assets/src/scenes/main.ts:1:import { defineScene } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene
+tests/fixtures/app-without-assets/src/scenes/main.ts:1:import { defineScene } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene
+tests/headless-audio.wasm.test.ts:2:import { defineScene, onEnter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;onEnter|value|#gwen/scene
+tests/preload.wasm.test.ts:2:import { defineScene, onEnter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;onEnter|value|#gwen/scene
+tests/repo-shape.test.ts:30:      "@gwenjs/core": CORE_RANGE,	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:38:    expect(Object.keys(section(manifest, "peerDependencies"))).toContain("@gwenjs/core");	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:61:      "@gwenjs/core",	*|value|keep: package name in a test string
+tests/support/assets.ts:3:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/support/assets.ts:4:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/support/assets.ts:13:/** A real light engine of `@gwenjs/core/node`. `releaseAll` stops it. */	*|value|keep: comment text
+tests/support/bundle.ts:21:const LINKED = ["@gwenjs/app", "@gwenjs/core"];	*|value|keep: package name in a test string
+tests/support/extension.ts:1:import { onCleanup } from "@gwenjs/core";	onCleanup|value|#gwen/core
+tests/support/extension.ts:2:import type { GwenEngine, GwenPlugin } from "@gwenjs/core";	GwenEngine|type|#gwen/core;GwenPlugin|type|@gwenjs/schema
+tests/support/scenes.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/support/scenes.ts:2:import { defineScene, defineSceneRouter, useSceneRouter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;defineSceneRouter|value|#gwen/scene;useSceneRouter|value|#gwen/scene
+tests/support/scenes.ts:3:import type { SceneInput } from "@gwenjs/core/scene";	SceneInput|type|#gwen/scene
+tests/support/scenes.ts:4:import { createRealEngine } from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests
+tests/support/scenes.ts:5:import type { RealEngineHandle } from "@gwenjs/core/testing";	RealEngineHandle|type|keep: testing stays allowed in tests
+tests/use-asset.test.ts:2:import { defineScene, onEnter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;onEnter|value|#gwen/scene
