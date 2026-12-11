@@ -59,3 +59,9 @@ export type { BodyOwnership, EntityLiveness, OwnerLookup } from "./ownership.js"
 export { createPhysicsPlugin } from "./plugin.js";
 export type { PhysicsAdapter } from "./adapter.js";
 export type { PhysicsSensorTracker } from "./sensor-tracker.js";
+
+export {
+  dedupeContactsByPair,
+  selectContactsForEntityId,
+  selectResolvedContactsForEntityId,
+} from "./contact-helpers.js";
