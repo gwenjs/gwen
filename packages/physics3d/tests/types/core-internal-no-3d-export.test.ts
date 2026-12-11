@@ -1,5 +1,5 @@
 /**
- * `@gwenjs/core/internal` exports no `WasmEnginePhysics3D`: the 3D type is `Physics3DWasmBridge` in
+ * No core entry exports `WasmEnginePhysics3D`: the 3D type is `Physics3DWasmBridge` in
  * this package. The compiler proves it, because a runtime check cannot see a type: the snippet is
  * compiled against the core and physics3d sources, and the import must be refused on its one line.
  * TS2305 is "Module has no exported member". Harness copied from `bridge-required.test.ts`.
@@ -17,7 +17,7 @@ const packageDir = decodeURIComponent(new URL("../..", import.meta.url).pathname
 
 const snippetPath = `${packageDir}/tests/types/__core-internal-no-3d-export.ts`;
 const snippet = [
-  'import type { WasmEnginePhysics3D } from "@gwenjs/core/internal";',
+  'import type { WasmEnginePhysics3D } from "@gwenjs/core/bridge";',
   "export type Kept = WasmEnginePhysics3D;",
 ].join("\n");
 
@@ -59,7 +59,7 @@ function compileSnippet(): Reported[] {
     .sort((a, b) => a.line - b.line || a.code - b.code);
 }
 
-describe("@gwenjs/core/internal, compiled against the core and physics3d sources", () => {
+describe("@gwenjs/core/bridge, compiled against the core and physics3d sources", () => {
   let reported: Reported[] = [];
 
   // One program; building it type-loads the package sources.
