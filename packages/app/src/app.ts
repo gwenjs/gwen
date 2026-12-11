@@ -8,9 +8,8 @@
  */
 
 import type { GwenPlugin, PluginDeclaration } from "@gwenjs/schema";
-import { KitErrorCodes, type AutoImport, type VitePlugin, type ViteUserConfig } from "@gwenjs/kit";
+import { type AutoImport, type VitePlugin, type ViteUserConfig } from "@gwenjs/kit";
 import {
-  validateGwenModule,
   type GwenBuildHooks,
   type GwenKit,
   type GwenModule,
@@ -19,22 +18,18 @@ import {
 import { createHooks } from "hookable";
 import { createJiti } from "jiti";
 import { mkdirSync } from "node:fs";
-import { pathToFileURL } from "node:url";
 import { GWEN_ENV_DTS } from "./env-dts.js";
 import { writeIfChanged, writeScenesDts } from "./scenes-dts.js";
 import { generateAutoImportsDts, generateDefaultModulesDts } from "./types-files";
 import { resolve, join } from "node:path";
-import { resolveModuleEntry } from "./module-entry";
 import { inferModuleName, scanLocalModuleFiles } from "./local-modules";
 import { readConfigFile, readExplicitVariant, type ResolvedGwenConfig } from "./config";
 import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./core-build";
 import { GwenAppConfigError } from "./config-error";
-import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
-import { BUILT_IN_MODULES } from "./built-in-modules";
 import { BOOTSTRAP_PLUGIN_NAMES, DEFAULT_MODULES } from "./default-modules";
-import { loadDefaultModule, packageLoadError } from "./module-load";
-import { GwenError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
+import { loadDefaultModule } from "./module-load";
+import { GwenError } from "@gwenjs/schema";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
 import {
@@ -42,24 +37,17 @@ import {
   insertFrameworkProviders,
   type OwnedDeclaration,
 } from "./provider-resolution";
-
-// ─── Constants ─────────────────────────────────────────────────────────────────
-
-/** Keys reserved by GwenUserConfig — must not be used as module configKey. */
-const RESERVED_KEYS = new Set([
-  "modules",
-  "engine",
-  "logger",
-  "vite",
-  "hooks",
-  "plugins",
-  "viewports",
-  "screen",
-  "globalCss",
-  "localPluginsDir",
-  "localModulesDir",
-  "mainScene",
-]);
+import { isRecord } from "./kit-validators";
+import { quotedTransformName } from "./kit-validators";
+import { isTransformName } from "./kit-validators";
+import { registeredOwner } from "./kit-validators";
+import { sourceTransformInvalid } from "./kit-validators";
+import { sourceTransformDuplicate } from "./kit-validators";
+import type { LoadedModule } from "./module-prepare";
+import { prepareModules } from "./module-prepare";
+import { freezeResolved } from "./config-freeze";
+import { loadModule } from "./module-import";
+import { generateGwenTsConfig } from "./gwen-dir";
 
 // ─── GwenApp ──────────────────────────────────────────────────────────────────
 
@@ -547,403 +535,3 @@ const HINT_NAME = 'Use a lower-case name "<namespace>:<transform>", for example 
 const HINT_GWEN =
   'Choose a namespace other than "gwen". That namespace is reserved for built-in transforms.';
 const HINT_RUN = "Set run to a function. It receives the program and the transform context.";
-const HINT_DUPLICATE = "Register each source transform name once. Remove the second registration.";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-function quotedTransformName(value: unknown): string {
-  if (!isRecord(value)) return "";
-  const name = value["name"];
-  return typeof name === "string" ? name : "";
-}
-
-function isNameSegment(segment: string): boolean {
-  if (segment.length === 0) return false;
-  const first = segment.charCodeAt(0);
-  if (first < 97 || first > 122) return false;
-  for (let index = 1; index < segment.length; index += 1) {
-    const code = segment.charCodeAt(index);
-    const lower = code >= 97 && code <= 122;
-    const digit = code >= 48 && code <= 57;
-    const dash = code === 45;
-    if (!lower && !digit && !dash) return false;
-  }
-  return true;
-}
-
-function isTransformName(name: string): boolean {
-  const colon = name.indexOf(":");
-  if (colon <= 0 || colon !== name.lastIndexOf(":") || colon === name.length - 1) return false;
-  return isNameSegment(name.slice(0, colon)) && isNameSegment(name.slice(colon + 1));
-}
-
-function registeredOwner(
-  transforms: readonly GwenSourceTransform[],
-  owners: readonly string[],
-  name: string,
-): string | undefined {
-  for (let index = 0; index < transforms.length; index += 1) {
-    const existing = transforms[index];
-    if (existing === undefined || existing.name !== name) continue;
-    return owners[index];
-  }
-  return undefined;
-}
-
-function sourceTransformInvalid(name: string, reason: string, hint: string): GwenError {
-  return new GwenError(
-    KitErrorCodes.SOURCE_TRANSFORM_INVALID,
-    `Source transform "${name}" is invalid: ${reason}.`,
-    { composable: "kit.addSourceTransform", hint: __GWEN_DEV__ ? hint : undefined },
-  );
-}
-
-function sourceTransformDuplicate(name: string, firstModule: string): GwenError {
-  return new GwenError(
-    KitErrorCodes.SOURCE_TRANSFORM_DUPLICATE,
-    `Source transform "${name}" is already registered by module "${firstModule}".`,
-    { composable: "kit.addSourceTransform", hint: __GWEN_DEV__ ? HINT_DUPLICATE : undefined },
-  );
-}
-
-// ─── Internal helpers ─────────────────────────────────────────────────────────
-
-interface LoadedModule {
-  name: string;
-  mod: GwenModule;
-}
-interface ModuleRun {
-  mod: GwenModule;
-  options: Record<string, unknown>;
-  label: string;
-}
-
-function configIssue(
-  path: string,
-  expected: string,
-  received: string,
-  owner: string,
-  conflictsWith?: string,
-): GwenConfigIssue {
-  if (conflictsWith === undefined) return { path, expected, received, owner };
-  return { path, expected, received, owner, conflictsWith };
-}
-
-function prepareModules(
-  config: ResolvedGwenConfig,
-  defaults: readonly LoadedModule[],
-  loaded: readonly LoadedModule[],
-) {
-  const record = recordOf(config);
-  const all: LoadedModule[] = [
-    ...BUILT_IN_MODULES.map((mod) => ({ name: mod.meta.name, mod })),
-    ...defaults,
-    ...loaded,
-  ];
-  const earlyMods = new Set<GwenModule>([
-    ...BUILT_IN_MODULES,
-    ...defaults.map((entry) => entry.mod),
-  ]);
-  const owners = new Map<string, string>();
-  for (const { mod } of all) {
-    const key = mod.meta.configKey;
-    if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) owners.set(key, mod.meta.name);
-  }
-  const issues: GwenConfigIssue[] = [];
-  for (const key of Object.keys(record)) {
-    if (RESERVED_KEYS.has(key) || owners.has(key)) continue;
-    issues.push(
-      configIssue(key, "a known top-level key", formatReceived(record[key]), "@gwenjs/app"),
-    );
-  }
-  for (const { mod } of all) {
-    const key = mod.meta.configKey;
-    if (!key) continue;
-    const name = mod.meta.name;
-    const first = owners.get(key);
-    let issue: GwenConfigIssue | undefined;
-    if (RESERVED_KEYS.has(key)) {
-      issue = configIssue(
-        key,
-        "a configKey that is not reserved by gwen.config",
-        `"${key}" declared by module "${name}"`,
-        name,
-        "@gwenjs/app",
-      );
-    } else if (first !== undefined && first !== name) {
-      issue = configIssue(
-        key,
-        "a configKey owned by one module",
-        `declared by "${first}" and "${name}"`,
-        name,
-        first,
-      );
-    }
-    if (issue !== undefined) issues.push(issue);
-  }
-  const builtIn: ModuleRun[] = [];
-  const users: ModuleRun[] = [];
-  const seenNames = new Set<string>();
-  for (const entry of all) {
-    const moduleName = entry.mod.meta.name;
-    if (seenNames.has(moduleName)) continue;
-    seenNames.add(moduleName);
-    const run = resolveModuleRun(entry, record, owners, issues);
-    if (earlyMods.has(entry.mod)) builtIn.push(run);
-    else users.push({ ...run, label: entry.name });
-  }
-  return { issues, builtIn, users };
-}
-
-function resolveModuleRun(
-  entry: LoadedModule,
-  record: Record<string, unknown>,
-  owners: ReadonlyMap<string, string>,
-  issues: GwenConfigIssue[],
-): ModuleRun {
-  const { mod } = entry;
-  const key = mod.meta.configKey;
-  const defaults = mod.defaults ?? {};
-  const owned = key !== undefined && owners.get(key) === mod.meta.name;
-  const user = owned ? record[key] : undefined;
-  const defaultsRecord = isPlainRecord(defaults) ? defaults : {};
-  if (owned && key !== undefined && user !== undefined && !isPlainRecord(user)) {
-    issues.push(configIssue(key, "an object", formatReceived(user), mod.meta.name));
-    return { mod, options: defaultsRecord, label: mod.meta.name };
-  }
-  const merged = mergeLayers(defaultsRecord, isPlainRecord(user) ? user : {});
-  const options = isPlainRecord(merged) ? merged : {};
-  if (owned && key !== undefined) {
-    pushSerializable(merged, defaults, key, mod.meta.name, issues);
-    if (isPlainRecord(merged) && mod.validate) {
-      for (const item of mod.validate(merged)) {
-        const path = item.path.length === 0 ? key : `${key}.${item.path}`;
-        issues.push(
-          configIssue(path, item.expected, item.received, mod.meta.name, item.conflictsWith),
-        );
-      }
-    }
-  }
-  return { mod, options, label: mod.meta.name };
-}
-
-function rejectSerializable(
-  path: string,
-  value: unknown,
-  owner: string,
-  issues: GwenConfigIssue[],
-): void {
-  issues.push(configIssue(path, "a JSON-serializable value", formatReceived(value), owner));
-}
-
-function pushSerializable(
-  value: unknown,
-  fallback: unknown,
-  path: string,
-  owner: string,
-  issues: GwenConfigIssue[],
-  stack?: WeakSet<object>,
-): void {
-  if (value === undefined || Object.is(value, fallback)) return;
-  if (value === null || typeof value === "string" || typeof value === "boolean") return;
-  if (typeof value === "number" && Number.isFinite(value)) return;
-  const seen = stack ?? new WeakSet<object>();
-  if (Array.isArray(value) || isPlainRecord(value)) {
-    if (seen.has(value)) {
-      rejectSerializable(path, value, owner, issues);
-      return;
-    }
-    seen.add(value);
-    if (Array.isArray(value)) {
-      const items = Array.isArray(fallback) ? fallback : [];
-      for (let index = 0; index < value.length; index += 1) {
-        const item = value[index];
-        if (item === undefined) {
-          rejectSerializable(`${path}.${index}`, item, owner, issues);
-          continue;
-        }
-        pushSerializable(item, items[index], `${path}.${index}`, owner, issues, seen);
-      }
-    } else {
-      const base = isPlainRecord(fallback) ? fallback : {};
-      for (const child of Object.keys(value)) {
-        pushSerializable(value[child], base[child], `${path}.${child}`, owner, issues, seen);
-      }
-    }
-    seen.delete(value);
-    return;
-  }
-  rejectSerializable(path, value, owner, issues);
-}
-
-function copyFrozenValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
-  return copyFrozenNode(value, seen, true);
-}
-
-function copyFrozenNode(value: unknown, seen: WeakMap<object, unknown>, root: boolean): unknown {
-  if (typeof value === "function" || value === null || typeof value !== "object") return value;
-  const cached = seen.get(value);
-  if (cached !== undefined) return cached;
-  if (Array.isArray(value)) {
-    const copy: unknown[] = [];
-    seen.set(value, copy);
-    for (const item of value) copy.push(copyFrozenNode(item, seen, false));
-    return Object.freeze(copy);
-  }
-  if (!isPlainRecord(value)) return value;
-  const copy: Record<string, unknown> = {};
-  seen.set(value, copy);
-  for (const key of Object.keys(value)) {
-    if (key === "__proto__") continue;
-    const child = value[key];
-    copy[key] = root ? copyRootField(key, child, seen) : copyFrozenNode(child, seen, false);
-  }
-  if (root) copyOwnSymbols(value, copy);
-  return Object.freeze(copy);
-}
-
-function copyRootField(key: string, child: unknown, seen: WeakMap<object, unknown>): unknown {
-  if (key === "modules" && Array.isArray(child)) return Object.freeze(child.slice());
-  if (key === "vite" || key === "hooks") return child;
-  return copyFrozenNode(child, seen, false);
-}
-
-function copyOwnSymbols(source: object, target: object): void {
-  for (const key of Object.getOwnPropertySymbols(source)) {
-    const description = Object.getOwnPropertyDescriptor(source, key);
-    if (description !== undefined) Object.defineProperty(target, key, description);
-  }
-}
-
-function freezeResolved(config: ResolvedGwenConfig): Readonly<ResolvedGwenConfig> {
-  const frozen = copyFrozenValue(config, new WeakMap());
-  if (!isPlainRecord(frozen)) return config;
-  return frozen as Readonly<ResolvedGwenConfig>; // boundary: the deep copy has the shape of the config it copies
-}
-
-/**
- * Dynamically imports a module by name.
- * An npm package is loaded from its `./module` export under `root`.
- * A local file is loaded through `read` (jiti in the caller).
- *
- * @param name - Npm package name, or the inferred `local:<slug>` when `read` loads a local file.
- * @param read - When set, loads that file instead of the package `./module` entry.
- * @param file - Absolute path of the local file. Set together with `read`.
- * @param root - Project root for `node_modules`. Defaults to `process.cwd()`.
- * @returns The resolved `GwenModule` exported as `default` or as the module object.
- *
- * @throws {GwenError} `APP:MODULE_ENTRY_MISSING` when the package has no `./module` export.
- *   That error is not wrapped. A missing `package.json` is wrapped as
- *   `APP:MODULE_LOAD_FAILED` with the same sentence as a failed import.
- * @throws {GwenError} `APP:MODULE_LOAD_FAILED` when the import throws.
- *   A local file names `file` and does not suggest installing a package.
- * @throws {GwenError} `KIT:MODULE_INVALID` when any field is invalid.
- *   The error is rethrown unchanged. `validateGwenModule(definition, file ?? name)`
- *   uses the file path as `module` when a local file has no usable name.
- *   A missing or empty `meta.name` is filled on a copy with the inferred name
- *   before that check. The imported object is not mutated.
- */
-async function loadModule(
-  name: string,
-  read?: () => Promise<unknown>,
-  file?: string,
-  root?: string,
-): Promise<GwenModule> {
-  let value: unknown;
-
-  if (read !== undefined) {
-    try {
-      value = await read();
-    } catch (cause) {
-      throw new GwenError(
-        AppErrorCodes.MODULE_LOAD_FAILED,
-        `Failed to load local module "${name}" from ${file}. Cause: ${causeText(cause)}`,
-        { cause },
-      );
-    }
-  } else {
-    let specifier: string;
-    try {
-      specifier = pathToFileURL(resolveModuleEntry(root ?? process.cwd(), name)).href;
-    } catch (cause) {
-      if (cause instanceof GwenError) throw cause;
-      throw packageLoadError(
-        name,
-        cause,
-        cause instanceof Error && Reflect.get(cause, "code") === "ENOENT",
-      );
-    }
-    try {
-      value = await import(/* @vite-ignore */ specifier);
-    } catch (cause) {
-      throw packageLoadError(name, cause, false);
-    }
-  }
-
-  const imported: { default?: unknown } & Record<string, unknown> = value as typeof imported; // boundary: a dynamic import() result is untyped
-
-  const definition: unknown = imported.default ?? imported;
-  const checked = file !== undefined ? withInferredModuleName(definition, name) : definition;
-  validateGwenModule(checked, file ?? name);
-  return checked;
-}
-
-function isObjectRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-/**
- * A local file with a missing or empty `meta.name` is checked as a copy
- * that carries the inferred name. Any other `meta.name` is left as it is.
- * The imported object is not mutated.
- */
-function withInferredModuleName(definition: unknown, inferred: string): unknown {
-  if (!isObjectRecord(definition)) return definition;
-  const meta = definition["meta"];
-  if (!isObjectRecord(meta)) return definition;
-  const explicit = meta["name"];
-  if (explicit !== undefined && explicit !== "") return definition;
-  return { ...definition, meta: { ...meta, name: inferred } };
-}
-
-// ─── RFC-010: .gwen/ generation helpers ──────────────────────────────────────
-
-/**
- * Generates the `.gwen/tsconfig.json` content.
- *
- * This file is standalone — it does NOT extend a project-level tsconfig.base.json
- * because that file may not exist (e.g. in standalone projects or playgrounds).
- * All compiler options required for GWEN TypeScript development are embedded here.
- *
- * The project root `tsconfig.json` (created/patched by gwen prepare) extends this
- * file and may add project-specific overrides on top.
- */
-function generateGwenTsConfig(): string {
-  return (
-    JSON.stringify(
-      {
-        $schema: "https://json.schemastore.org/tsconfig",
-        _comment: "Generated by gwen prepare — do not edit",
-        compilerOptions: {
-          // TypeScript 6 compat
-          ignoreDeprecations: "6.0",
-          target: "ES2022",
-          module: "ESNext",
-          moduleResolution: "bundler",
-          lib: ["ES2022", "DOM", "DOM.Iterable"],
-          strict: true,
-          verbatimModuleSyntax: true,
-          isolatedModules: true,
-          noEmit: true,
-          // Allow incomplete type declarations in dependencies
-          skipLibCheck: true,
-        },
-        include: ["../src/**/*.ts", "../*.ts", "types/**/*.d.ts"],
-      },
-      null,
-      2,
-    ) + "\n"
-  );
-}
