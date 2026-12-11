@@ -41,6 +41,24 @@ const SHAPE_BUILDERS: [&str; 5] = [
     "compound_part",
 ];
 
+const STEP_ITEMS: [&str; 15] = [
+    "collision_record",
+    "is_body_enabled",
+    "take_disabled_slots",
+    "set_max_linear_velocity",
+    "reject_cast_ray",
+    "reject_project_point",
+    "reject_cast_shape",
+    "step",
+    "guard_dynamic_bodies",
+    "write_dynamic_poses",
+    "take_filled_dynamic_poses",
+    "restore_dynamic_pose_scratch",
+    "record_rapier_quarantine",
+    "update_sensor_states_from_events",
+    "is_sensor_collider",
+];
+
 fn source(relative: &str) -> String {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("src/physics3d")
@@ -91,4 +109,9 @@ fn validate_helpers_live_in_world_validate() {
 #[test]
 fn shape_builders_live_in_world_shapes() {
     assert_lives_in(&SHAPE_BUILDERS, "world/shapes.rs");
+}
+
+#[test]
+fn step_items_live_in_world_step() {
+    assert_lives_in(&STEP_ITEMS, "world/step.rs");
 }
