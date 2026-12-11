@@ -73,9 +73,13 @@ void plugin;
 `options.layers` associe chaque nom à un indice de bit dans `[0, 31]`, au plus 32 noms. Un bit hors de cet intervalle, ou plus de 32 couches, fait rejeter `CORE:PLUGIN_OPTIONS_INVALID` par `engine.use(Physics2DPlugin(...))`. Le chemin est `layers.<name>` pour un bit et `layers` pour le nombre. L'appel `Physics2DPlugin(...)` ne lève pas pour les couches.
 
 **Exemple :**
-```ts
+```ts check
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
-  plugins: [Physics2DPlugin({ gravity: { y: +490.5 } })],
+  plugins: [
+    { src: "@gwenjs/physics2d", export: "Physics2DPlugin", options: { gravity: { y: +490.5 } } },
+  ],
 });
 ```
 

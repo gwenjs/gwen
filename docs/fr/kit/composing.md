@@ -381,12 +381,14 @@ Si vous avez plusieurs plugins qui vont toujours ensemble, empaquetez-les dans u
 
 Testez toujours vos plugins dans l'ordre prévu :
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   plugins: [
-    InputPlugin(),
-    GamePlugin(), // Requires Input
-    DebugPlugin(), // Queries both
+    { src: '@gwenjs/input', export: 'InputPlugin' },
+    { src: './src/game-plugin', export: 'GamePlugin' }, // Requires Input
+    { src: './src/debug-plugin', export: 'DebugPlugin' }, // Queries both
   ],
 })
 ```
@@ -405,7 +407,7 @@ export default defineConfig({
 
 ### Ordre d'enregistrement des plugins
 
-1. Listez les plugins dans `defineConfig({ plugins: [...] })`
+1. Déclarez les plugins dans `defineConfig({ plugins: [...] })` sous la forme `{ src, export, options }`
 2. Les plugins sont enregistrés dans l'ordre
 3. La `setup()` de chaque plugin s'exécute séquentiellement
 4. Ce n'est qu'après la configuration de tous les plugins que les systèmes peuvent accéder en toute sécurité aux services

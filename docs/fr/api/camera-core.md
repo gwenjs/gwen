@@ -22,13 +22,12 @@ pnpm add @gwenjs/camera-core
 ## Démarrage rapide
 
 ```ts
-// gwen.config.ts
-import { defineConfig } from '@gwenjs/app'
+// src/camera-setup.ts
 import { defineSystem } from '@gwenjs/core/system'
 import { useEngine } from '@gwenjs/core'
-import { CameraCorePlugin, Camera, setCameraViewport } from '@gwenjs/camera-core'
+import { Camera, setCameraViewport } from '@gwenjs/camera-core'
 
-const CameraSetupSystem = defineSystem('CameraSetupSystem', () => {
+export const CameraSetupSystem = defineSystem('CameraSetupSystem', () => {
   const engine = useEngine()
 
   const camId = engine.createEntity()
@@ -46,9 +45,19 @@ const CameraSetupSystem = defineSystem('CameraSetupSystem', () => {
   // déjà enregistré quand cette factory s'exécute : déclaré, ou le défaut
   setCameraViewport(engine, camId, 'main')
 })
+```
+
+Le système vit dans son propre module. La config déclare les deux plugins par paquet et export :
+
+```ts check
+// gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
-  plugins: [CameraCorePlugin(), CameraSetupSystem],
+  plugins: [
+    { src: '@gwenjs/camera-core', export: 'CameraCorePlugin' },
+    { src: './src/camera-setup', export: 'CameraSetupSystem' },
+  ],
 })
 ```
 

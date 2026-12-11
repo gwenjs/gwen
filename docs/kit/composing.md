@@ -381,12 +381,14 @@ If you have multiple plugins that always go together, package them in a module.
 
 Always test your plugins in the expected order:
 
-```ts
+```ts check
+import { defineConfig } from '@gwenjs/app'
+
 export default defineConfig({
   plugins: [
-    InputPlugin(),
-    GamePlugin(), // Requires Input
-    DebugPlugin(), // Queries both
+    { src: '@gwenjs/input', export: 'InputPlugin' },
+    { src: './src/game-plugin', export: 'GamePlugin' }, // Requires Input
+    { src: './src/debug-plugin', export: 'DebugPlugin' }, // Queries both
   ],
 })
 ```
@@ -405,7 +407,7 @@ export default defineConfig({
 
 ### Plugin Registration Order
 
-1. List plugins in `defineConfig({ plugins: [...] })`
+1. Declare plugins in `defineConfig({ plugins: [...] })` as `{ src, export, options }`
 2. Plugins are registered in order
 3. Each plugin's `setup()` runs sequentially
 4. Only after all plugins are set up can systems safely access services

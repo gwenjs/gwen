@@ -498,6 +498,7 @@ interface GwenPhysics3DOptimizerOptions {
 
 ```ts
 // vite.config.ts
+import { defineConfig } from 'vite'
 import { gwen } from '@gwenjs/vite'
 import { gwenPhysics3DOptimizerPlugin } from '@gwenjs/physics3d/module'
 
