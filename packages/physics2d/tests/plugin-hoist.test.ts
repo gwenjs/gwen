@@ -451,4 +451,55 @@ describe("Physics2D plugin hoist", () => {
     const findPath = singleCall(members.get("findPath"));
     expect(findPath?.arguments.map((argument) => argument.getText(index))).toContain("coreSlot");
   });
+
+  it("the three collision event functions are module level declarations of index, resolveContacts takes st, readCollisionEvents takes st, physicsCoreByEngine and max, emptyCollisionBatch takes none, and the call sites pass plain arguments", () => {
+    const moduleLevel = moduleDeclarations(index);
+    const body = makeAdapterBody();
+    expect(body).toBeDefined();
+    const underAdapter = body === undefined ? new Set<string>() : declaredUnder(body);
+    const names = ["resolveContacts", "emptyCollisionBatch", "readCollisionEvents"];
+    expect(names.filter((name) => !moduleLevel.has(name))).toEqual([]);
+    expect(names.filter((name) => underAdapter.has(name))).toEqual([]);
+
+    expect(parameterNames(index, moduleLevel.get("resolveContacts"))).toEqual(["st", "events"]);
+    expect(parameterNames(index, moduleLevel.get("readCollisionEvents"))).toEqual([
+      "st",
+      "physicsCoreByEngine",
+      "max",
+    ]);
+    expect(parameterNames(index, moduleLevel.get("emptyCollisionBatch"))).toEqual([]);
+    expect(parameterTypes(index, moduleLevel.get("resolveContacts"))[0]).toBe("P2State");
+    expect(parameterTypes(index, moduleLevel.get("readCollisionEvents"))[0]).toBe("P2State");
+
+    /** An identifier, or a property access chain of identifiers (`opts?.max`, `batch.events`). */
+    const plain = (node: ts.Expression): boolean =>
+      ts.isIdentifier(node) ||
+      (ts.isPropertyAccessExpression(node) && ts.isIdentifier(node.name) && plain(node.expression));
+    const calls = new Map<string, ts.CallExpression[]>();
+    const visit = (node: ts.Node): void => {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+        const name = node.expression.text;
+        if (name === "resolveContacts" || name === "readCollisionEvents") {
+          calls.set(name, [...(calls.get(name) ?? []), node]);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(index);
+    const texts = (name: string): string[] =>
+      (calls.get(name) ?? []).map((call) => call.getText(index));
+    expect(texts("readCollisionEvents").sort()).toEqual([
+      "readCollisionEvents(st, physicsCoreByEngine)",
+      "readCollisionEvents(st, physicsCoreByEngine, opts?.max)",
+      "readCollisionEvents(st, physicsCoreByEngine, opts?.max)",
+    ]);
+    expect(texts("resolveContacts")).toEqual(["resolveContacts(st, batch.events)"]);
+    const notPlain = [
+      ...(calls.get("readCollisionEvents") ?? []),
+      ...(calls.get("resolveContacts") ?? []),
+    ]
+      .filter((call) => !call.arguments.every(plain))
+      .map((call) => call.getText(index));
+    expect(notPlain).toEqual([]);
+  });
 });
