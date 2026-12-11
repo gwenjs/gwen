@@ -3,19 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "@gwenjs/physics2d";
-import { Physics2DPlugin, Physics2DStaleEntityError } from "@gwenjs/physics2d";
+import { Physics2DPlugin } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";
-import { Physics3DPlugin, Physics3DStaleEntityError } from "@gwenjs/physics3d";
-
-const SHARED_PARENT = "PhysicsStaleEntityError";
-
-/** The class `error` is an instance of, one step above its own class. */
-function parentClassOf(error: object): { name: string } | undefined {
-  const own: object | null = Object.getPrototypeOf(error);
-  if (own === null) return undefined;
-  const parent: object | null = Object.getPrototypeOf(own);
-  return parent === null ? undefined : parent.constructor;
-}
+import { Physics3DPlugin } from "@gwenjs/physics3d";
 
 function thrownBy(call: () => unknown): Error {
   try {
@@ -27,7 +17,7 @@ function thrownBy(call: () => unknown): Error {
   throw new Error("expected the call to throw");
 }
 
-describe("stale entity errors share one parent", () => {
+describe("stale entity errors", () => {
   // Every engine a test opens is pushed here. afterEach releases them all.
   const opened: RealEngineHandle[] = [];
 
@@ -51,72 +41,44 @@ describe("stale entity errors share one parent", () => {
   }
 
   /** A body on a destroyed entity, then the stale impulse call of each dimension. */
-  function staleCall2d(handle: RealEngineHandle): () => unknown {
+  function staleCall2d(handle: RealEngineHandle): { id: EntityId; call: () => unknown } {
     const physics = handle.engine.inject("physics2d");
     const id: EntityId = handle.engine.createEntity();
     physics.addRigidBody(id, "dynamic", 0, 0, { gravityScale: 0 });
     handle.engine.destroyEntity(id);
-    return () => physics.applyImpulse(id, 1, 0);
+    return { id, call: () => physics.applyImpulse(id, 1, 0) };
   }
 
-  function staleCall3d(handle: RealEngineHandle): () => unknown {
+  function staleCall3d(handle: RealEngineHandle): { id: EntityId; call: () => unknown } {
     const physics = handle.engine.inject("physics3d");
     const id: EntityId = handle.engine.createEntity();
     physics.createBody(id, { kind: "dynamic", gravityScale: 0 });
     handle.engine.destroyEntity(id);
-    return () => physics.applyImpulse(id, { x: 1 });
+    return { id, call: () => physics.applyImpulse(id, { x: 1 }) };
   }
 
-  it("both errors share one parent", () => {
-    const parent2d: object | null = Object.getPrototypeOf(Physics2DStaleEntityError.prototype);
-    const parent3d: object | null = Object.getPrototypeOf(Physics3DStaleEntityError.prototype);
-
-    expect(parent2d).toBe(parent3d);
-    expect(parent2d?.constructor.name).toBe(SHARED_PARENT);
-  });
-
-  it("old classes keep name, fields and parent", async () => {
-    const id = (await boot2d()).engine.createEntity();
+  it("2D and 3D stale calls throw PhysicsStaleEntityError itself with their own code", async () => {
     const rows = [
-      [new Physics2DStaleEntityError(id, "applyImpulse"), "Physics2DStaleEntityError", "PHYSICS2D"],
-      [new Physics3DStaleEntityError(id, "applyImpulse"), "Physics3DStaleEntityError", "PHYSICS3D"],
-    ] as const;
+      { stale: staleCall2d(await boot2d()), code: "PHYSICS2D:STALE_ENTITY" },
+      { stale: staleCall3d(await boot3d()), code: "PHYSICS3D:STALE_ENTITY" },
+    ];
+    // The first call and a second call on the same id, in both dimensions.
+    const thrown = rows.flatMap(({ stale }) => [thrownBy(stale.call), thrownBy(stale.call)]);
 
-    for (const [error, name, prefix] of rows) {
-      expect(error.name).toBe(name);
-      expect(error.code).toBe(`${prefix}:STALE_ENTITY`);
-      expect(error.entityId).toBe(id);
-      expect(error.operation).toBe("applyImpulse");
+    // One class for all four errors: 2D and 3D share the constructor.
+    const shared = thrown[0]?.constructor;
+    for (const error of thrown) expect(error.constructor).toBe(shared);
+    expect(shared?.name).toBe("PhysicsStaleEntityError");
+
+    for (const [index, error] of thrown.entries()) {
+      const row = rows[Math.floor(index / 2)];
+      expect(error.name).toBe("PhysicsStaleEntityError");
+      expect(error).toMatchObject({
+        code: row?.code,
+        entityId: row?.stale.id,
+        operation: "applyImpulse",
+      });
       expect(error.message).toContain("applyImpulse rejected a stale entity.");
-      expect(parentClassOf(error)?.name).toBe(SHARED_PARENT);
     }
-  });
-
-  it("second stale call, same parent", async () => {
-    const call2d = staleCall2d(await boot2d());
-    expect(thrownBy(call2d)).toBeInstanceOf(Physics2DStaleEntityError);
-    const second2d = thrownBy(call2d);
-    expect(second2d).toBeInstanceOf(Physics2DStaleEntityError);
-    expect(parentClassOf(second2d)?.name).toBe(SHARED_PARENT);
-
-    const call3d = staleCall3d(await boot3d());
-    expect(thrownBy(call3d)).toBeInstanceOf(Physics3DStaleEntityError);
-    const second3d = thrownBy(call3d);
-    expect(second3d).toBeInstanceOf(Physics3DStaleEntityError);
-    expect(parentClassOf(second3d)?.name).toBe(SHARED_PARENT);
-  });
-
-  it("2D and 3D engines throw their own subclass", async () => {
-    const call2d = staleCall2d(await boot2d());
-    const call3d = staleCall3d(await boot3d());
-    const error2d = thrownBy(call2d);
-    const error3d = thrownBy(call3d);
-
-    expect(error2d).toBeInstanceOf(Physics2DStaleEntityError);
-    expect(error2d).not.toBeInstanceOf(Physics3DStaleEntityError);
-    expect(error3d).toBeInstanceOf(Physics3DStaleEntityError);
-    expect(error3d).not.toBeInstanceOf(Physics2DStaleEntityError);
-    expect(parentClassOf(error2d)).toBe(parentClassOf(error3d));
-    expect(parentClassOf(error2d)?.name).toBe(SHARED_PARENT);
   });
 });
