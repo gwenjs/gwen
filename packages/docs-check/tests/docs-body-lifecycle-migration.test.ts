@@ -13,7 +13,7 @@ const migration = (rel: string): string[] =>
     .split("\n## ")[0]
     ?.split("\n") ?? [];
 
-/** A page, a name for the row, then the words its line must hold: the dt rule, the inactive `applyForce`, the leftover force. */
+/** A page, a name for the row, then the words its line must hold: dt rule, inactive `applyForce`, leftover force. */
 const ROWS = [
   [EN, "dt rule", "2D force", "`dt`"],
   [EN, "inactive applyForce", "2D `applyForce`", "disabled"],
@@ -25,15 +25,14 @@ const ROWS = [
 
 describe("physics-core body lifecycle migration", () => {
   it("Migration names the three 2D force changes, EN and FR", () => {
-    const missing = ROWS.filter(
-      ([rel, , ...words]) => !migration(rel).some((line) => words.every((w) => line.includes(w))),
-    ).map(([rel, name]) => `${rel}: ${name}`);
-    expect(missing).toEqual([]);
-    for (const rel of [EN, FR]) {
-      const lines = ROWS.filter(([page]) => page === rel).map(([, , ...words]) =>
-        migration(rel).findIndex((line) => words.every((w) => line.includes(w))),
-      );
-      expect(new Set(lines).size, `${rel} rows share a line`).toBe(3);
+    const found = ROWS.map(([rel, name, ...words]) => ({
+      name: `${rel}: ${name}`,
+      index: migration(rel).findIndex((line) => words.every((w) => line.includes(w))),
+    }));
+    expect(found.filter((row) => row.index < 0).map((row) => row.name)).toEqual([]);
+    for (const page of [EN, FR]) {
+      const lines = found.filter((row) => row.name.startsWith(page)).map((row) => row.index);
+      expect(new Set(lines).size, `${page} rows share a line`).toBe(3);
     }
   });
 });

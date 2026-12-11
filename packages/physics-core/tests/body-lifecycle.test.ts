@@ -8,12 +8,8 @@ function lifecycleWithLog() {
   const calls: string[] = [];
   expect(typeof api.BodyLifecycle).toBe("function");
   const lifecycle = new api.BodyLifecycle(
-    () => {
-      calls.push("create");
-    },
-    () => {
-      calls.push("remove");
-    },
+    () => calls.push("create"),
+    () => calls.push("remove"),
   );
   return { lifecycle, calls };
 }
@@ -21,36 +17,23 @@ function lifecycleWithLog() {
 /** A lifecycle and an accumulator whose apply records the impulse it gets. */
 function accumulatorWithLog() {
   const applied: Array<readonly [number, number, number]> = [];
-  expect(typeof api.BodyLifecycle).toBe("function");
   expect(typeof api.ForceAccumulator).toBe("function");
-  const lifecycle = new api.BodyLifecycle(
-    () => {},
-    () => {},
-  );
-  const force = new api.ForceAccumulator(lifecycle, (x, y, z) => {
-    applied.push([x, y, z]);
-  });
+  const { lifecycle } = lifecycleWithLog();
+  const force = new api.ForceAccumulator(lifecycle, (x, y, z) => applied.push([x, y, z]));
   return { lifecycle, force, applied };
 }
 
 describe("BodyLifecycle", () => {
   it("enable and disable run create and remove once", () => {
     const { lifecycle, calls } = lifecycleWithLog();
-    expect(lifecycle.active).toBe(true);
-    expect(calls).toEqual(["create"]);
-
+    expect([lifecycle.active, ...calls]).toEqual([true, "create"]);
     lifecycle.enable();
-    expect(calls).toEqual(["create"]);
-
     lifecycle.disable();
     lifecycle.disable();
-    expect(lifecycle.active).toBe(false);
-    expect(calls).toEqual(["create", "remove"]);
-
+    expect([lifecycle.active, ...calls]).toEqual([false, "create", "remove"]);
     lifecycle.enable();
     lifecycle.enable();
-    expect(lifecycle.active).toBe(true);
-    expect(calls).toEqual(["create", "remove", "create"]);
+    expect([lifecycle.active, ...calls]).toEqual([true, "create", "remove", "create"]);
   });
 });
 
@@ -78,7 +61,6 @@ describe("ForceAccumulator", () => {
     force.add(1, 2, 3);
     lifecycle.enable();
     force.flush(0.5);
-    expect(applied).toEqual([]);
     // A force added while active, then flushed while inactive, is dropped and cleared.
     force.add(1, 2, 3);
     lifecycle.disable();

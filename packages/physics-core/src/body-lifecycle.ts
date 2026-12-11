@@ -1,22 +1,18 @@
 /**
- * Body lifecycle and force flush, shared by both dimensions.
- *
- * A dimension supplies how a body is created and removed, and what an impulse is. Both classes
- * hold fields only: a call or a frame allocates nothing.
+ * Body lifecycle and force flush, shared by both dimensions. Fields only: a call or a frame
+ * allocates nothing. A dimension supplies how a body is created and removed, and what an impulse is.
  */
 
 /**
- * The active flag of one body, and the enable and disable skeleton around it.
- *
- * The body is created at construction, so the lifecycle starts active. `enable()` creates the
- * body only when inactive and `disable()` removes it only when active: a second call does nothing.
+ * The active flag of one body and its enable/disable skeleton. The body is created at
+ * construction, so the lifecycle starts active. A second `enable()` or `disable()` does nothing.
  */
 export class BodyLifecycle {
   private _active = true;
 
   /**
-   * @param create - Creates the body. Runs once now, and again on each `enable()` of an inactive body.
-   * @param remove - Removes the body. Runs on each `disable()` of an active body.
+   * @param create - Runs now, and on each `enable()` of an inactive body.
+   * @param remove - Runs on each `disable()` of an active body.
    */
   constructor(
     private readonly create: () => void,
@@ -30,14 +26,12 @@ export class BodyLifecycle {
     return this._active;
   }
 
-  /** Creates the body when inactive. Does nothing when active. */
   enable(): void {
     if (this._active) return;
     this.create();
     this._active = true;
   }
 
-  /** Removes the body when active. Does nothing when inactive. */
   disable(): void {
     if (!this._active) return;
     this.remove();
@@ -47,10 +41,7 @@ export class BodyLifecycle {
 
 /**
  * The continuous forces of one body, summed over a frame and applied once as force times `dt`.
- *
- * `add` does nothing while the body is inactive. `flush` applies only for a finite `dt` above
- * zero on an active body, and always clears. A 2D body adds with no `z` and ignores the third
- * component of the impulse.
+ * `add` does nothing while the body is inactive. A 2D body adds with no `z`.
  */
 export class ForceAccumulator {
   private x = 0;
@@ -58,15 +49,14 @@ export class ForceAccumulator {
   private z = 0;
 
   /**
-   * @param body - The body the forces belong to. Only its `active` flag is read.
-   * @param apply - Applies one impulse, in the dimension's own way. It must not keep its arguments.
+   * @param body - Only its `active` flag is read.
+   * @param apply - Applies one impulse. It must not keep its arguments.
    */
   constructor(
     private readonly body: { readonly active: boolean },
     private readonly apply: (x: number, y: number, z: number) => void,
   ) {}
 
-  /** Adds a force to this frame's sums. Does nothing while the body is inactive. */
   add(x: number, y: number, z = 0): void {
     if (!this.body.active) return;
     this.x += x;
@@ -74,7 +64,7 @@ export class ForceAccumulator {
     this.z += z;
   }
 
-  /** Applies the sums times `dt` when `dt` is finite and above zero and the body is active. Always clears. */
+  /** Applies the sums times `dt` for a finite `dt` above zero on an active body. Always clears. */
   flush(dt: number): void {
     const usable = this.body.active && Number.isFinite(dt) && dt > 0;
     if (usable && (this.x !== 0 || this.y !== 0 || this.z !== 0)) {
