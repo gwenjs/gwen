@@ -4,128 +4,65 @@ import { pathToFileURL } from "node:url";
 import { wasmArtifactPath } from "@gwenjs/core/testing";
 import { Physics2DErrorCodes } from "@gwenjs/physics2d";
 import { describe, expect, it } from "vitest";
+import { lockFallible } from "../support/lock";
 
-/**
- * Physics2d glue classification.
- * `result` means the glue throws `takeObject` (a wasm-bindgen `Result`).
- * `infallible` names the mechanism that keeps the call from panicking.
- * `known-panic` is a row that can still abort the instance. Issue 217 moves
- * `physics_step` and the three queries to `result` (`PHYSICS2D:INVALID_QUERY`,
- * `PHYSICS2D:INVALID_STEP_DELTA`).
- * An export matching the physics2d name rule that is missing from the table fails.
- */
-type ExportRow =
-  | { kind: "result" }
-  | { kind: "infallible"; why: string }
-  | { kind: "known-panic"; issue: number };
+const THROWS = "throw takeObject(";
+const GLUE_RUNTIME = new Set(["Engine", "JsEntityId", "default", "initSync"]);
 
-function infallible(why: string): { kind: "infallible"; why: string } {
-  return { kind: "infallible", why };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
-function result(): { kind: "result" } {
-  return { kind: "result" };
+function throws(fn: Function): boolean {
+  return Function.prototype.toString.call(fn).includes(THROWS);
 }
 
-const PHYSICS2D: Record<string, ExportRow> = {
-  path_find_2d: result(),
-  path_get_result_ptr: infallible(
-    "returns the address of this engine's path buffer, allocated once in Engine::new",
-  ),
-  physics2d_bulk_apply_impulse: result(),
-  physics2d_bulk_sync_from_rapier: result(),
-  physics2d_bulk_sync_to_rapier: result(),
-  physics_add_ball_collider: result(),
-  physics_add_box_collider: result(),
-  physics_add_rigid_body: result(),
-  physics_apply_impulse: result(),
-  physics_bulk_step_kinematics: result(),
-  physics_consume_event_metrics: infallible("returns a four-zero Vec and reads no world"),
-  physics_get_collision_event_count: infallible(
-    "returns the event buffer length, or 0 when the world is absent",
-  ),
-  physics_get_collision_events_ptr: infallible(
-    "returns the event buffer pointer, or null when the world is absent",
-  ),
-  physics_get_read_scratch_ptr: infallible(
-    "returns the address of the scratch boxed in Engine::new, and reads no world",
-  ),
-  physics_get_sensor_state: infallible("get_sensor_state returns the constant pair (0, false)"),
-  physics_init: result(),
-  physics_load_tilemap_chunk_body: result(),
-  physics_point_query: result(),
-  physics_query_radius: result(),
-  physics_query_rect: result(),
-  physics_read_linear_velocity: result(),
-  physics_read_position: result(),
-  physics_remove_rigid_body: result(),
-  physics_set_event_coalescing: infallible("the body ignores the argument"),
-  physics_set_fixed_rotation: result(),
-  physics_set_global_ccd_enabled: infallible("the body ignores the argument"),
-  physics_set_kinematic_position: result(),
-  physics_set_linear_damping: result(),
-  physics_set_linear_velocity: result(),
-  physics_set_max_linear_velocity: infallible(
-    "returns 0 or 1 from physics_set_max_linear_velocity; a refused value keeps the previous cap in set_max_linear_velocity",
-  ),
-  physics_set_quality: result(),
-  physics_set_transform_checks: infallible("stores a flag on the engine and reads no world"),
-  physics_step: result(),
-  physics_take_disabled_slots: infallible(
-    "drains [slot, code] pairs recorded by guard_dynamic_bodies via physics_take_disabled_slots; an empty drain returns Vec::new from take_disabled_slots",
-  ),
-  physics_take_transform_conflicts: infallible(
-    "drains the engine's conflict list; empty is Vec::new",
-  ),
-  physics_teleport_body: result(),
-  physics_unload_tilemap_chunk_body: result(),
-  physics_update_sensor_state: infallible("the body ignores its arguments"),
-};
+/** The constructor text of a class source, or "" when the class has none. */
+function constructorSource(source: string): string {
+  const head = /(?<![\w.])constructor\s*\([^)]*\)\s*\{/.exec(source);
+  if (head === null) return "";
+  let depth = 0;
+  for (let index = head.index + head[0].length - 1; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    else if (source[index] === "}") depth -= 1;
+    if (depth === 0) return source.slice(head.index, index + 1);
+  }
+  return "";
+}
 
-const PHYSICS_NAME = /^(?:physics_|physics2d_|path_)/;
+/** Members of a glue class whose body holds `throw takeObject(`, named as the dts names them. */
+function throwingMembers(cls: Function, owner: string): string[] {
+  const out: string[] = [];
+  if (constructorSource(Function.prototype.toString.call(cls)).includes(THROWS)) {
+    out.push(`${owner}.constructor`);
+  }
+  const proto: unknown = cls.prototype;
+  if (!isRecord(proto)) return out;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    if (name === "constructor") continue;
+    const desc = Object.getOwnPropertyDescriptor(proto, name);
+    const fn: unknown = desc?.get ?? desc?.value;
+    if (typeof fn === "function" && throws(fn)) out.push(`${owner}.${name}`);
+  }
+  return out;
+}
 
-const PLACEHOLDER_WHY = new Set(["infallible", "ok", "none", "n/a"]);
+/** Every `Class.member` and module function of the glue whose body holds `throw takeObject(`. */
+function glueThrowingNames(glue: object): string[] {
+  const Engine: unknown = Reflect.get(glue, "Engine");
+  const JsEntityId: unknown = Reflect.get(glue, "JsEntityId");
+  if (typeof Engine !== "function") throw new TypeError("the glue has no Engine");
+  return [
+    ...throwingMembers(Engine, "Engine"),
+    ...(typeof JsEntityId === "function" ? throwingMembers(JsEntityId, "JsEntityId") : []),
+    ...Object.keys(glue).filter((name) => {
+      const member: unknown = Reflect.get(glue, name);
+      return !GLUE_RUNTIME.has(name) && typeof member === "function" && throws(member);
+    }),
+  ].sort();
+}
 
 type WasmCtor = new (...args: never[]) => unknown;
-
-function symbolName(symbol: symbol): string {
-  const text = String(symbol);
-  if (text === "Symbol(nodejs.dispose)") return "Symbol(Symbol.dispose)";
-  return text;
-}
-
-function ownMethods(ctor: WasmCtor): string[] {
-  const proto = ctor.prototype as object;
-  const prototypeNames = [
-    ...Object.getOwnPropertyNames(proto),
-    ...Object.getOwnPropertySymbols(proto).map((symbol) => symbolName(symbol)),
-  ];
-  const staticNames = Object.getOwnPropertyNames(ctor).filter((name) => {
-    if (name === "prototype" || name === "length" || name === "name") return false;
-    const value: unknown = Reflect.get(ctor, name);
-    return typeof value === "function";
-  });
-  return [...prototypeNames, ...staticNames.map((name) => `static ${name}`)];
-}
-
-function moduleFunctions(mod: object): string[] {
-  return Object.keys(mod).filter((name) => typeof Reflect.get(mod, name) === "function");
-}
-
-function physicsNames(names: string[]): string[] {
-  return names.filter((name) => PHYSICS_NAME.test(name));
-}
-
-function requireReason(name: string, row: ExportRow): void {
-  if (row.kind === "result") return;
-  if (row.kind === "known-panic") {
-    expect(Number.isInteger(row.issue) && row.issue > 0, name).toBe(true);
-    return;
-  }
-  const why = row.why.trim().toLowerCase();
-  expect(why.length, name).toBeGreaterThan(0);
-  expect(PLACEHOLDER_WHY.has(why), name).toBe(false);
-}
 
 type Physics2dGlue = {
   Engine: WasmCtor;
@@ -204,35 +141,15 @@ function isPhysics2dEngineCtor(
 }
 
 describe("physics2d export inventory", () => {
-  it("classifies every physics2d export and the new PHYSICS2D codes", async () => {
+  it("the physics2d glue members that throw equal the physics2d lock fallible list", async () => {
     expect(errorCode("INVALID_QUERY")).toBe("PHYSICS2D:INVALID_QUERY");
     expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS2D:INVALID_STEP_DELTA");
 
     const glue = await loadPhysics2dGlue();
-    const actual = [
-      ...new Set([
-        ...physicsNames(ownMethods(glue.Engine)),
-        ...physicsNames(moduleFunctions(glue)),
-      ]),
-    ].sort();
-
-    const unlisted = actual.filter((name) => PHYSICS2D[name] === undefined);
-    const missing = Object.keys(PHYSICS2D)
-      .filter((name) => !actual.includes(name))
-      .sort();
-    expect(unlisted, `unlisted exports: ${unlisted.join(", ")}`).toEqual([]);
-    expect(missing, `table entries absent from the glue: ${missing.join(", ")}`).toEqual([]);
-    for (const [name, row] of Object.entries(PHYSICS2D)) {
-      requireReason(name, row);
-      if (row.kind === "result") {
-        expect(glueThrows(glue, glue.Engine, name), name).toBe(true);
-      }
-    }
+    expect(glueThrowingNames(glue)).toEqual([...lockFallible()].sort());
   });
 
   it("has no known-panic row", async () => {
-    const knownPanic = Object.values(PHYSICS2D).filter((row) => row.kind === "known-panic");
-    expect(knownPanic).toEqual([]);
     expect(errorCode("INVALID_QUERY")).toBe("PHYSICS2D:INVALID_QUERY");
     expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS2D:INVALID_STEP_DELTA");
 
@@ -273,12 +190,4 @@ function thrownWasmCode(run: () => unknown): unknown {
     return Reflect.get(err, "code");
   }
   return undefined;
-}
-
-function glueThrows(mod: object, ctor: WasmCtor, name: string): boolean {
-  const onProto = Object.getOwnPropertyDescriptor(ctor.prototype as object, name)?.value;
-  const onModule = Reflect.get(mod, name);
-  const fn = typeof onProto === "function" ? onProto : onModule;
-  if (typeof fn !== "function") return false;
-  return Function.prototype.toString.call(fn).includes("throw takeObject");
 }

@@ -4,14 +4,67 @@ import { pathToFileURL } from "node:url";
 import { wasmArtifactPath } from "@gwenjs/core/testing";
 import { Physics3DErrorCodes } from "@gwenjs/physics3d";
 import { describe, expect, it } from "vitest";
+import { lockFallible } from "../support/lock";
+
+const THROWS = "throw takeObject(";
+const GLUE_RUNTIME = new Set(["Engine", "JsEntityId", "default", "initSync"]);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function throws(fn: Function): boolean {
+  return Function.prototype.toString.call(fn).includes(THROWS);
+}
+
+/** The constructor text of a class source, or "" when the class has none. */
+function constructorSource(source: string): string {
+  const head = /(?<![\w.])constructor\s*\([^)]*\)\s*\{/.exec(source);
+  if (head === null) return "";
+  let depth = 0;
+  for (let index = head.index + head[0].length - 1; index < source.length; index += 1) {
+    if (source[index] === "{") depth += 1;
+    else if (source[index] === "}") depth -= 1;
+    if (depth === 0) return source.slice(head.index, index + 1);
+  }
+  return "";
+}
+
+/** Members of a glue class whose body holds `throw takeObject(`, named as the dts names them. */
+function throwingMembers(cls: Function, owner: string): string[] {
+  const out: string[] = [];
+  if (constructorSource(Function.prototype.toString.call(cls)).includes(THROWS)) {
+    out.push(`${owner}.constructor`);
+  }
+  const proto: unknown = cls.prototype;
+  if (!isRecord(proto)) return out;
+  for (const name of Object.getOwnPropertyNames(proto)) {
+    if (name === "constructor") continue;
+    const desc = Object.getOwnPropertyDescriptor(proto, name);
+    const fn: unknown = desc?.get ?? desc?.value;
+    if (typeof fn === "function" && throws(fn)) out.push(`${owner}.${name}`);
+  }
+  return out;
+}
+
+/** Every `Class.member` and module function of the glue whose body holds `throw takeObject(`. */
+function glueThrowingNames(glue: object): string[] {
+  const Engine: unknown = Reflect.get(glue, "Engine");
+  const JsEntityId: unknown = Reflect.get(glue, "JsEntityId");
+  if (typeof Engine !== "function") throw new TypeError("the glue has no Engine");
+  return [
+    ...throwingMembers(Engine, "Engine"),
+    ...(typeof JsEntityId === "function" ? throwingMembers(JsEntityId, "JsEntityId") : []),
+    ...Object.keys(glue).filter((name) => {
+      const member: unknown = Reflect.get(glue, name);
+      return !GLUE_RUNTIME.has(name) && typeof member === "function" && throws(member);
+    }),
+  ].sort();
+}
+
+type WasmCtor = new (...args: never[]) => unknown;
 
 /**
- * Physics3d glue classification.
- * `result` means the glue throws `takeObject` (a wasm-bindgen `Result`).
- * `infallible` names the mechanism that keeps the call from panicking.
- * `known-panic` is a row that can still abort the instance. Issue 217 moves
- * `physics3d_step` and the three queries to `result` (`PHYSICS3D:INVALID_QUERY`,
- * `PHYSICS3D:INVALID_STEP_DELTA`).
  * `trimesh_builder` refuses each vertex above `1e9` (`check_collider_coordinate`,
  * `world.rs:529-531`). `decoded_mesh_is_valid` applies that cap on `load_bvh_collider`
  * (`world.rs:614-617`). parry3d-0.31.1 `query/point/point_composite_shape.rs:199-202`
@@ -21,202 +74,17 @@ import { describe, expect, it } from "vitest";
  * and `mesh pose kinematic 1e19 cap` (`physics3d_float_probe.rs`) use a pose up to
  * `f32::MAX` and do not panic. The query-point cap `MAX_WORLD_EXTENT` is a separate
  * input guard.
- * An export matching the physics3d name rule that is missing from the table fails.
- * A `result` row whose glue does not throw fails.
- * An `infallible` row whose glue throws fails.
  */
-type ExportRow =
-  | { kind: "result" }
-  | { kind: "infallible"; why: string }
-  | { kind: "known-panic"; issue: number };
-
-function infallible(why: string): { kind: "infallible"; why: string } {
-  return { kind: "infallible", why };
-}
-
-function result(): { kind: "result" } {
-  return { kind: "result" };
-}
-
-const PHYSICS3D: Record<string, ExportRow> = {
-  physics3d_add_ball_joint: result(),
-  physics3d_add_body: result(),
-  physics3d_add_box_collider: result(),
-  physics3d_add_capsule_collider: result(),
-  physics3d_add_character_controller: result(),
-  physics3d_add_compound_collider: result(),
-  physics3d_add_convex_collider: result(),
-  physics3d_add_fixed_joint: result(),
-  physics3d_add_force: result(),
-  physics3d_add_force_at_point: result(),
-  physics3d_add_heightfield_collider: result(),
-  physics3d_add_mesh_collider: result(),
-  physics3d_add_prismatic_joint: result(),
-  physics3d_add_revolute_joint: result(),
-  physics3d_add_sphere_collider: result(),
-  physics3d_add_spring_joint: result(),
-  physics3d_add_torque: result(),
-  physics3d_apply_angular_impulse: result(),
-  physics3d_apply_impulse: result(),
-  physics3d_bulk_spawn_static_boxes: result(),
-  physics3d_bulk_step_kinematic_rotations: result(),
-  physics3d_bulk_step_kinematics: result(),
-  physics3d_cast_ray: result(),
-  physics3d_cast_shape: result(),
-  physics3d_character_controller_move: result(),
-  physics3d_consume_events: result(),
-  physics3d_find_path_3d: result(),
-  physics3d_get_angular_velocity: result(),
-  physics3d_get_body_kind: result(),
-  physics3d_get_body_state: result(),
-  physics3d_get_cc_sab_ptr: infallible(
-    "returns the address of the fixed cc_state array without reading it (world.rs:3082-3084)",
-  ),
-  physics3d_get_collision_event_count: infallible(
-    "returns the event buffer length, or 0 when the world is absent (world.rs:509-511)",
-  ),
-  physics3d_get_collision_events_ptr: infallible(
-    "returns the event buffer address, or 0 when the world is absent (world.rs:504-506)",
-  ),
-  physics3d_get_gravity_scale: result(),
-  physics3d_get_linear_velocity: result(),
-  physics3d_get_max_cc_entities: infallible(
-    "returns the constant MAX_CC_ENTITIES (world.rs:3098-3100)",
-  ),
-  physics3d_get_path_buffer_ptr_3d: result(),
-  physics3d_get_sensor_state: result(),
-  physics3d_has_body: result(),
-  physics3d_init: infallible(
-    "PhysicsWorld3D::new stores the three gravity floats and builds empty rapier sets; the max_entities argument is unused (world.rs:318-351)",
-  ),
-  physics3d_init_navgrid_3d: result(),
-  physics3d_is_body_sleeping: result(),
-  physics3d_load_bvh_collider: result(),
-  physics3d_lock_rotations: result(),
-  physics3d_lock_translations: result(),
-  physics3d_overlap_shape: result(),
-  // Vertex cap 1e9 at world.rs:529-531. decoded_mesh_is_valid applies it at world.rs:614-617.
-  // Probe cases mesh pose fixed 1e19 1m, mesh pose fixed 1e19 cap, mesh pose fixed 1e30 1m,
-  // mesh pose fixed 1e30 cap, mesh pose fixed max 1m, mesh pose fixed max cap,
-  // mesh pose kinematic 1e19 1m and mesh pose kinematic 1e19 cap: pose up to f32::MAX, no panic.
-  physics3d_project_point: result(),
-  physics3d_rebuild_mesh_collider: result(),
-  physics3d_remove_body: result(),
-  physics3d_remove_character_controller: result(),
-  physics3d_remove_collider: result(),
-  physics3d_remove_joint: result(),
-  physics3d_set_angular_velocity: result(),
-  physics3d_set_body_kind: result(),
-  physics3d_set_body_sleeping: result(),
-  physics3d_set_body_solver_iterations: result(),
-  physics3d_set_body_state: result(),
-  physics3d_set_event_coalescing: result(),
-  physics3d_set_gravity_scale: result(),
-  physics3d_set_joint_enabled: result(),
-  physics3d_set_joint_motor_position: result(),
-  physics3d_set_joint_motor_velocity: result(),
-  physics3d_set_kinematic_position: result(),
-  physics3d_set_linear_velocity: result(),
-  physics3d_set_max_linear_velocity: infallible(
-    "bindings.rs:1922-1927 returns 0 or 1 and has no Result; world.rs:808-809 compares the float and does not index",
-  ),
-  physics3d_set_quality: result(),
-  physics3d_step: result(),
-  physics3d_take_disabled_slots: infallible(
-    "bindings.rs:1909-1914 returns a Vec and has no Result; world.rs:797-800 replaces the buffer with mem::replace and does not index it",
-  ),
-  physics3d_update_heightfield_collider: result(),
-  physics3d_update_sensor_state: result(),
-  physics3d_wake_all: result(),
-};
-
-const PHYSICS3D_NAME = /^physics3d_|_3d$/;
-
-const PLACEHOLDER_WHY = new Set(["infallible", "ok", "none", "n/a"]);
-
-type WasmCtor = new (...args: never[]) => unknown;
-
-function symbolName(symbol: symbol): string {
-  const text = String(symbol);
-  if (text === "Symbol(nodejs.dispose)") return "Symbol(Symbol.dispose)";
-  return text;
-}
-
-function ownMethods(ctor: WasmCtor): string[] {
-  const proto = ctor.prototype as object;
-  const prototypeNames = [
-    ...Object.getOwnPropertyNames(proto),
-    ...Object.getOwnPropertySymbols(proto).map((symbol) => symbolName(symbol)),
-  ];
-  const staticNames = Object.getOwnPropertyNames(ctor).filter((name) => {
-    if (name === "prototype" || name === "length" || name === "name") return false;
-    const value: unknown = Reflect.get(ctor, name);
-    return typeof value === "function";
-  });
-  return [...prototypeNames, ...staticNames.map((name) => `static ${name}`)];
-}
-
-function moduleFunctions(mod: object): string[] {
-  return Object.keys(mod).filter((name) => typeof Reflect.get(mod, name) === "function");
-}
-
-function physicsNames(names: string[]): string[] {
-  return names.filter((name) => PHYSICS3D_NAME.test(name));
-}
-
-function requireReason(name: string, row: ExportRow): void {
-  if (row.kind === "result") return;
-  if (row.kind === "known-panic") {
-    expect(Number.isInteger(row.issue) && row.issue > 0, name).toBe(true);
-    return;
-  }
-  const why = row.why.trim().toLowerCase();
-  expect(why.length, name).toBeGreaterThan(0);
-  expect(PLACEHOLDER_WHY.has(why), name).toBe(false);
-}
-
-function glueThrows(mod: object, ctor: WasmCtor, name: string): boolean {
-  const onProto = Object.getOwnPropertyDescriptor(ctor.prototype as object, name)?.value;
-  const onModule = Reflect.get(mod, name);
-  const fn = typeof onProto === "function" ? onProto : onModule;
-  if (typeof fn !== "function") return false;
-  return Function.prototype.toString.call(fn).includes("throw takeObject");
-}
-
 describe("physics3d export inventory", () => {
-  it("classifies every physics3d export and the new PHYSICS3D codes", async () => {
-    const jsPath = wasmArtifactPath("physics3d", "gwen_core.js");
-    const glue = (await import(pathToFileURL(jsPath).href)) as { Engine: WasmCtor };
-    const actual = [
-      ...new Set([
-        ...physicsNames(ownMethods(glue.Engine)),
-        ...physicsNames(moduleFunctions(glue)),
-      ]),
-    ].sort();
-
-    const unlisted = actual.filter((name) => PHYSICS3D[name] === undefined);
-    const missing = Object.keys(PHYSICS3D)
-      .filter((name) => !actual.includes(name))
-      .sort();
-    expect(unlisted, `unlisted exports: ${unlisted.join(", ")}`).toEqual([]);
-    expect(missing, `table entries absent from the glue: ${missing.join(", ")}`).toEqual([]);
-    for (const [name, row] of Object.entries(PHYSICS3D)) {
-      requireReason(name, row);
-      const throws = glueThrows(glue, glue.Engine, name);
-      if (row.kind === "result") {
-        expect(throws, `${name} is a result row but the glue does not throw`).toBe(true);
-      } else if (row.kind === "infallible") {
-        expect(throws, `${name} throws in the glue: flip its row to result`).toBe(false);
-      }
-    }
-
+  it("the physics3d glue members that throw equal the physics3d lock fallible list", async () => {
     expect(errorCode("INVALID_QUERY")).toBe("PHYSICS3D:INVALID_QUERY");
     expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS3D:INVALID_STEP_DELTA");
+
+    const glue = await loadPhysics3dGlue();
+    expect(glueThrowingNames(glue)).toEqual([...lockFallible()].sort());
   });
 
   it("has no known-panic row", async () => {
-    const knownPanic = Object.values(PHYSICS3D).filter((row) => row.kind === "known-panic");
-    expect(knownPanic).toEqual([]);
     expect(errorCode("INVALID_QUERY")).toBe("PHYSICS3D:INVALID_QUERY");
     expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS3D:INVALID_STEP_DELTA");
 

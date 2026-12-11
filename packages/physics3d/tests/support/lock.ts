@@ -4,18 +4,28 @@ import { fileURLToPath } from "node:url";
 /** The build whose WASM interface lock this package's tests read. */
 export const BUILD = "physics3d";
 
-/** Every `<name>(<p1, p2, …>)` row of the `js` list of `scripts/wasm-interface/physics3d.lock.json`. */
-export function lockJsRows(): readonly string[] {
+/** One list of rows (`js` or `fallible`) of `scripts/wasm-interface/physics3d.lock.json`. */
+function lockRows(list: "js" | "fallible"): readonly string[] {
   const path = fileURLToPath(
     new URL("../../../../scripts/wasm-interface/physics3d.lock.json", import.meta.url),
   );
   const lock: unknown = JSON.parse(readFileSync(path, "utf8"));
-  const js: unknown =
-    typeof lock === "object" && lock !== null ? Reflect.get(lock, "js") : undefined;
-  if (!Array.isArray(js) || !js.every((row) => typeof row === "string")) {
-    throw new Error('physics3d.lock.json has no "js" list of rows');
+  const rows: unknown =
+    typeof lock === "object" && lock !== null ? Reflect.get(lock, list) : undefined;
+  if (!Array.isArray(rows) || !rows.every((row) => typeof row === "string")) {
+    throw new Error(`physics3d.lock.json has no "${list}" list of rows`);
   }
-  return js;
+  return rows;
+}
+
+/** Every `<name>(<p1, p2, …>)` row of the `js` list of `scripts/wasm-interface/physics3d.lock.json`. */
+export function lockJsRows(): readonly string[] {
+  return lockRows("js");
+}
+
+/** The `Class.member` names of the `fallible` list of `scripts/wasm-interface/physics3d.lock.json`. */
+export function lockFallible(): readonly string[] {
+  return lockRows("fallible");
 }
 
 /** The parameter count of each export the lock names, by export name. */
