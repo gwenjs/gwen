@@ -146,7 +146,7 @@ fn source(file: &str) -> Result<String, String> {
 
 #[test]
 fn the_eight_node_exports_only_delegate_to_the_core() -> Result<(), String> {
-    let text = source("src/bindings.rs")?;
+    let text = source("src/bindings/transform3d.rs")?;
     let mut failures = Vec::new();
     let names = "add set_position set_rotation set_scale set_parent mark_teleport has read_world";
     for name in names.split_whitespace() {
@@ -318,7 +318,7 @@ fn two_cores_own_separate_3d_history_buffers_and_2d_stays_zero() -> Done {
 
 #[test]
 fn the_two_3d_history_exports_only_delegate_to_the_core() -> Result<(), String> {
-    let text = source("src/bindings.rs")?;
+    let text = source("src/bindings/transform3d.rs")?;
     let mut failures = Vec::new();
     for name in ["transform3d_history_commit", "transform3d_history_ptr"] {
         let head = format!("pub fn {name}(");

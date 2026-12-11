@@ -935,11 +935,12 @@ impl Engine {\n    pub fn new(max_entities: u32) -> Result<Engine, CoreError> {\
     );
 
     let files = read_src()?;
-    let surface = files
+    let surface: String = files
         .iter()
-        .find(|(file, _)| file == "bindings.rs")
-        .map_or("", |(_, text)| text.as_str());
-    assert_eq!(engine_surface_failures(surface), none);
+        .filter(|(file, _)| in_surface(file))
+        .map(|(_, text)| text.as_str())
+        .collect();
+    assert_eq!(engine_surface_failures(&surface), none);
     Ok(())
 }
 
