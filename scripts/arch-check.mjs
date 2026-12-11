@@ -299,17 +299,15 @@ function underPrefix(path, prefix) {
 function onTestSide(map, rule, file, from) {
   const unit = (map.units ?? []).find((item) => item.id === from);
   if (!unit || typeof unit.path !== "string" || !file.startsWith(`${unit.path}/src/`)) return true;
-  const prefixes = rule.testSources?.[from];
   const rel = file.slice(unit.path.length + 1);
-  return Array.isArray(prefixes) && prefixes.some((prefix) => underPrefix(rel, prefix));
+  return (rule.testSources?.[from] ?? []).some((prefix) => underPrefix(rel, prefix));
 }
 
 function classifyCore(map, file, from, hit) {
   const rule = coreRule(map);
   if (!rule || !isCoreSpecifier(hit.specifier) || from === CORE_UNIT) return null;
-  if (Array.isArray(rule.allow) && rule.allow.includes(from)) return null;
-  if (Array.isArray(rule.fixtures) && rule.fixtures.some((path) => underPrefix(file, path)))
-    return null;
+  if ((rule.allow ?? []).includes(from)) return null;
+  if ((rule.fixtures ?? []).some((path) => underPrefix(file, path))) return null;
   if (CORE_TEST_ENTRIES.has(hit.specifier) && onTestSide(map, rule, file, from)) return null;
   return asViolation(rule, file, hit.line, hit.specifier, from, CORE_UNIT);
 }
@@ -594,19 +592,16 @@ function manifestViolations(map, names, root) {
 function coreManifestViolations(map, root) {
   const rule = coreRule(map);
   if (!rule) return [];
-  const allow = Array.isArray(rule.allow) ? rule.allow : [];
   const found = [];
   for (const unit of map.units ?? []) {
-    if (unit.kind !== "package" || typeof unit.path !== "string") continue;
-    if (unit.id === CORE_UNIT || allow.includes(unit.id)) continue;
+    if (unit.kind !== "package" || unit.id === CORE_UNIT || (rule.allow ?? []).includes(unit.id))
+      continue;
     const file = `${unit.path}/package.json`;
-    const path = join(root, file);
-    if (!existsSync(path)) continue;
-    const text = readFileSync(path, "utf8");
+    if (!existsSync(join(root, file))) continue;
+    const text = readFileSync(join(root, file), "utf8");
     const parsed = JSON.parse(text);
     for (const field of CORE_RUNTIME_FIELDS) {
-      const block = parsed[field];
-      if (!block || typeof block !== "object" || !Object.hasOwn(block, CORE_UNIT)) continue;
+      if (!Object.hasOwn(parsed[field] ?? {}, CORE_UNIT)) continue;
       const line = manifestLine(text, field, CORE_UNIT);
       found.push(asViolation(rule, file, line, CORE_UNIT, unit.id, CORE_UNIT));
     }
@@ -784,19 +779,16 @@ function coreRuleFaults(map) {
   const lines = [];
   for (const rule of map.rules ?? []) {
     if (rule.kind !== "core-dependency") continue;
-    for (const id of Array.isArray(rule.allow) ? rule.allow : [])
-      if (!units.has(id)) lines.push(`${rule.id}: unknown unit ${id}`);
+    const unknown = (id) => (units.has(id) ? [] : [`${rule.id}: unknown unit ${id}`]);
+    lines.push(...(rule.allow ?? []).flatMap(unknown));
     for (const [id, prefixes] of Object.entries(rule.testSources ?? {})) {
-      if (!units.has(id)) lines.push(`${rule.id}: unknown unit ${id}`);
-      for (const prefix of Array.isArray(prefixes) ? prefixes : []) {
-        if (typeof prefix !== "string" || !underPrefix(prefix, "src"))
+      lines.push(...unknown(id));
+      for (const prefix of prefixes)
+        if (!underPrefix(prefix, "src"))
           lines.push(`${rule.id}: testSources ${prefix} of ${id} is not under src/`);
-      }
     }
-    for (const path of Array.isArray(rule.fixtures) ? rule.fixtures : []) {
-      if (typeof path !== "string" || path.replace(/\/+$/, "") === "")
-        lines.push(`${rule.id}: empty fixtures entry`);
-    }
+    for (const path of rule.fixtures ?? [])
+      if (path.replace(/\/+$/, "") === "") lines.push(`${rule.id}: empty fixtures entry`);
   }
   return lines;
 }
