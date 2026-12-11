@@ -2,5 +2,28 @@
   "toolchain": {
     "rust": "1.0.0-fixture",
     "wasmPack": "0.0.1-fixture"
-  }
+  },
+  "builds": [
+    {
+      "name": "light",
+      "outDir": "packages/core/wasm/light",
+      "dev": true,
+      "factory": true,
+      "lock": true
+    },
+    {
+      "name": "physics2d",
+      "outDir": "packages/core/wasm/physics2d",
+      "dev": true,
+      "factory": true,
+      "lock": true
+    },
+    {
+      "name": "physics3d",
+      "outDir": "packages/core/wasm/physics3d",
+      "dev": true,
+      "factory": true,
+      "lock": true
+    }
+  ]
 }
