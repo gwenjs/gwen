@@ -24,7 +24,7 @@ const EXPRESSION_SUFFIX = ")),__temp=await __temp,__restore(),__temp)";
 const BINDING = " let __temp, __restore;";
 const RETURN_OPEN = "{ let __temp, __restore; return ";
 const RETURN_CLOSE = " }";
-const HELPER_IMPORT = 'import { executeAsync as __executeAsync } from "@gwenjs/core/internal";\n';
+const HELPER_IMPORT = 'import { executeAsync as __executeAsync } from "@gwenjs/core/bootstrap";\n';
 
 const NESTED_WHAT = "Nested await inside an await argument.";
 const NESTED_HINT = "Assign the inner await to a const first.";
@@ -165,7 +165,7 @@ function helperAt(program: Program): number | undefined {
 function helperBound(program: Program): boolean {
   for (const statement of program.body) {
     if (statement.type !== "ImportDeclaration") continue;
-    if (statement.source.value !== "@gwenjs/core/internal") continue;
+    if (statement.source.value !== "@gwenjs/core/bootstrap") continue;
     for (const spec of statement.specifiers) {
       if (spec.local.name === "__executeAsync") return true;
     }

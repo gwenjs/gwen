@@ -1,0 +1,12 @@
+/**
+ * @gwenjs/core/bootstrap — no semver guarantee.
+ * Framework packages and generated code only. Re-exports, nothing else.
+ */
+
+export { executeAsync } from "./engine/context";
+export { WasmBridgeImpl } from "./bridge/wasm-bridge";
+export { SceneEnginePlugin } from "./scene/engine-plugin";
+export { runScenePreload } from "./scene/run-scene-preload";
+export { TweenPlugin } from "./tween/engine-plugin";
+export type { TweenPluginOptions } from "./tween/engine-plugin";
+export { registerSceneHandles } from "./hmr/scene-handles";

@@ -257,8 +257,8 @@ export function generateEntryModule(
   lines.push(
     'import { createEngine } from "@gwenjs/core";',
     hasScenesDir
-      ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/internal";'
-      : 'import { WasmBridgeImpl } from "@gwenjs/core/internal";',
+      ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/bootstrap";'
+      : 'import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";',
     ...bootstrapDeclarations.map((d, i) =>
       d.export
         ? `import { ${d.export} as _gwenBoot${i} } from ${JSON.stringify(d.src)};`

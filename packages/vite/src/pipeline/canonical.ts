@@ -56,6 +56,7 @@ export function engineEntryTarget(id: string): string | null {
 /** Core `exports` keys that are not runtime subpaths: tooling, wasm artefacts, build modules. */
 function isRuntimeExportKey(key: string): boolean {
   if (key === "./testing" || key === "./internal" || key === "./node") return false;
+  if (key === "./bootstrap" || key === "./hmr") return false;
   if (key === "./package.json") return false;
   if (key.startsWith("./wasm/")) return false;
   return !key.endsWith("/module");

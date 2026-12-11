@@ -5,8 +5,8 @@ import {
   hotReplacePlugin,
   hotReplaceScene,
   hotReplaceSystem,
-} from "@gwenjs/core/internal";
-import type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/internal";
+} from "@gwenjs/core/hmr";
+import type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/hmr";
 import type { ComponentDefinition, ComponentSchema, GwenEngine } from "@gwenjs/core";
 import type { ActorDefinition, LayoutDefinition, PlaceHandle } from "@gwenjs/core/actor";
 import type { SceneFactory } from "@gwenjs/core/scene";
