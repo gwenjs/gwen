@@ -1,4 +1,4 @@
-import { CoreErrorCodes } from "@gwenjs/core";
+import { CoreErrorCodes } from "@gwenjs/schema";
 import { ConformanceErrorCodes } from "../error-codes.js";
 import type { ConformanceFinding } from "../types.js";
 import { isPlugin, thrownCode } from "./call-factory.js";

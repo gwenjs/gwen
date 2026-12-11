@@ -1,5 +1,4 @@
-import { CoreErrorCodes } from "@gwenjs/core";
-import type { GwenPlugin } from "@gwenjs/schema";
+import { CoreErrorCodes, type GwenPlugin } from "@gwenjs/schema";
 import { isRecord } from "../json.js";
 
 /**

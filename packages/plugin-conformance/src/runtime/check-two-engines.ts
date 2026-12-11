@@ -1,5 +1,5 @@
-import { CoreErrorCodes, type GwenEngine } from "@gwenjs/core";
-import type { GwenPlugin } from "@gwenjs/schema";
+import { CoreErrorCodes, type GwenPlugin } from "@gwenjs/schema";
+import type { RuntimeEngine } from "./types.js";
 import { ConformanceErrorCodes } from "../error-codes.js";
 import type { ConformanceFinding } from "../types.js";
 import { callExport, isPlugin } from "./call-factory.js";
@@ -24,7 +24,7 @@ function twoEngines(name: string, message: string): ConformanceFinding {
 }
 
 /** The second engine still has the plugin and every `provides` key. */
-function engineKeeps(engine: GwenEngine, plugin: GwenPlugin): boolean {
+function engineKeeps(engine: RuntimeEngine, plugin: GwenPlugin): boolean {
   if (!engine.getStats().plugins.includes(plugin.name)) return false;
   for (const key of provideKeys(plugin)) {
     if (engine.tryInject(key) === undefined) return false;

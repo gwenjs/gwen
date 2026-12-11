@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
-import { CoreErrorCodes } from "@gwenjs/core";
+import { CoreErrorCodes } from "@gwenjs/schema";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
 import { withPrivateTmpdir } from "../helpers/fixture.js";

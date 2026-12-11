@@ -1,5 +1,5 @@
-import { CoreErrorCodes, type GwenEngine } from "@gwenjs/core";
-import type { GwenPlugin } from "@gwenjs/schema";
+import { CoreErrorCodes, type GwenPlugin } from "@gwenjs/schema";
+import type { RuntimeEngine } from "./types.js";
 import { ConformanceErrorCodes } from "../error-codes.js";
 import { isRecord } from "../json.js";
 import type { ConformanceFinding } from "../types.js";
@@ -154,7 +154,7 @@ async function installSiblings(
   context: RuntimeCheckContext,
   plugin: GwenPlugin,
   currentExport: string,
-  engine: GwenEngine,
+  engine: RuntimeEngine,
 ): Promise<void> {
   const needed = new Set(requiredPluginNames(plugin));
   needed.delete(plugin.name);

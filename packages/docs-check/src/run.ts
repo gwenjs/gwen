@@ -4,8 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
-import { createRealEngine } from "@gwenjs/core/testing";
-import type { GwenEngine } from "@gwenjs/core";
+import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 
 const ENGINE = "__GWEN_DOCS_ENGINE__";
@@ -52,7 +51,7 @@ export async function runSnippet(
   if (failure) throw failure;
 }
 
-async function execute(code: string, engine: GwenEngine): Promise<void> {
+async function execute(code: string, engine: RealEngineHandle["engine"]): Promise<void> {
   const compiled = ts.transpileModule(code, {
     compilerOptions: {
       module: ts.ModuleKind.ESNext,

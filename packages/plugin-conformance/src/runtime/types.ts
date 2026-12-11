@@ -1,6 +1,9 @@
-import type { GwenEngine } from "@gwenjs/core";
+import type { RealEngineHandle } from "@gwenjs/core/testing";
 import type { GwenPlugin } from "@gwenjs/schema";
 import type { ConformanceFinding } from "../types.js";
+
+/** The full engine a runtime check boots, as the testing entry of core hands it out. */
+export type RuntimeEngine = RealEngineHandle["engine"];
 
 /** Ids of the runtime checks, in check order. Not part of the static check list. */
 export type RuntimeCheckId =
@@ -42,7 +45,7 @@ export interface PluginConformanceSpec {
   readonly official?: boolean;
   readonly frameworkProviders?: readonly (() => GwenPlugin)[];
   /** Runs before the first advance. The argument is the core engine. */
-  readonly fixture?: (engine: GwenEngine) => void | Promise<void>;
+  readonly fixture?: (engine: RealEngineHandle["engine"]) => void | Promise<void>;
   /** How many frames to advance. Default 3, minimum 1. */
   readonly frames?: number;
   readonly variant?: "light" | "physics2d" | "physics3d";

@@ -3,7 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
 import { CameraCorePlugin } from "@gwenjs/camera-core";
-import { defineComponent, Types, type GwenEngine } from "@gwenjs/core";
+import { defineComponent, Types, type GwenEngine } from "#gwen/core";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
 import { seedChunk } from "../fixtures/runtime/chunk-on-update/src/index.js";
