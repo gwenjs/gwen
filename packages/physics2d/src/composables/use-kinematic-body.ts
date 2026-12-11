@@ -7,8 +7,8 @@
  * `onBeforeUpdate` integration, by explicit {@link KinematicBodyHandle.moveTo} calls, or at once
  * by {@link KinematicBodyHandle.teleport}.
  */
-import { onBeforeUpdate } from "@gwenjs/core/system";
-import { useEntityId } from "@gwenjs/core/actor";
+import { onBeforeUpdate } from "#gwen/system";
+import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types";
 import { usePhysics2D } from "../composables";

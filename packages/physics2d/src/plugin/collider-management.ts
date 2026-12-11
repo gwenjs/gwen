@@ -1,4 +1,4 @@
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "@gwenjs/schema";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
 import type { ColliderOptions } from "../types";

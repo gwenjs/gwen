@@ -16,7 +16,7 @@ describe("helper contracts", () => {
 
   it("accepts nullable snapshot fields", () => {
     const snapshot: PhysicsEntitySnapshot = {
-      entityId: BigInt(7) as import("@gwenjs/core").EntityId,
+      entityId: BigInt(7) as import("@gwenjs/schema").EntityId,
       position: null,
       velocity: null,
     };

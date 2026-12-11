@@ -2,9 +2,11 @@
  * @file onSensorEnter() / onSensorExit() composable tests.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { defineComponent, GwenContextError, Types, type GwenEngine } from "@gwenjs/core";
+import { defineComponent, type GwenEngine } from "#gwen/core";
+import { GwenContextError } from "@gwenjs/kit";
+import { Types } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { onSensorEnter as coreOnSensorEnter } from "@gwenjs/physics-core";
 import {
   _dispatchSensorEnter,

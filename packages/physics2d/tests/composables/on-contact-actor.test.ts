@@ -2,9 +2,10 @@
  * onContact() inside a real defineActor factory, with no entityId argument.
  */
 import { describe, it, expect } from "vitest";
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineActor, definePrefab } from "#gwen/actor";
 import { onContact, _dispatchContactEvent } from "../../src/composables/on-contact.js";
 import type { CollisionContact } from "../../src/types.js";
 

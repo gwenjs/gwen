@@ -7,8 +7,8 @@
  * - During a plugin lifecycle hook (setup, onUpdate, etc.)
  */
 
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/schema";
+import { useEngine } from "#gwen/core";
+import { GwenPluginNotFoundError, type EntityId } from "@gwenjs/schema";
 import type { Physics2DAPI } from "./types";
 // Type import: augments GwenProvides with 'physics2d'.
 import type {} from "./augment";

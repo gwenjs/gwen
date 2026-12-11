@@ -8,12 +8,13 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { GwenLogEntry } from "@gwenjs/schema";
 
-import { defineActor, definePrefab, useTransform } from "@gwenjs/core/actor";
-import { defineLayout } from "@gwenjs/core/actor";
-import { placeActor } from "@gwenjs/core/actor";
-import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "@gwenjs/core/actor";
-import { useLayout } from "@gwenjs/core/actor";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useTransform } from "#gwen/actor";
+import { defineLayout } from "#gwen/actor";
+import { placeActor } from "#gwen/actor";
+import type { LayoutDefinition, LayoutHandle, PlaceHandle } from "#gwen/actor";
+import { useLayout } from "#gwen/actor";
+import { defineComponent } from "#gwen/core";
+import { Types, type EntityId } from "@gwenjs/schema";
 import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";

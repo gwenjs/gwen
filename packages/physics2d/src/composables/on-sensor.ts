@@ -1,8 +1,8 @@
 /**
  * @file Sensor test seams of the 2D plugin. The composables come from `@gwenjs/physics-core`.
  */
-import { useEngine } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import { createSensorRegistry } from "@gwenjs/physics-core";
 
@@ -43,7 +43,7 @@ export function _clearSensorCallbacks(sensorOrEntity: number | EntityId, sensorI
 }
 
 /** @internal Drop every sensor callback owned by `engine`. */
-export function clearEngineSensors(engine: GwenEngine): void {
+export function clearEngineSensors(engine: GwenPluginEngine): void {
   const entries = createSensorRegistry().peek(engine)?.entries;
   if (entries !== undefined) entries.length = 0;
 }

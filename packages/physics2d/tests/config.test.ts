@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Physics2DPlugin } from "../src/index";
-import { GwenConfigError } from "@gwenjs/core";
+import { GwenConfigError } from "@gwenjs/schema";
 import * as config from "../src/config";
 
 describe("checkPhysics2DConfig", () => {

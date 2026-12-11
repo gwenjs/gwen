@@ -5,8 +5,8 @@
  * `useWasmSurface(PHYSICS2D_SURFACE)` from `@gwenjs/core/bridge`.
  */
 
-import { defineWasmSurface } from "@gwenjs/core/bridge";
-import type { WasmSurfaceHandle, WasmSurfaceSpec } from "@gwenjs/core/bridge";
+import { defineWasmSurface } from "#gwen/bridge";
+import type { WasmSurfaceHandle, WasmSurfaceSpec } from "#gwen/bridge";
 import type { Physics2DWasmBridge } from "./bridge";
 import { PHYSICS2D_WASM_EXPORTS } from "./wasm-export-names";
 

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { GwenError, type GwenErrorPayload } from "@gwenjs/schema";
-import { CoreErrorCodes, defineComponent, Types } from "@gwenjs/core";
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { CoreErrorCodes, Types } from "@gwenjs/schema";
+import { defineComponent } from "#gwen/core";
+import { defineActor, definePrefab } from "#gwen/actor";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";

@@ -2,7 +2,8 @@
  * @file onContact() / _dispatchContactEvent() tests.
  */
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { GwenContextError, type GwenEngine } from "@gwenjs/core";
+import { GwenContextError } from "@gwenjs/kit";
+import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { onContact as coreOnContact } from "@gwenjs/physics-core";
 import {

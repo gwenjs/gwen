@@ -3,7 +3,8 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { GwenContextError, type GwenEngine } from "@gwenjs/core";
+import { GwenContextError } from "@gwenjs/kit";
+import { type GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
 import { createContactRegistry } from "@gwenjs/physics-core";
 import { Physics2DPlugin } from "../src/index.js";

@@ -9,8 +9,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import type { KinematicBodyHandle } from "../../src/types";
 
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab } from "#gwen/actor";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";

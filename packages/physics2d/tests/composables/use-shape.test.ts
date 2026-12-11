@@ -7,11 +7,11 @@ const mockEngine = {
   addComponent: vi.fn(),
 };
 
-vi.mock("@gwenjs/core", () => ({
+vi.mock("#gwen/core", () => ({
   useEngine: vi.fn(() => mockEngine),
 }));
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 42n),
 }));
 
@@ -84,7 +84,7 @@ describe("useShape", () => {
   });
 
   it("uses the entity id from useEntityId", async () => {
-    const { useEntityId } = await import("@gwenjs/core/actor");
+    const { useEntityId } = await import("#gwen/actor");
     vi.mocked(useEntityId).mockReturnValue(99n);
 
     useShape({ w: 10 });

@@ -1,9 +1,9 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenEngine } from "@gwenjs/core";
-import { useQuery, type ComponentDef } from "@gwenjs/core/system";
+import { useQuery } from "#gwen/system";
+import type { GwenEngine } from "#gwen/core";
 import type { Physics2DAPI, SensorState } from "./types";
 import type {} from "./augment";
-import { GwenError, type EntityId } from "@gwenjs/schema";
+import { GwenError, type ComponentDef, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";
 import { kinematicBodyCheckOf } from "./internal/body-owner";
 import { uncheckedAt } from "@gwenjs/kit";

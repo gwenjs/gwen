@@ -2,7 +2,7 @@
  * Plugin hooks, material presets, and collider shapes.
  */
 
-import { defineHooks } from "@gwenjs/core";
+import { defineHooks } from "#gwen/core";
 import type { InferHooks, EntityId } from "@gwenjs/schema";
 import type { CollisionEventsBatch } from "./events";
 

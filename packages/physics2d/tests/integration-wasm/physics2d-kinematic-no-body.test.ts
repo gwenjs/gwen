@@ -8,7 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";

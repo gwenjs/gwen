@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import type { EntityId } from "@gwenjs/core";
+import type { EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DAPI } from "../../src/types";

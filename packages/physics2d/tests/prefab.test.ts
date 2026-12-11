@@ -2,7 +2,7 @@
  * Prefab extension key `physics2d` and world-unit velocity.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "@gwenjs/schema";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { Physics2DPlugin } from "../src/index.js";

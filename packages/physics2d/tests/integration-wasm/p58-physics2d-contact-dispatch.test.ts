@@ -4,8 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { createEntityId, type EntityId } from "@gwenjs/schema";
-import { defineComponent, Types } from "@gwenjs/core";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { createRealEngine } from "@gwenjs/core/testing";
 import {
   createContactRegistry,

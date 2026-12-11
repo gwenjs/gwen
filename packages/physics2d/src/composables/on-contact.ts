@@ -1,8 +1,8 @@
 /**
  * @file Contact test seams of the 2D plugin. `onContact` is the one of `@gwenjs/physics-core`.
  */
-import { useEngine } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import {
   clearEngineContacts as clearCoreEngineContacts,
@@ -29,6 +29,6 @@ export function _clearContactCallbacks(entityId: EntityId): void {
 }
 
 /** @internal Drop contact and sensor callbacks owned by `engine`. */
-export function clearEngineContacts(engine: GwenEngine): void {
+export function clearEngineContacts(engine: GwenPluginEngine): void {
   clearCoreEngineContacts(engine);
 }

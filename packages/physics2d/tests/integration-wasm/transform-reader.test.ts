@@ -13,8 +13,9 @@ import {
   definePrefab,
   useActorPool,
   useTransform,
-} from "@gwenjs/core/actor";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+} from "#gwen/actor";
+import { defineComponent } from "#gwen/core";
+import { Types, type EntityId } from "@gwenjs/schema";
 import { entityIndex } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";

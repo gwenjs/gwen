@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError } from "@gwenjs/core";
+import { GwenWasmError } from "#gwen/core";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DAPI } from "../../src/types";

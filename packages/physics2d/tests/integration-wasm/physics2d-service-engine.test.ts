@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import { useEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { buildTilemapPhysicsChunks } from "../../src/helpers/tilemap";

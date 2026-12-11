@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 
 let _bodyIdCounter = 0;
 
@@ -22,11 +22,11 @@ vi.mock("../../src/composables.js", () => ({
   usePhysics2D: vi.fn(() => mockPhysics),
 }));
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 1n),
 }));
 
-vi.mock("@gwenjs/core", () => ({
+vi.mock("#gwen/core", () => ({
   useEngine: vi.fn(() => ({ getComponent: vi.fn(() => undefined) })),
 }));
 

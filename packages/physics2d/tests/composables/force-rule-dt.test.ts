@@ -4,9 +4,10 @@
  * `applyImpulse` recorder, because the real wasm engine never hands the hook a `dt` of 0.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types, type EntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { defineActor, definePrefab } from "@gwenjs/core/actor";
+import { defineActor, definePrefab } from "#gwen/actor";
 import { Physics2DPlugin } from "../../src/index.js";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body.js";
 

@@ -141,7 +141,8 @@ function makeMockBus(transformBuf?: ArrayBuffer, eventsBuf?: ArrayBuffer) {
   };
 }
 
-import { createEntityId, createLogger } from "@gwenjs/core";
+import { createEntityId } from "@gwenjs/schema";
+import { createLogger } from "#gwen/core";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 import { onContact, Physics2DPlugin } from "../src";

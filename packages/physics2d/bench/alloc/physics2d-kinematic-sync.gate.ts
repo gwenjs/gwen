@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineComponent } from "#gwen/core";
+import { Types } from "@gwenjs/schema";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { createPhysicsKinematicSyncSystem } from "../../src/systems";
