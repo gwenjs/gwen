@@ -61,6 +61,11 @@ function resolveUse(former, dest, segments) {
 }
 const braceDelta = (text) => (text.match(/\{/g) ?? []).length - (text.match(/\}/g) ?? []).length;
 
+// Multi-char punctuation, longest first: one token each. `?` and `.` stay alone.
+const OPERATORS = [
+  "<<=", ">>=", "...", "..=", "&&", "||", "::", "->", "=>", "==", "!=", "<=", ">=", "<<", ">>", "..",
+  "+=", "-=", "*=", "/=", "%=", "^=", "&=", "|=",
+];
 const isWord = (c) => c !== undefined && /[A-Za-z0-9_]/.test(c);
 // The end of a quoted literal whose opening quote ends just before `from`.
 function endQuoted(text, from, quote) {
@@ -114,6 +119,7 @@ function rustTokens(text) {
       continue;
     }
     let end = i + String.fromCodePoint(text.codePointAt(i) ?? 0).length;
+    const operator = OPERATORS.find((op) => text.startsWith(op, i));
     if (c === "/" && text[i + 1] === "/")
       end = text.indexOf("\n", i) === -1 ? text.length : text.indexOf("\n", i);
     else if (c === "/" && text[i + 1] === "*") end = endBlock(text, i);
@@ -128,7 +134,7 @@ function rustTokens(text) {
       else if (word === "b" && text[end] === "'") end = Math.max(end, endChar(text, end));
       else if (/^b?r$/.test(word) && (text[end] === '"' || text[end] === "#"))
         end = Math.max(end, endRaw(text, end - 1));
-    }
+    } else if (operator) end = i + operator.length;
     const value = text.slice(i, end);
     tokens.push({ text: value, line });
     line += (value.match(/\n/g) ?? []).length;
