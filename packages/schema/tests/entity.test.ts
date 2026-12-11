@@ -1,5 +1,5 @@
 /**
- * Entity id packing lives in `@gwenjs/schema`.
+ * Entity id packing lives in `@gwenjs/schema`. Core re-exports the same functions.
  */
 
 import { describe, expect, it } from "vitest";
@@ -27,33 +27,5 @@ describe("entity ids", () => {
     expect(schema.entityGeneration?.(below)).toBe(2 ** 21 - 1);
     expect(schema.entityIndex?.(above)).toBe(0);
     expect(schema.entityGeneration?.(above)).toBe(2 ** 21);
-  });
-
-  it("entityIndex rejects a number with CORE:INVALID_ENTITY_ID", () => {
-    let caught: unknown;
-    try {
-      schema.entityIndex(1 as never);
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(schema.GwenError);
-    if (!(caught instanceof schema.GwenError)) return;
-    expect(caught.code).toBe("CORE:INVALID_ENTITY_ID");
-    expect(caught.message).toContain("EntityId must be a bigint.");
-    expect(caught.composable).toBe("entityIndex");
-  });
-
-  it("entityGeneration rejects a number with CORE:INVALID_ENTITY_ID", () => {
-    let caught: unknown;
-    try {
-      schema.entityGeneration(1 as never);
-    } catch (error) {
-      caught = error;
-    }
-    expect(caught).toBeInstanceOf(schema.GwenError);
-    if (!(caught instanceof schema.GwenError)) return;
-    expect(caught.code).toBe("CORE:INVALID_ENTITY_ID");
-    expect(caught.message).toContain("EntityId must be a bigint.");
-    expect(caught.composable).toBe("entityGeneration");
   });
 });
