@@ -1,6 +1,6 @@
 ---
-title: Migration: config is data
-description: What changes in gwen.config.ts: plugins and logger providers are declarations, screen.sizeProvider is removed.
+title: "Migration: config is data"
+description: "What changes in gwen.config.ts: plugins and logger providers are declarations, screen.sizeProvider is removed."
 ---
 
 # Migration: config holds data only
