@@ -186,3 +186,34 @@ fn bindings_declares_the_seven_modules_and_each_file_is_one_block() {
         );
     }
 }
+
+#[test]
+fn testing_helpers_live_in_testing_rs() {
+    let child = source("bindings/testing.rs");
+    let bindings = source("bindings.rs");
+    assert_eq!(
+        child.matches("pub fn testing_shrink_query_buffer(").count(),
+        1,
+        "bindings/testing.rs defines `testing_shrink_query_buffer` once"
+    );
+    assert_eq!(
+        bindings.matches("fn testing_shrink_query_buffer(").count(),
+        0,
+        "bindings.rs no longer defines `testing_shrink_query_buffer`"
+    );
+    assert_eq!(
+        format!("\n{bindings}").matches("\nmod testing;\n").count(),
+        1,
+        "bindings.rs declares `mod testing;` once"
+    );
+    // The doc comment of the helper names the attribute to say it is absent: skip comments.
+    let code_uses = child
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .filter(|line| line.contains("wasm_bindgen"))
+        .count();
+    assert_eq!(
+        code_uses, 0,
+        "bindings/testing.rs holds no `wasm_bindgen`: the helper is not an export"
+    );
+}
