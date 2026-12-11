@@ -360,7 +360,7 @@ Cause. `colorFromHex` a reçu une chaîne qui n'est pas `#RGB`, `#RGBA`, `#RRGGB
 <!-- errors-table:start PHYSICS2D | node scripts/errors-table.mjs --write -->
 ### PHYSICS2D:STALE_ENTITY {#physics2d-stale-entity}
 
-Cause. L'entité n'est plus vivante. Fix. Recréez-la avant l'appel.
+Cause. L'entité n'est plus vivante, ou son id a été recyclé par une entité plus récente. Le garde lève `Physics2DStaleEntityError`, qui étend `PhysicsStaleEntityError` de `@gwenjs/physics-core`. Fix. Recréez-la avant l'appel.
 
 ### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}
 
@@ -484,7 +484,7 @@ Cause. L'avertissement est journalisé sans ce code : une coque convexe locale d
 
 ### PHYSICS3D:STALE_ENTITY {#physics3d-stale-entity}
 
-Cause. L'entité n'est plus vivante. Fix. Recréez-la avant l'appel.
+Cause. L'entité n'est plus vivante, ou son id a été recyclé par une entité plus récente. Le garde lève `Physics3DStaleEntityError`, qui étend `PhysicsStaleEntityError` de `@gwenjs/physics-core`. Fix. Recréez-la avant l'appel.
 
 ### PHYSICS3D:INVALID_LAYERS {#physics3d-invalid-layers}
 
