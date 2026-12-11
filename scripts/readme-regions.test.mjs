@@ -124,109 +124,6 @@ const CORE_HAND_LINES = [
     "`defineWasmSurface` takes a plugin-declared `Exports` interface, an `id` and a `codePrefix`. `useWasmSurface` binds that `WasmSurfaceSpec` to the current engine. `WasmSurfaceHandle.exports` is the live glue, typed as `Exports`. Call `requireExports()` in setup. It throws `CORE:WASM_EXPORT_MISSING` when a declared name is absent. `memory`, `allocSharedBuffer` and `freeSharedBuffer` delegate to the engine bridge.",
     "after",
   ],
-  ["./internal", "no semver guarantee — framework packages and generated code only", "before"],
-  [
-    "./internal",
-    "`GwenCoreGlueFactoryModule` — Creates one glue instance through `createGlue`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`asFullEngine` — Narrows the engine base that a plugin `setup()` receives to the full engine, without a cast at the call site.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`GwenCoreGlueInstance` — One wasm-bindgen glue state: its `Engine` class and `initSync`, which instantiates a compiled module.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`WasmInstanceMode` — `shared` keeps one instance per module, and `isolated` is one instance per acquire.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`WasmInstanceProvider` — Acquires a glue and its memory for a compiled module, and releases that glue.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`_getActorContext` — Actor context for the spawn in progress, or `null` when no factory is running.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`hotCompareComponent` — Dev only: compares two definitions of one component and reports `reload` when the name or a field layout differs.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`hotReplaceActor` — Dev only: respawns every live instance of an actor with a new factory on every engine that installed it, keeping each entity id and component values, and reports `reload` when an engine is not `idle` or `running`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`hotReplaceLayout` — Dev only: disposes and loads again every loaded `useLayout` handle of a layout with its new factory, and reports `reload` when an engine is not `idle` or `running`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`hotReplacePlugin` — Dev only: swaps a local plugin in place, together with the plugins that name it in `requires.plugins`. Saves `hot` state of the swapped plugin and of those plugins before any teardown, retires the system and actor readers of its services and of those plugins' services, tears them down last installed first, installs the next plugin, restores its saved state, installs each of those plugins again and restores its saved state right after that install, then builds those readers again. Reports `reload` when the engine is not `idle` or `running`. Reports `plugin-in-use` when a plugin that does not name it requires such a service, or a scene or a plugin outside that set still reads one, or the name changed. Reports `extension-api-mismatch` when a reinstall is rejected with `CORE:PLUGIN_EXTENSION_API_MISMATCH`, and `plugin-swap-failed` when a reinstall fails for another reason or the new plugin was not installed. An applied swap can set `detail` to `hot state not restored`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`hotReplaceScene` — Dev only: swaps a scene in place on every engine that installed it, and reports `reload` when the scene name differs, an engine is not `idle` or `running`, or a removed plugin is still required (`plugin-in-use`).",
-    "after",
-  ],
-  [
-    "./internal",
-    "`registerSceneHandles` — Records the system handles of one scene on an engine so pause and resume follow that scene.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`hotReplaceSystem` — Dev only: swaps the body of a system in place on every engine that installed it, and reports `reload` when an engine is not `idle` or `running`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`invalidateWasmModule` — Drops the module cached for a URL and reports whether an entry was removed.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`poisonWasmBridge` — Marks a core bridge poisoned after a trap that did not go through `toGwenWasmError`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`reportRejectedHook` — Attaches a rejection handler to a fire-and-forget `callHook` result.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`sharedProvider` — Keeps one glue and one memory per compiled module for the whole process.",
-    "after",
-  ],
-  ["./internal", "`toGwenWasmError` — Maps an export failure onto a typed error.", "after"],
-  [
-    "./internal",
-    "`readInterpolatedTransform2D` — Writes the interpolated 2D sample for a slot into `out`.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`transformPairOf` — The history pair an engine published, or `null` when none is published.",
-    "after",
-  ],
-  [
-    "./internal",
-    "`InterpolatedTransform2D` — Caller-owned sample whose fields the helper writes.",
-    "after",
-  ],
-  ["./internal", "`TransformPair2D` — The last two committed 2D history buffers.", "after"],
   [
     "./node",
     "`loadGwenModule` — Compiles `gwen_core_bg.wasm` once per variant; a missing artefact rejects `CORE:WASM_LOAD_ERROR` and is not cached.",
@@ -332,7 +229,7 @@ test("core README holds one region per snapshot subpath in snapshot order", () =
     readFileSync(path.join(repo, "packages/core/public-api.snap.json"), "utf8"),
   );
   const subpaths = Object.keys(snapshot);
-  assert.equal(subpaths.length, 28);
+  assert.equal(subpaths.length, 27);
   const lines = readFileSync(path.join(repo, "packages/core/README.md"), "utf8").split("\n");
   const from = lines.indexOf("## Public exports");
   assert.notEqual(from, -1, "no Public exports section");

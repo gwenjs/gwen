@@ -222,3 +222,36 @@ test("judge flags a bridge wasm-errors module that appears twice", () => {
     [],
   );
 });
+
+test("judge flags a bridge wasm-bridge module that appears twice", () => {
+  const bridge = [
+    "//#region src/bridge/wasm-bridge.ts",
+    "var t = new WeakMap();",
+    "//#endregion",
+  ].join("\n");
+  const problems = judge([
+    { pkg: "core", path: "packages/core/dist/chunks/wasm-bridge.js", text: bridge },
+    { pkg: "core", path: "packages/core/dist/bridge/index.js", text: bridge },
+  ]);
+  assert.equal(problems.length, 1);
+  assert.ok(problems[0].startsWith("packages/core/dist/bridge/index.js:"), problems[0]);
+  assert.match(problems[0], /bridge wasm-bridge module appears 2 times/);
+  assert.deepEqual(
+    judge([{ pkg: "core", path: "packages/core/dist/chunks/wasm-bridge.js", text: bridge }]),
+    [],
+  );
+});
+
+test("judge flags a core dist file that imports internal.js", () => {
+  const file = {
+    pkg: "core",
+    path: "packages/core/dist/bridge/index.js",
+    text: 'import { getWasmBridge } from "../internal.js";\nexport { getWasmBridge };',
+  };
+  const problems = judge([file]);
+  assert.equal(problems.length, 1);
+  assert.ok(problems[0].startsWith("packages/core/dist/bridge/index.js:"), problems[0]);
+  assert.match(problems[0], /imports internal\.js/);
+  const clean = { ...file, text: 'import { getWasmBridge } from "../chunks/wasm-bridge.js";' };
+  assert.deepEqual(judge([clean]), []);
+});

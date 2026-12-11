@@ -330,7 +330,8 @@ const KERNEL = `types/ types.ts utils/ logger/ internal/ core/ components/ conte
   schema.ts disposable.ts cleanup-context.ts errors.generated.ts engine/engine-errors.ts
   engine/engine-api.ts engine/config-error.ts engine/context.ts engine/entity-trace.ts
   engine/wasm-module-handle.ts engine/expected-abi.generated.ts`.split(/\s+/);
-const ENTRIES = "index.ts internal.ts bootstrap.ts hmr-entry.ts node.ts testing.ts errors.ts bridge/index.ts".split(" ");
+const ENTRIES =
+  "index.ts bootstrap.ts hmr-entry.ts node.ts testing.ts errors.ts bridge/index.ts".split(" ");
 
 test("the committed map holds the core layers in order with record 0009", () => {
   const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));

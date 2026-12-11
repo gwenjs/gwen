@@ -18,7 +18,6 @@ const SKIPPED_DIRS = new Set(["node_modules", "dist", ".turbo", "coverage"]);
 const ALLOW_LIST: readonly string[] = [
   "packages/core/tests/entries/no-internal-importer.test.ts",
   "packages/integration/tests/integration-wasm/core-imports.test.ts",
-  "packages/physics3d/tests/types/core-internal-no-3d-export.test.ts",
   "packages/plugin-conformance/tests/imports.test.ts",
 ];
 
@@ -105,12 +104,6 @@ describe("the internal entry has no importer outside src", () => {
     expect(flagged('import { a } from "../src/internal.ts";')).toEqual(["static import"]);
     expect(flagged('import { a } from "../src/internal";', physicsTest)).toEqual([]);
     expect(flagged('expect(text.includes("@gwenjs/core/internal")).toBe(false);')).toEqual([]);
-    expect(
-      flagged(
-        'import { a } from "@gwenjs/core/internal";',
-        join(packagesDir, "physics3d", "tests", "types", "core-internal-no-3d-export.test.ts"),
-      ),
-    ).toEqual([]);
 
     const dead = ALLOW_LIST.filter(
       (file) =>
