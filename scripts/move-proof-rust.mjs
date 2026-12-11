@@ -61,6 +61,106 @@ function resolveUse(former, dest, segments) {
 }
 const braceDelta = (text) => (text.match(/\{/g) ?? []).length - (text.match(/\}/g) ?? []).length;
 
+const isWord = (c) => c !== undefined && /[A-Za-z0-9_]/.test(c);
+// The end of a quoted literal whose opening quote ends just before `from`.
+function endQuoted(text, from, quote) {
+  for (let i = from; i < text.length; i += 1) {
+    if (text[i] === "\\") i += 1;
+    else if (text[i] === quote) return i + 1;
+  }
+  return text.length;
+}
+// The end of a raw string `r#"..."#` that starts at `from` (the `r`), or -1.
+function endRaw(text, from) {
+  let at = from + 1;
+  while (text[at] === "#") at += 1;
+  if (text[at] !== '"') return -1;
+  const close = `"${"#".repeat(at - from - 1)}`;
+  const end = text.indexOf(close, at + 1);
+  return end === -1 ? text.length : end + close.length;
+}
+// The end of a block comment (they nest) that starts at `from`.
+function endBlock(text, from) {
+  let depth = 0;
+  for (let i = from; i < text.length - 1; i += 1) {
+    const pair = text.slice(i, i + 2);
+    if (pair === "/*" || pair === "*/") {
+      depth += pair === "/*" ? 1 : -1;
+      i += 1;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return text.length;
+}
+// The end of a char literal whose quote is at `at`, or -1: then it is a lifetime or a label.
+function endChar(text, at) {
+  if (text[at + 1] === "\\") {
+    const end = text.indexOf("'", at + 3);
+    return end === -1 ? -1 : end + 1;
+  }
+  const size = String.fromCodePoint(text.codePointAt(at + 1) ?? 0).length;
+  return text[at + 1] !== "'" && text[at + 1 + size] === "'" ? at + size + 2 : -1;
+}
+// The Rust tokens of `text` with the line each starts on. Whitespace only separates them.
+// A comment, a string, a raw string, a char and a lifetime are one token each.
+function rustTokens(text) {
+  const tokens = [];
+  let line = 0;
+  for (let i = 0; i < text.length; ) {
+    const c = text[i] ?? "";
+    if (/\s/.test(c)) {
+      line += c === "\n" ? 1 : 0;
+      i += 1;
+      continue;
+    }
+    let end = i + String.fromCodePoint(text.codePointAt(i) ?? 0).length;
+    if (c === "/" && text[i + 1] === "/")
+      end = text.indexOf("\n", i) === -1 ? text.length : text.indexOf("\n", i);
+    else if (c === "/" && text[i + 1] === "*") end = endBlock(text, i);
+    else if (c === '"') end = endQuoted(text, i + 1, '"');
+    else if (c === "'") {
+      end = endChar(text, i);
+      if (end === -1) for (end = i + 1; isWord(text[end]); ) end += 1;
+    } else if (isWord(c)) {
+      for (end = i; isWord(text[end]); ) end += 1;
+      const word = text.slice(i, end);
+      if (word === "b" && text[end] === '"') end = endQuoted(text, end + 1, '"');
+      else if (word === "b" && text[end] === "'") end = Math.max(end, endChar(text, end));
+      else if (/^b?r$/.test(word) && (text[end] === '"' || text[end] === "#"))
+        end = Math.max(end, endRaw(text, end - 1));
+    }
+    const value = text.slice(i, end);
+    tokens.push({ text: value, line });
+    line += (value.match(/\n/g) ?? []).length;
+    i = end;
+  }
+  return tokens;
+}
+// A `,` right before `]` or `}`, or before the `)` of a group with another top-level `,`, is dropped.
+function dropCommas(tokens) {
+  const out = [];
+  const frames = [];
+  for (const { text } of tokens) {
+    if ("([{".includes(text) && text.length === 1) frames.push(0);
+    else if (text === "," && frames.length > 0) frames[frames.length - 1] += 1;
+    else if (")]}".includes(text) && text.length === 1) {
+      const commas = frames.pop() ?? 0;
+      if (out[out.length - 1] === "," && (text !== ")" || commas > 1)) out.pop();
+    }
+    out.push(text);
+  }
+  return out;
+}
+const tokenKey = (lines) =>
+  dropCommas(rustTokens(lines.map((line) => line.text).join("\n"))).join("\0");
+// The `{` less `}` of each text, as tokens: a brace in a literal or a comment does not count.
+function braceDeltas(texts) {
+  const delta = texts.map(() => 0);
+  for (const { text, line } of rustTokens(texts.join("\n")))
+    delta[line] += text === "{" ? 1 : text === "}" ? -1 : 0;
+  return delta;
+}
+
 function formersOf(dest, lines, removed, baseText) {
   const held = new Set(lines.map((line) => normalize(line.text)));
   held.delete("}");
@@ -214,9 +314,10 @@ export function acceptRustMods(added, removed, created, keep) {
     const name = head.used ? null : parseModOpen(head.text);
     if (name === null) continue;
     const after = removed.filter((old) => old.file === head.file && old.line > head.line);
-    let depth = braceDelta(head.text);
+    const delta = braceDeltas([head.text, ...after.map((old) => old.text)]);
+    let depth = delta[0];
     let end = 0;
-    for (; end < after.length && depth > 0; end += 1) depth += braceDelta(after[end].text);
+    for (; end < after.length && depth > 0; end += 1) depth += delta[end + 1];
     const closer = depth <= 0 ? after[end - 1] : undefined;
     if (!closer || closer.text.trim() !== "}") continue;
     const span = after.slice(0, end - 1);
@@ -226,7 +327,8 @@ export function acceptRustMods(added, removed, created, keep) {
     const body = (mod) => added.filter((line) => line.file === target(mod));
     const home =
       mods.find((mod) => parseMod(mod.text) === name && target(mod) !== undefined) ??
-      mods.find((mod) => target(mod) !== undefined && key(body(mod)) === key(span));
+      mods.find((mod) => target(mod) !== undefined && key(body(mod)) === key(span)) ??
+      mods.find((mod) => target(mod) !== undefined && tokenKey(body(mod)) === tokenKey(span));
     if (!home) {
       if (added.some((line) => !line.used && normalize(line.text) === normalize(head.text))) continue;
       for (const line of [head, closer]) Object.assign(line, { used: true, kind: "held" });
@@ -241,5 +343,15 @@ export function acceptRustMods(added, removed, created, keep) {
       twin.used = true;
       Object.assign(line, { used: true, kind: "moved", match: twin });
     }
+    // Same tokens as the span: rustfmt only rejoined it. Each other line is a move, in order.
+    if (tokenKey(body(home)) !== tokenKey(span)) continue;
+    const left = nonBlank(span).filter((old) => !old.used);
+    nonBlank(body(home))
+      .filter((line) => !line.used)
+      .forEach((line, at) => {
+        const old = left[Math.min(at, left.length - 1)] ?? span[span.length - 1] ?? null;
+        Object.assign(line, { used: true, kind: "moved", match: old });
+      });
+    for (const old of left) old.used = true;
   }
 }
