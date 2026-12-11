@@ -6,8 +6,8 @@
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
-import { defineComponent, Types, type EntityId } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
+import { defineComponent, Types, type EntityId } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { CoreVariant } from "@gwenjs/core";
+import type { CoreVariant } from "#gwen/core";
 import { createRealEngine } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DPlugin } from "@gwenjs/physics3d";

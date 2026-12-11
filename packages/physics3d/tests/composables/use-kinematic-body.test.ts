@@ -1,13 +1,13 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock("@gwenjs/core", () => ({}));
+vi.mock("#gwen/core", () => ({}));
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 1n),
 }));
 

@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
-import { defineActor, definePrefab, useEntityId } from "@gwenjs/core/actor";
-import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
+import { defineComponent, Types } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";

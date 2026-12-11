@@ -8,8 +8,8 @@
  * by `packages/core/tests/integration-wasm/physics3d-overlap-shape.test.ts`.
  */
 import { describe, expect, it } from "vitest";
-import { createEntityId } from "@gwenjs/core";
-import type { EntityId } from "@gwenjs/core";
+import { createEntityId } from "#gwen/core";
+import type { EntityId } from "#gwen/core";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";

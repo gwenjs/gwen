@@ -6,8 +6,8 @@
  * is driven entirely by {@link KinematicBodyHandle3D.setVelocity} +
  * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle3D.moveTo} calls.
  */
-import { onBeforeUpdate } from "@gwenjs/core/system";
-import { useEntityId } from "@gwenjs/core/actor";
+import { onBeforeUpdate } from "#gwen/system";
+import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { KinematicBodyOptions3D, KinematicBodyHandle3D, Physics3DBodyOptions } from "../types";

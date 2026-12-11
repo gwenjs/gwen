@@ -2,7 +2,7 @@ import { vi, describe, it, expect, beforeEach } from "vitest";
 import { createEntityId } from "@gwenjs/schema";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 1n),
 }));
 

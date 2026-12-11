@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { createHooks } from "hookable";
 
-vi.mock("@gwenjs/core", () => ({
+vi.mock("#gwen/core", () => ({
   unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
   createEntityId: (index: number, gen: number) => BigInt(index) | (BigInt(gen) << 32n),
   entityIndex: (id: bigint) => Number(id & 0xffffffffn),
@@ -27,7 +27,7 @@ vi.mock("@gwenjs/core", () => ({
   }),
 }));
 
-import type { ComponentDef } from "@gwenjs/core/system";
+import type { ComponentDef } from "#gwen/system";
 import { createPhysicsKinematicSyncSystem, SENSOR_ID_FOOT, SENSOR_ID_HEAD } from "../src/systems";
 
 // ─── V2 mock engine factory ────────────────────────────────────────────────────

@@ -1,7 +1,7 @@
 /**
  * @file Releases a slot with the lifecycle context that created it.
  */
-import { onCleanup } from "@gwenjs/core";
+import { onCleanup } from "#gwen/core";
 import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
 
 /**

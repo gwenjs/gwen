@@ -17,13 +17,13 @@ let entityCounter = 0;
 
 const mockBridge = fakeBridge(fakeTable({}, { absent: ["physics3d_add_body"] }));
 
-type Reporter = typeof import("@gwenjs/core").reportRejectedHook;
+type Reporter = typeof import("#gwen/core").reportRejectedHook;
 const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("@gwenjs/core")>("@gwenjs/core");
+  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
   return { report: original.reportRejectedHook };
 });
 
-vi.mock("@gwenjs/core", () => ({
+vi.mock("#gwen/core", () => ({
   unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
   createEntityId: (index: number, generation: number) =>
     BigInt(index) | (BigInt(generation) << 32n),
@@ -45,7 +45,7 @@ import {
   GwenWasmError,
 } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { GwenEngine, EntityId } from "@gwenjs/core";
+import type { GwenEngine, EntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {

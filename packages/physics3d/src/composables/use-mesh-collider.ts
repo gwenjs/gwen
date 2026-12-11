@@ -22,7 +22,7 @@ import type {
   Physics3DColliderOptions,
 } from "../types";
 import { usePhysics3D } from "../composables";
-import { useEntityId } from "@gwenjs/core/actor";
+import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";
 import type { PreloadedBvhHandle } from "../index";
 import { GwenError } from "@gwenjs/schema";

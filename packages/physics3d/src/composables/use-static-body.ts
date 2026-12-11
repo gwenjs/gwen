@@ -3,7 +3,7 @@
  */
 import type { StaticBodyOptions3D, StaticBodyHandle3D } from "../types";
 import { usePhysics3D } from "../composables";
-import { useEntityId } from "@gwenjs/core/actor";
+import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 
 /**

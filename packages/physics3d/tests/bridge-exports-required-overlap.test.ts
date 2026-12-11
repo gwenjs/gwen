@@ -5,7 +5,7 @@
  * `packages/core/tests/integration-wasm/physics3d-overlap-shape.test.ts`. The same fixture
  * reaches the two scratch failure paths a real engine cannot: no engine, and a view that throws.
  */
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenEngine } from "#gwen/core";
 import { describe, expect, it } from "vitest";
 
 import { buildLayerRegistry, normalizePhysics3DConfig } from "../src/config";

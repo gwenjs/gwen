@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { unpackEntityId } from "@gwenjs/core";
+import { unpackEntityId } from "#gwen/core";
 import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
 import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";

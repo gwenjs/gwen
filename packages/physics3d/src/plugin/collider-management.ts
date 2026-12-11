@@ -12,7 +12,7 @@ import type {
   BulkStaticBoxesOptions,
   BulkStaticBoxesResult,
 } from "../types";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";
 import { encodeCompoundShapes } from "../helpers/compound";
@@ -471,7 +471,7 @@ export function createRebuildMeshCollider(ctx: PluginContext): Physics3DAPI["reb
 // ─── Bulk spawn static boxes ───────────────────────────────────────────────────
 
 /** The engine a bulk spawn creates its entities in, or the typed error after teardown. */
-function requireBulkEngine(ctx: PluginContext): GwenEngine {
+function requireBulkEngine(ctx: PluginContext): GwenPluginEngine {
   const engine = ctx._engine;
   if (engine !== null) return engine;
   throw new GwenError(

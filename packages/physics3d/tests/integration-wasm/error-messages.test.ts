@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { errorDocsUrl, GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes, GwenContextError, GwenWasmError } from "@gwenjs/core";
-import { useTransform } from "@gwenjs/core/actor";
-import { onUpdate } from "@gwenjs/core/system";
+import { CoreErrorCodes, GwenContextError, GwenWasmError } from "#gwen/core";
+import { useTransform } from "#gwen/actor";
+import { onUpdate } from "#gwen/system";
 import { Physics3DPlugin, useDynamicBody } from "../../src/index";
 import { createRealEngine } from "@gwenjs/core/testing";
 import { NO_MEMORY_WASM, wasmDataUrl } from "@gwenjs/core/testing";

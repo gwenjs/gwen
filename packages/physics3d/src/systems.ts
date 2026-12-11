@@ -6,8 +6,7 @@
  */
 
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { GwenEngine } from "@gwenjs/core";
-import type { ComponentDef } from "@gwenjs/core/system";
+import type { ComponentDef, GwenPluginEngine } from "@gwenjs/schema";
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { Physics3DAPI } from "./types";
 import type {} from "./augment";
@@ -84,17 +83,18 @@ export function createPhysicsKinematicSyncSystem(options: PhysicsKinematicSyncSy
 
   return definePlugin(() => {
     let physics: Physics3DAPI | null = null;
-    let _engine: GwenEngine | null = null;
+    let _engine: GwenPluginEngine | null = null;
     let offBeforeUpdate: (() => void) | null = null;
 
     return {
       name: "Physics3DKinematicSyncSystem",
       requires: { services: ["physics3d"] },
 
-      setup(engine: GwenEngine): void {
+      setup(engine: GwenPluginEngine): void {
         _engine = engine;
         physics = engine.inject("physics3d");
-        offBeforeUpdate = engine.hooks.hook("engine:before-update", () => {
+        const hooks = engine.hooks;
+        const onBeforeUpdate = (): void => {
           if (!physics || !_engine) return;
 
           for (const entity of _engine.createLiveQuery(queried)) {
@@ -111,7 +111,9 @@ export function createPhysicsKinematicSyncSystem(options: PhysicsKinematicSyncSy
               : undefined;
             physics.setKinematicPosition(entityId, pos, rot);
           }
-        });
+        };
+        hooks.hook("engine:before-update", onBeforeUpdate);
+        offBeforeUpdate = () => hooks.removeHook("engine:before-update", onBeforeUpdate);
       },
 
       teardown(): void {

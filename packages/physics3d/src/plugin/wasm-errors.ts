@@ -6,7 +6,7 @@
  * directly. The TypeScript registry checks stay outside this helper and run first.
  */
 
-import type { GwenWasmError } from "@gwenjs/core";
+import type { GwenWasmError } from "@gwenjs/schema";
 import { GwenError } from "@gwenjs/schema";
 import type { PluginContext } from "./plugin-context";
 

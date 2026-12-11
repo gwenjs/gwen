@@ -16,7 +16,7 @@
  * with `pnpm bench:physics3d:ci` (`BENCH_SLOW=1 vitest run --reporter=verbose bench/timing-gate.test.ts`).
  */
 import { describe, it, expect } from "vitest";
-import type { EntityId } from "@gwenjs/core";
+import type { EntityId } from "#gwen/core";
 import { createRealEngine } from "../../core/tests/integration-wasm/harness.js";
 import "../src/augment.js";
 import { Physics3DPlugin } from "../src/plugin/index.js";

@@ -5,7 +5,7 @@
  * from `engine()` only.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { createEntityId } from "@gwenjs/core";
+import { createEntityId } from "#gwen/core";
 import { clearActiveEngine } from "@gwenjs/core/testing";
 import { GwenError } from "@gwenjs/schema";
 

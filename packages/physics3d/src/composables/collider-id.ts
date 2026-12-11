@@ -4,7 +4,8 @@
  * Each engine has its own counter. IDs are unique inside that engine.
  */
 
-import { createEngineLocal, type GwenEngine } from "@gwenjs/core";
+import { createEngineLocal } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { GwenContextError } from "@gwenjs/kit";
 
 const counters = createEngineLocal(() => ({ next: 0 }));
@@ -33,7 +34,7 @@ export function nextColliderId(): number {
  * @throws {GwenError} `CORE:ENGINE_DISPOSED` — `packages/core/src/engine/engine-local.ts:75` throws it when `disposables.closed` is true.
  * @throws {GwenError} `CORE:INVALID_ENGINE` — `packages/core/src/engine/engine-local.ts:63` throws it when `disposables.add` is not a function.
  */
-export function nextColliderIdFor(engine: GwenEngine): number {
+export function nextColliderIdFor(engine: GwenPluginEngine): number {
   const box = counters.get(engine);
   box.next += 1;
   return box.next;

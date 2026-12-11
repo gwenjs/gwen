@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError, type EntityId } from "@gwenjs/core";
+import { GwenWasmError, type EntityId } from "#gwen/core";
 import "../../src/augment";
 import { Physics3DErrorCodes } from "../../src/errors/codes";
 import { Physics3DPlugin } from "../../src/plugin/index";

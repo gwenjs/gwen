@@ -5,7 +5,7 @@
  * address. The plugin allocates one on the first `overlapShape` call and frees it at teardown.
  */
 
-import type { MemoryView } from "@gwenjs/core";
+import type { MemoryView } from "@gwenjs/schema";
 import { GwenError } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes } from "../errors/codes";

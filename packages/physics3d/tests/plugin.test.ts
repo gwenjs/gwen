@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { withSetupExports } from "./support/complete-bridge";
-import { createEntityId, createLogger } from "@gwenjs/core";
+import { createEntityId, createLogger } from "#gwen/core";
 import type { Physics3DAPI } from "../src/index";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";

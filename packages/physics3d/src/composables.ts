@@ -5,7 +5,8 @@
  * inside `defineSystem()`, `engine.run(fn)`, or a plugin lifecycle hook.
  */
 
-import { useEngine, GwenPluginNotFoundError } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
+import { GwenPluginNotFoundError } from "@gwenjs/schema";
 import type { Physics3DAPI } from "./types";
 import type {} from "./augment";
 

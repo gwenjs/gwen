@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { GwenWasmError } from "@gwenjs/core";
-import { defineWasmSurface, useWasmSurface } from "@gwenjs/core/bridge";
-import type { WasmBridge } from "@gwenjs/core";
+import { GwenWasmError } from "#gwen/core";
+import { defineWasmSurface, useWasmSurface } from "#gwen/bridge";
+import type { WasmBridge } from "#gwen/core";
 import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
 import { setActiveEngine, clearActiveEngine } from "@gwenjs/core/testing";
 import "../../src/augment";

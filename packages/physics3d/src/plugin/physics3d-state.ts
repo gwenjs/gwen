@@ -5,7 +5,7 @@
 
 import type { Physics3DWasmBridge } from "./bridge";
 import type { Physics3DSurface } from "./wasm-surface";
-import type { GwenEngine } from "@gwenjs/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type {
   Physics3DBodyHandle,
   Physics3DBodyState,
@@ -80,8 +80,8 @@ export interface Physics3DPluginState {
   /** Cleanup handler for entity:destroy hook. */
   offEntityDestroyed: (() => void) | null;
 
-  /** Stored GwenEngine reference — set in setup(), used by lifecycle hooks. */
-  engine: GwenEngine | null;
+  /** Stored GwenPluginEngine reference — set in setup(), used by lifecycle hooks. */
+  engine: GwenPluginEngine | null;
 
   /** Core variant name (e.g., 'light', 'physics3d', 'physics2d'). */
   variant: "light" | "physics2d" | "physics3d";

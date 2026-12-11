@@ -6,7 +6,7 @@
  * Physics3DPlugin closure. One context is created per engine.
  */
 
-import type { GwenEngine, MemoryView } from "@gwenjs/core";
+import type { GwenPluginEngine, MemoryView } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
 import type { OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
@@ -61,12 +61,12 @@ export interface PluginContext {
    */
   coreBridge: Physics3DSurface | null;
   bridgeRuntime: Physics3DSurface | null;
-  _engine: GwenEngine | null;
+  _engine: GwenPluginEngine | null;
   /**
    * The engine this adapter was built for. Collider ids and the BVH cache read it.
    * Set by {@link createPluginContext}. Never absent.
    */
-  readonly serviceEngine: GwenEngine;
+  readonly serviceEngine: GwenPluginEngine;
   log: GwenLogger;
 
   // ── Body registry ──────────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ export interface PluginContext {
 export function createPluginContext(
   cfg: NormalisedConfig,
   layerRegistry: LayerRegistry,
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
 ): PluginContext {
   const bodyByEntity = new Map<number, Physics3DBodyHandle>();
   const _castU32 = new Uint32Array(1);

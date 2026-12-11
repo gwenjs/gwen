@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { GwenContextError, type GwenEngine } from "@gwenjs/core";
+import { GwenContextError, type GwenEngine } from "#gwen/core";
 import { createContactRegistry } from "@gwenjs/physics-core";
 import {
   onContact,
@@ -9,7 +9,7 @@ import {
   clearEngineContacts,
 } from "../../src/composables/on-contact.js";
 import type { CollisionContact } from "../../src/types.js";
-import type { EntityId } from "@gwenjs/core";
+import type { EntityId } from "#gwen/core";
 
 const sampleContact: CollisionContact = {
   entityA: 1n as unknown as EntityId,

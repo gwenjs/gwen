@@ -3,8 +3,8 @@
  *
  * Callbacks live on the current engine. Engine A never receives engine B's contacts.
  */
-import { useEngine } from "@gwenjs/core";
-import type { GwenEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { createContactRegistry } from "@gwenjs/physics-core";
 import type { CollisionContact } from "../types";
 
@@ -40,7 +40,7 @@ export function _clearContactCallbacks(): void {
 }
 
 /** Drop every contact callback owned by `engine`. */
-export function clearEngineContacts(engine: GwenEngine): void {
+export function clearEngineContacts(engine: GwenPluginEngine): void {
   const registry = createContactRegistry().peek(engine);
   if (registry === undefined) return;
   registry.entries.length = 0;

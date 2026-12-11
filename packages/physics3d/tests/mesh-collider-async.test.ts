@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { type GwenEngine } from "@gwenjs/core";
+import { type GwenEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import { preloadMeshCollider } from "../src/index.js";
 import { _clearBvhCache } from "../src/plugin/bvh.js";

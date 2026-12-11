@@ -1,6 +1,7 @@
 // ─── BVH fetch cache (one map per engine) ───────────────────────────────────────
 
-import { createEngineLocal, useEngine, type GwenEngine } from "@gwenjs/core";
+import { createEngineLocal, useEngine } from "#gwen/core";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { GwenContextError } from "@gwenjs/kit";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { GwenError } from "@gwenjs/schema";
@@ -25,7 +26,7 @@ const bvhCaches = createEngineLocal(() => new Map<string, Promise<ArrayBuffer>>(
  *
  * @internal
  */
-export function _fetchBvhBuffer(url: string, engine: GwenEngine): Promise<ArrayBuffer> {
+export function _fetchBvhBuffer(url: string, engine: GwenPluginEngine): Promise<ArrayBuffer> {
   const cache = bvhCaches.get(engine);
   const existing = cache.get(url);
   if (existing) return existing;

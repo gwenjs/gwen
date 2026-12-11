@@ -1,13 +1,13 @@
 import { vi, describe, it, expect, beforeEach, afterEach } from "vitest";
 import { createEntityId } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import { defineSystem } from "@gwenjs/core/system";
+import { defineSystem } from "#gwen/system";
 import type { Physics3DBodyHandle } from "../../src/types.js";
 import { noStoredVelocity } from "../support/no-stored-velocity";
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
-vi.mock("@gwenjs/core/actor", () => ({
+vi.mock("#gwen/actor", () => ({
   useEntityId: vi.fn(() => 1n),
 }));
 
@@ -38,7 +38,7 @@ vi.mock("../../src/composables.js", () => ({
 }));
 
 import { useDynamicBody } from "../../src/composables/use-dynamic-body.js";
-import { useEntityId } from "@gwenjs/core/actor";
+import { useEntityId } from "#gwen/actor";
 
 const DT = 0.016;
 
