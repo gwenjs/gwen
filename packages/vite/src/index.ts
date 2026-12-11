@@ -51,6 +51,7 @@ import {
   optimizerEnabled,
 } from "./pipeline/registry.js";
 import { createTransformPipeline } from "./pipeline/transform-pipeline.js";
+import { ENGINE_ENTRIES } from "./pipeline/canonical.js";
 import { createVariantGuard } from "./transforms/variant-guard.js";
 import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
@@ -272,6 +273,10 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             "@gwenjs/core > @gwenjs/kit",
           ],
           exclude: prebundleExclude(),
+          // A plugin package linked from a workspace can sit next to a tsconfig that maps `#gwen/<x>`
+          // to the core source. The optimizer would bundle a second core into the plugin chunk.
+          // Kept as an import, the dev server rewrites it to the project's core chunk.
+          rolldownOptions: { external: ENGINE_ENTRIES.map((entry) => entry.id) },
         },
         resolve: {
           dedupe: ["@gwenjs/core", "@gwenjs/kit"],
