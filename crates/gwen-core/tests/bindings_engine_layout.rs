@@ -1,6 +1,6 @@
-//! Layout of the query, 2D transform, 3D transform and shared buffer exports: `bindings.rs`
-//! declares the four modules `query`, `transform2d`, `transform3d` and `shared_buffer`. Each
-//! holds its section of `Engine`.
+//! Layout of the entity, component, query, bulk, 2D transform, 3D transform and shared buffer
+//! exports: `bindings.rs` declares the seven modules `entity`, `component`, `query`, `bulk`,
+//! `transform2d`, `transform3d` and `shared_buffer`. Each holds its section of `Engine`.
 //!
 //! The tests read the source files. They need no feature and no engine.
 
@@ -32,6 +32,40 @@ fn assert_exports(child_file: &str, exports: &[&str]) {
         );
     }
 }
+
+const ENTITY_EXPORTS: [&str; 4] = [
+    "create_entity",
+    "delete_entity",
+    "count_entities",
+    "is_alive",
+];
+
+const COMPONENT_EXPORTS: [&str; 15] = [
+    "register_component",
+    "release_component",
+    "add_component",
+    "remove_component",
+    "has_component",
+    "get_component_raw",
+    "storage_generation",
+    "component_staging_ptr",
+    "write_component_staged",
+    "read_component_staged",
+    "set_entity_dormant",
+    "is_entity_dormant",
+    "register_query",
+    "query_chunks",
+    "release_query",
+];
+
+const BULK_EXPORTS: [&str; 6] = [
+    "get_components_bulk",
+    "set_components_bulk",
+    "query_read_bulk",
+    "query_write_bulk",
+    "bulk_destroy",
+    "bulk_spawn_with_transforms",
+];
 
 const QUERY_EXPORTS: [&str; 7] = [
     "update_entity_archetype",
@@ -84,6 +118,21 @@ const SHARED_BUFFER_EXPORTS: [&str; 3] = [
 ];
 
 #[test]
+fn entity_exports_live_in_entity_rs() {
+    assert_exports("bindings/entity.rs", &ENTITY_EXPORTS);
+}
+
+#[test]
+fn component_exports_live_in_component_rs() {
+    assert_exports("bindings/component.rs", &COMPONENT_EXPORTS);
+}
+
+#[test]
+fn bulk_exports_live_in_bulk_rs() {
+    assert_exports("bindings/bulk.rs", &BULK_EXPORTS);
+}
+
+#[test]
 fn query_exports_live_in_query_rs() {
     assert_exports("bindings/query.rs", &QUERY_EXPORTS);
 }
@@ -103,7 +152,10 @@ fn shared_buffer_exports_live_in_shared_buffer_rs() {
     assert_exports("bindings/shared_buffer.rs", &SHARED_BUFFER_EXPORTS);
 }
 
-const CHILDREN: [(&str, &str); 4] = [
+const CHILDREN: [(&str, &str); 7] = [
+    ("bulk", "bindings/bulk.rs"),
+    ("component", "bindings/component.rs"),
+    ("entity", "bindings/entity.rs"),
     ("query", "bindings/query.rs"),
     ("shared_buffer", "bindings/shared_buffer.rs"),
     ("transform2d", "bindings/transform2d.rs"),
@@ -111,7 +163,7 @@ const CHILDREN: [(&str, &str); 4] = [
 ];
 
 #[test]
-fn bindings_declares_the_four_modules_and_each_file_is_one_block() {
+fn bindings_declares_the_seven_modules_and_each_file_is_one_block() {
     let bindings = source("bindings.rs");
     for (module, file) in CHILDREN {
         assert_eq!(
