@@ -254,7 +254,6 @@ test("S11 the real repo passes and entries equal the measured size", () => {
   assert.ok(sized.length > 0, "the baseline records the oversized files");
   const splitBy = {
     "crates/gwen-core/src/ecs/chunk_store.rs": "#816",
-    "crates/gwen-core/src/physics2d/world.rs": "#815",
     "crates/gwen-core/src/physics3d/world.rs": "#814",
     "packages/app/src/app.ts": "#830",
     "packages/core/src/actor/runtime/define-actor.ts": "#829",

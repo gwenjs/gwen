@@ -1,0 +1,153 @@
+use super::*;
+
+impl PhysicsWorld {
+    /// Adds a box collider to an existing rigid body.
+    pub fn add_box_collider(
+        &mut self,
+        body_handle_raw: u32,
+        hw: f32,
+        hh: f32,
+        opts: ColliderOptions,
+    ) -> Result<(), Physics2DError> {
+        let Some(handle) = self.handle_by_raw.get(&body_handle_raw).copied() else {
+            return Err(Physics2DError::StaleBodyHandle {
+                handle: body_handle_raw,
+            });
+        };
+        let entity_index = self
+            .body_to_entity
+            .get(&handle)
+            .copied()
+            .unwrap_or(u32::MAX);
+        let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
+        let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
+        let builder = ColliderBuilder::cuboid(hw, hh)
+            .translation(Vector::new(opts.offset_x, opts.offset_y))
+            .restitution(opts.material.restitution)
+            .friction(opts.material.friction)
+            .density(opts.density / (self.length_unit * self.length_unit))
+            .sensor(opts.is_sensor)
+            .collision_groups(rapier2d::geometry::InteractionGroups::new(
+                groups,
+                filter,
+                InteractionTestMode::And,
+            ))
+            .user_data(pack_collider_user_data(entity_index, opts.collider_id))
+            .active_events(ActiveEvents::COLLISION_EVENTS)
+            .active_hooks(if opts.is_one_way {
+                ActiveHooks::MODIFY_SOLVER_CONTACTS
+            } else {
+                ActiveHooks::empty()
+            });
+        let collider = builder.build();
+        let handle =
+            self.collider_set
+                .insert_with_parent(collider, handle, &mut self.rigid_body_set);
+        if opts.is_one_way {
+            self.one_way_colliders.insert(handle);
+        }
+        Ok(())
+    }
+
+    /// Adds a ball collider to an existing rigid body.
+    pub fn add_ball_collider(
+        &mut self,
+        body_handle_raw: u32,
+        radius: f32,
+        opts: ColliderOptions,
+    ) -> Result<(), Physics2DError> {
+        let Some(handle) = self.handle_by_raw.get(&body_handle_raw).copied() else {
+            return Err(Physics2DError::StaleBodyHandle {
+                handle: body_handle_raw,
+            });
+        };
+        let entity_index = self
+            .body_to_entity
+            .get(&handle)
+            .copied()
+            .unwrap_or(u32::MAX);
+        let groups = rapier2d::geometry::Group::from_bits_truncate(opts.groups.membership);
+        let filter = rapier2d::geometry::Group::from_bits_truncate(opts.groups.filter);
+        let builder = ColliderBuilder::ball(radius)
+            .translation(Vector::new(opts.offset_x, opts.offset_y))
+            .restitution(opts.material.restitution)
+            .friction(opts.material.friction)
+            .density(opts.density / (self.length_unit * self.length_unit))
+            .sensor(opts.is_sensor)
+            .collision_groups(rapier2d::geometry::InteractionGroups::new(
+                groups,
+                filter,
+                InteractionTestMode::And,
+            ))
+            .user_data(pack_collider_user_data(entity_index, opts.collider_id))
+            .active_events(ActiveEvents::COLLISION_EVENTS)
+            .active_hooks(if opts.is_one_way {
+                ActiveHooks::MODIFY_SOLVER_CONTACTS
+            } else {
+                ActiveHooks::empty()
+            });
+        let collider = builder.build();
+        let collider_handle =
+            self.collider_set
+                .insert_with_parent(collider, handle, &mut self.rigid_body_set);
+        if opts.is_one_way {
+            self.one_way_colliders.insert(collider_handle);
+        }
+        Ok(())
+    }
+
+    /// Returns sensor state — always `(0, false)` because sensor contact tracking is
+    /// implemented in the JavaScript plugin layer (not in Rapier). This stub satisfies
+    /// the `physics_get_sensor_state` WASM binding but is never called by the plugin.
+    pub fn get_sensor_state(&self, _entity_index: u32, _collider_id: u32) -> (u32, bool) {
+        (0, false)
+    }
+
+    // ── Tilemap chunk bodies ──────────────────────────────────────────────────
+
+    /// Create a static rigid body for a tilemap chunk and register it by chunk ID.
+    ///
+    /// Tilemap chunks use pseudo-entity indices derived from their chunk ID
+    /// (`(chunk_id | 0x80000000)`) so they never collide with real entity slots.
+    /// Colliders are added separately via [`add_box_collider`] using the returned
+    /// raw body handle.
+    ///
+    /// # Parameters
+    /// * `chunk_id`      — Unique chunk identifier (fnv1a32 of the chunk key).
+    /// * `pseudo_entity` — Pseudo-entity index derived from `chunk_id`.
+    /// * `x`, `y`        — World-space origin of the chunk in metres.
+    ///
+    /// # Returns
+    /// The raw body handle to use when attaching colliders.
+    /// A chunk id that is already loaded is refused and the first body stays.
+    pub fn load_tilemap_chunk_body(
+        &mut self,
+        chunk_id: u32,
+        pseudo_entity: u32,
+        x: f32,
+        y: f32,
+    ) -> Result<u32, Physics2DError> {
+        if self.tilemap_chunk_to_entity.contains_key(&chunk_id) {
+            return Err(Physics2DError::TilemapChunkAlreadyLoaded);
+        }
+        let handle_raw =
+            self.add_rigid_body(pseudo_entity, x, y, BodyType::Fixed, BodyOptions::default())?;
+        self.tilemap_chunk_to_entity.insert(chunk_id, pseudo_entity);
+        Ok(handle_raw)
+    }
+
+    /// Remove the static rigid body associated with a tilemap chunk.
+    ///
+    /// Removes the body and all attached colliders from the simulation.
+    /// Refuses a chunk id that is not loaded, and leaves the map unchanged.
+    ///
+    /// # Parameters
+    /// * `chunk_id` — Unique chunk identifier previously passed to [`load_tilemap_chunk_body`].
+    pub fn unload_tilemap_chunk_body(&mut self, chunk_id: u32) -> Result<(), Physics2DError> {
+        let Some(pseudo_entity) = self.tilemap_chunk_to_entity.remove(&chunk_id) else {
+            return Err(Physics2DError::TilemapChunkNotLoaded);
+        };
+        self.remove_rigid_body(pseudo_entity);
+        Ok(())
+    }
+}
