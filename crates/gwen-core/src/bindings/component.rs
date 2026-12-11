@@ -30,8 +30,8 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`CoreError::ComponentTypeInUse`] when a row of `type_id` is still
-    /// stored or a live query lists it.
+    /// [`CoreError::ComponentTypeInUse`] (`CORE:COMPONENT_TYPE_IN_USE`) when a
+    /// row of `type_id` is still stored or a live query lists it.
     pub fn release_component(&mut self, type_id: u32) -> Result<(), CoreError> {
         self.core.release_component(type_id)
     }
@@ -158,7 +158,7 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// [`CoreError::QueryInvalid`] when `type_ids` is empty.
+    /// [`CoreError::QueryInvalid`] (`CORE:QUERY_INVALID`) when `type_ids` is empty.
     /// [`CoreError::ComponentLayoutInvalid`] when a type id was never registered.
     /// Neither call stores a query.
     pub fn register_query(&mut self, type_ids: &[u32]) -> Result<u32, CoreError> {
