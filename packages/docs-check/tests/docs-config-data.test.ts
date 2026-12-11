@@ -16,8 +16,6 @@ const PAGES = [
   "kit/composing.md",
   "rendering/screen.md",
 ];
-/** Pages with a plugin example. `app.md` shows no declaration: its fences hold viewports and hooks. */
-const DECLARING_PAGES = PAGES.filter((page) => page !== "api/app.md");
 const en = (page: string): string => `docs/${page}`;
 const fr = (page: string): string => `docs/fr/${page}`;
 const A5_FILES = [...PAGES.flatMap((page) => [en(page), fr(page)]), "docs/fr/api/kit.md"];
@@ -190,10 +188,8 @@ describe("config examples show data only", () => {
       expect(french.map(declarationLines), `${page} declaration lines`).toEqual(
         english.map(declarationLines),
       );
-      if (DECLARING_PAGES.includes(page)) {
-        const all = english.flatMap(declarationLines);
-        expect(all.length, `${page} shows a declaration`).toBeGreaterThan(0);
-      }
+      const all = english.flatMap(declarationLines);
+      expect(all.length, `${page} shows a declaration`).toBeGreaterThan(0);
     }
   });
 });
