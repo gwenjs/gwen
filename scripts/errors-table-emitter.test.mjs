@@ -8,6 +8,8 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -189,5 +191,27 @@ test("emitter matches whole codes and own constant", () => {
       [checked.status, pairs(checked.findings)],
       [1, phantoms.map((code) => `emitter ${code}`)],
     );
+  });
+});
+
+test("the emitter check skips a source file that vanished and still fails on any other read error", () => {
+  withRoot((root) => {
+    const alpha = { prefix: "ALPHA", const: "AlphaErrorCodes", codes: [entry("FOO")] };
+    fixture(
+      root,
+      { alpha },
+      { "packages/alpha/src/use.ts": 'AlphaErrorCodes.OTHER;\n"ALPHA:FOO";\n' },
+    );
+    const before = run(root);
+    assert.equal(before.status, 0, before.stderr);
+    const src = path.join(root, "packages/alpha/src");
+    symlinkSync("missing-target.ts", path.join(src, "gone.ts"));
+    const gone = run(root);
+    assert.deepEqual([gone.status, gone.findings, gone.stderr], [0, before.findings, ""]);
+    unlinkSync(path.join(src, "gone.ts"));
+    symlinkSync("loop.ts", path.join(src, "loop.ts"));
+    const loop = run(root);
+    assert.notEqual(loop.status, 0);
+    assert.match(loop.stderr, /ELOOP/);
   });
 });
