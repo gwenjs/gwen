@@ -652,7 +652,7 @@ Cause. Un service renderer a échoué à `runConformanceTests`, `runSurfaceConfo
 
 ### RENDERER:SCREEN_RESIZE_OBSERVER_NOT_AVAILABLE {#renderer-screen-resize-observer-not-available}
 
-Cause. `ResizeObserver` est absent et aucun `sizeProvider` n'est défini. Fix. Fournissez `screenSizeProvider` depuis un plugin runtime, ou passez `screen.sizeProvider` dans `gwen.config.ts`.
+Cause. `ResizeObserver` est absent et aucun `sizeProvider` n'est défini. Fix. Fournissez `screenSizeProvider` depuis un plugin runtime.
 
 ### RENDERER:SCREEN_VIEWPORT_NOT_FOUND {#renderer-screen-viewport-not-found}
 

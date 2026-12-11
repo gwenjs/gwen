@@ -8,8 +8,9 @@
 import { checkEngineConfig, ENGINE_DEFAULTS, formatReceived } from "@gwenjs/schema";
 import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenAppConfigError } from "./config-error";
+import { checkConfigDeclarations, configDataIssues } from "./config-data";
 import { loadRawGwenConfig } from "./config-loader";
-import { isPlainRecord, mergeLayers } from "./merge";
+import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import type { GwenUserConfig, ResolvedGwenConfig } from "./types";
 
 export type {
@@ -23,10 +24,6 @@ export type {
 const CONFIG_FILE: unique symbol = Symbol("@gwenjs/app/configFile");
 
 const EXPLICIT_VARIANT: unique symbol = Symbol("@gwenjs/app/explicitVariant");
-
-const DEFAULT_LOGGER = {
-  minLevel: "warn" as const,
-};
 
 export function readConfigFile(config: object): string {
   const value: unknown = Reflect.get(config, CONFIG_FILE);
@@ -81,7 +78,8 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
 
   const base: ResolvedGwenConfig = {
     engine: { ...ENGINE_DEFAULTS, variant: "light" },
-    logger: { ...DEFAULT_LOGGER },
+    // Same rule as the engine: `debug` when `engine.debug` is true, otherwise `warn`.
+    logger: { minLevel: user.engine?.debug === true ? "debug" : "warn" },
     modules: [],
   };
   const merged = mergeLayers<ResolvedGwenConfig>(base, user);
@@ -92,7 +90,9 @@ export function resolveLoadedConfig(user: GwenUserConfig, configFile = ""): Reso
     pushObjectIssue("engine", engine, issues);
   }
   if (!isPlainRecord(merged.logger)) pushObjectIssue("logger", merged.logger, issues);
+  issues.push(...configDataIssues(recordOf(merged)));
   if (issues.length > 0) throw new GwenAppConfigError(configFile, issues);
+  checkConfigDeclarations(recordOf(merged));
   Object.defineProperty(merged, EXPLICIT_VARIANT, {
     value: user.engine?.variant,
     enumerable: false,

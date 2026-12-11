@@ -10,9 +10,8 @@ import type { GwenEngineConfig } from "@gwenjs/schema";
 import type {
   GwenModuleOptions,
   GwenSceneName,
-  IGwenLogProvider,
   GwenLogLevel,
-  GwenPlugin,
+  PluginDeclaration,
 } from "@gwenjs/schema";
 
 export type { GwenBuildHooks } from "@gwenjs/kit/module";
@@ -25,17 +24,19 @@ export type { GwenBuildHooks } from "@gwenjs/kit/module";
  * @example
  * ```typescript
  * logger: {
- *   providers: [consoleLogProvider(), myCustomProvider()],
+ *   providers: [{ src: '@gwenjs/core', export: 'consoleLogProvider' }, { src: '/src/my-provider.ts' }],
  *   minLevel: 'info'
  * }
  * ```
  */
 export interface GwenLoggerConfig {
   /**
-   * One or more providers that receive every log entry.
+   * Declarations of the providers that receive every log entry. The entry imports each
+   * `{ src, export?, options? }` and passes the instance it builds to `createEngine`.
+   * An instance fails `APP:CONFIG_INVALID`.
    * @default [consoleLogProvider()]
    */
-  providers?: IGwenLogProvider[];
+  providers?: PluginDeclaration[];
   /**
    * Entries below this level are silently dropped before reaching providers.
    * `debug` when `engine.debug` is true, otherwise `'warn'`; when set, wins over `engine.debug`.
@@ -122,8 +123,18 @@ export interface GwenUserConfig extends GwenModuleOptions {
   /** Build-time hook subscriptions. */
   hooks?: Partial<GwenBuildHooks>;
 
-  /** Plugins to register directly (without a module). */
-  plugins?: GwenPlugin[];
+  /**
+   * Plugins to register directly (without a module), as declarations `{ src, export?, options? }`.
+   * The entry imports each one and installs it after the bootstrap plugins, before the module ones.
+   * An instance or a function fails `APP:CONFIG_INVALID`; a malformed declaration fails
+   * `APP:PLUGIN_NOT_DECLARATIVE`.
+   *
+   * @example
+   * ```ts
+   * plugins: [{ src: '@gwenjs/physics2d', export: 'Physics2DPlugin', options: { gravity: { y: -9.81 } } }]
+   * ```
+   */
+  plugins?: PluginDeclaration[];
 
   /**
    * Override the directory scanned for local plugins.
