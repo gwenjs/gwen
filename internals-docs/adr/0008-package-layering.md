@@ -9,7 +9,7 @@ Accepted.
 architecture/map.json is the authority for dependency direction.
 Each package has one edge rule. One relative-import rule covers every unit.
 Both cite this record.
-Layers, low to high: schema and math, then kit, then core, then renderer-core and physics-core, then physics2d and physics3d, then app.
+Layers, low to high: schema and math, then kit, then renderer-core and physics-core, then physics2d and physics3d, then app.
 vite may import app and the layers under app, except physics2d and physics3d.
 physics2d and physics3d may import vite.
 app does not import physics2d or physics3d, so the allow sets stay acyclic.
@@ -17,4 +17,9 @@ camera-core sits with renderer-core and may import it.
 physics3d-fracture imports no unit.
 plugin-conformance and docs-check are tooling and sit outside that chain.
 kit may not import core.
+Core is not an importable layer.
+Only `@gwenjs/app` and `@gwenjs/vite` import `@gwenjs/core` or list it under `dependencies` or `optionalDependencies`.
+Every other package takes types from `@gwenjs/schema` and functions from its own `#gwen/<x>` entry.
+A test may import only `@gwenjs/core/testing` and `@gwenjs/core/node` from core.
+The `core-dependency` rule in architecture/map.json enforces this, with no baseline entry.
 A relative import stays inside its unit.
