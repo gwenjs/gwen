@@ -49,7 +49,7 @@ function throwingMembers(cls: Function, owner: string): string[] {
 }
 
 describe("WASM export inventory", () => {
-  it("the light glue members that throw equal the light lock fallible list", async () => {
+  it("classifies every own method of the light Engine and JsEntityId", async () => {
     const jsPath = fileURLToPath(new URL("../../wasm/light/gwen_core.js", import.meta.url));
     const lockPath = fileURLToPath(
       new URL("../../../../scripts/wasm-interface/light.lock.json", import.meta.url),
