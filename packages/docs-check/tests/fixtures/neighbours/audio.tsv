@@ -1,0 +1,34 @@
+# audio 4cb46615e5c1ea6a43f8da1a8b968514ffe2c0e3 33
+README.md:10:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+README.md:28:| `@gwenjs/core` | `^1.0.0-alpha.0` |	*|value|keep: documentation text
+docs/fr/guide/getting-started.md:20:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+docs/guide/getting-started.md:20:import { defineActor, definePrefab } from "@gwenjs/core/actor";	*|value|keep: documentation text
+package.json:44:    "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: CORE_RANGE peer
+package.json:49:    "@gwenjs/core": "1.0.0-integration.20261202161107.g52cf782",	*|value|keep: pinned dev dependency
+pnpm-lock.yaml:11:      '@gwenjs/core':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:19:        version: 1.0.0-integration.20261202161107.g52cf782(@gwenjs/core@1.0.0-integration.20261202161107.g52cf782)(@gwenjs/kit@1.0.0-integration.20261202161107.g52cf782)(@gwenjs/schema@1.0.0-integration.20261202161107.g52cf782)(vitest@4.1.12(@types/node@25.9.12)(happy-dom@18.0.1)(vite@8.4.1(@types/node@25.9.12)))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:326:  '@gwenjs/core@1.0.0-integration.20261202161107.g52cf782':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:339:      '@gwenjs/core': ^1.0.0-integration.20261202161107.g52cf782	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2355:  '@gwenjs/core@1.0.0-integration.20261202161107.g52cf782':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2368:  '@gwenjs/plugin-conformance@1.0.0-integration.20261202161107.g52cf782(@gwenjs/core@1.0.0-integration.20261202161107.g52cf782)(@gwenjs/kit@1.0.0-integration.20261202161107.g52cf782)(@gwenjs/schema@1.0.0-integration.20261202161107.g52cf782)(vitest@4.1.12(@types/node@25.9.12)(happy-dom@18.0.1)(vite@8.4.1(@types/node@25.9.12)))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2371:      '@gwenjs/core': 1.0.0-integration.20261202161107.g52cf782	*|value|keep: lockfile, rewritten by pnpm install
+src/errors.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+src/plugin.ts:1:import { onCleanup, useEngine } from "@gwenjs/core";	onCleanup|value|#gwen/core;useEngine|value|#gwen/core
+src/service.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+src/use-sound.ts:1:import { useEngine } from "@gwenjs/core";	useEngine|value|#gwen/core
+src/use-sound.ts:2:import { useEntityId } from "@gwenjs/core/actor";	useEntityId|value|#gwen/actor
+tests/actor-despawn.wasm.test.ts:1:import { defineActor, definePrefab, useActor, useTransform } from "@gwenjs/core/actor";	defineActor|value|#gwen/actor;definePrefab|value|#gwen/actor;useActor|value|#gwen/actor;useTransform|value|#gwen/actor
+tests/repo-shape.test.ts:30:      "@gwenjs/core": CORE_RANGE,	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:38:    expect(Object.keys(section(manifest, "peerDependencies"))).toContain("@gwenjs/core");	*|value|keep: package name in a test string
+tests/repo-shape.test.ts:63:    const stack = ["@gwenjs/core", "@gwenjs/kit", "@gwenjs/schema", "@gwenjs/plugin-conformance"];	*|value|keep: package name in a test string
+tests/support/audio.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/support/audio.ts:2:import { createEngine } from "@gwenjs/core/node";	createEngine|value|keep: node stays allowed in tests
+tests/support/audio.ts:9:/** A real light engine of `@gwenjs/core/node`. `releaseEngines` stops it. */	*|value|keep: comment text
+tests/support/real-engine.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/support/real-engine.ts:2:import { createRealEngine } from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests
+tests/support/real-engine.ts:3:import type { RealEngineHandle } from "@gwenjs/core/testing";	RealEngineHandle|type|keep: testing stays allowed in tests
+tests/support/world.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/support/world.ts:2:import { defineActor, definePrefab, useActor, useTransform } from "@gwenjs/core/actor";	defineActor|value|#gwen/actor;definePrefab|value|#gwen/actor;useActor|value|#gwen/actor;useTransform|value|#gwen/actor
+tests/use-sound-context.test.ts:2:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
+tests/use-sound-context.test.ts:3:import { defineSystem } from "@gwenjs/core/system";	defineSystem|value|#gwen/system
+tests/use-sound-context.test.ts:4:import { defineScene } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene

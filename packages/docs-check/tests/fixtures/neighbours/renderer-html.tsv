@@ -1,0 +1,53 @@
+# renderer-html 0a4a42b916efc1d87e98cbc27b4b18eafd9c8cd2 51
+README.md:28:Peer dependencies: `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/renderer-core` and `@gwenjs/schema`.	*|value|keep: documentation text
+README.md:47:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/api/index.md:27:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/examples/index.md:19:import { defineActor } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/examples/scene-decor.md:24:import { defineScene } from '@gwenjs/core'	*|value|keep: documentation text
+docs/examples/world-space.md:21:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/fr/api/index.md:27:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/fr/examples/index.md:19:import { defineActor } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/fr/examples/scene-decor.md:24:import { defineScene } from '@gwenjs/core'	*|value|keep: documentation text
+docs/fr/examples/world-space.md:21:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/fr/guide/camera-integration.md:65:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/fr/guide/camera-integration.md:177:import { defineSystem } from '@gwenjs/core/system'	*|value|keep: documentation text
+docs/fr/guide/camera-integration.md:219:import { useEngine } from '@gwenjs/core'	*|value|keep: documentation text
+docs/fr/guide/camera-integration.md:220:import { defineSystem } from '@gwenjs/core/system'	*|value|keep: documentation text
+docs/fr/guide/getting-started.md:34:import { defineActor } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/fr/guide/getting-started.md:56:import { createEngine } from '@gwenjs/core'	*|value|keep: documentation text
+docs/guide/camera-integration.md:63:import { defineActor, useEntityId } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/guide/camera-integration.md:179:import { defineSystem } from '@gwenjs/core/system'	*|value|keep: documentation text
+docs/guide/camera-integration.md:223:import { useEngine } from '@gwenjs/core'	*|value|keep: documentation text
+docs/guide/camera-integration.md:224:import { defineSystem } from '@gwenjs/core/system'	*|value|keep: documentation text
+docs/guide/getting-started.md:34:import { defineActor } from '@gwenjs/core/actor'	*|value|keep: documentation text
+docs/guide/getting-started.md:56:import { createEngine } from '@gwenjs/core'	*|value|keep: documentation text
+examples/fx-extension/package.json:12:    "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: CORE_RANGE peer
+package.json:43:    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",	*|value|keep: pinned dev dependency
+package.json:60:    "@gwenjs/core": "^1.0.0-alpha.0",	*|value|keep: CORE_RANGE peer
+pnpm-lock.yaml:11:      '@gwenjs/core':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:19:        version: 1.0.0-integration.20261201082923.gd69acf0(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0)(vitest@5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)))	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:332:  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:345:      '@gwenjs/core': ^1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2515:  '@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2528:  '@gwenjs/plugin-conformance@1.0.0-integration.20261201082923.gd69acf0(@gwenjs/core@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/kit@1.0.0-integration.20261201082923.gd69acf0)(@gwenjs/schema@1.0.0-integration.20261201082923.gd69acf0)(vitest@5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)))':	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2531:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+pnpm-lock.yaml:2541:      '@gwenjs/core': 1.0.0-integration.20261201082923.gd69acf0	*|value|keep: lockfile, rewritten by pnpm install
+src/composables/use-html.ts:9: * import { defineActor, onStart } from '@gwenjs/core/actor'	*|value|keep: comment text
+src/composables/use-html.ts:10: * import { onUpdate } from '@gwenjs/core/system'	*|value|keep: comment text
+src/composables/use-html.ts:21:import { onCleanup, useEngine } from "@gwenjs/core";	onCleanup|value|#gwen/core;useEngine|value|#gwen/core
+src/hooks.ts:1:import { defineHooks } from "@gwenjs/core";	defineHooks|value|#gwen/core
+src/html-handle.ts:13:import { CoreErrorCodes } from "@gwenjs/core";	CoreErrorCodes|value|@gwenjs/schema
+src/html-plugin.ts:32:import { useEngine } from "@gwenjs/core";	useEngine|value|#gwen/core
+tests/docs/fx-extension.test.ts:4:import { CoreErrorCodes } from "@gwenjs/core";	CoreErrorCodes|value|@gwenjs/schema
+tests/docs/fx-extension.test.ts:5:import { createRealEngine } from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests
+tests/docs/fx-extension.test.ts:6:import type { RealEngineHandle } from "@gwenjs/core/testing";	RealEngineHandle|type|keep: testing stays allowed in tests
+tests/extension/lifecycle.test.ts:1:import { onCleanup } from "@gwenjs/core";	onCleanup|value|#gwen/core
+tests/follow.test.ts:4:import { CoreErrorCodes, withCleanup } from "@gwenjs/core";	CoreErrorCodes|value|@gwenjs/schema;withCleanup|value|#gwen/core
+tests/repo-shape.test.ts:11:      "@gwenjs/core": CORE_RANGE,	*|value|keep: package name in a test string
+tests/support/extension.ts:1:import { onCleanup } from "@gwenjs/core";	onCleanup|value|#gwen/core
+tests/support/extension.ts:2:import type { GwenEngine, GwenPlugin } from "@gwenjs/core";	GwenEngine|type|#gwen/core;GwenPlugin|type|@gwenjs/schema
+tests/support/host.ts:2:import { createRealEngine } from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests
+tests/support/host.ts:3:import type { RealEngineHandle } from "@gwenjs/core/testing";	RealEngineHandle|type|keep: testing stays allowed in tests
+tests/use-html.test.ts:2:import { withCleanup } from "@gwenjs/core";	withCleanup|value|#gwen/core
+vite.config.ts:28:        '@gwenjs/core',	*|value|keep: build external of the library
+~ tests/support/host.ts:42	ScreenPlugin({ sizeProvider: MockSizeProvider(...) })	a test plugin that provides screenSizeProvider
