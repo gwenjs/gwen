@@ -31,7 +31,7 @@ function project(): string {
     [
       "export default {",
       '  modules: ["hud-module"],',
-      '  plugins: [{ name: "config-plugin", setup() {} }],',
+      '  plugins: [{ src: "config-plugin", export: "ConfigPlugin" }],',
       "};",
       "",
     ].join("\n"),
@@ -113,8 +113,7 @@ function installSequence(code: string): string[] {
   const start = code.indexOf("async function bootstrap()");
   for (const match of code.slice(start).matchAll(use)) {
     const argument = match[1] ?? "";
-    if (argument === "p") sequence.push("config plugins");
-    else if (argument === "factory()") sequence.push("local plugins");
+    if (argument === "factory()") sequence.push("local plugins");
     else if (argument === "_s") sequence.push("scene systems");
     else {
       const called = /^(\w+)\(/.exec(argument)?.[1];
@@ -133,9 +132,9 @@ describe("the generated entry install order", () => {
     const code = await entryOf(project());
     const sequence = installSequence(code);
     const first = sequence.indexOf("RenderHostPlugin");
-    const configAt = sequence.indexOf("config plugins");
+    const configAt = sequence.indexOf("ConfigPlugin");
     const hudAt = sequence.indexOf("HudPlugin");
-    expect(sequence.slice(0, 3)).toEqual(["RenderHostPlugin", "ScreenPlugin", "config plugins"]);
+    expect(sequence.slice(0, 3)).toEqual(["RenderHostPlugin", "ScreenPlugin", "ConfigPlugin"]);
     expect(first).toBe(0);
     expect(hudAt).toBeGreaterThan(configAt);
     expect(sequence.slice(hudAt)).toEqual(["HudPlugin", "local plugins", "scene systems"]);

@@ -11,9 +11,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defineGwenModule } from "@gwenjs/kit/module";
 import type { GwenModule } from "@gwenjs/kit/module";
-import { definePlugin } from "@gwenjs/kit/plugin";
 import { GwenError } from "@gwenjs/schema";
-import type { GwenPlugin, PluginDeclaration } from "@gwenjs/schema";
+import type { PluginDeclaration } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
 import { FRAMEWORK_PROVIDERS } from "../src/framework-providers.js";
@@ -85,7 +84,7 @@ interface Run {
 async function setupOn(
   app: GwenApp,
   modules: readonly GwenModule[],
-  plugins: GwenPlugin[] = [],
+  plugins: PluginDeclaration[] = [],
 ): Promise<unknown> {
   const registry = new Map(modules.map((mod) => [mod.meta.name, mod]));
   return app
@@ -105,7 +104,7 @@ async function setupOn(
 
 async function run(
   modules: readonly GwenModule[],
-  plugins: GwenPlugin[] = [],
+  plugins: PluginDeclaration[] = [],
   makeApp: () => GwenApp = () => new GwenApp(),
 ): Promise<Run> {
   const app = makeApp();
@@ -116,7 +115,7 @@ async function run(
 /** Declarations after the built-in scene and tween rows. */
 async function userDeclarations(
   modules: readonly GwenModule[],
-  plugins: GwenPlugin[] = [],
+  plugins: PluginDeclaration[] = [],
   makeApp?: () => GwenApp,
 ): Promise<readonly PluginDeclaration[]> {
   const base = (await run([])).app.pluginDeclarations.length;
@@ -196,10 +195,11 @@ describe("framework providers", () => {
       moduleOf("@test/mixer-user", [MIXER_USER]),
     ]);
     expect(earlier).toEqual([MIXER, MIXER_USER]);
-    const configPlugin = definePlugin({ provides: ["audio:mixer"] }, () => ({
+    const configPlugin: PluginDeclaration = {
+      src: "@test/config-mixer",
       name: "test:mixer",
-      setup() {},
-    }))();
+      provides: ["audio:mixer"],
+    };
     const viaConfig = await userDeclarations(
       [moduleOf("@test/mixer-user", [MIXER_USER])],
       [configPlugin],
@@ -357,10 +357,7 @@ describe("framework providers", () => {
   });
 
   it("a config plugin named camera-core satisfies the requirement", async () => {
-    const configPlugin = definePlugin({ provides: [] }, () => ({
-      name: "camera-core",
-      setup() {},
-    }))();
+    const configPlugin: PluginDeclaration = { src: "@test/config-camera", name: "camera-core" };
     const list = await userDeclarations(
       [moduleOf("@gwenjs/camera2d", [CAMERA_2D])],
       [configPlugin],
@@ -441,8 +438,7 @@ describe("framework provider packages", () => {
 describe("plugin requirements of declarations", () => {
   const baseModule = () => moduleOf("@test/fx-base", [FX_BASE]);
   const extModule = (declaration: unknown = FX_EXT) => moduleOf("@test/fx-ext", [declaration]);
-  const configPlugin = (name: string): GwenPlugin =>
-    definePlugin({ provides: [] }, () => ({ name, setup() {} }))();
+  const configPlugin = (name: string): PluginDeclaration => ({ src: `@test/config-${name}`, name });
 
   it("an extension declared before its base rejects APP:PLUGIN_REQUIREMENT_ORDER naming both modules", async () => {
     const { caught } = await run([extModule(), baseModule()]);

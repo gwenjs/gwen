@@ -43,7 +43,6 @@ describe("@gwenjs/renderer-core module declarations", () => {
         src: "@gwenjs/renderer-core",
         export: "ScreenPlugin",
         name: "gwen:screen",
-        optionsFrom: "screen",
         provides: ["screenService"],
       },
     ]);

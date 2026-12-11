@@ -41,7 +41,7 @@ describe("the entry built from the default modules", () => {
       false,
       app.pluginDeclarations,
       [],
-      entryResolvedFixture,
+      { ...entryResolvedFixture, plugins: [{ src: "@scope/cfg" }] },
       "release",
       app.bootstrapDeclarations,
     );
@@ -51,10 +51,10 @@ describe("the entry built from the default modules", () => {
     expect(screen).toBeDefined();
     expect(code).not.toContain('from "@gwenjs/app"');
     const viewportsAt = code.indexOf(
-      `await engine.use(${viewports}({ ["viewports"]: gwenConfig["viewports"] }));`,
+      `await engine.use(${viewports}({ ["viewports"]: __gwenConfig["viewports"] }));`,
     );
-    const screenAt = code.indexOf(`await engine.use(${screen}(gwenConfig["screen"] ?? {}));`);
-    const configAt = code.indexOf("for (const p of gwenConfig.plugins ?? []) await engine.use(p);");
+    const screenAt = code.indexOf(`await engine.use(${screen}());`);
+    const configAt = code.indexOf("await engine.use(_gwenCfg0(");
     expect(viewportsAt).toBeGreaterThanOrEqual(0);
     expect(screenAt).toBeGreaterThan(viewportsAt);
     expect(configAt).toBeGreaterThan(screenAt);
