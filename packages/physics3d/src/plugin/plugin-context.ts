@@ -8,6 +8,7 @@
 
 import type { GwenEngine, MemoryView } from "@gwenjs/core";
 import type { Vec3 } from "@gwenjs/math";
+import type { OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
 import type {
   Physics3DBodyHandle,
@@ -70,6 +71,8 @@ export interface PluginContext {
 
   // ── Body registry ──────────────────────────────────────────────────────────
   bodyByEntity: Map<number, Physics3DBodyHandle>;
+  /** Owner of each body slot. A view of `bodyByEntity`: one record, so the two never disagree. */
+  readonly ownerBySlot: OwnerLookup;
   stateByEntity: Map<number, Physics3DBodyState>;
   /** Slots whose owner was set or cleared after the last physics step. */
   ownerChangedSinceStep: Set<number>;
@@ -155,6 +158,7 @@ export function createPluginContext(
   layerRegistry: LayerRegistry,
   engine: GwenEngine,
 ): PluginContext {
+  const bodyByEntity = new Map<number, Physics3DBodyHandle>();
   const _castU32 = new Uint32Array(1);
   const _castF32 = new Float32Array(_castU32.buffer);
 
@@ -182,7 +186,8 @@ export function createPluginContext(
       },
     },
 
-    bodyByEntity: new Map(),
+    bodyByEntity,
+    ownerBySlot: { get: (slot) => bodyByEntity.get(slot)?.entityId },
     stateByEntity: new Map(),
     ownerChangedSinceStep: new Set(),
 

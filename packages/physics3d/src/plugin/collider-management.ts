@@ -26,7 +26,7 @@ import {
   registerBvhCallback,
 } from "./bvh";
 import { resolveColliderMaterial } from "./physics3d-utils";
-import { guardOwned, noteOwnerChange, ownedSlot } from "./entity-owner";
+import { guardOwned, ownedSlot, setBodyOwner } from "./entity-owner";
 import { nextColliderIdForEntity } from "./plugin-helpers";
 import { createBodyLocal } from "./body-management";
 import type { PluginContext } from "./plugin-context";
@@ -544,8 +544,7 @@ export function createBulkSpawnStaticBoxes(
           linearDamping: 0,
           angularDamping: 0,
         };
-        ctx.bodyByEntity.set(slot, handle);
-        noteOwnerChange(ctx, slot);
+        setBodyOwner(ctx, slot, handle);
       }
       return { entityIds: entityIds.slice(0, spawned), count: spawned };
     }

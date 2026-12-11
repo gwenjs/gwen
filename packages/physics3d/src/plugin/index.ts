@@ -24,7 +24,13 @@ import {
 
 import type { Physics3DWasmBridge } from "./bridge";
 import { PHYSICS3D_SURFACE } from "./wasm-surface";
-import { clearOwnerChanges, entitySlot, guardOwned, ownerEntityId } from "./entity-owner";
+import {
+  clearAllBodyOwners,
+  clearOwnerChanges,
+  entitySlot,
+  guardOwned,
+  ownerEntityId,
+} from "./entity-owner";
 import { createPluginContext, type PluginContext } from "./plugin-context";
 
 // ─── Sub-module imports ────────────────────────────────────────────────────────
@@ -486,7 +492,7 @@ function makeAdapter(
       ctx.collisionEvents = null;
       ctx.ccState?.dispose();
       ctx.ccState = null;
-      ctx.bodyByEntity.clear();
+      clearAllBodyOwners(ctx);
       ctx.ccRegistrations.clear();
       ctx.stateByEntity.clear();
       ctx.localColliders.clear();

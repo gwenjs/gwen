@@ -19,8 +19,9 @@ import { callPhysics3DExport, hasPhysics3DCode, mapPhysics3DError } from "./wasm
 import {
   entitySlot,
   guardAlive,
+  clearBodyOwner,
   guardOwned,
-  noteOwnerChange,
+  setBodyOwner,
   ownedSlot,
   ownsBody,
   Physics3DBodyNotKinematicError,
@@ -44,8 +45,7 @@ export function createBodyLocal(
     linearDamping: Math.max(0, options.linearDamping ?? 0),
     angularDamping: Math.max(0, options.angularDamping ?? 0),
   };
-  ctx.bodyByEntity.set(slot, handle);
-  noteOwnerChange(ctx, slot);
+  setBodyOwner(ctx, slot, handle);
   ctx.stateByEntity.set(slot, {
     position: vec3(options.initialPosition),
     rotation: quat(options.initialRotation),
@@ -78,9 +78,7 @@ export function removeBodyLocal(ctx: PluginContext, entityId: EntityId): boolean
   ctx.localAxisLocks.delete(slot);
   ctx.localSleeping.delete(slot);
   ctx.localGravityScales.delete(slot);
-  const removed = ctx.bodyByEntity.delete(slot);
-  if (removed) noteOwnerChange(ctx, slot);
-  return removed;
+  return clearBodyOwner(ctx, slot);
 }
 
 export function advanceLocalState(ctx: PluginContext, deltaSeconds: number): void {
@@ -232,8 +230,7 @@ export function createBodyWasm(
     throw err;
   }
 
-  ctx.bodyByEntity.set(idx, handle);
-  noteOwnerChange(ctx, idx);
+  setBodyOwner(ctx, idx, handle);
   return handle;
 }
 
@@ -322,9 +319,8 @@ export function removeBodyWasm(ctx: PluginContext, entityId: EntityId): boolean 
   callPhysics3DExport(ctx, "physics3d_remove_body", () =>
     liveWasmBridge(ctx.wasmBridge).physics3d_remove_body(slot),
   );
-  ctx.bodyByEntity.delete(slot);
+  clearBodyOwner(ctx, slot);
   ctx.localColliders.delete(slot);
-  noteOwnerChange(ctx, slot);
   return true;
 }
 

@@ -14,7 +14,7 @@ function filterList(yaml: string, key: string): string[] {
   const lines = yaml.split("\n");
   const start = lines.findIndex((line) => line.trim() === `${key}:`);
   if (start < 0) return [];
-  const indent = lines[start].search(/\S/);
+  const indent = lines[start]?.search(/\S/) ?? 0;
   const found: string[] = [];
   for (const line of lines.slice(start + 1)) {
     const text = line.trim();

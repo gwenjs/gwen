@@ -28,6 +28,12 @@ const pose: KinematicBodyOptions<'2d'> = {
 
 Les codes passés à `onError` sont `LAYER_ERROR_CODES`. Ils n'ont pas de préfixe de dimension. Le paquet de dimension les transforme en ses propres codes.
 
+## Entité périmée
+
+`PhysicsStaleEntityError` est l'unique classe qu'un appel physique lève quand son entité n'est plus vivante. Elle porte `code`, `entityId` et `operation`, et son message est `<operation> rejected a stale entity.` La dimension donne le code. `Physics2DStaleEntityError` (`PHYSICS2D:STALE_ENTITY`) et `Physics3DStaleEntityError` (`PHYSICS3D:STALE_ENTITY`) l'étendent : un `catch` sur l'une ou l'autre des anciennes classes fonctionne toujours.
+
+`guardOwner(ownership, engine, id, operation, ErrorClass)` renvoie le slot du corps que possède `id`, renvoie `undefined` pour une entité vivante sans corps, et lève `new ErrorClass(id, operation)` quand l'entité est morte. Le slot 0 est valide : comparez le résultat à `undefined`. `isStaleEntity(engine, id)` vaut false quand `engine` est `null`. `ownsBody` et `ownerOf` lisent l'enregistrement des propriétaires (`BodyOwnership`).
+
 ## Événements
 
 `readCollisionEvents` remplit un pool fourni par l'appelant.

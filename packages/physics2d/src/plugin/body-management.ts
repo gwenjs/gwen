@@ -1,4 +1,5 @@
 import { uncheckedAt } from "@gwenjs/kit";
+import { ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import { Physics2DStaleEntityError } from "../errors";
 import { BODY_KIND_CODE } from "../types";
@@ -59,14 +60,14 @@ export function addRigidBody(
 export function removeBody(st: P2State, live: LiveBridge, entityId: EntityId): void {
   const pb = live();
   const s = entityIndex(entityId);
-  if (st.ownerBySlot.get(s) !== entityId) return;
+  if (!ownsBody(st, entityId)) return;
   callPhysicsExport(st, "physics_remove_rigid_body", () => pb.physics_remove_rigid_body(s));
   clearOwner(st, s);
 }
 
 export function hasBody(st: P2State, live: LiveBridge, entityId: EntityId): boolean {
   live();
-  return st.ownerBySlot.get(entityIndex(entityId)) === entityId;
+  return ownsBody(st, entityId);
 }
 
 export function getBodyKind(
