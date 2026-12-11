@@ -41,6 +41,7 @@ import type {
 } from "../system/runtime/define-system";
 
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
+import { placementBridge } from "../bridge/transform-bridge.js";
 import { EngineCollaborators } from "./engine-collaborators.js";
 import { watchLiveQuery } from "./engine-internals.js";
 import { countHookListeners } from "./hook-dispatch.js";
@@ -534,7 +535,7 @@ export class GwenEngineImpl extends EngineCollaborators implements GwenEngine {
   // ─── Internal WASM bridge accessors ───────────────────────────────────────
 
   getPlacementBridge(): PlacementBridge {
-    const bridge = this._bridge.engine();
+    const bridge = placementBridge(this._bridge);
     if (!bridge) {
       throw new GwenError(
         CoreErrorCodes.WASM_NOT_INITIALIZED,
@@ -547,7 +548,7 @@ export class GwenEngineImpl extends EngineCollaborators implements GwenEngine {
         },
       );
     }
-    return bridge as PlacementBridge; // boundary: the WASM bridge is an untyped export bag; PlacementBridge is its typed view
+    return bridge;
   }
 
   // ─── Stats ────────────────────────────────────────────────────────────────

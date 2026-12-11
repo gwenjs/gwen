@@ -25,6 +25,7 @@
 import { useEngine } from "../../engine/context";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
+import { placementBridge } from "../../bridge/transform-bridge";
 import type { PlaceHandle, ActorDefinition } from "./types";
 import type { PrefabDefinition, PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
@@ -206,7 +207,11 @@ function writeTransform(
   bridge.add_entity_transform(idx, x, y, rotation, sx, sy);
   if (parentIdx === undefined) return;
   const owner = getWasmBridge();
-  if (owner instanceof WasmBridgeImpl && owner.isActive() && Object.is(owner.engine(), bridge)) {
+  if (
+    owner instanceof WasmBridgeImpl &&
+    owner.isActive() &&
+    Object.is(placementBridge(owner), bridge)
+  ) {
     owner.setEntityParent(idx, parentIdx, false);
   } else {
     bridge.set_entity_parent(idx, parentIdx, false);
