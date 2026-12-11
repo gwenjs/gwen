@@ -91,6 +91,7 @@ impl Engine {
     }
 
     /// Storage generation. A lane write does not change it.
+    /// Cannot fail: returns the stored generation; a lane write does not change it.
     pub fn storage_generation(&self) -> u32 {
         self.core.storage_generation()
     }
@@ -99,6 +100,7 @@ impl Engine {
     ///
     /// wasm32 returns the real address. A 64-bit host returns 0 when the
     /// address does not fit in `u32`. The buffer itself stays inside the engine.
+    /// Cannot fail: returns the staging address as u32, or 0 when it does not fit.
     pub fn component_staging_ptr(&self) -> u32 {
         self.core.component_staging_ptr()
     }
@@ -179,6 +181,7 @@ impl Engine {
     }
 
     /// Drop a query. An unknown handle does nothing.
+    /// Cannot fail: forwards the handle; an unknown handle does nothing.
     pub fn release_query(&mut self, query: u32) {
         self.storage.release_query(query);
     }

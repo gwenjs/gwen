@@ -9,6 +9,7 @@ impl Engine {
 
     /// Update the archetype of an entity after component changes.
     /// Pass the full list of component type IDs currently on the entity.
+    /// Cannot fail: both parameters are unused; the body is empty.
     pub fn update_entity_archetype(&mut self, _index: u32, _component_type_ids: &[u32]) {
         // No-op in archetype-based storage as it's handled automatically
         // in add_component/remove_component.
@@ -17,6 +18,7 @@ impl Engine {
     /// Remove an entity from the query system cache.
     /// Must be called after delete_entity so the query system stops returning
     /// the destroyed entity in subsequent queries.
+    /// Cannot fail: the body ignores the index; deleting the entity drops its row.
     pub fn remove_entity_from_query(&mut self, _index: u32) {
         // Chunk queries read the store. Deleting the entity drops its row.
     }
@@ -24,6 +26,7 @@ impl Engine {
     /// Get the current generation for a slot index.
     /// Returns u32::MAX if the index is out of bounds.
     /// Used by the TS bridge to reconstruct packed EntityIds from query results.
+    /// Cannot fail: records.get, then unwrap_or(u32::MAX).
     pub fn get_entity_generation(&self, index: u32) -> u32 {
         self.core.get_entity_generation(index)
     }
@@ -89,6 +92,7 @@ impl Engine {
     /// `query_entities_to_buffer` call from JavaScript without allocations.
     /// Each `Engine` owns its buffer. The pointer stays valid for the life of
     /// this engine because the buffer is never reallocated.
+    /// Cannot fail: returns Vec::as_ptr; no index.
     pub fn get_query_result_ptr(&self) -> *const u32 {
         self.query_result_buffer.as_ptr()
     }
@@ -98,6 +102,7 @@ impl Engine {
     /// This is the length allocated in [`Engine::new`] from `max_entities`.
     /// JavaScript must use this value as the view length. It does not change,
     /// and it is not inferred from the configured `maxEntities` on the JS side.
+    /// Cannot fail: returns the buffer length cast to u32; the cast truncates.
     pub fn get_query_result_capacity(&self) -> u32 {
         self.query_result_buffer.len() as u32
     }

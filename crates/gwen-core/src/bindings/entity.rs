@@ -23,12 +23,14 @@ impl Engine {
     }
 
     /// Get count of live entities
+    /// Cannot fail: returns the stored live count; no argument.
     pub fn count_entities(&self) -> u32 {
         self.core.count_entities()
     }
 
     /// Check if entity is alive. Requires `{index, generation}` – returns
     /// `false` for any stale handle whose generation no longer matches.
+    /// Cannot fail: an index past records returns false.
     pub fn is_alive(&self, index: u32, generation: u32) -> bool {
         self.core.is_alive(index, generation)
     }

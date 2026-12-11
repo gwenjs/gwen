@@ -72,6 +72,8 @@ export interface WasmEngineBase {
    * - If layout construction fails, returns 0.
    * - If allocation fails (OOM), returns 0 instead of panicking.
    * - Callers must check the return value for 0 and handle gracefully.
+   *
+   * Cannot fail: a zero length, a rejected layout, or a null alloc_zeroed each return 0.
    */
   alloc_shared_buffer(byte_length: number): number;
   /**
@@ -130,10 +132,12 @@ export interface WasmEngineBase {
    *
    * wasm32 returns the real address. A 64-bit host returns 0 when the
    * address does not fit in `u32`. The buffer itself stays inside the engine.
+   * Cannot fail: returns the staging address as u32, or 0 when it does not fit.
    */
   component_staging_ptr(): number;
   /**
    * Get count of live entities
+   * Cannot fail: returns the stored live count; no argument.
    */
   count_entities(): number;
   /**
@@ -223,30 +227,37 @@ export interface WasmEngineBase {
    * Get the current generation for a slot index.
    * Returns u32::MAX if the index is out of bounds.
    * Used by the TS bridge to reconstruct packed EntityIds from query results.
+   * Cannot fail: records.get, then unwrap_or(u32::MAX).
    */
   get_entity_generation(index: number): number;
   /**
    * Get entity local rotation in radians.
+   * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
   get_entity_local_rotation(index: number): number;
   /**
    * Get entity local position x.
+   * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
   get_entity_local_x(index: number): number;
   /**
    * Get entity local position y.
+   * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
   get_entity_local_y(index: number): number;
   /**
    * Get entity world rotation.
+   * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
   get_entity_world_rotation(index: number): number;
   /**
    * Get entity world position x (requires `update_transforms` to have been called this frame).
+   * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
   get_entity_world_x(index: number): number;
   /**
    * Get entity world position y.
+   * Cannot fail: HashMap get, then unwrap_or(0.0).
    */
   get_entity_world_y(index: number): number;
   /**
@@ -255,6 +266,7 @@ export interface WasmEngineBase {
    * This is the length allocated in [`Engine::new`] from `max_entities`.
    * JavaScript must use this value as the view length. It does not change,
    * and it is not inferred from the configured `maxEntities` on the JS side.
+   * Cannot fail: returns the buffer length cast to u32; the cast truncates.
    */
   get_query_result_capacity(): number;
   /**
@@ -264,6 +276,7 @@ export interface WasmEngineBase {
    * `query_entities_to_buffer` call from JavaScript without allocations.
    * Each `Engine` owns its buffer. The pointer stays valid for the life of
    * this engine because the buffer is never reallocated.
+   * Cannot fail: returns Vec::as_ptr; no index.
    */
   get_query_result_ptr(): number;
   /**
@@ -272,15 +285,18 @@ export interface WasmEngineBase {
   has_component(index: number, generation: number, component_type_id: number): boolean;
   /**
    * Returns true if the entity has a parent in the TransformSystem.
+   * Cannot fail: HashMap get, then unwrap_or(false).
    */
   has_entity_parent(index: number): boolean;
   /**
    * Returns true if the entity has a 2D transform node. Never reads the 3D store.
+   * Cannot fail: get_entity_generation, then a HashMap get and is_some.
    */
   has_entity_transform(index: number): boolean;
   /**
    * Check if entity is alive. Requires `{index, generation}` – returns
    * `false` for any stale handle whose generation no longer matches.
+   * Cannot fail: an index past records returns false.
    */
   is_alive(index: number, generation: number): boolean;
   /**
@@ -293,6 +309,7 @@ export interface WasmEngineBase {
    * Marks the transform at `index` so the next history commit sets bit 2.
    *
    * No transform for the current generation: the call changes nothing.
+   * Cannot fail: get_entity_generation then mark_pending_snap; a missing node is a no-op.
    */
   mark_entity_teleport(index: number): void;
   /**
@@ -460,6 +477,7 @@ export interface WasmEngineBase {
   release_component(type_id: number): void;
   /**
    * Drop a query. An unknown handle does nothing.
+   * Cannot fail: forwards the handle; an unknown handle does nothing.
    */
   release_query(query: number): void;
   /**
@@ -474,6 +492,7 @@ export interface WasmEngineBase {
    * Remove an entity from the query system cache.
    * Must be called after delete_entity so the query system stops returning
    * the destroyed entity in subsequent queries.
+   * Cannot fail: the body ignores the index; deleting the entity drops its row.
    */
   remove_entity_from_query(_index: number): void;
   /**
@@ -532,14 +551,17 @@ export interface WasmEngineBase {
   set_entity_dormant(index: number, generation: number, dormant: boolean): boolean;
   /**
    * Set entity local position.
+   * Cannot fail: a missing transform is None and the call returns; set_position stores the Vec2.
    */
   set_entity_local_position(index: number, x: number, y: number): void;
   /**
    * Set entity local rotation in radians.
+   * Cannot fail: a missing transform is None and the call returns.
    */
   set_entity_local_rotation(index: number, rotation: number): void;
   /**
    * Set entity local scale.
+   * Cannot fail: a missing transform is None and the call returns.
    */
   set_entity_local_scale(index: number, scale_x: number, scale_y: number): void;
   /**
@@ -561,10 +583,12 @@ export interface WasmEngineBase {
    * Alive entity and transform-node counts: `{"entities":N,"transforms":M}`.
    *
    * `M` is [`TransformSystem::count`].
+   * Cannot fail: formats the two counts entity_manager.count_entities() and transform_system.count() into a JSON string.
    */
   stats(): string;
   /**
    * Storage generation. A lane write does not change it.
+   * Cannot fail: returns the stored generation; a lane write does not change it.
    */
   storage_generation(): number;
   /**
@@ -609,6 +633,7 @@ export interface WasmEngineBase {
   ): void;
   /**
    * Returns true if the entity has a 3D transform node. Never reads the 2D store.
+   * Cannot fail: get_entity_generation, then a HashMap get and is_some.
    */
   transform3d_has(index: number): boolean;
   /**
@@ -635,10 +660,12 @@ export interface WasmEngineBase {
    * Byte address of 3D history buffer `0` or `1`.
    *
    * Returns `0` before the first successful 3D commit, and when `buffer` is greater than 1.
+   * Cannot fail: buffer greater than 1 or an empty buffer returns 0; a stored buffer returns as_ptr cast to usize.
    */
   transform3d_history_ptr(buffer: number): number;
   /**
    * The next 3D history commit sets bit 2. No node: the call changes nothing.
+   * Cannot fail: get_entity_generation then mark_pending_snap; a missing node is a no-op.
    */
   transform3d_mark_teleport(index: number): void;
   /**
@@ -668,16 +695,19 @@ export interface WasmEngineBase {
   transform3d_set_parent(child_index: number, parent_index: number): void;
   /**
    * Sets the local position. No 3D node: the call changes nothing.
+   * Cannot fail: a missing node skips the write; set_position stores the Vec3.
    */
   transform3d_set_position(index: number, x: number, y: number, z: number): void;
   /**
    * Sets the local rotation. A zero or non-finite quaternion becomes the identity.
    *
    * No 3D node: the call changes nothing.
+   * Cannot fail: a missing node skips the write; set_rotation normalises.
    */
   transform3d_set_rotation(index: number, qx: number, qy: number, qz: number, qw: number): void;
   /**
    * Sets the local scale. No 3D node: the call changes nothing.
+   * Cannot fail: a missing node skips the write; set_scale stores the Vec3.
    */
   transform3d_set_scale(index: number, sx: number, sy: number, sz: number): void;
   /**
@@ -723,21 +753,25 @@ export interface WasmEngineBase {
    * Returns `0` before the first successful commit, and when `buffer` is
    * greater than 1. The address stays valid until the engine is dropped.
    * The buffers are not reallocated after the first successful commit.
+   * Cannot fail: buffer greater than 1 or an empty buffer returns 0; a stored buffer returns as_ptr cast to usize.
    */
   transform_history_ptr(buffer: number): number;
   /**
    * Translate entity's local position by (dx, dy). Marks transform dirty.
+   * Cannot fail: a missing transform is None and the call returns; the f32 add does not trap.
    */
   translate_entity(index: number, dx: number, dy: number): void;
   /**
    * Update the archetype of an entity after component changes.
    * Pass the full list of component type IDs currently on the entity.
+   * Cannot fail: both parameters are unused; the body is empty.
    */
   update_entity_archetype(_index: number, _component_type_ids: Uint32Array): void;
   /**
    * Propagate dirty transforms from roots to leaves. Call once per frame before rendering.
    *
    * After this call, `get_entity_world_x/y/rotation` return up-to-date world values.
+   * Cannot fail: update walks a cloned id list with HashMap gets; the hierarchy walk is a loop.
    */
   update_transforms(): void;
   /**
@@ -759,10 +793,12 @@ export interface JsEntityId {
   /**
    * Generation counter – incremented every time the slot is reused.
    * Use this to detect dangling references.
+   * Cannot fail: returns the stored field.
    */
   readonly generation: number;
   /**
    * Slot index (stable while entity lives and after slot is recycled)
+   * Cannot fail: returns the stored field.
    */
   readonly index: number;
 }

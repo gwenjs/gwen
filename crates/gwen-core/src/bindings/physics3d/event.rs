@@ -105,6 +105,7 @@ impl Engine {
     /// array view of length `physics3d_get_collision_event_count() * EVENT_STRIDE_3D`.
     ///
     /// Returns `0` if the world is not initialised.
+    /// Cannot fail: returns the event buffer address, or 0 when the world is absent.
     pub fn physics3d_get_collision_events_ptr(&self) -> usize {
         if let Some(ref world) = self.physics3d.world {
             world.get_collision_events_ptr()
@@ -118,6 +119,7 @@ impl Engine {
     /// Return the number of 3D collision events written since the last step.
     ///
     /// Returns `0` if the world is not initialised.
+    /// Cannot fail: returns the event buffer length, or 0 when the world is absent.
     pub fn physics3d_get_collision_event_count(&self) -> u32 {
         if let Some(ref world) = self.physics3d.world {
             world.get_collision_event_count()

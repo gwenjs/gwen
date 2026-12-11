@@ -75,6 +75,7 @@ impl Engine {
     /// `[grounded, normal_x, normal_y, normal_z, ground_entity_bits]`
     ///
     /// Slot index is returned by [`physics3d_add_character_controller`].
+    /// Cannot fail: returns the address of the fixed cc_state array without reading it.
     pub fn physics3d_get_cc_sab_ptr(&self) -> u32 {
         if let Some(world) = self.physics3d.world.as_ref() {
             world.cc_state_ptr() as u32
@@ -84,6 +85,7 @@ impl Engine {
     }
 
     /// Returns the maximum number of concurrent character controllers.
+    /// Cannot fail: returns the constant MAX_CC_ENTITIES.
     pub fn physics3d_get_max_cc_entities(&self) -> u32 {
         crate::physics3d::world::max_cc_entities()
     }

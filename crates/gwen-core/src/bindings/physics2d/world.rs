@@ -31,12 +31,14 @@ impl Engine {
 
     /// Dev check for a node written under its body: on (`1`) or off (`0`, default). A body that
     /// has stepped is checked from its second step after the switch; a pending one from its first.
+    /// Cannot fail: stores a flag on the engine and reads no world.
     pub fn physics_set_transform_checks(&mut self, enabled: u32) {
         self.physics2d.set_transform_checks(enabled);
     }
 
     /// Drains the slots whose node was written under their body, as the checks of
     /// `physics_set_transform_checks` record them.
+    /// Cannot fail: drains the engine's conflict list; empty is Vec::new.
     pub fn physics_take_transform_conflicts(&mut self) -> Vec<u32> {
         self.physics2d.take_transform_conflicts()
     }
@@ -45,6 +47,7 @@ impl Engine {
     ///
     /// Codes are `0` non-finite, `1` out-of-bounds, `2` velocity.
     /// An empty list returns `Vec::new`. No world returns an empty list.
+    /// Cannot fail: drains [slot, code] pairs recorded by guard_dynamic_bodies via physics_take_disabled_slots; an empty drain returns Vec::new from take_disabled_slots.
     pub fn physics_take_disabled_slots(&mut self) -> Vec<u32> {
         let Some(world) = self.physics2d.world.as_mut() else {
             return Vec::new();
@@ -57,6 +60,7 @@ impl Engine {
     /// Returns `1` when `value` is finite and greater than zero.
     /// Returns `0` and keeps the previous cap when the value is refused,
     /// or when `physics_init` has not run.
+    /// Cannot fail: returns 0 or 1 from physics_set_max_linear_velocity; a refused value keeps the previous cap in set_max_linear_velocity.
     pub fn physics_set_max_linear_velocity(&mut self, value: f32) -> u32 {
         let Some(world) = self.physics2d.world.as_mut() else {
             return 0;
@@ -77,11 +81,13 @@ impl Engine {
     }
 
     /// ABI shim. Does nothing; `_enabled` is ignored.
+    /// Cannot fail: the body ignores the argument.
     pub fn physics_set_event_coalescing(&mut self, _enabled: u32) {
         // Coalescing logic is handled in the event buffer or world
     }
 
     /// ABI shim. Does nothing; `_enabled` is ignored.
+    /// Cannot fail: the body ignores the argument.
     pub fn physics_set_global_ccd_enabled(&mut self, _enabled: u32) {
         // CCD logic handled in the world
     }

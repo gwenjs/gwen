@@ -30,6 +30,7 @@ impl Engine {
     ///
     /// The buffer is allocated once in [`Engine::new`]. Each node is two `f32`
     /// values `(x, y)`.
+    /// Cannot fail: returns the address of this engine's path buffer, allocated once in Engine::new.
     pub fn path_get_result_ptr(&self) -> *const f32 {
         self.physics2d.path_result_ptr()
     }
