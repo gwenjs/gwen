@@ -197,8 +197,11 @@ describe("terminal sources come from the registered units", () => {
     ).toEqual({ source: "./barrel", imported: "defineLayers" });
   });
 
-  it("a star barrel does not bind a name the declaring unit leaves out", async () => {
+  it("a star barrel binds only the names the declaring unit lists", async () => {
     const rows = { "@acme/physics-x": ["defineLayers"] };
+    expect(
+      await bindingThrough(`export * from "@acme/physics-x";\n`, "defineLayers", rows),
+    ).toEqual({ source: "@acme/physics-x", imported: "defineLayers" });
     expect(await bindingThrough(`export * from "@acme/physics-x";\n`, "other", rows)).toEqual({
       source: "./barrel",
       imported: "other",
