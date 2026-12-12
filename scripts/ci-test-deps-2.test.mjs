@@ -200,7 +200,7 @@ test("moved files sit at their destination", () => {
   }
 });
 
-test("integration has a test script, config and shard", () => {
+test("integration has test script, config, shard", () => {
   const manifest = readJson("packages/integration/package.json");
   assert.equal(typeof manifest.scripts.test, "string");
   assert.match(manifest.scripts.test, /vitest run/);

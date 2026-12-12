@@ -160,7 +160,26 @@ test("map allow pairs are the decided ones, no scope", () => {
     "@gwenjs/physics2d",
     "@gwenjs/physics3d",
   ].sort();
+  // test-deps-2 adds integration +app +kit +math +vite +physics3d-fracture, plugin-conformance +docs-check, docs-check +vite.
+  expected["edge:@gwenjs/integration"] = [
+    ...base.allow["edge:@gwenjs/integration"],
+    "@gwenjs/app",
+    "@gwenjs/kit",
+    "@gwenjs/math",
+    "@gwenjs/physics3d-fracture",
+    "@gwenjs/vite",
+  ].sort();
+  expected["edge:@gwenjs/plugin-conformance"] = [
+    ...expected["edge:@gwenjs/plugin-conformance"],
+    "@gwenjs/docs-check",
+  ].sort();
+  expected["edge:@gwenjs/docs-check"] = [
+    ...base.allow["edge:@gwenjs/docs-check"],
+    "@gwenjs/vite",
+  ].sort();
   const head = allowOf(map.rules.filter((r) => r.id.startsWith("edge:")));
+  head["edge:@gwenjs/integration"] = [...head["edge:@gwenjs/integration"]].sort();
+  head["edge:@gwenjs/docs-check"] = [...head["edge:@gwenjs/docs-check"]].sort();
   head["edge:@gwenjs/plugin-conformance"] = [...head["edge:@gwenjs/plugin-conformance"]].sort();
   assert.deepEqual(head, expected);
   // The generated page, the app project references and the dead excludes follow the map.

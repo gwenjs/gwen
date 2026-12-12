@@ -297,7 +297,7 @@ test("real map holds the rule and the baseline is empty for it", () => {
     [CONF]: ["src/runtime"],
     [RC]: ["src/testing"],
   });
-  assert.deepEqual(real[0].fixtures, [FIXTURES]);
+  assert.deepEqual(real[0].fixtures, ["packages/integration/tests/fixtures", FIXTURES]);
   // Eight edge lists no longer name core; the names rule skips core strings.
   for (const id of ["@gwenjs/camera-core", DOCS, "@gwenjs/integration", PC, P2, P3, CONF, RC]) {
     const edgeRule = map.rules.find((item) => item.id === `edge:${id}`);

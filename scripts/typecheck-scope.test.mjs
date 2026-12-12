@@ -46,7 +46,7 @@ test("the test config of core includes the tests directory and does not exclude 
   );
 });
 
-test("the root typecheck covers the tests of plugin-conformance", () => {
+test("the root typecheck covers plugin-conformance tests", () => {
   const steps = readJson(join(root, "package.json")).scripts.typecheck.split("&&");
   const tests = steps.find(
     (step) => step.includes("-p tsconfig.test.json") && step.includes("@gwenjs/plugin-conformance"),

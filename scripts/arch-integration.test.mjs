@@ -9,13 +9,18 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const INTEGRATION = "@gwenjs/integration";
 const ALLOWED = [
+  "@gwenjs/app",
   "@gwenjs/camera-core",
+  "@gwenjs/kit",
+  "@gwenjs/math",
   "@gwenjs/physics2d",
   "@gwenjs/physics3d",
+  "@gwenjs/physics3d-fracture",
   "@gwenjs/renderer-core",
   "@gwenjs/schema",
+  "@gwenjs/vite",
 ];
-const SEVENTH = "@gwenjs/math";
+const SEVENTH = "@gwenjs/docs-check";
 const FIXTURE_UNITS = [INTEGRATION, ...ALLOWED, SEVENTH];
 
 function readText(rel) {
@@ -138,7 +143,7 @@ test("a seventh unit and a relative import out fail", () => {
   const seventh = check({ [FILE]: importAll([SEVENTH]) });
   assert.equal(seventh.code, 1, seventh.stdout + seventh.stderr);
   assert.match(seventh.stdout, /^edge:@gwenjs\/integration$/m);
-  assert.match(seventh.stdout, /^@gwenjs\/math$/m);
+  assert.match(seventh.stdout, /^@gwenjs\/docs-check$/m);
   const relative = check({
     [FILE]: 'import "../../physics2d/src/a";\n',
     "packages/physics2d/src/a.ts": "export const a = 1;\n",
@@ -169,24 +174,32 @@ test("the integration manifest and tsconfig follow the contract", () => {
   assert.equal(Object.hasOwn(pkg, "exports"), false);
   assert.deepEqual(pkg.scripts, {
     build: "tsc -p tsconfig.json --noEmit",
+    test: "vitest run --config vitest.config.ts",
     "test:wasm": "vitest run --config vitest.wasm.config.ts",
     "test:alloc": "vitest run --config vitest.alloc.config.ts",
   });
   assert.deepEqual(pkg.devDependencies, {
+    "@gwenjs/app": "workspace:*",
     "@gwenjs/camera-core": "workspace:*",
     "@gwenjs/core": "workspace:*",
+    "@gwenjs/kit": "workspace:*",
+    "@gwenjs/math": "workspace:*",
     "@gwenjs/physics2d": "workspace:*",
     "@gwenjs/physics3d": "workspace:*",
+    "@gwenjs/physics3d-fracture": "workspace:*",
     "@gwenjs/renderer-core": "workspace:*",
     "@gwenjs/schema": "workspace:*",
+    "@gwenjs/vite": "workspace:*",
     "@types/node": "^25.6.0",
     typescript: "^6.0.2",
+    vite: "^8.0.3",
     vitest: "^4.1.2",
   });
   const tsconfig = readJson("packages/integration/tsconfig.json");
   assert.equal(tsconfig.extends, "../../tsconfig.base.json");
   assert.deepEqual(tsconfig.compilerOptions.types, ["node"]);
   assert.deepEqual(tsconfig.include, ["tests/**/*.ts", "bench/**/*.ts"]);
+  assert.deepEqual(tsconfig.exclude, ["tests/fixtures"]);
   const wasm = readText("packages/integration/vitest.wasm.config.ts");
   for (const name of ["dev", "prod", "gc"]) assert.match(wasm, new RegExp(`name: "${name}"`));
   assert.match(wasm, /execArgv:\s*\[[^\]]*"--expose-gc"[^\]]*\]/);
