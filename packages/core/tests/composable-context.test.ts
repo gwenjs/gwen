@@ -16,7 +16,7 @@ import { GwenContextErrorCodes, type GwenContextErrorCode } from "@gwenjs/kit";
 import * as root from "../src/index";
 import * as system from "../src/system/index";
 import * as actor from "../src/actor/index";
-import * as scene from "../src/scene/index";
+import * as scene from "../src/scene-entry";
 import * as tween from "../src/tween/index";
 import { createEngine } from "../src/node";
 import { createEntityId } from "../src/types/entity";

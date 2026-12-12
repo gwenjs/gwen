@@ -44,6 +44,7 @@ describe("tween:manager provides", () => {
             sourceMap: false,
             noEmit: true,
             rootDir: join(coreDir, "..", ".."),
+            lib: ["ES2022", "DOM", "esnext.disposable"],
             types: [],
           },
           files: [probe],

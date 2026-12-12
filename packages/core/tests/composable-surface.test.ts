@@ -12,7 +12,7 @@ import * as kit from "@gwenjs/kit";
 import * as root from "../src/index";
 import * as system from "../src/system/index";
 import * as actor from "../src/actor/index";
-import * as scene from "../src/scene/index";
+import * as scene from "../src/scene-entry";
 import * as tween from "../src/tween/index";
 import actorModule from "../src/actor/module.js";
 import systemModule from "../src/system/module.js";

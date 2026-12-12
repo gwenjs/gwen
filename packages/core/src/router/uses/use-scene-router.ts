@@ -20,7 +20,7 @@
  */
 
 import type { GwenSceneName } from "@gwenjs/schema";
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { CoreErrorCodes, GwenSceneRouterError } from "../../engine/engine-errors";
 import type {
   RouteConfig,

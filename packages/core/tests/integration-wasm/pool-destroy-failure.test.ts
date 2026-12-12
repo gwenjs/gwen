@@ -16,7 +16,7 @@ import {
   useEntityId,
 } from "../../src/actor/index";
 import type { PoolOptions } from "../../src/actor/index";
-import { defineScene, defineSceneRouter, useSceneRouter } from "../../src/scene/index";
+import { defineScene, defineSceneRouter, useSceneRouter } from "../../src/scene-entry";
 import { createRealEngine } from "./harness.js";
 
 const Body = defineComponent({

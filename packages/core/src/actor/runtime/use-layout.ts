@@ -19,13 +19,13 @@
  * ```
  */
 
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { toGwenWasmError } from "../../bridge/wasm-errors";
 import { _withLayoutContext } from "./place";
 import { actorTablesFor } from "./define-actor";
 import { GwenError } from "@gwenjs/schema";
-import { trackLayout } from "../../hmr/layout-installs.js";
+import { actorDev } from "./dev-seam.js";
 import { CoreErrorCodes } from "../../engine/engine-errors";
 import { entityIndex } from "../../engine/engine-api";
 import type { EntityId } from "../../engine/engine-api";
@@ -351,7 +351,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
 
   // Dev only: a hot swap reloads this handle when its layout changes.
   if (__GWEN_DEV__) {
-    trackLayout(layoutDef, engine, {
+    actorDev().trackLayout(layoutDef, engine, {
       async reload() {
         if (!_active && _cancel === undefined) return false;
         await dispose();

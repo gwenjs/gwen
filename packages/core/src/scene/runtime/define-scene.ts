@@ -29,8 +29,8 @@
 import type { GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
 import { _withSceneContext } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
-import { engineContext } from "../../engine/context";
-import { rememberSceneEngine } from "../../hmr/scene-installs.js";
+import { activeEngine } from "../../engine/engine-local";
+import { sceneDev } from "./dev-seam.js";
 import type { SystemHandle } from "./system-handle";
 // Type-only: loads the `declare module "@gwenjs/schema"` that adds "scene:hook-registry". No runtime effect.
 import type {} from "../engine-plugin";
@@ -166,11 +166,11 @@ export function defineScene<const N extends GwenSceneName>(
 
     // Each engine has its own registry, so each one receives the hooks.
     // Without SceneEnginePlugin there is no registry and no hook is registered.
-    const engine = engineContext.tryUse();
+    const engine = activeEngine();
     if (engine) {
       const hookRegistry = engine.tryInject("scene:hook-registry");
       if (hookRegistry) hookRegistry.hookScene(engine, _def);
-      if (__GWEN_DEV__) rememberSceneEngine(call, engine);
+      if (__GWEN_DEV__) sceneDev().rememberEngine(call, engine);
     }
 
     return _def;

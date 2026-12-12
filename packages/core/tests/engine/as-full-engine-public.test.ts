@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { GwenEngine } from "@gwenjs/core";
 import * as core from "@gwenjs/core";
-import * as contextModule from "../../src/engine/context";
+import * as contextModule from "../../src/engine/engine-local";
 import * as rejectedHookModule from "../../src/hooks/report-rejected-hook";
 import { createEngine } from "@gwenjs/core/node";
 

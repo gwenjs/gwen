@@ -7,7 +7,7 @@
  */
 
 import { GwenScope } from "../context/scope.js";
-import { useEngine } from "../engine/context";
+import { useEngine } from "../engine/engine-local";
 import { createEngineLocal } from "../engine/engine-local.js";
 import type { GwenEngine } from "../engine/engine-types.js";
 

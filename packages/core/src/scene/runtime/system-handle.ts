@@ -31,7 +31,8 @@
  */
 
 import type { GwenPlugin } from "../../engine/engine-types";
-import { factoryOf, HOT_FACTORY, HOT_HANDLE } from "../../hmr/scene-installs.js";
+import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
+import { factoryOf, HOT_HANDLE } from "./dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
 import { readMember } from "./read-member";
 

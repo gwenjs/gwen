@@ -7,7 +7,7 @@
  * @since 1.0.0
  */
 
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { getTweenManager } from "./tween-manager";
 import type { TweenableValue, TweenOptions, TweenHandle } from "./tween-types";
 

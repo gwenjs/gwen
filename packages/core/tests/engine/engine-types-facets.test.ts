@@ -94,9 +94,7 @@ describe("engine-types facets", () => {
       .filter((file) => file !== oldPath && existsSync(file));
     const carriers = reached.filter((file) => {
       const source = read(file);
-      return (
-        source.includes('declare module "@gwenjs/schema"') && source.includes('"tween:manager"')
-      );
+      return source.includes('declare module "@gwenjs/schema"') && source.includes('"wasm:bridge"');
     });
     expect(carriers).toEqual([join(typesDir, "error-bus.ts")]);
   });

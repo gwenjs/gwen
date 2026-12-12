@@ -33,12 +33,8 @@
  * ```
  */
 
-import {
-  engineContext,
-  GwenContextError,
-  GwenContextErrorCodes,
-  useEngine,
-} from "../../engine/context.js";
+import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
+import { activeEngine, useEngine } from "../../engine/engine-local.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
@@ -55,8 +51,12 @@ import type { ActorDefinition, ActorInstance, ActorPlugin, PrefabDefinition } fr
 import { ScopedHookable } from "../../hooks/scoped-hookable";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
-import { HOT_ACTOR, type HotActorControl, type RespawnResult } from "../../hmr/actor-installs.js";
-import { HOT_ACTOR_OWNER } from "../../hmr/scene-installs.js";
+import {
+  HOT_ACTOR,
+  HOT_ACTOR_OWNER,
+  type HotActorControl,
+  type RespawnResult,
+} from "./dev-seam.js";
 import { targetFromScopeMeta } from "../../context/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { _actorCtx } from "./actor-context";
@@ -252,7 +252,7 @@ export function defineActor<Props, PublicAPI>(
   }
 
   function resolveEngine(): GwenEngine {
-    const current = engineContext.tryUse();
+    const current = activeEngine();
     if (current) {
       const real = unwrapEngine(current);
       if (_engines.has(real)) return real;
@@ -272,7 +272,7 @@ export function defineActor<Props, PublicAPI>(
   }
 
   function engineOwning(entityId: EntityId): GwenEngine | null {
-    const current = engineContext.tryUse();
+    const current = activeEngine();
     if (current) {
       const real = unwrapEngine(current);
       return _buckets.get(real)?.has(entityId) ? real : null;

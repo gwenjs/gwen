@@ -7,7 +7,7 @@
  */
 
 import type { GwenRuntimeHooks, GwenUserHookName } from "@gwenjs/schema";
-import { useEngine } from "../engine/context";
+import { requireEngine } from "../engine/context";
 import { reportRejectedHook } from "./report-rejected-hook.js";
 import { assertHookName } from "./hook-name.js";
 
@@ -47,7 +47,7 @@ export function emit<K extends GwenUserHookName>(
   name: K,
   ...args: Parameters<GwenRuntimeHooks[K]>
 ): void {
-  const engine = useEngine("emit");
+  const engine = requireEngine("emit");
   assertHookName(name, "emit", true);
   reportRejectedHook(engine, "emit", String(name), engine.hooks.callHook(name, ...args));
 }

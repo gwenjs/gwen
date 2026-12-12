@@ -11,7 +11,7 @@ import {
   type IGwenLogger,
 } from "@gwenjs/schema";
 import type { GwenRuntimeHooks } from "./runtime-hooks";
-import { stringPoolFor } from "../utils/string-pool";
+import { stringPoolFor } from "./string-pool-for.js";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge";
@@ -42,11 +42,7 @@ import {
   listHookCounts,
   trackCoreHookListeners,
 } from "./hook-dispatch.js";
-import { systemInstalls } from "../hmr/installs.js";
-import { rememberPluginHost } from "../hmr/plugin-host.js";
-import { createIntrospection } from "../introspection/provider.js";
-import { entityRows } from "../introspection/rows.js";
-import { peekTiming } from "../introspection/timing-store.js";
+import { engineDev } from "./dev-seam.js";
 import { rememberEngineInternals } from "./engine-internals.js";
 import { WasmModuleRunner } from "./wasm-module-runner.js";
 import type { GwenEngine, GwenEngineOptions } from "./engine-types.js";
@@ -255,31 +251,28 @@ export abstract class EngineCollaborators {
       }),
     );
     if (__GWEN_DEV__) {
-      const maxPageSize = opts.introspection?.maxPageSize ?? GWEN_INTROSPECTION_DEFAULT_MAX_PAGE;
-      this._serviceContainer.provide(
-        "introspection",
-        createIntrospection({
-          subscribe: (name, fn) => hookEngineListener(this.hooks, name, fn),
-          debug: this.debug,
-          maxPageSize,
-          state: () => this._stateMachine.state,
-          frameCount: () => this._stats.frameCount,
-          entityCount: () => this._entities.count(),
-          plugins: () => this._pluginRegistry.list(),
-          isolated: (id) => isIsolated(this, id),
-          serviceKeys: () => this._serviceContainer.keys(),
-          serviceOwner: (key) => this._pluginRegistry.ownerOfService(key) ?? null,
-          components: () => componentListing(engine),
-          systems: () => [...(systemInstalls.peek(engine)?.values() ?? [])],
-          timing: (id) => peekTiming(engine, id),
-          hooks: () => listHookCounts(this.hooks),
-          rows: entityRows(engine, this._bridge, this._entities),
-          onStop: (label, undo) => {
-            this.disposables.add(label, createDisposable(undo));
-          },
-        }),
-      );
-      rememberPluginHost(engine, {
+      engineDev().attach({
+        engine,
+        bridge: this._bridge,
+        entities: this._entities,
+        subscribe: (name, fn) => hookEngineListener(this.hooks, name, fn),
+        debug: this.debug,
+        maxPageSize: opts.introspection?.maxPageSize ?? GWEN_INTROSPECTION_DEFAULT_MAX_PAGE,
+        state: () => this._stateMachine.state,
+        frameCount: () => this._stats.frameCount,
+        entityCount: () => this._entities.count(),
+        plugins: () => this._pluginRegistry.list(),
+        isolated: (id) => isIsolated(this, id),
+        serviceKeys: () => this._serviceContainer.keys(),
+        serviceOwner: (key) => this._pluginRegistry.ownerOfService(key) ?? null,
+        components: () => componentListing(engine),
+        hooks: () => listHookCounts(this.hooks),
+        onStop: (label, undo) => {
+          this.disposables.add(label, createDisposable(undo));
+        },
+        provide: (service) => {
+          this._serviceContainer.provide("introspection", service);
+        },
         named: (name) => this._pluginRegistry.pluginNamed(name),
         ownedKeys: (name) =>
           this._serviceContainer

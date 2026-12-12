@@ -30,7 +30,7 @@
  * });
  * ```
  */
-import { useEngine } from "../../../engine/context";
+import { useEngine } from "../../../engine/engine-local";
 import { GwenScope } from "../../../context/scope.js";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { actorPluginOf } from "./define-actor-pool";

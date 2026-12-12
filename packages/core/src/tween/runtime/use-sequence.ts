@@ -7,7 +7,7 @@
  * @since 1.0.0
  */
 
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
 import { uncheckedAt } from "@gwenjs/kit";

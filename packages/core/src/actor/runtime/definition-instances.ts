@@ -1,4 +1,5 @@
-import { engineContext, GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
+import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
+import { activeEngine } from "../../engine/engine-local.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenEngineInstanceFacet } from "../../engine/types/engine";
 import type { EntityId } from "../../engine/engine-api";
@@ -23,7 +24,7 @@ export class DefinitionInstances<API> extends Map<EntityId, ActorInstance<API>> 
    *   installed on two or more engines: the read would have no owner.
    */
   private bucket(): Map<EntityId, ActorInstance<API>> | undefined {
-    const current = engineContext.tryUse();
+    const current = activeEngine();
     if (current) return this.buckets.get(unwrapEngine(current));
     if (this.engines.size > 1) {
       throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, "Actor.spawn", {

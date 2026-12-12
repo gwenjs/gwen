@@ -9,6 +9,7 @@ import * as bridge from "../src/bridge/wasm-bridge";
 import * as context from "../src/engine/context";
 import * as actorRuntime from "../src/actor/runtime/define-actor";
 import * as stringPool from "../src/utils/string-pool";
+import * as stringPoolOwner from "../src/engine/string-pool-for";
 import * as transformPair from "../src/engine/transform-pair";
 import * as system from "../src/system/index";
 import * as scene from "../src/scene/index";
@@ -59,7 +60,7 @@ describe("API surface (RFC-V2-013)", () => {
 
   it("exposes per-engine state helpers and drops the global string pool (#59)", () => {
     expect(typeof core.createEngineLocal).toBe("function");
-    expect(typeof stringPool.stringPoolFor).toBe("function");
+    expect(typeof stringPoolOwner.stringPoolFor).toBe("function");
     expect(typeof actorRuntime._getActorContext).toBe("function");
     expect("GlobalStringPoolManager" in stringPool).toBe(false);
     expect("GlobalStringPoolManager" in core).toBe(false);

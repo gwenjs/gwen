@@ -3,7 +3,8 @@ import type { GwenEngine } from "../engine/engine-types.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import type { DiscoverablePlugin } from "../system/runtime/define-system";
 import { isLive, settle } from "./frame.js";
-import { controlOf, recordOf, type RetiredSystem, type SystemInstall } from "./installs.js";
+import { controlOf, recordOf } from "./installs.js";
+import type { RetiredSystem, SystemInstall } from "../system/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
 function applied(name: string, count: number): GwenHotReport {

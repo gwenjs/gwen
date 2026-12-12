@@ -6,28 +6,9 @@
  */
 
 import { createDisposable } from "../disposable.js";
+import { HOT_LAYOUT, type LayoutInstall, type LayoutRecord } from "../actor/runtime/dev-seam.js";
 import type { LayoutDefinition, PlaceHandle } from "../actor/runtime/types.js";
 import type { GwenEngine } from "../engine/engine-types.js";
-
-/** Key of the {@link LayoutRecord} on a layout definition. */
-export const HOT_LAYOUT: unique symbol = Symbol("gwen.hot.layout");
-
-/** One `useLayout` handle of one engine. */
-export interface LayoutInstall {
-  readonly engine: GwenEngine;
-  /**
-   * Dispose the handle and load it again with the factory its definition holds now.
-   * @returns false when the handle was not loaded, or the load failed.
-   */
-  reload(): Promise<boolean>;
-}
-
-/** Every handle made from one layout, and the definition whose factory those handles read. */
-export interface LayoutRecord<Refs extends Record<string, PlaceHandle<unknown>>> {
-  readonly root: LayoutDefinition<Refs>;
-  readonly installs: Set<LayoutInstall>;
-  readonly engines: Set<GwenEngine>;
-}
 
 /** A layout definition in a dev build. */
 export interface HotLayoutDefinition<
@@ -47,13 +28,6 @@ export function layoutRecordOf<Refs extends Record<string, PlaceHandle<unknown>>
   definition: LayoutDefinition<Refs>,
 ): LayoutRecord<Refs> | undefined {
   return isHotLayout(definition) ? definition[HOT_LAYOUT] : undefined;
-}
-
-/** Give a new layout definition its record. */
-export function createLayoutRecord<Refs extends Record<string, PlaceHandle<unknown>>>(
-  root: LayoutDefinition<Refs>,
-): LayoutRecord<Refs> {
-  return { root, installs: new Set(), engines: new Set() };
 }
 
 /** Record a handle on its layout. The engine drops it when it stops. */

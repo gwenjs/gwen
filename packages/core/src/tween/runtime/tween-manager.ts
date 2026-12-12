@@ -2,11 +2,21 @@
  * Per-engine singleton manager for tween animations.
  * Lifecycle managed by TweenPlugin — do not instantiate directly.
  */
-import { useEngine } from "../../engine/context.js";
+import { useEngine } from "../../engine/engine-local.js";
 import type { GwenEngine } from "../../engine/engine-types.js";
 import type { TweenHandle, TweenOptions, TweenableValue } from "./tween-types.js";
 import { TweenPool, type TweenPoolPolicy } from "./tween-pool.js";
 import type { GwenEngineBase, IGwenLogger } from "@gwenjs/schema";
+
+declare module "@gwenjs/schema" {
+  interface GwenProvides {
+    /**
+     * The per-engine TweenManager singleton. Provided by TweenPlugin.
+     * Retrieve via `engine.inject('tween:manager')` or `getTweenManager(engine)`.
+     */
+    "tween:manager": TweenManager;
+  }
+}
 
 export class TweenManager {
   private _pool: TweenPool;

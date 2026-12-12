@@ -2,6 +2,7 @@ import type { ComponentDef, LiveQuery } from "@gwenjs/schema";
 import type { EntityId } from "./engine-api";
 import type { GwenEngine } from "./engine-types.js";
 import { CoreErrorCodes } from "./engine-errors.js";
+import { systemDepthOf } from "../context/system-depth.js";
 
 interface EngineInternalOps {
   setDormant(id: EntityId, dormant: boolean): boolean;
@@ -90,7 +91,6 @@ type SystemFramePhase = "engine:before-update" | "engine:update" | "engine:after
 type PerEntityApi = "Query.each" | "useComponent" | "createLiveQuery";
 
 const framePhases = new WeakMap<object, SystemFramePhase>();
-const systemDepths = new WeakMap<object, number>();
 const suppressDepths = new WeakMap<object, number>();
 const warnedApis = new WeakMap<object, Set<PerEntityApi>>();
 const queryEngines = new WeakMap<object, GwenEngine>();
@@ -112,21 +112,6 @@ export function setFramePhase(engine: GwenEngine, phase: SystemFramePhase | null
     return;
   }
   framePhases.set(engine, phase);
-}
-
-/** One system hook, or one plugin update-phase hook, started. */
-export function enterSystemDepth(engine: GwenEngine): void {
-  systemDepths.set(engine, (systemDepths.get(engine) ?? 0) + 1);
-}
-
-/** Pair of {@link enterSystemDepth}. Extra calls stop at zero. */
-export function leaveSystemDepth(engine: GwenEngine): void {
-  const next = (systemDepths.get(engine) ?? 0) - 1;
-  if (next <= 0) {
-    systemDepths.delete(engine);
-    return;
-  }
-  systemDepths.set(engine, next);
 }
 
 /** Hide the per-entity warning while `useActorQuery` calls `Query.each`. */
@@ -157,7 +142,7 @@ export function warnPerEntityPath(engine: GwenEngine, api: PerEntityApi): void {
   if (__GWEN_DEV__) {
     const phase = framePhases.get(engine);
     if (phase === undefined) return;
-    if ((systemDepths.get(engine) ?? 0) === 0) return;
+    if (systemDepthOf(engine) === 0) return;
     if ((suppressDepths.get(engine) ?? 0) > 0) return;
     const seen = warnedApis.get(engine);
     if (seen?.has(api) === true) return;

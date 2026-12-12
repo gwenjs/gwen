@@ -24,6 +24,7 @@
 
 import { GwenError, type GwenErrorTarget } from "@gwenjs/schema";
 import { engineContext } from "./context";
+import { activeEngine } from "./engine-local";
 import { gwenEngineSelf, popEngine, pushEngine, unwrapEngine } from "./engine-local";
 import {
   componentRegistryFor,
@@ -174,7 +175,7 @@ export class GwenEngineImpl extends EngineCollaborators implements GwenEngine {
   activate(): void {
     this._stateMachine.assert("activate");
     if (!this._activateCaptured) {
-      this._engineBeforeActivate = engineContext.tryUse() ?? undefined;
+      this._engineBeforeActivate = activeEngine() ?? undefined;
       this._activateCaptured = true;
     }
     engineContext.set(this, true);

@@ -14,28 +14,17 @@ import type { GwenScope } from "../context/scope.js";
 import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
 import type { SceneFactory } from "../scene/runtime/define-scene.js";
 import type { SystemHandle } from "../scene/runtime/system-handle.js";
-import type { DiscoverablePlugin } from "../system/runtime/define-system.js";
+import { HOT_ACTOR_OWNER } from "../actor/runtime/dev-seam.js";
+import { fillSceneDev, HOT_HANDLE } from "../scene/runtime/dev-seam.js";
 
 /** Key of the {@link SceneRecord} on a `defineScene` factory. */
 export const HOT_SCENE: unique symbol = Symbol("gwen.hot.scene");
-
-/** Key of the `defineSystem` factory on the plugin it produced and on the scene wrapper. */
-export const HOT_FACTORY: unique symbol = Symbol("gwen.hot.factory");
-
-/** Key of the `SystemHandle` on the wrapper `createSystemHandle` built. */
-export const HOT_HANDLE: unique symbol = Symbol("gwen.hot.handle");
-
-/** Key of the actor definition on the plugin `defineActor` produced. */
-export const HOT_ACTOR_OWNER: unique symbol = Symbol("gwen.hot.actor-owner");
 
 /** Engines that ran a scene factory, and the scope of that run. */
 export interface SceneRecord {
   readonly engines: Set<GwenEngine>;
   scope?: GwenScope;
 }
-
-/** A `defineSystem` factory, as a scene diff stores it. */
-export type SceneSystemFactory = (...args: unknown[]) => DiscoverablePlugin;
 
 /** A scene factory in a dev build. */
 export interface HotSceneFactory extends SceneFactory {
@@ -45,10 +34,6 @@ export interface HotSceneFactory extends SceneFactory {
 function isSceneRecord(value: unknown): value is SceneRecord {
   if (typeof value !== "object" || value === null) return false;
   return Reflect.get(value, "engines") instanceof Set;
-}
-
-function isSceneSystemFactory(value: unknown): value is SceneSystemFactory {
-  return typeof value === "function";
 }
 
 function isActorDefinition(value: unknown): value is ActorDefinition<unknown, unknown> {
@@ -97,12 +82,6 @@ export function rememberSceneEngine(factory: object, engine: GwenEngine): void {
   );
 }
 
-/** Factory a `defineSystem` plugin was built from. Undefined for any other plugin. */
-export function factoryOf(plugin: GwenPlugin): SceneSystemFactory | undefined {
-  const value = readMember(plugin, HOT_FACTORY);
-  return isSceneSystemFactory(value) ? value : undefined;
-}
-
 function isSystemHandle(value: unknown): value is SystemHandle {
   if (typeof value !== "object" || value === null) return false;
   return (
@@ -121,4 +100,9 @@ export function handleOf(plugin: GwenPlugin): SystemHandle | undefined {
 export function actorOwnerOf(plugin: GwenPlugin): ActorDefinition<unknown, unknown> | undefined {
   const value = readMember(plugin, HOT_ACTOR_OWNER);
   return isActorDefinition(value) ? value : undefined;
+}
+
+/** Put the dev side in the scene layer. `installDev` calls it. */
+export function installSceneDev(): void {
+  fillSceneDev({ rememberScope: rememberSceneScope, rememberEngine: rememberSceneEngine });
 }

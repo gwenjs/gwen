@@ -5,7 +5,7 @@ import { transformBridge } from "../bridge/transform-bridge.js";
 import { installHistoryViews, type HistoryViews } from "./history-views.js";
 import { installHistoryViews3D, type HistoryViews3D } from "./history-views-3d.js";
 import type { TransformPair2D } from "./transform-pair.js";
-import { beginPass, setPassOn } from "../introspection/timing-store.js";
+import { beginPass, setPassOn } from "./dev-seam.js";
 
 /** The bridge calls the frame loop actually makes. */
 export interface EngineLoopBridge {

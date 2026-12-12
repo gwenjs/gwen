@@ -7,12 +7,12 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import type { EngineLocal } from "@gwenjs/schema";
+import type { EngineLocal, GwenEngineBase } from "@gwenjs/schema";
 import type { GwenEngine } from "./engine-types";
-import { engineContext, useEngine } from "./context";
+import { engineContext, requireEngine } from "./context";
 import { createDisposable } from "../disposable";
 import { CoreErrorCodes } from "./engine-errors";
-import { noteEngineLocal } from "../hmr/engine-local-count";
+import { engineDev } from "./dev-seam.js";
 
 /** Brand on {@link GwenEngineImpl}. The hooks proxy forwards it. */
 export const gwenEngineSelf = Symbol.for("@gwenjs/engine");
@@ -101,12 +101,12 @@ export function createEngineLocal<T>(
           dispose?.(current.value, real);
         } finally {
           map.delete(real);
-          if (__GWEN_DEV__) noteEngineLocal(real, -1);
+          if (__GWEN_DEV__) engineDev().noteEngineLocal(real, -1);
         }
       }),
     );
     map.set(real, { value });
-    if (__GWEN_DEV__) noteEngineLocal(real, 1);
+    if (__GWEN_DEV__) engineDev().noteEngineLocal(real, 1);
     return value;
   }
 
@@ -127,7 +127,7 @@ export function createEngineLocal<T>(
  */
 export function pushEngine(engine: GwenEngine): GwenEngine | undefined {
   const real = unwrapEngine(engine);
-  const previous = engineContext.tryUse();
+  const previous = activeEngine();
   engineContext.set(real, true);
   return previous ?? undefined;
 }
@@ -141,4 +141,73 @@ export function popEngine(engine: GwenEngine, previous: GwenEngine | undefined):
   if (engineContext.tryUse() !== real) return;
   if (previous) engineContext.set(unwrapEngine(previous), true);
   else engineContext.unset();
+}
+
+/**
+ * Narrows the engine that a plugin `setup()` receives to {@link GwenEngine}.
+ *
+ * `GwenPlugin.setup` is typed with `GwenEngineBase`, but core hands every plugin its full
+ * engine. Plugins that need a member the base leaves out, such as `errors` or `frameCount`,
+ * call this once instead of casting. Entity calls in `setup()` stay an anti-pattern (see
+ * `GwenEngineBase`). It is a type-only narrowing: it returns `base` itself.
+ *
+ * @param base - The engine a plugin `setup()` received.
+ * @returns The same object, typed as the full engine.
+ * Public export of `@gwenjs/core`.
+ */
+export function asFullEngine(base: GwenEngineBase): GwenEngine {
+  return base as GwenEngine; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine
+}
+
+// ─── useEngine() ─────────────────────────────────────────────────────────────
+
+/**
+ * Returns the currently active {@link GwenEngine} instance.
+ *
+ * Must be called within an active engine context:
+ * - Inside `defineSystem()` factory or any of its frame hooks
+ * - Inside `defineScene()` factory
+ * - Inside `engine.run(fn)`
+ * - Inside `onEnter()` or `onExit()` (sync or async — handled by Vite transform)
+ * - Inside `withAsyncContext()` wrapper
+ *
+ * @param composable - Name reported when no engine is current. Defaults to `useEngine`.
+ * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
+ *   `composable` and `validContexts` name the call and the valid contexts.
+ *
+ * @example Inside engine.run():
+ * ```typescript
+ * const instance = engine.run(() => useEngine()) // instance === engine ✓
+ * ```
+ *
+ * @example Inside defineSystem():
+ * ```typescript
+ * const mySystem = defineSystem(() => {
+ *   const engine = useEngine()
+ *   onUpdate((dt) => { /* engine available here too *\/ })
+ * })
+ * ```
+ *
+ * @example Inside async onEnter (requires \@gwenjs/vite):
+ * ```typescript
+ * const Scene = defineScene('game', () => {
+ *   onEnter(async () => {
+ *     await loadAssets()
+ *     const engine = useEngine() // ✅ context restored by Vite transform
+ *   })
+ * })
+ * ```
+ */
+export function useEngine(composable = "useEngine"): GwenEngine {
+  return asFullEngine(requireEngine(composable));
+}
+
+/**
+ * The engine that is current, or null when none is. Never throws.
+ *
+ * @internal
+ */
+export function activeEngine(): GwenEngine | null {
+  const current = engineContext.tryUse();
+  return current ? asFullEngine(current) : null;
 }

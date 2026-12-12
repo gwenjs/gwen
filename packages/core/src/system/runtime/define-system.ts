@@ -27,7 +27,8 @@
 import { GwenError } from "@gwenjs/schema";
 import type { ComponentDef } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
-import { useEngine, GwenContextError, GwenContextErrorCodes } from "../../engine/context";
+import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import type {
   GwenEngine,
   GwenPlugin,
@@ -40,18 +41,16 @@ import { forgetTarget, isIsolated, targetFromScopeMeta } from "../../context/err
 import {
   DefinitionRecord,
   HOT_CONTROL,
+  HOT_FACTORY,
   HOT_RECORD,
-  systemInstalls,
+  systemDev,
   type HotControl,
   type RebuildResult,
   type RetiredSystem,
   type SystemInstall,
-} from "../../hmr/installs.js";
-import { HOT_FACTORY } from "../../hmr/scene-installs.js";
-import { noteServiceReader } from "../../hmr/service-readers.js";
+} from "./dev-seam.js";
 import { GwenScope } from "../../context/scope.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
-import { dropTiming, timingFor } from "../../introspection/timing-store.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
 
 export type { ComponentDef } from "@gwenjs/schema";
@@ -334,19 +333,14 @@ export function defineSystem<Args extends unknown[]>(
       };
       record.installs.add(_install);
       if (!engine.disposables.closed) {
-        systemInstalls
-          .get(engine)
-          .set(id, { id, name: pluginName, scope: _scope, install: _install });
-        if (__GWEN_DEV__) {
-          if (_scope !== null) _scope._timing = timingFor(engine, id);
-        }
+        systemDev().track(engine, { id, name: pluginName, scope: _scope, install: _install });
       }
     };
 
     const untrack = (): void => {
       if (_install === null) return;
       record?.installs.delete(_install);
-      systemInstalls.peek(_install.engine)?.delete(_install.id);
+      systemDev().untrack(_install.engine, _install.id);
       _install = null;
     };
 
@@ -434,7 +428,7 @@ export function defineSystem<Args extends unknown[]>(
             _forward.teardown?.();
             return;
           }
-          if (_install !== null) dropTiming(_install.engine, _install.id);
+          if (_install !== null) systemDev().dropTiming(_install.engine, _install.id);
           untrack();
           if (_parked !== null) {
             releaseSlots(_parked.slots);
@@ -575,7 +569,7 @@ export function useQuery<const C extends readonly ComponentDef[]>(
  *
  */
 export function useService<K extends keyof GwenProvides>(key: K): GwenProvides[K] {
-  if (__GWEN_DEV__) noteServiceReader(key);
+  if (__GWEN_DEV__) systemDev().noteServiceReader(key);
   return useEngine("useService").inject(key);
 }
 

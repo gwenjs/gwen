@@ -22,7 +22,7 @@
  * ```
  */
 
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
 import { placementBridge } from "../../bridge/transform-bridge";

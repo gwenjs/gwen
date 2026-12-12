@@ -20,7 +20,7 @@
  * ```
  */
 
-import { createLayoutRecord, HOT_LAYOUT } from "../../hmr/layout-installs.js";
+import { createLayoutRecord, HOT_LAYOUT } from "./dev-seam.js";
 import type { LayoutDefinition, PlaceHandle } from "./types";
 
 /**

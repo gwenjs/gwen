@@ -1,6 +1,7 @@
 /// <reference types="node" />
 // @gwenjs/core/node — Node-only entry. Importing it is the runtime declaration: no sniffing.
 
+import { installDev } from "./dev-install.js";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
@@ -128,3 +129,5 @@ export async function createEngine(
 }
 
 export type { CoreVariant, InitWasmOptions };
+
+installDev();

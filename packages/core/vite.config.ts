@@ -26,10 +26,10 @@ export default defineConfig({
         "hmr-entry": resolve(__dirname, "src/hmr-entry.ts"),
         testing: resolve(__dirname, "src/testing.ts"),
         node: resolve(__dirname, "src/node.ts"),
-        "system/index": resolve(__dirname, "src/system/index.ts"),
-        "actor/index": resolve(__dirname, "src/actor/index.ts"),
-        "scene/index": resolve(__dirname, "src/scene/index.ts"),
-        "tween/index": resolve(__dirname, "src/tween/index.ts"),
+        "system-entry": resolve(__dirname, "src/system-entry.ts"),
+        "actor-entry": resolve(__dirname, "src/actor-entry.ts"),
+        "scene-entry": resolve(__dirname, "src/scene-entry.ts"),
+        "tween-entry": resolve(__dirname, "src/tween-entry.ts"),
         "system/module": resolve(__dirname, "src/system/module.ts"),
         "actor/module": resolve(__dirname, "src/actor/module.ts"),
         "scene/module": resolve(__dirname, "src/scene/module.ts"),
@@ -43,7 +43,7 @@ export default defineConfig({
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name].js",
-        // The slot lives in @gwenjs/kit. This chunk stays for useEngine / executeAsync.
+        // The slot lives in @gwenjs/kit. This chunk stays for requireEngine / executeAsync.
         manualChunks(id) {
           const norm = id.replaceAll("\\", "/");
           if (norm.endsWith("/engine/context.ts")) return "engine-context";

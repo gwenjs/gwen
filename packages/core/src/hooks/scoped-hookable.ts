@@ -16,7 +16,7 @@
 import type { Hookable } from "hookable";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
 import { assertHookName } from "./hook-name.js";
-import { fireTimed, type SystemTiming } from "../introspection/timing.js";
+import { timingSeam, type SystemTiming } from "./timing-seam.js";
 
 // ─── Hook slots ───────────────────────────────────────────────────────────────
 
@@ -149,7 +149,7 @@ export class ScopedHookable {
       if (__GWEN_DEV__) {
         const timing = slot.owner._timing;
         if (timing !== undefined && timing.meter.on)
-          return fireTimed(name, timing, fire, a, b, c, d);
+          return timingSeam().fireTimed(name, timing, fire, a, b, c, d);
       }
       if (d !== undefined) return fire(a, b, c, d);
       if (c !== undefined) return fire(a, b, c);

@@ -1,7 +1,7 @@
 /**
  * @file Per-system handler timing. Dev only: every use sits under `if (__GWEN_DEV__)`.
  *
- * The frame loop writes one {@link FrameMeter} per engine from its `instrument`
+ * The frame loop writes one `FrameMeter` per engine from its `instrument`
  * flag. The `ScopedHookable` wrapper reads that meter. It never reads `debug`.
  *
  * `frame` is the `frameCount` the pass completes as. A step stores
@@ -11,46 +11,18 @@
  * phase add. A throw still records the synchronous part. An isolated system
  * keeps reading 0 ms with a current `lastRunFrame`.
  *
+ * The types of the meter and the record live in `hooks/timing-seam.ts`, next to the hook bus
+ * that reads them.
+ *
  * @module
  */
 
-/** Per-engine flag and counters the frame loop writes. */
-export interface FrameMeter {
-  /** True while a pass runs with the engine's `instrument` flag set. */
-  on: boolean;
-  /** Bumped by each pass. A record whose `pass` differs starts from zero. */
-  pass: number;
-  /** The `lastRunFrame` value of the current pass. */
-  frame: number;
-  /**
-   * The clock, handed over by the frame loop. `performance.now()` stays in
-   * `engine-loop.ts`. This module never reads the clock itself.
-   */
-  now: () => number;
-}
-
-/** What one system measured in its latest pass. */
-export interface SystemTiming {
-  readonly meter: FrameMeter;
-  /** Pass this record currently describes. `0` means it has never run. */
-  pass: number;
-  /** `lastRunFrame` for `pass`. */
-  frame: number;
-  beforeUpdate: number;
-  update: number;
-  afterUpdate: number;
-  render: number;
-}
-
-type Fire = (...args: unknown[]) => unknown;
-
-function call(fire: Fire, a: unknown, b: unknown, c: unknown, d: unknown): unknown {
-  if (d !== undefined) return fire(a, b, c, d);
-  if (c !== undefined) return fire(a, b, c);
-  if (b !== undefined) return fire(a, b);
-  if (a !== undefined) return fire(a);
-  return fire();
-}
+import {
+  callHandler,
+  fillTimingSeam,
+  type SystemTiming,
+  type TimedFire,
+} from "../hooks/timing-seam.js";
 
 /** A new pass replaces the four sums. The same pass adds. */
 function add(timing: SystemTiming, hook: string, ms: number): void {
@@ -78,7 +50,7 @@ function add(timing: SystemTiming, hook: string, ms: number): void {
 export function fireTimed(
   hook: string,
   timing: SystemTiming,
-  fire: Fire,
+  fire: TimedFire,
   a: unknown,
   b: unknown,
   c: unknown,
@@ -90,12 +62,17 @@ export function fireTimed(
     hook !== "engine:after-update" &&
     hook !== "engine:render"
   ) {
-    return call(fire, a, b, c, d);
+    return callHandler(fire, a, b, c, d);
   }
   const t0 = timing.meter.now();
   try {
-    return call(fire, a, b, c, d);
+    return callHandler(fire, a, b, c, d);
   } finally {
     add(timing, hook, timing.meter.now() - t0);
   }
+}
+
+/** Put {@link fireTimed} in the hook bus. `installDev` calls it. */
+export function installTiming(): void {
+  fillTimingSeam({ fireTimed });
 }
