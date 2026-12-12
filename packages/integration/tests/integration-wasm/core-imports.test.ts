@@ -117,13 +117,18 @@ function collectHits(fileName: string, source: string): Hit[] {
   return hits;
 }
 
-/** Sources of the package outside `src/`; `src` is skipped at the package root only. */
+/**
+ * Sources of the package outside `src/`; `src` is skipped at the package root only.
+ * `tests/fixtures` is skipped too: those files are fake user apps and inputs of the moved tests,
+ * so the imports they hold are the data under test, not imports of an integration test.
+ */
 function listSources(dir: string, atRoot = true): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === "node_modules" || entry.name === "dist") continue;
     if (atRoot && entry.name === "src") continue;
     const full = path.join(dir, entry.name);
+    if (entry.isDirectory() && full === path.join(ROOT, "tests", "fixtures")) continue;
     if (entry.isDirectory()) {
       out.push(...listSources(full, false));
     } else if (/\.(ts|tsx|mts|cts)$/.test(entry.name)) {
