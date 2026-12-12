@@ -189,3 +189,33 @@ pub(super) fn compound_part(
     check_collider_params(&params)?;
     Ok((builder, params))
 }
+
+/// Build a convex-hull collider with the fallible `try_convex_hull`.
+pub(super) fn convex_builder(
+    vertices_flat: &[f32],
+    density: f32,
+) -> Result<ColliderBuilder, Physics3DError> {
+    check_collider_density(density)?;
+    let chunks = vertices_flat.as_chunks::<3>().0;
+    if chunks.len() < 4 {
+        return Err(Physics3DError::InvalidShape {
+            reason: InvalidShapeReason::ConvexTooFewPoints,
+        });
+    }
+    for coordinate in chunks.iter().flatten() {
+        check_collider_coordinate(*coordinate)?;
+    }
+    let points: Vec<Vector> = chunks
+        .iter()
+        .map(|c| Vector::new(c[0], c[1], c[2]))
+        .collect();
+    let degenerate = || Physics3DError::InvalidShape {
+        reason: InvalidShapeReason::ConvexDegenerate,
+    };
+    let (hull_points, hull_triangles) =
+        rapier3d::parry::transformation::try_convex_hull(&points).map_err(|_| degenerate())?;
+    let polyhedron =
+        rapier3d::parry::shape::ConvexPolyhedron::from_convex_mesh(hull_points, &hull_triangles)
+            .ok_or_else(degenerate)?;
+    Ok(ColliderBuilder::new(rapier3d::geometry::SharedShape::new(polyhedron)).density(density))
+}
