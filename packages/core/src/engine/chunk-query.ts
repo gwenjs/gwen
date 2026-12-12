@@ -1,7 +1,6 @@
 import { GwenError } from "@gwenjs/schema";
 import type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
-
-import type { ComponentDef, EntityAccessor, LiveQuery } from "../system/runtime/define-system.js";
+import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
 
 export type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
 import type { ComponentSchema, SchemaType } from "../schema.js";
