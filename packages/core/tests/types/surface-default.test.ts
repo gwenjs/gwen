@@ -39,17 +39,17 @@ const snippets = {
     'import type { WasmEnginePhysics2D } from "../../src/bridge/wasm-bridge.js";',
     "export type Kept = WasmEnginePhysics2D;",
   ],
-  // `create_entity` is a base export and `owned_export` is the caller's: the handle has both.
+  // `owned_export` is the caller's: the handle keeps it, and refuses the base `create_entity`.
   owned: [
     'import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";',
-    'import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";',
     EQUAL,
     "interface Owned { owned_export(n: number): string }",
     'const owned = defineWasmSurface<Owned>({ id: "owned", exports: ["owned_export"], codePrefix: "OWNED:" });',
     "const handle = useWasmSurface(owned);",
-    'export const created: WasmEngineBase["create_entity"] = handle.exports.create_entity;',
+    "// @ts-expect-error create_entity is a base export, not an Owned one",
+    "export const created = handle.exports.create_entity;",
     "export const custom: string = handle.exports.owned_export(1);",
-    "export const both: Equal<typeof handle.exports, WasmEngineBase & Owned> = true;",
+    "export const only: Equal<typeof handle.exports, Owned> = true;",
   ],
   // `create_entity` is a base export, not the caller's: the handle refuses it.
   ownedOnly: [

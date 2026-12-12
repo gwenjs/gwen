@@ -26,7 +26,7 @@ describe("wasm surface types in schema", () => {
     expectTypeOf(spec.exports).toEqualTypeOf<readonly (keyof WasmEngineBase & string)[]>();
     expectTypeOf(handle.memory).toEqualTypeOf<WebAssembly.Memory | null>();
     expectTypeOf(handle.exports).toEqualTypeOf<WasmEngineBase>();
-    expectTypeOf(pluginHandle.exports).toEqualTypeOf<WasmEngineBase & PluginExports>();
+    expectTypeOf(pluginHandle.exports).toEqualTypeOf<PluginExports>();
     expectTypeOf(pluginHandle.call<number>)
       .parameter(0)
       .toEqualTypeOf<keyof PluginExports & string>();
