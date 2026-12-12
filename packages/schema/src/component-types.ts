@@ -102,6 +102,13 @@ export const Types = {
   entity: { type: "entity" as const, byteLength: 8 },
 };
 
+// Shared by every component schema: game code must not be able to change it.
+[Types.vec2, Types.vec3, Types.vec4, Types.quat, Types.color].forEach((t) =>
+  Object.freeze(t.fields),
+);
+Object.values(Types).forEach(Object.freeze);
+Object.freeze(Types);
+
 export type SchemaType = (typeof Types)[keyof typeof Types];
 
 export interface ComponentSchema {
