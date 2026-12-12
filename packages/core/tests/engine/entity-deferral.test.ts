@@ -138,9 +138,7 @@ describe("EntityDeferral", () => {
     for (let taken = 0; taken < MAX - 2; taken += 1) deferral.reserveCreate();
     const before = queue.count;
 
-    const error = caught(() =>
-      deferral.reserveBulkSpawn(new Float32Array(8), new Float32Array(4)),
-    );
+    const error = caught(() => deferral.reserveBulkSpawn(new Float32Array(8), new Float32Array(4)));
     expect(error).toBeInstanceOf(GwenWasmError);
     expect(error).toMatchObject({
       code: CoreErrorCodes.ENTITY_LIMIT_REACHED,
@@ -251,7 +249,9 @@ describe("EntityDeferral", () => {
     expect(seen).toEqual([true]);
     expect(deferral.landing).toBe(false);
 
-    expect(caught(() => deferral.applyDestroy(0, 0))).toMatchObject({ exportName: "delete_entity" });
+    expect(caught(() => deferral.applyDestroy(0, 0))).toMatchObject({
+      exportName: "delete_entity",
+    });
     expect(seen).toEqual([true, true]);
     expect(deferral.landing).toBe(false);
     expect(state.destroyed).toEqual([]);

@@ -3,11 +3,11 @@ import { createEntityId, entityGeneration, entityIndex, type EntityId } from "..
 import type { ComponentDef, EntityAccessor, LiveQuery } from "../system/runtime/define-system.js";
 import { createChunkQuery, releaseChunkQuery, type Query } from "./chunk-query.js";
 import { EntityComponentRows } from "./entity-component-rows.js";
+import { EntityDeferral } from "./entity-deferral.js";
 import { EntityIdMirror } from "./entity-id-mirror.js";
 import {
   EntityOpQueue,
   OP_ADD,
-  OP_CREATE,
   OP_DESTROY,
   OP_DORMANT,
   OP_REMOVE,
@@ -15,7 +15,7 @@ import {
 } from "./entity-op-queue.js";
 import { EntityQueries } from "./entity-queries.js";
 import { bindEntityTrace } from "./entity-trace.js";
-import { CoreErrorCodes, GwenWasmError } from "./engine-errors.js";
+import type { GwenWasmError } from "./engine-errors.js";
 import type { GwenEngine } from "./engine-types.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { componentStaging } from "./chunk-lanes.js";
@@ -64,8 +64,6 @@ export class EngineEntities {
   private readonly queries: EntityQueries;
   /** Chunk queries released on `engine:stop`. */
   private readonly chunkQueries: object[] = [];
-  /** Bumps on a cold add, a remove, or a destroy. Dormancy does not bump it. */
-  private membership = 0;
   /** Bumps when an entity is created or destroyed. Component queries ignore it. */
   private aliveEpoch = 0;
   /** One past the highest slot index this engine has allocated. */
@@ -73,6 +71,7 @@ export class EngineEntities {
   /** Open chunk loops on this engine. Structural ops queue while this is above 0. */
   private depth = 0;
   private readonly mirror: EntityIdMirror;
+  private readonly deferral: EntityDeferral;
   private readonly loopHooks = {
     enter: (): void => {
       this.enterLoop();
@@ -86,9 +85,9 @@ export class EngineEntities {
   /** What `queue.flush` calls. Built once, so a flush allocates nothing. */
   private readonly applier: EntityOpApplier = {
     applyCreate: (index, generation) => {
-      this.applyCreate(index, generation);
+      this.deferral.applyCreate(index, generation);
     },
-    applyDestroy: (index, generation) => this.applyDestroy(index, generation),
+    applyDestroy: (index, generation) => this.deferral.applyDestroy(index, generation),
     applyAdd: (index, generation, typeId, def, data) => {
       this.applyAdd(index, generation, typeId, def, data);
     },
@@ -99,13 +98,11 @@ export class EngineEntities {
       this.applyDormant(index, generation, dormant);
     },
     applyBulkSpawn: (positions, rotations, indices, generations) => {
-      this.applyBulkSpawn(positions, rotations, indices, generations);
+      this.deferral.applyBulkSpawn(positions, rotations, indices, generations);
     },
   };
   /** Component rows in the simulated state. Index is the entity slot. */
   private rowCounts = new Uint16Array(0);
-  /** Above 0 while apply calls WASM, so those calls are not queued again. */
-  private wasmDirect = 0;
   /** True while the outermost loop is applying the queue. */
   private flushing = false;
 
@@ -128,6 +125,27 @@ export class EngineEntities {
       read: (id, def) => this.getComponent(id, def),
     });
     this.mirror = new EntityIdMirror(deps.maxEntities);
+    this.deferral = new EntityDeferral({
+      maxEntities: deps.maxEntities,
+      bridge: deps.bridge,
+      mirror: this.mirror,
+      queue: this.queue,
+      open: () => this.depth > 0,
+      noteSlot: (index) => {
+        if (index >= this.slotSpan) this.slotSpan = index + 1;
+      },
+      bumpAlive: (count) => {
+        this.aliveEpoch += count;
+      },
+      clearRows: (index) => {
+        this.clearRows(index);
+      },
+      emitDestroy: deps.emitDestroy,
+      emitSpawn: deps.emitSpawn,
+      emitBulkSpawn: deps.emitBulkSpawn,
+      hookCounts: deps.hookCounts,
+      reportInconsistent: deps.reportInconsistent,
+    });
     entityStores.set(deps.engine, this);
     bindEntityTrace(deps.bridge, {
       allocated: (index, generation) => {
@@ -136,14 +154,15 @@ export class EngineEntities {
       deallocated: (index, generation) => {
         this.mirror.noteDeallocated(index, generation);
       },
-      deferCreate: () => this.reserveCreate(),
-      deferDestroy: (index, generation) => this.reserveDestroy(index, generation),
-      deferBulkSpawn: (positions, rotations) => this.reserveBulkSpawn(positions, rotations),
-      deferBulkDestroy: (indices) => this.reserveBulkDestroy(indices),
+      deferCreate: () => this.deferral.reserveCreate(),
+      deferDestroy: (index, generation) => this.deferral.reserveDestroy(index, generation),
+      deferBulkSpawn: (positions, rotations) =>
+        this.deferral.reserveBulkSpawn(positions, rotations),
+      deferBulkDestroy: (indices) => this.deferral.reserveBulkDestroy(indices),
       bulkDestroyed: (indices, generations, live) =>
         this.afterBulkDestroy(indices, generations, live),
       bulkSpawned: (spawned) => {
-        if (this.wasmDirect > 0 || spawned.length === 0) return;
+        if (this.deferral.landing || spawned.length === 0) return;
         if (this.hookCounts.entitySpawn === 0) return;
         const generations = new Uint32Array(spawned.length);
         for (let cursor = 0; cursor < spawned.length; cursor += 1) {
@@ -168,7 +187,7 @@ export class EngineEntities {
   createEntity(): EntityId {
     this.deps.assertState("createEntity");
     if (this.depth === 0) return this.createNow();
-    const reserved = this.reserveCreate();
+    const reserved = this.deferral.reserveCreate();
     if (reserved === undefined) return this.createNow();
     return createEntityId(reserved.index, reserved.generation);
   }
@@ -198,7 +217,7 @@ export class EngineEntities {
     const index = entityIndex(id);
     const generation = entityGeneration(id);
     if (this.depth === 0) return this.destroyNow(id, index, generation);
-    const deferred = this.reserveDestroy(index, generation);
+    const deferred = this.deferral.reserveDestroy(index, generation);
     if (deferred === undefined) return this.destroyNow(id, index, generation);
     return deferred;
   }
@@ -206,7 +225,6 @@ export class EngineEntities {
   private destroyNow(id: EntityId, index: number, generation: number): boolean {
     if (!this.deps.bridge.deleteEntity(index, generation)) return false;
     this.clearRows(index);
-    this.membership += 1;
     this.aliveEpoch += 1;
     this.deps.emitDestroy(id);
     return true;
@@ -214,8 +232,8 @@ export class EngineEntities {
 
   /**
    * After an immediate bulk destroy, match `destroyNow` then emit `entity:destroy`.
-   * Each live slot gets `clearRows`. When at least one slot was live, `membership` and
-   * `aliveEpoch` bump once. That happens before the first hook, so a handler's live query
+   * Each live slot gets `clearRows`. When at least one slot was live, `aliveEpoch`
+   * bumps once. That happens before the first hook, so a handler's live query
    * no longer lists the freed ids. A chunk loop does not call this: each queued destroy
    * emits on its own when the loop closes.
    */
@@ -227,7 +245,6 @@ export class EngineEntities {
       freed += 1;
     }
     if (freed > 0) {
-      this.membership += 1;
       this.aliveEpoch += 1;
     }
     for (let cursor = 0; cursor < indices.length; cursor += 1) {
@@ -268,24 +285,6 @@ export class EngineEntities {
     }
   }
 
-  private applyCreate(index: number, generation: number): void {
-    const created = this.callWasm(() => this.deps.bridge.createEntity());
-    if (created.index !== index || created.generation !== generation) this.faultCreate();
-    if (created.index >= this.slotSpan) this.slotSpan = created.index + 1;
-    this.aliveEpoch += 1;
-    if (this.hookCounts.entitySpawn !== 0) {
-      this.deps.emitSpawn(createEntityId(index, generation));
-    }
-  }
-
-  private applyDestroy(index: number, generation: number): unknown {
-    const deleted = this.callWasm(() => this.deps.bridge.deleteEntity(index, generation));
-    if (!deleted) this.faultCreate();
-    this.membership += 1;
-    this.aliveEpoch += 1;
-    return this.deps.emitDestroy(createEntityId(index, generation));
-  }
-
   private applyAdd(
     index: number,
     generation: number,
@@ -297,11 +296,11 @@ export class EngineEntities {
       this.rows.patchPresent(def, data, index, generation, typeId);
       return;
     }
-    if (this.writeCold(def, data, index, generation, typeId)) this.membership += 1;
+    this.writeCold(def, data, index, generation, typeId);
   }
 
   private applyRemove(index: number, generation: number, typeId: number): void {
-    if (this.deps.bridge.removeComponent(index, generation, typeId)) this.membership += 1;
+    this.deps.bridge.removeComponent(index, generation, typeId);
   }
 
   private applyDormant(index: number, generation: number, dormant: boolean): void {
@@ -344,98 +343,6 @@ export class EngineEntities {
     return this.deps.bridge.hasComponent(index, generation, typeId);
   }
 
-  private deferring(): boolean {
-    return this.depth > 0 && this.wasmDirect === 0;
-  }
-
-  private reserveCreate(): { index: number; generation: number } | undefined {
-    if (!this.deferring()) return undefined;
-    const reserved = this.mirror.tryAllocate();
-    if (reserved === null) {
-      throw new GwenWasmError(
-        CoreErrorCodes.ENTITY_LIMIT_REACHED,
-        `Entity limit reached: ${this.deps.maxEntities}`,
-        "create_entity",
-        undefined,
-      );
-    }
-    if (reserved.index >= this.slotSpan) this.slotSpan = reserved.index + 1;
-    this.queue.push(OP_CREATE, reserved.index, reserved.generation, 0, 0);
-    return reserved;
-  }
-
-  private reserveDestroy(index: number, generation: number): boolean | undefined {
-    if (!this.deferring()) return undefined;
-    if (!this.mirror.deallocate(index, generation)) return false;
-    this.clearRows(index);
-    this.queue.push(OP_DESTROY, index, generation, 0, 0);
-    return true;
-  }
-
-  private reserveBulkSpawn(
-    positions: Float32Array,
-    rotations: Float32Array,
-  ): Uint32Array | undefined {
-    if (!this.deferring()) return undefined;
-    if (positions.length % 2 !== 0) return undefined;
-    const count = positions.length / 2;
-    if (rotations.length !== count) return undefined;
-    if (count === 0) return new Uint32Array(0);
-    const reservedIndices = new Uint32Array(count);
-    const reservedGenerations = new Uint32Array(count);
-    for (let cursor = 0; cursor < count; cursor += 1) {
-      const reserved = this.mirror.tryAllocate();
-      if (reserved === null) {
-        for (let undo = 0; undo < cursor; undo += 1) {
-          this.mirror.deallocate(reservedIndices[undo] ?? 0, reservedGenerations[undo] ?? 0);
-        }
-        throw new GwenWasmError(
-          CoreErrorCodes.ENTITY_LIMIT_REACHED,
-          `Entity limit reached: ${this.deps.maxEntities}`,
-          "bulk_spawn_with_transforms",
-          undefined,
-        );
-      }
-      reservedIndices[cursor] = reserved.index;
-      reservedGenerations[cursor] = reserved.generation;
-      if (reserved.index >= this.slotSpan) this.slotSpan = reserved.index + 1;
-    }
-    this.queue.pushBulkSpawn(positions, rotations, reservedIndices, reservedGenerations);
-    return new Uint32Array(reservedIndices);
-  }
-
-  private reserveBulkDestroy(indices: Uint32Array): true | undefined {
-    if (!this.deferring()) return undefined;
-    for (let cursor = 0; cursor < indices.length; cursor += 1) {
-      const index = indices[cursor] ?? 0;
-      const generation = this.mirror.generationOf(index);
-      if (generation === null) continue;
-      this.reserveDestroy(index, generation);
-    }
-    return true;
-  }
-
-  private applyBulkSpawn(
-    positions: Float32Array,
-    rotations: Float32Array,
-    reserved: Uint32Array,
-    generations: Uint32Array,
-  ): void {
-    const spawned = this.callWasm(() =>
-      this.deps.bridge.bulkSpawnWithTransforms(positions, rotations),
-    );
-    if (spawned.length !== reserved.length) this.faultCreate();
-    for (let cursor = 0; cursor < reserved.length; cursor += 1) {
-      const index = spawned[cursor] ?? 0;
-      if (index !== (reserved[cursor] ?? 0)) this.faultCreate();
-      const generation = this.deps.bridge.getEntityGeneration(index);
-      if (generation !== (generations[cursor] ?? 0)) this.faultCreate();
-      if (index >= this.slotSpan) this.slotSpan = index + 1;
-    }
-    this.aliveEpoch += spawned.length;
-    if (this.hookCounts.entitySpawn !== 0) this.deps.emitBulkSpawn(spawned, generations);
-  }
-
   /** Run `run` now, or behind the ops already queued for this open chunk loop. */
   afterPendingOps(run: () => void): void {
     if (this.depth === 0) {
@@ -443,26 +350,6 @@ export class EngineEntities {
       return;
     }
     this.queue.pushCallback(run);
-  }
-
-  private callWasm<T>(run: () => T): T {
-    this.wasmDirect += 1;
-    try {
-      return run();
-    } finally {
-      this.wasmDirect -= 1;
-    }
-  }
-
-  private faultCreate(): never {
-    const error = new GwenWasmError(
-      CoreErrorCodes.STORAGE_INCONSISTENT,
-      "Storage inconsistent: site defer-create",
-      "create_entity",
-      undefined,
-    );
-    this.deps.reportInconsistent(error);
-    throw error;
   }
 
   private bumpRows(index: number, delta: number): void {
@@ -534,7 +421,6 @@ export class EngineEntities {
       return;
     }
     if (this.writeCold(def, data, index, generation, typeId)) {
-      this.membership += 1;
       this.bumpRows(index, 1);
     }
   }
@@ -596,7 +482,6 @@ export class EngineEntities {
     }
     const removed = this.deps.bridge.removeComponent(index, generation, typeId);
     if (removed) {
-      this.membership += 1;
       this.bumpRows(index, -1);
     }
     return removed;
