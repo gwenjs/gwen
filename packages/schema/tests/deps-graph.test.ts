@@ -1129,6 +1129,29 @@ describe("deps-graph", { timeout: SCAN_TEST_MS }, () => {
     expect(await unrecordedHits("R11")).toEqual([]);
   });
 
+  it("R11 hits a schema class outside its own file", () => {
+    const schemaFile = (name: string, text: string): SourceFile => ({
+      file: `packages/schema/src/${name}`,
+      dir: "schema",
+      analysis: analyze(`packages/schema/src/${name}`, text),
+    });
+    const wrong = scanR11([
+      schemaFile("other.ts", "export class GwenConfigError {}\nexport class GwenError {}\n"),
+    ]);
+    expect(wrong.map((hit) => `${hit.file} ${hit.match}`)).toEqual([
+      "packages/schema/src/other.ts class GwenConfigError",
+      "packages/schema/src/other.ts class GwenError",
+    ]);
+    const exact = scanR11([
+      schemaFile("errors.ts", "export class GwenError {}\n"),
+      schemaFile(
+        "plugin-errors.ts",
+        "export class GwenConfigError {}\nexport class GwenPluginNotFoundError {}\n",
+      ),
+    ]);
+    expect(exact).toEqual([]);
+  });
+
   it("core declares none of the component names it re-exports from schema", () => {
     const names = new Set([
       "Types",
