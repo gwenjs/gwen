@@ -1,11 +1,11 @@
 /**
  * Real-WASM scene for the physics step bench.
  * The ground uses a slot that is not `create_entity`, so `count_entities` stays N
- * (`crates/gwen-core/src/bindings.rs:214`, `crates/gwen-core/src/bindings.rs:1329`).
+ * (`count_entities` in `crates/gwen-core/src/bindings/entity.rs`, `physics_add_rigid_body` in `crates/gwen-core/src/bindings/physics2d/body.rs`).
  *
  * Bodies sit on that ground, under a kinematic plate. `stepScene` drives the plate
- * with `physics_set_kinematic_position` (`crates/gwen-core/src/bindings.rs:1615`)
- * and `physics3d_set_kinematic_position` (`crates/gwen-core/src/bindings.rs:2851`).
+ * with `physics_set_kinematic_position` (`crates/gwen-core/src/bindings/physics2d/event.rs`)
+ * and `physics3d_set_kinematic_position` (`crates/gwen-core/src/bindings/physics3d/kinematic.rs`).
  * There is no can-sleep export. A plate that stays up lets Rapier sleep the row
  * (`crates/gwen-core/src/physics2d/world.rs:287` only clears the spawn flag).
  * Positions stay inside `MAX_WORLD_EXTENT` (`crates/gwen-core/src/physics2d/world.rs:28`).

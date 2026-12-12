@@ -43,9 +43,9 @@ impl Engine {
     /// Floats of this world's path buffer. Not a wasm export.
     ///
     /// Exists for native tests. [`Self::physics3d_get_path_buffer_ptr_3d`] returns
-    /// the address as `u32` (`bindings.rs:1881`), and that `u32` drops the high half
+    /// the address as `u32` (`bindings/physics3d/nav.rs`), and that `u32` drops the high half
     /// on a 64-bit host. [`Self::check_shared_u32_slots`] stays public for the same
-    /// reason (`bindings.rs:4333`).
+    /// reason (this file).
     #[doc(hidden)]
     pub fn physics3d_path_buffer(&self) -> Result<&[f32], Physics3DError> {
         self.physics3d.path_buffer()

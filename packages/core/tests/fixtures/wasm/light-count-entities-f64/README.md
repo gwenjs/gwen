@@ -2,7 +2,7 @@
 
 Throwaway build input. Do not apply this patch to the sources. Apply it on a checkout of the base, build, copy the binary, restore the file, then build again.
 
-The patch hunk is `@@ -204,8 +204,8 @@` in `packages/core/tests/fixtures/wasm/light-count-entities-f64/count-entities-f64.patch:5`. It changes `count_entities` from `u32` to `f64`. On this branch the function is `crates/gwen-core/src/bindings.rs:227`.
+The patch hunk is `@@ -204,8 +204,8 @@` in `packages/core/tests/fixtures/wasm/light-count-entities-f64/count-entities-f64.patch:5`. It changes `count_entities` from `u32` to `f64`. On this branch the function is `crates/gwen-core/src/bindings/entity.rs`.
 
 ```sh
 git apply packages/core/tests/fixtures/wasm/light-count-entities-f64/count-entities-f64.patch
