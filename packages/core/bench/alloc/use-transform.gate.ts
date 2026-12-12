@@ -22,6 +22,19 @@ const MAX_BYTES_PER_PASS_2D = 1.26;
 const MAX_BYTES_PER_PASS_3D = 1.26;
 const MAX_BYTES_PER_PASS_TWO_ENGINES = 1.26;
 
+/**
+ * Highest accepted heap bytes per `engine.advance` frame when the actor holds a `useTransform`
+ * handle and makes no call on it. The median includes the engine's own allocations per frame.
+ * Measured on the base (`e93ce9e02`) on Node 22, real `light` WASM, median of 15 GC-free samples
+ * of `ZERO_CALL_FRAMES` frames each, whole file run, three runs: 2827.9, 2874.56, 2827.9 B per
+ * frame. The limit is the highest of those medians. A view rebuilt per frame (two views, in an
+ * `engine:before-update` hook of `useTransform`) measured 5075.42, 5075.24, 5075.42.
+ */
+const MAX_BYTES_PER_PASS_ZERO_CALLS = 2874.56;
+/** `engine.advance` calls per sample: `ops` of the sample equals this number. */
+const ZERO_CALL_FRAMES = 400;
+const ZERO_CALL_DT = 1 / 60;
+
 interface Pass {
   (): void;
 }
@@ -120,6 +133,40 @@ test("two engines in turn stay within the bytes-per-pass budget", async () => {
     }
   } finally {
     await first.dispose();
+  }
+}, 300_000);
+
+test("frames with no handle call stay within the budget", async () => {
+  const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+  try {
+    const Actor = defineActor("gate-transform-idle", definePrefab([]), () => ({
+      transform: useTransform(),
+    }));
+    await handle.engine.use(Actor._plugin);
+    const id = Actor._plugin.spawn();
+    if (Actor._instances.get(id)?.api?.transform === undefined) {
+      throw new Error("actor did not return a transform");
+    }
+    await handle.advance(1, ZERO_CALL_DT);
+    const samples: number[] = [];
+    for (let repeat = 0; repeat < REPEATS; repeat++) {
+      const report = await measureAllocations(
+        () => handle.advance(ZERO_CALL_FRAMES, ZERO_CALL_DT),
+        {
+          warmup: WARMUP_LOOPS,
+          ops: ZERO_CALL_FRAMES,
+        },
+      );
+      if (report.gcCount === 0) samples.push(report.bytesPerOp);
+    }
+    expect(samples.length).toBeGreaterThanOrEqual(3);
+    const median = medianOf(samples);
+    process.stdout.write(`use-transform zero-call bytes per frame: ${String(median)}\n`);
+    expect(median, `zero-call frame measured ${String(median)} bytes`).toBeLessThanOrEqual(
+      MAX_BYTES_PER_PASS_ZERO_CALLS,
+    );
+  } finally {
+    await handle.dispose();
   }
 }, 300_000);
 
