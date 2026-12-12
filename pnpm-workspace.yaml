@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'packages/vite/tests/fixtures/app-*'
+  - 'packages/integration/tests/fixtures/app-*'
   - 'examples/*'
 allowBuilds:
   esbuild: true
