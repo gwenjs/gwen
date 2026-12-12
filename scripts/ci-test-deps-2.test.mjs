@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -10,7 +11,6 @@ import { fileURLToPath } from "node:url";
 // architecture/baseline.json because the tests move to a unit allowed to import what they use.
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const BASE = "ca95bc653";
 const read = (rel) => readFileSync(join(root, rel), "utf8");
 const readJson = (rel) => JSON.parse(read(rel));
 const has = (rel) => existsSync(join(root, rel));
@@ -21,51 +21,217 @@ function gitEnv() {
   return env;
 }
 
-/** A file or a directory listing of the base commit. */
-function onBase(rel) {
-  return execFileSync("git", ["show", `${BASE}:${rel}`], {
-    cwd: root,
-    env: gitEnv(),
-    encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
-  });
-}
+// The base commit is pinned as constants: CI has no history to read it from. The rows, the
+// fixture listings, the test titles and the allow lists below are the base ca95bc653 as it was.
+const BASE_ROW_COUNT = 122;
 
-function baseFiles(dir) {
-  return execFileSync("git", ["ls-tree", "-r", "--name-only", BASE, dir], {
-    cwd: root,
-    env: gitEnv(),
-    encoding: "utf8",
-  })
-    .split("\n")
-    .filter((line) => line !== "");
-}
-
-const baseBaseline = () => JSON.parse(onBase("architecture/baseline.json"));
-const baseMap = () => JSON.parse(onBase("architecture/map.json"));
-const key = (row) => `${row.rule}|${row.file}|${row.from}|${row.to}`;
-
-const MOVED_FILES = [
-  "packages/core/tests/types/hook-names.test-d.ts",
-  "packages/core/tests/types/plugin-requires.test-d.ts",
-  "packages/docs-check/tests/docs-conformance.test.ts",
-  "packages/docs-check/tests/docs-source-transforms.test.ts",
-  "packages/physics2d/bench/frame-loop.bench.ts",
-  "packages/physics2d/tests/module.test.ts",
-  "packages/physics3d/tests/module-export.test.ts",
-  "packages/physics3d/tests/types-compat/compat.test-d.ts",
-  "packages/schema/tests/math-error-parity.test.ts",
-  "packages/vite/tests/transform-pipeline/kit-transform.test.ts",
-  "packages/vite/tests/typed-names.test.ts",
+/** The 36 rows (30 edge, 6 relative) this line removes from the base baseline: rule|file|from|to. */
+const MOVED_ROWS = [
+  "edge:@gwenjs/core|packages/core/tests/types/hook-names.test-d.ts|@gwenjs/core|@gwenjs/camera-core",
+  "edge:@gwenjs/core|packages/core/tests/types/plugin-requires.test-d.ts|@gwenjs/core|@gwenjs/camera-core",
+  "edge:@gwenjs/physics2d|packages/physics2d/tests/module.test.ts|@gwenjs/physics2d|@gwenjs/app",
+  "edge:@gwenjs/physics3d|packages/physics3d/tests/module-export.test.ts|@gwenjs/physics3d|@gwenjs/app",
+  "edge:@gwenjs/physics3d|packages/physics3d/tests/types-compat/compat.test-d.ts|@gwenjs/physics3d|@gwenjs/physics2d",
+  "edge:@gwenjs/schema|packages/schema/tests/math-error-parity.test.ts|@gwenjs/schema|@gwenjs/math",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/app-physics2d-uses-3d/src/probe.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/app-physics2d/src/ball.ts|@gwenjs/vite|@gwenjs/physics2d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/app-physics3d/src/ground.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/declared-2d-in-2d/input.ts|@gwenjs/vite|@gwenjs/physics2d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/declared-2d-in-2d/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/dynamic-import-3d/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/dynamic-import-template/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/dynamic-import-variable/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/inline-type-specifiers/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/light-imports-2d/input.ts|@gwenjs/vite|@gwenjs/physics2d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/mixed-specifiers/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/other-package/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/prefix-package/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/prefix-package/input.ts|@gwenjs/vite|@gwenjs/physics3d-fracture",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/reexport-3d/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/reexport-named-3d/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/side-effect-import/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/side-effect-reexport/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/subpath-import/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/type-import-3d-in-2d/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/type-reexport/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/undeclared-2d-in-2d/input.ts|@gwenjs/vite|@gwenjs/physics2d",
+  "edge:@gwenjs/vite|packages/vite/tests/fixtures/variant-guard/value-import-3d-in-2d/input.ts|@gwenjs/vite|@gwenjs/physics3d",
+  "edge:@gwenjs/vite|packages/vite/tests/typed-names.test.ts|@gwenjs/vite|@gwenjs/physics2d",
+  "relative-import|packages/docs-check/tests/docs-conformance.test.ts|@gwenjs/docs-check|@gwenjs/plugin-conformance",
+  "relative-import|packages/docs-check/tests/docs-source-transforms.test.ts|@gwenjs/docs-check|@gwenjs/vite",
+  "relative-import|packages/physics2d/bench/frame-loop.bench.ts|@gwenjs/physics2d|@gwenjs/core",
+  "relative-import|packages/physics2d/tests/module.test.ts|@gwenjs/physics2d|@gwenjs/app",
+  "relative-import|packages/physics3d/tests/module-export.test.ts|@gwenjs/physics3d|@gwenjs/app",
+  "relative-import|packages/vite/tests/transform-pipeline/kit-transform.test.ts|@gwenjs/vite|@gwenjs/docs-check"
 ];
 
-/** The 36 rows (30 edge, 6 relative) this line removes from the base baseline. */
-function movedRows(entries) {
-  return entries.filter(
-    (row) =>
-      MOVED_FILES.includes(row.file) || row.file.startsWith("packages/vite/tests/fixtures/"),
-  );
-}
+/** sha256 of the other 86 base rows (same key, base order): they stay untouched. */
+const KEPT_ROWS_DIGEST = "54b9a4fc470ceaae8fbd98aaad10d39ef79f34b498e7a3d4d82076fdd17b7a6e";
+
+/** The base allow lists of the three rules the map extends. */
+const BASE_ALLOW = {
+  "edge:@gwenjs/integration": [
+    "@gwenjs/camera-core",
+    "@gwenjs/physics2d",
+    "@gwenjs/physics3d",
+    "@gwenjs/renderer-core",
+    "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/plugin-conformance": [
+    "@gwenjs/app",
+    "@gwenjs/camera-core",
+    "@gwenjs/kit",
+    "@gwenjs/physics-core",
+    "@gwenjs/physics2d",
+    "@gwenjs/physics3d",
+    "@gwenjs/renderer-core",
+    "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/docs-check": [
+    "@gwenjs/kit",
+    "@gwenjs/schema"
+  ]
+};
+const BASE_CORE_FIXTURES = [
+  "packages/plugin-conformance/tests/fixtures"
+];
+
+/** sha256 of the JSON of every other rule of the base map, the core fixtures list emptied. */
+const BASE_OTHER_RULES_DIGEST = "62af3a75754982824eb29063f21cae58405c1b516eb77190c21b4607e9fc1295";
+
+/** The files each fixture directory held in vite, relative to packages/vite/tests/fixtures/<name>. */
+const BASE_FIXTURE_FILES = {
+  "variant-guard": [
+    "declared-2d-in-2d/error.json",
+    "declared-2d-in-2d/input.ts",
+    "dynamic-import-3d/error.json",
+    "dynamic-import-3d/input.ts",
+    "dynamic-import-template/error.json",
+    "dynamic-import-template/input.ts",
+    "dynamic-import-variable/error.json",
+    "dynamic-import-variable/input.ts",
+    "import-equals-require/error.json",
+    "import-equals-require/input.ts",
+    "inline-type-specifiers/error.json",
+    "inline-type-specifiers/input.ts",
+    "light-imports-2d/error.json",
+    "light-imports-2d/input.ts",
+    "mixed-specifiers/error.json",
+    "mixed-specifiers/input.ts",
+    "other-package/error.json",
+    "other-package/input.ts",
+    "prefix-package/error.json",
+    "prefix-package/input.ts",
+    "reexport-3d/error.json",
+    "reexport-3d/input.ts",
+    "reexport-named-3d/error.json",
+    "reexport-named-3d/input.ts",
+    "side-effect-import/error.json",
+    "side-effect-import/input.ts",
+    "side-effect-reexport/error.json",
+    "side-effect-reexport/input.ts",
+    "subpath-import/error.json",
+    "subpath-import/input.ts",
+    "type-import-3d-in-2d/error.json",
+    "type-import-3d-in-2d/input.ts",
+    "type-reexport/error.json",
+    "type-reexport/input.ts",
+    "undeclared-2d-in-2d/error.json",
+    "undeclared-2d-in-2d/input.ts",
+    "value-import-3d-in-2d/error.json",
+    "value-import-3d-in-2d/input.ts"
+  ],
+  "app-physics2d": [
+    "gwen.config.ts",
+    "index.html",
+    "package.json",
+    "src/ball.ts",
+    "src/scenes/main.ts"
+  ],
+  "app-physics2d-uses-3d": [
+    "gwen.config.ts",
+    "index.html",
+    "package.json",
+    "src/probe.ts",
+    "src/scenes/main.ts"
+  ],
+  "app-physics3d": [
+    "gwen.config.ts",
+    "index.html",
+    "package.json",
+    "src/ground.ts",
+    "src/scenes/main.ts"
+  ],
+  "typed-names": [
+    "gwen.config.ts",
+    "package.json",
+    "src/hooks.ts",
+    "src/nav-types.ts",
+    "src/negative.ts",
+    "src/plugins/audio.ts",
+    "src/plugins/nav.ts",
+    "src/reserved.ts",
+    "src/scenes/_helpers.ts",
+    "src/scenes/game.ts",
+    "src/scenes/menu.ts",
+    "src/use.ts",
+    "src/wasm-use.ts",
+    "tsconfig.json"
+  ]
+};
+
+/** The test titles of each moved file in the base. */
+const BASE_TITLES = {
+  "packages/vite/tests/typed-names.test.ts": [
+    "the typed-names fixture reports exactly the five negative diagnostics",
+    "removing the scene registry drops the scene diagnostics",
+    "an empty-registry project compiles defineScene with any name",
+    "a project with no loadWasmModule call still compiles against @gwenjs/core"
+  ],
+  "packages/physics3d/tests/module-export.test.ts": [
+    "D13 module export: import('@gwenjs/physics3d/module') resolves",
+    "setup declares Physics3DPlugin with JSON-serializable options",
+    "the declared export exists on the package entry",
+    "the module hands the app a vite plugin named gwen:physics3d that has no transform hook",
+    "the module setup registers the plugin, auto-imports and vite plugin only"
+  ],
+  "packages/physics3d/tests/types-compat/compat.test-d.ts": [
+    "a 2D static body options value fits StaticBodyOptions3D",
+    "a 2D box collider options value fits BoxColliderOptions3D",
+    "dynamic and box handles extend the static and collider handles"
+  ],
+  "packages/schema/tests/math-error-parity.test.ts": [
+    "MathError renders the same message as GwenError for the same code, composable and hint",
+    "new MathError(code, what) matches renderGwenMessage with empty options"
+  ],
+  "packages/docs-check/tests/docs-conformance.test.ts": [
+    "the EN and FR pages exist and are in both sidebars",
+    "each page shows a caller job whose workflow file exists and documents every workflow input and the secret",
+    "each page lists the files a plugin repository adds",
+    "each page names every static check and every runtime check",
+    "each page lists every row describePluginConformance registers",
+    "each page lists every framework entry, the test-only entries and the forbidden packages a plugin import is judged by",
+    "each page links every ConformanceErrorCodes value to an anchor that exists in both errors pages, and names no other code",
+    "each page holds at least two ts check fences that compile and use describePluginConformance",
+    "the FR page keeps the section ids, the table rows and the fences of the EN page",
+    "CONTRIBUTING rule 4 points at the conformance guide",
+    "the package profile skips exactly the checks of checkPluginRules"
+  ],
+  "packages/physics2d/tests/module.test.ts": [
+    "the module setup registers the plugin, auto-imports and vite plugin only",
+    "validate reports a bad layer bit as physics2d.layers.player",
+    "null layers pass setupModules",
+    "setup declares Physics2DPlugin with JSON-serializable options",
+    "the declared export exists on the package entry",
+    "module defaults are the plugin defaults",
+    "the module defaults carry no gravity key, so pixelsPerMeter decides the gravity",
+    "a declared physics2d option set holds pixelsPerMeter and no static gravity",
+    "validate reports a bad pixelsPerMeter as physics2d.pixelsPerMeter"
+  ]
+};
+
+const key = (row) => `${row.rule}|${row.file}|${row.from}|${row.to}`;
+const digestOf = (keys) => createHash("sha256").update(keys.join("\n")).digest("hex");
 
 const titlesOf = (text) =>
   [...text.matchAll(/\b(?:it|test)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]);
@@ -87,18 +253,15 @@ function walk(dir) {
 }
 
 test("baseline keeps 86 rows, no moved file", () => {
-  const base = baseBaseline().entries;
-  const moved = movedRows(base);
-  assert.equal(base.length, 122, "the base holds 122 rows");
-  assert.equal(moved.length, 36, "36 rows move");
-  assert.equal(moved.filter((row) => row.rule.startsWith("edge:")).length, 30);
-  assert.equal(moved.filter((row) => row.rule === "relative-import").length, 6);
+  assert.equal(MOVED_ROWS.length, 36, "36 rows move");
+  assert.equal(MOVED_ROWS.filter((row) => row.startsWith("edge:")).length, 30);
+  assert.equal(MOVED_ROWS.filter((row) => row.startsWith("relative-import|")).length, 6);
+  assert.equal(BASE_ROW_COUNT - MOVED_ROWS.length, 86, "the base holds 122 rows");
   const head = readJson("architecture/baseline.json").entries;
   assert.equal(head.length, 86);
-  const gone = new Set(moved.map(key));
+  const gone = new Set(MOVED_ROWS);
   assert.deepEqual(head.map(key).filter((k) => gone.has(k)), [], "moved rows left in the baseline");
-  const kept = base.filter((row) => !gone.has(key(row)));
-  assert.deepEqual(head, kept, "the other 86 rows are untouched");
+  assert.equal(digestOf(head.map(key)), KEPT_ROWS_DIGEST, "the other 86 rows are untouched");
   assert.deepEqual(
     head.filter((row) => row.rule.startsWith("edge:")),
     [],
@@ -110,12 +273,12 @@ test("baseline keeps 86 rows, no moved file", () => {
 });
 
 test("arch-check passes without the 36 rows", () => {
-  const base = baseBaseline();
-  const gone = new Set(movedRows(base.entries).map(key));
+  const head = readJson("architecture/baseline.json");
+  const gone = new Set(MOVED_ROWS);
   const dir = mkdtempSync(join(tmpdir(), "ci-test-deps-2-"));
   try {
     const file = join(dir, "baseline.json");
-    writeFileSync(file, JSON.stringify({ ...base, entries: base.entries.filter((r) => !gone.has(key(r))) }));
+    writeFileSync(file, JSON.stringify({ ...head, entries: head.entries.filter((r) => !gone.has(key(r))) }));
     const run = spawnSync(
       process.execPath,
       ["scripts/arch-check.mjs", "--map", "architecture/map.json", "--baseline", file, "--root", "."],
@@ -123,8 +286,9 @@ test("arch-check passes without the 36 rows", () => {
     );
     const output = `${run.stdout}${run.stderr}`;
     assert.equal(run.status, 0, output);
-    for (const row of movedRows(base.entries)) {
-      assert.equal(output.includes(row.file), false, `${row.file} is named in the output`);
+    for (const row of MOVED_ROWS) {
+      const file = row.split("|")[1];
+      assert.equal(output.includes(file), false, `${file} is named in the output`);
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -135,7 +299,7 @@ test("moved files sit at their destination", () => {
   const integration = "packages/integration/tests";
   // Fixtures move with their files.
   for (const name of ["variant-guard", "app-physics2d", "app-physics2d-uses-3d", "app-physics3d", "typed-names"]) {
-    const files = baseFiles(`packages/vite/tests/fixtures/${name}`);
+    const files = BASE_FIXTURE_FILES[name].map((file) => `packages/vite/tests/fixtures/${name}/${file}`);
     assert.ok(files.length > 0, name);
     for (const file of files) {
       assert.equal(has(file), false, `${file} is gone from vite`);
@@ -154,14 +318,14 @@ test("moved files sit at their destination", () => {
     assert.equal(has(from), false, `${from} is gone`);
     assert.equal(has(to), true, `${to} exists`);
     const text = read(to);
-    for (const title of titlesOf(onBase(from))) assert.ok(text.includes(title), `${to}: it "${title}"`);
+    for (const title of BASE_TITLES[from]) assert.ok(text.includes(title), `${to}: it "${title}"`);
   }
   // physics2d: one `it` needs the plugin's own config and stays in physics2d.
   const stays = "module defaults are the plugin defaults";
   assert.equal(has("packages/physics2d/tests/module.test.ts"), false);
   const moved = read(`${integration}/physics2d-module.test.ts`);
   const kept = read("packages/physics2d/tests/module-defaults.test.ts");
-  for (const title of titlesOf(onBase("packages/physics2d/tests/module.test.ts"))) {
+  for (const title of BASE_TITLES["packages/physics2d/tests/module.test.ts"]) {
     const where = title === stays ? kept : moved;
     assert.ok(where.includes(title), `physics2d module: it "${title}"`);
   }
@@ -217,7 +381,6 @@ test("integration has test, config, shard", () => {
 
 test("the map adds the allow pairs", () => {
   const allow = (map, id) => map.rules.find((rule) => rule.id === id)?.allow ?? [];
-  const before = baseMap();
   const after = readJson("architecture/map.json");
   const added = {
     "edge:@gwenjs/integration": ["app", "kit", "math", "vite", "physics3d-fracture"],
@@ -225,19 +388,20 @@ test("the map adds the allow pairs", () => {
     "edge:@gwenjs/docs-check": ["vite"],
   };
   for (const [id, names] of Object.entries(added)) {
-    const want = [...new Set([...allow(before, id), ...names.map((n) => `@gwenjs/${n}`)])].sort();
+    const want = [...new Set([...BASE_ALLOW[id], ...names.map((n) => `@gwenjs/${n}`)])].sort();
     assert.deepEqual([...allow(after, id)].sort(), want, id);
   }
   // Every other rule is untouched, except that the fixtures of integration may name core.
-  const others = (map) => map.rules.filter((rule) => !(rule.id in added));
-  const coreRule = (map) => map.rules.find((rule) => rule.id === "core-dependency");
-  assert.deepEqual(coreRule(after).fixtures, [
-    "packages/integration/tests/fixtures",
-    ...coreRule(before).fixtures,
-  ]);
-  const withoutFixtures = (map) =>
-    others(map).map((rule) => (rule.id === "core-dependency" ? { ...rule, fixtures: [] } : rule));
-  assert.deepEqual(withoutFixtures(after), withoutFixtures(before));
+  const coreRule = after.rules.find((rule) => rule.id === "core-dependency");
+  assert.deepEqual(coreRule.fixtures, ["packages/integration/tests/fixtures", ...BASE_CORE_FIXTURES]);
+  const others = after.rules
+    .filter((rule) => !(rule.id in added))
+    .map((rule) => (rule.id === "core-dependency" ? { ...rule, fixtures: [] } : rule));
+  assert.equal(
+    createHash("sha256").update(JSON.stringify(others)).digest("hex"),
+    BASE_OTHER_RULES_DIGEST,
+    "every other rule is the base rule",
+  );
   // The moved files name these units: the allow list covers them, core only in fixtures.
   const integration = "packages/integration/tests";
   const pairs = [
