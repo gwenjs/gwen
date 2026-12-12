@@ -14,6 +14,7 @@ import { currentPluginSetupTarget, guardHandler } from "./error-isolation.js";
 import { ScopedHooksTracker } from "./hook-tracker.js";
 import {
   createPluginInstaller,
+  type PluginInstallHost,
   type PluginInstaller,
   type PluginSetupSession,
 } from "./plugin-install.js";
@@ -65,9 +66,8 @@ interface QueuedProvide {
  * Plugin list, scoped hook capture, and use/unuse.
  * @internal
  */
-export class PluginRegistry {
+export class PluginRegistry implements PluginInstallHost {
   private readonly _plugins: GwenPlugin[] = [];
-  private readonly _pluginNames = new Set<string>();
   /** In-flight removals. A second `_remove` for that name awaits this promise. */
   private readonly _removing = new Map<string, Promise<void>>();
   /** Plugin name → scope for that plugin's setup and lifetime. */
@@ -84,26 +84,49 @@ export class PluginRegistry {
   private readonly _installer: PluginInstaller;
 
   constructor(private readonly deps: PluginRegistryDeps) {
-    this._installer = createPluginInstaller(
-      {
-        installed: (name) => this._pluginNames.has(name),
-        pluginNamed: (name) => this.pluginNamed(name),
-        hasService: (key) => deps.hasService(key),
-        reservedBy: (key) => this._reserved.get(key),
-        ownerOf: (name, key) => this._ownerOf(name, key),
-        reserve: (name, keys) => {
-          for (const key of keys) this._reserved.set(key, name);
-        },
-        openSetup: (plugin, receiver) => this._openSetup(plugin, receiver),
-        rollbackState: (plugin) => this._rollbackState(plugin),
-        commit: (plugin) => this._commit(plugin),
-      },
-      deps,
-    );
+    this._installer = createPluginInstaller(this, deps);
   }
 
   pluginNamed(name: string): GwenPlugin | undefined {
     return this._plugins.find((plugin) => plugin.name === name);
+  }
+
+  reservedBy(key: string): string | undefined {
+    return this._reserved.get(key);
+  }
+
+  reserve(name: string, keys: readonly string[]): void {
+    for (const key of keys) this._reserved.set(key, name);
+  }
+
+  // The scope is stored before `setup` runs. Real receiver: the object useEngine()
+  // returns during setup, and the one bindFailureReporter is bound to. id is the
+  // plugin name because GwenScope.hook builds the isolation target from meta, and a
+  // plugin target is looked up by target.id.
+  openSetup(plugin: GwenPlugin, receiver: GwenEngine): PluginSetupSession {
+    const scopedHooks = this._createScopedHooks(plugin.name, receiver);
+    const scope = new GwenScope(receiver, {
+      type: "plugin",
+      id: plugin.name,
+      name: plugin.name,
+    });
+    this._scopes.set(plugin.name, scope);
+    return [this._withScopedHooks(plugin.name, scopedHooks, receiver, scope), scope];
+  }
+
+  /** Services, queue, reservations and scope entry of a plugin that did not finish installing. */
+  rollbackState(plugin: GwenPlugin): void {
+    const name = plugin.name;
+    this._queued.delete(name);
+    this._dropOwned(name);
+    this._releaseReserved(plugin);
+    this._scopes.delete(name);
+  }
+
+  commit(plugin: GwenPlugin): void {
+    this._plugins.push(plugin);
+    this._rollback.delete(plugin.name);
+    this._flushProvides(plugin.name);
   }
 
   /** Installed plugin names in install order. A fresh array on each call. */
@@ -118,41 +141,6 @@ export class PluginRegistry {
   // Not `async`: callers must receive the installer's promise unchanged.
   use(plugin: GwenPlugin, receiver: GwenEngine): Promise<void> {
     return this._installer.use(plugin, receiver);
-  }
-
-  /** Build the plugin scope and the setup proxy. The scope is stored before `setup` runs. */
-  private _openSetup(plugin: GwenPlugin, receiver: GwenEngine): PluginSetupSession {
-    const scopedHooks = this._createScopedHooks(plugin.name, receiver);
-    // Real receiver: the object useEngine() returns during setup, and the one
-    // bindFailureReporter is bound to. useHook() guards against that object.
-    // id is the plugin name because GwenScope.hook builds the isolation target
-    // from meta, and a plugin target is looked up by target.id.
-    // scope.engine.provide(...) is not attributed to the plugin the way
-    // engine.provide on the setup parameter is. Nothing here relies on that.
-    const scope = new GwenScope(receiver, {
-      type: "plugin",
-      id: plugin.name,
-      name: plugin.name,
-    });
-    this._scopes.set(plugin.name, scope);
-    return { engine: this._withScopedHooks(plugin.name, scopedHooks, receiver, scope), scope };
-  }
-
-  /** Store a plugin whose setup finished and whose declared keys are all present. */
-  private _commit(plugin: GwenPlugin): void {
-    this._plugins.push(plugin);
-    this._pluginNames.add(plugin.name);
-    this._rollback.delete(plugin.name);
-    this._flushProvides(plugin.name);
-  }
-
-  /** Services, queue, reservations and scope entry of a plugin that did not finish installing. */
-  private _rollbackState(plugin: GwenPlugin): void {
-    const name = plugin.name;
-    this._queued.delete(name);
-    this._dropOwned(name);
-    this._releaseReserved(plugin);
-    this._scopes.delete(name);
   }
 
   private _releaseReserved(plugin: GwenPlugin): void {
@@ -274,7 +262,6 @@ export class PluginRegistry {
       this.deps.dropIsolation(name);
       const idx = this._plugins.indexOf(plugin);
       if (idx !== -1) this._plugins.splice(idx, 1);
-      this._pluginNames.delete(name);
       if (reason === "unuse") {
         try {
           this.deps.releaseComponents(name);
@@ -349,7 +336,7 @@ export class PluginRegistry {
   }
 
   /** Who held `key` before this plugin's write. Self wins when it already did. */
-  private _ownerOf(self: string, key: string): string | undefined {
+  ownerOf(self: string, key: string): string | undefined {
     if (this._owned.get(self)?.has(key)) return self;
     for (const [owner, keys] of this._owned) {
       if (owner !== self && keys.has(key)) return owner;
@@ -361,8 +348,8 @@ export class PluginRegistry {
   private _recordProvide(name: string, key: string, value: unknown): void {
     const write = this.deps.writeService(key, value);
     if (write.kind === "same") return;
-    const previousOwner = this._ownerOf(name, key);
-    const installed = this._pluginNames.has(name);
+    const previousOwner = this.ownerOf(name, key);
+    const installed = this.pluginNamed(name) !== undefined;
     if (!installed && write.kind === "overwrite" && !this._owned.get(name)?.has(key)) {
       let roll = this._rollback.get(name);
       if (roll === undefined) {
@@ -380,7 +367,7 @@ export class PluginRegistry {
       previousOwner: write.kind === "overwrite" ? previousOwner : undefined,
       overwrite: write.kind === "overwrite",
     };
-    if (this._pluginNames.has(name)) {
+    if (installed) {
       this._emitProvide(name, item);
       return;
     }
