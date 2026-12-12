@@ -86,11 +86,14 @@ const sorted = (ids: readonly EntityId[]): EntityId[] => [...ids].sort((a, b) =>
 
 describe("EntityQueries", () => {
   it("resolveIds([]) lists alive ids and caches until the alive epoch moves", async () => {
-    const { queries, counters, spawn, kill, sleep } = await open();
+    const { engine, bridge, queries, counters, spawn, kill, sleep } = await open();
     expect(queries.resolveIds([])).toEqual([]);
     const first = spawn();
     const second = spawn();
+    // Only an entity with a row can sleep.
+    engine.addComponent(second, Position, { x: 1, y: 1 });
     sleep(second, true);
+    expect(bridge.isEntityDormant(entityIndex(second), entityGeneration(second))).toBe(true);
 
     const listed = queries.resolveIds([]);
 
@@ -152,10 +155,12 @@ describe("EntityQueries", () => {
   });
 
   it("createLiveQuery([]) skips dormant ids", async () => {
-    const { queries, spawn, sleep } = await open();
+    const { engine, bridge, queries, spawn, sleep } = await open();
     const awake = spawn();
     const asleep = spawn();
+    engine.addComponent(asleep, Position, { x: 1, y: 1 });
     sleep(asleep, true);
+    expect(bridge.isEntityDormant(entityIndex(asleep), entityGeneration(asleep))).toBe(true);
 
     const live = queries.createLiveQuery([]);
 
