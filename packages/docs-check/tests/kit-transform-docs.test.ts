@@ -17,9 +17,23 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import type { ConfigEnv, Plugin, UserConfig, ViteDevServer } from "vite";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { gwen } from "@gwenjs/vite";
 import { extractFences } from "../src/fences.js";
+
+/**
+ * The example module is loaded by jiti from the fixture root, and jiti resolves `@gwenjs/kit/module`
+ * and what it imports through each package.json `exports`, which point to `dist`. No build runs
+ * before this suite in CI, so name the sources. jiti reads `JITI_ALIAS` when it loads, which is
+ * why this runs before the imports.
+ */
+vi.hoisted(() => {
+  const source = (path: string): string => new URL(path, import.meta.url).pathname;
+  process.env["JITI_ALIAS"] = JSON.stringify({
+    "@gwenjs/kit/module": source("../../kit/src/module/index.ts"),
+    "@gwenjs/schema": source("../../schema/src/index.ts"),
+  });
+});
 
 const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
