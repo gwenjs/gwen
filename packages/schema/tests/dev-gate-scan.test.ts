@@ -484,7 +484,7 @@ describe("dev gate scan", { timeout: SCAN_TEST_MS }, () => {
       if (found > 0) callers.push(relative(repoRoot, file));
     }
     callers.sort();
-    expect(callers).toEqual(["packages/core/src/engine/engine-collaborators.ts"]);
+    expect(callers).toEqual(["packages/core/src/introspection/engine-dev.ts"]);
     expect(sites).toBe(1);
     const only = callers[0];
     if (only === undefined) return;
