@@ -171,6 +171,10 @@ The name of the transform: `<namespace>:<transform>`, in lower case. Each part s
 
 `kit.addSourceTransform` checks the name when the module sets up. A bad name fails at once with `KIT:SOURCE_TRANSFORM_INVALID`.
 
+### `terminalSources` {#transform-terminal-sources}
+
+Optional. A record `source -> names`: the import sources whose callees the transform owns. A project barrel that re-exports one of these sources with `export * from "<source>"` binds the listed names to that source, so `binding.source` is the source and `binding.imported` the name. The pipeline merges the rows of every registered transform. A source no transform declares is not bound through a star re-export.
+
 ### `run(program, ctx)` {#transform-run}
 
 Receives the root node of the program and the context. It returns an array of edits, or a promise of one.

@@ -147,6 +147,8 @@ function fixtureCases(): Case[] {
   const found: Case[] = [];
   for (const entry of readdirSync(fixturesRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
+    // Defined from physics3d: this module must leave it untouched (see the physics3d test below).
+    if (entry.name === "physics3d-source") continue;
     const dir = join(fixturesRoot, entry.name);
     const id = pick(dir, "input");
     const output = pick(dir, "output");

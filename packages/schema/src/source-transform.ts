@@ -108,6 +108,13 @@ export interface GwenTransformContext {
 export interface GwenSourceTransform {
   readonly name: string;
   /**
+   * Import sources whose callees the transform owns, as `source -> names`.
+   * A barrel that re-exports one of these sources with `export *` binds those names to the
+   * source, so the transform reads them as imports of it. The pipeline reads the rows of every
+   * registered transform. Absent when the transform owns no source.
+   */
+  readonly terminalSources?: Readonly<Record<string, readonly string[]>>;
+  /**
    * Read the original program and return edits.
    * Do not mutate the program, the call sites, or any node.
    */

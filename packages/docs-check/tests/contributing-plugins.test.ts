@@ -160,10 +160,10 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
 
   it("rule 3 names peerDependencies on CORE_RANGE, the public roots and the forbidden packages", () => {
     const rule3 = rule(3);
-    // The forbidden packages and the test-only entries are read from the conformance source.
+    // The forbidden packages and the test-only entries are read from the generated conformance file.
     const forbidden = quotedAfter(
-      "packages/plugin-conformance/src/check-imports.ts",
-      "const FORBIDDEN_PACKAGES",
+      "packages/plugin-conformance/src/framework-entries.generated.ts",
+      "FRAMEWORK_FORBIDDEN_IMPORTS",
     );
     const testOnly = quotedAfter(
       "packages/plugin-conformance/src/framework-entries.generated.ts",

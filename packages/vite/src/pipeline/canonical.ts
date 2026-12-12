@@ -108,21 +108,6 @@ export const CANONICAL: Record<GwenCallee, readonly string[]> = {
   useWasmModule: ["@gwenjs/core/system"],
 };
 
-/**
- * Sources the physics modules own. The pipeline reads no callee of them. A barrel that re-exports
- * one stays terminal, and a star re-export binds only the names listed here.
- */
-export const TERMINAL_SOURCES: Readonly<Record<string, readonly string[]>> = {
-  "@gwenjs/physics2d": ["defineLayers"],
-  "@gwenjs/physics3d": ["defineLayers", "useMeshCollider", "preloadMeshCollider"],
-  "@gwenjs/physics-core": ["defineLayers"],
-};
-
-/** True when a star re-export of `source` binds `name`. */
-export function terminalExports(source: string, name: string): boolean {
-  return Object.hasOwn(TERMINAL_SOURCES, source) && (TERMINAL_SOURCES[source] ?? []).includes(name);
-}
-
 /** Virtual modules that re-export the auto-import list. Not canonical sources. */
 export const VIRTUAL_SOURCES: readonly string[] = ["#gwen", "virtual:gwen/auto-imports"];
 

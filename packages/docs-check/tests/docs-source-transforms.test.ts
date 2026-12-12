@@ -214,7 +214,7 @@ describe("source transforms docs", () => {
     const wanted = [
       ...REQUIRED_IDS,
       ...context.map((member) => `ctx-${kebab(member)}`),
-      ...transform.map((member) => `transform-${member}`),
+      ...transform.map((member) => `transform-${kebab(member)}`),
     ];
     for (const rel of PAGES) {
       const found = ids(rel);

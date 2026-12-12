@@ -14,13 +14,7 @@ import type { ExportNamedDeclaration, ModuleExportName, Program } from "oxc-pars
 import { GwenError } from "@gwenjs/schema";
 import type { Alias } from "vite";
 import { ViteErrorCodes } from "../error-codes.js";
-import {
-  calleeFor,
-  CANONICAL,
-  isVirtualSource,
-  TERMINAL_SOURCES,
-  terminalExports,
-} from "./canonical.js";
+import { calleeFor, CANONICAL, isVirtualSource } from "./canonical.js";
 import { buildImportTable, type ImportBinding } from "./import-table.js";
 import { isScriptModule, parseModule, pathWithoutQuery } from "./parse.js";
 import type { GwenImportBinding } from "./types.js";
@@ -37,11 +31,16 @@ export interface Barrels {
   readonly stars: readonly string[];
 }
 
+/** Sources a registered unit owns, as `source -> names`: a star re-export binds those names. */
+export type TerminalSources = Readonly<Record<string, readonly string[]>>;
+
 export interface BarrelDeps {
   readonly importer: string;
   readonly root: string;
   readonly aliases: readonly Alias[];
   readonly cache: Map<string, Barrels>;
+  /** Rows the registered units declare. An empty table binds no star re-export of a package. */
+  readonly terminalSources: TerminalSources;
   resolve(specifier: string, importer: string): Promise<{ readonly id: string } | null>;
 }
 
@@ -57,13 +56,35 @@ function exportName(name: ModuleExportName): string {
 }
 
 function isCanonicalSource(source: string): boolean {
-  if (Object.hasOwn(TERMINAL_SOURCES, source)) return true;
   for (const sources of Object.values(CANONICAL)) {
     for (const item of sources) {
       if (item === source) return true;
     }
   }
   return false;
+}
+
+/** True when a star re-export of `source` binds `name`, by a row a registered unit declared. */
+function terminalExports(table: TerminalSources, source: string, name: string): boolean {
+  return Object.hasOwn(table, source) && (table[source] ?? []).includes(name);
+}
+
+/** A registered unit, built-in or from the kit; only the kit declares `terminalSources`. */
+export interface NamedUnit {
+  readonly name: string;
+  readonly terminalSources?: TerminalSources;
+}
+
+/** The rows of every unit that declares some, merged in registration order. */
+export function collectTerminalSources(units: readonly NamedUnit[]): TerminalSources {
+  const merged = new Map<string, readonly string[]>();
+  for (const unit of units) {
+    if (unit.terminalSources === undefined) continue;
+    for (const [source, names] of Object.entries(unit.terminalSources)) {
+      merged.set(source, [...new Set([...(merged.get(source) ?? []), ...names])]);
+    }
+  }
+  return Object.fromEntries(merged);
 }
 
 function isProjectSpecifier(specifier: string, aliases: readonly Alias[]): boolean {
@@ -235,10 +256,11 @@ async function walkBarrel(
   const named = barrels.named.get(exported);
   if (named !== undefined) return followRef(named, id, deps, depth, seen);
   for (const star of barrels.stars) {
+    if (terminalExports(deps.terminalSources, star, exported)) {
+      return { source: star, imported: exported };
+    }
     if (isCanonicalSource(star)) {
-      if (calleeFor(star, exported) !== null || terminalExports(star, exported)) {
-        return { source: star, imported: exported };
-      }
+      if (calleeFor(star, exported) !== null) return { source: star, imported: exported };
       continue;
     }
     if (!isProjectSpecifier(star, deps.aliases)) continue;

@@ -6,6 +6,7 @@ import { CONFORMANCE_CHECK_IDS } from "../../plugin-conformance/src/check-ids.js
 import { ConformanceErrorCodes } from "../../plugin-conformance/src/error-codes.js";
 import {
   FRAMEWORK_ENTRIES,
+  FRAMEWORK_FORBIDDEN_IMPORTS,
   FRAMEWORK_TEST_ONLY_ENTRIES,
 } from "../../plugin-conformance/src/framework-entries.generated.js";
 import { extractFences, type Fence } from "../src/fences.js";
@@ -18,7 +19,6 @@ const PAGES: readonly string[] = [EN, FR];
 const WORKFLOW = ".github/workflows/plugin-conformance.yml";
 const SUITE = "packages/plugin-conformance/src/run-plugin-conformance-suite.ts";
 const RUNTIME_TYPES = "packages/plugin-conformance/src/runtime/types.ts";
-const CHECK_IMPORTS = "packages/plugin-conformance/src/check-imports.ts";
 const CHECK_PACKAGE = "packages/plugin-conformance/src/check-plugin-package.ts";
 const SELFTEST = ".github/selftest/plugin";
 const GUIDE = "docs/kit/plugin-conformance.md";
@@ -54,17 +54,6 @@ function escapeRegExp(value: string): string {
 /** True when `needle` stands alone in `haystack`: `core` is not found inside `physics-core`. */
 function mentions(haystack: string, needle: string): boolean {
   return new RegExp(`(?<![\\w@/-])${escapeRegExp(needle)}(?![\\w-])`).test(haystack);
-}
-
-/** The double-quoted strings of the `[...]` on the right of the `=` that follows `anchor` in `rel`. */
-function quotedAfter(rel: string, anchor: string): string[] {
-  const source = text(rel);
-  const at = source.indexOf(anchor);
-  if (at === -1) return [];
-  const open = source.indexOf("[", source.indexOf("=", at));
-  const close = source.indexOf("]", open);
-  if (open === -1 || close === -1) return [];
-  return [...source.slice(open, close).matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
 }
 
 function ids(rel: string): string[] {
@@ -284,7 +273,7 @@ describe("plugin conformance docs", () => {
 
   it("each page lists every framework entry, the test-only entries and the forbidden packages a plugin import is judged by", () => {
     const entries = Object.keys(FRAMEWORK_ENTRIES);
-    const forbidden = quotedAfter(CHECK_IMPORTS, "const FORBIDDEN_PACKAGES");
+    const forbidden = FRAMEWORK_FORBIDDEN_IMPORTS;
     expect(entries.length).toBeGreaterThan(0);
     expect(FRAMEWORK_TEST_ONLY_ENTRIES.length).toBeGreaterThan(0);
     expect(forbidden.length).toBeGreaterThanOrEqual(5);
