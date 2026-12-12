@@ -118,20 +118,27 @@ test("case 10 a accepts imports of a created part", () => {
 
 test("case 10 a guards fail once and with no base text", () => {
   const nope = 'import type { Nope } from "@gwenjs/schema";';
+  const back = 'import type { Other } from "../engine-types";';
+  const diff = partDiff(PART, [LOGGER, nope, back]);
+  const proof = moveProof(diff, BASE_TEXT);
+  assert.deepEqual(proof.failures, [failure(PART, 2, nope)]);
+  assert.equal(proof.pass, false);
+  assert.equal(formatMoveSummary(proof), `moved 1 glue 2 edited 1\n${PART} added 2 changed ${nope}`);
+  const bare = [failure(PART, 1, LOGGER), failure(PART, 2, nope), failure(PART, 3, back)];
+  assert.deepEqual(moveProof(diff).failures, bare);
+  assert.deepEqual(moveProof(diff, {}).failures, bare);
+});
+
+test("case 10 b other import fails once", () => {
   const other = 'import type { IGwenLogger } from "../other";';
   const back = 'import type { Other } from "../engine-types";';
-  const diff = partDiff(PART, [LOGGER, nope, other, back]);
+  const diff = partDiff(PART, [LOGGER, other, back]);
   const proof = moveProof(diff, BASE_TEXT);
-  assert.deepEqual(proof.failures, [failure(PART, 2, nope), failure(PART, 3, other)]);
+  assert.deepEqual(proof.failures, [failure(PART, 2, other)]);
   assert.equal(proof.pass, false);
-  assert.equal(
-    formatMoveSummary(proof),
-    `moved 1 glue 2 edited 2\n${PART} added 2 changed ${nope}\n${PART} added 3 changed ${other}`,
-  );
-  const bare = [failure(PART, 1, LOGGER), failure(PART, 2, nope), failure(PART, 3, other)];
-  const all = [...bare, failure(PART, 4, back)];
-  assert.deepEqual(moveProof(diff).failures, all);
-  assert.deepEqual(moveProof(diff, {}).failures, all);
+  const bare = [failure(PART, 1, LOGGER), failure(PART, 2, other), failure(PART, 3, back)];
+  assert.deepEqual(moveProof(diff).failures, bare);
+  assert.deepEqual(moveProof(diff, {}).failures, bare);
 });
 
 test("case 10 b accepts moved names and guards fail once", () => {
