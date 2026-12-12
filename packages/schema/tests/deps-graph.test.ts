@@ -847,15 +847,21 @@ function scanR10(): Hit[] {
   return out.list();
 }
 
-/** The classes schema declares: the base error and the two classes core and plugins share. */
-const R11_ALLOWED_CLASSES = new Set(["GwenError", "GwenPluginNotFoundError", "GwenConfigError"]);
+/** The classes schema declares, each in its own file: the base error and the two plugin errors. */
+const R11_ALLOWED_CLASSES = new Set([
+  "packages/schema/src/errors.ts GwenError",
+  "packages/schema/src/plugin-errors.ts GwenPluginNotFoundError",
+  "packages/schema/src/plugin-errors.ts GwenConfigError",
+]);
 
-function scanR11(): Hit[] {
+function scanR11(sources: readonly SourceFile[] = corpus().sources): Hit[] {
   const out = new HitSet();
-  for (const source of corpus().sources) {
+  for (const source of sources) {
     if (source.dir !== "schema") continue;
     for (const name of source.analysis.classNames) {
-      if (!R11_ALLOWED_CLASSES.has(name)) out.add("R11", source.file, `class ${name}`);
+      if (!R11_ALLOWED_CLASSES.has(`${source.file} ${name}`)) {
+        out.add("R11", source.file, `class ${name}`);
+      }
     }
     for (const binding of source.analysis.mutableBindings) out.add("R11", source.file, binding);
   }
