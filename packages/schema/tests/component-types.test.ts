@@ -99,4 +99,13 @@ describe("component types in schema", () => {
     });
     expect(schema.Types.entity).toEqual({ type: "entity", byteLength: 8 });
   });
+
+  it("Types and its descriptors are frozen", () => {
+    expect(Object.isFrozen(schema.Types)).toBe(true);
+    for (const [name, descriptor] of Object.entries(schema.Types)) {
+      expect(Object.isFrozen(descriptor), name).toBe(true);
+    }
+    expect(() => Object.assign(schema.Types.f32, { byteLength: 1 })).toThrow(TypeError);
+    expect(schema.Types.f32.byteLength).toBe(4);
+  });
 });
