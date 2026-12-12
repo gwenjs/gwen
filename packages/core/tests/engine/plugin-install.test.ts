@@ -5,7 +5,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import type { IGwenLogger } from "@gwenjs/schema";
+import type { GwenErrorPayload, IGwenLogger } from "@gwenjs/schema";
 import { GwenScope } from "../../src/context/scope";
 import { GwenPluginDependencyError, GwenPluginProvideError } from "../../src/engine/engine-errors";
 import type { GwenPlugin } from "../../src/engine/engine-types";
@@ -321,6 +321,10 @@ describe("the registry behind the installer", () => {
     const boom = new Error("boom");
     let cleaned = 0;
     let captured: SetupHost | undefined;
+    const reports: GwenErrorPayload[] = [];
+    engine.errors.on((event) => {
+      reports.push(event);
+    });
 
     await expect(
       engine.use({
@@ -351,6 +355,9 @@ describe("the registry behind the installer", () => {
     }
 
     expect(cleaned).toBe(1);
+    const setupReports = reports.filter((event) => event.code === "CORE:PLUGIN_SETUP_ERROR");
+    expect(setupReports).toHaveLength(1);
+    expect(setupReports[0]?.error).toBe(boom);
     expect(engine.getStats().plugins).toEqual(["second"]);
     expect(engine.inject("ins:alpha")).toEqual({ n: 2 });
     expect(undeclared).toBeInstanceOf(GwenPluginProvideError);
