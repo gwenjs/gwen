@@ -226,3 +226,11 @@ export interface GwenEngine
     GwenEngineConfigFacet,
     GwenEngineDisposablesFacet,
     GwenEngineStatsFacet {}
+
+// The kernel names the engine a scope runs on `ScopeEngine`. Every engine is one, so the engine
+// layer says so here, and the kernel accessors return a value that is already a `GwenEngine`.
+declare module "../../context/scope.js" {
+  interface ScopeEngine extends GwenEngine {
+    readonly disposables: GwenEngine["disposables"];
+  }
+}

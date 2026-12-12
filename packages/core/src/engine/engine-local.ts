@@ -7,10 +7,9 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import type { EngineSlot } from "@gwenjs/kit";
 import type { EngineLocal, GwenEngineBase } from "@gwenjs/schema";
 import type { GwenEngine } from "./engine-types";
-import { engineContext, requireEngine } from "./context";
+import { engineContext, requireEngine as useEngine } from "./context";
 import { createDisposable } from "../disposable";
 import { CoreErrorCodes } from "./engine-errors";
 import { engineDev } from "./dev-seam.js";
@@ -128,7 +127,7 @@ export function createEngineLocal<T>(
  */
 export function pushEngine(engine: GwenEngine): GwenEngine | undefined {
   const real = unwrapEngine(engine);
-  const previous = fullEngineContext.tryUse() ?? undefined;
+  const previous = engineContext.tryUse() ?? undefined;
   engineContext.set(real, true);
   return previous;
 }
@@ -199,12 +198,4 @@ export function asFullEngine(base: GwenEngineBase): GwenEngine {
  * })
  * ```
  */
-export const useEngine = requireEngine as (composable?: string) => GwenEngine; // boundary: the slot is typed with the engine base, and every writer of the slot passes a full engine
-
-/**
- * `engineContext` narrowed to the full {@link GwenEngine}. Engine-layer code and above read the
- * active engine through it.
- *
- * @internal
- */
-export const fullEngineContext = engineContext as EngineSlot<GwenEngine>; // boundary: the slot is typed with the engine base, and every writer of the slot passes a full engine
+export { useEngine };
