@@ -193,6 +193,14 @@ describe("integration core imports", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("the scan skips the fixture sources and keeps the test files", () => {
+    const listed = listSources(ROOT).map((file) =>
+      path.relative(ROOT, file).split(path.sep).join("/"),
+    );
+    expect(listed.filter((file) => file.startsWith("tests/fixtures/"))).toEqual([]);
+    expect(listed.some((file) => /^tests\/[^/]+\.test\.ts$/.test(file))).toBe(true);
+  });
+
   it("no core import names a schema export", () => {
     const samples: [string, string[]][] = [
       ['import { Types } from "#gwen/core";', ["#gwen/core names Types"]],
