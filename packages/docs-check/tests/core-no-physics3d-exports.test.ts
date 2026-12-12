@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const CORE_BRIDGE_TS = "packages/core/src/bridge/wasm-bridge-types.ts";
 const SCHEMA_SURFACE_TS = "packages/schema/src/wasm-surface.ts";
+const PHYSICS3D_BRIDGE_TS = "packages/physics3d/src/plugin/bridge.ts";
 const SCHEMA_GENERATED_TS = "packages/schema/src/wasm-exports.generated.ts";
 
 function sourceOf(file: string): ts.SourceFile {
@@ -51,5 +52,19 @@ describe("core and the 3D export type", () => {
         members: found.members.filter((name) => name.startsWith("physics3d_")),
       }).toEqual({ interfaces: [], members: [] });
     }
+  });
+
+  it("body kind encoding is documented", () => {
+    expect(
+      existsSync(path.join(repoRoot, PHYSICS3D_BRIDGE_TS)),
+      `${PHYSICS3D_BRIDGE_TS} exists`,
+    ).toBe(true);
+    const text = readFileSync(path.join(repoRoot, PHYSICS3D_BRIDGE_TS), "utf8");
+    const declaration = text.indexOf("export type WasmEnginePhysics3D");
+    expect(declaration, "the bridge names WasmEnginePhysics3D").toBeGreaterThan(-1);
+    const doc = text.slice(text.lastIndexOf("/**", declaration), declaration);
+    expect(doc).toContain("- `0` — Fixed (static, infinite mass)");
+    expect(doc).toContain("- `1` — Dynamic (fully simulated by Rapier)");
+    expect(doc).toContain("- `2` — KinematicPositionBased (position driven by explicit writes)");
   });
 });
