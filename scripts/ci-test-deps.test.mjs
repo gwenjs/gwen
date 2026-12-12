@@ -67,7 +67,7 @@ function removedRows() {
   return base.entries.filter((row) => conformance(row) || fixture(row) || moved(row));
 }
 
-test("baseline loses exactly the moved rows and adds none", () => {
+test("baseline loses exactly the moved rows", () => {
   const removed = removedRows();
   assert.equal(
     removed.reduce((sum, row) => sum + row.count, 0),
@@ -82,7 +82,7 @@ test("baseline loses exactly the moved rows and adds none", () => {
   assert.deepEqual(added.map(key), [], "rows added or counted higher than the pinned base");
 });
 
-test("layer-inline fixtures sit in the packages that read them", () => {
+test("layer-inline fixtures sit where they are read", () => {
   assert.equal(
     existsSync(join(root, "packages/physics-core/tests/fixtures")),
     false,
@@ -148,7 +148,7 @@ test("conformance files sit in plugin-conformance", () => {
   }
 });
 
-test("map allow pairs are the decided ones and no rule has a scope", () => {
+test("map allow pairs are the decided ones, no scope", () => {
   const map = readJson("architecture/map.json");
   for (const rule of map.rules) assert.equal("scope" in rule, false, `${rule.id} has no scope`);
   const allowOf = (rules) =>
@@ -163,6 +163,16 @@ test("map allow pairs are the decided ones and no rule has a scope", () => {
   const head = allowOf(map.rules.filter((r) => r.id.startsWith("edge:")));
   head["edge:@gwenjs/plugin-conformance"] = [...head["edge:@gwenjs/plugin-conformance"]].sort();
   assert.deepEqual(head, expected);
+  // The generated page, the app project references and the dead excludes follow the map.
+  const structure = read("internals-docs/structure.md");
+  assert.equal(structure.includes("`@gwenjs/physics3d`"), true, "structure.md lists the new allow");
+  const refs = readJson("packages/app/tsconfig.json").references.map((ref) => ref.path);
+  assert.equal(refs.includes("../camera-core"), true, "app references camera-core");
+  for (const pkg of ["kit", "renderer-core"]) {
+    const excluded = readJson(`packages/${pkg}/tsconfig.test.json`).exclude ?? [];
+    const dead = excluded.filter((rel) => !existsSync(join(root, "packages", pkg, rel)));
+    assert.deepEqual(dead, [], `${pkg} tsconfig.test.json excludes only files that exist`);
+  }
   const manifest = readJson("packages/plugin-conformance/package.json");
   for (const name of ["@gwenjs/physics-core", "@gwenjs/physics2d", "@gwenjs/physics3d"]) {
     assert.equal(manifest.devDependencies[name], "workspace:^", `${name} is a devDependency`);
@@ -212,7 +222,7 @@ test("core cross-package tests sit in vite and app", () => {
   }
 });
 
-test("moved tests keep their names in their new homes", () => {
+test("moved tests keep their names", () => {
   const moved = readJson("scripts/ci-test-deps-moved.json");
   assert.equal(moved.length, 28);
   for (const { from, to, names } of moved) {
