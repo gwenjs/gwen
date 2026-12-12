@@ -8,7 +8,7 @@ import type { GwenErrorTarget } from "@gwenjs/schema";
 import { actorTablesFor } from "../actor/runtime/define-actor.js";
 import { CoreErrorCodes } from "../engine/engine-errors.js";
 import type { GwenEngine } from "../engine/engine-types.js";
-import { isolateTarget } from "../engine/error-isolation.js";
+import { isolateTarget } from "../context/error-isolation.js";
 import { actorControlOf } from "./actor-installs.js";
 import { reportRespawnFailure } from "./hot-replace-actor.js";
 import { rebuildInstall } from "./hot-replace-system.js";

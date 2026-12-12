@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isThenable } from "../../src/engine/error-isolation";
+import { isThenable } from "../../src/context/error-isolation";
 
 describe("isThenable", () => {
   it("accepts a proxy whose get trap serves then and that has no has trap", () => {

@@ -33,12 +33,7 @@ import {
 import type { EngineMemory } from "./engine-memory.js";
 import type { EntityId } from "./engine-api";
 import type { ComponentDefinition, ComponentSchema, InferComponent } from "../schema";
-import type {
-  ComponentDef,
-  LiveQuery,
-  EntityAccessor,
-  Query,
-} from "../system/runtime/define-system";
+import type { ComponentDef, LiveQuery, EntityAccessor, Query } from "@gwenjs/schema";
 
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
 import { placementBridge } from "../bridge/transform-bridge.js";

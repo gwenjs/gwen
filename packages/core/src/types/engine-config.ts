@@ -2,7 +2,7 @@
  * Engine configuration and runtime stats.
  */
 
-import type { GwenPlugin } from "../engine/engine-types";
+import type { GwenPlugin } from "@gwenjs/schema";
 
 // ── Configuration ─────────────────────────────────────────────────────────────
 

@@ -2,7 +2,7 @@ import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
 import { onCleanupIfActive } from "../cleanup-context.js";
 import { useEngine } from "../engine/context.js";
 import { GwenScope } from "../context/scope.js";
-import { currentPluginSetupTarget, guardHandler } from "../engine/error-isolation.js";
+import { currentPluginSetupTarget, guardHandler } from "../context/error-isolation.js";
 import { assertHookName } from "./hook-name.js";
 
 /**

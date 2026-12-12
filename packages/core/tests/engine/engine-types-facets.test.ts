@@ -10,7 +10,6 @@ const oldPath = join(engineRoot, "engine-types.ts");
 /** Each facet module and the declarations it owns. */
 const FACETS: Readonly<Record<string, readonly string[]>> = {
   "wasm-module.ts": ["GwenWasmModules", "WasmModuleHandle", "WasmModuleOptions"],
-  "plugin-api.ts": ["GWEN_PLUGIN_API_VERSION"],
   "placement.ts": ["PlacementBridge"],
   "error-bus.ts": ["EngineErrorBus"],
   "options.ts": ["GwenEngineOptions"],

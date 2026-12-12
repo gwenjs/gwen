@@ -15,7 +15,7 @@ import { SceneEnginePlugin } from "../../src/scene/engine-plugin";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useActor } from "../../src/actor/runtime/use-actor";
-import { SCENE_REGISTRAR_KEY } from "../../src/scene/runtime/scene-registrar";
+import { SCENE_REGISTRAR_KEY } from "../../src/actor/runtime/scene-registrar-key";
 import type { GwenPlugin } from "../../src/engine/engine-types.js";
 import type { SceneRegistrar } from "../../src/scene/runtime/scene-registrar";
 

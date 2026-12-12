@@ -17,7 +17,7 @@
 
 import { engineContext, useEngine } from "../../engine/context";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
-import { SCENE_REGISTRAR_KEY } from "../../scene/runtime/scene-registrar";
+import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { trackActorHandle } from "../../hmr/actor-installs.js";

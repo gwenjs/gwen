@@ -57,9 +57,10 @@ import { popEngine, pushEngine } from "../../engine/engine-local";
 import { GwenScope } from "../../context/scope.js";
 import { HOT_ACTOR, type HotActorControl, type RespawnResult } from "../../hmr/actor-installs.js";
 import { HOT_ACTOR_OWNER } from "../../hmr/scene-installs.js";
-import { targetFromScopeMeta } from "../../engine/error-isolation.js";
+import { targetFromScopeMeta } from "../../context/error-isolation.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { _actorCtx } from "./actor-context";
+import { runInActor } from "./run-in-actor";
 import { _actorScopes, actorTablesFor } from "./actor-context";
 import { DefinitionInstances } from "./definition-instances";
 import { incompleteActorDefinition } from "./incomplete-definition";
@@ -314,7 +315,7 @@ export function defineActor<Props, PublicAPI>(
     let api: PublicAPI | undefined;
     const previousEngine = pushEngine(engine);
     try {
-      _actorCtx.run({ entityId: instance.entityId, instance, engine }, () => {
+      runInActor({ entityId: instance.entityId, instance, engine }, () => {
         actorScope.run(() => {
           api = (factory as (props?: Props) => PublicAPI)(props); // boundary: spawn passes undefined when Props is void, which the generic factory type cannot express
         });
@@ -657,7 +658,7 @@ export function defineActor<Props, PublicAPI>(
           const actorScope = new GwenScope(engine, meta, null, instance._scope);
           _actorScopes.set(instance, actorScope);
           try {
-            _actorCtx.run({ entityId, instance, engine }, () => {
+            runInActor({ entityId, instance, engine }, () => {
               actorScope.run(() => {
                 instance.api = (factory as (props?: Props) => PublicAPI)(instance._props as Props); // boundary: the stored props are the ones spawn or acquire passed to this definition
               });

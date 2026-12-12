@@ -1,5 +1,5 @@
 import { uncheckedAt } from "@gwenjs/kit";
-import type { ComponentDef } from "../system/runtime/define-system.js";
+import type { ComponentDef } from "@gwenjs/schema";
 import { buildColumns, planQuery, type DefPlan } from "./chunk-query.js";
 import { laneArray, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.js";
 import { componentRegistryFor } from "./engine-component-registry.js";

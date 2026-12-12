@@ -1,6 +1,6 @@
 import { CoreErrorCodes } from "../engine/engine-errors.js";
 import type { GwenEngine } from "../engine/engine-types.js";
-import { isolateTarget } from "../engine/error-isolation.js";
+import { isolateTarget } from "../context/error-isolation.js";
 import type { DiscoverablePlugin } from "../system/runtime/define-system";
 import { isLive, settle } from "./frame.js";
 import { controlOf, recordOf, type RetiredSystem, type SystemInstall } from "./installs.js";

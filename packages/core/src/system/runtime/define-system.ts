@@ -36,7 +36,7 @@ import type {
   WasmModuleHandle,
 } from "../../engine/engine-types";
 import { ScopedHookable, releaseSlots, type HookSlots } from "../../hooks/scoped-hookable.js";
-import { forgetTarget, isIsolated, targetFromScopeMeta } from "../../engine/error-isolation.js";
+import { forgetTarget, isIsolated, targetFromScopeMeta } from "../../context/error-isolation.js";
 import {
   DefinitionRecord,
   HOT_CONTROL,

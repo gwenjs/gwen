@@ -1,6 +1,6 @@
 import type { ServiceChangeEvent, ServiceChangeReason } from "@gwenjs/schema";
 import { CoreErrorCodes } from "./engine-errors.js";
-import { isThenable } from "./error-isolation.js";
+import { isThenable } from "../context/error-isolation.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import { hotServiceReason } from "../hmr/plugin-swap.js";
 import type { ServiceWriteResult } from "./service-container.js";

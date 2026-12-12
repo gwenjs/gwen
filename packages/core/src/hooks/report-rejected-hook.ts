@@ -8,7 +8,7 @@
  */
 
 import { CoreErrorCodes } from "../engine/engine-errors.js";
-import { isThenable } from "../engine/error-isolation.js";
+import { isThenable } from "../context/error-isolation.js";
 
 interface RejectedHookHost {
   errors: {

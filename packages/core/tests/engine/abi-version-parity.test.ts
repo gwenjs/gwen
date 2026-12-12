@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { GWEN_PLUGIN_API_VERSION } from "../../src/engine/engine-types";
+import { GWEN_PLUGIN_API_VERSION } from "../../src/core/plugin-api";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const libPath = join(repoRoot, "crates/gwen-wasm-utils/src/lib.rs");

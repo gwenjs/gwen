@@ -3,7 +3,7 @@ import { GwenError, type IGwenLogger } from "@gwenjs/schema";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import type { GwenEngineState, GwenEngineStateChangeReason } from "./engine-types.js";
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
-import { isThenable } from "./error-isolation.js";
+import { isThenable } from "../context/error-isolation.js";
 
 /**
  * `hooks` and `logger` are the engine's own instances.
