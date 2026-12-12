@@ -13,11 +13,17 @@ import { fileURLToPath } from "node:url";
 import type { Node } from "oxc-parser";
 import { walk } from "oxc-walker";
 import { describe, expect, it } from "vitest";
+import type { GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import * as canonical from "../src/pipeline/canonical.js";
 import type { GwenImportBinding, GwenSourceTransform } from "../src/pipeline/types.js";
 import { ViteErrorCodes } from "../src/error-codes.js";
 import * as rootEntry from "../src/index.js";
-import { resolveRelativeId, runPipeline } from "./transform-pipeline/helpers.js";
+import { createTransformPipeline } from "../src/pipeline/transform-pipeline.js";
+import {
+  applyTransform,
+  preparePipeline,
+  resolveRelativeId,
+} from "./transform-pipeline/helpers.js";
 
 const packageRoot = fileURLToPath(new URL("../", import.meta.url));
 const REMOVED_NAMES = ["layerInlineTransform", "evalConstInt", "createBvhPrebakeTransform"];
@@ -103,7 +109,7 @@ const PHYSICS_ROWS: Readonly<Record<string, readonly string[]>> = {
   "@gwenjs/physics-core": ["defineLayers"],
 };
 
-function terminalUnit(rows: Readonly<Record<string, readonly string[]>>): GwenSourceTransform {
+function terminalUnit(rows: Readonly<Record<string, readonly string[]>>): KitSourceTransform {
   return { name: "test:terminal-sources", terminalSources: rows, run: () => [] };
 }
 
@@ -132,12 +138,10 @@ async function bindingThrough(
     writeFileSync(join(root, "barrel.ts"), barrel);
     const code = `import { ${name} } from "./barrel";\nexport const run = ${name}({});\n`;
     const id = join(root, "app.ts");
-    await runPipeline(code, {
-      id,
-      root,
-      resolveId: resolveRelativeId,
-      units: [probe, terminalUnit(rows)],
-    });
+    const plugin = createTransformPipeline({ units: [probe] });
+    plugin.api.registerKit(terminalUnit(rows));
+    await preparePipeline(plugin, resolveRelativeId, root);
+    await applyTransform(plugin, code, id, resolveRelativeId);
     return binding;
   } finally {
     rmSync(root, { recursive: true, force: true });

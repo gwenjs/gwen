@@ -3,6 +3,7 @@ import { satisfies, subset, valid, validRange } from "semver";
 import { ConformanceErrorCodes } from "./error-codes.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import type { ExtensionBase } from "./extension-manifest.js";
+import { FRAMEWORK_MATH_PACKAGE, FRAMEWORK_PEER_PLACEMENT } from "./framework-entries.generated.js";
 import { usedPackages } from "./imported-packages.js";
 import { indexJson, isRecord } from "./json.js";
 import type { JsonIndex } from "./json.js";
@@ -13,16 +14,10 @@ import type { ConformanceFinding } from "./types.js";
 const EXACT_VERSION =
   /^\d+\.\d+\.\d+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
 
-const MATH_PACKAGE = "@gwenjs/math";
+const MATH_PACKAGE = FRAMEWORK_MATH_PACKAGE;
 
 /** Manifest names that must place framework packages in peerDependencies. */
-const PLACEMENT_PACKAGES: ReadonlySet<string> = new Set([
-  "@gwenjs/camera-core",
-  "@gwenjs/physics-core",
-  "@gwenjs/physics2d",
-  "@gwenjs/physics3d",
-  "@gwenjs/renderer-core",
-]);
+const PLACEMENT_PACKAGES: ReadonlySet<string> = new Set(FRAMEWORK_PEER_PLACEMENT);
 
 const DEPENDENCY_SECTIONS = ["dependencies", "optionalDependencies"] as const;
 
@@ -109,7 +104,7 @@ function isExactPin(spec: unknown): boolean {
 
 /**
  * Profile `framework`. The five packages may not list a framework package in
- * `dependencies` or `optionalDependencies`, except `@gwenjs/math`. Every other
+ * `dependencies` or `optionalDependencies`, except the math package. Every other
  * non-private package may not pin a framework package exactly. `workspace:^` passes.
  */
 function frameworkFindings(
@@ -340,7 +335,7 @@ async function unusedFindings(
 /**
  * Peer policy for every own key of `FRAMEWORK_RANGES`, and for each base kept from `gwen.extends`.
  * A framework package in `dependencies` or `optionalDependencies` is `PEER_RANGE`, except
- * `@gwenjs/math` (any spec). A `peerDependencies` spec that is not that package's range is
+ * the math package (any spec). A `peerDependencies` spec that is not that package's range is
  * `PEER_RANGE` (strict string equality). A `devDependencies` spec that is not an exact version is
  * `DEV_PIN`. A framework peer or a base peer that no non-test script or declaration file under
  * `src` uses is `PEER_UNUSED`. A base absent from `peerDependencies`, listed in `dependencies` or

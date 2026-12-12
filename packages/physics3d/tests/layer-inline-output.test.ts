@@ -27,6 +27,8 @@ const moduleEntry = join(here, "..", "src", "module.ts");
 const coreRoot = join(here, "..", "..", "physics-core");
 const fixturesRoot = join(coreRoot, "tests", "fixtures", "layer-inline");
 const UNIT = "physics:layer-inline";
+const TWO_D = "@gwenjs/physics2d";
+const THIS_PACKAGE = "@gwenjs/physics3d";
 const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
 /** Temp project in the package dir, outside the `tests` include of tsc; jiti resolves the workspace packages from here. */
@@ -155,12 +157,18 @@ function fixtureCases(): Case[] {
       const parsed: unknown = JSON.parse(readFileSync(errorPath, "utf8"));
       code = isRecord(parsed) && typeof parsed["code"] === "string" ? parsed["code"] : undefined;
     }
+    // The fixtures import `defineLayers` from physics2d. This module reads its own package, so
+    // the cases are rebuilt on the physics3d name. A barrel file is read from disk and names
+    // physics2d: its case belongs to the physics2d suite.
+    if (existsSync(join(dir, "barrel.ts"))) continue;
     found.push({
       name: entry.name,
       dir,
       id,
-      input: readFileSync(id, "utf8"),
-      output: existsSync(output) ? readFileSync(output, "utf8") : undefined,
+      input: readFileSync(id, "utf8").replaceAll(TWO_D, THIS_PACKAGE),
+      output: existsSync(output)
+        ? readFileSync(output, "utf8").replaceAll(TWO_D, THIS_PACKAGE)
+        : undefined,
       errorCode: code,
     });
   }

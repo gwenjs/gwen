@@ -3,7 +3,12 @@ import { declaredTypes, readBuilt } from "./built-exports.js";
 import { ConformanceErrorCodes } from "./error-codes.js";
 import { ENGINE_ENTRY_PACKAGE, engineEntryTarget, isEngineEntryId } from "./engine-entries.js";
 import { readExtensionManifest } from "./extension-manifest.js";
-import { FRAMEWORK_ENTRIES, FRAMEWORK_TEST_ONLY_ENTRIES } from "./framework-entries.generated.js";
+import {
+  FRAMEWORK_ENTRIES,
+  FRAMEWORK_FORBIDDEN_IMPORTS,
+  FRAMEWORK_TEST_BUILD_IMPORTS,
+  FRAMEWORK_TEST_ONLY_ENTRIES,
+} from "./framework-entries.generated.js";
 import { FRAMEWORK_PACKAGES } from "./framework-packages.js";
 import { resolveInstalledPackage } from "./installed-package.js";
 import { scanImports } from "./import-sources.js";
@@ -22,16 +27,10 @@ import type { SourceFile } from "./source-files.js";
 import type { ConformanceFinding } from "./types.js";
 
 /** Framework packages a plugin may not import, whatever the entry (physics are coupled to Rust), save {@link TEST_BUILD_PACKAGES}. */
-const FORBIDDEN_PACKAGES: ReadonlySet<string> = new Set([
-  "@gwenjs/app",
-  "@gwenjs/vite",
-  "@gwenjs/physics2d",
-  "@gwenjs/physics3d",
-  "@gwenjs/physics3d-fracture",
-]);
+const FORBIDDEN_PACKAGES: ReadonlySet<string> = new Set(FRAMEWORK_FORBIDDEN_IMPORTS);
 
 /** Roots of the forbidden packages that a test file may import to run a real build, declared in `devDependencies`. */
-const TEST_BUILD_PACKAGES: ReadonlySet<string> = new Set(["@gwenjs/app", "@gwenjs/vite"]);
+const TEST_BUILD_PACKAGES: ReadonlySet<string> = new Set(FRAMEWORK_TEST_BUILD_IMPORTS);
 
 const TEST_ONLY: ReadonlySet<string> = new Set(FRAMEWORK_TEST_ONLY_ENTRIES);
 const EXTENSION_SEGMENT = "extension";

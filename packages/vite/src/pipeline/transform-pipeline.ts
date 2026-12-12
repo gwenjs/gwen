@@ -11,7 +11,7 @@ import type { AutoImport } from "@gwenjs/kit";
 import { GwenError, type GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../error-codes.js";
 import { applyEdits } from "./apply-edits.js";
-import { followBarrels, type Barrels } from "./barrel.js";
+import { collectTerminalSources, followBarrels, type Barrels, type NamedUnit } from "./barrel.js";
 import { devHint } from "./dev-hint.js";
 import { buildImportTable } from "./import-table.js";
 import {
@@ -162,7 +162,7 @@ export function createTransformPipeline(options: {
   const builtIns = [...options.units];
   const kitUnits: KitSourceTransform[] = [];
   const registered: GwenSourceTransform[] = [];
-  let ordered: readonly { readonly name: string }[] = builtIns;
+  let ordered: readonly NamedUnit[] = builtIns;
   let frozenBuiltIns: readonly GwenSourceTransform[] = builtIns;
   let frozenKit: readonly KitSourceTransform[] = [];
   let frozenRegistered: readonly GwenSourceTransform[] = [];
@@ -175,11 +175,11 @@ export function createTransformPipeline(options: {
   let logger: { info(message: string): void } | undefined;
   const barrelCache = new Map<string, Barrels>();
 
-  function liveNames(): readonly { readonly name: string }[] {
+  function liveNames(): readonly NamedUnit[] {
     return [...builtIns, ...kitUnits, ...registered];
   }
 
-  function currentNames(): readonly { readonly name: string }[] {
+  function currentNames(): readonly NamedUnit[] {
     if (frozen) return ordered;
     return liveNames();
   }
@@ -291,6 +291,7 @@ export function createTransformPipeline(options: {
                 root: projectRoot,
                 aliases: projectAliases,
                 cache: barrelCache,
+                terminalSources: collectTerminalSources(units),
                 resolve: (specifier, importer) => this.resolve(specifier, importer),
               });
         const emitFile =

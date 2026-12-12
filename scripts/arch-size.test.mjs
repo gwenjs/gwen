@@ -253,7 +253,7 @@ test("S11 the real repo passes and entries equal the measured size", () => {
   const sized = baseline.entries.filter((item) => item.rule.startsWith("size:"));
   assert.ok(sized.length > 0, "the baseline records the oversized files");
   const splitBy = {
-    "packages/core/src/bridge/wasm-bridge.ts": "#825",
+    "packages/core/src/bridge/wasm-bridge.ts": "#1137",
   };
   for (const item of sized) {
     assert.equal(item.ticket, splitBy[item.file] ?? "#759", item.file);

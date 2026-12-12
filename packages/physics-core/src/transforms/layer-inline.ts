@@ -16,12 +16,8 @@ import type {
   GwenTransformEdit,
 } from "@gwenjs/schema";
 
-/** Sources that export `defineLayers`. */
-const DEFINE_LAYERS_SOURCES: readonly string[] = [
-  "@gwenjs/physics2d",
-  "@gwenjs/physics3d",
-  "@gwenjs/physics-core",
-];
+/** The shared layer package: it exports `defineLayers` for every dimension package. */
+const CORE_SOURCE = "@gwenjs/physics-core";
 
 interface LayerConst {
   readonly declaration: GwenAstNode;
@@ -212,20 +208,26 @@ function isSkippedIdentifier(node: GwenAstNode, parent: GwenAstNode | null): boo
 }
 
 /** Ranges of the calls that resolve to an import of `defineLayers`, with their first argument. */
-function defineLayersCalls(ctx: GwenTransformContext): Map<string, GwenAstNode | undefined> {
+function defineLayersCalls(
+  ctx: GwenTransformContext,
+  sources: readonly string[],
+): Map<string, GwenAstNode | undefined> {
   const found = new Map<string, GwenAstNode | undefined>();
   for (const site of ctx.calls()) {
     const binding = site.binding;
     if (binding === null || binding.imported !== "defineLayers") continue;
-    if (!DEFINE_LAYERS_SOURCES.includes(binding.source)) continue;
+    if (!sources.includes(binding.source)) continue;
     const first = site.arguments[0];
     found.set(rangeKey(site.node), first?.kind === "other" ? first.node : undefined);
   }
   return found;
 }
 
-function collectLayers(ctx: GwenTransformContext): Map<string, LayerConst> {
-  const calls = defineLayersCalls(ctx);
+function collectLayers(
+  ctx: GwenTransformContext,
+  sources: readonly string[],
+): Map<string, LayerConst> {
+  const calls = defineLayersCalls(ctx, sources);
   const layers = new Map<string, LayerConst>();
   if (calls.size === 0) return layers;
   ctx.walk((node, parent) => {
@@ -253,8 +255,8 @@ function collectLayers(ctx: GwenTransformContext): Map<string, LayerConst> {
   return layers;
 }
 
-function layerEdits(ctx: GwenTransformContext): GwenTransformEdit[] {
-  const layers = collectLayers(ctx);
+function layerEdits(ctx: GwenTransformContext, sources: readonly string[]): GwenTransformEdit[] {
+  const layers = collectLayers(ctx, sources);
   const edits: GwenTransformEdit[] = [];
   if (layers.size === 0) return edits;
   const consumed = new Set<number>();
@@ -312,12 +314,29 @@ function layerEdits(ctx: GwenTransformContext): GwenTransformEdit[] {
 }
 
 /**
- * Build transform `physics:layer-inline`, registered by `definePhysicsModule`.
+ * Build transform `physics:layer-inline` of one physics module, registered by `definePhysicsModule`.
+ * It reads `defineLayers` imported from `source` (the package of the module) or from
+ * `@gwenjs/physics-core`, and declares both as terminal sources so a barrel star binds them.
  * It raises no code.
+ *
+ * @param source - Package name of the module, which exports `defineLayers`.
+ * @param terminalNames - Other names the package exports that a barrel star must bind to it.
+ * @returns The build transform of that module.
  */
-export const layerInlineTransform: GwenSourceTransform = {
-  name: "physics:layer-inline",
-  run(_program, ctx) {
-    return layerEdits(ctx);
-  },
-};
+export function createLayerInlineTransform(
+  source: string,
+  terminalNames: readonly string[] = [],
+): GwenSourceTransform {
+  const sources = source === CORE_SOURCE ? [CORE_SOURCE] : [source, CORE_SOURCE];
+  const terminalSources: Record<string, readonly string[]> = {
+    [CORE_SOURCE]: ["defineLayers"],
+    [source]: ["defineLayers", ...terminalNames],
+  };
+  return {
+    name: "physics:layer-inline",
+    terminalSources,
+    run(_program, ctx) {
+      return layerEdits(ctx, sources);
+    },
+  };
+}

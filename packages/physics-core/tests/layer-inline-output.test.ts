@@ -27,7 +27,8 @@ describe("physics:layer-inline in physics-core", () => {
     const unitFile = join(srcDir, "transforms", "layer-inline.ts");
     expect(existsSync(unitFile), "src/transforms/layer-inline.ts").toBe(true);
     const mod: Record<string, unknown> = await import("../src/transforms/layer-inline.js");
-    const unit = mod["layerInlineTransform"];
+    const create = mod["createLayerInlineTransform"];
+    const unit = typeof create === "function" ? create("@acme/physics-x") : undefined;
     expect(
       typeof unit === "object" && unit !== null && "name" in unit ? unit.name : undefined,
     ).toBe(UNIT);

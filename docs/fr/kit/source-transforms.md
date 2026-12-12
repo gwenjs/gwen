@@ -171,6 +171,10 @@ Le nom de la transformation : `<namespace>:<transform>`, en minuscules. Chaque p
 
 `kit.addSourceTransform` vérifie le nom quand le module s'initialise. Un mauvais nom échoue aussitôt avec `KIT:SOURCE_TRANSFORM_INVALID`.
 
+### `terminalSources` {#transform-terminal-sources}
+
+Optionnel. Un objet `source -> noms` : les sources d'import dont la transformation possède les appels. Un barrel du projet qui réexporte l'une de ces sources avec `export * from "<source>"` lie les noms listés à cette source : `binding.source` est la source et `binding.imported` le nom. Le pipeline fusionne les lignes de toutes les transformations enregistrées. Une source qu'aucune transformation ne déclare n'est pas liée par une réexportation en étoile.
+
 ### `run(program, ctx)` {#transform-run}
 
 Reçoit le nœud racine du programme et le contexte. Renvoie un tableau de modifications, ou une promesse de tableau.

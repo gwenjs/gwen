@@ -45,6 +45,7 @@ export default definePhysicsModule<Physics3DConfig>({
       options.vite?.bvhPrebake !== undefined ? { bvhPrebake: options.vite.bvhPrebake } : {};
     return { ...physics3dVitePlugin(viteOptions) };
   },
+  terminalNames: ["useMeshCollider", "preloadMeshCollider"],
   sourceTransforms: (options) => (options.vite?.bvhPrebake === true ? [bvhPrebakeTransform] : []),
   autoImports: [
     { name: "usePhysics3D", from: "@gwenjs/physics3d" },
