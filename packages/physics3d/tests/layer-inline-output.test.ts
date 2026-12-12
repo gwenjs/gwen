@@ -15,7 +15,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveConfig, type ConfigEnv, type Plugin, type UserConfig } from "vite";
 import { describe, expect, it } from "vitest";
@@ -24,8 +24,12 @@ import { localVitePlugin } from "./support/local-vite-plugin";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
-const coreRoot = join(here, "..", "..", "physics-core");
-const fixturesRoot = join(coreRoot, "tests", "fixtures", "layer-inline");
+const packageRoot = join(here, "..");
+// The shared cases are written on the physics2d name and rebuilt here on the physics3d name;
+// `physics3d-source` is the one case written on this package.
+const sharedFixturesRoot = join(here, "..", "..", "physics2d", "tests", "fixtures", "layer-inline");
+const ownFixturesRoot = join(here, "fixtures", "layer-inline");
+const fixtureRoots = [sharedFixturesRoot, ownFixturesRoot];
 const UNIT = "physics:layer-inline";
 const TWO_D = "@gwenjs/physics2d";
 const THIS_PACKAGE = "@gwenjs/physics3d";
@@ -146,9 +150,13 @@ function pick(dir: string, base: string): string {
 /** A fixture dir: `input.ts(x)`, and `output.ts(x)` or `error.json` holding `{ code }`. */
 function fixtureCases(): Case[] {
   const found: Case[] = [];
-  for (const entry of readdirSync(fixturesRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const dir = join(fixturesRoot, entry.name);
+  const entries = fixtureRoots.flatMap((fixturesRoot) =>
+    readdirSync(fixturesRoot, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => join(fixturesRoot, entry.name)),
+  );
+  for (const dir of entries) {
+    const name = basename(dir);
     const id = pick(dir, "input");
     const output = pick(dir, "output");
     const errorPath = join(dir, "error.json");
@@ -162,7 +170,7 @@ function fixtureCases(): Case[] {
     // physics2d: its case belongs to the physics2d suite.
     if (existsSync(join(dir, "barrel.ts"))) continue;
     found.push({
-      name: entry.name,
+      name,
       dir,
       id,
       input: readFileSync(id, "utf8").replaceAll(TWO_D, THIS_PACKAGE),
@@ -180,8 +188,7 @@ async function buildCase(item: Case): Promise<string | { readonly code: string }
   let built: string | { readonly code: string } = { code: "" };
   await withProject(true, async (root) => {
     const pipeline = await loadPipeline(root);
-    // The fixture barrels live under the physics-core package: a barrel is followed inside the project root.
-    await prepare(pipeline, coreRoot);
+    await prepare(pipeline, packageRoot);
     try {
       const code = await transform(pipeline, item.input, item.id);
       built = code === null ? item.input : code;
