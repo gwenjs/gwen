@@ -57,7 +57,7 @@ import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-export type CoreVariant = "light" | "physics2d" | "physics3d";
+export type { CoreVariant } from "./core-variant.generated";
 
 export interface GwenPluginOptions {
   /**

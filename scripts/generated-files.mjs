@@ -9,6 +9,8 @@ const entriesScript = path.join(
   repoRoot,
   "packages/plugin-conformance/scripts/generate-framework-entries.mjs",
 );
+const variantScript = path.join(repoRoot, "scripts/core-variant.mjs");
+const variantRel = "packages/vite/src/core-variant.generated.ts";
 const errorsScript = path.join(repoRoot, "scripts/errors-table.mjs");
 const readmeScript = path.join(repoRoot, "scripts/readme-exports.mjs");
 const rangesRel = "packages/schema/src/framework-ranges.generated.ts";
@@ -108,6 +110,10 @@ function writer(root, name) {
     const out = path.join(root, rangesRel);
     return { script: rangesScript, out, args: ["--root", root, "--out", out] };
   }
+  if (name === "variants") {
+    const out = path.join(root, variantRel);
+    return { script: variantScript, out, args: ["--root", root, "--out", out] };
+  }
   const out = path.join(root, entriesRel);
   return {
     script: entriesScript,
@@ -184,9 +190,10 @@ function parseArgs(argv) {
     options.only !== "ranges" &&
     options.only !== "entries" &&
     options.only !== "errors" &&
-    options.only !== "readme"
+    options.only !== "readme" &&
+    options.only !== "variants"
   ) {
-    throw new Error("--only needs ranges, entries, errors or readme");
+    throw new Error("--only needs ranges, entries, errors, readme or variants");
   }
   return options;
 }
@@ -201,7 +208,8 @@ function main() {
     }
     return;
   }
-  const names = options.only === "" ? ["errors", "ranges", "entries", "readme"] : [options.only];
+  const names =
+    options.only === "" ? ["errors", "ranges", "entries", "readme", "variants"] : [options.only];
   for (const name of names) {
     const spec = writer(options.root, name);
     const ok = spec.errors
