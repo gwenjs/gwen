@@ -342,3 +342,11 @@ test("A9 baseline and scan hold no names entry for the removed build detector fi
   assert.deepEqual([...recorded.keys()].sort(), [...measured.keys()].sort());
   for (const [key, count] of measured) assert.equal(recorded.get(key), count, key);
 });
+test("A5 the baseline holds no names row", () => {
+  const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
+  const rows = baseline.entries.filter((entry) => entry.rule === "names");
+  assert.deepEqual(
+    rows.map((entry) => `${entry.file} ${entry.to}`),
+    [],
+  );
+});

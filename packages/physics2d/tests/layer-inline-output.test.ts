@@ -30,19 +30,21 @@ const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
 /** Temp project in the package dir, outside the `tests` include of tsc; jiti resolves the workspace packages from here. */
 async function withProject(
-  withModule: boolean,
+  withModule: boolean | string,
   run: (root: string) => Promise<void>,
 ): Promise<void> {
   const root = realpathSync(mkdtempSync(join(here, "..", ".tmp-layer-inline-")));
   try {
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
-    if (withModule) {
+    if (withModule !== false) {
       const dir = join(root, "src", "modules", "physics2d");
       mkdirSync(dir, { recursive: true });
       writeFileSync(
         join(dir, "index.ts"),
-        `export { default } from ${JSON.stringify(moduleEntry)};\n`,
+        typeof withModule === "string"
+          ? withModule
+          : `export { default } from ${JSON.stringify(moduleEntry)};\n`,
       );
     }
     await run(root);
@@ -233,5 +235,46 @@ describe("physics:layer-inline from the physics2d module", () => {
     const second = await buildCase(decl);
     expect(first).toBe(decl.output);
     expect(second).toBe(first);
+  });
+});
+
+/** A module of another package, built with the same helper the dimension packages use. */
+const ACME_MODULE = `import { definePhysicsModule } from "@gwenjs/physics-core/module";
+export default definePhysicsModule({
+  name: "@acme/physics-x",
+  configKey: "physicsX",
+  coreBuild: { id: "physics2d" },
+  defaults: {},
+  plugin: { src: "@acme/physics-x", export: "PhysicsXPlugin" },
+  vitePlugin: () => ({ name: "physics-x-vite" }),
+  autoImports: [],
+});
+`;
+
+/** One transform of `input` in a fresh project that loads `module`. */
+async function transformWith(module: boolean | string, input: string): Promise<string> {
+  let built = input;
+  await withProject(module, async (root) => {
+    const pipeline = await loadPipeline(root);
+    await prepare(pipeline, root);
+    const code = await transform(pipeline, input, join(root, "src", "app.ts"));
+    built = code === null ? input : code;
+  });
+  return built;
+}
+
+describe("physics:layer-inline reads the package of its own module", () => {
+  it("a module built with another name inlines defineLayers from its own package", async () => {
+    const input =
+      'import { defineLayers } from "@acme/physics-x";\nconst L = defineLayers({ wall: 4 });\nexport const w = L.wall + /*@map*/ kept;\n';
+    const built = await transformWith(ACME_MODULE, input);
+    expect(built).toContain("export const w = 4 + /*@map*/ kept;");
+    expect(built).not.toContain("L.wall");
+  });
+
+  it("the 2D module leaves defineLayers imported from physics3d untouched", async () => {
+    const input =
+      'import { defineLayers } from "@gwenjs/physics3d";\nconst L = defineLayers({ anchor: 1 });\nexport const v = L.anchor + /*@map*/ kept;\n';
+    expect(await transformWith(true, input)).toBe(input);
   });
 });

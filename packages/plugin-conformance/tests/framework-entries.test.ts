@@ -354,3 +354,39 @@ describe("framework entries", () => {
     });
   });
 });
+
+describe("framework package sets", () => {
+  it("the generated file lists the package sets", async () => {
+    const generated: Record<string, unknown> =
+      await import("../src/framework-entries.generated.js");
+    expect(generated["FRAMEWORK_FORBIDDEN_IMPORTS"]).toEqual([
+      "@gwenjs/app",
+      "@gwenjs/physics2d",
+      "@gwenjs/physics3d",
+      "@gwenjs/physics3d-fracture",
+      "@gwenjs/vite",
+    ]);
+    expect(generated["FRAMEWORK_TEST_BUILD_IMPORTS"]).toEqual(["@gwenjs/app", "@gwenjs/vite"]);
+    expect(generated["FRAMEWORK_PEER_PLACEMENT"]).toEqual([
+      "@gwenjs/camera-core",
+      "@gwenjs/physics-core",
+      "@gwenjs/physics2d",
+      "@gwenjs/physics3d",
+      "@gwenjs/renderer-core",
+    ]);
+    expect(generated["FRAMEWORK_MATH_PACKAGE"]).toBe("@gwenjs/math");
+    expect(generated["FRAMEWORK_HOOK_OWNERS"]).toEqual({
+      camera: "@gwenjs/camera-core",
+      physics: "@gwenjs/physics-core",
+      physics3d: "@gwenjs/physics3d",
+      viewport: "@gwenjs/renderer-core",
+    });
+  });
+
+  it("the checks name no physics, vite or math package", async () => {
+    for (const file of ["check-imports.ts", "check-peers.ts", "hook-owners.ts"]) {
+      const text = await readFile(path.resolve(here, "../src", file), "utf8");
+      expect(text, file).not.toMatch(/@gwenjs\/(physics|vite|math)/);
+    }
+  });
+});

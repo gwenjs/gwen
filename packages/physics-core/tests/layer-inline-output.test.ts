@@ -36,3 +36,11 @@ describe("physics:layer-inline in physics-core", () => {
     }
   });
 });
+
+describe("physics:layer-inline names no dimension package", () => {
+  it("layer-inline names no physics2d or physics3d package", () => {
+    const text = readFileSync(join(srcDir, "transforms", "layer-inline.ts"), "utf8");
+    expect(text).not.toContain("@gwenjs/physics2d");
+    expect(text).not.toContain("@gwenjs/physics3d");
+  });
+});

@@ -301,3 +301,14 @@ test("S12 the surface-ceiling test, helpers and share files are gone", () => {
   assert.deepEqual(shares, []);
   assert.equal(existsSync(join(dir, "module_direction/share_bulk_test.rs")), false);
 });
+
+test("S12 the wasm-bridge size row cites #1137 and its hot path", () => {
+  const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
+  const rows = baseline.entries.filter(
+    (item) => item.rule === "size:ts" && item.file === "packages/core/src/bridge/wasm-bridge.ts",
+  );
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].ticket, "#1137");
+  assert.match(rows[0].reason, /hot path/);
+  assert.doesNotMatch(rows[0].reason, /#825/);
+});
