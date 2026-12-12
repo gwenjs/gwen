@@ -1,148 +1,28 @@
-import { createHooks } from "hookable";
 import type { EntityId } from "../../../engine/engine-api";
 import { isChunkLoopOpen, setEntityDormant } from "../../../engine/engine-internals";
 import { asFullEngine } from "../../../engine/context";
-import { unwrapEngine } from "../../../engine/engine-local";
 import type { GwenEngine, GwenPlugin } from "../../../engine/engine-types";
 import type { GwenEngineBase } from "@gwenjs/schema";
-import { createEntityId, entityGeneration, entityIndex } from "../../../types/entity";
-import { componentRegistryFor } from "../../../engine/engine-component-registry";
-import { componentStaging } from "../../../engine/chunk-lanes";
-import type { WasmBridgeImpl } from "../../../bridge/wasm-bridge";
-import { computeSchemaLayout } from "../../../schema.js";
-import { stringPoolFor } from "../../../utils/string-pool.js";
+import { entityIndex } from "../../../types/entity";
 import type { ActorDefinition, ActorInstance } from "../types";
 import { PoolExhaustedError } from "./errors";
-import type { ActorPool, ActorPoolDefinition, PoolHooks, PoolOptions, PoolStats } from "./types";
+import type { ActorPool, ActorPoolDefinition, PoolOptions, PoolStats } from "./types";
+import { createPoolHookBus } from "./pool-hook-bus";
+import { DeferredReleaseQueue } from "./release-queue";
+import { createRowWriter } from "./row-writer";
 import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { uncheckedAt } from "@gwenjs/kit";
 import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes, GwenActorError } from "../../../engine/engine-errors";
-import { emitHookFailure, reportRejectedHook } from "../../../hooks/report-rejected-hook.js";
+import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
-
-/**
- * Deferred releases. Two id buffers swap on flush so a release() inside a
- * callback lands in the other buffer and waits for the next flush.
- * Dedup is a per-slot byte and a queue position, allocated once `maxEntities`
- * is known. A recycled generation replaces the queued id in that slot.
- * `onRelease` also runs inside `acquire()` when that replacement happens,
- * not only when `release()` is flushed.
- *
- * @internal
- */
-class DeferredReleaseQueue {
-  private readonly _bufA: EntityId[];
-  private readonly _bufB: EntityId[];
-  private _fill: EntityId[];
-  private _drain: EntityId[];
-  private _fillCount = 0;
-  private _flags: Uint8Array | null = null;
-  private _pos: Int32Array | null = null;
-
-  constructor(capacity: number) {
-    this._bufA = new Array(capacity);
-    this._bufB = new Array(capacity);
-    this._fill = this._bufA;
-    this._drain = this._bufB;
-  }
-
-  bind(maxEntities: number): void {
-    this._flags = new Uint8Array(maxEntities);
-    this._pos = new Int32Array(maxEntities);
-    this._pos.fill(-1);
-  }
-
-  enqueue(id: EntityId): boolean {
-    const flags = this._flags;
-    const pos = this._pos;
-    if (!flags || !pos) return false;
-    const index = entityIndex(id);
-    if (index >= flags.length) return false;
-    if (flags[index] === 1) {
-      const at = pos[index] ?? -1;
-      if (at < 0 || at >= this._fillCount) return false;
-      const queued = this._fill[at];
-      if (queued === id) return false;
-      if (queued !== undefined && entityIndex(queued) === index) {
-        this._fill[at] = id;
-        return true;
-      }
-      return false;
-    }
-    flags[index] = 1;
-    pos[index] = this._fillCount;
-    this._fill[this._fillCount] = id;
-    this._fillCount += 1;
-    return true;
-  }
-
-  cancel(id: EntityId): void {
-    const flags = this._flags;
-    const pos = this._pos;
-    if (!flags || !pos) return;
-    const index = entityIndex(id);
-    const at = pos[index] ?? -1;
-    if (index >= flags.length || flags[index] !== 1 || at < 0 || at >= this._fillCount) return;
-    if (this._fill[at] !== id) return;
-    this._fill[at] = RELEASE_CANCELLED;
-    flags[index] = 0;
-    pos[index] = -1;
-  }
-
-  /**
-   * Swap buffers, clear dedup flags, then call `releaseFn` for each id.
-   * A release() from inside `releaseFn` is processed on the next flush.
-   * Each id runs in its own `try`: a throw goes to `onFailure` with that id, and the batch drains
-   * unless `onFailure` throws.
-   */
-  flush(
-    releaseFn: (id: EntityId) => void,
-    onFailure: (error: unknown, id: EntityId) => void,
-  ): void {
-    if (this._fillCount === 0) return;
-    const flags = this._flags;
-    const draining = this._fill;
-    const count = this._fillCount;
-    this._fill = this._drain;
-    this._drain = draining;
-    this._fillCount = 0;
-    if (flags) {
-      const pos = this._pos;
-      for (let i = 0; i < count; i += 1) {
-        const id = uncheckedAt(draining, i);
-        if (id === RELEASE_CANCELLED) continue;
-        const index = entityIndex(id);
-        flags[index] = 0;
-        if (pos) pos[index] = -1;
-      }
-    }
-    for (let i = 0; i < count; i += 1) {
-      const id = uncheckedAt(draining, i);
-      if (id === RELEASE_CANCELLED) continue;
-      try {
-        releaseFn(id);
-      } catch (error) {
-        onFailure(error, id);
-      }
-    }
-  }
-
-  reset(): void {
-    this._fillCount = 0;
-    this._flags?.fill(0);
-    this._pos?.fill(-1);
-  }
-}
 
 /** The first error of a release, wrapped so that `undefined` can still be thrown. Built only on a throw. */
 interface ReleaseFailure {
   error: unknown;
 }
-
-const RELEASE_CANCELLED = createEntityId(0xffffffff, 0xffffffff);
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
 
@@ -155,35 +35,6 @@ export function actorPluginOf(definition: object): GwenPlugin {
     });
   }
   return plugin;
-}
-
-type PoolListener = PoolHooks[keyof PoolHooks];
-
-/**
- * Mirror of the listener list hookable keeps per pool hook, in the same order.
- * The hot path reads `.length` instead of hookable's private `_hooks`.
- */
-interface ListenerLists {
-  acquire: PoolListener[];
-  release: PoolListener[];
-  warn: PoolListener[];
-  critical: PoolListener[];
-  exhausted: PoolListener[];
-}
-
-function listOf(lists: ListenerLists, name: keyof PoolHooks): PoolListener[] {
-  switch (name) {
-    case "pool:acquire":
-      return lists.acquire;
-    case "pool:release":
-      return lists.release;
-    case "pool:warn":
-      return lists.warn;
-    case "pool:critical":
-      return lists.critical;
-    case "pool:exhausted":
-      return lists.exhausted;
-  }
 }
 
 /**
@@ -257,107 +108,15 @@ export function defineActorPool<Props, PublicAPI>(
   let activeFlag: Uint8Array | null = null;
   let activeSlot: Int32Array | null = null;
   const pendingRelease = new DeferredReleaseQueue(size);
+  const bus = createPoolHookBus(hookSource, size, () => _engine);
+  const hooks = bus.hooks;
+  const rewriteRows = createRowWriter(() => actor._prefab.components);
 
   let peakActive = 0;
   let acquireCount = 0;
   let destroying = false;
   // Dev only: set at the first warning, reset by teardown. Once per pool and per engine.
   let warnedNoComponent = false;
-
-  const hooks = createHooks<PoolHooks>();
-  const listeners: ListenerLists = {
-    acquire: [],
-    release: [],
-    warn: [],
-    critical: [],
-    exhausted: [],
-  };
-  // hookable's own unsubscribe, removeHooks and hookOnce all go through
-  // `this.removeHook`, so this override sees every single removal once.
-  // Like hookable, one removal drops the first matching registration.
-  const rawHook = hooks.hook.bind(hooks);
-  const rawBeforeEach = hooks.beforeEach.bind(hooks);
-  const rawAfterEach = hooks.afterEach.bind(hooks);
-  let spyCount = 0;
-  hooks.hook = (name, fn, hookOptions) => {
-    const off = rawHook(name, fn, hookOptions);
-    if (typeof fn === "function") listOf(listeners, name).push(fn);
-    return off;
-  };
-  const rawRemoveHook = hooks.removeHook.bind(hooks);
-  hooks.removeHook = (name, fn) => {
-    const list = listOf(listeners, name);
-    const at = list.indexOf(fn);
-    if (at >= 0) list.splice(at, 1);
-    rawRemoveHook(name, fn);
-  };
-  hooks.beforeEach = (fn) => {
-    spyCount += 1;
-    const off = rawBeforeEach(fn);
-    let open = true;
-    return () => {
-      if (!open) return;
-      open = false;
-      spyCount -= 1;
-      off();
-    };
-  };
-  hooks.afterEach = (fn) => {
-    spyCount += 1;
-    const off = rawAfterEach(fn);
-    let open = true;
-    return () => {
-      if (!open) return;
-      open = false;
-      spyCount -= 1;
-      off();
-    };
-  };
-  const rawClear = hooks.clearHook.bind(hooks);
-  hooks.clearHook = (name) => {
-    listOf(listeners, name).length = 0;
-    rawClear(name);
-  };
-  const rawRemoveAll = hooks.removeAllHooks.bind(hooks);
-  hooks.removeAllHooks = () => {
-    listeners.acquire.length = 0;
-    listeners.release.length = 0;
-    listeners.warn.length = 0;
-    listeners.critical.length = 0;
-    listeners.exhausted.length = 0;
-    rawRemoveAll();
-  };
-
-  // No listener and no before/after spy: callHook would only allocate.
-  function callAcquire(id: EntityId, props: unknown): void {
-    if (listeners.acquire.length === 0 && spyCount === 0) return;
-    reportRejectedHook(
-      _engine,
-      hookSource,
-      "pool:acquire",
-      hooks.callHook("pool:acquire", { id, props }),
-    );
-  }
-
-  function callRelease(id: EntityId): void {
-    if (listeners.release.length === 0 && spyCount === 0) return;
-    reportRejectedHook(_engine, hookSource, "pool:release", hooks.callHook("pool:release", { id }));
-  }
-
-  function callPressure(name: "pool:warn" | "pool:critical", active: number, ratio: number): void {
-    if (listOf(listeners, name).length === 0 && spyCount === 0) return;
-    reportRejectedHook(_engine, hookSource, name, hooks.callHook(name, { active, size, ratio }));
-  }
-
-  function callExhausted(): void {
-    if (listeners.exhausted.length === 0 && spyCount === 0) return;
-    reportRejectedHook(
-      _engine,
-      hookSource,
-      "pool:exhausted",
-      hooks.callHook("pool:exhausted", { size }),
-    );
-  }
 
   function isActive(id: EntityId): boolean {
     const flags = activeFlag;
@@ -382,7 +141,7 @@ export function defineActorPool<Props, PublicAPI>(
 
     inst._scope.forgetIsolation();
     inst._scope.pause();
-    callRelease(id);
+    bus.release(id);
     if (failure) emitHookFailure(engine, hookSource, "pool:acquire", failure.error);
   }
 
@@ -549,14 +308,14 @@ export function defineActorPool<Props, PublicAPI>(
         size,
         ratio,
       });
-      callPressure("pool:critical", activeCount, ratio);
+      bus.pressure("pool:critical", activeCount, ratio);
     } else {
       log.warn(`pool at ${Math.round(ratio * 100)}% capacity (${activeCount}/${size})`, {
         active: activeCount,
         size,
         ratio,
       });
-      callPressure("pool:warn", activeCount, ratio);
+      bus.pressure("pool:warn", activeCount, ratio);
     }
   }
 
@@ -572,68 +331,13 @@ export function defineActorPool<Props, PublicAPI>(
       );
   }
 
-  // A nested function in rewriteRows is allocated on every acquire.
-  // Bind the bridge, the staging view, and the layouts once.
-  let rowReal: GwenEngine | null = null;
-  let rowBridge: WasmBridgeImpl | null = null;
-  let rowView: DataView | null = null;
-  let rowStrings: ReturnType<typeof stringPoolFor> | null = null;
-  const rowTypes = new Map<string, number>();
-  const rowLayouts = new Map<string, ReturnType<typeof computeSchemaLayout>>();
-
-  function bindRowWriter(engine: GwenEngine): void {
-    const real = unwrapEngine(engine);
-    const bridge = real.tryInject("wasm:bridge");
-    if (!bridge) return;
-    rowReal = real;
-    rowBridge = bridge;
-    rowView = componentStaging(real, () => bridge.componentStagingPtr());
-    rowStrings = stringPoolFor(real);
-  }
-
-  function rewriteRows(engine: GwenEngine, id: EntityId): void {
-    if (rowBridge === null) bindRowWriter(engine);
-    const bridge = rowBridge;
-    const view = rowView;
-    const strings = rowStrings;
-    const real = rowReal;
-    if (!bridge || !view || !strings || !real) return;
-    const index = entityIndex(id);
-    const generation = entityGeneration(id);
-    const entries = actor._prefab.components;
-    for (let i = 0; i < entries.length; i += 1) {
-      const entry = uncheckedAt(entries, i);
-      const name = entry.def.name;
-      let typeId = rowTypes.get(name);
-      if (typeId === undefined) {
-        typeId = componentRegistryFor(real).getOrRegister(entry.def);
-        rowTypes.set(name, typeId);
-      }
-      if (!bridge.hasComponent(index, generation, typeId)) continue;
-      let layout = rowLayouts.get(name);
-      if (layout === undefined) {
-        layout = computeSchemaLayout(entry.def.schema);
-        rowLayouts.set(name, layout);
-      }
-      const defaults = entry.def.defaults;
-      if (defaults) {
-        bridge.readComponentStaged(index, generation, typeId);
-        layout.patch(view, defaults, strings);
-        bridge.writeComponentStaged(index, generation, typeId);
-      }
-      bridge.readComponentStaged(index, generation, typeId);
-      layout.patch(view, entry.defaults, strings);
-      bridge.writeComponentStaged(index, generation, typeId);
-    }
-  }
-
   // A deferred factory runs when the chunk loop closes: fire `pool:acquire` after it. A factory
   // that throws despawns the actor: free its slot and uncount the acquire. Not inlined in
   // acquire(), where a closure over `engine` would allocate a context on every call.
   function settleDeferredAcquire(engine: GwenEngine, id: EntityId, props: unknown): void {
     afterPendingEntityOps(engine, () => {
       if (actorTablesFor(engine).instances.has(id)) {
-        callAcquire(id, props);
+        bus.acquire(id, props);
         return;
       }
       deactivate(id);
@@ -688,7 +392,7 @@ export function defineActorPool<Props, PublicAPI>(
       } else {
         const log = engine.logger.child(`pool:${actorName}`);
         log.error(`pool exhausted — all ${size} slots are active`, { actorName, size });
-        callExhausted();
+        bus.exhausted();
         throw new PoolExhaustedError(actorName, size);
       }
     }
@@ -698,7 +402,7 @@ export function defineActorPool<Props, PublicAPI>(
     if (activeCount > peakActive) peakActive = activeCount;
     _checkThresholds(engine);
     if (deferredSpawn) settleDeferredAcquire(engine, id, props);
-    else callAcquire(id, props);
+    else bus.acquire(id, props);
     return id;
   }
 
@@ -735,7 +439,7 @@ export function defineActorPool<Props, PublicAPI>(
       available[availableCount] = id;
       availableCount += 1;
     }
-    callRelease(id);
+    bus.release(id);
     if (failure) throw failure.error;
   }
 
