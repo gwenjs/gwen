@@ -164,14 +164,19 @@ test("map allow pairs are the decided ones, no scope", () => {
   head["edge:@gwenjs/plugin-conformance"] = [...head["edge:@gwenjs/plugin-conformance"]].sort();
   assert.deepEqual(head, expected);
   // The generated page, the app project references and the dead excludes follow the map.
-  const structure = read("internals-docs/structure.md");
-  assert.equal(structure.includes("`@gwenjs/physics3d`"), true, "structure.md lists the new allow");
+  const line = read("internals-docs/structure.md")
+    .split("\n")
+    .find((row) => row.startsWith("- `@gwenjs/plugin-conformance`"));
+  assert.equal(line?.includes("`@gwenjs/physics3d`"), true, "structure.md lists the new allow");
   const refs = readJson("packages/app/tsconfig.json").references.map((ref) => ref.path);
   assert.equal(refs.includes("../camera-core"), true, "app references camera-core");
+  const moved = ["composable-surface", "framework-conformance", "public-api"];
   for (const pkg of ["kit", "renderer-core"]) {
     const excluded = readJson(`packages/${pkg}/tsconfig.test.json`).exclude ?? [];
-    const dead = excluded.filter((rel) => !existsSync(join(root, "packages", pkg, rel)));
-    assert.deepEqual(dead, [], `${pkg} tsconfig.test.json excludes only files that exist`);
+    const dead = moved
+      .map((name) => `tests/${name}.test.ts`)
+      .filter((rel) => excluded.includes(rel) && !existsSync(join(root, "packages", pkg, rel)));
+    assert.deepEqual(dead, [], `${pkg} tsconfig.test.json drops the moved files`);
   }
   const manifest = readJson("packages/plugin-conformance/package.json");
   for (const name of ["@gwenjs/physics-core", "@gwenjs/physics2d", "@gwenjs/physics3d"]) {

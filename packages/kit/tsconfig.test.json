@@ -11,11 +11,9 @@
   },
   "include": ["src", "tests"],
   "exclude": [
-    "tests/composable-surface.test.ts",
     "tests/errors-table.test.ts",
     "tests/exports-map.test.ts",
     "tests/kit-surface.test.ts",
-    "tests/package-deps.test.ts",
-    "tests/public-api.test.ts"
+    "tests/package-deps.test.ts"
   ]
 }
