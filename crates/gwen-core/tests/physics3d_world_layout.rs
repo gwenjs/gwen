@@ -8,6 +8,14 @@
 use std::fs;
 use std::path::PathBuf;
 
+const TAIL_VALIDATE_HELPERS: [&str; 3] = [
+    "buffer_mismatch",
+    "reject_query_coordinate",
+    "linear_state_is_non_finite",
+];
+
+const TAIL_SHAPE_BUILDERS: [&str; 1] = ["convex_builder"];
+
 const VALIDATE_HELPERS: [&str; 22] = [
     "check_joint_values",
     "non_finite_joint",
@@ -187,6 +195,12 @@ fn assert_lives_in(helpers: &[&str], home: &str) {
             "`fn {name}(` must not be defined in world.rs, found {in_parent}"
         );
     }
+}
+
+#[test]
+fn tail_helpers_live_in_their_world_files() {
+    assert_lives_in(&TAIL_VALIDATE_HELPERS, "world/validate.rs");
+    assert_lives_in(&TAIL_SHAPE_BUILDERS, "world/shapes.rs");
 }
 
 #[test]
