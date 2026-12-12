@@ -21,7 +21,9 @@ describe("attw spawn", () => {
   });
 
   // The renderer-core framework conformance test moved here, so renderer-core no longer
-  // excludes it from its test typecheck and this package typechecks it in its new home.
+  // excludes it from its test typecheck. This package's tsconfig.test.json includes it
+  // (run it with `pnpm exec tsc --noEmit -p tsconfig.test.json`). The root `pnpm typecheck`
+  // does not run that file for this package yet: it only runs tsconfig.json, which holds `src`.
   it("typechecks the moved renderer-core framework conformance test here", () => {
     const moved = "tests/packages/renderer-core/framework-conformance.test.ts";
     const rendererExclude = excludeOf("../../renderer-core/tsconfig.test.json");
