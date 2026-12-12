@@ -16,6 +16,9 @@
   "exclude": ["tests/fixtures"],
   "references": [
     {
+      "path": "../camera-core"
+    },
+    {
       "path": "../core"
     },
     {
