@@ -12,7 +12,7 @@ import type { ActorContext } from "./define-actor";
  * Updated atomically via {@link ContextSlot.run}.
  * @internal
  */
-export const _actorCtx = new ContextSlot<ActorContext>();
+export const _actorCtx = /* @__PURE__ */ new ContextSlot<ActorContext>();
 
 /**
  * Maps ActorInstance to its GwenScope for cleanup during despawn.

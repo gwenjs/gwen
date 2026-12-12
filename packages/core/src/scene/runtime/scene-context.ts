@@ -43,7 +43,7 @@ export interface SceneSetupContext {
  * The active scene setup context. Set by `_withSceneContext`, cleared after.
  * @internal
  */
-const _sceneCtx = new ContextSlot<SceneSetupContext>();
+const _sceneCtx = /* @__PURE__ */ new ContextSlot<SceneSetupContext>();
 
 function _getActiveSceneContext(): SceneSetupContext | null {
   return _sceneCtx.get();

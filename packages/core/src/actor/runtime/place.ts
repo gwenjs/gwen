@@ -51,7 +51,7 @@ interface LayoutContext {
   readonly register: (entityId: EntityId) => void;
 }
 
-const _layoutCtx = new ContextSlot<LayoutContext>();
+const _layoutCtx = /* @__PURE__ */ new ContextSlot<LayoutContext>();
 
 /**
  * Run `fn` inside an active layout context.
