@@ -45,3 +45,14 @@ test("the test config of core includes the tests directory and does not exclude 
     "determinism.test.ts is not excluded",
   );
 });
+
+test("the root typecheck covers the tests of plugin-conformance", () => {
+  const steps = readJson(join(root, "package.json")).scripts.typecheck.split("&&");
+  const tests = steps.find(
+    (step) => step.includes("-p tsconfig.test.json") && step.includes("@gwenjs/plugin-conformance"),
+  );
+  assert.ok(tests, "no tsconfig.test.json step names plugin-conformance");
+  assert.match(tests, /--filter @gwenjs\/plugin-conformance(\s|$)/);
+  const config = readJson(join(root, "packages/plugin-conformance/tsconfig.test.json"));
+  assert.ok(config.include.includes("tests"), "tests is in include");
+});
