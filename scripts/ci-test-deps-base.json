@@ -1,0 +1,1572 @@
+{
+ "entries": [
+  {
+   "rule": "edge:@gwenjs/app",
+   "file": "packages/app/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/app",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/app",
+   "file": "packages/app/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/app",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/camera-core",
+   "file": "packages/camera-core/tests/composable-surface.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/camera-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/camera-core",
+   "file": "packages/camera-core/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/camera-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/camera-core",
+   "file": "packages/camera-core/tests/module-globals.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/camera-core",
+   "count": 2
+  },
+  {
+   "rule": "edge:@gwenjs/camera-core",
+   "file": "packages/camera-core/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/camera-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/api-surface-mutable-stores.test.ts",
+   "to": "@gwenjs/camera-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/api-surface-mutable-stores.test.ts",
+   "to": "@gwenjs/renderer-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/errors/error-messages.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/errors/error-messages.test.ts",
+   "to": "@gwenjs/camera-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/errors/error-messages.test.ts",
+   "to": "@gwenjs/renderer-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/support/plugin-registry.ts",
+   "to": "@gwenjs/camera-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/types/hook-names.test-d.ts",
+   "to": "@gwenjs/camera-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/core",
+   "file": "packages/core/tests/types/plugin-requires.test-d.ts",
+   "to": "@gwenjs/camera-core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/kit",
+   "file": "packages/kit/tests/composable-surface.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/kit",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/kit",
+   "file": "packages/kit/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/kit",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/math",
+   "file": "packages/math/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/math",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/composable-surface.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/alias/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/alias/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/assignment-destructuring/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/assignment-destructuring/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/assignment-target/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/assignment-target/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/barrel-reexport/barrel.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/bit-31/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/bit-31/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/bit-32/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/bit-32/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/comment/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/comment/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/computed-key/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/computed-key/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/decl-kept/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/decl-kept/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/decl-removed/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/decl-removed/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/decorators/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/decorators/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/export-default/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/export-default/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/exported-decl-kept/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/exported-decl-kept/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/hex-and-binary/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/hex-and-binary/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/member-call-chain/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/member-call-chain/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/multi-declarator-kept/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/multi-declarator-kept/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/namespace/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/namespace/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/no-match/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/no-match/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/non-constant-value/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/non-constant-value/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/non-reference-L/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/non-reference-L/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/optional-computed-member/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/optional-computed-member/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/physics3d-source/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/physics3d-source/output.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/shadowed-local/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/shadowed-local/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/shift-expr/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/shift-expr/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/string/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/string/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/tsx/input.tsx",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/tsx/output.tsx",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/two-defines/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/two-defines/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/unused-untouched/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics-core",
+   "file": "packages/physics-core/tests/fixtures/layer-inline/unused-untouched/output.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics2d",
+   "file": "packages/physics2d/tests/composable-surface.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics2d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics2d",
+   "file": "packages/physics2d/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics2d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics2d",
+   "file": "packages/physics2d/tests/module.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/physics2d",
+   "count": 7
+  },
+  {
+   "rule": "edge:@gwenjs/physics2d",
+   "file": "packages/physics2d/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics2d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics3d",
+   "file": "packages/physics3d/tests/composable-surface.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics3d",
+   "file": "packages/physics3d/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics3d",
+   "file": "packages/physics3d/tests/module-export.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "edge:@gwenjs/physics3d",
+   "file": "packages/physics3d/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics3d",
+   "file": "packages/physics3d/tests/types-compat/compat.test-d.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/physics3d-fracture",
+   "file": "packages/physics3d-fracture/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/physics3d-fracture",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/renderer-core",
+   "file": "packages/renderer-core/tests/composable-surface.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/renderer-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/renderer-core",
+   "file": "packages/renderer-core/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/renderer-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/renderer-core",
+   "file": "packages/renderer-core/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/renderer-core",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/schema",
+   "file": "packages/schema/tests/math-error-parity.test.ts",
+   "to": "@gwenjs/math",
+   "from": "@gwenjs/schema",
+   "count": 2
+  },
+  {
+   "rule": "edge:@gwenjs/schema",
+   "file": "packages/schema/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/schema",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/app-physics2d-uses-3d/src/probe.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/app-physics2d/src/ball.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/app-physics3d/src/ground.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/declared-2d-in-2d/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/declared-2d-in-2d/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/dynamic-import-3d/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/dynamic-import-template/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/dynamic-import-variable/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 2
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/inline-type-specifiers/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 3
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/light-imports-2d/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/mixed-specifiers/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/other-package/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/prefix-package/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/prefix-package/input.ts",
+   "to": "@gwenjs/physics3d-fracture",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/reexport-3d/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/reexport-named-3d/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/side-effect-import/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/side-effect-reexport/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/subpath-import/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/type-import-3d-in-2d/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 3
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/type-reexport/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 3
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/undeclared-2d-in-2d/input.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/fixtures/variant-guard/value-import-3d-in-2d/input.ts",
+   "to": "@gwenjs/physics3d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/framework-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/public-api.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "edge:@gwenjs/vite",
+   "file": "packages/vite/tests/typed-names.test.ts",
+   "to": "@gwenjs/physics2d",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/actor/runtime/define-actor.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 2
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/actor/runtime/define-layout.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/actor/runtime/use-actor.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/actor/runtime/use-layout.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/context/scope.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 2
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/context.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/engine-collaborators.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 5
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/engine-local.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/engine-loop.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/fixed-display.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/service-change.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/engine/types/error-bus.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/hooks/scoped-hookable.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/scene/index.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 2
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/scene/runtime/define-scene.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/scene/runtime/scene-context.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/scene/runtime/system-handle.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/system/runtime/define-system.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 4
+  },
+  {
+   "rule": "layers:@gwenjs/core",
+   "file": "packages/core/src/utils/string-pool.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 2
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/camera-core/tests/module-globals.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/camera-core",
+   "count": 2
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/docs-check/tests/docs-conformance.test.ts",
+   "to": "@gwenjs/plugin-conformance",
+   "from": "@gwenjs/docs-check",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/docs-check/tests/docs-source-transforms.test.ts",
+   "to": "@gwenjs/vite",
+   "from": "@gwenjs/docs-check",
+   "count": 1
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics2d/bench/frame-loop.bench.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics2d",
+   "count": 2
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics2d/bench/timing-gate.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics2d",
+   "count": 1
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics2d/tests/module.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/physics2d",
+   "count": 7
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/bench/timing-gate.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/bridge-exports-required-frame-loop.test.ts",
+   "to": "@gwenjs/physics-core",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/bulk-spawn.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/colliders.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/collision-events.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/composables/use-mesh-collider.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/compound-collider.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/fallback.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/gaps.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/module-export.test.ts",
+   "to": "@gwenjs/app",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/wasm-backend.test.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/physics3d",
+   "count": 3
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/physics3d/tests/wasm-errors.test.ts",
+   "to": "@gwenjs/physics-core",
+   "from": "@gwenjs/physics3d",
+   "count": 1
+  },
+  {
+   "rule": "relative-import",
+   "file": "packages/vite/tests/transform-pipeline/kit-transform.test.ts",
+   "to": "@gwenjs/docs-check",
+   "from": "@gwenjs/vite",
+   "count": 1
+  },
+  {
+   "rule": "size:ts",
+   "file": "packages/core/src/bridge/wasm-bridge.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 813
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/define-actor.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/instance-api.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/place.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/pool/define-actor-pool.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/use-actor-query.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/use-transform3d.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/actor/runtime/watch-actor-leaks.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/context/scope.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/chunk-lanes.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/chunk-query.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/component-lookup.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/context.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-collaborators.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-component-registry.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-entities.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-factory.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-internals.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-local.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-loop.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/engine-types.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/entity-dormancy.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/gwen-engine.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/hook-dispatch.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/plugin-registry.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/service-change.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/transform-pair.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/engine/types/engine.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/actor-installs.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/engine-local-count.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/frame.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/hot-replace-actor.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/hot-replace-plugin.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/hot-replace-scene.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/hot-replace-system.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/installs.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/layout-installs.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/plugin-cascade.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/plugin-host.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/plugin-swap.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/readers.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/scene-handles.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/scene-installs.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/hmr/service-readers.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/index.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/introspection/rows.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/introspection/timing-store.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/node.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/router/uses/router-cache.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/scene/engine-plugin.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/scene/run-scene-preload.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/system/runtime/define-system.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/system/runtime/use-component.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/testing/active-engine.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/testing/create-real-engine.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/tween/runtime/tween-manager.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  },
+  {
+   "rule": "forbidden-name:GwenEngine",
+   "file": "packages/core/src/utils/string-pool.ts",
+   "to": "@gwenjs/core",
+   "from": "@gwenjs/core",
+   "count": 1
+  }
+ ],
+ "allow": {
+  "edge:@gwenjs/app": [
+   "@gwenjs/camera-core",
+   "@gwenjs/core",
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/physics-core",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/camera-core": [
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/renderer-core",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/core": [
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/docs-check": [
+   "@gwenjs/kit",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/integration": [
+   "@gwenjs/camera-core",
+   "@gwenjs/physics2d",
+   "@gwenjs/physics3d",
+   "@gwenjs/renderer-core",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/kit": [
+   "@gwenjs/math",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/math": [],
+  "edge:@gwenjs/physics-core": [
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/physics2d": [
+   "@gwenjs/camera-core",
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/physics-core",
+   "@gwenjs/renderer-core",
+   "@gwenjs/schema",
+   "@gwenjs/vite"
+  ],
+  "edge:@gwenjs/physics3d": [
+   "@gwenjs/camera-core",
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/physics-core",
+   "@gwenjs/renderer-core",
+   "@gwenjs/schema",
+   "@gwenjs/vite"
+  ],
+  "edge:@gwenjs/physics3d-fracture": [],
+  "edge:@gwenjs/plugin-conformance": [
+   "@gwenjs/app",
+   "@gwenjs/camera-core",
+   "@gwenjs/kit",
+   "@gwenjs/renderer-core",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/renderer-core": [
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/schema"
+  ],
+  "edge:@gwenjs/schema": [],
+  "edge:@gwenjs/vite": [
+   "@gwenjs/app",
+   "@gwenjs/camera-core",
+   "@gwenjs/core",
+   "@gwenjs/kit",
+   "@gwenjs/math",
+   "@gwenjs/physics-core",
+   "@gwenjs/renderer-core",
+   "@gwenjs/schema"
+  ]
+ }
+}
