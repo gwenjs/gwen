@@ -9,6 +9,15 @@ import { createEntityId, entityGeneration, entityIndex, type EntityId } from "..
 import type { ComponentDef, EntityAccessor, LiveQuery } from "../system/runtime/define-system.js";
 import { createChunkQuery, releaseChunkQuery, type Query } from "./chunk-query.js";
 import { EntityIdMirror } from "./entity-id-mirror.js";
+import {
+  EntityOpQueue,
+  OP_ADD,
+  OP_CREATE,
+  OP_DESTROY,
+  OP_DORMANT,
+  OP_REMOVE,
+  type EntityOpApplier,
+} from "./entity-op-queue.js";
 import { bindEntityTrace } from "./entity-trace.js";
 import { CoreErrorCodes, GwenWasmError } from "./engine-errors.js";
 import type { GwenEngine } from "./engine-types.js";
@@ -18,9 +27,6 @@ import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { stringPoolFor } from "../utils/string-pool.js";
 import { unwrapEngine } from "./engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
-
-/** ES2021 global. The core `lib` is ES2020, so its type is declared here. */
-declare const AggregateError: new (errors: readonly unknown[], message: string) => Error;
 
 /**
  * `createEntity`, `addComponent`, `removeComponent`, and `destroyEntity` call
@@ -58,15 +64,6 @@ interface MemberCache {
   query: number;
 }
 
-const OP_CREATE = 1;
-const OP_DESTROY = 2;
-const OP_ADD = 3;
-const OP_REMOVE = 4;
-const OP_DORMANT = 5;
-const OP_BULK_SPAWN = 6;
-const OP_CALLBACK = 7;
-const NO_OP = 0xffffffff;
-
 const entityStores = new WeakMap<object, EngineEntities>();
 
 /** Run now, or after the queued create and add ops when a chunk loop is open. */
@@ -77,16 +74,6 @@ export function afterPendingEntityOps(engine: GwenEngine, run: () => void): void
     return;
   }
   store.afterPendingOps(run);
-}
-
-/** Copy the own enumerable fields of a component partial. */
-function copyOwnFields(data: object): Record<string, unknown> {
-  const copy: Record<string, unknown> = {};
-  for (const key in data) {
-    if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
-    copy[key] = Reflect.get(data, key);
-  }
-  return copy;
 }
 
 function readResolvedEntityId(results: readonly EntityId[], index: number): EntityId {
@@ -136,35 +123,33 @@ export class EngineEntities {
       this.leaveLoop();
     },
   };
-  private opCapacity = 0;
-  private opCount = 0;
-  private opKinds = new Uint8Array(0);
-  private opIndexes = new Uint32Array(0);
-  private opGenerations = new Uint32Array(0);
-  private opTypes = new Uint32Array(0);
-  private opFlags = new Uint8Array(0);
-  /** Previous queued op for the same entity slot. `NO_OP` ends the list. */
-  private opPrev = new Uint32Array(0);
-  /** Last queued op for an entity slot. `NO_OP` means the list is empty. */
-  private slotHead = new Uint32Array(0);
-  private addDefs: (ComponentDefinition<ComponentSchema> | null)[] = [];
-  private addData: (Record<string, unknown> | null)[] = [];
-  private bulkPositions: (Float32Array | null)[] = [];
-  private bulkRotations: (Float32Array | null)[] = [];
-  private bulkIndices: (Uint32Array | null)[] = [];
-  private bulkGenerations: (Uint32Array | null)[] = [];
-  /** Callback queued behind create and add. Cleared on flush so it cannot run twice. */
-  private opRuns: ((() => void) | undefined)[] = [];
+  /** Structural ops queued while a chunk loop is open. */
+  private readonly queue = new EntityOpQueue();
+  /** What `queue.flush` calls. Built once, so a flush allocates nothing. */
+  private readonly applier: EntityOpApplier = {
+    applyCreate: (index, generation) => {
+      this.applyCreate(index, generation);
+    },
+    applyDestroy: (index, generation) => this.applyDestroy(index, generation),
+    applyAdd: (index, generation, typeId, def, data) => {
+      this.applyAdd(index, generation, typeId, def, data);
+    },
+    applyRemove: (index, generation, typeId) => {
+      this.applyRemove(index, generation, typeId);
+    },
+    applyDormant: (index, generation, dormant) => {
+      this.applyDormant(index, generation, dormant);
+    },
+    applyBulkSpawn: (positions, rotations, indices, generations) => {
+      this.applyBulkSpawn(positions, rotations, indices, generations);
+    },
+  };
   /** Component rows in the simulated state. Index is the entity slot. */
   private rowCounts = new Uint16Array(0);
-  /** Key comparisons while walking one entity's queued ops. Read by the test seam. */
-  private structuralCompares = 0;
   /** Above 0 while apply calls WASM, so those calls are not queued again. */
   private wasmDirect = 0;
   /** True while the outermost loop is applying the queue. */
   private flushing = false;
-  /** Queued ops other than a dormancy toggle. Zero keeps the tiny flush. */
-  private nonDormant = 0;
 
   private readonly readStagingPtr = (): number => this.deps.bridge.componentStagingPtr();
   private readonly hookCounts: { entitySpawn: number };
@@ -292,11 +277,11 @@ export class EngineEntities {
     if (this.depth === 0) return;
     this.depth -= 1;
     if (this.depth > 0) return;
-    if (this.nonDormant === 0) {
+    if (!this.queue.structural) {
       try {
-        this.flushDormant();
+        this.queue.flush(this.applier);
       } finally {
-        this.opCount = 0;
+        this.queue.clear();
         this.depth = 0;
       }
       return;
@@ -304,63 +289,11 @@ export class EngineEntities {
     this.depth = 1;
     this.flushing = true;
     try {
-      this.flush();
+      this.queue.flush(this.applier);
     } finally {
       this.flushing = false;
-      this.clearOps();
+      this.queue.clear();
       this.depth = 0;
-    }
-  }
-
-  /**
-   * A destroy hook or a deferred callback that throws does not stop the flush.
-   * One failure is rethrown as is, several as one `AggregateError`.
-   */
-  private flush(): void {
-    let failures: unknown[] | undefined;
-    let cursor = 0;
-    while (cursor < this.opCount) {
-      const kind = this.opKinds[cursor] ?? 0;
-      const index = this.opIndexes[cursor] ?? 0;
-      const generation = this.opGenerations[cursor] ?? 0;
-      const typeId = this.opTypes[cursor] ?? 0;
-      const flag = this.opFlags[cursor] ?? 0;
-      const slot = cursor;
-      cursor += 1;
-      if (kind === OP_CREATE) this.applyCreate(index, generation);
-      else if (kind === OP_DESTROY) {
-        const error = this.applyDestroy(index, generation);
-        if (error !== undefined) (failures ??= []).push(error);
-      } else if (kind === OP_ADD) this.applyAdd(slot, index, generation, typeId);
-      else if (kind === OP_REMOVE) this.applyRemove(index, generation, typeId);
-      else if (kind === OP_DORMANT) this.applyDormant(index, generation, flag === 1);
-      else if (kind === OP_BULK_SPAWN) this.applyBulkSpawn(slot);
-      else if (kind === OP_CALLBACK) {
-        try {
-          this.applyCallback(slot);
-        } catch (error) {
-          (failures ??= []).push(error);
-        }
-      }
-    }
-    if (failures === undefined) return;
-    if (failures.length === 1) throw failures[0];
-    throw new AggregateError(failures, "Several deferred ops failed");
-  }
-
-  /** A dormancy-only queue stays off the general decoder so the steady state allocates nothing. */
-  private flushDormant(): void {
-    const count = this.opCount;
-    const indexes = this.opIndexes;
-    const generations = this.opGenerations;
-    const flags = this.opFlags;
-    const bridge = this.deps.bridge;
-    for (let cursor = 0; cursor < count; cursor += 1) {
-      bridge.setEntityDormant(
-        indexes[cursor] ?? 0,
-        generations[cursor] ?? 0,
-        (flags[cursor] ?? 0) === 1,
-      );
     }
   }
 
@@ -382,10 +315,13 @@ export class EngineEntities {
     return this.deps.emitDestroy(createEntityId(index, generation));
   }
 
-  private applyAdd(slot: number, index: number, generation: number, typeId: number): void {
-    const def = this.addDefs[slot];
-    const data = this.addData[slot];
-    if (def === undefined || def === null || data === undefined || data === null) return;
+  private applyAdd(
+    index: number,
+    generation: number,
+    typeId: number,
+    def: ComponentDefinition<ComponentSchema>,
+    data: Record<string, unknown>,
+  ): void {
     if (this.deps.bridge.hasComponent(index, generation, typeId)) {
       const stored = this.storedLayout(def);
       const view = componentStaging(this.deps.engine, this.readStagingPtr);
@@ -413,13 +349,13 @@ export class EngineEntities {
     typeId: number,
   ): void {
     if (!this.mirror.isAlive(index, generation)) {
-      this.queueAdd(def, data, index, generation, typeId);
+      this.queue.pushAdd(def, data, index, generation, typeId);
       return;
     }
-    const latest = this.latestComponentOp(index, generation, typeId);
-    const kind = latest >= 0 ? (this.opKinds[latest] ?? 0) : 0;
+    const latest = this.queue.latestComponentOp(index, generation, typeId);
+    const kind = latest >= 0 ? this.queue.kindAt(latest) : 0;
     if (kind === OP_ADD) {
-      this.patchAdd(latest, data);
+      this.queue.patchAddData(latest, data);
       return;
     }
     if (kind === 0 && this.deps.bridge.hasComponent(index, generation, typeId)) {
@@ -427,53 +363,14 @@ export class EngineEntities {
       return;
     }
     this.bumpRows(index, 1);
-    this.queueAdd(def, data, index, generation, typeId);
-  }
-
-  private queueAdd(
-    def: ComponentDefinition<ComponentSchema>,
-    data: object,
-    index: number,
-    generation: number,
-    typeId: number,
-  ): void {
-    const slot = this.pushOp(OP_ADD, index, generation, typeId, 0);
-    this.addDefs[slot] = def;
-    this.addData[slot] = copyOwnFields(data);
-  }
-
-  private patchAdd(slot: number, data: object): void {
-    const target = this.addData[slot];
-    const from = copyOwnFields(data);
-    if (target === null || target === undefined) {
-      this.addData[slot] = from;
-      return;
-    }
-    for (const key of Object.keys(from)) target[key] = from[key];
-  }
-
-  /** Newest queued add, remove, or destroy for this slot and component. `-1` when none. */
-  private latestComponentOp(index: number, generation: number, typeId: number): number {
-    let slot = this.headOf(index);
-    while (slot !== NO_OP) {
-      this.structuralCompares += 1;
-      if ((this.opGenerations[slot] ?? 0) === generation) {
-        const kind = this.opKinds[slot] ?? 0;
-        if (kind === OP_DESTROY) return slot;
-        if ((kind === OP_ADD || kind === OP_REMOVE) && (this.opTypes[slot] ?? 0) === typeId) {
-          return slot;
-        }
-      }
-      slot = this.opPrev[slot] ?? NO_OP;
-    }
-    return -1;
+    this.queue.pushAdd(def, data, index, generation, typeId);
   }
 
   private simulatedHas(index: number, generation: number, typeId: number): boolean {
     if (!this.mirror.isAlive(index, generation)) return false;
-    const latest = this.latestComponentOp(index, generation, typeId);
+    const latest = this.queue.latestComponentOp(index, generation, typeId);
     if (latest >= 0) {
-      const kind = this.opKinds[latest] ?? 0;
+      const kind = this.queue.kindAt(latest);
       if (kind === OP_DESTROY || kind === OP_REMOVE) return false;
       if (kind === OP_ADD) return true;
     }
@@ -496,7 +393,7 @@ export class EngineEntities {
       );
     }
     if (reserved.index >= this.slotSpan) this.slotSpan = reserved.index + 1;
-    this.pushOp(OP_CREATE, reserved.index, reserved.generation, 0, 0);
+    this.queue.push(OP_CREATE, reserved.index, reserved.generation, 0, 0);
     return reserved;
   }
 
@@ -504,7 +401,7 @@ export class EngineEntities {
     if (!this.deferring()) return undefined;
     if (!this.mirror.deallocate(index, generation)) return false;
     this.clearRows(index);
-    this.pushOp(OP_DESTROY, index, generation, 0, 0);
+    this.queue.push(OP_DESTROY, index, generation, 0, 0);
     return true;
   }
 
@@ -536,11 +433,7 @@ export class EngineEntities {
       reservedGenerations[cursor] = reserved.generation;
       if (reserved.index >= this.slotSpan) this.slotSpan = reserved.index + 1;
     }
-    const slot = this.pushOp(OP_BULK_SPAWN, 0, 0, 0, 0, false);
-    this.bulkPositions[slot] = new Float32Array(positions);
-    this.bulkRotations[slot] = new Float32Array(rotations);
-    this.bulkIndices[slot] = new Uint32Array(reservedIndices);
-    this.bulkGenerations[slot] = reservedGenerations;
+    this.queue.pushBulkSpawn(positions, rotations, reservedIndices, reservedGenerations);
     return new Uint32Array(reservedIndices);
   }
 
@@ -555,23 +448,12 @@ export class EngineEntities {
     return true;
   }
 
-  private applyBulkSpawn(slot: number): void {
-    const positions = this.bulkPositions[slot];
-    const rotations = this.bulkRotations[slot];
-    const reserved = this.bulkIndices[slot];
-    const generations = this.bulkGenerations[slot];
-    if (
-      positions === undefined ||
-      positions === null ||
-      rotations === undefined ||
-      rotations === null ||
-      reserved === undefined ||
-      reserved === null ||
-      generations === undefined ||
-      generations === null
-    ) {
-      this.faultCreate();
-    }
+  private applyBulkSpawn(
+    positions: Float32Array,
+    rotations: Float32Array,
+    reserved: Uint32Array,
+    generations: Uint32Array,
+  ): void {
     const spawned = this.callWasm(() =>
       this.deps.bridge.bulkSpawnWithTransforms(positions, rotations),
     );
@@ -593,14 +475,7 @@ export class EngineEntities {
       run();
       return;
     }
-    const slot = this.pushOp(OP_CALLBACK, 0, 0, 0, 0, false);
-    this.opRuns[slot] = run;
-  }
-
-  private applyCallback(slot: number): void {
-    const run = this.opRuns[slot];
-    this.opRuns[slot] = undefined;
-    if (run !== undefined) run();
+    this.queue.pushCallback(run);
   }
 
   private callWasm<T>(run: () => T): T {
@@ -621,11 +496,6 @@ export class EngineEntities {
     );
     this.deps.reportInconsistent(error);
     throw error;
-  }
-
-  private headOf(index: number): number {
-    if (index < 0 || index >= this.slotHead.length) return NO_OP;
-    return this.slotHead[index] ?? NO_OP;
   }
 
   private bumpRows(index: number, delta: number): void {
@@ -652,124 +522,6 @@ export class EngineEntities {
     this.rowCounts = counts;
   }
 
-  private pushOp(
-    kind: number,
-    index: number,
-    generation: number,
-    typeId: number,
-    flag: number,
-    link = true,
-  ): number {
-    const slot = this.opCount;
-    this.ensureOps(slot + 1);
-    this.opKinds[slot] = kind;
-    this.opIndexes[slot] = index;
-    this.opGenerations[slot] = generation;
-    this.opTypes[slot] = typeId;
-    this.opFlags[slot] = flag;
-    if (link && kind !== OP_DORMANT) {
-      this.ensureHeads(index);
-      this.opPrev[slot] = this.slotHead[index] ?? NO_OP;
-      this.slotHead[index] = slot;
-    } else {
-      this.opPrev[slot] = NO_OP;
-    }
-    if (kind !== OP_DORMANT) this.nonDormant += 1;
-    this.opCount = slot + 1;
-    return slot;
-  }
-
-  private ensureHeads(index: number): void {
-    if (index < this.slotHead.length) return;
-    let next = this.slotHead.length === 0 ? 8 : this.slotHead.length;
-    while (next <= index) next *= 2;
-    const heads = new Uint32Array(next);
-    heads.fill(NO_OP);
-    if (this.slotHead.length > 0) heads.set(this.slotHead);
-    this.slotHead = heads;
-  }
-
-  private ensureOps(needed: number): void {
-    if (needed <= this.opCapacity) return;
-    let next = this.opCapacity === 0 ? 8 : this.opCapacity;
-    while (next < needed) next *= 2;
-    const kinds = new Uint8Array(next);
-    const indexes = new Uint32Array(next);
-    const generations = new Uint32Array(next);
-    const types = new Uint32Array(next);
-    const flags = new Uint8Array(next);
-    const prev = new Uint32Array(next);
-    prev.fill(NO_OP);
-    if (this.opCapacity > 0) {
-      kinds.set(this.opKinds);
-      indexes.set(this.opIndexes);
-      generations.set(this.opGenerations);
-      types.set(this.opTypes);
-      flags.set(this.opFlags);
-      prev.set(this.opPrev);
-    }
-    const defs: (ComponentDefinition<ComponentSchema> | null)[] = [];
-    const data: (Record<string, unknown> | null)[] = [];
-    const positions: (Float32Array | null)[] = [];
-    const rotations: (Float32Array | null)[] = [];
-    const bulkIndices: (Uint32Array | null)[] = [];
-    const bulkGenerations: (Uint32Array | null)[] = [];
-    const runs: ((() => void) | undefined)[] = [];
-    defs.length = next;
-    data.length = next;
-    positions.length = next;
-    rotations.length = next;
-    bulkIndices.length = next;
-    bulkGenerations.length = next;
-    runs.length = next;
-    for (let slot = 0; slot < this.opCount; slot += 1) {
-      defs[slot] = this.addDefs[slot] ?? null;
-      data[slot] = this.addData[slot] ?? null;
-      positions[slot] = this.bulkPositions[slot] ?? null;
-      rotations[slot] = this.bulkRotations[slot] ?? null;
-      bulkIndices[slot] = this.bulkIndices[slot] ?? null;
-      bulkGenerations[slot] = this.bulkGenerations[slot] ?? null;
-      runs[slot] = this.opRuns[slot];
-    }
-    this.opKinds = kinds;
-    this.opIndexes = indexes;
-    this.opGenerations = generations;
-    this.opTypes = types;
-    this.opFlags = flags;
-    this.opPrev = prev;
-    this.addDefs = defs;
-    this.addData = data;
-    this.bulkPositions = positions;
-    this.bulkRotations = rotations;
-    this.bulkIndices = bulkIndices;
-    this.bulkGenerations = bulkGenerations;
-    this.opRuns = runs;
-    this.opCapacity = next;
-  }
-
-  private clearOps(): void {
-    const count = this.opCount;
-    const kinds = this.opKinds;
-    for (let slot = 0; slot < count; slot += 1) {
-      const index = this.opIndexes[slot] ?? 0;
-      if (index < this.slotHead.length) this.slotHead[index] = NO_OP;
-      const kind = kinds[slot];
-      if (kind === OP_ADD) {
-        this.addDefs[slot] = null;
-        this.addData[slot] = null;
-      } else if (kind === OP_BULK_SPAWN) {
-        this.bulkPositions[slot] = null;
-        this.bulkRotations[slot] = null;
-        this.bulkIndices[slot] = null;
-        this.bulkGenerations[slot] = null;
-      } else if (kind === OP_CALLBACK) {
-        this.opRuns[slot] = undefined;
-      }
-    }
-    this.opCount = 0;
-    this.nonDormant = 0;
-  }
-
   /**
    * Check whether an entity is currently alive.
    *
@@ -789,7 +541,7 @@ export class EngineEntities {
     const generation = entityGeneration(id);
     if (this.depth === 0) return this.deps.bridge.setEntityDormant(index, generation, dormant);
     if (!this.mirror.isAlive(index, generation) || this.rowCount(index) === 0) return false;
-    this.pushOp(OP_DORMANT, index, generation, 0, dormant ? 1 : 0);
+    this.queue.push(OP_DORMANT, index, generation, 0, dormant ? 1 : 0);
     return true;
   }
 
@@ -893,7 +645,7 @@ export class EngineEntities {
     if (this.depth > 0) {
       if (!this.simulatedHas(index, generation, typeId)) return false;
       this.bumpRows(index, -1);
-      this.pushOp(OP_REMOVE, index, generation, typeId, 0);
+      this.queue.push(OP_REMOVE, index, generation, typeId, 0);
       return true;
     }
     const removed = this.deps.bridge.removeComponent(index, generation, typeId);
@@ -1009,7 +761,7 @@ export class EngineEntities {
 
   /** Key comparisons made by the queued-op scans. @internal */
   readStructuralCompares(): number {
-    return this.structuralCompares;
+    return this.queue.compares;
   }
 
   /** Open chunk loops. @internal */
@@ -1026,7 +778,7 @@ export class EngineEntities {
   releaseQueries(): void {
     if (!this.flushing) {
       this.depth = 0;
-      this.clearOps();
+      this.queue.clear();
     }
     for (const query of this.chunkQueries) releaseChunkQuery(query);
     this.chunkQueries.length = 0;
