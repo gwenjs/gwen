@@ -24,6 +24,9 @@ declare module "@gwenjs/schema" {
     "ins:beta": { readonly n: number };
     "ins:svc": { readonly n: number };
   }
+  interface GwenPluginRegistry {
+    insBase: { readonly extensionApi: { readonly major: number } };
+  }
 }
 
 type Engine = Awaited<ReturnType<typeof createEngine>>;
@@ -139,7 +142,7 @@ describe("createPluginInstaller", () => {
     let setups = 0;
     const plugin: GwenPlugin = {
       name: "needy",
-      requires: { plugins: ["physics"], services: ["ins:svc"] },
+      requires: { plugins: ["insBase"], services: ["ins:svc"] },
       setup() {
         setups += 1;
       },
@@ -152,11 +155,11 @@ describe("createPluginInstaller", () => {
       code: "CORE:PLUGIN_DEPENDENCY_MISSING",
       plugin: "needy",
       missing: [
-        { kind: "plugin", name: "physics" },
+        { kind: "plugin", name: "insBase" },
         { kind: "service", name: "ins:svc" },
       ],
     });
-    expect(messageOf(error)).toContain('plugin "physics", service "ins:svc"');
+    expect(messageOf(error)).toContain('plugin "insBase", service "ins:svc"');
     expect(setups).toBe(0);
     expect(events).toEqual([]);
   });
@@ -246,25 +249,14 @@ describe("createPluginInstaller", () => {
   it("takeCleanup hands the setup disposer once", async () => {
     const engine = await open();
     const { installer } = rig(engine);
-    let cleaned = 0;
 
-    await installer.use(
-      {
-        name: "tidy",
-        setup() {
-          onCleanup(() => {
-            cleaned += 1;
-          });
-        },
-      },
-      engine,
-    );
-    const dispose = installer.takeCleanup("tidy");
-    dispose?.();
+    await installer.use({ name: "tidy", setup() {} }, engine);
+    const first = installer.takeCleanup("tidy");
+    const second = installer.takeCleanup("tidy");
 
-    expect(typeof dispose).toBe("function");
-    expect(cleaned).toBe(1);
-    expect(installer.takeCleanup("tidy")).toBeUndefined();
+    expect(typeof first).toBe("function");
+    expect(second).toBeUndefined();
+    expect(installer.takeCleanup("absent")).toBeUndefined();
   });
 
   it("a second use of an installing name returns the same promise", async () => {

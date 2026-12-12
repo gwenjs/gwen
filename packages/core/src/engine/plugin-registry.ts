@@ -1,35 +1,23 @@
 import type { Hookable } from "hookable";
-import {
-  GWEN_PLUGIN_KEYS,
-  GWEN_PLUGIN_LIFECYCLE_HOOKS,
-  type ForbiddenPluginKey,
-  type GwenExtensionApi,
-  type GwenPluginRequirement,
-  type GwenServiceKey,
-  type IGwenLogger,
-} from "@gwenjs/schema";
-import { withCleanup } from "../cleanup-context.js";
+import type { GwenServiceKey, IGwenLogger } from "@gwenjs/schema";
 import { GwenScope, isUpdatePhaseHook, withSystemDepth } from "../context/scope.js";
 import {
   CoreErrorCodes,
   GwenPluginDependencyError,
-  GwenPluginExtensionApiError,
-  GwenPluginOptionsError,
   GwenPluginProvideError,
-  GwenPluginShapeError,
-  type GwenExtensionApiMismatch,
 } from "./engine-errors.js";
 import { popEngine, pushEngine, unwrapEngine } from "./engine-local.js";
 import type { ServiceChangeNotice } from "./service-change.js";
 import type { ServiceWriteResult } from "./service-container.js";
 import type { EngineErrorBus, GwenEngine, GwenPlugin } from "./engine-types.js";
-import {
-  beginPluginSetup,
-  currentPluginSetupTarget,
-  endPluginSetup,
-  guardHandler,
-} from "./error-isolation.js";
+import { currentPluginSetupTarget, guardHandler } from "./error-isolation.js";
 import { ScopedHooksTracker } from "./hook-tracker.js";
+import {
+  createPluginInstaller,
+  type PluginInstaller,
+  type PluginSetupSession,
+} from "./plugin-install.js";
+import { requiredPlugins } from "./plugin-requirements.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { assertHookName } from "../hooks/hook-name.js";
 
@@ -73,41 +61,6 @@ interface QueuedProvide {
   readonly overwrite: boolean;
 }
 
-function isExtensionApi(value: unknown): value is GwenExtensionApi {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  if (!("major" in value) || !("minor" in value)) return false;
-  const major = value.major;
-  const minor = value.minor;
-  return (
-    typeof major === "number" &&
-    Number.isInteger(major) &&
-    major >= 1 &&
-    typeof minor === "number" &&
-    Number.isInteger(minor) &&
-    minor >= 0
-  );
-}
-
-/** A string name, or an object entry's name when its extension API is valid. */
-function requirementName(entry: unknown): string | undefined {
-  if (typeof entry === "string") return entry;
-  if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return undefined;
-  if (!("name" in entry) || typeof entry.name !== "string") return undefined;
-  if (!("extensionApi" in entry) || !isExtensionApi(entry.extensionApi)) return undefined;
-  return entry.name;
-}
-
-/** Runtime shape of one `requires.plugins` entry. Wider than the compile-time registry. */
-type PluginRequirementEntry =
-  | string
-  | { readonly name: string; readonly extensionApi: GwenExtensionApi };
-
-// The compile-time registry is augmented by plugins; the registry itself must not depend on which packages are loaded.
-function requiredPlugins(plugin: GwenPlugin): readonly PluginRequirementEntry[] {
-  const entries: readonly PluginRequirementEntry[] = plugin.requires?.plugins ?? [];
-  return entries;
-}
-
 /**
  * Plugin list, scoped hook capture, and use/unuse.
  * @internal
@@ -115,12 +68,8 @@ function requiredPlugins(plugin: GwenPlugin): readonly PluginRequirementEntry[] 
 export class PluginRegistry {
   private readonly _plugins: GwenPlugin[] = [];
   private readonly _pluginNames = new Set<string>();
-  /** In-flight `use()` calls. A name here is not installed yet. */
-  private readonly _pending = new Map<string, Promise<void>>();
   /** In-flight removals. A second `_remove` for that name awaits this promise. */
   private readonly _removing = new Map<string, Promise<void>>();
-  /** Dispose functions collected by withCleanup() during plugin setup — keyed by plugin name. */
-  private readonly _pluginCleanups = new Map<string, () => void>();
   /** Plugin name → scope for that plugin's setup and lifetime. */
   private readonly _scopes = new Map<string, GwenScope>();
   /** Plugin name → service key → value that plugin's setup proxy provided. */
@@ -132,7 +81,26 @@ export class PluginRegistry {
   /** First value a not-yet-installed plugin replaced. Restored if `setup` throws. */
   private readonly _rollback = new Map<string, Map<string, { readonly previous: unknown }>>();
 
-  constructor(private readonly deps: PluginRegistryDeps) {}
+  private readonly _installer: PluginInstaller;
+
+  constructor(private readonly deps: PluginRegistryDeps) {
+    this._installer = createPluginInstaller(
+      {
+        installed: (name) => this._pluginNames.has(name),
+        pluginNamed: (name) => this.pluginNamed(name),
+        hasService: (key) => deps.hasService(key),
+        reservedBy: (key) => this._reserved.get(key),
+        ownerOf: (name, key) => this._ownerOf(name, key),
+        reserve: (name, keys) => {
+          for (const key of keys) this._reserved.set(key, name);
+        },
+        openSetup: (plugin, receiver) => this._openSetup(plugin, receiver),
+        rollbackState: (plugin) => this._rollbackState(plugin),
+        commit: (plugin) => this._commit(plugin),
+      },
+      deps,
+    );
+  }
 
   pluginNamed(name: string): GwenPlugin | undefined {
     return this._plugins.find((plugin) => plugin.name === name);
@@ -147,165 +115,13 @@ export class PluginRegistry {
     this.deps.tracker.clearAll(this.deps.hooks);
   }
 
-  // Not `async`: callers must receive `_install`'s promise unchanged.
+  // Not `async`: callers must receive the installer's promise unchanged.
   use(plugin: GwenPlugin, receiver: GwenEngine): Promise<void> {
-    try {
-      this.deps.assertState("use");
-      this._assertShape(plugin);
-      if (this._pluginNames.has(plugin.name)) {
-        this._warnDuplicate(plugin.name);
-        return Promise.resolve();
-      }
-      const inFlight = this._pending.get(plugin.name);
-      if (inFlight !== undefined) {
-        this._warnDuplicate(plugin.name);
-        return inFlight;
-      }
-
-      const missing = this._missingRequirements(plugin);
-      if (missing.length > 0) {
-        return Promise.reject(
-          new GwenPluginDependencyError({
-            code: CoreErrorCodes.PLUGIN_DEPENDENCY_MISSING,
-            plugin: plugin.name,
-            missing,
-          }),
-        );
-      }
-
-      const mismatches = this._extensionApiMismatches(plugin);
-      if (mismatches.length > 0) {
-        return Promise.reject(new GwenPluginExtensionApiError({ plugin: plugin.name, mismatches }));
-      }
-
-      const issues = plugin.validateOptions?.() ?? [];
-      if (issues.length > 0) {
-        return Promise.reject(new GwenPluginOptionsError(plugin.name, issues));
-      }
-
-      const provides = plugin.provides;
-      if (provides !== undefined && provides.length > 0) {
-        const taken = [...new Set(provides)].filter(
-          (key) => this.deps.hasService(key) || this._reserved.has(key),
-        );
-        const first = taken[0];
-        if (first !== undefined) {
-          return Promise.reject(
-            new GwenPluginProvideError({
-              code: CoreErrorCodes.PLUGIN_PROVIDE_DUPLICATE,
-              plugin: plugin.name,
-              keys: taken,
-              owner: this._ownerOf(plugin.name, first) ?? this._reserved.get(first) ?? "<engine>",
-            }),
-          );
-        }
-        for (const key of provides) this._reserved.set(key, plugin.name);
-      }
-
-      const run = this._install(plugin, receiver);
-      this._pending.set(plugin.name, run);
-      return run;
-    } catch (error) {
-      return Promise.reject(error);
-    }
+    return this._installer.use(plugin, receiver);
   }
 
-  /** Lifecycle keys throw. Other own keys warn in dev when debug is on. */
-  private _assertShape(plugin: GwenPlugin): void {
-    const found = Object.keys(plugin).filter((key): key is ForbiddenPluginKey =>
-      Object.prototype.hasOwnProperty.call(GWEN_PLUGIN_LIFECYCLE_HOOKS, key),
-    );
-    if (found.length > 0) throw new GwenPluginShapeError(plugin.name, found);
-    this._assertExtensionFields(plugin);
-    if (__GWEN_DEV__ && this.deps.debug) {
-      const allowed: ReadonlySet<string> = new Set(GWEN_PLUGIN_KEYS);
-      for (const key of Object.keys(plugin)) {
-        if (allowed.has(key) || key.startsWith("_")) continue;
-        this.deps.logger.warn(`[GWEN] plugin "${plugin.name}": unknown key "${key}" is ignored.`);
-      }
-    }
-  }
-
-  private _assertExtensionFields(plugin: GwenPlugin): void {
-    if (
-      Object.prototype.hasOwnProperty.call(plugin, "extensionApi") &&
-      !isExtensionApi(plugin.extensionApi)
-    ) {
-      throw new GwenPluginShapeError(plugin.name, ["extensionApi"]);
-    }
-    const plugins = plugin.requires?.plugins;
-    if (plugins === undefined) return;
-    if (!Array.isArray(plugins)) throw new GwenPluginShapeError(plugin.name, ["requires"]);
-    const seen = new Set<string>();
-    for (const entry of plugins) {
-      const name = requirementName(entry);
-      if (name === undefined || seen.has(name)) {
-        throw new GwenPluginShapeError(plugin.name, ["requires"]);
-      }
-      seen.add(name);
-    }
-  }
-
-  private _missingRequirements(plugin: GwenPlugin): GwenPluginRequirement[] {
-    const requires = plugin.requires;
-    const plugins = requiredPlugins(plugin);
-    const services = requires?.services ?? [];
-    const missing: GwenPluginRequirement[] = [];
-    for (const entry of plugins) {
-      const pluginName = typeof entry === "string" ? entry : entry.name;
-      if (!this._pluginNames.has(pluginName)) {
-        missing.push({ kind: "plugin", name: pluginName });
-      }
-    }
-    for (const name of services) {
-      if (!this.deps.hasService(name)) missing.push({ kind: "service", name });
-    }
-    return missing;
-  }
-
-  private _extensionApiMismatches(plugin: GwenPlugin): GwenExtensionApiMismatch[] {
-    const plugins = requiredPlugins(plugin);
-    const mismatches: GwenExtensionApiMismatch[] = [];
-    for (const entry of plugins) {
-      if (typeof entry === "string") continue;
-      const required = entry.extensionApi;
-      const actual = this._actualExtensionApi(entry.name);
-      const compatible =
-        actual !== undefined && actual.major === required.major && actual.minor >= required.minor;
-      if (compatible) continue;
-      mismatches.push({
-        base: entry.name,
-        required: { major: required.major, minor: required.minor },
-        actual: actual === undefined ? null : { major: actual.major, minor: actual.minor },
-      });
-    }
-    return mismatches;
-  }
-
-  private _actualExtensionApi(baseName: string): GwenExtensionApi | undefined {
-    return this.pluginNamed(baseName)?.extensionApi;
-  }
-
-  private _warnDuplicate(name: string): void {
-    if (__GWEN_DEV__ && this.deps.debug) {
-      this.deps.logger.warn(
-        `[GWEN] plugin "${name}" is already installed; duplicate use() ignored.`,
-      );
-    }
-  }
-
-  private _install(plugin: GwenPlugin, receiver: GwenEngine): Promise<void> {
-    const run = this._runInstall(plugin, receiver);
-    const drop = (): void => {
-      this._pending.delete(plugin.name);
-    };
-    // A use() queued earlier in this tick still sees the settled run for one microtask.
-    // Side reaction only. Wrapping `run` would settle one microtask later.
-    void run.then(drop, drop);
-    return run;
-  }
-
-  private async _runInstall(plugin: GwenPlugin, receiver: GwenEngine): Promise<void> {
+  /** Build the plugin scope and the setup proxy. The scope is stored before `setup` runs. */
+  private _openSetup(plugin: GwenPlugin, receiver: GwenEngine): PluginSetupSession {
     const scopedHooks = this._createScopedHooks(plugin.name, receiver);
     // Real receiver: the object useEngine() returns during setup, and the one
     // bindFailureReporter is bound to. useHook() guards against that object.
@@ -319,96 +135,15 @@ export class PluginRegistry {
       name: plugin.name,
     });
     this._scopes.set(plugin.name, scope);
-    const engineWithScopedHooks = this._withScopedHooks(plugin.name, scopedHooks, receiver, scope);
+    return { engine: this._withScopedHooks(plugin.name, scopedHooks, receiver, scope), scope };
+  }
 
-    try {
-      // Engine context outermost, then the plugin scope, then cleanup capture.
-      // Nesting another engine is allowed (no "Context conflict").
-      // Attribution and the scope cover only the synchronous part of setup.
-      let setupResult: void | Promise<void> | undefined;
-      const previousSetup = beginPluginSetup(plugin);
-      const previousEngine = pushEngine(receiver);
-      try {
-        try {
-          const [, dispose] = scope.run(() =>
-            withCleanup(() => {
-              setupResult = plugin.setup(engineWithScopedHooks);
-            }),
-          );
-          this._pluginCleanups.set(plugin.name, dispose);
-        } finally {
-          popEngine(receiver, previousEngine);
-        }
-      } finally {
-        endPluginSetup(previousSetup);
-      }
-      if (setupResult instanceof Promise) await setupResult;
-    } catch (err) {
-      this._rollbackInstall(plugin, receiver, scope);
-      this.deps.reportSetup(plugin, err);
-      throw err;
-    }
-
-    // Every declared key must be in the map before anything is announced.
-    // A plugin that fails here is rolled back and torn down. It is not a setup error.
-    let absent: string[] | undefined;
-    for (const key of plugin.provides ?? []) {
-      if (this.deps.hasService(key) || absent?.includes(key)) continue;
-      absent ??= [];
-      absent.push(key);
-    }
-    if (absent !== undefined) {
-      this._rollbackState(plugin);
-      // Same engine context as `_finishRemove`: the disposers and `teardown` may read it.
-      const previousEngine = pushEngine(receiver);
-      try {
-        this._disposeSetup(plugin, scope);
-        await plugin.teardown?.();
-      } catch (teardownError: unknown) {
-        this.deps.reportTeardown(plugin, teardownError);
-      } finally {
-        popEngine(receiver, previousEngine);
-        this.deps.tracker.removeAll(plugin.name, receiver.hooks);
-        this.deps.dropIsolation(plugin.name);
-      }
-      throw new GwenPluginProvideError({
-        code: CoreErrorCodes.PLUGIN_PROVIDE_MISSING,
-        plugin: plugin.name,
-        keys: absent,
-        declared: [...new Set(plugin.provides)],
-      });
-    }
-
+  /** Store a plugin whose setup finished and whose declared keys are all present. */
+  private _commit(plugin: GwenPlugin): void {
     this._plugins.push(plugin);
     this._pluginNames.add(plugin.name);
     this._rollback.delete(plugin.name);
     this._flushProvides(plugin.name);
-    // The receiver may be a setup proxy. Its hooks reject this reserved name.
-    await this.deps.hooks.callHook("plugin:registered", plugin.name);
-    if (this.deps.debug) {
-      this.deps.logger.debug(`plugin registered: ${plugin.name}`);
-    }
-  }
-
-  /**
-   * Undo a `setup` that threw: owned services, reservations, the plugin scope,
-   * onCleanup callbacks, and scoped hooks.
-   * A created key is deleted. A replaced key is restored. Nothing is announced.
-   */
-  private _rollbackInstall(plugin: GwenPlugin, receiver: GwenEngine, scope: GwenScope): void {
-    this._rollbackState(plugin);
-    // A throwing onCleanup is reported. It must not replace the setup error
-    // or skip the rest of this rollback. The report isolates the plugin: clear it
-    // so a fixed plugin under the same name keeps its hooks. Same engine context
-    // as `_finishRemove`: the disposers may read it.
-    const previousEngine = pushEngine(receiver);
-    try {
-      this._disposeSetup(plugin, scope);
-    } finally {
-      popEngine(receiver, previousEngine);
-      this.deps.tracker.removeAll(plugin.name, receiver.hooks);
-      this.deps.dropIsolation(plugin.name);
-    }
   }
 
   /** Services, queue, reservations and scope entry of a plugin that did not finish installing. */
@@ -418,22 +153,6 @@ export class PluginRegistry {
     this._dropOwned(name);
     this._releaseReserved(plugin);
     this._scopes.delete(name);
-  }
-
-  /** Run the plugin scope and the `onCleanup` disposer. A throw is reported, not rethrown. */
-  private _disposeSetup(plugin: GwenPlugin, scope: GwenScope): void {
-    const dispose = this._pluginCleanups.get(plugin.name);
-    this._pluginCleanups.delete(plugin.name);
-    try {
-      scope.dispose();
-    } catch (cleanupError: unknown) {
-      this.deps.reportTeardown(plugin, cleanupError);
-    }
-    try {
-      dispose?.();
-    } catch (cleanupError: unknown) {
-      this.deps.reportTeardown(plugin, cleanupError);
-    }
   }
 
   private _releaseReserved(plugin: GwenPlugin): void {
@@ -535,8 +254,7 @@ export class PluginRegistry {
     const name = plugin.name;
     this._dropOwned(name, reason);
     this._releaseReserved(plugin);
-    const dispose = this._pluginCleanups.get(name);
-    this._pluginCleanups.delete(name);
+    const dispose = this._installer.takeCleanup(name);
     const scope = this._scopes.get(name);
     this._scopes.delete(name);
     const previousEngine = pushEngine(receiver);
