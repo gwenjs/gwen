@@ -39,4 +39,8 @@ describe("wasm surface types in schema", () => {
       free(): void;
     }>();
   });
+
+  it("create_entity is assignable to WasmEntityId", () => {
+    expectTypeOf(base.create_entity()).toMatchTypeOf<WasmEntityId>();
+  });
 });
