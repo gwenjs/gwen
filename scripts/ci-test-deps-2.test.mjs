@@ -109,7 +109,7 @@ test("baseline keeps 86 rows, no moved file", () => {
   }
 });
 
-test("arch-check passes without the 36 moved rows", () => {
+test("arch-check passes without the 36 rows", () => {
   const base = baseBaseline();
   const gone = new Set(movedRows(base.entries).map(key));
   const dir = mkdtempSync(join(tmpdir(), "ci-test-deps-2-"));
@@ -200,7 +200,7 @@ test("moved files sit at their destination", () => {
   }
 });
 
-test("integration has test script, config, shard", () => {
+test("integration has test, config, shard", () => {
   const manifest = readJson("packages/integration/package.json");
   assert.equal(typeof manifest.scripts.test, "string");
   assert.match(manifest.scripts.test, /vitest run/);
