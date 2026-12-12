@@ -23,26 +23,28 @@ export function installEngineDev(): void {
     serviceReason: hotServiceReason,
     attach(host) {
       const { engine } = host;
-      host.provide(
-        createIntrospection({
-          subscribe: host.subscribe,
-          debug: host.debug,
-          maxPageSize: host.maxPageSize,
-          state: host.state,
-          frameCount: host.frameCount,
-          entityCount: host.entityCount,
-          plugins: host.plugins,
-          isolated: host.isolated,
-          serviceKeys: host.serviceKeys,
-          serviceOwner: host.serviceOwner,
-          components: host.components,
-          systems: () => [...(systemInstalls.peek(engine)?.values() ?? [])],
-          timing: (id) => peekTiming(engine, id),
-          hooks: host.hooks,
-          rows: entityRows(engine, host.bridge, host.entities),
-          onStop: host.onStop,
-        }),
-      );
+      if (__GWEN_DEV__) {
+        host.provide(
+          createIntrospection({
+            subscribe: host.subscribe,
+            debug: host.debug,
+            maxPageSize: host.maxPageSize,
+            state: host.state,
+            frameCount: host.frameCount,
+            entityCount: host.entityCount,
+            plugins: host.plugins,
+            isolated: host.isolated,
+            serviceKeys: host.serviceKeys,
+            serviceOwner: host.serviceOwner,
+            components: host.components,
+            systems: () => [...(systemInstalls.peek(engine)?.values() ?? [])],
+            timing: (id) => peekTiming(engine, id),
+            hooks: host.hooks,
+            rows: entityRows(engine, host.bridge, host.entities),
+            onStop: host.onStop,
+          }),
+        );
+      }
       rememberPluginHost(engine, { named: host.named, ownedKeys: host.ownedKeys });
     },
   });
