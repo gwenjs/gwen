@@ -43,7 +43,7 @@ describe("core wasm surface types", () => {
     }>();
   });
 
-  it("core create_entity is assignable to WasmEntityId", () => {
+  it("create_entity is assignable to WasmEntityId", () => {
     expectTypeOf(base.create_entity()).toMatchTypeOf<WasmEntityId>();
   });
 });
