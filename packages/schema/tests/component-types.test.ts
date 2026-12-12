@@ -99,4 +99,35 @@ describe("component types in schema", () => {
     });
     expect(schema.Types.entity).toEqual({ type: "entity", byteLength: 8 });
   });
+
+  it("Types is frozen and rejects a new key", () => {
+    expect(Object.isFrozen(schema.Types)).toBe(true);
+    expect(() => Object.defineProperty(schema.Types, "extra", { value: 1 })).toThrow(TypeError);
+    expect("extra" in schema.Types).toBe(false);
+  });
+
+  it("every Types descriptor is frozen", () => {
+    const keys = Object.keys(schema.Types);
+    expect(keys).toHaveLength(15);
+    for (const key of keys) {
+      expect(Object.isFrozen(Reflect.get(schema.Types, key)), key).toBe(true);
+    }
+    expect(() => Object.assign(schema.Types.f32, { byteLength: 8 })).toThrow(TypeError);
+    expect(schema.Types.f32.byteLength).toBe(4);
+  });
+
+  it("every Types fields array is frozen", () => {
+    const withFields = [
+      schema.Types.vec2,
+      schema.Types.vec3,
+      schema.Types.vec4,
+      schema.Types.quat,
+      schema.Types.color,
+    ];
+    for (const descriptor of withFields) {
+      expect(Object.isFrozen(descriptor.fields), descriptor.type).toBe(true);
+    }
+    expect(() => Array.prototype.push.call(schema.Types.vec3.fields, "w")).toThrow(TypeError);
+    expect(schema.Types.vec3.fields).toEqual(["x", "y", "z"]);
+  });
 });
