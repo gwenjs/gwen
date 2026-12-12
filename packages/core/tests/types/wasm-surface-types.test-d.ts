@@ -35,6 +35,11 @@ describe("core wasm surface types", () => {
     >();
   });
 
+  it("core handle exports are the plugin exports only", () => {
+    expectTypeOf<WasmSurfaceHandle<PluginExports>["exports"]>().toEqualTypeOf<PluginExports>();
+    expectTypeOf<WasmSurfaceHandle<PluginExports>["exports"]>().not.toHaveProperty("create_entity");
+  });
+
   it("core WasmEngineBase create_entity returns the handle the glue declares", () => {
     expectTypeOf(base.create_entity).returns.toEqualTypeOf<{
       readonly index: number;
