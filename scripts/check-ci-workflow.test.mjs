@@ -1961,9 +1961,10 @@ test("the alloc filter lists the integration package and every gate folder", () 
 /**
  * Runs the select step's `git diff` blocks on a fixture and returns the `$GITHUB_OUTPUT` text.
  * @param {string[]} changed files the fixture branch changes
+ * @param {{ before?: string, after?: string }} [around] shell lines run before and after the blocks
  * @returns {string}
  */
-function selectOutputs(changed) {
+function selectOutputs(changed, around = {}) {
   const select = stepText(jobBlock(readCi(), "ts-plan"), "Select packages").split("\n");
   const from = select.findIndex((line) => line.includes('-- packages/core)"'));
   const to = select.findIndex((line) => line.trim() === "FILTERS=$filters");
@@ -2001,7 +2002,10 @@ function selectOutputs(changed) {
     git("add", "-A");
     git("commit", "-q", "-m", "change");
     writeFileSync(join(dir, "out"), "");
-    run("bash", ["-c", `set -euo pipefail\n${select.slice(from, to).join("\n")}\n`]);
+    run("bash", [
+      "-c",
+      `set -euo pipefail\n${around.before ?? ""}\n${select.slice(from, to).join("\n")}\n${around.after ?? ""}\n`,
+    ]);
     return readFileSync(join(dir, "out"), "utf8");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -2032,6 +2036,19 @@ test("the Test WASM step runs on an integration diff", () => {
   );
   assert.equal(selectOutputs(["docs/index.md"]).includes("physics=true"), false);
   assert.equal(selectOutputs(["packages/physics3d/src/a.ts"]).includes("physics=true"), true);
+});
+
+test("integration fixtures select the vite tests", () => {
+  // The vite tests read the moved fixtures by path, and vite does not depend on integration.
+  const filtersAfter = (changed) =>
+    selectOutputs(changed, {
+      before: 'filters="--filter ...[origin/main...HEAD] --filter !gwen"',
+      after: 'printf "filters=%s\\n" "$filters" >> "$GITHUB_OUTPUT"',
+    });
+  const fixture = filtersAfter(["packages/integration/tests/fixtures/variant-guard/a/error.json"]);
+  assert.match(fixture, /^filters=.*--filter @gwenjs\/vite$/m);
+  assert.equal(filtersAfter(["packages/integration/tests/a.test.ts"]).includes("@gwenjs/vite"), false);
+  assert.equal(filtersAfter(["docs/index.md"]).includes("@gwenjs/vite"), false);
 });
 
 test("rust-miri-full is skipped unless the mode selects it and runs the lib and integration tests", () => {
