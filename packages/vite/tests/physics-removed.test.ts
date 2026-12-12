@@ -84,17 +84,34 @@ describe("the canonical table", () => {
     for (const name of ["defineLayers", "useMeshCollider", "preloadMeshCollider"]) {
       expect(keys).not.toContain(name);
     }
+  });
+
+  it("canonical.ts holds no terminal table", () => {
     const exported: Record<string, unknown> = canonical;
-    const terminal = exported["TERMINAL_SOURCES"];
-    expect(isRecord(terminal) ? Object.keys(terminal).sort() : []).toEqual([
-      "@gwenjs/physics-core",
-      "@gwenjs/physics2d",
-      "@gwenjs/physics3d",
-    ]);
+    expect(Object.keys(exported)).not.toContain("TERMINAL_SOURCES");
+    expect(Object.keys(exported)).not.toContain("terminalExports");
+    const text = readFileSync(join(packageRoot, "src/pipeline/canonical.ts"), "utf8");
+    expect(text).not.toContain("@gwenjs/physics2d");
+    expect(text).not.toContain("@gwenjs/physics3d");
   });
 });
 
-async function bindingThrough(barrel: string, name: string): Promise<GwenImportBinding | null> {
+/** The rows the physics modules declare, read from a registered unit instead of from `canonical`. */
+const PHYSICS_ROWS: Readonly<Record<string, readonly string[]>> = {
+  "@gwenjs/physics2d": ["defineLayers"],
+  "@gwenjs/physics3d": ["defineLayers", "useMeshCollider", "preloadMeshCollider"],
+  "@gwenjs/physics-core": ["defineLayers"],
+};
+
+function terminalUnit(rows: Readonly<Record<string, readonly string[]>>): GwenSourceTransform {
+  return { name: "test:terminal-sources", terminalSources: rows, run: () => [] };
+}
+
+async function bindingThrough(
+  barrel: string,
+  name: string,
+  rows: Readonly<Record<string, readonly string[]>> = PHYSICS_ROWS,
+): Promise<GwenImportBinding | null> {
   const root = mkdtempSync(join(realpathSync(tmpdir()), "gwen-terminal-star-"));
   let binding: GwenImportBinding | null = null;
   const probe: GwenSourceTransform = {
@@ -115,18 +132,16 @@ async function bindingThrough(barrel: string, name: string): Promise<GwenImportB
     writeFileSync(join(root, "barrel.ts"), barrel);
     const code = `import { ${name} } from "./barrel";\nexport const run = ${name}({});\n`;
     const id = join(root, "app.ts");
-    await runPipeline(code, { id, root, resolveId: resolveRelativeId, units: [probe] });
+    await runPipeline(code, {
+      id,
+      root,
+      resolveId: resolveRelativeId,
+      units: [probe, terminalUnit(rows)],
+    });
     return binding;
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
-}
-
-function terminalNames(source: string): readonly string[] {
-  const exported: Record<string, unknown> = canonical;
-  const table = exported["TERMINAL_SOURCES"];
-  const row = isRecord(table) ? table[source] : undefined;
-  return Array.isArray(row) ? row.filter((item): item is string => typeof item === "string") : [];
 }
 
 describe("a barrel that re-exports a physics source", () => {
@@ -139,7 +154,6 @@ describe("a barrel that re-exports a physics source", () => {
   ])(
     "a star barrel of a physics source binds its callee to that source: %s %s",
     async (source, name) => {
-      expect(terminalNames(source), "the terminal table row").toContain(name);
       expect(await bindingThrough(`export * from "${source}";\n`, name)).toEqual({
         source,
         imported: name,
@@ -151,8 +165,7 @@ describe("a barrel that re-exports a physics source", () => {
     ["@gwenjs/physics2d", "useMeshCollider"],
     ["@gwenjs/physics3d", "somethingElse"],
   ])("a star barrel of %s does not bind %s", async (source, name) => {
-    expect(terminalNames(source), "the terminal table row").not.toEqual([]);
-    expect(terminalNames(source)).not.toContain(name);
+    expect(PHYSICS_ROWS[source], "the declared row").not.toContain(name);
     expect(await bindingThrough(`export * from "${source}";\n`, name)).toEqual({
       source: "./barrel",
       imported: name,
@@ -160,9 +173,31 @@ describe("a barrel that re-exports a physics source", () => {
   });
 
   it("a named re-export of a physics source still binds", async () => {
-    expect(terminalNames("@gwenjs/physics2d"), "the terminal table row").toContain("defineLayers");
     expect(
       await bindingThrough(`export { defineLayers } from "@gwenjs/physics2d";\n`, "defineLayers"),
     ).toEqual({ source: "@gwenjs/physics2d", imported: "defineLayers" });
+  });
+});
+
+describe("terminal sources come from the registered units", () => {
+  it("a star barrel binds a source a registered unit declares terminal", async () => {
+    const rows = { "@acme/physics-x": ["defineLayers"] };
+    expect(
+      await bindingThrough(`export * from "@acme/physics-x";\n`, "defineLayers", rows),
+    ).toEqual({ source: "@acme/physics-x", imported: "defineLayers" });
+  });
+
+  it("a star barrel does not bind a source no registered unit declares", async () => {
+    expect(
+      await bindingThrough(`export * from "@gwenjs/physics2d";\n`, "defineLayers", {}),
+    ).toEqual({ source: "./barrel", imported: "defineLayers" });
+  });
+
+  it("a star barrel does not bind a name the declaring unit leaves out", async () => {
+    const rows = { "@acme/physics-x": ["defineLayers"] };
+    expect(await bindingThrough(`export * from "@acme/physics-x";\n`, "other", rows)).toEqual({
+      source: "./barrel",
+      imported: "other",
+    });
   });
 });
