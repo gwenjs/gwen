@@ -32,6 +32,15 @@ describe("wasm surface types in schema", () => {
       .toEqualTypeOf<keyof PluginExports & string>();
   });
 
+  it("a plugin handle exposes only its own exports", () => {
+    expectTypeOf(pluginHandle.exports).toEqualTypeOf<PluginExports>();
+    expectTypeOf<keyof typeof pluginHandle.exports>().toEqualTypeOf<"plugin_step">();
+  });
+
+  it("a plugin handle does not expose create_entity", () => {
+    expectTypeOf(pluginHandle.exports).not.toHaveProperty("create_entity");
+  });
+
   it("create_entity returns the handle the glue declares", () => {
     expectTypeOf(base.create_entity()).toEqualTypeOf<{
       readonly index: number;

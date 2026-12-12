@@ -51,6 +51,17 @@ const snippets = {
     "export const custom: string = handle.exports.owned_export(1);",
     "export const both: Equal<typeof handle.exports, WasmEngineBase & Owned> = true;",
   ],
+  // `create_entity` is a base export, not the caller's: the handle refuses it.
+  ownedOnly: [
+    'import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";',
+    EQUAL,
+    "interface Owned { owned_export(n: number): string }",
+    'const owned = defineWasmSurface<Owned>({ id: "owned", exports: ["owned_export"], codePrefix: "OWNED:" });',
+    "const handle = useWasmSurface(owned);",
+    "// @ts-expect-error create_entity is a base export, not an Owned one",
+    "export const created = handle.exports.create_entity;",
+    "export const only: Equal<typeof handle.exports, Owned> = true;",
+  ],
   engine: [
     'import type { WasmEngine } from "../../src/bridge/wasm-bridge.js";',
     'import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";',
@@ -62,7 +73,7 @@ const snippets = {
 } satisfies Record<string, string[]>;
 
 type SnippetName = keyof typeof snippets;
-const names: SnippetName[] = ["defaults", "internal", "owned", "engine"];
+const names: SnippetName[] = ["defaults", "internal", "owned", "ownedOnly", "engine"];
 const snippetPath = (name: SnippetName): string => `${packageDir}/tests/types/__surface-${name}.ts`;
 
 /** Compiles every snippet in one program, with the package tsconfig, and returns what each reports. */
@@ -141,6 +152,10 @@ describe("the surface API, compiled against the core sources", () => {
 
   it("caller-owned exports type keeps its members", () => {
     expect(reported.get("owned")).toEqual([]);
+  });
+
+  it("caller-owned handle refuses base members", () => {
+    expect(reported.get("ownedOnly")).toEqual([]);
   });
 
   it("WasmEngine holds no physics member", () => {
