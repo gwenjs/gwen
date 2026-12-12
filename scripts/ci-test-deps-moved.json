@@ -1,263 +1,30 @@
 [
- {
-  "from": "packages/app/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/app/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/camera-core/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/camera-core/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/core/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/core/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/kit/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/kit/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/math/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/math/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/physics-core/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics-core/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/physics2d/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics2d/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/physics3d-fracture/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics3d-fracture/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/physics3d/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics3d/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/renderer-core/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/renderer-core/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/schema/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/schema/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/vite/tests/public-api.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/vite/public-api.test.ts",
-  "names": [
-   "${manifest.name} public API",
-   "value names match public-api.snap.json"
-  ]
- },
- {
-  "from": "packages/app/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/app/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/camera-core/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/camera-core/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/physics-core/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics-core/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/physics2d/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics2d/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/physics3d/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics3d/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/renderer-core/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/renderer-core/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/vite/tests/framework-conformance.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/vite/framework-conformance.test.ts",
-  "names": [
-   "framework conformance",
-   "manifest passes framework"
-  ]
- },
- {
-  "from": "packages/camera-core/tests/composable-surface.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/camera-core/composable-surface.test.ts",
-  "names": [
-   "CameraCorePlugin",
-   "CameraSystem",
-   "addCameraShake",
-   "clearCameraShake",
-   "clearCameraPath",
-   "setCameraPath",
-   "setCameraViewport",
-   "setCameraFollow",
-   "clearCameraFollow"
-  ]
- },
- {
-  "from": "packages/kit/tests/composable-surface.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/kit/composable-surface.test.ts",
-  "names": [
-   "_setCurrentScope",
-   "tryUseEngine",
-   "uncheckedAt",
-   "optionalService",
-   "isExtensionApiCompatible",
-   "satisfiesPluginContract",
-   "unpackEntityId",
-   "watchService"
-  ]
- },
- {
-  "from": "packages/physics-core/tests/composable-surface.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics-core/composable-surface.test.ts",
-  "names": [
-   "decodeDisabledBodyReason",
-   "emitDisabledBodies",
-   "dedupeContactsByPair",
-   "selectContactsForEntityId",
-   "selectResolvedContactsForEntityId",
-   "readCollisionEvents",
-   "clearEngineContacts",
-   "resolveMaterial",
-   "guardOwner",
-   "isStaleEntity",
-   "ownerOf",
-   "ownsBody"
-  ]
- },
- {
-  "from": "packages/physics2d/tests/composable-surface.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics2d/composable-surface.test.ts",
-  "names": [
-   "Physics2DPlugin",
-   "buildTilemapPhysicsChunks",
-   "patchTilemapPhysicsChunk"
-  ]
- },
- {
-  "from": "packages/physics3d/tests/composable-surface.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/physics3d/composable-surface.test.ts",
-  "names": [
-   "Physics3DPlugin",
-   "default",
-   "applyDirectionalImpulse",
-   "dedupeContactsByPair",
-   "isSensorActive",
-   "moveKinematicByVelocity",
-   "preloadMeshCollider",
-   "selectContactsForEntityId",
-   "selectResolvedContactsForEntityId"
-  ]
- },
- {
-  "from": "packages/renderer-core/tests/composable-surface.test.ts",
-  "to": "packages/plugin-conformance/tests/packages/renderer-core/composable-surface.test.ts",
-  "names": [
-   "BrowserSizeProvider",
-   "RenderHostPlugin",
-   "ScreenPlugin",
-   "StaticSizeProvider",
-   "writeCameraViews"
-  ]
- },
- {
-  "from": "packages/core/tests/api-surface-mutable-stores.test.ts",
-  "to": "packages/vite/tests/core-api-surface-mutable-stores.test.ts",
-  "names": [
-   "package entries",
-   "no package entry exports a mutable store"
-  ]
- },
- {
-  "from": "packages/core/tests/errors/error-messages.test.ts",
-  "to": "packages/vite/tests/core-error-messages.test.ts",
-  "names": [
-   "exported error classes",
-   "every exported error class is instanceof GwenError"
-  ]
- },
- {
-  "from": "packages/camera-core/tests/module-globals.test.ts",
-  "to": "packages/app/tests/camera-core-module-globals.test.ts",
-  "names": [
-   "camera-core module",
-   "setup declares CameraCorePlugin",
-   "the declared export exists on the package entry",
-   "camera-core module globals (#59)",
-   "drops the module-global camera stores from every entry (#59)"
-  ]
- }
+{"from":"packages/app/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/app/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/camera-core/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/camera-core/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/core/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/core/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/kit/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/kit/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/math/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/math/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/physics-core/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/physics-core/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/physics2d/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/physics2d/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/physics3d-fracture/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/physics3d-fracture/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/physics3d/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/physics3d/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/renderer-core/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/renderer-core/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/schema/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/schema/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/vite/tests/public-api.test.ts","to":"packages/plugin-conformance/tests/packages/vite/public-api.test.ts","names":["${manifest.name} public API","value names match public-api.snap.json"]},
+{"from":"packages/app/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/app/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/camera-core/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/camera-core/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/physics-core/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/physics-core/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/physics2d/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/physics2d/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/physics3d/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/physics3d/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/renderer-core/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/renderer-core/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/vite/tests/framework-conformance.test.ts","to":"packages/plugin-conformance/tests/packages/vite/framework-conformance.test.ts","names":["framework conformance","manifest passes framework"]},
+{"from":"packages/camera-core/tests/composable-surface.test.ts","to":"packages/plugin-conformance/tests/packages/camera-core/composable-surface.test.ts","names":["CameraCorePlugin","CameraSystem","addCameraShake","clearCameraShake","clearCameraPath","setCameraPath","setCameraViewport","setCameraFollow","clearCameraFollow"]},
+{"from":"packages/kit/tests/composable-surface.test.ts","to":"packages/plugin-conformance/tests/packages/kit/composable-surface.test.ts","names":["_setCurrentScope","tryUseEngine","uncheckedAt","optionalService","isExtensionApiCompatible","satisfiesPluginContract","unpackEntityId","watchService"]},
+{"from":"packages/physics-core/tests/composable-surface.test.ts","to":"packages/plugin-conformance/tests/packages/physics-core/composable-surface.test.ts","names":["decodeDisabledBodyReason","emitDisabledBodies","dedupeContactsByPair","selectContactsForEntityId","selectResolvedContactsForEntityId","readCollisionEvents","clearEngineContacts","resolveMaterial","guardOwner","isStaleEntity","ownerOf","ownsBody"]},
+{"from":"packages/physics2d/tests/composable-surface.test.ts","to":"packages/plugin-conformance/tests/packages/physics2d/composable-surface.test.ts","names":["Physics2DPlugin","buildTilemapPhysicsChunks","patchTilemapPhysicsChunk"]},
+{"from":"packages/physics3d/tests/composable-surface.test.ts","to":"packages/plugin-conformance/tests/packages/physics3d/composable-surface.test.ts","names":["Physics3DPlugin","default","applyDirectionalImpulse","dedupeContactsByPair","isSensorActive","moveKinematicByVelocity","preloadMeshCollider","selectContactsForEntityId","selectResolvedContactsForEntityId"]},
+{"from":"packages/renderer-core/tests/composable-surface.test.ts","to":"packages/plugin-conformance/tests/packages/renderer-core/composable-surface.test.ts","names":["BrowserSizeProvider","RenderHostPlugin","ScreenPlugin","StaticSizeProvider","writeCameraViews"]},
+{"from":"packages/core/tests/api-surface-mutable-stores.test.ts","to":"packages/vite/tests/core-api-surface-mutable-stores.test.ts","names":["package entries","no package entry exports a mutable store"]},
+{"from":"packages/core/tests/errors/error-messages.test.ts","to":"packages/vite/tests/core-error-messages.test.ts","names":["exported error classes","every exported error class is instanceof GwenError"]},
+{"from":"packages/camera-core/tests/module-globals.test.ts","to":"packages/app/tests/camera-core-module-globals.test.ts","names":["camera-core module","setup declares CameraCorePlugin","the declared export exists on the package entry","camera-core module globals (#59)","drops the module-global camera stores from every entry (#59)"]}
 ]
