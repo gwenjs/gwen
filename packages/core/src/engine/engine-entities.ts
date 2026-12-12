@@ -3,7 +3,7 @@ import { createEntityId, entityGeneration, entityIndex, type EntityId } from "..
 import type { ComponentDef, EntityAccessor, LiveQuery } from "../system/runtime/define-system.js";
 import { createChunkQuery, releaseChunkQuery, type Query } from "./chunk-query.js";
 import { EntityComponentRows } from "./entity-component-rows.js";
-import { EntityDeferral } from "./entity-deferral.js";
+import { createEntityDeferral, type EntityDeferral } from "./entity-deferral.js";
 import { EntityIdMirror } from "./entity-id-mirror.js";
 import {
   EntityOpQueue,
@@ -83,34 +83,15 @@ export class EngineEntities {
   /** Structural ops queued while a chunk loop is open. */
   private readonly queue = new EntityOpQueue();
   /** What `queue.flush` calls. Built once, so a flush allocates nothing. */
-  private readonly applier: EntityOpApplier = {
-    applyCreate: (index, generation) => {
-      this.deferral.applyCreate(index, generation);
-    },
-    applyDestroy: (index, generation) => this.deferral.applyDestroy(index, generation),
-    applyAdd: (index, generation, typeId, def, data) => {
-      this.applyAdd(index, generation, typeId, def, data);
-    },
-    applyRemove: (index, generation, typeId) => {
-      this.applyRemove(index, generation, typeId);
-    },
-    applyDormant: (index, generation, dormant) => {
-      this.applyDormant(index, generation, dormant);
-    },
-    applyBulkSpawn: (positions, rotations, indices, generations) => {
-      this.deferral.applyBulkSpawn(positions, rotations, indices, generations);
-    },
-  };
+  private readonly applier: EntityOpApplier;
   /** Component rows in the simulated state. Index is the entity slot. */
   private rowCounts = new Uint16Array(0);
   /** True while the outermost loop is applying the queue. */
   private flushing = false;
 
   private readonly readStagingPtr = (): number => this.deps.bridge.componentStagingPtr();
-  private readonly hookCounts: { entitySpawn: number };
 
   constructor(private readonly deps: EngineEntitiesDeps) {
-    this.hookCounts = deps.hookCounts;
     this.rows = new EntityComponentRows({
       bridge: deps.bridge,
       staging: () => componentStaging(deps.engine, this.readStagingPtr),
@@ -125,9 +106,8 @@ export class EngineEntities {
       read: (id, def) => this.getComponent(id, def),
     });
     this.mirror = new EntityIdMirror(deps.maxEntities);
-    this.deferral = new EntityDeferral({
-      maxEntities: deps.maxEntities,
-      bridge: deps.bridge,
+    const deferral = createEntityDeferral({
+      ...deps,
       mirror: this.mirror,
       queue: this.queue,
       open: () => this.depth > 0,
@@ -137,33 +117,36 @@ export class EngineEntities {
       bumpAlive: (count) => {
         this.aliveEpoch += count;
       },
-      clearRows: (index) => {
-        this.clearRows(index);
-      },
-      emitDestroy: deps.emitDestroy,
-      emitSpawn: deps.emitSpawn,
-      emitBulkSpawn: deps.emitBulkSpawn,
-      hookCounts: deps.hookCounts,
-      reportInconsistent: deps.reportInconsistent,
+      clearRows: (index) => this.clearRows(index),
     });
+    this.deferral = deferral;
+    this.applier = {
+      applyCreate: deferral.applyCreate,
+      applyDestroy: deferral.applyDestroy,
+      applyAdd: (index, generation, typeId, def, data) => {
+        this.putComponent(def, data, index, generation, typeId);
+      },
+      applyRemove: (index, generation, typeId) => {
+        this.applyRemove(index, generation, typeId);
+      },
+      applyDormant: (index, generation, dormant) => {
+        this.applyDormant(index, generation, dormant);
+      },
+      applyBulkSpawn: deferral.applyBulkSpawn,
+    };
     entityStores.set(deps.engine, this);
     bindEntityTrace(deps.bridge, {
-      allocated: (index, generation) => {
-        this.mirror.noteAllocated(index, generation);
-      },
-      deallocated: (index, generation) => {
-        this.mirror.noteDeallocated(index, generation);
-      },
-      deferCreate: () => this.deferral.reserveCreate(),
-      deferDestroy: (index, generation) => this.deferral.reserveDestroy(index, generation),
-      deferBulkSpawn: (positions, rotations) =>
-        this.deferral.reserveBulkSpawn(positions, rotations),
-      deferBulkDestroy: (indices) => this.deferral.reserveBulkDestroy(indices),
+      allocated: (index, generation) => this.mirror.noteAllocated(index, generation),
+      deallocated: (index, generation) => this.mirror.deallocate(index, generation),
+      deferCreate: deferral.reserveCreate,
+      deferDestroy: deferral.reserveDestroy,
+      deferBulkSpawn: deferral.reserveBulkSpawn,
+      deferBulkDestroy: deferral.reserveBulkDestroy,
       bulkDestroyed: (indices, generations, live) =>
         this.afterBulkDestroy(indices, generations, live),
       bulkSpawned: (spawned) => {
-        if (this.deferral.landing || spawned.length === 0) return;
-        if (this.hookCounts.entitySpawn === 0) return;
+        if (deferral.landing || spawned.length === 0) return;
+        if (this.deps.hookCounts.entitySpawn === 0) return;
         const generations = new Uint32Array(spawned.length);
         for (let cursor = 0; cursor < spawned.length; cursor += 1) {
           const index = spawned[cursor] ?? 0;
@@ -198,7 +181,7 @@ export class EngineEntities {
     const index = entityIndex(id);
     if (index >= this.slotSpan) this.slotSpan = index + 1;
     this.aliveEpoch += 1;
-    if (this.hookCounts.entitySpawn !== 0) this.deps.emitSpawn(id);
+    if (this.deps.hookCounts.entitySpawn !== 0) this.deps.emitSpawn(id);
     return id;
   }
 
@@ -265,17 +248,10 @@ export class EngineEntities {
     if (this.depth === 0) return;
     this.depth -= 1;
     if (this.depth > 0) return;
-    if (!this.queue.structural) {
-      try {
-        this.queue.flush(this.applier);
-      } finally {
-        this.queue.clear();
-        this.depth = 0;
-      }
-      return;
+    if (this.queue.structural) {
+      this.depth = 1;
+      this.flushing = true;
     }
-    this.depth = 1;
-    this.flushing = true;
     try {
       this.queue.flush(this.applier);
     } finally {
@@ -283,20 +259,6 @@ export class EngineEntities {
       this.queue.clear();
       this.depth = 0;
     }
-  }
-
-  private applyAdd(
-    index: number,
-    generation: number,
-    typeId: number,
-    def: ComponentDefinition<ComponentSchema>,
-    data: Record<string, unknown>,
-  ): void {
-    if (this.deps.bridge.hasComponent(index, generation, typeId)) {
-      this.rows.patchPresent(def, data, index, generation, typeId);
-      return;
-    }
-    this.writeCold(def, data, index, generation, typeId);
   }
 
   private applyRemove(index: number, generation: number, typeId: number): void {
@@ -363,13 +325,12 @@ export class EngineEntities {
   }
 
   private rowCount(index: number): number {
-    if (index >= this.rowCounts.length) return 0;
     return this.rowCounts[index] ?? 0;
   }
 
   private ensureRows(index: number): void {
     if (index < this.rowCounts.length) return;
-    let next = this.rowCounts.length === 0 ? 8 : this.rowCounts.length;
+    let next = this.rowCounts.length || 8;
     while (next <= index) next *= 2;
     const counts = new Uint16Array(next);
     counts.set(this.rowCounts);
@@ -416,13 +377,22 @@ export class EngineEntities {
       this.addDeferred(def, data, index, generation, typeId);
       return;
     }
+    if (this.putComponent(def, data, index, generation, typeId)) this.bumpRows(index, 1);
+  }
+
+  /** Patch the row in place, or write it cold. Returns true for a cold write. */
+  private putComponent(
+    def: ComponentDefinition<ComponentSchema>,
+    data: Partial<Record<string, unknown>>,
+    index: number,
+    generation: number,
+    typeId: number,
+  ): boolean {
     if (this.deps.bridge.hasComponent(index, generation, typeId)) {
       this.rows.patchPresent(def, data, index, generation, typeId);
-      return;
+      return false;
     }
-    if (this.writeCold(def, data, index, generation, typeId)) {
-      this.bumpRows(index, 1);
-    }
+    return this.writeCold(def, data, index, generation, typeId);
   }
 
   /** First insert of a component row. Returns false when the entity is dead. */

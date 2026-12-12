@@ -8,7 +8,7 @@ import { createEngine } from "../../src/node";
 import type { GwenEngine } from "../../src/engine/engine-types";
 import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors";
 import {
-  EntityDeferral,
+  createEntityDeferral,
   type EntityDeferralBridge,
   type EntityDeferralDeps,
 } from "../../src/engine/entity-deferral";
@@ -72,7 +72,7 @@ async function open(wrap?: (bridge: EntityDeferralBridge) => EntityDeferralBridg
       state.faults.push(error);
     },
   };
-  const deferral = new EntityDeferral(deps);
+  const deferral = createEntityDeferral(deps);
   return { engine, bridge, mirror, queue, state, deferral };
 }
 
@@ -85,7 +85,7 @@ function caught(run: () => unknown): unknown {
   return undefined;
 }
 
-describe("EntityDeferral", () => {
+describe("createEntityDeferral", () => {
   it("reserveCreate defers only inside an open loop", async () => {
     const { bridge, queue, state, deferral } = await open((real) => ({
       ...real,

@@ -294,23 +294,22 @@ export class EntityOpQueue {
   }
 
   private headOf(index: number): number {
-    if (index < 0 || index >= this.heads.length) return NO_OP;
     return this.heads[index] ?? NO_OP;
   }
 
   private ensureHeads(index: number): void {
     if (index < this.heads.length) return;
-    let next = this.heads.length === 0 ? 8 : this.heads.length;
+    let next = this.heads.length || 8;
     while (next <= index) next *= 2;
     const heads = new Uint32Array(next);
     heads.fill(NO_OP);
-    if (this.heads.length > 0) heads.set(this.heads);
+    heads.set(this.heads);
     this.heads = heads;
   }
 
   private ensureOps(needed: number): void {
     if (needed <= this.capacity) return;
-    let next = this.capacity === 0 ? 8 : this.capacity;
+    let next = this.capacity || 8;
     while (next < needed) next *= 2;
     const kinds = new Uint8Array(next);
     const indexes = new Uint32Array(next);
@@ -319,14 +318,12 @@ export class EntityOpQueue {
     const flags = new Uint8Array(next);
     const prev = new Uint32Array(next);
     prev.fill(NO_OP);
-    if (this.capacity > 0) {
-      kinds.set(this.kinds);
-      indexes.set(this.indexes);
-      generations.set(this.generations);
-      types.set(this.types);
-      flags.set(this.flags);
-      prev.set(this.prev);
-    }
+    kinds.set(this.kinds);
+    indexes.set(this.indexes);
+    generations.set(this.generations);
+    types.set(this.types);
+    flags.set(this.flags);
+    prev.set(this.prev);
     const defs: (ComponentDefinition<ComponentSchema> | null)[] = [];
     const data: (Record<string, unknown> | null)[] = [];
     const bulks: (BulkSpawnOp | null)[] = [];
