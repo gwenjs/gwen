@@ -80,9 +80,6 @@ export class EntityQueries {
     const bridge = this.deps.bridge;
     const skipDormant = components.length === 0;
     const read = this.deps.read;
-    const readComponent = <D extends C[number]>(id: EntityId, def: D): InferComponent<D> => {
-      return read(id, def) as InferComponent<D>; // boundary: an entity this query returned holds every queried component, so the read finds it and undefined cannot occur
-    };
     return {
       [Symbol.iterator](): Iterator<EntityAccessor<C>, undefined> {
         const results = resolveIds();
@@ -100,7 +97,7 @@ export class EntityQueries {
                 value: {
                   id,
                   get<D extends C[number]>(def: D): InferComponent<D> {
-                    return readComponent(id, def);
+                    return read(id, def) as InferComponent<D>; // boundary: an entity this query returned holds every queried component, so the read finds it and undefined cannot occur
                   },
                 },
               };
@@ -152,12 +149,8 @@ export class EntityQueries {
 
   /** Drop every component-query handle. Called from `engine:stop` while WASM is alive. */
   releaseQueries(): void {
-    if (!this.deps.bridge.isActive()) {
-      this.memberLists.clear();
-      return;
-    }
-    for (const entry of this.memberLists.values()) {
-      this.deps.bridge.releaseQuery(entry.query);
+    if (this.deps.bridge.isActive()) {
+      for (const entry of this.memberLists.values()) this.deps.bridge.releaseQuery(entry.query);
     }
     this.memberLists.clear();
   }

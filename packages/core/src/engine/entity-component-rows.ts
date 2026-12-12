@@ -18,13 +18,6 @@ export interface EntityComponentRowsDeps {
   strings: () => StringPoolManager;
 }
 
-function freezeSnapshot<T>(value: T): Readonly<T> {
-  if (__GWEN_DEV__) {
-    freezeValue(value);
-  }
-  return value;
-}
-
 function freezeValue(value: unknown): void {
   if (value === null || typeof value !== "object") return;
   if (Object.isFrozen(value)) return;
@@ -47,8 +40,7 @@ export class EntityComponentRows {
     const existing = this.layouts.get(def.name);
     if (existing !== undefined) return existing;
     const layout = computeSchemaLayout(def.schema) as SchemaLayout<Record<string, unknown>>; // boundary: the layouts map holds every component schema under one value type, so the field types of this schema are widened to Record<string, unknown>
-    const scratch: Record<string, unknown> = {};
-    const stored = { layout, scratch };
+    const stored = { layout, scratch: {} };
     this.layouts.set(def.name, stored);
     return stored;
   }
@@ -61,10 +53,9 @@ export class EntityComponentRows {
     generation: number,
     typeId: number,
   ): void {
-    const stored = this.stored(def);
     const view = this.deps.staging();
     this.deps.bridge.readComponentStaged(index, generation, typeId);
-    stored.layout.patch(view, data, this.deps.strings());
+    this.stored(def).layout.patch(view, data, this.deps.strings());
     this.deps.bridge.writeComponentStaged(index, generation, typeId);
   }
 
@@ -77,8 +68,8 @@ export class EntityComponentRows {
     if (!this.deps.bridge.readComponentStaged(entityIndex(id), entityGeneration(id), typeId)) {
       return undefined;
     }
-    const stored = this.stored(def);
-    const value = stored.layout.deserialize(this.deps.staging(), this.deps.strings());
-    return freezeSnapshot(value) as Readonly<InferComponent<D>>; // boundary: the layout is stored by component name as a record, so deserialize returns Record<string, unknown> where the schema of def gives the field types
+    const value = this.stored(def).layout.deserialize(this.deps.staging(), this.deps.strings());
+    if (__GWEN_DEV__) freezeValue(value);
+    return value as Readonly<InferComponent<D>>; // boundary: the layout is stored by component name as a record, so deserialize returns Record<string, unknown> where the schema of def gives the field types
   }
 }
