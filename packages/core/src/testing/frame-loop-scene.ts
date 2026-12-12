@@ -24,25 +24,37 @@ import { defineSystem, onRender, onUpdate, useQuery } from "../system/index.js";
 import { wasmArtifactPath } from "./wasm-artifacts.js";
 import { createRealEngine, type RealEngineHandle } from "./create-real-engine.js";
 
-export const Position = defineComponent({
-  name: "Position",
-  schema: { x: Types.f32, y: Types.f32 },
-});
+/**
+ * The scene components. Defined on the first measure and not at import: `@gwenjs/core/testing`
+ * is imported by every real-engine test, and a component defined at import changes what they run.
+ */
+function defineSceneComponents() {
+  return {
+    Position: defineComponent({
+      name: "Position",
+      schema: { x: Types.f32, y: Types.f32 },
+    }),
+    Velocity: defineComponent({
+      name: "Velocity",
+      schema: { vx: Types.f32, vy: Types.f32 },
+    }),
+    Health: defineComponent({
+      name: "Health",
+      schema: { current: Types.f32, max: Types.f32 },
+    }),
+    Enemy: defineComponent({
+      name: "Enemy",
+      schema: {},
+    }),
+  };
+}
 
-export const Velocity = defineComponent({
-  name: "Velocity",
-  schema: { vx: Types.f32, vy: Types.f32 },
-});
+let sceneComponents: ReturnType<typeof defineSceneComponents> | undefined;
 
-export const Health = defineComponent({
-  name: "Health",
-  schema: { current: Types.f32, max: Types.f32 },
-});
-
-export const Enemy = defineComponent({
-  name: "Enemy",
-  schema: {},
-});
+function components(): ReturnType<typeof defineSceneComponents> {
+  sceneComponents ??= defineSceneComponents();
+  return sceneComponents;
+}
 
 export const FRAME_LOOP_ENTITY_COUNTS = [1_000, 10_000, 50_000] as const;
 export const FRAME_LOOP_MAX_ENTITIES = 65_536;
@@ -140,6 +152,7 @@ function spawnScene(handle: RealEngineHandle, n: number): FrameScene {
     throw new Error(`bulkSpawnWithTransforms returned ${slots.length} slots, expected ${n}`);
   }
   const engine = handle.engine;
+  const { Position, Velocity, Health, Enemy } = components();
   for (let index = 0; index < n; index += 1) {
     const id = engine.createEntity();
     const band = index % 4;
@@ -154,6 +167,7 @@ function spawnScene(handle: RealEngineHandle, n: number): FrameScene {
 
 function referenceSystem(handle: RealEngineHandle, scene: FrameScene): GwenPlugin {
   const wasm = handle.bridge.engine();
+  const { Position, Velocity } = components();
   return defineSystem(FRAME_LOOP_SYSTEM, () => {
     const query = useQuery([Position, Velocity]);
     onUpdate((dt) => {
