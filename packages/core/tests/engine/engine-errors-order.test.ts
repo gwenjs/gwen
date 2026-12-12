@@ -13,7 +13,7 @@ const coreRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const read = (file: string): string => readFileSync(path.join(coreRoot, file), "utf8");
 
 describe("tuned orders", () => {
-  it("engine-errors re-exports keep their tuned order", () => {
+  it("engine-errors re-exports keep their order", () => {
     const specifiers = [
       ...read("src/engine/engine-errors.ts").matchAll(
         /^\} from "(.+)";$|^export .* from "(.+)";$/gm,

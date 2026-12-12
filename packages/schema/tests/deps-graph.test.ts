@@ -1135,7 +1135,7 @@ describe("deps-graph", { timeout: SCAN_TEST_MS }, () => {
     expect(await unrecordedHits("R11")).toEqual([]);
   });
 
-  it("R11 hits a schema class outside its own file", () => {
+  it("R11 hits a class outside its file", () => {
     const schemaFile = (name: string, text: string): SourceFile => ({
       file: `packages/schema/src/${name}`,
       dir: "schema",
