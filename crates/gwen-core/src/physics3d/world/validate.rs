@@ -236,3 +236,44 @@ pub(super) fn disable_recorded(
     disabled_slots.push(slot);
     disabled_slots.push(reason);
 }
+
+pub(super) fn buffer_mismatch(
+    buffer: &'static str,
+    expected: usize,
+    actual: usize,
+) -> Physics3DError {
+    Physics3DError::BufferLengthMismatch {
+        buffer,
+        expected: bulk_len_u32(expected),
+        actual: bulk_len_u32(actual),
+    }
+}
+
+pub(super) fn reject_query_coordinate(
+    field: &'static str,
+    value: f32,
+) -> Result<(), Physics3DError> {
+    if !value.is_finite() {
+        return Err(Physics3DError::InvalidQuery { field, value });
+    }
+    if value.abs() > MAX_WORLD_EXTENT {
+        return Err(Physics3DError::InvalidQuery { field, value });
+    }
+    Ok(())
+}
+
+pub(super) fn linear_state_is_non_finite(
+    tx: f32,
+    ty: f32,
+    tz: f32,
+    vx: f32,
+    vy: f32,
+    vz: f32,
+) -> bool {
+    !tx.is_finite()
+        || !ty.is_finite()
+        || !tz.is_finite()
+        || !vx.is_finite()
+        || !vy.is_finite()
+        || !vz.is_finite()
+}
