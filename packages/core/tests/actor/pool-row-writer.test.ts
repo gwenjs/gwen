@@ -1,0 +1,69 @@
+import { afterEach, expect, it } from "vitest";
+import { definePrefab } from "../../src/actor/index";
+import { createRowWriter } from "../../src/actor/runtime/pool/row-writer";
+import { createEngine } from "../../src/node";
+import { defineComponent, Types } from "../../src/schema";
+import type { GwenEngine } from "../../src/engine/engine-types";
+
+const Pair = defineComponent({
+  name: "PoolRowWriterPair",
+  schema: { a: Types.i32, b: Types.i32, c: Types.i32 },
+  defaults: { a: 1, b: 2, c: 3 },
+});
+
+const prefab = definePrefab([{ def: Pair, defaults: { a: 7 } }]);
+
+const engines: GwenEngine[] = [];
+
+afterEach(async () => {
+  for (const engine of engines.splice(0)) await engine.stop();
+});
+
+async function openEngine(): Promise<GwenEngine> {
+  const engine = await createEngine({ maxEntities: 16 });
+  engines.push(engine);
+  return engine;
+}
+
+/** An entity holding a Pair whose three fields are all off their defaults. */
+function dirtyEntity(engine: GwenEngine) {
+  const id = engine.createEntity();
+  engine.addComponent(id, Pair, { a: 50, b: 60, c: 70 });
+  return id;
+}
+
+it("pool row writer resets component defaults then prefab defaults", async () => {
+  const engine = await openEngine();
+  const id = dirtyEntity(engine);
+  createRowWriter(() => prefab.components)(engine, id);
+  expect(engine.getComponent(id, Pair)).toEqual({ a: 7, b: 2, c: 3 });
+});
+
+it("pool row writer stays unbound after a call on an engine with no wasm bridge", async () => {
+  const engine = await openEngine();
+  const id = dirtyEntity(engine);
+  const write = createRowWriter(() => prefab.components);
+  // Same engine with its bridge service withheld.
+  const bare: GwenEngine = Object.create(engine, { tryInject: { value: () => undefined } });
+  write(bare, id);
+  expect(engine.getComponent(id, Pair)).toEqual({ a: 50, b: 60, c: 70 });
+
+  write(engine, id);
+  expect(engine.getComponent(id, Pair)).toEqual({ a: 7, b: 2, c: 3 });
+});
+
+it("pool row writer writes the engine it is bound to", async () => {
+  const first = await openEngine();
+  const second = await openEngine();
+  const firstId = dirtyEntity(first);
+  const secondId = dirtyEntity(second);
+  const writeFirst = createRowWriter(() => prefab.components);
+  const writeSecond = createRowWriter(() => prefab.components);
+
+  writeFirst(first, firstId);
+  expect(first.getComponent(firstId, Pair)).toEqual({ a: 7, b: 2, c: 3 });
+  expect(second.getComponent(secondId, Pair)).toEqual({ a: 50, b: 60, c: 70 });
+
+  writeSecond(second, secondId);
+  expect(second.getComponent(secondId, Pair)).toEqual({ a: 7, b: 2, c: 3 });
+});
