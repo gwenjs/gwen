@@ -2015,7 +2015,7 @@ function selectOutputs(changed, around = {}) {
 test("the Test WASM step runs on an integration diff", () => {
   const lines = readCi().split("\n");
   const diff = lines.filter(
-    (line) => line.includes("git diff --name-only") && line.includes("-- packages/integration"),
+    (line) => line.includes("git diff --name-only") && line.includes("-- packages/integration)"),
   );
   assert.equal(diff.length, 1, "one separate integration diff block");
   assert.equal(

@@ -408,6 +408,10 @@ jobs:
             if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/integration)" ]; then
               echo "physics=true" >> "$GITHUB_OUTPUT"
             fi
+            # vite reads the variant-guard and app fixtures by path, and does not depend on integration.
+            if [ -n "$(git diff --name-only "origin/$BASE...HEAD" -- packages/integration/tests/fixtures)" ]; then
+              filters="$filters --filter @gwenjs/vite"
+            fi
             FILTERS=$filters
             names=$(pnpm $FILTERS list --depth -1 --json | node -e 'let raw="";process.stdin.on("data",(chunk)=>{raw+=chunk});process.stdin.on("end",()=>{process.stdout.write(JSON.parse(raw).map((row)=>row.name).join(","))})')
             plan=$(node scripts/ts-test-shards.mjs --selected "$names" --count 5)
