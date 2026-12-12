@@ -115,32 +115,9 @@ const COMPOSITE_FIELDS: Record<string, readonly string[]> = Object.fromEntries(
 
 import type { StringPoolManager } from "./utils/string-pool.js";
 
-// Typed helpers for dynamic DataView numeric read/write dispatch.
-// Avoids `as any` on DataView for dynamic method name calls.
-type DataViewWriter = (view: DataView, offset: number, value: number) => void;
-type DataViewReader = (view: DataView, offset: number) => number;
-
-const DATAVIEW_WRITERS: Record<string, DataViewWriter> = {
-  setInt8: (v, o, x) => v.setInt8(o, x),
-  setUint8: (v, o, x) => v.setUint8(o, x),
-  setInt16: (v, o, x) => v.setInt16(o, x, true),
-  setUint16: (v, o, x) => v.setUint16(o, x, true),
-  setInt32: (v, o, x) => v.setInt32(o, x, true),
-  setUint32: (v, o, x) => v.setUint32(o, x, true),
-  setFloat32: (v, o, x) => v.setFloat32(o, x, true),
-  setFloat64: (v, o, x) => v.setFloat64(o, x, true),
-};
-
-const DATAVIEW_READERS: Record<string, DataViewReader> = {
-  getInt8: (v, o) => v.getInt8(o),
-  getUint8: (v, o) => v.getUint8(o),
-  getInt16: (v, o) => v.getInt16(o, true),
-  getUint16: (v, o) => v.getUint16(o, true),
-  getInt32: (v, o) => v.getInt32(o, true),
-  getUint32: (v, o) => v.getUint32(o, true),
-  getFloat32: (v, o) => v.getFloat32(o, true),
-  getFloat64: (v, o) => v.getFloat64(o, true),
-};
+// The eight DataView accessors a numeric `Types` descriptor can name.
+// Any other name (i64, u64 carry BigInt accessors) is a no-op write and reads 0.
+const DATAVIEW_NUMERIC = /^[gs]et(?:Int|Uint)(?:8|16|32)$|^[gs]etFloat(?:32|64)$/;
 
 /**
  * Fallback handler for standard numeric types: f32, f64, i32, u32.
@@ -149,11 +126,15 @@ const DATAVIEW_READERS: Record<string, DataViewReader> = {
 const NUMERIC_HANDLER: SchemaTypeHandler = {
   serialize(view, offset, value, typeObj) {
     const t = typeObj as { write: string }; // boundary: numeric SchemaType members carry the DataView writer name in `write`, which the SchemaType union does not declare for every member
-    DATAVIEW_WRITERS[t.write]?.(view, offset, value as number); // boundary: the value is component data typed unknown at the handler table; a numeric type holds a number
+    if (DATAVIEW_NUMERIC.test(t.write)) {
+      Reflect.apply(Reflect.get(view, t.write), view, [offset, value, true]);
+    }
   },
   deserialize(view, offset, typeObj) {
     const t = typeObj as { read: string }; // boundary: numeric SchemaType members carry the DataView reader name in `read`, which the SchemaType union does not declare for every member
-    return DATAVIEW_READERS[t.read]?.(view, offset) ?? 0;
+    return DATAVIEW_NUMERIC.test(t.read)
+      ? Reflect.apply(Reflect.get(view, t.read), view, [offset, true])
+      : 0;
   },
 };
 
