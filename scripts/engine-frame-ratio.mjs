@@ -8,7 +8,11 @@
  *
  * Odd rounds run the baseline, then HEAD. Even rounds run HEAD, then the
  * baseline. Rounds must be at least 5. The baseline checkout runs this
- * HEAD's packages/core/bench/engine-frame.bench.ts. The stdout line
+ * HEAD's packages/core/bench/engine-frame.bench.ts. packages/<p>/wasm is
+ * git-ignored, so the built WASM of the working tree is copied into the baseline
+ * checkout: that is valid only when crates/ is the baseline's. A crates/ that
+ * differs (committed, edited, or untracked and not ignored), or no packages/<p>/wasm,
+ * exits 1 before any checkout. The stdout line
  * ENGINE_FRAME_MS is measureEngineFrame(), not the Vitest hz column.
  * Gate: HEAD median <= 1.05 times the baseline median. This script does
  * not edit a threshold file.
@@ -70,6 +74,22 @@ function linkNodeModules(fromRoot, toRoot) {
   }
 }
 
+/** The packages/<p>/wasm folders of the working tree, as paths relative to the repo root. */
+function wasmDirs(repoRoot) {
+  const packages = path.join(repoRoot, "packages");
+  if (!existsSync(packages)) return [];
+  return readdirSync(packages)
+    .map((name) => path.join("packages", name, "wasm"))
+    .filter((dir) => existsSync(path.join(repoRoot, dir)));
+}
+
+/** Paths of crates/ that differ from the baseline: committed or edited files, then untracked files not ignored. */
+function cratesChanges(repoRoot, baselineSha) {
+  const changed = git(["diff", "--name-only", baselineSha, "--", "crates"], repoRoot);
+  const added = git(["ls-files", "--others", "--exclude-standard", "--", "crates"], repoRoot);
+  return [changed, added].filter((list) => list !== "").join("\n");
+}
+
 function sample(repo) {
   const core = path.join(repo, "packages/core");
   const vitest = path.join(core, "node_modules", ".bin", "vitest");
@@ -99,20 +119,28 @@ try {
   repoRoot = git(["rev-parse", "--show-toplevel"], process.cwd());
   const head = git(["rev-parse", "HEAD"], repoRoot);
   const baselineSha = git(["rev-parse", baseline], repoRoot);
+  if (cratesChanges(repoRoot, baselineSha) !== "") {
+    fail("crates/ differs from the baseline: build the base WASM first");
+  }
+  const wasm = wasmDirs(repoRoot);
+  if (wasm.length === 0) fail("no packages/*/wasm in the working tree: build the WASM first");
   const worktree = path.join(os.tmpdir(), `gwen-frame-ratio-${baselineSha.slice(0, 12)}`);
   spawnSync("git", ["worktree", "remove", "--force", worktree], { cwd: repoRoot });
   rmSync(worktree, { recursive: true, force: true });
   git(["worktree", "add", "--detach", worktree, baselineSha], repoRoot);
-  runRatio({ repoRoot, head, baselineSha, worktree, rounds });
+  runRatio({ repoRoot, head, baselineSha, worktree, rounds, wasm });
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   process.stderr.write(`${message}\n`);
   process.exit(1);
 }
 
-function runRatio({ repoRoot, head, baselineSha, worktree, rounds }) {
+function runRatio({ repoRoot, head, baselineSha, worktree, rounds, wasm }) {
   try {
     linkNodeModules(repoRoot, worktree);
+    for (const dir of wasm) {
+      cpSync(path.join(repoRoot, dir), path.join(worktree, dir), { recursive: true });
+    }
     cpSync(path.join(repoRoot, BENCH), path.join(worktree, BENCH));
     const samples = { head: [], baseline: [] };
     for (let round = 1; round <= rounds; round += 1) {

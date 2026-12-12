@@ -6,7 +6,8 @@
  * is an error. `--check` writes nothing: it rebuilds the nine lock fields of each
  * build and compares them with the lock. The -dev build of a row with `dev: true`
  * is compared on names, rawExports, imports and fallible with the release lock;
- * it may add imports.
+ * it may add imports. `--check` also fails on a `<build>.lock.json` of
+ * scripts/wasm-interface/ that has no `lock: true` row, one line per file, sorted.
  * `--write` writes scripts/wasm-interface/<build>.lock.json for each. Fields:
  * build, wasmBindgen from Cargo.lock, sorted names, rawExports, imports from
  * gwen_core_factory.js CONTRACT, and sorted js, wasm, dts from the glue, then
@@ -18,7 +19,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { readBuilds } from "./wasm-manifest.mjs";
@@ -596,12 +597,34 @@ function readLock(root, build) {
   };
 }
 
+/**
+ * One line per `<build>.lock.json` of scripts/wasm-interface/ with no `lock: true` row,
+ * sorted by name; any other file of the folder is ignored.
+ * @param {string} root
+ * @param {{ name: string }[]} rows
+ * @returns {string[]}
+ */
+function orphanLocks(root, rows) {
+  const folder = path.join(root, "scripts/wasm-interface");
+  if (!existsSync(folder)) return [];
+  const known = new Set(rows.map((row) => row.name));
+  return readdirSync(folder)
+    .filter((file) => file.endsWith(".lock.json"))
+    .map((file) => file.slice(0, -".lock.json".length))
+    .filter((build) => !known.has(build))
+    .sort()
+    .map(
+      (build) =>
+        `[wasm-interface] ${build}.lock.json has no lock row: set lock: true or delete the file`,
+    );
+}
+
 /** @param {string} root */
 async function checkLocks(root) {
   const rows = lockRows(root);
   const version = lockVersion(root);
   /** @type {string[]} */
-  const diffs = [];
+  const diffs = orphanLocks(root, rows);
   for (const { name: build, dev: hasDev } of rows) {
     const read = readLock(root, build);
     const contract = await loadContract(root, build);

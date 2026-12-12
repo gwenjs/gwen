@@ -128,7 +128,13 @@ function mapChanges(baseMap, headMap) {
   for (const rule of baseMap.rules) {
     if (typeof rule.id !== "string") continue;
     const next = headById.get(rule.id);
-    const sig = (item) => (Object.hasOwn(item, "from") ? `1${item.from}` : "0");
+    const sig = (item) => {
+      const from = Object.hasOwn(item, "from") ? `1${item.from}` : "0";
+      // Fields that decide what a rule allows, besides `from`: a change of one is a loosening.
+      const body = [item.layers, item.name, item.words, item.max];
+      if (item.kind === "identifiers") body.push(item.allow);
+      return `${from}\0${JSON.stringify(body.map((value) => value ?? null))}`;
+    };
     if (!next) changes.push({ kind: "rule-removed", id: rule.id, detail: "" });
     else if (next.kind !== rule.kind || sig(next) !== sig(rule))
       changes.push({ kind: "rule-changed", id: rule.id, detail: "" });
