@@ -295,7 +295,7 @@ test("arch-check passes without the 36 rows", () => {
   }
 });
 
-test("moved files sit at their destination", () => {
+test("moved files sit at destination", () => {
   const integration = "packages/integration/tests";
   // Fixtures move with their files.
   for (const name of ["variant-guard", "app-physics2d", "app-physics2d-uses-3d", "app-physics3d", "typed-names"]) {
@@ -379,7 +379,7 @@ test("integration has test, config, shard", () => {
   assert.ok(projects.includes("@gwenjs/integration"), "the shard plan selects integration");
 });
 
-test("the map adds the allow pairs", () => {
+test("map adds the allow pairs", () => {
   const allow = (map, id) => map.rules.find((rule) => rule.id === id)?.allow ?? [];
   const after = readJson("architecture/map.json");
   const added = {
