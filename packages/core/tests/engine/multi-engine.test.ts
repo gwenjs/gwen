@@ -7,7 +7,6 @@ import {
   type GwenEngine,
 } from "../../src/index.js";
 import { engineContext } from "../../src/engine/context.js";
-import { fullEngineContext } from "../../src/engine/engine-local.js";
 import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
 import { defineActor } from "../../src/actor/runtime/define-actor.js";
 import { actorTablesFor } from "../../src/actor/runtime/define-actor.js";
@@ -318,10 +317,10 @@ describe("two engines", () => {
       let syncEngine: GwenEngine | undefined;
       let asyncEngine: GwenEngine | undefined;
       b.hooks.hook("engine:tick", () => {
-        syncEngine = fullEngineContext.tryUse() ?? undefined;
+        syncEngine = engineContext.tryUse() ?? undefined;
       });
       b.hooks.hook("engine:afterTick", () => {
-        asyncEngine = fullEngineContext.tryUse() ?? undefined;
+        asyncEngine = engineContext.tryUse() ?? undefined;
         return Promise.resolve();
       });
       a.activate();

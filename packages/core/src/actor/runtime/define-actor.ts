@@ -34,7 +34,8 @@
  */
 
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
-import { fullEngineContext, useEngine } from "../../engine/engine-local.js";
+import { engineContext } from "../../engine/context.js";
+import { useEngine } from "../../engine/engine-local.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
@@ -252,7 +253,7 @@ export function defineActor<Props, PublicAPI>(
   }
 
   function resolveEngine(): GwenEngine {
-    const current = fullEngineContext.tryUse();
+    const current = engineContext.tryUse();
     if (current) {
       const real = unwrapEngine(current);
       if (_engines.has(real)) return real;
@@ -272,7 +273,7 @@ export function defineActor<Props, PublicAPI>(
   }
 
   function engineOwning(entityId: EntityId): GwenEngine | null {
-    const current = fullEngineContext.tryUse();
+    const current = engineContext.tryUse();
     if (current) {
       const real = unwrapEngine(current);
       return _buckets.get(real)?.has(entityId) ? real : null;
