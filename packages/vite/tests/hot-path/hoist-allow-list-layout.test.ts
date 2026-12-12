@@ -188,7 +188,8 @@ describe("hoist-chunk-columns allow-list layout", () => {
         const file = match[1] ?? "";
         const line = Number(match[2]);
         const lines = read(file).split("\n");
-        return [file, (lines[line - 1] ?? "").trim()];
+        // The moved declaration gains `export`; the cite still lands on the same declaration.
+        return [file, (lines[line - 1] ?? "").trim().replace(/^export /, "")];
       });
       expect(actual, page).toEqual(expected);
     }
