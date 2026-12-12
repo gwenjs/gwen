@@ -121,6 +121,26 @@ describe("physics3d WASM errors through the plugin mapper", () => {
     }
   }
 
+  it("mapped clears the active engine", async () => {
+    const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
+    try {
+      await startPhysics(handle);
+      const raw = rawPhysics(handle);
+      uploadGrid(handle, 4);
+      expect(
+        mapped("physics3d_find_path_3d", () =>
+          raw.physics3d_find_path_3d(0.5, 0.5, 0.5, 3.5, 0.5, 0.5),
+        ),
+      ).toBeGreaterThan(0);
+
+      expect(caught(() => useWasmSurface(surface, "after"))).toMatchObject({
+        code: "CORE:OUTSIDE_ENGINE_CONTEXT",
+      });
+    } finally {
+      await handle.dispose();
+    }
+  });
+
   it("a zero-width nav grid is PHYSICS3D:INVALID_NAVGRID through the plugin mapper and the earlier grid stays", async () => {
     const handle = await createRealEngine({ variant: "physics3d", maxEntities: 64 });
     try {
