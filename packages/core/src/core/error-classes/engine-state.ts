@@ -1,5 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
-import type { GwenEngineState } from "../../engine/engine-types.js";
+import type { GwenEngineState } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated.js";
 
 /** Lifecycle call rejected by {@link GwenEngineStateError}. */

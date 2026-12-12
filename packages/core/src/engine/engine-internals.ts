@@ -1,4 +1,4 @@
-import type { ComponentDef, LiveQuery } from "../system/runtime/define-system";
+import type { ComponentDef, LiveQuery } from "@gwenjs/schema";
 import type { EntityId } from "./engine-api";
 import type { GwenEngine } from "./engine-types.js";
 import { CoreErrorCodes } from "./engine-errors.js";

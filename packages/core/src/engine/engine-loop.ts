@@ -5,7 +5,7 @@ import { clamp } from "@gwenjs/math";
 
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { popEngine, pushEngine } from "./engine-local.js";
-import { isThenable } from "./error-isolation.js";
+import { isThenable } from "../context/error-isolation.js";
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
 import type { EngineFrame, EngineFramePhaseMs, GwenEngine } from "./engine-types.js";
 import type { EngineErrorPolicy } from "./engine-error-policy.js";

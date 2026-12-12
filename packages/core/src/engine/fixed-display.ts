@@ -33,7 +33,7 @@ interface MutableEngineFrame {
 }
 import type { EngineLoopDeps } from "./engine-loop.js";
 import { popEngine, pushEngine } from "./engine-local.js";
-import { isThenable } from "./error-isolation.js";
+import { isThenable } from "../context/error-isolation.js";
 
 /** Clock shared by `start()` and `advance()`. One object for the engine's life. */
 export interface FixedStepState {

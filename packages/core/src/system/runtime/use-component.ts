@@ -1,10 +1,23 @@
-import { useEngine } from "../../engine/context";
+import { GwenContextError, GwenContextErrorCodes, useEngine } from "../../engine/context";
+import { ContextSlot } from "../../engine/context-slot";
 import type { GwenEngine } from "../../engine/engine-types";
 import type { EntityId } from "../../engine/engine-api";
 import { warnPerEntityPath } from "../../engine/engine-internals";
 import type { InferComponent } from "../../schema";
-import { _getActorEngine, _getActorEntityId } from "../../actor/runtime/define-actor";
 import type { ComponentDef } from "./define-system";
+
+/** The entity and engine of the actor whose factory is running. */
+export interface CurrentActor {
+  readonly entityId: EntityId;
+  readonly engine: GwenEngine;
+}
+
+/**
+ * Slot read by `useComponent(def)`. `defineActor` writes it around the factory,
+ * next to its own actor slot, so the system layer does not import the actor layer.
+ * @internal
+ */
+export const _currentActor = new ContextSlot<CurrentActor>();
 
 /** Mutable handle for one component on one entity: field reads, field writes and `$set`. */
 export type ComponentHandle<D extends ComponentDef> = InferComponent<D> & {
@@ -104,11 +117,11 @@ export function useComponent<D extends ComponentDef>(
   ...args: [def: D] | [entityId: EntityId, def: D, engine?: GwenEngine | undefined]
 ): ComponentHandle<D> {
   if (args.length === 1) {
-    return componentHandle(
-      _getActorEntityId("useComponent"),
-      args[0],
-      _getActorEngine("useComponent"),
-    );
+    const current = _currentActor.get();
+    if (current === null) {
+      throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, "useComponent");
+    }
+    return componentHandle(current.entityId, args[0], current.engine);
   }
   return componentHandle(args[0], args[1], args[2] ?? useEngine("useComponent"));
 }

@@ -1,6 +1,6 @@
 import { type ComponentDefinition, type ComponentSchema, type InferComponent } from "../schema.js";
 import { createEntityId, entityGeneration, entityIndex, type EntityId } from "../types/entity.js";
-import type { ComponentDef, EntityAccessor, LiveQuery } from "../system/runtime/define-system.js";
+import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
 import { createChunkQuery, releaseChunkQuery, type Query } from "./chunk-query.js";
 import { EntityComponentRows } from "./entity-component-rows.js";
 import { createEntityDeferral, type EntityDeferral } from "./entity-deferral.js";

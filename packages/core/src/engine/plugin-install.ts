@@ -21,7 +21,7 @@ import {
 } from "./engine-errors.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import type { GwenPlugin } from "./engine-types.js";
-import { beginPluginSetup, endPluginSetup } from "./error-isolation.js";
+import { beginPluginSetup, endPluginSetup } from "../context/error-isolation.js";
 import type { ScopedHooksTracker } from "./hook-tracker.js";
 import { isExtensionApi, requiredPlugins, requirementName } from "./plugin-requirements.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";

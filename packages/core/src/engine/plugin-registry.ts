@@ -10,7 +10,7 @@ import { popEngine, pushEngine, unwrapEngine } from "./engine-local.js";
 import type { ServiceChangeNotice } from "./service-change.js";
 import type { ServiceWriteResult } from "./service-container.js";
 import type { EngineErrorBus, GwenEngine, GwenPlugin } from "./engine-types.js";
-import { currentPluginSetupTarget, guardHandler } from "./error-isolation.js";
+import { currentPluginSetupTarget, guardHandler } from "../context/error-isolation.js";
 import { ScopedHooksTracker } from "./hook-tracker.js";
 import {
   createPluginInstaller,

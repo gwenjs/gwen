@@ -20,7 +20,7 @@ import type { CoreVariant } from "../bridge/wasm-bridge-types.js";
 import { EngineMemory } from "./engine-memory.js";
 import type { EntityId } from "./engine-api";
 import { createErrorBus } from "./error-bus.js";
-import { bindFailureReporter, isIsolated } from "./error-isolation.js";
+import { bindFailureReporter, isIsolated } from "../context/error-isolation.js";
 import { ScopedHooksTracker } from "./hook-tracker.js";
 import { PluginRegistry } from "./plugin-registry.js";
 import { componentListing, componentRegistryFor } from "./engine-component-registry.js";

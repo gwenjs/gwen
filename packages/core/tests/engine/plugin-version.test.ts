@@ -3,7 +3,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { checkPluginApiVersion, GWEN_PLUGIN_API_VERSION } from "../../src/engine/engine-types";
+import { checkPluginApiVersion } from "../../src/engine/engine-types";
+import { GWEN_PLUGIN_API_VERSION } from "../../src/core/plugin-api";
 
 const ADVICE = "recompile the plugin against the current gwen-wasm-utils / ABI version.";
 

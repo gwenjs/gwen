@@ -24,12 +24,7 @@ import { getCurrentScope, _setCurrentScope } from "@gwenjs/kit";
 import { ScopedHookable } from "../hooks/scoped-hookable.js";
 import type { GwenEngine } from "../engine/engine-types.js";
 import { enterSystemDepth, leaveSystemDepth } from "../engine/engine-internals.js";
-import {
-  forgetTarget,
-  guardHandler,
-  isThenable,
-  targetFromScopeMeta,
-} from "../engine/error-isolation.js";
+import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
 
 let _scopeIdCounter = 0;
 

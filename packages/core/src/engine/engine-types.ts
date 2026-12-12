@@ -7,7 +7,7 @@
  */
 
 import { GwenWasmAbiError } from "./engine-errors.js";
-import { GWEN_PLUGIN_API_VERSION } from "./types/plugin-api";
+import { GWEN_PLUGIN_API_VERSION } from "../core/plugin-api.js";
 
 // Re-export plugin-related types from @gwenjs/schema so plugin authors can import them from a single source.
 export type { GwenPlugin, PluginErrorContext } from "@gwenjs/schema";
@@ -16,7 +16,6 @@ export type { GwenProvides } from "@gwenjs/schema";
 // ─── WASM module types ────────────────────────────────────────────
 
 export type { GwenWasmModules, WasmModuleHandle, WasmModuleOptions } from "./types/wasm-module";
-export { GWEN_PLUGIN_API_VERSION } from "./types/plugin-api";
 
 /**
  * Rejects a plugin instance whose ABI export differs from {@link GWEN_PLUGIN_API_VERSION}.

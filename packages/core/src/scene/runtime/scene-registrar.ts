@@ -13,12 +13,6 @@
 import type { GwenPlugin } from "../../engine/engine-types";
 
 /**
- * Service key used with `engine.provide()` and `engine.inject()`.
- * @internal
- */
-export const SCENE_REGISTRAR_KEY = "scene:registrar" as const;
-
-/**
  * Plugin registration service provided by the scene module.
  *
  * Consumers (`useActor`, `useActorPool`) call `register()` to declare a plugin
