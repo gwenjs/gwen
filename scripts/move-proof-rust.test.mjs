@@ -46,7 +46,12 @@ test("case 2 other cfg expression fails once", () => {
     childExtra: ["fn c() {}"],
   });
   const line = old.indexOf("#[cfg(y)]") + 1;
-  assert.deepEqual(moveProof(diff, baseText).failures, [failure(former, "removed", line, "#[cfg(y)]")]);
+  const proof = moveProof(diff, baseText);
+  assert.deepEqual(proof.failures, [failure(former, "removed", line, "#[cfg(y)]")]);
+  assert.equal(
+    formatMoveSummary(proof),
+    "moved 4 glue 1 edited 1\nsrc/engine.rs removed 7 changed #[cfg(y)]",
+  );
 });
 
 test("case 2 stayed next line fails once", () => {

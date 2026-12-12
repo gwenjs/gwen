@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -98,14 +106,50 @@ function rewritten(tag, bodyLines = []) {
  * @typedef {{ from: string, to: string, base: string, head: string, below?: boolean }} Move
  */
 
+const ARCH_FILES = {
+  "architecture/map.json": `${JSON.stringify({
+    units: [{ id: "@gwenjs/kit", kind: "package", path: "packages/kit", role: "tooling" }],
+    rules: [{ id: "edge:x", kind: "edge", from: "@gwenjs/kit", allow: [], record: "8", fix: "x" }],
+  })}\n`,
+  "architecture/baseline.json": '{"entries":[]}\n',
+  "packages/kit/package.json": '{"name":"@gwenjs/kit"}\n',
+};
+
+// The Red proof row and the table of a body with no test of its own.
+const CONTRACT_BODY = [
+  "## Acceptance -> test",
+  "",
+  "| Acceptance | Test |",
+  "| --- | --- |",
+  "| line | pure move |",
+  "",
+  "## Red proof",
+  "",
+  "| Test file | Command | Failing line |",
+  "| --- | --- | --- |",
+  "| scripts/other.mjs | git diff | AssertionError |",
+  "",
+  "## Breaking changes",
+  "",
+  "None.",
+  "",
+  "## Blast radius",
+  "",
+  "None.",
+  "",
+].join("\n");
+
 /**
  * Move each pair, assert git scores it (below 90 % when `below`, R100 else),
- * then run verify-red.sh (the one of `script`, this repo's by default).
+ * then run verify-red.sh (the one of `script`, this repo's by default). With
+ * `withContract`, a `gh` that prints nothing and exits 0 (a PR with no label)
+ * is first on PATH, and check-pr-contract.mjs runs on the same fixture.
  *
  * @param {Move[]} moves
  * @param {string} [script]
+ * @param {boolean} [withContract]
  */
-function runMoves(moves, script = join(root, "scripts/verify-red.sh")) {
+function runMoves(moves, script = join(root, "scripts/verify-red.sh"), withContract = false) {
   const dir = mkdtempSync(join(tmpdir(), "gwen-verify-red-keep-"));
   try {
     git(dir, ["init", "-b", "base"]);
@@ -113,6 +157,13 @@ function runMoves(moves, script = join(root, "scripts/verify-red.sh")) {
     git(dir, ["config", "user.name", "fixture"]);
     git(dir, ["config", "user.email", "fixture@example.com"]);
     writeFileSync(join(dir, "README.md"), "base\n");
+    if (withContract) {
+      // The architecture inputs check-pr-contract.mjs reads once a test file moved.
+      for (const [rel, text] of Object.entries(ARCH_FILES)) {
+        mkdirSync(dirname(join(dir, rel)), { recursive: true });
+        writeFileSync(join(dir, rel), text);
+      }
+    }
     for (const move of moves) {
       mkdirSync(dirname(join(dir, move.from)), { recursive: true });
       writeFileSync(join(dir, move.from), move.base);
@@ -133,11 +184,28 @@ function runMoves(moves, script = join(root, "scripts/verify-red.sh")) {
       const score = Number(/^R(\d+)\t/.exec(row ?? "")?.[1] ?? Number.NaN);
       assert.ok(move.below ? score >= 50 && score < 90 : score === 100, scores);
     }
+    const bin = join(dir, ".fake-bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "gh"), "#!/bin/sh\nexit 0\n");
+    chmodSync(join(bin, "gh"), 0o755);
+    const path = withContract ? `${bin}:${process.env.PATH ?? ""}` : (process.env.PATH ?? "");
+    /** @type {{ status: number | null, stdout: string, stderr: string } | null} */
+    let contract = null;
+    if (withContract) {
+      writeFileSync(join(dir, "body.md"), CONTRACT_BODY);
+      const done = spawnSync(
+        process.execPath,
+        [join(root, "scripts/check-pr-contract.mjs"), "--body-file", "body.md", "--title", "t"],
+        { cwd: dir, encoding: "utf8", env: cleanEnv({ ...process.env, PATH: path, HYGIENE_BASE: "base" }) },
+      );
+      contract = { status: done.status, stdout: done.stdout, stderr: done.stderr };
+    }
     const result = spawnSync("bash", [script], {
       cwd: dir,
       encoding: "utf8",
       env: cleanEnv({
         ...process.env,
+        PATH: path,
         HYGIENE_BASE: "base",
         GH_TOKEN: "",
         GITHUB_TOKEN: "",
@@ -146,7 +214,7 @@ function runMoves(moves, script = join(root, "scripts/verify-red.sh")) {
       }),
       maxBuffer: 16 * 1024 * 1024,
     });
-    return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
+    return { status: result.status, output: `${result.stdout}\n${result.stderr}`, contract };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -244,4 +312,20 @@ test("verify-red header and CLAUDE.md state the matched file rule", () => {
     assert.match(text, /90 %/);
     assert.match(text, /previous path/);
   }
+});
+
+test("one fixture passes V3 and V4 with no label", () => {
+  const identical = fixed(testLines("same", "path"));
+  const move = {
+    from: "packages/kit/tests/same.test.mjs",
+    to: "packages/kit/tests/unit/same.test.mjs",
+    base: identical,
+    head: identical,
+  };
+  const { status, output, contract } = runMoves([move], undefined, true);
+  assert.equal(contract?.status, 0, `${contract?.stdout}\n${contract?.stderr}`);
+  assert.equal(contract?.stdout.trim().split("\n").at(-1), "PR contract ok");
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: KEEP-ONLY packages\/kit\/tests\/unit\/same\.test\.mjs/);
+  assert.doesNotMatch(output, /verify-red: skip \(label no-red-check\)/);
 });

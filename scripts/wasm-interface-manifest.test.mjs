@@ -181,3 +181,26 @@ test("write and check with no builds key exit 1 naming builds", () => {
     assert.deepEqual(lockFiles(dir), []);
   }
 });
+
+const ORPHAN = (build) =>
+  `[wasm-interface] ${build}.lock.json has no lock row: set lock: true or delete the file\n`;
+
+test("check fails when a row with a lock file is flipped to lock false", () => {
+  const dir = writtenTree();
+  setBuilds(dir, [row("light"), row("physics2d"), row("physics3d", { lock: false })]);
+  const result = run(dir, "--check");
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, ORPHAN("physics3d"));
+  assert.ok(lockFiles(dir).includes("physics3d.lock.json"), "the lock file stays");
+});
+
+test("check lists orphan lock files sorted", () => {
+  const dir = writtenTree();
+  const folder = join(dir, "scripts/wasm-interface");
+  cpSync(join(folder, "light.lock.json"), join(folder, "ghost.lock.json"));
+  writeFileSync(join(folder, "notes.txt"), "not a lock\n");
+  setBuilds(dir, [row("light"), row("physics2d"), row("physics3d", { lock: false })]);
+  const result = run(dir, "--check");
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr, `${ORPHAN("ghost")}${ORPHAN("physics3d")}`);
+});

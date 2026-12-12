@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { addFile, deleteFile, move, patchFile } from "./move-proof-fixtures.mjs";
-import { moveProof } from "./move-proof.mjs";
+import { formatMoveSummary, moveProof } from "./move-proof.mjs";
 
 const fn = (name) => `export function ${name}() {}`;
 const failure = (file, line, text, reason = "changed") => ({
@@ -73,6 +73,10 @@ test("export star into created file passes", () => {
 test("name that did not move fails", () => {
   const proof = moveProof(diffOf(...fixtureF([named, 'export { h } from "./b";'])));
   assert.deepEqual(proof.failures, [failure("a.ts", 2, 'export { h } from "./b";')]);
+  assert.equal(
+    formatMoveSummary(proof),
+    'moved 2 glue 1 edited 1\na.ts added 2 changed export { h } from "./b";',
+  );
 });
 
 test("name not exported at base fails", () => {

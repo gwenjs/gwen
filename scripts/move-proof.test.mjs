@@ -363,7 +363,19 @@ test("a same-file import swap with no move is changed", () => {
   assert.equal(swapped?.glue, 0);
   assert.equal(swapped?.edited, 1);
   assert.equal(swapped?.pass, false);
-  assert.equal(swapped?.failures?.[0]?.reason, "changed");
+  assert.deepEqual(swapped?.failures, [
+    {
+      file: "src/c.ts",
+      side: "added",
+      line: 1,
+      text: 'import { x } from "./other";',
+      reason: "changed",
+    },
+  ]);
+  assert.equal(
+    hygiene.formatMoveSummary?.(swapped),
+    'moved 0 glue 0 edited 1\nsrc/c.ts added 1 changed import { x } from "./other";',
+  );
   const linked = proof(
     move(
       "src/a.ts",

@@ -316,3 +316,48 @@ test("an edge rule whose kind changes is a map loosening", () => {
   head.kind = "off";
   expectLoosened([edge("edge:@gwenjs/a", "@gwenjs/a", [])], [head], "edge:@gwenjs/a");
 });
+function layersRule(layers) {
+  return { id: "layers:@gwenjs/a", kind: "layers", unit: a, layers, record: "0008", fix: FIX };
+}
+function expectChanged(base, head, id) {
+  expectLoosened([base], [head], id);
+  const same = maps([base], [base], undefined, undefined, quiet);
+  status(same, 0);
+}
+test("a layers change is a map loosening", () => {
+  const base = layersRule([
+    { name: "kernel", paths: ["types/", "utils/"] },
+    { name: "engine", paths: ["engine/"] },
+  ]);
+  const id = "layers:@gwenjs/a";
+  expectChanged(
+    base,
+    layersRule([
+      { name: "kernel", paths: ["types/"] },
+      { name: "engine", paths: ["engine/"] },
+    ]),
+    id,
+  );
+  expectChanged(base, layersRule([base.layers[0]]), id);
+  expectChanged(base, layersRule([...base.layers, { name: "extra", paths: ["extra/"] }]), id);
+});
+test("a forbidden-name change is a map loosening", () => {
+  const base = { id: "forbidden-name:X", kind: "forbidden-name", from: a, name: "GwenEngine" };
+  expectChanged(base, { ...base, name: "Other" }, "forbidden-name:X");
+});
+test("an identifiers change is a map loosening", () => {
+  const base = {
+    id: "identifiers:@gwenjs/a",
+    kind: "identifiers",
+    from: a,
+    words: ["physics"],
+    allow: ["physicsHz"],
+  };
+  expectChanged(base, { ...base, words: [] }, "identifiers:@gwenjs/a");
+  expectChanged(base, { ...base, allow: ["physicsHz", "physicsDt"] }, "identifiers:@gwenjs/a");
+});
+test("a size max change is a map loosening", () => {
+  const base = { id: "size:ts", kind: "size", max: 500 };
+  expectChanged(base, { ...base, max: 600 }, "size:ts");
+  expectChanged(base, { ...base, max: 400 }, "size:ts");
+});
