@@ -18,7 +18,7 @@ export interface CurrentActor {
  * next to its own actor slot, so the system layer does not import the actor layer.
  * @internal
  */
-export const _currentActor = new ContextSlot<CurrentActor>();
+export const _currentActor = /* @__PURE__ */ new ContextSlot<CurrentActor>();
 
 /** Mutable handle for one component on one entity: field reads, field writes and `$set`. */
 export type ComponentHandle<D extends ComponentDef> = InferComponent<D> & {
