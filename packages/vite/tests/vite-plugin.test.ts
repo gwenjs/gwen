@@ -131,7 +131,7 @@ describe("gwen() config hook — optimizeDeps", () => {
     expect(config.optimizeDeps?.include).toContain("@gwenjs/core > @gwenjs/kit");
   });
 
-  it("gwen() config excludes the six core factory subpaths from optimizeDeps and keeps them out of include", async () => {
+  it("gwen() config excludes the two core factory subpaths from optimizeDeps and keeps them out of include", async () => {
     const config = await configFromTmp();
     const factories = ["@gwenjs/core/wasm/light/factory", "@gwenjs/core/wasm/light-dev/factory"];
     expect(config.optimizeDeps?.exclude).toEqual(factories);
