@@ -17,7 +17,7 @@
         "packages/core/src/actor/runtime/use-actor.ts",
         "packages/core/src/actor/runtime/use-layout.ts",
         "packages/core/src/context/scope.ts",
-        "packages/core/src/engine/chunk-query.ts",
+        "packages/core/src/engine/chunk-plan.ts",
         "packages/core/src/engine/context.ts",
         "packages/core/src/engine/engine-entities.ts",
         "packages/core/src/engine/engine-local.ts",
