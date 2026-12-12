@@ -241,21 +241,6 @@ test("verify-red keeps one moved test file below 90 %", () => {
   assert.match(output, /verify-red: KEEP-ONLY packages\/beta\/solo\.test\.mjs/);
   assert.doesNotMatch(output, /verify-red: NOT RED /);
   assert.doesNotMatch(output, /(?:ℹ|#) pass /);
-  // One byte-identical move through V3 (check-pr-contract.mjs) and V4 (verify-red.sh)
-  // with a `gh` that prints no label: KEEP-ONLY, and the label skip stays off.
-  const identical = fixed(testLines("same", "path"));
-  const same = {
-    from: "packages/kit/tests/same.test.mjs",
-    to: "packages/kit/tests/unit/same.test.mjs",
-    base: identical,
-    head: identical,
-  };
-  const both = runMoves([same], undefined, true);
-  assert.equal(both.contract?.status, 0, `${both.contract?.stdout}\n${both.contract?.stderr}`);
-  assert.equal(both.contract?.stdout.trim().split("\n").at(-1), "PR contract ok");
-  assert.equal(both.status, 0, both.output);
-  assert.match(both.output, /verify-red: KEEP-ONLY packages\/kit\/tests\/unit\/same\.test\.mjs/);
-  assert.doesNotMatch(both.output, /verify-red: skip \(label no-red-check\)/);
 });
 
 test("verify-red keeps two moved test files with rewritten imports", () => {
@@ -327,4 +312,20 @@ test("verify-red header and CLAUDE.md state the matched file rule", () => {
     assert.match(text, /90 %/);
     assert.match(text, /previous path/);
   }
+});
+
+test("one fixture passes V3 and V4 with no label", () => {
+  const identical = fixed(testLines("same", "path"));
+  const move = {
+    from: "packages/kit/tests/same.test.mjs",
+    to: "packages/kit/tests/unit/same.test.mjs",
+    base: identical,
+    head: identical,
+  };
+  const { status, output, contract } = runMoves([move], undefined, true);
+  assert.equal(contract?.status, 0, `${contract?.stdout}\n${contract?.stderr}`);
+  assert.equal(contract?.stdout.trim().split("\n").at(-1), "PR contract ok");
+  assert.equal(status, 0, output);
+  assert.match(output, /verify-red: KEEP-ONLY packages\/kit\/tests\/unit\/same\.test\.mjs/);
+  assert.doesNotMatch(output, /verify-red: skip \(label no-red-check\)/);
 });
