@@ -43,12 +43,6 @@ export default defineConfig({
       output: {
         entryFileNames: "[name].js",
         chunkFileNames: "chunks/[name].js",
-        // The slot lives in @gwenjs/kit. This chunk stays for requireEngine / executeAsync.
-        manualChunks(id) {
-          const norm = id.replaceAll("\\", "/");
-          if (norm.endsWith("/engine/context.ts")) return "engine-context";
-          return undefined;
-        },
       },
     },
   },
