@@ -107,7 +107,7 @@ describe("layer seams", () => {
     expect(importsOf(join(src, "engine", "context.ts"), "engine-types")).toEqual([]);
     const owners = sourcesUnder(src).filter(
       (file) =>
-        /export function useEngine\b/.test(textOf(file)) &&
+        /export (?:function|const) useEngine\b/.test(textOf(file)) &&
         /export function asFullEngine\b/.test(textOf(file)),
     );
     expect(owners.length).toBe(1);
