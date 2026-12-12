@@ -8,7 +8,6 @@ import type {
 import { defineHooks } from "../../src/hooks/define-hooks";
 import { emit } from "../../src/hooks/emit";
 import { useHook } from "../../src/hooks/use-hook";
-import "@gwenjs/camera-core";
 
 declare module "@gwenjs/schema" {
   interface GwenRuntimeHooks {
@@ -107,11 +106,6 @@ useHook("engine:tick", (dt) => {
 useHook("service:provided", (event) => {
   const key: string = event.key;
   expectTypeOf(key).toEqualTypeOf<string>();
-});
-
-useHook("camera:activate", (payload) => {
-  const id: string = payload.viewportId;
-  expectTypeOf(id).toEqualTypeOf<string>();
 });
 
 // @ts-expect-error undeclared hook

@@ -8,15 +8,15 @@
 - `@gwenjs/app` `packages/app` tooling allows `@gwenjs/camera-core`, `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics-core`, `@gwenjs/schema`
 - `@gwenjs/camera-core` `packages/camera-core` plugin allows `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/renderer-core`, `@gwenjs/schema`
 - `@gwenjs/core` `packages/core` core allows `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/schema`
-- `@gwenjs/docs-check` `packages/docs-check` tooling allows `@gwenjs/kit`, `@gwenjs/schema`
-- `@gwenjs/integration` `packages/integration` tooling allows `@gwenjs/camera-core`, `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/renderer-core`, `@gwenjs/schema`
+- `@gwenjs/docs-check` `packages/docs-check` tooling allows `@gwenjs/kit`, `@gwenjs/schema`, `@gwenjs/vite`
+- `@gwenjs/integration` `packages/integration` tooling allows `@gwenjs/app`, `@gwenjs/camera-core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/physics3d-fracture`, `@gwenjs/renderer-core`, `@gwenjs/schema`, `@gwenjs/vite`
 - `@gwenjs/kit` `packages/kit` tooling allows `@gwenjs/math`, `@gwenjs/schema`
 - `@gwenjs/math` `packages/math` core allows
 - `@gwenjs/physics-core` `packages/physics-core` contract allows `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/schema`
 - `@gwenjs/physics2d` `packages/physics2d` plugin allows `@gwenjs/camera-core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics-core`, `@gwenjs/renderer-core`, `@gwenjs/schema`, `@gwenjs/vite`
 - `@gwenjs/physics3d` `packages/physics3d` plugin allows `@gwenjs/camera-core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics-core`, `@gwenjs/renderer-core`, `@gwenjs/schema`, `@gwenjs/vite`
 - `@gwenjs/physics3d-fracture` `packages/physics3d-fracture` plugin allows
-- `@gwenjs/plugin-conformance` `packages/plugin-conformance` tooling allows `@gwenjs/app`, `@gwenjs/camera-core`, `@gwenjs/kit`, `@gwenjs/physics-core`, `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/renderer-core`, `@gwenjs/schema`
+- `@gwenjs/plugin-conformance` `packages/plugin-conformance` tooling allows `@gwenjs/app`, `@gwenjs/camera-core`, `@gwenjs/docs-check`, `@gwenjs/kit`, `@gwenjs/physics-core`, `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/renderer-core`, `@gwenjs/schema`
 - `@gwenjs/renderer-core` `packages/renderer-core` plugin allows `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/schema`
 - `@gwenjs/schema` `packages/schema` schema allows
 - `@gwenjs/vite` `packages/vite` tooling allows `@gwenjs/app`, `@gwenjs/camera-core`, `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/math`, `@gwenjs/physics-core`, `@gwenjs/renderer-core`, `@gwenjs/schema`

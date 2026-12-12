@@ -131,7 +131,7 @@ test("arch-check passes without the 36 moved rows", () => {
   }
 });
 
-test("moved tests sit at their destination", () => {
+test("moved files sit at their destination", () => {
   const integration = "packages/integration/tests";
   // Fixtures move with their files.
   for (const name of ["variant-guard", "app-physics2d", "app-physics2d-uses-3d", "app-physics3d", "typed-names"]) {
@@ -228,23 +228,37 @@ test("the map adds the allow pairs", () => {
     const want = [...new Set([...allow(before, id), ...names.map((n) => `@gwenjs/${n}`)])].sort();
     assert.deepEqual([...allow(after, id)].sort(), want, id);
   }
-  // Every other rule is untouched.
+  // Every other rule is untouched, except that the fixtures of integration may name core.
   const others = (map) => map.rules.filter((rule) => !(rule.id in added));
-  assert.deepEqual(others(after), others(before));
-  // The moved files name exactly these units.
+  const coreRule = (map) => map.rules.find((rule) => rule.id === "core-dependency");
+  assert.deepEqual(coreRule(after).fixtures, [
+    "packages/integration/tests/fixtures",
+    ...coreRule(before).fixtures,
+  ]);
+  const withoutFixtures = (map) =>
+    others(map).map((rule) => (rule.id === "core-dependency" ? { ...rule, fixtures: [] } : rule));
+  assert.deepEqual(withoutFixtures(after), withoutFixtures(before));
+  // The moved files name these units: the allow list covers them, core only in fixtures.
   const integration = "packages/integration/tests";
   const pairs = [
-    [[`${integration}/typed-names.test.ts`], ["app", "kit", "physics2d", "vite"]],
-    [[`${integration}/math-error-parity.test.ts`], ["math", "schema"]],
-    [walk(`${integration}/fixtures`).filter((f) => f.endsWith(".ts") && !f.includes("/typed-names/")),
-      ["physics2d", "physics3d", "physics3d-fracture"]],
+    [[`${integration}/typed-names.test.ts`], ["app", "kit", "physics2d", "schema", "vite"], true],
+    [[`${integration}/math-error-parity.test.ts`], ["math", "schema"], true],
+    [
+      walk(`${integration}/fixtures`).filter((f) => f.endsWith(".ts") && !f.includes("/typed-names/")),
+      ["physics2d", "physics3d", "physics3d-fracture"],
+      false,
+    ],
   ];
-  for (const [files, want] of pairs) {
+  for (const [files, want, exact] of pairs) {
     const seen = new Set();
     for (const file of files) for (const unit of specifiers(read(file))) seen.add(unit);
     const got = [...seen].map((unit) => unit.slice("@gwenjs/".length)).sort();
-    assert.deepEqual(got.filter((unit) => !["integration"].includes(unit)), [...want].sort(), files[0]);
-    for (const unit of got) assert.ok(allow(after, "edge:@gwenjs/integration").includes(`@gwenjs/${unit}`), unit);
+    if (exact) assert.deepEqual(got, [...want].sort(), files[0]);
+    else for (const unit of want) assert.ok(got.includes(unit), `${unit} is named by the fixtures`);
+    for (const unit of got) {
+      if (unit === "core" && !exact) continue;
+      assert.ok(allow(after, "edge:@gwenjs/integration").includes(`@gwenjs/${unit}`), unit);
+    }
   }
   assert.ok(allow(after, "edge:@gwenjs/docs-check").includes("@gwenjs/vite"));
   assert.match(read("internals-docs/structure.md"), /`@gwenjs\/docs-check` `packages\/docs-check` tooling allows[^\n]*`@gwenjs\/vite`/);

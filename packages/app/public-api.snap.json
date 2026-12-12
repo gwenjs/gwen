@@ -28,6 +28,7 @@
       "inferModuleName",
       "loadRawGwenConfig",
       "resolveGwenConfig",
+      "resolveLoadedConfig",
       "resolveModuleEntry",
       "scanLocalModuleFiles"
     ],

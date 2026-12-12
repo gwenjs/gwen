@@ -72,7 +72,9 @@ notes/
 # Leftover dev-strip fixtures if a test crashes before cleanup
 .tmp-dev-strip-*
 # Leftover typed-names runs if a test crashes before cleanup
-packages/vite/tests/fixtures/typed-names-run-*
+packages/integration/tests/fixtures/typed-names-run-*
+# Leftover kit-transform fixture projects if a test crashes before cleanup
+packages/docs-check/tests/tmp-kit-fixture-*
 
 # Browser test fixture bundles (built by packages/core/tests/browser/build-site.mjs)
 packages/core/tests/browser/site/**/entry.js

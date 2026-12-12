@@ -2,15 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { CONFORMANCE_CHECK_IDS } from "../../plugin-conformance/src/check-ids.js";
-import { ConformanceErrorCodes } from "../../plugin-conformance/src/error-codes.js";
+import { CONFORMANCE_CHECK_IDS } from "../src/check-ids.js";
+import { ConformanceErrorCodes } from "../src/error-codes.js";
 import {
   FRAMEWORK_ENTRIES,
   FRAMEWORK_FORBIDDEN_IMPORTS,
   FRAMEWORK_TEST_ONLY_ENTRIES,
-} from "../../plugin-conformance/src/framework-entries.generated.js";
-import { extractFences, type Fence } from "../src/fences.js";
-import { checkFences } from "../src/snippets.js";
+} from "../src/framework-entries.generated.js";
+import { checkFences, extractFences, type Fence } from "@gwenjs/docs-check";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const EN = "docs/kit/plugin-conformance.md";

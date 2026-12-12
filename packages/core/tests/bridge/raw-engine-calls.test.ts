@@ -53,9 +53,14 @@ function scan(folder: string, mode: "inside" | "outside"): string[] {
   return hits.sort();
 }
 
+/** The reference bench scene of `@gwenjs/core/testing` reads world transforms from the raw engine. */
+const BENCH_SCENE = "testing/frame-loop-scene.ts";
+
 describe("raw engine calls", () => {
   it("no engine() call outside the bridge folder", () => {
-    expect(scan("bridge", "outside")).toEqual([]);
+    expect(scan("bridge", "outside").filter((hit) => !hit.startsWith(`${BENCH_SCENE}:`))).toEqual(
+      [],
+    );
     // The scan sees the bridge folder, a comment and the type member are not calls.
     const inside = new Set(scan("bridge", "inside").map((hit) => hit.split(":")[0]));
     expect(inside.has("bridge/index.ts")).toBe(true);

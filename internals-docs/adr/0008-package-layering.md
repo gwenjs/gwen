@@ -24,5 +24,7 @@ A test may import only `@gwenjs/core/testing` and `@gwenjs/core/node` from core.
 A cross-package test lives in the unit allowed to import every package it tests.
 A fixture names only the unit that reads it.
 plugin-conformance holds the conformance tests of the framework packages, so it may import physics-core, physics2d and physics3d.
+integration also imports app, kit, math, vite and physics3d-fracture: its tests and fixtures run the pairs they name.
+docs-check imports vite, because its tests run the documented transform examples on the plugin; plugin-conformance imports docs-check, because its docs test reads the fences.
 The `core-dependency` rule in architecture/map.json enforces this, with no baseline entry.
 A relative import stays inside its unit.

@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { KitErrorCodes } from "@gwenjs/kit";
-import { ViteErrorCodes } from "../../vite/src/error-codes.js";
+import { ViteErrorCodes } from "@gwenjs/vite";
 import { extractFences, type Fence } from "../src/fences.js";
 import { checkFences } from "../src/snippets.js";
 

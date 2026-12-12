@@ -8,20 +8,21 @@
  * QueryChunk does not exist on this branch (#65). The onUpdate loop uses
  * today's `useQuery` entity accessor. Transforms live in the WASM layout;
  * Position / Velocity / Health / Enemy live in the TypeScript registry.
- * `createRealEngine` does not accept `debug` (#70). The bench sets the field
- * before sampling.
+ * `createRealEngine` takes the `debug` flag (lint forbids the cast the bench used to set it).
  */
 
 import { execFileSync } from "node:child_process";
 import { statSync } from "node:fs";
 import { cpus } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-import { defineComponent, Types } from "../src/index.js";
-import type { EngineFramePhaseMs, GwenEngine, GwenPlugin } from "../src/index.js";
-import { defineSystem, onRender, onUpdate, useQuery } from "../src/system/index.js";
-import { createRealEngine, type RealEngineHandle } from "../tests/integration-wasm/harness.js";
+import { Types } from "@gwenjs/schema";
+import { defineComponent } from "../schema.js";
+import type { EngineFramePhaseMs } from "../engine/types/frame.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
+import { defineSystem, onRender, onUpdate, useQuery } from "../system/index.js";
+import { wasmArtifactPath } from "./wasm-artifacts.js";
+import { createRealEngine, type RealEngineHandle } from "./create-real-engine.js";
 
 export const Position = defineComponent({
   name: "Position",
@@ -72,10 +73,6 @@ let renderSink = 0;
 let updateFrames = 0;
 let renderFrames = 0;
 
-function repoRoot(): string {
-  return fileURLToPath(new URL("../../..", import.meta.url));
-}
-
 function cpuModel(): string {
   try {
     return execFileSync("sysctl", ["-n", "machdep.cpu.brand_string"], { encoding: "utf8" }).trim();
@@ -85,13 +82,16 @@ function cpuModel(): string {
 }
 
 function machineHeader(variant: "light" | "physics2d"): string {
-  const root = repoRoot();
+  const wasmPath = wasmArtifactPath(variant, "gwen_core_bg.wasm");
+  const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+    encoding: "utf8",
+    cwd: path.dirname(wasmPath),
+  }).trim();
   const osName = execFileSync("uname", ["-srm"], { encoding: "utf8" }).trim();
   const commit = execFileSync("git", ["rev-parse", "HEAD"], {
     encoding: "utf8",
     cwd: root,
   }).trim();
-  const wasmPath = fileURLToPath(new URL(`../wasm/${variant}/gwen_core_bg.wasm`, import.meta.url));
   const wasmStat = statSync(wasmPath);
   const wasmArtifact = path.relative(root, wasmPath).split(path.sep).join("/");
   return [
@@ -120,11 +120,6 @@ function median(values: readonly number[]): number {
     return ((sorted[mid - 1] ?? 0) + (sorted[mid] ?? 0)) / 2;
   }
   return sorted[mid] ?? 0;
-}
-
-function setDebug(engine: GwenEngine, debug: boolean): void {
-  // temporary: createRealEngine takes no debug flag, and the logger keeps its construction value
-  (engine as { debug: boolean }).debug = debug;
 }
 
 function spawnScene(handle: RealEngineHandle, n: number): FrameScene {
@@ -282,8 +277,8 @@ export async function measureFrameLoop(options: FrameLoopMeasureOptions): Promis
         handle = await createRealEngine({
           variant: options.variant,
           maxEntities: FRAME_LOOP_MAX_ENTITIES,
+          debug,
         });
-        setDebug(handle.engine, debug);
         const scene = spawnScene(handle, count);
         if (options.install) names.push(...(await options.install(handle, scene)));
         const system = referenceSystem(handle, scene);

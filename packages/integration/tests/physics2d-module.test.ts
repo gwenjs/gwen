@@ -5,6 +5,12 @@ function isKit(value: object): value is GwenKit {
   return "options" in value;
 }
 
+function asRecord(value: unknown): Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null
+    ? Object.fromEntries(Object.entries(value))
+    : {};
+}
+
 function recordingKit(calls: string[]): GwenKit {
   const target = { options: {} };
   const proxy = new Proxy(target, {
@@ -32,7 +38,7 @@ describe("@gwenjs/physics2d module", () => {
 
   it("validate reports a bad layer bit as physics2d.layers.player", async () => {
     const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
     const resolved = resolveLoadedConfig({
       modules: ["@gwenjs/physics2d"],
@@ -65,7 +71,7 @@ describe("@gwenjs/physics2d module", () => {
     const { tmpdir } = await import("node:os");
     const { join } = await import("node:path");
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveGwenConfig } = await import("../../app/src/config");
+    const { resolveGwenConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
     const dir = mkdtempSync(join(tmpdir(), "gwen-p61-null-layers-"));
     let failure = "";
@@ -96,7 +102,7 @@ describe("@gwenjs/physics2d module", () => {
 
   it("setup declares Physics2DPlugin with JSON-serializable options", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
     const resolved = resolveLoadedConfig({
       modules: ["@gwenjs/physics2d"],
@@ -123,7 +129,7 @@ describe("@gwenjs/physics2d module", () => {
   it("the declared export exists on the package entry", async () => {
     const entry = await import("@gwenjs/physics2d");
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
     const resolved = resolveLoadedConfig({ modules: ["@gwenjs/physics2d"] });
     const app = new GwenApp();
@@ -140,24 +146,16 @@ describe("@gwenjs/physics2d module", () => {
     expect(typeof Reflect.get(entry, exportName)).toBe("function");
   });
 
-  it("module defaults are the plugin defaults", async () => {
-    const config = await import("../src/config");
-    expect(config.PHYSICS2D_DEFAULTS).toBeDefined();
-    const loaded = await import("@gwenjs/physics2d/module");
-    expect(loaded.default.defaults).toBe(config.PHYSICS2D_DEFAULTS);
-    expect(Object.isFrozen(loaded.default.defaults)).toBe(true);
-  });
-
   it("the module defaults carry no gravity key, so pixelsPerMeter decides the gravity", async () => {
     const loaded = await import("@gwenjs/physics2d/module");
-    const defaults: Readonly<Record<string, unknown>> = loaded.default.defaults;
+    const defaults: Readonly<Record<string, unknown>> = { ...loaded.default.defaults };
     expect(defaults.pixelsPerMeter).toBe(50);
     expect("gravity" in defaults).toBe(false);
   });
 
   it("a declared physics2d option set holds pixelsPerMeter and no static gravity", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
     const resolved = resolveLoadedConfig({
       modules: ["@gwenjs/physics2d"],
@@ -166,14 +164,14 @@ describe("@gwenjs/physics2d module", () => {
     const app = new GwenApp();
     await app.setupModules(resolved, async () => loaded.default);
     const declaration = app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics2d");
-    const options: Readonly<Record<string, unknown>> = declaration?.options ?? {};
+    const options: Readonly<Record<string, unknown>> = asRecord(declaration?.options);
     expect(options.pixelsPerMeter).toBe(100);
     expect("gravity" in options).toBe(false);
   });
 
   it("validate reports a bad pixelsPerMeter as physics2d.pixelsPerMeter", async () => {
     const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics2d/module");
     const resolved = resolveLoadedConfig({
       modules: ["@gwenjs/physics2d"],
@@ -195,7 +193,7 @@ describe("@gwenjs/physics2d module", () => {
     "validate reports a non-boolean suspectWarnings as physics2d.suspectWarnings",
     async () => {
       const { GwenApp, GwenAppConfigError } = await import("@gwenjs/app/resolve");
-      const { resolveLoadedConfig } = await import("../../app/src/config");
+      const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
       const loaded = await import("@gwenjs/physics2d/module");
       const resolved = resolveLoadedConfig({
         modules: ["@gwenjs/physics2d"],

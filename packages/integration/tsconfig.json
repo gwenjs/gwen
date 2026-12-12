@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "noEmit": true,
+    "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["tests/**/*.ts", "bench/**/*.ts"]
+  "include": ["tests/**/*.ts", "bench/**/*.ts"],
+  "exclude": ["tests/fixtures"]
 }
