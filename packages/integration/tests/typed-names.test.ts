@@ -7,9 +7,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
 import type { GwenModule } from "@gwenjs/kit/module";
-import { scanScenes } from "../src/scanners/index.js";
-import { gwenHooksPlugin } from "../src/plugins/hooks.js";
-import { gwenWasmModulesDtsPlugin } from "../src/plugins/wasm-modules-dts.js";
+import { gwenHooksPlugin, gwenWasmModulesDtsPlugin } from "@gwenjs/vite/internal";
+import { scanScenes } from "@gwenjs/vite/scanners";
 
 const require = createRequire(import.meta.url);
 const tscBin = require.resolve("typescript/bin/tsc");

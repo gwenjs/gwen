@@ -13,7 +13,7 @@
  * ```
  */
 
-export { resolveGwenConfig } from "./config";
+export { resolveGwenConfig, resolveLoadedConfig } from "./config";
 export { resolveModuleEntry } from "./module-entry";
 export { AppErrorCodes } from "./error-codes";
 export { GwenAppConfigError } from "./config-error";

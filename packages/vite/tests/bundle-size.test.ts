@@ -39,8 +39,13 @@ interface Budget {
 const coreWasm = (v: Variant): string =>
   path.join(repoRoot, "packages/core/wasm", v, "gwen_core_bg.wasm");
 const bvhWasm = path.join(repoRoot, "packages/physics3d/wasm/bvh/gwen_core_bg.wasm");
+/** `app-light` is read here. The 2D and 3D apps need those plugins, so integration holds them. */
 const fixtureRoot = (v: Variant): string =>
-  path.join(repoRoot, "packages/vite/tests/fixtures", `app-${v}`);
+  path.join(
+    repoRoot,
+    v === "light" ? "packages/vite/tests/fixtures" : "packages/integration/tests/fixtures",
+    `app-${v}`,
+  );
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "gwen-bundle-"));
 
 const ssrFixtures = ["app-ssr", "app-ssr-noexternal"] as const;
@@ -351,7 +356,7 @@ describe("bundle-size", () => {
 
   it("app-physics2d-uses-3d fails the build with VITE:VARIANT_REQUIRED naming physics3d", async () => {
     const failure = await build({
-      root: path.join(repoRoot, "packages/vite/tests/fixtures/app-physics2d-uses-3d"),
+      root: path.join(repoRoot, "packages/integration/tests/fixtures/app-physics2d-uses-3d"),
       configFile: false,
       plugins: gwen(),
       logLevel: "silent",

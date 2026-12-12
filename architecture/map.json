@@ -107,7 +107,7 @@
       "id": "edge:@gwenjs/docs-check",
       "kind": "edge",
       "from": "@gwenjs/docs-check",
-      "allow": ["@gwenjs/kit", "@gwenjs/schema"],
+      "allow": ["@gwenjs/kit", "@gwenjs/schema", "@gwenjs/vite"],
       "record": "0008", "fix": "import only an allowed unit"
     },
     {
@@ -115,11 +115,16 @@
       "kind": "edge",
       "from": "@gwenjs/integration",
       "allow": [
+        "@gwenjs/app",
         "@gwenjs/camera-core",
+        "@gwenjs/kit",
+        "@gwenjs/math",
         "@gwenjs/physics2d",
         "@gwenjs/physics3d",
+        "@gwenjs/physics3d-fracture",
         "@gwenjs/renderer-core",
-        "@gwenjs/schema"
+        "@gwenjs/schema",
+        "@gwenjs/vite"
       ],
       "record": "0008", "fix": "import only an allowed unit"
     },
@@ -188,6 +193,7 @@
       "allow": [
         "@gwenjs/app",
         "@gwenjs/camera-core",
+        "@gwenjs/docs-check",
         "@gwenjs/kit",
         "@gwenjs/physics-core",
         "@gwenjs/physics2d",
@@ -264,7 +270,7 @@
         "@gwenjs/plugin-conformance": ["src/runtime"],
         "@gwenjs/renderer-core": ["src/testing"]
       },
-      "fixtures": ["packages/plugin-conformance/tests/fixtures"],
+      "fixtures": ["packages/integration/tests/fixtures", "packages/plugin-conformance/tests/fixtures"],
       "record": "0008", "fix": "import types from @gwenjs/schema and functions from the #gwen/<x> entry; only @gwenjs/app and @gwenjs/vite import @gwenjs/core"
     },
     {

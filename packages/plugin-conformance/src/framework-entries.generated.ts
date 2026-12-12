@@ -278,6 +278,9 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
   "@gwenjs/core/testing": [
     "AllocationReport",
     "CreateRealEngineOptions",
+    "FRAME_LOOP_BOX_HALF",
+    "FRAME_LOOP_MAX_ENTITIES",
+    "FrameScene",
     "MeasureAllocOptions",
     "NO_MEMORY_WASM",
     "RealEngineHandle",
@@ -292,6 +295,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "invalidateWasmModule",
     "isFrameBudgetAdvisory",
     "measureAllocations",
+    "measureFrameLoop",
     "nodeArtefactUrls",
     "resetAutoFallbackLog",
     "setActiveEngine",

@@ -22,3 +22,9 @@ export { WasmBridgeImpl } from "./bridge/wasm-bridge";
 export { invalidateWasmModule } from "./bridge/wasm-module-cache";
 export { createDisposable } from "./disposable";
 export { StringPoolManager } from "./utils/string-pool";
+export {
+  FRAME_LOOP_BOX_HALF,
+  FRAME_LOOP_MAX_ENTITIES,
+  measureFrameLoop,
+} from "./testing/frame-loop-scene";
+export type { FrameScene } from "./testing/frame-loop-scene";

@@ -49,6 +49,7 @@
     "@gwenjs/app": "workspace:^",
     "@gwenjs/camera-core": "workspace:^",
     "@gwenjs/core": "workspace:^",
+    "@gwenjs/docs-check": "workspace:^",
     "@gwenjs/kit": "workspace:^",
     "@gwenjs/physics-core": "workspace:^",
     "@gwenjs/physics2d": "workspace:^",

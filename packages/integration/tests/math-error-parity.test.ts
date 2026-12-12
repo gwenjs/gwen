@@ -3,12 +3,12 @@
  * The class lives in @gwenjs/math and does not import this package.
  */
 import { describe, expect, it } from "vitest";
-import {
-  errorDocsUrl,
-  GwenError,
-  renderGwenMessage,
-  type GwenErrorOptions,
-} from "../src/errors.js";
+import { errorDocsUrl, GwenError, type GwenErrorOptions } from "@gwenjs/schema";
+
+/** The grammar string of GwenError: no `docsBase` on the base class, so the default docs base. */
+function renderGwenMessage(code: string, what: string, options: GwenErrorOptions): string {
+  return new GwenError(code, what, options).message;
+}
 
 interface MathErrorInstance {
   message: string;

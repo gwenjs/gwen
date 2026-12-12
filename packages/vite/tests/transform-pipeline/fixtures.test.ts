@@ -26,6 +26,10 @@ import {
 
 const packageRoot = fileURLToPath(new URL("../../", import.meta.url));
 const fixturesRoot = fileURLToPath(new URL("../fixtures/", import.meta.url));
+/** The `variant-guard` cases import the plugins, so integration holds them. */
+const variantGuardRoot = fileURLToPath(
+  new URL("../../../integration/tests/fixtures/variant-guard/", import.meta.url),
+);
 
 /**
  * Project root of the `variant-guard` cases. The packages their inputs import are installed in
@@ -61,9 +65,14 @@ function isFixtureCase(dir: string): boolean {
 
 function discoverCases(): readonly FixtureDir[] {
   const found: FixtureDir[] = [];
-  for (const unit of readdirSync(fixturesRoot, { withFileTypes: true })) {
-    if (!unit.isDirectory()) continue;
-    const unitDir = join(fixturesRoot, unit.name);
+  const units = [
+    ...readdirSync(fixturesRoot, { withFileTypes: true })
+      .filter((unit) => unit.isDirectory())
+      .map((unit) => ({ name: unit.name, dir: join(fixturesRoot, unit.name) })),
+    { name: "variant-guard", dir: variantGuardRoot },
+  ];
+  for (const unit of units) {
+    const unitDir = unit.dir;
     for (const entry of readdirSync(unitDir, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const dir = join(unitDir, entry.name);
@@ -367,7 +376,7 @@ function importerPath(): string {
 }
 
 async function expectGuardError(name: string, source: string, what: string, fix: string) {
-  const dir = join(fixturesRoot, "variant-guard", name);
+  const dir = join(variantGuardRoot, name);
   const fixture = fixtureCase(dir);
   const offset = fixture.input.indexOf(`"${source}"`);
   expect(offset).toBeGreaterThanOrEqual(0);

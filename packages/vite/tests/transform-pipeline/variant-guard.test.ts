@@ -1,6 +1,6 @@
 /**
  * `gwen:variant-guard` raises `VITE:VARIANT_REQUIRED` for a value import of a variant package.
- * Fixtures under tests/fixtures/variant-guard/<case>/ end with one `// offender` line:
+ * Fixtures under packages/integration/tests/fixtures/variant-guard/<case>/ end with one `// offender` line:
  * every allowed form comes first, so a guard that flags one of them moves the error line.
  */
 
@@ -35,7 +35,9 @@ import {
   runPipeline,
 } from "./helpers.js";
 
-const guardFixtures = fileURLToPath(new URL("../fixtures/variant-guard/", import.meta.url));
+const guardFixtures = fileURLToPath(
+  new URL("../../../integration/tests/fixtures/variant-guard/", import.meta.url),
+);
 const CODE = "VITE:VARIANT_REQUIRED";
 const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 

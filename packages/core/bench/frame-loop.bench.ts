@@ -1,6 +1,6 @@
 import { bench } from "vitest";
 
-import { measureFrameLoop } from "./frame-loop-scene.js";
+import { measureFrameLoop } from "../src/testing/frame-loop-scene.js";
 
 bench("light reference scene", () => measureFrameLoop({ variant: "light", copyFloor: true }), {
   iterations: 1,

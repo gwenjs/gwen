@@ -32,7 +32,7 @@ describe("@gwenjs/physics3d module export", () => {
 
   it("setup declares Physics3DPlugin with JSON-serializable options", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
     const gravity = { x: 0, y: -9.81, z: 0 };
     const resolved = resolveLoadedConfig({
@@ -60,7 +60,7 @@ describe("@gwenjs/physics3d module export", () => {
   it("the declared export exists on the package entry", async () => {
     const entry = await import("@gwenjs/physics3d");
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
     const gravity = { x: 0, y: -9.81, z: 0 };
     const resolved = resolveLoadedConfig({
@@ -83,7 +83,7 @@ describe("@gwenjs/physics3d module export", () => {
 
   it("the module hands the app a vite plugin named gwen:physics3d that has no transform hook", async () => {
     const { GwenApp } = await import("@gwenjs/app/resolve");
-    const { resolveLoadedConfig } = await import("../../app/src/config");
+    const { resolveLoadedConfig } = await import("@gwenjs/app/resolve");
     const loaded = await import("@gwenjs/physics3d/module");
     const resolved = resolveLoadedConfig({ modules: ["@gwenjs/physics3d"] });
     const app = new GwenApp();

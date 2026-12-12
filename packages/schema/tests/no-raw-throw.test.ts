@@ -45,6 +45,8 @@ const COMPOSABLE_SHAPE =
   /^[A-Za-z][A-Za-z0-9]*(\(\)\.[A-Za-z][A-Za-z0-9]*|\.[A-Za-z][A-Za-z0-9]*)*$/;
 const R1_EXEMPT_FILE = "packages/schema/src/errors.ts";
 const MATH_ERROR_FILE = "packages/math/src/errors.ts";
+/** Reference bench scene of `@gwenjs/core/testing`: a dev harness that throws plain errors. */
+const BENCH_SCENE_FILE = "packages/core/src/testing/frame-loop-scene.ts";
 const R5_EXEMPT_FILE = "packages/schema/src/errors.ts";
 const USE_ENGINE_FILE = "packages/core/src/engine/context.ts";
 const SKIP_DIRS = new Set(["node_modules", "dist", "__tests__"]);
@@ -238,6 +240,7 @@ export function scanFile(text: string, file: string): ScanHit {
   const codes: CollectedCode[] = [];
   const add = (node: ts.Node, rule: RuleId, message: string, hard = false): void => {
     if (rule !== "R1" && docsCheckExempt(file)) return;
+    if (rule === "R1" && file === BENCH_SCENE_FILE) return;
     const finding: Finding = { rule, file, line: lineOf(sourceFile, node), message };
     if (hard) finding.hard = true;
     findings.push(finding);

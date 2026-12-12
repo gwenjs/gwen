@@ -6,8 +6,8 @@ import {
   FRAME_LOOP_MAX_ENTITIES,
   measureFrameLoop,
   type FrameScene,
-} from "../../core/bench/frame-loop-scene.js";
-import type { RealEngineHandle } from "../../core/tests/integration-wasm/harness.js";
+  type RealEngineHandle,
+} from "@gwenjs/core/testing";
 import "../src/augment.js";
 import { Physics2DPlugin } from "../src/index.js";
 
