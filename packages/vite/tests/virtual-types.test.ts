@@ -176,7 +176,7 @@ describe("engine entry editor types", () => {
       "@gwenjs/core/bridge": "./packages/core/src/bridge/index.ts",
       "@gwenjs/core/system": "./packages/core/src/system/index.ts",
       "@gwenjs/core/actor": "./packages/core/src/actor/index.ts",
-      "@gwenjs/core/scene": "./packages/core/src/scene/index.ts",
+      "@gwenjs/core/scene": "./packages/core/src/scene-entry.ts",
       "@gwenjs/core/tween": "./packages/core/src/tween/index.ts",
     };
     expect(ENGINE_ENTRIES.map((entry) => entry.target).sort()).toEqual(Object.keys(source).sort());

@@ -37,7 +37,8 @@ vi.mock("#gwen/core", () => ({
 }));
 
 import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine, GwenContextError } from "../../core/src/engine/context.ts";
+import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
+import { GwenContextError } from "@gwenjs/kit";
 import { CoreErrorCodes, GwenPluginNotFoundError } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import type { GwenEngine } from "#gwen/core";

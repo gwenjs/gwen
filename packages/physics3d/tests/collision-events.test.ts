@@ -77,7 +77,8 @@ vi.mock("#gwen/core", () => ({
 }));
 
 import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine, GwenContextError } from "../../core/src/engine/context.ts";
+import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
+import { GwenContextError } from "@gwenjs/kit";
 import {
   CoreErrorCodes,
   GwenPluginNotFoundError,
