@@ -287,3 +287,22 @@ test("the bench imports core only from testing", () => {
   const resolve = read("packages/app/src/resolve.ts");
   assert.match(resolve, /resolveLoadedConfig/);
 });
+
+test("integration app fixtures are workspace packages", () => {
+  const workspace = read("pnpm-workspace.yaml");
+  assert.match(workspace, /^\s*-\s*'packages\/integration\/tests\/fixtures\/app-\*'\s*$/m);
+  assert.match(workspace, /^\s*-\s*'packages\/vite\/tests\/fixtures\/app-\*'\s*$/m);
+  const lock = read("pnpm-lock.yaml");
+  for (const name of ["app-physics2d", "app-physics2d-uses-3d", "app-physics3d"]) {
+    assert.ok(
+      lock.includes(`\n  packages/integration/tests/fixtures/${name}:\n`),
+      `${name} is an importer of the lockfile`,
+    );
+  }
+  for (const name of ["app-hmr", "app-light", "app-ssr"]) {
+    assert.ok(
+      lock.includes(`\n  packages/vite/tests/fixtures/${name}:\n`),
+      `vite ${name} stays an importer`,
+    );
+  }
+});
