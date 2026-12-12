@@ -35,7 +35,7 @@ export function useWasmSurface<Exports extends object = WasmEngineBase>(
   return new SurfaceHandle(getWasmBridge(composable), surface);
 }
 
-function liveExports<Exports extends object>(engine: WasmEngineBase): WasmEngineBase & Exports;
+function liveExports<Exports extends object>(engine: WasmEngineBase): Exports;
 function liveExports(engine: WasmEngineBase): WasmEngineBase {
   return engine;
 }
@@ -56,7 +56,7 @@ class SurfaceHandle<Exports extends object = WasmEngineBase> implements WasmSurf
     this.accepts = (code): code is string => typeof code === "string" && code.startsWith(prefix);
   }
 
-  get exports(): WasmEngineBase & Exports {
+  get exports(): Exports {
     return liveExports(this.bridge.engine());
   }
 

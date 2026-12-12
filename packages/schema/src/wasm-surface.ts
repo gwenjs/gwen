@@ -35,10 +35,10 @@ export interface WasmSurfaceSpec<Exports extends object = WasmEngineBase> {
   readonly codePrefix: string;
 }
 
-/** One surface bound to the current engine. `exports` is the base exports and that plugin's live glue. */
+/** One surface bound to the current engine. `exports` is that plugin's live glue, typed as its own `Exports`. */
 export interface WasmSurfaceHandle<Exports extends object = WasmEngineBase> {
   readonly variant: GwenCoreBuildName;
-  readonly exports: WasmEngineBase & Exports;
+  readonly exports: Exports;
   requireExports(): void;
   readonly memory: WebAssembly.Memory | null;
   mapError(err: unknown, exportName: string): unknown;
