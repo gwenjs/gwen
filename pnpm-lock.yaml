@@ -509,6 +509,15 @@ importers:
       '@gwenjs/kit':
         specifier: workspace:^
         version: link:../kit
+      '@gwenjs/physics-core':
+        specifier: workspace:^
+        version: link:../physics-core
+      '@gwenjs/physics2d':
+        specifier: workspace:^
+        version: link:../physics2d
+      '@gwenjs/physics3d':
+        specifier: workspace:^
+        version: link:../physics3d
       '@gwenjs/renderer-core':
         specifier: workspace:^
         version: link:../renderer-core

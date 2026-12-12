@@ -189,6 +189,9 @@
         "@gwenjs/app",
         "@gwenjs/camera-core",
         "@gwenjs/kit",
+        "@gwenjs/physics-core",
+        "@gwenjs/physics2d",
+        "@gwenjs/physics3d",
         "@gwenjs/renderer-core",
         "@gwenjs/schema"
       ],

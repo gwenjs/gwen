@@ -17,7 +17,7 @@
  */
 import { describe, it, expect } from "vitest";
 import type { EntityId } from "#gwen/core";
-import { createRealEngine } from "../../core/tests/integration-wasm/harness.js";
+import { createRealEngine } from "@gwenjs/core/testing";
 import "../src/augment.js";
 import { Physics3DPlugin } from "../src/plugin/index.js";
 import { createPluginContext } from "../src/plugin/plugin-context.js";
