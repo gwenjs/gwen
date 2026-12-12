@@ -22,6 +22,7 @@ import {
   onUpdate,
   useQuery,
 } from "../../src/system/runtime/define-system";
+import { useComponent } from "../../src/system/runtime/use-component";
 
 const engines: GwenEngine[] = [];
 
@@ -76,6 +77,20 @@ describe.runIf(__GWEN_DEV__)("hotReplaceActor", () => {
       { tag: "new" },
       { tag: "new" },
     ]);
+  });
+
+  it("a rebuilt factory reads its entity component through useComponent(def)", async () => {
+    const engine = await boot();
+    const Unit = defineActor("Unit", HpPrefab, () => ({ hp: -1 }));
+    const Unit2 = defineActor("Unit", HpPrefab, () => ({ hp: useComponent(Hp).hp }));
+    await engine.use(Unit._plugin);
+    const id = Unit._plugin.spawn();
+    engine.addComponent(id, Hp, { hp: 42 });
+
+    const report = await hotReplaceActor(Unit, Unit2);
+
+    expect(report).toEqual({ status: "applied", kind: "actor", name: "Unit", count: 1 });
+    expect(Unit._instances.get(id)?.api).toEqual({ hp: 42 });
   });
 
   it("the new factory receives the stored props", async () => {
