@@ -470,3 +470,15 @@ test("integration app fixtures are workspace packages", () => {
     );
   }
 });
+
+test("the frame-loop scene defines nothing when core/testing is imported", () => {
+  // Every real-engine test imports `@gwenjs/core/testing`. A component defined at import there
+  // moved the physics2d allocation gate from 1.26 to 33.26 B per call (run 49040181933).
+  const scene = read("packages/core/src/testing/frame-loop-scene.ts");
+  const atImport = scene
+    .split("\n")
+    .filter((line) => /^(export )?(const|let|var)\s.*\bdefineComponent\(/.test(line));
+  assert.deepEqual(atImport, [], "a component is defined at module level");
+  assert.match(scene, /function defineSceneComponents\(/);
+  assert.match(scene, /sceneComponents \?\?= defineSceneComponents\(\)/, "defined on first use");
+});
