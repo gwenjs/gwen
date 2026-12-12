@@ -181,7 +181,7 @@
     {"rule":"relative-import","file":"packages/physics3d/tests/wasm-errors.test.ts","to":"@gwenjs/physics-core","from":"@gwenjs/physics3d","count":1},
     {"rule":"relative-import","file":"packages/vite/tests/transform-pipeline/kit-transform.test.ts","to":"@gwenjs/docs-check","from":"@gwenjs/vite","count":1},
     {"rule":"size:ts","file":"packages/core/src/actor/runtime/pool/define-actor-pool.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":699,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
-    {"rule":"size:ts","file":"packages/core/src/engine/engine-entities.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":723,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
+    {"rule":"size:ts","file":"packages/core/src/engine/engine-entities.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":542,"ticket":"#759","reason":"the queries and the component rows left it; the file is still over the size ceiling"},
     {"rule":"size:ts","file":"packages/core/src/engine/plugin-registry.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":662,"ticket":"#759","reason":"no ticket of #759 splits this file yet"},
     {"rule":"size:ts","file":"packages/core/src/bridge/wasm-bridge.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":813,"ticket":"#825","reason":"the WASM bridge class file, loader and errors leave it in #825"},
     {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/actor/runtime/define-actor.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1,"ticket":"#872","reason":"names the whole engine; takes the facet it uses when its ticket of #872 lands"},
