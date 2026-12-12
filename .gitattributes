@@ -17,6 +17,7 @@ packages/renderer-core/public-api.snap.json generated
 packages/schema/public-api.snap.json generated
 packages/schema/src/framework-ranges.generated.ts generated
 packages/vite/public-api.snap.json generated
+packages/vite/src/core-variant.generated.ts generated
 scripts/wasm-factory.golden.json generated
 scripts/wasm-interface/light.lock.json generated
 scripts/wasm-interface/physics2d.lock.json generated
