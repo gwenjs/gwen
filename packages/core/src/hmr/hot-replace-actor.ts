@@ -3,7 +3,8 @@ import { CoreErrorCodes } from "../engine/engine-errors.js";
 import type { GwenEngine } from "../engine/engine-types.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { isLive, settle } from "./frame.js";
-import { actorControlOf, type HotActorControl, type RespawnResult } from "./actor-installs.js";
+import { actorControlOf } from "./actor-installs.js";
+import type { HotActorControl, RespawnResult } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
 function applied(name: string, count: number): GwenHotReport {

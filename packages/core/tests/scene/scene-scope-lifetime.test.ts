@@ -4,7 +4,7 @@ import { definePlugin } from "@gwenjs/kit/plugin";
 import { onCleanup, useHook } from "../../src/index.js";
 import type { GwenEngine } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
-import { defineScene, defineSceneRouter, useSceneRouter } from "../../src/scene/index.js";
+import { defineScene, defineSceneRouter, useSceneRouter } from "../../src/scene-entry.js";
 
 const engines: GwenEngine[] = [];
 

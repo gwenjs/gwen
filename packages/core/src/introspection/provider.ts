@@ -40,7 +40,7 @@ import {
 import type { ScopedHookable } from "../hooks/scoped-hookable.js";
 import { isEngineOwnedService } from "../engine/service-container.js";
 import { createEntityReader, type EntityReaderDeps } from "./entities.js";
-import type { SystemTiming } from "./timing.js";
+import type { SystemTiming } from "../hooks/timing-seam.js";
 
 /** Extension surface copied off a plugin. Major and minor only. */
 interface ExtensionApi {

@@ -9,7 +9,7 @@ import {
   readQueryEngine,
 } from "../../engine/engine-internals";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 
 /**
  * Returns a lazy iterable of the public APIs of actor instances whose entity

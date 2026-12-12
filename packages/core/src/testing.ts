@@ -6,6 +6,7 @@
  * `createRealEngine` reads the wasm artifacts with `node:fs`. Node and jsdom can import this file. A browser test runner cannot.
  */
 
+import { installDev } from "./dev-install.js";
 export { createRealEngine, resetAutoFallbackLog } from "./testing/create-real-engine";
 export { isFrameBudgetAdvisory } from "./testing/is-frame-budget-advisory";
 export type { CreateRealEngineOptions, RealEngineHandle } from "./testing/create-real-engine";
@@ -28,3 +29,5 @@ export {
   measureFrameLoop,
 } from "./testing/frame-loop-scene";
 export type { FrameScene } from "./testing/frame-loop-scene";
+
+installDev();

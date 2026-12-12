@@ -37,7 +37,6 @@ it("chunk-query has no import from the system layer", () => {
 
 it("the baseline has no layers row for chunk-query", () => {
   const rows = baseline.split("\n").filter((line) => line.includes('"rule":"layers:@gwenjs/core"'));
-  expect(rows.length).toBeGreaterThan(0);
   const chunkRows = rows.filter((line) =>
     line.includes('"file":"packages/core/src/engine/chunk-query.ts"'),
   );

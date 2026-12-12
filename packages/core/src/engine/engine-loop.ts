@@ -26,7 +26,7 @@ import {
 import { recordPhaseBudget } from "./phase-budget.js";
 import { setFramePhase } from "./engine-internals.js";
 import { transformBridge } from "../bridge/transform-bridge.js";
-import { beginPass, setPassOn } from "../introspection/timing-store.js";
+import { beginPass, setPassOn } from "./dev-seam.js";
 
 /** The frame clock. The scope timer reads it through the engine's frame meter. */
 function clockNow(): number {

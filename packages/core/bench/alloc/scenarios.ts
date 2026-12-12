@@ -5,7 +5,7 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { componentStaging } from "../../src/engine/chunk-lanes";
-import { useEngine } from "../../src/engine/context";
+import { useEngine } from "../../src/engine/engine-local";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry";
 import type { EntityId } from "../../src/engine/engine-api";
 import { unwrapEngine } from "../../src/engine/engine-local";

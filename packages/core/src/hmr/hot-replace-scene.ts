@@ -17,13 +17,8 @@ import { hotReplaceActor } from "./hot-replace-actor.js";
 import { isLive, settle } from "./frame.js";
 import { hotReplaceSystem } from "./hot-replace-system.js";
 import { registerSceneHandles } from "./scene-handles.js";
-import {
-  actorOwnerOf,
-  factoryOf,
-  handleOf,
-  sceneRecordOf,
-  type SceneSystemFactory,
-} from "./scene-installs.js";
+import { actorOwnerOf, handleOf, sceneRecordOf } from "./scene-installs.js";
+import { factoryOf, type SceneSystemFactory } from "../scene/runtime/dev-seam.js";
 import { sceneIsEntered } from "../scene/engine-plugin.js";
 import type {
   SceneDefinition,

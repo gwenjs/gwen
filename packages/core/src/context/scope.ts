@@ -12,7 +12,9 @@
  * @module
  */
 
+import type { Hookable } from "hookable";
 import type {
+  EngineErrorBus,
   GwenEngineBase,
   GwenRuntimeHookName,
   GwenRuntimeHooks,
@@ -22,11 +24,20 @@ import type {
 import { assertHookName } from "../hooks/hook-name.js";
 import { getCurrentScope, _setCurrentScope } from "@gwenjs/kit";
 import { ScopedHookable } from "../hooks/scoped-hookable.js";
-import type { GwenEngine } from "../engine/engine-types.js";
-import { enterSystemDepth, leaveSystemDepth } from "../engine/engine-internals.js";
+import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
 
 let _scopeIdCounter = 0;
+
+/**
+ * What a scope runs on: the engine base surface, the real hook bus behind `hooks`, the frame
+ * counter and the error bus. Every `GwenEngine` is one.
+ */
+export interface ScopeEngine extends GwenEngineBase {
+  readonly hooks: Hookable<GwenRuntimeHooks> & GwenEngineBase["hooks"];
+  readonly frameCount: number;
+  readonly errors: EngineErrorBus;
+}
 
 /**
  * Unified execution context for every GWEN runtime object (engine, plugin, scene, actor, system).
@@ -77,7 +88,7 @@ export class GwenScope implements IGwenScope {
   }
 
   constructor(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     meta: Omit<GwenScopeMeta, "id"> & { id?: string },
     parent: GwenScope | null = null,
     customHookable?: ScopedHookable,
@@ -195,7 +206,7 @@ export class GwenScope implements IGwenScope {
 }
 
 /** `engine` is `GwenEngineBase` and has no frame counter. System hooks need one. */
-function isScopeEngine(value: unknown): value is GwenEngine {
+function isScopeEngine(value: unknown): value is ScopeEngine {
   if (typeof value !== "object" || value === null) return false;
   const frameCount: unknown = Reflect.get(value, "frameCount");
   const errors: unknown = Reflect.get(value, "errors");
@@ -209,7 +220,7 @@ function isScopeEngine(value: unknown): value is GwenEngine {
  * The key must equal `gwenEngineSelf` in `engine/engine-local.ts`. It is not imported because
  * that file imports `engine/context.ts`, which imports this file: a value import closes a cycle.
  */
-function realEngineOf(engine: GwenEngine): GwenEngine {
+function realEngineOf(engine: ScopeEngine): ScopeEngine {
   const inner: unknown = Reflect.get(engine, Symbol.for("@gwenjs/engine"));
   return isScopeEngine(inner) ? inner : engine;
 }
@@ -227,7 +238,7 @@ export function isUpdatePhaseHook(event: string): boolean {
  * System hooks, and plugin update-phase hooks in dev. Depth stays up until a returned thenable settles.
  * A sync hook drops it before returning, including when the guard swallows a throw.
  */
-export function withSystemDepth(engine: GwenEngine, handler: GuardedHook): GuardedHook {
+export function withSystemDepth(engine: GwenEngineBase, handler: GuardedHook): GuardedHook {
   return function tracked(a: unknown, b: unknown, c: unknown, d: unknown): unknown {
     enterSystemDepth(engine);
     try {
@@ -247,7 +258,10 @@ export function withSystemDepth(engine: GwenEngine, handler: GuardedHook): Guard
   };
 }
 
-function settleSystemDepth(engine: GwenEngine, result: PromiseLike<unknown>): PromiseLike<unknown> {
+function settleSystemDepth(
+  engine: GwenEngineBase,
+  result: PromiseLike<unknown>,
+): PromiseLike<unknown> {
   let left = false;
   const leave = (): void => {
     if (left) return;

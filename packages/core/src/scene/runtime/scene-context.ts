@@ -22,7 +22,7 @@ import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
 import type { SceneRegistrar } from "./scene-registrar";
 import { GwenScope } from "../../context/scope.js";
 import { createDisposable } from "../../disposable.js";
-import { rememberSceneScope } from "../../hmr/scene-installs.js";
+import { sceneDev } from "./dev-seam.js";
 
 // ─── Internal context type ────────────────────────────────────────────────────
 
@@ -90,7 +90,7 @@ export function _withSceneContext(factory: () => void, owner?: object): SceneSet
   }
   // Dev only: a swap also disposes this scope, before stop(). A production build stores nothing.
   if (__GWEN_DEV__) {
-    if (owner !== undefined && sceneScope !== null) rememberSceneScope(owner, sceneScope);
+    if (owner !== undefined && sceneScope !== null) sceneDev().rememberScope(owner, sceneScope);
   }
 
   _sceneCtx.run(ctx, () => {

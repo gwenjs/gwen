@@ -1,15 +1,13 @@
 /**
  * @file RFC-005 — Composable context system for @gwenjs/core
  *
- * Provides `engineContext` (the kit engine slot) and the `useEngine()` composable.
- * The engine wraps its entire frame loop and plugin setup calls in this context,
- * making composables available without explicit parameter passing.
+ * Provides `engineContext` (the kit engine slot) and the async helpers. The engine wraps its
+ * entire frame loop and plugin setup calls in this context, making composables available
+ * without explicit parameter passing. `useEngine()` lives in `engine-local.ts`.
  */
 
 import { _engineSlot, GwenContextError, GwenContextErrorCodes, type EngineSlot } from "@gwenjs/kit";
-import type { GwenEngineBase } from "@gwenjs/schema";
-import type { GwenEngine } from "./engine-types";
-import { GwenScope } from "../context/scope.js";
+import { GwenScope, type ScopeEngine } from "../context/scope.js";
 
 export { GwenContextError, GwenContextErrorCodes };
 export type { GwenContextErrorCode } from "@gwenjs/kit";
@@ -17,11 +15,8 @@ export type { GwenContextErrorCode } from "@gwenjs/kit";
 // ─── Context ─────────────────────────────────────────────────────────────────
 
 /**
- * The kit engine slot, narrowed to {@link GwenEngine}.
- *
- * Kit types the slot as `GwenEngineBase` (`packages/schema/src/plugin.ts:106`).
- * Core narrows it to `GwenEngine` (`packages/core/src/engine/engine-types.ts:480`)
- * because only code typed against core writes the slot. Those writers all pass a `GwenEngine`.
+ * The kit engine slot, narrowed to {@link ScopeEngine}: the engine base and its real hook bus.
+ * Kit types it as `GwenEngineBase`. Core code that needs the full `GwenEngine` calls `useEngine()` (`engine/engine-local.ts`).
  *
  * Active during:
  * - `engine.run(fn)` — explicit context scoping
@@ -31,22 +26,20 @@ export type { GwenContextErrorCode } from "@gwenjs/kit";
  *
  * @internal — import `useEngine()` instead for public usage
  */
-export const engineContext = _engineSlot as EngineSlot<GwenEngine>; // boundary: the kit slot is untyped; core fixes its engine type
+export const engineContext = _engineSlot as EngineSlot<ScopeEngine>; // boundary: the kit slot is typed with the engine base; every writer passes an engine that owns a real hook bus
 
 /**
- * Narrows the engine that a plugin `setup()` receives to {@link GwenEngine}.
+ * The engine that is current, as {@link ScopeEngine}. `useEngine()` narrows it to the full engine.
  *
- * `GwenPlugin.setup` is typed with `GwenEngineBase`, but core hands every plugin its full
- * engine. Plugins that need a member the base leaves out, such as `errors` or `frameCount`,
- * call this once instead of casting. Entity calls in `setup()` stay an anti-pattern (see
- * `GwenEngineBase`). It is a type-only narrowing: it returns `base` itself.
- *
- * @param base - The engine a plugin `setup()` received.
- * @returns The same object, typed as the full engine.
- * Public export of `@gwenjs/core`.
+ * @param composable - Name reported when no engine is current.
+ * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
  */
-export function asFullEngine(base: GwenEngineBase): GwenEngine {
-  return base as GwenEngine; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine
+export function requireEngine(composable = "useEngine"): ScopeEngine {
+  const engine = engineContext.tryUse();
+  if (!engine) {
+    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, composable);
+  }
+  return engine;
 }
 
 // ─── Async context helpers ────────────────────────────────────────────────────
@@ -147,51 +140,4 @@ export function withAsyncContext<T extends (...args: unknown[]) => Promise<unkno
     });
   };
   return wrapped as T; // boundary: T is any subtype of the constraint, and the wrapper is typed as the constraint only
-}
-
-// ─── useEngine() ─────────────────────────────────────────────────────────────
-
-/**
- * Returns the currently active {@link GwenEngine} instance.
- *
- * Must be called within an active engine context:
- * - Inside `defineSystem()` factory or any of its frame hooks
- * - Inside `defineScene()` factory
- * - Inside `engine.run(fn)`
- * - Inside `onEnter()` or `onExit()` (sync or async — handled by Vite transform)
- * - Inside `withAsyncContext()` wrapper
- *
- * @param composable - Name reported when no engine is current. Defaults to `useEngine`.
- * @throws {GwenContextError} `CORE:OUTSIDE_ENGINE_CONTEXT` when no engine is current.
- *   `composable` and `validContexts` name the call and the valid contexts.
- *
- * @example Inside engine.run():
- * ```typescript
- * const instance = engine.run(() => useEngine()) // instance === engine ✓
- * ```
- *
- * @example Inside defineSystem():
- * ```typescript
- * const mySystem = defineSystem(() => {
- *   const engine = useEngine()
- *   onUpdate((dt) => { /* engine available here too *\/ })
- * })
- * ```
- *
- * @example Inside async onEnter (requires \@gwenjs/vite):
- * ```typescript
- * const Scene = defineScene('game', () => {
- *   onEnter(async () => {
- *     await loadAssets()
- *     const engine = useEngine() // ✅ context restored by Vite transform
- *   })
- * })
- * ```
- */
-export function useEngine(composable = "useEngine"): GwenEngine {
-  const engine = engineContext.tryUse();
-  if (!engine) {
-    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, composable);
-  }
-  return engine;
 }

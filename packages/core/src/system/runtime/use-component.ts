@@ -1,4 +1,5 @@
-import { GwenContextError, GwenContextErrorCodes, useEngine } from "../../engine/context";
+import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { ContextSlot } from "../../engine/context-slot";
 import type { GwenEngine } from "../../engine/engine-types";
 import type { EntityId } from "../../engine/engine-api";

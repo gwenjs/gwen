@@ -123,7 +123,7 @@ describe("dev install", () => {
     expect(body.startsWith("if (__GWEN_DEV__) {")).toBe(true);
     let guardDepth = 0;
     let guardEnd = -1;
-    for (let at = 0; at < body.length; at += 1) {
+    for (let at = body.indexOf("{"); at < body.length; at += 1) {
       if (body[at] === "{") guardDepth += 1;
       if (body[at] === "}") guardDepth -= 1;
       if (guardDepth === 0) {

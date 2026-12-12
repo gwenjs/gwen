@@ -20,7 +20,7 @@ import type { GwenEngine } from "./engine-types.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { componentStaging } from "./chunk-lanes.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
-import { stringPoolFor } from "../utils/string-pool.js";
+import { stringPoolFor } from "./string-pool-for.js";
 import { unwrapEngine } from "./engine-local.js";
 
 /**

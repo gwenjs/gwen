@@ -3,7 +3,7 @@ import type { GwenErrorPayload } from "@gwenjs/schema";
 import { createEngine } from "../../src/node.js";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
 import type { GwenEngine } from "../../src/engine/engine-types.js";
-import { useEngine } from "../../src/engine/context.js";
+import { useEngine } from "../../src/engine/engine-local.js";
 import { GwenScenePreloadError } from "../../src/scene/scene-preload-error.js";
 import { defineScene } from "../../src/scene/runtime/define-scene.js";
 import { onEnter, onExit, onPreload } from "../../src/scene/runtime/scene-context.js";

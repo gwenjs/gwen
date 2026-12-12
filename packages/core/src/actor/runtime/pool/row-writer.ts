@@ -4,7 +4,7 @@ import { componentRegistryFor } from "../../../engine/engine-component-registry"
 import type { EntityId } from "../../../engine/engine-api";
 import type { WasmBridgeImpl } from "../../../bridge/wasm-bridge";
 import { computeSchemaLayout } from "../../../schema.js";
-import { stringPoolFor } from "../../../utils/string-pool.js";
+import { stringPoolFor } from "../../../engine/string-pool-for.js";
 import { entityGeneration, entityIndex } from "../../../types/entity";
 import { uncheckedAt } from "@gwenjs/kit";
 import type { PrefabDefinition } from "../define-prefab";

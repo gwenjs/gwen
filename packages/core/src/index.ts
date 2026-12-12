@@ -6,6 +6,11 @@
 //   @gwenjs/core/tween   — useTween, useSequence, easing functions
 // Framework bootstrap lives in @gwenjs/core/bootstrap, dev hot-reload in @gwenjs/core/hmr.
 
+/// <reference path="./tween/runtime/tween-manager.ts" preserve="true" />
+// The reference carries the `GwenProvides["tween:manager"]` augmentation owned by `tween/` into
+// the declarations of this entry. A type-only import with no name is dropped from the `.d.ts`.
+import { installDev } from "./dev-install.js";
+
 export type {
   EntityId,
   ComponentType,
@@ -105,7 +110,8 @@ export type { CreateLoggerOptions, IGwenLogger } from "./logger/index";
 
 export type { GwenRuntimeHooks, EngineErrorPayload } from "./engine/runtime-hooks";
 
-export { useEngine, GwenContextError, withAsyncContext, asFullEngine } from "./engine/context";
+export { GwenContextError, withAsyncContext } from "./engine/context";
+export { useEngine, asFullEngine } from "./engine/engine-local";
 export { createEngineLocal } from "./engine/engine-local";
 export { isEntityDormant } from "./engine/entity-dormancy";
 export type { EngineLocal } from "./engine/engine-local";
@@ -114,3 +120,5 @@ export type { WasmBridge, CoreVariant } from "./bridge/wasm-bridge";
 
 export type { MemoryRegion } from "./bridge/shared-memory";
 export { FLAG_TELEPORT } from "./bridge/shared-memory";
+
+installDev();

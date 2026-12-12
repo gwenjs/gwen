@@ -9,7 +9,7 @@ import type { GwenEngine } from "../../src/engine/engine-types";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry";
 import { componentStaging } from "../../src/engine/chunk-lanes";
 import { EntityComponentRows } from "../../src/engine/entity-component-rows";
-import { stringPoolFor } from "../../src/utils/string-pool";
+import { stringPoolFor } from "../../src/engine/string-pool-for";
 import { entityGeneration, entityIndex, type EntityId } from "../../src/types/entity";
 
 const Position = defineComponent({

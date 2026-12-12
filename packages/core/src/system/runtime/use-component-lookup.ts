@@ -7,7 +7,7 @@ import {
   type ComponentIndex,
 } from "../../engine/component-lookup.js";
 import { asChunkColumns, type ChunkColumns } from "../../engine/chunk-query.js";
-import { useEngine } from "../../engine/context";
+import { useEngine } from "../../engine/engine-local";
 import { CoreErrorCodes } from "../../engine/engine-errors.js";
 import type { ComponentDef } from "./define-system";
 

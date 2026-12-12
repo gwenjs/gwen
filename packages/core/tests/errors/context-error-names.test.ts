@@ -41,7 +41,7 @@ import {
   onTransitionExit,
   useSceneRouter,
   useSystem,
-} from "@gwenjs/core/scene";
+} from "../../src/scene-entry";
 import {
   defineSystem,
   onAfterUpdate,

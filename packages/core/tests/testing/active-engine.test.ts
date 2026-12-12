@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { GwenContextError, GwenContextErrorCodes, useEngine } from "../../src/engine/context.js";
+import { GwenContextError, GwenContextErrorCodes } from "../../src/engine/context.js";
+import { useEngine } from "../../src/engine/engine-local.js";
 import * as testing from "../../src/testing.js";
 import type { RealEngineHandle } from "../../src/testing.js";
 

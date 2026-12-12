@@ -9,7 +9,7 @@
 
 import { createEngineLocal } from "../engine/engine-local.js";
 import type { GwenEngine } from "../engine/engine-types.js";
-import type { FrameMeter, SystemTiming } from "./timing.js";
+import type { FrameMeter, SystemTiming } from "../hooks/timing-seam.js";
 
 const meters = createEngineLocal<FrameMeter>(() => ({
   on: false,

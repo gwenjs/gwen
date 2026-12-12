@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngine, GwenPlugin } from "../src/index.js";
 import { createEngine } from "../src/node.js";
-import { defineScene, defineSceneRouter, useSceneRouter } from "../src/scene/index.js";
+import { defineScene, defineSceneRouter, useSceneRouter } from "../src/scene-entry.js";
 import { defineComponent, Types } from "../src/schema.js";
 import { countHookListeners } from "../src/engine/hook-dispatch.js";
 

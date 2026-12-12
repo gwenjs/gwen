@@ -26,20 +26,20 @@
       "import": "./dist/bridge/index.js"
     },
     "./system": {
-      "types": "./dist/system/index.d.ts",
-      "import": "./dist/system/index.js"
+      "types": "./dist/system-entry.d.ts",
+      "import": "./dist/system-entry.js"
     },
     "./actor": {
-      "types": "./dist/actor/index.d.ts",
-      "import": "./dist/actor/index.js"
+      "types": "./dist/actor-entry.d.ts",
+      "import": "./dist/actor-entry.js"
     },
     "./scene": {
-      "types": "./dist/scene/index.d.ts",
-      "import": "./dist/scene/index.js"
+      "types": "./dist/scene-entry.d.ts",
+      "import": "./dist/scene-entry.js"
     },
     "./tween": {
-      "types": "./dist/tween/index.d.ts",
-      "import": "./dist/tween/index.js"
+      "types": "./dist/tween-entry.d.ts",
+      "import": "./dist/tween-entry.js"
     },
     "./system/module": {
       "types": "./dist/system/module.d.ts",

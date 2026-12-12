@@ -1,6 +1,6 @@
 import type { EntityId } from "../../../engine/engine-api";
 import { isChunkLoopOpen, setEntityDormant } from "../../../engine/engine-internals";
-import { asFullEngine } from "../../../engine/context";
+import { asFullEngine } from "../../../engine/engine-local";
 import type { GwenEngine, GwenPlugin } from "../../../engine/engine-types";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import { entityIndex } from "../../../types/entity";

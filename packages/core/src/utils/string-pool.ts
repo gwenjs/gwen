@@ -1,6 +1,3 @@
-import type { GwenEngine } from "../engine/engine-types";
-import { createEngineLocal } from "../engine/engine-local";
-
 /**
  * String Pool — bidirectional string ↔ i32 ID mapping.
  *
@@ -137,11 +134,4 @@ export class StringPoolManager {
 
     return stats;
   }
-}
-
-const stringPools = createEngineLocal(() => new StringPoolManager(false));
-
-/** The string pools owned by `engine`. Created on first access and released by `stop()`. */
-export function stringPoolFor(engine: GwenEngine): StringPoolManager {
-  return stringPools.get(engine);
 }

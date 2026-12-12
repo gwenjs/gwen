@@ -1,6 +1,7 @@
 import type { LayoutDefinition, PlaceHandle } from "../actor/runtime/types.js";
 import { isLive, settle } from "./frame.js";
-import { HOT_LAYOUT, layoutRecordOf } from "./layout-installs.js";
+import { layoutRecordOf } from "./layout-installs.js";
+import { HOT_LAYOUT } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
 function applied(name: string, count: number): GwenHotReport {
