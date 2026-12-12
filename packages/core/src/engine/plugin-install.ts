@@ -29,11 +29,8 @@ import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 /** The engine a plugin installs on. Read from the engine-context setter, so no engine type is named here. */
 type InstallReceiver = Parameters<typeof pushEngine>[0];
 
-/** What `openSetup` hands the installer: the object `setup` sees, and the scope it runs in. */
-export interface PluginSetupSession {
-  readonly engine: Parameters<GwenPlugin["setup"]>[0];
-  readonly scope: GwenScope;
-}
+/** What `openSetup` hands the installer: the object `setup` sees, then the scope it runs in. */
+export type PluginSetupSession = readonly [Parameters<GwenPlugin["setup"]>[0], GwenScope];
 
 /**
  * What the installer needs from the registry state, as callbacks. The state maps stay in the registry.
@@ -42,11 +39,8 @@ export interface PluginSetupSession {
  * and drops isolation.
  */
 export interface PluginInstallHost {
-  /** True once `commit` stored the plugin. */
-  installed(name: string): boolean;
+  /** The plugin `commit` stored under `name`, or undefined. */
   pluginNamed(name: string): GwenPlugin | undefined;
-  /** True when the service map already holds `key`. Engine-owned keys count. */
-  hasService(key: GwenServiceKey): boolean;
   /** Name of the plugin that reserved `key`, or undefined. */
   reservedBy(key: string): string | undefined;
   /** Who stored `key` before `name` did; `name` wins when it already did. */
@@ -71,6 +65,8 @@ export interface PluginInstallDeps {
   reportSetup: (plugin: GwenPlugin, error: unknown) => void;
   reportTeardown: (plugin: GwenPlugin, error: unknown) => void;
   dropIsolation: (name: string) => void;
+  /** True when the service map already holds `key`. Engine-owned keys count. */
+  hasService: (key: GwenServiceKey) => boolean;
 }
 
 export interface PluginInstaller {
@@ -96,7 +92,24 @@ export function createPluginInstaller(
       Object.prototype.hasOwnProperty.call(GWEN_PLUGIN_LIFECYCLE_HOOKS, key),
     );
     if (found.length > 0) throw new GwenPluginShapeError(plugin.name, found);
-    assertExtensionFields(plugin);
+    if (
+      Object.prototype.hasOwnProperty.call(plugin, "extensionApi") &&
+      !isExtensionApi(plugin.extensionApi)
+    ) {
+      throw new GwenPluginShapeError(plugin.name, ["extensionApi"]);
+    }
+    const required = plugin.requires?.plugins;
+    if (required !== undefined) {
+      if (!Array.isArray(required)) throw new GwenPluginShapeError(plugin.name, ["requires"]);
+      const seen = new Set<string>();
+      for (const entry of required) {
+        const name = requirementName(entry);
+        if (name === undefined || seen.has(name)) {
+          throw new GwenPluginShapeError(plugin.name, ["requires"]);
+        }
+        seen.add(name);
+      }
+    }
     if (__GWEN_DEV__ && deps.debug) {
       const allowed: ReadonlySet<string> = new Set(GWEN_PLUGIN_KEYS);
       for (const key of Object.keys(plugin)) {
@@ -106,34 +119,15 @@ export function createPluginInstaller(
     }
   }
 
-  function assertExtensionFields(plugin: GwenPlugin): void {
-    if (
-      Object.prototype.hasOwnProperty.call(plugin, "extensionApi") &&
-      !isExtensionApi(plugin.extensionApi)
-    ) {
-      throw new GwenPluginShapeError(plugin.name, ["extensionApi"]);
-    }
-    const plugins = plugin.requires?.plugins;
-    if (plugins === undefined) return;
-    if (!Array.isArray(plugins)) throw new GwenPluginShapeError(plugin.name, ["requires"]);
-    const seen = new Set<string>();
-    for (const entry of plugins) {
-      const name = requirementName(entry);
-      if (name === undefined || seen.has(name)) {
-        throw new GwenPluginShapeError(plugin.name, ["requires"]);
-      }
-      seen.add(name);
-    }
-  }
-
   function missingRequirements(plugin: GwenPlugin): GwenPluginRequirement[] {
     const missing: GwenPluginRequirement[] = [];
     for (const entry of requiredPlugins(plugin)) {
       const pluginName = typeof entry === "string" ? entry : entry.name;
-      if (!host.installed(pluginName)) missing.push({ kind: "plugin", name: pluginName });
+      if (host.pluginNamed(pluginName) === undefined)
+        missing.push({ kind: "plugin", name: pluginName });
     }
     for (const name of plugin.requires?.services ?? []) {
-      if (!host.hasService(name)) missing.push({ kind: "service", name });
+      if (!deps.hasService(name)) missing.push({ kind: "service", name });
     }
     return missing;
   }
@@ -156,23 +150,25 @@ export function createPluginInstaller(
     return mismatches;
   }
 
-  function warnDuplicate(name: string): void {
-    if (__GWEN_DEV__ && deps.debug) {
-      deps.logger.warn(`[GWEN] plugin "${name}" is already installed; duplicate use() ignored.`);
-    }
-  }
-
   function use(plugin: GwenPlugin, receiver: InstallReceiver): Promise<void> {
     try {
       deps.assertState("use");
       assertShape(plugin);
-      if (host.installed(plugin.name)) {
-        warnDuplicate(plugin.name);
+      if (host.pluginNamed(plugin.name) !== undefined) {
+        if (__GWEN_DEV__ && deps.debug) {
+          deps.logger.warn(
+            `[GWEN] plugin "${plugin.name}" is already installed; duplicate use() ignored.`,
+          );
+        }
         return Promise.resolve();
       }
       const inFlight = pending.get(plugin.name);
       if (inFlight !== undefined) {
-        warnDuplicate(plugin.name);
+        if (__GWEN_DEV__ && deps.debug) {
+          deps.logger.warn(
+            `[GWEN] plugin "${plugin.name}" is already installed; duplicate use() ignored.`,
+          );
+        }
         return inFlight;
       }
 
@@ -200,7 +196,7 @@ export function createPluginInstaller(
       const provides = plugin.provides;
       if (provides !== undefined && provides.length > 0) {
         const taken = [...new Set(provides)].filter(
-          (key) => host.hasService(key) || host.reservedBy(key) !== undefined,
+          (key) => deps.hasService(key) || host.reservedBy(key) !== undefined,
         );
         const first = taken[0];
         if (first !== undefined) {
@@ -231,7 +227,7 @@ export function createPluginInstaller(
   }
 
   async function runInstall(plugin: GwenPlugin, receiver: InstallReceiver): Promise<void> {
-    const { engine, scope } = host.openSetup(plugin, receiver);
+    const [engine, scope] = host.openSetup(plugin, receiver);
 
     try {
       // Engine context outermost, then the plugin scope, then cleanup capture.
@@ -256,20 +252,28 @@ export function createPluginInstaller(
       }
       if (setupResult instanceof Promise) await setupResult;
     } catch (err) {
-      rollbackInstall(plugin, receiver, scope);
+      host.rollbackState(plugin);
+      // A throwing onCleanup is reported. It must not replace the setup error
+      // or skip the rest of this rollback. The report isolates the plugin: clear it
+      // so a fixed plugin under the same name keeps its hooks. Same engine context
+      // as removal: the disposers may read it.
+      const previousEngine = pushEngine(receiver);
+      try {
+        disposeSetup(plugin, scope);
+      } finally {
+        popEngine(receiver, previousEngine);
+        deps.tracker.removeAll(plugin.name, receiver.hooks);
+        deps.dropIsolation(plugin.name);
+      }
       deps.reportSetup(plugin, err);
       throw err;
     }
 
     // Every declared key must be in the map before anything is announced.
     // A plugin that fails here is rolled back and torn down. It is not a setup error.
-    let absent: string[] | undefined;
-    for (const key of plugin.provides ?? []) {
-      if (host.hasService(key) || absent?.includes(key)) continue;
-      absent ??= [];
-      absent.push(key);
-    }
-    if (absent !== undefined) {
+    const declared = [...new Set(plugin.provides)];
+    const absent = declared.filter((key) => !deps.hasService(key));
+    if (absent.length > 0) {
       host.rollbackState(plugin);
       // The disposers and `teardown` may read the engine context, as on removal.
       const previousEngine = pushEngine(receiver);
@@ -287,7 +291,7 @@ export function createPluginInstaller(
         code: CoreErrorCodes.PLUGIN_PROVIDE_MISSING,
         plugin: plugin.name,
         keys: absent,
-        declared: [...new Set(plugin.provides)],
+        declared,
       });
     }
 
@@ -296,27 +300,6 @@ export function createPluginInstaller(
     await deps.hooks.callHook("plugin:registered", plugin.name);
     if (deps.debug) {
       deps.logger.debug(`plugin registered: ${plugin.name}`);
-    }
-  }
-
-  /**
-   * Undo a `setup` that threw: owned services, reservations, the plugin scope,
-   * onCleanup callbacks, and scoped hooks.
-   * A created key is deleted. A replaced key is restored. Nothing is announced.
-   */
-  function rollbackInstall(plugin: GwenPlugin, receiver: InstallReceiver, scope: GwenScope): void {
-    host.rollbackState(plugin);
-    // A throwing onCleanup is reported. It must not replace the setup error
-    // or skip the rest of this rollback. The report isolates the plugin: clear it
-    // so a fixed plugin under the same name keeps its hooks. Same engine context
-    // as removal: the disposers may read it.
-    const previousEngine = pushEngine(receiver);
-    try {
-      disposeSetup(plugin, scope);
-    } finally {
-      popEngine(receiver, previousEngine);
-      deps.tracker.removeAll(plugin.name, receiver.hooks);
-      deps.dropIsolation(plugin.name);
     }
   }
 

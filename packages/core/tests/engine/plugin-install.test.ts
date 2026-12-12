@@ -72,9 +72,7 @@ function rig(engine: Engine, events: string[] = []) {
   const teardownReports: unknown[] = [];
   const dropped: string[] = [];
   const host: PluginInstallHost = {
-    installed: (name) => names.has(name),
     pluginNamed: (name) => plugins.find((plugin) => plugin.name === name),
-    hasService: (key) => services.has(key),
     reservedBy: (key) => reserved.get(key),
     ownerOf: () => undefined,
     reserve(name, keys) {
@@ -87,7 +85,7 @@ function rig(engine: Engine, events: string[] = []) {
         id: plugin.name,
         name: plugin.name,
       });
-      return { engine: receiver, scope };
+      return [receiver, scope];
     },
     rollbackState(plugin) {
       events.push("rollback");
@@ -103,6 +101,7 @@ function rig(engine: Engine, events: string[] = []) {
     hooks: engine.hooks,
     tracker: new ScopedHooksTracker(),
     assertState() {},
+    hasService: (key) => services.has(key),
     logger: quietLogger(),
     debug: false,
     reportSetup(plugin, error) {
