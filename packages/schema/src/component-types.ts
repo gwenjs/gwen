@@ -7,55 +7,55 @@
  */
 
 // Supported scalar types for WASM memory layout
-export const Types = {
-  f32: {
+export const Types = Object.freeze({
+  f32: Object.freeze({
     type: "f32" as const,
     byteLength: 4,
     read: "getFloat32" as const,
     write: "setFloat32" as const,
-  },
-  f64: {
+  }),
+  f64: Object.freeze({
     type: "f64" as const,
     byteLength: 8,
     read: "getFloat64" as const,
     write: "setFloat64" as const,
-  },
-  i32: {
+  }),
+  i32: Object.freeze({
     type: "i32" as const,
     byteLength: 4,
     read: "getInt32" as const,
     write: "setInt32" as const,
-  },
-  i64: {
+  }),
+  i64: Object.freeze({
     type: "i64" as const,
     byteLength: 8,
     read: "getBigInt64" as const,
     write: "setBigInt64" as const,
-  },
-  u32: {
+  }),
+  u32: Object.freeze({
     type: "u32" as const,
     byteLength: 4,
     read: "getUint32" as const,
     write: "setUint32" as const,
-  },
-  u64: {
+  }),
+  u64: Object.freeze({
     type: "u64" as const,
     byteLength: 8,
     read: "getBigUint64" as const,
     write: "setBigUint64" as const,
-  },
-  bool: {
+  }),
+  bool: Object.freeze({
     type: "bool" as const,
     byteLength: 1,
     read: "getInt8" as const,
     write: "setInt8" as const,
-  },
-  string: {
+  }),
+  string: Object.freeze({
     type: "string" as const,
     byteLength: 4,
     read: "getString" as const,
     write: "setString" as const,
-  },
+  }),
   /**
    * Persistent string — survives scene transitions.
    *
@@ -66,13 +66,13 @@ export const Types = {
    *
    * Default to `Types.string` (scene-scoped) unless you explicitly need persistence.
    */
-  persistentString: {
+  persistentString: Object.freeze({
     type: "string" as const,
     byteLength: 4,
     read: "getString" as const,
     write: "setString" as const,
     isPersistent: true, // Flag for computeSchemaLayout to select the persistent pool
-  },
+  }),
 
   // ── Spatial primitives ──────────────────────────────────────────────────────
   // Use these in components instead of declaring separate f32 fields.
@@ -80,15 +80,27 @@ export const Types = {
   // (handled by the schema serializer as packed f32 arrays).
 
   /** 2D vector — serialized as 2 × f32 (x, y). */
-  vec2: { type: "vec2" as const, byteLength: 8, fields: ["x", "y"] as const },
+  vec2: Object.freeze({ type: "vec2" as const, byteLength: 8, fields: ["x", "y"] as const }),
   /** 3D vector — serialized as 3 × f32 (x, y, z). */
-  vec3: { type: "vec3" as const, byteLength: 12, fields: ["x", "y", "z"] as const },
+  vec3: Object.freeze({ type: "vec3" as const, byteLength: 12, fields: ["x", "y", "z"] as const }),
   /** 4D vector — serialized as 4 × f32 (x, y, z, w). */
-  vec4: { type: "vec4" as const, byteLength: 16, fields: ["x", "y", "z", "w"] as const },
+  vec4: Object.freeze({
+    type: "vec4" as const,
+    byteLength: 16,
+    fields: ["x", "y", "z", "w"] as const,
+  }),
   /** Quaternion — serialized as 4 × f32 (x, y, z, w). Identity: (0, 0, 0, 1). */
-  quat: { type: "quat" as const, byteLength: 16, fields: ["x", "y", "z", "w"] as const },
+  quat: Object.freeze({
+    type: "quat" as const,
+    byteLength: 16,
+    fields: ["x", "y", "z", "w"] as const,
+  }),
   /** RGBA color — serialized as 4 × f32 (r, g, b, a). Range [0, 1] per channel. */
-  color: { type: "color" as const, byteLength: 16, fields: ["r", "g", "b", "a"] as const },
+  color: Object.freeze({
+    type: "color" as const,
+    byteLength: 16,
+    fields: ["r", "g", "b", "a"] as const,
+  }),
   // ── Entity reference ────────────────────────────────────────────────────────
   // Two u32 lanes with its own serialize handler. No `fields` array here:
   // COMPOSITE_FIELDS would register a packed-f32 handler for it.
@@ -99,8 +111,8 @@ export const Types = {
    * reference (both lanes 4294967295). A later `addComponent` keeps the stored
    * value of a key it leaves out.
    */
-  entity: { type: "entity" as const, byteLength: 8 },
-};
+  entity: Object.freeze({ type: "entity" as const, byteLength: 8 }),
+});
 
 export type SchemaType = (typeof Types)[keyof typeof Types];
 
