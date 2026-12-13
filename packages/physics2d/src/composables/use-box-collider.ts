@@ -2,10 +2,10 @@
  * @file useBoxCollider() — explicit box collider shape composable.
  */
 import { useEntityId } from "#gwen/actor";
-import { BodyLifecycle, type BoxColliderOptions } from "@gwenjs/physics-core";
+import type { BoxColliderOptions } from "@gwenjs/physics-core";
 import type { BoxColliderHandle, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
-import { bodySlotOf, followPoolLife } from "./body-slot";
+import { addPooledFixedBody, bodySlotOf } from "./body-slot";
 
 /**
  * Attaches a box collider to the current actor entity.
@@ -49,18 +49,15 @@ export function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHa
     return { colliderId: slot.rebuild(), isSensor: options.isSensor ?? false };
   }
 
-  let bodyHandle = 0;
   // A release removes the body and an acquire builds it again, until `useDynamicBody()` takes it over.
-  const lifecycle = new BodyLifecycle(
-    () => {
-      bodyHandle = physics.addRigidBody(entityId, "fixed");
-      physics.addBoxCollider(entityId, hw, hh, colliderOpts);
-    },
-    () => physics.removeBody(entityId),
+  const bodyHandle = addPooledFixedBody(
+    physics,
+    entityId,
+    () => physics.addBoxCollider(entityId, hw, hh, colliderOpts),
+    () => slot.ownsFixedBody,
   );
   slot.box = { hw, hh, opts: colliderOpts };
   slot.ownsFixedBody = true;
-  followPoolLife(lifecycle, () => slot.ownsFixedBody);
 
   return {
     colliderId: bodyHandle,
