@@ -6,7 +6,11 @@
 
 import { readInFrame, whenFrameIdle } from "../engine/engine-internals.js";
 
-import type { GwenEngineInstanceFacet, GwenEngineHooksFacet, GwenEngineStatsFacet } from "../engine/types/engine.js";
+import type {
+  GwenEngineInstanceFacet,
+  GwenEngineHooksFacet,
+  GwenEngineStatsFacet,
+} from "../engine/types/engine.js";
 
 type EngineParts8 = GwenEngineInstanceFacet & GwenEngineHooksFacet & GwenEngineStatsFacet;
 

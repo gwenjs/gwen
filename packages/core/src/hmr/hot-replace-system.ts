@@ -6,8 +6,11 @@ import { controlOf, recordOf } from "./installs.js";
 import type { RetiredSystem, SystemInstall } from "../system/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
-
-import type { GwenEngineInstanceFacet, GwenEngineHooksFacet, GwenEngineStatsFacet } from "../engine/types/engine.js";
+import type {
+  GwenEngineInstanceFacet,
+  GwenEngineHooksFacet,
+  GwenEngineStatsFacet,
+} from "../engine/types/engine.js";
 
 type EngineParts12 = GwenEngineInstanceFacet & GwenEngineHooksFacet & GwenEngineStatsFacet;
 

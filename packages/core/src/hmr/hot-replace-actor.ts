@@ -6,7 +6,6 @@ import { actorControlOf } from "./actor-installs.js";
 import type { HotActorControl, RespawnResult } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
-
 import type { GwenEngineHooksFacet } from "../engine/types/engine.js";
 type EngineParts9 = GwenEngineHooksFacet;
 
