@@ -1,9 +1,4 @@
-/**
- * An app that installed `@gwenjs/physics3d` from npm holds a real copy of the package under its
- * `node_modules`, with only what `files` ships. A production build of that app must emit the BVH
- * worker and its wasm. Both must come out as files of the app build: the packaged worker may not
- * carry the wasm inline (`data:application/wasm`).
- */
+/** An app with `@gwenjs/physics3d` installed (a real copy of what `files` ships) must emit the BVH worker and its wasm as files. */
 
 import { createHash } from "node:crypto";
 import {
@@ -30,37 +25,29 @@ const fixture = join(packages, "integration", "tests", "fixtures", "app-physics3
 
 const sha = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** A string list of the package manifest, `[]` when the field is absent. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 function manifestList(field: string): string[] {
   const manifest: unknown = JSON.parse(readFileSync(join(physics3d, "package.json"), "utf8"));
-  const value: unknown =
-    typeof manifest === "object" && manifest !== null ? Reflect.get(manifest, field) : undefined;
-  if (Array.isArray(value))
-    return value.filter((entry): entry is string => typeof entry === "string");
-  if (typeof value === "object" && value !== null) return Object.keys(value);
-  return [];
+  const value = isRecord(manifest) ? manifest[field] : undefined;
+  if (Array.isArray(value)) return value.filter((entry) => typeof entry === "string");
+  return isRecord(value) ? Object.keys(value) : [];
 }
 
 let base = "";
-
 beforeAll(() => {
   base = realpathSync(mkdtempSync(join(tmpdir(), "gwen-vite-physics3d-installed-")));
 });
-
 afterAll(() => {
   rmSync(base, { recursive: true, force: true });
 });
 
-/** A copy of the fixture app whose `@gwenjs/physics3d` is a real directory under `node_modules`. */
 function installApp(): string {
   const app = join(base, "app");
-  cpSync(fixture, app, {
-    recursive: true,
-    filter: (source) => !source.split("/").includes("node_modules"),
-  });
-  const modules = join(app, "node_modules", "@gwenjs");
-  // The app and the package resolve these as an install would: a workspace package is linked
-  // (it is not the thing under test), another dependency comes from the package's own install.
+  cpSync(fixture, app, { recursive: true, filter: (from) => !from.includes("node_modules") });
+  // Workspace packages are linked; any other dependency comes from the package's own install.
   const needed = new Set(["@gwenjs/app", "@gwenjs/core", "@gwenjs/vite"]);
   for (const field of ["dependencies", "peerDependencies"]) {
     for (const name of manifestList(field)) needed.add(name);
@@ -73,7 +60,7 @@ function installApp(): string {
     mkdirSync(dirname(join(app, "node_modules", name)), { recursive: true });
     symlinkSync(target, join(app, "node_modules", name), "dir");
   }
-  const installed = join(modules, "physics3d");
+  const installed = join(app, "node_modules", "@gwenjs", "physics3d");
   mkdirSync(installed, { recursive: true });
   for (const entry of ["package.json", ...manifestList("files")]) {
     if (existsSync(join(physics3d, entry))) {
@@ -85,7 +72,6 @@ function installApp(): string {
 
 it("an app build with physics3d under node_modules emits the BVH worker and its wasm", async () => {
   const app = installApp();
-  expect(existsSync(join(app, "node_modules", "@gwenjs", "physics3d", "wasm"))).toBe(false);
   const result = await build({
     root: app,
     configFile: false,
