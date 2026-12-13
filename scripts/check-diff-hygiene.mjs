@@ -30,6 +30,7 @@ const GIT_MAX = 50 * 1024 * 1024;
 const ALLOWLIST_PATH = 'scripts/agent-hygiene/allowlist.json';
 const ALLOWLIST_LABEL = 'allowlist-approved';
 const INVALID_ALLOWLIST = 'invalid: use allowlist.json';
+const STALE_ALLOWLIST = 'stale allowlist entry: no line of the file matches the rule';
 const ALLOWLIST_CHANGED = 'allowlist changed: needs a maintainer-applied allowlist-approved label';
 
 /**
@@ -126,6 +127,28 @@ export function matchAddedLine(text, file) {
 /**
  * @typedef {{ file: string, rule: string, text: string }} Hit
  */
+
+/**
+ * Allowlist entries that grant nothing: the file is missing, or no line of it matches the rule.
+ * A stale entry stays a free pass for the next line that matches, so it fails the check.
+ * @param {AllowEntry[]} entries
+ * @param {string} root repository root, where the entry files are read
+ * @returns {Hit[]} one hit per stale entry, with the file and rule of the entry
+ */
+export function findStaleAllowlistEntries(entries, root) {
+  /** @type {Hit[]} */
+  const hits = [];
+  if (!Array.isArray(entries)) return hits;
+  for (const entry of entries) {
+    if (!entry || typeof entry.file !== 'string' || typeof entry.rule !== 'string') continue;
+    const file = entry.file.split('\\').join('/');
+    const full = path.resolve(root, file);
+    const lines = existsSync(full) ? readFileSync(full, 'utf8').split('\n') : [];
+    if (lines.some((line) => matchAddedLine(line, file).includes(entry.rule))) continue;
+    hits.push({ file, rule: entry.rule, text: STALE_ALLOWLIST });
+  }
+  return hits;
+}
 
 /**
  * @param {string} content
@@ -1236,6 +1259,7 @@ function main() {
   const hits = [
     ...findDiffViolations(diff, headEntries, readWasmContents(diff), generated, baseText, proofDiff),
     ...findLogViolations(log),
+    ...findStaleAllowlistEntries(headEntries, process.cwd()),
   ];
   const baseEntries = diffChangesAllowlist(diff) ? loadBaseAllowlistEntries(base) : [];
   const needsLabel =
