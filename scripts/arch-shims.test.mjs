@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { findShims } from "./arch-shims.mjs";
+
+// Without the script (the base) the tests fail on their assertion, not on the import.
+let findShims = () => ["scripts/arch-shims.mjs does not exist"];
+try {
+  ({ findShims } = await import("./arch-shims.mjs"));
+} catch (error) {
+  if (error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 

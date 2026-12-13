@@ -92,7 +92,7 @@ describe("stale engine comments", () => {
     expect(source).toContain("export function checkPluginApiVersion");
   });
 
-  it("states the engine-state error contract without the old layout", () => {
+  it("states the engine-errors contract without the old layout", () => {
     const source = read(engineStatePath);
     expect(source).not.toContain("Extracted from gwen-engine.ts");
     expect(source).toContain("export class GwenEngineStateError");
