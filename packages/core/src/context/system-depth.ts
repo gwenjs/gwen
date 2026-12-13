@@ -7,17 +7,15 @@
  * @module
  */
 
-import type { GwenEngineBase } from "@gwenjs/schema";
-
-const systemDepths = new WeakMap<GwenEngineBase, number>();
+const systemDepths = new WeakMap<object, number>();
 
 /** One system hook, or one plugin update-phase hook, started. */
-export function enterSystemDepth(engine: GwenEngineBase): void {
+export function enterSystemDepth(engine: object): void {
   systemDepths.set(engine, (systemDepths.get(engine) ?? 0) + 1);
 }
 
 /** Pair of {@link enterSystemDepth}. Extra calls stop at zero. */
-export function leaveSystemDepth(engine: GwenEngineBase): void {
+export function leaveSystemDepth(engine: object): void {
   const next = (systemDepths.get(engine) ?? 0) - 1;
   if (next <= 0) {
     systemDepths.delete(engine);
@@ -27,6 +25,6 @@ export function leaveSystemDepth(engine: GwenEngineBase): void {
 }
 
 /** Hooks running now on `engine`. Zero when none. */
-export function systemDepthOf(engine: GwenEngineBase): number {
+export function systemDepthOf(engine: object): number {
   return systemDepths.get(engine) ?? 0;
 }

@@ -6,7 +6,10 @@ import { controlOf, recordOf } from "./installs.js";
 import type { RetiredSystem, SystemInstall } from "../system/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
 
-import type { ScopeEngine } from "../context/scope.js";
+
+import type { GwenEngineInstanceFacet, GwenEngineHooksFacet, GwenEngineStatsFacet } from "../engine/types/engine.js";
+
+type EngineParts12 = GwenEngineInstanceFacet & GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 function applied(name: string, count: number): GwenHotReport {
   return { status: "applied", kind: "system", name, count };
@@ -86,7 +89,7 @@ export async function hotReplaceSystem<Args extends unknown[]>(
   if (record === undefined || record.installs.size === 0) return applied(name, 0);
   if (recordOf(next) === undefined || next.name !== name) return applied(name, 0);
 
-  const engines: ScopeEngine[] = [];
+  const engines: EngineParts12[] = [];
   for (const install of record.installs) {
     if (!engines.includes(install.engine)) engines.push(install.engine);
   }

@@ -22,7 +22,6 @@
  * ```
  */
 
-import type { ScopeEngine } from "../../context/scope";
 import { useEngine } from "../../engine/engine-local";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
@@ -41,6 +40,11 @@ import { ContextSlot } from "../../engine/context-slot";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../engine/engine-errors";
+
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+import type { GwenPluginEngine } from "@gwenjs/schema";
+
+type EngineParts2 = GwenPluginEngine & GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 // ─── Layout context ───────────────────────────────────────────────────────────
 
@@ -152,7 +156,7 @@ function _place<API>(
  * @internal Used by `placeActor`, `placeGroup`, `placePrefab`, and `useChildren`.
  */
 export function _applyTransformOpts(
-  engine: ScopeEngine,
+  engine: EngineParts2,
   bridge: PlacementBridge,
   entityId: EntityId,
   options: PlaceOptions<unknown>,
@@ -179,7 +183,7 @@ export function _applyTransformOpts(
  * captures allocates their context at every call, even when it creates no closure.
  */
 function deferTransform(
-  engine: ScopeEngine,
+  engine: EngineParts2,
   bridge: PlacementBridge,
   idx: number,
   x: number,
@@ -225,7 +229,7 @@ function writeTransform(
  * @internal Used by the `place*` handles and `useChildren().add`.
  */
 export function _moveEntity(
-  engine: ScopeEngine,
+  engine: EngineParts2,
   bridge: PlacementBridge,
   entityId: EntityId,
   pos: [number, number] | [number, number, number],
@@ -241,7 +245,7 @@ export function _moveEntity(
 
 /** Queue the move behind the entity's queued create. Kept out of `_moveEntity`, see `deferTransform`. */
 function deferMove(
-  engine: ScopeEngine,
+  engine: EngineParts2,
   bridge: PlacementBridge,
   idx: number,
   x: number,
