@@ -257,9 +257,9 @@ test("baseline keeps no moved row and no physics3d relative row", () => {
     "no edge row",
   );
   assert.deepEqual(
-    head.filter((item) => item.rule === "relative-import"),
+    head.filter((item) => item.rule === "relative-import" && item.file.startsWith("packages/physics3d/tests/")),
     [],
-    "no relative row",
+    "no physics3d relative row",
   );
 });
 
