@@ -60,9 +60,13 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
     if (slot.box !== undefined && physics.hasBody(entityId)) physics.removeBody(entityId);
     // No pose: the body starts at the pose of the entity's transform.
     _bodyHandle = physics.addRigidBody(entityId, "dynamic", undefined, undefined, rigidBodyOpts);
-    // A box collider of the actor replaces the default collider.
+    // A box collider of the actor replaces the default collider. The layer and mask of this
+    // body apply to it unless the box sets its own.
     if (slot.box !== undefined) {
-      physics.addBoxCollider(entityId, slot.box.hw, slot.box.hh, slot.box.opts);
+      physics.addBoxCollider(entityId, slot.box.hw, slot.box.hh, {
+        ...colliderOpts,
+        ...slot.box.opts,
+      });
       return;
     }
     // No shape: a one-metre box or a ball of one-metre diameter, in world units.
