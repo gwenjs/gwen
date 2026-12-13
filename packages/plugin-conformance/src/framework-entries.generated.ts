@@ -868,6 +868,8 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "MemoryViewArray",
     "MemoryViewDescriptor",
     "MemoryViewType",
+    "NUMERIC_ACCESSORS",
+    "NumericAccessor",
     "PluginDeclaration",
     "PluginErrorContext",
     "PluginErrorEvent",

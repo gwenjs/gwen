@@ -19,6 +19,7 @@ export const ALLOC_PATH_NAMES = [
   "render.interpolate2d",
   "render.reader2d",
   "render.reader3d",
+  "schema.numeric",
 ] as const;
 
 export type AllocPathName = (typeof ALLOC_PATH_NAMES)[number];

@@ -5,6 +5,8 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { componentStaging } from "../../src/engine/chunk-lanes";
+import { NUMERIC_ACCESSOR_HANDLERS, Types, computeSchemaLayout } from "../../src/schema";
+import { StringPoolManager } from "../../src/utils/string-pool";
 import { useEngine } from "../../src/engine/engine-local";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry";
 import type { EntityId } from "../../src/engine/engine-api";
@@ -428,6 +430,43 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
             onUpdate(() => {
               let sum = 0;
               for (let i = 0; i < ids.length; i++) sum += entityIndex(ids[i]!);
+              sink = sum;
+            });
+          });
+          await handle.engine.use(system());
+        },
+      };
+    case "schema.numeric":
+      return {
+        name: path,
+        async build(handle, entities) {
+          // One record of the four number types per entity. The records are made here,
+          // so a frame holds only the writes and the reads.
+          const layout = computeSchemaLayout({
+            a: Types.i32,
+            b: Types.u32,
+            c: Types.f32,
+            d: Types.f64,
+          });
+          const strings = new StringPoolManager();
+          const buffer = new ArrayBuffer(layout.byteLength * entities);
+          const views: DataView[] = Array.from({ length: entities });
+          for (let i = 0; i < entities; i++) {
+            views[i] = new DataView(buffer, i * layout.byteLength, layout.byteLength);
+          }
+          const record = { a: -70000, b: 4000000000, c: 0.5, d: 0.1 };
+          const handlers = NUMERIC_ACCESSOR_HANDLERS;
+          const system = defineSystem("alloc-schema-numeric", () => {
+            onUpdate(() => {
+              let sum = 0;
+              for (let i = 0; i < views.length; i++) {
+                const view = views[i]!;
+                record.a = i;
+                layout.serialize(record, view, strings);
+                // Reads by the handlers `deserialize` uses: it would allocate the result object.
+                sum += handlers.getInt32.get(view, 0) + handlers.getUint32.get(view, 4);
+                sum += handlers.getFloat32.get(view, 8) + handlers.getFloat64.get(view, 12);
+              }
               sink = sum;
             });
           });
