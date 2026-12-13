@@ -1,5 +1,5 @@
-import { writeFileSync, mkdirSync, existsSync } from "node:fs";
-import { resolve } from "node:path";
+import { writeFileSync, mkdirSync, existsSync, realpathSync } from "node:fs";
+import { dirname, basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 import { createUnimport, type Unimport } from "unimport";
 import type { AutoImport } from "@gwenjs/kit";
@@ -7,6 +7,39 @@ import type { GwenViteOptions } from "../types.js";
 
 const AUTO_IMPORTS_VIRTUAL = "virtual:gwen/auto-imports";
 const RESOLVED_AUTO_IMPORTS = "\0" + AUTO_IMPORTS_VIRTUAL;
+
+/** The path of a Vite module id: no query, no hash. */
+function filePathOf(id: string): string {
+  const marks = [id.indexOf("?"), id.indexOf("#")].filter((at) => at >= 0);
+  return marks.length === 0 ? id : id.slice(0, Math.min(...marks));
+}
+
+/**
+ * True when `file` is part of the project: under the real path of `root`, and not in the built
+ * `dist` of a package. A package linked from a workspace resolves outside `root`. A `dist` folder
+ * directly under a directory with its own `package.json` (other than the root) is that package's
+ * build output. A `dist` under the root itself, or under a folder with no `package.json` (as
+ * `src/dist`), is the project's own source.
+ */
+function isProjectSource(root: string, file: string): boolean {
+  const rel = relative(root, file);
+  if (rel === "" || rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) return false;
+  for (let dir = dirname(file); dir !== root && dir !== dirname(dir); dir = dirname(dir)) {
+    if (basename(dir) !== "dist") continue;
+    const owner = dirname(dir);
+    if (owner !== root && existsSync(join(owner, "package.json"))) return false;
+  }
+  return true;
+}
+
+/** `realpath(root)`, so a root reached through a symlink matches the real ids Vite serves. */
+function realRoot(root: string): string {
+  try {
+    return realpathSync(root);
+  } catch {
+    return resolve(root);
+  }
+}
 
 /**
  * Provides auto-imports for all composables registered by GWEN modules.
@@ -21,6 +54,7 @@ const RESOLVED_AUTO_IMPORTS = "\0" + AUTO_IMPORTS_VIRTUAL;
 export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
   const entries = options.autoImports ?? [];
   let root = process.cwd();
+  let realProjectRoot = realRoot(root);
   let ui: Unimport | null = null;
 
   function getUnimport(): Unimport {
@@ -41,6 +75,7 @@ export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
 
     configResolved(config) {
       root = config.root;
+      realProjectRoot = realRoot(root);
     },
 
     buildStart() {
@@ -65,6 +100,7 @@ export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
       if (id.includes("/node_modules/")) return;
       if (id.startsWith("\0")) return;
       if (entries.length === 0) return;
+      if (!isProjectSource(realProjectRoot, resolve(filePathOf(id)))) return;
 
       const result = await getUnimport().injectImports(code, id);
       if (!result.s?.hasChanged()) return;

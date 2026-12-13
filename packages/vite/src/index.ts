@@ -2,7 +2,6 @@
  * @gwenjs/vite — Vite plugin for GWEN projects.
  * Injects `gwen-manifest.json`, resolves the virtual entry, and scans `src/scenes`.
  */
-
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
@@ -25,6 +24,7 @@ import {
   gwenEngineEntryPlugin,
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
+import { withDebug, type GwenDebugOption } from "./debug-option.js";
 import { ViteErrorCodes } from "./errors.generated.js";
 import {
   bindServerDisposal,
@@ -60,7 +60,7 @@ import { coversCore, enginePluginPackages } from "./ssr-no-external.js";
 
 export type { CoreVariant } from "./core-variant.generated";
 
-export interface GwenPluginOptions {
+export interface GwenPluginOptions extends GwenDebugOption {
   /**
    * Path to the gwen-manifest.json manifest.
    * If provided, its contents are injected as `__GWEN_MANIFEST__`.
@@ -193,7 +193,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     // The increment is before the await, so a rejected attempt still retries fresh.
     const fresh = _generation > 0;
     _generation += 1;
-    const gwenConfig = await resolveGwenConfig(root, { fresh });
+    const gwenConfig = withDebug(await resolveGwenConfig(root, { fresh }), options.debug);
     const app = new GwenApp();
     wireConfigHooks(app, gwenConfig.hooks);
 

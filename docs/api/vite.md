@@ -48,6 +48,14 @@ export default defineConfig({
 | `tween` | `GwenTweenOptions` | — | Options forwarded to the tween transform. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | — | `true` or an object registers `gwen:hoist-chunk-columns`. See below. |
 
+### The `debug` option
+
+`gwen({ debug })` replaces `engine.debug` of the loaded `gwen.config.ts`, so a harness starts a project with debug on or off without editing its config. `logger.minLevel` follows (`debug` when `true`, `warn` when `false`) unless the config set a level other than the one its own `engine.debug` gives. Omitted, the config decides (`GwenPluginOptions.debug`).
+
+### Auto-imports outside the project
+
+`gwen:auto-imports` injects imports into the files of the project only. It leaves alone a file outside the Vite root (a package linked from a workspace) and the built `dist` folder of a package, a `dist` directly under a directory with its own `package.json`. A `dist` under the root itself, and `src/dist`, keep their auto-imports.
+
 ### Reload reasons
 
 The server sends five codes. The page raises the other seven. `gwen()` sends all five server codes. `gwenVitePlugin()` sends only `VITE:HMR_FILE_LIST_CHANGED`. Each code is documented in [Errors](/api/errors).

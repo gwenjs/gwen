@@ -69,6 +69,8 @@ interface GwenPluginOptions {
   manifestPath?: string;
   // true or an object registers gwen:hoist-chunk-columns.
   optimizer?: boolean | { debug?: boolean };
+  // When set, replaces engine.debug of gwen.config.ts (and the log level that follows it).
+  debug?: boolean;
 }
 ```
 

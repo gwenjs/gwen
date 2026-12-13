@@ -32,6 +32,13 @@ export async function openExample(page: Page): Promise<void> {
   await page.goto("/");
 }
 
+/** Fail on the dev server assertion before the page is opened. */
+export async function openDevExample(page: Page): Promise<void> {
+  const raw = process.env["GWEN_EXAMPLE_DEV_SERVER"] ?? "";
+  expect(raw.includes('"reachable":true'), "the vite dev server answered").toBe(true);
+  await page.goto("/");
+}
+
 function booleanField(source: object, key: string): boolean | undefined {
   const value: unknown = Reflect.get(source, key);
   return typeof value === "boolean" ? value : undefined;
