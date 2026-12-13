@@ -2,30 +2,8 @@
  * Tests for Physics3D systems.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, createEntityId } from "@gwenjs/schema";
 import { createHooks } from "hookable";
-
-vi.mock("#gwen/core", () => ({
-  unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
-  createEntityId: (index: number, gen: number) => BigInt(index) | (BigInt(gen) << 32n),
-  entityIndex: (id: bigint) => Number(id & 0xffffffffn),
-  defineSystem: vi.fn((_name: string, factory: () => unknown) => factory()),
-  definePlugin: vi.fn((factory: () => unknown) => {
-    // Simulate V2 definePlugin: returns a factory function that creates plugin instances
-    return function PluginFactory() {
-      const def = factory() as Record<string, unknown>;
-      return {
-        name: def.name,
-        setup(engine: unknown) {
-          (def.setup as (engine: unknown) => void)?.(engine);
-        },
-        teardown() {
-          (def.teardown as () => void)?.();
-        },
-      };
-    };
-  }),
-}));
 
 import type { ComponentDef } from "#gwen/system";
 import { createPhysicsKinematicSyncSystem, SENSOR_ID_FOOT, SENSOR_ID_HEAD } from "../src/systems";
@@ -147,7 +125,7 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const factory = createPhysicsKinematicSyncSystem({ positionComponent: position });
     const instance = factory() as any;
     const physics = makePhysicsMock();
-    const entityId = 1n;
+    const entityId = createEntityId(1, 0);
     const engine = makeEngine([liveEntity(entityId, () => ({ x: 1, y: 2, z: 3 }))], physics);
     instance.setup(engine);
     engine.hooks.callHook("engine:before-update", 0);
@@ -164,7 +142,10 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const instance = factory() as any;
     const physics = makePhysicsMock();
     physics.hasBody.mockReturnValue(false);
-    const engine = makeEngine([liveEntity(1n, () => ({ x: 0, y: 0, z: 0 }))], physics);
+    const engine = makeEngine(
+      [liveEntity(createEntityId(1, 0), () => ({ x: 0, y: 0, z: 0 }))],
+      physics,
+    );
     instance.setup(engine);
     engine.hooks.callHook("engine:before-update", 0);
 
@@ -176,7 +157,10 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const instance = factory() as any;
     const physics = makePhysicsMock();
     physics.getBodyKind.mockReturnValue("dynamic");
-    const engine = makeEngine([liveEntity(1n, () => ({ x: 0, y: 0, z: 0 }))], physics);
+    const engine = makeEngine(
+      [liveEntity(createEntityId(1, 0), () => ({ x: 0, y: 0, z: 0 }))],
+      physics,
+    );
     instance.setup(engine);
     engine.hooks.callHook("engine:before-update", 0);
 
@@ -187,7 +171,7 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const factory = createPhysicsKinematicSyncSystem({ positionComponent: position });
     const instance = factory() as any;
     const physics = makePhysicsMock();
-    const engine = makeEngine([liveEntity(1n, () => null)], physics);
+    const engine = makeEngine([liveEntity(createEntityId(1, 0), () => null)], physics);
     instance.setup(engine);
     engine.hooks.callHook("engine:before-update", 0);
 
@@ -205,7 +189,7 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const physics = makePhysicsMock();
     const engine = makeEngine(
       [
-        liveEntity(1n, (name) => {
+        liveEntity(createEntityId(1, 0), (name) => {
           if (name === transform3d) return { x: 0, y: 1, z: 0 };
           if (name === rotation3d) return { x: 0, y: 0.707, z: 0, w: 0.707 };
           return null;
@@ -217,7 +201,7 @@ describe("createPhysicsKinematicSyncSystem", () => {
     engine.hooks.callHook("engine:before-update", 0);
 
     expect(physics.setKinematicPosition).toHaveBeenCalledWith(
-      1n,
+      createEntityId(1, 0),
       { x: 0, y: 1, z: 0 },
       { x: 0, y: 0.707, z: 0, w: 0.707 },
     );
@@ -233,7 +217,10 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const factory = createPhysicsKinematicSyncSystem({ positionComponent: position });
     const instance = factory() as any;
     const physics = makePhysicsMock();
-    const engine = makeEngine([liveEntity(1n, () => ({ x: 0, y: 0, z: 0 }))], physics);
+    const engine = makeEngine(
+      [liveEntity(createEntityId(1, 0), () => ({ x: 0, y: 0, z: 0 }))],
+      physics,
+    );
     instance.setup(engine);
     instance.teardown();
     engine.hooks.callHook("engine:before-update", 0);
@@ -246,7 +233,10 @@ describe("createPhysicsKinematicSyncSystem", () => {
     const factory = createPhysicsKinematicSyncSystem({ positionComponent: position });
     const instance = factory();
     const physics = makePhysicsMock();
-    const engine = makeEngine([liveEntity(1n, () => ({ x: 0, y: 0, z: 0 }))], physics);
+    const engine = makeEngine(
+      [liveEntity(createEntityId(1, 0), () => ({ x: 0, y: 0, z: 0 }))],
+      physics,
+    );
     // A real hook bus that also keeps the set of listeners it holds.
     const bus = createHooks();
     const held = new Set<unknown>();

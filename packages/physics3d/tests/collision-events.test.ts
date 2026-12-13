@@ -15,7 +15,7 @@ const physics3dRemoveBody = vi.fn(() => true);
 // Simulated event ring buffer
 let mockEventCount = 0;
 let mockEventsPtr = 0;
-let mockMemoryBuffer: ArrayBuffer | null = null;
+let mockMemoryBuffer: ArrayBufferLike | null = null;
 
 const physics3dGetCollisionEventsPtr = vi.fn(() => mockEventsPtr);
 const physics3dGetCollisionEventCount = vi.fn(() => mockEventCount);
@@ -53,43 +53,11 @@ const mockBridge = fakeBridge(
   { extra: { getLinearMemory } },
 );
 
-type Reporter = typeof import("#gwen/core").reportRejectedHook;
-const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
-  return { report: original.reportRejectedHook };
-});
-
-vi.mock("#gwen/core", () => ({
-  unpackEntityId: (id: bigint) => ({
-    index: Number(id & 0xffffffffn),
-    generation: Number((id >> 32n) & 0xffffffffn),
-  }),
-  createEntityId: (index: number, generation: number) =>
-    BigInt(index) | (BigInt(generation) << 32n),
-  entityIndex: (id: bigint) => Number(id & 0xffffffffn),
-  createEngineLocal,
-  useEngine,
-  asFullEngine,
-  reportRejectedHook: (...args: Parameters<Reporter>) => hooks.report?.(...args),
-  GwenContextError,
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-}));
-
-import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
-import { GwenContextError } from "@gwenjs/kit";
-import {
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-  GwenWasmError,
-  GwenWasmPanicError,
-} from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { onContact } from "../src/composables/on-contact";
 import { createStagedEventBuffer, encodeLocalEvents } from "../src/plugin/event-staging";
 import type { CollisionContact } from "../src/types";
-import type { GwenEngine } from "#gwen/core";
+import { createEntityId, GwenWasmError, GwenWasmPanicError, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
@@ -109,8 +77,8 @@ function buildEventBuffer(
   events: Array<{
     slotA: number;
     slotB: number;
-    colliderIdA?: number;
-    colliderIdB?: number;
+    colliderIdA?: number | undefined;
+    colliderIdB?: number | undefined;
     started: boolean;
   }>,
 ): ArrayBuffer {
@@ -120,6 +88,7 @@ function buildEventBuffer(
 
   for (let i = 0; i < events.length; i++) {
     const ev = events[i];
+    if (ev === undefined) continue;
     const offset = i * EVENT_STRIDE;
     view.setUint32(offset, ev.slotA, true); // entity_a
     view.setUint32(offset + 4, ev.slotB, true); // entity_b
@@ -188,6 +157,16 @@ function codedError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
 }
 
+/** Calls `mockReset` on a mock function that the engine literal exposes under a wider type. */
+function resetMock(candidate: unknown): void {
+  if (typeof candidate !== "function" || !("mockReset" in candidate)) {
+    throw new Error("expected a mock function");
+  }
+  const reset = candidate.mockReset;
+  if (typeof reset !== "function") throw new Error("expected a mock function");
+  Reflect.apply(reset, candidate, []);
+}
+
 function runFrame(hookMap: Map<string, (...args: unknown[]) => unknown>, dt: number): void {
   hookMap.get("engine:before-update")?.(dt);
   hookMap.get("engine:update")?.();
@@ -236,8 +215,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("reads events from the ring buffer and dispatches the hook", () => {
     const { service, engine, hookMap } = setup();
 
-    service.createBody(1n);
-    service.createBody(2n);
+    service.createBody(createEntityId(1, 0));
+    service.createBody(createEntityId(2, 0));
 
     const buf = buildEventBuffer([
       { slotA: 1, slotB: 2, colliderIdA: 0, colliderIdB: 0, started: true },
@@ -259,8 +238,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("populates getCollisionContacts after onUpdate", () => {
     const { service, hookMap } = setup();
 
-    service.createBody(10n);
-    service.createBody(20n);
+    service.createBody(createEntityId(10, 0));
+    service.createBody(createEntityId(20, 0));
 
     const buf = buildEventBuffer([
       { slotA: 10, slotB: 20, started: true },
@@ -273,8 +252,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
     const contacts = service.getCollisionContacts();
     expect(contacts).toHaveLength(2);
-    expect(contacts[0].started).toBe(true);
-    expect(contacts[1].started).toBe(false);
+    expect(contacts[0]?.started).toBe(true);
+    expect(contacts[1]?.started).toBe(false);
 
     // A later frame with no events must not keep the previous contacts.
     // `eventView` clears them before decode (`packages/physics3d/src/plugin/index.ts:467`).
@@ -285,8 +264,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
   it("getCollisionContacts is empty inside physics:collision handlers and full after the frame", () => {
     const { service, engine, hookMap } = setup();
-    service.createBody(10n);
-    service.createBody(20n);
+    service.createBody(createEntityId(10, 0));
+    service.createBody(createEntityId(20, 0));
     const during: number[] = [];
     onPhysicsCollision(engine.hooks.callHook, () => service.getCollisionContacts().length, during);
 
@@ -305,12 +284,7 @@ describe("Physics3D collision events — WASM backend mode", () => {
       expect(contacts).toHaveLength(1);
       expect(contacts[0]?.started).toBe(true);
     } finally {
-      if (
-        "mockReset" in engine.hooks.callHook &&
-        typeof engine.hooks.callHook.mockReset === "function"
-      ) {
-        engine.hooks.callHook.mockReset();
-      }
+      resetMock(engine.hooks.callHook);
     }
   });
 
@@ -326,8 +300,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("calls physics3d_consume_events after reading", () => {
     const { service, engine, hookMap } = setup();
 
-    service.createBody(5n);
-    service.createBody(6n);
+    service.createBody(createEntityId(5, 0));
+    service.createBody(createEntityId(6, 0));
 
     const seen: CollisionContact[] = [];
     onContact((contact) => {
@@ -351,8 +325,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
       expect(physics3dConsumeEvents).toHaveBeenCalledTimes(1);
       const contact = {
-        entityA: 5n,
-        entityB: 6n,
+        entityA: createEntityId(5, 0),
+        entityB: createEntityId(6, 0),
         aColliderId: 11,
         bColliderId: 22,
         started: true,
@@ -368,8 +342,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
   it("a rejected physics3d_consume_events leaves the update hook as GwenWasmError", () => {
     const { service, hookMap } = setup();
-    service.createBody(5n);
-    service.createBody(6n);
+    service.createBody(createEntityId(5, 0));
+    service.createBody(createEntityId(6, 0));
     mockMemoryBuffer = buildEventBuffer([{ slotA: 5, slotB: 6, started: true }]);
     mockEventCount = 1;
     const rejected = codedError(
@@ -438,8 +412,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("parses absent collider ids as undefined", () => {
     const { service, hookMap } = setup();
 
-    service.createBody(7n);
-    service.createBody(8n);
+    service.createBody(createEntityId(7, 0));
+    service.createBody(createEntityId(8, 0));
 
     const buf = buildEventBuffer([
       { slotA: 7, slotB: 8, colliderIdA: undefined, colliderIdB: undefined, started: true },
@@ -450,15 +424,15 @@ describe("Physics3D collision events — WASM backend mode", () => {
     runFrame(hookMap, 1 / 60);
 
     const contacts = service.getCollisionContacts();
-    expect(contacts[0].aColliderId).toBeUndefined();
-    expect(contacts[0].bColliderId).toBeUndefined();
+    expect(contacts[0]?.aColliderId).toBeUndefined();
+    expect(contacts[0]?.bColliderId).toBeUndefined();
   });
 
   it("updates sensor state from events with collider ids", () => {
     const { service, engine, hookMap } = setup();
 
-    service.createBody(11n);
-    service.createBody(12n);
+    service.createBody(createEntityId(11, 0));
+    service.createBody(createEntityId(12, 0));
 
     const sensorId = 0xf007;
     const buf = buildEventBuffer([
@@ -469,7 +443,7 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
     runFrame(hookMap, 1 / 60);
 
-    // Sensor state for entity 11 (created as bigint 11n via the contacts)
+    // Sensor state for entity 11 (created as bigint createEntityId(11, 0) via the contacts)
     // Since we're in WASM mode and entity ids resolve through createEntityId,
     // we check that the sensor hook was called
     expect(engine.hooks.callHook).toHaveBeenCalledWith(
@@ -483,8 +457,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("dispatches sensor:changed when sensor transitions to inactive", () => {
     const { service, engine, hookMap } = setup();
 
-    service.createBody(13n);
-    service.createBody(14n);
+    service.createBody(createEntityId(13, 0));
+    service.createBody(createEntityId(14, 0));
 
     const sensorId = 0xf007;
 
@@ -521,8 +495,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("getCollisionEventMetrics reflects the number of events read this frame", () => {
     const { service, hookMap } = setup();
 
-    service.createBody(30n);
-    service.createBody(31n);
+    service.createBody(createEntityId(30, 0));
+    service.createBody(createEntityId(31, 0));
 
     expect(service.getCollisionEventMetrics().eventCount).toBe(0);
 
@@ -543,17 +517,17 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
     const { service, engine, hookMap } = setup();
     // Manually add a callback for slot 20
-    service.createBody(20n, {
+    service.createBody(createEntityId(20, 0), {
       colliders: [{ shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } }],
     });
-    service.createBody(21n);
+    service.createBody(createEntityId(21, 0));
 
     // Directly call the prefab handler to register callback for entity 20
     const prefabHandler = (engine as any).hooks.hook.mock.calls.find(
       ([name]: [string]) => name === "prefab:instantiate",
     )?.[1];
     if (prefabHandler) {
-      prefabHandler(20n, { physics3d: { body: {}, onCollision: callback } });
+      prefabHandler(createEntityId(20, 0), { physics3d: { body: {}, onCollision: callback } });
     }
 
     const buf = buildEventBuffer([{ slotA: 20, slotB: 21, started: true }]);
@@ -573,9 +547,9 @@ describe("Physics3D collision events — WASM backend mode", () => {
   it("getCollisionContacts respects the max option", () => {
     const { service, hookMap } = setup();
 
-    service.createBody(40n);
-    service.createBody(41n);
-    service.createBody(42n);
+    service.createBody(createEntityId(40, 0));
+    service.createBody(createEntityId(41, 0));
+    service.createBody(createEntityId(42, 0));
 
     const buf = buildEventBuffer([
       { slotA: 40, slotB: 41, started: true },
@@ -593,8 +567,8 @@ describe("Physics3D collision events — WASM backend mode", () => {
     // With max: only the first 2 contacts returned
     const capped = service.getCollisionContacts({ max: 2 });
     expect(capped).toHaveLength(2);
-    expect(capped[0].started).toBe(true);
-    expect(capped[1].started).toBe(true);
+    expect(capped[0]?.started).toBe(true);
+    expect(capped[1]?.started).toBe(true);
 
     // max of 0 returns empty array
     expect(service.getCollisionContacts({ max: 0 })).toHaveLength(0);
@@ -605,7 +579,7 @@ describe("Physics3D collision events — WASM backend mode", () => {
 
   it("reports a sensor transition when the other side of the contact has no owner", () => {
     const { service, engine, hookMap } = setup();
-    const owned = 7n;
+    const owned = createEntityId(7, 0);
     service.createBody(owned);
     service.addCollider(owned, {
       colliderId: 0xf007,
@@ -668,8 +642,8 @@ describe("Physics3D collision events — local mode", () => {
     setActiveEngine(delivered.engine);
     Physics3DPlugin().setup(delivered.engine);
     const deliveredService = delivered.services.get("physics3d") as Physics3DAPI;
-    deliveredService.createBody(7n);
-    deliveredService.createBody(8n);
+    deliveredService.createBody(createEntityId(7, 0));
+    deliveredService.createBody(createEntityId(8, 0));
     const seen: CollisionContact[] = [];
     onContact((contact) => {
       seen.push(contact);
@@ -679,7 +653,11 @@ describe("Physics3D collision events — local mode", () => {
     mockEventCount = staged.count;
     try {
       runFrame(delivered.hookMap, 1 / 60);
-      const contact = { entityA: 7n, entityB: 8n, started: true };
+      const contact = {
+        entityA: createEntityId(7, 0),
+        entityB: createEntityId(8, 0),
+        started: true,
+      };
       const contacts = deliveredService.getCollisionContacts();
       expect(contacts[0]?.aColliderId).toBeUndefined();
       expect(contacts[0]?.bColliderId).toBeUndefined();

@@ -3,6 +3,7 @@ import { createEngine } from "@gwenjs/core/node";
 import { defineComponent, GwenContextError, Types, type GwenEngine } from "#gwen/core";
 import { defineActor, definePrefab } from "#gwen/actor";
 import { createRealEngine } from "@gwenjs/core/testing";
+import { createEntityId } from "@gwenjs/schema";
 import { createSensorRegistry } from "@gwenjs/physics-core";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import "../../src/augment";
@@ -32,15 +33,15 @@ describe("onSensorEnter / onSensorExit", () => {
   it("onSensorEnter callback triggered by _dispatchSensorEnter with matching sensorId", () => {
     const received: bigint[] = [];
     onSensorEnter(10, (id) => received.push(id));
-    _dispatchSensorEnter(10, 42n);
-    expect(received).toEqual([42n]);
+    _dispatchSensorEnter(10, createEntityId(42, 0));
+    expect(received).toEqual([createEntityId(42, 0)]);
   });
 
   it("onSensorExit callback triggered by _dispatchSensorExit with matching sensorId", () => {
     const received: bigint[] = [];
     onSensorExit(20, (id) => received.push(id));
-    _dispatchSensorExit(20, 99n);
-    expect(received).toEqual([99n]);
+    _dispatchSensorExit(20, createEntityId(99, 0));
+    expect(received).toEqual([createEntityId(99, 0)]);
   });
 
   it("enter callbacks only triggered for matching sensorId", () => {
@@ -52,7 +53,7 @@ describe("onSensorEnter / onSensorExit", () => {
     onSensorEnter(2, () => {
       triggeredB = true;
     });
-    _dispatchSensorEnter(1, 0n);
+    _dispatchSensorEnter(1, createEntityId(0, 0));
     expect(triggeredA).toBe(true);
     expect(triggeredB).toBe(false);
   });
@@ -66,7 +67,7 @@ describe("onSensorEnter / onSensorExit", () => {
     onSensorExit(200, () => {
       triggeredB = true;
     });
-    _dispatchSensorExit(200, 0n);
+    _dispatchSensorExit(200, createEntityId(0, 0));
     expect(triggeredA).toBe(false);
     expect(triggeredB).toBe(true);
   });
@@ -75,7 +76,7 @@ describe("onSensorEnter / onSensorExit", () => {
     let count = 0;
     onSensorEnter(5, () => count++);
     onSensorEnter(5, () => count++);
-    _dispatchSensorEnter(5, 0n);
+    _dispatchSensorEnter(5, createEntityId(0, 0));
     expect(count).toBe(2);
   });
 
@@ -83,13 +84,13 @@ describe("onSensorEnter / onSensorExit", () => {
     let count = 0;
     onSensorExit(7, () => count++);
     onSensorExit(7, () => count++);
-    _dispatchSensorExit(7, 0n);
+    _dispatchSensorExit(7, createEntityId(0, 0));
     expect(count).toBe(2);
   });
 
   it("dispatch on unregistered sensorId does not throw", () => {
-    expect(() => _dispatchSensorEnter(999, 0n)).not.toThrow();
-    expect(() => _dispatchSensorExit(999, 0n)).not.toThrow();
+    expect(() => _dispatchSensorEnter(999, createEntityId(0, 0))).not.toThrow();
+    expect(() => _dispatchSensorExit(999, createEntityId(0, 0))).not.toThrow();
   });
 
   it("callbacks removed after _clearSensorCallbacks()", () => {
@@ -98,7 +99,7 @@ describe("onSensorEnter / onSensorExit", () => {
       invoked = true;
     });
     _clearSensorCallbacks(1);
-    _dispatchSensorEnter(1, 0n);
+    _dispatchSensorEnter(1, createEntityId(0, 0));
     expect(invoked).toBe(false);
   });
 
@@ -107,28 +108,28 @@ describe("onSensorEnter / onSensorExit", () => {
     onSensorEnter(3, (id) => {
       received = id;
     });
-    _dispatchSensorEnter(3, 1234n);
-    expect(received).toBe(1234n);
+    _dispatchSensorEnter(3, createEntityId(1234, 0));
+    expect(received).toBe(createEntityId(1234, 0));
     expect(typeof received).toBe("bigint");
   });
 
   it("onSensorEnter returns an unregister function that removes the callback", () => {
     let count = 0;
     const unregister = onSensorEnter(10, () => count++);
-    _dispatchSensorEnter(10, 1n);
+    _dispatchSensorEnter(10, createEntityId(1, 0));
     expect(count).toBe(1);
     unregister();
-    _dispatchSensorEnter(10, 1n);
+    _dispatchSensorEnter(10, createEntityId(1, 0));
     expect(count).toBe(1); // no additional invocation
   });
 
   it("onSensorExit returns an unregister function that removes the callback", () => {
     let count = 0;
     const unregister = onSensorExit(20, () => count++);
-    _dispatchSensorExit(20, 1n);
+    _dispatchSensorExit(20, createEntityId(1, 0));
     expect(count).toBe(1);
     unregister();
-    _dispatchSensorExit(20, 1n);
+    _dispatchSensorExit(20, createEntityId(1, 0));
     expect(count).toBe(1); // no additional invocation
   });
 
@@ -222,11 +223,11 @@ describe("onSensor engine isolation", () => {
         hits += 100;
       });
       clearEngineSensors(b);
-      _dispatchSensorEnter(4, 1n);
+      _dispatchSensorEnter(4, createEntityId(1, 0));
       expect(hits).toBe(0);
       b.deactivate();
       a.activate();
-      _dispatchSensorEnter(4, 1n);
+      _dispatchSensorEnter(4, createEntityId(1, 0));
       expect(hits).toBe(1);
       a.deactivate();
     } finally {
@@ -264,10 +265,10 @@ describe("onSensor engine isolation", () => {
       });
       await a.use(Actor._plugin);
       const id = a.run(() => Actor._plugin.spawn());
-      a.run(() => {
+      const body = a.run(() => {
         const physics = a.inject("physics3d");
-        physics.createBody(id, {
-          kind: "static",
+        return physics.createBody(id, {
+          kind: "fixed",
           colliders: [
             {
               shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
@@ -277,6 +278,7 @@ describe("onSensor engine isolation", () => {
           ],
         });
       });
+      expect(body.kind).toBe("fixed");
       b.run(() => {
         onSensorEnter(7, () => {
           hitsB += 1;
@@ -294,14 +296,14 @@ describe("onSensor engine isolation", () => {
       expect(orphanA).toBe(1);
       a.destroyEntity(id);
       a.run(() => {
-        _dispatchSensorEnter(7, 1n);
-        _dispatchSensorExit(7, 1n);
+        _dispatchSensorEnter(7, createEntityId(1, 0));
+        _dispatchSensorExit(7, createEntityId(1, 0));
         _dispatchSensorEnter(9, id);
       });
       b.run(() => {
-        _dispatchSensorEnter(7, 1n);
-        _dispatchSensorExit(7, 1n);
-        _dispatchSensorEnter(9, 1n);
+        _dispatchSensorEnter(7, createEntityId(1, 0));
+        _dispatchSensorExit(7, createEntityId(1, 0));
+        _dispatchSensorEnter(9, createEntityId(1, 0));
       });
       expect(hitsA).toBe(0);
       expect(hitsB).toBe(2);

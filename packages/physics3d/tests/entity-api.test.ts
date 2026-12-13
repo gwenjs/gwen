@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fakeBridge, fakeTable } from "./support/fake-table";
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, createEntityId, type EntityId } from "@gwenjs/schema";
 
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
@@ -28,7 +28,7 @@ describe("Physics3D entity API (foundation)", () => {
     physics3dStep.mockReset();
   });
 
-  function setup(config?: Physics3DConfig, options?: { isAlive?: (id: bigint) => boolean }) {
+  function setup(config?: Physics3DConfig, options?: { isAlive?: (id: EntityId) => boolean }) {
     const plugin = Physics3DPlugin(config);
 
     const services = new Map<string, unknown>();
@@ -72,53 +72,53 @@ describe("Physics3D entity API (foundation)", () => {
 
     expect(service.getBodyCount()).toBe(0);
 
-    const a = service.createBody(1n, { kind: "dynamic" });
-    expect(service.hasBody(1n)).toBe(true);
+    const a = service.createBody(createEntityId(1, 0), { kind: "dynamic" });
+    expect(service.hasBody(createEntityId(1, 0))).toBe(true);
     expect(service.getBodyCount()).toBe(1);
-    expect(a.entityId).toBe(1n);
+    expect(a.entityId).toBe(createEntityId(1, 0));
 
-    const b = service.createBody(1n, { kind: "fixed" });
+    const b = service.createBody(createEntityId(1, 0), { kind: "fixed" });
     expect(b.bodyId).toBeGreaterThan(a.bodyId);
     expect(service.getBodyCount()).toBe(1);
-    expect(service.getBodyKind(1n)).toBe("fixed");
+    expect(service.getBodyKind(createEntityId(1, 0))).toBe("fixed");
 
-    expect(service.removeBody(1n)).toBe(true);
-    expect(service.removeBody(1n)).toBe(false);
-    expect(service.hasBody(1n)).toBe(false);
-    expect(service.getBodyKind(1n)).toBeUndefined();
-    expect(service.getBodyState(1n)).toBeUndefined();
+    expect(service.removeBody(createEntityId(1, 0))).toBe(true);
+    expect(service.removeBody(createEntityId(1, 0))).toBe(false);
+    expect(service.hasBody(createEntityId(1, 0))).toBe(false);
+    expect(service.getBodyKind(createEntityId(1, 0))).toBeUndefined();
+    expect(service.getBodyState(createEntityId(1, 0))).toBeUndefined();
     expect(service.getBodyCount()).toBe(0);
   });
 
   it("throws GwenError when createBody receives a number id", () => {
     const { service } = setup();
     expect(() => {
-      service.createBody(1);
+      Reflect.apply(service.createBody, service, [1]);
     }).toThrow(GwenError);
     expect(service.getBodyCount()).toBe(0);
   });
 
   it("can update body kind at runtime", () => {
     const { service } = setup();
-    service.createBody(13n, { kind: "dynamic" });
+    service.createBody(createEntityId(13, 0), { kind: "dynamic" });
 
-    expect(service.getBodyKind(13n)).toBe("dynamic");
-    expect(service.setBodyKind(13n, "kinematic")).toBe(true);
-    expect(service.getBodyKind(13n)).toBe("kinematic");
-    expect(service.setBodyKind(13n, "fixed")).toBe(true);
-    expect(service.getBodyKind(13n)).toBe("fixed");
+    expect(service.getBodyKind(createEntityId(13, 0))).toBe("dynamic");
+    expect(service.setBodyKind(createEntityId(13, 0), "kinematic")).toBe(true);
+    expect(service.getBodyKind(createEntityId(13, 0))).toBe("kinematic");
+    expect(service.setBodyKind(createEntityId(13, 0), "fixed")).toBe(true);
+    expect(service.getBodyKind(createEntityId(13, 0))).toBe("fixed");
   });
 
   it("setBodyKind returns false for missing body", () => {
     const { service } = setup();
-    expect(service.setBodyKind(404n, "dynamic")).toBe(false);
+    expect(service.setBodyKind(createEntityId(404, 0), "dynamic")).toBe(false);
   });
 
   it("returns body state snapshot with defaults and custom initial values", () => {
     const { service } = setup();
 
-    service.createBody(2n);
-    const defaultState = service.getBodyState(2n);
+    service.createBody(createEntityId(2, 0));
+    const defaultState = service.getBodyState(createEntityId(2, 0));
     expect(defaultState).toEqual({
       position: { x: 0, y: 0, z: 0 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
@@ -126,14 +126,14 @@ describe("Physics3D entity API (foundation)", () => {
       angularVelocity: { x: 0, y: 0, z: 0 },
     });
 
-    service.createBody(3n, {
+    service.createBody(createEntityId(3, 0), {
       initialPosition: { x: 1, y: 2, z: 3 },
       initialRotation: { x: 0, y: 1, z: 0, w: 0 },
       initialLinearVelocity: { x: 4, y: 5, z: 6 },
       initialAngularVelocity: { x: 7, y: 8, z: 9 },
     });
 
-    const customState = service.getBodyState(3n);
+    const customState = service.getBodyState(createEntityId(3, 0));
     expect(customState).toEqual({
       position: { x: 1, y: 2, z: 3 },
       rotation: { x: 0, y: 1, z: 0, w: 0 },
@@ -145,25 +145,25 @@ describe("Physics3D entity API (foundation)", () => {
     if (customState) {
       customState.position.x = 123;
     }
-    expect(service.getBodyState(3n)?.position.x).toBe(1);
+    expect(service.getBodyState(createEntityId(3, 0))?.position.x).toBe(1);
   });
 
   it("supports partial body state updates via setBodyState", () => {
     const { service } = setup();
 
-    service.createBody(10n, {
+    service.createBody(createEntityId(10, 0), {
       initialPosition: { x: 1, y: 2, z: 3 },
       initialLinearVelocity: { x: 4, y: 5, z: 6 },
     });
 
     expect(
-      service.setBodyState(10n, {
+      service.setBodyState(createEntityId(10, 0), {
         position: { y: 20 },
         linearVelocity: { z: 60 },
       }),
     ).toBe(true);
 
-    expect(service.getBodyState(10n)).toEqual({
+    expect(service.getBodyState(createEntityId(10, 0))).toEqual({
       position: { x: 1, y: 20, z: 3 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
       linearVelocity: { x: 4, y: 5, z: 60 },
@@ -173,17 +173,17 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("setBodyState returns false for missing body", () => {
     const { service } = setup();
-    expect(service.setBodyState(404n, { position: { x: 1 } })).toBe(false);
+    expect(service.setBodyState(createEntityId(404, 0), { position: { x: 1 } })).toBe(false);
   });
 
   it("setBodyState can patch rotation without resetting untouched fields", () => {
     const { service } = setup();
-    service.createBody(11n, {
+    service.createBody(createEntityId(11, 0), {
       initialRotation: { x: 0.1, y: 0.2, z: 0.3, w: 0.4 },
     });
 
-    expect(service.setBodyState(11n, { rotation: { w: 1 } })).toBe(true);
-    expect(service.getBodyState(11n)?.rotation).toEqual({
+    expect(service.setBodyState(createEntityId(11, 0), { rotation: { w: 1 } })).toBe(true);
+    expect(service.getBodyState(createEntityId(11, 0))?.rotation).toEqual({
       x: 0.1,
       y: 0.2,
       z: 0.3,
@@ -193,12 +193,12 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("applyImpulse updates local linear velocity", () => {
     const { service } = setup();
-    service.createBody(12n, {
+    service.createBody(createEntityId(12, 0), {
       initialLinearVelocity: { x: 1, y: 0, z: 0 },
     });
 
-    expect(service.applyImpulse(12n, { x: 2, y: -1 })).toBe(true);
-    expect(service.getBodyState(12n)?.linearVelocity).toEqual({
+    expect(service.applyImpulse(createEntityId(12, 0), { x: 2, y: -1 })).toBe(true);
+    expect(service.getBodyState(createEntityId(12, 0))?.linearVelocity).toEqual({
       x: 3,
       y: -1,
       z: 0,
@@ -207,57 +207,57 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("applyImpulse is mass-aware (delta-v = impulse / mass)", () => {
     const { service } = setup();
-    service.createBody(120n, {
+    service.createBody(createEntityId(120, 0), {
       mass: 2,
       initialLinearVelocity: { x: 0, y: 0, z: 0 },
     });
 
-    expect(service.applyImpulse(120n, { x: 2 })).toBe(true);
-    expect(service.getLinearVelocity(120n)?.x).toBeCloseTo(1, 6);
+    expect(service.applyImpulse(createEntityId(120, 0), { x: 2 })).toBe(true);
+    expect(service.getLinearVelocity(createEntityId(120, 0))?.x).toBeCloseTo(1, 6);
   });
 
   it("applyImpulse returns false for missing body", () => {
     const { service } = setup();
-    expect(service.applyImpulse(999n, { x: 1 })).toBe(false);
+    expect(service.applyImpulse(createEntityId(999, 0), { x: 1 })).toBe(false);
   });
 
   it("supports getLinearVelocity / setLinearVelocity", () => {
     const { service } = setup();
-    service.createBody(14n, {
+    service.createBody(createEntityId(14, 0), {
       initialLinearVelocity: { x: 1, y: 2, z: 3 },
     });
 
-    expect(service.getLinearVelocity(14n)).toEqual({ x: 1, y: 2, z: 3 });
-    expect(service.setLinearVelocity(14n, { y: 20 })).toBe(true);
-    expect(service.getLinearVelocity(14n)).toEqual({ x: 1, y: 20, z: 3 });
+    expect(service.getLinearVelocity(createEntityId(14, 0))).toEqual({ x: 1, y: 2, z: 3 });
+    expect(service.setLinearVelocity(createEntityId(14, 0), { y: 20 })).toBe(true);
+    expect(service.getLinearVelocity(createEntityId(14, 0))).toEqual({ x: 1, y: 20, z: 3 });
   });
 
   it("supports getAngularVelocity / setAngularVelocity", () => {
     const { service } = setup();
-    service.createBody(15n, {
+    service.createBody(createEntityId(15, 0), {
       initialAngularVelocity: { x: 0.5, y: 1, z: 1.5 },
     });
 
-    expect(service.getAngularVelocity(15n)).toEqual({ x: 0.5, y: 1, z: 1.5 });
-    expect(service.setAngularVelocity(15n, { z: 9 })).toBe(true);
-    expect(service.getAngularVelocity(15n)).toEqual({ x: 0.5, y: 1, z: 9 });
+    expect(service.getAngularVelocity(createEntityId(15, 0))).toEqual({ x: 0.5, y: 1, z: 1.5 });
+    expect(service.setAngularVelocity(createEntityId(15, 0), { z: 9 })).toBe(true);
+    expect(service.getAngularVelocity(createEntityId(15, 0))).toEqual({ x: 0.5, y: 1, z: 9 });
   });
 
   it("get/set linear velocity handles missing body safely", () => {
     const { service } = setup();
-    expect(service.getLinearVelocity(404n)).toBeUndefined();
-    expect(service.setLinearVelocity(404n, { x: 1 })).toBe(false);
+    expect(service.getLinearVelocity(createEntityId(404, 0))).toBeUndefined();
+    expect(service.setLinearVelocity(createEntityId(404, 0), { x: 1 })).toBe(false);
   });
 
   it("get/set angular velocity handles missing body safely", () => {
     const { service } = setup();
-    expect(service.getAngularVelocity(405n)).toBeUndefined();
-    expect(service.setAngularVelocity(405n, { y: 2 })).toBe(false);
+    expect(service.getAngularVelocity(createEntityId(405, 0))).toBeUndefined();
+    expect(service.setAngularVelocity(createEntityId(405, 0), { y: 2 })).toBe(false);
   });
 
   it("removes the body when engine.destroyEntity runs", async () => {
     const engine = await createEngine({ maxEntities: 16 });
-    engine.provide("wasm:bridge", mockBridge.service);
+    Reflect.apply(engine.provide, engine, ["wasm:bridge", mockBridge.service]);
     engine.activate();
     try {
       await engine.use(Physics3DPlugin());
@@ -279,7 +279,7 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("cleans hook subscription and local registry on plugin destroy", async () => {
     const engine = await createEngine({ maxEntities: 16 });
-    engine.provide("wasm:bridge", mockBridge.service);
+    Reflect.apply(engine.provide, engine, ["wasm:bridge", mockBridge.service]);
     engine.activate();
     const plugin = Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
     try {
@@ -313,68 +313,68 @@ describe("Physics3D entity API (foundation)", () => {
   it("exposes manual step bridge when initialized", () => {
     const { service } = setup({ gravity: { x: 0, y: 0, z: 0 } });
 
-    service.createBody(50n, {
+    service.createBody(createEntityId(50, 0), {
       initialPosition: { x: 0, y: 0, z: 0 },
       initialLinearVelocity: { x: 10, y: 0, z: 0 },
     });
 
     service.step(1 / 60);
     expect(physics3dStep).toHaveBeenCalledWith(1 / 60);
-    expect(service.getBodyState(50n)?.position.x).toBeCloseTo(10 / 60, 6);
+    expect(service.getBodyState(createEntityId(50, 0))?.position.x).toBeCloseTo(10 / 60, 6);
   });
 
   it("auto-steps during onBeforeUpdate with positive delta", () => {
     const { service, hookMap } = setup({ gravity: { x: 0, y: 0, z: 0 } });
-    service.createBody(51n, {
+    service.createBody(createEntityId(51, 0), {
       initialPosition: { x: 0, y: 1, z: 0 },
       initialLinearVelocity: { x: 0, y: -2, z: 0 },
     });
 
     hookMap.get("engine:before-update")?.(1 / 120);
     expect(physics3dStep).toHaveBeenCalledWith(1 / 120);
-    expect(service.getBodyState(51n)?.position.y).toBeCloseTo(1 - 2 / 120, 6);
+    expect(service.getBodyState(createEntityId(51, 0))?.position.y).toBeCloseTo(1 - 2 / 120, 6);
   });
 
   it("setLinearVelocity affects subsequent integration", () => {
     const { service } = setup({ gravity: { x: 0, y: 0, z: 0 } });
-    service.createBody(52n, {
+    service.createBody(createEntityId(52, 0), {
       initialPosition: { x: 0, y: 0, z: 0 },
       initialLinearVelocity: { x: 0, y: 0, z: 0 },
     });
 
-    service.setLinearVelocity(52n, { x: 6 });
+    service.setLinearVelocity(createEntityId(52, 0), { x: 6 });
     service.step(0.5);
 
-    expect(service.getBodyState(52n)?.position.x).toBeCloseTo(3, 6);
-    expect(service.getLinearVelocity(52n)?.x).toBeCloseTo(6, 6);
+    expect(service.getBodyState(createEntityId(52, 0))?.position.x).toBeCloseTo(3, 6);
+    expect(service.getLinearVelocity(createEntityId(52, 0))?.x).toBeCloseTo(6, 6);
   });
 
   it("angular velocity set/read persists across step", () => {
     const { service } = setup({ gravity: { x: 0, y: 0, z: 0 } });
-    service.createBody(53n);
-    service.setAngularVelocity(53n, { x: 2, y: 3, z: 4 });
+    service.createBody(createEntityId(53, 0));
+    service.setAngularVelocity(createEntityId(53, 0), { x: 2, y: 3, z: 4 });
 
     service.step(0.25);
-    expect(service.getAngularVelocity(53n)).toEqual({ x: 2, y: 3, z: 4 });
+    expect(service.getAngularVelocity(createEntityId(53, 0))).toEqual({ x: 2, y: 3, z: 4 });
   });
 
   it("applies gravity to dynamic bodies during step", () => {
     const { service } = setup({ gravity: { x: 0, y: -10, z: 0 } });
-    service.createBody(60n, {
+    service.createBody(createEntityId(60, 0), {
       kind: "dynamic",
       initialPosition: { x: 0, y: 0, z: 0 },
       initialLinearVelocity: { x: 0, y: 0, z: 0 },
     });
 
     service.step(0.5);
-    const state = service.getBodyState(60n);
+    const state = service.getBodyState(createEntityId(60, 0));
     expect(state?.linearVelocity.y).toBeCloseTo(-5, 6);
     expect(state?.position.y).toBeCloseTo(-2.5, 6);
   });
 
   it("applies linear damping during integration", () => {
     const { service } = setup({ gravity: { x: 0, y: 0, z: 0 } });
-    service.createBody(63n, {
+    service.createBody(createEntityId(63, 0), {
       kind: "dynamic",
       linearDamping: 1,
       initialPosition: { x: 0, y: 0, z: 0 },
@@ -382,32 +382,32 @@ describe("Physics3D entity API (foundation)", () => {
     });
 
     service.step(0.5);
-    expect(service.getLinearVelocity(63n)?.x).toBeCloseTo(5, 6);
-    expect(service.getBodyState(63n)?.position.x).toBeCloseTo(2.5, 6);
+    expect(service.getLinearVelocity(createEntityId(63, 0))?.x).toBeCloseTo(5, 6);
+    expect(service.getBodyState(createEntityId(63, 0))?.position.x).toBeCloseTo(2.5, 6);
   });
 
   it("applies angular damping during integration", () => {
     const { service } = setup({ gravity: { x: 0, y: 0, z: 0 } });
-    service.createBody(64n, {
+    service.createBody(createEntityId(64, 0), {
       kind: "kinematic",
       angularDamping: 2,
       initialAngularVelocity: { x: 0, y: 4, z: 0 },
     });
 
     service.step(0.25);
-    expect(service.getAngularVelocity(64n)?.y).toBeCloseTo(2, 6);
+    expect(service.getAngularVelocity(createEntityId(64, 0))?.y).toBeCloseTo(2, 6);
   });
 
   it("does not move fixed bodies during step", () => {
     const { service } = setup({ gravity: { x: 0, y: -10, z: 0 } });
-    service.createBody(61n, {
+    service.createBody(createEntityId(61, 0), {
       kind: "fixed",
       initialPosition: { x: 3, y: 4, z: 5 },
       initialLinearVelocity: { x: 10, y: 10, z: 10 },
     });
 
     service.step(1);
-    expect(service.getBodyState(61n)).toEqual({
+    expect(service.getBodyState(createEntityId(61, 0))).toEqual({
       position: { x: 3, y: 4, z: 5 },
       rotation: { x: 0, y: 0, z: 0, w: 1 },
       linearVelocity: { x: 10, y: 10, z: 10 },
@@ -417,18 +417,18 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("changing kind from fixed to dynamic re-enables gravity/integration", () => {
     const { service } = setup({ gravity: { x: 0, y: -10, z: 0 } });
-    service.createBody(62n, {
+    service.createBody(createEntityId(62, 0), {
       kind: "fixed",
       initialPosition: { x: 0, y: 0, z: 0 },
       initialLinearVelocity: { x: 0, y: 0, z: 0 },
     });
 
     service.step(0.5);
-    expect(service.getBodyState(62n)?.position.y).toBeCloseTo(0, 6);
+    expect(service.getBodyState(createEntityId(62, 0))?.position.y).toBeCloseTo(0, 6);
 
-    service.setBodyKind(62n, "dynamic");
+    service.setBodyKind(createEntityId(62, 0), "dynamic");
     service.step(0.5);
-    const state = service.getBodyState(62n);
+    const state = service.getBodyState(createEntityId(62, 0));
     expect(state?.linearVelocity.y).toBeCloseTo(-5, 6);
     expect(state?.position.y).toBeCloseTo(-2.5, 6);
   });
@@ -450,7 +450,7 @@ describe("Physics3D entity API (foundation)", () => {
   });
 
   it("throws PhysicsStaleEntityError from every guarded method", () => {
-    const dead = 9n;
+    const dead = createEntityId(9, 0);
     const { service } = setup(undefined, { isAlive: () => false });
     const calls: Array<[string, () => unknown]> = [
       ["createBody", () => service.createBody(dead)],
@@ -534,8 +534,8 @@ describe("Physics3D entity API (foundation)", () => {
   });
 
   it("returns false or no-ops for idempotent methods on a stale id", () => {
-    const owner = 1n;
-    const stale = (1n << 32n) | 1n;
+    const owner = createEntityId(1, 0);
+    const stale = createEntityId(1, 1);
     const { service } = setup(undefined, { isAlive: (id) => id === owner });
     service.createBody(owner, { kind: "dynamic" });
 

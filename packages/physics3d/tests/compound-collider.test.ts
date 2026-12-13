@@ -21,32 +21,8 @@ const mockBridge = fakeBridge(
   ),
 );
 
-type Reporter = typeof import("#gwen/core").reportRejectedHook;
-const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
-  return { report: original.reportRejectedHook };
-});
-
-vi.mock("#gwen/core", () => ({
-  unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
-  createEntityId: (index: number, generation: number) =>
-    BigInt(index) | (BigInt(generation) << 32n),
-  entityIndex: (id: bigint) => Number(id & 0xffffffffn),
-  createEngineLocal,
-  useEngine,
-  asFullEngine,
-  reportRejectedHook: (...args: Parameters<Reporter>) => hooks.report?.(...args),
-  GwenContextError,
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-}));
-
-import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
-import { GwenContextError } from "@gwenjs/kit";
-import { CoreErrorCodes, GwenPluginNotFoundError } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { GwenEngine } from "#gwen/core";
+import { createEntityId, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
@@ -99,7 +75,7 @@ describe("addCompoundCollider — local mode", () => {
 
   it("returns null when no body is registered for the entity", () => {
     const { service } = setup();
-    const result = service.addCompoundCollider(1n, {
+    const result = service.addCompoundCollider(createEntityId(1, 0), {
       shapes: [{ type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 }],
     });
     expect(result).toBeNull();
@@ -107,8 +83,8 @@ describe("addCompoundCollider — local mode", () => {
 
   it("returns a handle with one collider ID for a single-shape compound", () => {
     const { service } = setup();
-    service.createBody(1n);
-    const handle = service.addCompoundCollider(1n, {
+    service.createBody(createEntityId(1, 0));
+    const handle = service.addCompoundCollider(createEntityId(1, 0), {
       shapes: [{ type: "box", halfX: 1.0, halfY: 0.3, halfZ: 2.0, offsetY: 0.3 }],
     });
     expect(handle).not.toBeNull();
@@ -118,7 +94,7 @@ describe("addCompoundCollider — local mode", () => {
 
   it("returns a handle with five collider IDs for a car compound (chassis + 4 wheels)", () => {
     const { service } = setup();
-    service.createBody(2n);
+    service.createBody(createEntityId(2, 0));
 
     const options: CompoundColliderOptions3D = {
       shapes: [
@@ -130,15 +106,15 @@ describe("addCompoundCollider — local mode", () => {
       ],
     };
 
-    const handle = service.addCompoundCollider(2n, options);
+    const handle = service.addCompoundCollider(createEntityId(2, 0), options);
     expect(handle).not.toBeNull();
     expect(handle!.colliderIds).toHaveLength(5);
   });
 
   it("assigns unique collider IDs across shapes", () => {
     const { service } = setup();
-    service.createBody(3n);
-    const handle = service.addCompoundCollider(3n, {
+    service.createBody(createEntityId(3, 0));
+    const handle = service.addCompoundCollider(createEntityId(3, 0), {
       shapes: [
         { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
         { type: "sphere", radius: 0.3 },
@@ -151,8 +127,8 @@ describe("addCompoundCollider — local mode", () => {
 
   it("remove() detaches all shapes from the entity", () => {
     const { service } = setup();
-    service.createBody(4n);
-    const handle = service.addCompoundCollider(4n, {
+    service.createBody(createEntityId(4, 0));
+    const handle = service.addCompoundCollider(createEntityId(4, 0), {
       shapes: [
         { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
         { type: "sphere", radius: 0.2 },
@@ -161,14 +137,16 @@ describe("addCompoundCollider — local mode", () => {
     handle!.remove();
 
     // After removal, adding a fresh collider should succeed (body still exists).
-    const result = service.addCollider(4n, { shape: { type: "sphere", radius: 0.1 } });
+    const result = service.addCollider(createEntityId(4, 0), {
+      shape: { type: "sphere", radius: 0.1 },
+    });
     expect(result).toBe(true);
   });
 
   it("supports a sensor shape in the compound", () => {
     const { service } = setup();
-    service.createBody(5n);
-    const handle = service.addCompoundCollider(5n, {
+    service.createBody(createEntityId(5, 0));
+    const handle = service.addCompoundCollider(createEntityId(5, 0), {
       shapes: [
         { type: "box", halfX: 1.0, halfY: 0.5, halfZ: 1.0 },
         { type: "sphere", radius: 0.5, isSensor: true },
@@ -180,13 +158,15 @@ describe("addCompoundCollider — local mode", () => {
 
   it("does not conflict with collider IDs from useBoxCollider", () => {
     const { service } = setup();
-    service.createBody(6n);
+    service.createBody(createEntityId(6, 0));
 
     // Simulate a box collider added first (as a composable would).
-    service.addCollider(6n, { shape: { type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 } });
+    service.addCollider(createEntityId(6, 0), {
+      shape: { type: "box", halfX: 0.2, halfY: 0.2, halfZ: 0.2 },
+    });
 
     // Then add a compound.
-    const handle = service.addCompoundCollider(6n, {
+    const handle = service.addCompoundCollider(createEntityId(6, 0), {
       shapes: [
         { type: "sphere", radius: 0.3 },
         { type: "capsule", radius: 0.1, halfHeight: 0.4 },
@@ -201,8 +181,8 @@ describe("addCompoundCollider — local mode", () => {
 
   it("robot pattern: capsule torso + 2 box arms — 3 unique IDs", () => {
     const { service } = setup();
-    service.createBody(10n);
-    const handle = service.addCompoundCollider(10n, {
+    service.createBody(createEntityId(10, 0));
+    const handle = service.addCompoundCollider(createEntityId(10, 0), {
       shapes: [
         { type: "capsule", radius: 0.2, halfHeight: 0.5 },
         { type: "box", halfX: 0.1, halfY: 0.4, halfZ: 0.1, offsetX: -0.35 },
@@ -233,14 +213,6 @@ describe("addCompoundCollider — WASM batch mode", () => {
     // The table answers through the same checks as a real `wasm:bridge`.
     wasmBridgeMock.tryInject("wasm:bridge");
 
-    vi.doMock("#gwen/core", () => ({
-      unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
-      createEntityId: (index: number, generation: number) =>
-        BigInt(index) | (BigInt(generation) << 32n),
-    }));
-
-    // Re-import after mock override for this test only.
-    // This verifies the batch API contract without requiring a real WASM build.
     expect(addCompoundMock).not.toHaveBeenCalled(); // guard: mock is isolated
   });
 });

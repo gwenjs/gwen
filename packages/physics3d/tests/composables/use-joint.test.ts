@@ -6,6 +6,7 @@
  * delegates motor, enable, and dispose calls correctly.
  */
 import { vi, describe, it, expect, beforeEach } from "vitest";
+import { createEntityId } from "@gwenjs/schema";
 
 const mockPhysics3D = {
   addFixedJoint: vi.fn().mockReturnValue(1),
@@ -26,8 +27,8 @@ vi.mock("../../src/composables.js", () => ({
 import { useJoint } from "../../src/composables/use-joint.js";
 
 /** Shared body ids for all tests. */
-const BODY_A = 1n;
-const BODY_B = 2n;
+const BODY_A = createEntityId(1, 0);
+const BODY_B = createEntityId(2, 0);
 
 describe("useJoint", () => {
   beforeEach(() => {
