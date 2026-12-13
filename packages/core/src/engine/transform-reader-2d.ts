@@ -11,7 +11,7 @@ import type {
   TransformRef2D,
   TransformSample2D,
 } from "@gwenjs/schema";
-import { entityGeneration, entityIndex } from "../types/entity";
+import { entityIndex } from "../types/entity";
 import { GwenTransformRefError } from "../core/error-classes/transform.js";
 import type { FixedStepState } from "./fixed-display.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
@@ -32,7 +32,7 @@ export interface TransformReader2DDeps {
 // without a cast, and `declare` emits no field.
 declare const brand: keyof TransformRef2D;
 
-/** One tracked slot. `live` drops on `release` and `entity:destroy`, not on a pool release. */
+/** One tracked slot. `live` drops to false on `release` and on `entity:destroy`. */
 class Ref implements TransformRef2D {
   declare readonly [brand]: true;
   live = true;
@@ -40,7 +40,6 @@ class Ref implements TransformRef2D {
   constructor(
     readonly owner: TransformReader2DImpl,
     readonly slot: number,
-    readonly generation: number,
   ) {}
 }
 
@@ -54,12 +53,8 @@ class Ref implements TransformRef2D {
 export class TransformReader2DImpl implements TransformReader2D {
   private readonly _bySlot = new Map<number, Ref[]>();
   private readonly _pose: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
-  /**
-   * Per slot: the generation plus one of the dormant entity, 0 for none. A slot that is freed and
-   * reused has another generation, so it never reads as dormant. Grows on the first dormant
-   * entity of a slot, then a release and an acquire allocate nothing.
-   */
-  private _dormant = new Uint32Array(0);
+  /** Per slot, 1 for a released pooled actor. The pools of the engine write it. @internal */
+  dormant: Uint8Array | undefined;
   private _listening = false;
 
   constructor(private readonly deps: TransformReader2DDeps) {}
@@ -70,7 +65,7 @@ export class TransformReader2DImpl implements TransformReader2D {
     if (!this.deps.isAlive(entity)) throw new GwenTransformRefError("dead-entity");
     this._listen();
     this.deps.fixed.historyWanted = true;
-    const ref = new Ref(this, slot, entityGeneration(entity));
+    const ref = new Ref(this, slot);
     const refs = this._bySlot.get(slot);
     if (refs === undefined) this._bySlot.set(slot, [ref]);
     else refs.push(ref);
@@ -94,26 +89,10 @@ export class TransformReader2DImpl implements TransformReader2D {
     return this.deps.hasNode(slot);
   }
 
-  /**
-   * Marks a pooled actor dormant on release and awake on acquire. Its refs read false until it is
-   * awake again; `has` is unchanged, since a dormant actor keeps its transform node.
-   * @internal
-   */
-  setDormant(entity: EntityId, dormant: boolean): void {
-    const slot = entityIndex(entity);
-    if (slot >= this._dormant.length) {
-      if (!dormant) return;
-      const grown = new Uint32Array(Math.max(slot + 1, this._dormant.length * 2));
-      grown.set(this._dormant);
-      this._dormant = grown;
-    }
-    this._dormant[slot] = dormant ? entityGeneration(entity) + 1 : 0;
-  }
-
   read(ref: TransformRef2D, out: TransformSample2D): boolean {
     if (!(ref instanceof Ref) || ref.owner !== this)
       throw new GwenTransformRefError("foreign-engine");
-    if (!ref.live || this._isDormant(ref.slot, ref.generation)) return false;
+    if (!ref.live || this.dormant?.[ref.slot]) return false;
     const history = this.deps.fixed.history;
     if (history === null) return false;
     return readRenderPose2D(history.pair, ref.slot, this.deps.fixed.frame, out);
@@ -131,10 +110,6 @@ export class TransformReader2DImpl implements TransformReader2D {
     const pair = frame.transforms2D;
     if (pair === null) return undefined;
     return readRenderPose2D(pair, slot, frame, this._pose) ? this._pose : undefined;
-  }
-
-  private _isDormant(slot: number, generation: number): boolean {
-    return this._dormant[slot] === generation + 1;
   }
 
   /** One `entity:destroy` listener, installed on the first `track`. */
