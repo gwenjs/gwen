@@ -46,7 +46,7 @@ async function loadModule(file: string): Promise<object> {
 }
 
 describe("error-classes split", () => {
-  it("every domain module exports its classes", async () => {
+  it("every domain module exports its classes and the old path returns the same objects", async () => {
     expect(listedModules()).toEqual(Object.keys(MODULES).sort());
     for (const [file, names] of Object.entries(MODULES)) {
       const moved = await loadModule(file);
