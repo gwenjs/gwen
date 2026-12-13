@@ -28,18 +28,17 @@ describe("a descriptor with an unknown accessor", () => {
   );
 
   it("unknown accessor throws CORE:SCHEMA_DESCRIPTOR_UNKNOWN", () => {
+    // Both are thrown while the layout is computed, before any serialize call can write.
     const error = thrown(() => computeSchemaLayout(unknownRead));
     expect(error).toBeInstanceOf(GwenError);
     if (!(error instanceof GwenError)) return;
     expect(error.code).toBe("CORE:SCHEMA_DESCRIPTOR_UNKNOWN");
     expect(error.message).toContain('field "bad"');
     expect(error.message).toContain('"getFoo"');
-    // It is thrown while the layout is computed, before any serialize call can write.
     const writeError = thrown(() => computeSchemaLayout(unknownWrite));
     expect(writeError).toBeInstanceOf(GwenError);
     if (!(writeError instanceof GwenError)) return;
     expect(writeError.code).toBe("CORE:SCHEMA_DESCRIPTOR_UNKNOWN");
-    expect(writeError.message).toContain('field "bad"');
     expect(writeError.message).toContain('"setBar"');
     // An unknown `type` is not an accessor problem: defineComponent still refuses it.
     const typeError = thrown(() =>

@@ -127,11 +127,7 @@ interface NumericAccessorHandler {
   set(view: DataView, offset: number, value: number): void;
 }
 
-/**
- * One handler per numeric accessor. `satisfies Record<NumericAccessor, ...>` makes a
- * missing accessor a type error here; {@link HandledNumericAccessor} states the same
- * to the type tests.
- */
+/** One handler per numeric accessor: `satisfies Record<NumericAccessor, ...>` makes a missing one a type error. */
 export const NUMERIC_ACCESSOR_HANDLERS = {
   getInt32: {
     writer: "setInt32",
@@ -155,7 +151,7 @@ export const NUMERIC_ACCESSOR_HANDLERS = {
   },
 } satisfies Record<NumericAccessor, NumericAccessorHandler>;
 
-/** The accessors that have a handler. A missing one leaves a name in `Exclude<NumericAccessor, ...>`. */
+/** The accessors that have a handler. */
 export type HandledNumericAccessor = keyof typeof NUMERIC_ACCESSOR_HANDLERS;
 
 const NUMERIC_ACCESSOR_NAMES: ReadonlySet<string> = new Set(NUMERIC_ACCESSORS);
@@ -188,17 +184,17 @@ function handlerOf(field: string, read: NumericAccessor): NumericAccessorHandler
       return NUMERIC_ACCESSOR_HANDLERS.getFloat32;
     case "getFloat64":
       return NUMERIC_ACCESSOR_HANDLERS.getFloat64;
-    default:
-      return unknownAccessor(field, read);
+    default: {
+      const missing: never = read;
+      return unknownAccessor(field, missing);
+    }
   }
 }
 
 /**
- * Handler for the numeric types (f32, f64, i32, u32).
- * Resolved once per field when the layout is computed, so a serialize call allocates nothing.
+ * Handler of a numeric field (f32, f64, i32, u32), resolved once when the layout is computed.
  *
- * @throws {GwenError} `CORE:SCHEMA_DESCRIPTOR_UNKNOWN` when the `read` or `write` name of the
- *   descriptor is not an accessor of a numeric type.
+ * @throws {GwenError} `CORE:SCHEMA_DESCRIPTOR_UNKNOWN` when `read` or `write` is no numeric accessor.
  */
 function numericHandlerFor(field: string, typeObj: SchemaType): SchemaTypeHandler {
   const read = "read" in typeObj ? typeObj.read : undefined;
@@ -219,12 +215,10 @@ function numericHandlerFor(field: string, typeObj: SchemaType): SchemaTypeHandle
 /** One lane of the NULL entity reference: the largest u32. No live index reaches it (the entity count is capped), so a pair of two such lanes is never a live entity. */
 const NULL_LANE = 4294967295;
 
-/** An object read by string keys: each property is `unknown` until a `typeof` check names it. */
 function isKeyed(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** The number at `key` of an object value, or `fallback` for any other value. */
 function laneOf(value: unknown, key: string, fallback: number): number {
   if (!isKeyed(value)) return fallback;
   const lane = value[key];
@@ -238,7 +232,6 @@ function toBigInt(value: unknown): bigint {
     : BigInt(typeof value === "number" ? value : Number(value));
 }
 
-/** The pool a string descriptor writes to: persistent for `Types.persistentString`. */
 function poolOf(typeObj: SchemaType, strings: StringPoolManager): StringPoolManager["scene"] {
   return "isPersistent" in typeObj && typeObj.isPersistent ? strings.persistent : strings.scene;
 }
@@ -326,10 +319,7 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
   ),
 };
 
-/**
- * True when `record` holds one entry per schema field, which is the whole shape `T`
- * of a component. The check is the count, so it costs nothing per field.
- */
+/** True when `record` holds one entry per schema field: the whole shape `T`. Only the count is checked. */
 function isWholeComponent<T extends Record<string, FieldValue>>(
   record: Record<string, FieldValue>,
   filled: number,

@@ -8,12 +8,9 @@ import { StringPoolManager } from "../src/utils/string-pool";
 const SENTINEL = 0xaa;
 
 interface Edge {
-  /** What the caller writes. */
-  input: number | bigint;
-  /** The little-endian bytes the field must hold, read through a second view. */
-  bytes: readonly number[];
-  /** What the layout reads back. */
-  read: number | bigint;
+  input: number | bigint; // what the caller writes
+  bytes: readonly number[]; // the LE bytes the field must hold, read by a second view
+  read: number | bigint; // what the layout reads back
 }
 
 interface Case {
@@ -100,7 +97,6 @@ function hex(bytes: ArrayLike<number>): string {
 
 describe("numeric types in computeSchemaLayout", () => {
   it("numeric types write and read exact LE bytes", () => {
-    // The readers a numeric descriptor may name: the four number types of `Types`.
     expect(NUMERIC_ACCESSORS).toEqual([
       Types.i32.read,
       Types.u32.read,
