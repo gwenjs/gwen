@@ -1289,3 +1289,74 @@ test('a cast in a generated path gives no hit, in a control path one', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the allowlist keeps only compile-time type-test entries', () => {
+  const entries = JSON.parse(readFileSync(`${repoRoot}/scripts/agent-hygiene/allowlist.json`, 'utf8'));
+  assert.deepEqual(entries.map((entry) => entry.file).sort(), [
+    'packages/core/tests/types/hook-names.test-d.ts',
+    'packages/core/tests/types/hooks.test-d.ts',
+    'packages/kit/tests/define-plugin.test-d.ts',
+  ]);
+  assert.ok(entries.every((entry) => entry.rule === 'ts-expect-error'));
+});
+
+const mockRule = viMock.slice(0, -1);
+
+/**
+ * @param {string} file
+ * @param {string} rule
+ */
+function allowEntry(file, rule) {
+  return { file, rule, reason: 'A fixture entry.', ticket: '#1' };
+}
+
+/**
+ * @param {{ file: string, rule: string, reason: string, ticket: string }[]} entries
+ * @returns {string[]} the allowlist file, as lines
+ */
+function allowlistLines(entries) {
+  return JSON.stringify(entries, null, 2).split('\n');
+}
+
+test('a stale allowlist entry fails the check on a fixture repo', () => {
+  const { dir, env } = initFixture();
+  try {
+    const entries = [allowEntry('src/a.test.ts', mockRule)];
+    const base = commitFiles(dir, env, {
+      'scripts/agent-hygiene/allowlist.json': allowlistLines(entries),
+      'src/a.test.ts': [`${viMock}'x');`],
+      'src/other.ts': ['export const other = 1;'],
+    });
+    commitFiles(dir, env, { 'src/other.ts': ['export const other = 2;'] });
+    const live = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(live.status, 0, live.stderr);
+
+    commitFiles(dir, env, { 'src/a.test.ts': ['export const a = 1;'] });
+    const stale = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(stale.status, 1, stale.stdout);
+    assert.match(stale.stderr ?? '', new RegExp(`^src/a.test.ts: ${mockRule.replace('.', '\\.')}: stale allowlist entry`, 'm'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a missing-file entry fails and an empty allowlist passes', () => {
+  const { dir, env } = initFixture();
+  try {
+    const entries = [allowEntry('src/gone.test.ts', tsExpect.slice(1))];
+    const base = commitFiles(dir, env, {
+      'scripts/agent-hygiene/allowlist.json': allowlistLines(entries),
+      'src/other.ts': ['export const other = 1;'],
+    });
+    commitFiles(dir, env, { 'src/other.ts': ['export const other = 2;'] });
+    const missing = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(missing.status, 1, missing.stdout);
+    assert.match(missing.stderr ?? '', /^src\/gone\.test\.ts: ts-expect-error: stale allowlist entry/m);
+
+    commitFiles(dir, env, { 'scripts/agent-hygiene/allowlist.json': ['[]'] });
+    const empty = runHygiene(dir, childEnv({ HYGIENE_BASE: base }));
+    assert.equal(empty.status, 0, empty.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

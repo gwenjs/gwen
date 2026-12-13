@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import * as ts from "typescript";
@@ -22,24 +22,23 @@ const COMPILER_OPTIONS = {
   types: ["vitest/globals", "node"],
 };
 
-const EXCLUDE = [
-  "tests/fixtures",
-  "tests/types-compat",
-  "tests/types/**/*.test-d.ts",
-  "tests/entity-api.test.ts",
-  "tests/fallback.test.ts",
-  "tests/wasm-backend.test.ts",
-  "tests/collision-events.test.ts",
-  "tests/colliders.test.ts",
-  "tests/gaps.test.ts",
-  "tests/compound-collider.test.ts",
-  "tests/bulk-spawn.test.ts",
-  "tests/composables/use-joint.test.ts",
-  "tests/composables/on-sensor.test.ts",
-  "tests/composables/use-mesh-collider.test.ts",
-  "tests/composables/use-kinematic-body.test.ts",
-  "tests/composables/use-convex-collider.test.ts",
-];
+/** The only paths the tests config may exclude: no test file is among them. */
+const EXCLUDE = ["tests/fixtures", "tests/types-compat", "tests/types/**/*.test-d.ts"];
+
+/** Every `*.test.ts` under `dir`, but the folders the config may exclude. */
+function testFiles(dir: string): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === "fixtures" || entry.name === "types-compat") continue;
+      found.push(...testFiles(path));
+    } else if (entry.name.endsWith(".test.ts")) {
+      found.push(path);
+    }
+  }
+  return found.sort();
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -82,14 +81,17 @@ describe("physics3d tests typecheck", () => {
     expect(existsSync(join(packageDir, "bench", "alloc", "physics3d-service.gate.ts"))).toBe(true);
   });
 
-  it("tests tsconfig excludes the fixtures and exactly the 13 large files", () => {
+  it("tests tsconfig excludes no test file", () => {
     const read = readTestsConfig();
     expect(read.error).toBe(false);
     expect(read.config["exclude"]).toEqual(EXCLUDE);
-    for (const file of EXCLUDE) {
-      if (file.includes("*") || file === "tests/types-compat") continue;
-      expect(existsSync(join(packageDir, file)), file).toBe(true);
-    }
+
+    const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, packageDir);
+    const covered = new Set(parsed.fileNames.map((file) => relative(packageDir, file)));
+    const missing = testFiles(join(packageDir, "tests"))
+      .map((file) => relative(packageDir, file))
+      .filter((file) => !covered.has(file));
+    expect(missing).toEqual([]);
   });
 
   it("physics3d declares the node types devDependency", () => {
