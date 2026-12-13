@@ -20,6 +20,7 @@ import type { AutoImport, ViteUserConfig } from "@gwenjs/kit";
 import {
   gwenLocalPluginsPlugin,
   gwenAutoImportsPlugin,
+  gwenHooksPlugin,
   gwenDevStripPlugin,
   gwenEngineEntryPlugin,
   gwenWasmModulesDtsPlugin,
@@ -485,6 +486,7 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     gwenEngineEntryPlugin(),
     gwenDevStripPlugin(),
     gwenAutoImportsPlugin({ autoImports: _sharedAutoImports }),
+    gwenHooksPlugin({ autoImports: _sharedAutoImports }),
     gwenLocalPluginsPlugin(localPluginsScan),
     gwenWasmModulesDtsPlugin({
       dirs: () => [_resolved?.localPluginsDir, _resolved?.localModulesDir],
