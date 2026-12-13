@@ -9,7 +9,8 @@ import { describe, it, expect } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import * as core from "@gwenjs/core";
 import * as kit from "@gwenjs/kit";
-import { GwenPluginNotFoundError, GwenActorError } from "../../engine/engine-errors.js";
+import { GwenPluginNotFoundError } from "../../core/error-classes/plugin.js";
+import { GwenActorError } from "../../core/error-classes/actor.js";
 import { GwenConfigError } from "../../engine/config-error.js";
 import { PoolExhaustedError } from "../../actor/runtime/pool/errors.js";
 

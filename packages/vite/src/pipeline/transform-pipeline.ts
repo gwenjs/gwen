@@ -9,7 +9,7 @@ import type { Program } from "oxc-parser";
 import type { Alias, Plugin } from "vite";
 import type { AutoImport } from "@gwenjs/kit";
 import { GwenError, type GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { applyEdits } from "./apply-edits.js";
 import { collectTerminalSources, followBarrels, type Barrels, type NamedUnit } from "./barrel.js";
 import { devHint } from "./dev-hint.js";

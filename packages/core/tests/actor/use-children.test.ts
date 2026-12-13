@@ -9,7 +9,8 @@ import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool"
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { activateTestWasm } from "../helpers/activate-test-wasm";
 import { GwenContextError } from "../../src/engine/context";
-import { GwenActorError, ActorErrorCodes } from "../../src/engine/engine-errors";
+import { ActorErrorCodes } from "../../src/errors.generated";
+import { GwenActorError } from "../../src/core/error-classes/actor";
 
 const Hp = stubValue("Hp");
 const Prefab = definePrefab([{ def: Hp, defaults: { value: 100 } }]);

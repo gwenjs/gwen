@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI } from "../../src/types";
+import type { Physics2DAPI } from "../../src/types/index";
 
 const opened: RealEngineHandle[] = [];
 

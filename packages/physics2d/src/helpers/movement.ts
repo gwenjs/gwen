@@ -1,5 +1,5 @@
 import type { EntityId } from "@gwenjs/schema";
-import type { Physics2DAPI, Physics2DPose } from "../types";
+import type { Physics2DAPI, Physics2DPose } from "../types/index";
 
 /**
  * Scratch pose for {@link moveKinematicByVelocity}, shared by every engine and call.

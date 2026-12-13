@@ -3,7 +3,7 @@
  */
 import { useEntityId } from "#gwen/actor";
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
-import type { BoxColliderHandle } from "../types";
+import type { BoxColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
 
 /**

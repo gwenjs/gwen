@@ -11,14 +11,10 @@ import type { Vec3 } from "@gwenjs/math";
 import "../../src/augment";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import type {
-  BulkStaticBoxesOptions,
-  BulkStaticBoxesResult,
-  Physics3DAPI,
-  Physics3DBodyHandle,
-  Physics3DBodyOptions,
-  Physics3DColliderOptions,
-} from "../../src/types";
+import type { Physics3DBodyHandle, Physics3DBodyOptions } from "../../src/types/bodies";
+import type { Physics3DColliderOptions } from "../../src/types/colliders";
+import type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "../../src/types/bulk";
+import type { Physics3DAPI } from "../../src/types/api";
 
 /** A call the real service received, in the order it arrived. */
 export type RecordedCall =

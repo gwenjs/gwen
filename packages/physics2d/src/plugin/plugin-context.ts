@@ -7,7 +7,7 @@ import type {
   InternalCollisionEventsBatch,
   Physics2DAPI,
   Physics2DPrefabExtension,
-} from "../types";
+} from "../types/index";
 import type { Physics2DSurface } from "./wasm-surface";
 
 export interface P2State {

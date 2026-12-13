@@ -1,7 +1,7 @@
 import { GwenError } from "@gwenjs/schema";
 import type { ChunkColumns, ComponentDef } from "@gwenjs/schema";
 import type { ComponentSchema, SchemaType } from "../schema.js";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { LaneArray, ViewableLaneKind } from "./chunk-lanes.js";
 
 interface FieldPlan {

@@ -1,6 +1,6 @@
 /**
- * The WASM bridge files live in `src/bridge/`. The five `src/engine/wasm-*.ts` paths stay as named
- * re-export files. Every file is read as text with the TypeScript parser; the name lists below are the
+ * The WASM bridge files live in `src/bridge/`. The five `src/engine/wasm-*.ts` paths are gone.
+ * Every file is read as text with the TypeScript parser; the name lists below are the
  * names each base file exported.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -64,17 +64,13 @@ const BRIDGE_FILES: Readonly<Record<string, readonly string[]>> = {
   "transform-imports.ts": ["GwenTransformImports", "buildTransformImports"],
 };
 
-const ENGINE_FILES = [
-  "wasm-bridge.ts",
-  "wasm-bridge-types.ts",
-  "wasm-contract.ts",
-  "wasm-instance-provider.ts",
-  "wasm-module-cache.ts",
-] as const;
-
 /** `src` paths, without extension, of the six files at their base location. */
 const OLD_PATHS = [
-  ...ENGINE_FILES.map((file) => `engine/${file.replace(/\.ts$/, "")}`),
+  "engine/wasm-bridge",
+  "engine/wasm-bridge-types",
+  "engine/wasm-contract",
+  "engine/wasm-instance-provider",
+  "engine/wasm-module-cache",
   "hooks/wasm/transform-imports",
 ];
 
@@ -178,30 +174,6 @@ describe("bridge folder", () => {
     }
   });
 
-  it("keeps the five engine paths as named re-exports of every name", () => {
-    for (const file of ENGINE_FILES) {
-      const full = path.join(srcRoot, "engine", file);
-      const target = `../bridge/${file.replace(/\.ts$/, ".js")}`;
-      const statements = parse(full).statements;
-      const stray = statements.filter(
-        (node) =>
-          !(
-            ts.isExportDeclaration(node) &&
-            node.exportClause !== undefined &&
-            ts.isNamedExports(node.exportClause) &&
-            node.moduleSpecifier !== undefined &&
-            ts.isStringLiteral(node.moduleSpecifier) &&
-            node.moduleSpecifier.text === target
-          ),
-      );
-      expect(
-        stray.map((node) => node.getText()),
-        `engine/${file}: statements other than a named re-export from ${target}`,
-      ).toEqual([]);
-      expect(exportedNames(full), `engine/${file}`).toEqual([...(BRIDGE_FILES[file] ?? [])].sort());
-    }
-  });
-
   it("moves shared-memory to the bridge folder and removes the hooks/wasm path", () => {
     expect(existsSync(path.join(srcRoot, "hooks/wasm/transform-imports.ts"))).toBe(false);
     expect(existsSync(path.join(srcRoot, "hooks/wasm/shared-memory.ts"))).toBe(false);
@@ -212,11 +184,10 @@ describe("bridge folder", () => {
   it("imports the bridge folder from production code", async () => {
     const isProductionPath = await loadIsProductionPath();
     const oldTargets = new Set(OLD_PATHS.map((p) => path.join(srcRoot, p)));
-    const reExportFiles = new Set(ENGINE_FILES.map((f) => path.join(srcRoot, "engine", f)));
     const violations: string[] = [];
     for (const file of walk(srcRoot)) {
       const rel = path.relative(repoRoot, file);
-      if (!isProductionPath(rel) || reExportFiles.has(file)) continue;
+      if (!isProductionPath(rel)) continue;
       for (const spec of specifiersOf(file)) {
         if (!spec.startsWith(".")) continue;
         const resolved = path.resolve(path.dirname(file), spec).replace(/\.(?:js|ts)$/, "");

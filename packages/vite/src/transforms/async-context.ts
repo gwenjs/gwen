@@ -14,7 +14,7 @@ import type {
   Program,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";
 
 const STATEMENT_PREFIX = ";(([__temp,__restore]=__executeAsync(()=>";

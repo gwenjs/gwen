@@ -345,9 +345,9 @@
         {
           "name": "kernel",
           "paths": [
-            "types/", "types.ts", "utils/", "logger/", "internal/", "core/", "components/",
+            "types/", "utils/", "logger/", "internal/", "core/", "components/",
             "context/", "hooks/", "schema.ts", "disposable.ts", "cleanup-context.ts",
-            "errors.generated.ts", "engine/engine-errors.ts", "engine/engine-api.ts",
+            "errors.generated.ts", "engine/engine-api.ts",
             "engine/config-error.ts", "engine/context.ts", "engine/entity-trace.ts",
             "engine/wasm-module-handle.ts", "engine/expected-abi.generated.ts"
           ]

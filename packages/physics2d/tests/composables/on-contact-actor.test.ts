@@ -7,7 +7,7 @@ import { Types } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { defineActor, definePrefab } from "#gwen/actor";
 import { onContact, _dispatchContactEvent } from "../../src/composables/on-contact.js";
-import type { CollisionContact } from "../../src/types.js";
+import type { CollisionContact } from "../../src/types/index.js";
 
 const Position = defineComponent({
   name: "OnContactActorPos",

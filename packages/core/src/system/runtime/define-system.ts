@@ -26,7 +26,7 @@
 
 import { GwenError } from "@gwenjs/schema";
 import type { ComponentDef } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../../errors.generated";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { useEngine } from "../../engine/engine-local";
 import type {

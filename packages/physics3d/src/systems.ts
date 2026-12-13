@@ -8,7 +8,7 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
 import type { ComponentDef, GwenPluginEngine } from "@gwenjs/schema";
 import type { Quat, Vec3 } from "@gwenjs/math";
-import type { Physics3DAPI } from "./types";
+import type { Physics3DAPI } from "./types/api";
 import type {} from "./augment";
 
 // ─── Constants ─────────────────────────────────────────────────────────────────

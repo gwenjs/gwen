@@ -5,8 +5,8 @@ import type {
   TilemapChunkRect,
   TilemapPhysicsChunk,
   TilemapPhysicsChunkMap,
-} from "../types";
-import { TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION } from "../types";
+} from "../types/index";
+import { TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION } from "../types/index";
 
 const DEFAULT_CHUNK_SIZE_TILES = 16;
 const DEFAULT_TILE_SIZE_PX = 16;

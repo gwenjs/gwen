@@ -27,7 +27,8 @@ import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { spawnActor } from "./spawn-tuple";
 import type { EntityId } from "../../engine/engine-api";
-import { GwenActorError, ActorErrorCodes } from "../../engine/engine-errors";
+import { ActorErrorCodes } from "../../errors.generated";
+import { GwenActorError } from "../../core/error-classes/actor";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────

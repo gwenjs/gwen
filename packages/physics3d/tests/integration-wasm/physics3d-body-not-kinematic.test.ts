@@ -18,7 +18,8 @@ import * as Physics3D from "../../src/index";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import { createPhysicsKinematicSyncSystem } from "../../src/systems";
 import { moveKinematicByVelocity } from "../../src/helpers/movement";
-import type { BodyKind, Physics3DAPI } from "../../src/types";
+import type { BodyKind } from "../../src/types/bodies";
+import type { Physics3DAPI } from "../../src/types/api";
 
 const STEP = 1 / 60;
 const ROTATION = { x: 0, y: 0, z: 0, w: 1 };

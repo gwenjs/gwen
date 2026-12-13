@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AutoImport } from "@gwenjs/kit";
-import { ViteErrorCodes } from "../../src/error-codes.js";
+import { ViteErrorCodes } from "../../src/errors.generated.js";
 import {
   scanDefineHooks,
   scanEasingNames,

@@ -2,7 +2,8 @@ import type { Hookable } from "hookable";
 import { GwenError, type IGwenLogger } from "@gwenjs/schema";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import type { GwenEngineState, GwenEngineStateChangeReason } from "./engine-types.js";
-import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenEngineStateError } from "../core/error-classes/engine-state.js";
 import { isThenable } from "../context/error-isolation.js";
 
 /**

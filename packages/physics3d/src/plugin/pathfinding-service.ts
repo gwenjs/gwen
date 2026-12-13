@@ -3,7 +3,8 @@
  */
 
 import type { Vec3 } from "@gwenjs/math";
-import type { Physics3DAPI, Pathfinding3DOptions, PathWaypoint3D } from "../types";
+import type { Pathfinding3DOptions, PathWaypoint3D } from "../types/joints";
+import type { Physics3DAPI } from "../types/api";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { localFindPath3D } from "./pathfinding";
 import type { PluginContext } from "./plugin-context";

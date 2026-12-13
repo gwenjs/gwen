@@ -3,11 +3,11 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it } from "vitest";
 
-import { sharedProvider } from "../../src/engine/wasm-instance-provider.js";
+import { sharedProvider } from "../../src/bridge/wasm-instance-provider.js";
 import type {
   GwenCoreGlueFactoryModule,
   GwenCoreGlueInstance,
-} from "../../src/engine/wasm-bridge-types.js";
+} from "../../src/bridge/wasm-bridge-types.js";
 
 const f: GwenCoreGlueFactoryModule = await import("@gwenjs/core/wasm/light/factory");
 const lightLoaded: unknown = await import("@gwenjs/core/wasm/light/factory");

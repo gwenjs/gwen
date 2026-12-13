@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 import { createLogger } from "../../src/logger/index";
-import { GwenPluginNotFoundError } from "../../src/engine/engine-errors";
+import { GwenPluginNotFoundError } from "../../src/core/error-classes/plugin";
 import { GwenError } from "@gwenjs/schema";
 import { ServiceContainer } from "../../src/engine/service-container";
 

@@ -10,15 +10,15 @@ import {
 } from "@gwenjs/schema";
 import { withCleanup } from "../cleanup-context.js";
 import type { GwenScope } from "../context/scope.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import {
-  CoreErrorCodes,
   GwenPluginDependencyError,
   GwenPluginExtensionApiError,
   GwenPluginOptionsError,
   GwenPluginProvideError,
   GwenPluginShapeError,
   type GwenExtensionApiMismatch,
-} from "./engine-errors.js";
+} from "../core/error-classes/plugin.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import type { GwenPlugin } from "./engine-types.js";
 import { beginPluginSetup, endPluginSetup } from "../context/error-isolation.js";

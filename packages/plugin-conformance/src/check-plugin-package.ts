@@ -10,7 +10,7 @@ import { checkPeers } from "./check-peers.js";
 import { checkPublint } from "./check-publint.js";
 import { checkReadme } from "./check-readme.js";
 import { checkTestMocks } from "./check-test-mocks.js";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { packageReadFinding } from "./manifest-finding.js";
 import type { PackageContext } from "./package-context.js";
 import { readPackageJson } from "./read-package.js";

@@ -2,7 +2,7 @@
  * @file useBoxCollider() — attaches a box-shaped collider to the current entity.
  */
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { BoxColliderHandle3D, Physics3DColliderOptions } from "../types";
+import type { BoxColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";

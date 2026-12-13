@@ -6,7 +6,9 @@
  * `@gwenjs/schema` with typed physics service keys and hooks.
  */
 
-import type { Physics3DAPI, Physics3DConfig, Physics3DPluginHooks } from "./types";
+import type { Physics3DConfig } from "./types/config";
+import type { Physics3DPluginHooks } from "./types/events";
+import type { Physics3DAPI } from "./types/api";
 
 /**
  * Physics 3D service slot in the engine's provide/inject registry.

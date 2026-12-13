@@ -8,7 +8,7 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { placeActor, placeGroup } from "../../src/actor/runtime/place";
 import type { LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { onCleanup } from "../../src/index";
 import { createMockWasmEngine, mockEntitySurface } from "../helpers/mock-wasm-engine";
 

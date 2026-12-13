@@ -3,7 +3,7 @@ import type {
   Physics2DAPI,
   TilemapPhysicsChunk,
   TilemapPhysicsChunkMap,
-} from "../types";
+} from "../types/index";
 import { buildTilemapPhysicsChunks } from "./tilemap";
 
 /**

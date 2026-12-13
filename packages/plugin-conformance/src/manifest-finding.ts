@@ -1,4 +1,4 @@
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import type { ConformanceFinding } from "./types.js";
 
 /** A manifest finding pinned to `package.json` line 1. */

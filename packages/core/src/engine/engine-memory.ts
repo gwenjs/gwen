@@ -7,7 +7,7 @@ import type {
   MemoryViewType,
 } from "@gwenjs/schema";
 import type { EngineErrorBus } from "./engine-types.js";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 
 export type { MemoryView, MemoryViewArray, MemoryViewDescriptor, MemoryViewType };

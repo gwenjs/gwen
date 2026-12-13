@@ -14,9 +14,9 @@ import { beforeAll, expect, it } from "vitest";
 
 import { createEngine } from "../../src/node.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
-import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
-import { GwenWasmMismatchError } from "../../src/engine/wasm-contract.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
+import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/bridge/wasm-bridge-types.js";
+import { GwenWasmMismatchError } from "../../src/bridge/wasm-contract.js";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 const realFetch = globalThis.fetch;

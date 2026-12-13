@@ -1,7 +1,7 @@
 import type { ComponentDefinition, ComponentSchema } from "../schema";
 import type { ComponentType } from "../types/entity";
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../engine/engine-errors";
+import { CoreErrorCodes } from "../errors.generated";
 
 /**
  * Public component reference accepted by ECS APIs.

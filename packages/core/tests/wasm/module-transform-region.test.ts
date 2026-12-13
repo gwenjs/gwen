@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GwenError, type GwenErrorPayload } from "@gwenjs/schema";
 
-import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
+import { GwenWasmError, GwenWasmPanicError } from "../../src/core/error-classes/wasm.js";
 import type { WasmModuleOptions } from "../../src/engine/engine-types.js";
 import { createEngine } from "../../src/engine/engine-factory.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 
 const MAX_ENTITIES = 4;
 const COPY_BYTES = MAX_ENTITIES * 32;

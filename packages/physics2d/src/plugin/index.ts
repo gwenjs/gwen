@@ -29,13 +29,13 @@ import type {
   Physics2DPrefabExtension,
   CollisionContact,
   InternalCollisionEventsBatch,
-} from "../types";
+} from "../types/index";
 
 import {
   PHYSICS2D_BRIDGE_SCHEMA_VERSION,
   QUALITY_PRESET_CODE,
   PHYSICS2D_WASM_EVENT_STRIDE,
-} from "../types";
+} from "../types/index";
 
 import {
   PHYSICS2D_DEFAULTS,
@@ -109,7 +109,7 @@ export type {
   PhysicsColliderShape,
   SensorState,
   TilemapPhysicsChunkMap,
-} from "../types";
+} from "../types/index";
 
 export { PHYSICS2D_BRIDGE_SCHEMA_VERSION, QUALITY_PRESET_CODE, PHYSICS2D_WASM_EVENT_STRIDE };
 

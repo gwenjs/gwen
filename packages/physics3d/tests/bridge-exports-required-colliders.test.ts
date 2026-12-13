@@ -22,7 +22,7 @@ import {
 } from "../src/plugin/collider-management";
 import { _bvhWorkerCallbacks } from "../src/plugin/bvh";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
-import type { Physics3DBodyHandle } from "../src/types";
+import type { Physics3DBodyHandle } from "../src/types/bodies";
 import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";

@@ -24,7 +24,7 @@ const snippets = {
   defaults: [
     'import { defineWasmSurface, useWasmSurface } from "../../src/bridge/index.js";',
     'import type { WasmSurfaceSpec } from "../../src/bridge/index.js";',
-    'import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";',
+    'import type { WasmEngineBase } from "../../src/bridge/wasm-bridge-types.js";',
     EQUAL,
     'const spec = defineWasmSurface({ id: "base", exports: [], codePrefix: "BASE:" });',
     "export const specIsBase: Equal<typeof spec, WasmSurfaceSpec<WasmEngineBase>> = true;",
@@ -62,7 +62,7 @@ const snippets = {
   ],
   engine: [
     'import type { WasmEngine } from "../../src/bridge/wasm-bridge.js";',
-    'import type { WasmEngineBase } from "../../src/engine/wasm-bridge-types.js";',
+    'import type { WasmEngineBase } from "../../src/bridge/wasm-bridge-types.js";',
     EQUAL,
     "export const sameAsBase: Equal<WasmEngine, WasmEngineBase> = true;",
     'export const noStep: "physics_step" extends keyof WasmEngine ? false : true = true;',

@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { defineComponent, Types } from "../../src/schema.js";
 import { chunkLaneViews, componentStaging } from "../../src/engine/chunk-lanes.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
-import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
+import { GwenWasmError } from "../../src/core/error-classes/wasm.js";
 import { createEntityId } from "../../src/types/entity.js";
 import { createRealEngine } from "./harness.js";
 

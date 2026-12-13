@@ -8,7 +8,7 @@ import {
   clearEngineContacts as clearCoreEngineContacts,
   createContactRegistry,
 } from "@gwenjs/physics-core";
-import type { CollisionContact } from "../types";
+import type { CollisionContact } from "../types/index";
 
 export { onContact } from "@gwenjs/physics-core";
 

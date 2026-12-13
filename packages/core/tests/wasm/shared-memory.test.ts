@@ -25,7 +25,7 @@ import {
   TRANSFORM_STRIDE,
 } from "../../src/bridge/shared-memory";
 import { GwenConfigError } from "../../src/engine/config-error.js";
-import type { WasmBridge } from "../../src/engine/wasm-bridge.js";
+import type { WasmBridge } from "../../src/bridge/wasm-bridge.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 

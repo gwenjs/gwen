@@ -412,8 +412,8 @@ test("explain prints the layer of a core file", () => {
 });
 
 const ORDER = "kernel bridge engine system actor scene router tween dev entries".split(" ");
-const KERNEL = `types/ types.ts utils/ logger/ internal/ core/ components/ context/ hooks/
-  schema.ts disposable.ts cleanup-context.ts errors.generated.ts engine/engine-errors.ts
+const KERNEL = `types/ utils/ logger/ internal/ core/ components/ context/ hooks/
+  schema.ts disposable.ts cleanup-context.ts errors.generated.ts
   engine/engine-api.ts engine/config-error.ts engine/context.ts engine/entity-trace.ts
   engine/wasm-module-handle.ts engine/expected-abi.generated.ts`.split(/\s+/);
 const ENTRIES =

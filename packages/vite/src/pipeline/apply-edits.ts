@@ -6,7 +6,7 @@
 
 import MagicString from "magic-string";
 import { GwenError } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import type { TransformEdit } from "./types.js";
 
 type TaggedEdit = TransformEdit & { unit: string };

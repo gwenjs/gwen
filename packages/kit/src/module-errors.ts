@@ -6,7 +6,7 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { KitErrorCodes } from "./error-codes.js";
+import { KitErrorCodes } from "./errors.generated.js";
 
 /**
  * A module definition failed validation.

@@ -3,7 +3,7 @@
  */
 import { usePhysics3D } from "../composables";
 import { disposeWithContext } from "./dispose-with-context";
-import type { ShapeCastOpts, ShapeCastHandle } from "../types";
+import type { ShapeCastOpts, ShapeCastHandle } from "../types/joints";
 
 /**
  * Extended handle returned by {@link useShapeCast}.

@@ -1,5 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../engine/engine-errors";
+import { CoreErrorCodes } from "../errors.generated";
 import type {
   CoreVariant,
   InitWasmOptions,

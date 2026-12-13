@@ -11,7 +11,7 @@ import type { EngineErrorBus } from "../../src/engine/engine-types";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import type { GwenRuntimeHooks } from "../../src/engine/runtime-hooks";
 import { createEngine } from "../../src/node";
-import { GwenEngineStateError } from "../../src/engine/engine-errors";
+import { GwenEngineStateError } from "../../src/core/error-classes/engine-state";
 import { engineContext } from "../../src/engine/context";
 import { ScopedHooksTracker } from "../../src/engine/hook-tracker";
 import { PluginRegistry, type PluginRegistryDeps } from "../../src/engine/plugin-registry";

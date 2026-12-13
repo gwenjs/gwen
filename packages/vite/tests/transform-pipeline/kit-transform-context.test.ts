@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ConfigEnv, Plugin, UserConfig, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
-import { ViteErrorCodes } from "../../src/error-codes.js";
+import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
 

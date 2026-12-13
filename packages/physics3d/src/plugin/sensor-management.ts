@@ -3,7 +3,7 @@
  */
 
 import type { PhysicsSensorTracker } from "@gwenjs/physics-core";
-import type { Physics3DAPI } from "../types";
+import type { Physics3DAPI } from "../types/api";
 import { guardOwned } from "./entity-owner";
 import type { PluginContext } from "./plugin-context";
 import { mapPhysics3DError } from "./wasm-errors";

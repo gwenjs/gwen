@@ -13,7 +13,7 @@ import type {
   Physics2DConfig,
   Physics2DPluginHooks,
   Physics2DPrefabExtension,
-} from "./types";
+} from "./types/index";
 
 /**
  * Physics 2D service slot in the engine's provide/inject registry.

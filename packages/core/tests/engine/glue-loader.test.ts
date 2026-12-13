@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { GwenError } from "@gwenjs/schema";
 import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 
 const MINIMAL_WASM_URL = `data:application/wasm;base64,${Buffer.from(
   "0061736d010000000105016000017f03020100071b01176777656e5f706c7567696e5f6170695f76657273696f6e00000a0901070041e890fa000b",

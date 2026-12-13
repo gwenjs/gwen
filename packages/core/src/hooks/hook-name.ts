@@ -1,4 +1,4 @@
-import { GwenHookNameError } from "../engine/engine-errors.js";
+import { GwenHookNameError } from "../core/error-classes/hooks.js";
 
 /**
  * Reject a hook name that is not `namespace:action`.

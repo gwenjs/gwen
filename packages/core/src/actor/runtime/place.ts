@@ -39,7 +39,7 @@ import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { ContextSlot } from "../../engine/context-slot";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../../errors.generated";
 
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
 import type { GwenPluginEngine } from "@gwenjs/schema";

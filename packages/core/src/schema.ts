@@ -33,7 +33,7 @@ import type {
 } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
 
-import { CoreErrorCodes } from "./engine/engine-errors";
+import { CoreErrorCodes } from "./errors.generated";
 
 // Declared once in `@gwenjs/schema`; core re-exports the same object and types.
 export { Types } from "@gwenjs/schema";

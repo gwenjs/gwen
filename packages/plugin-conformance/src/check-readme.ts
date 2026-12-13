@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 import { readSnapshot } from "./snapshot.js";

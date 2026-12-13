@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { CoreErrorCodes, GwenWasmPanicError } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
+import { GwenWasmPanicError } from "../../src/core/error-classes/wasm.js";
 import { GwenWasmError } from "../../src/index.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 

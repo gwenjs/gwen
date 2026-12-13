@@ -10,7 +10,11 @@ import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
-import type { KinematicBodyOptions3D, KinematicBodyHandle3D, Physics3DBodyOptions } from "../types";
+import type {
+  KinematicBodyOptions3D,
+  KinematicBodyHandle3D,
+  Physics3DBodyOptions,
+} from "../types/bodies";
 
 import { usePhysics3D } from "../composables";
 

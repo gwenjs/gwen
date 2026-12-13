@@ -28,7 +28,7 @@ import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 afterEach(() => {
   clearActiveEngine();
 });
-import type { CompoundColliderOptions3D } from "../src/types";
+import type { CompoundColliderOptions3D } from "../src/types/colliders";
 
 // ─── Engine factory ───────────────────────────────────────────────────────────
 

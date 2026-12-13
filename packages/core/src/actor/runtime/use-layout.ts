@@ -26,7 +26,7 @@ import { _withLayoutContext } from "./place";
 import { actorTablesFor } from "./define-actor";
 import { GwenError } from "@gwenjs/schema";
 import { actorDev } from "./dev-seam.js";
-import { CoreErrorCodes } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../../errors.generated";
 import { entityIndex } from "../../engine/engine-api";
 import type { EntityId } from "../../engine/engine-api";
 import type { LayoutDefinition, LayoutHandle, UseLayoutOptions, PlaceHandle } from "./types";

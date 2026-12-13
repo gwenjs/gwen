@@ -14,7 +14,7 @@ import type {
   TransformSample3D,
 } from "@gwenjs/schema";
 import { entityIndex } from "../types/entity";
-import { GwenTransformRefError } from "./engine-errors.js";
+import { GwenTransformRefError } from "../core/error-classes/transform.js";
 import type { FixedStepState } from "./fixed-display.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { readRenderPose3D } from "./transform-pair-3d.js";

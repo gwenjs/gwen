@@ -10,11 +10,10 @@ import type { GwenPluginEngine, MemoryView } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
 import type { OwnerLookup } from "@gwenjs/physics-core";
 import type { IGwenLogger as GwenLogger } from "@gwenjs/schema";
+import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
+import type { Physics3DColliderOptions } from "../types/colliders";
+import type { Physics3DPrefabExtension, CollisionContact } from "../types/events";
 import type {
-  Physics3DBodyHandle,
-  Physics3DBodyState,
-  Physics3DColliderOptions,
-  Physics3DPrefabExtension,
   Pathfinding3DOptions,
   RaycastOpts,
   RaycastSlotResult,
@@ -22,8 +21,7 @@ import type {
   ShapeCastSlotResult,
   OverlapOpts,
   OverlapSlotResult,
-  CollisionContact,
-} from "../types";
+} from "../types/joints";
 import type { Physics3DWasmBridge } from "./bridge";
 import type { Physics3DSurface } from "./wasm-surface";
 import type { EncodedShape } from "./spatial-calls";

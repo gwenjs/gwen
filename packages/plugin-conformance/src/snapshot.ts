@@ -2,7 +2,7 @@ import { readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { declaredTypes, readBuilt } from "./built-exports.js";
 import type { BuiltModuleFile } from "./built-exports.js";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { isRecord } from "./json.js";
 import { packageReadFinding } from "./manifest-finding.js";
 import type { PackageContext } from "./package-context.js";

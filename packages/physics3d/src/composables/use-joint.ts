@@ -9,7 +9,7 @@ import type {
   PrismaticJointOpts,
   BallJointOpts,
   SpringJointOpts,
-} from "../types";
+} from "../types/joints";
 
 /**
  * Discriminated union of all joint option types.

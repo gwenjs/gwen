@@ -18,7 +18,7 @@ import { fileURLToPath } from "node:url";
 import type { ConfigEnv, Logger, Plugin, UserConfig, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../../src/error-codes.js";
+import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { build, createServer, withoutPrebundle } from "../isolated-server.js";
 import { gwen } from "../../src/index.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";

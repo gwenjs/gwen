@@ -13,7 +13,7 @@ import { Physics3DPlugin } from "../../src/plugin/index";
 import { useOverlap } from "../../src/composables/use-overlap";
 import { useRaycast } from "../../src/composables/use-raycast";
 import { useShapeCast } from "../../src/composables/use-shape-cast";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

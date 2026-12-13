@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import type { ExtensionBase, ExtensionListing, ExtensionProblem } from "./extension-manifest.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import { FRAMEWORK_PACKAGES } from "./framework-packages.js";

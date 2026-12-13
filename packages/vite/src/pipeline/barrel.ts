@@ -13,7 +13,7 @@ import { readFile } from "node:fs/promises";
 import type { ExportNamedDeclaration, ModuleExportName, Program } from "oxc-parser";
 import { GwenError } from "@gwenjs/schema";
 import type { Alias } from "vite";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { calleeFor, CANONICAL, isVirtualSource } from "./canonical.js";
 import { buildImportTable, type ImportBinding } from "./import-table.js";
 import { isScriptModule, parseModule, pathWithoutQuery } from "./parse.js";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 const REMOVED_METHODS = [

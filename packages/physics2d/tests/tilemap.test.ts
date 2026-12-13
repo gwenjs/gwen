@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildTilemapPhysicsChunks, patchTilemapPhysicsChunk } from "../src/helpers/tilemap";
-import { TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION } from "../src/types";
+import { TILEMAP_PHYSICS_CHUNK_FORMAT_VERSION } from "../src/types/index";
 
 describe("buildTilemapPhysicsChunks", () => {
   it("bakes deterministic chunks with versioned format + checksum", () => {

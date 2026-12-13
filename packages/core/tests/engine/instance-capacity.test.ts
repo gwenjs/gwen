@@ -6,19 +6,19 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import {
   autoProvider,
   isolatedProvider,
   sharedProvider,
   type WasmInstanceProvider,
-} from "../../src/engine/wasm-instance-provider.js";
+} from "../../src/bridge/wasm-instance-provider.js";
 import { resetAutoFallbackLog } from "../../src/testing.js";
 import type {
   GwenCoreGlueFactoryModule,
   GwenCoreGlueInstance,
-} from "../../src/engine/wasm-bridge-types.js";
-import type { GlueContract } from "../../src/engine/wasm-contract.js";
+} from "../../src/bridge/wasm-bridge-types.js";
+import type { GlueContract } from "../../src/bridge/wasm-contract.js";
 
 const PROVIDERS = [
   ["shared", sharedProvider],

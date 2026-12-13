@@ -15,7 +15,9 @@ import { moveKinematicByVelocity, applyDirectionalImpulse } from "../src/helpers
 import { getBodySnapshot, getSpeed, isSensorActive } from "../src/helpers/queries";
 
 import type { EntityId } from "#gwen/core";
-import type { CollisionContact, Physics3DAPI, Physics3DBodySnapshot } from "../src/types";
+import type { Physics3DBodySnapshot } from "../src/types/bodies";
+import type { CollisionContact } from "../src/types/events";
+import type { Physics3DAPI } from "../src/types/api";
 
 // ─── Typed EntityId stubs ──────────────────────────────────────────��─────────
 

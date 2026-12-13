@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Plugin, ViteDevServer } from "vite";
-import { ViteErrorCodes } from "../../src/error-codes.js";
+import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { build, createServer, resolveConfig } from "../isolated-server.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";

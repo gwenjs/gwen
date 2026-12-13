@@ -12,7 +12,7 @@ import type {
   GwenImportBinding,
   GwenSourceRange,
 } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 
 export type { GwenAstArgument, GwenAstNode, GwenCallSite, GwenImportBinding, GwenSourceRange };
 

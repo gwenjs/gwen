@@ -56,7 +56,7 @@ const mockBridge = fakeBridge(
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
 import { onContact } from "../src/composables/on-contact";
 import { createStagedEventBuffer, encodeLocalEvents } from "../src/plugin/event-staging";
-import type { CollisionContact } from "../src/types";
+import type { CollisionContact } from "../src/types/events";
 import { createEntityId, GwenWasmError, GwenWasmPanicError, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 

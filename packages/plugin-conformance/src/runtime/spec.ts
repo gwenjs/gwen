@@ -1,4 +1,4 @@
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { isRecord } from "../json.js";
 import type { ConformanceFinding } from "../types.js";
 import { FRAMEWORK_PLUGIN_NAMES } from "./framework-plugin-names.js";

@@ -8,7 +8,7 @@ import { GwenWasmError } from "#gwen/core";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { FindPathOptions, Physics2DAPI, Physics2DConfig } from "../../src/types";
+import type { FindPathOptions, Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 type Point = { x: number; y: number };
 

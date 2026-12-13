@@ -13,7 +13,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DErrorCodes } from "../../src/errors";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { BodyKind, Physics2DAPI, Physics2DConfig } from "../../src/types";
+import type { BodyKind, Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 const STEP = 1 / 60;
 const NO_GRAVITY: Physics2DConfig = { gravity: { x: 0, y: 0 } };

@@ -31,7 +31,7 @@ import { fullBridge } from "./support/full-bridge";
 import { partialBridge } from "./support/partial-bridge";
 import { createSensorTracker } from "@gwenjs/physics-core/testing";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
-import type { Physics3DBodyHandle } from "../src/types";
+import type { Physics3DBodyHandle } from "../src/types/bodies";
 
 /** An `Error` with the `code` property a wasm-bindgen `Result` throw carries. */
 function codedError(code: string, message: string): Error {

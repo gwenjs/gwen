@@ -5,5 +5,5 @@
 
 export { ShapeComponent } from "./shape-component";
 export type { ShapeData } from "./shape-component";
-export { PHYSICS2D_BRIDGE_SCHEMA_VERSION } from "./types";
+export { PHYSICS2D_BRIDGE_SCHEMA_VERSION } from "./types/index";
 export { _dispatchSensorEnter, onSensorEnter } from "./composables/on-sensor";

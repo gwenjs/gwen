@@ -1,5 +1,5 @@
 import type { GwenPlugin } from "@gwenjs/schema";
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import type { ConformanceFinding } from "../types.js";
 import { callExport, isPlugin } from "./call-factory.js";
 import { quietWindowFindings } from "./check-frames.js";

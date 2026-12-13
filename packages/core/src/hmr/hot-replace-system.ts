@@ -1,4 +1,4 @@
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import type { DiscoverablePlugin } from "../system/runtime/define-system";
 import { isLive, settle } from "./frame.js";

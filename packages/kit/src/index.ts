@@ -19,7 +19,7 @@ export {
   GwenContextErrorCodes,
   GWEN_CONTEXT_BOUNDARIES,
 } from "./context-errors.js";
-export { KitErrorCodes } from "./error-codes.js";
+export { KitErrorCodes } from "./errors.generated.js";
 export { uncheckedAt } from "./unchecked.js";
 export { GwenModuleDefinitionError } from "./module-errors.js";
 export type { GwenContextErrorCode, GwenContextBoundary } from "./context-errors.js";

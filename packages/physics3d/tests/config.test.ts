@@ -11,7 +11,7 @@ import {
   resolveLayerBits,
 } from "../src/config";
 import { Physics3DErrorCodes } from "../src/errors/codes";
-import { QUALITY_PRESET_CODE } from "../src/types";
+import { QUALITY_PRESET_CODE } from "../src/types/config";
 
 function caughtError(run: () => void): unknown {
   try {

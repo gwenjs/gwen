@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import * as core from "@gwenjs/physics-core";
 import { resolveColliderMaterial } from "../src/plugin/physics3d-utils";
-import { PHYSICS3D_MATERIAL_PRESETS } from "../src/types";
+import { PHYSICS3D_MATERIAL_PRESETS } from "../src/types/colliders";
 
 const ROWS = {
   default: { friction: 0.5, restitution: 0.0, density: 1.0 },

@@ -1,6 +1,6 @@
 import { FRAMEWORK_RANGES } from "@gwenjs/schema";
 import { satisfies, subset, valid, validRange } from "semver";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import type { ExtensionBase } from "./extension-manifest.js";
 import { FRAMEWORK_MATH_PACKAGE, FRAMEWORK_PEER_PLACEMENT } from "./framework-entries.generated.js";

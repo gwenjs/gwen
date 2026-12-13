@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { createRealEngine } from "../../src/testing/create-real-engine.js";
 
 declare module "../../src/engine/engine-types.js" {

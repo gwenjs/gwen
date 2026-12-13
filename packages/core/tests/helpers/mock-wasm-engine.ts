@@ -1,6 +1,6 @@
 import { vi } from "vitest";
 
-import type { WasmEngine, WasmEntityId } from "../../src/engine/wasm-bridge";
+import type { WasmEngine, WasmEntityId } from "../../src/bridge/wasm-bridge";
 
 /**
  * Entity and staging exports for a mock that replaced the real bridge.

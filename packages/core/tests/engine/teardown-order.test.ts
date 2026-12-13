@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 
 import { createEngine } from "../../src/node.js";
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { createDisposable } from "../../src/disposable.js";
 
 const DISPOSED_LINE = "[GWEN] The WASM bridge was disposed by engine.stop().";

@@ -6,9 +6,8 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
+import type { Physics3DColliderShape } from "../types/colliders";
 import type {
-  Physics3DAPI,
-  Physics3DColliderShape,
   RayHit,
   ShapeHit,
   PointProjection,
@@ -21,7 +20,8 @@ import type {
   OverlapOpts,
   OverlapHandle,
   OverlapSlotResult,
-} from "../types";
+} from "../types/joints";
+import type { Physics3DAPI } from "../types/api";
 import { entityIndexToId, encodeShape } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { callPhysics3DExport } from "./wasm-errors";

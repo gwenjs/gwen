@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { lockfileEntries, lockfileVersion } from "./lockfile-entries.js";
 import type { LockfilePackage } from "./lockfile-entries.js";
 import { readBaseLockfile } from "./read-base-lockfile.js";

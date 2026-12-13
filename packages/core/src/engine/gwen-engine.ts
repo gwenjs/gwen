@@ -2,7 +2,7 @@
  * Provides the new `createEngine(options?) → Promise<GwenEngine>` API.
  *
  * NAVIGATION (use IDE region folding — Ctrl+Shift+[ / Cmd+Shift+[):
- *   engine-errors.ts                            — error classes & codes
+ *   ../core/error-classes/                      — error classes
  *   engine-types.ts                             — all public type contracts
  *   hook-tracker.ts                             — ScopedHooksTracker
  *   plugin-registry.ts                          — PluginRegistry
@@ -41,7 +41,8 @@ import type {
   Query,
 } from "@gwenjs/schema";
 
-import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenEngineStateError } from "../core/error-classes/engine-state.js";
 import { placementBridge } from "../bridge/transform-bridge.js";
 import { EngineCollaborators } from "./engine-collaborators.js";
 import { watchLiveQuery } from "./engine-internals.js";
@@ -75,7 +76,7 @@ import type {
   GwenEngineWasmModulesFacet,
 } from "./types/engine.js";
 import type { ScopeEngine } from "../context/scope.js";
-import type { ComponentType } from "../types";
+import type { ComponentType } from "../types/entity";
 
 // #region Engine implementation
 

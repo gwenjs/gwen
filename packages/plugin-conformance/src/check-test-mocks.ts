@@ -1,6 +1,6 @@
 import path from "node:path";
 import ts from "typescript";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 import {

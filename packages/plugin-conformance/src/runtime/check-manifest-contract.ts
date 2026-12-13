@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { readGwenContract, sortedUnique } from "../gwen-contract.js";
 import { indexJson, isRecord } from "../json.js";
 import type { JsonIndex } from "../json.js";

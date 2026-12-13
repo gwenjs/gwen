@@ -10,15 +10,15 @@ import { errorDocsUrl, GwenError } from "@gwenjs/schema";
 import { defineActor } from "../../src/actor/runtime/define-actor.js";
 import { definePrefab } from "../../src/actor/runtime/define-prefab.js";
 import { useTransform } from "../../src/actor/runtime/use-transform.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import {
-  CoreErrorCodes,
   GwenWasmError,
   GwenWasmPanicError,
   type CoreWasmErrorCode,
-} from "../../src/engine/engine-errors.js";
+} from "../../src/core/error-classes/wasm.js";
 import { createEngine } from "../../src/engine/engine-factory.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
-import { toGwenWasmError, WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import { toGwenWasmError, WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 const DETACH = 0xffffffff;

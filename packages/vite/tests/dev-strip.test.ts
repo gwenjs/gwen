@@ -143,7 +143,7 @@ function gwenAlias(mode: "src" | "dist"): Plugin {
     load(id) {
       if (id !== CORE_SRC_ENTRY) return null;
       const dist = join(repoRoot, "packages/core/dist/index.js");
-      const errors = join(repoRoot, "packages/core/src/engine/engine-errors.ts");
+      const errors = join(repoRoot, "packages/core/src/core/error-classes/plugin.ts");
       return `export {
   createEngine,
   createEngineLocal,

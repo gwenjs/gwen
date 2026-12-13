@@ -6,8 +6,8 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { WasmBridgeImpl } from "../wasm-bridge.js";
-import type { WasmEngine } from "../wasm-bridge-types.js";
+import { WasmBridgeImpl } from "../../bridge/wasm-bridge.js";
+import type { WasmEngine } from "../../bridge/wasm-bridge-types.js";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 

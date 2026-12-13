@@ -10,7 +10,7 @@ import {
 import { GwenScope } from "../../src/context/scope";
 import { createEngine } from "../../src/node";
 import type { GwenEngine } from "../../src/engine/types/engine";
-import { GwenHookNameError } from "../../src/engine/engine-errors";
+import { GwenHookNameError } from "../../src/core/error-classes/hooks";
 import { defineHooks } from "../../src/hooks/define-hooks";
 import { emit } from "../../src/hooks/emit";
 import { ScopedHookable } from "../../src/hooks/scoped-hookable";

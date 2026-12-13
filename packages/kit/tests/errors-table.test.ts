@@ -11,7 +11,7 @@ import {
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { KitErrorCodes } from "../src/error-codes.js";
+import { KitErrorCodes } from "../src/errors.generated.js";
 
 const repo = fileURLToPath(new URL("../../..", import.meta.url));
 const script = path.join(repo, "scripts/errors-table.mjs");

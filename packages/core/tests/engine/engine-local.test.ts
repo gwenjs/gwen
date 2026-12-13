@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import { createEngine } from "../../src/node.js";
 import { createEngineLocal, type GwenEngine } from "../../src/index.js";
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { createDisposable } from "../../src/disposable.js";
 
 const opened: GwenEngine[] = [];

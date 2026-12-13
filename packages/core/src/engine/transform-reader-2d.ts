@@ -12,7 +12,7 @@ import type {
   TransformSample2D,
 } from "@gwenjs/schema";
 import { entityIndex } from "../types/entity";
-import { GwenTransformRefError } from "./engine-errors.js";
+import { GwenTransformRefError } from "../core/error-classes/transform.js";
 import type { FixedStepState } from "./fixed-display.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { readRenderPose2D } from "./transform-pair.js";

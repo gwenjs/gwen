@@ -1,12 +1,12 @@
 import { type Hookable } from "hookable";
-import type { IGwenLogger } from "@gwenjs/schema";
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, type IGwenLogger } from "@gwenjs/schema";
 import { clamp } from "@gwenjs/math";
 
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import { isThenable } from "../context/error-isolation.js";
-import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenEngineStateError } from "../core/error-classes/engine-state.js";
 import type { EngineFrame, EngineFramePhaseMs } from "./engine-types.js";
 import type { EngineErrorPolicy } from "./engine-error-policy.js";
 import type { EngineMemory } from "./engine-memory.js";

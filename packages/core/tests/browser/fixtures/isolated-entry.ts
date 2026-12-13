@@ -2,7 +2,7 @@ import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "../../../src/engine/engine-factory";
 import type { GwenEngine } from "../../../src/engine/types/engine";
 import { WasmBridgeImpl } from "../../../src/bridge/wasm-bridge";
-import type { InitWasmOptions } from "../../../src/engine/wasm-bridge-types";
+import type { InitWasmOptions } from "../../../src/bridge/wasm-bridge-types";
 
 /**
  * One engine the page keeps alive.

@@ -14,7 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateScenesDts } from "@gwenjs/app";
 import { GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
 import { gwen } from "../../src/index.js";
-import { ViteErrorCodes } from "../../src/error-codes.js";
+import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { resolveMainScene, scanScenes } from "../../src/scanners/index.js";
 
 /** The scene sources below call a bare `defineScene`: the auto-import supplies the binding. */

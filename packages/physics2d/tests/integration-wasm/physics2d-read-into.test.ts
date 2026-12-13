@@ -10,7 +10,7 @@ import type { EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI, Physics2DPose } from "../../src/types";
+import type { Physics2DAPI, Physics2DPose } from "../../src/types/index";
 
 const STEP = 1 / 60;
 

@@ -10,7 +10,7 @@ import { defineComponent, Types, type EntityId, type GwenEngine } from "#gwen/co
 import { defineActor, definePrefab, useEntityId } from "#gwen/actor";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import "../../src/augment";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 
 /** One recorded service call: its arguments, what the real service returned, or the error it threw. */
 export interface RecordedCall<A extends readonly unknown[], R> {

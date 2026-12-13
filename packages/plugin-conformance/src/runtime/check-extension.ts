@@ -1,6 +1,6 @@
 import { CoreErrorCodes, type GwenPlugin, type GwenServiceKey } from "@gwenjs/schema";
 import type { RuntimeEngine } from "./types.js";
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { isRecord } from "../json.js";
 import { installedHookNamespace, resolveInstalledPackage } from "../installed-package.js";
 import type { ConformanceFinding } from "../types.js";
@@ -49,7 +49,7 @@ function codeText(code: string | undefined): string {
 
 /**
  * The unmet-requirement list. The field name is seven letters, starts with "miss", and ends with "ing".
- * `packages/core/src/engine/engine-errors.ts:74`.
+ * `packages/core/src/core/error-classes/plugin.ts:25`.
  */
 function unmetField(error: unknown): unknown {
   if (!isRecord(error)) return undefined;

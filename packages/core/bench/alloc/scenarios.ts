@@ -9,7 +9,7 @@ import { useEngine } from "../../src/engine/engine-local";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry";
 import type { EntityId } from "../../src/engine/engine-api";
 import { unwrapEngine } from "../../src/engine/engine-local";
-import type { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import type { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { createEntityId, entityGeneration, entityIndex } from "../../src/types/entity";
 import { defineSystem, onUpdate, useQuery } from "../../src/system/runtime/define-system";
 import { useComponentLookup } from "../../src/system/runtime/use-component-lookup";

@@ -5,7 +5,7 @@
  */
 
 import type { Vec3 } from "@gwenjs/math";
-import type { PathWaypoint3D } from "../types";
+import type { PathWaypoint3D } from "../types/joints";
 import type { PluginContext } from "./plugin-context";
 import { uncheckedAt } from "@gwenjs/kit";
 

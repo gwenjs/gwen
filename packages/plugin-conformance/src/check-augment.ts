@@ -1,7 +1,7 @@
 import path from "node:path";
 import ts from "typescript";
 import { declaredTypes } from "./built-exports.js";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import { FRAMEWORK_PROVIDES_KEYS } from "./framework-entries.generated.js";
 import { resolveInstalledPackage } from "./installed-package.js";

@@ -1,4 +1,4 @@
-import { GwenPluginNotFoundError } from "./engine-errors.js";
+import { GwenPluginNotFoundError } from "../core/error-classes/plugin.js";
 import type { GwenProvides } from "./engine-types.js";
 
 /** Result of storing one service value. `same` and `engine-owned` are not announced. */

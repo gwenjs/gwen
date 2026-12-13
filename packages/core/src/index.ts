@@ -11,16 +11,10 @@
 // the declarations of this entry. A type-only import with no name is dropped from the `.d.ts`.
 import { installDev } from "./dev-install.js";
 
-export type {
-  EntityId,
-  ComponentType,
-  ComponentAccessor,
-  Vector2D,
-  Color,
-  EngineConfig,
-} from "./types";
+export type { EntityId, ComponentType, ComponentAccessor, Vector2D, Color } from "./types/entity";
+export type { EngineConfig } from "./types/engine-config";
 
-export { createEntityId, unpackEntityId } from "./types";
+export { createEntityId, unpackEntityId } from "./types/entity";
 
 export { Types, defineComponent } from "./schema";
 export type {
@@ -40,6 +34,8 @@ export type { GwenHookable, HookHandlerMap, InferHooks } from "./hooks";
 export { emit } from "./hooks";
 
 export { createEngine, setupGwen } from "./engine/engine-factory";
+export { CoreErrorCodes } from "./errors.generated";
+export { GwenTransformRefError } from "./core/error-classes/transform";
 export {
   GwenPluginNotFoundError,
   GwenPluginDependencyError,
@@ -47,24 +43,23 @@ export {
   GwenPluginShapeError,
   GwenPluginOptionsError,
   GwenPluginProvideError,
-  GwenComponentLimitError,
-  CoreErrorCodes,
+} from "./core/error-classes/plugin";
+export {
   GwenWasmError,
   GwenWasmAbiError,
   GwenCoreAbiError,
   GwenWasmPanicError,
-  GwenEngineStateError,
-  GwenHookNameError,
-  GwenSceneRouterError,
-  GwenTransformRefError,
-} from "./engine/engine-errors";
+} from "./core/error-classes/wasm";
+export { GwenComponentLimitError } from "./core/error-classes/component";
+export { GwenEngineStateError } from "./core/error-classes/engine-state";
+export { GwenActorError } from "./core/error-classes/actor";
+export { GwenHookNameError } from "./core/error-classes/hooks";
+export { GwenSceneRouterError } from "./core/error-classes/scene-router";
 export type { GwenCoreGlueFactoryModule } from "./bridge/wasm-bridge-types";
 export { GwenScenePreloadError } from "./scene/scene-preload-error";
-export type {
-  CoreWasmErrorCode,
-  GwenEngineStateMethod,
-  TransformRefInvalidReason,
-} from "./engine/engine-errors";
+export type { TransformRefInvalidReason } from "./core/error-classes/transform";
+export type { CoreWasmErrorCode } from "./core/error-classes/wasm";
+export type { GwenEngineStateMethod } from "./core/error-classes/engine-state";
 export { GwenWasmMismatchError } from "./bridge/wasm-contract";
 export type { GwenWasmMismatchReason } from "./bridge/wasm-contract";
 export { EngineMemory } from "./engine/engine-memory";
@@ -75,7 +70,7 @@ export type {
   MemoryViewType,
 } from "@gwenjs/schema";
 export { createErrorBus } from "./engine/error-bus";
-export { GwenConfigError, GwenActorError, ActorErrorCodes } from "./errors";
+export { GwenConfigError, ActorErrorCodes } from "./errors";
 
 export type { GwenDisposable } from "@gwenjs/schema";
 export type { GwenEngine } from "./engine/types/engine";
@@ -100,7 +95,7 @@ export type {
 export type {
   GwenExtensionApiMismatch,
   GwenPluginNotFoundErrorOptions,
-} from "./engine/engine-errors";
+} from "./core/error-classes/plugin";
 export type { WasmMemoryRegion } from "@gwenjs/schema";
 export type { WasmMemoryOptions, WasmChannelOptions } from "./engine/wasm-module-handle";
 export type { WasmRegionView, WasmRingBuffer } from "./engine/wasm-module-handle";

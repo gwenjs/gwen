@@ -6,7 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
+import { GwenWasmError } from "../../src/core/error-classes/wasm.js";
 import { defineComponent, Types, type ComponentDefinition } from "../../src/schema.js";
 import { createRealEngine, type RealEngineHandle } from "../../src/testing/create-real-engine.js";
 import type { EntityId } from "../../src/types/entity.js";

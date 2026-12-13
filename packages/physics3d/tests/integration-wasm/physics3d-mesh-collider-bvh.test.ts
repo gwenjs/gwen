@@ -18,7 +18,8 @@ import { useStaticBody } from "../../src/composables/use-static-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useMeshCollider } from "../../src/composables/use-mesh-collider";
 import { preloadMeshCollider, type PreloadedBvhHandle } from "../../src/plugin/bvh";
-import type { MeshColliderHandle3D, Physics3DAPI } from "../../src/types";
+import type { MeshColliderHandle3D } from "../../src/types/colliders";
+import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

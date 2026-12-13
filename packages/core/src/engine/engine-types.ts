@@ -6,7 +6,7 @@
  * or differs from `GWEN_PLUGIN_API_VERSION`.
  */
 
-import { GwenWasmAbiError } from "./engine-errors.js";
+import { GwenWasmAbiError } from "../core/error-classes/wasm.js";
 import { GWEN_PLUGIN_API_VERSION } from "../core/plugin-api.js";
 
 // Re-export plugin-related types from @gwenjs/schema so plugin authors can import them from a single source.

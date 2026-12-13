@@ -1,5 +1,5 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { isLive, settle } from "./frame.js";
 import { actorControlOf } from "./actor-installs.js";

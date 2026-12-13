@@ -1,4 +1,4 @@
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { compareFindings } from "../sort-findings.js";
 import type { ConformanceCode, ConformanceFinding } from "../types.js";
 import { thrownMessage } from "./lifecycle.js";

@@ -22,7 +22,7 @@ import type {
   VariableDeclaration,
 } from "oxc-parser";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import type { NamedDeclarator } from "./named-declarator.js";
 import { namedDeclarators } from "./named-declarator.js";
 import type { GwenSourceTransform, TransformContext, TransformEdit } from "../pipeline/types.js";

@@ -15,9 +15,11 @@ import { GwenError, type GwenIntrospectionComponent } from "@gwenjs/schema";
 
 import { GwenScope } from "../context/scope";
 import type { ComponentSchema, SchemaType } from "../schema";
-import type { ComponentType } from "../types";
+import type { ComponentType } from "../types/entity";
 import { createEngineLocal } from "./engine-local";
-import { CoreErrorCodes, GwenComponentLimitError, GwenWasmError } from "./engine-errors";
+import { CoreErrorCodes } from "../errors.generated";
+import { GwenWasmError } from "../core/error-classes/wasm";
+import { GwenComponentLimitError } from "../core/error-classes/component";
 import type { WasmBridge } from "../bridge/wasm-bridge";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 

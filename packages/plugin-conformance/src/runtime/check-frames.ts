@@ -4,7 +4,7 @@ import {
   type GwenLogEntry,
   type GwenPlugin,
 } from "@gwenjs/schema";
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { isRecord } from "../json.js";
 import type { ConformanceFinding } from "../types.js";
 import { callExport, isPlugin } from "./call-factory.js";

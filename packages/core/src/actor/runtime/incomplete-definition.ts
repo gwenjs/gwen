@@ -1,5 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../../errors.generated";
 
 /** The arguments of `defineActor` do not hold a prefab followed by a factory. */
 export function incompleteActorDefinition(name: string | undefined): GwenError {

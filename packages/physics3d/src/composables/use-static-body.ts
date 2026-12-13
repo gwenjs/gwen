@@ -1,7 +1,7 @@
 /**
  * @file useStaticBody() — registers a static 3D physics body for the current actor.
  */
-import type { StaticBodyOptions3D, StaticBodyHandle3D } from "../types";
+import type { StaticBodyOptions3D, StaticBodyHandle3D } from "../types/bodies";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";

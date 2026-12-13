@@ -1,7 +1,7 @@
 import { createEntityId } from "@gwenjs/schema";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { ColliderOptions } from "../types";
+import type { ColliderOptions } from "../types/index";
 import type { NormalizedPhysics2DConfig } from "../config";
 import { guard } from "./entity-owner";
 import type { P2State } from "./plugin-context";

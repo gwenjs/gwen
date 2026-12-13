@@ -6,7 +6,7 @@
 
 import type { GwenErrorTarget } from "@gwenjs/schema";
 import { actorTablesFor } from "../actor/runtime/define-actor.js";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { actorControlOf } from "./actor-installs.js";
 import { reportRespawnFailure } from "./hot-replace-actor.js";

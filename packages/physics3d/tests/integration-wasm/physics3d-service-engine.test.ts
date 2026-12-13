@@ -13,7 +13,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { build_bvh_buffer, initSync } from "../../wasm/bvh/gwen_core.js";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 
 const BVH_WASM_BYTES = readFileSync(
   fileURLToPath(new URL("../../../physics3d/wasm/bvh/gwen_core_bg.wasm", import.meta.url)),

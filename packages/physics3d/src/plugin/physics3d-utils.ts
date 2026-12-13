@@ -8,8 +8,10 @@ import { resolveMaterial } from "@gwenjs/physics-core";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { uncheckedAt } from "@gwenjs/kit";
-import type { BodyKind, Physics3DBodyState, Physics3DColliderOptions } from "../types";
-import { BODY_KIND_CODE, PHYSICS3D_MATERIAL_PRESETS } from "../types";
+import type { BodyKind, Physics3DBodyState } from "../types/bodies";
+import type { Physics3DColliderOptions } from "../types/colliders";
+import { BODY_KIND_CODE } from "../types/bodies";
+import { PHYSICS3D_MATERIAL_PRESETS } from "../types/colliders";
 
 /**
  * Construct a fully-initialized Vec3 from a partial override.

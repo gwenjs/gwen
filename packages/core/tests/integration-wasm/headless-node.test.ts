@@ -13,12 +13,12 @@ import { afterEach, beforeAll, beforeEach, expect, it } from "vitest";
 import { createEngine, setupGwen } from "../../src/node.js";
 import { setupGwen as mainEntrySetupGwen } from "../../src/engine/engine-factory.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 import type {
   CoreVariant,
   GwenCoreGlueFactoryModule,
   InitWasmOptions,
-} from "../../src/engine/wasm-bridge-types.js";
+} from "../../src/bridge/wasm-bridge-types.js";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 const SOURCE_NAMES = ["glue", "jsUrl", "wasmBytes", "wasmModule", "wasmUrl"] as const;

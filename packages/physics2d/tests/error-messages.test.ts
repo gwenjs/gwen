@@ -15,7 +15,7 @@ import { Physics2DPlugin } from "../src/index";
 import { physics2dVitePlugin } from "../src/vite-plugin.js";
 import { addPrefabCollider } from "../src/prefab";
 import * as systems from "../src/systems";
-import type { Physics2DAPI } from "../src/types";
+import type { Physics2DAPI } from "../src/types/index";
 
 const engines: GwenEngine[] = [];
 

@@ -29,7 +29,7 @@ import {
   _dispatchContactEvent,
   _clearContactCallbacks,
 } from "../src/composables/on-contact.js";
-import type { CollisionContact } from "../src/types.js";
+import type { CollisionContact } from "../src/types/events.js";
 import { ciThreshold, measureMedianMs, reportTiming } from "./perf";
 
 const BENCH_SLOW = Boolean(process.env["BENCH_SLOW"]);

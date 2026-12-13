@@ -15,7 +15,7 @@ import {
 } from "./entity-op-queue.js";
 import { EntityQueries } from "./entity-queries.js";
 import { bindEntityTrace } from "./entity-trace.js";
-import type { GwenWasmError } from "./engine-errors.js";
+import type { GwenWasmError } from "../core/error-classes/wasm.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { componentStaging } from "./chunk-lanes.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";

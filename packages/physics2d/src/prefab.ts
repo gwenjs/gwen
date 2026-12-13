@@ -3,8 +3,8 @@ import type {
   Physics2DPrefabExtension,
   ColliderOptions,
   Physics2DAPI,
-} from "./types";
-import { PHYSICS_MATERIAL_PRESETS } from "./types";
+} from "./types/index";
+import { PHYSICS_MATERIAL_PRESETS } from "./types/index";
 import type { LayerRegistry } from "@gwenjs/physics-core";
 import { LAYER_ALL } from "./config";
 import { GwenError, type EntityId } from "@gwenjs/schema";

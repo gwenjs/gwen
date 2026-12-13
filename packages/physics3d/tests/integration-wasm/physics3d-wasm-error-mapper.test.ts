@@ -11,7 +11,7 @@ import { Physics3DPlugin } from "../../src/plugin/index";
 import { createPluginContext } from "../../src/plugin/plugin-context";
 import { fakeEngine } from "../support/fake-engine";
 import { mapPhysics3DError } from "../../src/plugin/wasm-errors";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 /**

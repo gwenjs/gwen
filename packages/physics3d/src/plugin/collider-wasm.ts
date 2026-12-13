@@ -1,4 +1,4 @@
-import type { Physics3DColliderOptions } from "../types";
+import type { Physics3DColliderOptions } from "../types/colliders";
 import { resolveLayerBits } from "../config";
 import {
   _fetchBvhBuffer,

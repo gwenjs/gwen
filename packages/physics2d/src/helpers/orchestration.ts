@@ -4,7 +4,7 @@ import type {
   TilemapChunkOrchestrator,
   TilemapPhysicsChunk,
   TilemapPhysicsChunkMap,
-} from "../types";
+} from "../types/index";
 import { buildTilemapPhysicsChunks, patchTilemapPhysicsChunk } from "./tilemap";
 
 function chunkIndexKey(chunkX: number, chunkY: number): string {

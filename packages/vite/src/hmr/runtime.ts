@@ -13,7 +13,7 @@ import type { SceneFactory } from "@gwenjs/core/scene";
 import type { DiscoverablePlugin } from "@gwenjs/core/system";
 import { errorDocsUrl } from "@gwenjs/schema";
 import type { GwenPlugin } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 
 const HMR_CODES = [
   ViteErrorCodes.HMR_NO_BOUNDARY,

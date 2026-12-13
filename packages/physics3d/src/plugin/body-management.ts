@@ -5,13 +5,10 @@
  */
 
 import type { EntityId } from "@gwenjs/schema";
-import type {
-  Physics3DAPI,
-  Physics3DBodyHandle,
-  Physics3DBodyOptions,
-  Physics3DColliderOptions,
-  QualityPreset,
-} from "../types";
+import type { QualityPreset } from "../types/config";
+import type { Physics3DBodyHandle, Physics3DBodyOptions } from "../types/bodies";
+import type { Physics3DColliderOptions } from "../types/colliders";
+import type { Physics3DAPI } from "../types/api";
 import type { PluginContext } from "./plugin-context";
 import { readGravityAxis } from "../config";
 import { Physics3DErrorCodes } from "../errors/codes";

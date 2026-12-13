@@ -1,4 +1,5 @@
-import { CoreErrorCodes, GwenActorError } from "../../../engine/engine-errors";
+import { CoreErrorCodes } from "../../../errors.generated";
+import { GwenActorError } from "../../../core/error-classes/actor";
 /**
  * Thrown by `pool.acquire()` when all slots are active and no new entity can
  * be created because `size` has been reached.

@@ -11,7 +11,7 @@ import type {
   CollisionContact,
   ResolvedCollisionContact,
   PhysicsEntitySnapshot,
-} from "../src/types";
+} from "../src/types/index";
 import { GwenWasmError, type EntityId } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";

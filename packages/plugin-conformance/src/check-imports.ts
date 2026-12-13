@@ -1,6 +1,6 @@
 import path from "node:path";
 import { declaredTypes, readBuilt } from "./built-exports.js";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { ENGINE_ENTRY_PACKAGE, engineEntryTarget, isEngineEntryId } from "./engine-entries.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import {

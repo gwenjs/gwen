@@ -10,7 +10,8 @@
 
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import type { GwenScope } from "../context/scope.js";
-import { CoreErrorCodes, GwenPluginDependencyError } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenPluginDependencyError } from "../core/error-classes/plugin.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import { hotReplaceActor } from "./hot-replace-actor.js";

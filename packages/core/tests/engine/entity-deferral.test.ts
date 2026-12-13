@@ -6,7 +6,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "../../src/node";
 import type { GwenEngine } from "../../src/engine/types/engine";
-import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors";
+import { CoreErrorCodes } from "../../src/errors.generated";
+import { GwenWasmError } from "../../src/core/error-classes/wasm";
 import {
   createEntityDeferral,
   type EntityDeferralBridge,

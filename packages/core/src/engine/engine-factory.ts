@@ -1,7 +1,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge";
 import { validateEngineConfig } from "./engine-config-validator";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { GwenEngineOptions } from "./engine-types.js";
 import type { GwenEngine, GwenEngineHooksFacet } from "./types/engine.js";
 import type { InitWasmOptions } from "../bridge/wasm-bridge-types.js";

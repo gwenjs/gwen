@@ -1,4 +1,5 @@
-import { ActorErrorCodes, GwenActorError } from "../../engine/engine-errors";
+import { ActorErrorCodes } from "../../errors.generated";
+import { GwenActorError } from "../../core/error-classes/actor";
 import { isChunkLoopFlushing } from "../../engine/engine-internals";
 import type { ActorInstance } from "./types";
 

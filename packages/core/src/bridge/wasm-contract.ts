@@ -4,7 +4,8 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes, GwenCoreAbiError } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenCoreAbiError } from "../core/error-classes/wasm.js";
 import { EXPECTED_CORE_ABI } from "../engine/expected-abi.generated.js";
 
 export interface GlueContract {

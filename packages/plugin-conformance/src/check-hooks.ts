@@ -1,5 +1,5 @@
 import { GWEN_RESERVED_HOOK_NAMESPACES } from "@gwenjs/schema";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { readExtensionManifest } from "./extension-manifest.js";
 import { frameworkHookOwner } from "./hook-owners.js";
 import { scanHookSources } from "./hook-sources.js";

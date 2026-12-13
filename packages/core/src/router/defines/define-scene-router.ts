@@ -19,7 +19,7 @@
  */
 
 import type { RouteConfig, SceneRouterOptions, SceneRouterDefinition } from "../router-types";
-import { GwenSceneRouterError } from "../../engine/engine-errors";
+import { GwenSceneRouterError } from "../../core/error-classes/scene-router";
 
 /** True when `value` is one of the route `keys`. A number or a symbol is never a route name. */
 function isRouteKey(keys: readonly string[], value: unknown): value is string {

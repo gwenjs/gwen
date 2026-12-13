@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createEngine } from "../src/index.js";
-import { WasmBridgeImpl } from "../src/engine/wasm-bridge.js";
+import { WasmBridgeImpl } from "../src/bridge/wasm-bridge.js";
 import { GwenError } from "@gwenjs/schema";
 
 describe("start before WASM initialisation", () => {

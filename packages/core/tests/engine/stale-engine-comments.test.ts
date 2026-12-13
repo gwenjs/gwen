@@ -12,7 +12,6 @@ function read(path: string): string {
 const enginePath = join(srcRoot, "engine/gwen-engine.ts");
 const collaboratorsPath = join(srcRoot, "engine/engine-collaborators.ts");
 const typesPath = join(srcRoot, "engine/engine-types.ts");
-const errorsPath = join(srcRoot, "engine/engine-errors.ts");
 const engineStatePath = join(srcRoot, "core/error-classes/engine-state.ts");
 const bridgePath = join(srcRoot, "bridge/wasm-bridge.ts");
 const readmePath = join(srcRoot, "README.md");
@@ -34,14 +33,6 @@ const TYPES_DOC = `/**
  * Includes \`checkPluginApiVersion\`, which throws {@link GwenWasmAbiError}
  * \`CORE:WASM_MODULE_ABI_MISMATCH\` when the export is absent, not a function,
  * or differs from \`GWEN_PLUGIN_API_VERSION\`.
- */
-`;
-
-const ERRORS_DOC = `/**
- * @file Engine error types and error codes.
- *
- * Pure type/class definitions with no runtime
- * engine dependencies. Safe to import without pulling in the full engine module.
  */
 `;
 
@@ -84,7 +75,7 @@ describe("stale engine comments", () => {
   it("drops the extracted-imports banner in gwen-engine", () => {
     const source = read(enginePath);
     expect(source).not.toContain("Imports from extracted");
-    expect(source).toContain('from "./engine-errors.js"');
+    expect(source).toContain('from "../core/error-classes/engine-state.js"');
     expect(source).toContain('from "./engine-collaborators.js"');
   });
 
@@ -101,12 +92,10 @@ describe("stale engine comments", () => {
     expect(source).toContain("export function checkPluginApiVersion");
   });
 
-  it("states the engine-errors contract without the old layout", () => {
-    const source = read(errorsPath);
-    expect(source.slice(0, ERRORS_DOC.length)).toBe(ERRORS_DOC);
+  it("states the engine-state error contract without the old layout", () => {
+    const source = read(engineStatePath);
     expect(source).not.toContain("Extracted from gwen-engine.ts");
-    expect(source).toContain("GwenEngineStateError");
-    expect(read(engineStatePath)).toContain("export class GwenEngineStateError");
+    expect(source).toContain("export class GwenEngineStateError");
   });
 
   it("drops the unmeasured wasm-bridge split warning", () => {

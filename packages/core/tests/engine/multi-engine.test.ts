@@ -7,13 +7,13 @@ import {
   type GwenEngine,
 } from "../../src/index.js";
 import { engineContext } from "../../src/engine/context.js";
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { defineActor } from "../../src/actor/runtime/define-actor.js";
 import { actorTablesFor } from "../../src/actor/runtime/define-actor.js";
 import { useActor } from "../../src/actor/runtime/use-actor.js";
 import { definePrefab } from "../../src/actor/runtime/define-prefab.js";
 import { stubComponent } from "../helpers/stub-component.js";
-import type { WasmEngine } from "../../src/engine/wasm-bridge-types.js";
+import type { WasmEngine } from "../../src/bridge/wasm-bridge-types.js";
 
 const Position = stubComponent("Position");
 const Prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);

@@ -17,7 +17,8 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes, GwenPluginDependencyError } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenPluginDependencyError } from "../core/error-classes/plugin.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import { isLive, settle } from "./frame.js";
 import { type CascadePlan, planCascade } from "./plugin-cascade.js";

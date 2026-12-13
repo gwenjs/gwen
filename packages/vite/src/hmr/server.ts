@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { ViteDevServer } from "vite";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import type { GwenHmrReload } from "./runtime.js";
 
 const RELOAD_EVENT = "gwen:hmr-reload";

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import "../../src/augment";
 import { moveKinematicByVelocity } from "../../src/helpers/movement";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI } from "../../src/types";
+import type { Physics2DAPI } from "../../src/types/index";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import { measureAllocations } from "@gwenjs/core/testing";
 

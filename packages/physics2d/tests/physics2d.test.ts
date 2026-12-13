@@ -152,7 +152,7 @@ import { physics2D } from "../src/plugin/index.js";
 function slotId(slot: number) {
   return createEntityId(slot, 0);
 }
-import { BODY_KIND_CODE, readCollisionEventsFromBuffer } from "../src/types";
+import { BODY_KIND_CODE, readCollisionEventsFromBuffer } from "../src/types/index";
 
 // ── Helpers: lifecycle via the new plugin interface ───────────────────────────
 
