@@ -18,7 +18,9 @@ import { Types, type EntityId } from "@gwenjs/schema";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
+import { useCapsuleCollider } from "../../src/composables/use-capsule-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
+import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { DynamicBodyHandle, Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
@@ -150,6 +152,31 @@ async function sensorRig(name: string, otherX: number) {
   return { world, pool, id, other: addBody(world, otherX, 0, 0) };
 }
 
+/** A pooled sensor of another shape: out of the world while dormant, one new start after acquire. */
+async function sensorLeavesAndReturns(name: string, collider: () => unknown): Promise<void> {
+  const world = await openWorld(NO_GRAVITY);
+  const pool = await openPool(
+    world,
+    actor((spot) => {
+      placeAt(spot);
+      collider();
+    }, name),
+    1,
+  );
+  const id = pool.acquire();
+  addBody(world, 0.5, 0, 0);
+  pool.release(id);
+  await world.handle.advance(3, STEP);
+  expect(world.physics.hasBody(id)).toBe(false);
+  // The release is flushed after the first step, which already counted one start.
+  const dormant = startsOf(world, id);
+
+  expect(pool.acquire()).toBe(id);
+  await world.handle.advance(5, STEP);
+  expect(world.physics.hasBody(id)).toBe(true);
+  expect(startsOf(world, id) - dormant).toBe(1);
+}
+
 describe("a pooled actor and the physics world", () => {
   it("a released pooled sensor gives no contact start on a new overlap", async () => {
     const { world, pool, id, other } = await sensorRig("release-sensor", FAR);
@@ -193,6 +220,16 @@ describe("a pooled actor and the physics world", () => {
     await world.handle.advance(5, STEP);
     expect(startsOf(world, id) - dormant).toBe(1);
   });
+
+  it("a pooled sphere sensor leaves the world on release and returns on acquire", () =>
+    sensorLeavesAndReturns("sphere-sensor", () =>
+      useSphereCollider({ radius: 1, isSensor: true }),
+    ));
+
+  it("a pooled capsule sensor leaves the world on release and returns on acquire", () =>
+    sensorLeavesAndReturns("capsule-sensor", () =>
+      useCapsuleCollider({ radius: 1, height: 2, isSensor: true }),
+    ));
 
   it("a released solid box lets a body fall and blocks it again after acquire", async () => {
     const world = await openWorld();
