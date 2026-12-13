@@ -1,4 +1,3 @@
-import type { ScopeEngine } from "../../context/scope";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { useEngine } from "../../engine/engine-local";
 import { ContextSlot } from "../../engine/context-slot";
@@ -7,10 +6,14 @@ import { warnPerEntityPath } from "../../engine/engine-internals";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "./define-system";
 
+import type { GwenEngineHooksFacet, GwenEngineEcsFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+
+type EngineParts16 = GwenEngineHooksFacet & GwenEngineEcsFacet & GwenEngineStatsFacet;
+
 /** The entity and engine of the actor whose factory is running. */
 export interface CurrentActor {
   readonly entityId: EntityId;
-  readonly engine: ScopeEngine;
+  readonly engine: EngineParts16;
 }
 
 /**
@@ -28,7 +31,7 @@ export type ComponentHandle<D extends ComponentDef> = InferComponent<D> & {
 function componentHandle<D extends ComponentDef>(
   entityId: EntityId,
   def: D,
-  engine: ScopeEngine,
+  engine: EngineParts16,
 ): ComponentHandle<D> {
   warnPerEntityPath(engine, "useComponent");
   const target = {} as ComponentHandle<D>; // boundary: Proxy target: the handle has no own keys, every read and write goes through the traps
@@ -112,10 +115,10 @@ export function useComponent<D extends ComponentDef>(def: D): ComponentHandle<D>
 export function useComponent<D extends ComponentDef>(
   entityId: EntityId,
   def: D,
-  engine?: ScopeEngine,
+  engine?: EngineParts16,
 ): ComponentHandle<D>;
 export function useComponent<D extends ComponentDef>(
-  ...args: [def: D] | [entityId: EntityId, def: D, engine?: ScopeEngine | undefined]
+  ...args: [def: D] | [entityId: EntityId, def: D, engine?: EngineParts16 | undefined]
 ): ComponentHandle<D> {
   if (args.length === 1) {
     const current = _currentActor.get();

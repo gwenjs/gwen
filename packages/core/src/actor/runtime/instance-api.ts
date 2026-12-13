@@ -1,7 +1,10 @@
-import type { ScopeEngine } from "../../context/scope";
 import { ActorErrorCodes, GwenActorError } from "../../engine/engine-errors";
 import { isChunkLoopFlushing } from "../../engine/engine-internals";
 import type { ActorInstance } from "./types";
+
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+
+type EngineParts1 = GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 /**
  * Reads the public API of an actor instance.
@@ -61,6 +64,6 @@ export function pendingSafeApi<API>(
  * @param engine - Engine whose instances are walked.
  * @internal
  */
-export function isPendingSkipped<API>(instance: ActorInstance<API>, engine: ScopeEngine): boolean {
+export function isPendingSkipped<API>(instance: ActorInstance<API>, engine: EngineParts1): boolean {
   return instance._pending && isChunkLoopFlushing(engine);
 }

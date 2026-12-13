@@ -1,4 +1,3 @@
-import type { ScopeEngine } from "../context/scope.js";
 import { type ComponentDefinition, type ComponentSchema, type InferComponent } from "../schema.js";
 import { createEntityId, entityGeneration, entityIndex, type EntityId } from "../types/entity.js";
 import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
@@ -23,6 +22,11 @@ import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { stringPoolFor } from "./string-pool-for.js";
 import { unwrapEngine } from "./engine-local.js";
 
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "./types/engine.js";
+import type { GwenPluginEngine } from "@gwenjs/schema";
+
+type EngineParts6 = GwenPluginEngine & GwenEngineHooksFacet & GwenEngineStatsFacet;
+
 /**
  * `createEntity`, `addComponent`, `removeComponent`, and `destroyEntity` call
  * `assertState` before they change storage. The facade passes `_assertNotFaulted`.
@@ -38,14 +42,14 @@ export interface EngineEntitiesDeps {
   /** `entitySpawn` is listeners plus spies. Zero skips the spawn call. */
   hookCounts: { entitySpawn: number };
   reportInconsistent: (error: GwenWasmError) => void;
-  engine: ScopeEngine;
+  engine: EngineParts6;
   bridge: WasmBridgeImpl;
 }
 
 const entityStores = new WeakMap<object, EngineEntities>();
 
 /** Run now, or after the queued create and add ops when a chunk loop is open. */
-export function afterPendingEntityOps(engine: ScopeEngine, run: () => void): void {
+export function afterPendingEntityOps(engine: EngineParts6, run: () => void): void {
   const store = entityStores.get(unwrapEngine(engine));
   if (store === undefined) {
     run();

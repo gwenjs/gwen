@@ -1,8 +1,11 @@
-import type { ScopeEngine } from "../context/scope.js";
 import type { ComponentDef, LiveQuery } from "@gwenjs/schema";
 import type { EntityId } from "./engine-api";
 import { CoreErrorCodes } from "./engine-errors.js";
 import { systemDepthOf } from "../context/system-depth.js";
+
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "./types/engine.js";
+
+type EngineParts7 = GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 interface EngineInternalOps {
   setDormant(id: EntityId, dormant: boolean): boolean;
@@ -26,7 +29,7 @@ export function rememberEngineInternals(key: object, ops: EngineInternalOps): vo
  * False when `engine` is not a GWEN engine or `id` is not alive.
  * @internal
  */
-export function setEntityDormant(engine: ScopeEngine, id: EntityId, dormant: boolean): boolean {
+export function setEntityDormant(engine: EngineParts7, id: EntityId, dormant: boolean): boolean {
   const ops = engineInternals.get(engine);
   if (!ops) return false;
   return ops.setDormant(id, dormant);
@@ -37,7 +40,7 @@ export function setEntityDormant(engine: ScopeEngine, id: EntityId, dormant: boo
  * @internal
  */
 export function readLiveQueryIds(
-  engine: ScopeEngine,
+  engine: EngineParts7,
   components: readonly ComponentDef[],
 ): readonly EntityId[] {
   const ops = engineInternals.get(engine);
@@ -46,21 +49,21 @@ export function readLiveQueryIds(
 }
 
 /** Key comparisons made while queueing structural ops. Test seam only. @internal */
-export function readStructuralCompares(engine: ScopeEngine): number {
+export function readStructuralCompares(engine: EngineParts7): number {
   const ops = engineInternals.get(engine);
   if (!ops) return -1;
   return ops.structuralCompares();
 }
 
 /** Open chunk-loop depth. Test seam only. @internal */
-export function readLoopDepth(engine: ScopeEngine): number {
+export function readLoopDepth(engine: EngineParts7): number {
   const ops = engineInternals.get(engine);
   if (!ops) return -1;
   return ops.loopDepth();
 }
 
 /** True while a chunk loop is open on this engine: structural ops wait for its end. @internal */
-export function isChunkLoopOpen(engine: ScopeEngine): boolean {
+export function isChunkLoopOpen(engine: EngineParts7): boolean {
   return (engineInternals.get(engine)?.loopDepth() ?? 0) > 0;
 }
 
@@ -68,17 +71,17 @@ export function isChunkLoopOpen(engine: ScopeEngine): boolean {
  * True while the outermost chunk loop of this engine applies its queue and runs the callbacks
  * deferred by it. False for a non-engine. @internal
  */
-export function isChunkLoopFlushing(engine: ScopeEngine): boolean {
+export function isChunkLoopFlushing(engine: EngineParts7): boolean {
   return engineInternals.get(engine)?.flushing() ?? false;
 }
 
 /** True while a frame is running. A hot swap waits for it. False for a non-engine. @internal */
-export function readInFrame(engine: ScopeEngine): boolean {
+export function readInFrame(engine: EngineParts7): boolean {
   return engineInternals.get(engine)?.inFrame() ?? false;
 }
 
 /** Resolves when the frame in flight has ended. At once for a non-engine. @internal */
-export function whenFrameIdle(engine: ScopeEngine): Promise<void> {
+export function whenFrameIdle(engine: EngineParts7): Promise<void> {
   return engineInternals.get(engine)?.whenIdle() ?? Promise.resolve();
 }
 
@@ -93,20 +96,20 @@ type PerEntityApi = "Query.each" | "useComponent" | "createLiveQuery";
 const framePhases = new WeakMap<object, SystemFramePhase>();
 const suppressDepths = new WeakMap<object, number>();
 const warnedApis = new WeakMap<object, Set<PerEntityApi>>();
-const queryEngines = new WeakMap<object, ScopeEngine>();
+const queryEngines = new WeakMap<object, EngineParts7>();
 
 /** Remember which engine owns this chunk query. `useActorQuery` reads it back. */
-export function rememberQueryEngine(query: object, engine: ScopeEngine): void {
+export function rememberQueryEngine(query: object, engine: EngineParts7): void {
   queryEngines.set(query, engine);
 }
 
 /** Engine passed to {@link rememberQueryEngine}, if this object is a chunk query. */
-export function readQueryEngine(query: object): ScopeEngine | undefined {
+export function readQueryEngine(query: object): EngineParts7 | undefined {
   return queryEngines.get(query);
 }
 
 /** Set the phase `Query.each` will report. `null` clears it. */
-export function setFramePhase(engine: ScopeEngine, phase: SystemFramePhase | null): void {
+export function setFramePhase(engine: EngineParts7, phase: SystemFramePhase | null): void {
   if (phase === null) {
     framePhases.delete(engine);
     return;
@@ -115,12 +118,12 @@ export function setFramePhase(engine: ScopeEngine, phase: SystemFramePhase | nul
 }
 
 /** Hide the per-entity warning while `useActorQuery` calls `Query.each`. */
-export function pushPerEntitySuppress(engine: ScopeEngine): void {
+export function pushPerEntitySuppress(engine: EngineParts7): void {
   suppressDepths.set(engine, (suppressDepths.get(engine) ?? 0) + 1);
 }
 
 /** Pair of {@link pushPerEntitySuppress}. Extra calls stop at zero. */
-export function popPerEntitySuppress(engine: ScopeEngine): void {
+export function popPerEntitySuppress(engine: EngineParts7): void {
   const next = (suppressDepths.get(engine) ?? 0) - 1;
   if (next <= 0) {
     suppressDepths.delete(engine);
@@ -138,7 +141,7 @@ function perEntityMessage(api: PerEntityApi): string {
  * No-op in prod, outside a system update phase or a plugin's own update hook, or while suppressed.
  * Does not throw, stop the engine, or mark the event fatal.
  */
-export function warnPerEntityPath(engine: ScopeEngine, api: PerEntityApi): void {
+export function warnPerEntityPath(engine: EngineParts7, api: PerEntityApi): void {
   if (__GWEN_DEV__) {
     const phase = framePhases.get(engine);
     if (phase === undefined) return;
@@ -169,7 +172,7 @@ export function warnPerEntityPath(engine: ScopeEngine, api: PerEntityApi): void 
  * and so does an empty one. Creating the query does not warn. Returns `query` itself in prod.
  * @internal
  */
-export function watchLiveQuery<T>(engine: ScopeEngine, query: LiveQuery<T>): LiveQuery<T> {
+export function watchLiveQuery<T>(engine: EngineParts7, query: LiveQuery<T>): LiveQuery<T> {
   if (__GWEN_DEV__) {
     return {
       [Symbol.iterator]() {

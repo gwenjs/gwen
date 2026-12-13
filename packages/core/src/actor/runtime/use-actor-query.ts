@@ -1,4 +1,3 @@
-import type { ScopeEngine } from "../../context/scope";
 import type { ActorDefinition } from "./types";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { EntityId } from "../../engine/engine-api";
@@ -10,6 +9,10 @@ import {
 } from "../../engine/engine-internals";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { useEngine } from "../../engine/engine-local";
+
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+
+type EngineParts4 = GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 /**
  * Returns a lazy iterable of the public APIs of actor instances whose entity
@@ -81,7 +84,7 @@ function isRegisteredQuery<const C extends readonly ComponentDef[]>(
 /** `each()` warns on entry. Suppress only that call, then walk the live query. */
 function suppressedEach<const C extends readonly ComponentDef[]>(
   query: Query<C>,
-  engine: ScopeEngine,
+  engine: EngineParts4,
 ): ReturnType<Query<C>["each"]> {
   pushPerEntitySuppress(engine);
   try {
