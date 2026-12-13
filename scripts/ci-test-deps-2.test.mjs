@@ -62,11 +62,39 @@ const MOVED_ROWS = [
   "relative-import|packages/physics2d/bench/frame-loop.bench.ts|@gwenjs/physics2d|@gwenjs/core",
   "relative-import|packages/physics2d/tests/module.test.ts|@gwenjs/physics2d|@gwenjs/app",
   "relative-import|packages/physics3d/tests/module-export.test.ts|@gwenjs/physics3d|@gwenjs/app",
-  "relative-import|packages/vite/tests/transform-pipeline/kit-transform.test.ts|@gwenjs/vite|@gwenjs/docs-check"
+  "relative-import|packages/vite/tests/transform-pipeline/kit-transform.test.ts|@gwenjs/vite|@gwenjs/docs-check",
 ];
 
-/** sha256 of the other 86 base rows (same key, base order): they stay untouched. */
-const KEPT_ROWS_DIGEST = "54b9a4fc470ceaae8fbd98aaad10d39ef79f34b498e7a3d4d82076fdd17b7a6e";
+/** The 23 rows this line (core-layers-2) removes after the 36 moved ones: every `layers:@gwenjs/core` row of the
+ * base (A10) and the 4 `forbidden-name:GwenEngine` rows of files that no longer name the engine. */
+const LAYER_ROWS_REMOVED = [
+  "layers:@gwenjs/core|packages/core/src/actor/runtime/define-actor.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/actor/runtime/define-layout.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/actor/runtime/use-actor.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/actor/runtime/use-layout.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/context/scope.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/context.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/engine-collaborators.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/engine-local.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/engine-loop.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/fixed-display.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/service-change.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/engine/types/error-bus.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/hooks/scoped-hookable.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/scene/index.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/scene/runtime/define-scene.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/scene/runtime/scene-context.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/scene/runtime/system-handle.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/system/runtime/define-system.ts|@gwenjs/core|@gwenjs/core",
+  "layers:@gwenjs/core|packages/core/src/utils/string-pool.ts|@gwenjs/core|@gwenjs/core",
+  "forbidden-name:GwenEngine|packages/core/src/context/scope.ts|@gwenjs/core|@gwenjs/core",
+  "forbidden-name:GwenEngine|packages/core/src/engine/context.ts|@gwenjs/core|@gwenjs/core",
+  "forbidden-name:GwenEngine|packages/core/src/hmr/installs.ts|@gwenjs/core|@gwenjs/core",
+  "forbidden-name:GwenEngine|packages/core/src/utils/string-pool.ts|@gwenjs/core|@gwenjs/core",
+];
+
+/** sha256 of the 63 rows left (same key, base order): the 86 base rows after the move, minus LAYER_ROWS_REMOVED. */
+const KEPT_ROWS_DIGEST = "a12d84b29580b097951dbd5f96d279cb0feb204904cb335ec3a7b95874deeb9f";
 
 /** The base allow lists of the three rules the map extends. */
 const BASE_ALLOW = {
@@ -75,7 +103,7 @@ const BASE_ALLOW = {
     "@gwenjs/physics2d",
     "@gwenjs/physics3d",
     "@gwenjs/renderer-core",
-    "@gwenjs/schema"
+    "@gwenjs/schema",
   ],
   "edge:@gwenjs/plugin-conformance": [
     "@gwenjs/app",
@@ -85,19 +113,14 @@ const BASE_ALLOW = {
     "@gwenjs/physics2d",
     "@gwenjs/physics3d",
     "@gwenjs/renderer-core",
-    "@gwenjs/schema"
+    "@gwenjs/schema",
   ],
-  "edge:@gwenjs/docs-check": [
-    "@gwenjs/kit",
-    "@gwenjs/schema"
-  ]
+  "edge:@gwenjs/docs-check": ["@gwenjs/kit", "@gwenjs/schema"],
 };
-const BASE_CORE_FIXTURES = [
-  "packages/plugin-conformance/tests/fixtures"
-];
+const BASE_CORE_FIXTURES = ["packages/plugin-conformance/tests/fixtures"];
 
-/** sha256 of the JSON of every other rule of the base map, the core fixtures list emptied. */
-const BASE_OTHER_RULES_DIGEST = "62af3a75754982824eb29063f21cae58405c1b516eb77190c21b4607e9fc1295";
+/** sha256 of the JSON of every other rule of the committed map, the core fixtures list emptied. The base map differs only in the core layers rule: its `entries` layer lists five more files (A1 of core-layers-2). */
+const BASE_OTHER_RULES_DIGEST = "c18e43ce1ed7c32cf49e0f474e83f3a1b80da4eb58d699f1ddd90d38e317735a";
 
 /** The files each fixture directory held in vite, relative to packages/vite/tests/fixtures/<name>. */
 const BASE_FIXTURE_FILES = {
@@ -139,28 +162,28 @@ const BASE_FIXTURE_FILES = {
     "undeclared-2d-in-2d/error.json",
     "undeclared-2d-in-2d/input.ts",
     "value-import-3d-in-2d/error.json",
-    "value-import-3d-in-2d/input.ts"
+    "value-import-3d-in-2d/input.ts",
   ],
   "app-physics2d": [
     "gwen.config.ts",
     "index.html",
     "package.json",
     "src/ball.ts",
-    "src/scenes/main.ts"
+    "src/scenes/main.ts",
   ],
   "app-physics2d-uses-3d": [
     "gwen.config.ts",
     "index.html",
     "package.json",
     "src/probe.ts",
-    "src/scenes/main.ts"
+    "src/scenes/main.ts",
   ],
   "app-physics3d": [
     "gwen.config.ts",
     "index.html",
     "package.json",
     "src/ground.ts",
-    "src/scenes/main.ts"
+    "src/scenes/main.ts",
   ],
   "typed-names": [
     "gwen.config.ts",
@@ -176,8 +199,8 @@ const BASE_FIXTURE_FILES = {
     "src/scenes/menu.ts",
     "src/use.ts",
     "src/wasm-use.ts",
-    "tsconfig.json"
-  ]
+    "tsconfig.json",
+  ],
 };
 
 /** The test titles of each moved file in the base. */
@@ -186,23 +209,23 @@ const BASE_TITLES = {
     "the typed-names fixture reports exactly the five negative diagnostics",
     "removing the scene registry drops the scene diagnostics",
     "an empty-registry project compiles defineScene with any name",
-    "a project with no loadWasmModule call still compiles against @gwenjs/core"
+    "a project with no loadWasmModule call still compiles against @gwenjs/core",
   ],
   "packages/physics3d/tests/module-export.test.ts": [
     "D13 module export: import('@gwenjs/physics3d/module') resolves",
     "setup declares Physics3DPlugin with JSON-serializable options",
     "the declared export exists on the package entry",
     "the module hands the app a vite plugin named gwen:physics3d that has no transform hook",
-    "the module setup registers the plugin, auto-imports and vite plugin only"
+    "the module setup registers the plugin, auto-imports and vite plugin only",
   ],
   "packages/physics3d/tests/types-compat/compat.test-d.ts": [
     "a 2D static body options value fits StaticBodyOptions3D",
     "a 2D box collider options value fits BoxColliderOptions3D",
-    "dynamic and box handles extend the static and collider handles"
+    "dynamic and box handles extend the static and collider handles",
   ],
   "packages/schema/tests/math-error-parity.test.ts": [
     "MathError renders the same message as GwenError for the same code, composable and hint",
-    "new MathError(code, what) matches renderGwenMessage with empty options"
+    "new MathError(code, what) matches renderGwenMessage with empty options",
   ],
   "packages/docs-check/tests/docs-conformance.test.ts": [
     "the EN and FR pages exist and are in both sidebars",
@@ -215,7 +238,7 @@ const BASE_TITLES = {
     "each page holds at least two ts check fences that compile and use describePluginConformance",
     "the FR page keeps the section ids, the table rows and the fences of the EN page",
     "CONTRIBUTING rule 4 points at the conformance guide",
-    "the package profile skips exactly the checks of checkPluginRules"
+    "the package profile skips exactly the checks of checkPluginRules",
   ],
   "packages/physics2d/tests/module.test.ts": [
     "the module setup registers the plugin, auto-imports and vite plugin only",
@@ -226,8 +249,8 @@ const BASE_TITLES = {
     "module defaults are the plugin defaults",
     "the module defaults carry no gravity key, so pixelsPerMeter decides the gravity",
     "a declared physics2d option set holds pixelsPerMeter and no static gravity",
-    "validate reports a bad pixelsPerMeter as physics2d.pixelsPerMeter"
-  ]
+    "validate reports a bad pixelsPerMeter as physics2d.pixelsPerMeter",
+  ],
 };
 
 const key = (row) => `${row.rule}|${row.file}|${row.from}|${row.to}`;
@@ -257,11 +280,27 @@ test("baseline keeps 86 rows, no moved file", () => {
   assert.equal(MOVED_ROWS.filter((row) => row.startsWith("edge:")).length, 30);
   assert.equal(MOVED_ROWS.filter((row) => row.startsWith("relative-import|")).length, 6);
   assert.equal(BASE_ROW_COUNT - MOVED_ROWS.length, 86, "the base holds 122 rows");
+  assert.equal(LAYER_ROWS_REMOVED.length, 23, "23 more rows leave with core-layers-2");
+  assert.equal(
+    LAYER_ROWS_REMOVED.filter((row) => row.startsWith("layers:@gwenjs/core|")).length,
+    19,
+    "every layers row of the base",
+  );
+  assert.equal(
+    LAYER_ROWS_REMOVED.filter((row) => row.startsWith("forbidden-name:GwenEngine|")).length,
+    4,
+    "four forbidden-name rows",
+  );
   const head = readJson("architecture/baseline.json").entries;
-  assert.equal(head.length, 86);
-  const gone = new Set(MOVED_ROWS);
-  assert.deepEqual(head.map(key).filter((k) => gone.has(k)), [], "moved rows left in the baseline");
-  assert.equal(digestOf(head.map(key)), KEPT_ROWS_DIGEST, "the other 86 rows are untouched");
+  assert.equal(head.length, 63);
+  const gone = new Set([...MOVED_ROWS, ...LAYER_ROWS_REMOVED]);
+  assert.deepEqual(
+    head.map(key).filter((k) => gone.has(k)),
+    [],
+    "moved rows left in the baseline",
+  );
+  assert.equal(head.filter((row) => row.rule === "layers:@gwenjs/core").length, 0, "no layers row");
+  assert.equal(digestOf(head.map(key)), KEPT_ROWS_DIGEST, "the other 63 rows are untouched");
   assert.deepEqual(
     head.filter((row) => row.rule.startsWith("edge:")),
     [],
@@ -278,10 +317,21 @@ test("arch-check passes without the 36 rows", () => {
   const dir = mkdtempSync(join(tmpdir(), "ci-test-deps-2-"));
   try {
     const file = join(dir, "baseline.json");
-    writeFileSync(file, JSON.stringify({ ...head, entries: head.entries.filter((r) => !gone.has(key(r))) }));
+    writeFileSync(
+      file,
+      JSON.stringify({ ...head, entries: head.entries.filter((r) => !gone.has(key(r))) }),
+    );
     const run = spawnSync(
       process.execPath,
-      ["scripts/arch-check.mjs", "--map", "architecture/map.json", "--baseline", file, "--root", "."],
+      [
+        "scripts/arch-check.mjs",
+        "--map",
+        "architecture/map.json",
+        "--baseline",
+        file,
+        "--root",
+        ".",
+      ],
       { cwd: root, env: gitEnv(), encoding: "utf8" },
     );
     const output = `${run.stdout}${run.stderr}`;
@@ -298,8 +348,16 @@ test("arch-check passes without the 36 rows", () => {
 test("moved files sit at destination", () => {
   const integration = "packages/integration/tests";
   // Fixtures move with their files.
-  for (const name of ["variant-guard", "app-physics2d", "app-physics2d-uses-3d", "app-physics3d", "typed-names"]) {
-    const files = BASE_FIXTURE_FILES[name].map((file) => `packages/vite/tests/fixtures/${name}/${file}`);
+  for (const name of [
+    "variant-guard",
+    "app-physics2d",
+    "app-physics2d-uses-3d",
+    "app-physics3d",
+    "typed-names",
+  ]) {
+    const files = BASE_FIXTURE_FILES[name].map(
+      (file) => `packages/vite/tests/fixtures/${name}/${file}`,
+    );
     assert.ok(files.length > 0, name);
     for (const file of files) {
       assert.equal(has(file), false, `${file} is gone from vite`);
@@ -309,10 +367,19 @@ test("moved files sit at destination", () => {
   }
   const whole = [
     ["packages/vite/tests/typed-names.test.ts", `${integration}/typed-names.test.ts`],
-    ["packages/physics3d/tests/module-export.test.ts", `${integration}/physics3d-module-export.test.ts`],
-    ["packages/physics3d/tests/types-compat/compat.test-d.ts", `${integration}/types/compat.test-d.ts`],
+    [
+      "packages/physics3d/tests/module-export.test.ts",
+      `${integration}/physics3d-module-export.test.ts`,
+    ],
+    [
+      "packages/physics3d/tests/types-compat/compat.test-d.ts",
+      `${integration}/types/compat.test-d.ts`,
+    ],
     ["packages/schema/tests/math-error-parity.test.ts", `${integration}/math-error-parity.test.ts`],
-    ["packages/docs-check/tests/docs-conformance.test.ts", "packages/plugin-conformance/tests/docs-conformance.test.ts"],
+    [
+      "packages/docs-check/tests/docs-conformance.test.ts",
+      "packages/plugin-conformance/tests/docs-conformance.test.ts",
+    ],
   ];
   for (const [from, to] of whole) {
     assert.equal(has(from), false, `${from} is gone`);
@@ -360,7 +427,10 @@ test("moved files sit at destination", () => {
     assert.equal(core.includes("camera:activate"), false, `core ${file}`);
   }
   for (const file of ["module.test.ts", "module-export.test.ts"]) {
-    assert.equal(has(`packages/physics${file === "module.test.ts" ? "2d" : "3d"}/tests/${file}`), false);
+    assert.equal(
+      has(`packages/physics${file === "module.test.ts" ? "2d" : "3d"}/tests/${file}`),
+      false,
+    );
   }
 });
 
@@ -391,9 +461,14 @@ test("map adds the allow pairs", () => {
     const want = [...new Set([...BASE_ALLOW[id], ...names.map((n) => `@gwenjs/${n}`)])].sort();
     assert.deepEqual([...allow(after, id)].sort(), want, id);
   }
-  // Every other rule is untouched, except that the fixtures of integration may name core.
+  // Every other rule is untouched, except that the fixtures of integration may name core. The digest
+  // is the one of the committed map: the only rule that differs from the base is the core layers rule,
+  // whose `entries` layer lists five more files (A1 of core-layers-2: dev-install and the four entries).
   const coreRule = after.rules.find((rule) => rule.id === "core-dependency");
-  assert.deepEqual(coreRule.fixtures, ["packages/integration/tests/fixtures", ...BASE_CORE_FIXTURES]);
+  assert.deepEqual(coreRule.fixtures, [
+    "packages/integration/tests/fixtures",
+    ...BASE_CORE_FIXTURES,
+  ]);
   const others = after.rules
     .filter((rule) => !(rule.id in added))
     .map((rule) => (rule.id === "core-dependency" ? { ...rule, fixtures: [] } : rule));
@@ -408,7 +483,9 @@ test("map adds the allow pairs", () => {
     [[`${integration}/typed-names.test.ts`], ["app", "kit", "physics2d", "schema", "vite"], true],
     [[`${integration}/math-error-parity.test.ts`], ["math", "schema"], true],
     [
-      walk(`${integration}/fixtures`).filter((f) => f.endsWith(".ts") && !f.includes("/typed-names/")),
+      walk(`${integration}/fixtures`).filter(
+        (f) => f.endsWith(".ts") && !f.includes("/typed-names/"),
+      ),
       ["physics2d", "physics3d", "physics3d-fracture"],
       false,
     ],
@@ -425,7 +502,10 @@ test("map adds the allow pairs", () => {
     }
   }
   assert.ok(allow(after, "edge:@gwenjs/docs-check").includes("@gwenjs/vite"));
-  assert.match(read("internals-docs/structure.md"), /`@gwenjs\/docs-check` `packages\/docs-check` tooling allows[^\n]*`@gwenjs\/vite`/);
+  assert.match(
+    read("internals-docs/structure.md"),
+    /`@gwenjs\/docs-check` `packages\/docs-check` tooling allows[^\n]*`@gwenjs\/vite`/,
+  );
 });
 
 test("the bench imports core only from testing", () => {
@@ -436,8 +516,17 @@ test("the bench imports core only from testing", () => {
     ["@gwenjs/core/testing"],
     "the only core import is @gwenjs/core/testing",
   );
-  assert.equal(from.some((spec) => /^\.\.\/\.\.\//.test(spec)), false, "no import of another package by path");
-  const names = ["FRAME_LOOP_BOX_HALF", "FRAME_LOOP_MAX_ENTITIES", "measureFrameLoop", "FrameScene"];
+  assert.equal(
+    from.some((spec) => /^\.\.\/\.\.\//.test(spec)),
+    false,
+    "no import of another package by path",
+  );
+  const names = [
+    "FRAME_LOOP_BOX_HALF",
+    "FRAME_LOOP_MAX_ENTITIES",
+    "measureFrameLoop",
+    "FrameScene",
+  ];
   for (const name of names) assert.ok(bench.includes(name), name);
   const entry = read("packages/core/src/testing.ts");
   for (const name of names) assert.ok(entry.includes(name), `testing.ts exports ${name}`);
