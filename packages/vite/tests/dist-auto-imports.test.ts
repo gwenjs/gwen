@@ -1,8 +1,4 @@
-/**
- * `gwen:auto-imports` injects into the project's own files only. A package linked from a workspace
- * resolves to a real path outside the root, and its built `dist` is not source to rewrite.
- * Each test serves real files over HTTP from a real dev server and reads what the browser gets.
- */
+/** `gwen:auto-imports` injects into the project's own files only: not outside the root, not in a package `dist`. */
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,46 +10,40 @@ import { createServer, withoutPrebundle } from "./isolated-server.js";
 
 const coreDir = fileURLToPath(new URL("../../core", import.meta.url));
 
-/** The source every probe file holds: a bare `defineSystem`, an auto-import of the core module. */
+// Every probe file holds a bare `defineSystem`: an auto-import of the core module.
 const BARE = "export const used = [defineSystem];\n";
+const PKG = '{ "name": "pkg", "type": "module" }\n';
 
-/** True when the served text imports `defineSystem`: the auto-import was injected. */
-function injected(body: string): boolean {
-  return /import\s*\{[^}]*\bdefineSystem\b[^}]*\}\s*from/.test(body);
-}
+const injected = (body: string): boolean =>
+  /import\s*\{[^}]*\bdefineSystem\b[^}]*\}\s*from/.test(body);
 
-interface Served {
-  readonly status: number;
-  readonly body: string;
-}
+type Get = (url: string) => Promise<{ status: number; body: string }>;
 
-/** A temp tree: `base/<rootName>` is the project, the rest is created by the test. */
-function openTree(): string {
-  return realpathSync(mkdtempSync(join(tmpdir(), "gwen-vite-dist-ai-")));
-}
-
-function write(file: string, source: string): void {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, source);
-}
-
-/** A project that resolves `@gwenjs/core` and loads the default modules. */
-function writeProject(root: string): void {
-  write(join(root, "package.json"), '{ "name": "dist-ai-project", "type": "module" }\n');
-  write(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
-  write(join(root, "index.html"), "<!doctype html><html><body></body></html>\n");
+/** Serve a temp project (`files` under `rootName`, `..` reaches siblings) by `gwen()` while `run` fetches. */
+async function serving(
+  files: Record<string, string>,
+  rootName: string,
+  run: (get: Get, base: string) => Promise<void>,
+  link?: { from: string; to: string },
+): Promise<void> {
+  const base = realpathSync(mkdtempSync(join(tmpdir(), "gwen-vite-dist-ai-")));
+  const root = join(base, rootName);
+  const all = {
+    "package.json": '{ "name": "dist-ai-project", "type": "module" }\n',
+    "gwen.config.ts": "export default { modules: [] };\n",
+    "index.html": "<!doctype html><html><body></body></html>\n",
+    ...files,
+  };
+  for (const [file, source] of Object.entries(all)) {
+    const full = join(root, file);
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, source);
+  }
   mkdirSync(join(root, "node_modules", "@gwenjs"), { recursive: true });
   symlinkSync(coreDir, join(root, "node_modules", "@gwenjs", "core"), "dir");
-}
-
-/** Serve `root` with `gwen()` and hand `get` to the test; the server and the tree are released. */
-async function serving(
-  base: string,
-  root: string,
-  run: (get: (url: string) => Promise<Served>) => Promise<void>,
-): Promise<void> {
+  if (link) symlinkSync(join(base, link.from), join(base, link.to), "dir");
   const server = await createServer({
-    root,
+    root: join(base, link?.to ?? rootName),
     configFile: false,
     logLevel: "silent",
     clearScreen: false,
@@ -64,103 +54,90 @@ async function serving(
     await server.listen();
     const address = server.httpServer?.address();
     if (typeof address !== "object" || address === null) throw new Error("no address");
-    const origin = `http://127.0.0.1:${address.port}`;
     await run(async (url) => {
-      const response = await fetch(origin + url);
+      const response = await fetch(`http://127.0.0.1:${address.port}${url}`);
       return { status: response.status, body: await response.text() };
-    });
+    }, base);
   } finally {
     await server.close();
     rmSync(base, { recursive: true, force: true });
   }
 }
 
-/** The URL Vite serves a file outside the root under. */
-function fsUrl(file: string): string {
-  return `/@fs${file}`;
-}
+const fsUrl = (file: string): string => `/@fs${file}`;
 
 describe("gwen:auto-imports leaves files outside the project alone", () => {
   it("a dev server serves a linked package dist file outside the root with 200 and no injected import", async () => {
-    const base = openTree();
-    const root = join(base, "game");
-    writeProject(root);
-    write(join(root, "src", "inside.ts"), BARE);
-    const pkg = join(base, "linked", "pkg");
-    write(join(pkg, "package.json"), '{ "name": "linked-pkg", "type": "module" }\n');
-    write(join(pkg, "dist", "index.js"), BARE);
-    symlinkSync(pkg, join(root, "node_modules", "linked-pkg"), "dir");
-    await serving(base, root, async (get) => {
+    const files = {
+      "src/inside.ts": BARE,
+      "../linked/pkg/package.json": PKG,
+      "../linked/pkg/dist/index.js": BARE,
+    };
+    await serving(files, "game", async (get, base) => {
       const inside = await get("/src/inside.ts");
       expect(inside.status).toBe(200);
       expect(injected(inside.body)).toBe(true);
-      const dist = await get(fsUrl(join(pkg, "dist", "index.js")));
+      const dist = await get(fsUrl(join(base, "linked/pkg/dist/index.js")));
       expect(dist.status).toBe(200);
       expect(injected(dist.body)).toBe(false);
     });
   }, 60_000);
 
   it("a linked non-dist file and a sibling folder sharing the root name prefix get no auto-import", async () => {
-    const base = openTree();
-    const root = join(base, "game");
-    writeProject(root);
-    write(join(root, "src", "inside.ts"), BARE);
-    const pkg = join(base, "linked", "pkg");
-    write(join(pkg, "package.json"), '{ "name": "linked-pkg", "type": "module" }\n');
-    write(join(pkg, "src", "index.js"), BARE);
-    write(join(base, "game-2", "src", "sibling.ts"), BARE);
-    await serving(base, root, async (get) => {
-      const inside = await get("/src/inside.ts");
-      expect(injected(inside.body)).toBe(true);
-      const linked = await get(fsUrl(join(pkg, "src", "index.js")));
-      expect(linked.status).toBe(200);
-      expect(injected(linked.body)).toBe(false);
-      const sibling = await get(fsUrl(join(base, "game-2", "src", "sibling.ts")));
-      expect(sibling.status).toBe(200);
-      expect(injected(sibling.body)).toBe(false);
+    const files = {
+      "src/inside.ts": BARE,
+      "../linked/pkg/package.json": PKG,
+      "../linked/pkg/src/index.js": BARE,
+      "../game-2/src/sibling.ts": BARE,
+    };
+    await serving(files, "game", async (get, base) => {
+      expect(injected((await get("/src/inside.ts")).body)).toBe(true);
+      for (const file of ["linked/pkg/src/index.js", "game-2/src/sibling.ts"]) {
+        const outside = await get(fsUrl(join(base, file)));
+        expect(outside.status).toBe(200);
+        expect(injected(outside.body)).toBe(false);
+      }
     });
   }, 60_000);
 
   it("a package dist under the root gets no auto-import while src/dist keeps them", async () => {
-    const base = openTree();
-    const root = join(base, "game");
-    writeProject(root);
-    write(join(root, "src", "dist", "x.ts"), BARE);
-    write(join(root, "dist", "own.js"), BARE);
-    const inner = join(root, "vendor", "inner");
-    write(join(inner, "package.json"), '{ "name": "inner", "type": "module" }\n');
-    write(join(inner, "dist", "index.js"), BARE);
-    await serving(base, root, async (get) => {
+    const files = {
+      "src/dist/x.ts": BARE,
+      "dist/own.js": BARE,
+      "vendor/inner/package.json": PKG,
+      "vendor/inner/dist/index.js": BARE,
+    };
+    await serving(files, "game", async (get) => {
       const nested = await get("/vendor/inner/dist/index.js");
       expect(nested.status).toBe(200);
       expect(injected(nested.body)).toBe(false);
-      const source = await get("/src/dist/x.ts");
-      expect(source.status).toBe(200);
-      expect(injected(source.body)).toBe(true);
-      // A `dist` directly under the root itself is the project's own folder: it keeps them.
-      const own = await get("/dist/own.js");
-      expect(own.status).toBe(200);
-      expect(injected(own.body)).toBe(true);
+      // `src/dist` and a `dist` directly under the root itself are the project's own source.
+      for (const own of ["/src/dist/x.ts", "/dist/own.js"]) {
+        const served = await get(own);
+        expect(served.status).toBe(200);
+        expect(injected(served.body)).toBe(true);
+      }
     });
   }, 60_000);
 
   it("a root reached through a symlink keeps auto-imports under it and drops them outside", async () => {
-    const base = openTree();
-    const real = join(base, "real-game");
-    writeProject(real);
-    write(join(real, "src", "inside.ts"), BARE);
-    const pkg = join(base, "linked", "pkg");
-    write(join(pkg, "package.json"), '{ "name": "linked-pkg", "type": "module" }\n');
-    write(join(pkg, "src", "index.js"), BARE);
-    const link = join(base, "link-game");
-    symlinkSync(real, link, "dir");
-    await serving(base, link, async (get) => {
-      const inside = await get("/src/inside.ts");
-      expect(inside.status).toBe(200);
-      expect(injected(inside.body)).toBe(true);
-      const outside = await get(fsUrl(join(pkg, "src", "index.js")));
-      expect(outside.status).toBe(200);
-      expect(injected(outside.body)).toBe(false);
-    });
+    const files = {
+      "src/inside.ts": BARE,
+      "../linked/pkg/package.json": PKG,
+      "../linked/pkg/src/index.js": BARE,
+    };
+    await serving(
+      files,
+      "real-game",
+      async (get, base) => {
+        const inside = await get("/src/inside.ts");
+        expect(inside.status).toBe(200);
+        expect(injected(inside.body)).toBe(true);
+        const outside = await get(fsUrl(join(base, "linked/pkg/src/index.js")));
+        expect(outside.status).toBe(200);
+        expect(injected(outside.body)).toBe(false);
+      },
+      { from: "real-game", to: "link-game" },
+    );
   }, 60_000);
 });
