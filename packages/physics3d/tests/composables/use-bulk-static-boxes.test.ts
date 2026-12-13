@@ -1,64 +1,53 @@
-import { vi, describe, it, expect, beforeEach } from "vitest";
-import type { EntityId } from "#gwen/core";
-import type { BulkStaticBoxesResult } from "../../src/types.js";
-
-vi.mock("#gwen/actor", () => ({
-  useEntityId: vi.fn(() => 0n),
-}));
-
-const mockResult: BulkStaticBoxesResult = {
-  entityIds: [0n as EntityId, 1n as EntityId],
-  count: 2,
-};
-
-const mockPhysics3D = {
-  bulkSpawnStaticBoxes: vi.fn(() => mockResult),
-};
-
-vi.mock("../../src/composables.js", () => ({
-  usePhysics3D: vi.fn(() => mockPhysics3D),
-}));
-
+import { describe, it, expect, afterEach } from "vitest";
 import { useBulkStaticBoxes } from "../../src/composables/use-bulk-static-boxes.js";
+import { closeWorlds, openWorld } from "./g3-world";
+
+const LAYERS = { ground: 0, player: 1, enemy: 2 };
 
 describe("useBulkStaticBoxes", () => {
   const positions = new Float32Array([0, 0, 0, 5, 0, 0]);
   const halfExtents = new Float32Array([0.5, 0.5, 0.5]);
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPhysics3D.bulkSpawnStaticBoxes.mockReturnValue(mockResult);
+  afterEach(closeWorlds);
+
+  it("calls physics3d.bulkSpawnStaticBoxes with correct options", async () => {
+    const world = await openWorld();
+    world.engine.run(() => useBulkStaticBoxes({ positions, halfExtents }));
+    const [call] = world.callsOf("bulkSpawnStaticBoxes");
+    expect(call?.options.positions).toBe(positions);
+    expect(call?.options.halfExtents).toBe(halfExtents);
   });
 
-  it("calls physics3d.bulkSpawnStaticBoxes with correct options", () => {
-    useBulkStaticBoxes({ positions, halfExtents });
-    expect(mockPhysics3D.bulkSpawnStaticBoxes).toHaveBeenCalledWith(
-      expect.objectContaining({ positions, halfExtents }),
-    );
-  });
-
-  it("returns the BulkStaticBoxesResult from the service", () => {
-    const result = useBulkStaticBoxes({ positions, halfExtents });
+  it("returns the BulkStaticBoxesResult from the service", async () => {
+    const world = await openWorld();
+    const result = world.engine.run(() => useBulkStaticBoxes({ positions, halfExtents }));
+    const [call] = world.callsOf("bulkSpawnStaticBoxes");
+    expect(result).toBe(call?.result);
     expect(result.count).toBe(2);
     expect(result.entityIds).toHaveLength(2);
+    for (const id of result.entityIds) expect(world.physics.hasBody(id)).toBe(true);
   });
 
-  it("forwards friction and restitution to the service", () => {
-    useBulkStaticBoxes({ positions, halfExtents, friction: 0.9, restitution: 0.2 });
-    expect(mockPhysics3D.bulkSpawnStaticBoxes).toHaveBeenCalledWith(
-      expect.objectContaining({ friction: 0.9, restitution: 0.2 }),
+  it("forwards friction and restitution to the service", async () => {
+    const world = await openWorld();
+    world.engine.run(() =>
+      useBulkStaticBoxes({ positions, halfExtents, friction: 0.9, restitution: 0.2 }),
     );
+    const [call] = world.callsOf("bulkSpawnStaticBoxes");
+    expect(call?.options).toMatchObject({ friction: 0.9, restitution: 0.2 });
   });
 
-  it("forwards layers and mask to the service", () => {
-    useBulkStaticBoxes({
-      positions,
-      halfExtents,
-      layer: ["ground"],
-      mask: ["player", "enemy"],
-    });
-    expect(mockPhysics3D.bulkSpawnStaticBoxes).toHaveBeenCalledWith(
-      expect.objectContaining({ layer: ["ground"], mask: ["player", "enemy"] }),
+  it("forwards layers and mask to the service", async () => {
+    const world = await openWorld({ layers: LAYERS });
+    world.engine.run(() =>
+      useBulkStaticBoxes({
+        positions,
+        halfExtents,
+        layer: ["ground"],
+        mask: ["player", "enemy"],
+      }),
     );
+    const [call] = world.callsOf("bulkSpawnStaticBoxes");
+    expect(call?.options).toMatchObject({ layer: ["ground"], mask: ["player", "enemy"] });
   });
 });

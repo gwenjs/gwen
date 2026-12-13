@@ -1,144 +1,103 @@
-import { vi, describe, it, expect, beforeEach } from "vitest";
-import { createEntityId } from "@gwenjs/schema";
-import type { Physics3DBodyHandle } from "../../src/types.js";
-
-vi.mock("#gwen/actor", () => ({
-  useEntityId: vi.fn(() => 1n),
-}));
-
-vi.mock("../../src/composables/collider-id.js", () => ({
-  nextColliderId: vi.fn(() => 1),
-}));
-
-const mockBodyHandle: Physics3DBodyHandle = {
-  bodyId: 1,
-  entityId: createEntityId(0, 0),
-  kind: "fixed",
-  mass: 1,
-  linearDamping: 0,
-  angularDamping: 0,
-};
-
-const mockPhysics3D = {
-  createBody: vi.fn(() => mockBodyHandle),
-  removeBody: vi.fn(() => true),
-  applyImpulse: vi.fn(() => true),
-  applyAngularImpulse: vi.fn(() => true),
-  applyTorque: vi.fn(() => true),
-  setLinearVelocity: vi.fn(() => true),
-  getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
-  getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
-  addCollider: vi.fn(() => true),
-  removeCollider: vi.fn(() => true),
-};
-
-vi.mock("../../src/composables.js", () => ({
-  usePhysics3D: vi.fn(() => mockPhysics3D),
-}));
-
+import { describe, it, expect, afterEach } from "vitest";
 import { useCapsuleCollider } from "../../src/composables/use-capsule-collider.js";
+import { closeWorlds, openWorld } from "./g3-world";
+
+const LAYERS = { player: 0, a: 1 };
 
 describe("useCapsuleCollider", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPhysics3D.addCollider.mockReturnValue(true);
-    mockPhysics3D.removeCollider.mockReturnValue(true);
+  afterEach(closeWorlds);
+
+  it("calls addCollider with shape: { type: capsule, radius: 0.5, halfHeight: 1 }", async () => {
+    const world = await openWorld();
+    const { id } = world.spawnOnStaticBody(() => useCapsuleCollider({ radius: 0.5, height: 2 }));
+    const [call] = world.callsOf("addCollider");
+    expect(call?.entityId).toBe(id);
+    expect(call?.options.shape).toEqual({ type: "capsule", radius: 0.5, halfHeight: 1 });
   });
 
-  it("calls addCollider with shape: { type: capsule, radius: 0.5, halfHeight: 1 }", () => {
-    useCapsuleCollider({ radius: 0.5, height: 2 });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({
-        shape: { type: "capsule", radius: 0.5, halfHeight: 1 },
-      }),
+  it("halfHeight = height / 2", async () => {
+    const world = await openWorld();
+    const { id } = world.spawnOnStaticBody(() => useCapsuleCollider({ radius: 0.3, height: 1.8 }));
+    const [call] = world.callsOf("addCollider");
+    expect(call?.entityId).toBe(id);
+    expect(call?.options.shape).toEqual({ type: "capsule", radius: 0.3, halfHeight: 0.9 });
+  });
+
+  it("handle.colliderId is a number", async () => {
+    const world = await openWorld();
+    const { value: handle } = world.spawnOnStaticBody(() =>
+      useCapsuleCollider({ radius: 0.5, height: 2 }),
     );
-  });
-
-  it("halfHeight = height / 2", () => {
-    useCapsuleCollider({ radius: 0.3, height: 1.8 });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({
-        shape: { type: "capsule", radius: 0.3, halfHeight: 0.9 },
-      }),
-    );
-  });
-
-  it("handle.colliderId is a number", () => {
-    const handle = useCapsuleCollider({ radius: 0.5, height: 2 });
     expect(typeof handle.colliderId).toBe("number");
   });
 
-  it("handle.remove() calls removeCollider with the correct colliderId", () => {
-    const handle = useCapsuleCollider({ radius: 0.5, height: 2 });
+  it("handle.remove() calls removeCollider with the correct colliderId", async () => {
+    const world = await openWorld();
+    const { id, value: handle } = world.spawnOnStaticBody(() =>
+      useCapsuleCollider({ radius: 0.5, height: 2 }),
+    );
     const cid = handle.colliderId;
     handle.remove();
-    expect(mockPhysics3D.removeCollider).toHaveBeenCalledWith(1n, cid);
+    const [call] = world.callsOf("removeCollider");
+    expect(call?.entityId).toBe(id);
+    expect(call?.colliderId).toBe(cid);
+    expect(world.callsOf("addCollider")[0]?.options.colliderId).toBe(cid);
   });
 
-  it("passes isSensor and material to addCollider", () => {
-    useCapsuleCollider({ radius: 0.5, height: 2, isSensor: true, material: "metal" });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ isSensor: true, material: "metal" }),
+  it("passes isSensor and material to addCollider", async () => {
+    const world = await openWorld();
+    const { id } = world.spawnOnStaticBody(() =>
+      useCapsuleCollider({ radius: 0.5, height: 2, isSensor: true, material: "metal" }),
     );
+    const [call] = world.callsOf("addCollider");
+    expect(call?.entityId).toBe(id);
+    expect(call?.options).toMatchObject({ isSensor: true, material: "metal" });
   });
 
-  it("passes layer and mask to addCollider", () => {
-    useCapsuleCollider({ radius: 0.5, height: 2, layer: 2, mask: 1 });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ layer: 2, mask: 1 }),
-    );
-    mockPhysics3D.addCollider.mockClear();
-    useCapsuleCollider({ radius: 0.5, height: 2 });
-    const calls: readonly unknown[] = mockPhysics3D.addCollider.mock.calls;
-    const first = calls[0];
-    if (!Array.isArray(first)) throw new Error("addCollider was not called");
-    const passed: unknown = first[1];
-    expect(passed).not.toHaveProperty("layer");
-    expect(passed).not.toHaveProperty("mask");
-  });
-
-  it("accepts a layer name, an array and layer 0", () => {
-    useCapsuleCollider({ radius: 0.5, height: 2, layer: "player", mask: ["a", 4] });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ layer: "player", mask: ["a", 4] }),
-    );
-    mockPhysics3D.addCollider.mockClear();
-    useCapsuleCollider({ radius: 0.5, height: 2, layer: 0, mask: [] });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ layer: 0, mask: [] }),
-    );
-  });
-
-  it("passes restitution and friction to addCollider, an explicit 0 included, and leaves them out when omitted", () => {
-    useCapsuleCollider({ radius: 0.5, height: 1, restitution: 0, friction: 0 });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ restitution: 0, friction: 0 }),
-    );
-    useCapsuleCollider({
-      radius: 0.5,
-      height: 1,
-      material: "rubber",
-      restitution: 0.7,
-      friction: 2,
+  it("passes layer and mask to addCollider", async () => {
+    const world = await openWorld();
+    const { id } = world.spawnOnStaticBody(() => {
+      useCapsuleCollider({ radius: 0.5, height: 2, layer: 2, mask: 1 });
+      useCapsuleCollider({ radius: 0.5, height: 2 });
     });
-    expect(mockPhysics3D.addCollider).toHaveBeenLastCalledWith(
-      1n,
-      expect.objectContaining({ material: "rubber", restitution: 0.7, friction: 2 }),
-    );
-    mockPhysics3D.addCollider.mockClear();
-    useCapsuleCollider({ radius: 0.5, height: 1 });
-    const calls: readonly unknown[] = mockPhysics3D.addCollider.mock.calls;
-    const first = calls[0];
-    if (!Array.isArray(first)) throw new Error("addCollider was not called");
-    const passed: unknown = first[1];
-    expect(passed).not.toHaveProperty("restitution");
-    expect(passed).not.toHaveProperty("friction");
+    const [first, second] = world.callsOf("addCollider");
+    expect(first?.entityId).toBe(id);
+    expect(first?.options).toMatchObject({ layer: 2, mask: 1 });
+    expect(second?.options).not.toHaveProperty("layer");
+    expect(second?.options).not.toHaveProperty("mask");
+  });
+
+  it("accepts a layer name, an array and layer 0", async () => {
+    const world = await openWorld({ layers: LAYERS });
+    const { id } = world.spawnOnStaticBody(() => {
+      useCapsuleCollider({ radius: 0.5, height: 2, layer: "player", mask: ["a", 4] });
+      useCapsuleCollider({ radius: 0.5, height: 2, layer: 0, mask: [] });
+    });
+    const [named, zero] = world.callsOf("addCollider");
+    expect(named?.entityId).toBe(id);
+    expect(named?.options).toMatchObject({ layer: "player", mask: ["a", 4] });
+    expect(zero?.entityId).toBe(id);
+    expect(zero?.options).toMatchObject({ layer: 0, mask: [] });
+  });
+
+  it("passes restitution and friction to addCollider, an explicit 0 included, and leaves them out when omitted", async () => {
+    const world = await openWorld();
+    const { id } = world.spawnOnStaticBody(() => {
+      useCapsuleCollider({ radius: 0.5, height: 1, restitution: 0, friction: 0 });
+      useCapsuleCollider({
+        radius: 0.5,
+        height: 1,
+        material: "rubber",
+        restitution: 0.7,
+        friction: 2,
+      });
+      useCapsuleCollider({ radius: 0.5, height: 1 });
+    });
+    const [zero, rubber, omitted] = world.callsOf("addCollider");
+    expect(zero?.entityId).toBe(id);
+    expect(zero?.options).toMatchObject({ restitution: 0, friction: 0 });
+    expect(rubber?.options).toMatchObject({ material: "rubber", restitution: 0.7, friction: 2 });
+    expect(omitted?.options).not.toHaveProperty("restitution");
+    expect(omitted?.options).not.toHaveProperty("friction");
   });
 });
