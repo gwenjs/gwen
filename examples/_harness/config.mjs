@@ -11,8 +11,10 @@ const HTML = `<!doctype html>\n<html>\n  <body>\n    ${ENTRY_TAG}\n  </body>\n</
  * example directory, the input is the generated `.gwen/index.html`, and there is no COOP/COEP.
  *
  * @param {string} exampleDir Absolute path of the example directory.
+ * @param {{ debug?: boolean }} [options] `debug` replaces `engine.debug` of the example config
+ *   (see `gwen({ debug })`). Omitted: the config decides.
  */
-export function harnessConfig(exampleDir) {
+export function harnessConfig(exampleDir, options = {}) {
   const html = path.join(exampleDir, ".gwen", "index.html");
   mkdirSync(path.dirname(html), { recursive: true });
   writeFileSync(html, HTML);
@@ -21,7 +23,7 @@ export function harnessConfig(exampleDir) {
     configFile: false,
     logLevel: "info",
     plugins: [
-      gwen({ optimizer: true }),
+      gwen({ optimizer: true, ...(options.debug === undefined ? {} : { debug: options.debug }) }),
       {
         // The entry chunk is injected into <head>: the source tag is left behind in <body>
         // and would 404 in the browser, so the build output drops it.
