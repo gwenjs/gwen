@@ -9,7 +9,7 @@
 import { GwenError } from "@gwenjs/schema";
 import type { EngineLocal, GwenEngineBase } from "@gwenjs/schema";
 import type { GwenEngine } from "./engine-types";
-import { engineContext, requireEngine as useEngine } from "./context";
+import { engineContext, GwenContextError, GwenContextErrorCodes } from "./context";
 import { createDisposable } from "../disposable";
 import { CoreErrorCodes } from "./engine-errors";
 import { engineDev } from "./dev-seam.js";
@@ -198,4 +198,11 @@ export function asFullEngine(base: GwenEngineBase): GwenEngine {
  * })
  * ```
  */
-export { useEngine };
+// The kernel has its own accessor, `requireEngine`, for the files below the engine layer.
+export function useEngine(composable = "useEngine"): GwenEngine {
+  const engine = engineContext.tryUse();
+  if (!engine) {
+    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, composable);
+  }
+  return engine;
+}
