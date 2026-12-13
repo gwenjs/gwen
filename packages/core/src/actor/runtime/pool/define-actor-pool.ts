@@ -107,6 +107,10 @@ export function defineActorPool<Props, PublicAPI>(
   let _engine: ScopeEngine | null = null;
   // The engine's `transform:2d` reader: a release marks the actor dormant there, an acquire awake.
   let _reader: TransformReader2DImpl | undefined;
+  const markDormant = (id: EntityId, dormant: boolean): void => {
+    const flags = _reader?.dormant;
+    if (flags) flags[entityIndex(id)] = dormant ? 1 : 0;
+  };
   const available: EntityId[] = new Array(size);
   let availableCount = 0;
   const activeIds: EntityId[] = new Array(size);
@@ -373,7 +377,7 @@ export function defineActorPool<Props, PublicAPI>(
         inst._scope.resume();
         for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
         for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
-        _reader?.setDormant(candidate, false);
+        markDormant(candidate, false);
         emitActorEnable(engine, candidate);
       } catch (error) {
         // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
@@ -428,7 +432,7 @@ export function defineActorPool<Props, PublicAPI>(
     }
 
     let failure = runReleaseCallbacks(_engine, id, inst);
-    _reader?.setDormant(id, true);
+    markDormant(id, true);
     if (inst._children && inst._children.size > 0) {
       failure = releaseChildren(_engine, id, inst, failure);
     }
@@ -489,7 +493,10 @@ export function defineActorPool<Props, PublicAPI>(
     failure: ReleaseFailure | undefined,
   ): ReleaseFailure | undefined {
     try {
-      if (dormant) actor._instances.get(id)?._scope.resume();
+      if (dormant) {
+        markDormant(id, false);
+        actor._instances.get(id)?._scope.resume();
+      }
       actor._plugin.despawn(id);
     } catch (error) {
       if (!failure) return { error };
@@ -514,12 +521,15 @@ export function defineActorPool<Props, PublicAPI>(
     teardown(): void {
       const engine = _engine;
       _engine = null;
-      _reader = undefined;
       if (engine) {
         const releases = actorTablesFor(engine).poolRelease;
         for (let i = 0; i < activeCount; i += 1) releases.delete(uncheckedAt(activeIds, i));
-        for (let i = 0; i < availableCount; i += 1) releases.delete(uncheckedAt(available, i));
+        for (let i = 0; i < availableCount; i += 1) {
+          markDormant(uncheckedAt(available, i), false);
+          releases.delete(uncheckedAt(available, i));
+        }
       }
+      _reader = undefined;
       availableCount = 0;
       activeCount = 0;
       peakActive = 0;
@@ -531,9 +541,10 @@ export function defineActorPool<Props, PublicAPI>(
     },
     setup(engine: GwenEngineBase): void {
       _engine = asFullEngine(engine);
+      const maxEntities = _engine.maxEntities;
       const reader = engine.tryInject("transform:2d");
       _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
-      const maxEntities = _engine.maxEntities;
+      if (_reader) _reader.dormant ??= new Uint8Array(maxEntities);
       activeFlag = new Uint8Array(maxEntities);
       activeSlot = new Int32Array(maxEntities);
       activeSlot.fill(-1);
