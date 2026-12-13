@@ -13,7 +13,7 @@ import "../../src/augment";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { DynamicBodyHandle, Physics2DAPI } from "../../src/types/index";
+import type { DynamicBodyHandle, Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -34,6 +34,8 @@ const Marker = defineComponent({
 interface World {
   readonly handle: RealEngineHandle;
   readonly physics: Physics2DAPI;
+  /** Number of contacts that started since the world opened. */
+  readonly started: () => number;
 }
 
 const opened: World[] = [];
@@ -45,16 +47,20 @@ afterEach(async () => {
 });
 
 /** A real physics2d engine with a wide static ground under the origin. Released in `afterEach`. */
-async function openWorld(): Promise<World> {
+async function openWorld(config: Physics2DConfig = {}): Promise<World> {
   const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64, physicsHz: 60 });
   let installed = false;
   try {
-    await handle.engine.use(Physics2DPlugin({ maxEntities: 64 }));
+    await handle.engine.use(Physics2DPlugin({ maxEntities: 64, ...config }));
+    let started = 0;
+    handle.engine.hooks.hook("physics:collision", (contacts) => {
+      for (const contact of contacts) if (contact.started) started += 1;
+    });
     const physics = handle.engine.inject("physics2d");
     const ground = handle.engine.createEntity();
     physics.addRigidBody(ground, "fixed", 0, 300);
     physics.addBoxCollider(ground, 500, 10);
-    const world: World = { handle, physics };
+    const world: World = { handle, physics, started: () => started };
     opened.push(world);
     installed = true;
     return world;
@@ -146,5 +152,47 @@ describe("useDynamicBody with useBoxCollider through the real WASM", () => {
     await world.handle.advance(240, STEP);
     expect(world.physics.getBodyKind(id)).toBe("dynamic");
     expect(centreY(world, id)).toBeCloseTo(GROUND_TOP - 1, 0);
+  });
+
+  describe("layer and mask", () => {
+    const LAYERS: Physics2DConfig = { gravity: { x: 0, y: 0 }, layers: { solid: 0, ghost: 1 } };
+
+    /** Starts contacts between the actor and a body of `otherLayer` that overlaps its box. */
+    async function contactsWith(
+      factory: () => void,
+      otherLayer: "solid" | "ghost",
+    ): Promise<number> {
+      const world = await openWorld(LAYERS);
+      await spawn(world, actor(factory));
+      const other = world.handle.engine.createEntity();
+      world.physics.addRigidBody(other, "dynamic", 0.5, 0);
+      world.physics.addBoxCollider(other, 1, 1, { layer: otherLayer, mask: [otherLayer] });
+      await world.handle.advance(5, STEP);
+      return world.started();
+    }
+
+    it("the layer and mask of the dynamic body filter the box collider that has none", async () => {
+      const dynamicThenPlainBox = () => {
+        useDynamicBody({ layer: "solid", mask: ["solid"] });
+        useBoxCollider({ w: 2, h: 2 });
+      };
+      const plainBoxThenDynamic = () => {
+        useBoxCollider({ w: 2, h: 2 });
+        useDynamicBody({ layer: "solid", mask: ["solid"] });
+      };
+      expect(await contactsWith(dynamicThenPlainBox, "ghost")).toBe(0);
+      expect(await contactsWith(dynamicThenPlainBox, "solid")).toBeGreaterThan(0);
+      expect(await contactsWith(plainBoxThenDynamic, "ghost")).toBe(0);
+      expect(await contactsWith(plainBoxThenDynamic, "solid")).toBeGreaterThan(0);
+    });
+
+    it("the layer and mask of the box collider win over those of the dynamic body", async () => {
+      const boxWins = () => {
+        useDynamicBody({ layer: "solid", mask: ["solid"] });
+        useBoxCollider({ w: 2, h: 2, layer: "ghost", mask: ["ghost"] });
+      };
+      expect(await contactsWith(boxWins, "ghost")).toBeGreaterThan(0);
+      expect(await contactsWith(boxWins, "solid")).toBe(0);
+    });
   });
 });
