@@ -32,10 +32,7 @@ export interface TransformReader2DDeps {
 // without a cast, and `declare` emits no field.
 declare const brand: keyof TransformRef2D;
 
-/**
- * One tracked slot. `live` drops to false on `release` and on `entity:destroy`. A released pooled
- * actor is dormant, not dead: `live` stays true and the reader keeps the dormancy apart.
- */
+/** One tracked slot. `live` drops on `release` and `entity:destroy`, not on a pool release. */
 class Ref implements TransformRef2D {
   declare readonly [brand]: true;
   live = true;
@@ -94,13 +91,12 @@ export class TransformReader2DImpl implements TransformReader2D {
     const slot = entityIndex(entity);
     if (this.deps.isStopped()) return false;
     if (!this.deps.isAlive(entity)) return false;
-    if (this._isDormant(slot, entityGeneration(entity))) return false;
     return this.deps.hasNode(slot);
   }
 
   /**
-   * Marks a pooled actor dormant on release and awake on acquire. A dormant entity has no node
-   * for `has` and its refs read false until it is awake again.
+   * Marks a pooled actor dormant on release and awake on acquire. Its refs read false until it is
+   * awake again; `has` is unchanged, since a dormant actor keeps its transform node.
    * @internal
    */
   setDormant(entity: EntityId, dormant: boolean): void {

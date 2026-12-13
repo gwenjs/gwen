@@ -143,7 +143,6 @@ describe("a pooled actor and its transform:2d ref", () => {
     rig.release(id);
     await handle.advance(2, STEP);
     expect(reader.read(ref, out)).toBe(false);
-    // `has` is unchanged: a dormant actor keeps its transform node.
     expect(reader.has(id)).toBe(true);
 
     expect(rig.acquire()).toBe(id);
