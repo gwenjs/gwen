@@ -20,6 +20,10 @@
       "types": "./dist/module/index.d.ts",
       "import": "./dist/module/index.js"
     },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "import": "./dist/testing/index.js"
+    },
     "./package.json": "./package.json"
   },
   "scripts": {

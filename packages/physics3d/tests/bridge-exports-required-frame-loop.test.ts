@@ -16,7 +16,7 @@ import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import { createSensorTracker } from "../../physics-core/src/sensor-tracker";
+import { createSensorTracker } from "@gwenjs/physics-core/testing";
 import type { Physics3DBodyHandle } from "../src/types";
 import { fakeEngine } from "./support/fake-engine";
 import { wasmBridgeService } from "./support/wasm-bridge";
