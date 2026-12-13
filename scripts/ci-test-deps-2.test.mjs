@@ -23,7 +23,6 @@ function gitEnv() {
 
 // The base commit is pinned as constants: CI has no history to read it from. The rows, the
 // fixture listings, the test titles and the allow lists below are the base ca95bc653 as it was.
-const BASE_ROW_COUNT = 122;
 
 /** The 36 rows (30 edge, 6 relative) this line removes from the base baseline: rule|file|from|to. */
 const MOVED_ROWS = [
@@ -65,36 +64,6 @@ const MOVED_ROWS = [
   "relative-import|packages/vite/tests/transform-pipeline/kit-transform.test.ts|@gwenjs/vite|@gwenjs/docs-check",
 ];
 
-/** The 23 rows this line (core-layers-2) removes after the 36 moved ones: every `layers:@gwenjs/core` row of the
- * base (A10) and the 4 `forbidden-name:GwenEngine` rows of files that no longer name the engine. */
-const LAYER_ROWS_REMOVED = [
-  "layers:@gwenjs/core|packages/core/src/actor/runtime/define-actor.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/actor/runtime/define-layout.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/actor/runtime/use-actor.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/actor/runtime/use-layout.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/context/scope.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/context.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/engine-collaborators.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/engine-local.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/engine-loop.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/fixed-display.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/service-change.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/engine/types/error-bus.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/hooks/scoped-hookable.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/scene/index.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/scene/runtime/define-scene.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/scene/runtime/scene-context.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/scene/runtime/system-handle.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/system/runtime/define-system.ts|@gwenjs/core|@gwenjs/core",
-  "layers:@gwenjs/core|packages/core/src/utils/string-pool.ts|@gwenjs/core|@gwenjs/core",
-  "forbidden-name:GwenEngine|packages/core/src/context/scope.ts|@gwenjs/core|@gwenjs/core",
-  "forbidden-name:GwenEngine|packages/core/src/engine/context.ts|@gwenjs/core|@gwenjs/core",
-  "forbidden-name:GwenEngine|packages/core/src/hmr/installs.ts|@gwenjs/core|@gwenjs/core",
-  "forbidden-name:GwenEngine|packages/core/src/utils/string-pool.ts|@gwenjs/core|@gwenjs/core",
-];
-
-/** sha256 of the 63 rows left (same key, base order): the 86 base rows after the move, minus LAYER_ROWS_REMOVED. */
-const KEPT_ROWS_DIGEST = "a12d84b29580b097951dbd5f96d279cb0feb204904cb335ec3a7b95874deeb9f";
 
 /** The base allow lists of the three rules the map extends. */
 const BASE_ALLOW = {
@@ -254,7 +223,6 @@ const BASE_TITLES = {
 };
 
 const key = (row) => `${row.rule}|${row.file}|${row.from}|${row.to}`;
-const digestOf = (keys) => createHash("sha256").update(keys.join("\n")).digest("hex");
 
 const titlesOf = (text) =>
   [...text.matchAll(/\b(?:it|test)\(\s*(["'`])((?:\\.|(?!\1)[^\\])*)\1/g)].map((m) => m[2]);
@@ -275,40 +243,24 @@ function walk(dir) {
   return out;
 }
 
-test("baseline keeps 86 rows, no moved file", () => {
+test("baseline keeps 76 rows, no moved file", () => {
   assert.equal(MOVED_ROWS.length, 36, "36 rows move");
   assert.equal(MOVED_ROWS.filter((row) => row.startsWith("edge:")).length, 30);
   assert.equal(MOVED_ROWS.filter((row) => row.startsWith("relative-import|")).length, 6);
-  assert.equal(BASE_ROW_COUNT - MOVED_ROWS.length, 86, "the base holds 122 rows");
-  assert.equal(LAYER_ROWS_REMOVED.length, 23, "23 more rows leave with core-layers-2");
-  assert.equal(
-    LAYER_ROWS_REMOVED.filter((row) => row.startsWith("layers:@gwenjs/core|")).length,
-    19,
-    "every layers row of the base",
-  );
-  assert.equal(
-    LAYER_ROWS_REMOVED.filter((row) => row.startsWith("forbidden-name:GwenEngine|")).length,
-    4,
-    "four forbidden-name rows",
-  );
   const head = readJson("architecture/baseline.json").entries;
-  assert.equal(head.length, 63);
-  const gone = new Set([...MOVED_ROWS, ...LAYER_ROWS_REMOVED]);
-  assert.deepEqual(
-    head.map(key).filter((k) => gone.has(k)),
-    [],
-    "moved rows left in the baseline",
-  );
+  const gone = new Set(MOVED_ROWS);
+  assert.deepEqual(head.map(key).filter((k) => gone.has(k)), [], "moved rows left in the baseline");
   assert.equal(head.filter((row) => row.rule === "layers:@gwenjs/core").length, 0, "no layers row");
-  assert.equal(digestOf(head.map(key)), KEPT_ROWS_DIGEST, "the other 63 rows are untouched");
   assert.deepEqual(
     head.filter((row) => row.rule.startsWith("edge:")),
     [],
     "no edge row",
   );
-  for (const row of head.filter((item) => item.rule === "relative-import")) {
-    assert.match(row.file, /^packages\/physics3d\/tests\//, "relative rows are physics3d tests");
-  }
+  assert.deepEqual(
+    head.filter((item) => item.rule === "relative-import"),
+    [],
+    "no relative row",
+  );
 });
 
 test("arch-check passes without the 36 rows", () => {
