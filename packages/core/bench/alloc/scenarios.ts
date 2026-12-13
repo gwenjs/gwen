@@ -440,8 +440,6 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
       return {
         name: path,
         async build(handle, entities) {
-          // One record of the four number types per entity. The records are made here,
-          // so a frame holds only the writes and the reads.
           const layout = computeSchemaLayout({
             a: Types.i32,
             b: Types.u32,
@@ -455,7 +453,7 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
             views[i] = new DataView(buffer, i * layout.byteLength, layout.byteLength);
           }
           const record = { a: -70000, b: 4000000000, c: 0.5, d: 0.1 };
-          const handlers = NUMERIC_ACCESSOR_HANDLERS;
+          const handlers = NUMERIC_ACCESSOR_HANDLERS; // reads by the handlers `deserialize` uses: it would allocate the result
           const system = defineSystem("alloc-schema-numeric", () => {
             onUpdate(() => {
               let sum = 0;
@@ -463,7 +461,6 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
                 const view = views[i]!;
                 record.a = i;
                 layout.serialize(record, view, strings);
-                // Reads by the handlers `deserialize` uses: it would allocate the result object.
                 sum += handlers.getInt32.get(view, 0) + handlers.getUint32.get(view, 4);
                 sum += handlers.getFloat32.get(view, 8) + handlers.getFloat64.get(view, 12);
               }

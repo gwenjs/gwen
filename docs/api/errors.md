@@ -120,7 +120,7 @@ Cause. The `transform:2d` or `transform:3d` reader rejected a call. `GwenTransfo
 
 ### CORE:SCHEMA_DESCRIPTOR_UNKNOWN {#core-schema-descriptor-unknown}
 
-Cause. `computeSchemaLayout` found a numeric field whose `read` or `write` is not an accessor of its type: one of `getInt8`, `getUint8`, `getInt16`, `getUint16`, `getInt32`, `getUint32`, `getFloat32`, `getFloat64`, and the `set` twin of the same name. The message names the field and the accessor. It is thrown when the layout is computed, before any value is written. Fix. Put a `Types.*` descriptor in the schema as it is. A descriptor built from untyped data (JSON, a file) must copy a `Types` entry, not invent `read` or `write`.
+Cause. `computeSchemaLayout` found a numeric field whose `read` or `write` is not an accessor of its type: one of `getInt32`, `getUint32`, `getFloat32`, `getFloat64`, and the `set` twin of the same name. The message names the field and the accessor. It is thrown when the layout is computed, before any value is written. Fix. Put a `Types.*` descriptor in the schema as it is. A descriptor built from untyped data (JSON, a file) must copy a `Types` entry, not invent `read` or `write`.
 
 - `CORE:ACTOR_PLUGIN_NOT_READY` {#core-actor-plugin-not-ready}
 - `CORE:ACTOR_NO_LIVE_INSTANCE` {#core-actor-no-live-instance}

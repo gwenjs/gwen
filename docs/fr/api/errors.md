@@ -120,7 +120,7 @@ Cause. Le lecteur `transform:2d` ou `transform:3d` a rejeté un appel. `GwenTran
 
 ### CORE:SCHEMA_DESCRIPTOR_UNKNOWN {#core-schema-descriptor-unknown}
 
-Cause. `computeSchemaLayout` a trouvé un champ numérique dont `read` ou `write` n'est pas un accesseur de son type : l'un de `getInt8`, `getUint8`, `getInt16`, `getUint16`, `getInt32`, `getUint32`, `getFloat32`, `getFloat64`, et le jumeau `set` du même nom. Le message nomme le champ et l'accesseur. L'erreur est levée au calcul du layout, avant toute écriture. Fix. Mettez dans le schéma un descripteur `Types.*` tel quel. Un descripteur construit depuis des données non typées (JSON, fichier) doit copier une entrée de `Types`, pas inventer `read` ou `write`.
+Cause. `computeSchemaLayout` a trouvé un champ numérique dont `read` ou `write` n'est pas un accesseur de son type : l'un de `getInt32`, `getUint32`, `getFloat32`, `getFloat64`, et le jumeau `set` du même nom. Le message nomme le champ et l'accesseur. L'erreur est levée au calcul du layout, avant toute écriture. Fix. Mettez dans le schéma un descripteur `Types.*` tel quel. Un descripteur construit depuis des données non typées (JSON, fichier) doit copier une entrée de `Types`, pas inventer `read` ou `write`.
 
 - `CORE:ACTOR_PLUGIN_NOT_READY` {#core-actor-plugin-not-ready}
 - `CORE:ACTOR_NO_LIVE_INSTANCE` {#core-actor-no-live-instance}
