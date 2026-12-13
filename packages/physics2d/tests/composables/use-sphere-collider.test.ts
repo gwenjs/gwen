@@ -1,88 +1,78 @@
 /**
  * @file useSphereCollider() composable tests.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-
-const mockPhysics = {
-  addRigidBody: vi.fn(() => 99),
-  addBoxCollider: vi.fn(),
-  addBallCollider: vi.fn(),
-  removeBody: vi.fn(),
-};
-
-vi.mock("../../src/composables.js", () => ({
-  usePhysics2D: vi.fn(() => mockPhysics),
-}));
-
-vi.mock("#gwen/actor", () => ({
-  useEntityId: vi.fn(() => 42n),
-}));
-
-vi.mock("#gwen/core", () => ({}));
-
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { physicsRig, type PhysicsRig } from "../support/g5-physics-rig";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider.js";
 
 describe("useSphereCollider", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPhysics.addRigidBody.mockReturnValue(99);
+  let rig: PhysicsRig;
+
+  beforeEach(async () => {
+    rig = await physicsRig();
   });
 
-  it("calls addBallCollider with the correct radius", () => {
-    useSphereCollider({ radius: 16 });
-    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(42n, 16, expect.anything());
+  afterEach(async () => {
+    await rig.stop();
   });
 
-  it("returns colliderId equal to the bodyHandle", () => {
-    expect(useSphereCollider({ radius: 8 }).colliderId).toBe(99);
+  it("calls addBallCollider with the correct radius", async () => {
+    const { entityId } = await rig.mount(() => useSphereCollider({ radius: 16 }));
+    expect(rig.log.addBallCollider).toContainEqual([entityId, 16, expect.anything()]);
   });
 
-  it("isSensor defaults to false", () => {
-    expect(useSphereCollider({ radius: 8 }).isSensor).toBe(false);
+  it("returns colliderId equal to the bodyHandle", async () => {
+    expect((await rig.mount(() => useSphereCollider({ radius: 8 }))).result.colliderId).toBe(99);
   });
 
-  it("passes isSensor: true to addBallCollider", () => {
-    useSphereCollider({ radius: 10, isSensor: true });
-    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(
+  it("isSensor defaults to false", async () => {
+    expect((await rig.mount(() => useSphereCollider({ radius: 8 }))).result.isSensor).toBe(false);
+  });
+
+  it("passes isSensor: true to addBallCollider", async () => {
+    const { result } = await rig.mount(() => useSphereCollider({ radius: 10, isSensor: true }));
+    expect(rig.log.addBallCollider).toContainEqual([
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ isSensor: true }),
-    );
-    expect(useSphereCollider({ radius: 10, isSensor: true }).isSensor).toBe(true);
+    ]);
+    expect(result.isSensor).toBe(true);
   });
 
-  it("passes offsetX/offsetY to addBallCollider, not to addRigidBody", () => {
-    useSphereCollider({ radius: 10, offsetX: 2, offsetY: 4 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
-    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(
-      42n,
+  it("passes offsetX/offsetY to addBallCollider, not to addRigidBody", async () => {
+    const { entityId } = await rig.mount(() =>
+      useSphereCollider({ radius: 10, offsetX: 2, offsetY: 4 }),
+    );
+    expect(rig.log.addRigidBody).toContainEqual([entityId, "fixed"]);
+    expect(rig.log.addBallCollider).toContainEqual([
+      entityId,
       10,
       expect.objectContaining({ offsetX: 2, offsetY: 4 }),
-    );
+    ]);
   });
 
-  it("passes no offset to addBallCollider when none is given", () => {
-    useSphereCollider({ radius: 10 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
-    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(42n, 10, {});
+  it("passes no offset to addBallCollider when none is given", async () => {
+    const { entityId } = await rig.mount(() => useSphereCollider({ radius: 10 }));
+    expect(rig.log.addRigidBody).toContainEqual([entityId, "fixed"]);
+    expect(rig.log.addBallCollider).toContainEqual([entityId, 10, {}]);
   });
 
-  it("passes layer/mask to addBallCollider", () => {
-    useSphereCollider({ radius: 10, layer: 1, mask: 6 });
-    expect(mockPhysics.addBallCollider).toHaveBeenCalledWith(
+  it("passes layer/mask to addBallCollider", async () => {
+    await rig.mount(() => useSphereCollider({ radius: 10, layer: 1, mask: 6 }));
+    expect(rig.log.addBallCollider).toContainEqual([
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ layer: 1, mask: 6 }),
-    );
+    ]);
   });
 
-  it("creates a fixed body", () => {
-    useSphereCollider({ radius: 5 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed");
+  it("creates a fixed body", async () => {
+    await rig.mount(() => useSphereCollider({ radius: 5 }));
+    expect(rig.log.addRigidBody).toContainEqual([expect.anything(), "fixed"]);
   });
 
-  it("never calls addBoxCollider", () => {
-    useSphereCollider({ radius: 5 });
-    expect(mockPhysics.addBoxCollider).not.toHaveBeenCalled();
+  it("never calls addBoxCollider", async () => {
+    await rig.mount(() => useSphereCollider({ radius: 5 }));
+    expect(rig.log.addBoxCollider).toHaveLength(0);
   });
 });

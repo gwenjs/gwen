@@ -1,91 +1,83 @@
 /**
  * @file useBoxCollider() composable tests.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-
-const mockPhysics = {
-  addRigidBody: vi.fn(() => 99),
-  addBoxCollider: vi.fn(),
-  addBallCollider: vi.fn(),
-  removeBody: vi.fn(),
-};
-
-vi.mock("../../src/composables.js", () => ({
-  usePhysics2D: vi.fn(() => mockPhysics),
-}));
-
-vi.mock("#gwen/actor", () => ({
-  useEntityId: vi.fn(() => 42n),
-}));
-
-vi.mock("#gwen/core", () => ({}));
-
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { physicsRig, type PhysicsRig } from "../support/g5-physics-rig";
 import { useBoxCollider } from "../../src/composables/use-box-collider.js";
 
 describe("useBoxCollider", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPhysics.addRigidBody.mockReturnValue(99);
+  let rig: PhysicsRig;
+
+  beforeEach(async () => {
+    rig = await physicsRig();
   });
 
-  it("calls addBoxCollider with half-extents (w/2, h/2)", () => {
-    useBoxCollider({ w: 40, h: 20 });
-    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(42n, 20, 10, expect.anything());
+  afterEach(async () => {
+    await rig.stop();
   });
 
-  it("returns colliderId equal to the bodyHandle", () => {
-    const h = useBoxCollider({ w: 10, h: 10 });
-    expect(h.colliderId).toBe(99);
+  it("calls addBoxCollider with half-extents (w/2, h/2)", async () => {
+    const { entityId } = await rig.mount(() => useBoxCollider({ w: 40, h: 20 }));
+    expect(rig.log.addBoxCollider).toContainEqual([entityId, 20, 10, expect.anything()]);
   });
 
-  it("accepts d parameter (ignored in 2D) without throwing", () => {
-    expect(() => useBoxCollider({ w: 10, h: 10, d: 5 })).not.toThrow();
+  it("returns colliderId equal to the bodyHandle", async () => {
+    const { result } = await rig.mount(() => useBoxCollider({ w: 10, h: 10 }));
+    expect(result.colliderId).toBe(99);
   });
 
-  it("passes isSensor correctly to addBoxCollider", () => {
-    useBoxCollider({ w: 10, h: 10, isSensor: true });
-    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(
+  it("accepts d parameter (ignored in 2D) without throwing", async () => {
+    // A variable, not a literal: a literal would fail the excess-property check on `d`.
+    const options = { w: 10, h: 10, d: 5 };
+    await expect(rig.mount(() => useBoxCollider(options))).resolves.toHaveProperty("result");
+  });
+
+  it("passes isSensor correctly to addBoxCollider", async () => {
+    await rig.mount(() => useBoxCollider({ w: 10, h: 10, isSensor: true }));
+    expect(rig.log.addBoxCollider).toContainEqual([
       expect.anything(),
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ isSensor: true }),
+    ]);
+  });
+
+  it("isSensor defaults to false in the returned handle", async () => {
+    const { result } = await rig.mount(() => useBoxCollider({ w: 10, h: 10 }));
+    expect(result.isSensor).toBe(false);
+  });
+
+  it("passes offsetX/offsetY to addBoxCollider, not to addRigidBody", async () => {
+    const { entityId } = await rig.mount(() =>
+      useBoxCollider({ w: 10, h: 10, offsetX: 5, offsetY: 3 }),
     );
-  });
-
-  it("isSensor defaults to false in the returned handle", () => {
-    const h = useBoxCollider({ w: 10, h: 10 });
-    expect(h.isSensor).toBe(false);
-  });
-
-  it("passes offsetX/offsetY to addBoxCollider, not to addRigidBody", () => {
-    useBoxCollider({ w: 10, h: 10, offsetX: 5, offsetY: 3 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
-    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(
-      42n,
+    expect(rig.log.addRigidBody).toContainEqual([entityId, "fixed"]);
+    expect(rig.log.addBoxCollider).toContainEqual([
+      entityId,
       5,
       5,
       expect.objectContaining({ offsetX: 5, offsetY: 3 }),
-    );
+    ]);
   });
 
-  it("passes no offset to addBoxCollider when none is given", () => {
-    useBoxCollider({ w: 10, h: 10 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(42n, "fixed");
-    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(42n, 5, 5, {});
+  it("passes no offset to addBoxCollider when none is given", async () => {
+    const { entityId } = await rig.mount(() => useBoxCollider({ w: 10, h: 10 }));
+    expect(rig.log.addRigidBody).toContainEqual([entityId, "fixed"]);
+    expect(rig.log.addBoxCollider).toContainEqual([entityId, 5, 5, {}]);
   });
 
-  it("passes layer as layer and mask as mask", () => {
-    useBoxCollider({ w: 10, h: 10, layer: 4, mask: 3 });
-    expect(mockPhysics.addBoxCollider).toHaveBeenCalledWith(
+  it("passes layer as layer and mask as mask", async () => {
+    await rig.mount(() => useBoxCollider({ w: 10, h: 10, layer: 4, mask: 3 }));
+    expect(rig.log.addBoxCollider).toContainEqual([
       expect.anything(),
       expect.anything(),
       expect.anything(),
       expect.objectContaining({ layer: 4, mask: 3 }),
-    );
+    ]);
   });
 
-  it("creates a fixed body (not dynamic)", () => {
-    useBoxCollider({ w: 10, h: 10 });
-    expect(mockPhysics.addRigidBody).toHaveBeenCalledWith(expect.anything(), "fixed");
+  it("creates a fixed body (not dynamic)", async () => {
+    await rig.mount(() => useBoxCollider({ w: 10, h: 10 }));
+    expect(rig.log.addRigidBody).toContainEqual([expect.anything(), "fixed"]);
   });
 });
