@@ -243,7 +243,7 @@ function walk(dir) {
   return out;
 }
 
-test("baseline keeps 76 rows, no moved file", () => {
+test("baseline keeps no moved row and no physics3d relative row", () => {
   assert.equal(MOVED_ROWS.length, 36, "36 rows move");
   assert.equal(MOVED_ROWS.filter((row) => row.startsWith("edge:")).length, 30);
   assert.equal(MOVED_ROWS.filter((row) => row.startsWith("relative-import|")).length, 6);
