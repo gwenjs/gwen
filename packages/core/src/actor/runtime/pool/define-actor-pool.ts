@@ -19,6 +19,7 @@ import { ActorErrorCodes } from "../../../errors.generated";
 import { GwenActorError } from "../../../core/error-classes/actor";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
+import { TransformReader2DImpl } from "../../../engine/transform-reader-2d";
 
 import type { ScopeEngine } from "../../../context/scope";
 
@@ -104,6 +105,8 @@ export function defineActorPool<Props, PublicAPI>(
   const hookSource = `pool:${actorName}`;
 
   let _engine: ScopeEngine | null = null;
+  // The engine's `transform:2d` reader: a release marks the actor dormant there, an acquire awake.
+  let _reader: TransformReader2DImpl | undefined;
   const available: EntityId[] = new Array(size);
   let availableCount = 0;
   const activeIds: EntityId[] = new Array(size);
@@ -370,6 +373,7 @@ export function defineActorPool<Props, PublicAPI>(
         inst._scope.resume();
         for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
         for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
+        _reader?.setDormant(candidate, false);
         emitActorEnable(engine, candidate);
       } catch (error) {
         // The failed acquire counts nothing and fires no hook: the next acquire retries this slot.
@@ -424,6 +428,7 @@ export function defineActorPool<Props, PublicAPI>(
     }
 
     let failure = runReleaseCallbacks(_engine, id, inst);
+    _reader?.setDormant(id, true);
     if (inst._children && inst._children.size > 0) {
       failure = releaseChildren(_engine, id, inst, failure);
     }
@@ -509,6 +514,7 @@ export function defineActorPool<Props, PublicAPI>(
     teardown(): void {
       const engine = _engine;
       _engine = null;
+      _reader = undefined;
       if (engine) {
         const releases = actorTablesFor(engine).poolRelease;
         for (let i = 0; i < activeCount; i += 1) releases.delete(uncheckedAt(activeIds, i));
@@ -525,6 +531,8 @@ export function defineActorPool<Props, PublicAPI>(
     },
     setup(engine: GwenEngineBase): void {
       _engine = asFullEngine(engine);
+      const reader = engine.tryInject("transform:2d");
+      _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
       const maxEntities = _engine.maxEntities;
       activeFlag = new Uint8Array(maxEntities);
       activeSlot = new Int32Array(maxEntities);

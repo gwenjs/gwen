@@ -7,6 +7,7 @@ import { useEngine } from "#gwen/core";
 import type { StaticBodyHandle, StaticBodyOptions, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
 import { ShapeComponent } from "../shape-component";
+import { followPoolLife } from "./body-slot";
 
 /**
  * Registers the current actor's entity as a static (non-moving) physics body.
@@ -65,6 +66,7 @@ export function useStaticBody(options: StaticBodyOptions = {}): StaticBodyHandle
   }
 
   const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
+  followPoolLife(lifecycle);
 
   return {
     get bodyId() {

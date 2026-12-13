@@ -6,7 +6,7 @@ import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
 import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
-import { bodySlotOf } from "./body-slot";
+import { bodySlotOf, followPoolLife } from "./body-slot";
 
 /**
  * Registers the current actor's entity as a dynamic (physics-simulated) body.
@@ -57,7 +57,10 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
   /** Register the rigid body and collider with the physics system. */
   function _createBody(): void {
     // A box collider called before this body made a fixed body: this body takes its place.
-    if (slot.box !== undefined && physics.hasBody(entityId)) physics.removeBody(entityId);
+    if (slot.box !== undefined && physics.hasBody(entityId)) {
+      physics.removeBody(entityId);
+      slot.ownsFixedBody = false;
+    }
     // No pose: the body starts at the pose of the entity's transform.
     _bodyHandle = physics.addRigidBody(entityId, "dynamic", undefined, undefined, rigidBodyOpts);
     // A box collider of the actor replaces the default collider. The layer and mask of this
@@ -79,6 +82,7 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
   }
 
   const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
+  followPoolLife(lifecycle);
 
   // useBoxCollider() called after this body: build the body again with that box.
   slot.rebuild = () => {

@@ -12,6 +12,7 @@ import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types/index";
 import { usePhysics2D } from "../composables";
+import { followPoolLife } from "./body-slot";
 
 /**
  * Registers the current actor's entity as a kinematic 2D physics body.
@@ -72,6 +73,7 @@ export function useKinematicBody(options: KinematicBodyOptions<"2d"> = {}): Kine
   }
 
   const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
+  followPoolLife(lifecycle);
   let _vx = 0;
   let _vy = 0;
   let _omega = 0;
