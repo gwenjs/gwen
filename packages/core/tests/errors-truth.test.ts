@@ -37,7 +37,7 @@ describe("error codes match what can be emitted", () => {
       expect(body, rel).toContain("Fix. ");
     }
   });
-  it("three codes are gone and each page has 252 anchors", () => {
+  it("three codes are gone and each page has 253 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -45,7 +45,7 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(252);
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(253);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");
