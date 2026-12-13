@@ -34,6 +34,10 @@ describe("tuned orders", () => {
     const fromErrors = classOrder("src/errors.ts");
     expect(fromErrors[0]).toBe("transform");
     expect(fromErrors).toEqual(tuned.filter((name) => fromErrors.includes(name)));
+    // `hooks/hook-name.ts` is the first module of the build graph to reach an error class.
+    const barrel = [...read("src/core/error-classes/index.ts").matchAll(/from "\.\/([\w-]+)";/g)];
+    expect(barrel.map((found) => found[1])).toEqual(tuned);
+    expect(read("src/hooks/hook-name.ts")).toContain('from "../core/error-classes/index.js"');
   });
 
   it("HISTORY_BUFFERS_UNAVAILABLE keeps its position", () => {
