@@ -381,7 +381,7 @@
       "from": "@gwenjs/core",
       "name": "GwenEngine",
       "public": "packages/core/public-api.snap.json",
-      "expose": ["createEngine", "setupGwen", "useEngine", "setActiveEngine", "createRealEngine", "RealEngineHandle"],
+      "expose": ["createEngine", "setupGwen", "useEngine", "setActiveEngine", "createRealEngine", "RealEngineHandle", "asFullEngine"],
       "record": "0012", "fix": "name the facet you use"
     },
     {
