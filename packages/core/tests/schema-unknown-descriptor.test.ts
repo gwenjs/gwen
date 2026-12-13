@@ -1,4 +1,8 @@
-import { GwenError } from "@gwenjs/schema";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { GwenError, NUMERIC_ACCESSORS } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
 
 import { computeSchemaLayout, defineComponent } from "../src/schema";
@@ -47,5 +51,25 @@ describe("a descriptor with an unknown accessor", () => {
     expect(typeError).toBeInstanceOf(GwenError);
     if (!(typeError instanceof GwenError)) return;
     expect(typeError.code).toBe("CORE:INVALID_COMPONENT_SCHEMA");
+  });
+});
+
+describe("the documented accessors", () => {
+  it("the error table names exactly the numeric accessors and their set twins", () => {
+    const table = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "../errors.table.json",
+    );
+    const entry = JSON.parse(readFileSync(table, "utf8")).codes.find(
+      (row: { name: string }) => row.name === "SCHEMA_DESCRIPTOR_UNKNOWN",
+    );
+    const expected = [
+      ...NUMERIC_ACCESSORS,
+      ...NUMERIC_ACCESSORS.map((name) => name.replace("get", "set")),
+    ];
+    for (const lang of ["en", "fr"]) {
+      const named = entry[lang].cause.match(/\b[gs]et(?:Int|Uint|Float)\d+\b/g) ?? [];
+      expect([...new Set(named)].sort()).toEqual(expected.sort());
+    }
   });
 });
