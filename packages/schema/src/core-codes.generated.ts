@@ -14,6 +14,8 @@ export const CoreErrorCodes = {
   OUTSIDE_CLEANUP_CONTEXT: "CORE:OUTSIDE_CLEANUP_CONTEXT",
   /** The `transform:2d` or `transform:3d` reader rejected a call. `GwenTransformRefError.reason` names the case: `dead-entity` (`track` of an entity that is not alive), `foreign-engine` (`read` of a ref tracked on another engine, or by the other reader), or `engine-stopped` (`track` after the engine stopped). */
   TRANSFORM_REF_INVALID: "CORE:TRANSFORM_REF_INVALID",
+  /** `computeSchemaLayout` found a numeric field whose `read` or `write` is not an accessor of its type: one of `getInt8`, `getUint8`, `getInt16`, `getUint16`, `getInt32`, `getUint32`, `getFloat32`, `getFloat64`, and the `set` twin of the same name. The message names the field and the accessor. It is thrown when the layout is computed, before any value is written. */
+  SCHEMA_DESCRIPTOR_UNKNOWN: "CORE:SCHEMA_DESCRIPTOR_UNKNOWN",
   INVALID_CHUNK_SIZE: "CORE:INVALID_CHUNK_SIZE",
   INVALID_ENTITY_ID: "CORE:INVALID_ENTITY_ID",
   LAYOUT_DISPOSE_FAILED: "CORE:LAYOUT_DISPOSE_FAILED",

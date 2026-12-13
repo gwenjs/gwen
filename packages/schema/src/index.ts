@@ -15,9 +15,10 @@ export type { GwenDisposable, DisposableRegistryBase } from "./disposable";
 
 export { GwenError, GWEN_DOCS_BASE, errorDocsAnchor, errorDocsUrl } from "./errors";
 export { CoreErrorCodes } from "./core-codes.generated";
-export { Types } from "./component-types";
+export { Types, NUMERIC_ACCESSORS } from "./component-types";
 export type {
   SchemaType,
+  NumericAccessor,
   ComponentSchema,
   InferSchemaType,
   InferComponent,

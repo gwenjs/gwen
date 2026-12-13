@@ -24,11 +24,12 @@
  * ```
  */
 
-import { GwenError, Types } from "@gwenjs/schema";
+import { GwenError, NUMERIC_ACCESSORS, Types } from "@gwenjs/schema";
 import type {
   ComponentBody,
   ComponentDefinition,
   ComponentSchema,
+  NumericAccessor,
   SchemaType,
 } from "@gwenjs/schema";
 import { uncheckedAt } from "@gwenjs/kit";
@@ -115,37 +116,138 @@ const COMPOSITE_FIELDS: Record<string, readonly string[]> = Object.fromEntries(
 
 import type { StringPoolManager } from "./utils/string-pool.js";
 
-// The eight DataView accessors a numeric `Types` descriptor can name.
-// Any other name (i64, u64 carry BigInt accessors) is a no-op write and reads 0.
-const DATAVIEW_NUMERIC = /^[gs]et(?:Int|Uint)(?:8|16|32)$|^[gs]etFloat(?:32|64)$/;
+/** The name of the `DataView` writer that pairs with each numeric reader. */
+type NumericWriter = "setInt32" | "setUint32" | "setFloat32" | "setFloat64";
+
+/** How one numeric accessor reads and writes a `number`, little-endian. */
+interface NumericAccessorHandler {
+  /** The writer name a descriptor must carry next to this reader. */
+  readonly writer: NumericWriter;
+  get(view: DataView, offset: number): number;
+  set(view: DataView, offset: number, value: number): void;
+}
 
 /**
- * Fallback handler for standard numeric types: f32, f64, i32, u32.
- * `Types[type].read` / `.write` hold the correct DataView method name.
+ * One handler per numeric accessor. `satisfies Record<NumericAccessor, ...>` makes a
+ * missing accessor a type error here; {@link HandledNumericAccessor} states the same
+ * to the type tests.
  */
-const NUMERIC_HANDLER: SchemaTypeHandler = {
-  serialize(view, offset, value, typeObj) {
-    const t = typeObj as { write: string }; // boundary: numeric SchemaType members carry the DataView writer name in `write`, which the SchemaType union does not declare for every member
-    if (DATAVIEW_NUMERIC.test(t.write)) {
-      Reflect.apply(Reflect.get(view, t.write), view, [offset, value, true]);
-    }
+export const NUMERIC_ACCESSOR_HANDLERS = {
+  getInt32: {
+    writer: "setInt32",
+    get: (view, offset) => view.getInt32(offset, true),
+    set: (view, offset, value) => view.setInt32(offset, value, true),
   },
-  deserialize(view, offset, typeObj) {
-    const t = typeObj as { read: string }; // boundary: numeric SchemaType members carry the DataView reader name in `read`, which the SchemaType union does not declare for every member
-    return DATAVIEW_NUMERIC.test(t.read)
-      ? Reflect.apply(Reflect.get(view, t.read), view, [offset, true])
-      : 0;
+  getUint32: {
+    writer: "setUint32",
+    get: (view, offset) => view.getUint32(offset, true),
+    set: (view, offset, value) => view.setUint32(offset, value, true),
   },
-};
+  getFloat32: {
+    writer: "setFloat32",
+    get: (view, offset) => view.getFloat32(offset, true),
+    set: (view, offset, value) => view.setFloat32(offset, value, true),
+  },
+  getFloat64: {
+    writer: "setFloat64",
+    get: (view, offset) => view.getFloat64(offset, true),
+    set: (view, offset, value) => view.setFloat64(offset, value, true),
+  },
+} satisfies Record<NumericAccessor, NumericAccessorHandler>;
+
+/** The accessors that have a handler. A missing one leaves a name in `Exclude<NumericAccessor, ...>`. */
+export type HandledNumericAccessor = keyof typeof NUMERIC_ACCESSOR_HANDLERS;
+
+const NUMERIC_ACCESSOR_NAMES: ReadonlySet<string> = new Set(NUMERIC_ACCESSORS);
+
+function isNumericAccessor(name: unknown): name is NumericAccessor {
+  return typeof name === "string" && NUMERIC_ACCESSOR_NAMES.has(name);
+}
+
+function unknownAccessor(field: string, accessor: unknown): never {
+  throw new GwenError(
+    CoreErrorCodes.SCHEMA_DESCRIPTOR_UNKNOWN,
+    `Schema field "${field}" names the accessor "${String(accessor)}", which no numeric type uses.`,
+    {
+      composable: "defineComponent",
+      hint: __GWEN_DEV__
+        ? "Put a Types.* descriptor in the schema as it is; do not write `read` or `write` by hand."
+        : undefined,
+    },
+  );
+}
+
+/** Picks the handler by the accessor literal. The `default` is typed `never`: a new accessor must add a `case`. */
+function handlerOf(field: string, read: NumericAccessor): NumericAccessorHandler {
+  switch (read) {
+    case "getInt32":
+      return NUMERIC_ACCESSOR_HANDLERS.getInt32;
+    case "getUint32":
+      return NUMERIC_ACCESSOR_HANDLERS.getUint32;
+    case "getFloat32":
+      return NUMERIC_ACCESSOR_HANDLERS.getFloat32;
+    case "getFloat64":
+      return NUMERIC_ACCESSOR_HANDLERS.getFloat64;
+    default:
+      return unknownAccessor(field, read);
+  }
+}
+
+/**
+ * Handler for the numeric types (f32, f64, i32, u32).
+ * Resolved once per field when the layout is computed, so a serialize call allocates nothing.
+ *
+ * @throws {GwenError} `CORE:SCHEMA_DESCRIPTOR_UNKNOWN` when the `read` or `write` name of the
+ *   descriptor is not an accessor of a numeric type.
+ */
+function numericHandlerFor(field: string, typeObj: SchemaType): SchemaTypeHandler {
+  const read = "read" in typeObj ? typeObj.read : undefined;
+  if (!isNumericAccessor(read)) return unknownAccessor(field, read);
+  const accessor = handlerOf(field, read);
+  const write = "write" in typeObj ? typeObj.write : undefined;
+  if (write !== accessor.writer) return unknownAccessor(field, write);
+  return {
+    serialize(view, offset, value) {
+      accessor.set(view, offset, Number(value));
+    },
+    deserialize(view, offset) {
+      return accessor.get(view, offset);
+    },
+  };
+}
 
 /** One lane of the NULL entity reference: the largest u32. No live index reaches it (the entity count is capped), so a pair of two such lanes is never a live entity. */
 const NULL_LANE = 4294967295;
+
+/** An object read by string keys: each property is `unknown` until a `typeof` check names it. */
+function isKeyed(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** The number at `key` of an object value, or `fallback` for any other value. */
+function laneOf(value: unknown, key: string, fallback: number): number {
+  if (!isKeyed(value)) return fallback;
+  const lane = value[key];
+  return typeof lane === "number" ? lane : fallback;
+}
+
+/** A bigint field takes a number or a bigint; any other value fails as `BigInt` does. */
+function toBigInt(value: unknown): bigint {
+  return typeof value === "bigint"
+    ? value
+    : BigInt(typeof value === "number" ? value : Number(value));
+}
+
+/** The pool a string descriptor writes to: persistent for `Types.persistentString`. */
+function poolOf(typeObj: SchemaType, strings: StringPoolManager): StringPoolManager["scene"] {
+  return "isPersistent" in typeObj && typeObj.isPersistent ? strings.persistent : strings.scene;
+}
 
 /**
  * Dispatch table mapping each schema type name to its serialize/deserialize handlers.
  * Defined once at module load — zero per-call allocation.
  *
- * The `_numeric` key is used as the fallback for f32, f64, i32, u32 (standard DataView types).
+ * A type with no entry here is numeric: {@link numericHandlerFor} resolves it per field.
  */
 const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
   bool: {
@@ -159,23 +261,17 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
 
   string: {
     serialize(view, offset, value, typeObj, strings) {
-      const pool = (typeObj as SchemaType & { isPersistent?: boolean }).isPersistent // boundary: `isPersistent` exists on the persistent string member only, and SchemaType does not declare it for every member
-        ? strings.persistent
-        : strings.scene;
-      view.setInt32(offset, pool.intern(value as string), true); // boundary: the value is component data typed unknown at the handler table; a string type holds a string
+      const text = typeof value === "string" ? value : String(value ?? "");
+      view.setInt32(offset, poolOf(typeObj, strings).intern(text), true);
     },
     deserialize(view, offset, typeObj, strings) {
-      const strId = view.getInt32(offset, true);
-      const pool = (typeObj as SchemaType & { isPersistent?: boolean }).isPersistent // boundary: `isPersistent` exists on the persistent string member only, and SchemaType does not declare it for every member
-        ? strings.persistent
-        : strings.scene;
-      return pool.get(strId);
+      return poolOf(typeObj, strings).get(view.getInt32(offset, true));
     },
   },
 
   i64: {
     serialize(view, offset, value) {
-      view.setBigInt64(offset, BigInt(value as number), true); // boundary: the value is component data typed unknown at the handler table; an i64 field holds a number or bigint, and BigInt accepts both
+      view.setBigInt64(offset, toBigInt(value), true);
     },
     deserialize(view, offset) {
       return view.getBigInt64(offset, true);
@@ -184,7 +280,7 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
 
   u64: {
     serialize(view, offset, value) {
-      view.setBigUint64(offset, BigInt(value as number), true); // boundary: the value is component data typed unknown at the handler table; a u64 field holds a number or bigint, and BigInt accepts both
+      view.setBigUint64(offset, toBigInt(value), true);
     },
     deserialize(view, offset) {
       return view.getBigUint64(offset, true);
@@ -193,9 +289,8 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
 
   entity: {
     serialize(view, offset, value) {
-      const ref = value as { index?: number; generation?: number } | undefined; // boundary: the value is component data typed unknown at the handler table; an entity field holds an { index, generation } pair, or nothing when the field is left out
-      view.setUint32(offset, ref?.index ?? NULL_LANE, true);
-      view.setUint32(offset + 4, ref?.generation ?? NULL_LANE, true);
+      view.setUint32(offset, laneOf(value, "index", NULL_LANE), true);
+      view.setUint32(offset + 4, laneOf(value, "generation", NULL_LANE), true);
     },
     deserialize(view, offset) {
       return { index: view.getUint32(offset, true), generation: view.getUint32(offset + 4, true) };
@@ -209,11 +304,10 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
       typeName,
       {
         serialize(view: DataView, offset: number, value: unknown) {
-          const composite = value as Record<string, number>; // boundary: the value is component data typed unknown at the handler table; a composite type holds one number per field name
           for (let i = 0; i < fields.length; i++) {
             const field = fields[i];
             if (field !== undefined) {
-              view.setFloat32(offset + i * 4, composite[field] ?? 0, true);
+              view.setFloat32(offset + i * 4, laneOf(value, field, 0), true);
             }
           }
         },
@@ -230,10 +324,26 @@ const SCHEMA_TYPE_HANDLERS: Record<string, SchemaTypeHandler> = {
       } satisfies SchemaTypeHandler,
     ]),
   ),
-
-  _numeric: NUMERIC_HANDLER,
 };
 
+/**
+ * True when `record` holds one entry per schema field, which is the whole shape `T`
+ * of a component. The check is the count, so it costs nothing per field.
+ */
+function isWholeComponent<T extends Record<string, FieldValue>>(
+  record: Record<string, FieldValue>,
+  filled: number,
+  expected: number,
+): record is T {
+  return filled === expected;
+}
+
+/**
+ * Computes the byte layout of a component schema and its serializers.
+ *
+ * @throws {GwenError} `CORE:SCHEMA_DESCRIPTOR_UNKNOWN` when a numeric field names an accessor
+ *   no numeric type uses. It is thrown here, before any value can be written.
+ */
 export function computeSchemaLayout<T extends Record<string, FieldValue>>(
   schema: ComponentSchema,
 ): Readonly<SchemaLayout<T>> {
@@ -255,32 +365,40 @@ export function computeSchemaLayout<T extends Record<string, FieldValue>>(
     key,
     meta,
     typeObj,
-    handler: SCHEMA_TYPE_HANDLERS[meta.type] ?? NUMERIC_HANDLER,
+    handler: SCHEMA_TYPE_HANDLERS[meta.type] ?? numericHandlerFor(key, typeObj),
   }));
 
   const serialize = (data: T, view: DataView, strings: StringPoolManager): number => {
     let bytesWritten = 0;
     for (const { key, meta, typeObj, handler } of handlers) {
-      handler.serialize(view, meta.offset, data[key as keyof T], typeObj, strings); // boundary: the key comes from Object.entries(schema) as a string, and T is the data shape of that schema, so the key is a key of T
+      handler.serialize(view, meta.offset, data[key], typeObj, strings);
       bytesWritten += meta.byteLength;
     }
     return bytesWritten;
   };
 
   const deserialize = (view: DataView, strings: StringPoolManager): T => {
-    const obj: Record<string, FieldValue | Record<string, number>> = {};
+    const obj: Record<string, FieldValue> = {};
+    let filled = 0;
     for (const { key, meta, typeObj, handler } of handlers) {
       obj[key] = handler.deserialize(view, meta.offset, typeObj, strings);
+      filled += 1;
     }
-    return obj as T; // boundary: obj is filled with one entry per schema key, so it has the shape T, which an empty record literal cannot show
+    if (!isWholeComponent<T>(obj, filled, handlers.length)) {
+      throw new GwenError(
+        CoreErrorCodes.COMPONENT_LAYOUT_INVALID,
+        `The layout read ${filled} of ${handlers.length} schema fields.`,
+        { composable: "computeSchemaLayout" },
+      );
+    }
+    return obj;
   };
 
   const patch = (view: DataView, data: Partial<T>, strings: StringPoolManager): void => {
-    const record = data as Record<string, unknown>; // boundary: the patch is read by the string keys of the schema, and Partial<T> has no string index signature
     for (let index = 0; index < handlers.length; index += 1) {
       const field = uncheckedAt(handlers, index);
-      if (!Object.prototype.hasOwnProperty.call(record, field.key)) continue;
-      const value = record[field.key];
+      if (!Object.prototype.hasOwnProperty.call(data, field.key)) continue;
+      const value = data[field.key];
       if (value === undefined) continue;
       field.handler.serialize(view, field.meta.offset, value, field.typeObj, strings);
     }

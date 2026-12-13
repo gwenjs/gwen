@@ -111,6 +111,20 @@ Object.freeze(Types);
 
 export type SchemaType = (typeof Types)[keyof typeof Types];
 
+/**
+ * The four `DataView` readers a numeric `Types` descriptor can name in `read`.
+ * Each reads a `number`. `i64` and `u64` name bigint readers and are not listed.
+ */
+export const NUMERIC_ACCESSORS = Object.freeze([
+  "getInt32",
+  "getUint32",
+  "getFloat32",
+  "getFloat64",
+] as const);
+
+/** One of the {@link NUMERIC_ACCESSORS} names. */
+export type NumericAccessor = (typeof NUMERIC_ACCESSORS)[number];
+
 export interface ComponentSchema {
   [field: string]: SchemaType;
 }
