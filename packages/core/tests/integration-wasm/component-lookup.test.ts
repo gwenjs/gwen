@@ -3,7 +3,7 @@ import { GwenError, type GwenErrorPayload } from "@gwenjs/schema";
 
 import { GwenScope } from "../../src/context/scope.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { setEntityDormant } from "../../src/engine/engine-internals.js";
 import { defineComponent, Types } from "../../src/schema.js";
 import {

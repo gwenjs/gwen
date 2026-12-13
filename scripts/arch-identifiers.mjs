@@ -1,3 +1,6 @@
+import { layerIndex, layersRuleOf } from "./arch-map.mjs";
+import { declaresName, exposedSpans, importSpans } from "./arch-exposed.mjs";
+
 const START = /[A-Za-z_$]/;
 const PART = /[A-Za-z0-9_$]/;
 
@@ -39,7 +42,7 @@ function skipTemplate(text, at, line) {
 /**
  * Reads the identifier words of a source text. Comments, strings and the literal parts of
  * templates are skipped; the code inside a template `${...}` is read.
- * @returns {{ name: string, line: number }[]}
+ * @returns {{ name: string, line: number, start: number, end: number }[]}
  */
 export function identifierWords(text) {
   const found = [];
@@ -82,7 +85,7 @@ export function identifierWords(text) {
     } else if (START.test(ch) && (i === 0 || !PART.test(text[i - 1]))) {
       let end = i;
       while (end < n && PART.test(text[end])) end += 1;
-      found.push({ name: text.slice(i, end), line });
+      found.push({ name: text.slice(i, end), line, start: i, end });
       i = end;
     } else {
       i += 1;
@@ -140,9 +143,34 @@ export function identifierFaults(map) {
   return lines;
 }
 
+function inEntries(map, from, file) {
+  const layered = layersRuleOf(map.rules ?? [], from);
+  const unit = (map.units ?? []).find((item) => item.id === from);
+  if (!layered || !unit) return false;
+  const index = layerIndex(layered, unit.path, file);
+  return index >= 0 && layered.layers[index].name === "entries";
+}
+
+function within(spans, word) {
+  return spans.some(([start, end]) => word.start >= start && word.start < end);
+}
+
+/** The first hit of `rule.name` that no category keeps, or undefined. */
+function firstFault(map, rule, file, text, words) {
+  if (inEntries(map, rule.from, file) || declaresName(text, words, rule.name)) return undefined;
+  const hits = words.filter((word) => word.name === rule.name);
+  const signatures = Array.isArray(rule.expose) ? exposedSpans(text, words, rule.expose) : [];
+  const exposed = hits.filter((word) => within(signatures, word));
+  const imports = exposed.length > 0 ? importSpans(text, words) : [];
+  return hits.find((word) => !exposed.includes(word) && !within(imports, word));
+}
+
 /**
  * Violations of the `forbidden-name` rules of the unit `from` in one production `src` file:
- * one hit per file, on the first exact word of code equal to the name.
+ * one hit per file, on the first exact word of code equal to the name that no category keeps.
+ * A file keeps its hits when it is of the `entries` layer of the unit or declares the name; the
+ * signature of an exported declaration the rule lists in `expose`, and the import of that file,
+ * are kept too.
  */
 export function forbiddenNameViolations(map, file, from, text) {
   const found = [];
@@ -153,7 +181,7 @@ export function forbiddenNameViolations(map, file, from, text) {
     : [];
   for (const rule of map.rules ?? []) {
     if (rule.kind !== "forbidden-name" || rule.from !== from || !filled(rule.name)) continue;
-    const hit = words.find((word) => word.name === rule.name);
+    const hit = firstFault(map, rule, file, text, words);
     if (hit === undefined) continue;
     found.push({
       rule: rule.id,

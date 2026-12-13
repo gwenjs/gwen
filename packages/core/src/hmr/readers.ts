@@ -7,7 +7,6 @@
 import type { GwenErrorTarget } from "@gwenjs/schema";
 import { actorTablesFor } from "../actor/runtime/define-actor.js";
 import { CoreErrorCodes } from "../engine/engine-errors.js";
-import type { GwenEngine } from "../engine/engine-types.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { actorControlOf } from "./actor-installs.js";
 import { reportRespawnFailure } from "./hot-replace-actor.js";
@@ -15,6 +14,8 @@ import { rebuildInstall } from "./hot-replace-system.js";
 import { systemInstalls } from "./installs.js";
 import { actorOwnerOf } from "./scene-installs.js";
 import { readersOf, type ServiceReader } from "./service-readers.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 /** Readers whose bodies are retired and wait for the new service. */
 export interface RetiredReaders {
@@ -24,7 +25,7 @@ export interface RetiredReaders {
 
 /** Retire the live actor with this entity id. The returned function builds it again. */
 function retireActor(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   entityId: bigint | undefined,
 ): (() => boolean) | undefined {
   if (entityId === undefined) return undefined;
@@ -50,7 +51,7 @@ function retireActor(
  * is in `own` is left out: the swap installs that plugin again.
  */
 export function unsupportedReaders(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   keys: readonly string[],
   own: ReadonlySet<string>,
 ): string[] {
@@ -66,7 +67,7 @@ export function unsupportedReaders(
 }
 
 /** One reader could not be retired. Isolate that reader and keep retiring the others. */
-function reportRetiredReader(engine: GwenEngine, reader: ServiceReader, error: unknown): void {
+function reportRetiredReader(engine: ScopeEngine, reader: ServiceReader, error: unknown): void {
   if (reader.type !== "system" && reader.type !== "actor") return;
   const detail = error instanceof Error ? error.message : String(error);
   const target: GwenErrorTarget = { kind: reader.type, id: reader.id, name: reader.name };
@@ -90,7 +91,7 @@ function reportRetiredReader(engine: GwenEngine, reader: ServiceReader, error: u
  * @param engine - The engine that swaps the provider.
  * @param keys - The service keys the old provider owned.
  */
-export function retireReaders(engine: GwenEngine, keys: readonly string[]): RetiredReaders {
+export function retireReaders(engine: ScopeEngine, keys: readonly string[]): RetiredReaders {
   const pending: Array<() => boolean> = [];
   for (const reader of readersOf(engine, keys)) {
     try {

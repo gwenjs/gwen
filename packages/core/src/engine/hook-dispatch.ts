@@ -7,9 +7,10 @@ import { readLoopDepth } from "./engine-internals.js";
 import { afterPendingEntityOps } from "./engine-entities.js";
 import { isThenable } from "../context/error-isolation.js";
 import { CoreErrorCodes } from "./engine-errors.js";
-import type { GwenEngine } from "./engine-types.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks";
 import { createEntityId } from "../types/entity.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 type EngineHookFn = (...args: unknown[]) => unknown;
 
@@ -18,7 +19,7 @@ type EngineHookFn = (...args: unknown[]) => unknown;
  * A thenable pauses the rest of the list until it settles.
  */
 export function callHooksWithEngine(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hooks: readonly EngineHookFn[],
   args: readonly unknown[],
   start: number,
@@ -45,7 +46,7 @@ export function callHooksWithEngine(
 
 /** Run every handler at once. Each one pushes the engine context around its own call. */
 export function callHooksWithEngineParallel(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hooks: readonly EngineHookFn[],
   args: readonly unknown[],
 ): unknown {
@@ -72,7 +73,7 @@ export function callHooksWithEngineParallel(
  * Install the serial and parallel runners once.
  * `callHookWith.bind` happens here, not on each frame.
  */
-export function bindEngineOnHooks(engine: GwenEngine, hooks: Hookable<GwenRuntimeHooks>): void {
+export function bindEngineOnHooks(engine: ScopeEngine, hooks: Hookable<GwenRuntimeHooks>): void {
   const callWith = hooks.callHookWith.bind(hooks);
   const runSerial = (list: readonly EngineHookFn[], hookArgs: readonly unknown[]): unknown =>
     callHooksWithEngine(engine, list, hookArgs, 0);
@@ -89,7 +90,7 @@ export function bindEngineOnHooks(engine: GwenEngine, hooks: Hookable<GwenRuntim
  * A rejected handler is reported. It does not stop the other handlers.
  */
 export function emitEntityDestroy(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hooks: Hookable<GwenRuntimeHooks>,
   reportFailure: (id: EntityId, error: unknown) => void,
   id: EntityId,
@@ -371,7 +372,7 @@ function counted(list: readonly unknown[]): number {
   return total;
 }
 
-function hooksOf(engine: GwenEngine): Hookable<GwenRuntimeHooks> {
+function hooksOf(engine: ScopeEngine): Hookable<GwenRuntimeHooks> {
   const cached = resolvedHooks.get(engine);
   if (cached !== undefined) return cached;
   const hooks = unwrapEngine(engine).hooks;
@@ -393,7 +394,12 @@ function mustDispatch(hooks: Hookable<GwenRuntimeHooks>, name: TrackedHook): boo
   return liveCount(counts, name) !== 0;
 }
 
-function reportHookFailure(engine: GwenEngine, source: string, id: EntityId, error: unknown): void {
+function reportHookFailure(
+  engine: ScopeEngine,
+  source: string,
+  id: EntityId,
+  error: unknown,
+): void {
   const message = error instanceof Error ? error.message : String(error);
   engine.errors.emit({
     level: "error",
@@ -406,7 +412,7 @@ function reportHookFailure(engine: GwenEngine, source: string, id: EntityId, err
 }
 
 function isolateHook<Args extends readonly unknown[]>(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   id: EntityId,
   source: string,
   handler: (...handlerArgs: Args) => unknown,
@@ -428,7 +434,7 @@ function isolateHook<Args extends readonly unknown[]>(
 }
 
 function fireEntitySpawn(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hooks: Hookable<GwenRuntimeHooks>,
   id: EntityId,
 ): void {
@@ -446,14 +452,14 @@ function fireEntitySpawn(
 }
 
 /** `entity:spawn` handlers see `engine` as current. A handler failure is reported. */
-export function emitEntitySpawn(engine: GwenEngine, id: EntityId): void {
+export function emitEntitySpawn(engine: ScopeEngine, id: EntityId): void {
   const hooks = hooksOf(engine);
   fireEntitySpawn(engine, hooks, id);
 }
 
 /** One listener check, then one `entity:spawn` per accepted id. */
 export function emitBulkSpawn(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   spawned: Uint32Array,
   generations: Uint32Array,
 ): void {
@@ -469,7 +475,7 @@ export function emitBulkSpawn(
 }
 
 /** `actor:enable` for a pooled actor that was acquired again. */
-export function emitActorEnable(engine: GwenEngine, id: EntityId): void {
+export function emitActorEnable(engine: ScopeEngine, id: EntityId): void {
   const actorHooks = hooksOf(engine);
   if (!mustDispatch(actorHooks, "actor:enable")) return;
   const args: [EntityId] = [id];
@@ -485,7 +491,7 @@ export function emitActorEnable(engine: GwenEngine, id: EntityId): void {
 }
 
 /** `actor:disable` for a pooled actor that was released. */
-export function emitActorDisable(engine: GwenEngine, id: EntityId): void {
+export function emitActorDisable(engine: ScopeEngine, id: EntityId): void {
   const disableHooks = hooksOf(engine);
   if (!mustDispatch(disableHooks, "actor:disable")) return;
   const args: [EntityId] = [id];
@@ -502,7 +508,7 @@ export function emitActorDisable(engine: GwenEngine, id: EntityId): void {
 
 /** `prefab:instantiate` after the prefab components are on the entity. */
 export function emitPrefabInstantiate(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   id: EntityId,
   extensions: Readonly<Partial<GwenPrefabExtensions>>,
 ): void {
@@ -525,7 +531,7 @@ export function emitPrefabInstantiate(
  * No listener and no spy: returns before a closure or a queue slot.
  */
 export function queuePrefabInstantiate(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   id: EntityId,
   extensions: Readonly<Partial<GwenPrefabExtensions>>,
 ): void {

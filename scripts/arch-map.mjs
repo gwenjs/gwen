@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { exposeFaults } from "./arch-exposed.mjs";
 import { isProductionPath } from "./move-proof-paths.mjs";
 
 const MAP = "architecture/map.json";
@@ -131,6 +132,7 @@ function errorsFor(root, units, rules = [], tracked = false) {
       if (!ids.has(from)) errors.push(`rule ${rule.id}: unknown unit ${from}`);
       if (typeof rule.name !== "string" || rule.name.length === 0)
         errors.push(`rule ${rule.id}: empty name`);
+      for (const line of exposeFaults(root, rule)) errors.push(`rule ${rule.id}: ${line}`);
     }
     const found = recordNames(root, rule.record);
     if (found.length === 0) errors.push(`rule ${rule.id}: record ${rule.record} matches no file`);

@@ -58,4 +58,3 @@ export type { EngineErrorBus } from "./types/error-bus";
 export type { GwenEngineOptions } from "./types/options";
 export type { EngineCapacity, EngineFrame, EngineFrameInternal } from "./types/frame";
 export type { EngineFramePhaseMs, EngineStats } from "./types/frame";
-export type { GwenEngine } from "./types/engine";

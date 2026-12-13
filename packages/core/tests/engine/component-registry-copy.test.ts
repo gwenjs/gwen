@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { createRealEngine, type RealEngineHandle } from "../../src/testing/create-real-engine.js";
 
 describe("registeredComponentTypes copy", () => {

@@ -97,7 +97,7 @@ it("the baseline has no size row for the chunk files", () => {
       line.includes('"rule":"forbidden-name:GwenEngine"') &&
       line.includes('"file":"packages/core/src/engine/chunk-query.ts"'),
   );
-  expect(nameRows.length).toBe(1);
+  expect(nameRows).toEqual([]);
   expect(query.split("\n").length).toBeLessThan(500);
 });
 

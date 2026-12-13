@@ -8,7 +8,8 @@
 import { createDisposable } from "../disposable.js";
 import { HOT_LAYOUT, type LayoutInstall, type LayoutRecord } from "../actor/runtime/dev-seam.js";
 import type { LayoutDefinition, PlaceHandle } from "../actor/runtime/types.js";
-import type { GwenEngine } from "../engine/engine-types.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 /** A layout definition in a dev build. */
 export interface HotLayoutDefinition<
@@ -33,7 +34,7 @@ export function layoutRecordOf<Refs extends Record<string, PlaceHandle<unknown>>
 /** Record a handle on its layout. The engine drops it when it stops. */
 export function trackLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   definition: LayoutDefinition<Refs>,
-  engine: GwenEngine,
+  engine: ScopeEngine,
   install: Omit<LayoutInstall, "engine">,
 ): void {
   const record = layoutRecordOf(definition);

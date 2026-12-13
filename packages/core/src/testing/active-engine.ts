@@ -1,5 +1,5 @@
 import { engineContext } from "../engine/context.js";
-import type { GwenEngine } from "../engine/engine-types.js";
+import type { GwenEngine } from "../engine/types/engine.js";
 
 /** Makes `engine` the active engine, so `useEngine()` returns it. Replaces a current engine. */
 export function setActiveEngine(engine: GwenEngine): void {

@@ -1,7 +1,7 @@
+import type { ScopeEngine } from "../../context/scope";
 import type { ActorDefinition } from "./types";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { EntityId } from "../../engine/engine-api";
-import type { GwenEngine } from "../../engine/engine-types";
 import type { Query } from "../../engine/chunk-query";
 import {
   popPerEntitySuppress,
@@ -81,7 +81,7 @@ function isRegisteredQuery<const C extends readonly ComponentDef[]>(
 /** `each()` warns on entry. Suppress only that call, then walk the live query. */
 function suppressedEach<const C extends readonly ComponentDef[]>(
   query: Query<C>,
-  engine: GwenEngine,
+  engine: ScopeEngine,
 ): ReturnType<Query<C>["each"]> {
   pushPerEntitySuppress(engine);
   try {

@@ -2,7 +2,8 @@ import { GwenError } from "@gwenjs/schema";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge";
 import { validateEngineConfig } from "./engine-config-validator";
 import { CoreErrorCodes } from "./engine-errors.js";
-import type { GwenEngine, GwenEngineOptions } from "./engine-types.js";
+import type { GwenEngineOptions } from "./engine-types.js";
+import type { GwenEngine, GwenEngineHooksFacet } from "./types/engine.js";
 import type { InitWasmOptions } from "../bridge/wasm-bridge-types.js";
 import { GwenEngineImpl } from "./gwen-engine.js";
 import { claimAutoFallback } from "../bridge/wasm-instance-provider";
@@ -21,7 +22,10 @@ function engineFieldsOf(opts: GwenEngineOptions & InitWasmOptions): GwenEngineOp
   return engine;
 }
 
-function warnAutoFallback(engine: GwenEngine, bridge: WasmBridgeImpl | undefined): GwenEngine {
+function warnAutoFallback<E extends GwenEngineHooksFacet>(
+  engine: E,
+  bridge: WasmBridgeImpl | undefined,
+): E {
   if (!(bridge instanceof WasmBridgeImpl)) return engine;
   const fallback = bridge.pullAutoFallback();
   if (fallback === undefined) return engine;

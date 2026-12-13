@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Types, defineComponent } from "../../src/schema";
 import { createEngine } from "../../src/node";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry";
 import { componentStaging } from "../../src/engine/chunk-lanes";
 import { EntityComponentRows } from "../../src/engine/entity-component-rows";

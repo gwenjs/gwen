@@ -4,7 +4,7 @@ import { defineLayout } from "../../src/actor/runtime/define-layout";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { placeActor } from "../../src/actor/runtime/place";
 import { useLayout } from "../../src/actor/runtime/use-layout";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { hotReplaceLayout } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";
 import { defineComponent, Types } from "../../src/schema";

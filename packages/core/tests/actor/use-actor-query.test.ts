@@ -7,7 +7,7 @@ import { useActorQuery } from "../../src/actor/runtime/use-actor-query";
 import { createEngine } from "../../src/node";
 import { createEntityId } from "../../src/types/entity";
 import type { EntityId } from "../../src/engine/engine-api";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 
 const Position = stubComponent("Position");
 const SimplePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);

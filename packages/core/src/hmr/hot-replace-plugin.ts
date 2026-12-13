@@ -18,13 +18,15 @@
 
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes, GwenPluginDependencyError } from "../engine/engine-errors.js";
-import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import { isLive, settle } from "./frame.js";
 import { type CascadePlan, planCascade } from "./plugin-cascade.js";
 import { pluginHostOf } from "./plugin-host.js";
 import { markSwap } from "./plugin-swap.js";
 import { retireReaders, unsupportedReaders } from "./readers.js";
 import type { GwenHotReloadReason, GwenHotReport } from "./types.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 function applied(name: string, count: number, detail?: string): GwenHotReport {
   if (detail === undefined) return { status: "applied", kind: "plugin", name, count };
@@ -44,7 +46,7 @@ function isPluginInUse(error: unknown): error is GwenPluginDependencyError {
  * A throwing `setup` already published `CORE:PLUGIN_SETUP_ERROR` (`reportSetupError`).
  * Any other rejection of `use` publishes nothing: this emits one runtime error for it.
  */
-function reportRejectedSetup(engine: GwenEngine, name: string, error: unknown): void {
+function reportRejectedSetup(engine: ScopeEngine, name: string, error: unknown): void {
   const detail = error instanceof Error ? error.message : String(error);
   engine.errors.emit({
     level: "error",
@@ -58,7 +60,7 @@ function reportRejectedSetup(engine: GwenEngine, name: string, error: unknown): 
 
 /** A throwing `hot.save` or `hot.restore`: one runtime error naming the plugin, the swap goes on. */
 function reportHotFailure(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   name: string,
   half: "save" | "restore",
   error: unknown,
@@ -95,7 +97,7 @@ function reportHotFailure(
  * @returns The swap report. `name` is `prevName`.
  */
 export async function hotReplacePlugin(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   prevName: string,
   next: GwenPlugin,
 ): Promise<GwenHotReport> {
@@ -178,7 +180,7 @@ export async function hotReplacePlugin(
 
 /** `unuse` then `use`, as the plugin swap before hot state. */
 async function swap(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   prevName: string,
   next: GwenPlugin,
   installed: boolean,
@@ -206,7 +208,7 @@ async function swap(
 }
 
 async function removeMember(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   prevName: string,
   member: GwenPlugin,
 ): Promise<GwenHotReport | undefined> {
@@ -219,7 +221,7 @@ async function removeMember(
 }
 
 async function installMember(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   prevName: string,
   member: GwenPlugin,
   setupReported: () => boolean,

@@ -1,4 +1,6 @@
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import { unwrapEngine } from "../../../engine/engine-local";
+import type { GwenEngineHooksFacet } from "../../../engine/types/engine";
 import { componentStaging } from "../../../engine/chunk-lanes";
 import { componentRegistryFor } from "../../../engine/engine-component-registry";
 import type { EntityId } from "../../../engine/engine-api";
@@ -11,7 +13,7 @@ import type { PrefabDefinition } from "../define-prefab";
 import type { ComponentDef } from "../../../system/runtime/define-system";
 
 /** The engine type the registry, staging and string pool are keyed by. */
-type RowEngine = Parameters<typeof componentStaging>[0];
+type RowEngine = GwenPluginEngine & GwenEngineHooksFacet;
 
 /**
  * Resets the rows of one pool's entities to the component defaults, then the prefab defaults.

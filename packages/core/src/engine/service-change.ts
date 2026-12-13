@@ -4,7 +4,8 @@ import { isThenable } from "../context/error-isolation.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import { engineDev } from "./dev-seam.js";
 import type { ServiceWriteResult } from "./service-container.js";
-import type { GwenEngine } from "./engine-types.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 export interface ServiceChangeNotice {
   readonly hook: "service:provided" | "service:removed";
@@ -15,7 +16,7 @@ export interface ServiceChangeNotice {
 }
 
 function reportServiceHookFailure(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hook: string,
   key: string,
   error: unknown,
@@ -31,7 +32,7 @@ function reportServiceHookFailure(
 }
 
 function runServiceListener(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hook: ServiceChangeNotice["hook"],
   key: string,
   handler: (event: ServiceChangeEvent) => unknown,
@@ -53,7 +54,7 @@ function runServiceListener(
 }
 
 function fireServiceChange(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   hook: ServiceChangeNotice["hook"],
   key: string,
   event: ServiceChangeEvent,
@@ -70,7 +71,7 @@ function fireServiceChange(
   );
 }
 
-export function emitServiceChange(engine: GwenEngine, notice: ServiceChangeNotice): void {
+export function emitServiceChange(engine: ScopeEngine, notice: ServiceChangeNotice): void {
   // The registry only emits keys it stored; value comes from the same store.
   const fields = {
     key: notice.key,
@@ -89,7 +90,7 @@ export function emitServiceChange(engine: GwenEngine, notice: ServiceChangeNotic
 }
 
 export function announceDirectWrite(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   key: string,
   value: unknown,
   write: ServiceWriteResult,

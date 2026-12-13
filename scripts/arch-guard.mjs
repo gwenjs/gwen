@@ -131,7 +131,7 @@ function mapChanges(baseMap, headMap) {
     const sig = (item) => {
       const from = Object.hasOwn(item, "from") ? `1${item.from}` : "0";
       // Fields that decide what a rule allows, besides `from`: a change of one is a loosening.
-      const body = [item.layers, item.name, item.words, item.max];
+      const body = [item.layers, item.name, item.words, item.max, item.public, item.expose];
       if (item.kind === "identifiers") body.push(item.allow);
       return `${from}\0${JSON.stringify(body.map((value) => value ?? null))}`;
     };

@@ -9,7 +9,7 @@ import {
   type DefinitionInstances,
 } from "../../src/actor/runtime/define-actor";
 import type { EntityId } from "../../src/engine/engine-api";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import type { GwenEngineInstanceFacet } from "../../src/engine/types/engine";
 
 describe("define-actor engine types", () => {
@@ -29,7 +29,7 @@ describe("define-actor engine types", () => {
     expectTypeOf<Args[1]>().toEqualTypeOf<Set<GwenEngineInstanceFacet>>();
   });
 
-  it("ActorContext is exported with a GwenEngine engine", () => {
-    expectTypeOf<ActorContext["engine"]>().toEqualTypeOf<GwenEngine>();
+  it("ActorContext hands the scope engine, which is a GwenEngine", () => {
+    expectTypeOf<ActorContext["engine"]>().toExtend<GwenEngine>();
   });
 });

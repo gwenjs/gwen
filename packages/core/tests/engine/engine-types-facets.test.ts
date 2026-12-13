@@ -23,6 +23,9 @@ const FACETS: Readonly<Record<string, readonly string[]>> = {
   "engine.ts": ["GwenEngine"],
 };
 
+/** Facet modules the old path no longer re-exports: internal files import `GwenEngine` from `types/engine`. */
+const DROPPED_FROM_OLD_PATH: ReadonlySet<string> = new Set(["engine.ts"]);
+
 /** Names declared once in `@gwenjs/schema`; the facet module re-exports them. */
 const DECLARED_IN_SCHEMA: ReadonlySet<string> = new Set(["EngineErrorBus", "EngineFrame"]);
 
@@ -83,7 +86,8 @@ describe("engine-types facets", () => {
       const reexported = declarations
         .filter((declaration) => declaration.file === target)
         .flatMap((declaration) => declaration.names);
-      expect(reexported.sort(), `engine-types.ts re-exports ${file}`).toEqual([...names].sort());
+      const wanted = DROPPED_FROM_OLD_PATH.has(file) ? [] : [...names].sort();
+      expect(reexported.sort(), `engine-types.ts re-exports ${file}`).toEqual(wanted);
     }
     expect(read(oldPath)).toContain("export function checkPluginApiVersion");
   });

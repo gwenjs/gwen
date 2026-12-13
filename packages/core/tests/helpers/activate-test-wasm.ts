@@ -1,4 +1,4 @@
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 
 /** Marks the per-engine bridge active so `start()` can schedule frames. */
 export function activateTestWasm(engine: GwenEngine): void {

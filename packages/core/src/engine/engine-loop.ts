@@ -7,7 +7,7 @@ import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { popEngine, pushEngine } from "./engine-local.js";
 import { isThenable } from "../context/error-isolation.js";
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
-import type { EngineFrame, EngineFramePhaseMs, GwenEngine } from "./engine-types.js";
+import type { EngineFrame, EngineFramePhaseMs } from "./engine-types.js";
 import type { EngineErrorPolicy } from "./engine-error-policy.js";
 import type { EngineMemory } from "./engine-memory.js";
 import type { EngineStateMachine } from "./engine-state.js";
@@ -27,6 +27,8 @@ import { recordPhaseBudget } from "./phase-budget.js";
 import { setFramePhase } from "./engine-internals.js";
 import { transformBridge } from "../bridge/transform-bridge.js";
 import { beginPass, setPassOn } from "./dev-seam.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 /** The frame clock. The scope timer reads it through the engine's frame meter. */
 function clockNow(): number {
@@ -52,7 +54,7 @@ export interface EngineLoopModules {
 }
 
 export interface EngineLoopDeps {
-  owner: GwenEngine;
+  owner: ScopeEngine;
   config: EngineLoopConfig;
   hooks: Hookable<GwenRuntimeHooks>;
   stats: EngineStatsRecorder;

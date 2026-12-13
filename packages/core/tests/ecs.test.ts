@@ -9,7 +9,7 @@ import { normalizeComponentTypesForQuery } from "../src/core/component-type-norm
 import { createEngine } from "../src/node";
 import { CoreErrorCodes } from "../src/engine/engine-errors";
 import { readLiveQueryIds, setEntityDormant } from "../src/engine/engine-internals";
-import type { GwenEngine } from "../src/engine/engine-types";
+import type { GwenEngine } from "../src/engine/types/engine";
 import { defineComponent, Types } from "../src/schema";
 import { entityGeneration, entityIndex, unpackEntityId, type EntityId } from "../src/types/entity";
 

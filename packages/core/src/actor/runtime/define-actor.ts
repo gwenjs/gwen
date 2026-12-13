@@ -42,7 +42,6 @@ import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { afterPendingEntityOps } from "../../engine/engine-entities.js";
 import { isChunkLoopOpen } from "../../engine/engine-internals.js";
 import { createDisposable } from "../../disposable.js";
-import type { GwenEngine } from "../../engine/types/engine";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api";
 import type { ComponentDef } from "../../system/runtime/define-system";
@@ -66,6 +65,8 @@ import { _actorScopes, actorTablesFor } from "./actor-context";
 import { DefinitionInstances } from "./definition-instances";
 import { incompleteActorDefinition } from "./incomplete-definition";
 
+import type { ScopeEngine } from "../../context/scope";
+
 export { actorIdentityFor, actorTablesFor, tryUseEntityId, useEntityId } from "./actor-context";
 export { _getActorEntityId } from "./actor-context";
 export type { ActorTables } from "./actor-context";
@@ -86,7 +87,7 @@ export { onDestroy, onDisable, onEnable, onReset, onRelease, onStart } from "./l
 export interface ActorContext {
   entityId: EntityId;
   instance: ActorInstance<unknown>;
-  engine: GwenEngine;
+  engine: ScopeEngine;
 }
 
 /**
@@ -98,7 +99,7 @@ export interface ActorContext {
 export function _getActorContext(): {
   entityId: EntityId;
   instance: ActorInstance<unknown>;
-  engine: GwenEngine;
+  engine: ScopeEngine;
 } | null {
   return _actorCtx.get();
 }
@@ -111,7 +112,7 @@ export function _getActorContext(): {
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` when no actor is current.
  * @internal
  */
-export function _getActorEngine(composable: string): GwenEngine {
+export function _getActorEngine(composable: string): ScopeEngine {
   const ctx = _actorCtx.get();
   if (ctx === null) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ACTOR_CONTEXT, composable);
@@ -240,11 +241,11 @@ export function defineActor<Props, PublicAPI>(
     factory = prefabOrFactory;
     options = factoryOrOptions;
   }
-  const _buckets = new WeakMap<GwenEngine, Map<EntityId, ActorInstance<PublicAPI>>>();
-  const _engines = new Set<GwenEngine>();
+  const _buckets = new WeakMap<ScopeEngine, Map<EntityId, ActorInstance<PublicAPI>>>();
+  const _engines = new Set<ScopeEngine>();
   const _instances = new DefinitionInstances<PublicAPI>(_buckets, _engines);
 
-  function bucketFor(engine: GwenEngine): Map<EntityId, ActorInstance<PublicAPI>> {
+  function bucketFor(engine: ScopeEngine): Map<EntityId, ActorInstance<PublicAPI>> {
     const existing = _buckets.get(engine);
     if (existing) return existing;
     const created = new Map<EntityId, ActorInstance<PublicAPI>>();
@@ -252,7 +253,7 @@ export function defineActor<Props, PublicAPI>(
     return created;
   }
 
-  function resolveEngine(): GwenEngine {
+  function resolveEngine(): ScopeEngine {
     const current = engineContext.tryUse();
     if (current) {
       const real = unwrapEngine(current);
@@ -272,7 +273,7 @@ export function defineActor<Props, PublicAPI>(
     );
   }
 
-  function engineOwning(entityId: EntityId): GwenEngine | null {
+  function engineOwning(entityId: EntityId): ScopeEngine | null {
     const current = engineContext.tryUse();
     if (current) {
       const real = unwrapEngine(current);
@@ -288,7 +289,7 @@ export function defineActor<Props, PublicAPI>(
   let _log: IGwenLogger | null = null;
 
   /** Register the instance on this engine only. */
-  function registerInstance(engine: GwenEngine, instance: ActorInstance<PublicAPI>): void {
+  function registerInstance(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
     const { entityId } = instance;
     bucketFor(engine).set(entityId, instance);
 
@@ -308,7 +309,7 @@ export function defineActor<Props, PublicAPI>(
    * A factory or an `onStart` that throws rolls the spawn back, then the error goes on unchanged.
    */
   function startInstance(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     instance: ActorInstance<PublicAPI>,
     actorScope: GwenScope,
     props: Props | undefined,
@@ -347,7 +348,7 @@ export function defineActor<Props, PublicAPI>(
    * Undo a spawn whose factory or `onStart` threw: same teardown as despawn().
    * A failure here is logged, so the caller still gets the original error.
    */
-  function abortSpawn(engine: GwenEngine, instance: ActorInstance<PublicAPI>): void {
+  function abortSpawn(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
     // Already torn down: the actor despawned itself before it threw.
     if (!_actorScopes.has(instance)) return;
     // Child despawn resolves the current engine, and a deferred start has none.
@@ -367,7 +368,7 @@ export function defineActor<Props, PublicAPI>(
    * Returns the first error only when one threw; the later ones are logged with `message`.
    */
   function despawnChildren(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     instance: ActorInstance<PublicAPI>,
     message: string,
   ): { error: unknown } | undefined {
@@ -491,7 +492,7 @@ export function defineActor<Props, PublicAPI>(
    * A child or a cleanup that throws still lets the other children, the entity and the tables go,
    * then the first error goes on (children first, then the own cleanup); later ones are logged.
    */
-  function teardown(engine: GwenEngine, instance: ActorInstance<PublicAPI>): void {
+  function teardown(engine: ScopeEngine, instance: ActorInstance<PublicAPI>): void {
     const { entityId } = instance;
 
     // ── Children cascade ────────────────────────────────────────────────────
@@ -598,7 +599,7 @@ export function defineActor<Props, PublicAPI>(
      * The entity and its components stay. The returned function builds the instance again.
      */
     const retire = (
-      engine: GwenEngine,
+      engine: ScopeEngine,
       instance: ActorInstance<PublicAPI>,
     ): (() => RespawnResult) => {
       const { entityId } = instance;
@@ -685,7 +686,7 @@ export function defineActor<Props, PublicAPI>(
       };
     };
     /** Run the current body again on a live instance. The entity and its components stay. */
-    const respawn = (engine: GwenEngine, instance: ActorInstance<PublicAPI>): RespawnResult =>
+    const respawn = (engine: ScopeEngine, instance: ActorInstance<PublicAPI>): RespawnResult =>
       retire(engine, instance)();
 
     const swapListeners = new Set<() => void>();

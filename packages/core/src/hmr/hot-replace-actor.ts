@@ -1,11 +1,12 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import { CoreErrorCodes } from "../engine/engine-errors.js";
-import type { GwenEngine } from "../engine/engine-types.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import { isLive, settle } from "./frame.js";
 import { actorControlOf } from "./actor-installs.js";
 import type { HotActorControl, RespawnResult } from "../actor/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 function applied(name: string, count: number): GwenHotReport {
   return { status: "applied", kind: "actor", name, count };
@@ -13,7 +14,7 @@ function applied(name: string, count: number): GwenHotReport {
 
 /** Isolate the instance whose factory or `onStart` threw and publish `CORE:PLUGIN_RUNTIME_ERROR`. */
 export function reportRespawnFailure(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   name: string,
   result: Extract<RespawnResult, { readonly ok: false }>,
 ): void {

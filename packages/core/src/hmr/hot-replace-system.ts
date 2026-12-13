@@ -1,11 +1,12 @@
 import { CoreErrorCodes } from "../engine/engine-errors.js";
-import type { GwenEngine } from "../engine/engine-types.js";
 import { isolateTarget } from "../context/error-isolation.js";
 import type { DiscoverablePlugin } from "../system/runtime/define-system";
 import { isLive, settle } from "./frame.js";
 import { controlOf, recordOf } from "./installs.js";
 import type { RetiredSystem, SystemInstall } from "../system/runtime/dev-seam.js";
 import type { GwenHotReport } from "./types.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 function applied(name: string, count: number): GwenHotReport {
   return { status: "applied", kind: "system", name, count };
@@ -85,7 +86,7 @@ export async function hotReplaceSystem<Args extends unknown[]>(
   if (record === undefined || record.installs.size === 0) return applied(name, 0);
   if (recordOf(next) === undefined || next.name !== name) return applied(name, 0);
 
-  const engines: GwenEngine[] = [];
+  const engines: ScopeEngine[] = [];
   for (const install of record.installs) {
     if (!engines.includes(install.engine)) engines.push(install.engine);
   }

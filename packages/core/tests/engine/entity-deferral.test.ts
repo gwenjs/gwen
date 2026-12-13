@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "../../src/node";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors";
 import {
   createEntityDeferral,

@@ -1,7 +1,7 @@
 import { createEngineLocal } from "../engine/engine-local.js";
-import type { GwenEngine } from "../engine/engine-types.js";
 import type { SystemHandle } from "../scene/runtime/system-handle.js";
 import { devNoteScenePresence } from "../scene/engine-plugin.js";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 
 /**
  * Per-engine registry of scene handles, filled only in dev. In production the handlers
@@ -19,7 +19,7 @@ export const sceneHandles = createEngineLocal<Map<string, SystemHandle[]>>(() =>
  * In production the handlers close over `handles`. The map is filled only in dev.
  */
 export function registerSceneHandles(
-  engine: GwenEngine,
+  engine: GwenPluginEngine,
   name: string,
   handles: SystemHandle[],
 ): void {

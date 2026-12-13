@@ -15,7 +15,8 @@ import {
   createEngine as coreCreateEngine,
   setupGwen as coreSetupGwen,
 } from "./engine/engine-factory.js";
-import type { GwenEngine, GwenEngineOptions } from "./engine/engine-types.js";
+import type { GwenEngineOptions } from "./engine/engine-types.js";
+import type { GwenEngine } from "./engine/types/engine.js";
 import type {
   CoreVariant,
   GwenCoreGlueFactoryModule,

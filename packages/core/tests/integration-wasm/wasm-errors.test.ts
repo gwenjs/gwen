@@ -17,7 +17,7 @@ import {
   type CoreWasmErrorCode,
 } from "../../src/engine/engine-errors.js";
 import { createEngine } from "../../src/engine/engine-factory.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { toGwenWasmError, WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 

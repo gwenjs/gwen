@@ -1,7 +1,8 @@
 import { wrapAngle } from "@gwenjs/math";
 
 import { FLAG_HAS_TRANSFORM, FLAG_TELEPORT } from "../bridge/shared-memory.js";
-import type { EngineFrame, EngineFrameInternal, GwenEngine } from "./engine-types.js";
+import type { EngineFrame, EngineFrameInternal } from "./engine-types.js";
+import type { GwenEngineHooksFacet } from "./types/engine.js";
 
 /** Caller-owned sample. The helper writes these fields and allocates nothing. */
 export interface InterpolatedTransform2D {
@@ -167,7 +168,9 @@ function hasHistory(frame: EngineFrame): frame is EngineFrameInternal {
  * before the fixed seed and after `stop()`. Game and plugin code reads `transform:2d` instead.
  * @internal
  */
-export function transformPairOf(engine: Pick<GwenEngine, "frame">): TransformPair2D | null {
+export function transformPairOf(
+  engine: Pick<GwenEngineHooksFacet, "frame">,
+): TransformPair2D | null {
   const frame = engine.frame;
   return hasHistory(frame) ? frame.transforms2D : null;
 }

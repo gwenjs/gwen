@@ -9,7 +9,7 @@ import {
 } from "@gwenjs/schema";
 import { GwenScope } from "../../src/context/scope";
 import { createEngine } from "../../src/node";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { GwenHookNameError } from "../../src/engine/engine-errors";
 import { defineHooks } from "../../src/hooks/define-hooks";
 import { emit } from "../../src/hooks/emit";

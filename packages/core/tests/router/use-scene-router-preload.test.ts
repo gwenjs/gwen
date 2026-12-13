@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 import { createEngine } from "../../src/node.js";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { useEngine } from "../../src/engine/engine-local.js";
 import { GwenScenePreloadError } from "../../src/scene/scene-preload-error.js";
 import { defineScene } from "../../src/scene/runtime/define-scene.js";

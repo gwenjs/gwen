@@ -6,7 +6,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 
 import { defineWasmSurface, useWasmSurface, type WasmSurfaceSpec } from "../../src/bridge/index.js";
 import { CoreErrorCodes, createEngine, GwenWasmError } from "../../src/index.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import { createRealEngine } from "../../src/testing/create-real-engine.js";
 

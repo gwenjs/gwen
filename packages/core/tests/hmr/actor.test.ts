@@ -11,7 +11,7 @@ import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool"
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { useChildren } from "../../src/actor/runtime/use-children";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { onCleanup } from "../../src/hooks/index";
 import { hotReplaceActor } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";

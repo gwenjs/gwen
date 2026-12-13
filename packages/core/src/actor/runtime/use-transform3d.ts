@@ -10,13 +10,15 @@
 
 import type { TransformSample3D } from "@gwenjs/schema";
 import { createDisposable } from "../../disposable";
-import type { GwenEngine } from "../../engine/engine-types";
 import type { MemoryView } from "../../engine/engine-memory";
 import { getWasmBridge, type WasmBridge } from "../../bridge/wasm-bridge";
 import { transformBridge } from "../../bridge/transform-bridge";
 import { entityIndex } from "../../engine/engine-api";
 import { TransformReader3DImpl } from "../../engine/transform-reader-3d";
 import { _getActorEngine, _getActorEntityId } from "./define-actor";
+import type { GwenEngineHooksFacet, GwenEngineDisposablesFacet } from "../../engine/types/engine";
+
+type EngineParts = GwenEngineHooksFacet & GwenEngineDisposablesFacet;
 
 const SCRATCH_BYTES = 40;
 const SCRATCH_FLOATS = 10;
@@ -45,7 +47,7 @@ interface RawScratch {
   read(slot: number): TransformSample3D | undefined;
 }
 
-const scratches = new WeakMap<GwenEngine, RawScratch>();
+const scratches = new WeakMap<EngineParts, RawScratch>();
 
 function writeSample(sample: TransformSample3D, floats: Float32Array): void {
   sample.x = floats[0] ?? 0;
@@ -71,7 +73,7 @@ function writeSample(sample: TransformSample3D, floats: Float32Array): void {
  * A caller that owns the bridge disposes it after `stop()` returns, which is still after
  * this free.
  */
-function openScratch(engine: GwenEngine, bridge: WasmBridge): RawScratch {
+function openScratch(engine: EngineParts, bridge: WasmBridge): RawScratch {
   const ptr = bridge.allocSharedBuffer(SCRATCH_BYTES);
   let view: MemoryView<"f32">;
   try {
@@ -115,7 +117,7 @@ function openScratch(engine: GwenEngine, bridge: WasmBridge): RawScratch {
 }
 
 function rawPose(
-  engine: GwenEngine,
+  engine: EngineParts,
   bridge: WasmBridge,
   slot: number,
 ): TransformSample3D | undefined {

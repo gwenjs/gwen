@@ -10,7 +10,7 @@ import { GwenError } from "@gwenjs/schema";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { GwenConfigError, setupGwen } from "@gwenjs/core";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
 

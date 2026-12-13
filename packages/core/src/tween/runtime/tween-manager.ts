@@ -3,10 +3,10 @@
  * Lifecycle managed by TweenPlugin — do not instantiate directly.
  */
 import { useEngine } from "../../engine/engine-local.js";
-import type { GwenEngine } from "../../engine/engine-types.js";
 import type { TweenHandle, TweenOptions, TweenableValue } from "./tween-types.js";
 import { TweenPool, type TweenPoolPolicy } from "./tween-pool.js";
 import type { GwenEngineBase, IGwenLogger } from "@gwenjs/schema";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -60,7 +60,7 @@ export class TweenManager {
  *
  * @throws If TweenPlugin is not installed.
  */
-export function getTweenManager(engine?: GwenEngine): TweenManager {
+export function getTweenManager(engine?: Pick<GwenPluginEngine, "inject">): TweenManager {
   const resolvedEngine = engine ?? useEngine();
   return resolvedEngine.inject("tween:manager");
 }

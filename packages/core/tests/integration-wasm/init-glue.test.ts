@@ -13,7 +13,7 @@ import * as physics3d from "@gwenjs/core/wasm/physics3d/factory";
 import { beforeAll, expect, it } from "vitest";
 
 import { createEngine } from "../../src/node.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
 import { GwenWasmMismatchError } from "../../src/engine/wasm-contract.js";
