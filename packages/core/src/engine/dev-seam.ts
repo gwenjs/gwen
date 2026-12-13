@@ -86,7 +86,12 @@ export function engineDev(): EngineDev {
 }
 
 /** Start a frame pass on the dev side. See {@link EngineDev.beginPass}. */
-export function beginPass(engine: ScopeEngine, frame: number, on: boolean, now: () => number): void {
+export function beginPass(
+  engine: ScopeEngine,
+  frame: number,
+  on: boolean,
+  now: () => number,
+): void {
   current.beginPass(engine, frame, on, now);
 }
 
