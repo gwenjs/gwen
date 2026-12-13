@@ -2,7 +2,15 @@
  * @file gwen:bvh-prebake through the real Vite pipeline.
  */
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer as createHttpServer, request as httpRequest, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -625,8 +633,8 @@ it("project roots do not share a parent directory", () => {
   const first = dirname(project({ "src/keep.ts": "export {}\n" }));
   const second = dirname(project({ "src/keep.ts": "export {}\n" }));
   expect(first).not.toBe(second);
-  expect(first).not.toBe(tmpdir());
-  expect(second).not.toBe(tmpdir());
+  expect(dirname(first)).toBe(realpathSync(tmpdir()));
+  expect(dirname(second)).toBe(realpathSync(tmpdir()));
 });
 
 it("the dev middleware refuses a path above the root while a known file lies there", async () => {
