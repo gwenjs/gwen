@@ -400,6 +400,14 @@ it("variant-guard/value-import-3d-in-2d raises with the exact message, hint and 
   await expectGuardError(name, "@gwenjs/physics3d", what, fix);
 });
 
+it("variant-guard/define-layers-3d-in-2d raises with the exact message, hint and position", async () => {
+  const name = "define-layers-3d-in-2d";
+  const what = `[gwen()] ${importerPath()} imports @gwenjs/physics3d, which needs the "physics3d" variant; the build is "physics2d".`;
+  const fix =
+    'Fix: Add "@gwenjs/physics3d" to modules in gwen.config.ts (the variant follows), or remove the import.';
+  await expectGuardError(name, "@gwenjs/physics3d", what, fix);
+});
+
 it("variant-guard/undeclared-2d-in-2d raises with the exact message, hint and position", async () => {
   const name = "undeclared-2d-in-2d";
   const what = `[gwen()] ${importerPath()} imports @gwenjs/physics2d, but "@gwenjs/physics2d" is not in modules (the build is "physics2d").`;
