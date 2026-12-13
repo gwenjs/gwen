@@ -110,7 +110,7 @@ async function openPool(world: World, def: ReturnType<typeof actor>, size: numbe
   const pool = engine.run(() => useActorPool(poolDef));
   return {
     acquire: (spot: Spot = { x: 0, y: 0 }) => pool.acquire(spot),
-    release: (id) => pool.release(id),
+    release: (id: EntityId) => pool.release(id),
   };
 }
 
