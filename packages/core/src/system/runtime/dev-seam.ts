@@ -10,7 +10,7 @@
  */
 
 import type { GwenErrorTarget } from "@gwenjs/schema";
-import type { GwenEngine } from "../../engine/engine-types.js";
+import type { ScopeEngine } from "../../context/scope.js";
 import type { HookSlots, ScopedHookable } from "../../hooks/scoped-hookable.js";
 import type { DiscoverablePlugin } from "./define-system.js";
 
@@ -55,7 +55,7 @@ export interface HotControl {
 export interface SystemInstall<Args extends unknown[]> {
   /** Scope id of the install, `system#<n>`. */
   readonly id: string;
-  readonly engine: GwenEngine;
+  readonly engine: ScopeEngine;
   /** The arguments the install was built with. A swap builds the new body from them. */
   readonly args: Args;
   readonly control: HotControl;
@@ -87,11 +87,11 @@ export interface SystemInstallInfo {
 /** What `defineSystem` and `useService` ask of the dev side. */
 export interface SystemDev {
   /** List the install on its engine and give its scope a timing record. */
-  track(engine: GwenEngine, info: SystemInstallInfo): void;
+  track(engine: ScopeEngine, info: SystemInstallInfo): void;
   /** Take system `id` off the list of its engine. */
-  untrack(engine: GwenEngine, id: string): void;
+  untrack(engine: ScopeEngine, id: string): void;
   /** Forget the timing record of system `id`. */
-  dropTiming(engine: GwenEngine, id: string): void;
+  dropTiming(engine: ScopeEngine, id: string): void;
   /** Record that the scope now running read service `key`. */
   noteServiceReader(key: string): void;
 }

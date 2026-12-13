@@ -10,7 +10,8 @@
  */
 
 import type { GwenScope } from "../../context/scope.js";
-import type { GwenEngine, GwenPlugin } from "../../engine/engine-types.js";
+import type { ScopeEngine } from "../../context/scope.js";
+import type { GwenPlugin } from "../../engine/engine-types.js";
 import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system.js";
 import { readMember } from "./read-member.js";
@@ -36,7 +37,7 @@ export interface SceneDev {
   /** Remember the scope `_withSceneContext` opened for `factory`. */
   rememberScope(factory: object, scope: GwenScope): void;
   /** Remember that `engine` ran `factory`. One disposable drops the engine at `stop()`. */
-  rememberEngine(factory: object, engine: GwenEngine): void;
+  rememberEngine(factory: object, engine: ScopeEngine): void;
 }
 
 const idle: SceneDev = {

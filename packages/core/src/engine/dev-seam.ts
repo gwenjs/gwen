@@ -17,11 +17,12 @@ import type {
 } from "@gwenjs/schema";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import type { EngineEntities } from "./engine-entities.js";
-import type { GwenEngine, GwenPlugin } from "./engine-types.js";
+import type { ScopeEngine } from "../context/scope.js";
+import type { GwenPlugin } from "./engine-types.js";
 
 /** What the engine hands the dev side once, when it builds its collaborators. */
 export interface EngineDevHost {
-  readonly engine: GwenEngine;
+  readonly engine: ScopeEngine;
   readonly bridge: WasmBridgeImpl;
   readonly entities: EngineEntities;
   /** Subscribe on the engine bus. The unsubscribe drops that listener. */
@@ -54,14 +55,14 @@ export interface EngineDevHost {
 /** What the engine asks of the dev side. */
 export interface EngineDev {
   /** Start a frame pass. The next timed handler of every system starts from zero. */
-  beginPass(engine: GwenEngine, frame: number, on: boolean, now: () => number): void;
+  beginPass(engine: ScopeEngine, frame: number, on: boolean, now: () => number): void;
   /** Write the timing flag when the engine already has a meter. */
-  setPassOn(engine: GwenEngine, on: boolean): void;
+  setPassOn(engine: ScopeEngine, on: boolean): void;
   /** `createEngineLocal` stored (+1) or dropped (-1) a value for `engine`. */
-  noteEngineLocal(engine: GwenEngine, delta: 1 | -1): void;
+  noteEngineLocal(engine: ScopeEngine, delta: 1 | -1): void;
   /** `hot-replace` while `owner` is being swapped, otherwise `reason`. */
   serviceReason(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     owner: string | undefined,
     reason: ServiceChangeReason,
   ): ServiceChangeReason;
@@ -85,12 +86,12 @@ export function engineDev(): EngineDev {
 }
 
 /** Start a frame pass on the dev side. See {@link EngineDev.beginPass}. */
-export function beginPass(engine: GwenEngine, frame: number, on: boolean, now: () => number): void {
+export function beginPass(engine: ScopeEngine, frame: number, on: boolean, now: () => number): void {
   current.beginPass(engine, frame, on, now);
 }
 
 /** Write the timing flag on the dev side. See {@link EngineDev.setPassOn}. */
-export function setPassOn(engine: GwenEngine, on: boolean): void {
+export function setPassOn(engine: ScopeEngine, on: boolean): void {
   current.setPassOn(engine, on);
 }
 
