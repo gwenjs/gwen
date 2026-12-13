@@ -177,6 +177,7 @@ const EXPOSE = [
   "setActiveEngine",
   "createRealEngine",
   "RealEngineHandle",
+  "asFullEngine",
 ];
 const PUBLIC = "packages/core/public-api.snap.json";
 const ENTRIES = {
@@ -291,6 +292,10 @@ test("A12 exposed signature is no fault, other hits of the file stay faults", ()
     check1("export type RealEngineHandle = { engine: GwenEngine };\nexport type T = GwenEngine;\n"),
     [[F, 2]],
   );
+  // asFullEngine: the public signature is kept, a body that names the engine is a fault
+  const narrow = "export function asFullEngine(base: Base): GwenEngine {\n";
+  assert.deepEqual(check1(`${narrow}  return base as ReturnType<typeof useEngine>;\n}\n`), []);
+  assert.deepEqual(check1(`${narrow}  return base as GwenEngine;\n}\n`), [[F, 2]]);
   // the import is exempt only beside an exposed signature that names the engine
   assert.deepEqual(check1(`${IMPORT}export const x = 1;\n`), [[F, 1]]);
   assert.deepEqual(check1(`${IMPORT}export function useEngine(): number {\n  return 1;\n}\n`), [
@@ -344,7 +349,10 @@ test("A14 real rule names public and expose, snapshot lists the three names, ADR
 
 test("A15 map fault names the rule id for a bad public or expose", () => {
   const SNAP = {
-    ".": { values: ["createEngine", "useEngine", "setupGwen"], types: ["GwenEngine"] },
+    ".": {
+      values: ["createEngine", "useEngine", "setupGwen", "asFullEngine"],
+      types: ["GwenEngine"],
+    },
     "./testing": {
       values: ["setActiveEngine", "createRealEngine"],
       types: ["RealEngineHandle"],
