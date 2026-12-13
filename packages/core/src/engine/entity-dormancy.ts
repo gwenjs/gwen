@@ -4,7 +4,7 @@
 
 import type { EntityId } from "@gwenjs/schema";
 import { entityGeneration, entityIndex } from "../types/entity";
-import type { GwenEngine } from "./engine-types";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 
 /**
  * Whether `id` is a live entity whose row the engine marks dormant.
@@ -31,6 +31,6 @@ import type { GwenEngine } from "./engine-types";
  * isEntityDormant(engine, id); // true
  * ```
  */
-export function isEntityDormant(engine: GwenEngine, id: EntityId): boolean {
+export function isEntityDormant(engine: Pick<GwenPluginEngine, "inject">, id: EntityId): boolean {
   return engine.inject("wasm:bridge").isEntityDormant(entityIndex(id), entityGeneration(id));
 }

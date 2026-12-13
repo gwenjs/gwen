@@ -4,8 +4,11 @@ import { buildColumns, planQuery, type DefPlan } from "./chunk-query.js";
 import { laneArray, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { createEngineLocal } from "./engine-local.js";
-import type { GwenEngine } from "./engine-types.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
+import type { GwenEngineHooksFacet, GwenEngineConfigFacet } from "./types/engine.js";
+import type { GwenPluginEngine } from "@gwenjs/schema";
+
+type EngineParts = GwenPluginEngine & GwenEngineHooksFacet & GwenEngineConfigFacet;
 
 /** Columns of one chunk, keyed by field name. Shape comes from the schema at run time. */
 export type ColumnRecord = Record<string, unknown>;
@@ -47,7 +50,7 @@ export class ComponentIndex {
   private readonly records: ColumnRecord[] = [];
 
   constructor(
-    private readonly engine: GwenEngine,
+    private readonly engine: EngineParts,
     private readonly bridge: WasmBridgeImpl,
     def: ComponentDef,
     typeId: number,
@@ -196,7 +199,7 @@ const indexes = createEngineLocal(
  * The index of `def` for this engine, created on first use. The caller owes one `release()`.
  * Every call registers `def`: other lanes under the same name throw `CORE:COMPONENT_LAYOUT_INVALID`.
  */
-export function acquireComponentIndex(engine: GwenEngine, def: ComponentDef): ComponentIndex {
+export function acquireComponentIndex(engine: EngineParts, def: ComponentDef): ComponentIndex {
   const typeId = componentRegistryFor(engine).getOrRegister(def);
   const map = indexes.get(engine);
   let index = map.get(def.name);

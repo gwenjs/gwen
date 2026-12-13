@@ -7,8 +7,9 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import type { EngineLocal, GwenEngineBase } from "@gwenjs/schema";
-import type { GwenEngine } from "./engine-types";
+import type { EngineLocal, GwenEngineBase, GwenPluginEngine } from "@gwenjs/schema";
+import type { ScopeEngine } from "../context/scope.js";
+import type { GwenEngine } from "./types/engine";
 import { engineContext, GwenContextError, GwenContextErrorCodes } from "./context";
 import { createDisposable } from "../disposable";
 import { CoreErrorCodes } from "./engine-errors";
@@ -17,12 +18,12 @@ import { engineDev } from "./dev-seam.js";
 /** Brand on {@link GwenEngineImpl}. The hooks proxy forwards it. */
 export const gwenEngineSelf = Symbol.for("@gwenjs/engine");
 
-export function unwrapEngine(engine: GwenEngine): GwenEngine {
+export function unwrapEngine<E extends object>(engine: E): E {
   // One keyed read. `?.` lets null, undefined and primitives fall through to the creation guard.
   const inner: unknown = (engine as { [gwenEngineSelf]?: unknown } | null | undefined)?.[ // boundary: the engine type declares no brand key, and a non-engine argument can still be null or a primitive at run time
     gwenEngineSelf
   ];
-  return typeof inner === "object" && inner !== null ? (inner as GwenEngine) : engine; // boundary: inner is the unknown brand value, which holds the wrapped GwenEngine when it is an object
+  return typeof inner === "object" && inner !== null ? (inner as E) : engine; // boundary: inner is the unknown brand value, which holds the wrapped engine when it is an object
 }
 
 function describeNonEngine(value: unknown): string {
@@ -35,21 +36,21 @@ function describeNonEngine(value: unknown): string {
 export type { EngineLocal };
 
 export function createEngineLocal<T>(
-  init: (engine: GwenEngine) => T,
-  dispose?: (value: T, engine: GwenEngine) => void,
+  init: (engine: GwenPluginEngine) => T,
+  dispose?: (value: T, engine: GwenPluginEngine) => void,
 ): EngineLocal<T> {
-  const map = new WeakMap<GwenEngine, { value: T }>();
+  const map = new WeakMap<GwenPluginEngine, { value: T }>();
   // Engines whose init() is running. Touched on the creation path only.
-  const initializing = new Set<GwenEngine>();
+  const initializing = new Set<GwenPluginEngine>();
 
-  function get(engine: GwenEngine): T {
+  function get(engine: GwenPluginEngine): T {
     const real = unwrapEngine(engine);
     const existing = map.get(real);
     if (existing) return existing.value;
     return create(real);
   }
 
-  function create(real: GwenEngine): T {
+  function create(real: GwenPluginEngine): T {
     if (typeof real?.disposables?.add !== "function") {
       throw new GwenError(
         CoreErrorCodes.INVALID_ENGINE,
@@ -62,7 +63,7 @@ export function createEngineLocal<T>(
         },
       );
     }
-    if (real.disposables.closed) {
+    if ("closed" in real.disposables && real.disposables.closed) {
       throw new GwenError(
         CoreErrorCodes.ENGINE_DISPOSED,
         "Cannot create a per-engine value after engine.stop().",
@@ -110,7 +111,7 @@ export function createEngineLocal<T>(
     return value;
   }
 
-  function peek(engine: GwenEngine): T | undefined {
+  function peek(engine: GwenPluginEngine): T | undefined {
     return map.get(unwrapEngine(engine))?.value;
   }
 
@@ -125,7 +126,7 @@ export function createEngineLocal<T>(
  * Make `engine` current with replace, and return the engine that was current.
  * Nested calls are allowed. There is no "Context conflict".
  */
-export function pushEngine(engine: GwenEngine): GwenEngine | undefined {
+export function pushEngine(engine: ScopeEngine): ScopeEngine | undefined {
   const real = unwrapEngine(engine);
   const previous = engineContext.tryUse() ?? undefined;
   engineContext.set(real, true);
@@ -136,7 +137,7 @@ export function pushEngine(engine: GwenEngine): GwenEngine | undefined {
  * If `engine` is still current, restore `previous` (or clear the slot).
  * A different engine that became current during an await is left alone.
  */
-export function popEngine(engine: GwenEngine, previous: GwenEngine | undefined): void {
+export function popEngine(engine: ScopeEngine, previous: ScopeEngine | undefined): void {
   const real = unwrapEngine(engine);
   if (engineContext.tryUse() !== real) return;
   if (previous) engineContext.set(unwrapEngine(previous), true);
@@ -144,7 +145,7 @@ export function popEngine(engine: GwenEngine, previous: GwenEngine | undefined):
 }
 
 /**
- * Narrows the engine that a plugin `setup()` receives to {@link GwenEngine}.
+ * Narrows the engine that a plugin `setup()` receives to the full engine, the type `useEngine()` returns.
  *
  * `GwenPlugin.setup` is typed with `GwenEngineBase`, but core hands every plugin its full
  * engine. Plugins that need a member the base leaves out, such as `errors` or `frameCount`,
@@ -155,8 +156,8 @@ export function popEngine(engine: GwenEngine, previous: GwenEngine | undefined):
  * @returns The same object, typed as the full engine.
  * Public export of `@gwenjs/core`.
  */
-export function asFullEngine(base: GwenEngineBase): GwenEngine {
-  return base as GwenEngine; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine
+export function asFullEngine(base: GwenEngineBase): ReturnType<typeof useEngine> {
+  return base as ReturnType<typeof useEngine>; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine
 }
 
 // ─── useEngine() ─────────────────────────────────────────────────────────────

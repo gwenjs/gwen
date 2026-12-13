@@ -22,6 +22,7 @@
  * ```
  */
 
+import type { ScopeEngine } from "../../context/scope";
 import { useEngine } from "../../engine/engine-local";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch";
 import { getWasmBridge, WasmBridgeImpl } from "../../bridge/wasm-bridge";
@@ -33,7 +34,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { entityIndex } from "../../engine/engine-api";
 import { spawnActor } from "./spawn-tuple";
 import { pendingSafeApi } from "./instance-api";
-import type { GwenEngine, PlacementBridge } from "../../engine/engine-types";
+import type { PlacementBridge } from "../../engine/engine-types";
 import { afterPendingEntityOps } from "../../engine/engine-entities";
 import { isChunkLoopOpen } from "../../engine/engine-internals";
 import { ContextSlot } from "../../engine/context-slot";
@@ -151,7 +152,7 @@ function _place<API>(
  * @internal Used by `placeActor`, `placeGroup`, `placePrefab`, and `useChildren`.
  */
 export function _applyTransformOpts(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   bridge: PlacementBridge,
   entityId: EntityId,
   options: PlaceOptions<unknown>,
@@ -178,7 +179,7 @@ export function _applyTransformOpts(
  * captures allocates their context at every call, even when it creates no closure.
  */
 function deferTransform(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   bridge: PlacementBridge,
   idx: number,
   x: number,
@@ -224,7 +225,7 @@ function writeTransform(
  * @internal Used by the `place*` handles and `useChildren().add`.
  */
 export function _moveEntity(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   bridge: PlacementBridge,
   entityId: EntityId,
   pos: [number, number] | [number, number, number],
@@ -240,7 +241,7 @@ export function _moveEntity(
 
 /** Queue the move behind the entity's queued create. Kept out of `_moveEntity`, see `deferTransform`. */
 function deferMove(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   bridge: PlacementBridge,
   idx: number,
   x: number,

@@ -27,8 +27,10 @@
  */
 
 import type { ActorDefinition } from "./types";
-import type { GwenEngine } from "../../engine/engine-types";
 import { engineContext, GwenContextError } from "../../engine/context.js";
+import type { GwenEngineHooksFacet, GwenEngineContextFacet } from "../../engine/types/engine";
+
+type EngineParts = GwenEngineHooksFacet & GwenEngineContextFacet;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -58,7 +60,7 @@ export interface WatchActorLeaksOptions {
    * watchActorLeaks([BulletActor, EnemyActor], { engine });
    * ```
    */
-  engine?: GwenEngine;
+  engine?: EngineParts;
 }
 
 // ─── Default reporter ─────────────────────────────────────────────────────────

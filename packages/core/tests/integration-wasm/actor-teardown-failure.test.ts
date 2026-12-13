@@ -4,7 +4,7 @@ import type { GwenErrorPayload, GwenLogEntry } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { onCleanup } from "../../src/index";
 import { useHook } from "../../src/hooks/use-hook";
 import {

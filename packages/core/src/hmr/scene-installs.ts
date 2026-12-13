@@ -11,18 +11,20 @@ import { createDisposable } from "../disposable.js";
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import { readMember } from "../scene/runtime/read-member.js";
 import type { GwenScope } from "../context/scope.js";
-import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import type { SceneFactory } from "../scene/runtime/define-scene.js";
 import type { SystemHandle } from "../scene/runtime/system-handle.js";
 import { HOT_ACTOR_OWNER } from "../actor/runtime/dev-seam.js";
 import { fillSceneDev, HOT_HANDLE } from "../scene/runtime/dev-seam.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 /** Key of the {@link SceneRecord} on a `defineScene` factory. */
 export const HOT_SCENE: unique symbol = Symbol("gwen.hot.scene");
 
 /** Engines that ran a scene factory, and the scope of that run. */
 export interface SceneRecord {
-  readonly engines: Set<GwenEngine>;
+  readonly engines: Set<ScopeEngine>;
   scope?: GwenScope;
 }
 
@@ -70,7 +72,7 @@ export function rememberSceneScope(factory: object, scope: GwenScope): void {
  * Remember that `engine` ran `factory`. One disposable drops the engine at `stop()`.
  * A second call for the same engine does not add another disposable.
  */
-export function rememberSceneEngine(factory: object, engine: GwenEngine): void {
+export function rememberSceneEngine(factory: object, engine: ScopeEngine): void {
   const record = ensureSceneRecord(factory);
   if (record.engines.has(engine) || engine.disposables.closed) return;
   record.engines.add(engine);

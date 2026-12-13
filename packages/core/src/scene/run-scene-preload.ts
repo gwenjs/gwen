@@ -3,9 +3,11 @@
  */
 
 import type { GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
-import type { GwenEngine } from "../engine/engine-types.js";
 import { reportRejectedHook } from "../hooks/report-rejected-hook.js";
 import { GwenScenePreloadError } from "./scene-preload-error.js";
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../engine/types/engine.js";
+
+type EngineParts = GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 /**
  * Run every `scene:preload` handler for `to` and publish aggregate progress.
@@ -26,7 +28,7 @@ import { GwenScenePreloadError } from "./scene-preload-error.js";
  * @param to - Scene being preloaded.
  */
 export async function runScenePreload(
-  engine: GwenEngine,
+  engine: EngineParts,
   from: GwenSceneName | null,
   to: GwenSceneName,
 ): Promise<void> {

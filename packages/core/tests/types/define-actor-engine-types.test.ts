@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { GwenContextError } from "../../src/engine/context";
 
 import { createEngine } from "../../src/node";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { DefinitionInstances, defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { stubComponent } from "../helpers/stub-component";

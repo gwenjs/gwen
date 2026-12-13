@@ -1,3 +1,4 @@
+import type { ScopeEngine } from "../context/scope.js";
 import { GwenError } from "@gwenjs/schema";
 import type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
 import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
@@ -6,7 +7,6 @@ export type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
 export { asChunkColumns, buildColumns, planQuery } from "./chunk-plan.js";
 export type { DefPlan } from "./chunk-plan.js";
 import { createEntityId, type EntityId } from "../types/entity.js";
-import type { GwenEngine } from "./engine-types.js";
 import { CoreErrorCodes } from "./engine-errors.js";
 import { rememberQueryEngine, warnPerEntityPath } from "./engine-internals.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
@@ -50,7 +50,7 @@ export function releaseChunkQuery(query: object): void {
 }
 
 export function createChunkQuery<const C extends readonly ComponentDef[]>(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   bridge: WasmBridgeImpl,
   components: C,
   each: () => LiveQuery<EntityAccessor<C>>,
@@ -392,7 +392,7 @@ class ChunkQuery<C extends readonly ComponentDef[]> implements Query<C> {
   private tablePtr = 0;
 
   constructor(
-    private readonly engine: GwenEngine,
+    private readonly engine: ScopeEngine,
     private readonly bridge: QueryBridge,
     components: C,
     private readonly readEach: () => LiveQuery<EntityAccessor<C>>,

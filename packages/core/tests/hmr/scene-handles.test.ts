@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { sceneHandles } from "../../src/hmr/scene-handles.js";
 import { registerSceneHandles } from "../../src/bootstrap.js";
 import { createEngine } from "../../src/node.js";

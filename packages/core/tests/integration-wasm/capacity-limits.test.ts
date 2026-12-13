@@ -4,7 +4,7 @@ import { GwenError } from "@gwenjs/schema";
 
 import * as EngineErrors from "../../src/engine/engine-errors.js";
 import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
 import { defineComponent, Types } from "../../src/schema.js";
 import { useQuery } from "../../src/system/runtime/define-system.js";

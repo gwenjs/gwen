@@ -3,7 +3,7 @@ import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { onCleanup } from "../../src/cleanup-context";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { useHook } from "../../src/hooks/use-hook";
 import { registerSceneHandles } from "../../src/bootstrap.js";
 import { hotReplaceScene, type GwenHotReport } from "../../src/hmr-entry.js";

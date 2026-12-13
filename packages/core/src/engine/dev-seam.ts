@@ -17,6 +17,7 @@ import type {
 } from "@gwenjs/schema";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import type { EngineEntities } from "./engine-entities.js";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { ScopeEngine } from "../context/scope.js";
 import type { GwenPlugin } from "./engine-types.js";
 
@@ -59,7 +60,7 @@ export interface EngineDev {
   /** Write the timing flag when the engine already has a meter. */
   setPassOn(engine: ScopeEngine, on: boolean): void;
   /** `createEngineLocal` stored (+1) or dropped (-1) a value for `engine`. */
-  noteEngineLocal(engine: ScopeEngine, delta: 1 | -1): void;
+  noteEngineLocal(engine: GwenPluginEngine, delta: 1 | -1): void;
   /** `hot-replace` while `owner` is being swapped, otherwise `reason`. */
   serviceReason(
     engine: ScopeEngine,

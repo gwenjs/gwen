@@ -9,12 +9,12 @@
  */
 
 import type { ServiceChangeReason } from "@gwenjs/schema";
-import type { GwenEngine } from "../engine/engine-types.js";
+import type { GwenEngineInstanceFacet } from "../engine/types/engine.js";
 
-const swapping = new WeakMap<GwenEngine, Set<string>>();
+const swapping = new WeakMap<GwenEngineInstanceFacet, Set<string>>();
 
 /** Remember every name until the returned function runs. */
-export function markSwap(engine: GwenEngine, names: readonly string[]): () => void {
+export function markSwap(engine: GwenEngineInstanceFacet, names: readonly string[]): () => void {
   swapping.set(engine, new Set(names));
   return () => {
     swapping.delete(engine);
@@ -26,7 +26,7 @@ export function markSwap(engine: GwenEngine, names: readonly string[]): () => vo
  * A notice with no owner keeps its reason.
  */
 export function hotServiceReason(
-  engine: GwenEngine,
+  engine: GwenEngineInstanceFacet,
   owner: string | undefined,
   reason: ServiceChangeReason,
 ): ServiceChangeReason {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 describe("createEngine bridge variant", () => {

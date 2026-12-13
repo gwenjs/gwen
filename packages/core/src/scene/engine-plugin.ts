@@ -1,4 +1,5 @@
 // packages/core/src/scene/engine-plugin.ts
+import type { ScopeEngine } from "../context/scope.js";
 import { createDisposable } from "../disposable.js";
 import { popEngine, pushEngine } from "../engine/engine-local.js";
 import type { GwenPlugin, GwenEngineBase, GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
@@ -31,7 +32,7 @@ export class SceneHookRegistry {
    * swap can build the next factory while the name is still hooked.
    * Stores handler references for automatic deregistration on cleanup.
    */
-  hookScene(engine: import("../engine/engine-types.js").GwenEngine, def: SceneDefinition): void {
+  hookScene(engine: ScopeEngine, def: SceneDefinition): void {
     const { name } = def;
     if (this._byName.has(name)) return;
     const cleanups: Array<() => void> = [];

@@ -6,12 +6,12 @@
  * Not exported from the package root or from `./internal`.
  */
 
+import type { ScopeEngine } from "../context/scope.js";
 import type { EntityId } from "@gwenjs/schema";
 import { actorIdentityFor } from "../actor/runtime/define-actor.js";
 import { createChunkQuery } from "../engine/chunk-query.js";
 import { componentSources } from "../engine/engine-component-registry.js";
 import type { EngineEntities } from "../engine/engine-entities.js";
-import type { GwenEngine } from "../engine/engine-types.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { entityGeneration, entityIndex } from "../types/entity.js";
 import type { EntityReaderDeps } from "./entities.js";
@@ -28,7 +28,7 @@ const NO_LOOP = {
 
 /** The engine-bound half of {@link EntityReaderDeps}. */
 export function entityRows(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   bridge: WasmBridgeImpl,
   entities: EngineEntities,
 ): Omit<EntityReaderDeps, "maxPageSize" | "state" | "total"> {

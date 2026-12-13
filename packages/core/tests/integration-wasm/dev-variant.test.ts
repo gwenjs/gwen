@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it, type TestContext } from "vitest";
 import { createEngine } from "../../src/engine/engine-factory.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import { checkGwenModule, GwenWasmMismatchError } from "../../src/engine/wasm-contract.js";
 import { CONTRACT as cL, createGlue as gL } from "@gwenjs/core/wasm/light/factory";

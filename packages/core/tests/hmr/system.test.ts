@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { onCleanup, useHook } from "../../src/hooks/index.js";
 import { hotReplaceSystem, type GwenHotReport } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";

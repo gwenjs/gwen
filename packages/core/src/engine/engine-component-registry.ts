@@ -16,10 +16,10 @@ import { GwenError, type GwenIntrospectionComponent } from "@gwenjs/schema";
 import { GwenScope } from "../context/scope";
 import type { ComponentSchema, SchemaType } from "../schema";
 import type { ComponentType } from "../types";
-import type { GwenEngine } from "./engine-types";
 import { createEngineLocal } from "./engine-local";
 import { CoreErrorCodes, GwenComponentLimitError, GwenWasmError } from "./engine-errors";
 import type { WasmBridge } from "../bridge/wasm-bridge";
+import type { GwenPluginEngine } from "@gwenjs/schema";
 
 /** Rust bit cap. Every slot is a user name. */
 export const MAX_COMPONENT_TYPES = 128;
@@ -46,7 +46,7 @@ function throwTypeLimit(component: string, used: number, cause?: unknown): never
   });
 }
 
-const registries = createEngineLocal((engine: GwenEngine) => {
+const registries = createEngineLocal((engine: GwenPluginEngine) => {
   const bridge = engine.tryInject("wasm:bridge");
   if (!bridge) {
     throw new GwenError(
@@ -57,11 +57,11 @@ const registries = createEngineLocal((engine: GwenEngine) => {
   return new EngineComponentRegistry(bridge);
 });
 
-export function componentRegistryFor(engine: GwenEngine): EngineComponentRegistry {
+export function componentRegistryFor(engine: GwenPluginEngine): EngineComponentRegistry {
   return registries.get(engine);
 }
 
-export function componentTypeIds(engine: GwenEngine): ReadonlyMap<ComponentType, number> {
+export function componentTypeIds(engine: GwenPluginEngine): ReadonlyMap<ComponentType, number> {
   return registries.peek(engine)?.getAll() ?? new Map();
 }
 
@@ -364,7 +364,7 @@ export class EngineComponentRegistry {
  * never created or `stop()` already released it. Does not throw.
  * @internal
  */
-export function componentListing(engine: GwenEngine): readonly GwenIntrospectionComponent[] {
+export function componentListing(engine: GwenPluginEngine): readonly GwenIntrospectionComponent[] {
   return registries.peek(engine)?.list() ?? [];
 }
 
@@ -377,7 +377,7 @@ export function componentListing(engine: GwenEngine): readonly GwenIntrospection
  * in engine/chunk-query.ts passes it back. Does not throw.
  * @internal
  */
-export function componentSources(engine: GwenEngine): readonly {
+export function componentSources(engine: GwenPluginEngine): readonly {
   readonly name: string;
   readonly typeId: number;
   readonly source: ComponentLayoutSource;

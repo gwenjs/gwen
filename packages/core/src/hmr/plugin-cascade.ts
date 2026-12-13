@@ -1,5 +1,6 @@
-import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import type { PluginHost } from "./plugin-host.js";
+import type { GwenEngineStatsFacet } from "../engine/types/engine.js";
 
 /** What a swap of `prevName` has to do besides replacing that plugin. */
 export interface CascadePlan {
@@ -15,7 +16,11 @@ function requiredName(entry: string | { readonly name: string }): string {
 }
 
 /** Members and blockers of a swap of `prevName`. */
-export function planCascade(engine: GwenEngine, host: PluginHost, prevName: string): CascadePlan {
+export function planCascade(
+  engine: GwenEngineStatsFacet,
+  host: PluginHost,
+  prevName: string,
+): CascadePlan {
   const installed: GwenPlugin[] = [];
   for (const name of engine.getStats().plugins) {
     const plugin = host.named(name);

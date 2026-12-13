@@ -7,7 +7,7 @@ import type { ActorDefinition } from "../../src/actor/runtime/types";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { createEngine } from "../../src/node";
 import { defineComponent, Types } from "../../src/schema";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 
 const Tag = defineComponent({
   name: "PoolNoComponentTag",

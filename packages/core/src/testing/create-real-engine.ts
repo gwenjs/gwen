@@ -2,7 +2,8 @@
 
 import { createEngine } from "../engine/engine-factory.js";
 import { SceneEnginePlugin } from "../scene/engine-plugin.js";
-import type { GwenEngine, GwenEngineOptions } from "../engine/engine-types.js";
+import type { GwenEngineOptions } from "../engine/engine-types.js";
+import type { GwenEngine } from "../engine/types/engine.js";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { resetAutoFallbackLog as clearAutoFallbackFlags } from "../bridge/wasm-instance-provider.js";
 import type { CoreVariant } from "../bridge/wasm-bridge-types.js";

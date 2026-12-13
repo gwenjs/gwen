@@ -3,7 +3,7 @@
  * Real engines. The only fake engines are the non-engine argument rows.
  */
 import { afterEach, describe, expect, it } from "vitest";
-import { GwenError } from "@gwenjs/schema";
+import { GwenError, type GwenPluginEngine } from "@gwenjs/schema";
 import { createEngine } from "../../src/node.js";
 import { createEngineLocal, type GwenEngine } from "../../src/index.js";
 import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
@@ -166,7 +166,7 @@ describe("createEngineLocal teardown", () => {
 
   it("the setup proxy and the engine share one value, dispose gets the engine", async () => {
     const engine = await open();
-    let seen: GwenEngine | undefined;
+    let seen: GwenPluginEngine | undefined;
     const slot = createEngineLocal(
       () => ({ n: 1 }),
       (_v, e) => {
@@ -292,7 +292,7 @@ describe("createEngineLocal re-entrant init", () => {
   it("an init that reads its own local throws CORE:ENGINE_LOCAL_REENTRANT at once", async () => {
     const engine = await open();
     let calls = 0;
-    const slot: { get(e: GwenEngine): number } = createEngineLocal((e) => {
+    const slot: { get(e: GwenPluginEngine): number } = createEngineLocal((e) => {
       calls += 1;
       return slot.get(e);
     });
@@ -314,7 +314,7 @@ describe("createEngineLocal re-entrant init", () => {
     const engine = await open();
     let n = 0;
     let inner: unknown;
-    const slot: { get(e: GwenEngine): { id: number } } = createEngineLocal((e) => {
+    const slot: { get(e: GwenPluginEngine): { id: number } } = createEngineLocal((e) => {
       const id = ++n;
       if (id === 1) inner = codeOf(() => slot.get(e));
       return { id };

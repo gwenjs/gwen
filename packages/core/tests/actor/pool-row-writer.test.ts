@@ -3,7 +3,7 @@ import { definePrefab } from "../../src/actor/index";
 import { createRowWriter } from "../../src/actor/runtime/pool/row-writer";
 import { createEngine } from "../../src/node";
 import { defineComponent, Types } from "../../src/schema";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 
 const Pair = defineComponent({
   name: "PoolRowWriterPair",

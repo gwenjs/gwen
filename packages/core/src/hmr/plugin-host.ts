@@ -5,7 +5,8 @@
  * @module
  */
 
-import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
+import type { GwenEngineInstanceFacet } from "../engine/types/engine.js";
 
 /** Read access to the registry of one engine. */
 export interface PluginHost {
@@ -15,14 +16,14 @@ export interface PluginHost {
   ownedKeys(name: string): string[];
 }
 
-const hosts = new WeakMap<GwenEngine, PluginHost>();
+const hosts = new WeakMap<GwenEngineInstanceFacet, PluginHost>();
 
 /** Remember the registry access of `engine`. */
-export function rememberPluginHost(engine: GwenEngine, host: PluginHost): void {
+export function rememberPluginHost(engine: GwenEngineInstanceFacet, host: PluginHost): void {
   hosts.set(engine, host);
 }
 
 /** Registry access of `engine`. Undefined for an object that is not a GWEN engine. */
-export function pluginHostOf(engine: GwenEngine): PluginHost | undefined {
+export function pluginHostOf(engine: GwenEngineInstanceFacet): PluginHost | undefined {
   return hosts.get(engine);
 }

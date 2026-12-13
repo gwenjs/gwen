@@ -30,7 +30,6 @@ import { CoreErrorCodes } from "../../engine/engine-errors";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context";
 import { useEngine } from "../../engine/engine-local";
 import type {
-  GwenEngine,
   GwenPlugin,
   GwenProvides,
   GwenWasmModules,
@@ -52,6 +51,9 @@ import {
 import { GwenScope } from "../../context/scope.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
+import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+
+type EngineParts = GwenEngineHooksFacet & GwenEngineStatsFacet;
 
 export type { ComponentDef } from "@gwenjs/schema";
 
@@ -202,7 +204,7 @@ function missingSetup(): never {
  * Dev only. Dispose a retired scope. A cleanup that throws stops nothing: the swap goes on and
  * the first error goes on the bus, once.
  */
-function disposeOrReport(scope: GwenScope | null, engine: GwenEngine | null, name: string): void {
+function disposeOrReport(scope: GwenScope | null, engine: EngineParts | null, name: string): void {
   try {
     scope?.dispose();
   } catch (error) {
@@ -287,7 +289,7 @@ export function defineSystem<Args extends unknown[]>(
   const factory = (...args: Args): DiscoverablePlugin => {
     let _scope: ScopedHookable | null = null;
     let _gwenScope: GwenScope | null = null;
-    let _engine: GwenEngine | null = null;
+    let _engine: EngineParts | null = null;
     let _discovered = false;
     // Dev only: what a hot swap needs. Unused in a production build.
     let _install: SystemInstall<Args> | null = null;

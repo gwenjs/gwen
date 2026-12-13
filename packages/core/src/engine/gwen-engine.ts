@@ -33,7 +33,13 @@ import {
 import type { EngineMemory } from "./engine-memory.js";
 import type { EntityId } from "./engine-api";
 import type { ComponentDefinition, ComponentSchema, InferComponent } from "../schema";
-import type { ComponentDef, LiveQuery, EntityAccessor, Query } from "@gwenjs/schema";
+import type {
+  ComponentDef,
+  GwenPluginEngine,
+  LiveQuery,
+  EntityAccessor,
+  Query,
+} from "@gwenjs/schema";
 
 import { CoreErrorCodes, GwenEngineStateError } from "./engine-errors.js";
 import { placementBridge } from "../bridge/transform-bridge.js";
@@ -54,25 +60,51 @@ import type {
   EngineCapacity,
   EngineFrame,
   GwenEngineState,
-  GwenEngine,
   GwenEngineOptions,
 } from "./engine-types.js";
+import type {
+  GwenEngineConfigFacet,
+  GwenEngineContextFacet,
+  GwenEngineDisposablesFacet,
+  GwenEngineEcsFacet,
+  GwenEngineHooksFacet,
+  GwenEngineInstanceFacet,
+  GwenEngineLifecycleFacet,
+  GwenEnginePluginsFacet,
+  GwenEngineStatsFacet,
+  GwenEngineWasmModulesFacet,
+} from "./types/engine.js";
+import type { ScopeEngine } from "../context/scope.js";
 import type { ComponentType } from "../types";
 
 // #region Engine implementation
 
-export class GwenEngineImpl extends EngineCollaborators implements GwenEngine {
+export class GwenEngineImpl
+  extends EngineCollaborators
+  implements
+    GwenEngineInstanceFacet,
+    GwenEnginePluginsFacet,
+    GwenEngineHooksFacet,
+    GwenEngineContextFacet,
+    GwenEngineLifecycleFacet,
+    GwenEngineWasmModulesFacet,
+    GwenEngineEcsFacet,
+    GwenEngineConfigFacet,
+    GwenEngineDisposablesFacet,
+    GwenEngineStatsFacet,
+    Pick<GwenPluginEngine, "createLiveQuery" | "provide" | "inject" | "tryInject">
+{
   /** Real engine behind a hooks proxy. */
   get [gwenEngineSelf](): this {
     return this;
   }
 
-  protected asEngine(): GwenEngine {
+  protected asEngine(): ScopeEngine {
     return this;
   }
 
   /** Engine that `activate()` replaced. Restored by `deactivate()` when this engine is still current. */
-  private _engineBeforeActivate: GwenEngine | undefined;
+  private _engineBeforeActivate: ScopeEngine | undefined;
   private _activateCaptured = false;
   /**
    * The one teardown claim allowed by the #107 amendment. Set when the first `stop()`

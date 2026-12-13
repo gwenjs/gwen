@@ -45,7 +45,8 @@ import {
 import { engineDev } from "./dev-seam.js";
 import { rememberEngineInternals } from "./engine-internals.js";
 import { WasmModuleRunner } from "./wasm-module-runner.js";
-import type { GwenEngine, GwenEngineOptions } from "./engine-types.js";
+import type { GwenEngineOptions } from "./engine-types.js";
+import type { ScopeEngine } from "../context/scope.js";
 import { DisposableRegistry, createDisposable } from "../disposable.js";
 import type { ComponentType } from "../types";
 
@@ -80,7 +81,7 @@ export abstract class EngineCollaborators {
    * The facade returns this engine.
    * Called from this constructor, so it must not read subclass fields.
    */
-  protected abstract asEngine(): GwenEngine;
+  protected abstract asEngine(): ScopeEngine;
 
   abstract getOrRegisterComponent(type: ComponentType): number;
 

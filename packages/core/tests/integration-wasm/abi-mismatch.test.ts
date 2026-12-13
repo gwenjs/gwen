@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 
 import { GwenCoreAbiError } from "../../src/engine/engine-errors.js";
 import { createEngine } from "../../src/node.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
 import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
 

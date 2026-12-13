@@ -9,7 +9,8 @@
 import { GwenScope } from "../context/scope.js";
 import { useEngine } from "../engine/engine-local";
 import { createEngineLocal } from "../engine/engine-local.js";
-import type { GwenEngine } from "../engine/engine-types.js";
+
+import type { GwenPluginEngine } from "@gwenjs/schema";
 
 /** One scope that read a service. The id is the scope id, so a swapped body keeps its entry. */
 export interface ServiceReader {
@@ -43,7 +44,7 @@ export function noteServiceReader(key: string): void {
 }
 
 /** Readers of any of `keys` on `engine`, each once, by key, then in first-read order. */
-export function readersOf(engine: GwenEngine, keys: readonly string[]): ServiceReader[] {
+export function readersOf(engine: GwenPluginEngine, keys: readonly string[]): ServiceReader[] {
   const byKey = readers.peek(engine);
   const found = new Map<string, ServiceReader>();
   if (byKey === undefined) return [];

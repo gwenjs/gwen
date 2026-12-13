@@ -1,3 +1,4 @@
+import type { ScopeEngine } from "../context/scope.js";
 import { type ComponentDefinition, type ComponentSchema, type InferComponent } from "../schema.js";
 import { createEntityId, entityGeneration, entityIndex, type EntityId } from "../types/entity.js";
 import type { ComponentDef, EntityAccessor, LiveQuery } from "@gwenjs/schema";
@@ -16,7 +17,6 @@ import {
 import { EntityQueries } from "./entity-queries.js";
 import { bindEntityTrace } from "./entity-trace.js";
 import type { GwenWasmError } from "./engine-errors.js";
-import type { GwenEngine } from "./engine-types.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { componentStaging } from "./chunk-lanes.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
@@ -38,14 +38,14 @@ export interface EngineEntitiesDeps {
   /** `entitySpawn` is listeners plus spies. Zero skips the spawn call. */
   hookCounts: { entitySpawn: number };
   reportInconsistent: (error: GwenWasmError) => void;
-  engine: GwenEngine;
+  engine: ScopeEngine;
   bridge: WasmBridgeImpl;
 }
 
 const entityStores = new WeakMap<object, EngineEntities>();
 
 /** Run now, or after the queued create and add ops when a chunk loop is open. */
-export function afterPendingEntityOps(engine: GwenEngine, run: () => void): void {
+export function afterPendingEntityOps(engine: ScopeEngine, run: () => void): void {
   const store = entityStores.get(unwrapEngine(engine));
   if (store === undefined) {
     run();

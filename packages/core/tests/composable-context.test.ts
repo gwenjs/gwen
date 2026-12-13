@@ -29,7 +29,7 @@ import { defineSceneRouter } from "../src/router/defines/define-scene-router";
 import { defineSystem } from "../src/system/runtime/define-system";
 import { GwenContextError } from "../src/engine/context";
 import { stubComponent } from "./helpers/stub-component";
-import type { GwenEngine } from "../src/engine/engine-types";
+import type { GwenEngine } from "../src/engine/types/engine";
 
 declare module "@gwenjs/schema" {
   interface GwenRuntimeHooks {

@@ -8,8 +8,8 @@
 import { createDisposable } from "../disposable.js";
 import { HOT_ACTOR, fillActorDev, type HotActorControl } from "../actor/runtime/dev-seam.js";
 import type { ActorDefinition } from "../actor/runtime/types.js";
-import type { GwenEngine } from "../engine/engine-types.js";
 import { trackLayout } from "./layout-installs.js";
+import type { GwenEngineDisposablesFacet } from "../engine/types/engine.js";
 
 /** A definition in a dev build. */
 export interface HotActorDefinition<Props, PublicAPI> extends ActorDefinition<Props, PublicAPI> {
@@ -35,7 +35,7 @@ export function actorControlOf<Props, PublicAPI>(
  */
 export function trackActorHandle<Props, PublicAPI>(
   definition: ActorDefinition<Props, PublicAPI>,
-  engine: GwenEngine,
+  engine: GwenEngineDisposablesFacet,
   drop: () => void,
 ): void {
   const control = actorControlOf(definition);

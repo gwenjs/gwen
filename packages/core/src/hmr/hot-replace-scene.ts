@@ -11,7 +11,7 @@
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import type { GwenScope } from "../context/scope.js";
 import { CoreErrorCodes, GwenPluginDependencyError } from "../engine/engine-errors.js";
-import type { GwenEngine, GwenPlugin } from "../engine/engine-types.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import { hotReplaceActor } from "./hot-replace-actor.js";
 import { isLive, settle } from "./frame.js";
@@ -27,6 +27,8 @@ import type {
 } from "../scene/runtime/define-scene.js";
 import type { SystemHandle } from "../scene/runtime/system-handle.js";
 import type { GwenHotReport } from "./types.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 const emptyRegistry: SceneRegistry = {
   register() {},
@@ -95,7 +97,7 @@ function actorSlots(def: SceneDefinition): ActorSlot[] {
 }
 
 /** Drop the scope a throwing factory left on `next`, never the one `prev` still uses. */
-function dropPartialScope(next: SceneFactory, prev: SceneFactory, engine: GwenEngine): void {
+function dropPartialScope(next: SceneFactory, prev: SceneFactory, engine: ScopeEngine): void {
   const partial = sceneRecordOf(next)?.scope;
   const kept = sceneRecordOf(prev)?.scope;
   if (partial === undefined || partial === kept) return;
@@ -105,7 +107,7 @@ function dropPartialScope(next: SceneFactory, prev: SceneFactory, engine: GwenEn
 }
 
 /** Dispose the scope `prev` held, once. The scope `next` just opened stays. */
-function retireScope(prev: SceneFactory, next: SceneFactory, engine: GwenEngine): void {
+function retireScope(prev: SceneFactory, next: SceneFactory, engine: ScopeEngine): void {
   const from = sceneRecordOf(prev);
   if (from === undefined) return;
   const oldScope = from.scope;
@@ -115,7 +117,7 @@ function retireScope(prev: SceneFactory, next: SceneFactory, engine: GwenEngine)
 }
 
 /** Dispose `scope`. A cleanup that throws stops nothing: its error goes on the bus, the swap goes on. */
-function disposeScope(scope: GwenScope, name: string, engine: GwenEngine): void {
+function disposeScope(scope: GwenScope, name: string, engine: ScopeEngine): void {
   try {
     scope.dispose();
   } catch (error) {
@@ -123,14 +125,14 @@ function disposeScope(scope: GwenScope, name: string, engine: GwenEngine): void 
   }
 }
 
-function moveEngine(prev: SceneFactory, next: SceneFactory, engine: GwenEngine): void {
+function moveEngine(prev: SceneFactory, next: SceneFactory, engine: ScopeEngine): void {
   sceneRecordOf(prev)?.engines.delete(engine);
   const to = sceneRecordOf(next);
   if (to === undefined || to.engines.has(engine)) return;
   to.engines.add(engine);
 }
 
-function emitSetupFailure(engine: GwenEngine, name: string, error: unknown): void {
+function emitSetupFailure(engine: ScopeEngine, name: string, error: unknown): void {
   const detail = error instanceof Error ? error.message : String(error);
   engine.errors.emit({
     level: "error",
@@ -155,7 +157,7 @@ function dropUnused(plugin: GwenPlugin): void {
  * @returns the handles to bind, or a reload report when `unuse` is rejected.
  */
 async function diffScene(
-  engine: GwenEngine,
+  engine: ScopeEngine,
   prevDef: SceneDefinition,
   nextDef: SceneDefinition,
   active: boolean,

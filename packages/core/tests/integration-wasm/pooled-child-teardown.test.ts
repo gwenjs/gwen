@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { GwenLogEntry } from "@gwenjs/schema";
 import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import {
   defineActor,
   defineActorPool,

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { GwenErrorPayload, GwenLogEntry } from "@gwenjs/schema";
 
 import { defineComponent, Types } from "../../src/schema";
-import type { GwenEngine } from "../../src/engine/engine-types";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { onCleanup } from "../../src/index";
 import { defineActor, definePrefab, useChildren, useEntityId } from "../../src/actor/index";
 import type { ChildrenHandle } from "../../src/actor/index";

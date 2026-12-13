@@ -14,7 +14,7 @@ import { Worker } from "node:worker_threads";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { loadGwenModule, setupGwen } from "../../src/node.js";
 
 const NODE_DIST = fileURLToPath(new URL("../../dist/node.js", import.meta.url));

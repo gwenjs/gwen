@@ -1,5 +1,5 @@
 import type { MemoryView } from "./engine-memory.js";
-import type { GwenEngine } from "./engine-types.js";
+import type { GwenEngineHooksFacet } from "./types/engine.js";
 
 /** Viewable lane kinds. Kinds 5, 6, and 7 stay out of the query table. */
 export const LANE_VIEW = {
@@ -48,15 +48,15 @@ interface LaneScratch {
   stamp: number;
 }
 
-const laneScratch = new WeakMap<GwenEngine, LaneScratch>();
-const stagingViews = new WeakMap<GwenEngine, MemoryView<"dataview">>();
+const laneScratch = new WeakMap<GwenEngineHooksFacet, LaneScratch>();
+const stagingViews = new WeakMap<GwenEngineHooksFacet, MemoryView<"dataview">>();
 
 /** Number of lane-cache entries kept for this engine. One per live chunk id. */
-export function chunkLaneCacheSize(engine: GwenEngine): number {
+export function chunkLaneCacheSize(engine: GwenEngineHooksFacet): number {
   return laneScratch.get(engine)?.cache.size ?? 0;
 }
 
-function scratchFor(engine: GwenEngine): LaneScratch {
+function scratchFor(engine: GwenEngineHooksFacet): LaneScratch {
   let scratch = laneScratch.get(engine);
   if (scratch === undefined) {
     scratch = {
@@ -137,7 +137,7 @@ export { laneArray };
  * One DataView named `core:component-staging` over the engine staging buffer.
  * A later read returns the same view. After `memory.grow` the view rebuilds.
  */
-export function componentStaging(engine: GwenEngine, readPtr: () => number): DataView {
+export function componentStaging(engine: GwenEngineHooksFacet, readPtr: () => number): DataView {
   let view = stagingViews.get(engine);
   if (!view) {
     view = engine.memory.view({
@@ -159,7 +159,7 @@ export function componentStaging(engine: GwenEngine, readPtr: () => number): Dat
  * A detached buffer is rebuilt even when the epoch has not moved yet.
  */
 export function chunkLaneViews(
-  engine: GwenEngine,
+  engine: GwenEngineHooksFacet,
   tablePtr: number,
   laneKinds: readonly ViewableLaneKind[],
 ): ChunkLaneView[] {

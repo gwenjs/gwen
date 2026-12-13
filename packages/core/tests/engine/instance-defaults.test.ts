@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import * as light from "@gwenjs/core/wasm/light/factory";
 
 import { createEngine } from "../../src/index.js";
-import type { GwenEngine } from "../../src/engine/engine-types.js";
+import type { GwenEngine } from "../../src/engine/types/engine.js";
 import type { GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
 
 function isGlueModule(value: object): value is GwenCoreGlueFactoryModule {

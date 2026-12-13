@@ -9,7 +9,7 @@ import {
 import { popEngine, pushEngine, unwrapEngine } from "./engine-local.js";
 import type { ServiceChangeNotice } from "./service-change.js";
 import type { ServiceWriteResult } from "./service-container.js";
-import type { EngineErrorBus, GwenEngine, GwenPlugin } from "./engine-types.js";
+import type { EngineErrorBus, GwenPlugin } from "./engine-types.js";
 import { currentPluginSetupTarget, guardHandler } from "../context/error-isolation.js";
 import { ScopedHooksTracker } from "./hook-tracker.js";
 import {
@@ -21,6 +21,8 @@ import {
 import { requiredPlugins } from "./plugin-requirements.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { assertHookName } from "../hooks/hook-name.js";
+
+import type { ScopeEngine } from "../context/scope.js";
 
 /**
  * Collaborators `use` / `unuse` need from the facade.
@@ -34,7 +36,7 @@ export interface PluginRegistryDeps {
   assertState: (method: "use" | "unuse") => void;
   logger: IGwenLogger;
   debug: boolean;
-  remember: (proxy: GwenEngine) => void;
+  remember: (proxy: ScopeEngine) => void;
   frame: () => number;
   reportSetup: (plugin: GwenPlugin, error: unknown) => void;
   reportTeardown: (plugin: GwenPlugin, error: unknown) => void;
@@ -103,7 +105,7 @@ export class PluginRegistry implements PluginInstallHost {
   // returns during setup, and the one bindFailureReporter is bound to. id is the
   // plugin name because GwenScope.hook builds the isolation target from meta, and a
   // plugin target is looked up by target.id.
-  openSetup(plugin: GwenPlugin, receiver: GwenEngine): PluginSetupSession {
+  openSetup(plugin: GwenPlugin, receiver: ScopeEngine): PluginSetupSession {
     const scopedHooks = this._createScopedHooks(plugin.name, receiver);
     const scope = new GwenScope(receiver, {
       type: "plugin",
@@ -139,7 +141,7 @@ export class PluginRegistry implements PluginInstallHost {
   }
 
   // Not `async`: callers must receive the installer's promise unchanged.
-  use(plugin: GwenPlugin, receiver: GwenEngine): Promise<void> {
+  use(plugin: GwenPlugin, receiver: ScopeEngine): Promise<void> {
     return this._installer.use(plugin, receiver);
   }
 
@@ -149,7 +151,7 @@ export class PluginRegistry implements PluginInstallHost {
     }
   }
 
-  async unuse(name: string, receiver: GwenEngine): Promise<void> {
+  async unuse(name: string, receiver: ScopeEngine): Promise<void> {
     this.deps.assertState("unuse");
     const plugin = this._plugins.find((item) => item.name === name);
     if (plugin === undefined) return;
@@ -165,7 +167,7 @@ export class PluginRegistry implements PluginInstallHost {
   }
 
   /** Last installed first. No state check and no dependency check: `stop()` calls this. */
-  async teardownAll(receiver: GwenEngine): Promise<void> {
+  async teardownAll(receiver: ScopeEngine): Promise<void> {
     for (const plugin of [...this._plugins].reverse()) {
       await this._remove(plugin, receiver, "stop");
     }
@@ -199,7 +201,7 @@ export class PluginRegistry implements PluginInstallHost {
    */
   private _remove(
     plugin: GwenPlugin,
-    receiver: GwenEngine,
+    receiver: ScopeEngine,
     reason: "unuse" | "stop",
   ): Promise<void> {
     const name = plugin.name;
@@ -236,7 +238,7 @@ export class PluginRegistry implements PluginInstallHost {
    */
   private async _finishRemove(
     plugin: GwenPlugin,
-    receiver: GwenEngine,
+    receiver: ScopeEngine,
     reason: "unuse" | "stop",
   ): Promise<void> {
     const name = plugin.name;
@@ -392,7 +394,10 @@ export class PluginRegistry implements PluginInstallHost {
   // declarations should ideally use the actual resolved engine from context.
   //
 
-  private _createScopedHooks(pluginName: string, receiver: GwenEngine): Hookable<GwenRuntimeHooks> {
+  private _createScopedHooks(
+    pluginName: string,
+    receiver: ScopeEngine,
+  ): Hookable<GwenRuntimeHooks> {
     const tracker = this.deps.tracker;
     const realHooks = receiver.hooks;
     const errors = this.deps.errors;
@@ -464,9 +469,9 @@ export class PluginRegistry implements PluginInstallHost {
   private _withScopedHooks(
     pluginName: string,
     scopedHooks: Hookable<GwenRuntimeHooks>,
-    receiver: GwenEngine,
+    receiver: ScopeEngine,
     scope: GwenScope,
-  ): GwenEngine {
+  ): ScopeEngine {
     const proxy = new Proxy(receiver, {
       get: (target, prop) => {
         if (prop === "hooks") return scopedHooks;

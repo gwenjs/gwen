@@ -1,7 +1,7 @@
 import type { EntityId } from "../../../engine/engine-api";
 import { isChunkLoopOpen, setEntityDormant } from "../../../engine/engine-internals";
 import { asFullEngine } from "../../../engine/engine-local";
-import type { GwenEngine, GwenPlugin } from "../../../engine/engine-types";
+import type { GwenPlugin } from "../../../engine/engine-types";
 import type { GwenEngineBase } from "@gwenjs/schema";
 import { entityIndex } from "../../../types/entity";
 import type { ActorDefinition, ActorInstance } from "../types";
@@ -18,6 +18,8 @@ import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes, GwenActorError } from "../../../engine/engine-errors";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
+
+import type { ScopeEngine } from "../../../context/scope";
 
 /** The first error of a release, wrapped so that `undefined` can still be thrown. Built only on a throw. */
 interface ReleaseFailure {
@@ -100,7 +102,7 @@ export function defineActorPool<Props, PublicAPI>(
   const actorName = actor.__actorName__;
   const hookSource = `pool:${actorName}`;
 
-  let _engine: GwenEngine | null = null;
+  let _engine: ScopeEngine | null = null;
   const available: EntityId[] = new Array(size);
   let availableCount = 0;
   const activeIds: EntityId[] = new Array(size);
@@ -130,7 +132,7 @@ export function defineActorPool<Props, PublicAPI>(
 
   // The release of a destroyed id whose slot `acquire()` just gave to a new id. The caller asked
   // for the new actor, so this release finishes and never throws: its first error goes on the bus.
-  function releaseSuperseded(engine: GwenEngine, id: EntityId): void {
+  function releaseSuperseded(engine: ScopeEngine, id: EntityId): void {
     const inst = actor._instances.get(id);
     if (!inst) return;
 
@@ -148,7 +150,7 @@ export function defineActorPool<Props, PublicAPI>(
   // A reuse whose onReset or onEnable threw: undo it and put the slot back on top of
   // `available`. No actor:disable and no pool:release, since neither enable nor acquire fired.
   // An undo callback that throws is logged, so the caller still gets the original error.
-  function rollbackReuse(engine: GwenEngine, id: EntityId, inst: ActorInstance<PublicAPI>): void {
+  function rollbackReuse(engine: ScopeEngine, id: EntityId, inst: ActorInstance<PublicAPI>): void {
     for (let i = 0; i < inst._disable.length; i += 1) {
       try {
         uncheckedAt(inst._disable, i)();
@@ -175,7 +177,7 @@ export function defineActorPool<Props, PublicAPI>(
   // throw stops neither the others nor the release. Returns the first error only when one threw;
   // the later ones are logged.
   function runReleaseCallbacks(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     id: EntityId,
     inst: ActorInstance<PublicAPI>,
   ): ReleaseFailure | undefined {
@@ -204,7 +206,7 @@ export function defineActorPool<Props, PublicAPI>(
   // throw stops neither the other children nor the parent's release. Returns `failure` when set,
   // else the first child error; the later ones are logged.
   function releaseChildren(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     id: EntityId,
     inst: ActorInstance<PublicAPI>,
     failure: ReleaseFailure | undefined,
@@ -229,7 +231,7 @@ export function defineActorPool<Props, PublicAPI>(
   }
 
   function logCallbackError(
-    engine: GwenEngine,
+    engine: ScopeEngine,
     id: EntityId,
     message: string,
     error: unknown,
@@ -241,7 +243,7 @@ export function defineActorPool<Props, PublicAPI>(
     });
   }
 
-  function activate(engine: GwenEngine, id: EntityId): void {
+  function activate(engine: ScopeEngine, id: EntityId): void {
     const flags = activeFlag;
     const slots = activeSlot;
     if (!flags || !slots) return;
@@ -282,7 +284,7 @@ export function defineActorPool<Props, PublicAPI>(
     slots[index] = -1;
   }
 
-  function _getEngine(): GwenEngine {
+  function _getEngine(): ScopeEngine {
     if (!_engine) {
       throw new GwenActorError(
         ActorErrorCodes.PLUGIN_NOT_READY,
@@ -298,7 +300,7 @@ export function defineActorPool<Props, PublicAPI>(
     return _engine;
   }
 
-  function _checkThresholds(engine: GwenEngine): void {
+  function _checkThresholds(engine: ScopeEngine): void {
     if (activeCount < warnAt) return;
     const ratio = activeCount / size;
     const log = engine.logger.child(`pool:${actorName}`);
@@ -320,7 +322,7 @@ export function defineActorPool<Props, PublicAPI>(
   }
 
   // Dev only: called from inside `if (__GWEN_DEV__)`, so the minifier drops it in production.
-  function warnNoComponent(engine: GwenEngine, id: EntityId): void {
+  function warnNoComponent(engine: ScopeEngine, id: EntityId): void {
     if (warnedNoComponent) return;
     warnedNoComponent = true;
     engine.logger
@@ -334,7 +336,7 @@ export function defineActorPool<Props, PublicAPI>(
   // A deferred factory runs when the chunk loop closes: fire `pool:acquire` after it. A factory
   // that throws despawns the actor: free its slot and uncount the acquire. Not inlined in
   // acquire(), where a closure over `engine` would allocate a context on every call.
-  function settleDeferredAcquire(engine: GwenEngine, id: EntityId, props: unknown): void {
+  function settleDeferredAcquire(engine: ScopeEngine, id: EntityId, props: unknown): void {
     afterPendingEntityOps(engine, () => {
       if (actorTablesFor(engine).instances.has(id)) {
         bus.acquire(id, props);
