@@ -6,7 +6,14 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { promises as dns } from "node:dns";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -153,7 +160,7 @@ describe("vite tests do not resolve localhost", () => {
   });
 
   it("openPipeline resolves its serve config with 0 localhost lookups", async () => {
-    const root = mkdtempSync(join(tmpdir(), "vite-no-lookup-"));
+    const root = mkdtempSync(join(realpathSync(tmpdir()), "vite-no-lookup-"));
     let lookups = 0;
     try {
       lookups = await countLocalhostLookups(async () => {
@@ -168,7 +175,7 @@ describe("vite tests do not resolve localhost", () => {
   it("the isolated helper resolveConfig and build look up localhost 0 times", async () => {
     const resolveConfig = Reflect.get(isolated, "resolveConfig");
     const build = Reflect.get(isolated, "build");
-    const root = mkdtempSync(join(tmpdir(), "vite-no-lookup-"));
+    const root = mkdtempSync(join(realpathSync(tmpdir()), "vite-no-lookup-"));
     writeFileSync(join(root, "index.html"), '<script type="module" src="/main.js"></script>\n');
     writeFileSync(join(root, "main.js"), "export {}\n");
     let lookups = -1;

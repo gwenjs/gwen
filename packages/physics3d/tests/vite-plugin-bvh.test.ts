@@ -74,7 +74,7 @@ function fixedLoader(): void {
 }
 
 function project(files: Record<string, string | Uint8Array>): string {
-  const parent = mkdtempSync(join(tmpdir(), "gwen-bvh-parent-"));
+  const parent = mkdtempSync(join(realpathSync(tmpdir()), "gwen-bvh-parent-"));
   freshParents.push(parent);
   const root = mkdtempSync(join(parent, "gwen-bvh-"));
   for (const [rel, data] of Object.entries(files)) {
