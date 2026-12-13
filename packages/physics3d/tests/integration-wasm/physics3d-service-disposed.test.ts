@@ -9,7 +9,7 @@ import { GwenError } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 
 function caught(run: () => unknown): unknown {
   try {

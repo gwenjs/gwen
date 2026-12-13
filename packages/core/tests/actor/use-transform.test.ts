@@ -6,7 +6,7 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useTransform } from "../../src/actor/runtime/use-transform";
 import { defineLayout, placeActor, useLayout } from "@gwenjs/core/actor";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { mockEntitySurface } from "../helpers/mock-wasm-engine";
 
 function install(bridge: WasmBridgeImpl, engine: object, memory: WebAssembly.Memory): void {

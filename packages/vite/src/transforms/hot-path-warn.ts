@@ -13,7 +13,7 @@
  */
 
 import type { ArrowFunctionExpression, Function } from "oxc-parser";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { walk, type Node, type WalkerThisContextEnter } from "../oxc/index.js";
 import type { GwenCallee, GwenSourceTransform } from "../pipeline/types.js";
 

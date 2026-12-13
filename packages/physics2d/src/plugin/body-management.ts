@@ -1,8 +1,8 @@
 import { uncheckedAt } from "@gwenjs/kit";
 import { ownsBody } from "@gwenjs/physics-core";
 import { entityIndex, type EntityId } from "@gwenjs/schema";
-import { BODY_KIND_CODE } from "../types";
-import type { BodyKind, Physics2DAPI, Physics2DPose, Physics2DVelocity } from "../types";
+import { BODY_KIND_CODE } from "../types/index";
+import type { BodyKind, Physics2DAPI, Physics2DPose, Physics2DVelocity } from "../types/index";
 import { clearOwner, entityIsDead, guard, setOwner, staleEntityError } from "./entity-owner";
 import type { P2State } from "./plugin-context";
 import { callPhysicsExport, failExport, noBodyError, notKinematicError } from "./wasm-errors";

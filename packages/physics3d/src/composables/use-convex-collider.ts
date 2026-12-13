@@ -8,7 +8,7 @@
  * shapes (box, sphere, capsule) do not approximate the geometry closely enough.
  */
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { ConvexColliderHandle3D, Physics3DColliderOptions } from "../types";
+import type { ConvexColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";

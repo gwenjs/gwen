@@ -7,11 +7,11 @@ import * as physics2d from "@gwenjs/core/wasm/physics2d/factory";
 import * as physics3d from "@gwenjs/core/wasm/physics3d/factory";
 import { expect, it } from "vitest";
 
-import { GwenCoreAbiError } from "../../src/engine/engine-errors.js";
+import { GwenCoreAbiError } from "../../src/core/error-classes/wasm.js";
 import { createEngine } from "../../src/node.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
-import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
+import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/bridge/wasm-bridge-types.js";
 
 const originalInstantiate = WebAssembly.instantiate;
 const OriginalInstance = WebAssembly.Instance;

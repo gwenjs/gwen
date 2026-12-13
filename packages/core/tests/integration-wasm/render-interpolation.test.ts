@@ -7,8 +7,8 @@ import {
   transformPairOf,
   type InterpolatedTransform2D,
 } from "../../src/engine/transform-pair.js";
-import { entityIndex } from "../../src/types.js";
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { entityIndex } from "../../src/types/entity.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { createRealEngine } from "./harness.js";
 
 const HAS = 0b01;

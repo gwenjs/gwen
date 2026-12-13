@@ -1,6 +1,6 @@
 import type { EntityId } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { FindPathOptions, QueryFilterOpts } from "../types";
+import type { FindPathOptions, QueryFilterOpts } from "../types/index";
 import { resolveOwner } from "./entity-owner";
 import type { P2State } from "./plugin-context";
 import { callPhysicsExport } from "./wasm-errors";

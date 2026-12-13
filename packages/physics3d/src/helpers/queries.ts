@@ -6,7 +6,8 @@
  */
 
 import type { EntityId } from "@gwenjs/schema";
-import type { Physics3DAPI, Physics3DBodySnapshot } from "../types";
+import type { Physics3DBodySnapshot } from "../types/bodies";
+import type { Physics3DAPI } from "../types/api";
 
 /**
  * Read a compact read-only snapshot of one 3D physics body.

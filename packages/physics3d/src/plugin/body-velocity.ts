@@ -4,7 +4,7 @@
  * Handles both local (TypeScript) and WASM (Rapier3D) backend modes.
  */
 
-import type { Physics3DAPI } from "../types";
+import type { Physics3DAPI } from "../types/api";
 import type { PluginContext } from "./plugin-context";
 import { mapPhysics3DError } from "./wasm-errors";
 import { guardOwned } from "./entity-owner";

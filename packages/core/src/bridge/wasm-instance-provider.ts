@@ -7,7 +7,8 @@
 
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes, toSentence } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { toSentence } from "../core/error-classes/wasm.js";
 import type { GwenCoreGlueFactoryModule, GwenCoreGlueInstance } from "./wasm-bridge-types.js";
 
 export type WasmInstanceMode = "shared" | "isolated" | "auto";

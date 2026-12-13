@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { CoreVariant } from "../bridge/wasm-bridge-types.js";
 
 function wasmRoots(): readonly [string, string, string] {

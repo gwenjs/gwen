@@ -25,7 +25,7 @@ import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useSphereCollider } from "../../src/composables/use-sphere-collider";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { CollisionContact, Physics2DAPI, Physics2DConfig } from "../../src/types";
+import type { CollisionContact, Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

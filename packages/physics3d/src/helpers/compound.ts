@@ -4,7 +4,7 @@
  * Converts an array of {@link CompoundShapeSpec} objects into the flat
  * `Float32Array` accepted by `physics3d_add_compound_collider`.
  */
-import type { CompoundShapeSpec } from "../types";
+import type { CompoundShapeSpec } from "../types/colliders";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { uncheckedAt } from "@gwenjs/kit";

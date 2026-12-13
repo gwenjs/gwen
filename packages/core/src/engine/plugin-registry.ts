@@ -1,11 +1,8 @@
 import type { Hookable } from "hookable";
 import type { GwenServiceKey, IGwenLogger } from "@gwenjs/schema";
 import { GwenScope, isUpdatePhaseHook, withSystemDepth } from "../context/scope.js";
-import {
-  CoreErrorCodes,
-  GwenPluginDependencyError,
-  GwenPluginProvideError,
-} from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenPluginDependencyError, GwenPluginProvideError } from "../core/error-classes/plugin.js";
 import { popEngine, pushEngine, unwrapEngine } from "./engine-local.js";
 import type { ServiceChangeNotice } from "./service-change.js";
 import type { ServiceWriteResult } from "./service-container.js";

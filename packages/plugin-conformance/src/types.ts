@@ -1,5 +1,5 @@
 import type { ConformanceCheckId } from "./check-ids.js";
-import type { ConformanceErrorCodes } from "./error-codes.js";
+import type { ConformanceErrorCodes } from "./errors.generated.js";
 
 export type { ConformanceCheckId };
 

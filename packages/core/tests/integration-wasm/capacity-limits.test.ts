@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import * as EngineErrors from "../../src/engine/engine-errors.js";
-import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors.js";
+import * as EngineErrors from "../../src/core/error-classes/component.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
+import { GwenWasmError } from "../../src/core/error-classes/wasm.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
 import { defineComponent, Types } from "../../src/schema.js";

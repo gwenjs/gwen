@@ -8,7 +8,7 @@ import { GwenWasmError, type EntityId } from "#gwen/core";
 import "../../src/augment";
 import { Physics3DErrorCodes } from "../../src/errors/codes";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 const DT = 1 / 60;

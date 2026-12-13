@@ -5,7 +5,7 @@ import { createEngine } from "../../src/node";
 import { useQuery } from "../../src/system/index";
 import { readLoopDepth, readStructuralCompares } from "../../src/engine/engine-internals";
 import { entityGeneration, entityIndex } from "../../src/types/entity";
-import type { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import type { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 
 const Position = defineComponent({
   name: "ReviewDeferPos",

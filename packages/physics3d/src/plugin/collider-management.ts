@@ -4,14 +4,10 @@
  * Also contains the bulk static box spawning logic.
  */
 
-import type {
-  Physics3DAPI,
-  Physics3DBodyHandle,
-  Physics3DColliderOptions,
-  CompoundShapeSpec,
-  BulkStaticBoxesOptions,
-  BulkStaticBoxesResult,
-} from "../types";
+import type { Physics3DBodyHandle } from "../types/bodies";
+import type { Physics3DColliderOptions, CompoundShapeSpec } from "../types/colliders";
+import type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "../types/bulk";
+import type { Physics3DAPI } from "../types/api";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { LayerSelector } from "@gwenjs/physics-core";
 import { resolveLayerBits } from "../config";

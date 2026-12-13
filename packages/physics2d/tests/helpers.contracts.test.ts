@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { TilemapChunkOrchestrator, PhysicsEntitySnapshot } from "../src/types";
+import type { TilemapChunkOrchestrator, PhysicsEntitySnapshot } from "../src/types/index";
 
 describe("helper contracts", () => {
   it("accepts a valid TilemapChunkOrchestrator shape", () => {

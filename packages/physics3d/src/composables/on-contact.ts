@@ -6,7 +6,7 @@
 import { useEngine } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import { createContactRegistry } from "@gwenjs/physics-core";
-import type { CollisionContact } from "../types";
+import type { CollisionContact } from "../types/events";
 
 export { onContact } from "@gwenjs/physics-core";
 

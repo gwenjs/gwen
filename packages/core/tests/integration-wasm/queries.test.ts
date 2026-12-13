@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { unpackEntityId } from "../../src/index.js";
-import type { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import type { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 function sortedIndices(values: Iterable<number>): number[] {

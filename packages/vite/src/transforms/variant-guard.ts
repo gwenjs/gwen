@@ -15,7 +15,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { Expression, StringLiteral, TSModuleReference } from "oxc-parser";
 import type { GwenEngineConfig } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { walk, type Node } from "../oxc/index.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenSourceTransform, TransformEdit } from "../pipeline/types.js";

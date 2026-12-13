@@ -9,7 +9,7 @@ import type { CallExpression, Expression, ModuleExportName, Program, TSType } fr
 import { GwenError } from "@gwenjs/schema";
 import type { AutoImport } from "@gwenjs/kit";
 import { getCallArgs, getObjectProperties, getPropertyKeyName } from "../oxc/index.js";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import type { ModuleResolver } from "../pipeline/resolve-callee.js";
 import type { GwenCallee } from "../pipeline/types.js";
 import { includeBase, readScanned, sourceFilesUnder } from "./read.js";

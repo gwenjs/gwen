@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import type { ViteDevServer } from "vite";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { wasmFactorySpecifier } from "../entry-gen.js";
 import { listen, queueReload, shownPath } from "./server.js";
 

@@ -3,7 +3,8 @@
  */
 
 import { describe, it, expect } from "vitest";
-import type { EngineConfig, EntityId, Color, Vector2D } from "../src/types";
+import type { EntityId, Color, Vector2D } from "../src/types/entity";
+import type { EngineConfig } from "../src/types/engine-config";
 import { createEntityId } from "../src/types/entity";
 
 describe("Types", () => {

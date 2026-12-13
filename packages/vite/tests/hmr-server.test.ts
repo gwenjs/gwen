@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateScenesDts } from "@gwenjs/app";
 import type { HotPayload, Plugin, ViteDevServer } from "vite";
-import { ViteErrorCodes } from "../src/error-codes.js";
+import { ViteErrorCodes } from "../src/errors.generated.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 import { flatPlugins } from "./hmr-helpers.js";

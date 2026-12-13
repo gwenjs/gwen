@@ -18,7 +18,7 @@ import type { PlaceHandle } from "../../src/actor/runtime/types.js";
 import { useActorQuery } from "../../src/actor/runtime/use-actor-query.js";
 import { useLayout } from "../../src/actor/runtime/use-layout.js";
 import { useQuery } from "../../src/system/index";
-import { GwenActorError } from "../../src/engine/engine-errors";
+import { GwenActorError } from "../../src/core/error-classes/actor";
 import { createRealEngine } from "./harness.js";
 
 const PENDING = "CORE:ACTOR_SPAWN_PENDING";

@@ -6,7 +6,7 @@ export type { ChunkColumns, Query, QueryChunk } from "@gwenjs/schema";
 export { asChunkColumns, buildColumns, planQuery } from "./chunk-plan.js";
 export type { DefPlan } from "./chunk-plan.js";
 import { createEntityId, type EntityId } from "../types/entity.js";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import { rememberQueryEngine, warnPerEntityPath } from "./engine-internals.js";
 import { componentRegistryFor } from "./engine-component-registry.js";
 import { chunkLaneViews, type LaneArray, type ViewableLaneKind } from "./chunk-lanes.js";

@@ -8,9 +8,10 @@ import { GwenError } from "@gwenjs/schema";
 import { GwenScope } from "../src/context/scope";
 import { EngineComponentRegistry } from "../src/engine/engine-component-registry";
 import { createEngine } from "../src/node";
-import * as EngineErrors from "../src/engine/engine-errors";
-import { CoreErrorCodes, GwenWasmError } from "../src/engine/engine-errors";
-import type { WasmBridge } from "../src/engine/wasm-bridge";
+import * as EngineErrors from "../src/core/error-classes/component";
+import { CoreErrorCodes } from "../src/errors.generated";
+import { GwenWasmError } from "../src/core/error-classes/wasm";
+import type { WasmBridge } from "../src/bridge/wasm-bridge";
 import { Types } from "../src/schema";
 
 describe("EngineComponentRegistry lanes", () => {

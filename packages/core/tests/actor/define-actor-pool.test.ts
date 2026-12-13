@@ -20,7 +20,8 @@ import { onDisable, onRelease, onReset, useEntityId } from "../../src/actor/runt
 import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
 import { PoolExhaustedError } from "../../src/actor/runtime/pool/errors";
 import { createEntityId, entityGeneration, entityIndex } from "../../src/types/entity";
-import { CoreErrorCodes, GwenPluginDependencyError } from "../../src/engine/engine-errors";
+import { CoreErrorCodes } from "../../src/errors.generated";
+import { GwenPluginDependencyError } from "../../src/core/error-classes/plugin";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import type { ActorPool, ActorPoolDefinition } from "../../src/actor/runtime/pool/types";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";

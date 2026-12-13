@@ -27,7 +27,7 @@ import type {
   CollisionEventsBatch,
   TilemapPhysicsChunk,
   TilemapPhysicsChunkMap,
-} from "../src/types";
+} from "../src/types/index";
 import { dedupeContactsByPair } from "../src/helpers/contact";
 import { buildTilemapPhysicsChunks } from "../src/helpers/tilemap";
 import { makeTiles } from "./fixtures";

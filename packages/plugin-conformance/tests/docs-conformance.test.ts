@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { CONFORMANCE_CHECK_IDS } from "../src/check-ids.js";
-import { ConformanceErrorCodes } from "../src/error-codes.js";
+import { ConformanceErrorCodes } from "../src/errors.generated.js";
 import {
   FRAMEWORK_ENTRIES,
   FRAMEWORK_FORBIDDEN_IMPORTS,

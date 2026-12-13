@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { GwenError } from "@gwenjs/schema";
 import { stubComponent, stubHealth } from "../helpers/stub-component";
 import { describe, it, expect } from "vitest";
-import { CoreErrorCodes } from "../../src/engine/engine-errors";
+import { CoreErrorCodes } from "../../src/errors.generated";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 
 // Minimal component-like objects for testing (no real ECS needed)

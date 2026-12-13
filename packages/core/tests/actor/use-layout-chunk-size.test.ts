@@ -9,7 +9,7 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { placeActor, placeGroup, placePrefab } from "../../src/actor/runtime/place";
 import type { LayoutHandle, PlaceHandle } from "../../src/actor/runtime/types";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 
 import { createMockWasmEngine, mockEntitySurface } from "../helpers/mock-wasm-engine";
 

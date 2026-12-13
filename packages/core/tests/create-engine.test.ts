@@ -52,7 +52,7 @@ describe("createEngine", () => {
   });
 
   it("accepts an explicit bridge instance via _bridge option", async () => {
-    const { WasmBridgeImpl } = await import("../src/engine/wasm-bridge");
+    const { WasmBridgeImpl } = await import("../src/bridge/wasm-bridge");
     const bridge = new WasmBridgeImpl();
     const engine = await createEngine({ _bridge: bridge });
     expect(engine).toBeDefined();

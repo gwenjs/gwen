@@ -4,7 +4,7 @@
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import { useEngine } from "#gwen/core";
-import type { StaticBodyHandle, StaticBodyOptions, ColliderOptions } from "../types";
+import type { StaticBodyHandle, StaticBodyOptions, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
 import { ShapeComponent } from "../shape-component";
 

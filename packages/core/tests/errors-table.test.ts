@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { isCoreWasmErrorCode } from "../src/engine/engine-errors.js";
+import { isCoreWasmErrorCode } from "../src/core/error-classes/wasm.js";
 import { ActorErrorCodes, CoreErrorCodes } from "../src/index.js";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");

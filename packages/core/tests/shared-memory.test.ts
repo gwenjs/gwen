@@ -24,7 +24,7 @@ import {
   FLAG_HAS_TRANSFORM,
   FLAGS_OFFSET,
 } from "../src/bridge/shared-memory";
-import type { WasmBridge } from "../src/engine/wasm-bridge";
+import type { WasmBridge } from "../src/bridge/wasm-bridge";
 
 // ─── Mock bridge ──────────────────────────────────────────────────────────────
 

@@ -14,7 +14,7 @@ import type {
 } from "@gwenjs/schema";
 import { GwenError, type GwenErrorOptions } from "@gwenjs/schema";
 import { walk, type WalkerThisContextEnter } from "../oxc/index.js";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "./dev-hint.js";
 import { lineColumn } from "./parse.js";
 import { isAstNode, type ModuleResolver } from "./resolve-callee.js";

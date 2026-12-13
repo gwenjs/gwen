@@ -12,7 +12,7 @@ import {
   _clearContactCallbacks,
   clearEngineContacts,
 } from "../../src/composables/on-contact.js";
-import type { CollisionContact } from "../../src/types.js";
+import type { CollisionContact } from "../../src/types/index.js";
 
 /** Sample contact event for testing. */
 const sampleEvent: CollisionContact = {

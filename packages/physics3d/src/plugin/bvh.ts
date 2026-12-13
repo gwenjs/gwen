@@ -5,7 +5,7 @@ import type { GwenPluginEngine } from "@gwenjs/schema";
 import { GwenContextError } from "@gwenjs/kit";
 import { Physics3DErrorCodes } from "../errors/codes";
 import { GwenError } from "@gwenjs/schema";
-import type { GlbPath } from "../types";
+import type { GlbPath } from "../types/colliders";
 
 /**
  * Cache mapping BVH asset URL to its in-flight or resolved fetch Promise.

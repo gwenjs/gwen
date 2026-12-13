@@ -18,7 +18,7 @@ import { Physics3DPlugin, preloadMeshCollider } from "../src/index";
 import physicsModule from "../src/module.js";
 import { _setBuildToolsLoader, physics3dVitePlugin } from "../src/vite-plugin.js";
 import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
-import type { MeshColliderHandle3D } from "../src/types";
+import type { MeshColliderHandle3D } from "../src/types/colliders";
 
 const engines: GwenEngine[] = [];
 

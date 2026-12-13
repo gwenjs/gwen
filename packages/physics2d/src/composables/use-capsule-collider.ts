@@ -7,7 +7,7 @@
  */
 import { useEntityId } from "#gwen/actor";
 import type { CapsuleColliderOptions } from "@gwenjs/physics-core";
-import type { CapsuleColliderHandle } from "../types";
+import type { CapsuleColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
 
 /**

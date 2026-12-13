@@ -10,7 +10,8 @@ import type { EntityId } from "#gwen/core";
 import type { WasmEnginePhysics3D } from "../../src/plugin/bridge";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import type { BodyKind, Physics3DAPI } from "../../src/types";
+import type { BodyKind } from "../../src/types/bodies";
+import type { Physics3DAPI } from "../../src/types/api";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 interface Row {

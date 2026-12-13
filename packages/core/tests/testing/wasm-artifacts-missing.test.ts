@@ -1,7 +1,7 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
-import type { CoreVariant } from "../../src/engine/wasm-bridge-types.js";
+import type { CoreVariant } from "../../src/bridge/wasm-bridge-types.js";
 import * as entry from "../../src/testing.js";
 
 const ABSENT = "absent" as CoreVariant;

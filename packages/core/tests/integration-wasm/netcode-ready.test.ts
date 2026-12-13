@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { type EntityId } from "../../src/index.js";
-import { entityIndex } from "../../src/types.js";
+import { entityIndex } from "../../src/types/entity.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
 
 const STEPS = 600;

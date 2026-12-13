@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { entityIndex } from "../../src/types";
+import { entityIndex } from "../../src/types/entity";
 import { createEngine } from "../../src/node";
 import { CoreErrorCodes, type EntityId } from "../../src/index";
 

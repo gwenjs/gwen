@@ -3,7 +3,7 @@
  */
 import { usePhysics3D } from "../composables";
 import { disposeWithContext } from "./dispose-with-context";
-import type { OverlapOpts, OverlapHandle } from "../types";
+import type { OverlapOpts, OverlapHandle } from "../types/joints";
 
 /**
  * Extended handle returned by {@link useOverlap}.

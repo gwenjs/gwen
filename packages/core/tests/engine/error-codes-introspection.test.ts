@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as schema from "@gwenjs/schema";
-import { CoreErrorCodes } from "../../src/engine/engine-errors";
+import { CoreErrorCodes } from "../../src/errors.generated";
 
 describe("introspection error code", () => {
   it("CoreErrorCodes.INTROSPECTION_PAGE_INVALID equals the schema constant", () => {

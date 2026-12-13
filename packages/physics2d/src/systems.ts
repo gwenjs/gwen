@@ -1,7 +1,7 @@
 import { definePlugin } from "@gwenjs/kit/plugin";
 import { useQuery } from "#gwen/system";
 import type { GwenEngine } from "#gwen/core";
-import type { Physics2DAPI, SensorState } from "./types";
+import type { Physics2DAPI, SensorState } from "./types/index";
 import type {} from "./augment";
 import { GwenError, type ComponentDef, type EntityId } from "@gwenjs/schema";
 import { Physics2DErrorCodes } from "./errors";

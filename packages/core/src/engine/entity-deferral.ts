@@ -1,6 +1,7 @@
 import { createEntityId, type EntityId } from "../types/entity.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
-import { CoreErrorCodes, GwenWasmError } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenWasmError } from "../core/error-classes/wasm.js";
 import type { EntityIdMirror } from "./entity-id-mirror.js";
 import { OP_CREATE, OP_DESTROY, type EntityOpQueue } from "./entity-op-queue.js";
 

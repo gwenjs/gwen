@@ -7,9 +7,9 @@ import { GwenConfigError } from "@gwenjs/schema";
 import { LAYER_ERROR_CODES, LayerRegistry, type LayerSelector } from "@gwenjs/physics-core/module";
 import { GwenError } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "./errors/codes";
-import type { Physics3DConfig, QualityPreset, ResolvedPhysics3DConfig } from "./types";
+import type { Physics3DConfig, QualityPreset, ResolvedPhysics3DConfig } from "./types/config";
 
-export { QUALITY_PRESET_CODE } from "./types";
+export { QUALITY_PRESET_CODE } from "./types/config";
 
 /** Full default gravity. A caller-supplied object is stored as given. */
 const DEFAULT_GRAVITY = { x: 0, y: -9.81, z: 0 };

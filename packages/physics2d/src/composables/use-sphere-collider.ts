@@ -3,7 +3,7 @@
  */
 import { useEntityId } from "#gwen/actor";
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
-import type { CircleColliderHandle } from "../types";
+import type { CircleColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
 
 /**

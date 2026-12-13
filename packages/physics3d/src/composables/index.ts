@@ -29,7 +29,7 @@ export { useCapsuleCollider } from "./use-capsule-collider";
 export type { CapsuleColliderOptions3D } from "./use-capsule-collider";
 
 export { useMeshCollider } from "./use-mesh-collider";
-export type { MeshColliderOptions } from "../types";
+export type { MeshColliderOptions } from "../types/colliders";
 
 export { useConvexCollider } from "./use-convex-collider";
 export type { ConvexColliderOptions } from "./use-convex-collider";

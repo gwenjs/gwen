@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { CoreVariant } from "../../src/engine/wasm-bridge-types.js";
+import type { CoreVariant } from "../../src/bridge/wasm-bridge-types.js";
 import * as entry from "../../src/testing.js";
 
 const wasmRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../wasm");

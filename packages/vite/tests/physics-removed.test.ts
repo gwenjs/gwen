@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 import type { GwenSourceTransform as KitSourceTransform } from "@gwenjs/schema";
 import * as canonical from "../src/pipeline/canonical.js";
 import type { GwenImportBinding, GwenSourceTransform } from "../src/pipeline/types.js";
-import { ViteErrorCodes } from "../src/error-codes.js";
+import { ViteErrorCodes } from "../src/errors.generated.js";
 import * as rootEntry from "../src/index.js";
 import { createTransformPipeline } from "../src/pipeline/transform-pipeline.js";
 import {

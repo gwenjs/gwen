@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { GwenWasmError } from "#gwen/core";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
-import type { Pathfinding3DOptions, PathWaypoint3D, Physics3DAPI } from "../../src/types";
+import type { Pathfinding3DOptions, PathWaypoint3D } from "../../src/types/joints";
+import type { Physics3DAPI } from "../../src/types/api";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 /**

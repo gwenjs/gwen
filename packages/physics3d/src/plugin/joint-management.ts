@@ -6,7 +6,6 @@
 
 import type { EntityId } from "@gwenjs/schema";
 import type {
-  Physics3DAPI,
   FixedJointOpts,
   RevoluteJointOpts,
   PrismaticJointOpts,
@@ -14,7 +13,8 @@ import type {
   SpringJointOpts,
   JointHandle3D,
   JointId,
-} from "../types";
+} from "../types/joints";
+import type { Physics3DAPI } from "../types/api";
 import { guardOwned } from "./entity-owner";
 import {
   emitLocalJointWarning,

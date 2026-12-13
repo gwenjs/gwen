@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
-import type { Physics2DWasmBridge } from "../../src/plugin/bridge";
+import type { Physics2DWasmBridge } from "../../src/plugin/wasm-exports.generated";
 
 const DYNAMIC = 1;
 

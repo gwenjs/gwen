@@ -1,4 +1,4 @@
-import type { Physics3DAPI } from "./types";
+import type { Physics3DAPI } from "./types/api";
 
 /**
  * Typecheck fails if `createBody` accepts a number or a string again.

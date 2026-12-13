@@ -1,4 +1,4 @@
-import { GwenWasmError, GwenWasmPanicError, isCoreWasmErrorCode } from "../engine/engine-errors";
+import { GwenWasmError, GwenWasmPanicError, isCoreWasmErrorCode } from "../core/error-classes/wasm";
 
 /** Export name recorded when {@link toGwenWasmError} sees a trap. */
 export const trapExports = new WeakMap<WebAssembly.RuntimeError, string>();

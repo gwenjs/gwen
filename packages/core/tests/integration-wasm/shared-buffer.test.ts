@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { errorDocsUrl } from "@gwenjs/schema";
 
-import { CoreErrorCodes, GwenWasmError } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
+import { GwenWasmError } from "../../src/core/error-classes/wasm.js";
 import { createRealEngine } from "./harness.js";
 
 const TRANSFORM_STRIDE = 32;

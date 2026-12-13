@@ -15,8 +15,9 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { errorDocsUrl, GwenError } from "@gwenjs/schema";
-import { toGwenWasmError, WasmBridgeImpl } from "../src/engine/wasm-bridge";
-import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError } from "../src/engine/engine-errors";
+import { toGwenWasmError, WasmBridgeImpl } from "../src/bridge/wasm-bridge";
+import { CoreErrorCodes } from "../src/errors.generated";
+import { GwenWasmError, GwenWasmPanicError } from "../src/core/error-classes/wasm";
 import { createMockWasmEngine } from "./helpers/mock-wasm-engine";
 
 // ── Without WASM (not initialized) ───────────────────────────────────────────

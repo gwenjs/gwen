@@ -3,7 +3,7 @@ import { mkdtemp, open, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { indexJson, isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 import type { ConformanceFinding } from "./types.js";

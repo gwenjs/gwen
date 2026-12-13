@@ -17,7 +17,7 @@ import { createPluginContext, type PluginContext } from "../src/plugin/plugin-co
 import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";
-import type { Physics3DBodyHandle } from "../src/types";
+import type { Physics3DBodyHandle } from "../src/types/bodies";
 
 const SLOT = 5;
 const ENTITY = createEntityId(SLOT, 0);

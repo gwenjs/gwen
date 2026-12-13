@@ -16,7 +16,7 @@ import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { createPhysicsKinematicSyncSystem } from "../../src/systems";
 import { moveKinematicByVelocity } from "../../src/helpers/movement";
-import type { BodyKind, Physics2DAPI } from "../../src/types";
+import type { BodyKind, Physics2DAPI } from "../../src/types/index";
 
 const STEP = 1 / 60;
 

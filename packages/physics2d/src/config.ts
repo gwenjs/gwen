@@ -1,4 +1,4 @@
-import type { Physics2DConfig, QualityPreset } from "./types";
+import type { Physics2DConfig, QualityPreset } from "./types/index";
 import { GwenConfigError, formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { LAYER_ALL, MAX_LAYERS } from "@gwenjs/physics-core/module";
 

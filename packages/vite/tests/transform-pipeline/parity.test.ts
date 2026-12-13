@@ -7,7 +7,7 @@
 import { fileURLToPath } from "node:url";
 import type { Plugin, PluginOption, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
-import { ViteErrorCodes } from "../../src/error-codes.js";
+import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { gwen } from "../../src/index.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";

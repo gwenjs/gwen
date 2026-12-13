@@ -5,7 +5,7 @@
 
 import { parseSync, type Comment, type ParseResult, type Program } from "oxc-parser";
 import { GwenError } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "./dev-hint.js";
 
 const PARSE_HINT = "Fix the syntax error; the GWEN build never skips a module it cannot parse.";

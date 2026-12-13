@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { Plugin } from "vite";
 import { GwenError } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
 import { scanWasmModuleNames, type WasmModuleHit } from "../scanners/index.js";
 import type { GwenViteOptions } from "../types.js";

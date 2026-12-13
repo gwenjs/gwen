@@ -1,6 +1,6 @@
 import { GwenContextErrorCodes } from "@gwenjs/kit";
 import { contextRowNames } from "../composable-surface.js";
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { isRecord } from "../json.js";
 import type { ConformanceFinding } from "../types.js";
 import { thrownCode } from "./call-factory.js";

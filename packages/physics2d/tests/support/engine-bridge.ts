@@ -2,7 +2,7 @@ import type { GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 import { Physics2DPlugin } from "../../src/index";
-import type { Physics2DAPI } from "../../src/types";
+import type { Physics2DAPI } from "../../src/types/index";
 import { PHYSICS2D_WASM_EXPORTS } from "../../src/plugin/wasm-export-names";
 import type { Physics2DWasmBridge } from "../../src/plugin/wasm-surface";
 import { fakeBridge, fakeTable } from "./fake-table";

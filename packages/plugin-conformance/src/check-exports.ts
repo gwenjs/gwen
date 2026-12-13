@@ -1,6 +1,6 @@
 import { stat } from "node:fs/promises";
 import path from "node:path";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { indexJson, isRecord } from "./json.js";
 import type { JsonIndex } from "./json.js";
 import type { PackageContext } from "./package-context.js";

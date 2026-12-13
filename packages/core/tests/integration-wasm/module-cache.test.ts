@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { GwenError } from "@gwenjs/schema";
 import { afterEach, expect, it } from "vitest";
 
-import { getWasmModule, invalidateWasmModule } from "../../src/engine/wasm-module-cache.js";
+import { getWasmModule, invalidateWasmModule } from "../../src/bridge/wasm-module-cache.js";
 
 const WASM_MODULE_HINT =
   "On a runtime that forbids code generation, pass a precompiled wasmModule.";

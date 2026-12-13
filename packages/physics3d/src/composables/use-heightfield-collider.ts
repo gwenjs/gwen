@@ -3,7 +3,7 @@
  * to the current entity for efficient terrain collision.
  */
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types";
+import type { HeightfieldColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";

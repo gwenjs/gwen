@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI } from "../../src/types";
+import type { Physics2DAPI } from "../../src/types/index";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 
 const DT = 1 / 60;

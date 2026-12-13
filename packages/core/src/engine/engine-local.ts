@@ -12,7 +12,7 @@ import type { ScopeEngine } from "../context/scope.js";
 import type { GwenEngine } from "./types/engine";
 import { engineContext, GwenContextError, GwenContextErrorCodes } from "./context";
 import { createDisposable } from "../disposable";
-import { CoreErrorCodes } from "./engine-errors";
+import { CoreErrorCodes } from "../errors.generated";
 import { engineDev } from "./dev-seam.js";
 
 /** Brand on {@link GwenEngineImpl}. The hooks proxy forwards it. */

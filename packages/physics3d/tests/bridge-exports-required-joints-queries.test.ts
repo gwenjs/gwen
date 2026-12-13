@@ -17,7 +17,7 @@ import { createJointMethods } from "../src/plugin/joint-management";
 import { createPathfindingMethods } from "../src/plugin/pathfinding-service";
 import { createPluginContext } from "../src/plugin/plugin-context";
 import { createSpatialQueryMethods } from "../src/plugin/spatial-queries";
-import type { Physics3DBodyHandle } from "../src/types";
+import type { Physics3DBodyHandle } from "../src/types/bodies";
 import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";

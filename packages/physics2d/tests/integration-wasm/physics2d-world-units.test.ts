@@ -19,7 +19,7 @@ import { createTilemapChunkOrchestrator } from "../../src/helpers/orchestration"
 import { buildTilemapPhysicsChunks } from "../../src/helpers/tilemap";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { createPhysicsKinematicSyncSystem } from "../../src/systems";
-import type { Physics2DAPI, Physics2DConfig } from "../../src/types";
+import type { Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

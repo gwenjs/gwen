@@ -21,7 +21,8 @@
 
 import type { GwenSceneName } from "@gwenjs/schema";
 import { useEngine } from "../../engine/engine-local";
-import { CoreErrorCodes, GwenSceneRouterError } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../../errors.generated";
+import { GwenSceneRouterError } from "../../core/error-classes/scene-router";
 import type {
   RouteConfig,
   SceneRouterDefinition,

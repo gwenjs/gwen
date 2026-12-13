@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes } from "../../src/engine/engine-errors.js";
+import { CoreErrorCodes } from "../../src/errors.generated.js";
 import type { WasmModuleOptions } from "../../src/engine/engine-types.js";
 import type { RealEngineHandle } from "../../src/testing/create-real-engine.js";
 import {

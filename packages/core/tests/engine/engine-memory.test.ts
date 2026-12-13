@@ -4,7 +4,7 @@ import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "../../src/node.js";
 import { CoreErrorCodes, createErrorBus } from "../../src/index.js";
 import { EngineMemory } from "../../src/engine/engine-memory.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 
 function harness(): { memory: WebAssembly.Memory; views: EngineMemory } {
   const memory = new WebAssembly.Memory({ initial: 1 });

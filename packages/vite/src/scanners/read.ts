@@ -7,7 +7,7 @@ import { join } from "node:path";
 import type { AutoImport } from "@gwenjs/kit";
 import type { Program } from "oxc-parser";
 import { GwenError } from "@gwenjs/schema";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
 import { parseModule } from "../pipeline/parse.js";
 import { createModuleResolver, type ModuleResolver } from "../pipeline/resolve-callee.js";

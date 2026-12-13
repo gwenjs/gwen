@@ -8,12 +8,9 @@ import { useWasmSurface } from "#gwen/bridge";
 import { asFullEngine, createEngineLocal, useEngine } from "#gwen/core";
 import type { GwenPluginEngine } from "@gwenjs/schema";
 
-import type {
-  Physics3DAPI,
-  Physics3DConfig,
-  CollisionContact,
-  Physics3DPrefabExtension,
-} from "../types";
+import type { Physics3DConfig } from "../types/config";
+import type { CollisionContact, Physics3DPrefabExtension } from "../types/events";
+import type { Physics3DAPI } from "../types/api";
 
 import {
   DEFAULT_PHYSICS3D_CONFIG,

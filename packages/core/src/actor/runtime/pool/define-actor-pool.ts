@@ -15,7 +15,8 @@ import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { uncheckedAt } from "@gwenjs/kit";
 import { ownedPluginName } from "../../../internal/unchecked.js";
-import { ActorErrorCodes, GwenActorError } from "../../../engine/engine-errors";
+import { ActorErrorCodes } from "../../../errors.generated";
+import { GwenActorError } from "../../../core/error-classes/actor";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
 

@@ -13,7 +13,7 @@
  */
 
 import { definePhysicsModule } from "@gwenjs/physics-core/module";
-import type { Physics3DConfig } from "./types";
+import type { Physics3DConfig } from "./types/config";
 import {
   bvhPrebakeTransform,
   physics3dVitePlugin,

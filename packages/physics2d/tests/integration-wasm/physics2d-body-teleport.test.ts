@@ -23,7 +23,7 @@ import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { useStaticBody } from "../../src/composables/use-static-body";
 import { Physics2DErrorCodes } from "../../src/errors";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI, Physics2DConfig } from "../../src/types";
+import type { Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 const STEP = 1 / 60;
 const NO_GRAVITY: Physics2DConfig = { gravity: { x: 0, y: 0 } };

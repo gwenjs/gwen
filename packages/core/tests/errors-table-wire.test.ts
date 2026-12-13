@@ -15,7 +15,7 @@ const ENGINE_ERRORS = path.resolve(
 
 const ENGINE_ERRORS_BARREL = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../src/engine/engine-errors.ts",
+  "../src/errors.ts",
 );
 const ERROR_CLASSES_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -88,7 +88,7 @@ describe("core error codes wired to errors.generated.ts", () => {
 
     const barrel = readFileSync(ENGINE_ERRORS_BARREL, "utf8");
     const reexports = [
-      ...barrel.matchAll(/export\s*\{([^}]*)\}\s*from\s*"\.\.\/errors\.generated(?:\.js)?"\s*;/g),
+      ...barrel.matchAll(/export\s*\{([^}]*)\}\s*from\s*"\.\/errors\.generated(?:\.js)?"\s*;/g),
     ];
     expect(reexports).toHaveLength(1);
     const reexported = (reexports[0]?.[1] ?? "")

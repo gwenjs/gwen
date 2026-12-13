@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import type { WasmBridge } from "../../src/engine/wasm-bridge";
+import type { WasmBridge } from "../../src/bridge/wasm-bridge";
 
 /**
  * Minimal WasmBridge mock for testing the TypeScript API surface.

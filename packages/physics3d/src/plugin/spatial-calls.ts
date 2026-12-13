@@ -8,7 +8,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import { createEntityId, type EntityId } from "@gwenjs/schema";
-import type { RayHit, ShapeHit } from "../types";
+import type { RayHit, ShapeHit } from "../types/joints";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";
 import { openOverlapScratch } from "./overlap-scratch";

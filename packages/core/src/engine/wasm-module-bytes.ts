@@ -1,5 +1,5 @@
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { WasmModuleOptions } from "./engine-types.js";
 
 /** Quoted for a URL. Bytes and a precompiled module stay unquoted. */

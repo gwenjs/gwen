@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import type { GwenPlugin } from "@gwenjs/schema";
-import { ConformanceErrorCodes } from "../error-codes.js";
+import { ConformanceErrorCodes } from "../errors.generated.js";
 import { isRecord } from "../json.js";
 import { resolveInstalledPackage } from "../installed-package.js";
 import type { ConformanceFinding } from "../types.js";

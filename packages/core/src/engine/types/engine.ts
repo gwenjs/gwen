@@ -3,7 +3,7 @@ import type { GwenRuntimeHooks } from "../runtime-hooks";
 import type { IGwenLogger } from "@gwenjs/schema";
 import type { EntityId } from "../engine-api";
 import type { ComponentDefinition, ComponentSchema, InferComponent } from "../../schema";
-import type { ComponentType } from "../../types";
+import type { ComponentType } from "../../types/entity";
 import type { ComponentDef, Query } from "@gwenjs/schema";
 import type {
   GwenPlugin,

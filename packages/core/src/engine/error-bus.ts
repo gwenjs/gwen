@@ -15,7 +15,7 @@
 
 import type { GwenErrorPayload, IGwenLogger } from "@gwenjs/schema";
 import type { EngineErrorBus } from "./engine-types.js";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 
 type ErrorHandler = (event: GwenErrorPayload) => void;
 

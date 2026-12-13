@@ -1,6 +1,6 @@
 import { createEntityId } from "@gwenjs/schema";
 import { describe, expect, it } from "vitest";
-import type { CollisionEventsBatch } from "../src/types";
+import type { CollisionEventsBatch } from "../src/types/index";
 import {
   dedupeContactsByPair,
   getEntityCollisionContacts,

@@ -4,8 +4,8 @@ import type {
   CollisionContact,
   InternalCollisionEvent,
   InternalCollisionEventsBatch,
-} from "../types";
-import { PHYSICS2D_WASM_EVENT_STRIDE } from "../types";
+} from "../types/index";
+import { PHYSICS2D_WASM_EVENT_STRIDE } from "../types/index";
 import { resolveOwner } from "./entity-owner";
 import type { P2State } from "./plugin-context";
 import type { Physics2DSurface } from "./wasm-surface";

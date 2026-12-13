@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { WasmBridgeImpl } from "../src/engine/wasm-bridge";
-import type { WasmEngine, WasmEntityId } from "../src/engine/wasm-bridge";
+import { WasmBridgeImpl } from "../src/bridge/wasm-bridge";
+import type { WasmEngine, WasmEntityId } from "../src/bridge/wasm-bridge";
 
 function makeMock(): WasmEngine {
   return {

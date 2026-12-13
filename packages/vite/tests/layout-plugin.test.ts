@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Plugin } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ViteErrorCodes } from "../src/error-codes.js";
+import { ViteErrorCodes } from "../src/errors.generated.js";
 import { generateLayoutsModule, gwenLayoutPlugin } from "../src/plugins/layout.js";
 
 describe("generateLayoutsModule", () => {

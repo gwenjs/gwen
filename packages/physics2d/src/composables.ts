@@ -9,7 +9,7 @@
 
 import { useEngine } from "#gwen/core";
 import { GwenPluginNotFoundError, type EntityId } from "@gwenjs/schema";
-import type { Physics2DAPI } from "./types";
+import type { Physics2DAPI } from "./types/index";
 // Type import: augments GwenProvides with 'physics2d'.
 import type {} from "./augment";
 

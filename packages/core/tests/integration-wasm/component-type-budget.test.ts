@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError } from "../../src/engine/engine-errors";
+import { CoreErrorCodes } from "../../src/errors.generated";
+import { GwenWasmError, GwenWasmPanicError } from "../../src/core/error-classes/wasm";
 import { EngineComponentRegistry } from "../../src/engine/engine-component-registry";
 import { defineComponent, Types } from "../../src/schema";
 import { createRealEngine } from "./harness.js";

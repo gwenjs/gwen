@@ -20,8 +20,8 @@
  */
 
 import { createEntityId, unpackEntityId, type EntityId } from "../engine/engine-api";
-import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes, GwenWasmPanicError, toSentence } from "../engine/engine-errors";
+import { CoreErrorCodes, GwenError } from "@gwenjs/schema";
+import { GwenWasmPanicError, toSentence } from "../core/error-classes/wasm";
 import {
   bridgePoisoners,
   SharedInstancePanicError,

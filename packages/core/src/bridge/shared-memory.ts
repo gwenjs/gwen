@@ -40,7 +40,7 @@
 import { GwenConfigError } from "../engine/config-error";
 import type { WasmBridge } from "./wasm-bridge";
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../engine/engine-errors";
+import { CoreErrorCodes } from "../errors.generated";
 
 // ─── Public constants ─────────────────────────────────────────────────────────
 

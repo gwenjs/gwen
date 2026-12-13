@@ -6,7 +6,7 @@ import { useLayout } from "../../src/actor/runtime/use-layout";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { placeActor, placeGroup } from "../../src/actor/runtime/place";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { createMockWasmEngine, mockEntitySurface } from "../helpers/mock-wasm-engine";
 
 function makePlacementMock() {

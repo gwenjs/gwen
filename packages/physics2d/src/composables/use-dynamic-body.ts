@@ -4,7 +4,7 @@
 import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
-import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types";
+import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
 
 /**

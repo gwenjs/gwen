@@ -6,14 +6,9 @@
 import type { Physics3DWasmBridge } from "./bridge";
 import type { Physics3DSurface } from "./wasm-surface";
 import type { GwenPluginEngine } from "@gwenjs/schema";
-import type {
-  Physics3DBodyHandle,
-  Physics3DBodyState,
-  Physics3DColliderOptions,
-  SensorState,
-  Physics3DPrefabExtension,
-  CollisionContact,
-} from "../types";
+import type { Physics3DBodyHandle, Physics3DBodyState } from "../types/bodies";
+import type { Physics3DColliderOptions } from "../types/colliders";
+import type { SensorState, Physics3DPrefabExtension, CollisionContact } from "../types/events";
 import type { InternalCollisionEvent3D } from "./bridge";
 
 /**

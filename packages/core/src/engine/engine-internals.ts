@@ -1,6 +1,6 @@
 import type { ComponentDef, LiveQuery } from "@gwenjs/schema";
 import type { EntityId } from "./engine-api";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import { systemDepthOf } from "../context/system-depth.js";
 
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "./types/engine.js";

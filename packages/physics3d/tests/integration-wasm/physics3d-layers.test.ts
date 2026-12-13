@@ -17,7 +17,7 @@ import { useStaticBody } from "../../src/composables/use-static-body";
 import { useBoxCollider } from "../../src/composables/use-box-collider";
 import { useCompoundCollider } from "../../src/composables/use-compound-collider";
 import { useConvexCollider } from "../../src/composables/use-convex-collider";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

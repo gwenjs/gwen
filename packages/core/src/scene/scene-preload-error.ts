@@ -3,7 +3,7 @@
  */
 
 import { GwenError, type GwenSceneName } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 
 /**
  * Thrown when a `scene:preload` handler rejects.

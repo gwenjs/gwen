@@ -2,7 +2,8 @@ import { GwenError, type GwenErrorPayload, type GwenErrorTarget } from "@gwenjs/
 import { buildTransformImports } from "../bridge/transform-imports.js";
 import { SharedMemoryManager, TRANSFORM_STRIDE } from "../bridge/shared-memory.js";
 import { DisposableRegistry, createDisposable } from "../disposable.js";
-import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError, toSentence } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenWasmError, GwenWasmPanicError, toSentence } from "../core/error-classes/wasm.js";
 import type { EngineMemory, MemoryView } from "./engine-memory.js";
 import { checkPluginApiVersion } from "./engine-types.js";
 import type { GwenWasmModules, WasmModuleHandle, WasmModuleOptions } from "./engine-types.js";

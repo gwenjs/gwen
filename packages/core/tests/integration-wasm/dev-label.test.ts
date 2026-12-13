@@ -11,8 +11,8 @@ import * as physics2d from "@gwenjs/core/wasm/physics2d/factory";
 import * as physics3d from "@gwenjs/core/wasm/physics3d/factory";
 import { expect, it } from "vitest";
 
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
-import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
+import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/bridge/wasm-bridge-types.js";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 const GLUE = { light, physics2d, physics3d } as const;

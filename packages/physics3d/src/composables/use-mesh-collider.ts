@@ -20,7 +20,7 @@ import type {
   MeshColliderHandle3D,
   MeshColliderOptions,
   Physics3DColliderOptions,
-} from "../types";
+} from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";

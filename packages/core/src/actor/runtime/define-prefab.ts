@@ -21,7 +21,7 @@
 import { GwenError, type GwenPrefabExtensions } from "@gwenjs/schema";
 
 import { isComponentDefinition } from "../../core/component-type-normalizer";
-import { CoreErrorCodes } from "../../engine/engine-errors";
+import { CoreErrorCodes } from "../../errors.generated";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
 

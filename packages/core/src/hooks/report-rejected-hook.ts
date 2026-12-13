@@ -7,7 +7,7 @@
  * invariant).
  */
 
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import { isThenable } from "../context/error-isolation.js";
 
 interface RejectedHookHost {

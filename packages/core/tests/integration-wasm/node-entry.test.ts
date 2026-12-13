@@ -11,8 +11,8 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { GwenConfigError, setupGwen } from "@gwenjs/core";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
-import { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
-import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/engine/wasm-bridge-types.js";
+import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
+import type { CoreVariant, GwenCoreGlueFactoryModule } from "../../src/bridge/wasm-bridge-types.js";
 
 const VARIANTS: readonly CoreVariant[] = ["light", "physics2d", "physics3d"];
 const NODE_SOURCE = fileURLToPath(new URL("../../src/node.ts", import.meta.url));

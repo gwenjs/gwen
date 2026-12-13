@@ -26,7 +26,7 @@ import { defineScene } from "@gwenjs/core/scene";
 import { defineSceneRouter } from "../../src/router/defines/define-scene-router";
 import { defineComponent, Types, type ComponentSchema } from "../../src/schema";
 import { normalizeComponentType } from "../../src/core/component-type-normalizer";
-import { GwenActorError } from "../../src/engine/engine-errors";
+import { GwenActorError } from "../../src/core/error-classes/actor";
 import { onStart } from "../../src/actor/runtime/define-actor";
 
 const engines: GwenEngine[] = [];

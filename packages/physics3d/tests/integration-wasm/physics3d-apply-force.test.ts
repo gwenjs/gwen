@@ -10,7 +10,7 @@ import { createRealEngine } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics3DPlugin } from "../../src/plugin/index";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
-import type { Physics3DAPI } from "../../src/types";
+import type { Physics3DAPI } from "../../src/types/api";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

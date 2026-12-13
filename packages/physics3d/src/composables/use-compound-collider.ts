@@ -14,7 +14,7 @@
  * > (cars, robots, characters) always compose primitive shapes with
  * > `useCompoundCollider`.
  */
-import type { CompoundColliderHandle3D, CompoundColliderOptions3D } from "../types";
+import type { CompoundColliderHandle3D, CompoundColliderOptions3D } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { GwenError } from "@gwenjs/schema";

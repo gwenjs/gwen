@@ -18,7 +18,8 @@ import {
 
 import type { Vec3 } from "@gwenjs/math";
 import { BODY_KIND_CODE } from "@gwenjs/physics-core";
-import type { Physics3DBodyState, Physics3DColliderOptions } from "../src/types";
+import type { Physics3DBodyState } from "../src/types/bodies";
+import type { Physics3DColliderOptions } from "../src/types/colliders";
 
 // ─── vec3() ────────────────────────────────────────────────────────────────
 

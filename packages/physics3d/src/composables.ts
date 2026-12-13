@@ -7,7 +7,7 @@
 
 import { useEngine } from "#gwen/core";
 import { GwenPluginNotFoundError } from "@gwenjs/schema";
-import type { Physics3DAPI } from "./types";
+import type { Physics3DAPI } from "./types/api";
 import type {} from "./augment";
 
 /**

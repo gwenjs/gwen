@@ -1,6 +1,6 @@
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
-import { ConformanceErrorCodes } from "./error-codes.js";
+import { ConformanceErrorCodes } from "./errors.generated.js";
 import { indexJson, isRecord } from "./json.js";
 import type { PackageContext } from "./package-context.js";
 import type { ConformanceFinding } from "./types.js";

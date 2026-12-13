@@ -12,7 +12,7 @@ import {
   _dispatchContactEvent,
   _clearContactCallbacks,
 } from "../src/composables/on-contact.js";
-import type { CollisionContact } from "../src/types.js";
+import type { CollisionContact } from "../src/types/events.js";
 import { closeWorlds, openWorld } from "./composables/g3-world";
 
 describe("physics3d bulk operations", () => {

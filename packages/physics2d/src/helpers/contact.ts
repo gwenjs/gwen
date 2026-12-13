@@ -7,7 +7,7 @@ import type {
   InternalCollisionEventsBatch,
   Physics2DAPI,
   ResolvedCollisionContact,
-} from "../types";
+} from "../types/index";
 
 /** Minimal interface needed to resolve entity generation numbers. */
 interface GenerationSource {

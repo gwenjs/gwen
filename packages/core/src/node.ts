@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { GwenError } from "@gwenjs/schema";
 
 import { validateEngineConfig } from "./engine/engine-config-validator.js";
-import { CoreErrorCodes } from "./engine/engine-errors.js";
+import { CoreErrorCodes } from "./errors.generated.js";
 import {
   createEngine as coreCreateEngine,
   setupGwen as coreSetupGwen,

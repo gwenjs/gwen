@@ -7,7 +7,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenErrorPayload, IGwenLogger } from "@gwenjs/schema";
 import { GwenScope } from "../../src/context/scope";
-import { GwenPluginDependencyError, GwenPluginProvideError } from "../../src/engine/engine-errors";
+import {
+  GwenPluginDependencyError,
+  GwenPluginProvideError,
+} from "../../src/core/error-classes/plugin";
 import type { GwenPlugin } from "../../src/engine/engine-types";
 import { ScopedHooksTracker } from "../../src/engine/hook-tracker";
 import {

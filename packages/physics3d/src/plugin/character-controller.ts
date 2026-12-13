@@ -5,7 +5,8 @@
 import type { Vec3 } from "@gwenjs/math";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Physics3DErrorCodes } from "../errors/codes";
-import type { Physics3DAPI, CharacterControllerOpts, CharacterControllerHandle } from "../types";
+import type { CharacterControllerOpts, CharacterControllerHandle } from "../types/joints";
+import type { Physics3DAPI } from "../types/api";
 import { guardOwned, ownedSlot } from "./entity-owner";
 import { entityIndexToId } from "./plugin-helpers";
 import type { PluginContext } from "./plugin-context";

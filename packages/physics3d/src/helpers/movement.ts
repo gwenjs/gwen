@@ -7,7 +7,7 @@
 
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
-import type { Physics3DAPI } from "../types";
+import type { Physics3DAPI } from "../types/api";
 
 /**
  * Move a kinematic body by integrating velocity over delta time.

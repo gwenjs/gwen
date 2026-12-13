@@ -1,5 +1,5 @@
 import type { EntityId } from "@gwenjs/schema";
-import type { Physics2DAPI, PhysicsEntitySnapshot } from "../types";
+import type { Physics2DAPI, PhysicsEntitySnapshot } from "../types/index";
 
 /**
  * Read a compact read-only snapshot of one physics body.

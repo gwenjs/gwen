@@ -11,7 +11,7 @@ import {
   checkGwenModule,
   GwenWasmMismatchError,
   type GlueContract,
-} from "../../src/engine/wasm-contract.js";
+} from "../../src/bridge/wasm-contract.js";
 
 const HINT = "Load the binary with the factory of the same build (pnpm build:wasm rebuilds both).";
 const NO_BUILD = "<no gwen.build section>";

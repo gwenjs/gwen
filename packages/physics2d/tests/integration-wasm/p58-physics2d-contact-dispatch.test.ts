@@ -19,7 +19,7 @@ import { Physics2DPlugin } from "../../src/plugin/index";
 import { onContact } from "../../src/composables/on-contact.js";
 import { onSensorEnter } from "../../src/composables/on-sensor.js";
 import { tilemapChunkIdFromKey, tilemapPseudoEntityFromChunkId } from "../../src/utils";
-import type { CollisionContact, Physics2DAPI } from "../../src/types";
+import type { CollisionContact, Physics2DAPI } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

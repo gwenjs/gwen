@@ -3,7 +3,7 @@
  */
 import { vi } from "vitest";
 import { createEntityId } from "@gwenjs/schema";
-import type { Physics3DBodyHandle } from "../../src/types.js";
+import type { Physics3DBodyHandle } from "../../src/types/bodies.js";
 
 export const mockBodyHandle: Physics3DBodyHandle = {
   bodyId: 99,

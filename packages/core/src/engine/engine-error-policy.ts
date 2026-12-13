@@ -10,7 +10,8 @@ import type { EntityId } from "./engine-api.js";
 import type { EngineErrorBus } from "./engine-types.js";
 import type { EngineErrorPayload, GwenRuntimeHooks } from "./runtime-hooks.js";
 import type { EngineStateMachine } from "./engine-state.js";
-import { CoreErrorCodes, GwenWasmError, GwenWasmPanicError } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { GwenWasmError, GwenWasmPanicError } from "../core/error-classes/wasm.js";
 import {
   forgetTarget,
   isolateTarget,

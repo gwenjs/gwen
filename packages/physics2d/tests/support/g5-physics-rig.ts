@@ -15,7 +15,7 @@ import type {
   Physics2DAPI,
   Physics2DPose,
   Physics2DVelocity,
-} from "../../src/types";
+} from "../../src/types/index";
 // Type import: augments GwenProvides with 'physics2d'.
 import type {} from "../../src/augment";
 

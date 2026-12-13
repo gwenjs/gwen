@@ -12,7 +12,7 @@ import type {
   TransformContext,
   TransformEdit,
 } from "../pipeline/types.js";
-import { ViteErrorCodes } from "../error-codes.js";
+import { ViteErrorCodes } from "../errors.generated.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
 

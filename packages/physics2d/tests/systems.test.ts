@@ -21,7 +21,7 @@ import {
 } from "../src/systems";
 import type { PlatformerGroundedSystemOptions } from "../src/systems";
 import { Physics2DPlugin } from "../src/index.js";
-import type { BodyKind, Physics2DAPI, SensorState } from "../src/types";
+import type { BodyKind, Physics2DAPI, SensorState } from "../src/types/index";
 
 // ─── Mock factories ───────────────────────────────────────────────────────────
 

@@ -12,7 +12,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
-import type { Physics2DAPI } from "../../src/types";
+import type { Physics2DAPI } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

@@ -12,7 +12,7 @@ import {
   COMPOUND_SHAPE_CAPSULE,
   FLOATS_PER_COMPOUND_SHAPE,
 } from "../src/helpers/compound";
-import type { CompoundShapeSpec } from "../src/types";
+import type { CompoundShapeSpec } from "../src/types/colliders";
 
 describe("encodeCompoundShapes", () => {
   it("returns an empty Float32Array for an empty shapes list", () => {

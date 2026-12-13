@@ -3,7 +3,7 @@
  */
 import { usePhysics3D } from "../composables";
 import { disposeWithContext } from "./dispose-with-context";
-import type { RaycastOpts, RaycastHandle } from "../types";
+import type { RaycastOpts, RaycastHandle } from "../types/joints";
 
 /**
  * Extended handle returned by {@link useRaycast}.

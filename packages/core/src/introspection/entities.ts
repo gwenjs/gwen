@@ -24,7 +24,7 @@ import type {
 import { defineComponent, type ComponentDefinition, type ComponentSchema } from "../schema.js";
 import type { Query } from "../engine/chunk-query.js";
 import { releaseChunkQuery } from "../engine/chunk-query.js";
-import { CoreErrorCodes } from "../engine/engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { ComponentLayoutSource } from "../engine/engine-component-registry.js";
 import { createEntityId, entityIndex } from "../types/entity.js";
 

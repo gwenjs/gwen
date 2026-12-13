@@ -5,7 +5,7 @@
 
 import { createEntityId, unpackEntityId, type EntityId } from "../types/entity";
 import { GwenError } from "@gwenjs/schema";
-import { CoreErrorCodes } from "./engine-errors";
+import { CoreErrorCodes } from "../errors.generated";
 
 // ── EntityId Re-exports ────────────────────────────────────────────────────────
 export { createEntityId, unpackEntityId, entityIndex, type EntityId } from "../types/entity";

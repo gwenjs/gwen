@@ -6,7 +6,7 @@ import { popEngine, pushEngine, unwrapEngine } from "./engine-local";
 import { readLoopDepth } from "./engine-internals.js";
 import { afterPendingEntityOps } from "./engine-entities.js";
 import { isThenable } from "../context/error-isolation.js";
-import { CoreErrorCodes } from "./engine-errors.js";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks";
 import { createEntityId } from "../types/entity.js";
 

@@ -7,7 +7,7 @@ import {
 import { entityIndex, GwenError, type EntityId } from "@gwenjs/schema";
 
 import { Physics3DErrorCodes } from "../errors/codes";
-import type { BodyKind, Physics3DBodyHandle } from "../types";
+import type { BodyKind, Physics3DBodyHandle } from "../types/bodies";
 import type { PluginContext } from "./plugin-context";
 
 /** The error a Physics3D call throws for a dead entity. */

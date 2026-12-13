@@ -24,7 +24,7 @@ import {
   gwenEngineEntryPlugin,
   gwenWasmModulesDtsPlugin,
 } from "./plugins/index.js";
-import { ViteErrorCodes } from "./error-codes.js";
+import { ViteErrorCodes } from "./errors.generated.js";
 import {
   bindServerDisposal,
   listen,
@@ -499,5 +499,5 @@ export default gwen;
 export { gwenVitePlugin, type GwenDevStripReport } from "./plugins/index.js";
 export type { GwenViteOptions, ActorPluginOptions } from "./types.js";
 
-export { ViteErrorCodes } from "./error-codes.js";
+export { ViteErrorCodes } from "./errors.generated.js";
 export { engineEntryAliases } from "./engine-entry-aliases.js";

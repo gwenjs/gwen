@@ -10,7 +10,7 @@
 import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
-import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types";
+import type { KinematicBodyOptions, KinematicBodyHandle, Physics2DPose } from "../types/index";
 import { usePhysics2D } from "../composables";
 
 /**

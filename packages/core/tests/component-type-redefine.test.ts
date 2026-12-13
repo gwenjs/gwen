@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import { CoreErrorCodes } from "../src/engine/engine-errors";
+import { CoreErrorCodes } from "../src/errors.generated";
 import { defineComponent, Types, type ComponentDefinition } from "../src/schema";
 import { createRealEngine } from "../src/testing/create-real-engine.js";
 

@@ -1,7 +1,7 @@
 import { GwenError, type EntityId } from "@gwenjs/schema";
 
 import { Physics2DErrorCodes } from "../errors";
-import type { BodyKind } from "../types";
+import type { BodyKind } from "../types/index";
 import type { P2State } from "./plugin-context";
 
 /** Rethrows what a physics export threw. A catch block calls it, so no closure is made per call. */

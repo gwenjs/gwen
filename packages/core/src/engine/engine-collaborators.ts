@@ -48,7 +48,7 @@ import { WasmModuleRunner } from "./wasm-module-runner.js";
 import type { GwenEngineOptions } from "./engine-types.js";
 import type { ScopeEngine } from "../context/scope.js";
 import { DisposableRegistry, createDisposable } from "../disposable.js";
-import type { ComponentType } from "../types";
+import type { ComponentType } from "../types/entity";
 
 export abstract class EngineCollaborators {
   readonly maxEntities: number;

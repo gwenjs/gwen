@@ -18,7 +18,7 @@ import { createBody, removeBody } from "../src/plugin/body-management";
 import { createCharacterControllerMethods } from "../src/plugin/character-controller";
 import { createForcesAndConstraints } from "../src/plugin/forces-and-constraints";
 import { createPluginContext, type PluginContext } from "../src/plugin/plugin-context";
-import type { Physics3DBodyHandle } from "../src/types";
+import type { Physics3DBodyHandle } from "../src/types/bodies";
 import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { partialBridge } from "./support/partial-bridge";

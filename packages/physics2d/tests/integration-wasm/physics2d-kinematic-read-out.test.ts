@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { EntityId } from "@gwenjs/schema";
-import type { KinematicBodyHandle } from "../../src/types";
+import type { KinematicBodyHandle } from "../../src/types/index";
 
 import { defineActor, definePrefab } from "#gwen/actor";
 import { defineComponent } from "#gwen/core";
@@ -17,7 +17,7 @@ import "../../src/augment";
 import { useKinematicBody } from "../../src/composables/use-kinematic-body";
 import { moveKinematicByVelocity } from "../../src/helpers/movement";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI, Physics2DPose } from "../../src/types";
+import type { Physics2DAPI, Physics2DPose } from "../../src/types/index";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {

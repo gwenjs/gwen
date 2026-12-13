@@ -8,7 +8,7 @@ import {
   _clearContactCallbacks,
   clearEngineContacts,
 } from "../../src/composables/on-contact.js";
-import type { CollisionContact } from "../../src/types.js";
+import type { CollisionContact } from "../../src/types/events.js";
 import type { EntityId } from "#gwen/core";
 
 const sampleContact: CollisionContact = {

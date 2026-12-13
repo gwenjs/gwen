@@ -19,7 +19,7 @@ const script = path.join(repo, "scripts/errors-table.mjs");
 
 const TABLE = "packages/plugin-conformance/errors.table.json";
 const GENERATED = "packages/plugin-conformance/src/errors.generated.ts";
-const CODES_FILE = "packages/plugin-conformance/src/error-codes.ts";
+const CODES_FILE = "packages/plugin-conformance/src/index.ts";
 const EN_PAGE = "docs/api/errors.md";
 const FR_PAGE = "docs/fr/api/errors.md";
 const OTHER = ["packages/math/errors.table.json", "packages/math/src/errors.generated.ts"];

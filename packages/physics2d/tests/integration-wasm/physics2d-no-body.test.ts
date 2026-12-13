@@ -19,7 +19,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { useDynamicBody } from "../../src/composables/use-dynamic-body";
 import { Physics2DPlugin } from "../../src/plugin/index";
-import type { Physics2DAPI, Physics2DConfig } from "../../src/types";
+import type { Physics2DAPI, Physics2DConfig } from "../../src/types/index";
 
 const NO_GRAVITY: Physics2DConfig = { gravity: { x: 0, y: 0 } };
 

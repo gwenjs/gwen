@@ -7,7 +7,7 @@
  */
 
 import type { Quat, Vec3 } from "@gwenjs/math";
-import type { OverlapSlotResult, RaycastSlotResult, ShapeCastSlotResult } from "../types";
+import type { OverlapSlotResult, RaycastSlotResult, ShapeCastSlotResult } from "../types/joints";
 import type { PluginContext } from "./plugin-context";
 import {
   callCastRay,

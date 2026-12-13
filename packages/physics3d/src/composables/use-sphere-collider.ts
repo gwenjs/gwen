@@ -2,7 +2,7 @@
  * @file useSphereCollider() — attaches a sphere-shaped collider to the current entity.
  */
 import type { LayerSelector } from "@gwenjs/physics-core";
-import type { SphereColliderHandle3D, Physics3DColliderOptions } from "../types";
+import type { SphereColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";

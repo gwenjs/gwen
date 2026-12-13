@@ -26,7 +26,7 @@ import type {
   CollisionEventsBatch,
   Physics2DAPI,
   TilemapPhysicsChunk,
-} from "../src/types";
+} from "../src/types/index";
 import { makeTiles } from "./fixtures";
 
 // ---------------------------------------------------------------------------

@@ -41,7 +41,7 @@ export type {
   CircleColliderHandle,
   CapsuleColliderHandle,
   Physics2DLayerDefinition,
-} from "./types";
+} from "./types/index";
 
 // ─── Re-export systems & helper utilities ───────────────────────────────────
 export {
@@ -71,6 +71,6 @@ export type {
   PhysicsColliderShape,
   SensorState,
   TilemapPhysicsChunkMap,
-} from "./types";
+} from "./types/index";
 
-export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types";
+export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types/index";

@@ -16,24 +16,26 @@ export { Physics3DErrorCodes } from "./errors/codes";
 export type { Physics3DErrorCode } from "./errors/codes";
 export { Physics3DBodyNotKinematicError } from "./plugin/entity-owner";
 
+export type { QualityPreset, Physics3DConfig } from "./types/config";
 export type {
-  Physics3DAPI,
   Physics3DBodyOptions,
   Physics3DBodyHandle,
   BodyKind,
   Physics3DBodyState,
   Physics3DBodySnapshot,
+} from "./types/bodies";
+export type { Physics3DColliderOptions } from "./types/colliders";
+export type {
   CollisionContact,
-  Physics3DColliderOptions,
   SensorState,
-  QualityPreset,
   Physics3DPrefabExtension,
   Physics3DPluginHooks,
-  Physics3DConfig,
-  PathWaypoint3D,
-} from "./types";
+} from "./types/events";
+export type { PathWaypoint3D } from "./types/joints";
+export type { Physics3DAPI } from "./types/api";
 
-export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types";
+export { QUALITY_PRESET_CODE } from "./types/config";
+export { BODY_KIND_CODE } from "./types/bodies";
 
 export * from "./helpers/contact";
 export * from "./helpers/movement";
@@ -84,6 +86,8 @@ export type {
   DynamicBodyHandle3D,
   KinematicBodyHandle3D,
   ColliderHandle3D,
+} from "./types/bodies";
+export type {
   BoxColliderHandle3D,
   SphereColliderHandle3D,
   CapsuleColliderHandle3D,
@@ -97,6 +101,6 @@ export type {
   CompoundColliderHandle3D,
   CompoundShapeSpec,
   CompoundColliderOptions3D,
-} from "./types";
+} from "./types/colliders";
 
-export type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "./types";
+export type { BulkStaticBoxesOptions, BulkStaticBoxesResult } from "./types/bulk";

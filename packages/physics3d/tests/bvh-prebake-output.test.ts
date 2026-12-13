@@ -24,7 +24,7 @@ import { afterEach, expect, it } from "vitest";
 import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import { gwen } from "@gwenjs/vite";
 import physicsModule from "../src/module.js";
-import type { Physics3DConfig } from "../src/types";
+import type { Physics3DConfig } from "../src/types/config";
 import { _setBuildToolsLoader, physics3dVitePlugin } from "../src/vite-plugin.js";
 import { localVitePlugin } from "./support/local-vite-plugin";
 

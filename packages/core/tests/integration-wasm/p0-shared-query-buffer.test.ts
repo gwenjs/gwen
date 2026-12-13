@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { WasmBridgeImpl } from "../../src/engine/wasm-bridge.js";
+import type { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
 import { createRealEngine } from "./harness.js";
 
 function liveQuerySlots(bridge: WasmBridgeImpl, count: number): Uint32Array {

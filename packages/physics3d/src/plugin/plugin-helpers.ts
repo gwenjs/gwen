@@ -6,7 +6,8 @@
 
 import { ownerEntityId } from "./entity-owner";
 import type { EntityId, IGwenLogger as GwenLogger } from "@gwenjs/schema";
-import type { Physics3DColliderShape, JointHandle3D } from "../types";
+import type { Physics3DColliderShape } from "../types/colliders";
+import type { JointHandle3D } from "../types/joints";
 import type { PluginContext } from "./plugin-context";
 
 /**

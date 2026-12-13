@@ -1,4 +1,4 @@
-import type { Physics2DAPI } from "./types";
+import type { Physics2DAPI } from "./types/index";
 
 /**
  * Typecheck fails if `addRigidBody` accepts a number or a string again.
