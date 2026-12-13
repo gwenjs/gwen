@@ -417,7 +417,8 @@ const KERNEL = `types/ types.ts utils/ logger/ internal/ core/ components/ conte
   engine/engine-api.ts engine/config-error.ts engine/context.ts engine/entity-trace.ts
   engine/wasm-module-handle.ts engine/expected-abi.generated.ts`.split(/\s+/);
 const ENTRIES =
-  "index.ts bootstrap.ts hmr-entry.ts node.ts testing.ts errors.ts bridge/index.ts".split(" ");
+  `index.ts bootstrap.ts hmr-entry.ts node.ts testing.ts errors.ts bridge/index.ts dev-install.ts
+  system-entry.ts actor-entry.ts scene-entry.ts tween-entry.ts`.split(/\s+/);
 
 test("the committed map holds the core layers in order with record 0009", () => {
   const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
@@ -448,17 +449,10 @@ test("the committed map holds the core layers in order with record 0009", () => 
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("the committed baseline holds today's upward imports with ticket and reason and the check passes", () => {
+test("the committed baseline holds no layers entry and the check passes", () => {
   const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
   const rows = baseline.entries.filter((row) => row.rule === RULE);
-  assert.equal(rows.length > 0, true, "no layers entry");
-  for (const row of rows) {
-    assert.equal(row.to, CORE);
-    assert.equal(row.from, CORE);
-    assert.equal(row.ticket, "#823");
-    assert.equal(typeof row.reason === "string" && row.reason.length > 0, true, row.file);
-    assert.equal(row.file.startsWith("packages/core/src/"), true, row.file);
-  }
+  assert.equal(rows.length === 0, true, "layers entries are left in the baseline");
   const args = [
     "--map",
     "architecture/map.json",
