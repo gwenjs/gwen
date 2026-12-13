@@ -63,7 +63,7 @@ export function createEngineLocal<T>(
         },
       );
     }
-    if ("closed" in real.disposables && real.disposables.closed) {
+    if (Reflect.get(real.disposables, "closed")) {
       throw new GwenError(
         CoreErrorCodes.ENGINE_DISPOSED,
         "Cannot create a per-engine value after engine.stop().",
