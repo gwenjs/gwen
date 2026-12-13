@@ -170,33 +170,234 @@ test("A7 map rejects an empty name and an unknown unit naming the rule id", () =
   );
 });
 
-test("A8 real map holds the rule and ADR 0012, baseline rows match the checker with ticket and reason", () => {
+const EXPOSE = [
+  "createEngine",
+  "setupGwen",
+  "useEngine",
+  "setActiveEngine",
+  "createRealEngine",
+  "RealEngineHandle",
+];
+const PUBLIC = "packages/core/public-api.snap.json";
+const ENTRIES = {
+  id: "layers:@gwenjs/core",
+  kind: "layers",
+  unit: CORE,
+  layers: [
+    { name: "kernel", paths: ["types/"] },
+    { name: "engine", paths: ["engine/"] },
+    { name: "entries", paths: ["index.ts", "node.ts"] },
+  ],
+  record: "0009",
+  fix: "import only the same layer or a lower one",
+};
+
+function hitsOf(files, map) {
+  let found = [];
+  withRepo(tree(files, [], map), (dir) => {
+    found = hits(dir);
+  });
+  return found;
+}
+
+test("A10 declaring module of GwenEngine is no fault, an import or a re-export of it is", () => {
+  const T = "packages/core/src/engine/types/engine.ts";
+  const declares = [
+    "export interface GwenEngine extends Base {\n  readonly a: number;\n}\nlet e: GwenEngine;\n",
+    "export type GwenEngine = Base & Other;\n",
+    "export type GwenEngine<G = unknown> = Base;\n",
+    "export declare class GwenEngine {}\n",
+  ];
+  for (const text of declares) assert.deepEqual(hitsOf({ [T]: text }, mapOf([rule()])), [], text);
+  const imports = [
+    "import type { GwenEngine } from './t';\n",
+    "import { type GwenEngine } from './t';\n",
+    "import type GwenEngine from './t';\n",
+    "export type { GwenEngine } from './t';\n",
+    "export type Alias = GwenEngine;\n",
+    "export interface Other extends GwenEngine {}\n",
+  ];
+  for (const text of imports) {
+    assert.deepEqual(hitsOf({ [T]: text }, mapOf([rule()])), [[T, 1]], text);
+  }
+});
+
+test("A11 entries layer file may name GwenEngine, an internal re-export stays a fault", () => {
+  const map = mapOf([rule(), ENTRIES]);
+  const reexport = "export type { GwenEngine } from './engine/types/engine';\n";
+  const index = "packages/core/src/index.ts";
+  const internal = "packages/core/src/engine/engine-types.ts";
+  assert.deepEqual(hitsOf({ [index]: reexport, [internal]: reexport }, map), [[internal, 1]]);
+  assert.deepEqual(
+    hitsOf({ [index]: "let e: GwenEngine;\n", "packages/core/src/node.ts": reexport }, map),
+    [],
+  );
+  // Without a layers rule no file is an entry.
+  assert.deepEqual(hitsOf({ [index]: reexport }, mapOf([rule()])), [[index, 1]]);
+});
+
+test("A12 exposed signature is no fault, other hits of the file stay faults", () => {
+  const map = mapOf([rule({ expose: EXPOSE })]);
+  const F = "packages/core/src/engine/engine-factory.ts";
+  const IMPORT = "import type { GwenEngine } from './t';\n";
+  const check1 = (text) => hitsOf({ [F]: text }, map);
+  // function: from `export` to the opening brace of the body, braces of the parameter types nested.
+  assert.deepEqual(
+    check1(
+      `${IMPORT}export async function createEngine(options: { a: { b: number } } = {}): Promise<GwenEngine> {\n  return make();\n}\n`,
+    ),
+    [],
+  );
+  assert.deepEqual(
+    check1(
+      `${IMPORT}export async function createEngine<T extends { a: GwenEngine }>(o: { x: number }): Promise<GwenEngine> {\n  const e: GwenEngine = make();\n}\n`,
+    ),
+    [[F, 3]],
+  );
+  assert.deepEqual(
+    check1(`export function useEngine(composable = "useEngine"): GwenEngine {\n  return x;\n}\n`),
+    [],
+  );
+  assert.deepEqual(
+    check1(
+      `export function setupGwen(): { engine: GwenEngine } {\n  const e: GwenEngine = 1;\n}\n`,
+    ),
+    [[F, 2]],
+  );
+  // a body right after an exposed signature, then a helper that is not exposed
+  const local = [
+    "export function useEngine(): GwenEngine {",
+    "  return unwrapEngine(x);",
+    "}",
+    "function unwrapEngine(e: W): GwenEngine {",
+    "  return e;",
+    "}",
+    "",
+  ].join("\n");
+  assert.deepEqual(check1(local), [[F, 4]]);
+  assert.deepEqual(check1("export function unwrapEngine(): GwenEngine {\n}\n"), [[F, 1]]);
+  assert.deepEqual(check1("function createEngine(): GwenEngine {\n}\n"), [[F, 1]]);
+  assert.deepEqual(check1("export const createEngine = (): GwenEngine => make();\n"), [[F, 1]]);
+  assert.deepEqual(
+    check1("export function defineActor(): void {\n  const e: GwenEngine = x;\n}\n"),
+    [[F, 2]],
+  );
+  // interface and type alias: the whole declaration, a member of the body included
+  const handle = "export interface RealEngineHandle {\n  readonly engine: GwenEngine;\n}\n";
+  assert.deepEqual(check1(handle), []);
+  assert.deepEqual(check1(`${handle}export interface Other {\n  e: GwenEngine;\n}\n`), [[F, 5]]);
+  assert.deepEqual(check1("export type RealEngineHandle = { engine: GwenEngine };\n"), []);
+  assert.deepEqual(
+    check1("export type RealEngineHandle = { engine: GwenEngine };\nexport type T = GwenEngine;\n"),
+    [[F, 2]],
+  );
+  // the import is exempt only beside an exposed signature that names the engine
+  assert.deepEqual(check1(`${IMPORT}export const x = 1;\n`), [[F, 1]]);
+  assert.deepEqual(check1(`${IMPORT}export function useEngine(): number {\n  return 1;\n}\n`), [
+    [F, 1],
+  ]);
+  // no `expose` key: nothing is exempt
+  assert.deepEqual(
+    hitsOf({ [F]: "export function createEngine(): GwenEngine {\n}\n" }, mapOf([rule()])),
+    [[F, 1]],
+  );
+});
+
+test("A13 real tree holds zero GwenEngine faults and zero baseline rows", () => {
   const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
   const baseline = JSON.parse(readFileSync(join(root, "architecture/baseline.json"), "utf8"));
+  const faults = findViolations(map, root)
+    .filter((item) => item.rule === RULE)
+    .map((item) => `${item.file}:${item.line}`);
+  assert.deepEqual(faults, []);
+  assert.deepEqual(
+    baseline.entries.filter((entry) => entry.rule === RULE),
+    [],
+  );
+});
+
+test("A14 real rule names public and expose, snapshot lists the three names, ADR states the category", () => {
+  const map = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
   const found = map.rules.filter((item) => item.id === RULE);
   assert.equal(found.length, 1);
   assert.equal(found[0].kind, "forbidden-name");
-  assert.equal(found[0].from, CORE);
   assert.equal(found[0].name, "GwenEngine");
   assert.equal(found[0].record, "0012");
-  assert.equal(found[0].fix, FIX);
+  assert.equal(found[0].public, PUBLIC);
+  assert.deepEqual(found[0].expose, EXPOSE);
+  const snap = JSON.parse(readFileSync(join(root, PUBLIC), "utf8"));
+  const listed = new Set(
+    Object.values(snap).flatMap((entry) => [...(entry.values ?? []), ...(entry.types ?? [])]),
+  );
+  for (const name of ["GwenEngine", "createEngine", "useEngine"]) assert.ok(listed.has(name), name);
   const adr = readdirSync(join(root, "internals-docs/adr")).filter((name) =>
     name.startsWith("0012-"),
   );
   assert.equal(adr.length, 1);
-  const measured = findViolations(map, root)
-    .filter((item) => item.rule === RULE)
-    .map((item) => item.file);
-  assert.ok(measured.length > 0);
-  const rows = baseline.entries.filter((entry) => entry.rule === RULE);
-  assert.deepEqual(rows.map((entry) => entry.file).sort(), [...measured].sort());
-  for (const entry of rows) {
-    assert.equal(entry.count, 1, entry.file);
-    assert.equal(entry.ticket, "#872", entry.file);
-    assert.equal(entry.from, CORE, entry.file);
-    assert.equal(entry.to, CORE, entry.file);
-    assert.ok(typeof entry.reason === "string" && entry.reason.length > 0, entry.file);
-  }
+  const text = readFileSync(join(root, "internals-docs/adr", adr[0]), "utf8");
+  assert.match(text, /declar\w+ (module|file)/i);
+  assert.match(text, /`entries` layer/);
+  assert.match(text, /`expose`/);
+  assert.match(text, /`public`/);
+  for (const name of EXPOSE) assert.ok(text.includes(`\`${name}\``), name);
+});
+
+test("A15 map fault names the rule id for a bad public or expose", () => {
+  const SNAP = {
+    ".": { values: ["createEngine", "useEngine", "setupGwen"], types: ["GwenEngine"] },
+    "./testing": {
+      values: ["setActiveEngine", "createRealEngine"],
+      types: ["RealEngineHandle"],
+    },
+  };
+  const bad = (id, extra) => rule({ id: `forbidden-name:${id}`, ...extra });
+  const good = { public: PUBLIC, expose: EXPOSE };
+  const cases = [
+    ["ok", good, null],
+    ["notarray", { ...good, expose: "createEngine" }, "expose must be a non-empty array of names"],
+    ["empty", { ...good, expose: [] }, "expose must be a non-empty array of names"],
+    ["item", { ...good, expose: ["createEngine", 3] }, "expose must be a non-empty array of names"],
+    ["blank", { ...good, expose: [""] }, "expose must be a non-empty array of names"],
+    ["pubtype", { ...good, public: 7 }, "public must be a file path"],
+    ["pubblank", { ...good, public: "" }, "public must be a file path"],
+    ["noexpose", { public: PUBLIC }, "public needs expose"],
+    ["nopublic", { expose: EXPOSE }, "expose needs public"],
+    ["missing", { ...good, public: "nope.json" }, "public nope.json is not readable"],
+    ["json", { ...good, public: "bad.json" }, "public bad.json is not valid JSON"],
+    [
+      "name",
+      { ...good, expose: [...EXPOSE, "ghostName"] },
+      "public " + PUBLIC + " does not list ghostName",
+    ],
+  ];
+  const map = mapOf(cases.map(([id, extra]) => bad(id, extra)));
+  const files = {
+    ...tree({}, [], map),
+    ...ADRS,
+    [PUBLIC]: `${JSON.stringify(SNAP)}\n`,
+    "bad.json": "{ not json",
+    "Cargo.toml": "[workspace]\nmembers = []\n",
+  };
+  withRepo(
+    files,
+    (dir) => {
+      const result = spawnSync(process.execPath, [mapScript, "--check"], {
+        cwd: dir,
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 1, result.stderr);
+      const lines = result.stderr.split("\n");
+      for (const [id, , message] of cases) {
+        const mine = lines.filter((line) => line.startsWith(`rule forbidden-name:${id}: `));
+        assert.deepEqual(
+          mine,
+          message === null ? [] : [`rule forbidden-name:${id}: ${message}`],
+          id,
+        );
+      }
+    },
+    { init: false },
+  );
 });
 
 test("A9 explain lists forbidden-name for core", () => {

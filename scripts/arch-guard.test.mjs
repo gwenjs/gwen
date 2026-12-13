@@ -345,6 +345,16 @@ test("a forbidden-name change is a map loosening", () => {
   const base = { id: "forbidden-name:X", kind: "forbidden-name", from: a, name: "GwenEngine" };
   expectChanged(base, { ...base, name: "Other" }, "forbidden-name:X");
 });
+test("a forbidden-name public or expose change is a map loosening", () => {
+  const base = { id: "forbidden-name:X", kind: "forbidden-name", from: a, name: "GwenEngine" };
+  const id = "forbidden-name:X";
+  expectChanged(base, { ...base, expose: ["createEngine"] }, id);
+  expectChanged(base, { ...base, public: "api.snap.json" }, id);
+  const listed = { ...base, public: "api.snap.json", expose: ["createEngine"] };
+  expectChanged(listed, { ...listed, expose: ["createEngine", "useEngine"] }, id);
+  expectChanged(listed, { ...listed, public: "other.snap.json" }, id);
+  expectChanged(listed, base, id);
+});
 test("an identifiers change is a map loosening", () => {
   const base = {
     id: "identifiers:@gwenjs/a",
