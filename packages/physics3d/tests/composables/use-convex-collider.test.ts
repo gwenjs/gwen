@@ -1,125 +1,83 @@
-import { vi, describe, it, expect, beforeEach } from "vitest";
-import type { Physics3DBodyHandle } from "../../src/types.js";
-
-vi.mock("#gwen/actor", () => ({
-  useEntityId: vi.fn(() => 1n),
-}));
-
-vi.mock("../../src/composables/collider-id.js", () => ({
-  nextColliderId: vi.fn(() => 1),
-}));
-
-const mockBodyHandle: Physics3DBodyHandle = {
-  bodyId: 1,
-  entityId: 0,
-  kind: "fixed",
-  mass: 1,
-  linearDamping: 0,
-  angularDamping: 0,
-};
-
-const mockPhysics3D = {
-  createBody: vi.fn(() => mockBodyHandle),
-  removeBody: vi.fn(() => true),
-  applyImpulse: vi.fn(() => true),
-  applyAngularImpulse: vi.fn(() => true),
-  applyTorque: vi.fn(() => true),
-  setLinearVelocity: vi.fn(() => true),
-  getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
-  getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
-  addCollider: vi.fn(() => true),
-  removeCollider: vi.fn(() => true),
-};
-
-vi.mock("../../src/composables.js", () => ({
-  usePhysics3D: vi.fn(() => mockPhysics3D),
-}));
-
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { createPhysics3DRig, type Physics3DRig } from "./g4-rig";
 import { useConvexCollider } from "../../src/composables/use-convex-collider.js";
 
 describe("useConvexCollider", () => {
   const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  let rig: Physics3DRig;
 
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockPhysics3D.addCollider.mockReturnValue(true);
-    mockPhysics3D.removeCollider.mockReturnValue(true);
+  beforeEach(async () => {
+    rig = await createPhysics3DRig({ layers: { player: 0, a: 1 } });
   });
 
-  it("calls addCollider with shape.type === convex", () => {
-    useConvexCollider({ vertices });
-    const call = mockPhysics3D.addCollider.mock.calls[0][1];
-    expect(call.shape.type).toBe("convex");
+  afterEach(async () => {
+    await rig.dispose();
   });
 
-  it("vertices are forwarded as the same reference", () => {
-    useConvexCollider({ vertices });
-    const call = mockPhysics3D.addCollider.mock.calls[0][1];
-    expect(call.shape.vertices).toBe(vertices);
+  /** The collider options (second argument) of recorded addCollider call `n`. */
+  function added(n: number) {
+    const call = rig.calls.addCollider[n];
+    if (call === undefined) throw new Error(`expected addCollider call ${n}`);
+    return call.args[1];
+  }
+
+  it("calls addCollider with shape.type === convex", async () => {
+    await rig.inActor(() => useConvexCollider({ vertices }));
+    expect(added(0).shape.type).toBe("convex");
   });
 
-  it("handle.colliderId is a number", () => {
-    const handle = useConvexCollider({ vertices });
+  it("vertices are forwarded as the same reference", async () => {
+    await rig.inActor(() => useConvexCollider({ vertices }));
+    const shape = added(0).shape;
+    if (shape.type !== "convex") throw new Error("expected a convex shape");
+    expect(shape.vertices).toBe(vertices);
+  });
+
+  it("handle.colliderId is a number", async () => {
+    const { result: handle } = await rig.inActor(() => useConvexCollider({ vertices }));
     expect(typeof handle.colliderId).toBe("number");
   });
 
-  it("handle.remove() calls removeCollider with the correct colliderId", () => {
-    const handle = useConvexCollider({ vertices });
+  it("handle.remove() calls removeCollider with the correct colliderId", async () => {
+    const { entity, result: handle } = await rig.inActor(() => useConvexCollider({ vertices }));
     const cid = handle.colliderId;
     handle.remove();
-    expect(mockPhysics3D.removeCollider).toHaveBeenCalledWith(1n, cid);
+    expect(rig.calls.removeCollider.map((call) => call.args)).toEqual([[entity, cid]]);
   });
 
-  it("passes isSensor and material to addCollider", () => {
-    useConvexCollider({ vertices, isSensor: true, material: "rubber" });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ isSensor: true, material: "rubber" }),
-    );
+  it("passes isSensor and material to addCollider", async () => {
+    await rig.inActor(() => useConvexCollider({ vertices, isSensor: true, material: "rubber" }));
+    expect(added(0)).toMatchObject({ isSensor: true, material: "rubber" });
   });
 
-  it("passes layer and mask to addCollider", () => {
-    useConvexCollider({ vertices, layer: 2, mask: 1 });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ layer: 2, mask: 1 }),
-    );
-    mockPhysics3D.addCollider.mockClear();
-    useConvexCollider({ vertices });
-    const passed = mockPhysics3D.addCollider.mock.calls[0][1];
-    expect(passed).not.toHaveProperty("layer");
-    expect(passed).not.toHaveProperty("mask");
+  it("passes layer and mask to addCollider", async () => {
+    await rig.inActor(() => {
+      useConvexCollider({ vertices, layer: 2, mask: 1 });
+      useConvexCollider({ vertices });
+    });
+    expect(added(0)).toMatchObject({ layer: 2, mask: 1 });
+    expect(added(1)).not.toHaveProperty("layer");
+    expect(added(1)).not.toHaveProperty("mask");
   });
 
-  it("accepts a layer name, an array and layer 0", () => {
-    useConvexCollider({ vertices, layer: "player", mask: ["a", 4] });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ layer: "player", mask: ["a", 4] }),
-    );
-    mockPhysics3D.addCollider.mockClear();
-    useConvexCollider({ vertices, layer: 0, mask: [] });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ layer: 0, mask: [] }),
-    );
+  it("accepts a layer name, an array and layer 0", async () => {
+    await rig.inActor(() => {
+      useConvexCollider({ vertices, layer: "player", mask: ["a", 4] });
+      useConvexCollider({ vertices, layer: 0, mask: [] });
+    });
+    expect(added(0)).toMatchObject({ layer: "player", mask: ["a", 4] });
+    expect(added(1)).toMatchObject({ layer: 0, mask: [] });
   });
 
-  it("passes restitution and friction to addCollider, an explicit 0 included, and leaves them out when omitted", () => {
-    useConvexCollider({ vertices, restitution: 0, friction: 0 });
-    expect(mockPhysics3D.addCollider).toHaveBeenCalledWith(
-      1n,
-      expect.objectContaining({ restitution: 0, friction: 0 }),
-    );
-    useConvexCollider({ vertices, material: "rubber", restitution: 0.7, friction: 2 });
-    expect(mockPhysics3D.addCollider).toHaveBeenLastCalledWith(
-      1n,
-      expect.objectContaining({ material: "rubber", restitution: 0.7, friction: 2 }),
-    );
-    mockPhysics3D.addCollider.mockClear();
-    useConvexCollider({ vertices });
-    const passed = mockPhysics3D.addCollider.mock.calls[0][1];
-    expect(passed).not.toHaveProperty("restitution");
-    expect(passed).not.toHaveProperty("friction");
+  it("passes restitution and friction to addCollider, an explicit 0 included, and leaves them out when omitted", async () => {
+    await rig.inActor(() => {
+      useConvexCollider({ vertices, restitution: 0, friction: 0 });
+      useConvexCollider({ vertices, material: "rubber", restitution: 0.7, friction: 2 });
+      useConvexCollider({ vertices });
+    });
+    expect(added(0)).toMatchObject({ restitution: 0, friction: 0 });
+    expect(added(1)).toMatchObject({ material: "rubber", restitution: 0.7, friction: 2 });
+    expect(added(2)).not.toHaveProperty("restitution");
+    expect(added(2)).not.toHaveProperty("friction");
   });
 });

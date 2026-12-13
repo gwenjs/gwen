@@ -1,91 +1,71 @@
-import { vi, describe, it, expect, beforeEach } from "vitest";
-import { createEntityId } from "@gwenjs/schema";
-import type { Physics3DBodyHandle } from "../../src/types.js";
-
-vi.mock("#gwen/actor", () => ({
-  useEntityId: vi.fn(() => 1n),
-}));
-
-const mockBodyHandle: Physics3DBodyHandle = {
-  bodyId: 99,
-  entityId: createEntityId(0, 0),
-  kind: "fixed",
-  mass: 1,
-  linearDamping: 0,
-  angularDamping: 0,
-};
-
-const mockPhysics3D = {
-  createBody: vi.fn(() => mockBodyHandle),
-  removeBody: vi.fn(() => true),
-  applyImpulse: vi.fn(() => true),
-  applyAngularImpulse: vi.fn(() => true),
-  applyTorque: vi.fn(() => true),
-  setLinearVelocity: vi.fn(() => true),
-  getLinearVelocity: vi.fn(() => ({ x: 1, y: 2, z: 3 })),
-  getAngularVelocity: vi.fn(() => ({ x: 0.1, y: 0.2, z: 0.3 })),
-  addCollider: vi.fn(() => true),
-  removeCollider: vi.fn(() => true),
-};
-
-vi.mock("../../src/composables.js", () => ({
-  usePhysics3D: vi.fn(() => mockPhysics3D),
-}));
-
+import { describe, it, expect, afterEach } from "vitest";
 import { useStaticBody } from "../../src/composables/use-static-body.js";
+import { closeWorlds, openWorld } from "./g3-world";
 
 describe("useStaticBody", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    // Reset mockBodyHandle reference after clearAllMocks
-    mockPhysics3D.createBody.mockReturnValue(mockBodyHandle);
-    mockPhysics3D.removeBody.mockReturnValue(true);
+  afterEach(closeWorlds);
+
+  it("calls createBody with kind: fixed", async () => {
+    const world = await openWorld();
+    const { id } = world.spawn(() => useStaticBody());
+    const [call] = world.callsOf("createBody");
+    expect(call?.entityId).toBe(id);
+    expect(call?.options).toEqual({ kind: "fixed" });
+    expect(world.physics.hasBody(id)).toBe(true);
   });
 
-  it("calls createBody with kind: fixed", () => {
-    useStaticBody();
-    expect(mockPhysics3D.createBody).toHaveBeenCalledWith(1n, { kind: "fixed" });
+  it("handle.bodyId equals mockBodyHandle.bodyId (99)", async () => {
+    const world = await openWorld();
+    const { value: handle } = world.spawn(() => useStaticBody());
+    const [call] = world.callsOf("createBody");
+    expect(typeof handle.bodyId).toBe("number");
+    expect(handle.bodyId).toBe(call?.result.bodyId);
   });
 
-  it("handle.bodyId equals mockBodyHandle.bodyId (99)", () => {
-    const handle = useStaticBody();
-    expect(handle.bodyId).toBe(99);
-  });
-
-  it("handle.active is true initially", () => {
-    const handle = useStaticBody();
+  it("handle.active is true initially", async () => {
+    const world = await openWorld();
+    const { value: handle } = world.spawn(() => useStaticBody());
     expect(handle.active).toBe(true);
   });
 
-  it("handle.disable() calls removeBody and sets active to false", () => {
-    const handle = useStaticBody();
+  it("handle.disable() calls removeBody and sets active to false", async () => {
+    const world = await openWorld();
+    const { id, value: handle } = world.spawn(() => useStaticBody());
     handle.disable();
-    expect(mockPhysics3D.removeBody).toHaveBeenCalledWith(1n);
+    const [call] = world.callsOf("removeBody");
+    expect(call?.entityId).toBe(id);
+    expect(world.physics.hasBody(id)).toBe(false);
     expect(handle.active).toBe(false);
   });
 
-  it("handle.enable() after disable calls createBody again and sets active to true", () => {
-    const handle = useStaticBody();
+  it("handle.enable() after disable calls createBody again and sets active to true", async () => {
+    const world = await openWorld();
+    const { id, value: handle } = world.spawn(() => useStaticBody());
     handle.disable();
-    vi.clearAllMocks();
-    mockPhysics3D.createBody.mockReturnValue(mockBodyHandle);
+    const before = world.callsOf("createBody").length;
     handle.enable();
-    expect(mockPhysics3D.createBody).toHaveBeenCalledWith(1n, { kind: "fixed" });
+    const created = world.callsOf("createBody");
+    expect(created).toHaveLength(before + 1);
+    expect(created[before]?.entityId).toBe(id);
+    expect(created[before]?.options).toEqual({ kind: "fixed" });
+    expect(world.physics.hasBody(id)).toBe(true);
     expect(handle.active).toBe(true);
   });
 
-  it("handle.enable() when already enabled is a no-op", () => {
-    const handle = useStaticBody();
-    vi.clearAllMocks();
+  it("handle.enable() when already enabled is a no-op", async () => {
+    const world = await openWorld();
+    const { value: handle } = world.spawn(() => useStaticBody());
+    const before = world.callsOf("createBody").length;
     handle.enable();
-    expect(mockPhysics3D.createBody).not.toHaveBeenCalled();
+    expect(world.callsOf("createBody")).toHaveLength(before);
   });
 
-  it("handle.disable() when already disabled is a no-op", () => {
-    const handle = useStaticBody();
+  it("handle.disable() when already disabled is a no-op", async () => {
+    const world = await openWorld();
+    const { value: handle } = world.spawn(() => useStaticBody());
     handle.disable();
-    vi.clearAllMocks();
+    const before = world.callsOf("removeBody").length;
     handle.disable();
-    expect(mockPhysics3D.removeBody).not.toHaveBeenCalled();
+    expect(world.callsOf("removeBody")).toHaveLength(before);
   });
 });
