@@ -3,7 +3,7 @@
  * `useBoxCollider()` and `useDynamicBody()` so both call orders end with one dynamic body.
  */
 import { onDestroy, onDisable, onEnable } from "#gwen/actor";
-import type { BodyLifecycle } from "@gwenjs/physics-core";
+import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { EntityId } from "@gwenjs/schema";
 import type { ColliderOptions, Physics2DAPI } from "../types/index";
 
@@ -74,4 +74,34 @@ export function followPoolLife(
   onEnable(() => {
     if (follows()) lifecycle.enable();
   });
+}
+
+/**
+ * A fixed body that follows the life of a pooled actor: `addCollider` runs after the body is added,
+ * now and on each acquire.
+ *
+ * @param physics - The physics service of the engine.
+ * @param entityId - Entity of the actor.
+ * @param addCollider - Adds the collider to the new body.
+ * @param follows - See {@link followPoolLife}.
+ * @returns The handle of the first body.
+ */
+export function addPooledFixedBody(
+  physics: Physics2DAPI,
+  entityId: EntityId,
+  addCollider: () => void,
+  follows?: () => boolean,
+): number {
+  let handle = 0;
+  followPoolLife(
+    new BodyLifecycle(
+      () => {
+        handle = physics.addRigidBody(entityId, "fixed");
+        addCollider();
+      },
+      () => physics.removeBody(entityId),
+    ),
+    follows,
+  );
+  return handle;
 }

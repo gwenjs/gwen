@@ -9,6 +9,7 @@ import { useEntityId } from "#gwen/actor";
 import type { CapsuleColliderOptions } from "@gwenjs/physics-core";
 import type { CapsuleColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
+import { addPooledFixedBody } from "./body-slot";
 
 /**
  * Attaches a capsule collider to the current actor entity.
@@ -34,16 +35,18 @@ export function useCapsuleCollider(options: CapsuleColliderOptions<"2d">): Capsu
   const physics = usePhysics2D();
   const entityId = useEntityId("useCapsuleCollider");
 
-  const bodyHandle = physics.addRigidBody(entityId, "fixed");
-
-  // Approximate capsule with a box collider (Physics2DAPI has no capsule primitive)
-  physics.addBoxCollider(entityId, options.radius, options.height / 2, {
+  const colliderOpts = {
     ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
     ...(options.layer !== undefined ? { layer: options.layer } : {}),
     ...(options.mask !== undefined ? { mask: options.mask } : {}),
     ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
     ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-  });
+  };
+  // Approximate capsule with a box collider (Physics2DAPI has no capsule primitive). A release
+  // removes the body and an acquire builds it again.
+  const bodyHandle = addPooledFixedBody(physics, entityId, () =>
+    physics.addBoxCollider(entityId, options.radius, options.height / 2, colliderOpts),
+  );
 
   return { colliderId: bodyHandle, isSensor: options.isSensor ?? false };
 }

@@ -5,6 +5,7 @@ import { useEntityId } from "#gwen/actor";
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
 import type { CircleColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
+import { addPooledFixedBody } from "./body-slot";
 
 /**
  * Attaches a circle (sphere) collider to the current actor entity.
@@ -29,15 +30,17 @@ export function useSphereCollider(options: SphereColliderOptions<"2d">): CircleC
   const physics = usePhysics2D();
   const entityId = useEntityId("useSphereCollider");
 
-  const bodyHandle = physics.addRigidBody(entityId, "fixed");
-
-  physics.addBallCollider(entityId, options.radius, {
+  const colliderOpts = {
     ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
     ...(options.layer !== undefined ? { layer: options.layer } : {}),
     ...(options.mask !== undefined ? { mask: options.mask } : {}),
     ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
     ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-  });
+  };
+  // A release removes the body and an acquire builds it again.
+  const bodyHandle = addPooledFixedBody(physics, entityId, () =>
+    physics.addBallCollider(entityId, options.radius, colliderOpts),
+  );
 
   return { colliderId: bodyHandle, isSensor: options.isSensor ?? false };
 }
