@@ -32,15 +32,6 @@ function isProjectSource(root: string, file: string): boolean {
   return true;
 }
 
-/** `realpath(root)`, so a root reached through a symlink matches the real ids Vite serves. */
-function realRoot(root: string): string {
-  try {
-    return realpathSync(root);
-  } catch {
-    return resolve(root);
-  }
-}
-
 /**
  * Provides auto-imports for all composables registered by GWEN modules.
  *
@@ -54,7 +45,7 @@ function realRoot(root: string): string {
 export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
   const entries = options.autoImports ?? [];
   let root = process.cwd();
-  let realProjectRoot = realRoot(root);
+  let realProjectRoot = realpathSync(root);
   let ui: Unimport | null = null;
 
   function getUnimport(): Unimport {
@@ -75,7 +66,7 @@ export function gwenAutoImportsPlugin(options: GwenViteOptions): Plugin {
 
     configResolved(config) {
       root = config.root;
-      realProjectRoot = realRoot(root);
+      realProjectRoot = realpathSync(root);
     },
 
     buildStart() {

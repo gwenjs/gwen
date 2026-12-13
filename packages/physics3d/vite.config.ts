@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import { resolve } from "path";
@@ -10,14 +11,19 @@ const bvhWasm = fileURLToPath(new URL("wasm/bvh/gwen_core_bg.wasm", import.meta.
 /** Stands for the wasm URL in the worker source until `renderChunk` writes the emitted file name. */
 const WASM_URL = "__GWEN_BVH_WASM_URL__";
 
+/** The URL of output file `to` from output file `from`, as `new URL(url, import.meta.url)` reads it. */
+function relativeUrl(from: string, to: string): string {
+  const path = posix.relative(posix.dirname(from), to);
+  return path.startsWith(".") ? path : `./${path}`;
+}
+
 const WASM_REFERENCE =
   /new URL\((["'])(?:[./]*wasm\/bvh\/)?gwen_core_bg\.wasm\1, import\.meta\.url\)/g;
 
 /**
- * Lib mode of Vite inlines every asset a module reaches with `new URL(file, import.meta.url)`, so
- * the packaged BVH worker would carry its 1.5 MB wasm as a `data:` URL and an app build would find
- * no file to emit. This plugin of the worker build emits the wasm as a file next to the worker and
- * writes a plain `new URL("./<file>", import.meta.url)`, which an app build emits in its turn.
+ * Lib mode inlines every `new URL(file, import.meta.url)` asset, so the worker would carry its wasm as
+ * a `data:` URL. This worker-build plugin emits the wasm as a file next to the worker and writes a plain
+ * `new URL("./<file>", import.meta.url)`, which an app build emits in its turn.
  */
 function bvhWasmFile(): Plugin {
   let reference = "";
@@ -37,12 +43,8 @@ function bvhWasmFile(): Plugin {
     },
     renderChunk(code, chunk) {
       if (!code.includes(WASM_URL)) return null;
-      const file = this.getFileName(reference);
-      const dir = chunk.fileName.includes("/")
-        ? chunk.fileName.slice(0, chunk.fileName.lastIndexOf("/") + 1)
-        : "";
-      const relative = file.startsWith(dir) ? file.slice(dir.length) : `/${file}`;
-      return code.replaceAll(WASM_URL, JSON.stringify(`./${relative}`));
+      const url = relativeUrl(chunk.fileName, this.getFileName(reference));
+      return code.replaceAll(WASM_URL, JSON.stringify(url));
     },
   };
 }
@@ -51,19 +53,15 @@ function bvhWasmFile(): Plugin {
 const WORKER_REFERENCE =
   /new URL\(\s*\/\* @vite-ignore \*\/\s*"\/(assets\/bvh-worker-[^"]+\.js)",\s*"" \+ import\.meta\.url\s*\)/g;
 
-/**
- * Writes the worker URL of the packaged build as `new URL("./assets/<worker>.js", import.meta.url)`, the
- * form an app build bundles as a worker (and from which it emits the wasm the worker references).
- */
+/** Writes the worker URL as `new URL("./assets/<worker>.js", import.meta.url)`, the form an app build bundles. */
 function bvhWorkerUrl(): Plugin {
   return {
     name: "physics3d:bvh-worker-url",
     renderChunk(code, chunk) {
-      const depth = chunk.fileName.split("/").length - 1;
-      const prefix = depth === 0 ? "./" : "../".repeat(depth);
       const replaced = code.replace(
         WORKER_REFERENCE,
-        (_match, file: string) => `new URL(${JSON.stringify(prefix + file)}, import.meta.url)`,
+        (_match, file: string) =>
+          `new URL(${JSON.stringify(relativeUrl(chunk.fileName, file))}, import.meta.url)`,
       );
       return replaced === code ? null : replaced;
     },
