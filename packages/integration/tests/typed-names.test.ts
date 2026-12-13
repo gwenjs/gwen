@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
 import type { GwenModule } from "@gwenjs/kit/module";
-import { gwenHooksPlugin, gwenWasmModulesDtsPlugin } from "@gwenjs/vite/internal";
+import { gwenVitePlugin } from "@gwenjs/vite";
+import type { Plugin, PluginOption } from "vite";
 import { scanScenes } from "@gwenjs/vite/scanners";
 
 const require = createRequire(import.meta.url);
@@ -111,31 +112,32 @@ function runTsc(runDir: string): { status: number; stdout: string } {
   }
 }
 
-function writeHooks(runDir: string): void {
-  const plugin = gwenHooksPlugin({});
-  const configResolved = plugin.configResolved;
-  if (typeof configResolved !== "function") throw new Error("gwen:hooks has no configResolved");
-  Reflect.apply(configResolved, plugin, [{ root: runDir }]);
-  const buildStart = plugin.buildStart;
-  if (typeof buildStart !== "function") throw new Error("gwen:hooks has no buildStart");
-  Reflect.apply(buildStart, plugin, []);
+function findPlugin(option: PluginOption, name: string): Plugin | undefined {
+  if (Array.isArray(option)) {
+    for (const item of option) {
+      const found = findPlugin(item, name);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (typeof option !== "object" || option === null || !("name" in option)) return undefined;
+  return option.name === name ? option : undefined;
 }
 
-function writeWasmModules(runDir: string): void {
-  const plugin = gwenWasmModulesDtsPlugin({});
+function runBuildStart(runDir: string, name: string): void {
+  const plugin = findPlugin(gwenVitePlugin({}), name);
+  if (plugin === undefined) throw new Error(`gwenVitePlugin has no ${name} plugin`);
   const configResolved = plugin.configResolved;
-  if (typeof configResolved !== "function") {
-    throw new Error("gwen:wasm-modules-dts has no configResolved");
-  }
+  if (typeof configResolved !== "function") throw new Error(`${name} has no configResolved`);
   Reflect.apply(configResolved, plugin, [{ root: runDir }]);
   const buildStart = plugin.buildStart;
-  if (typeof buildStart !== "function") throw new Error("gwen:wasm-modules-dts has no buildStart");
+  if (typeof buildStart !== "function") throw new Error(`${name} has no buildStart`);
   Reflect.apply(buildStart, plugin, []);
 }
 
 async function writeGeneratedTypes(runDir: string, sceneNames: readonly string[]): Promise<void> {
-  writeHooks(runDir);
-  writeWasmModules(runDir);
+  runBuildStart(runDir, "gwen:hooks");
+  runBuildStart(runDir, "gwen:wasm-modules-dts");
   const appInstance = new GwenApp();
   await appInstance.setupModules(makeConfig(), loadPhysics2dModule, { root: runDir });
   await appInstance.prepare(runDir, { sceneNames });

@@ -29,12 +29,7 @@
     ]
   },
   "./internal": {
-    "values": [
-      "generateEntryModule",
-      "generateScenesModule",
-      "gwenHooksPlugin",
-      "gwenWasmModulesDtsPlugin"
-    ],
+    "values": ["generateEntryModule", "generateScenesModule"],
     "types": ["EntryResolvedConfig"]
   },
   "./virtual": {

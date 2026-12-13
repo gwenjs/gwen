@@ -491,7 +491,7 @@ test("the bench imports core only from testing", () => {
   }
   assert.ok(snap.types.includes("FrameScene"), "snapshot type FrameScene");
   const resolve = read("packages/app/src/resolve.ts");
-  assert.match(resolve, /resolveLoadedConfig/);
+  assert.match(resolve, /resolveGwenConfig/);
 });
 
 test("integration app fixtures are workspace packages", () => {
