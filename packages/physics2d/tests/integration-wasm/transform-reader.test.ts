@@ -540,7 +540,7 @@ describe("transform:2d reader has on real wasm", () => {
     }
   });
 
-  it("has is false for a dormant pooled actor, which keeps its transform for the next acquire", async () => {
+  it("has is true for a dormant pooled actor that kept its transform", async () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
     try {
       const has = hasOf(readerOf(handle.engine));
@@ -561,8 +561,6 @@ describe("transform:2d reader has on real wasm", () => {
       pool.release(id);
       await handle.advance(1, 1 / 60);
       expect(handle.bridge.isEntityDormant(entityIndex(id), entityGeneration(id))).toBe(true);
-      expect(has(id)).toBe(false);
-      expect(pool.acquire()).toBe(id);
       expect(has(id)).toBe(true);
     } finally {
       await handle.dispose();

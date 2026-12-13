@@ -131,17 +131,24 @@ describe("a pooled actor and its transform:2d ref", () => {
     expect(reader.read(refB, out)).toBe(false);
   });
 
-  it("has is false while dormant and true after acquire", async () => {
+  it("read of a ref is false while dormant and true after acquire", async () => {
     const rig = await openRig(1);
     const { handle, reader } = rig;
+    const out = sample();
     const id = rig.acquire();
-    expect(reader.has(id)).toBe(true);
+    const ref = reader.track(id);
+    await handle.advance(2, STEP);
+    expect(reader.read(ref, out)).toBe(true);
 
     rig.release(id);
-    await handle.advance(1, STEP);
-    expect(reader.has(id)).toBe(false);
+    await handle.advance(2, STEP);
+    expect(reader.read(ref, out)).toBe(false);
+    // `has` is unchanged: a dormant actor keeps its transform node.
+    expect(reader.has(id)).toBe(true);
 
     expect(rig.acquire()).toBe(id);
+    await handle.advance(2, STEP);
+    expect(reader.read(ref, out)).toBe(true);
     expect(reader.has(id)).toBe(true);
   });
 });
