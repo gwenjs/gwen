@@ -156,7 +156,7 @@ export function popEngine(engine: ScopeEngine, previous: ScopeEngine | undefined
  * @returns The same object, typed as the full engine.
  * Public export of `@gwenjs/core`.
  */
-export function asFullEngine(base: GwenEngineBase): ReturnType<typeof useEngine> {
+export function asFullEngine(base: GwenEngineBase): GwenEngine {
   return base as ReturnType<typeof useEngine>; // boundary: GwenPlugin.setup is typed with the engine base, and core passes every plugin its full engine
 }
 
