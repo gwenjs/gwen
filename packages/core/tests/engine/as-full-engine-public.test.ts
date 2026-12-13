@@ -72,6 +72,16 @@ describe("asFullEngine from @gwenjs/core", () => {
     expect(readExport(core, "asFullEngine")).toBe(readExport(contextModule, "asFullEngine"));
   });
 
+  it("declares the public GwenEngine type as its return type", () => {
+    const text = readText("packages/core/src/engine/engine-local.ts");
+    const start = text.indexOf("export function asFullEngine(");
+    expect(start).toBeGreaterThanOrEqual(0);
+    const signature = text.slice(start, text.indexOf("{", start));
+    expect(signature.replace(/\s+/g, " ").trim()).toBe(
+      "export function asFullEngine(base: GwenEngineBase): GwenEngine",
+    );
+  });
+
   it("overview docs and CLAUDE.md name the root entry for asFullEngine", () => {
     const pages = [
       ["docs/kit/overview.md", "from"],
