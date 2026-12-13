@@ -33,7 +33,11 @@ const MODULES: Record<string, readonly string[]> = {
 };
 
 function listedModules(): string[] {
-  return existsSync(FOLDER) ? readdirSync(FOLDER).sort() : [];
+  return existsSync(FOLDER)
+    ? readdirSync(FOLDER)
+        .filter((file) => file !== "index.ts")
+        .sort()
+    : [];
 }
 
 async function loadModule(file: string): Promise<object> {
