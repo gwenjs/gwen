@@ -6,12 +6,16 @@ import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
 import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
+import { bodySlotOf } from "./body-slot";
 
 /**
  * Registers the current actor's entity as a dynamic (physics-simulated) body.
  *
  * Must be called inside a `defineActor()` factory function. The body starts at the pose of
  * the actor's transform (`placeActor({ at })`, `useTransform()`).
+ *
+ * With {@link useBoxCollider} on the same actor, in either call order, the box replaces the
+ * default collider of this body.
  *
  * @param options - Dynamic body configuration.
  * @returns A {@link DynamicBodyHandle} for applying impulses and reading velocity.
@@ -46,12 +50,21 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
     ...(options.mask !== undefined ? { mask: options.mask } : {}),
   };
 
+  const slot = bodySlotOf(physics, entityId);
+
   let _bodyHandle: number;
 
   /** Register the rigid body and collider with the physics system. */
   function _createBody(): void {
+    // A box collider called before this body made a fixed body: this body takes its place.
+    if (slot.box !== undefined && physics.hasBody(entityId)) physics.removeBody(entityId);
     // No pose: the body starts at the pose of the entity's transform.
     _bodyHandle = physics.addRigidBody(entityId, "dynamic", undefined, undefined, rigidBodyOpts);
+    // A box collider of the actor replaces the default collider.
+    if (slot.box !== undefined) {
+      physics.addBoxCollider(entityId, slot.box.hw, slot.box.hh, slot.box.opts);
+      return;
+    }
     // No shape: a one-metre box or a ball of one-metre diameter, in world units.
     const half = physics.pixelsPerMeter / 2;
     if (options.shape === "ball") {
@@ -62,6 +75,15 @@ export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHan
   }
 
   const lifecycle = new BodyLifecycle(_createBody, () => physics.removeBody(entityId));
+
+  // useBoxCollider() called after this body: build the body again with that box.
+  slot.rebuild = () => {
+    if (lifecycle.active) {
+      physics.removeBody(entityId);
+      _createBody();
+    }
+    return _bodyHandle;
+  };
   const forces = new ForceAccumulator(lifecycle, (x, y) => physics.applyImpulse(entityId, x, y));
 
   onBeforeUpdate((dt) => {

@@ -3,14 +3,17 @@
  */
 import { useEntityId } from "#gwen/actor";
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
-import type { BoxColliderHandle } from "../types/index";
+import type { BoxColliderHandle, ColliderOptions } from "../types/index";
 import { usePhysics2D } from "../composables";
+import { bodySlotOf } from "./body-slot";
 
 /**
  * Attaches a box collider to the current actor entity.
  *
  * Creates a fixed body at the pose of the actor's transform and attaches an axis-aligned
- * box collider with the specified half-extents. `offsetX` and `offsetY` move the collider
+ * box collider with the specified half-extents. With {@link useDynamicBody} on the same
+ * actor, in either call order, the body is the dynamic one and this box replaces its default
+ * collider. `offsetX` and `offsetY` move the collider
  * from the body, in world units; they do not move the body.
  *
  * @param options - Box dimensions and collider options. `material` is accepted by the shared type and not applied by physics2d yet.
@@ -29,15 +32,26 @@ export function useBoxCollider(options: BoxColliderOptions<"2d">): BoxColliderHa
   const physics = usePhysics2D();
   const entityId = useEntityId("useBoxCollider");
 
-  const bodyHandle = physics.addRigidBody(entityId, "fixed");
-
-  physics.addBoxCollider(entityId, options.w / 2, options.h / 2, {
+  const slot = bodySlotOf(physics, entityId);
+  const hw = options.w / 2;
+  const hh = options.h / 2;
+  const colliderOpts: ColliderOptions = {
     ...(options.isSensor !== undefined ? { isSensor: options.isSensor } : {}),
     ...(options.layer !== undefined ? { layer: options.layer } : {}),
     ...(options.mask !== undefined ? { mask: options.mask } : {}),
     ...(options.offsetX !== undefined ? { offsetX: options.offsetX } : {}),
     ...(options.offsetY !== undefined ? { offsetY: options.offsetY } : {}),
-  });
+  };
+
+  // A dynamic body of this actor exists with its default collider: build it again with this box.
+  if (slot.rebuild !== undefined && slot.box === undefined) {
+    slot.box = { hw, hh, opts: colliderOpts };
+    return { colliderId: slot.rebuild(), isSensor: options.isSensor ?? false };
+  }
+
+  const bodyHandle = physics.addRigidBody(entityId, "fixed");
+  physics.addBoxCollider(entityId, hw, hh, colliderOpts);
+  slot.box = { hw, hh, opts: colliderOpts };
 
   return {
     colliderId: bodyHandle,
