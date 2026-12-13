@@ -17,41 +17,20 @@ let entityCounter = 0;
 
 const mockBridge = fakeBridge(fakeTable({}, { absent: ["physics3d_add_body"] }));
 
-type Reporter = typeof import("#gwen/core").reportRejectedHook;
-const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
-  return { report: original.reportRejectedHook };
-});
-
-vi.mock("#gwen/core", () => ({
-  unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
-  createEntityId: (index: number, generation: number) =>
-    BigInt(index) | (BigInt(generation) << 32n),
-  entityIndex: (id: bigint) => Number(id & 0xffffffffn),
-  createEngineLocal,
-  useEngine,
-  asFullEngine,
-  reportRejectedHook: (...args: Parameters<Reporter>) => hooks.report?.(...args),
-  GwenContextError,
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-}));
-
-import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
-import { GwenContextError } from "@gwenjs/kit";
-import {
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-  GwenWasmError,
-} from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { GwenEngine, EntityId } from "#gwen/core";
+import { createEntityId, GwenWasmError, type GwenEngine, type EntityId } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
   clearActiveEngine();
 });
+
+/** The arguments of the first `physics3d_bulk_spawn_static_boxes` call; fails when there was none. */
+function firstBulkCall(): readonly unknown[] {
+  const call = physics3dBulkSpawnStaticBoxes.mock.calls[0];
+  if (call === undefined) throw new Error("physics3d_bulk_spawn_static_boxes was not called");
+  return call;
+}
 
 function makeEngine() {
   const services = new Map<string, unknown>();
@@ -223,7 +202,7 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
       positions,
       halfExtents: new Float32Array([0.5, 0.5, 0.5]),
     });
-    const [entityIndices] = physics3dBulkSpawnStaticBoxes.mock.calls[0];
+    const [entityIndices] = firstBulkCall();
     expect(entityIndices).toBeInstanceOf(Uint32Array);
     expect(entityIndices).toHaveLength(2);
   });
@@ -236,7 +215,7 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
       friction: 0.8,
       restitution: 0.1,
     });
-    const args = physics3dBulkSpawnStaticBoxes.mock.calls[0];
+    const args = firstBulkCall();
     // args: [entityIndices, positions, halfExtents, friction, restitution, layerBits, maskBits]
     expect(args[3]).toBeCloseTo(0.8);
     expect(args[4]).toBeCloseTo(0.1);
@@ -271,7 +250,7 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
     // Per-box: box 0 → [0.5, 0.5, 0.5], box 1 → [1.0, 2.0, 0.3]
     const halfExtents = new Float32Array([0.5, 0.5, 0.5, 1.0, 2.0, 0.3]);
     service.bulkSpawnStaticBoxes({ positions, halfExtents });
-    const args = physics3dBulkSpawnStaticBoxes.mock.calls[0];
+    const args = firstBulkCall();
     // args[2] = halfExtentsFlat — must be the exact buffer passed in
     expect(args[2]).toBe(halfExtents);
   });
@@ -304,7 +283,7 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
     if (!(caught instanceof GwenWasmError)) throw new Error("expected GwenWasmError");
     expect(caught.code).toBe("PHYSICS3D:BUFFER_LENGTH_MISMATCH");
     expect(caught.exportName).toBe("physics3d_bulk_spawn_static_boxes");
-    expect(destroyed).toEqual([0n, 1n]);
+    expect(destroyed).toEqual([createEntityId(0, 0), createEntityId(1, 0)]);
     expect(service.getBodyCount()).toBe(0);
   });
 });

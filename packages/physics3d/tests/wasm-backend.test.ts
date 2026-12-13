@@ -168,33 +168,9 @@ const mockBridge = fakeBridge(
   { extra: bridgeExtra },
 );
 
-type Reporter = typeof import("#gwen/core").reportRejectedHook;
-const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
-  return { report: original.reportRejectedHook };
-});
-
-vi.mock("#gwen/core", () => ({
-  entityIndex: (id: bigint) => Number(id & 0xffffffffn),
-  createEngineLocal,
-  useEngine,
-  asFullEngine,
-  reportRejectedHook: (...args: Parameters<Reporter>) => hooks.report?.(...args),
-  GwenContextError,
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-}));
-
-import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
-import { GwenContextError } from "@gwenjs/kit";
-import {
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-  GwenWasmError,
-} from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { GwenEngine } from "#gwen/core";
+import { GwenWasmError, type GwenEngine } from "#gwen/core";
+import { createEntityId, type EntityId } from "@gwenjs/schema";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
@@ -242,10 +218,10 @@ describe("Physics3D plugin — WASM backend mode", () => {
   it("detects WASM backend and delegates createBody to physics3d_add_body", () => {
     const { service } = setup();
 
-    service.createBody(10n, { kind: "dynamic", mass: 5 });
+    service.createBody(createEntityId(10, 0), { kind: "dynamic", mass: 5 });
 
     expect(physics3dAddBody).toHaveBeenCalledWith(10, 0, 0, 0, 1 /* dynamic */, 5, 0, 0);
-    expect(service.hasBody(10n)).toBe(true);
+    expect(service.hasBody(createEntityId(10, 0))).toBe(true);
     expect(service.getBodyCount()).toBe(1);
   });
 
@@ -271,14 +247,14 @@ describe("Physics3D plugin — WASM backend mode", () => {
 
   it("delegates createBody with initial position", () => {
     const { service } = setup();
-    service.createBody(11n, { initialPosition: { x: 1, y: 2, z: 3 } });
+    service.createBody(createEntityId(11, 0), { initialPosition: { x: 1, y: 2, z: 3 } });
 
     expect(physics3dAddBody).toHaveBeenCalledWith(11, 1, 2, 3, 1, expect.any(Number), 0, 0);
   });
 
   it("calls physics3d_set_body_state for initial rotation/velocity", () => {
     const { service } = setup();
-    service.createBody(12n, {
+    service.createBody(createEntityId(12, 0), {
       initialPosition: { x: 0, y: 0, z: 0 },
       initialRotation: { x: 0, y: 1, z: 0, w: 0 },
       initialLinearVelocity: { x: 5, y: 0, z: 0 },
@@ -289,24 +265,24 @@ describe("Physics3D plugin — WASM backend mode", () => {
 
   it("delegates removeBody to physics3d_remove_body", () => {
     const { service } = setup();
-    service.createBody(20n);
-    expect(service.removeBody(20n)).toBe(true);
+    service.createBody(createEntityId(20, 0));
+    expect(service.removeBody(createEntityId(20, 0))).toBe(true);
     expect(physics3dRemoveBody).toHaveBeenCalledWith(20);
-    expect(service.hasBody(20n)).toBe(false);
+    expect(service.hasBody(createEntityId(20, 0))).toBe(false);
   });
 
   it("removeBody returns false for unknown entity", () => {
     const { service } = setup();
-    expect(service.removeBody(404n)).toBe(false);
+    expect(service.removeBody(createEntityId(404, 0))).toBe(false);
     expect(physics3dRemoveBody).not.toHaveBeenCalled();
   });
 
   it("getBodyState delegates to physics3d_get_body_state", () => {
     const { service } = setup();
     wasmBodyState.set(30, new Float32Array([1, 2, 3, 0, 0, 0, 1, 4, 5, 6, 7, 8, 9]));
-    service.createBody(30n);
+    service.createBody(createEntityId(30, 0));
 
-    const state = service.getBodyState(30n);
+    const state = service.getBodyState(createEntityId(30, 0));
     expect(state?.position).toEqual({ x: 1, y: 2, z: 3 });
     expect(state?.rotation).toEqual({ x: 0, y: 0, z: 0, w: 1 });
     expect(state?.linearVelocity).toEqual({ x: 4, y: 5, z: 6 });
@@ -316,15 +292,15 @@ describe("Physics3D plugin — WASM backend mode", () => {
 
   it("getBodyState returns undefined for unknown entity", () => {
     const { service } = setup();
-    expect(service.getBodyState(404n)).toBeUndefined();
+    expect(service.getBodyState(createEntityId(404, 0))).toBeUndefined();
   });
 
   it("setBodyState delegates to WASM after merging patch", () => {
     const { service } = setup();
     wasmBodyState.set(31, new Float32Array([1, 2, 3, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]));
-    service.createBody(31n);
+    service.createBody(createEntityId(31, 0));
 
-    service.setBodyState(31n, { position: { y: 99 }, linearVelocity: { x: 7 } });
+    service.setBodyState(createEntityId(31, 0), { position: { y: 99 }, linearVelocity: { x: 7 } });
 
     expect(physics3dSetBodyState).toHaveBeenCalledWith(31, 1, 99, 3, 0, 0, 0, 1, 7, 0, 0, 0, 0, 0);
   });
@@ -332,60 +308,60 @@ describe("Physics3D plugin — WASM backend mode", () => {
   it("getLinearVelocity / setLinearVelocity delegate to WASM", () => {
     const { service } = setup();
     wasmLinVel.set(40, new Float32Array([3, 4, 5]));
-    service.createBody(40n);
+    service.createBody(createEntityId(40, 0));
 
-    expect(service.getLinearVelocity(40n)).toEqual({ x: 3, y: 4, z: 5 });
+    expect(service.getLinearVelocity(createEntityId(40, 0))).toEqual({ x: 3, y: 4, z: 5 });
 
-    service.setLinearVelocity(40n, { y: 99 });
+    service.setLinearVelocity(createEntityId(40, 0), { y: 99 });
     expect(physics3dSetLinearVelocity).toHaveBeenCalledWith(40, 3, 99, 5);
   });
 
   it("getAngularVelocity / setAngularVelocity delegate to WASM", () => {
     const { service } = setup();
     wasmAngVel.set(41, new Float32Array([1, 2, 3]));
-    service.createBody(41n);
+    service.createBody(createEntityId(41, 0));
 
-    expect(service.getAngularVelocity(41n)).toEqual({ x: 1, y: 2, z: 3 });
+    expect(service.getAngularVelocity(createEntityId(41, 0))).toEqual({ x: 1, y: 2, z: 3 });
 
-    service.setAngularVelocity(41n, { z: 9 });
+    service.setAngularVelocity(createEntityId(41, 0), { z: 9 });
     expect(physics3dSetAngularVelocity).toHaveBeenCalledWith(41, 1, 2, 9);
   });
 
   it("applyImpulse delegates to WASM", () => {
     const { service } = setup();
-    service.createBody(50n);
+    service.createBody(createEntityId(50, 0));
 
-    expect(service.applyImpulse(50n, { x: 5, y: -1, z: 0 })).toBe(true);
+    expect(service.applyImpulse(createEntityId(50, 0), { x: 5, y: -1, z: 0 })).toBe(true);
     expect(physics3dApplyImpulse).toHaveBeenCalledWith(50, 5, -1, 0);
   });
 
   it("applyImpulse returns false for missing body", () => {
     const { service } = setup();
-    expect(service.applyImpulse(999n, { x: 1 })).toBe(false);
+    expect(service.applyImpulse(createEntityId(999, 0), { x: 1 })).toBe(false);
     expect(physics3dApplyImpulse).not.toHaveBeenCalled();
   });
 
   it("getBodyKind / setBodyKind delegate to WASM", () => {
     const { service } = setup();
     wasmKind.set(60, 1); // dynamic
-    service.createBody(60n);
+    service.createBody(createEntityId(60, 0));
 
-    expect(service.getBodyKind(60n)).toBe("dynamic");
+    expect(service.getBodyKind(createEntityId(60, 0))).toBe("dynamic");
 
-    service.setBodyKind(60n, "fixed");
+    service.setBodyKind(createEntityId(60, 0), "fixed");
     expect(physics3dSetBodyKind).toHaveBeenCalledWith(60, 0 /* fixed */);
   });
 
   it("does NOT run local advanceLocalState during step in wasm mode", () => {
     const { service } = setup();
     wasmBodyState.set(70, new Float32Array(13)); // all zeros
-    service.createBody(70n, { initialLinearVelocity: { x: 10 } });
+    service.createBody(createEntityId(70, 0), { initialLinearVelocity: { x: 10 } });
 
     service.step(1);
 
     expect(physics3dStep).toHaveBeenCalledWith(1);
     // In wasm mode, position is whatever WASM reports (all-zeros mock); local sim is NOT run.
-    const state = service.getBodyState(70n);
+    const state = service.getBodyState(createEntityId(70, 0));
     // WASM mock returns zeros — local integration would have set position.x=10
     expect(state?.position.x).toBe(0);
     expect(physics3dGetBodyState).toHaveBeenCalled();
@@ -407,7 +383,7 @@ describe("Physics3D WASM backend — mesh and convex colliders", () => {
   });
 
   function setupWithBody(slot: number = 1) {
-    const entityId = BigInt(slot);
+    const entityId = createEntityId(slot, 0);
     const plugin = Physics3DPlugin();
     const services = new Map<string, unknown>();
     const engine = {
@@ -436,13 +412,13 @@ describe("Physics3D WASM backend — mesh and convex colliders", () => {
     const { service } = setupWithBody(1);
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
     const indices = new Uint32Array([0, 1, 2]);
-    const ok = service.addCollider(1n, {
+    const ok = service.addCollider(createEntityId(1, 0), {
       shape: { type: "mesh", vertices, indices },
       colliderId: 1,
     });
     expect(ok).toBe(true);
     expect(physics3dAddMeshCollider).toHaveBeenCalledOnce();
-    const args = physics3dAddMeshCollider.mock.calls[0];
+    const args = physics3dAddMeshCollider.mock.calls[0] ?? [];
     // args[0] = entityIndex, args[1] = vertices, args[2] = indices
     expect(args[0]).toBe(1); // entityIndex
     expect(args[1]).toBe(vertices);
@@ -452,14 +428,14 @@ describe("Physics3D WASM backend — mesh and convex colliders", () => {
   it("delegates convex collider to physics3d_add_convex_collider in wasm mode", () => {
     const { service } = setupWithBody(2);
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    const ok = service.addCollider(2n, {
+    const ok = service.addCollider(createEntityId(2, 0), {
       shape: { type: "convex", vertices },
       colliderId: 1,
       density: 2.5,
     });
     expect(ok).toBe(true);
     expect(physics3dAddConvexCollider).toHaveBeenCalledOnce();
-    const args = physics3dAddConvexCollider.mock.calls[0];
+    const args = physics3dAddConvexCollider.mock.calls[0] ?? [];
     // args[0] = entityIndex, args[1] = vertices
     expect(args[0]).toBe(2);
     expect(args[1]).toBe(vertices);
@@ -480,7 +456,7 @@ describe("Group A — RFC-09: forces, gravity, locks, sleep", () => {
 
   /** Creates a plugin + engine + service and registers one body at the given entity index. */
   function setupWithBody(slot: number = 10) {
-    const entityId = BigInt(slot);
+    const entityId = createEntityId(slot, 0);
     const plugin = Physics3DPlugin();
     const services = new Map<string, unknown>();
     const engine = {
@@ -609,7 +585,7 @@ describe("Group A — RFC-09: forces, gravity, locks, sleep", () => {
     const { service } = setupWithBody(10);
 
     // Alive id with no owner: no WASM call.
-    expect(() => service.addForce(999n, { x: 1, y: 2, z: 3 })).not.toThrow();
+    expect(() => service.addForce(createEntityId(999, 0), { x: 1, y: 2, z: 3 })).not.toThrow();
     expect(physics3dAddForce).not.toHaveBeenCalled();
   });
 });
@@ -643,7 +619,7 @@ describe("Group B — RFC-08: joints", () => {
    * @returns Object containing the physics service and the entity id used.
    */
   function setupWithBody(slot: number = 10) {
-    const entityId = BigInt(slot);
+    const entityId = createEntityId(slot, 0);
     const plugin = Physics3DPlugin();
     const services = new Map<string, unknown>();
     const engine = {
@@ -671,11 +647,11 @@ describe("Group B — RFC-08: joints", () => {
   it("addFixedJoint delegates to physics3d_add_fixed_joint with both slots and anchors", () => {
     const { service } = setupWithBody(10);
     // Register a second body at slot 11
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
     const handle = service.addFixedJoint({
-      bodyA: 10n,
-      bodyB: 11n,
+      bodyA: createEntityId(10, 0),
+      bodyB: createEntityId(11, 0),
       anchorA: { x: 1, y: 0, z: 0 },
       anchorB: { x: -1, y: 0, z: 0 },
     });
@@ -688,11 +664,11 @@ describe("Group B — RFC-08: joints", () => {
 
   it("addRevoluteJoint delegates with axis and limits", () => {
     const { service } = setupWithBody(10);
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
     service.addRevoluteJoint({
-      bodyA: 10n,
-      bodyB: 11n,
+      bodyA: createEntityId(10, 0),
+      bodyB: createEntityId(11, 0),
       axis: { x: 0, y: 1, z: 0 },
       limits: [-1, 1],
     });
@@ -722,12 +698,12 @@ describe("Group B — RFC-08: joints", () => {
 
   it("addRevoluteJoint without limits passes useLimits=false and zero bounds", () => {
     const { service } = setupWithBody(10);
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
-    service.addRevoluteJoint({ bodyA: 10n, bodyB: 11n });
+    service.addRevoluteJoint({ bodyA: createEntityId(10, 0), bodyB: createEntityId(11, 0) });
 
     expect(physics3dAddRevoluteJoint).toHaveBeenCalledOnce();
-    const args = physics3dAddRevoluteJoint.mock.calls[0];
+    const args = physics3dAddRevoluteJoint.mock.calls[0] ?? [];
     // useLimits is argument index 11, limitMin is 12, limitMax is 13
     expect(args[11]).toBe(false);
     expect(args[12]).toBe(0);
@@ -736,11 +712,11 @@ describe("Group B — RFC-08: joints", () => {
 
   it("addPrismaticJoint delegates with axis and limits", () => {
     const { service } = setupWithBody(10);
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
     service.addPrismaticJoint({
-      bodyA: 10n,
-      bodyB: 11n,
+      bodyA: createEntityId(10, 0),
+      bodyB: createEntityId(11, 0),
       axis: { x: 1, y: 0, z: 0 },
       limits: [0, 5],
     });
@@ -766,11 +742,11 @@ describe("Group B — RFC-08: joints", () => {
 
   it("addBallJoint calls physics3d_add_ball_joint with the eight arguments the export takes", () => {
     const { service } = setupWithBody(10);
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
     service.addBallJoint({
-      bodyA: 10n,
-      bodyB: 11n,
+      bodyA: createEntityId(10, 0),
+      bodyB: createEntityId(11, 0),
       anchorA: { x: 1, y: 2, z: 3 },
       anchorB: { x: 4, y: 5, z: 6 },
     });
@@ -781,11 +757,11 @@ describe("Group B — RFC-08: joints", () => {
 
   it("addSpringJoint delegates with restLength stiffness damping", () => {
     const { service } = setupWithBody(10);
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
     service.addSpringJoint({
-      bodyA: 10n,
-      bodyB: 11n,
+      bodyA: createEntityId(10, 0),
+      bodyB: createEntityId(11, 0),
       restLength: 2,
       stiffness: 100,
       damping: 10,
@@ -803,11 +779,11 @@ describe("Group B — RFC-08: joints", () => {
       throw rejected;
     });
     const { service } = setupWithBody(10);
-    service.createBody(11n);
+    service.createBody(createEntityId(11, 0));
 
     let caught: unknown;
     try {
-      service.addFixedJoint({ bodyA: 10n, bodyB: 11n });
+      service.addFixedJoint({ bodyA: createEntityId(10, 0), bodyB: createEntityId(11, 0) });
     } catch (err: unknown) {
       caught = err;
     }
@@ -901,7 +877,7 @@ describe("Group C — RFC-07: spatial queries", () => {
     return { api };
   }
 
-  function publishOwner(api: Physics3DAPI, id: bigint): void {
+  function publishOwner(api: Physics3DAPI, id: EntityId): void {
     api.createBody(id);
     api.step(1 / 60);
   }
@@ -921,7 +897,7 @@ describe("Group C — RFC-07: spatial queries", () => {
     // [hit=1, entityIdx=5, dist=3.14, nx=0, ny=1, nz=0, px=0, py=5, pz=0]
     physics3dCastRay.mockReturnValue([1, 5, 3.14, 0, 1, 0, 0, 5, 0]);
     const { api } = setup();
-    publishOwner(api, 5n);
+    publishOwner(api, createEntityId(5, 0));
 
     const result = api.castRay({ x: 0, y: 10, z: 0 }, { x: 0, y: -1, z: 0 }, 100);
 
@@ -929,7 +905,7 @@ describe("Group C — RFC-07: spatial queries", () => {
     expect(result!.distance).toBeCloseTo(3.14);
     expect(result!.normal).toEqual({ x: 0, y: 1, z: 0 });
     expect(result!.point).toEqual({ x: 0, y: 5, z: 0 });
-    expect(result!.entity).toBe(5n);
+    expect(result?.entity).toBe(createEntityId(5, 0));
   });
 
   it("castRay passes solid=false as false in the last argument", () => {
@@ -985,7 +961,7 @@ describe("Group C — RFC-07: spatial queries", () => {
     // [hit=1, entityIdx=7, toi=2.5, nx=0, ny=1, nz=0, px=0, py=2, pz=0, waAx=0, waAy=2.1, waAz=0, waBx=0, waBy=1.9, waBz=0]
     physics3dCastShape.mockReturnValue([1, 7, 2.5, 0, 1, 0, 0, 2, 0, 0, 2.1, 0, 0, 1.9, 0]);
     const { api } = setup();
-    publishOwner(api, 7n);
+    publishOwner(api, createEntityId(7, 0));
 
     const result = api.castShape(
       { x: 0, y: 5, z: 0 },
@@ -1001,7 +977,7 @@ describe("Group C — RFC-07: spatial queries", () => {
     expect(result!.point).toEqual({ x: 0, y: 2, z: 0 });
     expect(result!.witnessA).toEqual({ x: 0, y: 2.1, z: 0 });
     expect(result!.witnessB).toEqual({ x: 0, y: 1.9, z: 0 });
-    expect(result!.entity).toBe(7n);
+    expect(result?.entity).toBe(createEntityId(7, 0));
   });
 
   it("castShape encodes box shape correctly (shapeType=0, halfX/Y/Z)", () => {
@@ -1058,21 +1034,21 @@ describe("Group C — RFC-07: spatial queries", () => {
     // [hit=1, entityIdx=3, projX=1.0, projY=2.0, projZ=3.0, isInside=0]
     physics3dProjectPoint.mockReturnValue([1, 3, 1.0, 2.0, 3.0, 0]);
     const { api } = setup();
-    publishOwner(api, 3n);
+    publishOwner(api, createEntityId(3, 0));
 
     const result = api.projectPoint({ x: 0, y: 0, z: 0 });
 
     expect(result).not.toBeNull();
     expect(result!.point).toEqual({ x: 1.0, y: 2.0, z: 3.0 });
     expect(result!.isInside).toBe(false);
-    expect(result!.entity).toBe(3n);
+    expect(result?.entity).toBe(createEntityId(3, 0));
   });
 
   it("projectPoint sets isInside=true when result[5] !== 0", () => {
     // [hit=1, entityIdx=3, projX=0, projY=0, projZ=0, isInside=1]
     physics3dProjectPoint.mockReturnValue([1, 3, 0, 0, 0, 1]);
     const { api } = setup();
-    publishOwner(api, 3n);
+    publishOwner(api, createEntityId(3, 0));
 
     const result = api.projectPoint({ x: 0, y: 0, z: 0 });
 
@@ -1164,7 +1140,7 @@ describe("Group D — RFC-09: character controller", () => {
    * @returns Object with the Physics3D API service and the entity id used.
    */
   function setupWithBody(slot: number = 10) {
-    const entityId = BigInt(slot);
+    const entityId = createEntityId(slot, 0);
     const plugin = Physics3DPlugin();
     const services = new Map<string, unknown>();
     const engine = {

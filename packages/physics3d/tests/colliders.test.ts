@@ -16,32 +16,8 @@ const mockBridge = fakeBridge(
   ),
 );
 
-type Reporter = typeof import("#gwen/core").reportRejectedHook;
-const hooks = await vi.hoisted(async (): Promise<{ report?: Reporter }> => {
-  const original = await vi.importActual<typeof import("#gwen/core")>("#gwen/core");
-  return { report: original.reportRejectedHook };
-});
-
-vi.mock("#gwen/core", () => ({
-  unpackEntityId: (id: bigint) => ({ index: Number(id & 0xffffffffn), generation: 0 }),
-  createEntityId: (index: number, generation: number) =>
-    BigInt(index) | (BigInt(generation) << 32n),
-  entityIndex: (id: bigint) => Number(id & 0xffffffffn),
-  createEngineLocal,
-  useEngine,
-  asFullEngine,
-  reportRejectedHook: (...args: Parameters<Reporter>) => hooks.report?.(...args),
-  GwenContextError,
-  CoreErrorCodes,
-  GwenPluginNotFoundError,
-}));
-
-import { createEngineLocal } from "../../core/src/engine/engine-local.ts";
-import { asFullEngine, useEngine } from "../../core/src/engine/engine-local.ts";
-import { GwenContextError } from "@gwenjs/kit";
-import { CoreErrorCodes, GwenPluginNotFoundError } from "../../core/src/engine/engine-errors.ts";
 import { Physics3DPlugin, type Physics3DAPI } from "../src/index";
-import type { GwenEngine } from "#gwen/core";
+import { createEntityId, type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
 afterEach(() => {
@@ -95,7 +71,7 @@ describe("Physics3D colliders — local mode", () => {
   it("returns false when adding a collider to an unregistered entity", () => {
     const { service } = setup();
     expect(
-      service.addCollider(1n, {
+      service.addCollider(createEntityId(1, 0), {
         shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
       }),
     ).toBe(false);
@@ -103,8 +79,8 @@ describe("Physics3D colliders — local mode", () => {
 
   it("adds a box collider to a registered entity", () => {
     const { service } = setup();
-    service.createBody(1n);
-    const result = service.addCollider(1n, {
+    service.createBody(createEntityId(1, 0));
+    const result = service.addCollider(createEntityId(1, 0), {
       shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
       colliderId: 0,
     });
@@ -113,8 +89,8 @@ describe("Physics3D colliders — local mode", () => {
 
   it("adds a sphere collider to a registered entity", () => {
     const { service } = setup();
-    service.createBody(2n);
-    const result = service.addCollider(2n, {
+    service.createBody(createEntityId(2, 0));
+    const result = service.addCollider(createEntityId(2, 0), {
       shape: { type: "sphere", radius: 1.0 },
       colliderId: 0,
     });
@@ -123,8 +99,8 @@ describe("Physics3D colliders — local mode", () => {
 
   it("adds a capsule collider to a registered entity", () => {
     const { service } = setup();
-    service.createBody(3n);
-    const result = service.addCollider(3n, {
+    service.createBody(createEntityId(3, 0));
+    const result = service.addCollider(createEntityId(3, 0), {
       shape: { type: "capsule", radius: 0.5, halfHeight: 1.0 },
       colliderId: 0,
     });
@@ -133,10 +109,10 @@ describe("Physics3D colliders — local mode", () => {
 
   it("adds a mesh collider to a registered entity (local mode)", () => {
     const { service } = setup();
-    service.createBody(5n);
+    service.createBody(createEntityId(5, 0));
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
     const indices = new Uint32Array([0, 1, 2]);
-    const result = service.addCollider(5n, {
+    const result = service.addCollider(createEntityId(5, 0), {
       shape: { type: "mesh", vertices, indices },
       colliderId: 0,
     });
@@ -145,9 +121,9 @@ describe("Physics3D colliders — local mode", () => {
 
   it("adds a convex collider to a registered entity (local mode)", () => {
     const { service } = setup();
-    service.createBody(6n);
+    service.createBody(createEntityId(6, 0));
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1]);
-    const result = service.addCollider(6n, {
+    const result = service.addCollider(createEntityId(6, 0), {
       shape: { type: "convex", vertices },
       colliderId: 0,
     });
@@ -156,39 +132,39 @@ describe("Physics3D colliders — local mode", () => {
 
   it("adds multiple colliders and assigns auto collider ids", () => {
     const { service } = setup();
-    service.createBody(4n, {
+    service.createBody(createEntityId(4, 0), {
       colliders: [
         { shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 } },
         { shape: { type: "sphere", radius: 0.3 } },
       ],
     });
     // Both colliders should have been added without error (body still tracked)
-    expect(service.hasBody(4n)).toBe(true);
+    expect(service.hasBody(createEntityId(4, 0))).toBe(true);
   });
 
   // ─── removeCollider ─────────────────────────────────────────────────────────
 
   it("removes a previously added collider by id", () => {
     const { service } = setup();
-    service.createBody(5n);
-    service.addCollider(5n, {
+    service.createBody(createEntityId(5, 0));
+    service.addCollider(createEntityId(5, 0), {
       shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
       colliderId: 42,
     });
-    expect(service.removeCollider(5n, 42)).toBe(true);
+    expect(service.removeCollider(createEntityId(5, 0), 42)).toBe(true);
   });
 
   it("returns true for non-existent collider id in local mode", () => {
     const { service } = setup();
-    service.createBody(6n);
+    service.createBody(createEntityId(6, 0));
     // In local mode no-op is acceptable, returns true since body exists
-    const result = service.removeCollider(6n, 999);
+    const result = service.removeCollider(createEntityId(6, 0), 999);
     expect(result).toBe(true);
   });
 
   it("returns false when entity has no body", () => {
     const { service } = setup();
-    expect(service.removeCollider(999n, 0)).toBe(false);
+    expect(service.removeCollider(createEntityId(999, 0), 0)).toBe(false);
   });
 
   // ─── Material preset ─────────────────────────────────────────────────────────
@@ -218,8 +194,8 @@ describe("Physics3D colliders — local mode", () => {
     // Setup reads the table twice: once for `exports`, once for `requireExports()`.
     mockBridge.useTable(table, 2);
     const { service } = setup();
-    service.createBody(10n);
-    service.addCollider(10n, {
+    service.createBody(createEntityId(10, 0));
+    service.addCollider(createEntityId(10, 0), {
       shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
       material: "ice",
     });
@@ -229,8 +205,8 @@ describe("Physics3D colliders — local mode", () => {
   it("accepts all material presets without error", () => {
     const { service } = setup();
     for (const [i, preset] of (["default", "ice", "rubber", "metal"] as const).entries()) {
-      service.createBody(BigInt(20 + i));
-      service.addCollider(BigInt(20 + i), {
+      service.createBody(createEntityId(20 + i, 0));
+      service.addCollider(createEntityId(20 + i, 0), {
         shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 },
         material: preset,
       });
@@ -277,9 +253,9 @@ describe("Physics3D colliders — local mode", () => {
     plugin.setup(engine);
     const service = services.get("physics3d") as Physics3DAPI;
 
-    service.createBody(30n);
+    service.createBody(createEntityId(30, 0));
     expect(
-      service.addCollider(30n, {
+      service.addCollider(createEntityId(30, 0), {
         shape: { type: "box", halfX: 1, halfY: 1, halfZ: 1 },
         layer: "player",
         mask: ["enemy", "default"],
@@ -329,15 +305,15 @@ describe("Physics3D colliders — local mode", () => {
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
     const indices = new Uint32Array([0, 1, 2]);
 
-    service.createBody(31n);
+    service.createBody(createEntityId(31, 0));
     expect(
-      service.addCollider(31n, {
+      service.addCollider(createEntityId(31, 0), {
         shape: { type: "mesh", vertices, indices },
         colliderId: 7,
       }),
     ).toBe(true);
     expect(
-      service.rebuildMeshCollider(31n, 7, vertices, indices, {
+      service.rebuildMeshCollider(createEntityId(31, 0), 7, vertices, indices, {
         layer: "player",
         mask: ["enemy"],
       }),
@@ -376,18 +352,21 @@ describe("Physics3D colliders — local mode", () => {
     const vertices = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
     const indices = new Uint32Array([0, 1, 2]);
 
-    service.createBody(32n);
+    service.createBody(createEntityId(32, 0));
     expect(
-      service.addCollider(32n, { shape: { type: "mesh", vertices, indices }, colliderId: 8 }),
+      service.addCollider(createEntityId(32, 0), {
+        shape: { type: "mesh", vertices, indices },
+        colliderId: 8,
+      }),
     ).toBe(true);
     expect(
-      service.rebuildMeshCollider(32n, 8, vertices, indices, {
+      service.rebuildMeshCollider(createEntityId(32, 0), 8, vertices, indices, {
         offsetX: 1.5,
         offsetY: -2.5,
         offsetZ: 3.5,
       }),
     ).toBe(true);
-    expect(service.rebuildMeshCollider(32n, 8, vertices, indices)).toBe(true);
+    expect(service.rebuildMeshCollider(createEntityId(32, 0), 8, vertices, indices)).toBe(true);
     expect(offsets).toEqual([
       [1.5, -2.5, 3.5],
       [0, 0, 0],
@@ -398,9 +377,9 @@ describe("Physics3D colliders — local mode", () => {
 
   it("accepts isSensor flag on collider options", () => {
     const { service } = setup();
-    service.createBody(40n);
+    service.createBody(createEntityId(40, 0));
     expect(
-      service.addCollider(40n, {
+      service.addCollider(createEntityId(40, 0), {
         shape: { type: "sphere", radius: 0.5 },
         isSensor: true,
         colliderId: 0xf007,
@@ -412,13 +391,13 @@ describe("Physics3D colliders — local mode", () => {
 
   it("createBody attaches all declared colliders", () => {
     const { service } = setup();
-    service.createBody(50n, {
+    service.createBody(createEntityId(50, 0), {
       colliders: [
         { shape: { type: "box", halfX: 0.5, halfY: 0.5, halfZ: 0.5 }, colliderId: 0 },
         { shape: { type: "sphere", radius: 0.3 }, colliderId: 1 },
         { shape: { type: "capsule", radius: 0.2, halfHeight: 0.5 }, colliderId: 2 },
       ],
     });
-    expect(service.hasBody(50n)).toBe(true);
+    expect(service.hasBody(createEntityId(50, 0))).toBe(true);
   });
 });
