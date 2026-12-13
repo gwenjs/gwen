@@ -6,7 +6,11 @@ import { warnPerEntityPath } from "../../engine/engine-internals";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "./define-system";
 
-import type { GwenEngineHooksFacet, GwenEngineEcsFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
+import type {
+  GwenEngineHooksFacet,
+  GwenEngineEcsFacet,
+  GwenEngineStatsFacet,
+} from "../../engine/types/engine";
 
 type EngineParts16 = GwenEngineHooksFacet & GwenEngineEcsFacet & GwenEngineStatsFacet;
 
