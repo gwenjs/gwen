@@ -11,7 +11,7 @@
 
 import type { GwenErrorTarget } from "@gwenjs/schema";
 import type { EntityId } from "../../engine/engine-api.js";
-import type { GwenEngine } from "../../engine/engine-types.js";
+import type { ScopeEngine } from "../../context/scope.js";
 import type { ComponentDef } from "../../system/runtime/define-system.js";
 import type { ActorDefinition, LayoutDefinition, PlaceHandle, PrefabDefinition } from "./types.js";
 
@@ -41,17 +41,17 @@ export interface HotActorControl<Props, PublicAPI> {
   /** Control of the first definition, the one whose plugin the engines hold. Unset on that one. */
   root: HotActorControl<Props, PublicAPI> | undefined;
   /** Engines the plugin is installed on. */
-  engines(): readonly GwenEngine[];
+  engines(): readonly ScopeEngine[];
   /** Entity ids of the live instances of one engine, in spawn order. */
-  ids(engine: GwenEngine): readonly EntityId[];
+  ids(engine: ScopeEngine): readonly EntityId[];
   /** The body this closure was defined with. */
   body(): ActorBody<Props, PublicAPI>;
   /** Run `body` from now on, for new instances. */
   retarget(body: ActorBody<Props, PublicAPI>): void;
   /** Run the current body again on one live instance, keeping its entity. */
-  respawn(engine: GwenEngine, id: EntityId): RespawnResult;
+  respawn(engine: ScopeEngine, id: EntityId): RespawnResult;
   /** Retire one live instance now. The returned function builds it again. */
-  retire(engine: GwenEngine, id: EntityId): () => RespawnResult;
+  retire(engine: ScopeEngine, id: EntityId): () => RespawnResult;
   /** Call `drop` after each swap of this definition. Returns the unsubscribe function. */
   listen(drop: () => void): () => void;
   /** Call every listener. */
@@ -64,7 +64,7 @@ export interface HotActorControl<Props, PublicAPI> {
 
 /** One `useLayout` handle of one engine. */
 export interface LayoutInstall {
-  readonly engine: GwenEngine;
+  readonly engine: ScopeEngine;
   /**
    * Dispose the handle and load it again with the factory its definition holds now.
    * @returns false when the handle was not loaded, or the load failed.
@@ -76,7 +76,7 @@ export interface LayoutInstall {
 export interface LayoutRecord<Refs extends Record<string, PlaceHandle<unknown>>> {
   readonly root: LayoutDefinition<Refs>;
   readonly installs: Set<LayoutInstall>;
-  readonly engines: Set<GwenEngine>;
+  readonly engines: Set<ScopeEngine>;
 }
 
 /** Give a new layout definition its record. */
@@ -94,13 +94,13 @@ export interface ActorDev {
    */
   trackActorHandle<Props, PublicAPI>(
     definition: ActorDefinition<Props, PublicAPI>,
-    engine: GwenEngine,
+    engine: ScopeEngine,
     drop: () => void,
   ): void;
   /** Record a layout handle on its layout. The engine drops it when it stops. */
   trackLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
     definition: LayoutDefinition<Refs>,
-    engine: GwenEngine,
+    engine: ScopeEngine,
     install: Omit<LayoutInstall, "engine">,
   ): void;
 }
