@@ -3,10 +3,8 @@ import type { ResolvedGwenConfig } from "@gwenjs/app/resolve";
 /** The `debug` option of `gwen()`. */
 export interface GwenDebugOption {
   /**
-   * When set, replaces `engine.debug` of the loaded `gwen.config.ts`. A harness starts a project
-   * with debug on without editing its config. `logger.minLevel` follows (`debug` when `true`,
-   * `warn` when `false`) unless the config set a level other than the one its own `engine.debug`
-   * gives. Omitted: the config decides.
+   * When set, replaces `engine.debug` of the loaded `gwen.config.ts`. `logger.minLevel` follows
+   * (`debug` / `warn`) unless the config set a level other than the one its own `engine.debug` gives.
    */
   debug?: boolean;
 }

@@ -48,13 +48,9 @@ export default defineConfig({
 | `tween` | `GwenTweenOptions` | — | Options transmises au transform tween. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | — | `true` ou un objet enregistre `gwen:hoist-chunk-columns`. Voir plus bas. |
 
-### L'option `debug`
+`gwen({ debug })` remplace `engine.debug` du `gwen.config.ts` chargé. `logger.minLevel` suit (`debug` si `true`, `warn` si `false`), sauf si la config fixe un autre niveau. Sans l'option, la config décide (`GwenPluginOptions.debug`).
 
-`gwen({ debug })` remplace `engine.debug` du `gwen.config.ts` chargé : un harnais lance un projet avec debug actif ou non sans modifier sa config. `logger.minLevel` suit (`debug` si `true`, `warn` si `false`), sauf si la config fixe un niveau différent de celui que donne son propre `engine.debug`. Sans l'option, la config décide (`GwenPluginOptions.debug`).
-
-### Auto-imports hors du projet
-
-`gwen:auto-imports` n'injecte des imports que dans les fichiers du projet. Il laisse de côté un fichier hors de la racine Vite (un paquet lié depuis un workspace) et le dossier `dist` construit d'un paquet, c'est-à-dire un `dist` placé directement sous un dossier qui a son propre `package.json`. Un `dist` sous la racine elle-même, et `src/dist`, gardent leurs auto-imports.
+`gwen:auto-imports` n'injecte que dans les fichiers du projet : ni hors de la racine Vite (un paquet lié), ni dans le `dist` construit d'un paquet (un `dist` placé sous un dossier qui a son propre `package.json`, hors racine). `<racine>/dist` et `src/dist` gardent leurs auto-imports.
 
 ### Raisons de rechargement
 
