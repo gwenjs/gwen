@@ -2,6 +2,7 @@
 import type { ScopeEngine } from "../context/scope.js";
 import { createDisposable } from "../disposable.js";
 import { popEngine, pushEngine } from "../engine/engine-local.js";
+import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import type { GwenPlugin, GwenEngineBase, GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
 import type { SceneDefinition } from "./runtime/define-scene.js";
 
@@ -45,6 +46,10 @@ export class SceneHookRegistry {
         const previous = pushEngine(engine);
         try {
           await enterCb(params);
+        } catch (error) {
+          // Report once, then rethrow: `send()` still rejects and the scene stays entered.
+          emitHookFailure(engine, `scene:${name}`, "scene:enter", error);
+          throw error;
         } finally {
           popEngine(engine, previous);
         }
