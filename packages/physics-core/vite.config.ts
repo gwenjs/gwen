@@ -30,6 +30,7 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, "src/index.ts"),
         "module/index": resolve(__dirname, "src/module/index.ts"),
+        "testing/index": resolve(__dirname, "src/testing/index.ts"),
       },
       formats: ["es"],
       fileName: (_format, entryName) => `${entryName}.js`,

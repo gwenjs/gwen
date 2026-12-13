@@ -29,7 +29,7 @@ import { fakeEngine } from "./support/fake-engine";
 import { surfaceOf, wasmBridgeService } from "./support/wasm-bridge";
 import { fullBridge } from "./support/full-bridge";
 import { partialBridge } from "./support/partial-bridge";
-import { createSensorTracker } from "../../physics-core/src/sensor-tracker";
+import { createSensorTracker } from "@gwenjs/physics-core/testing";
 import { createGetSensorState, createUpdateSensorState } from "../src/plugin/sensor-management";
 import type { Physics3DBodyHandle } from "../src/types";
 
