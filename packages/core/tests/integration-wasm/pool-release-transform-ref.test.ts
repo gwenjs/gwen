@@ -170,26 +170,34 @@ describe("a pooled actor and its transform:2d ref", () => {
     it("a pooled entity destroyed while dormant leaves its slot to read live", async () => {
       const rig = await openRig(1);
       const id = rig.acquire();
+      const ref = rig.reader.track(id);
       rig.release(id);
       await rig.handle.advance(2, STEP);
+      expect(rig.reader.read(ref, sample())).toBe(false);
+
       rig.handle.engine.destroyEntity(id);
       expect(await readsLive(rig, id)).toBe(true);
     });
 
     it("a pooled actor destroyed by its own onDisable leaves its slot to read live", async () => {
-      const kill = { value: false };
-      const rig = await openRig(1, () => {
+      const victim: { id: EntityId | undefined } = { id: undefined };
+      const rig = await openRig(2, () => {
         const self = useEntityId("kill-on-disable");
         onDisable(() => {
-          if (kill.value) rig.handle.engine.destroyEntity(self);
+          if (self === victim.id) rig.handle.engine.destroyEntity(self);
         });
       });
-      const id = rig.acquire();
-      kill.value = true;
-      rig.release(id);
+      const doomed = rig.acquire();
+      const other = rig.acquire();
+      const ref = rig.reader.track(other);
+      victim.id = doomed;
+      rig.release(doomed);
+      rig.release(other);
       await rig.handle.advance(2, STEP);
-      expect(rig.handle.engine.isAlive(id)).toBe(false);
-      expect(await readsLive(rig, id)).toBe(true);
+      // The other actor is dormant as usual; the one that destroyed itself frees its slot.
+      expect(rig.reader.read(ref, sample())).toBe(false);
+      expect(rig.handle.engine.isAlive(doomed)).toBe(false);
+      expect(await readsLive(rig, doomed)).toBe(true);
     });
   });
 });
