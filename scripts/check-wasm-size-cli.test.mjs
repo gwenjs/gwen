@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -626,8 +635,23 @@ test('binaryen archives are pinned by sha256 and the workflow checks them', () =
   );
 });
 
+/**
+ * Change marker of a file: its mtime, or null when it is absent.
+ * @param {string} file
+ * @returns {number | null}
+ */
+function mark(file) {
+  try {
+    return statSync(file).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
 test('the toolchain stamp is not in the core package', () => {
   const core = path.join(repoRoot, 'packages/core');
+  const realStamp = path.join(core, 'wasm/toolchain.json');
+  const before = mark(realStamp);
   const stamp = path.join(core, 'wasm/toolchain.json');
   mkdirSync(path.dirname(stamp), { recursive: true });
   const previous = (() => {
@@ -655,6 +679,8 @@ test('the toolchain stamp is not in the core package', () => {
     if (previous) writeFileSync(stamp, previous);
     else rmSync(stamp, { force: true });
   }
+  // The build-wasm dry runs snapshot this real file: this test must never rewrite it.
+  assert.equal(mark(realStamp), before, 'the test rewrote packages/core/wasm/toolchain.json');
 });
 
 /**
