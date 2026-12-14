@@ -906,7 +906,7 @@ jobs:
     if: needs.changes.outputs.miri_full == 'true'
     # Job 120660409859 wall 2440s, 2026-10-23T21:15:48Z to 2026-10-23T21:56:28Z, workflow_dispatch run 40025452025.
     # 2 * ceil(2440/60) = 82.
-    # The 2440 s wall predates the physics legs (Rapier 0.36.1, D-RAP-5, x86_64). No dispatch run has measured them yet.
+    # The physics legs run in rust-miri-physics: the 82 minutes are never raised.
     timeout-minutes: 82
     env:
       MIRI_TOOLCHAIN: nightly-2026-10-01
@@ -922,9 +922,37 @@ jobs:
           workspaces: '. -> target'
           cache-on-failure: true
       - name: Miri gwen-core lib and integration tests
+        # 22 test binaries read source files: Miri isolation blocks open (run 49316675877).
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --tests
       - name: Miri gwen-wasm-utils
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-wasm-utils
+
+  rust-miri-physics:
+    name: Miri physics full
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # Wall 129s: job 122279988478 (rust-miri-step), 7 of the 9 tests, x86_64, Stacked Borrows.
+    # It leaves out physics2d_events and physics3d_events (46 bodies, too slow under Miri): no run has measured them.
+    # 2 * ceil(129/60) = 6.
+    # 6 is a floor. A timeout on the proof run is an expected escalation, never a raise to hide it.
+    # aarch64 Miri is blocked on Rapier 0.36.1; no aarch64 leg exists in CI.
+    timeout-minutes: 6
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          prefix-key: v1-miri-physics-2026-12-14
+          workspaces: '. -> target'
+          cache-on-failure: true
       - name: Miri physics2d step and event tests
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics2d --test physics_step_miri --test physics2d_events
       - name: Miri physics3d step and event tests
@@ -1357,7 +1385,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-physics, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1381,6 +1409,7 @@ jobs:
             "${{ needs['rust-miri'].result }}" \
             "${{ needs['rust-miri-step'].result }}" \
             "${{ needs['rust-miri-full'].result }}" \
+            "${{ needs['rust-miri-physics'].result }}" \
             "${{ needs['wasm-size'].result }}" \
             "${{ needs['rust-deny'].result }}" \
             "${{ needs['docs-check'].result }}" \
