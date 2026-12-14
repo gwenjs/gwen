@@ -609,10 +609,11 @@ import * as entry from '../src/index'
 runComposableSurfaceSuite(entry, { allow: ['formatScore'] })
 ```
 
-It registers two kinds of rows in a `composable surface` describe:
+It registers three kinds of rows in a `composable surface` describe:
 
 - `every function export matches a prefix rule` fails on a function export whose name does not match `^(define|use|on|place|create|get|with|set|bind|clear|is|try)[A-Z]`. Classes are skipped. A name in `allow` is exempt. An `allow` name that is not a function export fails the row. A name that already follows the prefix rule is accepted and has no effect.
 - `<name> outside any context throws GwenContextError` is registered for each `use*` and `on*` function export. It calls the export with no argument and requires an instance of `GwenContextError` from `@gwenjs/kit`. An export that returns, or that throws another error, fails.
+- `<name> outside any context returns undefined` is registered for each `try*` function export, the non-throwing twin of a `use*`. It calls the export with no argument and requires it to return `undefined`. An export that throws (a `GwenContextError` or another error) or that returns a value fails, and the message names the export.
 
 The suite needs `vitest` and `@gwenjs/kit` in your project.
 
