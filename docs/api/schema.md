@@ -177,7 +177,7 @@ A development build provides a read-only `introspection` service. A production b
 Values:
 
 - `GWEN_INTROSPECTION_SERVICE` is `"introspection"`.
-- `GWEN_INTROSPECTION_VERSION` is `1`.
+- `GWEN_INTROSPECTION_VERSION` is `2`.
 - `GWEN_INTROSPECTION_DEFAULT_MAX_PAGE` is `1000`.
 - `GWEN_INTROSPECTION_ERROR_CODES` is frozen. `PAGE_INVALID` is `"CORE:INTROSPECTION_PAGE_INVALID"`.
 
@@ -299,6 +299,7 @@ Each counter only grows. Compare a counter with the value you read last time. A 
 | Field | Description |
 |---|---|
 | `id` | Entity id. An `EntityId` is a `bigint`. |
+| `dormant` | `true` when a pool parked this entity. It is alive, keeps its components and is skipped by queries. Listing it never wakes it. |
 | `actor` | Optional `{ id, name }`, present when a live actor scope owns this id. |
 | `components` | Components on the entity. Each `values` snapshot may hold a `bigint`. |
 
@@ -308,7 +309,7 @@ Each counter only grows. Compare a counter with the value you read last time. A 
 |---|---|
 | `available` | False only when `state` is `"faulted"`. Then `items` is empty and `total` is `0`. A stopped engine returns an empty page with `available` true. |
 | `total` | Live entities in the engine. |
-| `listed` | Awake entities that have at least one component, over the whole engine. `total - listed` counts live entities with no component, or dormant ones. |
+| `listed` | Entities that have at least one component, awake or dormant, over the whole engine. `total - listed` counts live entities with no component. |
 | `items` | This page of those entities, ascending by entity index. |
 
 ### GwenIntrospectionHookCount

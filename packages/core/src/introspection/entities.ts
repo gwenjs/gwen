@@ -3,8 +3,10 @@
  *
  * Dev only, like the provider. The engine passes in what a read needs; this
  * module does not import the engine. It lists entities through one chunk query
- * per registered component type (never `each()`), merges the rows by entity,
- * and pages that list. Component snapshots are read for the page, or for the
+ * per registered component type (never `each()`), adds the dormant entities
+ * from a read of the alive slots, merges the rows by entity, and pages that
+ * list. A dormant entity is listed with `dormant: true`; a read never wakes,
+ * releases or writes it. Component snapshots are read for the page, or for the
  * single id passed to `entity`. Every chunk query it opens is released in
  * `finally`. A read does not add, remove, or write a component, and it does
  * not subscribe a hook. `register_query` and `release_query` do not bump
@@ -51,8 +53,12 @@ export interface EntityReaderDeps {
   readonly read: (id: EntityId, def: Definition) => Readonly<Record<string, unknown>> | undefined;
   /** Id and name of the live actor that owns `id`, if any. */
   readonly actor: (id: EntityId) => { readonly id: string; readonly name: string } | undefined;
-  /** True when the entity is dormant. A dormant entity is never listed. */
+  /** True when the entity is dormant. A dormant entity is listed with `dormant: true`. */
   readonly dormant: (id: EntityId) => boolean;
+  /** Every alive entity id, dormant ones included, ascending by entity index. Read only. */
+  readonly alive: () => readonly EntityId[];
+  /** True when `id` has `def`. Reads dormant rows too. */
+  readonly has: (id: EntityId, def: Definition) => boolean;
 }
 
 /** Largest packed id: a 32-bit generation over a 32-bit index. */
@@ -160,6 +166,16 @@ export function createEntityReader(deps: EntityReaderDeps): {
     return ids;
   }
 
+  /** Alive dormant ids that have at least one registered component. A pure read: nothing wakes. */
+  function dormantIds(rows: readonly Registered[]): EntityId[] {
+    const ids: EntityId[] = [];
+    for (const id of deps.alive()) {
+      if (!deps.dormant(id)) continue;
+      if (rows.some(({ def }) => deps.has(id, def))) ids.push(id);
+    }
+    return ids;
+  }
+
   function build(id: EntityId, rows: readonly Registered[]): GwenIntrospectionEntity | undefined {
     const components: GwenIntrospectionEntity["components"][number][] = [];
     for (const { name, typeId, def } of rows) {
@@ -170,6 +186,7 @@ export function createEntityReader(deps: EntityReaderDeps): {
     const actor = deps.actor(id);
     return Object.freeze({
       id,
+      dormant: deps.dormant(id),
       ...(actor === undefined ? {} : { actor: Object.freeze({ id: actor.id, name: actor.name }) }),
       components: Object.freeze(components),
     });
@@ -185,6 +202,7 @@ export function createEntityReader(deps: EntityReaderDeps): {
     for (const { def } of rows) {
       for (const id of idsOf(def)) merged.add(id);
     }
+    for (const id of dormantIds(rows)) merged.add(id);
     const ordered = [...merged].sort((left, right) => entityIndex(left) - entityIndex(right));
     const items: GwenIntrospectionEntity[] = [];
     for (const id of ordered.slice(offset, offset + limit)) {
@@ -205,7 +223,6 @@ export function createEntityReader(deps: EntityReaderDeps): {
     if (state === "faulted" || state === "stopped") return undefined;
     // Rebuilt from its two halves: the contract takes a plain bigint, the engine a branded id.
     const branded = createEntityId(Number(id & 0xffffffffn), Number(id >> 32n));
-    if (deps.dormant(branded)) return undefined;
     return build(branded, registered());
   }
 

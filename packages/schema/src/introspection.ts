@@ -19,7 +19,7 @@ export const GWEN_INTROSPECTION_SERVICE = "introspection" as const;
  * Version of this contract. A change to a shape below is a version bump.
  * A consumer compares it with {@link GwenIntrospection.version} before it reads.
  */
-export const GWEN_INTROSPECTION_VERSION = 1 as const;
+export const GWEN_INTROSPECTION_VERSION = 2 as const;
 
 /** Default `limits.maxPageSize`: the most entities one `entities` page may list. */
 export const GWEN_INTROSPECTION_DEFAULT_MAX_PAGE = 1000 as const;
@@ -191,6 +191,8 @@ export interface GwenIntrospectionSnapshot {
 export interface GwenIntrospectionEntity {
   /** Entity id. */
   readonly id: EntityId;
+  /** True when a pool parked this entity: it is alive, keeps its components and is skipped by queries. */
+  readonly dormant: boolean;
   /** Present if and only if a live actor scope owns this entity id. */
   readonly actor?: { readonly id: string; readonly name: string };
   /** Components on the entity. `values` is a `getComponent` snapshot and may hold a `bigint`. */
@@ -208,8 +210,8 @@ export interface GwenIntrospectionEntityPage {
   /** Live entities in the engine. */
   readonly total: number;
   /**
-   * Entities that have at least one component and are awake, over the whole engine,
-   * not only this page. `total - listed` = live entities with no component, or dormant.
+   * Entities that have at least one component, awake or dormant, over the whole engine,
+   * not only this page. `total - listed` = live entities with no component.
    */
   readonly listed: number;
   /** The page of the listed entities, ascending by entity index. */
