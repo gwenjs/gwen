@@ -117,6 +117,31 @@ test("--cell P2:S1 --only physics2d issues exactly one wasm-pack build with -C t
   assert.match(cargo, /physics3d-simd = \["rapier3d\/simd8"\]/);
   assert.match(cargo, /^default = \[\]$/m);
 });
+test("wasm-opt gets --enable-simd only in cells whose target feature has +simd128", () => {
+  const enablesOf = (run) => run.argv.split(/\s+/).filter((arg) => arg.startsWith("--enable-"));
+  const optsOf = (args) => {
+    const result = dryRun(args);
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    return runsOf(result.stdout).filter(isOpt);
+  };
+  for (const token of ["P1:S1", "P2:S1R"]) {
+    const opts = optsOf(["--cell", token, "--only", "physics2d"]);
+    assert.equal(opts.length, 1, token);
+    for (const run of opts) {
+      assert.deepEqual(enablesOf(run).sort(), [...ENABLES, "--enable-simd"].sort(), token);
+    }
+  }
+  const noSimd = optsOf(["--cell", "P1:S0", "--only", "physics2d"]);
+  assert.equal(noSimd.length, 1);
+  for (const run of noSimd) assert.deepEqual(enablesOf(run).sort(), [...ENABLES].sort());
+  const defaults = optsOf([]);
+  assert.equal(defaults.length, 8);
+  for (const run of defaults)
+    assert.deepEqual(enablesOf(run).sort(), [...ENABLES].sort(), run.argv);
+  const body = /^WASM_OPT_FEATURES=\(([^)]*)\)/m.exec(fs.readFileSync(script, "utf8"));
+  assert.notEqual(body, null);
+  assert.equal(body?.[1].includes("--enable-simd"), false);
+});
 test("every wasm-pack build carries both --remap-path-prefix flags in RUSTFLAGS", () => {
   const result = dryRun([]);
   const packs = runsOf(result.stdout).filter(isPack);
