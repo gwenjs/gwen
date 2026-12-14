@@ -144,13 +144,13 @@ it("a second run produces no edit", async () => {
 
 it("optimizer: false leaves the unit unregistered", () => {
   const off = [
-    unitNames(gwenVitePlugin()),
     unitNames(gwenVitePlugin({ optimizer: false })),
-    unitNames(gwen()),
     unitNames(gwen({ optimizer: false })),
   ];
   for (const names of off) expect(names).not.toContain(UNIT);
   const on = [
+    unitNames(gwenVitePlugin()),
+    unitNames(gwen()),
     unitNames(gwenVitePlugin({ optimizer: true })),
     unitNames(gwenVitePlugin({ optimizer: { debug: true } })),
     unitNames(gwenVitePlugin({ optimizer: {} })),
@@ -163,12 +163,22 @@ it("optimizer: false leaves the unit unregistered", () => {
   }
 });
 
+it("an unset optimizer registers the unit once after gwen:hot-path-warn", () => {
+  for (const names of [unitNames(gwenVitePlugin()), unitNames(gwen())]) {
+    expect(names.filter((name) => name === UNIT)).toEqual([UNIT]);
+    expect(afterHotPath(names)).toEqual([HOT_PATH, UNIT]);
+  }
+});
+
 it("the unit is the only addition: optimizer: true keeps every other unit and their order", () => {
   expect(unitNames(gwenVitePlugin({ optimizer: true }))).toEqual([
-    ...unitNames(gwenVitePlugin()),
+    ...unitNames(gwenVitePlugin({ optimizer: false })),
     UNIT,
   ]);
-  expect(unitNames(gwen({ optimizer: true }))).toEqual([...unitNames(gwen()), UNIT]);
+  expect(unitNames(gwen({ optimizer: true }))).toEqual([
+    ...unitNames(gwen({ optimizer: false })),
+    UNIT,
+  ]);
 });
 
 const DIRECTIVE = "// @gwen-no-optimize";

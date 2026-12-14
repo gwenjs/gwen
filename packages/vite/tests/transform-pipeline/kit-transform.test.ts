@@ -853,6 +853,7 @@ describe("kit source transforms", () => {
         server = await openServer(root, [pipeline, late]);
         expect(pipelineNames(pipeline)).toEqual([
           ...BUILT_IN_NAMES,
+          "gwen:hoist-chunk-columns",
           "tint:inline",
           "gwen:variant-guard",
           "gwen:late",

@@ -340,6 +340,7 @@ describe("gwen:transform-pipeline parity", () => {
       "gwen:scene-router-name",
       "gwen:query-hoist",
       "gwen:hot-path-warn",
+      "gwen:hoist-chunk-columns",
     ];
     expect(findPipeline(gwen())?.api.names).toEqual(expected);
     expect(findPipeline(gwenVitePlugin())?.api.names).toEqual(expected);
