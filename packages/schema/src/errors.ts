@@ -47,22 +47,25 @@ function namespaceRow(
  */
 export const GWEN_ERROR_NAMESPACES: Readonly<
   Record<string, { readonly owner: string; readonly docsBase: string }>
-> = Object.freeze({
-  CORE: namespaceRow("core", GWEN_DOCS_BASE),
-  KIT: namespaceRow("kit", GWEN_DOCS_BASE),
-  SCHEMA: namespaceRow("schema", GWEN_DOCS_BASE),
-  APP: namespaceRow("app", GWEN_DOCS_BASE),
-  VITE: namespaceRow("vite", GWEN_DOCS_BASE),
-  MATH: namespaceRow("math", GWEN_DOCS_BASE),
-  PHYSICS2D: namespaceRow("physics2d", GWEN_DOCS_BASE),
-  PHYSICS3D: namespaceRow("physics3d", GWEN_DOCS_BASE),
-  RENDERER: namespaceRow("renderer-core", GWEN_DOCS_BASE),
-  CAMERA: namespaceRow("camera-core", GWEN_DOCS_BASE),
-  CONFORMANCE: namespaceRow("plugin-conformance", GWEN_DOCS_BASE),
-  AUDIO: namespaceRow("audio", "https://gwenjs.github.io/audio"),
-  ASSETS: namespaceRow("assets", "https://gwenjs.github.io/assets"),
-  RENDERER_THREE: namespaceRow("renderer-three", "https://gwenjs.github.io/renderer-three"),
-  INSPECTOR: namespaceRow("inspector", "https://gwenjs.github.io/inspector"),
+> = /* @__PURE__ */ Object.freeze({
+  CORE: /* @__PURE__ */ namespaceRow("core", GWEN_DOCS_BASE),
+  KIT: /* @__PURE__ */ namespaceRow("kit", GWEN_DOCS_BASE),
+  SCHEMA: /* @__PURE__ */ namespaceRow("schema", GWEN_DOCS_BASE),
+  APP: /* @__PURE__ */ namespaceRow("app", GWEN_DOCS_BASE),
+  VITE: /* @__PURE__ */ namespaceRow("vite", GWEN_DOCS_BASE),
+  MATH: /* @__PURE__ */ namespaceRow("math", GWEN_DOCS_BASE),
+  PHYSICS2D: /* @__PURE__ */ namespaceRow("physics2d", GWEN_DOCS_BASE),
+  PHYSICS3D: /* @__PURE__ */ namespaceRow("physics3d", GWEN_DOCS_BASE),
+  RENDERER: /* @__PURE__ */ namespaceRow("renderer-core", GWEN_DOCS_BASE),
+  CAMERA: /* @__PURE__ */ namespaceRow("camera-core", GWEN_DOCS_BASE),
+  CONFORMANCE: /* @__PURE__ */ namespaceRow("plugin-conformance", GWEN_DOCS_BASE),
+  AUDIO: /* @__PURE__ */ namespaceRow("audio", "https://gwenjs.github.io/audio"),
+  ASSETS: /* @__PURE__ */ namespaceRow("assets", "https://gwenjs.github.io/assets"),
+  RENDERER_THREE: /* @__PURE__ */ namespaceRow(
+    "renderer-three",
+    "https://gwenjs.github.io/renderer-three",
+  ),
+  INSPECTOR: /* @__PURE__ */ namespaceRow("inspector", "https://gwenjs.github.io/inspector"),
 });
 
 /** `CORE:OUTSIDE_ACTOR_CONTEXT` → `core-outside-actor-context`. Pure. */
