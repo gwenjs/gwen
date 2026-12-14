@@ -42,7 +42,7 @@ describe("introspection contract", () => {
 
   it("the constants keep their literal types", () => {
     expectTypeOf(GWEN_INTROSPECTION_SERVICE).toEqualTypeOf<"introspection">();
-    expectTypeOf(GWEN_INTROSPECTION_VERSION).toEqualTypeOf<1>();
+    expectTypeOf(GWEN_INTROSPECTION_VERSION).toEqualTypeOf<2>();
     expectTypeOf(GWEN_INTROSPECTION_DEFAULT_MAX_PAGE).toEqualTypeOf<1000>();
     expectTypeOf(
       GWEN_INTROSPECTION_ERROR_CODES.PAGE_INVALID,

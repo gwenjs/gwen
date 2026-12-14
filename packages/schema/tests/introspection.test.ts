@@ -24,8 +24,8 @@ describe("introspection contract", () => {
     expect(schema.GWEN_INTROSPECTION_SERVICE).toBe("introspection");
   });
 
-  it("exports contract version 1", () => {
-    expect(schema.GWEN_INTROSPECTION_VERSION).toBe(1);
+  it("exports contract version 2", () => {
+    expect(schema.GWEN_INTROSPECTION_VERSION).toBe(2);
   });
 
   it("exports a default maxPageSize of 1000", () => {
