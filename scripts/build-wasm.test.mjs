@@ -169,6 +169,12 @@ test("a default build passes -C target-feature=+simd128 to wasm-pack for physics
     withSimd.map((run) => run.argv),
     expected.map((run) => run.argv),
   );
+  // A3: --cell P1:S0 beats the manifest default, so no +simd128 reaches wasm-pack.
+  const cell = dryRun(["--cell", "P1:S0", "--only", "physics2d"]);
+  assert.equal(cell.status, 0, cell.stderr || cell.stdout);
+  const cellPacks = runsOf(cell.stdout).filter(isPack);
+  assert.equal(cellPacks.length, 1);
+  assert.equal(cellPacks[0]?.env.includes("+simd128"), false, cellPacks[0]?.env);
 });
 test("a default build passes --enable-simd to wasm-opt for physics2d and physics3d only", () => {
   const result = dryRun([]);
@@ -184,6 +190,12 @@ test("a default build passes --enable-simd to wasm-opt for physics2d and physics
     withSimd.map((run) => run.argv),
     expected.map((run) => run.argv),
   );
+  // A3: --cell P1:S0 beats the manifest default, so wasm-opt gets no --enable-simd.
+  const cell = dryRun(["--cell", "P1:S0", "--only", "physics2d"]);
+  assert.equal(cell.status, 0, cell.stderr || cell.stdout);
+  const cellOpts = runsOf(cell.stdout).filter(isOpt);
+  assert.equal(cellOpts.length, 1);
+  assert.equal(isSimdOpt(cellOpts[0]), false, cellOpts[0]?.argv);
 });
 test("every wasm-pack build carries both --remap-path-prefix flags in RUSTFLAGS", () => {
   const result = dryRun([]);
