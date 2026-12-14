@@ -15,8 +15,15 @@ const pkgRoot = path.resolve(
 const manifest = JSON.parse(readFileSync(path.join(pkgRoot, "package.json"), "utf8")) as {
   name: string;
 };
+const snapshot: { ".": { types: string[] } } = JSON.parse(
+  readFileSync(path.join(pkgRoot, "public-api.snap.json"), "utf8"),
+);
 
 describe(`${manifest.name} public API`, () => {
+  it("lists CameraState among the type names of public-api.snap.json", () => {
+    expect(snapshot["."].types).toContain("CameraState");
+  });
+
   it("value names match public-api.snap.json", async () => {
     const report = await checkSnapshot(pkgRoot);
     expect(report.findings.map((finding) => `${finding.code} ${finding.message}`)).toEqual([]);

@@ -2047,7 +2047,10 @@ test("integration fixtures select the vite tests", () => {
     });
   const fixture = filtersAfter(["packages/integration/tests/fixtures/variant-guard/a/error.json"]);
   assert.match(fixture, /^filters=.*--filter @gwenjs\/vite$/m);
-  assert.equal(filtersAfter(["packages/integration/tests/a.test.ts"]).includes("@gwenjs/vite"), false);
+  assert.equal(
+    filtersAfter(["packages/integration/tests/a.test.ts"]).includes("@gwenjs/vite"),
+    false,
+  );
   assert.equal(filtersAfter(["docs/index.md"]).includes("@gwenjs/vite"), false);
 });
 
@@ -3709,6 +3712,20 @@ test("Script tests runs the no-raw-throw scan for a change in a package source",
     assert.equal(runResolveMode(script, pullEnv(["packages/x/tests/a.test.ts"])).scripts, "false");
     assert.equal(runResolveMode(script, pullEnv([])).scripts, "false");
   }
+});
+
+test("Script tests runs the no-plugin-names scan", () => {
+  const job = jobBlock(readCi(), "script-tests");
+  const steps = job.split(/\n(?= {6}- )/).slice(1);
+  const scan = steps.filter((step) =>
+    step.split("\n").some((line) => /^ {8}run: node scripts\/no-plugin-names\.mjs$/.test(line)),
+  );
+  assert.equal(scan.length, 1, "one step runs the no-plugin-names scan");
+  assert.ok(
+    !scan[0].split("\n").some((line) => /^ {8}if:/.test(line)),
+    "the scan step has no if of its own",
+  );
+  assert.ok(existsSync(join(root, "scripts/no-plugin-names.mjs")));
 });
 
 test("Resolve mode selects only the benchmark steps whose input changed", () => {
