@@ -387,6 +387,25 @@ describe("bundle-size", () => {
     expect(dist.files.filter((f) => baseName(f).startsWith("bvh"))).toEqual([]);
   });
 
+  it("physics2d dist has no 3D transform op", async () => {
+    const dist = await distOf("physics2d");
+    // Positive control: a renamed 2D transform op would silently weaken the absence check.
+    expectMarkers(dist.text, ["addEntityTransform", "getEntityWorldX"], true);
+    expectMarkers(
+      dist.text,
+      [
+        "transform3dAdd",
+        "transform3dReadWorld",
+        "transform3dSetPosition",
+        "transform3dSetRotation",
+        "transform3dSetScale",
+        "transform3dMarkTeleport",
+        "Transform3D",
+      ],
+      false,
+    );
+  });
+
   it("physics3d dist has no 2D marker", async () => {
     const dist = await distOf("physics3d");
     // Positive control, as for the 2D test.
