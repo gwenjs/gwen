@@ -64,12 +64,6 @@ function scriptValue(name: string): string {
 }
 
 describe("ADR 0003 wasm build profile", () => {
-  it("ADR 0003 is Proposed and becomes Accepted when the choice is applied", () => {
-    const status = section(readAdr(), "Status");
-    expect(status).toContain("Proposed. 2026-12-14.");
-    expect(status).toContain("It becomes Accepted when the choice is applied (P-93-3).");
-  });
-
   it("ADR 0003 Context names each rule constant with the value the script holds", () => {
     const context = section(readAdr(), "Context");
     for (const axis of AXES) {
@@ -117,32 +111,33 @@ describe("ADR 0003 wasm build profile", () => {
     }
   });
 
-  it("ADR 0003 Recommendation names a profile per variant without deciding", () => {
-    const recommendation = section(readAdr(), "Recommendation");
-    for (const token of [
-      "physics2d",
-      "physics3d",
-      "P1:S1",
-      "light",
-      "P3:S0",
-      "L1",
-      "D-93-c",
-      "simd128",
-    ]) {
-      expect(recommendation, `Recommendation does not hold ${token}`).toContain(token);
-    }
-    expect(recommendation).toContain("not a decision");
-    expect(recommendation, "the recommendation claims a decision").not.toMatch(/\bAccepted\b/);
+  it("ADR 0003 is Accepted and its Decision section holds the three decisions", () => {
+    const adr = readAdr();
+    const status = section(adr, "Status");
+    expect(status).toMatch(/^Accepted\. 2026-12-14\./m);
+    expect(status).not.toContain("Proposed");
+    expect(adr, "the maintainer questions are still open").not.toContain(
+      "## Open for the maintainer",
+    );
+    expect(section(adr, "Recommendation")).not.toContain("not a decision");
+    const decision = section(adr, "Decision");
+    const items = decision.split("\n").filter((line) => line.startsWith("- "));
+    expect(items).toHaveLength(3);
+    expect(items[0]).toContain("physics2d");
+    expect(items[0]).toContain("physics3d");
+    expect(items[0]).toContain("P1:S1");
+    expect(items[1]).toContain("Chrome 91");
+    expect(items[1]).toContain("Firefox 89");
+    expect(items[1]).toContain("Safari 16.4");
+    expect(items[2]).toContain("light");
+    expect(items[2]).toContain("P1:S0");
   });
 
-  it("ADR 0003 leaves three choices to the maintainer", () => {
-    const items = section(readAdr(), "Open for the maintainer")
-      .split("\n")
-      .filter((line) => line.startsWith("- "));
-    expect(items).toHaveLength(3);
-    expect(items[0]).toContain("profile");
-    expect(items[1]).toContain("browser baseline");
-    expect(items[2]).toContain("wasm-size.json");
+  it("ADR 0003 explains why light keeps P1:S0 with the run-3 and run-4 numbers", () => {
+    const decision = section(readAdr(), "Decision");
+    for (const token of ["P3:S0", "run-3", "run-4", "7.49", "34.93", "23.83", "288.04", "5 %"]) {
+      expect(decision, `Decision does not hold ${token}`).toContain(token);
+    }
   });
 
   it("internals README lists ADR 0003 and the link resolves", () => {
