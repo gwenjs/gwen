@@ -12,10 +12,10 @@
 import type { WasmEngine } from "./wasm-bridge-types.js";
 
 /** Name of an export of `WasmEngine`. */
-type ExportName = keyof WasmEngine;
+export type ExportName = keyof WasmEngine;
 
 /** The export `K`, made safe to call on an engine that lacks it. */
-type Op<K extends ExportName> = WasmEngine[K] extends (...args: infer A) => infer R
+export type Op<K extends ExportName> = WasmEngine[K] extends (...args: infer A) => infer R
   ? (...args: A) => R | undefined
   : never;
 
@@ -45,14 +45,8 @@ export interface TransformBridge {
   readonly getEntityLocalRotation: Op<"get_entity_local_rotation">;
   readonly hasEntityParent: Op<"has_entity_parent">;
   readonly hasEntityTransform: Op<"has_entity_transform">;
-  // 3D
-  readonly transform3dAdd: Op<"transform3d_add">;
+  // 3D (the write and read ops live in `transform3d-bridge.ts`)
   readonly transform3dHas: Op<"transform3d_has">;
-  readonly transform3dReadWorld: Op<"transform3d_read_world">;
-  readonly transform3dSetPosition: Op<"transform3d_set_position">;
-  readonly transform3dSetRotation: Op<"transform3d_set_rotation">;
-  readonly transform3dSetScale: Op<"transform3d_set_scale">;
-  readonly transform3dMarkTeleport: Op<"transform3d_mark_teleport">;
   // frame
   readonly updateTransforms: Op<"update_transforms">;
   readonly transformHistoryCommit: Op<"transform_history_commit">;
@@ -102,15 +96,7 @@ function makeView(raw: Partial<WasmEngine>): TransformBridge {
     getEntityLocalRotation: (index) => raw.get_entity_local_rotation?.(index),
     hasEntityParent: (index) => raw.has_entity_parent?.(index),
     hasEntityTransform: (index) => raw.has_entity_transform?.(index),
-    transform3dAdd: (index, x, y, z, qx, qy, qz, qw, sx, sy, sz) =>
-      raw.transform3d_add?.(index, x, y, z, qx, qy, qz, qw, sx, sy, sz),
     transform3dHas: (index) => raw.transform3d_has?.(index),
-    transform3dReadWorld: (index, ptr) => raw.transform3d_read_world?.(index, ptr),
-    transform3dSetPosition: (index, x, y, z) => raw.transform3d_set_position?.(index, x, y, z),
-    transform3dSetRotation: (index, qx, qy, qz, qw) =>
-      raw.transform3d_set_rotation?.(index, qx, qy, qz, qw),
-    transform3dSetScale: (index, sx, sy, sz) => raw.transform3d_set_scale?.(index, sx, sy, sz),
-    transform3dMarkTeleport: (index) => raw.transform3d_mark_teleport?.(index),
     updateTransforms: () => raw.update_transforms?.(),
     transformHistoryCommit: () => raw.transform_history_commit?.(),
     transformHistoryPtr: (buffer) => raw.transform_history_ptr?.(buffer),

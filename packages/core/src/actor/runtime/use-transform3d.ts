@@ -12,7 +12,7 @@ import type { TransformSample3D } from "@gwenjs/schema";
 import { createDisposable } from "../../disposable";
 import type { MemoryView } from "../../engine/engine-memory";
 import { getWasmBridge, type WasmBridge } from "../../bridge/wasm-bridge";
-import { transformBridge } from "../../bridge/transform-bridge";
+import { transform3dBridge } from "../../bridge/transform3d-bridge";
 import { entityIndex } from "../../engine/engine-api";
 import { TransformReader3DImpl } from "../../engine/transform-reader-3d";
 import { _getActorEngine, _getActorEntityId } from "./define-actor";
@@ -109,7 +109,7 @@ function openScratch(engine: EngineParts, bridge: WasmBridge): RawScratch {
   );
   return {
     read(slot: number): TransformSample3D | undefined {
-      if (!transformBridge(bridge).transform3dReadWorld(slot, ptr)) return undefined;
+      if (!transform3dBridge(bridge).transform3dReadWorld(slot, ptr)) return undefined;
       writeSample(sample, view.array);
       return sample;
     },
@@ -143,7 +143,7 @@ export function useTransform3D(): Transform3DHandle {
   const engine = _getActorEngine("useTransform3D");
   const idx = entityIndex(entityId);
   const bridge = getWasmBridge("useTransform3D");
-  const wasm = transformBridge(bridge);
+  const wasm = transform3dBridge(bridge);
   wasm.transform3dAdd(idx, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1);
 
   const reader = engine.tryInject("transform:3d");
