@@ -6,6 +6,7 @@
  */
 
 import type { GwenPluginEngine } from "@gwenjs/schema";
+import { cameraHistoryOf, clampBlendFactor, type CameraHistory } from "./camera-history.js";
 import type { CameraState, ViewportContext } from "./camera-types.js";
 import type { ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
@@ -19,11 +20,21 @@ import type { RenderView } from "./types.js";
  * and left unchanged. The returned count can therefore include a stale or missing
  * view. Size `out` and both matrices to length 16 before reading the slots.
  */
-export function writeCameraViews(engine: GwenPluginEngine, out: RenderView[]): number {
+export function writeCameraViews(
+  engine: Pick<GwenPluginEngine, "tryInject" | "frame">,
+  out: RenderView[],
+): number {
   const viewports = engine.tryInject("viewportManager");
   const cameras = engine.tryInject("cameraManager");
   const screen = engine.tryInject("screenService");
   if (viewports === undefined || cameras === undefined || screen === undefined) return 0;
+
+  const history = cameraHistoryOf(cameras);
+  const frame = history === undefined ? undefined : engine.frame;
+  const blendFactor =
+    frame !== undefined && frame.fixedStep && frame.rendering
+      ? clampBlendFactor(frame.alpha)
+      : undefined;
 
   let count = 0;
   for (const viewport of viewports.getAll().values()) {
@@ -31,7 +42,7 @@ export function writeCameraViews(engine: GwenPluginEngine, out: RenderView[]): n
     if (camera === undefined || !camera.active) continue;
     const slot = out[count];
     if (slot !== undefined && canWrite(slot)) {
-      writeOne(slot, viewport, camera, screen);
+      writeOne(slot, viewport, camera, screen, history, blendFactor);
     }
     count += 1;
   }
@@ -47,6 +58,8 @@ function writeOne(
   viewport: ViewportContext,
   camera: CameraState,
   screen: ScreenService,
+  history: CameraHistory | undefined,
+  blendFactor: number | undefined,
 ): void {
   const info = screen.getOrCreateInfo(viewport.id);
   const cssW = info.pixels.width;
@@ -61,9 +74,25 @@ function writeOne(
   slot.pixelRect.width = cssW * dpr;
   slot.pixelRect.height = cssH * dpr;
 
-  const { x, y, z } = camera.worldTransform.position;
-  const rotation = camera.worldTransform.rotation;
-  writeViewMatrix(x, y, z, rotation.x, rotation.y, rotation.z, slot.viewMatrix);
+  const blended =
+    history !== undefined && blendFactor !== undefined
+      ? history.blend(viewport.id, blendFactor)
+      : undefined;
+  if (blended !== undefined) {
+    writeViewMatrix(
+      blended.px,
+      blended.py,
+      blended.pz,
+      blended.rx,
+      blended.ry,
+      blended.rz,
+      slot.viewMatrix,
+    );
+  } else {
+    const { x, y, z } = camera.worldTransform.position;
+    const rotation = camera.worldTransform.rotation;
+    writeViewMatrix(x, y, z, rotation.x, rotation.y, rotation.z, slot.viewMatrix);
+  }
 
   const projection = camera.projection;
   if (projection.type === "perspective") {
