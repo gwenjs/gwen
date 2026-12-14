@@ -5,7 +5,7 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 
 # Pipeline de build
 
-`@gwenjs/vite` réécrit le source de votre jeu avant que Vite ne le bundle. Il injecte des noms lisibles, enveloppe les `await` dans les callbacks de contexte et remonte les tableaux de requêtes. Avec `optimizer` activé, il lit aussi une seule fois les colonnes d'une boucle de lignes de chunk. Vous écrivez du code GWEN ordinaire. Le pipeline fait le reste.
+`@gwenjs/vite` réécrit le source de votre jeu avant que Vite ne le bundle. Il injecte des noms lisibles, enveloppe les `await` dans les callbacks de contexte et remonte les tableaux de requêtes. Il lit aussi une seule fois les colonnes d'une boucle de lignes de chunk. Vous écrivez du code GWEN ordinaire. Le pipeline fait le reste.
 
 ## Fonctionnement
 
@@ -40,7 +40,7 @@ Un plugin peut ajouter une unité avant `buildStart` avec `register()` sur le pi
 
 `gwenVitePlugin()` n'a pas de config résolue : il n'exécute pas la garde (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Seuls les modules sous la racine du projet sont vérifiés.
 
-`OPTIMIZER_UNITS` liste les unités qui ne s'exécutent que lorsque l'option `optimizer` vaut `true` ou un objet. Elles s'exécutent après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). Avec `false` ou sans option, elles ne sont pas enregistrées.
+`OPTIMIZER_UNITS` liste les unités qui s'exécutent sauf avec `optimizer: false`. Elles s'exécutent après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). Avec `optimizer: false`, elles ne sont pas enregistrées.
 
 | Unité | Rôle |
 |---|---|

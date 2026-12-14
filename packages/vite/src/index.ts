@@ -68,11 +68,11 @@ export interface GwenPluginOptions extends GwenDebugOption {
   manifestPath?: string;
 
   /**
-   * Same type as `GwenViteOptions.optimizer`. `true` or an options object registers
+   * Same type as `GwenViteOptions.optimizer`. On unless `optimizer: false`: it registers
    * `gwen:hoist-chunk-columns` after the built-in units. `{ debug: true }` also logs each skipped
    * loop.
    *
-   * @default false
+   * @default true
    */
   optimizer?: boolean | GwenOptimizerUserOptions;
 }

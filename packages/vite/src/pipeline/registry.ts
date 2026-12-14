@@ -20,12 +20,12 @@ export const BUILT_IN_UNITS: GwenSourceTransform[] = [
   hotPathWarn,
 ];
 
-/** Units that run only with `optimizer` on, after every built-in unit. */
+/** Units that run unless `optimizer: false`, after every built-in unit. */
 export const OPTIMIZER_UNITS: GwenSourceTransform[] = [hoistChunkColumns];
 
-/** `true` or an options object turns the optimizer on. `false` and `undefined` leave it off. */
+/** The optimizer is on unless `optimizer: false`. `undefined`, `true` and an options object turn it on. */
 export function optimizerEnabled(option: boolean | GwenOptimizerUserOptions | undefined): boolean {
-  return option !== undefined && option !== false;
+  return option !== false;
 }
 
 /** Only an options object with `debug: true` logs the skipped loops. */

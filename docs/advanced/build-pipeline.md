@@ -5,7 +5,7 @@ description: How GWEN rewrites your source at build time, which calls it recogni
 
 # Build Pipeline
 
-`@gwenjs/vite` rewrites your game source before Vite bundles it. It injects readable names, wraps `await` in context callbacks, and hoists query arrays. With `optimizer` on, it also reads the columns of a chunk row loop once. You write plain GWEN code. The pipeline does the rest.
+`@gwenjs/vite` rewrites your game source before Vite bundles it. It injects readable names, wraps `await` in context callbacks, and hoists query arrays. It also reads the columns of a chunk row loop once. You write plain GWEN code. The pipeline does the rest.
 
 ## How it works
 
@@ -40,7 +40,7 @@ A plugin can add a unit before `buildStart` with `register()` on the pipeline. A
 
 `gwenVitePlugin()` has no resolved config, so it does not run the guard (`packages/vite/tests/transform-pipeline/variant-guard.test.ts:285`). Only modules under the project root are checked.
 
-`OPTIMIZER_UNITS` lists the units that run only when the `optimizer` option is `true` or an object. They run after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). With `false` or no option they are not registered.
+`OPTIMIZER_UNITS` lists the units that run unless `optimizer: false`. They run after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/plugins/index.ts:90`). With `optimizer: false` they are not registered.
 
 | Unit | What it does |
 |---|---|

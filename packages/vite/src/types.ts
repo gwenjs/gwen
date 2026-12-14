@@ -142,11 +142,11 @@ export interface GwenViteOptions {
   localModules?: LocalModulesOptions | false;
 
   /**
-   * `true` or an options object registers `gwen:hoist-chunk-columns`, after the built-in units.
+   * Registers `gwen:hoist-chunk-columns`, after the built-in units, unless `optimizer: false`.
    * It reads each `chunk.get(Def)` of a chunk row loop once, before that loop.
-   * `false` or unset leaves the pipeline unchanged.
+   * `false` leaves the pipeline unchanged. An options object keeps it on.
    *
-   * @default false
+   * @default true
    */
   optimizer?: boolean | GwenOptimizerUserOptions;
 }

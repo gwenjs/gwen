@@ -5,7 +5,7 @@ description: Boucles de chunks pour le travail en masse, fonctions partagées, e
 
 # Patterns de performance
 
-Utilisez un acteur pour un objet nommé. Utilisez une boucle de chunks dans un système quand la même logique s'applique à beaucoup d'entités. Avec `optimizer: true`, le build lit pour vous les colonnes d'une boucle de lignes de chunk une seule fois, pour les boucles qui remplissent ses préconditions.
+Utilisez un acteur pour un objet nommé. Utilisez une boucle de chunks dans un système quand la même logique s'applique à beaucoup d'entités. L'optimiseur est actif par défaut (`optimizer: true`) : le build lit pour vous les colonnes d'une boucle de lignes de chunk une seule fois, pour les boucles qui remplissent ses préconditions. Écrivez `optimizer: false` pour le désactiver.
 
 ## 1. Architecture hybride acteur / système
 
@@ -261,7 +261,7 @@ assert.equal(readBack, 11);
 
 ## 4. L'option optimizer
 
-Avec `optimizer: true`, `gwen:hoist-chunk-columns` sort de la boucle chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Il le lit une fois, dans un `const` placé avant la boucle de lignes, et la boucle utilise ce local. La réécriture garde les résultats de la boucle. Elle ne s'applique qu'aux boucles qui passent ses préconditions. Une boucle qui en manque une reste telle que vous l'avez écrite, et le build n'avertit pas. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups) pour les préconditions et les noms générés, et [`gwenVitePlugin`](/fr/api/vite) pour l'option.
+Actif par défaut (`optimizer: true`), `gwen:hoist-chunk-columns` sort de la boucle chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Il le lit une fois, dans un `const` placé avant la boucle de lignes, et la boucle utilise ce local. La réécriture garde les résultats de la boucle. Elle ne s'applique qu'aux boucles qui passent ses préconditions. Une boucle qui en manque une reste telle que vous l'avez écrite, et le build n'avertit pas. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups) pour les préconditions et les noms générés, et [`gwenVitePlugin`](/fr/api/vite) pour l'option.
 
 Deux outils vous laissent le contrôle :
 
