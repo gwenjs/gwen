@@ -2072,6 +2072,68 @@ test("rust-miri-full is skipped unless the mode selects it and runs the lib and 
   assert.equal(Number(timeout[1]), minutes);
 });
 
+const MIRI_FULL_PHYSICS_COMMANDS = [
+  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics2d --test physics_step_miri --test physics2d_events",
+  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events",
+];
+
+/**
+ * @param {string} file
+ * @returns {number}
+ */
+function countRustTests(file) {
+  const source = readFileSync(join(root, "crates/gwen-core/tests", file), "utf8");
+  return source.split("\n").filter((line) => line.trim() === "#[test]").length;
+}
+
+test("rust-miri-full runs the nine step tests with physics2d and physics3d", () => {
+  const job = jobBlock(readCi(), "rust-miri-full");
+  const commands = [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? "");
+  for (const command of MIRI_FULL_PHYSICS_COMMANDS) {
+    assert.ok(commands.includes(command), `rust-miri-full has no step running: ${command}`);
+  }
+  // 7 tests of physics_step_miri (both features) + one event test per feature.
+  assert.equal(
+    countRustTests("physics_step_miri.rs") +
+      countRustTests("physics2d_events.rs") +
+      countRustTests("physics3d_events.rs"),
+    9,
+  );
+});
+
+test("rust-miri-full keeps timeout-minutes at 82 with the physics legs", () => {
+  const job = jobBlock(readCi(), "rust-miri-full");
+  const commands = [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? "");
+  for (const command of MIRI_FULL_PHYSICS_COMMANDS) {
+    assert.ok(commands.includes(command), `rust-miri-full has no step running: ${command}`);
+  }
+  const timeout = job.match(/timeout-minutes:\s*(\d+)/);
+  assert.ok(timeout, "timeout-minutes is missing");
+  assert.equal(Number(timeout[1]), 82);
+});
+
+test("ci.yml names no Rapier 0.22 Miri stop", () => {
+  const yaml = readCi();
+  assert.doesNotMatch(yaml, /rapier[23]d-0\.22/);
+  assert.doesNotMatch(yaml, /parry3d-0\.17\.6/);
+  assert.doesNotMatch(jobBlock(yaml, "rust-miri-full"), /No physics legs/);
+});
+
+test("rust job runs the physics alloc gates with --release", () => {
+  const job = jobBlock(readCi(), "rust");
+  const steps = job.split(/\n {6}- /);
+  for (const command of [
+    "cargo test -p gwen-core --release --features physics2d --test physics_step_alloc",
+    "cargo test -p gwen-core --release --features physics3d --test physics3d_step_alloc",
+  ]) {
+    const step = steps.find((candidate) =>
+      candidate.split("\n").some((line) => line.trim() === `run: ${command}`),
+    );
+    assert.ok(step, `rust has no step running: ${command}`);
+    assert.match(step, /^ {8}if: needs\.changes\.outputs\.rust == 'true'$/m);
+  }
+});
+
 test("no other job can start in a miri-only run", () => {
   const yaml = readCi();
   const exempt = new Set(["changes", "rust-miri-full", "ci-status", "agent-hygiene"]);
