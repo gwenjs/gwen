@@ -141,6 +141,25 @@ describe("naming rule documentation and suite files", () => {
     expect(quoting).toEqual(pages);
   });
 
+  it("README and both docs pages describe the try row", () => {
+    const ROW = "<name> outside any context returns undefined";
+    const pages = [
+      "packages/plugin-conformance/README.md",
+      "docs/kit/custom-plugin.md",
+      "docs/fr/kit/custom-plugin.md",
+    ];
+    const describing = pages.filter((page) =>
+      readFileSync(path.join(root, page), "utf8").includes(ROW),
+    );
+    expect(describing).toEqual(pages);
+    const english = readFileSync(path.join(root, "docs/kit/custom-plugin.md"), "utf8");
+    const french = readFileSync(path.join(root, "docs/fr/kit/custom-plugin.md"), "utf8");
+    expect(english).toContain("registers three kinds of rows");
+    expect(english).not.toContain("registers two kinds of rows");
+    expect(french).toContain("trois types de lignes");
+    expect(french).not.toContain("deux types de lignes dans un describe");
+  });
+
   it("no suite file of kit, camera-core, physics-core or physics3d allows a set, bind, clear, is or try name", () => {
     const allowed: string[] = [];
     for (const pkg of ["kit", "camera-core", "physics-core", "physics3d"]) {
