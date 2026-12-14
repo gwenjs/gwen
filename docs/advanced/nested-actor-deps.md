@@ -31,7 +31,7 @@ because `useActor()` inside an actor factory runs at **spawn time** (inside
 
 When `@gwenjs/vite` is configured (via `gwen()` or `gwenVitePlugin()`), this is handled
 automatically at build time. The Vite plugin statically analyzes each
-`defineActor` factory and injects a `_deps` list on the resulting plugin.
+`defineActor` factory and injects the list of nested actors into the resulting plugin.
 
 Outside Vite (tests), declare the same list with the public `deps` option:
 
@@ -46,7 +46,7 @@ export const BulletManagerActor = defineActor(BulletManagerPrefab, () => {
 ```
 
 At runtime, when `useActor(BulletManagerActor)` is called in a scene factory,
-GWEN reads `_deps` and registers `BulletActor`'s plugin as well — before the
+GWEN reads that list and registers `BulletActor`'s plugin as well — before the
 scene bootstraps.
 
 **No changes to your code are required.** Just declare `BulletManagerActor` in
@@ -89,7 +89,7 @@ When the `defineActor` call already passes a `deps` option as an inline object l
 ### Without `@gwenjs/vite`
 
 In environments without the Vite transform (e.g. plain Node.js scripts or
-non-Vite test setups), `_deps` is never set. Declare all required actors
+non-Vite test setups), the list is never injected. Declare all required actors
 explicitly in the scene factory:
 
 ```ts

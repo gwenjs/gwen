@@ -100,7 +100,7 @@ if (p) {
   console.log(p.update)     // update_transforms et engine:update
   console.log(p.render)     // engine:after-update et engine:render
   console.log(p.afterTick)  // engine:afterTick
-  console.log(p.total)      // tout _runFrame
+  console.log(p.total)      // toute la frame
 }
 ```
 
