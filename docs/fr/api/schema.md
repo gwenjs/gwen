@@ -177,7 +177,7 @@ Un build de développement fournit un service `introspection` en lecture seule. 
 Valeurs :
 
 - `GWEN_INTROSPECTION_SERVICE` vaut `"introspection"`.
-- `GWEN_INTROSPECTION_VERSION` vaut `1`.
+- `GWEN_INTROSPECTION_VERSION` vaut `2`.
 - `GWEN_INTROSPECTION_DEFAULT_MAX_PAGE` vaut `1000`.
 - `GWEN_INTROSPECTION_ERROR_CODES` est gelé. `PAGE_INVALID` vaut `"CORE:INTROSPECTION_PAGE_INVALID"`.
 
@@ -299,6 +299,7 @@ Chaque compteur ne fait que croître. Comparez un compteur à la valeur lue la f
 | Champ | Description |
 |---|---|
 | `id` | Identifiant d'entité. Un `EntityId` est un `bigint`. |
+| `dormant` | `true` quand un pool a rangé cette entité. Elle est vivante, garde ses composants et les requêtes l'ignorent. La lister ne la réveille jamais. |
 | `actor` | `{ id, name }` facultatif, présent quand une portée d'acteur vivante possède cet id. |
 | `components` | Composants de l'entité. Chaque instantané `values` peut contenir un `bigint`. |
 
@@ -308,7 +309,7 @@ Chaque compteur ne fait que croître. Comparez un compteur à la valeur lue la f
 |---|---|
 | `available` | Faux seulement quand `state` vaut `"faulted"`. Alors `items` est vide et `total` vaut `0`. Un moteur arrêté renvoie une page vide avec `available` vrai. |
 | `total` | Entités vivantes dans le moteur. |
-| `listed` | Entités éveillées qui ont au moins un composant, sur tout le moteur. `total - listed` compte les entités vivantes sans composant, ou dormantes. |
+| `listed` | Entités qui ont au moins un composant, éveillées ou dormantes, sur tout le moteur. `total - listed` compte les entités vivantes sans composant. |
 | `items` | Cette page de ces entités, par index d'entité croissant. |
 
 ### GwenIntrospectionHookCount

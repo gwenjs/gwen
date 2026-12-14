@@ -48,6 +48,8 @@ export function entityRows(
       ),
     read: (id: EntityId, def) => entities.getComponent(id, def),
     actor: (id: EntityId) => actorIdentityFor(engine, id),
+    alive: () => entities.resolveIds([]),
+    has: (id: EntityId, def) => entities.hasComponent(id, def),
     dormant: (id: EntityId) => bridge.isEntityDormant(entityIndex(id), entityGeneration(id)),
   };
 }

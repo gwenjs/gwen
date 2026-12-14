@@ -128,7 +128,7 @@ import assert from "node:assert/strict";
 
 const introspection = engine.tryInject("introspection");
 assert.ok(introspection);
-assert.equal(introspection.version, 1);
+assert.equal(introspection.version, 2);
 assert.equal(introspection.limits.maxPageSize, 1000);
 
 const page = introspection.entities({ offset: 0, limit: 1000 });
@@ -153,12 +153,12 @@ The service is frozen, and so is each value it returns. Nothing here changes the
 
 | Member | Returns |
 |---|---|
-| `version` | Contract version, `1` on this contract. |
+| `version` | Contract version, `2` on this contract. |
 | `limits` | The `maxPageSize` in force for this engine. |
 | `revisions` | Counters. Compare each one with the value you read last time. On a new engine, the first call already returns `1` for `systems`, `plugins`, `services`, `components` and `hooks`. |
 | `snapshot` | The engine, without entity rows. The fields are `state`, `frameCount`, `entityCount`, `debug`, `timing`, `scenes`, `components`, `systems`, `phases`, `plugins` and `services`. `entityCount` is `0` when the engine is faulted or stopped. |
-| `entities` | One page of entities. A request outside the limits is an error. |
-| `entity` | One entity for a `bigint` id, or `undefined` when that id is not a live awake entity with a component. It is also `undefined` for a dormant entity, on a stopped or faulted engine, and for an id outside the 64-bit range. Never throws. |
+| `entities` | One page of entities, awake and dormant. A dormant entity (a parked pool slot) is listed with `dormant: true`. A request outside the limits is an error. |
+| `entity` | One entity for a `bigint` id, or `undefined` when that id is not a live entity with a component. A dormant entity is returned with `dormant: true`. It is `undefined` on a stopped or faulted engine, and for an id outside the 64-bit range. Never throws. |
 | `hooks` | Listener counts on the engine bus. The engine's own `engine:stop` listener is counted. |
 
 ### System timing
@@ -194,7 +194,7 @@ export const DevSystemsPlugin = definePlugin(() => ({
   requires: { services: ["introspection"] },
   setup(engine) {
     const introspection = engine.inject("introspection");
-    if (introspection.version !== 1) return;
+    if (introspection.version !== 2) return;
     const { systems, timing } = introspection.snapshot();
     for (const system of systems) {
       const ms = timing ? system.frameMs?.total : undefined;

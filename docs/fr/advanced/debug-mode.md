@@ -128,7 +128,7 @@ import assert from "node:assert/strict";
 
 const introspection = engine.tryInject("introspection");
 assert.ok(introspection);
-assert.equal(introspection.version, 1);
+assert.equal(introspection.version, 2);
 assert.equal(introspection.limits.maxPageSize, 1000);
 
 const page = introspection.entities({ offset: 0, limit: 1000 });
@@ -153,12 +153,12 @@ Le service est gelé, ainsi que chaque valeur qu'il renvoie. Rien ici ne modifie
 
 | Membre | Renvoie |
 |---|---|
-| `version` | Version du contrat, `1` pour ce contrat. |
+| `version` | Version du contrat, `2` pour ce contrat. |
 | `limits` | Le `maxPageSize` en vigueur pour ce moteur. |
 | `revisions` | Des compteurs. Comparez chacun avec la valeur lue la fois précédente. Sur un moteur neuf, le premier appel renvoie déjà `1` pour `systems`, `plugins`, `services`, `components` et `hooks`. |
 | `snapshot` | Le moteur, sans les lignes d'entités. Les champs sont `state`, `frameCount`, `entityCount`, `debug`, `timing`, `scenes`, `components`, `systems`, `phases`, `plugins` et `services`. `entityCount` vaut `0` quand le moteur est en faute ou arrêté. |
-| `entities` | Une page d'entités. Une demande hors limites est une erreur. |
-| `entity` | Une entité pour un id `bigint`, ou `undefined` quand cet id n'est pas une entité vivante, éveillée, et porteuse d'un composant. Il vaut aussi `undefined` pour une entité dormante, sur un moteur arrêté ou en faute, et pour un id hors de la plage 64 bits. Ne lance jamais. |
+| `entities` | Une page d'entités, éveillées et dormantes. Une entité dormante (un slot de pool rangé) est listée avec `dormant: true`. Une demande hors limites est une erreur. |
+| `entity` | Une entité pour un id `bigint`, ou `undefined` quand cet id n'est pas une entité vivante porteuse d'un composant. Une entité dormante est renvoyée avec `dormant: true`. Il vaut `undefined` sur un moteur arrêté ou en faute, et pour un id hors de la plage 64 bits. Ne lance jamais. |
 | `hooks` | Le nombre d'écouteurs sur le bus du moteur. L'écouteur `engine:stop` du moteur lui-même est compté. |
 
 ### Minutage des systèmes
@@ -194,7 +194,7 @@ export const DevSystemsPlugin = definePlugin(() => ({
   requires: { services: ["introspection"] },
   setup(engine) {
     const introspection = engine.inject("introspection");
-    if (introspection.version !== 1) return;
+    if (introspection.version !== 2) return;
     const { systems, timing } = introspection.snapshot();
     for (const system of systems) {
       const ms = timing ? system.frameMs?.total : undefined;
