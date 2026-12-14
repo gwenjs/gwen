@@ -29,12 +29,14 @@ const REAL_ROWS = [
     name: "physics2d",
     features: ["physics2d"],
     simdFeature: "physics2d-simd",
+    targetFeature: "+simd128",
     outDir: "packages/core/wasm/physics2d",
   }),
   row({
     name: "physics3d",
     features: ["physics3d"],
     simdFeature: "physics3d-simd",
+    targetFeature: "+simd128",
     outDir: "packages/core/wasm/physics3d",
   }),
   row({
@@ -178,6 +180,13 @@ test("a row without outDir exits 1 naming outDir", () => {
   const result = dryRun(manifest([...REAL_ROWS, broken]));
   assert.equal(result.status, 1);
   assert.equal(result.stderr.includes("outDir"), true, result.stderr);
+  assert.equal(result.runs.filter(isPack).length, 0);
+});
+
+test("a row whose targetFeature is not a string exits 1 naming targetFeature", () => {
+  const result = dryRun(manifest([...REAL_ROWS, { ...EXTRA, targetFeature: 128 }]));
+  assert.equal(result.status, 1);
+  assert.equal(result.stderr.includes("targetFeature"), true, result.stderr);
   assert.equal(result.runs.filter(isPack).length, 0);
 });
 
