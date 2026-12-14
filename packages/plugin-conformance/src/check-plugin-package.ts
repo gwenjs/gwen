@@ -1,5 +1,6 @@
 import { checkAttw } from "./check-attw.js";
 import { checkAugment } from "./check-augment.js";
+import { checkErrorPrefix } from "./check-error-prefix.js";
 import { CONFORMANCE_CHECK_IDS } from "./check-ids.js";
 import { checkExports } from "./check-exports.js";
 import { checkHooks } from "./check-hooks.js";
@@ -23,7 +24,7 @@ import type {
   ConformanceReport,
 } from "./types.js";
 
-type FindingsById = Partial<Record<ConformanceCheckId, readonly ConformanceFinding[]>>;
+type FindingsById = Partial<Record<ConformanceCheckId, readonly ConformanceFinding[] | undefined>>;
 
 function isProfile(profile: string): profile is CheckPluginPackageOptions["profile"] {
   return profile === "plugin" || profile === "package" || profile === "framework";
@@ -42,24 +43,28 @@ function invalidProfileReport(profile: string): ConformanceReport {
   };
 }
 
-/** The checks only profile `plugin` runs: what a plugin imports, augments, emits, mocks and declares. */
+/**
+ * The checks only profile `plugin` runs: what a plugin imports, augments, emits, throws, mocks and
+ * declares. `error-prefix` is `undefined`, so absent from the report, without `gwen.errorPrefix`.
+ */
 async function checkPluginRules(context: PackageContext): Promise<FindingsById> {
-  const [imports, augment, hooks, testMocks, peers] = await Promise.all([
+  const [imports, augment, hooks, errorPrefix, testMocks, peers] = await Promise.all([
     checkImports(context),
     checkAugment(context),
     checkHooks(context),
+    checkErrorPrefix(context),
     checkTestMocks(context),
     checkPeers(context),
   ]);
-  return { imports, augment, hooks, "test-mocks": testMocks, peers };
+  return { imports, augment, hooks, "error-prefix": errorPrefix, "test-mocks": testMocks, peers };
 }
 
 /**
  * Run the implemented checks for the package at `opts.root`.
  * `package.json` is read once. The `exports` and `manifest` checks always run. Profile `plugin`
  * also runs `imports`, `augment`, `hooks`, `test-mocks` and `peers`: the rules about what a plugin
- * imports, augments, emits, mocks and declares. Profile `package` runs only the checks of what the
- * package ships and skips those five, so a package that legitimately imports `@gwenjs/app` or
+ * imports, augments, emits, mocks and declares, and `error-prefix` when `gwen.errorPrefix` is set.
+ * Profile `package` runs only the checks of what the package ships and skips those, so a package that legitimately imports `@gwenjs/app` or
  * `@gwenjs/vite`, or keeps `@gwenjs/*` in `dependencies`, is not a finding.
  * The snapshot, publint, attw and readme checks run only when `exports` has no finding. With
  * `write`, the snapshot is rewritten from the build before it is compared. When `package.json`

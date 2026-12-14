@@ -9,6 +9,7 @@ export const CONFORMANCE_CHECK_IDS = [
   "imports",
   "augment",
   "hooks",
+  "error-prefix",
   "test-mocks",
   "peers",
   "manifest",
