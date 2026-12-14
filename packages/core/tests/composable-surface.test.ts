@@ -223,6 +223,13 @@ async function autoImportsOf(
 }
 
 describe("composable surface", () => {
+  it("prefix rule accepts set, bind, clear, is and try names", () => {
+    const accepted = ["setX", "bindX", "clearX", "isX", "tryX", "fetchX", "isx", "add_x"].filter(
+      (name) => PREFIX_RULE.test(name),
+    );
+    expect(accepted).toEqual(["setX", "bindX", "clearX", "isX", "tryX"]);
+  });
+
   it("every function export matches a prefix rule or the allowlist", () => {
     const report: Record<string, Record<string, string[]>> = {};
     for (const name of ENTRY_NAMES) {

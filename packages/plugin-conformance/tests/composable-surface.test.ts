@@ -1,8 +1,13 @@
-import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { GwenContextError, GwenContextErrorCodes, tryUseEngine } from "@gwenjs/kit";
 import { describe, expect, it } from "vitest";
 import { runComposableSurfaceSuite } from "@gwenjs/plugin-conformance";
 import { contextRowNames, prefixViolations, thrownBy } from "../src/composable-surface.js";
 import { registerComposableSurface } from "../src/run-composable-surface-suite.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 function outside(composable: string): never {
   throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, composable);
@@ -71,6 +76,82 @@ describe("prefixViolations", () => {
   it("reports an allow entry that is not a function export as stale", () => {
     const violations = prefixViolations(MIXED, ["fetchThing", "add_x", "usething", "Pool", "gone"]);
     expect(violations).toEqual(['allow entry "Pool" is stale', 'allow entry "gone" is stale']);
+  });
+});
+
+describe("prefix rule rows", () => {
+  const PREFIXED = {
+    setThing: () => undefined,
+    bindThing: () => undefined,
+    clearThing: () => undefined,
+    isThing: () => undefined,
+    tryThing: () => undefined,
+  };
+
+  it("accepts set, bind, clear, is and try exports without an allow entry", () => {
+    expect(prefixViolations(PREFIXED, [])).toEqual([]);
+    const { rows } = record(PREFIXED);
+    expect(failureOf(rowNamed(rows, "every function export matches a prefix rule"))).toBe(
+      undefined,
+    );
+    const rejected = record({ fetchThing: () => undefined, isthing: () => undefined });
+    expect(
+      failureOf(rowNamed(rejected.rows, "every function export matches a prefix rule")),
+    ).toContain("fetchThing");
+  });
+
+  it("registers a returns-undefined row for each try export and no throw row", () => {
+    const { rows } = record(PREFIXED);
+    expect(rows.map((row) => row.name)).toEqual([
+      "every function export matches a prefix rule",
+      "tryThing outside any context returns undefined",
+    ]);
+  });
+
+  it("passes the try row for kit tryUseEngine and fails it on a throw or a value", () => {
+    const row = "tryThing outside any context returns undefined";
+    expect(failureOf(rowNamed(record({ tryThing: () => undefined }).rows, row))).toBe(undefined);
+    expect(
+      failureOf(
+        rowNamed(
+          record({ tryUseEngine }).rows,
+          "tryUseEngine outside any context returns undefined",
+        ),
+      ),
+    ).toBe(undefined);
+    const thrown = failureOf(rowNamed(record({ tryThing: () => outside("tryThing") }).rows, row));
+    expect(thrown).toContain("tryThing");
+    const valued = failureOf(rowNamed(record({ tryThing: () => 1 }).rows, row));
+    expect(valued).toContain("tryThing");
+  });
+});
+
+describe("naming rule documentation and suite files", () => {
+  const RULE = "^(define|use|on|place|create|get|with|set|bind|clear|is|try)[A-Z]";
+
+  it("README and both docs pages quote the prefix rule with set, bind, clear, is and try", () => {
+    const pages = [
+      "packages/plugin-conformance/README.md",
+      "docs/kit/custom-plugin.md",
+      "docs/fr/kit/custom-plugin.md",
+    ];
+    const quoting = pages.filter((page) =>
+      readFileSync(path.join(root, page), "utf8").includes(RULE),
+    );
+    expect(quoting).toEqual(pages);
+  });
+
+  it("no suite file of kit, camera-core, physics-core or physics3d allows a set, bind, clear, is or try name", () => {
+    const allowed: string[] = [];
+    for (const pkg of ["kit", "camera-core", "physics-core", "physics3d"]) {
+      const file = `packages/plugin-conformance/tests/packages/${pkg}/composable-surface.test.ts`;
+      const source = readFileSync(path.join(root, file), "utf8");
+      const block = /const ALLOW[^=]*=\s*\{([\s\S]*?)\n\};/.exec(source)?.[1] ?? "";
+      for (const key of block.matchAll(/^ {2}(\w+):/gm)) {
+        if (/^(set|bind|clear|is|try)[A-Z]/.test(key[1] ?? "")) allowed.push(`${pkg}:${key[1]}`);
+      }
+    }
+    expect(allowed).toEqual([]);
   });
 });
 
