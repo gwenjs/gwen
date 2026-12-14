@@ -9,7 +9,7 @@ const PAGES = [
   { rel: "docs/api/errors.md", heading: "Namespaces" },
   { rel: "docs/fr/api/errors.md", heading: "Espaces de noms" },
 ];
-const ROW = /^\|\s*`([A-Z][A-Z0-9_]*)`\s*\|\s*`(@[^`]+)`[^|]*\|[^|]*\|\s*`([^`]+)`\s*\|$/gm;
+const ROW = /^\|\s*`([A-Z][A-Z0-9_]*)`\s*\|\s*`@gwenjs\/([^`]+)`[^|]*\|[^|]*\|\s*`([^`]+)`\s*\|$/gm;
 
 interface Row {
   readonly prefix: string;
@@ -17,7 +17,7 @@ interface Row {
   readonly docsBase: string;
 }
 
-/** The rows of the namespace table of a docs page: prefix, owner package name, docsBase. */
+/** The rows of the namespace table of a docs page: prefix, owner package name without `@gwenjs/`, docsBase. */
 function rowsOf(rel: string, heading: string): Row[] {
   const section =
     readFileSync(path.join(repo, rel), "utf8")
@@ -53,7 +53,7 @@ describe("GWEN_ERROR_NAMESPACES", () => {
     }
     expect(Reflect.set(GWEN_ERROR_NAMESPACES, "EXTRA", { owner: "x", docsBase: "y" })).toBe(false);
     expect(Object.hasOwn(GWEN_ERROR_NAMESPACES, "EXTRA")).toBe(false);
-    expect(Reflect.set(GWEN_ERROR_NAMESPACES.CORE ?? {}, "owner", "@evil/core")).toBe(false);
-    expect(GWEN_ERROR_NAMESPACES.CORE?.owner).toBe("@gwenjs/core");
+    expect(Reflect.set(GWEN_ERROR_NAMESPACES.CORE ?? {}, "owner", "evil")).toBe(false);
+    expect(GWEN_ERROR_NAMESPACES.CORE?.owner).toBe("core");
   });
 });
