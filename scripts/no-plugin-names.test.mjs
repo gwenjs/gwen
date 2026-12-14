@@ -44,7 +44,7 @@ test("fails on a service key in code and passes on one in a comment", () => {
   assert.equal(code.stdout, "packages/kit/src/a.ts:2\npackages/kit/src/a.ts:3\n");
   const comment = scan({
     "packages/kit/src/a.ts":
-      '// the "renderer:html" key and "audio"\n/**\n * "camera3d" | "input"\n */\nconst a = 1;\n',
+      '// the "renderer:html" key and "audio"\n/**\n * "input" | "assets"\n */\nconst a = 1;\n',
   });
   assert.equal(comment.status, 0);
   assert.equal(comment.stdout, "");
