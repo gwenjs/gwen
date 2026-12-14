@@ -2,12 +2,15 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isDirectory, isFile, repoRoot } from "../src/deprecated-walker.js";
-import { extractFences } from "../src/fences.js";
+import {
+  ALLOWLIST,
+  docsGuideFiles,
+  fenceFieldHits,
+  underscoreHits,
+  underscoreTokens,
+} from "../src/underscore-scan.js";
 
 const SKIP_DIR = new Set(["superpowers", "node_modules", ".vitepress"]);
-
-/** An identifier receiver other than a bare `this`, then a field whose name starts with one underscore. */
-const UNDERSCORE_FIELD = /(?<![\w$])(?!this\._)[A-Za-z$][\w$]*\._[A-Za-z]\w*/;
 
 function walkDocs(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
@@ -28,19 +31,6 @@ function guideFiles(): string[] {
     if (isFile(readme)) out.push(readme);
   }
   return out;
-}
-
-/** `file:line receiver._field` for each underscore field a ts fence of `markdown` reads or assigns. */
-function underscoreHits(markdown: string, file: string): string[] {
-  const hits: string[] = [];
-  for (const fence of extractFences(markdown, file)) {
-    if (fence.language !== "ts" && fence.language !== "typescript") continue;
-    fence.code.split("\n").forEach((text, index) => {
-      const match = UNDERSCORE_FIELD.exec(text);
-      if (match) hits.push(`${file}:${fence.line + 1 + index} ${match[0]}`);
-    });
-  }
-  return hits;
 }
 
 describe("underscore fields in docs", () => {
@@ -64,10 +54,101 @@ describe("underscore fields in docs", () => {
     expect(underscoreHits(markdown, "guide.md")).toEqual([]);
   });
 
+  it("the scanner finds _setViews() in inline code", () => {
+    const markdown = "The XR plugin calls `_setViews()` each frame.\n";
+    expect(underscoreHits(markdown, "guide.md")).toEqual(["guide.md:1 _setViews"]);
+  });
+
+  it("the scanner finds cam._setViews in a table cell", () => {
+    const markdown = ["| Call | Effect |", "| --- | --- |", "| `cam._setViews` | views |", ""].join(
+      "\n",
+    );
+    expect(underscoreHits(markdown, "guide.md")).toEqual(["guide.md:3 _setViews"]);
+  });
+
+  it("the scanner finds a bare _setViews in a ts comment", () => {
+    const markdown = ["```ts", "const x = 1 // then _setViews runs", "```", ""].join("\n");
+    expect(underscoreHits(markdown, "guide.md")).toEqual(["guide.md:2 _setViews"]);
+  });
+
+  it("the scanner ignores the _opts parameter of setup(_opts, gwen) in a fence", () => {
+    const markdown = [
+      "```ts",
+      "const _seconds = 1",
+      "setup(_opts, gwen) {}",
+      "```",
+      "Do not call `_setViews()`.",
+      "",
+    ].join("\n");
+    expect(underscoreHits(markdown, "guide.md")).toEqual(["guide.md:5 _setViews"]);
+  });
+
+  it("the scanner ignores gwen_<name>_ptr() and transform_buffer_ptr()", () => {
+    const markdown = "`gwen_<name>_ptr()` and `transform_buffer_ptr()` but not `_setViews()`.\n";
+    expect(underscoreHits(markdown, "guide.md")).toEqual(["guide.md:1 _setViews"]);
+  });
+
+  it("the scanner ignores an allowlisted name", () => {
+    const markdown = "`_bridge` is allowed, `_setViews()` is not.\n";
+    expect(underscoreHits(markdown, "guide.md")).toEqual(["guide.md:1 _setViews"]);
+  });
+
+  it("the scanner flags _colorTint, _physState and _gwen_cache while _col, _phys and _gwen_c0 are allowed", () => {
+    const markdown = [
+      "`_col` `_phys` `_gwen_c0` `_gwen_c<N>`",
+      "`_colorTint` `_physState` `_gwen_cache`",
+      "",
+    ].join("\n");
+    expect(underscoreHits(markdown, "guide.md")).toEqual([
+      "guide.md:2 _colorTint",
+      "guide.md:2 _physState",
+      "guide.md:2 _gwen_cache",
+    ]);
+  });
+
   it("no docs fence reads or assigns an underscore field", () => {
     const hits = guideFiles().flatMap((file) =>
+      fenceFieldHits(readFileSync(file, "utf8"), path.relative(repoRoot, file)),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it("no EN guide names an underscore field, call or comment name outside the allowlist", () => {
+    const files = docsGuideFiles("en").map((file) => path.relative(repoRoot, file));
+    expect(files).toContain("docs/essentials/cameras.md");
+    expect(files.filter((file) => file.startsWith("docs/fr/"))).toEqual([]);
+    const hits = docsGuideFiles("en").flatMap((file) =>
       underscoreHits(readFileSync(file, "utf8"), path.relative(repoRoot, file)),
     );
     expect(hits).toEqual([]);
+  });
+
+  it("no FR guide names an underscore field, call or comment name outside the allowlist", () => {
+    const files = docsGuideFiles("fr").map((file) => path.relative(repoRoot, file));
+    expect(files).toContain("docs/fr/essentials/cameras.md");
+    const hits = docsGuideFiles("fr").flatMap((file) =>
+      underscoreHits(readFileSync(file, "utf8"), path.relative(repoRoot, file)),
+    );
+    expect(hits).toEqual([]);
+  });
+
+  it("the allowlist holds the five permitted names, each with a reason and a hit", () => {
+    expect(Object.keys(ALLOWLIST).sort()).toEqual([
+      "_bridge",
+      "_col",
+      "_collision",
+      "_gwen_c",
+      "_phys",
+    ]);
+    for (const [name, reason] of Object.entries(ALLOWLIST)) {
+      expect(reason.trim(), name).not.toBe("");
+    }
+    const seen = new Set<string>();
+    for (const file of [...docsGuideFiles("en"), ...docsGuideFiles("fr")]) {
+      for (const token of underscoreTokens(readFileSync(file, "utf8"), file)) {
+        if (token.allowed) seen.add(/^_gwen_c\d*$/.test(token.text) ? "_gwen_c" : token.text);
+      }
+    }
+    expect([...seen].sort()).toEqual(Object.keys(ALLOWLIST).sort());
   });
 });
