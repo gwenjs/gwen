@@ -18,7 +18,7 @@
 import type { GwenPluginEngine } from "@gwenjs/schema";
 import { definePlugin, type GwenPluginDeclaration } from "@gwenjs/kit/plugin";
 import type { ViewportRegion } from "./camera-types.js";
-import { installCameraHistory } from "./camera-history.js";
+import { cameraHistoryOf } from "./camera-history.js";
 import { createManagerServices } from "./create-manager-services.js";
 import type { LayerManager } from "./layer-manager.js";
 
@@ -67,7 +67,7 @@ export const RenderHostPlugin = definePlugin(renderHostDeclaration, (opts) => {
       }
       // One copy of every camera per fixed step, after the camera plugin pushed it (a frame
       // phase before `engine:afterTick`). In fixed mode this hook fires after each step.
-      const history = installCameraHistory(managers.cameraManager);
+      const history = cameraHistoryOf(managers.cameraManager);
       engine.hooks.hook("engine:afterTick", () => {
         if (engine.frame.fixedStep) history.record(managers.cameraManager.getAll());
       });

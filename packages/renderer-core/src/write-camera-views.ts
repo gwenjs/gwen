@@ -5,8 +5,8 @@
  * Matrices are column-major Float32Arrays. `@gwenjs/math` Mat4 is not used here.
  */
 
-import type { GwenPluginEngine } from "@gwenjs/schema";
-import { cameraHistoryOf, clampBlendFactor, type CameraHistory } from "./camera-history.js";
+import type { EngineFrame, GwenPluginEngine } from "@gwenjs/schema";
+import { cameraHistoryOf, type CameraHistory } from "./camera-history.js";
 import type { CameraState, ViewportContext } from "./camera-types.js";
 import type { ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
@@ -30,11 +30,6 @@ export function writeCameraViews(
   if (viewports === undefined || cameras === undefined || screen === undefined) return 0;
 
   const history = cameraHistoryOf(cameras);
-  const frame = history === undefined ? undefined : engine.frame;
-  const blendFactor =
-    frame !== undefined && frame.fixedStep && frame.rendering
-      ? clampBlendFactor(frame.alpha)
-      : undefined;
 
   let count = 0;
   for (const viewport of viewports.getAll().values()) {
@@ -42,7 +37,7 @@ export function writeCameraViews(
     if (camera === undefined || !camera.active) continue;
     const slot = out[count];
     if (slot !== undefined && canWrite(slot)) {
-      writeOne(slot, viewport, camera, screen, history, blendFactor);
+      writeOne(slot, viewport, camera, screen, history, engine.frame);
     }
     count += 1;
   }
@@ -58,8 +53,8 @@ function writeOne(
   viewport: ViewportContext,
   camera: CameraState,
   screen: ScreenService,
-  history: CameraHistory | undefined,
-  blendFactor: number | undefined,
+  history: CameraHistory,
+  frame: EngineFrame,
 ): void {
   const info = screen.getOrCreateInfo(viewport.id);
   const cssW = info.pixels.width;
@@ -74,25 +69,7 @@ function writeOne(
   slot.pixelRect.width = cssW * dpr;
   slot.pixelRect.height = cssH * dpr;
 
-  const blended =
-    history !== undefined && blendFactor !== undefined
-      ? history.blend(viewport.id, blendFactor)
-      : undefined;
-  if (blended !== undefined) {
-    writeViewMatrix(
-      blended.px,
-      blended.py,
-      blended.pz,
-      blended.rx,
-      blended.ry,
-      blended.rz,
-      slot.viewMatrix,
-    );
-  } else {
-    const { x, y, z } = camera.worldTransform.position;
-    const rotation = camera.worldTransform.rotation;
-    writeViewMatrix(x, y, z, rotation.x, rotation.y, rotation.z, slot.viewMatrix);
-  }
+  writeViewMatrix(history.read(viewport.id, frame, camera), slot.viewMatrix);
 
   const projection = camera.projection;
   if (projection.type === "perspective") {
@@ -109,59 +86,34 @@ function writeOne(
   writeOrtho(cssW, cssH, projection.zoom, projection.near, projection.far, slot.projectionMatrix);
 }
 
-/** Negate and collapse -0 so an identity view stays positive zero. */
-function negate(n: number): number {
-  const v = -n;
-  return v === 0 ? 0 : v;
-}
-
 /** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
-function writeViewMatrix(
-  px: number,
-  py: number,
-  pz: number,
-  ex: number,
-  ey: number,
-  ez: number,
-  out: Float32Array,
-): void {
-  const cx = Math.cos(ex * 0.5);
-  const sx = Math.sin(ex * 0.5);
-  const cy = Math.cos(ey * 0.5);
-  const sy = Math.sin(ey * 0.5);
-  const cz = Math.cos(ez * 0.5);
-  const sz = Math.sin(ez * 0.5);
-  const qx = sx * cy * cz + cx * sy * sz;
-  const qy = cx * sy * cz - sx * cy * sz;
-  const qz = cx * cy * sz - sx * sy * cz;
-  const qw = cx * cy * cz + sx * sy * sz;
+function writeViewMatrix(pose: Float64Array, out: Float32Array): void {
+  const px = pose[0] ?? 0;
+  const py = pose[1] ?? 0;
+  const pz = pose[2] ?? 0;
+  const ex = pose[3] ?? 0;
+  const ey = pose[4] ?? 0;
+  const ez = pose[5] ?? 0;
+  const cx = Math.cos(ex);
+  const sx = Math.sin(ex);
+  const cy = Math.cos(ey);
+  const sy = Math.sin(ey);
+  const cz = Math.cos(ez);
+  const sz = Math.sin(ez);
 
-  const x2 = qx + qx;
-  const y2 = qy + qy;
-  const z2 = qz + qz;
-  const xx = qx * x2;
-  const xy = qx * y2;
-  const xz = qx * z2;
-  const yy = qy * y2;
-  const yz = qy * z2;
-  const zz = qz * z2;
-  const wx = qw * x2;
-  const wy = qw * y2;
-  const wz = qw * z2;
+  const r00 = cy * cz + sy * sx * sz;
+  const r01 = sy * sx * cz - cy * sz;
+  const r02 = sy * cx;
+  const r10 = cx * sz;
+  const r11 = cx * cz;
+  const r12 = 0 - sx; // not -sx: that is -0 at rest
+  const r20 = cy * sx * sz - sy * cz;
+  const r21 = sy * sz + cy * sx * cz;
+  const r22 = cy * cx;
 
-  const r00 = 1 - (yy + zz);
-  const r01 = xy - wz;
-  const r02 = xz + wy;
-  const r10 = xy + wz;
-  const r11 = 1 - (xx + zz);
-  const r12 = yz - wx;
-  const r20 = xz - wy;
-  const r21 = yz + wx;
-  const r22 = 1 - (xx + yy);
-
-  const tx = negate(r00 * px + r10 * py + r20 * pz);
-  const ty = negate(r01 * px + r11 * py + r21 * pz);
-  const tz = negate(r02 * px + r12 * py + r22 * pz);
+  const tx = 0 - (r00 * px + r10 * py + r20 * pz); // 0 - n: never -0
+  const ty = 0 - (r01 * px + r11 * py + r21 * pz); // 0 - n: never -0
+  const tz = 0 - (r02 * px + r12 * py + r22 * pz); // 0 - n: never -0
 
   out[0] = r00;
   out[1] = r01;
@@ -191,22 +143,12 @@ function writePerspective(
 ): void {
   const f = 1 / Math.tan(fovY / 2);
   const nf = 1 / (near - far);
+  out.fill(0, 0, 16);
   out[0] = f / aspect;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 0;
-  out[4] = 0;
   out[5] = f;
-  out[6] = 0;
-  out[7] = 0;
-  out[8] = 0;
-  out[9] = 0;
   out[10] = (far + near) * nf;
   out[11] = -1;
-  out[12] = 0;
-  out[13] = 0;
   out[14] = 2 * far * near * nf;
-  out[15] = 0;
 }
 
 /** Column-major orthographic. Frustum is `pixels / zoom`, centered, matching the bounds provider. World +y maps to screen down. */
@@ -227,18 +169,10 @@ function writeOrtho(
   const rl = 1 / (right - left);
   const tb = 1 / (top - bottom);
   const fn = 1 / (far - near);
+  out.fill(0, 0, 16);
   out[0] = 2 * rl;
-  out[1] = 0;
-  out[2] = 0;
-  out[3] = 0;
-  out[4] = 0;
   out[5] = 2 * tb;
-  out[6] = 0;
-  out[7] = 0;
-  out[8] = 0;
-  out[9] = 0;
   out[10] = -2 * fn;
-  out[11] = 0;
   out[12] = -(right + left) * rl;
   out[13] = -(top + bottom) * tb;
   out[14] = -(far + near) * fn;
