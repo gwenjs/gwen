@@ -1743,9 +1743,15 @@ function jobIds(yaml) {
   );
 }
 
+const MIRI_FULL_PHYSICS_COMMANDS = [
+  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics2d --test physics_step_miri --test physics2d_events",
+  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events",
+];
+
 const MIRI_FULL_COMMANDS = [
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --tests",
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-wasm-utils",
+  ...MIRI_FULL_PHYSICS_COMMANDS,
 ];
 
 test("ci.yml runs the full Miri job by schedule and manual dispatch only", () => {
@@ -2071,11 +2077,6 @@ test("rust-miri-full is skipped unless the mode selects it and runs the lib and 
   assert.ok(timeout, "timeout-minutes is missing");
   assert.equal(Number(timeout[1]), minutes);
 });
-
-const MIRI_FULL_PHYSICS_COMMANDS = [
-  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics2d --test physics_step_miri --test physics2d_events",
-  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events",
-];
 
 /**
  * @param {string} file
