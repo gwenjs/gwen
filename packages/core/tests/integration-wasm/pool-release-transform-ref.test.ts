@@ -5,8 +5,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { EntityId, TransformSample2D } from "@gwenjs/schema";
+import { entityIndex } from "@gwenjs/schema";
 import {
   defineActor,
+  onDisable,
+  useEntityId,
   defineActorPool,
   definePrefab,
   useActorPool,
@@ -30,7 +33,7 @@ afterEach(async () => {
 });
 
 /** A pool of `size` actors that own a transform node, on a 60 Hz engine. */
-async function openRig(size: number) {
+async function openRig(size: number, setup: () => void = () => {}) {
   const handle = await createRealEngine({ variant: "light", maxEntities: 16, physicsHz: 60 });
   let installed = false;
   try {
@@ -41,6 +44,7 @@ async function openRig(size: number) {
       definePrefab([{ def: Marker, defaults: { v: 1 } }]),
       () => {
         useTransform();
+        setup();
       },
     );
     await handle.engine.use(Actor._plugin);
@@ -149,5 +153,43 @@ describe("a pooled actor and its transform:2d ref", () => {
     await handle.advance(2, STEP);
     expect(reader.read(ref, out)).toBe(true);
     expect(reader.has(id)).toBe(true);
+  });
+
+  describe("a slot freed while its actor was dormant", () => {
+    /** A new entity with a transform node that takes the slot of `id`, tracked and read live. */
+    async function readsLive(rig: Awaited<ReturnType<typeof openRig>>, id: EntityId) {
+      const { handle, reader } = rig;
+      const next = handle.engine.createEntity();
+      handle.bridge.engine().add_entity_transform(entityIndex(next), 0, 0, 0, 1, 1);
+      expect(entityIndex(next)).toBe(entityIndex(id));
+      const ref = reader.track(next);
+      await handle.advance(2, STEP);
+      return reader.read(ref, sample());
+    }
+
+    it("a pooled entity destroyed while dormant leaves its slot to read live", async () => {
+      const rig = await openRig(1);
+      const id = rig.acquire();
+      rig.release(id);
+      await rig.handle.advance(2, STEP);
+      rig.handle.engine.destroyEntity(id);
+      expect(await readsLive(rig, id)).toBe(true);
+    });
+
+    it("a pooled actor destroyed by its own onDisable leaves its slot to read live", async () => {
+      const kill = { value: false };
+      const rig = await openRig(1, () => {
+        const self = useEntityId("kill-on-disable");
+        onDisable(() => {
+          if (kill.value) rig.handle.engine.destroyEntity(self);
+        });
+      });
+      const id = rig.acquire();
+      kill.value = true;
+      rig.release(id);
+      await rig.handle.advance(2, STEP);
+      expect(rig.handle.engine.isAlive(id)).toBe(false);
+      expect(await readsLive(rig, id)).toBe(true);
+    });
   });
 });
