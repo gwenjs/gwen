@@ -6,6 +6,9 @@
  * fails here.
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { AutoImport, GwenKit } from "@gwenjs/schema";
 import * as kit from "@gwenjs/kit";
@@ -23,6 +26,8 @@ import routerModule from "../src/router/module.js";
 const ENTRIES: Record<string, object> = { root, system, actor, scene, tween };
 const ENTRY_NAMES = ["root", "system", "actor", "scene", "tween"] as const;
 type EntryName = (typeof ENTRY_NAMES)[number];
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 const PREFIX_RULE = /^(define|use|on|place|create|get|with|set|bind|clear|is|try)[A-Z]/;
 
@@ -228,6 +233,12 @@ describe("composable surface", () => {
       (name) => PREFIX_RULE.test(name),
     );
     expect(accepted).toEqual(["setX", "bindX", "clearX", "isX", "tryX"]);
+    // The conformance suite owns the rule every package is checked with: both must agree.
+    const source = readFileSync(
+      path.join(REPO_ROOT, "packages/plugin-conformance/src/composable-surface.ts"),
+      "utf8",
+    );
+    expect(/export const PREFIX_RULE = \/(.*)\/;/.exec(source)?.[1]).toBe(PREFIX_RULE.source);
   });
 
   it("every function export matches a prefix rule or the allowlist", () => {
