@@ -1751,7 +1751,6 @@ const MIRI_FULL_PHYSICS_COMMANDS = [
 const MIRI_FULL_COMMANDS = [
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --tests",
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-wasm-utils",
-  ...MIRI_FULL_PHYSICS_COMMANDS,
 ];
 
 test("ci.yml runs the full Miri job by schedule and manual dispatch only", () => {
@@ -2068,7 +2067,6 @@ test("rust-miri-full is skipped unless the mode selects it and runs the lib and 
     [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? ""),
     MIRI_FULL_COMMANDS,
   );
-  assert.doesNotMatch(job, /MIRIFLAGS|-Zmiri-/);
   const found = job.match(/2 \* ceil\((\d+)\/60\) = (\d+)\./);
   assert.ok(found, "the timeout comment is missing");
   const minutes = 2 * Math.ceil(Number(found[1]) / 60);
@@ -2087,11 +2085,11 @@ function countRustTests(file) {
   return source.split("\n").filter((line) => line.trim() === "#[test]").length;
 }
 
-test("rust-miri-full runs the nine step tests with physics2d and physics3d", () => {
-  const job = jobBlock(readCi(), "rust-miri-full");
+test("rust-miri-physics runs the nine step tests with physics2d and physics3d", () => {
+  const job = jobBlock(readCi(), "rust-miri-physics");
   const commands = [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? "");
   for (const command of MIRI_FULL_PHYSICS_COMMANDS) {
-    assert.ok(commands.includes(command), `rust-miri-full has no step running: ${command}`);
+    assert.ok(commands.includes(command), `rust-miri-physics has no step running: ${command}`);
   }
   // 7 tests of physics_step_miri (both features) + one event test per feature.
   assert.equal(
@@ -2102,15 +2100,64 @@ test("rust-miri-full runs the nine step tests with physics2d and physics3d", () 
   );
 });
 
-test("rust-miri-full keeps timeout-minutes at 82 with the physics legs", () => {
+test("rust-miri-full runs the lib and wasm-utils legs only and keeps 82 minutes", () => {
   const job = jobBlock(readCi(), "rust-miri-full");
   const commands = [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? "");
-  for (const command of MIRI_FULL_PHYSICS_COMMANDS) {
-    assert.ok(commands.includes(command), `rust-miri-full has no step running: ${command}`);
-  }
+  assert.deepEqual(commands, MIRI_FULL_COMMANDS);
   const timeout = job.match(/timeout-minutes:\s*(\d+)/);
   assert.ok(timeout, "timeout-minutes is missing");
   assert.equal(Number(timeout[1]), 82);
+});
+
+test("rust-miri-full step 1 runs with -Zmiri-disable-isolation and no other MIRIFLAGS", () => {
+  const job = jobBlock(readCi(), "rust-miri-full");
+  const steps = job.split(/\n {6}- /);
+  const first = steps.find((step) =>
+    step.startsWith("name: Miri gwen-core lib and integration tests"),
+  );
+  assert.ok(first, "step 'Miri gwen-core lib and integration tests' is missing");
+  assert.match(first, /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-disable-isolation$/m);
+  assert.equal(job.split("MIRIFLAGS:").length - 1, 1, "only step 1 sets MIRIFLAGS");
+});
+
+test("rust-miri-physics runs the two physics legs on the miri_full trigger", () => {
+  const job = jobBlock(readCi(), "rust-miri-physics");
+  assert.notEqual(job, "", "rust-miri-physics job is missing");
+  assert.match(job, /^ {4}name: Miri physics full$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
+  assert.match(job, /^ {4}needs: \[changes\]$/m);
+  assert.deepEqual(
+    [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? ""),
+    MIRI_FULL_PHYSICS_COMMANDS,
+  );
+  assert.doesNotMatch(job, /MIRIFLAGS|-Zmiri-/);
+  assert.equal(
+    job.includes("prefix-key: v1-miri-full-"),
+    false,
+    "the job has its own cache prefix",
+  );
+});
+
+test("rust-miri-physics timeout is twice the measured wall in whole minutes", () => {
+  const job = jobBlock(readCi(), "rust-miri-physics");
+  const found = job.match(/2 \* ceil\((\d+)\/60\) = (\d+)\./);
+  assert.ok(found, "the timeout comment is missing");
+  assert.equal(Number(found[1]), 129);
+  const minutes = 2 * Math.ceil(Number(found[1]) / 60);
+  assert.equal(Number(found[2]), minutes);
+  const timeout = job.match(/timeout-minutes:\s*(\d+)/);
+  assert.ok(timeout, "timeout-minutes is missing");
+  assert.equal(Number(timeout[1]), minutes);
+  // The wall leaves out the two event tests: the comment says so and names the escalation.
+  assert.match(job, /physics2d_events/);
+  assert.match(job, /physics3d_events/);
+  assert.match(job, /expected escalation/);
+});
+
+test("ci-status waits for rust-miri-physics", () => {
+  const status = jobBlock(readCi(), "ci-status");
+  assert.match(status, /needs: \[[^\]]*\brust-miri-physics\b[^\]]*\]/);
+  assert.match(status, /needs\['rust-miri-physics'\]\.result/);
 });
 
 test("ci.yml names no Rapier 0.22 Miri stop", () => {
@@ -2137,7 +2184,13 @@ test("rust job runs the physics alloc gates with --release", () => {
 
 test("no other job can start in a miri-only run", () => {
   const yaml = readCi();
-  const exempt = new Set(["changes", "rust-miri-full", "ci-status", "agent-hygiene"]);
+  const exempt = new Set([
+    "changes",
+    "rust-miri-full",
+    "rust-miri-physics",
+    "ci-status",
+    "agent-hygiene",
+  ]);
   const ids = jobIds(yaml).filter((id) => !exempt.has(id));
   assert.ok(ids.includes("lint"));
   const gate =
@@ -2211,7 +2264,19 @@ test("rust-miri-step runs the step tests on x86_64 under Stacked Borrows", () =>
     assert.ok(job.includes(`run: ${command}\n`), command);
   }
   assert.equal(ci.split("-Zmiri-tree-borrows").length - 1, 0, "no -Zmiri-tree-borrows in ci.yml");
-  assert.equal(ci.includes("-Zmiri-disable"), false, "no -Zmiri-disable flag");
+  // Only step 1 of rust-miri-full may disable isolation: it reads source files.
+  for (const id of ["rust-miri", "rust-miri-step", "rust-miri-physics"]) {
+    assert.equal(
+      jobBlock(ci, id).includes("-Zmiri-disable"),
+      false,
+      `${id}: no -Zmiri-disable flag`,
+    );
+  }
+  assert.equal(
+    ci.split("-Zmiri-disable").length - 1,
+    jobBlock(ci, "rust-miri-full").split("-Zmiri-disable").length - 1,
+    "-Zmiri-disable appears only in rust-miri-full",
+  );
   assert.doesNotMatch(jobBlock(ci, "rust-miri"), /MIRIFLAGS/);
   const status = jobBlock(ci, "ci-status");
   assert.match(status, /needs: \[[^\]]*\brust-miri-step\b[^\]]*\]/);
