@@ -22,7 +22,8 @@ PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENGINE_CORE_WASM="$PROJECT_ROOT/packages/core/wasm"
 
 # rustc 1.99.0 target features for wasm32-unknown-unknown (`rustc --print cfg`).
-# simd is not in that set. A cell may add +simd128 through the variant row.
+# simd is not in that set. A cell may add +simd128 through the variant row, and wasm-opt
+# then gets --enable-simd for that row only (see wasm_opt_extra_for).
 WASM_OPT_FEATURES=(
   --enable-bulk-memory
   --enable-multivalue
@@ -205,6 +206,16 @@ rustflags_for() {
   printf '%s' "$flags"
 }
 
+# wasm-opt needs --enable-simd exactly when the row's target feature has +simd128.
+# Prints that flag or nothing. Read from the same row field as rustflags_for.
+wasm_opt_extra_for() {
+  local target
+  target="$(row_field "$1" 2)"
+  case "$target" in
+    *+simd128*) printf '%s' "--enable-simd" ;;
+  esac
+}
+
 # opt, debug-assertions, overflow-checks and CARGO_TARGET_DIR stay unset unless set.
 pack_wasm() {
   local rustflags="$1"
@@ -232,11 +243,12 @@ optimize_wasm() {
   local wasm_file="$1"
   local label="$2"
   local level="${3:--Oz}"
+  local extra="${4:-}"
   if [ "$SKIP_WASM_OPT" = "1" ]; then
     return
   fi
   log_info "  Running wasm-opt ${level} on ${label}"
-  run wasm-opt "$level" ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} "$wasm_file" -o "$wasm_file.opt"
+  run wasm-opt "$level" ${WASM_OPT_FEATURES[@]+"${WASM_OPT_FEATURES[@]}"} ${extra:+"$extra"} "$wasm_file" -o "$wasm_file.opt"
   if [ "${GWEN_DRY_RUN:-}" = "1" ]; then
     return
   fi
@@ -372,7 +384,7 @@ build_row() {
     clean_out "$out_dir"
   fi
   if [ "${B_OPTIMIZE[$index]}" = "1" ]; then
-    optimize_wasm "$out_dir/${B_OUT_NAME[$index]}_bg.wasm" "$label" "$level"
+    optimize_wasm "$out_dir/${B_OUT_NAME[$index]}_bg.wasm" "$label" "$level" "$(wasm_opt_extra_for "$name")"
   fi
   if [ "${B_FACTORY[$index]}" = "1" ]; then
     finish_variant "$out_dir" "$label"
