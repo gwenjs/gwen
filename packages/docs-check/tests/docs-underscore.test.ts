@@ -106,6 +106,13 @@ describe("underscore fields in docs", () => {
     ]);
   });
 
+  it("the scanner reads the prose line that follows an empty fence", () => {
+    const empty = ["```ts", "```", "Call `_setViews()`.", ""].join("\n");
+    expect(underscoreHits(empty, "guide.md")).toEqual(["guide.md:3 _setViews"]);
+    const blank = ["```ts", "", "```", "Call `_setViews()`.", ""].join("\n");
+    expect(underscoreHits(blank, "guide.md")).toEqual(["guide.md:4 _setViews"]);
+  });
+
   it("no docs fence reads or assigns an underscore field", () => {
     const hits = guideFiles().flatMap((file) =>
       fenceFieldHits(readFileSync(file, "utf8"), path.relative(repoRoot, file)),
