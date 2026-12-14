@@ -27,7 +27,7 @@ A plugin repository adds seven things.
 2. `public-api.snap.json` at the root of the repository. Build the package, then run `gwen-conformance check --write` to write it. A second write changes no byte.
 3. README text that names every name of the snapshot. The `readme` check wants each name as a whole identifier.
 4. `tests/plugin.conformance.test.ts`, with the content below.
-5. The `gwen` block of `package.json`. Set `"type": "plugin"`. Add `hookNamespace` when the plugin has hooks, and `provides` and `requires` when it has them. The runtime row `RD1` compares `provides` and `requires` with the plugin factories.
+5. The `gwen` block of `package.json`. Set `"type": "plugin"`. Add `hookNamespace` when the plugin has hooks, `errorPrefix` (an upper-case prefix such as `TINT`) for the error codes of the plugin, and `provides` and `requires` when it has them. The runtime row `RD1` compares `provides` and `requires` with the plugin factories.
 6. A committed `pnpm-lock.yaml`. With `stack: true`, the job passes `--lockfile-base HEAD` and compares the lockfile with the commit.
 7. The `conformance` job, listed in the `needs` of the `ci-status` job. See [The reusable workflow](#workflow).
 
@@ -119,7 +119,7 @@ CONFORMANCE: <n> findings (<k> checks)
 
 The file and the line are left out when a finding has none. The exit code is 0 when `n` is 0 and 1 when `n` is above 0. It is 2 for an unknown command, an unknown option, a repeated option, a bad `--profile` value, or a bad `--lockfile-base` value. A `--lockfile-base` ref that does not resolve is not a usage error: it is an `INVALID_SPEC` finding, and the exit code is 1.
 
-Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `test-mocks` and `peers`, which are the rules of a plugin. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
+Profile `package` is for a package that is not a plugin. It runs `exports`, `snapshot-values`, `snapshot-types`, `publint`, `attw`, `readme`, `manifest` and `lockfile` when `--lockfile-base` is set. Profile `package` skips `imports`, `augment`, `hooks`, `error-prefix`, `test-mocks` and `peers`, which are the rules of a plugin. The workflow does not run `pnpm test` for profile `package`. `gwenjs/cli` uses it.
 
 Profile `framework` runs `peers` only. On `@gwenjs/physics2d`, `@gwenjs/physics3d`, `@gwenjs/physics-core`, `@gwenjs/renderer-core` and `@gwenjs/camera-core`, a framework package in `dependencies` or `optionalDependencies` is `CONFORMANCE:PEER_RANGE`, except `@gwenjs/math`. On a package that is not private, an exact pin (`workspace:*` or a fixed version) of a framework package is the same code. `workspace:^` and a semver range pass. A peer does not need a devDependency.
 
@@ -138,6 +138,7 @@ The checks run in the order of this table. The report lists only the checks that
 | `imports` | Each import of `src` and of the tests is on the allow-list. In `dist`, only a specifier with an `internal` or `wasm` segment is reported. See [Imports](#imports). | `plugin` |
 | `augment` | No `declare module` names a framework package other than `@gwenjs/schema`. No `GwenProvides` key duplicates a key that the framework or a base already declares. | `plugin` |
 | `hooks` | `gwen.hookNamespace` is a valid name that is not reserved. Every declared hook starts with `<hookNamespace>:`. Every emitted hook is declared. | `plugin` |
+| `error-prefix` | Runs when `gwen.errorPrefix` is set. It is an upper-case name (`^[A-Z][A-Z0-9_]*$`), it is neither the `errorPrefix` of an installed base of `gwen.extends` nor a prefix of another package in `GWEN_ERROR_NAMESPACES`, and every code literal (`new <X>Error("PREFIX:CODE")`) of a non-test `src` file has that prefix. | `plugin` |
 | `test-mocks` | A test file makes no `mock` or `doMock` call of `vi` on an `@gwenjs/` package other than the package itself, and a vitest or vite config sets no `@gwenjs/` alias. | `plugin` |
 | `peers` | `peerDependencies` hold the framework range, and `dependencies` hold no framework package except `@gwenjs/math`. A framework `devDependencies` entry is an exact version. Every declared peer is used in `src`. | `plugin` |
 | `manifest` | `gwen.type` is `"plugin"` for profile `plugin`. `license` and a LICENSE file are present. `gwen.extends`, `gwen.provides` and `gwen.requires` are well formed. | `plugin`, `package` |
@@ -252,6 +253,7 @@ Every finding has a code with the prefix `CONFORMANCE`. Each code has a cause an
 | `imports` | [`CONFORMANCE:IMPORT_DEEP`](/api/errors#conformance-import-deep), [`CONFORMANCE:IMPORT_FORBIDDEN_ENTRY`](/api/errors#conformance-import-forbidden-entry), [`CONFORMANCE:IMPORT_FOREIGN_PLUGIN`](/api/errors#conformance-import-foreign-plugin), [`CONFORMANCE:IMPORT_INTERNAL`](/api/errors#conformance-import-internal), [`CONFORMANCE:IMPORT_NOT_PUBLIC`](/api/errors#conformance-import-not-public), [`CONFORMANCE:IMPORT_UNDECLARED`](/api/errors#conformance-import-undeclared), [`CONFORMANCE:EXTENSION_ENTRY`](/api/errors#conformance-extension-entry) |
 | `augment` | [`CONFORMANCE:AUGMENT_TARGET`](/api/errors#conformance-augment-target) |
 | `hooks`, `R11` | [`CONFORMANCE:HOOK_DYNAMIC_NAME`](/api/errors#conformance-hook-dynamic-name), [`CONFORMANCE:HOOK_FOREIGN_NAMESPACE`](/api/errors#conformance-hook-foreign-namespace), [`CONFORMANCE:HOOK_NAMESPACE_INVALID`](/api/errors#conformance-hook-namespace-invalid), [`CONFORMANCE:HOOK_RESERVED`](/api/errors#conformance-hook-reserved), [`CONFORMANCE:HOOK_UNDECLARED`](/api/errors#conformance-hook-undeclared) |
+| `error-prefix` | [`CONFORMANCE:ERROR_PREFIX_FOREIGN`](/api/errors#conformance-error-prefix-foreign), [`CONFORMANCE:ERROR_PREFIX_INVALID`](/api/errors#conformance-error-prefix-invalid) |
 | `test-mocks` | [`CONFORMANCE:TEST_MOCKS_FRAMEWORK`](/api/errors#conformance-test-mocks-framework) |
 | `peers` | [`CONFORMANCE:PEER_RANGE`](/api/errors#conformance-peer-range), [`CONFORMANCE:PEER_UNUSED`](/api/errors#conformance-peer-unused), [`CONFORMANCE:DEV_PIN`](/api/errors#conformance-dev-pin), [`CONFORMANCE:EXTENSION_PEER`](/api/errors#conformance-extension-peer) |
 | `manifest`, `RD1` | [`CONFORMANCE:MANIFEST`](/api/errors#conformance-manifest), [`CONFORMANCE:EXTENSION_OFFICIAL`](/api/errors#conformance-extension-official), [`CONFORMANCE:BASE_NOT_EXTENSIBLE`](/api/errors#conformance-base-not-extensible) |

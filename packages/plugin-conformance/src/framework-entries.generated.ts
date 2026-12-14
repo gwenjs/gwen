@@ -771,6 +771,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "ForbiddenPluginKey",
     "FrameworkHookNamespace",
     "GWEN_DOCS_BASE",
+    "GWEN_ERROR_NAMESPACES",
     "GWEN_FRAMEWORK_HOOK_NAMESPACES",
     "GWEN_INTROSPECTION_DEFAULT_MAX_PAGE",
     "GWEN_INTROSPECTION_ERROR_CODES",

@@ -13,7 +13,13 @@ export type { GwenDisposable, DisposableRegistryBase } from "./disposable";
 
 // ─── Errors ──────────────────────────────────────────────────────────────────
 
-export { GwenError, GWEN_DOCS_BASE, errorDocsAnchor, errorDocsUrl } from "./errors";
+export {
+  GwenError,
+  GWEN_DOCS_BASE,
+  GWEN_ERROR_NAMESPACES,
+  errorDocsAnchor,
+  errorDocsUrl,
+} from "./errors";
 export { CoreErrorCodes } from "./core-codes.generated";
 export { Types, NUMERIC_ACCESSORS } from "./component-types";
 export type {

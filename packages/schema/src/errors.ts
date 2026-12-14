@@ -32,6 +32,39 @@ export interface GwenErrorOptions {
 /** Docs origin for framework error codes. Plugin classes override it with `static docsBase`. */
 export const GWEN_DOCS_BASE = "https://gwenjs.github.io/gwen";
 
+function namespaceRow(
+  owner: string,
+  docsBase: string,
+): { readonly owner: string; readonly docsBase: string } {
+  return Object.freeze({ owner, docsBase });
+}
+
+/**
+ * Error namespaces, keyed by code prefix: the owner and the docs origin of its codes. `owner` is the
+ * package name without its `@gwenjs/` scope. Mirrors the table of `docs/api/errors.md`. The conformance
+ * check reads it to refuse a code literal or a `gwen.errorPrefix` that belongs to another package.
+ * The record and each row are frozen.
+ */
+export const GWEN_ERROR_NAMESPACES: Readonly<
+  Record<string, { readonly owner: string; readonly docsBase: string }>
+> = Object.freeze({
+  CORE: namespaceRow("core", GWEN_DOCS_BASE),
+  KIT: namespaceRow("kit", GWEN_DOCS_BASE),
+  SCHEMA: namespaceRow("schema", GWEN_DOCS_BASE),
+  APP: namespaceRow("app", GWEN_DOCS_BASE),
+  VITE: namespaceRow("vite", GWEN_DOCS_BASE),
+  MATH: namespaceRow("math", GWEN_DOCS_BASE),
+  PHYSICS2D: namespaceRow("physics2d", GWEN_DOCS_BASE),
+  PHYSICS3D: namespaceRow("physics3d", GWEN_DOCS_BASE),
+  RENDERER: namespaceRow("renderer-core", GWEN_DOCS_BASE),
+  CAMERA: namespaceRow("camera-core", GWEN_DOCS_BASE),
+  CONFORMANCE: namespaceRow("plugin-conformance", GWEN_DOCS_BASE),
+  AUDIO: namespaceRow("audio", "https://gwenjs.github.io/audio"),
+  ASSETS: namespaceRow("assets", "https://gwenjs.github.io/assets"),
+  RENDERER_THREE: namespaceRow("renderer-three", "https://gwenjs.github.io/renderer-three"),
+  INSPECTOR: namespaceRow("inspector", "https://gwenjs.github.io/inspector"),
+});
+
 /** `CORE:OUTSIDE_ACTOR_CONTEXT` → `core-outside-actor-context`. Pure. */
 export function errorDocsAnchor(code: string): string {
   return code.toLowerCase().replace(/[:_]/g, "-");
