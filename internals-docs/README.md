@@ -9,6 +9,7 @@ This directory contains documentation for contributors working on the GWEN engin
 - **[Package layering](./adr/0008-package-layering.md)** — dependency direction between packages
 - **[ADR-0001 — Component storage](./adr/0001-component-storage.md)** — chosen layout, rejected options, measured numbers
 - **[Threading model](./adr/0002-threading-model.md)** — ADR 0002, main thread for v1.0
+- **[WASM build profile](./adr/0003-wasm-build-profile.md)** — ADR 0003, profile matrix of #93: measured tables, recommendation, choices left to the maintainer
 - **[WASM size baselines](./adr/0006-wasm-size-baselines-rapier-0-36.md)** — ADR 0006, size cost of Rapier 0.36.1 accepted
 - **[Separate crates trial](./adr/0011-separate-crates-trial.md)** — ADR 0011, 3D physics in its own crate: measured numbers, costs, recommendation no-go
 - **[Contributing Guide](./contributing.md)** — Setup, build commands, commit conventions, release process
