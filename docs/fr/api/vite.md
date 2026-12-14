@@ -46,7 +46,7 @@ export default defineConfig({
 | `layout.disableNameInjection` | `boolean` | `false` | Quand la valeur est vraie, l'unité `gwen:layout-name` n'est pas enregistrée. |
 | `sceneRouter` | `GwenSceneRouterOptions` | — | Quand `disableNameInjection` est vrai, l'unité `gwen:scene-router-name` n'est pas enregistrée. |
 | `tween` | `GwenTweenOptions` | — | Options transmises au transform tween. |
-| `optimizer` | `boolean \| GwenOptimizerUserOptions` | — | `true` ou un objet enregistre `gwen:hoist-chunk-columns`. Voir plus bas. |
+| `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Enregistre `gwen:hoist-chunk-columns` sauf avec `optimizer: false`. Voir plus bas. |
 
 `gwen({ debug })` remplace `engine.debug` du `gwen.config.ts` chargé. `logger.minLevel` suit (`debug` si `true`, `warn` si `false`), sauf si la config fixe un autre niveau. Sans l'option, la config décide (`GwenPluginOptions.debug`).
 
@@ -73,7 +73,7 @@ Le serveur envoie cinq codes. La page lève les sept autres. `gwen()` envoie les
 
 ### L'option `optimizer`
 
-`true` ou un objet enregistre `gwen:hoist-chunk-columns` après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). L'unité lit une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups). `false` ou l'absence d'option laisse le pipeline inchangé. L'option accepte `boolean` ou `{ debug?: boolean }`. `gwen()` accepte la même option (`GwenPluginOptions.optimizer`).
+L'optimiseur est actif par défaut. Il enregistre `gwen:hoist-chunk-columns` après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). L'unité lit une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` laisse le pipeline inchangé. `true` et un objet le gardent actif. L'option accepte `boolean` ou `{ debug?: boolean }`. `gwen()` accepte la même option (`GwenPluginOptions.optimizer`).
 
 Avec `{ debug: true }`, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite, dans `vite dev` et dans `vite build`. La sortie ne change pas. `true` et `{ debug: false }` ne journalisent rien.
 

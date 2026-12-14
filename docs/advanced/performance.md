@@ -5,7 +5,7 @@ description: Chunk loops for bulk work, shared functions, and the optimizer opti
 
 # Performance Patterns
 
-Use an actor for one named object. Use a system chunk loop when the same logic applies to many entities. With `optimizer: true`, the build reads the columns of a chunk row loop once for you, for the loops that meet its preconditions.
+Use an actor for one named object. Use a system chunk loop when the same logic applies to many entities. The optimizer is on by default (`optimizer: true`): the build reads the columns of a chunk row loop once for you, for the loops that meet its preconditions. Set `optimizer: false` to opt out.
 
 ## 1. Hybrid actor / system architecture
 
@@ -261,7 +261,7 @@ assert.equal(readBack, 11);
 
 ## 4. The optimizer option
 
-With `optimizer: true`, `gwen:hoist-chunk-columns` moves each `chunk.get(Def)` of a chunk row loop out of the loop. It reads it once, in a `const` before the row loop, and the loop uses that local. The rewrite keeps the loop's results. It runs only on loops that pass its preconditions. A loop that fails one stays as you wrote it, and the build does not warn. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups) for the preconditions and the generated names, and [`gwenVitePlugin`](/api/vite) for the option.
+On by default (`optimizer: true`), `gwen:hoist-chunk-columns` moves each `chunk.get(Def)` of a chunk row loop out of the loop. It reads it once, in a `const` before the row loop, and the loop uses that local. The rewrite keeps the loop's results. It runs only on loops that pass its preconditions. A loop that fails one stays as you wrote it, and the build does not warn. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups) for the preconditions and the generated names, and [`gwenVitePlugin`](/api/vite) for the option.
 
 Two tools keep you in control:
 
