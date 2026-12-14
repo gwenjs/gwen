@@ -47,6 +47,7 @@
       "CameraFollowInfo",
       "CameraHandleBase",
       "CameraPathData",
+      "CameraState",
       "CameraTargetReader",
       "CameraTargetSource",
       "CameraWaypoint",

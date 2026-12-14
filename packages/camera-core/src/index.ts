@@ -35,6 +35,9 @@ export {
   type CameraTargetReader,
 } from "./target-reader";
 
+// The camera state contract, owned by the schema
+export type { CameraState } from "@gwenjs/schema";
+
 // Shared value types
 export type {
   EasingName,

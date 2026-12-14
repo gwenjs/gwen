@@ -351,7 +351,7 @@ const MyRenderSystem = defineSystem("MyRenderSystem", () => {
 
 Values: `Camera`, `CameraBounds`, `CameraCorePlugin`, `CameraEmptyPathError`, `CameraErrorCodes`, `CameraFollowTargetDeadError`, `CameraFollowTargetDormantError`, `CameraFollowTargetNoTransformError`, `CameraInvalidFollowOptionsError`, `CameraInvalidShakeOptionsError`, `CameraNotACameraError`, `CameraPath`, `CameraShake`, `CameraSystem`, `CameraTargetStatus`, `CameraViewportNotFoundError`, `FollowTarget`, `OrthographicCameraPrefab`, `PerspectiveCameraPrefab`, `XRCameraPrefab`, `addCameraShake`, `clearCameraFollow`, `clearCameraPath`, `clearCameraShake`, `getCameraFollow`, `getCameraPath`, `getCameraTargetReader`, `getCameraViewport`, `setCameraFollow`, `setCameraPath`, `setCameraViewport`, `useCamera`, `useXRCamera`
 
-Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraFollowInfo`, `CameraHandleBase`, `CameraPathData`, `CameraTargetReader`, `CameraTargetSource`, `CameraWaypoint`, `EasingName`, `FollowOffsetSpace`, `FollowOpts`, `PathOpts`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
+Types: `BlendOpts`, `BoundsOpts2D`, `BoundsOpts3D`, `Camera2DHandle`, `Camera2DOpts`, `Camera3DHandle`, `Camera3DOpts`, `CameraErrorCode`, `CameraFollowInfo`, `CameraHandleBase`, `CameraPathData`, `CameraState`, `CameraTargetReader`, `CameraTargetSource`, `CameraWaypoint`, `EasingName`, `FollowOffsetSpace`, `FollowOpts`, `PathOpts`, `ShakeOpts`, `XRCameraHandle`, `XRCameraOpts`, `XRViewData`
 
 <!-- readme-exports:end -->
 
