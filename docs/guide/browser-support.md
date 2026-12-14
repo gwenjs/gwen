@@ -1,9 +1,19 @@
 ---
 title: Browser support
-description: The Content Security Policy a page needs to load the GWEN WASM core.
+description: The browser versions and the Content Security Policy a page needs to load the GWEN WASM core.
 ---
 
 # Browser support
+
+## Browser versions
+
+The physics builds (`physics2d` and `physics3d`) use WebAssembly SIMD (`simd128`). They run on:
+
+- Chrome 91+
+- Firefox 89+
+- Safari 16.4+
+
+The `light` build needs no SIMD.
 
 ## Content Security Policy
 

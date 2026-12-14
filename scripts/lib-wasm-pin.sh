@@ -7,7 +7,7 @@ read_pin() {
 }
 
 # Print one line per row of the `builds` key of wasm-size.json, in build order:
-# name|crate|features (comma list)|simdFeature|target|outDir|outName|optimize|dev|factory|lock
+# name|crate|features (comma list)|simdFeature|targetFeature|target|outDir|outName|optimize|dev|factory|lock
 # Booleans print as 1 or 0. A missing key, a missing field or a wrong type names the culprit
 # on stderr and fails.
 read_builds() {
@@ -44,9 +44,12 @@ for index, entry in enumerate(builds):
     simd = entry.get("simdFeature", "")
     if not isinstance(simd, str):
         fail("%s: simdFeature must be a string" % label)
+    target_feature = entry.get("targetFeature", "")
+    if not isinstance(target_feature, str):
+        fail("%s: targetFeature must be a string" % label)
     if entry["target"] not in ("web", "nodejs"):
         fail("%s: target must be web or nodejs" % label)
-    cells = [entry["name"], entry["crate"], ",".join(features), simd, entry["target"],
+    cells = [entry["name"], entry["crate"], ",".join(features), simd, target_feature, entry["target"],
              entry["outDir"], entry["outName"]] + [("1" if entry[k] else "0") for k in flags]
     if any("|" in cell or "\n" in cell for cell in cells):
         fail("%s: a field holds | or a newline" % label)

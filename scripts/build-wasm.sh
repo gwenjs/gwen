@@ -49,6 +49,7 @@ B_NAME=()
 B_CRATE=()
 B_FEATURES=()
 B_SIMD=()
+B_TFEATURE=()
 B_TARGET=()
 B_OUT_DIR=()
 B_OUT_NAME=()
@@ -56,9 +57,13 @@ B_OPTIMIZE=()
 B_DEV=()
 B_FACTORY=()
 
+# The default row of build $1 carries the targetFeature of its manifest row, if any.
+# A name that is not a manifest row (the dev copy passes none) gets no target feature.
 variant_row() {
   local name="$1"
-  local row="release|||0|-Oz"
+  local feature="" index
+  if index="$(build_index "$name")"; then feature="${B_TFEATURE[$index]}"; fi
+  local row="release||${feature}|0|-Oz"
   if [ -n "$CELL_ROW" ]; then
     case "$CELL_FOR" in
       "*"|"$name") row="$CELL_ROW" ;;
@@ -313,13 +318,14 @@ finish_variant() {
 load_builds() {
   local rows
   rows="$(read_builds)" || exit 1
-  local name crate features simd target out_dir out_name optimize dev factory
-  while IFS='|' read -r name crate features simd target out_dir out_name optimize dev factory _; do
+  local name crate features simd tfeature target out_dir out_name optimize dev factory
+  while IFS='|' read -r name crate features simd tfeature target out_dir out_name optimize dev factory _; do
     [ -n "$name" ] || continue
     B_NAME[B_COUNT]="$name"
     B_CRATE[B_COUNT]="$crate"
     B_FEATURES[B_COUNT]="$features"
     B_SIMD[B_COUNT]="$simd"
+    B_TFEATURE[B_COUNT]="$tfeature"
     B_TARGET[B_COUNT]="$target"
     B_OUT_DIR[B_COUNT]="$out_dir"
     B_OUT_NAME[B_COUNT]="$out_name"
@@ -353,6 +359,7 @@ build_row() {
   local out_dir="$PROJECT_ROOT/${B_OUT_DIR[$index]}"
   local target="${B_TARGET[$index]}"
   local opt_level debug_assertions="" overflow_checks="" cargo_target="" level packed
+  local feature_for="$name"
   opt_level="$(row_field "$name" 1)"
   level="$(row_field "$name" 4)"
   if [ "$dev" = "1" ]; then
@@ -364,6 +371,8 @@ build_row() {
     # Separate from the release target dir so the two profiles do not share a cache.
     cargo_target="$PROJECT_ROOT/target/dev-checked"
     level="-O1"
+    # The checked copy never takes the manifest target feature.
+    feature_for=""
   fi
   packed="${B_FEATURES[$index]}"
   if [ "$(row_field "$name" 3)" = "1" ] && [ -n "${B_SIMD[$index]}" ]; then
@@ -375,7 +384,7 @@ build_row() {
   if [ -z "$packed" ] || [ "${B_FACTORY[$index]}" != "1" ]; then cargo_tail+=(--no-default-features); fi
   log_info "Building variant: ${label} ($(row_field "$name" 0))"
   if [ "$target" != "nodejs" ]; then prepare_out_dir "$out_dir"; fi
-  pack_wasm "$(rustflags_for "$name")" "$opt_level" "$debug_assertions" "$overflow_checks" "$cargo_target" \
+  pack_wasm "$(rustflags_for "$feature_for")" "$opt_level" "$debug_assertions" "$overflow_checks" "$cargo_target" \
     wasm-pack build "$PROJECT_ROOT/${B_CRATE[$index]}" --target "$target" --release --no-opt \
     --out-dir "$out_dir" --out-name "${B_OUT_NAME[$index]}" -- "${cargo_tail[@]}"
   if [ "$target" = "nodejs" ]; then
@@ -384,7 +393,7 @@ build_row() {
     clean_out "$out_dir"
   fi
   if [ "${B_OPTIMIZE[$index]}" = "1" ]; then
-    optimize_wasm "$out_dir/${B_OUT_NAME[$index]}_bg.wasm" "$label" "$level" "$(wasm_opt_extra_for "$name")"
+    optimize_wasm "$out_dir/${B_OUT_NAME[$index]}_bg.wasm" "$label" "$level" "$(wasm_opt_extra_for "$feature_for")"
   fi
   if [ "${B_FACTORY[$index]}" = "1" ]; then
     finish_variant "$out_dir" "$label"
