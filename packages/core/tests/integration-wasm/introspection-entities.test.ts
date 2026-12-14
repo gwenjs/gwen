@@ -8,7 +8,17 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenIntrospection } from "@gwenjs/schema";
 
-import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
+import {
+  defineActor,
+  defineActorPool,
+  definePrefab,
+  onDisable,
+  onEnable,
+  onReset,
+  onRelease,
+  useActor,
+  useActorPool,
+} from "../../src/actor/index.js";
 import { CoreErrorCodes, type EntityId, type GwenEngine } from "../../src/index.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
 import { setEntityDormant } from "../../src/engine/engine-internals.js";
@@ -33,6 +43,74 @@ const Gone = defineComponent({
   name: "P94Gone",
   schema: { big: Types.u64 },
 });
+
+const Slot = defineComponent({
+  name: "P289Slot",
+  schema: { n: Types.u32 },
+});
+
+interface PoolCounts {
+  acquire: number;
+  release: number;
+  onEnable: number;
+  onReset: number;
+  onDisable: number;
+  onRelease: number;
+}
+
+/** Install an actor and a pool of `size`, acquire `acquired` slots, release `releases` then run one frame. */
+async function pooled(
+  handle: RealEngineHandle,
+  name: string,
+  size: number,
+  acquired: number,
+  releases: readonly number[],
+) {
+  const { engine } = handle;
+  const counts: PoolCounts = {
+    acquire: 0,
+    release: 0,
+    onEnable: 0,
+    onReset: 0,
+    onDisable: 0,
+    onRelease: 0,
+  };
+  const Actor = defineActor(name, definePrefab([{ def: Slot, defaults: { n: 7 } }]), () => {
+    onEnable(() => {
+      counts.onEnable += 1;
+    });
+    onReset(() => {
+      counts.onReset += 1;
+    });
+    onDisable(() => {
+      counts.onDisable += 1;
+    });
+    onRelease(() => {
+      counts.onRelease += 1;
+    });
+    return {};
+  });
+  await engine.use(Actor._plugin);
+  const Pool = defineActorPool(Actor, { size });
+  await engine.use(Pool.plugin);
+  const pool = engine.run(() => useActorPool(Pool));
+  pool.hooks.hook("pool:acquire", () => {
+    counts.acquire += 1;
+  });
+  pool.hooks.hook("pool:release", () => {
+    counts.release += 1;
+  });
+  const ids: EntityId[] = [];
+  for (let n = 0; n < acquired; n += 1) ids.push(engine.run(() => pool.acquire()));
+  for (const slot of releases) {
+    const id = ids[slot];
+    if (id === undefined) throw new Error(`no slot ${slot}`);
+    pool.release(id);
+  }
+  await handle.advance(1, 1 / 60);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  return { ids, counts, pool };
+}
 
 function serviceOf(engine: GwenEngine): GwenIntrospection {
   const intro = engine.tryInject("introspection");
@@ -136,19 +214,21 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
     expect(page.items.map((item) => item.id)).toEqual([first, last]);
   });
 
-  it("a dormant entity is not listed and entity(id) is undefined for it", async () => {
+  it("a dormant plain entity is listed with dormant true", async () => {
     const { engine } = await open();
     const awake = spawn(engine, "position");
     const asleep = spawn(engine, "position");
     expect(setEntityDormant(engine, asleep, true)).toBe(true);
-    const intro = serviceOf(engine);
-    const page = intro.entities({ offset: 0, limit: 10 });
+    const page = serviceOf(engine).entities({ offset: 0, limit: 10 });
     expect(page.total).toBe(2);
-    expect(page.listed).toBe(1);
-    expect(page.items.map((item) => item.id)).toEqual([awake]);
-    expect(intro.entity(asleep)).toBeUndefined();
+    expect(page.listed).toBe(2);
+    expect(page.items.map((item) => [item.id, item.dormant])).toEqual([
+      [awake, false],
+      [asleep, true],
+    ]);
+    expect(page.items[1]?.components[0]?.values).toEqual({ x: 1, y: 2 });
     expect(setEntityDormant(engine, asleep, false)).toBe(true);
-    expect(intro.entities({ offset: 0, limit: 10 }).listed).toBe(2);
+    expect(serviceOf(engine).entities({ offset: 0, limit: 10 }).items[1]?.dormant).toBe(false);
   });
 
   it("entity(id) returns the components of a live entity", async () => {
@@ -455,7 +535,7 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
       available: true,
       total: 1,
       listed: 1,
-      items: [{ id, components: [listed] }],
+      items: [{ id, dormant: false, components: [listed] }],
     });
   });
 
@@ -549,5 +629,92 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
     const page = serviceOf(engine).entities({ offset: 0, limit: 10 });
     expect(page.items.map((item) => item.id)).toEqual([kept]);
     expect(page.items[0]?.components.map((entry) => entry.name)).toEqual(["P94Position"]);
+  });
+  it("dormant pooled entities are listed with dormant true", async () => {
+    const handle = await open();
+    const { ids } = await pooled(handle, "p289-list", 8, 8, [0, 2, 4, 6, 7]);
+    const page = serviceOf(handle.engine).entities({ offset: 0, limit: 20 });
+    expect(page.listed).toBe(8);
+    expect(page.total).toBe(8);
+    expect(page.items.map((item) => item.id)).toEqual(ids);
+    expect(page.items.map((item) => item.dormant)).toEqual([
+      true,
+      false,
+      true,
+      false,
+      true,
+      false,
+      true,
+      true,
+    ]);
+    for (const item of page.items) {
+      expect(item.components.map((entry) => entry.values)).toEqual([{ n: 7 }]);
+    }
+  });
+
+  it("listing dormant rows leaves storage_generation unchanged and fires no hook", async () => {
+    const handle = await open();
+    const { engine, bridge } = handle;
+    const { ids, counts, pool } = await pooled(handle, "p289-quiet", 8, 8, [0, 2, 4, 6, 7]);
+    const intro = serviceOf(engine);
+    const fired: string[] = [];
+    const stop = engine.hooks.beforeEach((event) => {
+      fired.push(event.name);
+    });
+    const generation = bridge.storageGeneration();
+    const before = { ...counts };
+    const page = intro.entities({ offset: 0, limit: 20 });
+    expect(page.items.filter((item) => item.dormant)).toHaveLength(5);
+    const single = ids[0];
+    expect(single === undefined ? undefined : intro.entity(single)?.dormant).toBe(true);
+    stop();
+    expect(bridge.storageGeneration()).toBe(generation);
+    expect(counts).toEqual(before);
+    expect(fired).toEqual([]);
+    const again = intro.entities({ offset: 0, limit: 20 });
+    expect(again.items.map((item) => item.dormant)).toEqual(page.items.map((item) => item.dormant));
+    expect(pool.stats().active).toBe(3);
+  });
+
+  it("entity(id) returns a dormant entity with dormant true", async () => {
+    const handle = await open();
+    const { ids } = await pooled(handle, "p289-one", 4, 4, [1]);
+    const intro = serviceOf(handle.engine);
+    const asleep = ids[1];
+    const awake = ids[0];
+    if (asleep === undefined || awake === undefined) throw new Error("no ids");
+    expect(intro.entity(asleep)?.dormant).toBe(true);
+    expect(intro.entity(asleep)?.components[0]?.values).toEqual({ n: 7 });
+    expect(intro.entity(awake)?.dormant).toBe(false);
+  });
+
+  it("two engines list only their own dormant rows", async () => {
+    const left = await open();
+    const right = await open();
+    await pooled(left, "p289-left", 4, 4, [1]);
+    await pooled(right, "p289-right", 6, 6, [0, 5]);
+    const leftPage = serviceOf(left.engine).entities({ offset: 0, limit: 20 });
+    const rightPage = serviceOf(right.engine).entities({ offset: 0, limit: 20 });
+    expect([leftPage.listed, leftPage.items.filter((item) => item.dormant).length]).toEqual([4, 1]);
+    expect([rightPage.listed, rightPage.items.filter((item) => item.dormant).length]).toEqual([
+      6, 2,
+    ]);
+  });
+
+  it("a fully acquired pool lists every item with dormant false", async () => {
+    const handle = await open();
+    await pooled(handle, "p289-full", 8, 8, []);
+    const page = serviceOf(handle.engine).entities({ offset: 0, limit: 20 });
+    expect(page.listed).toBe(8);
+    expect(page.items.map((item) => item.dormant)).toEqual(Array.from({ length: 8 }, () => false));
+  });
+
+  it("a page across dormant rows stays in index order", async () => {
+    const handle = await open();
+    const { ids } = await pooled(handle, "p289-page", 8, 8, [0, 2, 4, 6, 7]);
+    const page = serviceOf(handle.engine).entities({ offset: 1, limit: 3 });
+    expect(page.listed).toBe(8);
+    expect(page.items.map((item) => item.id)).toEqual(ids.slice(1, 4));
+    expect(page.items.map((item) => item.dormant)).toEqual([false, true, false]);
   });
 });
