@@ -127,6 +127,18 @@ describe("the entry installs config declarations", () => {
   }, 120_000);
 });
 
+describe("module setup code stays out of the browser bundle", () => {
+  it("production chunks hold no module setup code, plugin-b stays", async () => {
+    const code = await chunksOf("production");
+    // Positive control: the plugin module `setup` registers is bundled, its code is in the chunks.
+    expect([code.includes("fixture:b")]).toEqual([true]);
+    // `setup` is the only place that names the module and calls `addPlugin`.
+    for (const marker of ["config-data-b", "addPlugin"]) {
+      expect([marker, code.includes(marker)]).toEqual([marker, false]);
+    }
+  }, 120_000);
+});
+
 describe("the entry installs logger declarations", () => {
   it("a logger provider reaches createEngine as an instance", () => {
     const code = entryOf({

@@ -1,0 +1,92 @@
+/**
+ * Tests @gwenjs/vite
+ * `gwen({ optimizer: true })` on a real `vite build`: the built system chunk, not the transform.
+ */
+
+import { fileURLToPath } from "node:url";
+import { parseSync } from "oxc-parser";
+import { describe, expect, it } from "vitest";
+import { gwen } from "../src/index.js";
+import { build } from "./isolated-server.js";
+
+const project = fileURLToPath(new URL("./fixtures/optimizer-build/", import.meta.url));
+
+/** The chunks of one build of the fixture system, joined, with the optimizer on or off. */
+async function chunksOf(optimizer: boolean): Promise<string> {
+  const result = await build({
+    configFile: false,
+    root: project,
+    mode: "production",
+    logLevel: "silent",
+    plugins: gwen({ optimizer }),
+    build: {
+      write: false,
+      minify: false,
+      lib: { entry: "src/main.ts", formats: ["es"], fileName: "main" },
+    },
+  });
+  const parts: string[] = [];
+  for (const group of Array.isArray(result) ? result : [result]) {
+    if (!("output" in group)) continue;
+    for (const item of group.output) if (item.type === "chunk") parts.push(item.code);
+  }
+  return parts.join("\n");
+}
+
+/** The built system: from its top-level query descriptor array to the end of the chunk. */
+function systemOf(code: string): string {
+  const at = code.search(/^(?:const|var) _gwen_q\d+ = \[/m);
+  return at < 0 ? "" : code.slice(at);
+}
+
+/** The row loop of the built system, from its head to the end of the chunk. */
+function rowLoopOf(code: string): string {
+  const system = systemOf(code);
+  const at = system.indexOf("for (let i = 0; i < chunk.count");
+  return at < 0 ? "" : system.slice(at);
+}
+
+/** Every value of every numeric literal of `code`, sorted. */
+function numbersOf(code: string): number[] {
+  const values: number[] = [];
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item);
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    if (Reflect.get(node, "type") === "Literal" && typeof Reflect.get(node, "value") === "number") {
+      const value: unknown = Reflect.get(node, "value");
+      if (typeof value === "number") values.push(value);
+    }
+    for (const key of Object.keys(node)) visit(Reflect.get(node, key));
+  };
+  visit(parseSync("chunk.js", code).program);
+  return values.sort((a, b) => a - b);
+}
+
+describe("an optimizer build", () => {
+  it("an optimizer build hoists the column reads out of the row loop", async () => {
+    const on = await chunksOf(true);
+    const off = await chunksOf(false);
+    // The query descriptor array sits at module scope, before the system it feeds, in both builds.
+    for (const code of [on, off]) {
+      expect(systemOf(code)).toMatch(
+        /^(?:const|var) _gwen_q\d+ = \[[^\n]*\n(?:const|var) Spinner = /,
+      );
+    }
+    expect(rowLoopOf(on)).not.toBe("");
+    expect(on).toContain("_gwen_c0");
+    expect(rowLoopOf(on)).not.toContain("chunk.get(");
+    expect(off).not.toContain("_gwen_c0");
+    expect(rowLoopOf(off)).toContain("chunk.get(");
+  }, 120_000);
+
+  it("an optimizer build adds no numeric literal to the optimizer-off build", async () => {
+    const on = await chunksOf(true);
+    const off = await chunksOf(false);
+    // Precondition: the optimizer ran, or both builds would be equal and the test would prove nothing.
+    expect(on).toContain("_gwen_c0");
+    expect(numbersOf(on)).toEqual(numbersOf(off));
+  }, 120_000);
+});

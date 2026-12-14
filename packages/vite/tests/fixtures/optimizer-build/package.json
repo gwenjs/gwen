@@ -1,0 +1,5 @@
+{
+  "name": "@gwenjs/fixture-optimizer-build",
+  "private": true,
+  "type": "module"
+}

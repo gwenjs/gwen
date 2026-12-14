@@ -12,6 +12,7 @@ import os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { parseSync } from "oxc-parser";
 import { createLogger, type InlineConfig } from "vite";
 import { build } from "./isolated-server.js";
 import { afterAll, describe, expect, it } from "vitest";
@@ -207,7 +208,113 @@ const baseName = (file: string): string => path.posix.basename(file);
 const gzipSum = (dist: Dist, files: string[]): number =>
   files.reduce((sum, f) => sum + gzipBytes(path.join(dist.out, f)), 0);
 
+/** Hint literals shorter than this can occur in any code. */
+const MIN_HINT_LENGTH = 8;
+
+const field = (node: object, key: string): unknown => Reflect.get(node, key);
+
+/** The text of a string literal or of a template literal without `${`, otherwise `undefined`. */
+function plainText(node: unknown): string | undefined {
+  if (typeof node !== "object" || node === null) return undefined;
+  if (field(node, "type") === "Literal") {
+    const value = field(node, "value");
+    return typeof value === "string" ? value : undefined;
+  }
+  if (field(node, "type") !== "TemplateLiteral") return undefined;
+  const expressions = field(node, "expressions");
+  const quasis = field(node, "quasis");
+  if (!Array.isArray(expressions) || expressions.length > 0) return undefined;
+  if (!Array.isArray(quasis) || typeof quasis[0] !== "object" || quasis[0] === null) {
+    return undefined;
+  }
+  const cooked = field(Object(field(quasis[0], "value")), "cooked");
+  return typeof cooked === "string" ? cooked : undefined;
+}
+
+/** `__GWEN_DEV__ ? "<text>" : undefined` found in the syntax tree of `code`: comments never match. */
+function collectHints(node: unknown, found: Set<string>): void {
+  if (Array.isArray(node)) {
+    for (const item of node) collectHints(item, found);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  if (field(node, "type") === "ConditionalExpression") {
+    const test = field(node, "test");
+    const alternate = field(node, "alternate");
+    const text = plainText(field(node, "consequent"));
+    if (
+      text !== undefined &&
+      text.length >= MIN_HINT_LENGTH &&
+      typeof test === "object" &&
+      test !== null &&
+      field(test, "type") === "Identifier" &&
+      field(test, "name") === "__GWEN_DEV__" &&
+      typeof alternate === "object" &&
+      alternate !== null &&
+      field(alternate, "type") === "Identifier" &&
+      field(alternate, "name") === "undefined"
+    ) {
+      found.add(text);
+    }
+  }
+  for (const key of Object.keys(node)) collectHints(field(node, key), found);
+}
+
+/** Every dev-only hint literal of `packages/*` `src`, tests excluded. */
+function devHintsOfSources(): string[] {
+  const found = new Set<string>();
+  for (const pkg of fs.readdirSync(path.join(repoRoot, "packages"))) {
+    const src = path.join(repoRoot, "packages", pkg, "src");
+    if (!fs.existsSync(src)) continue;
+    for (const entry of fs.readdirSync(src, { recursive: true })) {
+      const file = String(entry).split(path.sep).join("/");
+      if (!file.endsWith(".ts") || file.endsWith(".test.ts") || file.includes("__tests__/")) {
+        continue;
+      }
+      const code = fs.readFileSync(path.join(src, file), "utf8");
+      collectHints(parseSync(file, code).program, found);
+    }
+  }
+  return [...found].sort();
+}
+
+/** The text as the minifier may write it: with its quotes and backslashes escaped. */
+const spellings = (hint: string): string[] => [hint, JSON.stringify(hint).slice(1, -1)];
+
+/** The light fixture built in development mode: the `__GWEN_DEV__` branches stay. */
+async function developmentTextOfLight(): Promise<string> {
+  const result = await build({
+    root: fixtureRoot("light"),
+    configFile: false,
+    plugins: gwen(),
+    logLevel: "silent",
+    mode: "development",
+    build: { write: false, minify: false },
+  });
+  const parts: string[] = [];
+  for (const group of Array.isArray(result) ? result : [result]) {
+    if (!("output" in group)) continue;
+    for (const item of group.output) if (item.type === "chunk") parts.push(item.code);
+  }
+  return parts.join("\n");
+}
+
 describe("bundle-size", () => {
+  it("no dev-only hint literal of the sources is in any prod dist, a dev build holds one", async () => {
+    const hints = devHintsOfSources();
+    // The scan itself: a broken scan would find nothing and prove nothing.
+    expect(hints.length).toBeGreaterThan(20);
+    for (const v of variants) {
+      const dist = await distOf(v);
+      const present = hints.filter((hint) =>
+        spellings(hint).some((text) => dist.text.includes(text)),
+      );
+      expect([v, present]).toEqual([v, []]);
+    }
+    const dev = await developmentTextOfLight();
+    expect(hints.filter((hint) => dev.includes(hint)).length).toBeGreaterThan(0);
+  });
+
   it.each(variants)(
     "%s dist holds exactly one core binary, hashed, matching the declared variant by sha256",
     async (v) => {
