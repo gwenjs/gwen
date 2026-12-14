@@ -432,7 +432,6 @@ export function defineActorPool<Props, PublicAPI>(
     }
 
     let failure = runReleaseCallbacks(_engine, id, inst);
-    markDormant(id, true);
     if (inst._children && inst._children.size > 0) {
       failure = releaseChildren(_engine, id, inst, failure);
     }
@@ -448,6 +447,7 @@ export function defineActorPool<Props, PublicAPI>(
     }
     deactivate(id);
     if (stillAlive) {
+      markDormant(id, true);
       available[availableCount] = id;
       availableCount += 1;
     }
@@ -493,10 +493,7 @@ export function defineActorPool<Props, PublicAPI>(
     failure: ReleaseFailure | undefined,
   ): ReleaseFailure | undefined {
     try {
-      if (dormant) {
-        markDormant(id, false);
-        actor._instances.get(id)?._scope.resume();
-      }
+      if (dormant) actor._instances.get(id)?._scope.resume();
       actor._plugin.despawn(id);
     } catch (error) {
       if (!failure) return { error };
@@ -545,6 +542,8 @@ export function defineActorPool<Props, PublicAPI>(
       const reader = engine.tryInject("transform:2d");
       _reader = reader instanceof TransformReader2DImpl ? reader : undefined;
       if (_reader) _reader.dormant ??= new Uint8Array(maxEntities);
+      // A dormant actor destroyed by anything else frees its slot: the flag goes with it.
+      useHook("entity:destroy", (id) => markDormant(id, false));
       activeFlag = new Uint8Array(maxEntities);
       activeSlot = new Int32Array(maxEntities);
       activeSlot.fill(-1);
