@@ -48,4 +48,17 @@ describe("introspection contract", () => {
     const imports = [...text.matchAll(/["']@gwenjs\//g)].map((match) => match[0]);
     expect(imports).toEqual([]);
   });
+
+  it("the entity row of both schema pages says a dormant entity is returned", () => {
+    const repoRoot = path.join(pkgRoot, "..", "..");
+    for (const file of ["docs/api/schema.md", "docs/fr/api/schema.md"]) {
+      const rows = readFileSync(path.join(repoRoot, file), "utf8")
+        .split("\n")
+        .filter((line) => line.startsWith("| `entity` | `(id: bigint)"));
+      expect(rows).toHaveLength(1);
+      const row = rows[0] ?? "";
+      expect(row).not.toMatch(/awake|éveillée/);
+      expect(row).toContain("`dormant: true`");
+    }
+  });
 });
