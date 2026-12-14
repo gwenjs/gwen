@@ -5,7 +5,7 @@ description: Détecter et prévenir les fuites d'instances d'acteurs avec watchA
 
 # Détection de leaks d'acteurs
 
-Les leaks d'acteurs sont l'un des bugs de performance les plus courants dans les jeux GWEN : des acteurs sont spawnés chaque frame (ou à chaque entrée de scène) mais ne sont jamais despawnés. Le résultat est une croissance mémoire illimitée — les Maps `_instances` grossissent indéfiniment, l'itération par frame ralentit, et le ramasse-miettes devient coûteux.
+Les leaks d'acteurs sont l'un des bugs de performance les plus courants dans les jeux GWEN : des acteurs sont spawnés chaque frame (ou à chaque entrée de scène) mais ne sont jamais despawnés. Le résultat est une croissance mémoire illimitée — les registres d'acteurs vivants grossissent indéfiniment, l'itération par frame ralentit, et le ramasse-miettes devient coûteux.
 
 Cette page explique comment détecter ces fuites à l'exécution et comment les prévenir.
 

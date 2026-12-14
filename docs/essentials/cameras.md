@@ -220,7 +220,7 @@ export const TopDownCameraActor = defineActor(OrthographicCameraPrefab, (props: 
 
 ## WebXR Cameras
 
-For WebXR (VR/AR) applications, use `useXRCamera()` instead of `useCamera()`. A single logical camera represents the headset (the viewer). The XR renderer plugin drives per-eye rendering internally by calling `_setViews()` each frame with data from `XRViewerPose.views` — you never manage left/right eyes directly.
+For WebXR (VR/AR) applications, use `useXRCamera()` instead of `useCamera()`. A single logical camera represents the headset (the viewer). The XR renderer plugin drives per-eye rendering internally by feeding the camera views each frame with data from `XRViewerPose.views` — you never manage left/right eyes directly.
 
 `CameraSystem` skips XR cameras entirely (`projectionType === 2`). The XR renderer plugin updates `CameraManager` directly.
 
@@ -237,7 +237,7 @@ export const XRViewerActor = defineActor(XRCameraPrefab, () => {
     if (head) updateHUDPosition(head.x, head.y, head.z)
   })
 
-  // Expose _setViews so the XR renderer plugin can drive the camera each frame.
+  // Return the handle so the XR renderer plugin can drive the camera each frame.
   return { cam }
 })
 ```
@@ -259,7 +259,7 @@ cam.setActive(false)          // disable the camera
 cam.getHeadPosition()         // world-space head position derived from view matrix, or undefined
 ```
 
-`getHeadPosition()` derives the camera world position from the first view matrix using the column-major formula `p = -Rᵀ · t`. Returns `undefined` until the first `_setViews()` call.
+`getHeadPosition()` derives the camera world position from the first view matrix using the column-major formula `p = -Rᵀ · t`. Returns `undefined` until the XR renderer plugin has fed the first views.
 
 ::: info Actor-only
 `useXRCamera()` requires a `defineActor()` context (same constraint as `useCamera()`). It uses `useEntityId()` and `useComponent()` internally.
@@ -287,7 +287,6 @@ cam.getHeadPosition()         // world-space head position derived from view mat
 | `XRCameraPrefab` | Prefab for WebXR cameras — includes `Camera` with `projectionType: 2` |
 | `useXRCamera(opts?)` | Actor composable — returns `XRCameraHandle` |
 | `cam.getHeadPosition()` | World-space head position derived from view matrix |
-| `cam._setViews(views)` | Called by the XR renderer plugin each frame |
 
 ## Next Steps
 

@@ -5,7 +5,7 @@ description: Detect and prevent actor instance leaks with watchActorLeaks.
 
 # Actor Leak Detection
 
-Actor leaks are one of the most common performance bugs in GWEN games: actors are spawned every frame (or on every scene entry) but never despawned. The result is unbounded memory growth — `_instances` Maps grow forever, frame iteration gets slower, and garbage collection becomes expensive.
+Actor leaks are one of the most common performance bugs in GWEN games: actors are spawned every frame (or on every scene entry) but never despawned. The result is unbounded memory growth — the registries of live actors grow forever, frame iteration gets slower, and garbage collection becomes expensive.
 
 This page covers how to detect these leaks at runtime and how to prevent them from happening in the first place.
 
