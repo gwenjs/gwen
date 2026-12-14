@@ -4403,3 +4403,60 @@ test("CLAUDE.md says only the maintainer applies the architecture labels", () =>
   ].join("");
   assert.equal(doc.includes(sentence), true);
 });
+
+test("wasm-repro is selected with the rust WASM build and needs rust", () => {
+  const job = jobBlock(readCi(), "wasm-repro");
+  assert.notEqual(job, "", "wasm-repro job is missing");
+  assert.match(job, /^ {4}name: WASM reproducible build$/m);
+  assert.match(job, /^ {4}needs: \[changes, rust\]$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.rust == 'true'$/m);
+});
+
+test("wasm-repro rebuilds in a second path without a target cache", () => {
+  const job = jobBlock(readCi(), "wasm-repro");
+  assert.notEqual(job, "", "wasm-repro job is missing");
+  assert.match(job, /^ {10}path: repro$/m);
+  assert.doesNotMatch(job, /actions\/cache/);
+  assert.doesNotMatch(job, /rust-cache/);
+  assert.match(job, /^ {6}CI: "true"$/m);
+  assert.match(job, /toolchain: "1\.99\.0"/);
+  assert.match(job, /\["toolchain"\]\["wasmOpt"\]/);
+  assert.match(job, /\["binaryen"\]\["linux-x86_64"\]\["sha256"\]/);
+  assert.match(job, /actions\/setup-node@[0-9a-f]{40} # v6\n {8}with:\n {10}node-version: 22\n/);
+  const build = job.match(/run: \.\/scripts\/build-wasm\.sh\n/);
+  assert.ok(build, "build-wasm.sh step is missing");
+  assert.match(job, /working-directory: repro\n {8}run: \.\/scripts\/build-wasm\.sh\n/);
+});
+
+test("wasm-repro compares every downloaded artifact tree", () => {
+  const job = jobBlock(readCi(), "wasm-repro");
+  assert.notEqual(job, "", "wasm-repro job is missing");
+  for (const name of [
+    "core-wasm",
+    "physics3d-wasm-bvh",
+    "physics3d-fracture-wasm",
+    "physics3d-build-tools",
+  ]) {
+    assert.match(job, new RegExp(`^ {10}name: ${name}$`, "m"), `${name} is not downloaded`);
+  }
+  assert.equal(job.split("actions/download-artifact@").length - 1, 4);
+  const compares = job.match(/node scripts\/wasm-repro\.mjs \S+ \S+/g) ?? [];
+  assert.equal(compares.length, 4, `compare commands: ${compares.join(" | ")}`);
+  for (const [name, tree] of [
+    ["core-wasm", "packages/core/wasm"],
+    ["physics3d-wasm-bvh", "packages/physics3d/wasm/bvh"],
+    ["physics3d-fracture-wasm", "packages/physics3d-fracture/wasm"],
+    ["physics3d-build-tools", "packages/physics3d/build-tools"],
+  ]) {
+    assert.ok(
+      job.includes(`node scripts/wasm-repro.mjs artifacts/${name} repro/${tree}\n`),
+      `${name} is not compared with repro/${tree}`,
+    );
+  }
+});
+
+test("wasm-repro is listed in ci-status needs and its result is read", () => {
+  const status = jobBlock(readCi(), "ci-status");
+  assert.match(status, /needs: \[[^\]]*\bwasm-repro\b[^\]]*\]/);
+  assert.match(status, /needs\['wasm-repro'\]\.result/);
+});
