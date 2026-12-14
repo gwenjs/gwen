@@ -42,10 +42,24 @@ function proseLines(markdown: string, file: string): Map<number, string> {
   const lineOf = new Map<number, string>();
   lines.forEach((text, index) => lineOf.set(index + 1, text));
   for (const fence of extractFences(markdown, file)) {
-    const end = fence.line + fence.code.split("\n").length + 1;
+    const end = closingLine(lines, fence.line);
     for (let at = fence.line; at <= end; at += 1) lineOf.delete(at);
   }
   return lineOf;
+}
+
+/** 1-based line of the fence that closes the one opened on `openLine`; an empty body is zero lines. */
+function closingLine(lines: string[], openLine: number): number {
+  const open = /^([ ]*)(`{3,}|~{3,})/.exec(lines[openLine - 1] ?? "");
+  const indent = open?.[1]?.length ?? 0;
+  const marker = open?.[2] ?? "```";
+  for (let at = openLine; at < lines.length; at += 1) {
+    const close = /^([ ]*)(`+|~+)\s*$/.exec(lines[at] ?? "");
+    const run = close?.[2] ?? "";
+    const spaces = close?.[1]?.length ?? 0;
+    if (spaces <= indent && run[0] === marker[0] && run.length >= marker.length) return at + 1;
+  }
+  return openLine;
 }
 
 function commentOf(text: string): string {
