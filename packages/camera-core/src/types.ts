@@ -1,6 +1,6 @@
 // packages/camera-core/src/types.ts
 /**
- * @file Shared option types and value objects for camera-core, camera2d, camera3d.
+ * @file Shared option types and value objects for camera-core and the camera plugins built on it.
  */
 
 import type { EntityId } from "@gwenjs/schema";
@@ -19,7 +19,7 @@ export type EasingName =
   | "easeOutCubic"
   | "easeInOutCubic";
 
-/** A single waypoint on a camera travelling path. Shared by camera2d and camera3d. */
+/** A single waypoint on a camera travelling path. Shared by the 2D and 3D camera plugins. */
 export interface CameraWaypoint {
   /** Target position. 2D cameras use z = 0. */
   position: Vec3;

@@ -30,6 +30,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CameraPath",
     "CameraPathData",
     "CameraShake",
+    "CameraState",
     "CameraSystem",
     "CameraTargetReader",
     "CameraTargetSource",
