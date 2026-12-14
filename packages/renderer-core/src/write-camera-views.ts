@@ -6,7 +6,7 @@
  */
 
 import type { EngineFrame, GwenPluginEngine } from "@gwenjs/schema";
-import { cameraHistoryOf, type CameraHistory } from "./camera-history.js";
+import { cameraHistoryOf, type CameraHistory, type Pose } from "./camera-history.js";
 import type { CameraState, ViewportContext } from "./camera-types.js";
 import type { ScreenService } from "./screen-service.js";
 import type { RenderView } from "./types.js";
@@ -36,16 +36,12 @@ export function writeCameraViews(
     const camera = cameras.get(viewport.id);
     if (camera === undefined || !camera.active) continue;
     const slot = out[count];
-    if (slot !== undefined && canWrite(slot)) {
+    if (slot !== undefined && slot.viewMatrix.length >= 16 && slot.projectionMatrix.length >= 16) {
       writeOne(slot, viewport, camera, screen, history, engine.frame);
     }
     count += 1;
   }
   return count;
-}
-
-function canWrite(slot: RenderView): boolean {
-  return slot.viewMatrix.length >= 16 && slot.projectionMatrix.length >= 16;
 }
 
 function writeOne(
@@ -71,6 +67,7 @@ function writeOne(
 
   writeViewMatrix(history.read(viewport.id, frame, camera), slot.viewMatrix);
 
+  slot.projectionMatrix.fill(0, 0, 16);
   const projection = camera.projection;
   if (projection.type === "perspective") {
     const aspect = cssH !== 0 ? cssW / cssH : 1;
@@ -87,13 +84,8 @@ function writeOne(
 }
 
 /** Column-major world→view. Euler order is YXZ, matching `quatFromEuler`. */
-function writeViewMatrix(pose: Float64Array, out: Float32Array): void {
-  const px = pose[0] ?? 0;
-  const py = pose[1] ?? 0;
-  const pz = pose[2] ?? 0;
-  const ex = pose[3] ?? 0;
-  const ey = pose[4] ?? 0;
-  const ez = pose[5] ?? 0;
+function writeViewMatrix(pose: Pose, out: Float32Array): void {
+  const [px, py, pz, ex, ey, ez] = pose;
   const cx = Math.cos(ex);
   const sx = Math.sin(ex);
   const cy = Math.cos(ey);
@@ -111,25 +103,20 @@ function writeViewMatrix(pose: Float64Array, out: Float32Array): void {
   const r21 = sy * sz + cy * sx * cz;
   const r22 = cy * cx;
 
-  const tx = 0 - (r00 * px + r10 * py + r20 * pz); // 0 - n: never -0
-  const ty = 0 - (r01 * px + r11 * py + r21 * pz); // 0 - n: never -0
-  const tz = 0 - (r02 * px + r12 * py + r22 * pz); // 0 - n: never -0
-
+  // The translation is `0 - n`, not `-n`: that is never -0.
+  out.fill(0, 0, 16);
   out[0] = r00;
   out[1] = r01;
   out[2] = r02;
-  out[3] = 0;
   out[4] = r10;
   out[5] = r11;
   out[6] = r12;
-  out[7] = 0;
   out[8] = r20;
   out[9] = r21;
   out[10] = r22;
-  out[11] = 0;
-  out[12] = tx;
-  out[13] = ty;
-  out[14] = tz;
+  out[12] = 0 - (r00 * px + r10 * py + r20 * pz);
+  out[13] = 0 - (r01 * px + r11 * py + r21 * pz);
+  out[14] = 0 - (r02 * px + r12 * py + r22 * pz);
   out[15] = 1;
 }
 
@@ -143,7 +130,6 @@ function writePerspective(
 ): void {
   const f = 1 / Math.tan(fovY / 2);
   const nf = 1 / (near - far);
-  out.fill(0, 0, 16);
   out[0] = f / aspect;
   out[5] = f;
   out[10] = (far + near) * nf;
@@ -160,21 +146,10 @@ function writeOrtho(
   far: number,
   out: Float32Array,
 ): void {
-  const halfW = cssW / zoom / 2;
-  const halfH = cssH / zoom / 2;
-  const left = -halfW;
-  const right = halfW;
-  const bottom = halfH;
-  const top = -halfH;
-  const rl = 1 / (right - left);
-  const tb = 1 / (top - bottom);
   const fn = 1 / (far - near);
-  out.fill(0, 0, 16);
-  out[0] = 2 * rl;
-  out[5] = 2 * tb;
+  out[0] = 2 / (cssW / zoom);
+  out[5] = -2 / (cssH / zoom);
   out[10] = -2 * fn;
-  out[12] = -(right + left) * rl;
-  out[13] = -(top + bottom) * tb;
   out[14] = -(far + near) * fn;
   out[15] = 1;
 }

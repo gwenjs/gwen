@@ -71,7 +71,7 @@ export const RenderHostPlugin = definePlugin(renderHostDeclaration, (opts) => {
       engine.hooks.hook("engine:afterTick", () => {
         if (engine.frame.fixedStep) history.record(managers.cameraManager.getAll());
       });
-      engine.hooks.hook("engine:stop", () => history.clear());
+      engine.hooks.hook("engine:stop", history.clear);
       const host = managers.layerManager;
       layers = host;
       if (__GWEN_DEV__ && engine.debug) host.enableStats();
