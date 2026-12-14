@@ -13,12 +13,6 @@ const ALLOW: Readonly<Record<string, string>> = {
   CameraCorePlugin: "plugin factory, named after the plugin",
   CameraSystem: "system factory, named after the system",
   addCameraShake: "engine verb: takes the engine as its first argument, not a composable",
-  clearCameraShake: "engine verb: takes the engine as its first argument, not a composable",
-  clearCameraPath: "engine verb: takes the engine as its first argument, not a composable",
-  setCameraPath: "engine verb: takes the engine as its first argument, not a composable",
-  setCameraViewport: "engine verb: takes the engine as its first argument, not a composable",
-  setCameraFollow: "engine verb: takes the engine as its first argument, not a composable",
-  clearCameraFollow: "engine verb: takes the engine as its first argument, not a composable",
 };
 
 runComposableSurfaceSuite(cameraCore, { allow: Object.keys(ALLOW) });

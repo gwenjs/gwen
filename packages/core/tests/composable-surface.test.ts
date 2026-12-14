@@ -24,7 +24,7 @@ const ENTRIES: Record<string, object> = { root, system, actor, scene, tween };
 const ENTRY_NAMES = ["root", "system", "actor", "scene", "tween"] as const;
 type EntryName = (typeof ENTRY_NAMES)[number];
 
-const PREFIX_RULE = /^(define|use|on|place|create|get|with)[A-Z]/;
+const PREFIX_RULE = /^(define|use|on|place|create|get|with|set|bind|clear|is|try)[A-Z]/;
 
 const EASING_NAMES = [
   "linear",
@@ -81,12 +81,12 @@ const SURFACE: Record<EntryName, Classification> = {
       "useEngine",
       "withAsyncContext",
       "createEngineLocal",
+      "isEntityDormant",
     ],
     allowlist: {
       emit: "fires a user hook; the one verb-named composable on the root",
       setupGwen: "async engine bootstrap, the setup counterpart of createEngine",
       unpackEntityId: "pure helper, inverse of createEntityId",
-      isEntityDormant: "pure read that takes the engine explicitly; needs no engine context",
       consoleLogProvider: "factory of the default log provider, not a composable",
       asFullEngine: "narrows the plugin setup engine; takes that engine and needs no context",
       reportRejectedHook:
@@ -118,6 +118,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "onEnable",
       "onDisable",
       "useEntityId",
+      "tryUseEntityId",
       "definePrefab",
       "useActor",
       "usePrefab",
@@ -134,7 +135,6 @@ const SURFACE: Record<EntryName, Classification> = {
       "useActorQuery",
     ],
     allowlist: {
-      tryUseEntityId: "optional actor id; undefined outside a factory, so the name starts with try",
       watchActorLeaks: "dev-time leak watcher that returns a stop function",
     },
   },

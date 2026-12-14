@@ -1,10 +1,13 @@
 import { GwenContextError } from "@gwenjs/kit";
 
 /** Prefix every function export of a public entry must start with. */
-export const PREFIX_RULE = /^(define|use|on|place|create|get|with)[A-Z]/;
+export const PREFIX_RULE = /^(define|use|on|place|create|get|with|set|bind|clear|is|try)[A-Z]/;
 
 /** Exports that must throw `GwenContextError` outside a context. */
 const CONTEXT_RULE = /^(use|on)[A-Z]/;
+
+/** Exports that must return `undefined` outside a context, the non-throwing twins of `use*`. */
+const TRY_RULE = /^try[A-Z]/;
 
 /** What a call did: it returned, it threw something else, or it threw a `GwenContextError`. */
 export type ThrowOutcome = "returned" | "other" | "context-error";
@@ -39,6 +42,11 @@ export function prefixViolations(
 /** Sorted `use*` and `on*` function exports: the ones a context row is registered for. */
 export function contextRowNames(entry: Record<string, unknown>): string[] {
   return functionExports(entry).filter((name) => CONTEXT_RULE.test(name));
+}
+
+/** Sorted `try*` function exports: the ones a returns-undefined row is registered for. */
+export function tryRowNames(entry: Record<string, unknown>): string[] {
+  return functionExports(entry).filter((name) => TRY_RULE.test(name));
 }
 
 /** Calls `fn` and says whether it returned, threw a `GwenContextError`, or threw anything else. */

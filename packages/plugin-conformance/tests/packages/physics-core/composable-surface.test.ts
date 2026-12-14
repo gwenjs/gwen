@@ -15,10 +15,8 @@ const ALLOW: Readonly<Record<string, string>> = {
   selectResolvedContactsForEntityId:
     "pure list filter; it takes a contact array and does not touch an engine",
   readCollisionEvents: "pure buffer reader; it takes a DataView and does not touch an engine",
-  clearEngineContacts: "engine is an argument; the clear prefix is not a composable prefix",
   resolveMaterial: "pure table lookup; it takes a table and does not touch an engine",
   guardOwner: "engine is an argument; it reads the owner record and throws the supplied class",
-  isStaleEntity: "engine is an argument; it asks that engine whether the id is alive",
   ownerOf: "pure lookup; it takes an owner record and a slot, and does not touch an engine",
   ownsBody: "pure lookup; it takes an owner record and an id, and does not touch an engine",
 };

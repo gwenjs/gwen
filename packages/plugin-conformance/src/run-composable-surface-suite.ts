@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contextRowNames, prefixViolations, thrownBy } from "./composable-surface.js";
+import { contextRowNames, prefixViolations, thrownBy, tryRowNames } from "./composable-surface.js";
 
 /** Options of {@link runComposableSurfaceSuite}. */
 export interface ComposableSurfaceOptions {
@@ -42,12 +42,28 @@ export function registerComposableSurface(
         expect(outcome, reason).toBe("context-error");
       });
     }
+    for (const name of tryRowNames(entry)) {
+      api.it(`${name} outside any context returns undefined`, () => {
+        const composable = entry[name];
+        let value: unknown;
+        const outcome = thrownBy(() => {
+          value = typeof composable === "function" ? Reflect.apply(composable, undefined, []) : 1;
+        });
+        const reason = {
+          returned: value === undefined ? "" : `${name} returned a value instead of undefined`,
+          other: `${name} threw an error instead of returning undefined`,
+          "context-error": `${name} threw a GwenContextError instead of returning undefined`,
+        }[outcome];
+        expect(reason, reason).toBe("");
+      });
+    }
   });
 }
 
 /**
  * Registers the composable surface rows of `entry` in the current vitest suite: the prefix rule
- * on every function export, and a `GwenContextError` outside any context for each `use*` and `on*`.
+ * on every function export, a `GwenContextError` outside any context for each `use*` and `on*`,
+ * and `undefined` outside any context for each `try*`.
  */
 export function runComposableSurfaceSuite(
   entry: Record<string, unknown>,
