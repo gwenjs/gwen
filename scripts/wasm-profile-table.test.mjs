@@ -574,7 +574,58 @@ test("the matrix workflow compares each cell glue before the bench", () => {
     const benchAt = body.indexOf("vitest bench");
     assert.ok(cmpAt !== -1 && glueAt !== -1 && benchAt !== -1);
     assert.ok(cmpAt < benchAt && glueAt < benchAt);
-    assert.equal(body.includes("gwen_core_factory"), false);
+  }
+});
+
+const FACTORY_LIVE = String.raw`packages/core/wasm/\$variant/gwen_core_factory\.js`;
+
+/**
+ * Scripts that build a cell with build-wasm.sh --cell (L0 and L1 build steps).
+ * @param {string} text
+ */
+function buildScripts(text) {
+  return runScripts(text).filter((script) => /build-wasm\.sh --cell/.test(script));
+}
+
+test("the matrix workflow saves the factory glue of every built cell", () => {
+  const scripts = buildScripts(readFileSync(workflowPath, "utf8")).map(stripBashComments);
+  assert.equal(scripts.length, 2);
+  const save = new RegExp(`\\bcp\\s+"${FACTORY_LIVE}"\\s+"cells/[^"]*factory[^"]*\\.js"`);
+  for (const script of scripts) {
+    const buildAt = script.lastIndexOf("build-wasm.sh --cell");
+    const saved = save.exec(script);
+    assert.ok(saved, "no cp of gwen_core_factory.js to cells/");
+    assert.ok(saved.index > buildAt, "the factory glue is saved before build-wasm.sh");
+  }
+});
+
+test("the matrix workflow restores the factory glue before each bench", () => {
+  const text = readFileSync(workflowPath, "utf8");
+  const bodies = runScripts(text).flatMap((script) => cellBodies(script));
+  assert.equal(bodies.length, 2);
+  const restore = new RegExp(`\\bcp\\s+"cells/[^"]*factory[^"]*\\.js"\\s+"${FACTORY_LIVE}"`);
+  for (const body of bodies) {
+    const restored = restore.exec(body);
+    assert.ok(restored, "no cp of the saved factory glue to packages/core/wasm");
+    assert.ok(restored.index < body.indexOf("vitest bench"));
+  }
+});
+
+test("the matrix workflow compares the restored factory glue before the bench", () => {
+  const text = readFileSync(workflowPath, "utf8");
+  const bodies = runScripts(text).flatMap((script) => cellBodies(script));
+  assert.equal(bodies.length, 2);
+  const restore = new RegExp(`\\bcp\\s+"cells/[^"]*factory[^"]*\\.js"\\s+"${FACTORY_LIVE}"`);
+  const compare = new RegExp(
+    `if ! cmp -s "cells/[^"]*factory[^"]*\\.js" "${FACTORY_LIVE}"; then[^]*?\\bfi\\b`,
+  );
+  for (const body of bodies) {
+    const restored = restore.exec(body);
+    const compared = compare.exec(body);
+    assert.ok(restored && compared, "no byte check of the restored factory glue");
+    assert.ok(restored.index < compared.index);
+    assert.ok(compared.index < body.indexOf("vitest bench"));
+    assert.match(compared[0], /exit 1/);
   }
 });
 
