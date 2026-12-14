@@ -5,20 +5,22 @@
 
 import { fileURLToPath } from "node:url";
 import { parseSync } from "oxc-parser";
+import type { PluginOption } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "../src/index.js";
+import { gwenVitePlugin } from "../src/plugins/index.js";
 import { build } from "./isolated-server.js";
 
 const project = fileURLToPath(new URL("./fixtures/optimizer-build/", import.meta.url));
 
-/** The chunks of one build of the fixture system, joined, with the optimizer on or off. */
-async function chunksOf(optimizer: boolean): Promise<string> {
+/** The chunks of one build of the fixture system, joined, with the plugins `plugins`. */
+async function chunksWith(plugins: PluginOption): Promise<string> {
   const result = await build({
     configFile: false,
     root: project,
     mode: "production",
     logLevel: "silent",
-    plugins: gwen({ optimizer }),
+    plugins: [plugins],
     build: {
       write: false,
       minify: false,
@@ -31,6 +33,11 @@ async function chunksOf(optimizer: boolean): Promise<string> {
     for (const item of group.output) if (item.type === "chunk") parts.push(item.code);
   }
   return parts.join("\n");
+}
+
+/** The chunks of one build of the fixture system through `gwen()`, with the optimizer on or off. */
+function chunksOf(optimizer: boolean): Promise<string> {
+  return chunksWith(gwen({ optimizer }));
 }
 
 /** The built system: from its top-level query descriptor array to the end of the chunk. */
@@ -80,6 +87,20 @@ describe("an optimizer build", () => {
     expect(rowLoopOf(on)).not.toContain("chunk.get(");
     expect(off).not.toContain("_gwen_c0");
     expect(rowLoopOf(off)).toContain("chunk.get(");
+  }, 120_000);
+
+  it("gwen() with no optimizer option hoists the column reads out of the row loop", async () => {
+    const code = await chunksWith(gwen());
+    expect(rowLoopOf(code)).not.toBe("");
+    expect(code).toContain("_gwen_c0");
+    expect(rowLoopOf(code)).not.toContain("chunk.get(");
+  }, 120_000);
+
+  it("gwenVitePlugin() with no optimizer option hoists the column reads out of the row loop", async () => {
+    const code = await chunksWith(gwenVitePlugin());
+    expect(rowLoopOf(code)).not.toBe("");
+    expect(code).toContain("_gwen_c0");
+    expect(rowLoopOf(code)).not.toContain("chunk.get(");
   }, 120_000);
 
   it("an optimizer build adds no numeric literal to the optimizer-off build", async () => {
