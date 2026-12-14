@@ -192,7 +192,7 @@ Every member is a `readonly` property. The service is frozen, as are `limits` an
 | `revisions` | `() => GwenIntrospectionRevisions`. Poll this, then read what moved. |
 | `snapshot` | `() => GwenIntrospectionSnapshot`. The engine, without entity rows. |
 | `entities` | `(page: GwenIntrospectionPageRequest) => GwenIntrospectionEntityPage`. A request outside the limits throws [`CORE:INTROSPECTION_PAGE_INVALID`](/api/errors#core-introspection-page-invalid). |
-| `entity` | `(id: bigint) => GwenIntrospectionEntity` or `undefined` when that id is not a live awake entity with a component. It is also `undefined` on a stopped or faulted engine. Never throws. |
+| `entity` | `(id: bigint) => GwenIntrospectionEntity` or `undefined` when that id is not a live entity with a component. A dormant entity is returned with `dormant: true`. It is also `undefined` on a stopped or faulted engine. Never throws. |
 | `hooks` | `() => readonly GwenIntrospectionHookCount[]`. Listeners on the engine bus, except the introspection scene recorder. The engine's own `engine:stop` listener is counted. |
 
 ```ts check
