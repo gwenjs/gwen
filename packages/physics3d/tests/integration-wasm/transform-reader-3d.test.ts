@@ -62,34 +62,6 @@ function messageOf(what: string, fix: string): string {
   return `[GWEN] ${what}${fixLine}\nSee ${DOCS} (CORE:TRANSFORM_REF_INVALID)`;
 }
 
-interface Transform3DHandle {
-  setPosition(x: number, y: number, z: number): void;
-  setRotation(qx: number, qy: number, qz: number, qw: number): void;
-  setScale(sx: number, sy: number, sz: number): void;
-  teleport(x: number, y: number, z: number): void;
-  readonly world: TransformSample3D;
-}
-
-/** `useTransform3D` from the actor entry. A missing export throws, it does not crash the import. */
-function useTransform3D(): Transform3DHandle {
-  const fn: unknown = "useTransform3D" in actor ? actor.useTransform3D : undefined;
-  if (typeof fn !== "function") throw new TypeError("useTransform3D is not a function");
-  const handle: unknown = fn.call(undefined);
-  if (!isTransform3DHandle(handle)) throw new Error("useTransform3D did not return a handle");
-  return handle;
-}
-
-function isTransform3DHandle(value: unknown): value is Transform3DHandle {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "setPosition" in value &&
-    "setScale" in value &&
-    "teleport" in value &&
-    "world" in value
-  );
-}
-
 /** A live entity with a 3D node at `x`. */
 function spawnAt(handle: RealEngineHandle, x: number): EntityId {
   const id = handle.engine.createEntity();
@@ -169,7 +141,7 @@ describe("transform:3d reader on real wasm", () => {
     try {
       const reader = readerOf(handle.engine);
       const Mover = actor.defineActor("reader3d-move", actor.definePrefab([]), () => {
-        const transform = useTransform3D();
+        const transform = actor.useTransform3D();
         let x = 0;
         onUpdate(() => {
           x += 1;
@@ -198,7 +170,7 @@ describe("transform:3d reader on real wasm", () => {
       const renderX: number[] = [];
       const updateX: number[] = [];
       const Mover = actor.defineActor("reader3d-world", actor.definePrefab([]), () => {
-        const transform = useTransform3D();
+        const transform = actor.useTransform3D();
         let x = 0;
         onUpdate(() => {
           x += 1;
@@ -392,7 +364,7 @@ describe("transform:3d reader on real wasm", () => {
     try {
       readerOf(handle.engine);
       const Still = actor.defineActor("reader3d-hz0-history", actor.definePrefab([]), () => {
-        useTransform3D();
+        actor.useTransform3D();
       });
       await handle.engine.use(Still._plugin);
       Still._plugin.spawn();
@@ -530,7 +502,7 @@ describe("transform:3d reader on real wasm", () => {
       // so renders 0..4 stay 0 and renders 5..7 snap to 100.
       let step = 0;
       const Jumper = actor.defineActor("reader3d-teleport", actor.definePrefab([]), () => {
-        const transform = useTransform3D();
+        const transform = actor.useTransform3D();
         onUpdate(() => {
           step += 1;
           if (step === 2) transform.teleport(100, 0, 0);
@@ -597,7 +569,7 @@ describe("transform:3d reader on real wasm", () => {
       await handle.engine.use(Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 }, maxEntities: 32 }));
       const physics = handle.engine.inject("physics3d");
       const Placed = actor.defineActor("reader3d-keep-node", actor.definePrefab([]), () => {
-        const transform = useTransform3D();
+        const transform = actor.useTransform3D();
         transform.setPosition(7, 7, 7);
         transform.setScale(2, 2, 2);
       });
@@ -733,7 +705,7 @@ describe("transform:3d reader has on real wasm", () => {
         "has-3d-dormant-probe",
         actor.definePrefab([{ def: Marker, defaults: { v: 1 } }]),
         () => {
-          useTransform3D();
+          actor.useTransform3D();
         },
       );
       await handle.engine.use(Actor._plugin);

@@ -16,10 +16,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** A string-list key of a parsed tsconfig; an absent key reads as an empty list. */
-function readList(config: unknown, key: string): string[] {
-  if (!isRecord(config)) return [];
-  const value: unknown = config[key];
+/** The paths of a string list of a parsed tsconfig; an absent or malformed list reads as empty. */
+function pathsOf(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const items: unknown[] = value;
   return items.flatMap((item) => (typeof item === "string" ? [normalize(item)] : []));
@@ -29,7 +27,9 @@ function readList(config: unknown, key: string): string[] {
 function readScope(): TestScope {
   const read = ts.readConfigFile(join(packageDir, "tsconfig.test.json"), ts.sys.readFile);
   expect(read.error).toBeUndefined();
-  return { include: readList(read.config, "include"), exclude: readList(read.config, "exclude") };
+  const config: unknown = read.config;
+  if (!isRecord(config)) return { include: [], exclude: [] };
+  return { include: pathsOf(config["include"]), exclude: pathsOf(config["exclude"]) };
 }
 
 /** True when `path` is `folder` or lies under it. */

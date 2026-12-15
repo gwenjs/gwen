@@ -152,16 +152,16 @@ function isPhysics2dEngineCtor(
 
 describe("physics2d export inventory", () => {
   it("the physics2d glue members that throw equal the physics2d lock fallible list", async () => {
-    expect(errorCode("INVALID_QUERY")).toBe("PHYSICS2D:INVALID_QUERY");
-    expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS2D:INVALID_STEP_DELTA");
+    expect(Physics2DErrorCodes.INVALID_QUERY).toBe("PHYSICS2D:INVALID_QUERY");
+    expect(Physics2DErrorCodes.INVALID_STEP_DELTA).toBe("PHYSICS2D:INVALID_STEP_DELTA");
 
     const glue = await loadPhysics2dGlue();
     expect(glueThrowingNames(glue)).toEqual([...lockFallible()].sort());
   });
 
   it("has no known-panic row", async () => {
-    expect(errorCode("INVALID_QUERY")).toBe("PHYSICS2D:INVALID_QUERY");
-    expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS2D:INVALID_STEP_DELTA");
+    expect(Physics2DErrorCodes.INVALID_QUERY).toBe("PHYSICS2D:INVALID_QUERY");
+    expect(Physics2DErrorCodes.INVALID_STEP_DELTA).toBe("PHYSICS2D:INVALID_STEP_DELTA");
 
     const glue = await loadPhysics2dGlue();
     glue.initSync({ module: physics2dWasmBytes() });
@@ -185,11 +185,6 @@ describe("physics2d export inventory", () => {
     }
   });
 });
-
-function errorCode(key: string): unknown {
-  if (!Object.hasOwn(Physics2DErrorCodes, key)) return undefined;
-  return Object.entries(Physics2DErrorCodes).find(([name]) => name === key)?.[1];
-}
 
 function thrownWasmCode(run: () => unknown): unknown {
   try {
