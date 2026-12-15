@@ -387,7 +387,8 @@ export function useActor<Props, PublicAPI>(
         };
       }
       // A public API that is an object or a function is read in place. A primitive is boxed to read its properties.
-      const holder: Record<string, unknown> = isObjectLike(api) ? api : Object(api);
+      const holder: unknown = isObjectLike(api) ? api : Object(api);
+      if (!isObjectLike(holder)) return undefined; // unreachable: Object() always returns an object
       const value: unknown = holder[prop];
       if (typeof value === "function") {
         // The method is read again at call time, so `this` is the API (its box, for a primitive).
