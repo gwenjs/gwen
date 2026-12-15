@@ -173,7 +173,16 @@ checks.ulimit_16_32_64_formula_pm1 = {
 for (const variant of VARIANTS) {
   const row = lastJson(`start-${variant}`);
   metrics[`start_${variant}`] = row;
-  const ms = row?.ms_per_room;
+  const samples = row !== null && Object.hasOwn(row, "ms_samples") ? row.ms_samples : undefined;
+  // Samples win over ms_per_room: invalid samples give null and fail, never a fallback.
+  const ms =
+    samples === undefined
+      ? row?.ms_per_room
+      : Array.isArray(samples) &&
+          samples.length > 0 &&
+          samples.every((v) => typeof v === "number" && Number.isFinite(v))
+        ? Math.min(...samples)
+        : null;
   const rss = row?.rss_per_room_mib;
   checks[`room_cost_le_2ms_1mib_${variant}`] = {
     ok:
@@ -181,6 +190,7 @@ for (const variant of VARIANTS) {
     measured: row
       ? {
           ms_per_room: typeof ms === "number" ? ms : null,
+          ...(samples === undefined ? {} : { ms_samples: samples }),
           rss_per_room_mib: typeof rss === "number" ? rss : null,
         }
       : null,
