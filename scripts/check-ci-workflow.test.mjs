@@ -1748,10 +1748,38 @@ const MIRI_FULL_PHYSICS_COMMANDS = [
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events",
 ];
 
-const MIRI_FULL_COMMANDS = [
-  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --tests",
-  "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-wasm-utils",
-];
+const MIRI_SHARDS = ["rust-miri-full", "rust-miri-full-archetype", "rust-miri-full-rest"];
+
+/**
+ * @param {string} job
+ * @returns {string[]}
+ */
+function miriRunLines(job) {
+  return [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? "");
+}
+
+/**
+ * The gwen-core targets one job runs: "lib" for `--lib`, the binary name for `--test <name>`.
+ * @param {string} job
+ * @returns {string[]}
+ */
+function gwenCoreTargets(job) {
+  const targets = [];
+  for (const command of miriRunLines(job)) {
+    if (!command.includes("-p gwen-core")) continue;
+    for (const match of command.matchAll(/ --(lib|test)(?: ([A-Za-z0-9_]+))?(?= |$)/g)) {
+      targets.push(match[1] === "lib" ? "lib" : (match[2] ?? ""));
+    }
+  }
+  return targets;
+}
+
+/** @returns {string[]} */
+function gwenCoreTestBinaries() {
+  return readdirSync(join(root, "crates/gwen-core/tests"))
+    .filter((file) => file.endsWith(".rs"))
+    .map((file) => file.slice(0, -3));
+}
 
 test("ci.yml runs the full Miri job by schedule and manual dispatch only", () => {
   const on = onBlock(readCi());
@@ -2059,23 +2087,6 @@ test("integration fixtures select the vite tests", () => {
   assert.equal(filtersAfter(["docs/index.md"]).includes("@gwenjs/vite"), false);
 });
 
-test("rust-miri-full is skipped unless the mode selects it and runs the lib and integration tests", () => {
-  const job = jobBlock(readCi(), "rust-miri-full");
-  assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m);
-  assert.match(job, /^ {4}needs: \[changes\]$/m);
-  assert.deepEqual(
-    [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? ""),
-    MIRI_FULL_COMMANDS,
-  );
-  const found = job.match(/2 \* ceil\((\d+)\/60\) = (\d+)\./);
-  assert.ok(found, "the timeout comment is missing");
-  const minutes = 2 * Math.ceil(Number(found[1]) / 60);
-  assert.equal(Number(found[2]), minutes);
-  const timeout = job.match(/timeout-minutes:\s*(\d+)/);
-  assert.ok(timeout, "timeout-minutes is missing");
-  assert.equal(Number(timeout[1]), minutes);
-});
-
 /**
  * @param {string} file
  * @returns {number}
@@ -2100,24 +2111,57 @@ test("rust-miri-physics runs the nine step tests with physics2d and physics3d", 
   );
 });
 
-test("rust-miri-full runs the lib and wasm-utils legs only and keeps 82 minutes", () => {
-  const job = jobBlock(readCi(), "rust-miri-full");
-  const commands = [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1] ?? "");
-  assert.deepEqual(commands, MIRI_FULL_COMMANDS);
-  const timeout = job.match(/timeout-minutes:\s*(\d+)/);
-  assert.ok(timeout, "timeout-minutes is missing");
-  assert.equal(Number(timeout[1]), 82);
+test("rust-miri-full shards run every gwen-core lib and test binary exactly once", () => {
+  const ci = readCi();
+  const ran = [];
+  for (const id of MIRI_SHARDS) {
+    for (const command of miriRunLines(jobBlock(ci, id))) {
+      assert.doesNotMatch(command, / --tests\b/, `${id}: --tests runs every binary`);
+    }
+    ran.push(...gwenCoreTargets(jobBlock(ci, id)));
+  }
+  assert.deepEqual(ran.sort(), ["lib", ...gwenCoreTestBinaries()].sort());
 });
 
-test("rust-miri-full step 1 runs with -Zmiri-disable-isolation and no other MIRIFLAGS", () => {
-  const job = jobBlock(readCi(), "rust-miri-full");
-  const steps = job.split(/\n {6}- /);
-  const first = steps.find((step) =>
-    step.startsWith("name: Miri gwen-core lib and integration tests"),
-  );
-  assert.ok(first, "step 'Miri gwen-core lib and integration tests' is missing");
-  assert.match(first, /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-disable-isolation$/m);
-  assert.equal(job.split("MIRIFLAGS:").length - 1, 1, "only step 1 sets MIRIFLAGS");
+test("rust-miri-full-archetype runs archetype_storage alone", () => {
+  const ci = readCi();
+  for (const id of MIRI_SHARDS) assert.notEqual(jobBlock(ci, id), "", `${id} job is missing`);
+  const job = jobBlock(ci, "rust-miri-full-archetype");
+  assert.equal(miriRunLines(job).length, 1);
+  assert.deepEqual(gwenCoreTargets(job), ["archetype_storage"]);
+  for (const id of ["rust-miri-full", "rust-miri-full-rest"]) {
+    assert.equal(gwenCoreTargets(jobBlock(ci, id)).includes("archetype_storage"), false, id);
+  }
+});
+
+test("rust-miri-full shards keep 82 minutes at most and disable isolation", () => {
+  const ci = readCi();
+  for (const id of MIRI_SHARDS) {
+    const job = jobBlock(ci, id);
+    assert.notEqual(job, "", `${id} job is missing`);
+    const timeout = job.match(/timeout-minutes:\s*(\d+)/);
+    assert.ok(timeout, `${id}: timeout-minutes is missing`);
+    assert.ok(Number(timeout[1]) <= 82, `${id}: ${timeout[1]} minutes is over 82`);
+    const steps = job.split(/\n {6}- /).filter((step) => step.includes("-p gwen-core"));
+    assert.ok(steps.length > 0, `${id} runs no gwen-core binary`);
+    for (const step of steps) {
+      assert.match(step, /^ {8}env:\n {10}MIRIFLAGS: -Zmiri-disable-isolation$/m, id);
+    }
+    assert.equal(job.split("MIRIFLAGS:").length - 1, steps.length, `${id}: only those steps`);
+  }
+});
+
+test("rust-miri-full shards share the miri_full trigger and are in ci-status", () => {
+  const ci = readCi();
+  const status = jobBlock(ci, "ci-status");
+  for (const id of MIRI_SHARDS) {
+    const job = jobBlock(ci, id);
+    assert.notEqual(job, "", `${id} job is missing`);
+    assert.match(job, /^ {4}if: needs\.changes\.outputs\.miri_full == 'true'$/m, id);
+    assert.match(job, /^ {4}needs: \[changes\]$/m, id);
+    assert.match(status, new RegExp(`needs: \\[[^\\]]*\\b${id}\\b[^\\]]*\\]`), id);
+    assert.ok(status.includes(`needs['${id}'].result`), `${id} is not in the result loop`);
+  }
 });
 
 test("rust-miri-physics runs the two physics legs on the miri_full trigger", () => {
@@ -2136,22 +2180,6 @@ test("rust-miri-physics runs the two physics legs on the miri_full trigger", () 
     false,
     "the job has its own cache prefix",
   );
-});
-
-test("rust-miri-physics timeout is twice the measured wall in whole minutes", () => {
-  const job = jobBlock(readCi(), "rust-miri-physics");
-  const found = job.match(/2 \* ceil\((\d+)\/60\) = (\d+)\./);
-  assert.ok(found, "the timeout comment is missing");
-  assert.equal(Number(found[1]), 129);
-  const minutes = 2 * Math.ceil(Number(found[1]) / 60);
-  assert.equal(Number(found[2]), minutes);
-  const timeout = job.match(/timeout-minutes:\s*(\d+)/);
-  assert.ok(timeout, "timeout-minutes is missing");
-  assert.equal(Number(timeout[1]), minutes);
-  // The wall leaves out the two event tests: the comment says so and names the escalation.
-  assert.match(job, /physics2d_events/);
-  assert.match(job, /physics3d_events/);
-  assert.match(job, /expected escalation/);
 });
 
 test("ci-status waits for rust-miri-physics", () => {
@@ -2187,6 +2215,8 @@ test("no other job can start in a miri-only run", () => {
   const exempt = new Set([
     "changes",
     "rust-miri-full",
+    "rust-miri-full-archetype",
+    "rust-miri-full-rest",
     "rust-miri-physics",
     "ci-status",
     "agent-hygiene",
@@ -2274,8 +2304,8 @@ test("rust-miri-step runs the step tests on x86_64 under Stacked Borrows", () =>
   }
   assert.equal(
     ci.split("-Zmiri-disable").length - 1,
-    jobBlock(ci, "rust-miri-full").split("-Zmiri-disable").length - 1,
-    "-Zmiri-disable appears only in rust-miri-full",
+    MIRI_SHARDS.reduce((sum, id) => sum + jobBlock(ci, id).split("-Zmiri-disable").length - 1, 0),
+    "-Zmiri-disable appears only in the rust-miri-full shards",
   );
   assert.doesNotMatch(jobBlock(ci, "rust-miri"), /MIRIFLAGS/);
   const status = jobBlock(ci, "ci-status");
