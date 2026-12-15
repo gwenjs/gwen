@@ -18,6 +18,9 @@ describe("Physics3D entity API guards on real wasm, called from JS", () => {
       expect(() => {
         service.createBody(1);
       }).toThrow(GwenError);
+      expect(() => {
+        service.createBody(1);
+      }).toThrow(expect.objectContaining({ code: "CORE:INVALID_ENTITY_ID" }));
       expect(service.getBodyCount()).toBe(0);
     } finally {
       await handle.dispose();
