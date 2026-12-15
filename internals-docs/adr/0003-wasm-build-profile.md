@@ -4,7 +4,7 @@ Contributor note. Not an end-user guide.
 
 ## Status
 
-Proposed. 2026-12-14. The profile choice is the maintainer's. This record holds the numbers and the recommendation. It becomes Accepted when the choice is applied (P-93-3).
+Accepted. 2026-12-14. The maintainer chose the profiles on 2026-12-14. This record holds the numbers, the recommendation and the decision. The choice is applied by P-93-3.
 
 Owner: Jonathan Moutier. Issue: #93. Supersedes no ADR. ADR 0006 kept this number free for this record.
 
@@ -101,15 +101,21 @@ Commit 66f5a6f28. Rule winner `P3:S0`. Every cell is flagged `re-run`: spread ab
 
 ## Recommendation
 
-This section is a recommendation, not a decision.
+This section holds the recommendation that was made before the decision. The Decision section below is what applies.
 
 - physics2d and physics3d: `P1:S1`, the rule winner on both.
 - light: `P3:S0` by the rule, but every cell is flagged `re-run`. Run the light matrix again on a quiet machine, or on CI, before applying it.
 - `L1`: only together with the D-93-c crate split. Without the split, LTO is not applied.
 - `S1` means WebAssembly SIMD (`simd128`). Every browser the engine supports must run it. The maintainer confirms that baseline.
 
-## Open for the maintainer
+## Decision
 
-- The profile per variant: apply the recommendation or choose another cell.
-- The browser baseline: accept WebAssembly SIMD (`simd128`) as required, or keep `S0`.
-- Whether to re-record `wasm-size.json` with the chosen profiles (P-93-3).
+The maintainer decided on 2026-12-14. Three decisions:
+
+- physics2d and physics3d ship `P1:S1`: `opt-level` z, `wasm-opt -Oz` and WebAssembly SIMD (`-C target-feature=+simd128`). It is the rule winner on both. The default comes from the key `targetFeature` of the two rows of `builds` in `wasm-size.json`, not from a name in `scripts/build-wasm.sh`. `--cell` still overrides it.
+- The browser baseline is Chrome 91, Firefox 89 and Safari 16.4, the first versions with WebAssembly SIMD. The physics builds need it. The light build needs no SIMD.
+- light keeps `P1:S0`. The rule picks `P3:S0` (bench 0.828, brotli 1.001), but no cell is under the 5 % spread in two runs. In run-3 (macOS arm64, load 15 at the start) every cell is flagged `re-run`, with a spread of 7.49 % to 34.93 %. In run-4 (commit 72278ddbb, load 2.09 at the start) every cell is flagged `re-run`, with a spread of 23.83 % to 288.04 %. A quieter machine did not give a stable bench, so the gain of `P3:S0` is not proven and the profile of today stays.
+
+Effect on the physics results: `simd128` changes the result of physics3d bit for bit. The golden state hash of the integration test moves from 2972392379 (`P1:S0`) to 70152735 (`P1:S1`), measured on a local physics3d build in the dev and the prod project. The replays recorded with an older physics3d build do not match the new build. One build stays deterministic in every instance mode: alone, interleaved, shared, auto and isolated give the same hash. The physics2d hash 1648044585 is unchanged. The size baselines of `wasm-size.json` are re-recorded from the CI measure of the `P1:S1` build (`https://github.com/gwenjs/gwen/actions/runs/49489739781/job/152357057709`, job `WASM size budget`). physics3d: raw 1299348, gzip 558545 (was 568084), brotli 434123 (was 439634). physics2d is +0.2 % brotli on CI (339834 against 339179), within budget, so its baseline is kept.
+
+Not changed: physics3d-bvh, physics3d-fracture and build-tools keep `P1:S0`, and so does every `-dev` build. The Rapier `simd8` feature (`S1R`) stays off. `L1` waits for the D-93-c crate split.

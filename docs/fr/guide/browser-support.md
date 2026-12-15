@@ -1,9 +1,19 @@
 ---
 title: Support navigateur
-description: La politique de sécurité de contenu dont une page a besoin pour charger le cœur WASM de GWEN.
+description: Les versions de navigateur et la politique de sécurité de contenu dont une page a besoin pour charger le cœur WASM de GWEN.
 ---
 
 # Support navigateur
+
+## Versions de navigateur
+
+Les builds physique (`physics2d` et `physics3d`) utilisent WebAssembly SIMD (`simd128`). Ils tournent sur :
+
+- Chrome 91+
+- Firefox 89+
+- Safari 16.4+
+
+Le build `light` n'a pas besoin de SIMD.
 
 ## Content Security Policy
 

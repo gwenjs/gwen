@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -626,35 +635,50 @@ test('binaryen archives are pinned by sha256 and the workflow checks them', () =
   );
 });
 
+/**
+ * Change marker of a file: its mtime, or null when it is absent.
+ * @param {string} file
+ * @returns {number | null}
+ */
+function mark(file) {
+  try {
+    return statSync(file).mtimeMs;
+  } catch {
+    return null;
+  }
+}
+
 test('the toolchain stamp is not in the core package', () => {
   const core = path.join(repoRoot, 'packages/core');
-  const stamp = path.join(core, 'wasm/toolchain.json');
-  mkdirSync(path.dirname(stamp), { recursive: true });
-  const previous = (() => {
-    try {
-      return readFileSync(stamp);
-    } catch {
-      return null;
-    }
-  })();
-  writeFileSync(stamp, '{"rust":"1.99.0","wasmPack":"0.13.1","wasmOpt":"133"}\n');
+  const realStamp = path.join(core, 'wasm/toolchain.json');
+  const before = mark(realStamp);
+  // Pack a temp copy: the build-wasm dry runs snapshot the real packages/core/wasm.
+  const copy = mkdtempSync(path.join(tmpdir(), 'gwen-core-pack-'));
   try {
+    cpSync(path.join(core, 'package.json'), path.join(copy, 'package.json'));
+    for (const file of ['dist/index.js', 'wasm/light/gwen_core_bg.wasm', 'wasm/toolchain.json']) {
+      mkdirSync(path.dirname(path.join(copy, file)), { recursive: true });
+      writeFileSync(path.join(copy, file), '{"rust":"1.99.0","wasmPack":"0.13.1","wasmOpt":"133"}\n');
+    }
+    for (const file of ['LICENSE', 'THIRD-PARTY-NOTICES']) writeFileSync(path.join(copy, file), 'x\n');
     // agent-hygiene does not install the workspace. pnpm pack then exits 1
     // with ERR_PNPM_CANNOT_RESOLVE_WORKSPACE_PROTOCOL. npm pack reads the
     // same files field, including the negation, without that install.
     const result = spawnSync(
       'npm',
       ['pack', '--dry-run', '--ignore-scripts', '--pack-destination', tmpdir()],
-      { cwd: core, encoding: 'utf8' },
+      { cwd: copy, encoding: 'utf8' },
     );
     const listing = `${result.stdout}\n${result.stderr}`;
     assert.equal(result.status, 0, listing);
     assert.ok(listing.includes('@gwenjs/core'));
+    assert.ok(listing.includes('wasm/light/gwen_core_bg.wasm'), listing);
     assert.equal(listing.includes('toolchain.json'), false);
   } finally {
-    if (previous) writeFileSync(stamp, previous);
-    else rmSync(stamp, { force: true });
+    rmSync(copy, { recursive: true, force: true });
   }
+  // The build-wasm dry runs snapshot this real file: this test must never rewrite it.
+  assert.equal(mark(realStamp), before, 'the test rewrote packages/core/wasm/toolchain.json');
 });
 
 /**

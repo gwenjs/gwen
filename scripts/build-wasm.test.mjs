@@ -134,13 +134,68 @@ test("wasm-opt gets --enable-simd only in cells whose target feature has +simd12
   const noSimd = optsOf(["--cell", "P1:S0", "--only", "physics2d"]);
   assert.equal(noSimd.length, 1);
   for (const run of noSimd) assert.deepEqual(enablesOf(run).sort(), [...ENABLES].sort());
+  // --cell P1:S0 beats the manifest default: no +simd128 reaches wasm-pack either.
+  const noSimdPacks = runsOf(dryRun(["--cell", "P1:S0", "--only", "physics2d"]).stdout).filter(
+    isPack,
+  );
+  assert.equal(noSimdPacks.length, 1);
+  assert.equal(noSimdPacks[0]?.env.includes("+simd128"), false, noSimdPacks[0]?.env);
   const defaults = optsOf([]);
   assert.equal(defaults.length, 8);
-  for (const run of defaults)
-    assert.deepEqual(enablesOf(run).sort(), [...ENABLES].sort(), run.argv);
+  const withSimd = defaults.filter((run) => enablesOf(run).includes("--enable-simd"));
+  assert.equal(withSimd.length, 2, withSimd.map((run) => run.argv).join("\n"));
+  for (const run of defaults) {
+    const expected = withSimd.includes(run) ? [...ENABLES, "--enable-simd"] : ENABLES;
+    assert.deepEqual(enablesOf(run).sort(), [...expected].sort(), run.argv);
+  }
   const body = /^WASM_OPT_FEATURES=\(([^)]*)\)/m.exec(fs.readFileSync(script, "utf8"));
   assert.notEqual(body, null);
   assert.equal(body?.[1].includes("--enable-simd"), false);
+});
+const SIMD_VARIANTS = ["physics2d", "physics3d"];
+const SIMD_FLAG = "-C target-feature=+simd128";
+const isSimdOpt = (run) => run.argv.split(/\s+/).includes("--enable-simd");
+test("a default build passes -C target-feature=+simd128 to wasm-pack for physics2d and physics3d only", () => {
+  const result = dryRun([]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const packs = runsOf(result.stdout).filter(isPack);
+  assert.equal(packs.length, 9);
+  const withSimd = packs.filter((run) => run.env.includes(SIMD_FLAG));
+  const expected = packs.filter((run) =>
+    SIMD_VARIANTS.some((variant) => outOf(run.argv, variant, false)),
+  );
+  assert.equal(expected.length, 2);
+  assert.deepEqual(
+    withSimd.map((run) => run.argv),
+    expected.map((run) => run.argv),
+  );
+  // A3: --cell P1:S0 beats the manifest default, so no +simd128 reaches wasm-pack.
+  const cell = dryRun(["--cell", "P1:S0", "--only", "physics2d"]);
+  assert.equal(cell.status, 0, cell.stderr || cell.stdout);
+  const cellPacks = runsOf(cell.stdout).filter(isPack);
+  assert.equal(cellPacks.length, 1);
+  assert.equal(cellPacks[0]?.env.includes("+simd128"), false, cellPacks[0]?.env);
+});
+test("a default build passes --enable-simd to wasm-opt for physics2d and physics3d only", () => {
+  const result = dryRun([]);
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  const opts = runsOf(result.stdout).filter(isOpt);
+  assert.equal(opts.length, 8);
+  const withSimd = opts.filter(isSimdOpt);
+  const expected = opts.filter((run) =>
+    SIMD_VARIANTS.some((variant) => outOf(run.argv, variant, false)),
+  );
+  assert.equal(expected.length, 2);
+  assert.deepEqual(
+    withSimd.map((run) => run.argv),
+    expected.map((run) => run.argv),
+  );
+  // A3: --cell P1:S0 beats the manifest default, so wasm-opt gets no --enable-simd.
+  const cell = dryRun(["--cell", "P1:S0", "--only", "physics2d"]);
+  assert.equal(cell.status, 0, cell.stderr || cell.stdout);
+  const cellOpts = runsOf(cell.stdout).filter(isOpt);
+  assert.equal(cellOpts.length, 1);
+  assert.equal(isSimdOpt(cellOpts[0]), false, cellOpts[0]?.argv);
 });
 test("every wasm-pack build carries both --remap-path-prefix flags in RUSTFLAGS", () => {
   const result = dryRun([]);
