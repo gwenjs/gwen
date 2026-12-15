@@ -10,12 +10,16 @@ import { factoryOf } from "../../src/scene/runtime/dev-seam";
 import { HOT_FACTORY } from "../../src/system/runtime/dev-seam";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
 import { _withSceneContext, useSystem } from "../../src/scene/runtime/scene-context";
+import { hasKey } from "../../src/utils/guards";
+import { createSystemHandleOf, useSystemOf } from "../helpers/js-callers.mjs";
 
 /** Serves `served` through `get` only: `in` on the result is false for every served key. */
 function servedByGet<T extends object>(target: T, served: Record<string, unknown>): T {
   return new Proxy(target, {
-    get: (t, key, receiver) =>
-      typeof key === "string" && key in served ? served[key] : Reflect.get(t, key, receiver),
+    get: (t, key) => {
+      if (typeof key === "string" && key in served) return served[key];
+      return hasKey(t, key) ? t[key] : undefined;
+    },
   });
 }
 
@@ -70,34 +74,24 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
   });
 
   it("a primitive plugin reads undefined for the hooks like a direct property read", () => {
-    // The types reject a primitive plugin: `Reflect.apply` hands one to the public functions.
-    const handleOf = (inner: unknown): ReturnType<typeof createSystemHandle> =>
-      Reflect.apply(createSystemHandle, undefined, [inner]);
-    const useAny = (inner: unknown): ReturnType<typeof useSystem> =>
-      Reflect.apply(useSystem, undefined, [inner]);
-
+    // The types reject a primitive plugin: the plain JavaScript callers hand one to the public functions.
     for (const primitive of [42, "text", true]) {
-      const { handle } = handleOf(primitive);
+      const { handle } = createSystemHandleOf(primitive);
       expect(handle.isolated).toBe(false);
       expect(handle.active).toBe(true);
       expect(() => handle.pause()).not.toThrow();
     }
 
     const ctx = _withSceneContext(() => {
-      useAny(42);
+      useSystemOf(42);
     });
     expect(ctx.handles).toHaveLength(1);
     expect(ctx.systems).toHaveLength(1);
   });
 
   it("a null or undefined plugin throws a TypeError on the first hook read", () => {
-    const handleOf = (inner: unknown): ReturnType<typeof createSystemHandle> =>
-      Reflect.apply(createSystemHandle, undefined, [inner]);
-    const useAny = (inner: unknown): ReturnType<typeof useSystem> =>
-      Reflect.apply(useSystem, undefined, [inner]);
-
-    expect(() => handleOf(null).handle.isolated).toThrow(TypeError);
-    expect(() => _withSceneContext(() => void useAny(undefined))).toThrow(TypeError);
+    expect(() => createSystemHandleOf(null).handle.isolated).toThrow(TypeError);
+    expect(() => _withSceneContext(() => void useSystemOf(undefined))).toThrow(TypeError);
   });
 });
 
@@ -105,7 +99,7 @@ describe("a hot member is a direct read", () => {
   it("serves a get-only proxy over a function and throws the native message for undefined", () => {
     const record: SceneRecord = { engines: new Set() };
     const factory = new Proxy(() => 0, {
-      get: (t, key, receiver) => (key === HOT_SCENE ? record : Reflect.get(t, key, receiver)),
+      get: (t, key) => (key === HOT_SCENE ? record : hasKey(t, key) ? t[key] : undefined),
     });
     expect(sceneRecordOf(factory)).toBe(record);
     expect(sceneRecordOf(() => 0)).toBeUndefined();
@@ -114,14 +108,12 @@ describe("a hot member is a direct read", () => {
       throw new Error("not called");
     };
     const plugin = new Proxy(plain, {
-      get: (t, key, receiver) => (key === HOT_FACTORY ? built : Reflect.get(t, key, receiver)),
+      get: (t, key) => (key === HOT_FACTORY ? built : hasKey(t, key) ? t[key] : undefined),
     });
     expect(factoryOf(plugin)).toBe(built);
     expect(factoryOf(plain)).toBeUndefined();
 
-    const useAny = (inner: unknown): ReturnType<typeof useSystem> =>
-      Reflect.apply(useSystem, undefined, [inner]);
-    expect(() => _withSceneContext(() => void useAny(undefined))).toThrow(
+    expect(() => _withSceneContext(() => void useSystemOf(undefined))).toThrow(
       "Cannot read properties of undefined (reading '_discover')",
     );
   });

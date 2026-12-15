@@ -4,6 +4,7 @@ import { stubComponent, stubHealth } from "../helpers/stub-component";
 import { describe, it, expect } from "vitest";
 import { CoreErrorCodes } from "../../src/errors.generated";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
+import { definePrefabOf } from "../helpers/js-callers.mjs";
 
 // Minimal component-like objects for testing (no real ECS needed)
 const Position = stubComponent("Position");
@@ -193,7 +194,7 @@ describe("definePrefab", () => {
 });
 
 function defineRaw(entries: readonly unknown[]): void {
-  Reflect.apply(definePrefab, undefined, [entries]);
+  definePrefabOf(entries);
 }
 
 function catchError(run: () => void): unknown {

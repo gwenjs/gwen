@@ -29,6 +29,8 @@ import { defineScene } from "../../src/scene/index";
 import { defineSceneRouter } from "../../src/router/defines/define-scene-router";
 import { useSceneRouter } from "../../src/router/uses/use-scene-router";
 import { activateTestWasm } from "../helpers/activate-test-wasm";
+import { isEntityDormantOf } from "../helpers/js-callers.mjs";
+import { isEntityDormant } from "../../src/index";
 
 const Hp = stubValue("Hp");
 const TestPrefab = definePrefab([{ def: Hp, defaults: { value: 100 } }]);
@@ -1343,17 +1345,6 @@ describe("isEntityDormant", () => {
     for (const engine of engines.splice(0)) await engine.stop();
   });
 
-  /**
-   * The public read. The presence assertion is the first thing a core without
-   * `isEntityDormant` fails, so the base fails on an assertion and not on a TypeError.
-   */
-  async function dormancyRead(): Promise<(engine: GwenEngine, id: unknown) => unknown> {
-    const read: unknown = Reflect.get(await import("../../src/index"), "isEntityDormant");
-    expect(typeof read).toBe("function");
-    if (typeof read !== "function") throw new Error("isEntityDormant is not exported");
-    return (engine, id) => Reflect.apply(read, undefined, [engine, id]);
-  }
-
   async function dormancyPool(size: number, maxEntities = 32, withRow = true) {
     const engine = await createEngine({ maxEntities });
     engines.push(engine);
@@ -1368,7 +1359,6 @@ describe("isEntityDormant", () => {
   }
 
   it("isEntityDormant is false for an acquired pooled actor, true once its release is flushed, and false again after the next acquire of the same id", async () => {
-    const isEntityDormant = await dormancyRead();
     const { engine, pool } = await dormancyPool(2);
     const id = pool.acquire();
     expect(isEntityDormant(engine, id)).toBe(false);
@@ -1383,7 +1373,6 @@ describe("isEntityDormant", () => {
   });
 
   it("isEntityDormant stays false for an actor released in the current frame and turns true when the frame ends", async () => {
-    const isEntityDormant = await dormancyRead();
     const { engine, pool } = await dormancyPool(1);
     const id = pool.acquire();
     pool.release(id);
@@ -1394,7 +1383,6 @@ describe("isEntityDormant", () => {
   });
 
   it("isEntityDormant is false for a destroyed pooled actor, a stale generation, a never allocated index, an index past the capacity and the empty reference", async () => {
-    const isEntityDormant = await dormancyRead();
     const { engine, pool } = await dormancyPool(1, 4);
     const id = pool.acquire();
     pool.release(id);
@@ -1416,7 +1404,6 @@ describe("isEntityDormant", () => {
   });
 
   it("isEntityDormant answers for its own engine when two engines hold the same entity ids", async () => {
-    const isEntityDormant = await dormancyRead();
     const a = await dormancyPool(1);
     const b = await dormancyPool(1);
     const idA = a.pool.acquire();
@@ -1431,7 +1418,6 @@ describe("isEntityDormant", () => {
   });
 
   it("isEntityDormant is false for a released pooled actor that has no component row", async () => {
-    const isEntityDormant = await dormancyRead();
     const { engine, pool } = await dormancyPool(1, 32, false);
     const id = pool.acquire();
     pool.release(id);
@@ -1442,11 +1428,10 @@ describe("isEntityDormant", () => {
   });
 
   it("isEntityDormant throws CORE:INVALID_ENTITY_ID with its documented message for an id that is not a bigint", async () => {
-    const isEntityDormant = await dormancyRead();
     const { engine } = await dormancyPool(1);
     let caught: unknown;
     try {
-      isEntityDormant(engine, 5);
+      isEntityDormantOf(engine, 5);
     } catch (error: unknown) {
       caught = error;
     }
@@ -1460,7 +1445,6 @@ describe("isEntityDormant", () => {
   });
 
   it("isEntityDormant throws CORE:ENGINE_DISPOSED once the engine has stopped", async () => {
-    const isEntityDormant = await dormancyRead();
     const { engine, pool } = await dormancyPool(1);
     const id = pool.acquire();
     pool.release(id);
