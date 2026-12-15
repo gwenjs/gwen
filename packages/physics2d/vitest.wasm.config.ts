@@ -7,7 +7,7 @@ const alias = gwenSourceAliases();
 const shared = {
   globals: false,
   environment: "node" as const,
-  include: ["tests/integration-wasm/**/*.test.ts"],
+  include: ["tests/integration-wasm/**/*.test.{ts,js}"],
   exclude: [...defaultExclude],
 };
 
