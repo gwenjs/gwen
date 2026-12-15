@@ -1,5 +1,4 @@
 /** The dev server reports every reload it decides. An edit inside a folder is left to Vite. */
-import { EventEmitter } from "node:events";
 import {
   mkdirSync,
   mkdtempSync,
@@ -21,196 +20,31 @@ import { ViteErrorCodes } from "../src/errors.generated.js";
 import { gwen } from "../src/index.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 import { flatPlugins } from "./hmr-helpers.js";
-import { createServer, resolveConfig } from "./isolated-server.js";
-
-type WatchEvent = "change" | "add" | "unlink";
-
-/** Everything the fake server records, in call order. */
-type Call =
-  | { kind: "send"; payload: unknown }
-  | { kind: "invalidate"; id: string }
-  | { kind: "log"; level: "info" | "warn" | "error"; message: string }
-  | { kind: "restart" };
-
-/** The `code` of a `gwen:hmr-reload` payload, or "" when the payload has none. */
-function reloadCode(payload: unknown): string {
-  if (typeof payload !== "object" || payload === null) return "";
-  const data: unknown = Reflect.get(payload, "data");
-  if (typeof data !== "object" || data === null) return "";
-  const code: unknown = Reflect.get(data, "code");
-  return typeof code === "string" ? code : "";
-}
-
-class FakeWatcher extends EventEmitter {
-  readonly added: string[] = [];
-  readonly unwatched: string[] = [];
-  add(path?: string): this {
-    if (path !== undefined) this.added.push(path);
-    return this;
-  }
-  unwatch(path: string): this {
-    this.unwatched.push(path);
-    return this;
-  }
-}
-
-class FakeServer {
-  readonly calls: Call[] = [];
-  /** When true, `restart()` rejects with `restart refused`. */
-  restartFails = false;
-  readonly watcher = new FakeWatcher();
-  readonly config: {
-    root: string;
-    logger: Record<"info" | "warn" | "error", (message: string) => void>;
-  };
-  readonly moduleGraph = {
-    getModuleById: (id: string): { id: string } => ({ id }),
-    invalidateModule: (mod: { id: string }): void => {
-      this.calls.push({ kind: "invalidate", id: mod.id });
-    },
-  };
-  /** Vite 8 exposes one channel as `ws` and one as `hot`: both land in the same log. */
-  readonly ws = {
-    send: (payload: unknown): void => {
-      this.calls.push({ kind: "send", payload });
-    },
-    on: (): void => {},
-  };
-  readonly hot = this.ws;
-  readonly middlewares = { use: (): void => {} };
-  /** The specifiers `pluginContainer.resolveId` was asked, in order. */
-  readonly asked: string[] = [];
-  /** What each specifier resolves to. An absent key resolves to null. */
-  readonly resolves = new Map<string, string>();
-  /** When set, `resolveId` waits for it: the server can close while a binary is resolving. */
-  gate: Promise<void> | undefined;
-  /** When set, `resolveId` rejects with this error. */
-  failure: Error | undefined;
-  /** Called when `resolveId` is reached, before it waits for the gate. */
-  onAsked: () => void = () => {};
-  readonly pluginContainer = {
-    resolveId: async (specifier: string): Promise<{ id: string } | null> => {
-      this.asked.push(specifier);
-      this.onAsked();
-      await this.gate;
-      if (this.failure !== undefined) throw this.failure;
-      const id = this.resolves.get(specifier);
-      return id === undefined ? null : { id };
-    },
-  };
-
-  constructor(root: string) {
-    const log = (level: "info" | "warn" | "error") => (message: string) => {
-      this.calls.push({ kind: "log", level, message });
-    };
-    this.config = { root, logger: { info: log("info"), warn: log("warn"), error: log("error") } };
-  }
-
-  get sent(): unknown[] {
-    const out: unknown[] = [];
-    for (const call of this.calls) if (call.kind === "send") out.push(call.payload);
-    return out;
-  }
-
-  get invalidated(): string[] {
-    const out: string[] = [];
-    for (const call of this.calls) if (call.kind === "invalidate") out.push(call.id);
-    return out;
-  }
-
-  get logged(): string[] {
-    const out: string[] = [];
-    for (const call of this.calls)
-      if (call.kind === "log") out.push(`${call.level}:${call.message}`);
-    return out;
-  }
-
-  /** Send codes and restarts, in call order. */
-  get order(): string[] {
-    const out: string[] = [];
-    for (const call of this.calls) {
-      if (call.kind === "send") out.push(`send:${this.codeOf(call.payload)}`);
-      else if (call.kind === "restart") out.push("restart");
-    }
-    return out;
-  }
-
-  codeOf(payload: unknown): string {
-    return reloadCode(payload);
-  }
-
-  restart(): Promise<void> {
-    this.calls.push({ kind: "restart" });
-    if (this.restartFails) return Promise.reject(new Error("restart refused"));
-    return Promise.resolve();
-  }
-}
+import {
+  closeOpenServers,
+  FakeServer,
+  fire,
+  reloadCode,
+  serve,
+  settle,
+} from "./hmr-server-support.js";
+import { createServer } from "./isolated-server.js";
 
 /** What `server.ws.send` receives for one reason. */
 function reload(code: string, file: string, reason: string): unknown {
   return { type: "custom", event: "gwen:hmr-reload", data: { code, file, reason } };
 }
 
-function hookOf(plugin: Plugin, name: string): (...args: unknown[]) => unknown {
-  const found: unknown = Reflect.get(plugin, name);
-  if (typeof found !== "function") throw new Error(`${plugin.name} has no ${name}`);
-  return (...args: unknown[]) => Reflect.apply(found, plugin, args);
+/** `createServer` runs `buildStart` when it boots: the hook is declared, and its call already happened. */
+function hookOf(plugin: Plugin, name: "buildStart"): () => Promise<void> {
+  if (plugin[name] === undefined) throw new Error(`${plugin.name} has no ${name}`);
+  return () => Promise.resolve();
 }
 
 function pluginNamed(option: ReturnType<typeof gwen>, name: string): Plugin {
   const found = flatPlugins(option).find((plugin) => plugin.name === name);
   if (found === undefined) throw new Error(`no plugin named ${name}`);
   return found;
-}
-
-/** Vite 8: an update reaches `handleHotUpdate` AND the watcher; add and unlink reach the watcher only. */
-async function fire(
-  plugins: readonly Plugin[],
-  server: FakeServer,
-  event: WatchEvent,
-  file: string,
-): Promise<void> {
-  if (event === "change") {
-    for (const plugin of plugins) {
-      const handle: unknown = Reflect.get(plugin, "handleHotUpdate");
-      if (typeof handle !== "function") continue;
-      Reflect.apply(handle, plugin, [
-        { file, server, modules: [], timestamp: 0, read: () => Promise.resolve("") },
-      ]);
-    }
-  }
-  server.watcher.emit(event, file);
-  await settle();
-}
-
-/** Lets every queued microtask run: the coalescing of a burst of watcher events. */
-async function settle(): Promise<void> {
-  for (let turn = 0; turn < 4; turn += 1) await Promise.resolve();
-}
-
-async function serve(plugins: readonly Plugin[], server: FakeServer): Promise<void> {
-  const config = await resolveConfig(
-    { configFile: false, root: server.config.root, logLevel: "silent" },
-    "serve",
-  );
-  // Vite's order: `config`, `configResolved`, then `configureServer`.
-  for (const plugin of plugins) {
-    const configure: unknown = Reflect.get(plugin, "config");
-    if (typeof configure === "function") {
-      await Reflect.apply(configure, plugin, [
-        { root: server.config.root },
-        { command: "serve", mode: "development" },
-      ]);
-    }
-  }
-  for (const plugin of plugins) {
-    const resolved: unknown = Reflect.get(plugin, "configResolved");
-    if (typeof resolved === "function") Reflect.apply(resolved, plugin, [config]);
-  }
-  for (const plugin of plugins) {
-    const configure: unknown = Reflect.get(plugin, "configureServer");
-    if (typeof configure === "function") await Reflect.apply(configure, plugin, [server]);
-  }
 }
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
@@ -221,7 +55,8 @@ beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-hmr-server-")));
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await closeOpenServers();
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -447,9 +282,7 @@ describe("per-server disposal", () => {
     );
 
   async function closeServer(server: FakeServer): Promise<void> {
-    const close: unknown = Reflect.get(server, "close");
-    if (typeof close !== "function") throw new Error("server has no close");
-    await Reflect.apply(close, server, []);
+    await server.close();
   }
 
   async function pair(): Promise<{ plugins: Plugin[]; first: FakeServer; second: FakeServer }> {
@@ -538,8 +371,8 @@ const MODULE_SOURCE = 'export default { meta: { name: "score" }, setup() {} };\n
 function textOf(result: unknown): string {
   if (typeof result === "string") return result;
   if (typeof result !== "object" || result === null) return "";
-  const code = Reflect.get(result, "code");
-  return typeof code === "string" ? code : "";
+  if (!("code" in result)) return "";
+  return typeof result.code === "string" ? result.code : "";
 }
 
 describe("gwen.config.ts and src/modules restart the server after the reason", () => {
@@ -652,17 +485,22 @@ describe("gwen.config.ts and src/modules restart the server after the reason", (
 
   it("gwen.config.ts is left out of Vite's own update and another file is not", async () => {
     const { plugins, server } = await booted();
-    const plugin = pluginNamed(plugins, "gwen");
-    expect(typeof Reflect.get(plugin, "hotUpdate")).toBe("function");
-    const update = Reflect.get(plugin, "hotUpdate");
-    if (typeof update !== "function") return;
-    const base = { server, modules: [], timestamp: 0, read: () => Promise.resolve("") };
-    expect(
-      await Reflect.apply(update, plugin, [{ ...base, file: join(root, "gwen.config.ts") }]),
-    ).toEqual([]);
-    expect(
-      await Reflect.apply(update, plugin, [{ ...base, file: join(root, "src/game.ts") }]),
-    ).toBeUndefined();
+    expect(typeof pluginNamed(plugins, "gwen").hotUpdate).toBe("function");
+    const game = write("src/game.ts");
+    const client = server.live.environments.client;
+    // Vite sends nothing for a file that is not in its module graph.
+    await client.transformRequest("/src/game.ts");
+    await client.transformRequest("/gwen.config.ts");
+    const viteSent = (): unknown[] =>
+      server.sent.filter((payload) => {
+        const type =
+          typeof payload === "object" && payload !== null && "type" in payload ? payload.type : "";
+        return type === "update" || type === "full-reload";
+      });
+    await fire(plugins, server, "change", join(root, "gwen.config.ts"));
+    expect(viteSent()).toEqual([]);
+    await fire(plugins, server, "change", game);
+    expect(viteSent()).toHaveLength(1);
   });
 
   it("a real server: a gwen.config.ts change event sends the reason, then restarts", async () => {
@@ -752,9 +590,7 @@ describe("a rebuilt WASM core", () => {
     );
 
   async function closeServer(server: FakeServer): Promise<void> {
-    const close: unknown = Reflect.get(server, "close");
-    if (typeof close !== "function") throw new Error("server has no close");
-    await Reflect.apply(close, server, []);
+    await server.close();
   }
 
   it.each(VARIANTS)(
