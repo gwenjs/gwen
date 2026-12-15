@@ -397,6 +397,57 @@ test('toleranceMinBytes 0 with recomputed budgets fails', () => {
   );
 });
 
+/**
+ * Run the gate on a fixture whose `light-dev` report-only wasm file is absent.
+ * @param {unknown} stamp the toolchain stamp body, or null for no stamp file
+ * @returns {string} stdout of the gate
+ */
+function reportRowOutput(stamp) {
+  const wasm = Buffer.from('gwen-wasm-size-check'.repeat(50));
+  const size = measure(wasm);
+  const body = { ...catalog(size.gzip, size.brotli), reportOnly: { 'light-dev': { path: 'x/absent.wasm' } } };
+  const { root, base } = initRepo(body);
+  try {
+    const wasmPath = path.join(root, 'packages/core/wasm/light/gwen_core_bg.wasm');
+    mkdirSync(path.dirname(wasmPath), { recursive: true });
+    writeFileSync(wasmPath, wasm);
+    if (stamp !== null) {
+      writeFileSync(
+        path.join(root, 'packages/core/wasm/toolchain.json'),
+        `${JSON.stringify(stamp)}\n`,
+      );
+    }
+    return runCli(root, base, { SIZE_BASE: '' }).stdout;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('the gate prints a report-only row read from the toolchain stamp', () => {
+  const stdout = reportRowOutput({
+    ...toolchain,
+    reportOnly: { 'light-dev': { raw: 11, gzip: 22, brotli: 33 } },
+  });
+  assert.ok(stdout.includes('light-dev | 11 | n/a (22) | n/a (33) | — | report'), stdout);
+});
+
+test('the gate prints not recorded when the stamp holds no usable report row', () => {
+  const notRecorded = 'light-dev | — | — | — | — | not recorded';
+  const stamps = [
+    ['a non-object row', { ...toolchain, reportOnly: { 'light-dev': 'oops' } }],
+    ['a null row', { ...toolchain, reportOnly: { 'light-dev': null } }],
+    ['no entry for the name', { ...toolchain, reportOnly: { other: { raw: 1, gzip: 2, brotli: 3 } } }],
+    ['no reportOnly key', toolchain],
+    ['a null reportOnly', { ...toolchain, reportOnly: null }],
+    ['a string reportOnly', { ...toolchain, reportOnly: 'light-dev' }],
+    ['no stamp file', null],
+  ];
+  for (const [label, stamp] of stamps) {
+    const stdout = reportRowOutput(stamp);
+    assert.ok(stdout.includes(notRecorded), `${label}: ${stdout}`);
+  }
+});
+
 test('cli: a higher baseline without a filled section exits 1', () => {
   const wasm = Buffer.from('gwen-wasm-size-check'.repeat(50));
   const size = measure(wasm);
