@@ -222,9 +222,6 @@ describe("defineGwenModule() — definition validation", () => {
       setup: 1,
     });
     expect(error.fields).toEqual(["meta.name", "meta.configKey", "defaults", "setup"]);
-  });
-
-  it("defineGwenModule() runs the same validation", () => {
     expect(() => defineGwenModule({ meta: { name: "" }, setup() {} })).toThrow(
       /KIT:MODULE_INVALID/,
     );
