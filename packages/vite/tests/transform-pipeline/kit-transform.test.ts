@@ -15,18 +15,24 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ConfigEnv, Logger, Plugin, UserConfig, ViteDevServer } from "vite";
+import type { Logger, Plugin, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../../src/errors.generated.js";
-import { build, createServer, withoutPrebundle } from "../isolated-server.js";
+import { build, createServer, resolveConfig, withoutPrebundle } from "../isolated-server.js";
 import { gwen } from "../../src/index.js";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
-import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
+import {
+  createTransformPipeline,
+  type GwenTransformPipelineApi,
+} from "../../src/pipeline/transform-pipeline.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
 import { mapCheck } from "./helpers.js";
 
-const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
+declare global {
+  var __gwenSourceTransformError: typeof GwenError | undefined;
+}
+
 const BUILT_IN_NAMES = [
   "gwen:async-context",
   "gwen:system-name",
@@ -97,10 +103,10 @@ function pipelineNames(plugin: Plugin): readonly string[] {
   return names;
 }
 
-function pipelineApi(plugin: Plugin): Record<string, unknown> | undefined {
-  if (!("api" in plugin)) return undefined;
-  const api: unknown = plugin.api;
-  return isRecord(api) ? api : undefined;
+/** The in-plugin handle of the pipeline plugin. */
+function pipelineApi(plugin: Plugin): GwenTransformPipelineApi {
+  const api: GwenTransformPipelineApi = plugin.api;
+  return api;
 }
 
 function writeConfig(root: string, modules: readonly string[]): void {
@@ -173,7 +179,7 @@ function watchConfigPlugins(
     wrapped.push({
       ...plugin,
       async config(userConfig, env) {
-        const result = await Reflect.apply(hook, this, [userConfig, env]);
+        const result = await hook.call(this, userConfig, env);
         seen = returnedPluginCount(result, name);
         return result;
       },
@@ -183,22 +189,17 @@ function watchConfigPlugins(
 }
 
 function lateRegisterCode(server: ViteDevServer): string | undefined {
-  const plugins: unknown = Reflect.get(server.config, "plugins");
-  if (!Array.isArray(plugins)) return undefined;
-  for (const plugin of plugins) {
-    if (!isRecord(plugin) || plugin["name"] !== "gwen:transform-pipeline") continue;
-    const api = plugin["api"];
-    if (!isRecord(api)) return undefined;
-    const register = api["register"];
-    if (typeof register !== "function") return undefined;
-    try {
-      Reflect.apply(register, api, [{ name: "gwen:after-restart", run: () => [] }]);
-      return undefined;
-    } catch (caught) {
-      return readString(caught, "code");
-    }
+  const pipeline = server.config.plugins.find(
+    (plugin) => plugin.name === "gwen:transform-pipeline",
+  );
+  if (pipeline === undefined) return undefined;
+  const api = pipelineApi(pipeline);
+  try {
+    api.register({ name: "gwen:after-restart", run: () => [] });
+    return undefined;
+  } catch (caught) {
+    return readString(caught, "code");
   }
-  return undefined;
 }
 
 function markerModule(): string {
@@ -324,18 +325,20 @@ function writeTintFixtures(root: string): void {
   );
 }
 
+/**
+ * Loads the project config through the real `config` hook of the `gwen` plugin, on a real resolved
+ * config. Only that plugin is resolved: the other plugins keep their own `configResolved` for the
+ * server of the test. Returns the pipeline plugin that the hook fills.
+ */
 async function loadProject(root: string): Promise<Plugin> {
   const plugins = gwen();
-  let main: Plugin | undefined;
-  let pipeline: Plugin | undefined;
-  for (const plugin of plugins) {
-    if (plugin.name === "gwen") main = plugin;
-    if (plugin.name === "gwen:transform-pipeline") pipeline = plugin;
-  }
+  const main = plugins.find((plugin) => plugin.name === "gwen");
+  const pipeline = plugins.find((plugin) => plugin.name === "gwen:transform-pipeline");
   if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
-  const hook: unknown = main.config;
-  if (typeof hook !== "function") throw new Error("config hook missing");
-  await Reflect.apply(hook, undefined, [{ root } satisfies UserConfig, serveEnv]).then(
+  await resolveConfig(
+    { configFile: false, root, logLevel: "silent", plugins: [main] },
+    "serve",
+  ).then(
     () => undefined,
     () => undefined,
   );
@@ -601,7 +604,7 @@ describe("kit source transforms", () => {
     expect(causeCode(warned)).toBe(ViteErrorCodes.TRANSFORM_UNSUPPORTED);
     expect(causeMessage(warned)).toContain(what);
 
-    Reflect.set(globalThis, "__gwenSourceTransformError", GwenError);
+    globalThis.__gwenSourceTransformError = GwenError;
     try {
       const thrown = await reject(
         'const Ctor = globalThis.__gwenSourceTransformError; throw new Ctor("CORE:X", "bypass");',
@@ -609,7 +612,7 @@ describe("kit source transforms", () => {
       expect(causeCode(thrown)).toBe(ViteErrorCodes.TRANSFORM_UNSUPPORTED);
       expect(causeMessage(thrown)).toContain(coreWhat);
     } finally {
-      Reflect.deleteProperty(globalThis, "__gwenSourceTransformError");
+      globalThis.__gwenSourceTransformError = undefined;
     }
   });
 
@@ -617,7 +620,7 @@ describe("kit source transforms", () => {
     const root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-kit-transform-")));
     mkdirSync(join(root, "src"));
     let server: ViteDevServer | undefined;
-    Reflect.set(globalThis, "__gwenSourceTransformError", GwenError);
+    globalThis.__gwenSourceTransformError = GwenError;
     try {
       writePackage(
         root,
@@ -641,7 +644,7 @@ describe("kit source transforms", () => {
         'Transform "tint:inline" raised "VITE:TRANSFORM_UNSUPPORTED", which is not one of its own codes.',
       );
     } finally {
-      Reflect.deleteProperty(globalThis, "__gwenSourceTransformError");
+      globalThis.__gwenSourceTransformError = undefined;
       await server?.close();
       rmSync(root, { recursive: true, force: true });
     }
@@ -842,10 +845,8 @@ describe("kit source transforms", () => {
       const late: Plugin = {
         name: "test:late-unit",
         configResolved() {
-          const register = api?.["register"];
-          if (typeof register !== "function" || api === undefined) return;
           const unit: GwenSourceTransform = { name: "gwen:late", run: () => [] };
-          Reflect.apply(register, api, [unit]);
+          api.register(unit);
         },
       };
       let server: ViteDevServer | undefined;
@@ -860,14 +861,8 @@ describe("kit source transforms", () => {
         ]);
         let lateError: unknown;
         try {
-          const register = api?.["register"];
-          if (typeof register !== "function" || api === undefined) {
-            lateError = new Error("missing register");
-          } else {
-            const unit: GwenSourceTransform = { name: "gwen:after", run: () => [] };
-            Reflect.apply(register, api, [unit]);
-            lateError = undefined;
-          }
+          const unit: GwenSourceTransform = { name: "gwen:after", run: () => [] };
+          api.register(unit);
         } catch (error) {
           lateError = error;
         }
@@ -890,13 +885,7 @@ describe("kit source transforms", () => {
         server = await openServer(root, [pipeline]);
         let lateError: unknown;
         try {
-          const registerKit = api?.["registerKit"];
-          if (typeof registerKit !== "function" || api === undefined) {
-            lateError = new Error("missing registerKit");
-          } else {
-            Reflect.apply(registerKit, api, [{ name: "tint:late", run: () => [] }]);
-            lateError = undefined;
-          }
+          api.registerKit({ name: "tint:late", run: () => [] });
         } catch (error) {
           lateError = error;
         }
@@ -916,14 +905,10 @@ describe("kit source transforms", () => {
       writeFileSync(join(root, "src", "game.ts"), "export const value = 1;\n");
       const pipeline = await loadProject(root);
       const api = pipelineApi(pipeline);
-      const registerKit = api?.["registerKit"];
-      expect(typeof registerKit).toBe("function");
-      if (typeof registerKit !== "function" || api === undefined) return;
-      Reflect.apply(registerKit, api, [{ name: "tint:inline", run: () => [] }]);
+      api.registerKit({ name: "tint:inline", run: () => [] });
       let duplicate: unknown;
       try {
-        Reflect.apply(registerKit, api, [{ name: "tint:inline", run: () => [] }]);
-        duplicate = undefined;
+        api.registerKit({ name: "tint:inline", run: () => [] });
       } catch (error) {
         duplicate = error;
       }
