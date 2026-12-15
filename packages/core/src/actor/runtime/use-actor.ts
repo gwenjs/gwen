@@ -30,7 +30,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
-import { hasKey } from "../../utils/guards.js";
+import { hasKey, isObjectLike } from "../../utils/guards.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -387,9 +387,7 @@ export function useActor<Props, PublicAPI>(
         };
       }
       // A public API that is an object or a function is read in place. A primitive is boxed to read its properties.
-      const holder: NonNullable<PublicAPI> & object =
-        typeof api === "object" || typeof api === "function" ? api : Object(api);
-      if (!hasKey(holder, prop)) return undefined;
+      const holder: Record<string, unknown> = isObjectLike(api) ? api : Object(api);
       const value: unknown = holder[prop];
       if (typeof value === "function") {
         // The method is read again at call time, so `this` is the API (its box, for a primitive).
