@@ -24,7 +24,7 @@ function keysOf(value: unknown): string[] {
 
 function fieldOf(value: unknown, key: string): unknown {
   if (typeof value !== "object" || value === null) return undefined;
-  return Object.getOwnPropertyDescriptor(value, key)?.value;
+  return Object.entries(value).find(([name]) => name === key)?.[1];
 }
 
 function escapeRegExp(value: string): string {
