@@ -227,6 +227,80 @@ test("room cost above 2.0 ms exits 1 and names room_cost_le_2ms_1mib_light", () 
   }
 });
 
+/**
+ * @param {string} dir
+ * @param {unknown} samples
+ * @param {number} stale
+ */
+function setSamples(dir, samples, stale) {
+  patchOut(dir, "start-physics3d.out", (json) => {
+    json.ms_samples = samples;
+    json.ms_per_room = stale;
+  });
+}
+
+test("room cost judges the minimum of ms_samples, one noisy sample passes", () => {
+  const dir = stage("pass-x64");
+  try {
+    setSamples(dir, [2.4, 0.4, 0.4, 0.4, 0.4], 2.4);
+    const result = assertPass(dir, "x64");
+    assert.equal(result.json?.checks?.room_cost_le_2ms_1mib_physics3d?.measured?.ms_per_room, 0.4);
+  } finally {
+    release(dir);
+  }
+});
+
+test("room cost fails when every ms_sample is over 2.0 ms despite a low ms_per_room", () => {
+  const dir = stage("pass-x64");
+  try {
+    setSamples(dir, [2.3, 2.4, 2.5, 2.6, 2.4], 0.5);
+    const result = assertFailedOnly(dir, "room_cost_le_2ms_1mib_physics3d", "x64");
+    assert.equal(result.json?.checks?.room_cost_le_2ms_1mib_physics3d?.measured?.ms_per_room, 2.3);
+  } finally {
+    release(dir);
+  }
+});
+
+test("room cost ms_samples minimum 2.0 passes", () => {
+  const dir = stage("pass-x64");
+  try {
+    setSamples(dir, [2.0, 2.2, 2.3, 2.4, 2.5], 2.4);
+    const result = assertPass(dir, "x64");
+    assert.equal(result.json?.checks?.room_cost_le_2ms_1mib_physics3d?.measured?.ms_per_room, 2.0);
+  } finally {
+    release(dir);
+  }
+});
+
+test("room cost ms_samples minimum 2.01 fails", () => {
+  const dir = stage("pass-x64");
+  try {
+    setSamples(dir, [2.01, 2.2, 2.3, 2.4, 2.5], 0.5);
+    const result = assertFailedOnly(dir, "room_cost_le_2ms_1mib_physics3d", "x64");
+    assert.equal(result.json?.checks?.room_cost_le_2ms_1mib_physics3d?.measured?.ms_per_room, 2.01);
+  } finally {
+    release(dir);
+  }
+});
+
+test("room cost fails on empty or invalid ms_samples", () => {
+  // patchOut writes JSON, so a NaN sample becomes null.
+  for (const samples of [[], "abc", [0.4, "x"], [0.4, null]]) {
+    const dir = stage("pass-x64");
+    try {
+      setSamples(dir, samples, 0.5);
+      const result = assertFailedOnly(dir, "room_cost_le_2ms_1mib_physics3d", "x64");
+      assert.equal(
+        result.json?.checks?.room_cost_le_2ms_1mib_physics3d?.measured?.ms_per_room,
+        null,
+        JSON.stringify(samples),
+      );
+    } finally {
+      release(dir);
+    }
+  }
+});
+
 test("room cost above 1.0 MiB exits 1 and names room_cost_le_2ms_1mib_light", () => {
   const dir = stage("pass-x64");
   try {
