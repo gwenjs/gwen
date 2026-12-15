@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
+import { createEntityId } from "@gwenjs/schema";
 import * as entry from "../src/internal";
 import { _dispatchSensorEnter, onSensorEnter } from "../src/composables/on-sensor.js";
 
@@ -40,7 +41,7 @@ describe("physics3d internal entry: _dispatchSensorEnter", () => {
   });
 
   it("internal exports the _dispatchSensorEnter of on-sensor", () => {
-    expect(Reflect.get(entry, "_dispatchSensorEnter")).toBe(_dispatchSensorEnter);
+    expect(entry._dispatchSensorEnter).toBe(_dispatchSensorEnter);
   });
 
   it("onSensorEnter handler receives the entity from the internal _dispatchSensorEnter", () => {
@@ -48,13 +49,13 @@ describe("physics3d internal entry: _dispatchSensorEnter", () => {
     const second: bigint[] = [];
     onSensorEnter(5, (id) => first.push(id));
     onSensorEnter(7, (id) => second.push(id));
-    const dispatch: unknown = Reflect.get(entry, "_dispatchSensorEnter");
-    if (typeof dispatch === "function") {
-      Reflect.apply(dispatch, undefined, [5, 42n]);
-      Reflect.apply(dispatch, undefined, [7, 43n]);
-      Reflect.apply(dispatch, undefined, [5, 44n]);
-    }
-    expect({ first, second }).toEqual({ first: [42n, 44n], second: [43n] });
+    const a = createEntityId(42, 0);
+    const b = createEntityId(43, 0);
+    const c = createEntityId(44, 0);
+    entry._dispatchSensorEnter(5, a);
+    entry._dispatchSensorEnter(7, b);
+    entry._dispatchSensorEnter(5, c);
+    expect({ first, second }).toEqual({ first: [a, c], second: [b] });
   });
 
   it("the snapshot lists _dispatchSensorEnter and PathWaypoint3D", () => {

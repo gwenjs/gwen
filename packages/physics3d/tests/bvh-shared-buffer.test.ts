@@ -85,8 +85,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  const globals: Partial<Record<"Worker", unknown>> = globalThis;
   if (originalWorker) Object.defineProperty(globalThis, "Worker", originalWorker);
-  else Reflect.deleteProperty(globalThis, "Worker");
+  else delete globals.Worker;
 });
 
 describe("mesh collider BVH job — buffers handed to the worker", () => {

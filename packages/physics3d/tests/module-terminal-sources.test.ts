@@ -16,7 +16,7 @@ it("the 3D module declares its terminal sources", () => {
     options: {},
   };
   mod.setup({}, kit);
-  expect(units.map((unit) => Reflect.get(unit, "terminalSources"))).toEqual([
+  expect(units.map((unit) => unit.terminalSources)).toEqual([
     {
       "@gwenjs/physics3d": ["defineLayers", "useMeshCollider", "preloadMeshCollider"],
       "@gwenjs/physics-core": ["defineLayers"],

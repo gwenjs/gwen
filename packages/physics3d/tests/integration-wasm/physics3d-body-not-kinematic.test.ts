@@ -152,7 +152,10 @@ function isErrorConstructor(value: unknown): value is new (...args: never[]) => 
 /** Asserts that `err` is `PHYSICS3D:BODY_NOT_KINEMATIC` naming `operation`, `id` and `kind`. */
 function expectNotKinematic(err: unknown, operation: string, id: EntityId, kind: string): void {
   const error = gwenError(err);
-  const ctor: unknown = Reflect.get(Physics3D, "Physics3DBodyNotKinematicError");
+  const ctor: unknown =
+    "Physics3DBodyNotKinematicError" in Physics3D
+      ? Physics3D.Physics3DBodyNotKinematicError
+      : undefined;
   expect(typeof ctor).toBe("function");
   if (!isErrorConstructor(ctor)) throw new Error("expected Physics3DBodyNotKinematicError");
   expect(error).toBeInstanceOf(ctor);
@@ -160,9 +163,9 @@ function expectNotKinematic(err: unknown, operation: string, id: EntityId, kind:
   expect(error.name).toBe("Physics3DBodyNotKinematicError");
   expect(error.message).toContain(`${operation} rejected a ${kind} body of entity ${id}`);
   expect(error.message).toContain("only a kinematic body can be aimed.");
-  expect(Reflect.get(error, "entityId")).toBe(id);
-  expect(Reflect.get(error, "operation")).toBe(operation);
-  expect(Reflect.get(error, "kind")).toBe(kind);
+  expect("entityId" in error ? error.entityId : undefined).toBe(id);
+  expect("operation" in error ? error.operation : undefined).toBe(operation);
+  expect("kind" in error ? error.kind : undefined).toBe(kind);
 }
 
 function bodyX(world: World, id: EntityId): number {

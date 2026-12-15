@@ -37,6 +37,11 @@ export interface FakeBridgeOptions {
 /** The exports each `fakeTable` table declared absent, and each `dropExport` removed. */
 const absences = new WeakMap<object, Set<string>>();
 
+/** The own member `name` of `table`, or `undefined` when it has none. */
+function memberOf(table: object, name: string): unknown {
+  return Object.getOwnPropertyDescriptor(table, name)?.value;
+}
+
 /**
  * Kinds 1 and 2: an own key the build does not export, and a function that takes more
  * parameters than the build's. A spy with no parameters has `length` 0, so it always passes the arity check.
@@ -47,13 +52,12 @@ const absences = new WeakMap<object, Set<string>>();
 export function nameArityFaults(table: object): string[] {
   const counts = lockParamCounts();
   const faults: string[] = [];
-  for (const key of Object.keys(table)) {
+  for (const [key, value] of Object.entries(table)) {
     const count = counts.get(key);
     if (count === undefined) {
       faults.push(`${key}: not an export of the ${BUILD} build`);
       continue;
     }
-    const value: unknown = Reflect.get(table, key);
     if (typeof value === "function" && value.length > count) {
       faults.push(`${key}: fake takes ${value.length} arguments, the build takes ${count}`);
     }
@@ -72,11 +76,11 @@ export function nameArityFaults(table: object): string[] {
 export function tableFaults(table: object, absent: readonly string[]): string[] {
   const faults = nameArityFaults(table);
   for (const name of PHYSICS3D_WASM_EXPORTS) {
-    const present = typeof Reflect.get(table, name) === "function";
+    const present = typeof memberOf(table, name) === "function";
     if (!present && !absent.includes(name)) faults.push(`${name}: missing and not declared absent`);
   }
   for (const name of absent) {
-    if (typeof Reflect.get(table, name) === "function")
+    if (typeof memberOf(table, name) === "function")
       faults.push(`${name}: declared absent but present`);
   }
   return faults;
@@ -102,7 +106,7 @@ export function fakeTable(
 ): FakeTable {
   const absent = options.absent ?? [];
   const table: Exports = { ...fullBridge };
-  for (const name of absent) Reflect.deleteProperty(table, name);
+  for (const name of absent) delete table[name];
   Object.assign(table, exports);
   throwFaults(tableFaults(table, absent));
   absences.set(table, new Set(absent));
@@ -112,7 +116,8 @@ export function fakeTable(
 
 /** Removes an export from a table after creation, and records it as declared absent. */
 export function dropExport(table: FakeTable, name: ExportName): void {
-  Reflect.deleteProperty(table, name);
+  const view: Exports = table;
+  delete view[name];
   const dropped = absences.get(table) ?? new Set<string>();
   dropped.add(name);
   absences.set(table, dropped);

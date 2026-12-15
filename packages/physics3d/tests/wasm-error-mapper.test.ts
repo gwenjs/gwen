@@ -89,6 +89,34 @@ describe("callPhysics3DExport and mapPhysics3DError", () => {
     requireWasmError(err, "CORE:INVALID_SHARED_BUFFER", "physics3d_overlap_shape");
   });
 
+  it("keeps the class of the error the surface mapped, not the core class", () => {
+    /** Answers to the name `GwenWasmError` but is not core's class: a mock the surface chose. */
+    class SurfaceError extends Error {
+      readonly code: string;
+      readonly exportName: string;
+      constructor(code: string, message: string, exportName: string, cause: unknown) {
+        super(message, { cause });
+        this.name = "GwenWasmError";
+        this.code = code;
+        this.exportName = exportName;
+      }
+    }
+    const surface = surfaceOf(wasmBridgeService(partialBridge({})));
+    const own: PluginContext = { ...makeContext(), bridgeRuntime: surface };
+    surface.mapError = (err, exportName) =>
+      new SurfaceError("PHYSICS3D:BODY_NOT_FOUND", "mapped", exportName, err);
+    const original = codedError("PHYSICS3D:BODY_NOT_FOUND", "no body registered for slot 5");
+    const mapped = mapPhysics3DError(own, original, "physics3d_remove_body");
+    expect(mapped).not.toBeInstanceOf(GwenWasmError);
+    expect(mapped).toBeInstanceOf(SurfaceError);
+    if (!(mapped instanceof SurfaceError)) throw new Error("expected the surface's class");
+    expect(mapped.constructor).toBe(SurfaceError);
+    expect(mapped.code).toBe("PHYSICS3D:BODY_NOT_FOUND");
+    expect(mapped.exportName).toBe("physics3d_remove_body");
+    expect(mapped.cause).toBe(original);
+    expect(mapped.message).toBe("no body registered for slot 5.");
+  });
+
   it("maps a trap to GwenWasmPanicError", () => {
     const err = caught(() =>
       callPhysics3DExport(ctx, "physics3d_cast_ray", () => {

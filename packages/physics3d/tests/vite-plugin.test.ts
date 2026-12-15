@@ -63,7 +63,7 @@ function registerModuleUnits(pipeline: Plugin): void {
   const register: unknown =
     typeof api === "object" && api !== null && "registerKit" in api ? api.registerKit : undefined;
   if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
-  for (const unit of moduleUnits()) Reflect.apply(register, api, [unit]);
+  for (const unit of moduleUnits()) register.call(api, unit);
 }
 
 const VLQ_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

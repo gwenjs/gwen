@@ -297,12 +297,13 @@ describe("a bridge that lacks the BVH collider export", () => {
   });
 
   afterEach(() => {
+    const globals: Partial<Record<"Worker" | "fetch", unknown>> = globalThis;
     for (const pending of _bvhWorkerCallbacks.values()) clearTimeout(pending.timeoutId);
     _bvhWorkerCallbacks.clear();
     if (originalWorker) Object.defineProperty(globalThis, "Worker", originalWorker);
-    else Reflect.deleteProperty(globalThis, "Worker");
+    else delete globals.Worker;
     if (originalFetch) Object.defineProperty(globalThis, "fetch", originalFetch);
-    else Reflect.deleteProperty(globalThis, "fetch");
+    else delete globals.fetch;
   });
 
   it.each(asyncRows)(

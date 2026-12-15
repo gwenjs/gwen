@@ -11,7 +11,9 @@ const warningRoot = path.join(srcRoot, "query-warning");
 function dependenciesOf(manifestPath: string): Record<string, string> {
   const parsed: unknown = JSON.parse(readFileSync(manifestPath, "utf8"));
   const found: unknown =
-    typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "dependencies") : undefined;
+    typeof parsed === "object" && parsed !== null && "dependencies" in parsed
+      ? parsed.dependencies
+      : undefined;
   const out: Record<string, string> = {};
   if (typeof found !== "object" || found === null) return out;
   for (const [name, range] of Object.entries(found)) {

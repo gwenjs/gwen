@@ -40,9 +40,7 @@ function isPreloadedBvhHandle(v: unknown): v is PreloadedBvhHandle {
 
 /** True when `err` is the typed error one WASM export threw (`GwenWasmError.exportName`). */
 function isRejectionOf(err: unknown, exportName: string): err is GwenError {
-  if (!(err instanceof GwenError)) return false;
-  const name: unknown = Reflect.get(err, "exportName");
-  return name === exportName;
+  return err instanceof GwenError && "exportName" in err && err.exportName === exportName;
 }
 
 /**

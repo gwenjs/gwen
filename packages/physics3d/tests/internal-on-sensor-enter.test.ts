@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { GwenEngine } from "#gwen/core";
 import { createEngine } from "@gwenjs/core/node";
+import { createEntityId } from "@gwenjs/schema";
 import * as entry from "../src/internal";
 import * as publicIndex from "../src/index";
 
@@ -40,28 +41,23 @@ describe("physics3d internal entry: onSensorEnter", () => {
   });
 
   it("internal exports the onSensorEnter of the public index", () => {
-    const fromEntry: unknown = Reflect.get(entry, "onSensorEnter");
-    expect(typeof fromEntry).toBe("function");
-    expect(fromEntry).toBe(publicIndex.onSensorEnter);
+    expect(typeof entry.onSensorEnter).toBe("function");
+    expect(entry.onSensorEnter).toBe(publicIndex.onSensorEnter);
   });
 
   it("onSensorEnter handler receives the entity from the internal _dispatchSensorEnter", () => {
     const first: bigint[] = [];
     const second: bigint[] = [];
-    const subscribe: unknown = Reflect.get(entry, "onSensorEnter");
-    let offFirst: unknown;
-    if (typeof subscribe === "function") {
-      offFirst = Reflect.apply(subscribe, undefined, [5, (id: bigint) => first.push(id)]);
-      Reflect.apply(subscribe, undefined, [7, (id: bigint) => second.push(id)]);
-    }
-    const dispatch: unknown = Reflect.get(entry, "_dispatchSensorEnter");
-    if (typeof dispatch === "function") {
-      Reflect.apply(dispatch, undefined, [5, 42n]);
-      Reflect.apply(dispatch, undefined, [7, 43n]);
-      if (typeof offFirst === "function") Reflect.apply(offFirst, undefined, []);
-      Reflect.apply(dispatch, undefined, [5, 44n]);
-    }
-    expect({ first, second }).toEqual({ first: [42n], second: [43n] });
+    const offFirst = entry.onSensorEnter(5, (id) => first.push(id));
+    entry.onSensorEnter(7, (id) => second.push(id));
+    const a = createEntityId(42, 0);
+    const b = createEntityId(43, 0);
+    const c = createEntityId(44, 0);
+    entry._dispatchSensorEnter(5, a);
+    entry._dispatchSensorEnter(7, b);
+    offFirst();
+    entry._dispatchSensorEnter(5, c);
+    expect({ first, second }).toEqual({ first: [a], second: [b] });
   });
 
   it("the snapshot lists onSensorEnter under ./internal and .", () => {
