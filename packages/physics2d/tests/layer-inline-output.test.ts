@@ -20,6 +20,7 @@ import { fileURLToPath } from "node:url";
 import { resolveConfig, type ConfigEnv, type Plugin, type UserConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
+import { callUntyped } from "./support/untyped-call.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
@@ -64,7 +65,7 @@ async function loadPipeline(root: string): Promise<Plugin> {
   if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
   const hook: unknown = main.config;
   if (typeof hook !== "function") throw new Error("config hook missing");
-  await Reflect.apply(hook, undefined, [{ root } satisfies UserConfig, serveEnv]);
+  await callUntyped(hook, undefined, [{ root } satisfies UserConfig, serveEnv]);
   return pipeline;
 }
 
@@ -88,7 +89,7 @@ function errorCode(error: unknown): string {
 function callHook(hook: unknown, args: readonly unknown[]): unknown {
   const fn = isRecord(hook) && "handler" in hook ? hook["handler"] : hook;
   if (typeof fn !== "function") throw new Error("plugin hook missing");
-  return Reflect.apply(fn, host, args);
+  return callUntyped(fn, host, args);
 }
 
 /** What the plugin calls on `this` while it transforms: errors throw, imports resolve beside the importer. */

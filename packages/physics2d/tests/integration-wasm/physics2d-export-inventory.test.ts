@@ -48,17 +48,19 @@ function throwingMembers(cls: Function, owner: string): string[] {
 }
 
 /** Every `Class.member` and module function of the glue whose body holds `throw takeObject(`. */
-function glueThrowingNames(glue: object): string[] {
-  const Engine: unknown = Reflect.get(glue, "Engine");
-  const JsEntityId: unknown = Reflect.get(glue, "JsEntityId");
+function glueThrowingNames(glue: Physics2dGlue): string[] {
+  const Engine: unknown = glue.Engine;
+  const JsEntityId: unknown = "JsEntityId" in glue ? glue.JsEntityId : undefined;
   if (typeof Engine !== "function") throw new TypeError("the glue has no Engine");
   return [
     ...throwingMembers(Engine, "Engine"),
     ...(typeof JsEntityId === "function" ? throwingMembers(JsEntityId, "JsEntityId") : []),
-    ...Object.keys(glue).filter((name) => {
-      const member: unknown = Reflect.get(glue, name);
-      return !GLUE_RUNTIME.has(name) && typeof member === "function" && throws(member);
-    }),
+    ...Object.entries(glue)
+      .filter(
+        ([name, member]) =>
+          !GLUE_RUNTIME.has(name) && typeof member === "function" && throws(member),
+      )
+      .map(([name]) => name),
   ].sort();
 }
 
@@ -103,8 +105,10 @@ async function loadPhysics2dGlue(): Promise<Physics2dGlue> {
 function isPhysics2dGlue(value: unknown): value is Physics2dGlue {
   if (typeof value !== "object" || value === null) return false;
   return (
-    typeof Reflect.get(value, "Engine") === "function" &&
-    typeof Reflect.get(value, "initSync") === "function"
+    "Engine" in value &&
+    typeof value.Engine === "function" &&
+    "initSync" in value &&
+    typeof value.initSync === "function"
   );
 }
 
@@ -128,15 +132,21 @@ function isPhysics2dEngineCtor(
   value: unknown,
 ): value is new (maxEntities: number) => Physics2dEngine {
   if (typeof value !== "function") return false;
-  const proto: unknown = Reflect.get(value, "prototype");
+  const proto: unknown = value.prototype;
   if (typeof proto !== "object" || proto === null) return false;
   return (
-    typeof Reflect.get(proto, "free") === "function" &&
-    typeof Reflect.get(proto, "physics_init") === "function" &&
-    typeof Reflect.get(proto, "physics_point_query") === "function" &&
-    typeof Reflect.get(proto, "physics_query_radius") === "function" &&
-    typeof Reflect.get(proto, "physics_query_rect") === "function" &&
-    typeof Reflect.get(proto, "physics_step") === "function"
+    "free" in proto &&
+    typeof proto.free === "function" &&
+    "physics_init" in proto &&
+    typeof proto.physics_init === "function" &&
+    "physics_point_query" in proto &&
+    typeof proto.physics_point_query === "function" &&
+    "physics_query_radius" in proto &&
+    typeof proto.physics_query_radius === "function" &&
+    "physics_query_rect" in proto &&
+    typeof proto.physics_query_rect === "function" &&
+    "physics_step" in proto &&
+    typeof proto.physics_step === "function"
   );
 }
 
@@ -178,8 +188,7 @@ describe("physics2d export inventory", () => {
 
 function errorCode(key: string): unknown {
   if (!Object.hasOwn(Physics2DErrorCodes, key)) return undefined;
-  const value: unknown = Reflect.get(Physics2DErrorCodes, key);
-  return value;
+  return Object.entries(Physics2DErrorCodes).find(([name]) => name === key)?.[1];
 }
 
 function thrownWasmCode(run: () => unknown): unknown {
@@ -187,7 +196,7 @@ function thrownWasmCode(run: () => unknown): unknown {
     run();
   } catch (err: unknown) {
     if (typeof err !== "object" || err === null) return undefined;
-    return Reflect.get(err, "code");
+    return "code" in err ? err.code : undefined;
   }
   return undefined;
 }

@@ -21,6 +21,7 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DAPI } from "../../src/types/index";
+import { callUntyped } from "../support/untyped-call.js";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -398,7 +399,8 @@ describe("transform:2d reader on real wasm", () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
     try {
       const reader = readerOf(handle.engine);
-      const error = caught(() => Reflect.apply(reader.track, reader, [3]));
+      // `3` is not an `EntityId` on purpose: the untyped boundary hands the reader data its type refuses.
+      const error = caught(() => callUntyped(reader.track, reader, [3]));
       expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
     } finally {
       await handle.dispose();
@@ -410,7 +412,8 @@ describe("transform:2d reader on real wasm", () => {
     try {
       const reader = readerOf(handle.engine);
       await handle.dispose();
-      const error = caught(() => Reflect.apply(reader.track, reader, [3]));
+      // `3` is not an `EntityId` on purpose: the untyped boundary hands the reader data its type refuses.
+      const error = caught(() => callUntyped(reader.track, reader, [3]));
       expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
       expect(error).not.toHaveProperty("reason");
     } finally {
@@ -442,7 +445,7 @@ describe("transform:2d reader on real wasm", () => {
  * `has` fails, so the base fails on an assertion and not on a TypeError.
  */
 function hasOf(reader: TransformReader2D): (id: EntityId) => boolean {
-  expect(typeof Reflect.get(reader, "has")).toBe("function");
+  expect(typeof reader.has).toBe("function");
   return (id) => reader.has(id);
 }
 
@@ -450,7 +453,7 @@ describe("transform:2d reader has on real wasm", () => {
   it("the transform:2d reader exposes has", async () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
     try {
-      expect(typeof Reflect.get(readerOf(handle.engine), "has")).toBe("function");
+      expect(typeof readerOf(handle.engine).has).toBe("function");
     } finally {
       await handle.dispose();
     }
@@ -660,7 +663,8 @@ describe("transform:2d reader has on real wasm", () => {
     try {
       const reader = readerOf(handle.engine);
       hasOf(reader);
-      const error = caught(() => Reflect.apply(reader.has, reader, [3]));
+      // `3` is not an `EntityId` on purpose: the untyped boundary hands the reader data its type refuses.
+      const error = caught(() => callUntyped(reader.has, reader, [3]));
       expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
       expect(error).toHaveProperty(
         "message",

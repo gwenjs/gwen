@@ -23,9 +23,7 @@ function caught(run: () => void): unknown {
 
 /** A copy of the full bridge with `absent` removed. */
 function tableMissing(absent: readonly string[]): Partial<Physics2DWasmBridge> {
-  const record: Partial<Physics2DWasmBridge> = { ...fullBridge };
-  for (const name of absent) Reflect.deleteProperty(record, name);
-  return record;
+  return Object.fromEntries(Object.entries(fullBridge).filter(([name]) => !absent.includes(name)));
 }
 
 /** Run setup on a fake engine whose table lacks `absent`. Release the engine after. */

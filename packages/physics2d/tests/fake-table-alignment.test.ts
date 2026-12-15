@@ -90,7 +90,7 @@ describe("fake table alignment (physics2d)", () => {
     dropExport(table, "physics_add_rigid_body");
     expect(bridge.tryInject("wasm:bridge")).toBe(bridge.service);
     expect(bridge.tryInject("other")).toBeUndefined();
-    Reflect.deleteProperty(table, "physics_step");
+    delete table.physics_step;
     expect(() => bridge.tryInject("wasm:bridge")).toThrow(
       "physics_step: missing and not declared absent",
     );
@@ -131,7 +131,9 @@ describe("fake table alignment (physics2d)", () => {
       extra: { getLinearMemory: repointed, getEntityGeneration: generation },
     });
     expect(service.getLinearMemory).toBe(repointed);
-    expect(Reflect.get(service, "getEntityGeneration")).toBe(generation);
+    expect("getEntityGeneration" in service ? service.getEntityGeneration : undefined).toBe(
+      generation,
+    );
   });
 
   it("engineWithTable checks its table", () => {
@@ -142,7 +144,7 @@ describe("fake table alignment (physics2d)", () => {
       "physics_step: fake takes 2 arguments, the build takes 1",
     );
     const missing: Partial<typeof fullBridge> = { ...fullBridge };
-    Reflect.deleteProperty(missing, "physics_add_rigid_body");
+    delete missing.physics_add_rigid_body;
     const started = engineWithTable(missing);
     try {
       expect(() => started.useTable(tableWithInventedKey())).toThrow(
@@ -231,9 +233,6 @@ function readSource(file: string): { importsFakeTable: boolean; deletesExports: 
       importsFakeTable = true;
     }
     if (ts.isDeleteExpression(node)) deletesExports = true;
-    if (ts.isCallExpression(node) && node.expression.getText(source) === "Reflect.deleteProperty") {
-      deletesExports = true;
-    }
     ts.forEachChild(node, visit);
   };
   visit(source);

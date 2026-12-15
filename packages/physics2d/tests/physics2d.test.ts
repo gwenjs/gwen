@@ -84,9 +84,9 @@ function makeMockWasmPlugin() {
     Object.defineProperty(wasm, name, {
       configurable: true,
       enumerable: true,
-      get: () => Reflect.get(table, name),
+      get: () => table[name],
       set: (value: unknown) => {
-        Reflect.set(table, name, value);
+        Object.defineProperty(table, name, { value });
       },
     });
   }

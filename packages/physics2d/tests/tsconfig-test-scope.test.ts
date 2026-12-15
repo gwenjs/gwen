@@ -12,10 +12,14 @@ interface TestScope {
   exclude: string[];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 /** A string-list key of a parsed tsconfig; an absent key reads as an empty list. */
 function readList(config: unknown, key: string): string[] {
-  if (typeof config !== "object" || config === null) return [];
-  const value: unknown = Reflect.get(config, key);
+  if (!isRecord(config)) return [];
+  const value: unknown = config[key];
   if (!Array.isArray(value)) return [];
   const items: unknown[] = value;
   return items.flatMap((item) => (typeof item === "string" ? [normalize(item)] : []));
