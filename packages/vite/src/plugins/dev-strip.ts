@@ -36,9 +36,12 @@ function isNode(value: unknown): value is OxcNode {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof Reflect.get(value, "type") === "string" &&
-    typeof Reflect.get(value, "start") === "number" &&
-    typeof Reflect.get(value, "end") === "number"
+    "type" in value &&
+    typeof value.type === "string" &&
+    "start" in value &&
+    typeof value.start === "number" &&
+    "end" in value &&
+    typeof value.end === "number"
   );
 }
 

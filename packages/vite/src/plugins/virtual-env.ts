@@ -39,7 +39,7 @@ export function gwenVirtualPlugin(): Plugin {
         const require = createRequire(import.meta.url);
         const pkg: unknown = require("@gwenjs/core/package.json");
         const found =
-          typeof pkg === "object" && pkg !== null ? Reflect.get(pkg, "version") : undefined;
+          typeof pkg === "object" && pkg !== null && "version" in pkg ? pkg.version : undefined;
         if (typeof found === "string") version = found;
       } catch {
         // Fall back to '0.0.0' if the package is not resolvable

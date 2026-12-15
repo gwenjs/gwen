@@ -26,7 +26,7 @@ const CONFIG_FILE: unique symbol = Symbol("@gwenjs/app/configFile");
 const EXPLICIT_VARIANT: unique symbol = Symbol("@gwenjs/app/explicitVariant");
 
 export function readConfigFile(config: object): string {
-  const value: unknown = Reflect.get(config, CONFIG_FILE);
+  const value: unknown = CONFIG_FILE in config ? config[CONFIG_FILE] : undefined;
   return typeof value === "string" ? value : "";
 }
 
@@ -42,7 +42,7 @@ function attachConfigFile<T extends object>(config: T, configFile: string): T {
  */
 export function readExplicitVariant(config: ResolvedGwenConfig): string | undefined {
   if (Object.prototype.hasOwnProperty.call(config, EXPLICIT_VARIANT)) {
-    const value: unknown = Reflect.get(config, EXPLICIT_VARIANT);
+    const value: unknown = EXPLICIT_VARIANT in config ? config[EXPLICIT_VARIANT] : undefined;
     return typeof value === "string" ? value : undefined;
   }
   return config.engine.variant === "light" ? undefined : config.engine.variant;

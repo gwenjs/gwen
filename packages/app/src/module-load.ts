@@ -42,8 +42,9 @@ export async function loadDefaultModule(specifier: string): Promise<GwenModule> 
     throw packageLoadError(specifier, cause, false);
   }
   const definition: unknown =
-    (typeof value === "object" && value !== null ? Reflect.get(value, "default") : undefined) ??
-    value;
+    (typeof value === "object" && value !== null && "default" in value
+      ? value.default
+      : undefined) ?? value;
   validateGwenModule(definition, specifier);
   return definition;
 }

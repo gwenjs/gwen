@@ -527,7 +527,7 @@ function scanWasmModuleFile(file: string, found: WasmModuleScan): void {
  * Names given to `loadWasmModule` under `dirs`, each resolved against `root`.
  * A call matches by method name, not by import: `<any object>.loadWasmModule<T>(...)`, or a bare
  * callee bound by a destructuring pattern, even one declared after the call. A local function
- * named `loadWasmModule` (hoisted ones included), an aliased method, `.call`, `.apply`, `Reflect.apply` and a computed property are not seen.
+ * named `loadWasmModule` (hoisted ones included), an aliased method, `.call`, `.apply` and a computed property are not seen.
  * A call whose `name` is not a string literal, that has no type argument, or whose type argument
  * is not a type imported by name (a local, generic, inline or namespaced type) is listed in
  * `skipped` with its reason and never dropped silently.

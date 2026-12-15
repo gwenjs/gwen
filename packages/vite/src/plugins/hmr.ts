@@ -54,18 +54,19 @@ function reportText(
   payload: unknown,
 ): { readonly level: "info" | "warn"; readonly text: string } | null {
   if (!isRecord(payload)) return null;
-  const applied: unknown = Reflect.get(payload, "applied");
+  const applied = payload.applied;
   if (isRecord(applied)) {
-    const name: unknown = Reflect.get(applied, "name");
+    const name = applied.name;
     if (typeof name !== "string") return null;
-    const kind: unknown = Reflect.get(applied, "kind");
-    const count: unknown = Reflect.get(applied, "count");
-    return { level: "info", text: `[GWEN HMR] applied ${String(kind)} ${name} (${String(count)})` };
+    return {
+      level: "info",
+      text: `[GWEN HMR] applied ${String(applied.kind)} ${name} (${String(applied.count)})`,
+    };
   }
-  const code: unknown = Reflect.get(payload, "code");
+  const code = payload.code;
   if (typeof code !== "string") return null;
-  const file: unknown = Reflect.get(payload, "file");
-  const reason: unknown = Reflect.get(payload, "reason");
+  const file = payload.file;
+  const reason = payload.reason;
   const where = typeof file === "string" ? file : "";
   const why = typeof reason === "string" ? reason : "";
   return { level: "warn", text: `[GWEN HMR] full reload — ${why} (${where}) (${code})` };

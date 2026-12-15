@@ -34,7 +34,7 @@ function defaultExportOf(value: unknown): unknown {
   if ((typeof value !== "object" && typeof value !== "function") || value === null) {
     return undefined;
   }
-  return Reflect.get(value, "default");
+  return "default" in value ? value.default : undefined;
 }
 
 /** c12's defu drops null. This merger keeps it, so null stays a value. */

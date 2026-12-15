@@ -44,9 +44,9 @@ const RESERVED_CONFIG_KEYS = new Set([
 
 function resolvedSections(resolved: EntryResolvedConfig): Record<string, unknown> {
   const sections: Record<string, unknown> = {};
-  for (const key of Object.keys(resolved)) {
+  const entries: Array<[string, unknown]> = Object.entries(resolved);
+  for (const [key, value] of entries) {
     if (RESERVED_CONFIG_KEYS.has(key)) continue;
-    const value: unknown = Reflect.get(resolved, key);
     if (value !== undefined) sections[key] = value;
   }
   return sections;
@@ -58,7 +58,7 @@ function resolvedSections(resolved: EntryResolvedConfig): Record<string, unknown
  */
 function configData(resolved: EntryResolvedConfig): Record<string, unknown> {
   const data = resolvedSections(resolved);
-  const viewports: unknown = Reflect.get(resolved, "viewports");
+  const viewports: unknown = "viewports" in resolved ? resolved.viewports : undefined;
   if (viewports !== undefined) data.viewports = viewports;
   const { providers: _providers, ...logger } = resolved.logger ?? {};
   if (Object.keys(logger).length > 0) data.logger = logger;
