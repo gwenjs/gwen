@@ -1,0 +1,45 @@
+name: Pull a container image and start it
+description: >
+  Pulls the image with a bounded, retried pull, then starts a long-lived container.
+  Later `run:` steps reach it through a `docker exec` shell in `defaults.run.shell`.
+
+inputs:
+  image:
+    description: Image reference, pinned by version and sha256 digest
+    required: true
+  name:
+    description: Container name the docker exec shell of the job points at
+    required: false
+    default: playwright
+  home:
+    description: Value of HOME inside the container; empty keeps the image default
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Pull the image
+      shell: bash
+      run: bash "${{ github.action_path }}/pull-image.sh" "${{ inputs.image }}"
+
+    # The workspace, the runner temp directory, the tool cache (node from setup-node) and the
+    # runner home (pnpm from pnpm/action-setup) keep their host paths, so what the host steps
+    # install after this step is visible to the container.
+    - name: Start the container
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.image }}
+        NAME: ${{ inputs.name }}
+        CONTAINER_HOME: ${{ inputs.home }}
+      run: |
+        home_args=()
+        if [ -n "$CONTAINER_HOME" ]; then home_args=(-e "HOME=$CONTAINER_HOME"); fi
+        docker run -d --name "$NAME" --ipc=host \
+          -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
+          -v "$RUNNER_TEMP:$RUNNER_TEMP" \
+          -v "$RUNNER_TOOL_CACHE:$RUNNER_TOOL_CACHE" \
+          -v "$HOME:$HOME" \
+          -w "$GITHUB_WORKSPACE" \
+          "${home_args[@]}" \
+          "$IMAGE" sleep infinity
