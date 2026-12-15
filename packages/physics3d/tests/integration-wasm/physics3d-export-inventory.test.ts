@@ -79,16 +79,16 @@ type WasmCtor = new (...args: never[]) => unknown;
  */
 describe("physics3d export inventory", () => {
   it("the physics3d glue members that throw equal the physics3d lock fallible list", async () => {
-    expect(errorCode("INVALID_QUERY")).toBe("PHYSICS3D:INVALID_QUERY");
-    expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS3D:INVALID_STEP_DELTA");
+    expect(Physics3DErrorCodes.INVALID_QUERY).toBe("PHYSICS3D:INVALID_QUERY");
+    expect(Physics3DErrorCodes.INVALID_STEP_DELTA).toBe("PHYSICS3D:INVALID_STEP_DELTA");
 
     const glue = await loadPhysics3dGlue();
     expect(glueThrowingNames(glue)).toEqual([...lockFallible()].sort());
   });
 
   it("has no known-panic row", async () => {
-    expect(errorCode("INVALID_QUERY")).toBe("PHYSICS3D:INVALID_QUERY");
-    expect(errorCode("INVALID_STEP_DELTA")).toBe("PHYSICS3D:INVALID_STEP_DELTA");
+    expect(Physics3DErrorCodes.INVALID_QUERY).toBe("PHYSICS3D:INVALID_QUERY");
+    expect(Physics3DErrorCodes.INVALID_STEP_DELTA).toBe("PHYSICS3D:INVALID_STEP_DELTA");
 
     const glue = await loadPhysics3dGlue();
     glue.initSync({ module: physics3dWasmBytes() });
@@ -109,12 +109,6 @@ describe("physics3d export inventory", () => {
     }
   });
 });
-
-function errorCode(key: string): unknown {
-  if (!Object.hasOwn(Physics3DErrorCodes, key)) return undefined;
-  const value: unknown = Object.getOwnPropertyDescriptor(Physics3DErrorCodes, key)?.value;
-  return value;
-}
 
 function thrownWasmCode(run: () => unknown): unknown {
   try {

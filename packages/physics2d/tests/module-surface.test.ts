@@ -21,12 +21,24 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Names listed under `field` of a manifest, or none. */
-function manifestNames(manifest: unknown, field: string): string[] {
-  if (!isRecord(manifest)) return [];
-  const section: unknown = manifest[field];
-  if (typeof section !== "object" || section === null) return [];
-  return Object.keys(section);
+/** The names a manifest section lists, or none when the section is absent. */
+function namesOf(section: unknown): string[] {
+  return typeof section === "object" && section !== null ? Object.keys(section) : [];
+}
+
+/** The dependency sections of a parsed `package.json`; an absent section lists no name. */
+function readManifest(rel: string): {
+  dependencies: string[];
+  peerDependencies: string[];
+  devDependencies: string[];
+} {
+  const manifest = readJson(rel);
+  if (!isRecord(manifest)) return { dependencies: [], peerDependencies: [], devDependencies: [] };
+  return {
+    dependencies: namesOf(manifest["dependencies"]),
+    peerDependencies: namesOf(manifest["peerDependencies"]),
+    devDependencies: namesOf(manifest["devDependencies"]),
+  };
 }
 
 /** Runs the module setup and returns the Vite plugins it handed to the kit. */
@@ -79,14 +91,14 @@ describe("@gwenjs/physics2d ./module surface", () => {
 
   it("no physics manifest has @gwenjs/vite as dependency or peer", () => {
     const vite = "@gwenjs/vite";
-    const core = readJson("../../physics-core/package.json");
-    const twoD = readJson("../package.json");
-    const threeD = readJson("../../physics3d/package.json");
+    const core = readManifest("../../physics-core/package.json");
+    const twoD = readManifest("../package.json");
+    const threeD = readManifest("../../physics3d/package.json");
     for (const manifest of [core, twoD, threeD]) {
-      expect(manifestNames(manifest, "dependencies")).not.toContain(vite);
-      expect(manifestNames(manifest, "peerDependencies")).not.toContain(vite);
+      expect(manifest.dependencies).not.toContain(vite);
+      expect(manifest.peerDependencies).not.toContain(vite);
     }
-    expect(manifestNames(twoD, "devDependencies")).toContain(vite);
-    expect(manifestNames(threeD, "devDependencies")).toContain(vite);
+    expect(twoD.devDependencies).toContain(vite);
+    expect(threeD.devDependencies).toContain(vite);
   });
 });

@@ -35,12 +35,7 @@ export interface FakeBridgeOptions {
 }
 
 /** The exports each `fakeTable` table declared absent, and each `dropExport` removed. */
-const absences = new WeakMap<object, Set<string>>();
-
-/** The own member `name` of `table`, or `undefined` when it has none. */
-function memberOf(table: object, name: string): unknown {
-  return Object.getOwnPropertyDescriptor(table, name)?.value;
-}
+const absences = new WeakMap<object, Set<ExportName>>();
 
 /**
  * Kinds 1 and 2: an own key the build does not export, and a function that takes more
@@ -73,15 +68,14 @@ export function nameArityFaults(table: object): string[] {
  * @param absent - The exports the test declares absent (not a function).
  * @returns One line per fault, empty when aligned.
  */
-export function tableFaults(table: object, absent: readonly string[]): string[] {
+export function tableFaults(table: Exports, absent: readonly ExportName[]): string[] {
   const faults = nameArityFaults(table);
   for (const name of PHYSICS3D_WASM_EXPORTS) {
-    const present = typeof memberOf(table, name) === "function";
+    const present = typeof table[name] === "function";
     if (!present && !absent.includes(name)) faults.push(`${name}: missing and not declared absent`);
   }
   for (const name of absent) {
-    if (typeof memberOf(table, name) === "function")
-      faults.push(`${name}: declared absent but present`);
+    if (typeof table[name] === "function") faults.push(`${name}: declared absent but present`);
   }
   return faults;
 }
@@ -116,9 +110,8 @@ export function fakeTable(
 
 /** Removes an export from a table after creation, and records it as declared absent. */
 export function dropExport(table: FakeTable, name: ExportName): void {
-  const view: Exports = table;
-  delete view[name];
-  const dropped = absences.get(table) ?? new Set<string>();
+  delete table[name];
+  const dropped = absences.get(table) ?? new Set<ExportName>();
   dropped.add(name);
   absences.set(table, dropped);
 }

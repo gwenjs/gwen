@@ -23,12 +23,6 @@ const BOX = { type: "box" as const, halfX: 0.5, halfY: 0.5, halfZ: 0.5 };
 
 type DisabledReason = "non-finite" | "out-of-bounds" | "velocity";
 
-function errorCode(key: string): unknown {
-  if (!Object.hasOwn(Physics3DErrorCodes, key)) return undefined;
-  const value: unknown = Object.getOwnPropertyDescriptor(Physics3DErrorCodes, key)?.value;
-  return value;
-}
-
 async function startPhysics(
   handle: RealEngineHandle,
   gravityY = -9.81,
@@ -70,7 +64,7 @@ describe("physics3d panic-free", () => {
       }
       expect(rayCode).toBe("PHYSICS3D:INVALID_QUERY");
       expect(pointCode).toBe("PHYSICS3D:INVALID_QUERY");
-      expect(errorCode("INVALID_QUERY")).toBe("PHYSICS3D:INVALID_QUERY");
+      expect(Physics3DErrorCodes.INVALID_QUERY).toBe("PHYSICS3D:INVALID_QUERY");
       expect(handle.bridge.countEntities()).toBe(1);
     } finally {
       await handle.dispose();

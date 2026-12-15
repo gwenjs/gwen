@@ -4,16 +4,19 @@ import { fileURLToPath } from "node:url";
 /** The build whose WASM interface lock this package's tests read. */
 export const BUILD = "physics3d";
 
+/** The `list` member of the parsed lock, or `undefined` when the lock has none. */
+function listOf(lock: object, list: "js" | "fallible"): unknown {
+  if (list === "js") return "js" in lock ? lock.js : undefined;
+  return "fallible" in lock ? lock.fallible : undefined;
+}
+
 /** One list of rows (`js` or `fallible`) of `scripts/wasm-interface/physics3d.lock.json`. */
 function lockRows(list: "js" | "fallible"): readonly string[] {
   const path = fileURLToPath(
     new URL("../../../../scripts/wasm-interface/physics3d.lock.json", import.meta.url),
   );
   const lock: unknown = JSON.parse(readFileSync(path, "utf8"));
-  const rows: unknown =
-    typeof lock === "object" && lock !== null
-      ? Object.getOwnPropertyDescriptor(lock, list)?.value
-      : undefined;
+  const rows: unknown = typeof lock === "object" && lock !== null ? listOf(lock, list) : undefined;
   if (!Array.isArray(rows) || !rows.every((row) => typeof row === "string")) {
     throw new Error(`physics3d.lock.json has no "${list}" list of rows`);
   }
