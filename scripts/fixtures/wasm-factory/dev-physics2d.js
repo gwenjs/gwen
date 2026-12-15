@@ -79,12 +79,8 @@ function __wbg_get_imports() {
     __wbg___wbindgen_throw_81fc77679af83bc6: function (arg0, arg1) {
       throw new Error(getStringFromWasm0(arg0, arg1));
     },
-    __wbg_set_8ee2d34facb8466e: function () {
-      return handleError(function (arg0, arg1, arg2) {
-        const ret = Reflect.set(arg0, arg1, arg2);
-        _assertBoolean(ret);
-        return ret;
-      }, arguments);
+    __wbg_set_code_08341ee504dd20b0: function (arg0, arg1, arg2) {
+      arg0.code = getStringFromWasm0(arg1, arg2);
     },
     __wbindgen_cast_0000000000000001: function () {
       return logError(function (arg0, arg1) {
@@ -120,18 +116,6 @@ const JsEntityIdFinalization =
     : new FinalizationRegistry((ptr) => wasm.__wbg_jsentityid_free(ptr >>> 0, 1));
 
 //#region intrinsics
-function addToExternrefTable0(obj) {
-  const idx = wasm.__externref_table_alloc();
-  wasm.__wbindgen_externrefs.set(idx, obj);
-  return idx;
-}
-
-function _assertBoolean(n) {
-  if (typeof n !== "boolean") {
-    throw new Error(`expected a boolean argument, found ${typeof n}`);
-  }
-}
-
 function getStringFromWasm0(ptr, len) {
   ptr = ptr >>> 0;
   return decodeText(ptr, len);
@@ -146,15 +130,6 @@ function getUint8ArrayMemory0() {
     cachedUint8ArrayMemory0 = new Uint8Array(wasm.memory.buffer);
   }
   return cachedUint8ArrayMemory0;
-}
-
-function handleError(f, args) {
-  try {
-    return f.apply(this, args);
-  } catch (e) {
-    const idx = addToExternrefTable0(e);
-    wasm.__wbindgen_exn_store(idx);
-  }
 }
 
 function logError(f, args) {

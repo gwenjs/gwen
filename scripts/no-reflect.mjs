@@ -8,7 +8,6 @@ import ts from "typescript";
 const BANNED = "Ref" + "lect";
 const EXTENSIONS = new Set([".ts", ".mts", ".cts", ".tsx", ".js", ".mjs", ".cjs"]);
 const SKIPPED_SEGMENTS = new Set(["dist", "node_modules"]);
-const GENERATED_GLUE = "scripts/fixtures/wasm-factory/";
 
 /**
  * @param {string} file repo-relative path with `/` separators
@@ -16,7 +15,6 @@ const GENERATED_GLUE = "scripts/fixtures/wasm-factory/";
  */
 function isScanned(file) {
   if (!EXTENSIONS.has(path.posix.extname(file))) return false;
-  if (file.startsWith(GENERATED_GLUE)) return false;
   return !file.split("/").some((segment) => SKIPPED_SEGMENTS.has(segment));
 }
 

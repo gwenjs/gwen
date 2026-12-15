@@ -338,14 +338,21 @@ fn register_component_round_trips_four_bytes() -> Result<(), CoreError> {
 }
 
 #[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(extends = js_sys::Error, js_name = Error)]
+    type CodedError;
+
+    #[wasm_bindgen(method, getter, structural)]
+    fn code(this: &CodedError) -> String;
+}
+
+#[cfg(target_arch = "wasm32")]
 fn js_error_code(err: gwen_core::CoreError) -> String {
     use wasm_bindgen::JsCast;
     let value = wasm_bindgen::JsValue::from(err);
-    assert!(value.is_instance_of::<js_sys::Error>());
-    js_sys::Reflect::get(&value, &wasm_bindgen::JsValue::from_str("code"))
-        .expect("read code")
-        .as_string()
-        .expect("code string")
+    let error = must_ok(value.dyn_into::<CodedError>());
+    error.code()
 }
 
 #[cfg(target_arch = "wasm32")]
