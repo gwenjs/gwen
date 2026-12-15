@@ -21,13 +21,15 @@ const RELEASE = {
 function devPath(variant: Variant, name: string): string {
   return path.join(coreRoot, "wasm", `${variant}-dev`, name);
 }
-function exportImport(key: string): string | undefined {
+/** Export name -> its `import` file, narrowed once from the package.json of the core package. */
+function exportImports(): Map<string, string> {
   const parsed: unknown = JSON.parse(readFileSync(path.join(coreRoot, "package.json"), "utf8"));
-  if (!isRecord(parsed) || !isRecord(parsed.exports)) return undefined;
+  const imports = new Map<string, string>();
+  if (!isRecord(parsed) || !isRecord(parsed.exports)) return imports;
   for (const [name, target] of Object.entries(parsed.exports)) {
-    if (name === key && isRecord(target) && typeof target.import === "string") return target.import;
+    if (isRecord(target) && typeof target.import === "string") imports.set(name, target.import);
   }
-  return undefined;
+  return imports;
 }
 function gate(variant: Variant, ctx: TestContext): boolean {
   const release = path.join(coreRoot, "wasm", variant, "gwen_core_bg.wasm");
@@ -37,8 +39,9 @@ function gate(variant: Variant, ctx: TestContext): boolean {
     ctx.skip();
     return false;
   }
+  const imports = exportImports();
   for (const key of [`./wasm/${variant}-dev`, `./wasm/${variant}-dev/factory`]) {
-    const imported = exportImport(key);
+    const imported = imports.get(key);
     expect(imported, key).toBeDefined();
     if (imported === undefined) return false;
     expect(existsSync(path.join(coreRoot, imported)), "run pnpm build:wasm").toBe(true);
