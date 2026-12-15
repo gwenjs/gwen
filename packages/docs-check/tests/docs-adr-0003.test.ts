@@ -71,28 +71,39 @@ interface SizeRow {
   brotli: { baseline: number; budget: number };
 }
 
-/** Rows of `variants` in wasm-size.json, read with a runtime shape check. */
+/** A `{ baseline, budget }` pair whose two fields are numbers, else undefined. */
+function readSizePair(value: unknown): SizeRow["gzip"] | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!("baseline" in value) || !("budget" in value)) return undefined;
+  const { baseline, budget } = value;
+  if (typeof baseline !== "number" || typeof budget !== "number") return undefined;
+  return { baseline, budget };
+}
+
+/** A variant row with a numeric `raw` and numeric gzip and brotli pairs, else undefined. */
+function readSizeRow(value: unknown): SizeRow | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  if (!("raw" in value) || !("gzip" in value) || !("brotli" in value)) return undefined;
+  const { raw } = value;
+  const gzip = readSizePair(value.gzip);
+  const brotli = readSizePair(value.brotli);
+  if (typeof raw !== "number" || gzip === undefined || brotli === undefined) return undefined;
+  return { raw, gzip, brotli };
+}
+
+/** Rows of `variants` in wasm-size.json, read with type guards. A malformed row is skipped. */
 function readSizeVariants(): Record<string, SizeRow> {
   const parsed: unknown = JSON.parse(read(SIZE_FILE));
   expect(typeof parsed === "object" && parsed !== null, "wasm-size.json is not an object").toBe(
     true,
   );
-  const variants: unknown = parsed instanceof Object ? Reflect.get(parsed, "variants") : undefined;
   const rows: Record<string, SizeRow> = {};
-  if (!(variants instanceof Object)) return rows;
-  for (const [name, row] of Object.entries(variants)) {
-    if (!(row instanceof Object)) continue;
-    const raw: unknown = Reflect.get(row, "raw");
-    const gzip: unknown = Reflect.get(row, "gzip");
-    const brotli: unknown = Reflect.get(row, "brotli");
-    if (typeof raw !== "number" || !(gzip instanceof Object) || !(brotli instanceof Object)) {
-      continue;
-    }
-    rows[name] = {
-      raw,
-      gzip: { baseline: Reflect.get(gzip, "baseline"), budget: Reflect.get(gzip, "budget") },
-      brotli: { baseline: Reflect.get(brotli, "baseline"), budget: Reflect.get(brotli, "budget") },
-    };
+  if (typeof parsed !== "object" || parsed === null || !("variants" in parsed)) return rows;
+  const { variants } = parsed;
+  if (typeof variants !== "object" || variants === null) return rows;
+  for (const [name, value] of Object.entries(variants)) {
+    const row = readSizeRow(value);
+    if (row !== undefined) rows[name] = row;
   }
   return rows;
 }
