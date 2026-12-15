@@ -167,12 +167,14 @@ describe("evaluateAllocGate", () => {
 // Highest bytes per frame measured on Node 22.23.2: five local runs of
 // `vitest run --config vitest.alloc.config.ts` and the Allocation gate job of
 // CI runs 37938890004, 37937232831 and 37935215155.
+// bulk.components: highest of 30 local runs on Node 22.23.2 with the DataView id split
+// (4637.333 to 5639.333). The Allocation gate job of the PR is the CI check.
 const MEASURED_BYTES_PER_FRAME = {
   "frame.empty": 4055.333,
   "query.raw": 4069.333,
   "query.entities": 165828.667,
   "bulk.query": 6013.333,
-  "bulk.components": 133220,
+  "bulk.components": 5639.333,
 } as const;
 
 type MeasuredPath = keyof typeof MEASURED_BYTES_PER_FRAME;
