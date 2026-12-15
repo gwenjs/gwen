@@ -114,9 +114,9 @@
     },
     "physics3d": {
       "path": "packages/core/wasm/physics3d/gwen_core_bg.wasm",
-      "raw": 1317219,
-      "gzip": { "baseline": 568084, "budget": 596489 },
-      "brotli": { "baseline": 439634, "budget": 461616 }
+      "raw": 1299348,
+      "gzip": { "baseline": 558545, "budget": 586473 },
+      "brotli": { "baseline": 434123, "budget": 455830 }
     },
     "light-factory": {
       "path": "packages/core/wasm/light/gwen_core_factory.js",
