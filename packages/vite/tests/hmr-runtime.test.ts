@@ -247,6 +247,23 @@ describe("virtual:gwen/hmr", () => {
     expect(hot.sent[0]?.[0]).toBe("gwen:hmr-report");
   });
 
+  it("a component export without a _fields array is not compared and reloads as a changed kind", async () => {
+    const hot = fakeHot();
+    const before = defineComponent({ name: "P1194Plain", schema: { x: Types.f32 } });
+    await applyHotUpdate(
+      hot,
+      { Plain: ["component", before] },
+      { Plain: { name: "P1194Plain" } },
+      "src/components/plain.ts",
+    );
+    expect(storedReload()).toMatchObject({
+      code: "VITE:HMR_NO_BOUNDARY",
+      file: "src/components/plain.ts",
+      reason: 'export "Plain" changed kind',
+    });
+    expect(infoLine()).toBe("");
+  });
+
   it("the stored reason is shown once and cleared", () => {
     sessionStorage.setItem("gwen:hmr-reload", JSON.stringify(reload));
     showStoredReload();

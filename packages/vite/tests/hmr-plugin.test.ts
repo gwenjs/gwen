@@ -77,4 +77,40 @@ describe("gwen:hmr", () => {
     expect(text).toContain("warn:");
     expect(text).toContain("VITE:HMR_ROUTER_CHANGED");
   });
+
+  it("a gwen:hmr-report logs the exact applied and full reload lines", async () => {
+    const lines: string[] = [];
+    const listeners = new Map<string, (payload: unknown) => void>();
+    const server = {
+      ws: {
+        on(event: string, cb: (payload: unknown) => void) {
+          listeners.set(event, cb);
+        },
+      },
+      config: {
+        logger: {
+          info(message: string) {
+            lines.push(`info:${message}`);
+          },
+          warn(message: string) {
+            lines.push(`warn:${message}`);
+          },
+        },
+      },
+    };
+    const plugin = flatPlugins(gwen()).find((item) => item.name === "gwen:hmr");
+    const hook = plugin?.configureServer;
+    if (typeof hook === "function") await hook.call({} as never, server as never);
+    const onReport = listeners.get("gwen:hmr-report");
+    onReport?.({ applied: { kind: "system", name: "Move", count: 3 } });
+    onReport?.({
+      code: "VITE:HMR_ROUTER_CHANGED",
+      file: "src/router.ts",
+      reason: "the router changed",
+    });
+    expect(lines).toEqual([
+      "info:[GWEN HMR] applied system Move (3)",
+      "warn:[GWEN HMR] full reload — the router changed (src/router.ts) (VITE:HMR_ROUTER_CHANGED)",
+    ]);
+  });
 });
