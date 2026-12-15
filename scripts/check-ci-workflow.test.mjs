@@ -3060,7 +3060,7 @@ function pullImageStep(job) {
   };
 }
 
-test("playwright jobs call the pull-image action with the pinned image", () => {
+test("playwright jobs run in an image pinned by version and digest", () => {
   const pin = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"))
     .devDependencies["@playwright/test"];
   assert.match(pin, /^\d+\.\d+\.\d+$/);
@@ -3071,17 +3071,24 @@ test("playwright jobs call the pull-image action with the pinned image", () => {
   const images = [];
   for (const id of PLAYWRIGHT_JOBS) {
     const found = pullImageStep(jobBlock(readCi(), id));
-    assert.ok(found, `${id} does not call the pull-image action`);
-    assert.ok(found.image, `${id} gives no image to the pull-image action`);
+    assert.ok(found?.image, `${id} gives no image to the pull-image action`);
     assert.match(found.image, image, id);
     images.push(found.image);
+  }
+  assert.deepEqual(images, [images[0], images[0], images[0]]);
+});
+
+test("playwright jobs call the pull-image action with the pinned image", () => {
+  for (const id of PLAYWRIGHT_JOBS) {
+    const found = pullImageStep(jobBlock(readCi(), id));
+    assert.ok(found, `${id} does not call the pull-image action`);
+    assert.ok(found.image, `${id} gives no image to the pull-image action`);
     const checkout = found.names.findIndex((line) => line.includes("actions/checkout@"));
     const setup = found.names.findIndex((line) =>
       line.includes("./.github/actions/setup-node-pnpm"),
     );
     assert.equal(checkout < found.at && found.at < setup, true, `${id} step order`);
   }
-  assert.equal(new Set(images).size, 1, images.join());
   const action = readFileSync(join(root, ".github/actions/pull-image/action.yml"), "utf8");
   assert.match(action, /pull-image\.sh/);
   assert.match(action, /--ipc=host/);
