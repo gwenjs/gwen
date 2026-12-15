@@ -24,6 +24,41 @@ describe("ActorHandle Proxy — public API shapes", () => {
         level = Reflect.get(handle, "level");
       });
       expect(level).toBe(3);
+
+      // A get-only Proxy API (no has trap) is read in place too, and its method runs on the proxy.
+      const Served = defineActor(
+        "ProxyApi",
+        SimplePrefab,
+        () =>
+          new Proxy(
+            {},
+            {
+              get(target, key, receiver) {
+                if (key === "level") return 4;
+                if (key === "whoami") {
+                  return function (this: unknown) {
+                    return this;
+                  };
+                }
+                return Reflect.get(target, key, receiver);
+              },
+            },
+          ),
+      );
+      await engine.use(Served._plugin);
+      Served._plugin.spawn?.();
+      let servedLevel: unknown;
+      let receiver: unknown;
+      let servedApi: unknown;
+      engine.run(() => {
+        const handle = useActor(Served);
+        servedLevel = Reflect.get(handle, "level");
+        const method: unknown = Reflect.get(handle, "whoami");
+        if (typeof method === "function") receiver = method();
+        servedApi = handle.get();
+      });
+      expect(servedLevel).toBe(4);
+      expect(receiver).toBe(servedApi);
     } finally {
       await engine.stop();
     }
