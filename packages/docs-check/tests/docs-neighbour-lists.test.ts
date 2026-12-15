@@ -314,13 +314,6 @@ describe("neighbour import lists", () => {
   });
 
   it("a name dropped from a snapshot copy is reported", () => {
-    const good = { "./a": { values: ["x"], types: ["T"] } };
-    expect(parseSnapshot(JSON.stringify(good))).toEqual(good);
-    expect(parseSnapshot('{"./a": null}')).toBeNull();
-    expect(parseSnapshot('{"./a": {"values": [1], "types": []}}')).toBeNull();
-    expect(parseSnapshot('{"./a": {"values": []}}')).toBeNull();
-    expect(parseSnapshot("[]")).toEqual({});
-    expect(parseSnapshot("7")).toBeNull();
     const small: NeighbourList = {
       repo: "demo",
       commit: "0".repeat(40),
@@ -366,5 +359,15 @@ describe("neighbour import lists", () => {
     expect(missingNames(lists, without(real, first.entry.name))).toContain(
       `${specifier}#${first.entry.name}`,
     );
+  });
+
+  it("parseSnapshot checks every section", () => {
+    const good = { "./a": { values: ["x"], types: ["T"] } };
+    expect(parseSnapshot(JSON.stringify(good))).toEqual(good);
+    expect(parseSnapshot('{"./a": null}')).toBeNull();
+    expect(parseSnapshot('{"./a": {"values": [1], "types": []}}')).toBeNull();
+    expect(parseSnapshot('{"./a": {"values": []}}')).toBeNull();
+    expect(parseSnapshot("[]")).toEqual({});
+    expect(parseSnapshot("7")).toBeNull();
   });
 });

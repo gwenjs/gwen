@@ -418,22 +418,9 @@ describe("runCameraProviderConformance", () => {
     const dts: number[] = [];
     const engine = await openHosted();
     await engine.use(recordDt(dts));
-    // A listener of another plugin: a run keeps it, once, in dev and prod.
-    let fired = 0;
-    await engine.use({
-      name: "count-after-update",
-      setup(host) {
-        host.hooks.hook("engine:after-update", () => {
-          fired += 1;
-        });
-      },
-    });
     await run(engine, { viewportId: "main" });
     await run(engine, { viewportId: "main", dt: 0.05 });
     expect(dts).toEqual([1 / 60, 0.05]);
-    const afterRuns = fired;
-    await engine.advance(1 / 60);
-    expect(fired - afterRuns).toBe(1);
   });
 
   it.runIf(__GWEN_DEV__)(
@@ -487,6 +474,27 @@ describe("runCameraProviderConformance", () => {
       }
     },
   );
+
+  it("a run keeps a listener of another plugin firing once per advance, in dev and prod", async () => {
+    const run = providerSuite();
+    const engine = await openHosted();
+    let fired = 0;
+    await engine.use(writeAfterUpdate());
+    await engine.use({
+      name: "count-after-update",
+      setup(host) {
+        host.hooks.hook("engine:after-update", () => {
+          fired += 1;
+        });
+      },
+    });
+    await engine.advance(1 / 60);
+    expect(fired).toBe(1);
+    await run(engine, { viewportId: "main" });
+    const afterRun = fired;
+    await engine.advance(1 / 60);
+    expect(fired - afterRun).toBe(1);
+  });
 
   it("an engine without cameraManager rejects naming the service", async () => {
     const run = providerSuite();
