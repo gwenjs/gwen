@@ -7,7 +7,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import * as path from "node:path";
-import type { ConfigEnv, Plugin, UserConfig } from "vite";
+import type { ConfigEnv, Plugin, PluginOption, UserConfig } from "vite";
 import { gwen, type GwenPluginOptions } from "../src/index";
 import {
   generateEntryModule,
@@ -15,7 +15,7 @@ import {
   type EntryResolvedConfig,
 } from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
-import { createServer } from "./isolated-server.js";
+import { createServer, withoutPrebundle } from "./isolated-server.js";
 import { gwenVitePlugin } from "../src/plugins/index.js";
 
 function makeTmp(): string {
@@ -1563,19 +1563,24 @@ function registeredNames(entry: unknown): string[] {
   return [];
 }
 
-function isNamedPlugin(entry: unknown): entry is Plugin {
-  return isRecord(entry) && typeof entry["name"] === "string";
-}
-
-function namedPlugins(entry: unknown): Plugin[] {
-  if (Array.isArray(entry)) return entry.flatMap((item) => namedPlugins(item));
-  return isNamedPlugin(entry) ? [entry] : [];
-}
-
-function runBuildStart(plugin: Plugin): void {
-  const hook = plugin.buildStart;
-  if (typeof hook !== "function") throw new Error(`${plugin.name} buildStart missing`);
-  Reflect.apply(hook, plugin, []);
+/**
+ * Starts a real dev server of `root` with `plugins`, then closes it. `listen()` runs `config`,
+ * `configResolved` and `buildStart` of every plugin, with Vite's own `this` and resolved config.
+ */
+async function startServerOf(root: string, plugins: PluginOption): Promise<void> {
+  const server = await createServer({
+    configFile: false,
+    root,
+    logLevel: "silent",
+    appType: "custom",
+    plugins: [plugins, withoutPrebundle()],
+    server: { port: 0, watch: null },
+  });
+  try {
+    await server.listen();
+  } finally {
+    await server.close();
+  }
 }
 
 describe("gwen:wasm-modules-dts registration", () => {
@@ -1594,14 +1599,7 @@ describe("gwen:wasm-modules-dts registration", () => {
       fs.mkdirSync(path.join(root, "custom", "plugins"), { recursive: true });
       fs.writeFileSync(path.join(root, "src", "a.ts"), call("from-src"));
       fs.writeFileSync(path.join(root, "custom", "plugins", "b.ts"), call("from-custom"));
-      const plugins = gwen();
-      const main = plugins.find((plugin) => plugin.name === "gwen");
-      const writer = plugins.find((plugin) => plugin.name === "gwen:wasm-modules-dts");
-      expect(writer).toBeDefined();
-      if (!main || !writer) throw new Error("missing gwen plugins");
-      await configHook(main)({ root }, serveEnv);
-      applyResolvedRoot(writer, root);
-      runBuildStart(writer);
+      await startServerOf(root, gwen());
       const file = path.join(root, ".gwen", "types", "wasm-modules.d.ts");
       expect(fs.existsSync(file)).toBe(true);
       const text = fs.readFileSync(file, "utf8");
@@ -1621,11 +1619,6 @@ describe("gwen:wasm-modules-dts registration", () => {
       const dtsFile = path.join(root, ".gwen", "types", "wasm-modules.d.ts");
       const dtsText = (): string =>
         fs.existsSync(dtsFile) ? fs.readFileSync(dtsFile, "utf8") : "";
-      const writerOf = (entry: unknown): Plugin => {
-        const found = namedPlugins(entry).find((plugin) => plugin.name === "gwen:wasm-modules-dts");
-        if (!found) throw new Error("missing gwen:wasm-modules-dts");
-        return found;
-      };
       fs.mkdirSync(path.join(root, "custom", "modules"), { recursive: true });
       fs.writeFileSync(
         path.join(root, "custom", "modules", "m.ts"),
@@ -1639,34 +1632,27 @@ describe("gwen:wasm-modules-dts registration", () => {
         ].join("\n"),
       );
       writeConfig(root, `export default { modules: [], localModulesDir: "custom/modules" };\n`);
-      const plugins = gwen();
-      const main = plugins.find((plugin) => plugin.name === "gwen");
-      if (!main) throw new Error("missing gwen plugin");
-      await configHook(main)({ root }, serveEnv);
-      applyResolvedRoot(writerOf(plugins), root);
-      runBuildStart(writerOf(plugins));
+      await startServerOf(root, gwen());
       expect(dtsText()).toContain('"from-modules-dir"');
       fs.rmSync(path.join(root, ".gwen"), { recursive: true, force: true });
 
       put("extra/plugins/p.ts", "from-plugins-opt");
       put("extra/modules/m.ts", "from-modules-opt");
-      const both = writerOf(
+      await startServerOf(
+        root,
         gwenVitePlugin({
           localPlugins: { dir: "extra/plugins" },
           localModules: { dir: "extra/modules" },
         }),
       );
-      applyResolvedRoot(both, root);
-      runBuildStart(both);
       expect(dtsText()).toContain('"from-plugins-opt"');
       expect(dtsText()).toContain('"from-modules-opt"');
       fs.rmSync(path.join(root, ".gwen"), { recursive: true, force: true });
 
-      const off = writerOf(
+      await startServerOf(
+        root,
         gwenVitePlugin({ localPlugins: false, localModules: { dir: "extra/modules" } }),
       );
-      applyResolvedRoot(off, root);
-      runBuildStart(off);
       expect(dtsText()).toContain('"from-modules-opt"');
       expect(dtsText()).not.toContain('"from-plugins-opt"');
     });

@@ -9,6 +9,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { runInThisContext } from "node:vm";
 import * as appResolve from "@gwenjs/app/resolve";
 import { expect, it } from "vitest";
 import {
@@ -168,18 +169,19 @@ it("a second import hits the cache", async () => {
 
 it("a package with no ./module export passes when the app source has no dev define", async () => {
   // The dev server loads `@gwenjs/app` from source in some setups: `__GWEN_DEV__` is then undefined.
-  const key = "__GWEN_DEV__";
-  const had = Object.hasOwn(globalThis, key);
-  const saved: unknown = Reflect.get(globalThis, key);
-  Reflect.deleteProperty(globalThis, key);
+  // Vitest's `define` makes it an own property of `globalThis`. A `declare const` is no property for
+  // the typechecker, so it cannot be deleted by name: `vm` deletes it as a bare read finds it absent.
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "__GWEN_DEV__");
+  runInThisContext("delete globalThis.__GWEN_DEV__");
   try {
+    expect(Object.hasOwn(globalThis, "__GWEN_DEV__")).toBe(false);
     await withRoot(async (root) => {
       writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
       const source = 'import { marker } from "@fix/entryless";\n';
       await expect(run(root, source, light)).resolves.toBeNull();
     });
   } finally {
-    if (had) Reflect.set(globalThis, key, saved);
+    if (saved !== undefined) Object.defineProperty(globalThis, "__GWEN_DEV__", saved);
   }
 });
 

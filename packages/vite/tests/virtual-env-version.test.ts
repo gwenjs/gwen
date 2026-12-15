@@ -11,8 +11,13 @@ import fs from "node:fs";
 import Module from "node:module";
 import os from "node:os";
 import * as path from "node:path";
-import type { Plugin } from "vite";
 import { gwenVirtualPlugin } from "../src/plugins/virtual-env";
+import { createServer, withoutPrebundle } from "./isolated-server.js";
+
+declare module "node:module" {
+  /** Node's resolver, which `@types/node` does not declare. `installCoreManifest` wraps it. */
+  function _resolveFilename(request: string, ...rest: unknown[]): string;
+}
 
 const ENV_ID = "\0virtual:gwen/env";
 
@@ -33,29 +38,39 @@ function installCoreManifest(manifest: Record<string, unknown>): void {
   const manifestPath = path.join(dir, "@gwenjs", "core", "package.json");
   fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
   fs.writeFileSync(manifestPath, JSON.stringify({ name: "@gwenjs/core", ...manifest }));
-  const previous = Reflect.get(Module, "_resolveFilename");
-  const resolveFilename = (request: string, ...rest: unknown[]): unknown => {
+  const previous = Module._resolveFilename;
+  Module._resolveFilename = (request: string, ...rest: unknown[]): string => {
     if (request === "@gwenjs/core/package.json") return manifestPath;
-    return Reflect.apply(previous, Module, [request, ...rest]);
+    return previous.call(Module, request, ...rest);
   };
-  Reflect.set(Module, "_resolveFilename", resolveFilename);
   restore = () => {
-    Reflect.set(Module, "_resolveFilename", previous);
+    Module._resolveFilename = previous;
     fs.rmSync(dir, { recursive: true, force: true });
   };
 }
 
-function loadEnvModule(plugin: Plugin): string {
-  const load = plugin.load;
-  if (typeof load !== "function") throw new Error("load hook missing");
-  const out: unknown = Reflect.apply(load, {}, [ENV_ID]);
-  if (typeof out !== "string") throw new Error("virtual:gwen/env did not load");
-  return out;
+/** `load` of `virtual:gwen/env` through the plugin container of a real dev server. */
+async function loadEnvModule(): Promise<string> {
+  const server = await createServer({
+    configFile: false,
+    root: os.tmpdir(),
+    logLevel: "silent",
+    appType: "custom",
+    plugins: [gwenVirtualPlugin(), withoutPrebundle()],
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  try {
+    const out = await server.environments.client.pluginContainer.load(ENV_ID);
+    if (typeof out !== "string") throw new Error("virtual:gwen/env did not load");
+    return out;
+  } finally {
+    await server.close();
+  }
 }
 
 describe("virtual:gwen/env — GWEN_VERSION", () => {
-  it("reports 0.0.0 when the core version is not a string", () => {
+  it("reports 0.0.0 when the core version is not a string", async () => {
     installCoreManifest({ version: 7 });
-    expect(loadEnvModule(gwenVirtualPlugin())).toContain("export const GWEN_VERSION = '0.0.0'");
+    expect(await loadEnvModule()).toContain("export const GWEN_VERSION = '0.0.0'");
   });
 });
