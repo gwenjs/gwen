@@ -25,29 +25,33 @@ test.beforeAll(async ({ browser }) => {
 
 /**
  * Opens `/isolated/` and logs `<label> goto=<ms> ready=<ms>`, also when a step fails
- * (the failed step prints `timeout`). `bound` caps goto + ready together; without it the
- * test timeout is the only limit.
+ * (the failed step prints `timeout`). `bound` caps the time since `startedAt` (default: now),
+ * so work done before the call, such as `browser.newPage`, counts against it. Without `bound`
+ * the test timeout is the only limit.
  */
-async function loadIsolated(page: Page, label: string, bound?: number): Promise<void> {
+async function loadIsolated(
+  page: Page,
+  label: string,
+  bound?: number,
+  startedAt: number = Date.now(),
+): Promise<void> {
+  const left = (): { timeout?: number } =>
+    bound === undefined ? {} : { timeout: Math.max(1, bound - (Date.now() - startedAt)) };
   const start = Date.now();
   let goto = "timeout";
   let ready = "timeout";
   try {
-    await page.goto("/isolated/", bound === undefined ? {} : { timeout: bound });
+    await page.goto("/isolated/", left());
     const loaded = Date.now();
     goto = String(loaded - start);
-    await page.waitForFunction(
-      () => document.body.dataset.ready === "1",
-      undefined,
-      bound === undefined ? {} : { timeout: Math.max(1, bound - (loaded - start)) },
-    );
+    await page.waitForFunction(() => document.body.dataset.ready === "1", undefined, left());
     ready = String(Date.now() - loaded);
   } finally {
     log(`${label} goto=${goto} ready=${ready}`);
   }
 }
 
-// Warm-up bound for goto + ready together; the test timeout is only the backstop (+1000 ms).
+// Warm-up bound for newPage + goto + ready together; the test timeout is only the backstop (+1000 ms).
 // Local firefox, 5 runs: goto+ready max 131 ms (goto 72-105, ready 26-50). CI loads are about
 // 14x slower than local (276-308 ms vs ~20 ms in run 49645735409), so about 1.9 s there; the
 // bound is 2x that, rounded up. Tighten it from the `firefox warm-up goto=.. ready=..` lines
@@ -182,9 +186,10 @@ test.describe("firefox", () => {
 
   test("firefox: warm-up opens /isolated/", async ({ browser, baseURL }) => {
     test.setTimeout(WARMUP_BOUND_MS + 1_000);
+    const startedAt = Date.now();
     const page = await browser.newPage(baseURL === undefined ? {} : { baseURL });
     try {
-      await loadIsolated(page, "firefox warm-up", WARMUP_BOUND_MS);
+      await loadIsolated(page, "firefox warm-up", WARMUP_BOUND_MS, startedAt);
     } catch (error) {
       if (!(error instanceof errors.TimeoutError)) throw error;
       throw new Error(`firefox warm-up: /isolated/ not ready after ${String(WARMUP_BOUND_MS)} ms`, {
