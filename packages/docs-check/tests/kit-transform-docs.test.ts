@@ -15,7 +15,7 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer } from "vite";
+import { createServer, resolveConfig } from "vite";
 import type { ConfigEnv, Plugin, UserConfig, ViteDevServer } from "vite";
 import { describe, expect, it, vi } from "vitest";
 import { gwen } from "@gwenjs/vite";
@@ -154,6 +154,26 @@ async function openServer(root: string, plugins: Plugin[]): Promise<ViteDevServe
 }
 
 describe("kit source transforms, documented example", () => {
+  it("the config hook runs through resolveConfig", async () => {
+    await withFixtureRoot(async (root) => {
+      writeConfig(root, []);
+      const main = gwen().find((plugin) => plugin.name === "gwen");
+      expect(main, "the gwen main plugin").toBeDefined();
+      if (main === undefined) return;
+      const config = await resolveConfig(
+        {
+          configFile: false,
+          root,
+          logLevel: "silent",
+          plugins: [main],
+          server: { host: "127.0.0.1" },
+        },
+        "serve",
+      );
+      expect(config.optimizeDeps.include).toContain("@gwenjs/core/hmr");
+    });
+  });
+
   it("the documented example inlines aliased, namespaced and barrel imports and keeps shadowed and dynamic calls", async () => {
     const example = pageExample();
     await withFixtureRoot(async (root) => {

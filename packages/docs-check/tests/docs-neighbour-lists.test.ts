@@ -360,4 +360,14 @@ describe("neighbour import lists", () => {
       `${specifier}#${first.entry.name}`,
     );
   });
+
+  it("parseSnapshot checks every section", () => {
+    const good = { "./a": { values: ["x"], types: ["T"] } };
+    expect(parseSnapshot(JSON.stringify(good))).toEqual(good);
+    expect(parseSnapshot('{"./a": null}')).toBeNull();
+    expect(parseSnapshot('{"./a": {"values": [1], "types": []}}')).toBeNull();
+    expect(parseSnapshot('{"./a": {"values": []}}')).toBeNull();
+    expect(parseSnapshot("[]")).toEqual({});
+    expect(parseSnapshot("7")).toBeNull();
+  });
 });

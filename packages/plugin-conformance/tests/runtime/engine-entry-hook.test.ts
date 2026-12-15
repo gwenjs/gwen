@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { createRequire } from "node:module";
-import { describe, expect, it } from "vitest";
+import nodeModule, { createRequire } from "node:module";
+import { describe, expect, it, vi } from "vitest";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
+import { ensureEngineEntryHook } from "../../src/runtime/engine-entry-hook.js";
 import { withPrivateTmpdir, writeDeep } from "../helpers/fixture.js";
 import { factorySource, findingsWithCode, spec, writePluginPackage } from "../helpers/runtime.js";
 
@@ -197,6 +198,24 @@ describe("runPluginConformance #gwen entry hook", () => {
       Reflect.set(nodeModule, "registerHooks", registerHooks);
       if (hadGuard) Reflect.set(globalThis, GUARD_KEY, guard);
       else Reflect.deleteProperty(globalThis, GUARD_KEY);
+    }
+  });
+
+  it("a second call skips registerHooks", () => {
+    const spy = vi.spyOn(nodeModule, "registerHooks");
+    try {
+      expect(ensureEngineEntryHook()).toBeUndefined();
+      const afterFirst = spy.mock.calls.length;
+      expect(ensureEngineEntryHook()).toBeUndefined();
+      expect(spy.mock.calls.length).toBe(afterFirst);
+      expect(Object.getOwnPropertyDescriptor(globalThis, GUARD_KEY)).toEqual({
+        value: true,
+        writable: true,
+        enumerable: true,
+        configurable: true,
+      });
+    } finally {
+      spy.mockRestore();
     }
   });
 
