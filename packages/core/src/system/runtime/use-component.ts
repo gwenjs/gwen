@@ -4,6 +4,7 @@ import { ContextSlot } from "../../engine/context-slot";
 import type { EntityId } from "../../engine/engine-api";
 import { warnPerEntityPath } from "../../engine/engine-internals";
 import type { InferComponent } from "../../schema";
+import { hasKey } from "../../utils/guards";
 import type { ComponentDef } from "./define-system";
 
 import type {
@@ -48,14 +49,19 @@ function componentHandle<D extends ComponentDef>(
       }
       if (typeof prop !== "string") return undefined;
       const comp = engine.getComponent(entityId, def);
-      if (comp === undefined || !(prop in comp)) return undefined;
-      return Reflect.get(comp, prop);
+      if (comp === undefined || !hasKey(comp, prop)) return undefined;
+      return comp[prop];
     },
 
     set(_target, prop: string | symbol, value: unknown): boolean {
       if (typeof prop !== "string") return false;
       const patch: Partial<InferComponent<D>> = {};
-      Reflect.set(patch, prop, value);
+      Object.defineProperty(patch, prop, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
       engine.addComponent(entityId, def, patch);
       return true;
     },

@@ -21,6 +21,7 @@ import { componentStaging } from "./chunk-lanes.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
 import { stringPoolFor } from "./string-pool-for.js";
 import { unwrapEngine } from "./engine-local.js";
+import { hasKey } from "../utils/guards.js";
 
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "./types/engine.js";
 import type { GwenPluginEngine } from "@gwenjs/schema";
@@ -402,7 +403,7 @@ export class EngineEntities {
   /** First insert of a component row. Returns false when the entity is dead. */
   private writeCold<D extends ComponentDefinition<ComponentSchema>>(
     def: D,
-    data: object,
+    data: Partial<Record<string, unknown>>,
     index: number,
     generation: number,
     typeId: number,
@@ -528,15 +529,15 @@ export class EngineEntities {
   private fillScratch<D extends ComponentDefinition<ComponentSchema>>(
     scratch: Record<string, unknown>,
     def: D,
-    data: object,
+    data: Partial<Record<string, unknown>>,
   ): void {
     const defaults = def.defaults ?? {};
     for (const key of Object.keys(def.schema)) {
-      const provided = Reflect.get(data, key);
+      const provided = data[key];
       if (Object.prototype.hasOwnProperty.call(data, key) && provided !== undefined) {
         scratch[key] = provided;
       } else {
-        scratch[key] = Reflect.get(defaults, key);
+        scratch[key] = hasKey(defaults, key) ? defaults[key] : undefined;
       }
     }
   }

@@ -27,6 +27,7 @@ import { defineComponent, type ComponentDefinition, type ComponentSchema } from 
 import type { Query } from "../engine/chunk-query.js";
 import { releaseChunkQuery } from "../engine/chunk-query.js";
 import { CoreErrorCodes } from "../errors.generated.js";
+import { isRecord } from "../utils/guards.js";
 import type { ComponentLayoutSource } from "../engine/engine-component-registry.js";
 import { createEntityId, entityIndex } from "../types/entity.js";
 
@@ -102,14 +103,14 @@ function pageInvalid(
  * @throws {GwenError} code `CORE:INTROSPECTION_PAGE_INVALID`.
  */
 function checkPage(page: unknown, maxPageSize: number): GwenIntrospectionPageRequest {
-  if (typeof page !== "object" || page === null) {
+  if (!isRecord(page)) {
     throw pageInvalid("page", page, maxPageSize, "Expected an object.");
   }
-  const offset: unknown = Reflect.get(page, "offset");
+  const offset: unknown = page.offset;
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0) {
     throw pageInvalid("offset", offset, maxPageSize, "Expected a safe integer of 0 or more.");
   }
-  const limit: unknown = Reflect.get(page, "limit");
+  const limit: unknown = page.limit;
   if (
     typeof limit !== "number" ||
     !Number.isSafeInteger(limit) ||

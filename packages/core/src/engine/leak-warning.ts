@@ -27,7 +27,8 @@ let leakSerial = 0;
 function devRegistry(): LeakRegistry | undefined {
   if (__GWEN_DEV__) {
     if (leakRegistry === undefined) {
-      const ctor: unknown = Reflect.get(globalThis, "FinalizationRegistry");
+      const host: object = globalThis;
+      const ctor: unknown = "FinalizationRegistry" in host ? host.FinalizationRegistry : undefined;
       if (isLeakRegistryConstructor(ctor)) {
         leakRegistry = new ctor((label: string) => {
           console.warn(

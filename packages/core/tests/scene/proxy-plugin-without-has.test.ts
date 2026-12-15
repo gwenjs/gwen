@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import type { GwenPlugin } from "@gwenjs/schema";
 import { isComponentDefinition } from "../../src/core/component-type-normalizer";
-import { readMember } from "../../src/scene/runtime/read-member";
 import { HOT_SCENE, sceneRecordOf, type SceneRecord } from "../../src/hmr/scene-installs";
 import { factoryOf } from "../../src/scene/runtime/dev-seam";
 import { HOT_FACTORY } from "../../src/system/runtime/dev-seam";
@@ -125,28 +124,5 @@ describe("a hot member is a direct read", () => {
     expect(() => _withSceneContext(() => void useAny(undefined))).toThrow(
       "Cannot read properties of undefined (reading '_discover')",
     );
-  });
-});
-
-describe("readMember", () => {
-  it("throws the native TypeError of Reflect.get for null and for undefined", () => {
-    expect(() => readMember(null, "_discover")).toThrow(TypeError);
-    expect(() => readMember(undefined, "_discover")).toThrow(TypeError);
-    expect(() => readMember(null, "_discover")).toThrow("Reflect.get called on non-object");
-  });
-
-  it("reads a key a proxy serves through get, from an object and from a function", () => {
-    expect(readMember(servedByGet({}, { k: 1 }), "k")).toBe(1);
-    expect(
-      readMember(
-        servedByGet(() => 0, { k: 2 }),
-        "k",
-      ),
-    ).toBe(2);
-  });
-
-  it("reads a key of a primitive and undefined for a key it lacks", () => {
-    expect(readMember("abc", "length")).toBe(3);
-    expect(readMember(42, "_discover")).toBeUndefined();
   });
 });

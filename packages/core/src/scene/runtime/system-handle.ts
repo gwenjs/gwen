@@ -34,11 +34,13 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
 import { factoryOf, HOT_HANDLE } from "./dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
-import { readMember } from "./read-member";
+
+/** A plugin that may carry the `defineSystem` lifecycle methods. */
+type MaybeScopedPlugin = GwenPlugin & Partial<DiscoverablePlugin>;
 
 /** Duck-typed check — true when `_pause` is a function. */
-function isScopedPlugin(p: GwenPlugin): p is DiscoverablePlugin {
-  return typeof readMember(p, "_pause") === "function";
+function isScopedPlugin(p: MaybeScopedPlugin): p is DiscoverablePlugin {
+  return typeof p._pause === "function";
 }
 
 // ─── Public interface ─────────────────────────────────────────────────────────
@@ -129,7 +131,7 @@ export interface SystemHandle {
  * return handle;
  * ```
  */
-export function createSystemHandle(inner: GwenPlugin): {
+export function createSystemHandle(inner: MaybeScopedPlugin): {
   plugin: GwenPlugin;
   handle: SystemHandle;
 } {
@@ -138,8 +140,7 @@ export function createSystemHandle(inner: GwenPlugin): {
   let _destroyed = false;
 
   const isIsolatedNow = (): boolean => {
-    const probe: unknown = readMember(inner, "_isIsolated");
-    return typeof probe === "function" && Boolean(Reflect.apply(probe, inner, []));
+    return typeof inner._isIsolated === "function" && Boolean(inner._isIsolated());
   };
 
   /** A system is active only when none of its inactive flags are set and it is not isolated. */

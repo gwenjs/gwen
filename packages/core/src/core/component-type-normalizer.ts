@@ -2,6 +2,7 @@ import type { ComponentDefinition, ComponentSchema } from "../schema";
 import type { ComponentType } from "../types/entity";
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../errors.generated";
+import { isRecord } from "../utils/guards";
 
 /**
  * Public component reference accepted by ECS APIs.
@@ -14,9 +15,7 @@ export type ComponentTypeInput = ComponentType | ComponentDefinition<ComponentSc
 export function isComponentDefinition(
   value: unknown,
 ): value is ComponentDefinition<ComponentSchema> {
-  return (
-    typeof value === "object" && value !== null && typeof Reflect.get(value, "name") === "string"
-  );
+  return isRecord(value) && typeof value.name === "string";
 }
 
 /**

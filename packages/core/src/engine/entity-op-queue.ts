@@ -47,11 +47,11 @@ export interface EntityOpApplier {
 }
 
 /** Copy the own enumerable fields of a component partial. */
-function copyOwnFields(data: object): Record<string, unknown> {
+function copyOwnFields(data: Partial<Record<string, unknown>>): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
   for (const key in data) {
     if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
-    copy[key] = Reflect.get(data, key);
+    copy[key] = data[key];
   }
   return copy;
 }
@@ -140,7 +140,7 @@ export class EntityOpQueue {
   /** Queue an add. The queue keeps a copy of the own fields of `data`. */
   pushAdd(
     def: ComponentDefinition<ComponentSchema>,
-    data: object,
+    data: Partial<Record<string, unknown>>,
     index: number,
     generation: number,
     typeId: number,
@@ -175,7 +175,7 @@ export class EntityOpQueue {
   }
 
   /** Copy the own fields of `data` over the data of the queued add at `slot`. */
-  patchAddData(slot: number, data: object): void {
+  patchAddData(slot: number, data: Partial<Record<string, unknown>>): void {
     const target = this.data[slot];
     const from = copyOwnFields(data);
     if (target === null || target === undefined) {

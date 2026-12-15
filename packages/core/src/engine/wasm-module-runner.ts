@@ -391,7 +391,7 @@ export class WasmModuleRunner {
   private _resolveTransformOffset(exports: WebAssembly.Exports, region: WasmMemoryRegion): number {
     const exported = exports[`gwen_${region.name}_ptr`];
     if (typeof exported === "function") {
-      const value: unknown = Reflect.apply(exported, undefined, []);
+      const value: unknown = exported();
       if (typeof value === "number" && Number.isFinite(value)) return value;
       return 0;
     }

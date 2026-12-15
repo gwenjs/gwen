@@ -30,6 +30,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
+import { hasKey } from "../../utils/guards.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -351,58 +352,62 @@ export function useActor<Props, PublicAPI>(
   }
 
   // Proxy: ActorHandle methods take priority; everything else delegates to PublicAPI.
+  const resolve = (prop: string | symbol): unknown => {
+    // Priority 1: ActorHandle own methods
+    if (typeof prop === "string" && _HANDLE_OWN_KEYS.has(prop)) {
+      return hasKey(baseHandle, prop) ? baseHandle[prop] : undefined;
+    }
+
+    // Priority 2: PublicAPI property / method delegation
+    if (typeof prop === "string") {
+      // Check cache first for PublicAPI methods
+      const cached = _methodCache.get(prop);
+      if (cached) return cached;
+
+      const api = baseHandle.get();
+      if (!api) {
+        return (...args: unknown[]): unknown => {
+          // Read at call time: a factory deferred by an open chunk loop may have run since.
+          // Throws while that factory still waits; calls the api once it exists.
+          const first = onOwnEngine(() => actorDef._instances.values().next().value);
+          if (pendingSafeApi(first, actorDef.__actorName__, "useActor")) {
+            const method = resolve(prop);
+            if (typeof method === "function") return method(...args);
+          }
+          throw new GwenActorError(
+            ActorErrorCodes.NO_LIVE_INSTANCE,
+            `No live instance of "${actorDef.__actorName__}".`,
+            {
+              composable: "useActor",
+              hint: __GWEN_DEV__
+                ? "Spawn an instance before calling a public method. Handle methods spawn, despawn, count, get, getAll, despawnAll, and spawnOnce stay available."
+                : undefined,
+            },
+          );
+        };
+      }
+      // A public API that is an object or a function is read in place. A primitive is boxed to read its properties.
+      const holder: NonNullable<PublicAPI> & object =
+        typeof api === "object" || typeof api === "function" ? api : Object(api);
+      if (!hasKey(holder, prop)) return undefined;
+      const value: unknown = holder[prop];
+      if (typeof value === "function") {
+        // The method is read again at call time, so `this` is the API (its box, for a primitive).
+        const wrapped = (...args: unknown[]): unknown =>
+          onOwnEngine(() =>
+            typeof holder[prop] === "function" ? holder[prop](...args) : undefined,
+          );
+        _methodCache.set(prop, wrapped);
+        return wrapped;
+      }
+      return value;
+    }
+
+    // Fallback: symbol or unknown prop
+    return hasKey(baseHandle, prop) ? baseHandle[prop] : undefined;
+  };
   const handle = new Proxy(baseHandle, {
-    get(target, prop: string | symbol): unknown {
-      // Priority 1: ActorHandle own methods
-      if (typeof prop === "string" && _HANDLE_OWN_KEYS.has(prop)) {
-        return Reflect.get(target, prop);
-      }
-
-      // Priority 2: PublicAPI property / method delegation
-      if (typeof prop === "string") {
-        // Check cache first for PublicAPI methods
-        const cached = _methodCache.get(prop);
-        if (cached) return cached;
-
-        const api: unknown = baseHandle.get();
-        if (!api) {
-          return (...args: unknown[]): unknown => {
-            // Read at call time: a factory deferred by an open chunk loop may have run since.
-            // Throws while that factory still waits; calls the api once it exists.
-            const first = onOwnEngine(() => actorDef._instances.values().next().value);
-            if (pendingSafeApi(first, actorDef.__actorName__, "useActor")) {
-              const method: unknown = Reflect.get(handle, prop);
-              if (typeof method === "function") return Reflect.apply(method, undefined, args);
-            }
-            throw new GwenActorError(
-              ActorErrorCodes.NO_LIVE_INSTANCE,
-              `No live instance of "${actorDef.__actorName__}".`,
-              {
-                composable: "useActor",
-                hint: __GWEN_DEV__
-                  ? "Spawn an instance before calling a public method. Handle methods spawn, despawn, count, get, getAll, despawnAll, and spawnOnce stay available."
-                  : undefined,
-              },
-            );
-          };
-        }
-        // A public API that is an object or a function is read in place. A primitive is boxed to read its properties.
-        const value: unknown =
-          typeof api === "object" || typeof api === "function"
-            ? Reflect.get(api, prop)
-            : Reflect.get(Object(api), prop);
-        if (typeof value === "function") {
-          const wrapped = (...args: unknown[]): unknown =>
-            onOwnEngine(() => Reflect.apply(value, api, args));
-          _methodCache.set(prop, wrapped);
-          return wrapped;
-        }
-        return value;
-      }
-
-      // Fallback: symbol or unknown prop
-      return Reflect.get(target, prop);
-    },
+    get: (_target, prop: string | symbol): unknown => resolve(prop),
   });
   return handle as ActorHandle<Props, PublicAPI> & (PublicAPI extends void ? unknown : PublicAPI); // boundary: the Proxy answers keys of PublicAPI that the ActorHandle type does not declare, so the intersection with PublicAPI holds only at run time
 }

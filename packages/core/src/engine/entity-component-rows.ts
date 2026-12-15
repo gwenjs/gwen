@@ -22,7 +22,7 @@ function freezeValue(value: unknown): void {
   if (value === null || typeof value !== "object") return;
   if (Object.isFrozen(value)) return;
   Object.freeze(value);
-  for (const key of Object.keys(value)) freezeValue(Reflect.get(value, key));
+  for (const item of Object.values(value)) freezeValue(item);
 }
 
 /**

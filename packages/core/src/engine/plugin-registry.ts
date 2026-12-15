@@ -1,5 +1,6 @@
 import type { Hookable } from "hookable";
-import type { GwenServiceKey, IGwenLogger } from "@gwenjs/schema";
+import { hasKey } from "../utils/guards.js";
+import type { GwenRuntimeHookName, GwenServiceKey, IGwenLogger } from "@gwenjs/schema";
 import { GwenScope, isUpdatePhaseHook, withSystemDepth } from "../context/scope.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { GwenPluginDependencyError, GwenPluginProvideError } from "../core/error-classes/plugin.js";
@@ -17,6 +18,9 @@ import {
 } from "./plugin-install.js";
 import { requiredPlugins } from "./plugin-requirements.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
+
+/** The hook bus a scoped install forwards to. */
+type RealHooks = Hookable<GwenRuntimeHooks>;
 import { assertHookName } from "../hooks/hook-name.js";
 
 import type { ScopeEngine } from "../context/scope.js";
@@ -412,14 +416,24 @@ export class PluginRegistry implements PluginInstallHost {
         context: { frame: frame() },
       });
     };
-    const callHook = guardReservedCall(realHooks, "callHook", 0);
-    const callHookParallel = guardReservedCall(realHooks, "callHookParallel", 0);
-    const callHookWith = guardReservedCall(realHooks, "callHookWith", 1);
+    // One wrapper per method, created once per install. Each one checks the hook name first.
+    const callHook: RealHooks["callHook"] = (name, ...args) => {
+      assertHookName(String(name), "engine.hooks.callHook", true);
+      return realHooks.callHook(name, ...args);
+    };
+    const callHookParallel: RealHooks["callHookParallel"] = (name, ...args) => {
+      assertHookName(String(name), "engine.hooks.callHookParallel", true);
+      return realHooks.callHookParallel(name, ...args);
+    };
+    const callHookWith: RealHooks["callHookWith"] = (caller, name, args) => {
+      assertHookName(String(name), "engine.hooks.callHookWith", true);
+      return realHooks.callHookWith(caller, name, args);
+    };
     const scoped = new Proxy(realHooks, {
       get(target, prop) {
         if (prop === "hook") {
           // removeHook with a bad name is harmless, unchecked on purpose.
-          return (event: string, fn: (...args: unknown[]) => unknown) => {
+          return (event: GwenRuntimeHookName, fn: (...args: unknown[]) => unknown) => {
             assertHookName(String(event), "engine.hooks.hook", false);
             const setup = currentPluginSetupTarget();
             let registered =
@@ -441,15 +455,13 @@ export class PluginRegistry implements PluginInstallHost {
               }
             }
             tracker.track(pluginName, event, registered);
-            const register = Reflect.get(target, "hook");
-            if (typeof register !== "function") return undefined;
-            return Reflect.apply(register, target, [event, registered]);
+            return target.hook(event, registered);
           };
         }
         if (prop === "callHook") return callHook;
         if (prop === "callHookParallel") return callHookParallel;
         if (prop === "callHookWith") return callHookWith;
-        return Reflect.get(target, prop);
+        return hasKey(target, prop) ? target[prop] : undefined;
       },
     });
     return scoped;
@@ -489,7 +501,7 @@ export class PluginRegistry implements PluginInstallHost {
             this._recordProvide(pluginName, key, value);
           };
         }
-        return Reflect.get(target, prop);
+        return hasKey(target, prop) ? target[prop] : undefined;
       },
     });
     // setup() receives this proxy. Pool dormancy looks the proxy up, not the class.
@@ -517,26 +529,4 @@ export class PluginRegistry implements PluginInstallHost {
     }
     return undefined;
   }
-}
-
-type LooseCall = (...args: readonly unknown[]) => unknown;
-
-/** Read a hookable method and keep the live hookable as `this`. */
-function readCall(target: object, prop: string): LooseCall {
-  const value: unknown = Reflect.get(target, prop);
-  if (typeof value !== "function") return () => undefined;
-  return (...args) => Reflect.apply(value, target, args);
-}
-
-/**
- * One wrapper per method, created once per install.
- * `nameAt` is 0 for `callHook` / `callHookParallel`, 1 for `callHookWith`.
- */
-function guardReservedCall(target: object, method: string, nameAt: number): LooseCall {
-  const fn = readCall(target, method);
-  return (...args) => {
-    const raw = args[nameAt];
-    assertHookName(typeof raw === "string" ? raw : String(raw), `engine.hooks.${method}`, true);
-    return fn(...args);
-  };
 }

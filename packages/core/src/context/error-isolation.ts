@@ -10,6 +10,7 @@
  */
 
 import type { GwenErrorTarget, GwenScopeMeta, PluginErrorContext } from "@gwenjs/schema";
+import { isObjectLike, isRecord } from "../utils/guards.js";
 
 interface IsolationState {
   order: GwenErrorTarget[];
@@ -34,11 +35,7 @@ function stateFor(engine: object): IsolationState {
 }
 
 export function isThenable(value: unknown): value is PromiseLike<unknown> {
-  return (
-    (typeof value === "object" || typeof value === "function") &&
-    value !== null &&
-    typeof Reflect.get(value, "then") === "function"
-  );
+  return isObjectLike(value) && typeof value.then === "function";
 }
 
 /** @returns The previous target. Pass it to {@link endPluginSetup}. */
@@ -131,7 +128,7 @@ function reportFailure(
 }
 
 function engineIsFaulted(engine: object): boolean {
-  return Reflect.get(engine, "state") === "faulted";
+  return isRecord(engine) && engine.state === "faulted";
 }
 
 function forward(
