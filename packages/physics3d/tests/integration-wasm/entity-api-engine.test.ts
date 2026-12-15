@@ -50,6 +50,9 @@ describe("Physics3D entity API on real wasm", () => {
       await engine.unuse(plugin.name);
       expect(service.getBodyCount()).toBe(0);
       expect(service.isReady()).toBe(false);
+      // The step is guarded by `ctx.ready` and a null `stepFn` after dispose, so a surviving
+      // subscription changes nothing the real bridge shows. These hooks must run without error
+      // and leave the disposed service as it was.
       await engine.hooks.callHook("engine:before-update", 1 / 60);
       await engine.hooks.callHook("engine:update", 1 / 60);
       expect(service.getBodyCount()).toBe(0);
