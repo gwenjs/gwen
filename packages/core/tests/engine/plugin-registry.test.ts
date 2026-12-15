@@ -16,6 +16,12 @@ import { engineContext } from "../../src/engine/context";
 import { ScopedHooksTracker } from "../../src/engine/hook-tracker";
 import { PluginRegistry, type PluginRegistryDeps } from "../../src/engine/plugin-registry";
 
+declare module "@gwenjs/schema" {
+  interface GwenRuntimeHooks {
+    "plugin-registry-probe:ping": () => void;
+  }
+}
+
 afterEach(() => {
   engineContext.unset();
 });
@@ -144,6 +150,32 @@ describe("PluginRegistry", () => {
     expect(debugLines).toEqual(["plugin registered: alpha"]);
     expect(dropped).toEqual(["alpha"]);
     expect(hits).toBe(1);
+
+    // The scoped hooks call the real hookable with the hookable itself as `this`.
+    const probe = createHooks<GwenRuntimeHooks>();
+    const thisOf: Record<string, unknown> = {};
+    for (const method of ["hook", "callHook"]) {
+      Object.defineProperty(probe, method, {
+        value(this: unknown) {
+          thisOf[method] = this;
+          return undefined;
+        },
+      });
+    }
+    const probed = rig();
+    Object.assign(probed.receiver, { hooks: probe });
+    await probed.registry.use(
+      {
+        name: "gamma",
+        setup(engine) {
+          engine.hooks.hook("engine:update", () => {});
+        },
+      },
+      probed.receiver,
+    );
+    await probed.remembered[0]?.hooks.callHook("plugin-registry-probe:ping");
+    expect(thisOf["hook"]).toBe(probe);
+    expect(thisOf["callHook"]).toBe(probe);
   });
 
   it("constructs without createEngine and a second use of the same name does not run setup", async () => {
