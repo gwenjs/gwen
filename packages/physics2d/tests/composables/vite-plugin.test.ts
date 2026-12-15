@@ -62,10 +62,15 @@ function moduleUnits(): GwenSourceTransform[] {
 /** Registers the module units on the pipeline the way `gwen()` does for a loaded module. */
 function registerModuleUnits(pipeline: Plugin): void {
   const api: unknown = pipeline.api;
-  const register: unknown =
-    typeof api === "object" && api !== null && "registerKit" in api ? api.registerKit : undefined;
-  if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
-  for (const unit of moduleUnits()) Reflect.apply(register, api, [unit]);
+  if (
+    typeof api !== "object" ||
+    api === null ||
+    !("registerKit" in api) ||
+    typeof api.registerKit !== "function"
+  ) {
+    throw new Error("registerKit is absent from the pipeline");
+  }
+  for (const unit of moduleUnits()) api.registerKit(unit);
 }
 
 const VLQ_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";

@@ -14,7 +14,7 @@ function isPhysicsApi(value: unknown): value is Physics2DAPI {
 
 /** The exports `exports` does not hold as a function: the ones a table declares absent. */
 function absentFrom(exports: Partial<Physics2DWasmBridge>) {
-  return PHYSICS2D_WASM_EXPORTS.filter((name) => typeof Reflect.get(exports, name) !== "function");
+  return PHYSICS2D_WASM_EXPORTS.filter((name) => typeof exports[name] !== "function");
 }
 
 /**

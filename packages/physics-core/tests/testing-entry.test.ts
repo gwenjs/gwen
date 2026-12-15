@@ -12,7 +12,8 @@ function isTestingEntry(value: unknown): value is TestingEntry {
   return (
     typeof value === "object" &&
     value !== null &&
-    typeof Reflect.get(value, "createSensorTracker") === "function"
+    "createSensorTracker" in value &&
+    typeof value.createSensorTracker === "function"
   );
 }
 

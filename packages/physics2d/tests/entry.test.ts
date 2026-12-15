@@ -2,7 +2,7 @@
  * @file Root and `./module` value exports of `@gwenjs/physics2d`.
  *
  * This package's `tsconfig.json` includes `src` only, so `tsc` does not
- * typecheck this file. `Reflect.get` keeps the `./module` read assignable.
+ * typecheck this file.
  */
 
 import { describe, expect, it } from "vitest";
@@ -19,6 +19,6 @@ describe("@gwenjs/physics2d ./module entry", () => {
   it("does not export physics2dVitePlugin from ./module", async () => {
     const loaded = await import("../src/module");
     expect("physics2dVitePlugin" in loaded).toBe(false);
-    expect(Reflect.get(loaded, "physics2dVitePlugin")).toBeUndefined();
+    expect(Object.keys(loaded)).not.toContain("physics2dVitePlugin");
   });
 });

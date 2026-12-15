@@ -86,7 +86,7 @@ export function createPhysicsKinematicSyncSystem(options?: PhysicsKinematicSyncS
       { composable: "createPhysicsKinematicSyncSystem" },
     );
   }
-  if (Reflect.has(options, "pixelsPerMeter")) {
+  if ("pixelsPerMeter" in options) {
     throw new GwenError(
       Physics2DErrorCodes.INVALID_OPTION,
       "pixelsPerMeter is set on Physics2DPlugin, not here.",

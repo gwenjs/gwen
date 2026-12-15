@@ -17,10 +17,14 @@ function readJson(rel: string): unknown {
   return JSON.parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8"));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 /** Names listed under `field` of a manifest, or none. */
 function manifestNames(manifest: unknown, field: string): string[] {
-  if (typeof manifest !== "object" || manifest === null) return [];
-  const section: unknown = Reflect.get(manifest, field);
+  if (!isRecord(manifest)) return [];
+  const section: unknown = manifest[field];
   if (typeof section !== "object" || section === null) return [];
   return Object.keys(section);
 }
@@ -50,7 +54,9 @@ describe("@gwenjs/physics2d ./module surface", () => {
 
     const snapshot = readJson("../public-api.snap.json");
     const moduleEntry =
-      typeof snapshot === "object" && snapshot !== null ? Reflect.get(snapshot, "./module") : null;
+      typeof snapshot === "object" && snapshot !== null && "./module" in snapshot
+        ? snapshot["./module"]
+        : null;
     expect(moduleEntry).toEqual({ values: ["default"], types: [] });
 
     const plugins = await addedVitePlugins();
