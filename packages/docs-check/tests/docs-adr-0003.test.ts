@@ -7,6 +7,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const ADR_FILE = "internals-docs/adr/0003-wasm-build-profile.md";
 const README_FILE = "internals-docs/README.md";
 const SCRIPT_FILE = "scripts/wasm-profile-table.mjs";
+const SIZE_FILE = "wasm-size.json";
+const SIZE_JOB = "actions/runs/49489739781/job/152357057709";
 const SOURCE_LINK = "https://github.com/gwenjs/gwen/issues/93#issuecomment-7708078450";
 
 /** The eight rule constants of the script. The ADR must write each with the value the script holds. */
@@ -61,6 +63,60 @@ function scriptValue(name: string): string {
   const match = new RegExp(`^const ${name} = ([\\d.]+);$`, "m").exec(read(SCRIPT_FILE));
   expect(match, `the script has no const ${name}`).not.toBeNull();
   return match?.[1] ?? "";
+}
+
+interface SizeRow {
+  raw: number;
+  gzip: { baseline: number; budget: number };
+  brotli: { baseline: number; budget: number };
+}
+
+/** Rows of `variants` in wasm-size.json, read with a runtime shape check. */
+function readSizeVariants(): Record<string, SizeRow> {
+  const parsed: unknown = JSON.parse(read(SIZE_FILE));
+  expect(typeof parsed === "object" && parsed !== null, "wasm-size.json is not an object").toBe(
+    true,
+  );
+  const variants: unknown = parsed instanceof Object ? Reflect.get(parsed, "variants") : undefined;
+  const rows: Record<string, SizeRow> = {};
+  if (!(variants instanceof Object)) return rows;
+  for (const [name, row] of Object.entries(variants)) {
+    if (!(row instanceof Object)) continue;
+    const raw: unknown = Reflect.get(row, "raw");
+    const gzip: unknown = Reflect.get(row, "gzip");
+    const brotli: unknown = Reflect.get(row, "brotli");
+    if (typeof raw !== "number" || !(gzip instanceof Object) || !(brotli instanceof Object)) {
+      continue;
+    }
+    rows[name] = {
+      raw,
+      gzip: { baseline: Reflect.get(gzip, "baseline"), budget: Reflect.get(gzip, "budget") },
+      brotli: { baseline: Reflect.get(brotli, "baseline"), budget: Reflect.get(brotli, "budget") },
+    };
+  }
+  return rows;
+}
+
+/** The values of the base commit, before the physics3d re-record. */
+const SIZE_BEFORE: Record<string, readonly number[]> = {
+  light: [94713, 40402, 42450, 33646, 35694],
+  physics2d: [994611, 427612, 448993, 339179, 356138],
+  physics3d: [1317219, 568084, 596489, 439634, 461616],
+  "light-factory": [62693, 12188, 14236, 10490, 12538],
+  "physics2d-factory": [95267, 16834, 18882, 13636, 15684],
+  "physics3d-factory": [176783, 26151, 28199, 20765, 22813],
+  "physics3d-bvh": [1575381, 673104, 706760, 516185, 541995],
+  "physics3d-fracture": [23084, 11255, 13303, 9803, 11851],
+};
+
+/** raw, gzip baseline, gzip budget, brotli baseline, brotli budget. */
+function flat(row: SizeRow | undefined): readonly (number | undefined)[] {
+  return [row?.raw, row?.gzip.baseline, row?.gzip.budget, row?.brotli.baseline, row?.brotli.budget];
+}
+
+/** Same rule as `budgetFor` of scripts/check-wasm-size.mjs, with the tolerance of wasm-size.json. */
+function budgetOf(baseline: number): number {
+  return baseline + Math.max(Math.ceil(baseline * 0.05), 2048);
 }
 
 describe("ADR 0003 wasm build profile", () => {
@@ -155,6 +211,41 @@ describe("ADR 0003 wasm build profile", () => {
       "isolated",
       "1648044585",
     ]) {
+      expect(decision, `Decision does not hold ${token}`).toContain(token);
+    }
+  });
+
+  it("wasm-size.json physics3d holds the baselines measured on CI with the budgets of the rule", () => {
+    const row = readSizeVariants()["physics3d"];
+    expect(flat(row)).toEqual([1299348, 558545, budgetOf(558545), 434123, budgetOf(434123)]);
+    expect(budgetOf(558545)).toBe(586473);
+    expect(budgetOf(434123)).toBe(455830);
+  });
+
+  it("wasm-size.json keeps every other variant and lowers every physics3d number", () => {
+    const rows = readSizeVariants();
+    expect(Object.keys(rows).sort()).toEqual(Object.keys(SIZE_BEFORE).sort());
+    for (const [name, before] of Object.entries(SIZE_BEFORE)) {
+      const now = flat(rows[name]);
+      if (name !== "physics3d") {
+        expect(now, `${name} changed`).toEqual(before);
+        continue;
+      }
+      now.forEach((value, index) => {
+        expect(value, `physics3d number ${index} is not lowered`).toBeLessThan(before[index] ?? 0);
+      });
+    }
+  });
+
+  it("ADR 0003 Decision cites the CI run and job of the size measure", () => {
+    const decision = section(readAdr(), "Decision");
+    expect(decision).toContain(SIZE_JOB);
+    expect(decision).not.toContain("re-recorded by the PR that follows");
+  });
+
+  it("ADR 0003 Decision records the physics3d baselines and the physics2d result", () => {
+    const decision = section(readAdr(), "Decision");
+    for (const token of ["558545", "434123", "physics2d", "+0.2 %", "within budget", "kept"]) {
       expect(decision, `Decision does not hold ${token}`).toContain(token);
     }
   });
