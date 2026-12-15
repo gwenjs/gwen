@@ -5,7 +5,7 @@ import { createRealEngine } from "@gwenjs/core/testing";
 const DT = 1 / 60;
 
 test("the smoke gate runs a real engine with gc exposed", async () => {
-  const gc = Reflect.get(globalThis, "gc");
+  const gc = globalThis.gc;
   expect(typeof gc).toBe("function");
   if (typeof gc !== "function") return;
   const handle = await createRealEngine({ variant: "physics2d", maxEntities: 64 });

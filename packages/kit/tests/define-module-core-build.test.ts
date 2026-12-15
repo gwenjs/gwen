@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { defineGwenModule } from "../src/module";
+import { validateGwenModule } from "../src/module";
 
 function caughtBy(definition: unknown): unknown {
   try {
-    Reflect.apply(defineGwenModule, undefined, [definition]);
+    validateGwenModule(definition);
   } catch (error) {
     return error;
   }

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
 import type { GwenModule } from "@gwenjs/kit/module";
 import { gwenVitePlugin } from "@gwenjs/vite";
-import type { Plugin, PluginOption } from "vite";
+import { build, type Plugin, type PluginOption } from "vite";
 import { scanScenes } from "@gwenjs/vite/scanners";
 
 const require = createRequire(import.meta.url);
@@ -124,20 +124,29 @@ function findPlugin(option: PluginOption, name: string): Plugin | undefined {
   return option.name === name ? option : undefined;
 }
 
-function runBuildStart(runDir: string, name: string): void {
-  const plugin = findPlugin(gwenVitePlugin({}), name);
-  if (plugin === undefined) throw new Error(`gwenVitePlugin has no ${name} plugin`);
-  const configResolved = plugin.configResolved;
-  if (typeof configResolved !== "function") throw new Error(`${name} has no configResolved`);
-  Reflect.apply(configResolved, plugin, [{ root: runDir }]);
-  const buildStart = plugin.buildStart;
-  if (typeof buildStart !== "function") throw new Error(`${name} has no buildStart`);
-  Reflect.apply(buildStart, plugin, []);
+/** Runs `configResolved` and `buildStart` of the named plugins through Vite's public `build`. */
+async function runBuildStart(runDir: string, names: readonly string[]): Promise<void> {
+  const plugins: Plugin[] = [];
+  for (const name of names) {
+    const plugin = findPlugin(gwenVitePlugin({}), name);
+    if (plugin === undefined) throw new Error(`gwenVitePlugin has no ${name} plugin`);
+    plugins.push(plugin);
+  }
+  await build({
+    root: runDir,
+    configFile: false,
+    logLevel: "silent",
+    plugins,
+    server: { host: "127.0.0.1" },
+    build: {
+      write: false,
+      rollupOptions: { input: join(runDir, "src", "nav-types.ts") },
+    },
+  });
 }
 
 async function writeGeneratedTypes(runDir: string, sceneNames: readonly string[]): Promise<void> {
-  runBuildStart(runDir, "gwen:hooks");
-  runBuildStart(runDir, "gwen:wasm-modules-dts");
+  await runBuildStart(runDir, ["gwen:hooks", "gwen:wasm-modules-dts"]);
   const appInstance = new GwenApp();
   await appInstance.setupModules(makeConfig(), loadPhysics2dModule, { root: runDir });
   await appInstance.prepare(runDir, { sceneNames });

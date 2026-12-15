@@ -8,6 +8,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { definePlugin } from "../src/plugin";
+import { callPluginWith } from "./support/untyped-call.js";
 import type { GwenConfigIssue, GwenEngineBase as GwenEngine, IGwenLogger } from "@gwenjs/schema";
 
 declare module "@gwenjs/schema" {
@@ -276,7 +277,7 @@ describe("definePlugin() — declaration form", () => {
 
   it("resolved options are frozen", () => {
     type Options = { gravity: number };
-    let received: Readonly<Record<string, unknown>> = { unset: true };
+    let received: Options = { gravity: 0 };
     const P = definePlugin(
       { provides: ["physics2d"], options: { defaults: { gravity: -9.8 } } },
       (options: Readonly<Options>) => {
@@ -289,7 +290,9 @@ describe("definePlugin() — declaration form", () => {
     const plugin = P({ gravity: 3 });
     expect(received).toEqual({ gravity: 3 });
     expect(Object.isFrozen(received)).toBe(true);
-    expect(Reflect.set(received, "gravity", 1)).toBe(false);
+    expect(() => {
+      received.gravity = 1;
+    }).toThrow(TypeError);
     expect(received).toEqual({ gravity: 3 });
     expect(plugin.provides).toEqual(["physics2d"]);
     expect(Object.isFrozen(plugin.provides)).toBe(true);
@@ -493,7 +496,7 @@ describe("definePlugin() — declaration form", () => {
       return { name: "Raw", setup() {} };
     });
 
-    const plugin = Reflect.apply(P, undefined, [{ v: 1 }]);
+    const plugin = callPluginWith(P, { v: 1 });
     expect(received).toEqual({ v: 1 });
     expect(plugin.provides).toEqual([]);
   });
@@ -505,7 +508,7 @@ describe("definePlugin() — declaration form", () => {
       return { name: "Defaults", setup() {} };
     });
 
-    expect(() => Reflect.apply(P, undefined, [null])).not.toThrow();
+    expect(() => callPluginWith(P, null)).not.toThrow();
     expect(received).toEqual({ n: 1 });
   });
 

@@ -3,7 +3,7 @@ export { nodeArtefactUrls } from "@gwenjs/core/testing";
 
 /** Three `gc()` passes, each followed by a macrotask, so a dropped ref can be collected. */
 export async function forceGc(): Promise<void> {
-  const gc = Reflect.get(globalThis, "gc");
+  const gc = globalThis.gc;
   if (typeof gc !== "function") {
     throw new Error("globalThis.gc is not a function");
   }
