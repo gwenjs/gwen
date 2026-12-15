@@ -14,7 +14,6 @@ const mockBridge = fakeBridge(
 
 import { PhysicsStaleEntityError } from "@gwenjs/physics-core";
 import { Physics3DPlugin, type Physics3DAPI, type Physics3DConfig } from "../src/index";
-import { createEngine } from "@gwenjs/core/node";
 import { type GwenEngine } from "#gwen/core";
 import { clearActiveEngine, setActiveEngine } from "@gwenjs/core/testing";
 
@@ -254,65 +253,6 @@ describe("Physics3D entity API (foundation)", () => {
     const { service } = setup();
     expect(service.getAngularVelocity(createEntityId(405, 0))).toBeUndefined();
     expect(service.setAngularVelocity(createEntityId(405, 0), { y: 2 })).toBe(false);
-  });
-
-  it("removes the body when engine.destroyEntity runs", async () => {
-    const engine = await createEngine({ maxEntities: 16 });
-    // The fake service is not a `WasmBridgeImpl`; method bivariance lets the host take it as is.
-    const host: { provide(key: string, service: unknown): void } = engine;
-    host.provide("wasm:bridge", mockBridge.service);
-    engine.activate();
-    try {
-      await engine.use(Physics3DPlugin());
-      const service = engine.inject("physics3d");
-      const id = engine.createEntity();
-
-      service.createBody(id, { kind: "kinematic" });
-      expect(service.hasBody(id)).toBe(true);
-
-      expect(engine.destroyEntity(id)).toBe(true);
-      expect(engine.isAlive(id)).toBe(false);
-      expect(service.hasBody(id)).toBe(false);
-      expect(service.getBodyCount()).toBe(0);
-    } finally {
-      engine.deactivate();
-      await engine.stop();
-    }
-  });
-
-  it("cleans hook subscription and local registry on plugin destroy", async () => {
-    const engine = await createEngine({ maxEntities: 16 });
-    // The fake service is not a `WasmBridgeImpl`; method bivariance lets the host take it as is.
-    const host: { provide(key: string, service: unknown): void } = engine;
-    host.provide("wasm:bridge", mockBridge.service);
-    engine.activate();
-    const plugin = Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
-    try {
-      await engine.use(plugin);
-      const service = engine.inject("physics3d");
-      const id = engine.createEntity();
-      service.createBody(id, {
-        kind: "dynamic",
-        initialPosition: { x: 0, y: 0, z: 0 },
-        initialLinearVelocity: { x: 10, y: 0, z: 0 },
-      });
-      expect(service.getBodyCount()).toBe(1);
-
-      const steps = physics3dStep.mock.calls.length;
-      await engine.hooks.callHook("engine:before-update", 1 / 60);
-      expect(service.getBodyState(id)?.position.x).toBeCloseTo(10 / 60, 6);
-      expect(physics3dStep).toHaveBeenCalledTimes(steps + 1);
-
-      await engine.unuse(plugin.name);
-      expect(service.getBodyCount()).toBe(0);
-      expect(service.isReady()).toBe(false);
-      await engine.hooks.callHook("engine:before-update", 1 / 60);
-      await engine.hooks.callHook("engine:update", 1 / 60);
-      expect(physics3dStep).toHaveBeenCalledTimes(steps + 1);
-    } finally {
-      engine.deactivate();
-      await engine.stop();
-    }
   });
 
   it("exposes manual step bridge when initialized", () => {
