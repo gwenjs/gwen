@@ -3,7 +3,6 @@ import nodeModule from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
-import { ensureEngineEntryHook } from "../../src/runtime/engine-entry-hook.js";
 import { withPrivateTmpdir, writeDeep } from "../helpers/fixture.js";
 import { factorySource, findingsWithCode, spec, writePluginPackage } from "../helpers/runtime.js";
 
@@ -158,17 +157,32 @@ describe("runPluginConformance #gwen entry hook", () => {
 
   it("resolves each tree to its own core copy across two loads", async () => {
     const markers: unknown[] = [];
-    for (const value of ["ONE", "TWO"]) {
-      await withPrivateTmpdir(async (dir) => {
-        await writeFakeCore(dir, "", value);
-        await writePluginWithDependency(dir, dependencySource("#gwen/system"));
-        const report = await runPluginConformance(spec({ root: dir }));
-        expect(findingsWithCode(report, ConformanceErrorCodes.INVALID_SPEC)).toEqual([]);
-        markers.push(takeMarker());
-      });
+    const registered: number[] = [];
+    const spy = vi.spyOn(nodeModule, "registerHooks");
+    try {
+      for (const value of ["ONE", "TWO"]) {
+        await withPrivateTmpdir(async (dir) => {
+          await writeFakeCore(dir, "", value);
+          await writePluginWithDependency(dir, dependencySource("#gwen/system"));
+          const report = await runPluginConformance(spec({ root: dir }));
+          expect(findingsWithCode(report, ConformanceErrorCodes.INVALID_SPEC)).toEqual([]);
+          markers.push(takeMarker());
+          registered.push(spy.mock.calls.length);
+        });
+      }
+    } finally {
+      spy.mockRestore();
     }
 
     expect(markers).toEqual(["ONE", "TWO"]);
+    // The second load skips registerHooks: the guard was set by the first.
+    expect(registered[1]).toBe(registered[0]);
+    expect(Object.getOwnPropertyDescriptor(globalThis, GUARD_KEY)).toEqual({
+      value: true,
+      writable: true,
+      enumerable: true,
+      configurable: true,
+    });
   });
 
   it("reports INVALID_SPEC without registerHooks instead of throwing", async () => {
@@ -195,24 +209,6 @@ describe("runPluginConformance #gwen entry hook", () => {
       });
     } finally {
       if (saved !== undefined) Object.defineProperty(nodeModule, "registerHooks", saved);
-    }
-  });
-
-  it("a second call skips registerHooks", () => {
-    const spy = vi.spyOn(nodeModule, "registerHooks");
-    try {
-      expect(ensureEngineEntryHook()).toBeUndefined();
-      const afterFirst = spy.mock.calls.length;
-      expect(ensureEngineEntryHook()).toBeUndefined();
-      expect(spy.mock.calls.length).toBe(afterFirst);
-      expect(Object.getOwnPropertyDescriptor(globalThis, GUARD_KEY)).toEqual({
-        value: true,
-        writable: true,
-        enumerable: true,
-        configurable: true,
-      });
-    } finally {
-      spy.mockRestore();
     }
   });
 

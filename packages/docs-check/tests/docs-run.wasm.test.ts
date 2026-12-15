@@ -15,10 +15,12 @@ describe("docs run blocks", () => {
       },
     );
     expect(state).toBe("stopped");
+    expect("__GWEN_DOCS_ENGINE__" in globalThis).toBe(false);
   });
 
   it("fails when the block throws", async () => {
     await expect(runSnippet('throw new Error("boom");', "docs/run.md", 8)).rejects.toThrow("boom");
+    expect("__GWEN_DOCS_ENGINE__" in globalThis).toBe(false);
   });
 
   it("fails when an assert fails", async () => {
@@ -45,16 +47,5 @@ describe("docs run blocks", () => {
       },
     });
     expect(state).toBe("stopped");
-  });
-
-  it("leaves no engine global", async () => {
-    await runSnippet(
-      'import assert from "node:assert/strict";\nassert.ok(engine);',
-      "docs/run.md",
-      40,
-    );
-    expect("__GWEN_DOCS_ENGINE__" in globalThis).toBe(false);
-    await expect(runSnippet('throw new Error("boom");', "docs/run.md", 41)).rejects.toThrow("boom");
-    expect("__GWEN_DOCS_ENGINE__" in globalThis).toBe(false);
   });
 });

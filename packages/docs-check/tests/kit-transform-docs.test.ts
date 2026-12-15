@@ -103,7 +103,7 @@ async function loadProject(root: string): Promise<Plugin> {
   }
   if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
   // Vite runs the `config` hook of `main` while it resolves the config.
-  await resolveConfig(
+  const config = await resolveConfig(
     {
       configFile: false,
       root,
@@ -112,10 +112,8 @@ async function loadProject(root: string): Promise<Plugin> {
       server: { host: "127.0.0.1" },
     },
     "serve",
-  ).then(
-    () => undefined,
-    () => undefined,
   );
+  expect(config.optimizeDeps.include).toContain("@gwenjs/core/hmr");
   return pipeline;
 }
 
@@ -160,26 +158,6 @@ async function openServer(root: string, plugins: Plugin[]): Promise<ViteDevServe
 }
 
 describe("kit source transforms, documented example", () => {
-  it("the config hook runs through resolveConfig", async () => {
-    await withFixtureRoot(async (root) => {
-      writeConfig(root, []);
-      const main = gwen().find((plugin) => plugin.name === "gwen");
-      expect(main, "the gwen main plugin").toBeDefined();
-      if (main === undefined) return;
-      const config = await resolveConfig(
-        {
-          configFile: false,
-          root,
-          logLevel: "silent",
-          plugins: [main],
-          server: { host: "127.0.0.1" },
-        },
-        "serve",
-      );
-      expect(config.optimizeDeps.include).toContain("@gwenjs/core/hmr");
-    });
-  });
-
   it("the documented example inlines aliased, namespaced and barrel imports and keeps shadowed and dynamic calls", async () => {
     const example = pageExample();
     await withFixtureRoot(async (root) => {
