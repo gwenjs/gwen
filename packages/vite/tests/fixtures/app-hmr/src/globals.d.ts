@@ -21,6 +21,7 @@ declare global {
   var __factoryEngine: unknown;
   var __engineIdentity: boolean | undefined;
   var __scene: string | undefined;
+  var __limits: number | undefined;
   var __state: string | undefined;
 
   interface Window {

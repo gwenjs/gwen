@@ -126,6 +126,7 @@ declare global {
   var __linkedVersion: string | undefined;
   var __prebundledVersion: string | undefined;
   var __shared: string | undefined;
+  var __engineIdentity: boolean | undefined;
 
   interface Window {
     __hmrProbe?: { snapshot(): Probe };
@@ -267,9 +268,6 @@ export const frameCount = (page: Page): Promise<number> =>
 export async function waitFrames(page: Page, atLeast = 3): Promise<void> {
   await expect.poll(() => frameCount(page)).toBeGreaterThan(atLeast);
 }
-
-export const read = (page: Page, key: string): Promise<unknown> =>
-  page.evaluate((name): unknown => Reflect.get(globalThis, name), key);
 
 export function consoleLines(page: Page): string[] {
   const lines: string[] = [];

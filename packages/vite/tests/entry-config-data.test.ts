@@ -14,6 +14,10 @@ import { generateEntryModule } from "../src/entry-gen.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
 import { build } from "./isolated-server.js";
 
+declare global {
+  var __fixtureLoaded: boolean | undefined;
+}
+
 type ConfigHook = (config: UserConfig, env: ConfigEnv) => Promise<UserConfig | null | void>;
 type LoadHook = (id: string) => Promise<string | null | undefined> | string | null | undefined;
 
@@ -92,10 +96,10 @@ describe("the entry installs config declarations", () => {
     expect(entryOf({ plugins: [] })).not.toContain("@scope/a");
 
     // Node resolves the config and runs module setup: it never loads a declared source.
-    Reflect.deleteProperty(globalThis, "__fixtureLoaded");
+    globalThis.__fixtureLoaded = undefined;
     const config = await resolveGwenConfig(project);
     await new GwenApp().setupModules(config, undefined, { root: project });
-    expect(Reflect.get(globalThis, "__fixtureLoaded")).toBeUndefined();
+    expect(globalThis.__fixtureLoaded).toBeUndefined();
     expect(localNames(await fixtureEntry(), "/src/plugin-a.ts")).toHaveLength(1);
   });
 
@@ -185,10 +189,12 @@ describe("the entry reads options from one JSON config", () => {
 
     // The config line parses JSON: a `__proto__` data key stays an own property.
     const config = configOf(code);
-    const audio: unknown = Reflect.get(Object(config), "audio");
-    expect(Object.getOwnPropertyNames(Object(audio))).toContain("__proto__");
-    expect(Object.getPrototypeOf(Object(audio))).toBe(Object.prototype);
-    expect(Reflect.get(Object(audio), "polluted")).toBeUndefined();
-    expect(Reflect.get(Object(audio), "volume")).toBe(3);
+    const audio =
+      typeof config === "object" && config !== null && "audio" in config ? config.audio : undefined;
+    if (typeof audio !== "object" || audio === null) throw new Error("the config has no audio");
+    expect(Object.getOwnPropertyNames(audio)).toContain("__proto__");
+    expect(Object.getPrototypeOf(audio)).toBe(Object.prototype);
+    expect("polluted" in audio ? audio.polluted : undefined).toBeUndefined();
+    expect("volume" in audio ? audio.volume : undefined).toBe(3);
   });
 });

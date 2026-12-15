@@ -168,7 +168,10 @@ async function loadAllowedBudget(): Promise<(baseline: number) => number> {
   const mod: unknown = await import(
     pathToFileURL(path.join(repoRoot, "scripts/check-wasm-size.mjs")).href
   );
-  const allowed = Reflect.get(Object(mod), "allowedBudget");
+  const allowed =
+    typeof mod === "object" && mod !== null && "allowedBudget" in mod
+      ? mod.allowedBudget
+      : undefined;
   if (typeof allowed !== "function") throw new Error("allowedBudget is absent");
   return (baseline: number): number => {
     const value: unknown = allowed(baseline);
@@ -182,7 +185,10 @@ async function loadStableGzip(): Promise<(text: string) => number> {
   const mod: unknown = await import(
     pathToFileURL(path.join(repoRoot, "scripts/stable-gzip.mjs")).href
   ).catch(() => ({}));
-  const stable = Reflect.get(Object(mod), "stableGzipBytes");
+  const stable =
+    typeof mod === "object" && mod !== null && "stableGzipBytes" in mod
+      ? mod.stableGzipBytes
+      : undefined;
   expect(typeof stable, "stableGzipBytes is exported by scripts/stable-gzip.mjs").toBe("function");
   return (text: string): number => {
     const value: unknown = typeof stable === "function" ? stable(text) : null;
@@ -211,24 +217,33 @@ const gzipSum = (dist: Dist, files: string[]): number =>
 /** Hint literals shorter than this can occur in any code. */
 const MIN_HINT_LENGTH = 8;
 
-const field = (node: object, key: string): unknown => Reflect.get(node, key);
+/** Whether `node` is an identifier node called `name`. */
+function isIdentifier(node: unknown, name: string): boolean {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    "type" in node &&
+    node.type === "Identifier" &&
+    "name" in node &&
+    node.name === name
+  );
+}
 
 /** The text of a string literal or of a template literal without `${`, otherwise `undefined`. */
 function plainText(node: unknown): string | undefined {
-  if (typeof node !== "object" || node === null) return undefined;
-  if (field(node, "type") === "Literal") {
-    const value = field(node, "value");
-    return typeof value === "string" ? value : undefined;
+  if (typeof node !== "object" || node === null || !("type" in node)) return undefined;
+  if (node.type === "Literal") {
+    return "value" in node && typeof node.value === "string" ? node.value : undefined;
   }
-  if (field(node, "type") !== "TemplateLiteral") return undefined;
-  const expressions = field(node, "expressions");
-  const quasis = field(node, "quasis");
-  if (!Array.isArray(expressions) || expressions.length > 0) return undefined;
-  if (!Array.isArray(quasis) || typeof quasis[0] !== "object" || quasis[0] === null) {
-    return undefined;
-  }
-  const cooked = field(Object(field(quasis[0], "value")), "cooked");
-  return typeof cooked === "string" ? cooked : undefined;
+  if (node.type !== "TemplateLiteral") return undefined;
+  if (!("expressions" in node) || !Array.isArray(node.expressions)) return undefined;
+  if (node.expressions.length > 0) return undefined;
+  if (!("quasis" in node) || !Array.isArray(node.quasis)) return undefined;
+  const first: unknown = node.quasis[0];
+  if (typeof first !== "object" || first === null || !("value" in first)) return undefined;
+  const value = first.value;
+  if (typeof value !== "object" || value === null || !("cooked" in value)) return undefined;
+  return typeof value.cooked === "string" ? value.cooked : undefined;
 }
 
 /** `__GWEN_DEV__ ? "<text>" : undefined` found in the syntax tree of `code`: comments never match. */
@@ -238,26 +253,24 @@ function collectHints(node: unknown, found: Set<string>): void {
     return;
   }
   if (typeof node !== "object" || node === null) return;
-  if (field(node, "type") === "ConditionalExpression") {
-    const test = field(node, "test");
-    const alternate = field(node, "alternate");
-    const text = plainText(field(node, "consequent"));
+  if (
+    "type" in node &&
+    node.type === "ConditionalExpression" &&
+    "test" in node &&
+    "alternate" in node &&
+    "consequent" in node
+  ) {
+    const text = plainText(node.consequent);
     if (
       text !== undefined &&
       text.length >= MIN_HINT_LENGTH &&
-      typeof test === "object" &&
-      test !== null &&
-      field(test, "type") === "Identifier" &&
-      field(test, "name") === "__GWEN_DEV__" &&
-      typeof alternate === "object" &&
-      alternate !== null &&
-      field(alternate, "type") === "Identifier" &&
-      field(alternate, "name") === "undefined"
+      isIdentifier(node.test, "__GWEN_DEV__") &&
+      isIdentifier(node.alternate, "undefined")
     ) {
       found.add(text);
     }
   }
-  for (const key of Object.keys(node)) collectHints(field(node, key), found);
+  for (const child of Object.values(node)) collectHints(child, found);
 }
 
 /** Every dev-only hint literal of `packages/*` `src`, tests excluded. */

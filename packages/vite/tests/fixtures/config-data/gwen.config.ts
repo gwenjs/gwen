@@ -1,7 +1,11 @@
+declare global {
+  var __configFileRan: string | undefined;
+}
+
 export default {
   hooks: {
     "build:done"() {
-      Reflect.set(globalThis, "gwen-config-file-ran", "config-file-sentinel");
+      globalThis.__configFileRan = "config-file-sentinel";
     },
   },
   plugins: [

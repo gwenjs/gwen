@@ -5,6 +5,6 @@ import { maxEntities } from "./limits";
 export const LimitsPlugin = definePlugin(() => ({
   name: "hmr:limits",
   setup() {
-    Reflect.set(globalThis, "__limits", maxEntities);
+    globalThis.__limits = maxEntities;
   },
 }));

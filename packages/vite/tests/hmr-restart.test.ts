@@ -58,8 +58,7 @@ async function openServer(root: string, plugins: PluginOption[] = gwen()): Promi
 function textOf(result: unknown): string {
   if (typeof result === "string") return result;
   if (typeof result !== "object" || result === null) return "";
-  const code = Reflect.get(result, "code");
-  return typeof code === "string" ? code : "";
+  return "code" in result && typeof result.code === "string" ? result.code : "";
 }
 
 async function entrySource(server: ViteDevServer | undefined): Promise<string> {

@@ -17,9 +17,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import * as entry from "../src/index.js";
+import { engineEntryAliases } from "../src/index.js";
 import { build } from "./isolated-server.js";
-import { fnOf } from "./namespace-fn.js";
 
 const PLUGIN = "gwen-engine-entry-plugin";
 const fixture = fileURLToPath(new URL("./fixtures/engine-entry/", import.meta.url));
@@ -34,12 +33,12 @@ function openProject(): string {
   return root;
 }
 
-function libBuild(root: string, alias: unknown) {
+function libBuild(root: string, alias: ReturnType<typeof engineEntryAliases>) {
   return build({
     root,
     configFile: false,
     logLevel: "silent",
-    resolve: { alias: Array.isArray(alias) ? alias : [] },
+    resolve: { alias },
     build: {
       outDir: join(root, "dist"),
       emptyOutDir: true,
@@ -59,9 +58,8 @@ describe("engine entry without the GWEN plugin", () => {
         (error: unknown) => error,
       );
       expect(failure, "the build rejects").toBeInstanceOf(Error);
-      expect(String(Reflect.get(Object(failure), "message"))).toContain("#gwen/system");
+      expect(failure instanceof Error ? failure.message : "").toContain("#gwen/system");
 
-      const engineEntryAliases = fnOf(entry, "engineEntryAliases");
       await libBuild(root, engineEntryAliases());
       const code = readFileSync(join(root, "dist", "main.js"), "utf8");
       expect(code.includes("#gwen/")).toBe(false);

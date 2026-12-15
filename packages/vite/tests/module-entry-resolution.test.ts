@@ -13,6 +13,10 @@ import { gwen } from "../src/index";
 
 type ConfigHook = (config: UserConfig, env: ConfigEnv) => Promise<UserConfig | null | void>;
 
+declare global {
+  var __gwenViteModuleEntrySeen: string[] | undefined;
+}
+
 const SEEN_KEY = "__gwenViteModuleEntrySeen";
 
 function moduleSource(label: string): string {
@@ -46,7 +50,7 @@ function installModule(
 async function loadConfig(modules: string[], setup: (root: string) => void): Promise<string[]> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "gwen-vite-entry-"));
   const seen: string[] = [];
-  Reflect.set(globalThis, SEEN_KEY, seen);
+  globalThis.__gwenViteModuleEntrySeen = seen;
   try {
     fs.writeFileSync(
       path.join(root, "gwen.config.ts"),
@@ -65,7 +69,7 @@ async function loadConfig(modules: string[], setup: (root: string) => void): Pro
 }
 
 afterEach(() => {
-  Reflect.deleteProperty(globalThis, SEEN_KEY);
+  globalThis.__gwenViteModuleEntrySeen = undefined;
 });
 
 describe("gwen() config hook — module entry resolution", () => {
