@@ -227,6 +227,20 @@ describe("engine config", () => {
     expect(schema.formatReceived({ b: 1, a: true })).toBe('{"b":1,"a":true}');
   });
 
+  it("formatReceived falls back to Object when the constructor name is unusable", () => {
+    const notAFunction: unknown = Object.create({ constructor: 7 });
+    const nameless = new (class {})();
+    Object.defineProperty(nameless.constructor, "name", { value: "" });
+    const throwing: unknown = Object.create({
+      get constructor(): never {
+        throw new Error("no constructor");
+      },
+    });
+    expect(schema.formatReceived(notAFunction)).toBe("[object Object]");
+    expect(schema.formatReceived(nameless)).toBe("[object Object]");
+    expect(schema.formatReceived(throwing)).toBe("[object Object]");
+  });
+
   it("checkEngineConfig owner defaults and prefix", () => {
     expect(typeof schema.checkEngineConfig).toBe("function");
     expect(schema.checkEngineConfig({ maxEntities: 0 })).toEqual([

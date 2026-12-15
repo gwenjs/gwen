@@ -382,6 +382,18 @@ describe("runSurfacePluginConformance", () => {
     expect(error.message).toContain("surface");
   });
 
+  it("names the kind of a non-surface service", async () => {
+    const run = pluginSuite();
+    const error = await rejectionOf(() =>
+      run({
+        plugin: surfacePlugin(fixture(), { notSurface: true }),
+        serviceKey: "renderer:fixture",
+      }),
+    );
+    expect(error.code).toBe("RENDERER:CONFORMANCE_FAILED");
+    expect(error.message).toContain("its kind is layers");
+  });
+
   it("fails a plugin that provides nothing under serviceKey", async () => {
     const run = pluginSuite();
     const error = await rejectionOf(() =>
