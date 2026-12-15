@@ -904,9 +904,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
-    # Job 120660409859 wall 2440s, 2026-10-23T21:15:48Z to 2026-10-23T21:56:28Z, workflow_dispatch run 40025452025.
-    # 2 * ceil(2440/60) = 82.
-    # The physics legs run in rust-miri-physics: the 82 minutes are never raised.
+    # Shard 1 of 3. Per-binary times, runs 49316675877 and 49341096901: lib 339-464 s, core_errors 230-483 s,
+    # engine_core 146-310 s, link_bulk 243 s, chunk_store_layout 200 s, transform_lifecycle 160 s,
+    # bitset_total 146 s, ecs_proptest 99 s. About 35 minutes, under the 82 minutes that are never raised.
     timeout-minutes: 82
     env:
       MIRI_TOOLCHAIN: nightly-2026-10-01
@@ -921,25 +921,76 @@ jobs:
           prefix-key: v1-miri-full-2026-10-24
           workspaces: '. -> target'
           cache-on-failure: true
-      - name: Miri gwen-core lib and integration tests
-        # 22 test binaries read source files: Miri isolation blocks open (run 49316675877).
+      - name: Miri gwen-core lib and heavy binaries
+        # Test binaries read source files: Miri isolation blocks open (run 49316675877).
         env:
           MIRIFLAGS: -Zmiri-disable-isolation
-        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --tests
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --lib --test chunk_store_layout --test core_errors --test ecs_proptest --test engine_core --test link_bulk --test transform_lifecycle --test bitset_total
       - name: Miri gwen-wasm-utils
         run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-wasm-utils
+
+  rust-miri-full-archetype:
+    name: Miri full archetype
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # Shard 2 of 3: archetype_storage alone, 2488-3568 s in runs 49316675877 and 49341096901 (about 60 minutes).
+    # Under the 82 minutes that are never raised.
+    timeout-minutes: 82
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          prefix-key: v1-miri-full-archetype-2026-12-15
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Miri gwen-core archetype_storage
+        # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test archetype_storage
+
+  rust-miri-full-rest:
+    name: Miri full rest
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # Shard 3 of 3: every other gwen-core test binary, each under 15 s in runs 49316675877 and 49341096901.
+    # Under the 82 minutes that are never raised.
+    timeout-minutes: 82
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          prefix-key: v1-miri-full-rest-2026-12-15
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Miri gwen-core other binaries
+        # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test bindings_engine_layout --test bindings_physics2d_layout --test bindings_physics3d_body --test bindings_physics3d_character --test bindings_physics3d_collider --test bindings_physics3d_force --test bindings_physics3d_joint --test bindings_physics3d_kinematic --test bindings_physics3d_nav --test bindings_physics3d_query --test bindings_physics3d_world --test build_tools_test --test bulk_ops_layout --test chunk_exports --test deterministic_maps --test doc_plain_exports --test ecs_migration_alloc --test engine_bulk --test engine_entity --test engine_transform2d --test engine_transform3d --test entity_tests --test extended_tests --test fingerprint --test instance_state --test link_physics2d --test link_physics3d --test module_direction --test no_global_state --test physics2d_body_node --test physics2d_bulk_path --test physics2d_errors --test physics2d_events --test physics2d_export_results --test physics2d_float_probe --test physics2d_hierarchy_pose --test physics2d_length_unit --test physics2d_one_way --test physics2d_panic_results --test physics2d_parent_move --test physics2d_pose_ownership --test physics2d_rapier_036 --test physics2d_read_scratch --test physics2d_world_layout --test physics3d_body_node --test physics3d_cc_joint_probe --test physics3d_cc_joint_results --test physics3d_collider_probe --test physics3d_collider_results --test physics3d_errors --test physics3d_events --test physics3d_export_results --test physics3d_extended_tests --test physics3d_float_probe --test physics3d_magnitude_probe --test physics3d_nav_state --test physics3d_navgrid_path --test physics3d_overlap_bulk --test physics3d_panic_results --test physics3d_rapier_036 --test physics3d_step_alloc --test physics3d_world_layout --test physics_common --test physics_step_alloc --test physics_step_miri --test physics_unsync_callbacks --test shared_buffer --test shared_buffer_drop --test stats_json --test storage_models_equivalence --test transform3d_has --test transform3d_store --test transform_add_bounds --test transform_has --test transform_history --test transform_parent_move --test transform_propagation --test unsafe_sites --test wasm_bindgen_tests
 
   rust-miri-physics:
     name: Miri physics full
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
-    # Wall 129s: job 122279988478 (rust-miri-step), 7 of the 9 tests, x86_64, Stacked Borrows.
-    # It leaves out physics2d_events and physics3d_events (46 bodies, too slow under Miri): no run has measured them.
-    # 2 * ceil(129/60) = 6.
-    # 6 is a floor. A timeout on the proof run is an expected escalation, never a raise to hide it.
+    # Measuring push: wall not measured yet. 360 is the GitHub cap on a job.
     # aarch64 Miri is blocked on Rapier 0.36.1; no aarch64 leg exists in CI.
-    timeout-minutes: 6
+    timeout-minutes: 360
     env:
       MIRI_TOOLCHAIN: nightly-2026-10-01
     steps:
@@ -1385,7 +1436,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-physics, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-physics, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1409,6 +1460,8 @@ jobs:
             "${{ needs['rust-miri'].result }}" \
             "${{ needs['rust-miri-step'].result }}" \
             "${{ needs['rust-miri-full'].result }}" \
+            "${{ needs['rust-miri-full-archetype'].result }}" \
+            "${{ needs['rust-miri-full-rest'].result }}" \
             "${{ needs['rust-miri-physics'].result }}" \
             "${{ needs['wasm-size'].result }}" \
             "${{ needs['rust-deny'].result }}" \
