@@ -26,7 +26,7 @@ test("the default physics test configs exclude tests/integration-wasm", () => {
     const exclude = arrayOf(configText(pkg, "vitest.config.ts"), "exclude");
     assert.ok(exclude?.includes('"tests/integration-wasm/**"'), `${pkg} default exclude`);
     const wasm = configText(pkg, "vitest.wasm.config.ts");
-    assert.ok(arrayOf(wasm, "include")?.includes('"tests/integration-wasm/**/*.test.ts"'), pkg);
+    assert.ok(arrayOf(wasm, "include")?.includes('"tests/integration-wasm/**/*.test.{ts,js}"'), pkg);
     assert.equal(arrayOf(wasm, "exclude")?.includes("integration-wasm"), false, pkg);
     assert.equal(
       existsSync(join(root, "packages", pkg, "tests/integration-wasm/gravity.test.ts")),
