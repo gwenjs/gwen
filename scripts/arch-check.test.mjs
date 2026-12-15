@@ -543,6 +543,7 @@ test("C1 repo-checks lists the dependency check after the map check", () => {
     DEPENDENCY,
     "node scripts/generated-files.mjs --marks",
     "node scripts/generated-files.mjs --check",
+    "node scripts/no-reflect.mjs --check",
   ]);
 });
 
