@@ -52,32 +52,22 @@ function walk(dir: string, base: string = dir): string[] {
   return [...files].sort();
 }
 
-function field(source: unknown, key: string): unknown {
-  return Reflect.get(Object(source), key);
+/** The value itself when it is an object, else an empty object: every key then reads as absent. */
+function asObject(value: unknown): object {
+  return typeof value === "object" && value !== null ? value : {};
 }
 
-function numberField(source: unknown, key: string): number {
-  const value = field(source, key);
-  expect(typeof value, `${key} is a number`).toBe("number");
+/** The value of the key `label`, read by the caller with a literal key, checked to be a number. */
+function expectNumber(value: unknown, label: string): number {
+  expect(typeof value, `${label} is a number`).toBe("number");
   return typeof value === "number" ? value : Number.NaN;
-}
-
-function stringField(source: unknown, key: string): string {
-  const value = field(source, key);
-  expect(typeof value, `${key} is a string`).toBe("string");
-  return typeof value === "string" ? value : "";
-}
-
-function stringListField(source: unknown, key: string): string[] {
-  const value = field(source, key);
-  expect(Array.isArray(value), `${key} is an array`).toBe(true);
-  return Array.isArray(value) ? value.map(String) : [];
 }
 
 /** `allowedBudget` of `scripts/check-wasm-size.mjs`: the tolerance of the wasm-size gate. */
 async function loadAllowedBudget(): Promise<(baseline: number) => number> {
   const loaded: unknown = await import(pathToFileURL(budgetScript).href);
-  const allowedBudget = field(loaded, "allowedBudget");
+  const exported = asObject(loaded);
+  const allowedBudget = "allowedBudget" in exported ? exported.allowedBudget : undefined;
   expect(typeof allowedBudget, "allowedBudget is exported").toBe("function");
   return (baseline) => {
     const allowed: unknown = typeof allowedBudget === "function" ? allowedBudget(baseline) : null;
@@ -89,7 +79,8 @@ async function loadAllowedBudget(): Promise<(baseline: number) => number> {
 /** `stableGzipBytes` of `scripts/stable-gzip.mjs`: JS gzip size without the wasm build hashes. */
 async function loadStableGzip(): Promise<(chunk: Buffer) => number> {
   const loaded: unknown = await import(pathToFileURL(stableGzipScript).href);
-  const stableGzipBytes = field(loaded, "stableGzipBytes");
+  const exported = asObject(loaded);
+  const stableGzipBytes = "stableGzipBytes" in exported ? exported.stableGzipBytes : undefined;
   expect(typeof stableGzipBytes, "stableGzipBytes is exported").toBe("function");
   return (chunk) => {
     const bytes: unknown = typeof stableGzipBytes === "function" ? stableGzipBytes(chunk) : null;
@@ -147,7 +138,7 @@ export function describeBuildOutput({ example, variant, gate = true }: BuildOutp
         ? "the report lists the dist wasm files and gzip sizes within bundle-budget.json"
         : "the report lists the dist wasm files and gzip sizes",
       async () => {
-        const report: unknown = JSON.parse(readText(path.join(dist, "gwen-example-report.json")));
+        const report = asObject(JSON.parse(readText(path.join(dist, "gwen-example-report.json"))));
         const files = walk(dist);
         const wasmFiles = files.filter((file) => file.endsWith(".wasm"));
         const jsFiles = files.filter((file) => file.endsWith(".js"));
@@ -158,18 +149,40 @@ export function describeBuildOutput({ example, variant, gate = true }: BuildOutp
         const jsGzipSum = (list: string[]): number =>
           list.reduce((sum, file) => sum + stableGzipBytes(readFile(path.join(dist, file))), 0);
 
-        expect(stringField(report, "variant")).toBe(variant);
-        expect([...stringListField(report, "wasmFiles")].sort()).toEqual(wasmFiles);
-        const jsGzip = numberField(report, "jsGzipBytes");
-        const wasmGzip = numberField(report, "wasmGzipBytes");
+        expect("variant" in report ? report.variant : undefined).toBe(variant);
+        const listed = "wasmFiles" in report ? report.wasmFiles : undefined;
+        expect(Array.isArray(listed), "wasmFiles is an array").toBe(true);
+        expect(Array.isArray(listed) ? listed.map(String).sort() : []).toEqual(wasmFiles);
+        const jsGzip = expectNumber(
+          "jsGzipBytes" in report ? report.jsGzipBytes : undefined,
+          "jsGzipBytes",
+        );
+        const wasmGzip = expectNumber(
+          "wasmGzipBytes" in report ? report.wasmGzipBytes : undefined,
+          "wasmGzipBytes",
+        );
         expect(jsGzip).toBe(jsGzipSum(jsFiles));
         expect(wasmGzip).toBe(gzipSum(wasmFiles));
         if (!gate) return;
 
-        const budget: unknown = field(JSON.parse(readText(budgetFile)), variant);
+        const budgets = asObject(JSON.parse(readText(budgetFile)));
+        const light = "light" in budgets ? budgets.light : undefined;
+        const physics2d = "physics2d" in budgets ? budgets.physics2d : undefined;
+        const physics3d = "physics3d" in budgets ? budgets.physics3d : undefined;
+        const budget = asObject(
+          variant === "light" ? light : variant === "physics2d" ? physics2d : physics3d,
+        );
         const allowedBudget = await loadAllowedBudget();
-        expect(jsGzip).toBeLessThanOrEqual(allowedBudget(numberField(budget, "jsGzipBytes")));
-        expect(wasmGzip).toBeLessThanOrEqual(allowedBudget(numberField(budget, "wasmGzipBytes")));
+        const jsBudget = expectNumber(
+          "jsGzipBytes" in budget ? budget.jsGzipBytes : undefined,
+          "jsGzipBytes",
+        );
+        const wasmBudget = expectNumber(
+          "wasmGzipBytes" in budget ? budget.wasmGzipBytes : undefined,
+          "wasmGzipBytes",
+        );
+        expect(jsGzip).toBeLessThanOrEqual(allowedBudget(jsBudget));
+        expect(wasmGzip).toBeLessThanOrEqual(allowedBudget(wasmBudget));
       },
     );
 

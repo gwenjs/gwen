@@ -104,28 +104,37 @@ function inlineSpans(text) {
   return spans;
 }
 
-/**
- * @param {unknown} value
- * @param {string} key
- * @param {string} field
- */
-function fields(value, key, field) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return [];
-  const list = Reflect.get(value, key);
-  if (!Array.isArray(list)) return [];
+/** @param {unknown} map */
+function unitPaths(map) {
   /** @type {string[]} */
   const out = [];
-  for (const item of list) {
-    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
-    const text = Reflect.get(item, field);
-    if (typeof text === "string" && text !== "") out.push(text);
+  if (typeof map !== "object" || map === null || !("units" in map) || !Array.isArray(map.units)) {
+    return out;
+  }
+  for (const unit of map.units) {
+    if (typeof unit !== "object" || unit === null || !("path" in unit)) continue;
+    if (typeof unit.path === "string" && unit.path !== "") out.push(unit.path);
+  }
+  return out;
+}
+
+/** @param {unknown} map */
+function ruleIds(map) {
+  /** @type {string[]} */
+  const out = [];
+  if (typeof map !== "object" || map === null || !("rules" in map) || !Array.isArray(map.rules)) {
+    return out;
+  }
+  for (const rule of map.rules) {
+    if (typeof rule !== "object" || rule === null || !("id" in rule)) continue;
+    if (typeof rule.id === "string" && rule.id !== "") out.push(rule.id);
   }
   return out;
 }
 
 function mapTokens() {
   const map = JSON.parse(read("architecture/map.json"));
-  return [...fields(map, "units", "path"), ...fields(map, "rules", "id")];
+  return [...unitPaths(map), ...ruleIds(map)];
 }
 
 /** Spans whose whole text is a Unit.path or a Rule.id from the committed map. */
@@ -236,7 +245,7 @@ test("placement check fails when one Unit.path is added", () => {
   assert.equal(body.includes(PAGE), true);
   assert.equal(body.includes(usage), true);
   assert.deepEqual(forbiddenSpans(body), []);
-  const added = fields(JSON.parse(read("architecture/map.json")), "units", "path")[0];
+  const added = unitPaths(JSON.parse(read("architecture/map.json")))[0];
   assert.equal(typeof added, "string");
   assert.deepEqual(forbiddenSpans(`${body}\n\`${added}\`\n`), [added]);
 });
