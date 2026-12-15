@@ -6,9 +6,11 @@
  * declared build is not `light`. A package that declares `light` needs nothing.
  */
 
+import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import * as appResolve from "@gwenjs/app/resolve";
 import { expect, it } from "vitest";
 import {
@@ -166,32 +168,33 @@ it("a second import hits the cache", async () => {
   });
 });
 
-/** The dev define as a global: it is ABSENT when the app is loaded from source, not `undefined`. */
-interface DevHolder {
-  __GWEN_DEV__?: boolean | undefined;
-}
+const child = fileURLToPath(new URL("./fixtures/core-build-child.ts", import.meta.url));
 
-function holdsDevFlag(g: typeof globalThis): g is typeof globalThis & DevHolder {
-  return g === globalThis;
-}
+declare const __GWEN_DEV__: boolean;
 
 it("a package with no ./module export passes when the app source has no dev define", async () => {
   // The dev server loads `@gwenjs/app` from source in some setups: `__GWEN_DEV__` is then absent.
-  const holder = globalThis;
-  if (!holdsDevFlag(holder)) throw new Error("globalThis cannot hold the dev flag");
-  const had = Object.hasOwn(holder, "__GWEN_DEV__");
-  const saved = holder.__GWEN_DEV__;
-  delete holder.__GWEN_DEV__;
-  try {
-    await withRoot(async (root) => {
-      writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
-      const source = 'import { marker } from "@fix/entryless";\n';
-      await expect(run(root, source, light)).resolves.toBeNull();
+  // A child process loads both from source with no define, so this process keeps its own flag.
+  const had = Object.hasOwn(globalThis, "__GWEN_DEV__");
+  const flag = __GWEN_DEV__;
+  await withRoot(async (root) => {
+    writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => !key.startsWith("VITEST")),
+    );
+    const run = spawnSync(process.execPath, [child, root, "@fix/entryless"], {
+      encoding: "utf8",
+      timeout: 25_000,
+      env,
     });
-  } finally {
-    if (had) holder.__GWEN_DEV__ = saved;
-  }
-});
+    expect([run.status, run.stdout], run.stderr).toEqual([
+      0,
+      `${JSON.stringify({ build: null, dev: "undefined" })}\n`,
+    ]);
+  });
+  expect(Object.hasOwn(globalThis, "__GWEN_DEV__")).toBe(had);
+  expect(__GWEN_DEV__).toBe(flag);
+}, 30_000);
 
 it("a ./module export with no import or default entry is read with the app code", async () => {
   await withRoot(async (root) => {
