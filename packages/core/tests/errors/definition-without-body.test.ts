@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { GwenError } from "@gwenjs/schema";
 import { createEngine } from "../../src/node";
-import { defineComponent } from "../../src/schema";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
-import { defineActor } from "../../src/actor/runtime/define-actor";
-import { defineSystem } from "../../src/system/runtime/define-system";
+import {
+  defineActorWithPrefabOnly,
+  defineActorWithTwoFunctions,
+  defineActorWithoutFactory,
+  defineComponentWithoutFactory,
+  defineSystemWithoutSetup,
+} from "../helpers/js-callers.mjs";
 import { TweenPlugin } from "../../src/tween/engine-plugin";
 import { useSequence } from "../../src/tween/runtime/use-sequence";
 import { useTween } from "../../src/tween/runtime/use-tween";
@@ -17,7 +21,7 @@ describe("a definition that misses its body", () => {
   it("defineSystem(name) throws CORE:DEFINITION_INCOMPLETE when the system is set up", async () => {
     const engine = await createEngine({});
     try {
-      const Sys = Reflect.apply(defineSystem, undefined, ["NoSetupSystem"]);
+      const Sys = defineSystemWithoutSetup("NoSetupSystem");
       const error = await engine.use(Sys()).then(
         () => undefined,
         (caught: unknown) => caught,
@@ -32,7 +36,7 @@ describe("a definition that misses its body", () => {
   it("defineComponent(name) throws CORE:DEFINITION_INCOMPLETE", () => {
     let error: unknown;
     try {
-      Reflect.apply(defineComponent, undefined, ["NoFactoryComponent"]);
+      defineComponentWithoutFactory("NoFactoryComponent");
     } catch (caught) {
       error = caught;
     }
@@ -44,7 +48,7 @@ describe("a definition that misses its body", () => {
     const prefab = definePrefab([]);
     let error: unknown;
     try {
-      Reflect.apply(defineActor, undefined, ["NoFactoryActor", prefab]);
+      defineActorWithoutFactory("NoFactoryActor", prefab);
     } catch (caught) {
       error = caught;
     }
@@ -59,7 +63,7 @@ describe("a definition that misses its body", () => {
     const prefab = definePrefab([]);
     let error: unknown;
     try {
-      Reflect.apply(defineActor, undefined, [prefab]);
+      defineActorWithPrefabOnly(prefab);
     } catch (caught) {
       error = caught;
     }
@@ -74,7 +78,11 @@ describe("a definition that misses its body", () => {
     const prefab = definePrefab([]);
     let error: unknown;
     try {
-      Reflect.apply(defineActor, undefined, [prefab, () => ({}), () => ({})]);
+      defineActorWithTwoFunctions(
+        prefab,
+        () => ({}),
+        () => ({}),
+      );
     } catch (caught) {
       error = caught;
     }

@@ -7,6 +7,7 @@ import type { GwenEngine, GwenPlugin } from "../src/index.js";
 import { createEngine } from "../src/node.js";
 import { defineComponent, Types } from "../src/schema.js";
 import "./support/plugin-registry";
+import { addExtra, overwriteSnapshot, removeVersion } from "./helpers/js-callers.mjs";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -169,9 +170,10 @@ describe.runIf(__GWEN_DEV__)("introspection read-only", () => {
     const { intro } = await rich();
     expect(intro).toBeDefined();
     if (intro === undefined) return;
-    expect(Reflect.set(intro, "snapshot", null)).toBe(false);
-    expect(Reflect.set(intro, "extra", 1)).toBe(false);
-    expect(Reflect.deleteProperty(intro, "version")).toBe(false);
+    expect(() => overwriteSnapshot(intro)).toThrow(TypeError);
+    expect(() => addExtra(intro)).toThrow(TypeError);
+    expect(() => removeVersion(intro)).toThrow(TypeError);
     expect(intro.version).toBe(GWEN_INTROSPECTION_VERSION);
+    expect(typeof intro.snapshot).toBe("function");
   });
 });

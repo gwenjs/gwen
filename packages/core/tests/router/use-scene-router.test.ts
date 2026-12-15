@@ -15,6 +15,7 @@ import {
 } from "../../src/scene/runtime/scene-context";
 import { defineSceneRouter } from "../../src/router/defines/define-scene-router";
 import { useSceneRouter } from "../../src/router/uses/use-scene-router";
+import { useSceneRouterOf } from "../helpers/js-callers.mjs";
 
 const onEnterMenu = vi.fn();
 const onExitMenu = vi.fn();
@@ -404,8 +405,8 @@ describe("useSceneRouter — hand-built definition with numeric route keys", () 
   it("gives a string current state for a numeric initial and a numeric transition target", async () => {
     const One = defineScene("NumericOne", () => {});
     const Two = defineScene("NumericTwo", () => {});
-    // defineSceneRouter rejects a numeric key, so the definition is built by hand. Reflect.apply
-    // keeps the call untyped, because numeric keys are not valid route names in the types.
+    // defineSceneRouter rejects a numeric key, so the definition is built by hand. The plain
+    // JavaScript caller keeps the call untyped, because numeric keys are not valid route names.
     const definition = {
       __type: "SceneRouterDefinition",
       options: {
@@ -421,7 +422,7 @@ describe("useSceneRouter — hand-built definition with numeric route keys", () 
     try {
       let nav: { current: unknown; send(event: string): Promise<void> } | undefined;
       engine.run(() => {
-        nav = Reflect.apply(useSceneRouter, undefined, [definition]);
+        nav = useSceneRouterOf(definition);
       });
       expect(nav?.current).toBe("1");
       await nav?.send("GO");
@@ -443,7 +444,7 @@ describe("useSceneRouter — hand-built definition with numeric route keys", () 
       let thrown: unknown;
       engine.run(() => {
         try {
-          Reflect.apply(useSceneRouter, undefined, [definition]);
+          useSceneRouterOf(definition);
         } catch (e) {
           thrown = e;
         }
@@ -472,7 +473,7 @@ describe("useSceneRouter — hand-built definition with no initial route", () =>
       let thrown: unknown;
       engine.run(() => {
         try {
-          Reflect.apply(useSceneRouter, undefined, [definition]);
+          useSceneRouterOf(definition);
         } catch (e) {
           thrown = e;
         }
@@ -505,7 +506,7 @@ describe("useSceneRouter — hand-built definition, base behaviour kept", () => 
         | { current: unknown; send(event: string): Promise<void>; can(event: string): boolean }
         | undefined;
       engine.run(() => {
-        nav = Reflect.apply(useSceneRouter, undefined, [definition]);
+        nav = useSceneRouterOf(definition);
       });
       if (nav === undefined) throw new Error("router handle missing");
       await body(nav);

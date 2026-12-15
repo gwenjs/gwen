@@ -4,6 +4,8 @@ import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { createEngine } from "../../src/node";
+import { hasKey } from "../../src/utils/guards";
+import { lengthOf, levelOf, whoamiOf } from "../helpers/js-callers.mjs";
 
 const Position = stubComponent("PositionApiShapes");
 const SimplePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
@@ -21,7 +23,7 @@ describe("ActorHandle Proxy — public API shapes", () => {
       let level: unknown;
       engine.run(() => {
         const handle = useActor(Actor);
-        level = Reflect.get(handle, "level");
+        level = levelOf(handle);
       });
       expect(level).toBe(3);
 
@@ -33,14 +35,14 @@ describe("ActorHandle Proxy — public API shapes", () => {
           new Proxy(
             {},
             {
-              get(target, key, receiver) {
+              get(target, key) {
                 if (key === "level") return 4;
                 if (key === "whoami") {
                   return function (this: unknown) {
                     return this;
                   };
                 }
-                return Reflect.get(target, key, receiver);
+                return hasKey(target, key) ? target[key] : undefined;
               },
             },
           ),
@@ -52,9 +54,8 @@ describe("ActorHandle Proxy — public API shapes", () => {
       let servedApi: unknown;
       engine.run(() => {
         const handle = useActor(Served);
-        servedLevel = Reflect.get(handle, "level");
-        const method: unknown = Reflect.get(handle, "whoami");
-        if (typeof method === "function") receiver = method();
+        servedLevel = levelOf(handle);
+        receiver = whoamiOf(handle);
         servedApi = handle.get();
       });
       expect(servedLevel).toBe(4);
@@ -73,7 +74,7 @@ describe("ActorHandle Proxy — public API shapes", () => {
       let length: unknown;
       engine.run(() => {
         const handle = useActor(Actor);
-        length = Reflect.get(handle, "length");
+        length = lengthOf(handle);
       });
       expect(length).toBe(5);
     } finally {
