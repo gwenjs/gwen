@@ -14,7 +14,7 @@ import type { ScopeEngine } from "../../context/scope.js";
 import type { GwenPlugin } from "../../engine/engine-types.js";
 import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system.js";
-import { readMember } from "./read-member.js";
+import { readMember } from "../../utils/read-member.js";
 
 /** Key of the `SystemHandle` on the wrapper `createSystemHandle` built. */
 export const HOT_HANDLE: unique symbol = Symbol("gwen.hot.handle");

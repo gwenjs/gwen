@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { GwenPlugin } from "@gwenjs/schema";
 import { isComponentDefinition } from "../../src/core/component-type-normalizer";
-import { readMember } from "../../src/scene/runtime/read-member";
+import { readMember } from "../../src/utils/read-member";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
 import { _withSceneContext, useSystem } from "../../src/scene/runtime/scene-context";
 

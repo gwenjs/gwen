@@ -34,7 +34,7 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
 import { factoryOf, HOT_HANDLE } from "./dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
-import { readMember } from "./read-member";
+import { readMember } from "../../utils/read-member";
 
 /** Duck-typed check — true when `_pause` is a function. */
 function isScopedPlugin(p: GwenPlugin): p is DiscoverablePlugin {

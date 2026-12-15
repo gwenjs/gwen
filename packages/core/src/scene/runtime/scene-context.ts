@@ -17,7 +17,7 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { ContextSlot } from "../../engine/context-slot";
 import { createSystemHandle } from "./system-handle";
 import type { SystemHandle } from "./system-handle";
-import { readMember } from "./read-member";
+import { readMember } from "../../utils/read-member";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
 import type { SceneRegistrar } from "./scene-registrar";
 import { GwenScope } from "../../context/scope.js";
