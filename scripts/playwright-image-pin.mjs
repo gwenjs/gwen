@@ -1,6 +1,6 @@
 /**
  * The CI jobs example-smoke, browser-wasm and vite-hmr-e2e must run in the
- * official Playwright image. Other jobs have no container and are ignored.
+ * official Playwright image, given to the pull-image action. Other jobs have no container and are ignored.
  *
  * `pins` is keyed by package path. Each value is the exact `@playwright/test`
  * version, or undefined when that package has no pin:
@@ -82,17 +82,20 @@ function jobBlock(yaml, id) {
 }
 
 /**
+ * The image comes from `with: image:` of the pull-image step. An image under
+ * `container:` is not read: that job is not pinned the way this check needs.
+ *
  * @param {string} jobText
  * @returns {string | null}
  */
 function imageVersion(jobText) {
   const lines = jobText.split("\n");
   for (let i = 0; i < lines.length; i++) {
-    if (lines[i] !== "    container:") continue;
+    if (lines[i] !== "      - uses: ./.github/actions/pull-image") continue;
     for (let j = i + 1; j < lines.length; j++) {
       const line = lines[j] ?? "";
-      if (!line.startsWith("      ")) break;
-      const image = /^ {6}image:\s*(\S+)\s*$/.exec(line);
+      if (!line.startsWith("        ")) break;
+      const image = /^ {10}image:\s*(\S+)\s*$/.exec(line);
       if (!image) continue;
       return IMAGE_RE.exec(image[1] ?? "")?.[1] ?? null;
     }

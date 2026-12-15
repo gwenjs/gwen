@@ -1189,18 +1189,21 @@ jobs:
   example-smoke:
     name: Example smoke (${{ matrix.example }})
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
-      options: --ipc=host
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: docker exec -e PATH -e CI -e GITHUB_STEP_SUMMARY playwright bash --noprofile --norc -eo pipefail {0}
     strategy:
       fail-fast: false
       matrix:
         example: [platformer-2d, hello-light, hello-3d]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/pull-image
+        with:
+          image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
       - uses: ./.github/actions/setup-node-pnpm
       - name: Download build-tools artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -1256,18 +1259,20 @@ jobs:
   browser-wasm:
     name: Browser WASM (Playwright)
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
-      options: --ipc=host
-    env:
-      HOME: /root
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
     # Browsers and their system libraries come from the pinned Playwright image.
     # Firefox refuses to start when HOME is /github/home, owned by pwuser, and the step runs as root.
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: docker exec -e PATH -e CI -e GITHUB_STEP_SUMMARY playwright bash --noprofile --norc -eo pipefail {0}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/pull-image
+        with:
+          image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
+          home: /root
       - uses: ./.github/actions/setup-node-pnpm
       - name: Download core wasm artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -1287,15 +1292,18 @@ jobs:
   vite-hmr-e2e:
     name: Vite HMR e2e (Playwright)
     runs-on: ubuntu-latest
-    container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
-      options: --ipc=host
     needs: [changes, rust]
     if: needs.changes.outputs.code == 'true'
     # Browsers and their system libraries come from the pinned Playwright image.
     timeout-minutes: 10
+    defaults:
+      run:
+        shell: docker exec -e PATH -e CI -e GITHUB_STEP_SUMMARY playwright bash --noprofile --norc -eo pipefail {0}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: ./.github/actions/pull-image
+        with:
+          image: mcr.microsoft.com/playwright:v1.63.0-noble@sha256:eff16c30e6f3f4af0a03fa4b706120d5e9b0891c344a27d64559aff5900a4a27
       - uses: ./.github/actions/setup-node-pnpm
       - name: Download build-tools artifact
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
