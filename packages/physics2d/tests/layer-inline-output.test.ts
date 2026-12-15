@@ -65,7 +65,7 @@ async function loadPipeline(root: string): Promise<Plugin> {
   if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
   const hook: unknown = main.config;
   if (typeof hook !== "function") throw new Error("config hook missing");
-  await callUntyped(hook, undefined, [{ root } satisfies UserConfig, serveEnv]);
+  await hook({ root } satisfies UserConfig, serveEnv);
   return pipeline;
 }
 
