@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
+import { errors, expect, test, type Page } from "@playwright/test";
 import type { AutoBatch, GwenHarness, IsolatedBatch } from "./fixtures/isolated-entry";
 
 function log(line: string): void {
@@ -23,9 +23,39 @@ test.beforeAll(async ({ browser }) => {
   log(`@playwright/test=${playwrightVersion()}`);
 });
 
-async function openIsolated(page: Page): Promise<void> {
-  await page.goto("/isolated/");
-  await page.waitForFunction(() => document.body.dataset.ready === "1");
+/**
+ * Opens `/isolated/` and logs `<label> goto=<ms> ready=<ms>`, also when a step fails
+ * (the failed step prints `timeout`). `bound` caps goto + ready together; without it the
+ * test timeout is the only limit.
+ */
+async function loadIsolated(page: Page, label: string, bound?: number): Promise<void> {
+  const start = Date.now();
+  let goto = "timeout";
+  let ready = "timeout";
+  try {
+    await page.goto("/isolated/", bound === undefined ? {} : { timeout: bound });
+    const loaded = Date.now();
+    goto = String(loaded - start);
+    await page.waitForFunction(
+      () => document.body.dataset.ready === "1",
+      undefined,
+      bound === undefined ? {} : { timeout: Math.max(1, bound - (loaded - start)) },
+    );
+    ready = String(Date.now() - loaded);
+  } finally {
+    log(`${label} goto=${goto} ready=${ready}`);
+  }
+}
+
+// Warm-up bound for goto + ready together; the test timeout is only the backstop (+1000 ms).
+// Local firefox, 5 runs: goto+ready max 131 ms (goto 72-105, ready 26-50). CI loads are about
+// 14x slower than local (276-308 ms vs ~20 ms in run 49645735409), so about 1.9 s there; the
+// bound is 2x that, rounded up. Tighten it from the `firefox warm-up goto=.. ready=..` lines
+// of CI runs; never above 12 600 ms.
+const WARMUP_BOUND_MS = 4_000;
+
+function openIsolated(page: Page, browser: string): Promise<void> {
+  return loadIsolated(page, `${browser} open`);
 }
 
 interface Exhausted {
@@ -131,7 +161,7 @@ test.describe("chromium", () => {
   }) => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 289 ms, run 47470412124.
     test.setTimeout(580);
-    await openIsolated(page);
+    await openIsolated(page, "chromium");
     const result = await exhaustShared(page, 200);
     logExhausted("chromium", result);
     expectExhausted(result, 125);
@@ -140,7 +170,7 @@ test.describe("chromium", () => {
   test("auto: past the cap new engines join the pool and advance", async ({ page }) => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 2500 ms, run 47470412124.
     test.setTimeout(5_000);
-    await openIsolated(page);
+    await openIsolated(page, "chromium");
     const result = await autoPastCap(page, 200);
     logAuto("chromium", result);
     expectAutoPastCap(result, 200);
@@ -150,12 +180,27 @@ test.describe("chromium", () => {
 test.describe("firefox", () => {
   test.skip(({ browserName }) => browserName !== "firefox");
 
+  test("firefox: warm-up opens /isolated/", async ({ browser, baseURL }) => {
+    test.setTimeout(WARMUP_BOUND_MS + 1_000);
+    const page = await browser.newPage(baseURL === undefined ? {} : { baseURL });
+    try {
+      await loadIsolated(page, "firefox warm-up", WARMUP_BOUND_MS);
+    } catch (error) {
+      if (!(error instanceof errors.TimeoutError)) throw error;
+      throw new Error(`firefox warm-up: /isolated/ not ready after ${String(WARMUP_BOUND_MS)} ms`, {
+        cause: error,
+      });
+    } finally {
+      await page.close();
+    }
+  });
+
   test("firefox: isolated engines exhaust at or before 1000 with CORE:WASM_CAPACITY_EXHAUSTED", async ({
     page,
   }) => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 6300 ms, run 47472121749 (tie: 47478678613).
     test.setTimeout(12_600);
-    await openIsolated(page);
+    await openIsolated(page, "firefox");
     const result = await exhaustShared(page, 1100);
     logExhausted("firefox", result);
     expectExhausted(result, 1000);
@@ -164,7 +209,7 @@ test.describe("firefox", () => {
   test("auto: past the cap new engines join the pool and advance", async ({ page }) => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 14000 ms, run 47460494169.
     test.setTimeout(28_000);
-    await openIsolated(page);
+    await openIsolated(page, "firefox");
     const result = await autoPastCap(page, 1100);
     logAuto("firefox", result);
     expectAutoPastCap(result, 1100);
@@ -177,7 +222,7 @@ test.describe("webkit", () => {
   test("webkit: 500 isolated engines, no crash, independent counts", async ({ page }) => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 9300 ms, run 47451882095 (tie: 47470412124).
     test.setTimeout(18_600);
-    await openIsolated(page);
+    await openIsolated(page, "webkit");
     const opened: IsolatedBatch = await page.evaluate(async () => {
       const gwen: GwenHarness = window.__gwen;
       return gwen.collectIsolated(500);
@@ -196,7 +241,7 @@ test.describe("webkit", () => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 1900 ms, run 47470412124
     // (a lower bound: the old 900 ms timeout cut 3 of 39 runs, this one the longest).
     test.setTimeout(3_800);
-    await openIsolated(page);
+    await openIsolated(page, "webkit");
     const result: AutoBatch = await page.evaluate(async () => {
       const gwen: GwenHarness = window.__gwen;
       return gwen.collectAuto(500);
@@ -218,7 +263,7 @@ test.describe("webkit", () => {
   }, testInfo) => {
     // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 1900 ms, run 47471838798.
     test.setTimeout(3_800);
-    await openIsolated(page);
+    await openIsolated(page, "webkit");
     const result = await page.evaluate(async () => {
       const gwen: GwenHarness = window.__gwen;
       return gwen.measurePhysicsSteps();
