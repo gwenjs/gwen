@@ -227,6 +227,96 @@ fn an_infinite_velocity_body_is_disabled() -> Result<(), Physics3DError> {
     Ok(())
 }
 
+#[test]
+fn an_infinite_velocity_body_is_disabled_and_the_witness_keeps_stepping(
+) -> Result<(), Physics3DError> {
+    let mut world = two_dynamic_spheres()?;
+    assert_eq!(
+        world.set_angular_velocity(BAD_SLOT, f32::INFINITY, 0.0, 0.0),
+        true
+    );
+    world.step(DT)?;
+    assert_eq!(
+        world.is_body_enabled(BAD_SLOT),
+        false,
+        "infinite angular velocity leaves the body enabled"
+    );
+    assert_eq!(world.is_body_enabled(WITNESS_SLOT), true);
+    let state = world.get_body_state(WITNESS_SLOT);
+    assert_eq!(
+        state.len(),
+        13,
+        "body state is position, rotation, velocities"
+    );
+    assert_eq!(
+        state.iter().copied().all(f32::is_finite),
+        true,
+        "witness state {state:?} is not finite"
+    );
+    assert_eq!(
+        state[0] != 5.0,
+        true,
+        "witness x did not change: {}",
+        state[0]
+    );
+    Ok(())
+}
+
+const FAR_SMALL_RADIUS: f32 = 0.5;
+const MOVER_SLOT: u32 = 1;
+
+/// A far fixed sphere of radius 0.5 must not stop a second, moving body.
+#[test]
+fn a_moving_sphere_keeps_moving_beside_a_far_sphere_of_radius_05() -> Result<(), Physics3DError> {
+    let mut world = PhysicsWorld3D::new(0.0, 0.0, 0.0);
+    assert_eq!(
+        world.add_body(MOVER_SLOT, 0.0, 0.0, 0.0, 1, 1.0, 0.0, 0.0),
+        true
+    );
+    world.add_sphere_collider(MOVER_SLOT, 0.2, 0.0, 0.0, 0.0, false, 0.5, 0.0, ALL, ALL, 1)?;
+    assert_eq!(
+        world.add_body(FAR_SLOT, FAR_X, 0.0, 0.0, 0, 0.0, 0.0, 0.0),
+        true
+    );
+    world.add_sphere_collider(
+        FAR_SLOT,
+        FAR_SMALL_RADIUS,
+        0.0,
+        0.0,
+        0.0,
+        false,
+        0.5,
+        0.0,
+        ALL,
+        ALL,
+        2,
+    )?;
+    assert_eq!(world.set_linear_velocity(MOVER_SLOT, 1.0, 0.0, 0.0), true);
+    world.step(DT)?;
+    let x_first = world.get_body_state(MOVER_SLOT)[0];
+    for _ in 1..60 {
+        world.step(DT)?;
+    }
+    let state = world.get_body_state(MOVER_SLOT);
+    assert_eq!(
+        state.len(),
+        13,
+        "body state is position, rotation, velocities"
+    );
+    assert_eq!(
+        state[0] != x_first,
+        true,
+        "x stayed at {x_first} after 60 steps"
+    );
+    assert_eq!(
+        state[0].is_finite() && state[1].is_finite() && state[2].is_finite(),
+        true,
+        "position {:?} is not finite",
+        &state[0..3]
+    );
+    Ok(())
+}
+
 const CAP: f32 = 1000.0;
 const STEP: f32 = 1.0 / 60.0;
 
