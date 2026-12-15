@@ -13,7 +13,7 @@ for v in light physics2d physics3d; do
   cp "$WASM/$v/gwen_core_factory.js" "$WASM/$v/gwen_core.js" "$WASM/$v/gwen_core_bg.wasm" "$WORK/$v/" || exit 1
 done
 printf '%s\n' '{"type":"module"}' > "$WORK/package.json"
-for s in max2.mjs start2.mjs det.mjs leak.mjs auto.mjs; do
+for s in max2.mjs start2.mjs samples.mjs det.mjs leak.mjs auto.mjs; do
   cp "$HERE/$s" "$WORK/" || exit 1
 done
 cd "$WORK"
