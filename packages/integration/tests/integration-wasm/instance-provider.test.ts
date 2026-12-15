@@ -45,9 +45,11 @@ const PHYSICS2D_HASH_B = 1648044585;
 /**
  * Shared-mode run of `buildScene3d`, 60 steps at `physicsHz: 60`.
  * Command: pnpm --filter @gwenjs/core exec vitest run --config vitest.wasm.config.ts --project dev tests/integration-wasm/probe-263.test.ts
- * Received `hash3`: 2972392379. The probe file was removed after the run.
+ * Received `hash3`: 70152735, on a local physics3d `P1:S1` build (`+simd128`), in the dev and
+ * the prod project. The previous value 2972392379 came from the `P1:S0` build. The probe file
+ * was removed after the run.
  */
-const PHYSICS3D_HASH_A = 2972392379;
+const PHYSICS3D_HASH_A = 70152735;
 
 const CORRUPT_WASM_URL = "data:application/wasm;base64,AAAA";
 
