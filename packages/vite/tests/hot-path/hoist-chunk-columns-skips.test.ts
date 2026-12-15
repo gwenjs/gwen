@@ -50,21 +50,26 @@ interface Outcome {
 }
 
 function readSkip(item: unknown): Skip {
-  if (typeof item !== "object" || item === null) throw new Error("a skip must be an object");
-  const precondition: unknown = Reflect.get(item, "precondition");
-  const line: unknown = Reflect.get(item, "line");
-  if (typeof precondition !== "string" || typeof line !== "number") {
-    throw new Error("a skip needs a string `precondition` and a number `line`");
+  if (
+    typeof item === "object" &&
+    item !== null &&
+    "precondition" in item &&
+    typeof item.precondition === "string" &&
+    "line" in item &&
+    typeof item.line === "number"
+  ) {
+    return { precondition: item.precondition, line: item.line };
   }
-  return { precondition, line };
+  throw new Error("a skip needs a string `precondition` and a number `line`");
 }
 
 function readSkips(file: string): Skip[] {
   const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-  const skips: unknown =
-    typeof parsed === "object" && parsed !== null && Reflect.get(parsed, "skips");
-  if (!Array.isArray(skips)) throw new Error(`${file} needs a \`skips\` array`);
-  return skips.map((item) => readSkip(item));
+  if (typeof parsed === "object" && parsed !== null && "skips" in parsed) {
+    const skips: unknown = parsed.skips;
+    if (Array.isArray(skips)) return skips.map((item) => readSkip(item));
+  }
+  throw new Error(`${file} needs a \`skips\` array`);
 }
 
 function loadCases(root: string): Case[] {

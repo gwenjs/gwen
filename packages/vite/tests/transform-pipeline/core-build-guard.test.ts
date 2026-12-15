@@ -42,13 +42,21 @@ function run(
 }
 
 function rootCause(error: unknown): unknown {
-  if (typeof error !== "object" || error === null) return error;
-  const cause: unknown = Reflect.get(error, "cause");
-  return cause === undefined ? error : rootCause(cause);
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "cause" in error &&
+    error.cause !== undefined
+  ) {
+    return rootCause(error.cause);
+  }
+  return error;
 }
 
 function messageOf(error: unknown): unknown {
-  return typeof error === "object" && error !== null ? Reflect.get(error, "message") : undefined;
+  return typeof error === "object" && error !== null && "message" in error
+    ? error.message
+    : undefined;
 }
 
 const light = { variant: "light", declaredModules: [] } as const;
@@ -160,10 +168,9 @@ it("a second import hits the cache", async () => {
 
 it("a package with no ./module export passes when the app source has no dev define", async () => {
   // The dev server loads `@gwenjs/app` from source in some setups: `__GWEN_DEV__` is then undefined.
-  const key = "__GWEN_DEV__";
-  const had = Object.hasOwn(globalThis, key);
-  const saved: unknown = Reflect.get(globalThis, key);
-  Reflect.deleteProperty(globalThis, key);
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "__GWEN_DEV__");
+  const undef = { value: undefined, configurable: true, writable: true };
+  Object.defineProperty(globalThis, "__GWEN_DEV__", undef);
   try {
     await withRoot(async (root) => {
       writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
@@ -171,7 +178,7 @@ it("a package with no ./module export passes when the app source has no dev defi
       await expect(run(root, source, light)).resolves.toBeNull();
     });
   } finally {
-    if (had) Reflect.set(globalThis, key, saved);
+    Object.defineProperty(globalThis, "__GWEN_DEV__", saved ?? undef);
   }
 });
 
@@ -189,12 +196,9 @@ it("a ./module export with no import or default entry is read with the app code"
         return error;
       }
     })();
-    const codes: unknown = Reflect.get(appResolve, "AppErrorCodes");
-    const missing =
-      typeof codes === "object" && codes !== null
-        ? Reflect.get(codes, "MODULE_ENTRY_MISSING")
-        : undefined;
-    expect(Reflect.get(thrown ?? {}, "code")).toBe(missing);
+    const code =
+      typeof thrown === "object" && thrown !== null && "code" in thrown ? thrown.code : undefined;
+    expect(code).toBe(appResolve.AppErrorCodes.MODULE_ENTRY_MISSING);
     const source = 'import { marker } from "@fix/cjs-only";\n';
     await expect(run(root, source, light)).resolves.toBeNull();
   });

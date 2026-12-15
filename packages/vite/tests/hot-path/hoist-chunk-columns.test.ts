@@ -3,7 +3,7 @@
  * `chunk.get(Def)` of a row loop once, before the loop. Every positive case is a directory under
  * `tests/fixtures/hoist-chunk-columns/` (`input.ts`, `output.ts`, optional `auto-imports.json`);
  * `tests/transform-pipeline/fixtures.test.ts` compares each one byte for byte.
- * The unit list is read with `Reflect.get`, so these tests run on a base that has no such list.
+ * The unit list is the typed `OPTIMIZER_UNITS` export of the registry.
  * Each claim that is true of an idle unit carries a positive anchor: the output holds a hoisted name.
  */
 
@@ -15,10 +15,8 @@ import { expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { walk } from "../../src/oxc/index.js";
 import { parseModule } from "../../src/pipeline/parse.js";
-import * as registry from "../../src/pipeline/registry.js";
-import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
+import { BUILT_IN_UNITS, OPTIMIZER_UNITS } from "../../src/pipeline/registry.js";
 import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
-import type { GwenSourceTransform } from "../../src/pipeline/types.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import { readAutoImports, resolveRelativeId, runPipeline } from "../transform-pipeline/helpers.js";
 
@@ -53,23 +51,13 @@ function loadCases(): Case[] {
 const cases = loadCases();
 if (cases.length === 0) throw new Error(`No hoist-chunk-columns fixture under ${casesRoot}`);
 
-function isUnitList(value: unknown): value is readonly GwenSourceTransform[] {
-  return Array.isArray(value);
-}
-
-/** Empty on the base: `OPTIMIZER_UNITS` does not exist there. */
-function optimizerUnits(): readonly GwenSourceTransform[] {
-  const list: unknown = Reflect.get(registry, "OPTIMIZER_UNITS");
-  return isUnitList(list) ? list : [];
-}
-
 async function run(item: Case, source: string) {
   return runPipeline(source, {
     id: join(item.dir, "input.ts"),
     root: packageRoot,
     resolveId: resolveRelativeId,
     autoImports: readAutoImports(item.dir),
-    units: [...BUILT_IN_UNITS, ...optimizerUnits()],
+    units: [...BUILT_IN_UNITS, ...OPTIMIZER_UNITS],
   });
 }
 

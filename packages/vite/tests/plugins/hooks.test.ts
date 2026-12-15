@@ -4,6 +4,7 @@ import os from "node:os";
 import * as path from "node:path";
 import { generateHooksDts, gwenHooksPlugin, type HooksSource } from "../../src/plugins/hooks.js";
 import type { GwenViteOptions } from "../../src/types.js";
+import { createServer, withoutPrebundle } from "../isolated-server.js";
 
 /** The sources of these tests call a bare `defineHooks`: the auto-import supplies the binding. */
 function hooksPlugin(options: GwenViteOptions = {}): ReturnType<typeof gwenHooksPlugin> {
@@ -172,28 +173,29 @@ describe("gwenHooksPlugin — buildStart", () => {
     expect(mtime2).toBe(mtime1);
   });
 
-  it("does not type a defineHooks const that is not exported", () => {
+  it("does not type a defineHooks const that is not exported", async () => {
     fs.writeFileSync(
       path.join(tmp, "src", "hooks.ts"),
       ["export const Shown = defineHooks({});", "const Hidden = defineHooks({});", ""].join("\n"),
     );
 
-    const plugin = gwenHooksPlugin({
-      autoImports: [{ name: "defineHooks", from: "@gwenjs/core" }],
+    const server = await createServer({
+      configFile: false,
+      root: tmp,
+      logLevel: "silent",
+      appType: "custom",
+      optimizeDeps: { noDiscovery: true },
+      plugins: [hooksPlugin(), withoutPrebundle()],
+      server: { middlewareMode: true, hmr: false, watch: null },
     });
-    const configResolved = plugin.configResolved;
-    expect(typeof configResolved).toBe("function");
-    if (typeof configResolved !== "function") return;
-    Reflect.apply(configResolved, plugin, [{ root: tmp }]);
-    const buildStart = plugin.buildStart;
-    expect(typeof buildStart).toBe("function");
-    if (typeof buildStart !== "function") return;
-    Reflect.apply(buildStart, plugin, []);
-
-    const dtsPath = path.join(tmp, ".gwen", "types", "hooks.d.ts");
-    const content = fs.existsSync(dtsPath) ? fs.readFileSync(dtsPath, "utf8") : "";
-    expect(content).toContain("Shown");
-    expect(content).not.toContain("Hidden");
+    try {
+      const dtsPath = path.join(tmp, ".gwen", "types", "hooks.d.ts");
+      const content = fs.existsSync(dtsPath) ? fs.readFileSync(dtsPath, "utf8") : "";
+      expect(content).toContain("Shown");
+      expect(content).not.toContain("Hidden");
+    } finally {
+      await server.close();
+    }
   });
 });
 

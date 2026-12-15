@@ -438,7 +438,7 @@ describe("scanners", () => {
         'engine.loadWasmModule.call(engine, { name: "call" });',
         'engine.loadWasmModule.apply(engine, [{ name: "apply" }]);',
         'engine["loadWasmModule"]<A>({ name: "computed" });',
-        'Reflect.apply(engine.loadWasmModule, engine, [{ name: "reflect" }]);',
+        'Fn.apply(engine.loadWasmModule, engine, [{ name: "indirect" }]);',
         "const { [loadWasmModule]: viaKey } = engine;",
         'viaKey<A>({ name: "keyed" });',
         'engine.loadWasmModule<A>({ name: "seen" });',

@@ -8,8 +8,7 @@ import { tmpdir } from "node:os";
 import { basename, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, expect, it } from "vitest";
-import * as registry from "../../src/pipeline/registry.js";
-import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
+import { BUILT_IN_UNITS, OPTIMIZER_UNITS } from "../../src/pipeline/registry.js";
 import type { GwenSourceTransform } from "../../src/pipeline/types.js";
 import {
   createVariantGuard,
@@ -93,19 +92,6 @@ if (cases.length === 0) {
   throw new Error(`No transform-pipeline fixture cases under ${fixturesRoot}`);
 }
 
-function isUnitList(value: unknown): value is readonly GwenSourceTransform[] {
-  return Array.isArray(value);
-}
-
-/**
- * `OPTIMIZER_UNITS` is absent on the base (`packages/vite/src/pipeline/registry.ts`).
- * No unit is registered then.
- */
-function optimizerUnits(): readonly GwenSourceTransform[] {
-  const list: unknown = Reflect.get(registry, "OPTIMIZER_UNITS");
-  return isUnitList(list) ? list : [];
-}
-
 /** Default 2D project. Two cases carry their own config. */
 function guardConfig(name: string): Pick<VariantGuardOptions, "variant" | "declaredModules"> {
   if (name === "undeclared-2d-in-2d") return { variant: "physics2d", declaredModules: [] };
@@ -117,7 +103,7 @@ function extraUnits(unit: string, name: string): readonly GwenSourceTransform[] 
   if (unit === "variant-guard") {
     return [createVariantGuard({ root: guardRoot, ...guardConfig(name) })];
   }
-  if (unit === "hoist-chunk-columns") return optimizerUnits();
+  if (unit === "hoist-chunk-columns") return OPTIMIZER_UNITS;
   return [];
 }
 

@@ -669,39 +669,15 @@ it("a built-in unit throwing a plain value fails with VITE:TRANSFORM_UNIT_FAILED
   expect(causeReaches(errorThrown, origin)).toBe(true);
 });
 
-type NodeRange = { start: number; end: number };
-
-interface PipelineWarn {
-  (
-    code: ViteErrorCode,
-    node: NodeRange,
-    what: string,
-    options?: { composable?: string; hint?: string },
-  ): void;
-}
-
-function isPipelineWarn(value: unknown): value is PipelineWarn {
-  return typeof value === "function";
-}
-
-function isOptedOutProbe(value: unknown): value is (node: { start: number }) => boolean {
-  return typeof value === "function";
-}
-
-/** `ctx.warn` is absent on the base: probe it without a type escape and call it only when present. */
+/** A unit that warns once per listed site. */
 function warnUnit(name: `gwen:${string}`, sites: readonly number[]): GwenSourceTransform {
   return {
     name,
     run(_program, ctx) {
-      const warn: unknown = Reflect.get(ctx, "warn");
-      if (!isPipelineWarn(warn)) return [];
       for (const start of sites) {
-        Reflect.apply(warn, ctx, [
-          ViteErrorCodes.TRANSFORM_UNSUPPORTED,
-          { start, end: start + 1 },
-          "what",
-          { composable: "probe" },
-        ]);
+        ctx.warn(ViteErrorCodes.TRANSFORM_UNSUPPORTED, { start, end: start + 1 }, "what", {
+          composable: "probe",
+        });
       }
       return [];
     },
@@ -795,19 +771,13 @@ it("ctx.isOptedOut is true for every node after a leading directive and only for
   const annotated = lines([importLine, "// @gwen-no-optimize"]);
   const leading = lines(["// @gwen-no-optimize", importLine]);
   const plain = lines([importLine]).split("@gwen-no-optimize-later").join("note");
-  const probe = async (source: string): Promise<(boolean | "absent")[]> => {
-    const seen: (boolean | "absent")[] = [];
+  const probe = async (source: string): Promise<boolean[]> => {
+    const seen: boolean[] = [];
     const unit: GwenSourceTransform = {
       name: "gwen:opt-out-probe",
       run(_program, ctx) {
-        const optedOut: unknown = Reflect.get(ctx, "isOptedOut");
         for (const start of starts) {
-          if (!isOptedOutProbe(optedOut)) {
-            seen.push("absent");
-            continue;
-          }
-          const result: unknown = Reflect.apply(optedOut, ctx, [{ start: source.indexOf(start) }]);
-          seen.push(result === true);
+          seen.push(ctx.isOptedOut({ start: source.indexOf(start) }));
         }
         return [];
       },

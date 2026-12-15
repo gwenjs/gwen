@@ -6,13 +6,11 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ConfigEnv, Plugin, UserConfig, ViteDevServer } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
-
-const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -43,24 +41,6 @@ function writeUnit(root: string, unitName: string, runBody: string): void {
   writeFileSync(join(root, "gwen.config.ts"), 'export default { modules: ["@example/unit"] };\n');
 }
 
-async function loadProject(root: string): Promise<Plugin> {
-  const plugins = gwen();
-  let main: Plugin | undefined;
-  let pipeline: Plugin | undefined;
-  for (const plugin of plugins) {
-    if (plugin.name === "gwen") main = plugin;
-    if (plugin.name === "gwen:transform-pipeline") pipeline = plugin;
-  }
-  if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
-  const hook: unknown = main.config;
-  if (typeof hook !== "function") throw new Error("config hook missing");
-  await Reflect.apply(hook, undefined, [{ root } satisfies UserConfig, serveEnv]).then(
-    () => undefined,
-    () => undefined,
-  );
-  return pipeline;
-}
-
 async function openServer(root: string, plugins: Plugin[]): Promise<ViteDevServer> {
   return createServer({
     configFile: false,
@@ -86,8 +66,7 @@ async function runUnit(unitName: string, runBody: string, source: string): Promi
   try {
     writeUnit(root, unitName, runBody);
     writeFileSync(join(root, "src", "game.ts"), source);
-    const pipeline = await loadProject(root);
-    server = await openServer(root, [pipeline]);
+    server = await openServer(root, gwen());
     let error: unknown;
     const result = await server.transformRequest("/src/game.ts").catch((caught: unknown) => {
       error = caught;

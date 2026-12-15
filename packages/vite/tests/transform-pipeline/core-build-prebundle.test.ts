@@ -21,10 +21,6 @@ function isConfigHook(value: unknown): value is ConfigHook {
   return typeof value === "function";
 }
 
-function read(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
-}
-
 /** `optimizeDeps.exclude` that the `config` hook of `gwen()` returns for `root`. */
 async function excludeOf(root: string): Promise<unknown> {
   const owned: readonly Plugin[] = gwen();
@@ -33,7 +29,11 @@ async function excludeOf(root: string): Promise<unknown> {
   const hook: unknown = main.config;
   if (!isConfigHook(hook)) throw new Error("config hook missing");
   const config = await hook({ root }, serveEnv);
-  return read(read(config, "optimizeDeps"), "exclude");
+  if (typeof config !== "object" || config === null || !("optimizeDeps" in config)) {
+    return undefined;
+  }
+  const deps = config.optimizeDeps;
+  return typeof deps === "object" && deps !== null && "exclude" in deps ? deps.exclude : undefined;
 }
 
 async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
