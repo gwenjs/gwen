@@ -79,7 +79,7 @@ export function errorDocsUrl(code: string, docsBase: string = GWEN_DOCS_BASE): s
 }
 
 function docsBaseOf(ctor: object): string {
-  const docsBase: unknown = Reflect.get(ctor, "docsBase");
+  const docsBase: unknown = "docsBase" in ctor ? ctor.docsBase : undefined;
   return docsBase === undefined || docsBase === null ? GWEN_DOCS_BASE : String(docsBase);
 }
 

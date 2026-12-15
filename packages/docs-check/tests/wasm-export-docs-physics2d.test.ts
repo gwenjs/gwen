@@ -53,7 +53,7 @@ function rustDocs(texts: readonly string[]): Map<string, string> | undefined {
 function lockEngineNames(build: "light" | "physics2d"): string[] {
   const lock: unknown = JSON.parse(read(`scripts/wasm-interface/${build}.lock.json`));
   const dts: unknown =
-    typeof lock === "object" && lock !== null ? Reflect.get(lock, "dts") : undefined;
+    typeof lock === "object" && lock !== null && "dts" in lock ? lock.dts : undefined;
   if (!Array.isArray(dts)) throw new Error(`${build}.lock.json has no "dts" list`);
   const names: string[] = [];
   for (const line of dts) {

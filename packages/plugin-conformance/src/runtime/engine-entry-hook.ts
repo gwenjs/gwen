@@ -20,7 +20,7 @@ export function ensureEngineEntryHook(): ConformanceFinding | undefined {
       "Run the conformance suite on Node 22.15 or newer.",
     );
   }
-  if (Reflect.get(globalThis, GUARD_KEY) === true) return undefined;
+  if (GUARD_KEY in globalThis) return undefined;
   // Resolve `#gwen/<x>` to the target of its row, from the importing file. An id without a
   // row goes to Node, which rejects it and names it.
   nodeModule.registerHooks({
@@ -29,6 +29,11 @@ export function ensureEngineEntryHook(): ConformanceFinding | undefined {
       return nextResolve(target ?? specifier, context);
     },
   });
-  Reflect.set(globalThis, GUARD_KEY, true);
+  Object.defineProperty(globalThis, GUARD_KEY, {
+    value: true,
+    writable: true,
+    enumerable: true,
+    configurable: true,
+  });
   return undefined;
 }

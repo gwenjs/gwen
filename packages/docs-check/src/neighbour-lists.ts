@@ -133,8 +133,8 @@ export function parseSnapshot(json: string): Snapshot | null {
   const snapshot: Record<string, SnapshotSection> = {};
   for (const [subpath, section] of Object.entries(raw)) {
     if (typeof section !== "object" || section === null) return null;
-    const values: unknown = Reflect.get(section, "values");
-    const types: unknown = Reflect.get(section, "types");
+    if (!("values" in section) || !("types" in section)) return null;
+    const { values, types } = section;
     if (!isStringArray(values) || !isStringArray(types)) return null;
     snapshot[subpath] = { values, types };
   }

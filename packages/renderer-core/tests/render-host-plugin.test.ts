@@ -44,7 +44,7 @@ const REMOVED = [
 
 describe("RenderHostPlugin", () => {
   it("is exported from the package root while createManagerServices and the getOrCreate readers are not", () => {
-    expect(typeof Reflect.get(rendererCore, "RenderHostPlugin")).toBe("function");
+    expect(typeof rendererCore.RenderHostPlugin).toBe("function");
     const exported = Object.keys(rendererCore);
     for (const name of REMOVED) expect(exported).not.toContain(name);
   });

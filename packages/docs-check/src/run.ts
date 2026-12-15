@@ -9,6 +9,11 @@ import { GwenError } from "@gwenjs/schema";
 
 const ENGINE = "__GWEN_DOCS_ENGINE__";
 
+declare global {
+  /** The engine the running `ts run` block reads as `engine`. Set for the block, deleted after. */
+  var __GWEN_DOCS_ENGINE__: unknown;
+}
+
 let loaderReady = false;
 
 function ensureLoader(): void {
@@ -70,11 +75,11 @@ async function execute(code: string, engine: RealEngineHandle["engine"]): Promis
   const dir = mkdtempSync(path.join(tmpdir(), "gwen-docs-"));
   const modulePath = path.join(dir, "snippet.mjs");
   writeFileSync(modulePath, source);
-  Reflect.set(globalThis, ENGINE, engine);
+  globalThis.__GWEN_DOCS_ENGINE__ = engine;
   try {
     await import(pathToFileURL(modulePath).href);
   } finally {
-    Reflect.deleteProperty(globalThis, ENGINE);
+    delete globalThis.__GWEN_DOCS_ENGINE__;
     rmSync(dir, { recursive: true, force: true });
   }
 }

@@ -99,9 +99,9 @@ function jsonText(value: unknown): string {
 
 function constructorName(value: object): string {
   const read = tryRead(() => {
-    const ctor: unknown = Reflect.get(value, "constructor");
+    const ctor: unknown = value.constructor;
     if (typeof ctor !== "function") return "Object";
-    const name: unknown = Reflect.get(ctor, "name");
+    const name: unknown = ctor.name;
     if (typeof name !== "string" || name.length === 0) return "Object";
     return name;
   });
