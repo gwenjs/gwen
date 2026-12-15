@@ -4,7 +4,6 @@
  * pass a host, and the import walk that keeps every other call on those helpers.
  */
 
-import { AsyncLocalStorage } from "node:async_hooks";
 import { promises as dns } from "node:dns";
 import {
   mkdtempSync,
@@ -18,7 +17,8 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { describe, expect, it } from "vitest";
+import type { InlineConfig } from "vite";
+import { describe, expect, it, vi } from "vitest";
 import * as isolated from "./isolated-server.js";
 import { openPipeline } from "./transform-pipeline/helpers.js";
 
@@ -27,7 +27,6 @@ const packageRoot = join(testsDir, "..");
 const helperFile = join(testsDir, "isolated-server.ts");
 const skippedNames = ["fixtures", "browser", "node_modules"];
 const entryNames = ["build", "resolveConfig", "createServer"];
-const counting = new AsyncLocalStorage<true>();
 
 function readOrElse<T>(read: () => T, fallback: T): T {
   try {
@@ -117,27 +116,14 @@ function bareServer(): { server: { middlewareMode: true; hmr: false } } {
   return { server: { middlewareMode: true, hmr: false } };
 }
 
-function readServerHost(value: unknown): string {
-  if (typeof value !== "object" || value === null || !("server" in value)) return "";
-  const server = value.server;
-  if (typeof server !== "object" || server === null || !("host" in server)) return "";
-  const host = server.host;
-  return typeof host === "string" ? host : "";
-}
-
+/** Runs `run` and counts the `localhost` lookups that `dns.lookup` receives meanwhile. */
 async function countLocalhostLookups(run: () => Promise<void>): Promise<number> {
-  const original = dns.lookup;
-  let count = 0;
-  Reflect.set(dns, "lookup", (hostname: string, options?: object) => {
-    if (hostname === "localhost" && counting.getStore() === true) count += 1;
-    if (options === undefined) return Reflect.apply(original, dns, [hostname]);
-    return Reflect.apply(original, dns, [hostname, options]);
-  });
+  const lookup = vi.spyOn(dns, "lookup");
   try {
-    await counting.run(true, run);
-    return count;
+    await run();
+    return lookup.mock.calls.filter(([hostname]) => hostname === "localhost").length;
   } finally {
-    Reflect.set(dns, "lookup", original);
+    lookup.mockRestore();
   }
 }
 
@@ -173,27 +159,23 @@ describe("vite tests do not resolve localhost", () => {
   });
 
   it("the isolated helper resolveConfig and build look up localhost 0 times", async () => {
-    const resolveConfig = Reflect.get(isolated, "resolveConfig");
-    const build = Reflect.get(isolated, "build");
     const root = mkdtempSync(join(realpathSync(tmpdir()), "vite-no-lookup-"));
     writeFileSync(join(root, "index.html"), '<script type="module" src="/main.js"></script>\n');
     writeFileSync(join(root, "main.js"), "export {}\n");
     let lookups = -1;
     try {
-      if (typeof resolveConfig === "function" && typeof build === "function") {
-        const config = {
-          configFile: false,
-          logLevel: "silent",
-          root,
-          build: { write: false },
-          ...bareServer(),
-        };
-        lookups = await countLocalhostLookups(async () => {
-          await Reflect.apply(resolveConfig, undefined, [config, "serve"]);
-          await Reflect.apply(resolveConfig, undefined, [config, "build"]);
-          await Reflect.apply(build, undefined, [config]);
-        });
-      }
+      const config: InlineConfig = {
+        configFile: false,
+        logLevel: "silent",
+        root,
+        build: { write: false },
+        ...bareServer(),
+      };
+      lookups = await countLocalhostLookups(async () => {
+        await isolated.resolveConfig(config, "serve");
+        await isolated.resolveConfig(config, "build");
+        await isolated.build(config);
+      });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -201,20 +183,15 @@ describe("vite tests do not resolve localhost", () => {
   });
 
   it("the isolated helper keeps a host the caller sets", async () => {
-    const resolveConfig = Reflect.get(isolated, "resolveConfig");
-    let host = "";
-    if (typeof resolveConfig === "function") {
-      const resolved: unknown = await Reflect.apply(resolveConfig, undefined, [
-        {
-          configFile: false,
-          logLevel: "silent",
-          server: { host: "0.0.0.0", middlewareMode: true, hmr: false },
-        },
-        "serve",
-      ]);
-      host = readServerHost(resolved);
-    }
-    expect(host).toBe("0.0.0.0");
+    const resolved = await isolated.resolveConfig(
+      {
+        configFile: false,
+        logLevel: "silent",
+        server: { host: "0.0.0.0", middlewareMode: true, hmr: false },
+      },
+      "serve",
+    );
+    expect(resolved.server.host).toBe("0.0.0.0");
   });
 
   it("no test file imports build, resolveConfig or createServer from vite directly", () => {

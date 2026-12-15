@@ -18,7 +18,7 @@ import { join } from "node:path";
 import type { Plugin } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
-import { build } from "../isolated-server.js";
+import { build, createServer, withoutPrebundle } from "../isolated-server.js";
 
 const BARE_HOOKS = [
   "export const gameHooks = defineHooks({",
@@ -84,21 +84,40 @@ describe("gwen() carries the gwen:hooks plugin", () => {
 
   it("gwen() rewrites hooks.d.ts when src/hooks.ts changes", async () => {
     const root = openProject(BARE_HOOKS);
+    // Vite calls `handleHotUpdate` of every plugin in order: the observer listed after gwen() resolves
+    // once the `gwen:hooks` hook of `gwen()` has run for the change.
+    let hotUpdateSeen: () => void = () => undefined;
+    const hotUpdate = new Promise<void>((resolve) => {
+      hotUpdateSeen = resolve;
+    });
+    const observer: Plugin = {
+      name: "test:hot-update-observer",
+      handleHotUpdate() {
+        hotUpdateSeen();
+      },
+    };
+    // The server starts before `TWO_HOOKS` is written: its `buildStart` writes the one-hook file.
+    const server = await createServer({
+      configFile: false,
+      root,
+      logLevel: "silent",
+      appType: "custom",
+      plugins: [...gwen(), observer, withoutPrebundle()],
+      server: { port: 0, watch: null },
+    });
     try {
-      const plugins = gwen();
-      await buildProject(root, plugins);
+      await server.listen();
       expect(readFileSync(hooksDtsPath(root), "utf-8")).not.toContain("uiHooks");
 
-      writeFileSync(join(root, "src", "hooks.ts"), TWO_HOOKS);
-      const plugin = hooksPlugin(plugins);
-      if (plugin === undefined) throw new Error("gwen() has no gwen:hooks plugin");
-      const handle = plugin.handleHotUpdate;
-      if (typeof handle !== "function") throw new Error("gwen:hooks has no handleHotUpdate");
-      Reflect.apply(handle, plugin, [{ file: join(root, "src", "hooks.ts") }]);
+      const file = join(root, "src", "hooks.ts");
+      writeFileSync(file, TWO_HOOKS);
+      server.watcher.emit("change", file);
+      await hotUpdate;
 
       const dts = readFileSync(hooksDtsPath(root), "utf-8");
       expect(dts).toContain("import type { gameHooks, uiHooks } from '../../src/hooks';");
     } finally {
+      await server.close();
       rmSync(root, { recursive: true, force: true });
     }
   }, 60_000);
