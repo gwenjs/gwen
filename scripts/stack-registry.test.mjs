@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { EventEmitter } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
@@ -1179,5 +1180,267 @@ test("publishSatellites logs one STACK:PUBLISHED line per satellite with its ver
   } finally {
     rmSync(repo, { recursive: true, force: true });
     rmSync(out, { recursive: true, force: true });
+  }
+});
+
+/**
+ * Stand-in registry run as `node -e <source> <ping> <counterDir> <put plan>`.
+ * It reads its port from the config.json that withRegistry wrote in its working directory, and counts its own
+ * launches and PUTs in `counterDir` (a directory of the test, so the counts survive the teardown of the temp dir).
+ * ping: "serve" answers; "hang-first" does not listen on the first launch; "hang-always" never listens;
+ * "exit" exits at once; "refuse" answers one ping with `connection: close` and then closes its listener.
+ * put plan: a comma list of ok | reset | stall | 401 | 503; the last entry repeats.
+ * stall answers only after 2.5 s: a client without a per-try limit gets a late token, it does not wait forever.
+ */
+const STAND_IN = `
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const [, ping, counterDir, plan] = process.argv;
+function next(prefix) {
+  const count = fs.readdirSync(counterDir).filter((name) => name.startsWith(prefix + "-")).length + 1;
+  fs.writeFileSync(path.join(counterDir, prefix + "-" + count), String(process.pid));
+  return count;
+}
+const launch = next("launch");
+if (ping === "exit") process.exit(3);
+if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
+  setInterval(() => {}, 1000);
+} else {
+  const steps = plan.split(",");
+  const port = Number(JSON.parse(fs.readFileSync("config.json", "utf8")).listen.split(":")[1]);
+  const server = http.createServer((req, res) => {
+    if (req.url === "/-/ping") {
+      if (ping === "refuse") {
+        res.setHeader("connection", "close");
+        res.end("{}");
+        server.close();
+        return;
+      }
+      res.end("{}");
+      return;
+    }
+    const step = steps[Math.min(next("put"), steps.length) - 1];
+    if (step === "reset") req.socket.resetAndDestroy();
+    else if (step === "stall") setTimeout(() => res.end(JSON.stringify({ token: "late" })), 2500);
+    else if (step === "ok") res.end(JSON.stringify({ token: "tok" }));
+    else {
+      res.statusCode = Number(step);
+      res.end("refused by the stand-in");
+    }
+  });
+  server.listen(port, "127.0.0.1");
+}
+`;
+
+/**
+ * @param {string} counterDir
+ * @param {string} prefix
+ * @returns {number}
+ */
+function countFiles(counterDir, prefix) {
+  return readdirSync(counterDir).filter((name) => name.startsWith(`${prefix}-`)).length;
+}
+
+/**
+ * @param {string} counterDir
+ * @returns {number[]} the pid of each launch, in launch order
+ */
+function launchPids(counterDir) {
+  return readdirSync(counterDir)
+    .filter((name) => name.startsWith("launch-"))
+    .sort()
+    .map((name) => Number(readFileSync(join(counterDir, name), "utf8")));
+}
+
+/**
+ * @param {number} pid
+ * @returns {boolean}
+ */
+function processIsGone(pid) {
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Run withRegistry against the stand-in and report how it ended, so a missing fix fails on an assertion.
+ * @param {{ ping?: string, plan?: string, requestTimeoutMs?: number, pingTimeoutMs?: number }} setup
+ * @param {(ctx: { url: string, npmrc: string, storage: string }, counterDir: string) => unknown} [fn]
+ * @returns {Promise<{ counterDir: string, outcome: { value: unknown } | { error: string } }>}
+ */
+async function runStandIn(setup, fn = (ctx) => readFileSync(ctx.npmrc, "utf8")) {
+  const counterDir = mkdtempSync(join(tmpdir(), "gwen-stand-in-"));
+  const options = {
+    command: process.execPath,
+    args: ["-e", STAND_IN, setup.ping ?? "serve", counterDir, setup.plan ?? "ok"],
+    requestTimeoutMs: setup.requestTimeoutMs,
+    pingTimeoutMs: setup.pingTimeoutMs,
+  };
+  try {
+    const value = await withRegistry(options, (ctx) => fn(ctx, counterDir));
+    return { counterDir, outcome: { value } };
+  } catch (error) {
+    return {
+      counterDir,
+      outcome: { error: error instanceof Error ? error.message : String(error) },
+    };
+  }
+}
+
+/**
+ * @param {{ outcome: { value: unknown } | { error: string } }} run
+ * @returns {string}
+ */
+function firstLineOfError(run) {
+  return "error" in run.outcome ? (run.outcome.error.split("\n")[0] ?? "") : "no error";
+}
+
+test("pingOutcome retries a reset and still reports a persistent one", async () => {
+  /**
+   * @param {string[]} codes
+   * @returns {{ connect: () => import("node:events").EventEmitter, calls: () => number }}
+   */
+  const scripted = (codes) => {
+    let calls = 0;
+    return {
+      calls: () => calls,
+      connect: () => {
+        const code = codes[Math.min(calls, codes.length - 1)];
+        calls += 1;
+        const socket = new EventEmitter();
+        socket.destroy = () => {};
+        queueMicrotask(() => {
+          if (code === "CONNECTED") socket.emit("connect");
+          else socket.emit("error", Object.assign(new Error(code), { code }));
+        });
+        return socket;
+      },
+    };
+  };
+  const url = "http://127.0.0.1:9/";
+  const refusedAfterReset = scripted(["ECONNRESET", "ECONNREFUSED"]);
+  const persistent = scripted(["ECONNRESET"]);
+  const connected = scripted(["CONNECTED", "ECONNRESET"]);
+  const resetThenConnected = scripted(["ECONNRESET", "CONNECTED"]);
+  assert.deepEqual(
+    {
+      refusedAfterReset: [
+        await pingOutcome(url, { connect: refusedAfterReset.connect }),
+        refusedAfterReset.calls(),
+      ],
+      persistent: [await pingOutcome(url, { connect: persistent.connect }), persistent.calls()],
+      connected: [await pingOutcome(url, { connect: connected.connect }), connected.calls()],
+      resetThenConnected: [
+        await pingOutcome(url, { connect: resetThenConnected.connect }),
+        resetThenConnected.calls(),
+      ],
+    },
+    {
+      refusedAfterReset: ["ECONNREFUSED", 2],
+      persistent: ["ECONNRESET", 3],
+      connected: ["CONNECTED", 1],
+      resetThenConnected: ["CONNECTED", 2],
+    },
+  );
+});
+
+test("withRegistry registers again after a reset and after a stalled PUT", async () => {
+  const run = await runStandIn({ plan: "reset,stall,ok", requestTimeoutMs: 300 });
+  try {
+    const npmrc =
+      "value" in run.outcome
+        ? String(run.outcome.value).replace(/:\d+\//, ":PORT/")
+        : run.outcome.error;
+    assert.deepEqual(
+      { npmrc, puts: countFiles(run.counterDir, "put") },
+      { npmrc: "//127.0.0.1:PORT/:_authToken=tok\n", puts: 3 },
+    );
+  } finally {
+    rmSync(run.counterDir, { recursive: true, force: true });
+  }
+});
+
+test("withRegistry names the attempts and does not retry a refusal or a 401", async () => {
+  /** @type {[string, { ping?: string, plan?: string, requestTimeoutMs?: number }, string, number][]} */
+  const table = [
+    ["refused", { ping: "refuse" }, "STACK:REGISTRY_AUTH: ECONNREFUSED after 1 attempts", 0],
+    ["401", { plan: "401" }, "STACK:REGISTRY_AUTH: 401 after 1 attempts", 1],
+    ["503", { plan: "503" }, "STACK:REGISTRY_AUTH: 503 after 1 attempts", 1],
+    ["reset", { plan: "reset" }, "STACK:REGISTRY_AUTH: ECONNRESET after 3 attempts", 3],
+    [
+      "stall",
+      { plan: "stall", requestTimeoutMs: 300 },
+      "STACK:REGISTRY_AUTH: TIMEOUT after 3 attempts",
+      3,
+    ],
+  ];
+  /** @type {Record<string, [string, number]>} */
+  const seen = {};
+  /** @type {Record<string, [string, number]>} */
+  const expected = {};
+  for (const [name, setup, message, puts] of table) {
+    const run = await runStandIn(setup);
+    try {
+      seen[name] = [firstLineOfError(run), countFiles(run.counterDir, "put")];
+      expected[name] = [message, puts];
+    } finally {
+      rmSync(run.counterDir, { recursive: true, force: true });
+    }
+  }
+  assert.deepEqual(seen, expected);
+});
+
+test("withRegistry relaunches the registry once after a ping timeout", async () => {
+  // First launch never listens: the ping times out, the group is killed, the second launch serves.
+  const relaunched = await runStandIn(
+    { ping: "hang-first", pingTimeoutMs: 800 },
+    (ctx, counterDir) => ({
+      npmrc: readFileSync(ctx.npmrc, "utf8"),
+      port: new URL(ctx.url).port,
+      launchesGoneInCallback: launchPids(counterDir).map(processIsGone),
+      storage: ctx.storage,
+    }),
+  );
+  // Both launches hang: exactly two launches, then STACK:REGISTRY_TIMEOUT, and no process is left.
+  const hung = await runStandIn({ ping: "hang-always", pingTimeoutMs: 800 });
+  // The registry dies: STACK:REGISTRY_EXIT is never relaunched.
+  const exited = await runStandIn({ ping: "exit", pingTimeoutMs: 800 });
+  try {
+    const value = "value" in relaunched.outcome ? relaunched.outcome.value : undefined;
+    assert.deepEqual(
+      {
+        relaunched:
+          value && typeof value === "object" && "npmrc" in value
+            ? [
+                value.npmrc === `//127.0.0.1:${value.port}/:_authToken=tok\n`,
+                value.launchesGoneInCallback,
+                existsSync(String(value.storage)),
+                launchPids(relaunched.counterDir).map(processIsGone),
+              ]
+            : relaunched.outcome,
+        hung: [
+          firstLineOfError(hung).startsWith("STACK:REGISTRY_TIMEOUT"),
+          launchPids(hung.counterDir).map(processIsGone),
+        ],
+        exited: [
+          firstLineOfError(exited).startsWith("STACK:REGISTRY_EXIT"),
+          launchPids(exited.counterDir).length,
+        ],
+      },
+      {
+        // [npmrc of the second launch, gone seen from the callback, storage removed, gone after the teardown]
+        relaunched: [true, [true, false], false, [true, true]],
+        hung: [true, [true, true]],
+        exited: [true, 1],
+      },
+    );
+  } finally {
+    for (const run of [relaunched, hung, exited]) {
+      rmSync(run.counterDir, { recursive: true, force: true });
+    }
   }
 });
