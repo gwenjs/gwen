@@ -1748,7 +1748,13 @@ const MIRI_FULL_PHYSICS_COMMANDS = [
   "cargo +${{ env.MIRI_TOOLCHAIN }} miri test -p gwen-core --features physics3d --test physics_step_miri --test physics3d_events",
 ];
 
-const MIRI_SHARDS = ["rust-miri-full", "rust-miri-full-archetype", "rust-miri-full-rest"];
+const MIRI_SHARDS = [
+  "rust-miri-full",
+  "rust-miri-full-archetype",
+  "rust-miri-full-rest",
+  "rust-miri-full-direction",
+  "rust-miri-full-tail",
+];
 
 /**
  * @param {string} job
@@ -1772,6 +1778,25 @@ function gwenCoreTargets(job) {
     }
   }
   return targets;
+}
+
+/**
+ * The `#[test]` function names of crates/gwen-core/tests/module_direction.rs.
+ * @returns {string[]}
+ */
+function moduleDirectionTests() {
+  const lines = readFileSync(
+    join(root, "crates/gwen-core/tests/module_direction.rs"),
+    "utf8",
+  ).split("\n");
+  const names = [];
+  lines.forEach((line, index) => {
+    if (line.trim() !== "#[test]") return;
+    const found = (lines[index + 1] ?? "").match(/^fn ([A-Za-z0-9_]+)\(/);
+    assert.ok(found, `no test function after line ${index + 1}`);
+    names.push(found[1] ?? "");
+  });
+  return names;
 }
 
 /** @returns {string[]} */
@@ -2129,9 +2154,43 @@ test("rust-miri-full-archetype runs archetype_storage alone", () => {
   const job = jobBlock(ci, "rust-miri-full-archetype");
   assert.equal(miriRunLines(job).length, 1);
   assert.deepEqual(gwenCoreTargets(job), ["archetype_storage"]);
-  for (const id of ["rust-miri-full", "rust-miri-full-rest"]) {
+  for (const id of MIRI_SHARDS.filter((other) => other !== "rust-miri-full-archetype")) {
     assert.equal(gwenCoreTargets(jobBlock(ci, id)).includes("archetype_storage"), false, id);
   }
+});
+
+test("rust-miri-full-direction runs every module_direction test exactly once in small groups", () => {
+  const job = jobBlock(readCi(), "rust-miri-full-direction");
+  assert.notEqual(job, "", "rust-miri-full-direction job is missing");
+  assert.match(job, /^ {6}fail-fast: false$/m);
+  assert.deepEqual(
+    miriRunLines(job).map((command) => command.split(" -p gwen-core ")[1]),
+    ["--test module_direction -- --exact ${{ matrix.tests }}"],
+  );
+  const groups = [...job.matchAll(/^ {12}tests: (.+)$/gm)].map((match) =>
+    (match[1] ?? "").split(" "),
+  );
+  assert.ok(groups.length > 1, "the module_direction tests are not split");
+  for (const group of groups) {
+    // 4 tests at the slowest 12 minutes seen in run 49488483597 is 48 minutes, under the 82.
+    assert.ok(group.length <= 4, `a group of ${group.length} tests: ${group.join(" ")}`);
+  }
+  assert.deepEqual(groups.flat().sort(), moduleDirectionTests().sort());
+});
+
+test("rust-miri-full-rest runs the binaries before module_direction and tail the ones after", () => {
+  const ci = readCi();
+  const rest = gwenCoreTargets(jobBlock(ci, "rust-miri-full-rest"));
+  const tail = gwenCoreTargets(jobBlock(ci, "rust-miri-full-tail"));
+  assert.ok(rest.length > 0 && tail.length > 0, "a shard is empty");
+  assert.ok(
+    rest.every((name) => name < "module_direction"),
+    "rest runs a binary after module_direction",
+  );
+  assert.ok(
+    tail.every((name) => name > "module_direction"),
+    "tail runs a binary before module_direction",
+  );
 });
 
 test("rust-miri-full shards keep 82 minutes at most and disable isolation", () => {
@@ -2234,6 +2293,8 @@ test("no other job can start in a miri-only run", () => {
     "rust-miri-full",
     "rust-miri-full-archetype",
     "rust-miri-full-rest",
+    "rust-miri-full-direction",
+    "rust-miri-full-tail",
     "rust-miri-physics",
     "ci-status",
     "agent-hygiene",
