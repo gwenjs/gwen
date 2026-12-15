@@ -140,10 +140,10 @@ function relativeImports(file: string): Map<string, string[]> {
 async function loadCodeLines(): Promise<(text: string, rust: boolean) => number> {
   const url = pathToFileURL(path.join(repoRoot, "scripts/arch-size.mjs")).href;
   const mod: unknown = await import(url);
-  const fn = typeof mod === "object" && mod !== null ? Reflect.get(mod, "codeLines") : null;
+  const fn = typeof mod === "object" && mod !== null && "codeLines" in mod ? mod.codeLines : null;
   if (typeof fn !== "function") throw new Error("scripts/arch-size.mjs: no codeLines");
   return (text, rust) => {
-    const count: unknown = Reflect.apply(fn, undefined, [text, rust]);
+    const count: unknown = fn(text, rust);
     if (typeof count !== "number") throw new Error("scripts/arch-size.mjs: codeLines is no number");
     return count;
   };
@@ -192,11 +192,13 @@ describe("app layout", () => {
   it("cast-exemptions lists the two new cast files", () => {
     const config = readJson("scripts/oxlint/cast-exemptions.json");
     const overrides =
-      typeof config === "object" && config !== null ? Reflect.get(config, "overrides") : [];
+      typeof config === "object" && config !== null && "overrides" in config
+        ? config.overrides
+        : [];
     const files: unknown[] = Array.isArray(overrides)
       ? overrides.flatMap((entry: unknown) => {
           const list =
-            typeof entry === "object" && entry !== null ? Reflect.get(entry, "files") : [];
+            typeof entry === "object" && entry !== null && "files" in entry ? entry.files : [];
           return Array.isArray(list) ? list : [];
         })
       : [];
@@ -207,14 +209,15 @@ describe("app layout", () => {
   it("the baseline holds no size row for app.ts", () => {
     const baseline = readJson("architecture/baseline.json");
     const entries =
-      typeof baseline === "object" && baseline !== null ? Reflect.get(baseline, "entries") : [];
+      typeof baseline === "object" && baseline !== null && "entries" in baseline
+        ? baseline.entries
+        : [];
     const rows: string[] = Array.isArray(entries)
-      ? entries
-          .filter((entry: unknown) => typeof entry === "object" && entry !== null)
-          .map(
-            (entry: object) =>
-              `${String(Reflect.get(entry, "rule"))} ${String(Reflect.get(entry, "file"))}`,
-          )
+      ? entries.map((entry: unknown) =>
+          typeof entry === "object" && entry !== null && "rule" in entry && "file" in entry
+            ? `${String(entry.rule)} ${String(entry.file)}`
+            : "",
+        )
       : [];
     expect(
       rows.filter((row) => row.startsWith("size:") && row.endsWith("packages/app/src/app.ts")),

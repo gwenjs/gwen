@@ -31,9 +31,13 @@ async function failureOf(
     return undefined;
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    const code: unknown = Reflect.get(error, "code");
+    const code: unknown = "code" in error ? error.code : undefined;
     return { code: typeof code === "string" ? code : undefined, message: error.message };
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 const FIX = "declare the package and its export";
@@ -133,12 +137,13 @@ describe("config holds data only", () => {
   it("the error table and the TSDoc say the config raises both codes, unwrapped", () => {
     const here = fileURLToPath(new URL("..", import.meta.url));
     const table: unknown = JSON.parse(readFileSync(join(here, "errors.table.json"), "utf8"));
-    const codes: unknown = Reflect.get(Object(table), "codes");
+    const codes: unknown = isRecord(table) ? table.codes : undefined;
     const causeOf = (name: string, lang: "en" | "fr"): string => {
       const entry: unknown = Array.isArray(codes)
-        ? codes.find((item: unknown) => Reflect.get(Object(item), "name") === name)
+        ? codes.find((item: unknown) => isRecord(item) && item.name === name)
         : undefined;
-      const cause: unknown = Reflect.get(Object(Reflect.get(Object(entry), lang)), "cause");
+      const text: unknown = !isRecord(entry) ? undefined : lang === "en" ? entry.en : entry.fr;
+      const cause: unknown = isRecord(text) ? text.cause : undefined;
       return typeof cause === "string" ? cause : "";
     };
     for (const lang of ["en", "fr"] as const) {

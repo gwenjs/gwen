@@ -3,6 +3,7 @@ import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import { GwenError, type GwenKit } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
+import { addPluginUnchecked } from "./support/bad-input.js";
 
 const NAME = "@test/options-from";
 
@@ -11,7 +12,7 @@ class Settings {
 }
 
 function addUnknown(gwen: GwenKit, value: unknown): void {
-  Reflect.apply(gwen.addPlugin, gwen, [value]);
+  addPluginUnchecked(gwen, value);
 }
 
 async function run(setup: GwenModule["setup"]): Promise<{ app: GwenApp; caught: unknown }> {

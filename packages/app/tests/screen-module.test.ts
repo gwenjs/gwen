@@ -7,7 +7,7 @@ import { resolveLoadedConfig } from "../src/config.js";
 describe("renderer-core screen module", () => {
   it("one screen plugin when renderer-core is listed", async () => {
     const loaded = resolveLoadedConfig({ modules: ["@gwenjs/renderer-core"] });
-    expect(Reflect.get(loaded, "screen")).toBeUndefined();
+    expect("screen" in loaded).toBe(false);
 
     // A variable specifier: the app names the renderer base only as a string.
     const specifier = "@gwenjs/renderer-core/module";

@@ -39,8 +39,8 @@ describe("camera-core module", () => {
         () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/camera-core"),
         () => undefined,
       );
-    const exportName = declaration?.export ?? "";
-    expect(typeof Reflect.get(cameraCore, exportName)).toBe("function");
+    expect(declaration?.export).toBe("CameraCorePlugin");
+    expect(typeof cameraCore.CameraCorePlugin).toBe("function");
   });
 });
 

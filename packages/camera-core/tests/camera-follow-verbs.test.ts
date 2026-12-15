@@ -3,9 +3,9 @@
  * @file `setCameraFollow`, `clearCameraFollow` and `getCameraFollow`: a camera follows the
  * transform of a target through three engine verbs, and a bad call throws before it writes.
  *
- * Real engine, real `CameraSystem`, real `advance`. The verbs are reached by name through
- * `tests/helpers/follow-verbs.ts` (`Reflect.get`), so an absent export fails an assertion. The
- * error classes are read by `code` and `message`, never imported. The state read is what the
+ * Real engine, real `CameraSystem`, real `advance`. The verbs are called through
+ * `tests/helpers/follow-verbs.ts`. The error classes are read by `code` and `message`, never
+ * imported. The state read is what the
  * renderer reads: `cameraManager.get(viewport).worldTransform`.
  */
 
@@ -29,7 +29,7 @@ import {
   pushed,
   setFollow,
   setFollowError,
-  verb,
+  setFollowUncheckedError,
 } from "./helpers/follow-verbs.js";
 
 const MAX_ENTITIES = 100;
@@ -399,7 +399,7 @@ describe("setCameraFollow — the options", () => {
       const { engine, flat } = await makeScene();
       const camera = addCamera(engine);
 
-      const thrown = setFollowError(engine, camera, flat.spawn(100), opts);
+      const thrown = setFollowUncheckedError(engine, camera, flat.spawn(100), opts);
 
       expect(codeOf(thrown)).toBe("CAMERA:INVALID_FOLLOW_OPTIONS");
       expect(messageOf(thrown)).toContain(what);
@@ -509,10 +509,9 @@ describe("setCameraFollow — refs, engines and handlers", () => {
     const first = flat.spawn(10);
     const second = flat.spawn(200);
     const camera = addCamera(engine);
-    const set = verb("setCameraFollow");
     setFollow(engine, camera, first, { lerp: 1 });
     engine.hooks.hook("camera:follow-lost", (payload) => {
-      set(engine, payload.cameraId, second, { lerp: 1 });
+      setFollow(engine, payload.cameraId, second, { lerp: 1 });
     });
     await advance(engine, 2);
     expect(pushed(engine)?.x).toBeCloseTo(10);

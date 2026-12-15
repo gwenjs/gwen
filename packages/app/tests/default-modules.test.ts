@@ -12,8 +12,8 @@ const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 async function loadTable(): Promise<unknown> {
   const url = new URL("../src/default-modules.ts", import.meta.url).href;
   const loaded: unknown = await import(/* @vite-ignore */ url).catch(() => undefined);
-  return typeof loaded === "object" && loaded !== null
-    ? Reflect.get(loaded, "DEFAULT_MODULES")
+  return typeof loaded === "object" && loaded !== null && "DEFAULT_MODULES" in loaded
+    ? loaded.DEFAULT_MODULES
     : undefined;
 }
 

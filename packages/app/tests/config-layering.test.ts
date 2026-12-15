@@ -10,6 +10,7 @@ import { readConfigFile, resolveGwenConfig, resolveLoadedConfig } from "../src/c
 import { isPlainRecord, mergeLayers } from "../src/merge.js";
 import type { ResolvedGwenConfig } from "../src/types.js";
 import * as appResolve from "../src/resolve.js";
+import { addPluginUnchecked, removePrototypePollution } from "./support/bad-input.js";
 
 type Failure = { code?: string; message?: string; issues?: GwenConfigIssue[] };
 const dirs: string[] = [];
@@ -409,22 +410,23 @@ describe("config layering", () => {
       setup(_options, gwen) {
         const first = gwen.options;
         same = first === gwen.options;
-        const engine: unknown = Reflect.get(first, "engine");
-        if (typeof engine === "object" && engine !== null) {
-          Reflect.set(engine, "maxEntities", 1);
-          const max: unknown = Reflect.get(engine, "maxEntities");
-          kept = typeof max === "number" ? max : 0;
+        const engine = first.engine;
+        if (engine !== undefined) {
+          expect(() => Object.assign(engine, { maxEntities: 1 })).toThrow(TypeError);
+          kept = gwen.options.engine?.maxEntities ?? 0;
         }
-        const vite: unknown = Reflect.get(first, "vite");
+        const vite: unknown = first.vite;
         const provider: unknown =
-          typeof vite === "object" && vite !== null ? Reflect.get(vite, "provider") : undefined;
+          typeof vite === "object" && vite !== null && "provider" in vite
+            ? vite.provider
+            : undefined;
         providerFrozen =
           typeof provider === "object" && provider !== null && Object.isFrozen(provider);
-        if (typeof provider === "object" && provider !== null) read = readBox(provider);
-        const hooks: unknown = Reflect.get(first, "hooks");
+        if (isBox(provider)) read = provider.read();
+        const hooks: unknown = first.hooks;
         const hook: unknown =
-          typeof hooks === "object" && hooks !== null
-            ? Reflect.get(hooks, "build:before")
+          typeof hooks === "object" && hooks !== null && "build:before" in hooks
+            ? hooks["build:before"]
             : undefined;
         hookFrozen = typeof hook === "function" && Object.isFrozen(hook);
       },
@@ -491,9 +493,8 @@ describe("config layering", () => {
     const mod = defineGwenModule({
       meta: { name: "@test/ident" },
       setup(_options, gwen) {
-        const listed: unknown = Reflect.get(gwen.options, "plugins");
-        const plugin: unknown =
-          typeof listed === "object" && listed !== null ? Reflect.get(listed, 0) : undefined;
+        const listed: unknown = gwen.options.plugins;
+        const plugin: unknown = Array.isArray(listed) ? listed[0] : undefined;
         if (isDeclaration(plugin)) {
           seen = plugin;
           seenFrozen = Object.isFrozen(plugin);
@@ -503,18 +504,17 @@ describe("config layering", () => {
         const viewVite: unknown = gwen.options.vite;
         if (typeof viewVite === "object" && viewVite !== null) {
           const before = reads;
-          const port: unknown = Reflect.get(viewVite, "port");
+          const port: unknown = "port" in viewVite ? viewVite.port : undefined;
           liveGetter = reads === before + 1 && port === 9;
         }
-        const engine: unknown = Reflect.get(gwen.options, "engine");
-        engineFrozen = typeof engine === "object" && engine !== null && Object.isFrozen(engine);
-        if (typeof engine === "object" && engine !== null) {
-          Reflect.set(engine, "maxEntities", 1);
-          const max: unknown = Reflect.get(engine, "maxEntities");
-          kept = typeof max === "number" ? max : 0;
+        const engine = gwen.options.engine;
+        if (engine !== undefined) {
+          engineFrozen = Object.isFrozen(engine);
+          expect(() => Object.assign(engine, { maxEntities: 1 })).toThrow(TypeError);
+          kept = gwen.options.engine?.maxEntities ?? 0;
         }
         fileOnView = readConfigFile(gwen.options);
-        Reflect.apply(gwen.addPlugin, gwen, [{ name: "mine", setup() {} }]);
+        addPluginUnchecked(gwen, { name: "mine", setup() {} });
       },
     });
     const open = async (name: string): Promise<GwenModule> =>
@@ -540,9 +540,9 @@ describe("config layering", () => {
     try {
       const merged = mergeLayers({ tag: "low" }, parsed);
       expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
-      expect(Reflect.get({}, "polluted")).toBeUndefined();
+      expect("polluted" in {}).toBe(false);
     } finally {
-      Reflect.deleteProperty(Object.prototype, "polluted");
+      removePrototypePollution();
     }
   });
   it("a cyclic module section is APP:CONFIG_INVALID", async () => {
@@ -586,20 +586,22 @@ describe("config layering", () => {
 
 function causeCode(value: unknown): string | undefined {
   if (typeof value !== "object" || value === null) return undefined;
-  const cause: unknown = Reflect.get(value, "cause");
+  const cause: unknown = "cause" in value ? value.cause : undefined;
   if (typeof cause !== "object" || cause === null) return undefined;
-  const code: unknown = Reflect.get(cause, "code");
+  const code: unknown = "code" in cause ? cause.code : undefined;
   return typeof code === "string" ? code : undefined;
 }
 
 function isDeclaration(value: unknown): value is PluginDeclaration {
   if (typeof value !== "object" || value === null) return false;
-  return typeof Reflect.get(value, "src") === "string";
+  return "src" in value && typeof value.src === "string";
 }
 
-function readBox(value: object): number {
-  const method: unknown = Reflect.get(value, "read");
-  if (typeof method !== "function") return 0;
-  const result: unknown = Reflect.apply(method, value, []);
-  return typeof result === "number" ? result : 0;
+function isBox(value: unknown): value is { read(): number } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "read" in value &&
+    typeof value.read === "function"
+  );
 }

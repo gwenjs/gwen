@@ -31,7 +31,9 @@ describe("types of the default modules in a prepared project", () => {
       readFileSync(join(root, ".gwen", "tsconfig.json"), "utf-8"),
     );
     const include: unknown =
-      typeof tsconfig === "object" && tsconfig !== null ? Reflect.get(tsconfig, "include") : [];
+      typeof tsconfig === "object" && tsconfig !== null && "include" in tsconfig
+        ? tsconfig.include
+        : [];
     expect(include).toContain("types/**/*.d.ts");
   });
 });

@@ -14,26 +14,6 @@ afterEach(async () => {
   while (openEngines.length > 0) await openEngines.pop()?.stop();
 });
 
-type CameraProviderRun = (
-  engine: GwenEngine,
-  options: { readonly viewportId: string; readonly dt?: number },
-) => Promise<void>;
-
-function providerSuite(): CameraProviderRun {
-  const suite: unknown = Reflect.get(testing, "runCameraProviderConformance");
-  expect(typeof suite).toBe("function");
-  if (typeof suite !== "function") {
-    throw new Error("runCameraProviderConformance is not a function");
-  }
-  return async (engine, options) => {
-    const result: unknown = Reflect.apply(suite, undefined, [engine, options]);
-    if (!(result instanceof Promise)) {
-      throw new Error("runCameraProviderConformance did not return a promise");
-    }
-    await result;
-  };
-}
-
 async function rejectionOf(run: () => Promise<void>): Promise<GwenError> {
   let caught: unknown;
   try {
@@ -74,7 +54,7 @@ async function openEngine(): Promise<GwenEngine> {
 
 describe("camera provider phase contract", () => {
   it("CameraCorePlugin's follow camera passes the camera provider conformance run", async () => {
-    const run = providerSuite();
+    const run = testing.runCameraProviderConformance;
     const engine = await openEngine();
     const targetId = (await makeTargets(engine)).spawn(100, 200);
     const camId = engine.createEntity();
@@ -94,7 +74,7 @@ describe("camera provider phase contract", () => {
   });
 
   it("a camera bound to no viewport fails the conformance run naming the viewport", async () => {
-    const run = providerSuite();
+    const run = testing.runCameraProviderConformance;
     const engine = await openEngine();
     const camId = engine.createEntity();
     engine.addComponent(camId, Camera, cameraAt(0, 0));

@@ -1,93 +1,65 @@
 // packages/camera-core/tests/helpers/follow-verbs.ts
 /**
- * @file What the follow verb tests share. The three verbs are reached by name through
- * `Reflect.get`, so an absent export fails an assertion and never a TypeError. The error classes
+ * @file What the follow verb tests share. The three verbs come from the package. The error classes
  * are never imported: a test reads `code` and `message`. `addCamera` makes a camera as a plugin
  * does, with no `FollowTarget` (`addFollower` in `follow-target.ts` always adds one).
  */
-import { expect } from "vitest";
 import type { GwenEngine } from "#gwen/core";
+import { expect } from "vitest";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Camera } from "../../src/components.js";
-import { setCameraViewport } from "../../src/engine-verbs.js";
-import * as root from "../../src/index.js";
+import {
+  clearCameraFollow,
+  getCameraFollow,
+  setCameraFollow,
+  setCameraViewport,
+} from "../../src/engine-verbs.js";
+import type { CameraFollowInfo, FollowOpts } from "../../src/types.js";
+import { setCameraFollowUnchecked } from "./unchecked-follow.js";
 
 export const SEE_URL = "See https://gwenjs.github.io/gwen/api/errors";
-
-/** What `getCameraFollow` returns, as the tests read it. */
-export interface FollowView {
-  targetId: bigint;
-  lerp: number;
-  offset: { x: number; y: number; z: number };
-  source: string;
-  /** `undefined` while `getCameraFollow` does not report it. */
-  offsetSpace: string | undefined;
-}
-
-/** A verb of the package root. The guard fails an assertion while the export is absent. */
-export function verb(name: string): (...args: unknown[]) => unknown {
-  const fn: unknown = Reflect.get(root, name);
-  expect(typeof fn, `${name} is exported as a function`).toBe("function");
-  if (typeof fn !== "function") throw new Error(`${name} is not a function`);
-  return (...args) => Reflect.apply(fn, undefined, args);
-}
 
 export function setFollow(
   engine: GwenEngine,
   cameraId: EntityId,
   targetId: EntityId,
-  opts?: unknown,
+  opts?: FollowOpts,
 ): void {
-  verb("setCameraFollow")(engine, cameraId, targetId, opts);
+  setCameraFollow(engine, cameraId, targetId, opts);
 }
 
 export function clearFollow(engine: GwenEngine, cameraId: EntityId): void {
-  verb("clearCameraFollow")(engine, cameraId);
+  clearCameraFollow(engine, cameraId);
 }
 
-/** What `setCameraFollow` throws, or `undefined`. The export is checked outside the `try`. */
+/** What `setCameraFollow` throws, or `undefined`. */
 export function setFollowError(
   engine: GwenEngine,
   cameraId: EntityId,
   targetId: EntityId,
-  opts?: unknown,
+  opts?: FollowOpts,
 ): unknown {
-  const set = verb("setCameraFollow");
-  return thrownBy(() => set(engine, cameraId, targetId, opts));
+  return thrownBy(() => setCameraFollow(engine, cameraId, targetId, opts));
+}
+
+/** What `setCameraFollow` throws for options its type refuses, as a JS caller could pass them. */
+export function setFollowUncheckedError(
+  engine: GwenEngine,
+  cameraId: EntityId,
+  targetId: EntityId,
+  opts: unknown,
+): unknown {
+  return thrownBy(() => setCameraFollowUnchecked(engine, cameraId, targetId, opts));
 }
 
 /** What `clearCameraFollow` throws, or `undefined`. */
 export function clearFollowError(engine: GwenEngine, cameraId: EntityId): unknown {
-  const clear = verb("clearCameraFollow");
-  return thrownBy(() => clear(engine, cameraId));
+  return thrownBy(() => clearCameraFollow(engine, cameraId));
 }
 
 /** `getCameraFollow(engine, cameraId)`: the follow the camera reads, or `undefined`. */
-export function followOf(engine: GwenEngine, cameraId: EntityId): FollowView | undefined {
-  const info: unknown = verb("getCameraFollow")(engine, cameraId);
-  if (info === undefined) return undefined;
-  if (typeof info !== "object" || info === null) throw new Error("getCameraFollow: not an object");
-  const targetId: unknown = Reflect.get(info, "targetId");
-  const lerp: unknown = Reflect.get(info, "lerp");
-  const offset: unknown = Reflect.get(info, "offset");
-  const source: unknown = Reflect.get(info, "source");
-  const offsetSpace: unknown = Reflect.get(info, "offsetSpace");
-  if (typeof targetId !== "bigint") throw new Error("getCameraFollow: targetId is not an id");
-  if (typeof lerp !== "number") throw new Error("getCameraFollow: lerp is not a number");
-  if (typeof source !== "string") throw new Error("getCameraFollow: source is not a string");
-  if (typeof offset !== "object" || offset === null) throw new Error("getCameraFollow: no offset");
-  const axis = (name: string): number => {
-    const value: unknown = Reflect.get(offset, name);
-    if (typeof value !== "number") throw new Error(`getCameraFollow: offset.${name} is missing`);
-    return value;
-  };
-  return {
-    targetId,
-    lerp,
-    offset: { x: axis("x"), y: axis("y"), z: axis("z") },
-    source,
-    offsetSpace: typeof offsetSpace === "string" ? offsetSpace : undefined,
-  };
+export function followOf(engine: GwenEngine, cameraId: EntityId): CameraFollowInfo | undefined {
+  return getCameraFollow(engine, cameraId);
 }
 
 export function thrownBy(run: () => void): unknown {

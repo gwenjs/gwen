@@ -6,7 +6,7 @@
  *
  * Real engine, real `CameraSystem`, real `advance`. Targets are real actors that turn through
  * `useTransform3D().setRotation` and `useTransform().rotateTo` (`tests/helpers/follow-target.ts`).
- * The verbs are reached by name through `tests/helpers/follow-verbs.ts`. The state read is what
+ * The verbs are called through `tests/helpers/follow-verbs.ts`. The state read is what
  * the renderer reads: `cameraManager.get(viewport).worldTransform`. Every follow here uses
  * `lerp: 1` unless the test is about the lerp, so the camera sits on its goal after a few frames.
  */
@@ -16,6 +16,7 @@ import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "#gwen/core";
 import { quatFromAxisAngle, quatMultiply } from "@gwenjs/math";
 import { RenderHostPlugin } from "@gwenjs/renderer-core";
+import type { FollowOpts } from "../src/types.js";
 import { CameraPath } from "../src/components.js";
 import { CameraSystem } from "../src/camera-system.js";
 import { getCameraPath, setCameraPath } from "../src/engine-verbs.js";
@@ -27,7 +28,7 @@ import {
   messageOf,
   pushed,
   setFollow,
-  setFollowError,
+  setFollowUncheckedError,
 } from "./helpers/follow-verbs.js";
 
 const MAX_ENTITIES = 100;
@@ -332,7 +333,7 @@ describe("offsetSpace heading — the frame", () => {
     const secondCamera = addCamera(second.engine, { projectionType: 1 });
     expect(secondCamera).toBe(firstCamera);
 
-    const heading = { lerp: 1, offset: { z: 6 }, offsetSpace: "heading" };
+    const heading: FollowOpts = { lerp: 1, offset: { z: 6 }, offsetSpace: "heading" };
     setFollow(first.engine, firstCamera, firstTarget, heading);
     setFollow(second.engine, secondCamera, secondTarget, heading);
     await advanceBoth(first.engine, second.engine, FRAMES);
@@ -387,7 +388,7 @@ describe("offsetSpace heading — setCameraFollow and getCameraFollow", () => {
       const target = deep.spawn(0, 0, 0);
       const camera = addCamera(engine, { projectionType: 1 });
 
-      const thrown = setFollowError(engine, camera, target, { offsetSpace: value });
+      const thrown = setFollowUncheckedError(engine, camera, target, { offsetSpace: value });
 
       expect(codeOf(thrown)).toBe("CAMERA:INVALID_FOLLOW_OPTIONS");
       expect(messageOf(thrown)).toContain(
@@ -402,7 +403,7 @@ describe("offsetSpace heading — setCameraFollow and getCameraFollow", () => {
     const target = deep.spawn(0, 0, 0);
     const notACamera = deep.spawn(5, 0, 0);
 
-    const thrown = setFollowError(engine, notACamera, target, { offsetSpace: "local" });
+    const thrown = setFollowUncheckedError(engine, notACamera, target, { offsetSpace: "local" });
 
     expect(codeOf(thrown)).toBe("CAMERA:INVALID_FOLLOW_OPTIONS");
   });
@@ -422,7 +423,7 @@ describe("offsetSpace heading — setCameraFollow and getCameraFollow", () => {
     setCameraPath(engine, camera, path);
     engine.addComponent(camera, CameraPath, { index: 0, progress: 0 });
 
-    const thrown = setFollowError(engine, camera, gone, { offsetSpace: "local" });
+    const thrown = setFollowUncheckedError(engine, camera, gone, { offsetSpace: "local" });
 
     expect(codeOf(thrown)).toBe("CAMERA:INVALID_FOLLOW_OPTIONS");
     const kept = followOf(engine, camera);

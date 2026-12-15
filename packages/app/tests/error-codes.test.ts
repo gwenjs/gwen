@@ -10,6 +10,6 @@ describe("AppErrorCodes", () => {
   });
 
   it("the module-entry code is in the APP namespace", () => {
-    expect(Reflect.get(app.AppErrorCodes, "MODULE_ENTRY_MISSING")).toBe("APP:MODULE_ENTRY_MISSING");
+    expect(app.AppErrorCodes.MODULE_ENTRY_MISSING).toBe("APP:MODULE_ENTRY_MISSING");
   });
 });
