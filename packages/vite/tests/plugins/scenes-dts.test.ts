@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   utimesSync,
@@ -10,12 +11,14 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createLogger, type Plugin, type ViteDevServer } from "vite";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateScenesDts } from "@gwenjs/app";
 import { GwenApp, type ResolvedGwenConfig } from "@gwenjs/app/resolve";
 import { gwen } from "../../src/index.js";
 import { ViteErrorCodes } from "../../src/errors.generated.js";
 import { resolveMainScene, scanScenes } from "../../src/scanners/index.js";
+import { createServer, withoutPrebundle } from "../isolated-server.js";
 
 /** The scene sources below call a bare `defineScene`: the auto-import supplies the binding. */
 const SCENE_AUTO = [{ name: "defineScene", from: "@gwenjs/core/scene" }];
@@ -91,26 +94,56 @@ function writeScene(root: string, fileName: string, source: string): void {
   writeFileSync(join(dir, fileName), source);
 }
 
-class FakeWatcher {
-  readonly handlers = new Map<string, Array<(filePath: string) => void>>();
+/** A real dev server on `root`: the logger collects what Vite logs as an error. */
+interface DevProject {
+  server: ViteDevServer;
+  errors: string[];
+  /** Emits a watcher `change` for `file` and resolves once Vite has run every `handleHotUpdate`. */
+  change(file: string): Promise<void>;
+}
 
-  add(_target: string): void {}
-
-  on(event: string, handler: (filePath: string) => void): void {
-    const list = this.handlers.get(event) ?? [];
-    list.push(handler);
-    this.handlers.set(event, list);
-  }
-
-  emit(event: string, filePath: string): void {
-    for (const handler of this.handlers.get(event) ?? []) handler(filePath);
-  }
+async function openDevProject(projectRoot: string): Promise<DevProject> {
+  const errors: string[] = [];
+  const customLogger = createLogger("silent");
+  customLogger.error = (message) => {
+    errors.push(message);
+  };
+  // Vite calls `handleHotUpdate` of every plugin in order: the observer listed after gwen() resolves
+  // once the hook of `gwen()` has run for the change.
+  let hotUpdateSeen: () => void = () => undefined;
+  let hotUpdate = Promise.resolve();
+  const observer: Plugin = {
+    name: "test:hot-update-observer",
+    handleHotUpdate() {
+      hotUpdateSeen();
+    },
+  };
+  const server = await createServer({
+    configFile: false,
+    root: projectRoot,
+    customLogger,
+    appType: "custom",
+    plugins: [...gwen(), observer, withoutPrebundle()],
+    server: { port: 0, watch: null },
+  });
+  await server.listen();
+  return {
+    server,
+    errors,
+    async change(file) {
+      hotUpdate = new Promise<void>((resolve) => {
+        hotUpdateSeen = resolve;
+      });
+      server.watcher.emit("change", file);
+      await hotUpdate;
+    },
+  };
 }
 
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "gwen-scenes-dts-"));
+  root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-scenes-dts-")));
 });
 
 afterEach(() => {
@@ -204,131 +237,51 @@ describe("scenes.d.ts", () => {
     writeFileSync(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
     const scenePath = join(root, "src", "scenes", "a.ts");
     writeScene(root, "a.ts", 'export const A = defineScene("a", () => {});\n');
-    const plugins = gwen();
-    const plugin = plugins.find((item) => item.name === "gwen");
-    if (plugin === undefined) throw new Error('gwen() did not return the "gwen" plugin');
-
-    const configResolved = plugin.configResolved;
-    if (typeof configResolved !== "function") throw new Error("gwen plugin has no configResolved");
-    Reflect.apply(configResolved, plugin, [{ root, build: { ssr: false } }]);
-
-    const buildStart = plugin.buildStart;
-    if (typeof buildStart !== "function") throw new Error("gwen plugin has no buildStart");
-    await Reflect.apply(buildStart, plugin, []);
-
-    const file = scenesFile(root);
-    expect(existsSync(file)).toBe(true);
-    const previous = readFileSync(file, "utf8");
-
-    writeFileSync(scenePath, "export default defineScene(name, () => {})\n");
-    const logged: string[] = [];
-    const watcher = new FakeWatcher();
-    const server = {
-      config: {
-        root,
-        logger: {
-          error(message: string): void {
-            logged.push(message);
-          },
-        },
-      },
-      watcher,
-      moduleGraph: {
-        getModuleById(): null {
-          return null;
-        },
-        invalidateModule(): void {},
-      },
-      ws: {
-        send(): void {},
-      },
-      middlewares: {
-        use(): void {},
-      },
-    };
-    const configureServer = plugin.configureServer;
-    if (typeof configureServer !== "function") {
-      throw new Error("gwen plugin has no configureServer");
-    }
-    Reflect.apply(configureServer, plugin, [server]);
-
-    let thrown: unknown;
+    const dev = await openDevProject(root);
     try {
-      watcher.emit("change", scenePath);
-    } catch (error) {
-      thrown = error;
+      const file = scenesFile(root);
+      expect(existsSync(file)).toBe(true);
+      const previous = readFileSync(file, "utf8");
+
+      writeFileSync(scenePath, "export default defineScene(name, () => {})\n");
+      await dev.change(scenePath);
+
+      expect(readFileSync(file, "utf8")).toBe(previous);
+      expect(dev.errors.join("\n")).toContain("VITE:SCENE_NAME_UNRESOLVED");
+      expect(dev.errors.join("\n")).toContain("has no literal scene name.");
+    } finally {
+      await dev.server.close();
     }
-    expect(thrown).toBeUndefined();
-    expect(readFileSync(file, "utf8")).toBe(previous);
-    expect(logged.join("\n")).toContain("VITE:SCENE_NAME_UNRESOLVED");
-    expect(logged.join("\n")).toContain("has no literal scene name.");
-  });
+  }, 60_000);
 
   it("a dev rescan writes the new scene names and reports HMR_SCENE_SET_CHANGED", async () => {
     writeFileSync(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
     const scenePath = join(root, "src", "scenes", "a.ts");
     writeScene(root, "a.ts", 'export const A = defineScene("lobby", () => {});\n');
-    const plugins = gwen();
-    const plugin = plugins.find((item) => item.name === "gwen");
-    if (plugin === undefined) throw new Error('gwen() did not return the "gwen" plugin');
+    const dev = await openDevProject(root);
+    try {
+      const send = vi.spyOn(dev.server.ws, "send");
+      writeFileSync(scenePath, 'export const A = defineScene("play", () => {});\n');
+      await dev.change(scenePath);
 
-    const configResolved = plugin.configResolved;
-    if (typeof configResolved !== "function") throw new Error("gwen plugin has no configResolved");
-    Reflect.apply(configResolved, plugin, [{ root, build: { ssr: false } }]);
-
-    const buildStart = plugin.buildStart;
-    if (typeof buildStart !== "function") throw new Error("gwen plugin has no buildStart");
-    await Reflect.apply(buildStart, plugin, []);
-
-    writeFileSync(scenePath, 'export const A = defineScene("play", () => {});\n');
-    const sent: unknown[] = [];
-    const watcher = new FakeWatcher();
-    const server = {
-      config: {
-        root,
-        logger: {
-          error(_message: string): void {},
+      const file = scenesFile(root);
+      expect(existsSync(file)).toBe(true);
+      expect(readFileSync(file, "utf8")).toBe(generateScenesDts(["play"]));
+      expect(send.mock.calls.map(([payload]) => payload)).toEqual([
+        {
+          type: "custom",
+          event: "gwen:hmr-reload",
+          data: {
+            code: ViteErrorCodes.HMR_SCENE_SET_CHANGED,
+            file: "src/scenes/a.ts",
+            reason: 'the scene set changed: added "play", removed "lobby"',
+          },
         },
-      },
-      watcher,
-      moduleGraph: {
-        getModuleById(): null {
-          return null;
-        },
-        invalidateModule(): void {},
-      },
-      ws: {
-        send(payload: unknown): void {
-          sent.push(payload);
-        },
-      },
-      middlewares: {
-        use(): void {},
-      },
-    };
-    const configureServer = plugin.configureServer;
-    if (typeof configureServer !== "function") {
-      throw new Error("gwen plugin has no configureServer");
+      ]);
+    } finally {
+      await dev.server.close();
     }
-    Reflect.apply(configureServer, plugin, [server]);
-    watcher.emit("change", scenePath);
-    await Promise.resolve();
-
-    const file = scenesFile(root);
-    expect(existsSync(file)).toBe(true);
-    expect(readFileSync(file, "utf8")).toBe(generateScenesDts(["play"]));
-    expect(sent).toEqual([
-      {
-        type: "custom",
-        event: "gwen:hmr-reload",
-        data: {
-          code: ViteErrorCodes.HMR_SCENE_SET_CHANGED,
-          file: "src/scenes/a.ts",
-          reason: 'the scene set changed: added "play", removed "lobby"',
-        },
-      },
-    ]);
-  });
+  }, 60_000);
 
   it("gwen prepare and buildStart produce the same SceneInfo[] through the shared scanner", async () => {
     const expected = generateScenesDts(["game", "menu"]);
@@ -373,25 +326,22 @@ function textOf(outcome: ScanOutcome<string>): string {
   return isScanFailure(outcome) ? outcome.code : outcome.value;
 }
 
+/** `buildStart` of the `gwen` plugin, run by the real `listen()` of a dev server. */
 async function scenesTextFromBuild(projectRoot: string): Promise<ScanOutcome<string>> {
-  const plugins = gwen();
-  const plugin = plugins.find((item) => item.name === "gwen");
-  if (plugin === undefined) {
-    return { code: "SETUP", message: 'gwen() did not return the "gwen" plugin', cause: undefined };
-  }
-  const configResolved = plugin.configResolved;
-  if (typeof configResolved !== "function") {
-    return { code: "SETUP", message: "gwen plugin has no configResolved", cause: undefined };
-  }
-  Reflect.apply(configResolved, plugin, [{ root: projectRoot, build: { ssr: false } }]);
-  const buildStart = plugin.buildStart;
-  if (typeof buildStart !== "function") {
-    return { code: "SETUP", message: "gwen plugin has no buildStart", cause: undefined };
-  }
+  const server = await createServer({
+    configFile: false,
+    root: projectRoot,
+    logLevel: "silent",
+    appType: "custom",
+    plugins: [...gwen(), withoutPrebundle()],
+    server: { port: 0, watch: null },
+  });
   try {
-    await Reflect.apply(buildStart, plugin, []);
+    await server.listen();
   } catch (caught) {
     return scanThrown(caught);
+  } finally {
+    await server.close();
   }
   const file = scenesFile(projectRoot);
   if (!existsSync(file)) {
