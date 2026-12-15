@@ -19,6 +19,7 @@ import type { GwenKit, GwenSourceTransform } from "@gwenjs/schema";
 import { GwenApp } from "../src/app.js";
 import TweenModule from "@gwenjs/core/tween/module";
 import { resolveLoadedConfig as resolveConfig } from "../src/config.js";
+import { addPluginUnchecked, addSourceTransformUnchecked } from "./support/bad-input.js";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -36,7 +37,7 @@ function makeLoader(registry: Record<string, GwenModule>): (name: string) => Pro
 }
 
 function addUnknown(gwen: GwenKit, value: unknown): void {
-  Reflect.apply(gwen.addPlugin, gwen, [value]);
+  addPluginUnchecked(gwen, value);
 }
 
 const SCENE_DECLARATION = {
@@ -1248,7 +1249,7 @@ describe("GwenApp.setupModules — source transforms", () => {
   }
 
   function addUncheckedTransform(kit: GwenKit, transform: unknown): void {
-    Reflect.apply(kit.addSourceTransform, kit, [transform]);
+    addSourceTransformUnchecked(kit, transform);
   }
 
   function sourceTransforms(app: GwenApp): GwenSourceTransform[] {

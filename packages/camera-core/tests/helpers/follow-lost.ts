@@ -1,12 +1,11 @@
 // packages/camera-core/tests/helpers/follow-lost.ts
 /**
- * @file What the target reader and `camera:follow-lost` tests share. The new exports are reached
- * by name through `Reflect.get`, so an absent export fails an assertion and never a TypeError.
+ * @file What the target reader and `camera:follow-lost` tests share. The reader and its statuses
+ * come from the package root.
  */
-import { expect } from "vitest";
 import type { GwenEngine } from "#gwen/core";
 import type { EntityId, TransformSample2D, TransformSample3D } from "@gwenjs/schema";
-import * as root from "../../src/index.js";
+import { CameraTargetStatus, getCameraTargetReader } from "../../src/index.js";
 
 export interface TargetStatuses {
   Ok: number;
@@ -27,56 +26,28 @@ export interface FollowLostEvent {
   reason: string;
 }
 
-function exportedObject(name: string): object {
-  const value: unknown = Reflect.get(root, name);
-  expect(typeof value, `${name} is exported as an object`).toBe("object");
-  if (typeof value !== "object" || value === null) throw new Error(`${name} is not exported`);
-  return value;
-}
-
-function exportedFunction(name: string): (...args: unknown[]) => unknown {
-  const value: unknown = Reflect.get(root, name);
-  expect(typeof value, `${name} is exported as a function`).toBe("function");
-  if (typeof value !== "function") throw new Error(`${name} is not exported`);
-  return (...args) => Reflect.apply(value, undefined, args);
-}
-
 /** `CameraTargetStatus`, read from the package root. */
 export function statuses(): TargetStatuses {
-  const table = exportedObject("CameraTargetStatus");
-  const read = (key: string): number => {
-    const value: unknown = Reflect.get(table, key);
-    if (typeof value !== "number") throw new Error(`CameraTargetStatus.${key} is not a number`);
-    return value;
-  };
   return {
-    Ok: read("Ok"),
-    Pending: read("Pending"),
-    NoTransform: read("NoTransform"),
-    Gone: read("Gone"),
+    Ok: CameraTargetStatus.Ok,
+    Pending: CameraTargetStatus.Pending,
+    NoTransform: CameraTargetStatus.NoTransform,
+    Gone: CameraTargetStatus.Gone,
   };
 }
 
 /** `getCameraTargetReader(engine)`, read from the package root. */
 export function readerOf(engine: GwenEngine): TargetReaderView {
-  const reader: unknown = exportedFunction("getCameraTargetReader")(engine);
-  if (typeof reader !== "object" || reader === null) throw new Error("no reader came back");
-  const call = (name: string, args: unknown[]): number => {
-    const status: unknown = Reflect.apply(Reflect.get(reader, name), reader, args);
-    if (typeof status !== "number") throw new Error(`${name} did not return a status`);
-    return status;
-  };
+  const reader = getCameraTargetReader(engine);
   return {
-    read2D: (index, generation, out) => call("read2D", [index, generation, out]),
-    read3D: (index, generation, out) => call("read3D", [index, generation, out]),
+    read2D: (index, generation, out) => reader.read2D(index, generation, out),
+    read3D: (index, generation, out) => reader.read3D(index, generation, out),
   };
 }
 
 /** The reader object itself, for the tests that compare two engines. */
 export function readerObject(engine: GwenEngine): object {
-  const reader: unknown = exportedFunction("getCameraTargetReader")(engine);
-  if (typeof reader !== "object" || reader === null) throw new Error("no reader came back");
-  return reader;
+  return getCameraTargetReader(engine);
 }
 
 export function sample2D(): TransformSample2D {

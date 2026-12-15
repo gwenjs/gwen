@@ -17,6 +17,7 @@ import { GwenApp } from "../src/app.js";
 import { resolveLoadedConfig } from "../src/config.js";
 import { FRAMEWORK_PROVIDERS } from "../src/framework-providers.js";
 import type { FrameworkProviderTable } from "../src/framework-providers.js";
+import { addPluginUnchecked } from "./support/bad-input.js";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -59,7 +60,7 @@ function moduleOf(name: string, declarations: readonly unknown[]): GwenModule {
   return defineGwenModule({
     meta: { name },
     setup(_options, kit) {
-      for (const declaration of declarations) Reflect.apply(kit.addPlugin, kit, [declaration]);
+      for (const declaration of declarations) addPluginUnchecked(kit, declaration);
     },
   });
 }
@@ -72,7 +73,7 @@ interface ProviderTable {
 
 /** A `GwenApp` built with an injected provider table, through the constructor's runtime path. */
 function appWith(providers: ProviderTable): GwenApp {
-  return Reflect.construct(GwenApp, [{ providers }]);
+  return new GwenApp({ providers });
 }
 
 interface Run {

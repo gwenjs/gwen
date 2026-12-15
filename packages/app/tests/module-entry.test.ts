@@ -14,6 +14,11 @@ import { GwenApp } from "../src/app";
 import { resolveLoadedConfig } from "../src/config";
 import * as resolveEntry from "../src/resolve";
 
+declare global {
+  // The list the generated test modules push their label to.
+  var __gwenAppModuleEntrySeen: string[] | undefined;
+}
+
 const SEEN_KEY = "__gwenAppModuleEntrySeen";
 
 function moduleSource(label: string): string {
@@ -44,12 +49,12 @@ function installPackage(
 }
 
 afterEach(() => {
-  Reflect.deleteProperty(globalThis, SEEN_KEY);
+  globalThis.__gwenAppModuleEntrySeen = undefined;
 });
 
 describe("@gwenjs/app/resolve entry", () => {
   it("exports resolveModuleEntry as a function", () => {
-    expect(typeof Reflect.get(resolveEntry, "resolveModuleEntry")).toBe("function");
+    expect(typeof resolveEntry.resolveModuleEntry).toBe("function");
   });
 });
 
@@ -57,7 +62,7 @@ describe("GwenApp default module loader", () => {
   it('loads a package from its ./module entry, not from "."', async () => {
     const root = mkdtempSync(join(tmpdir(), "gwen-app-entry-"));
     const seen: string[] = [];
-    Reflect.set(globalThis, SEEN_KEY, seen);
+    globalThis.__gwenAppModuleEntrySeen = seen;
     try {
       installPackage(
         root,

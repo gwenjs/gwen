@@ -76,11 +76,10 @@ async function boot(entries: readonly Declared[], engine?: string): Promise<Boot
   return run(new GwenApp(), config, entries);
 }
 
-/** The getter, read so that a missing getter fails the assertion, not the call. */
-function readCoreBuild(app: GwenApp): { build: unknown; declarations: unknown } | undefined {
-  const value: unknown = Reflect.get(app, "coreBuild");
-  if (typeof value !== "object" || value === null) return undefined;
-  return { build: Reflect.get(value, "build"), declarations: Reflect.get(value, "declarations") };
+/** The `coreBuild` getter, read once. */
+function readCoreBuild(app: GwenApp): { build: unknown; declarations: unknown } {
+  const { build, declarations } = app.coreBuild;
+  return { build, declarations };
 }
 
 function issuesOf(error: unknown): readonly GwenConfigIssue[] {

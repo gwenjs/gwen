@@ -5,9 +5,8 @@
  *
  * Real engine, real `CameraSystem`, real `advance`. The state read is what the renderer reads:
  * `cameraManager.get(viewport).worldTransform`, and the matrix `writeCameraViews` writes. The new
- * verbs are reached by name through `verb(...)`: it asserts the export is a function, then calls
- * it with `Reflect.apply`, so a missing export fails an assertion. The error classes are read by
- * `code` and `message`, never imported.
+ * verbs come from the package root. The error classes are read by `code` and `message`, never
+ * imported.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -28,7 +27,8 @@ import { CameraSystem } from "../src/camera-system.js";
 import { PerspectiveCameraPrefab } from "../src/camera-prefabs.js";
 import { setCameraViewport } from "../src/engine-verbs.js";
 import { useCamera } from "../src/use-camera.js";
-import * as root from "../src/index.js";
+import type { ShakeOpts } from "../src/types.js";
+import { addCameraShake, clearCameraShake } from "../src/index.js";
 
 // ── Harness ────────────────────────────────────────────────────────────────────
 
@@ -98,20 +98,12 @@ function addHandShake(
   engine.addComponent(id, CameraShake, { trauma: 1, decay: 0, ...fields });
 }
 
-/** A new verb of the package root. The guard fails an assertion while the export is absent. */
-function verb(name: string): (...args: unknown[]) => unknown {
-  const fn: unknown = Reflect.get(root, name);
-  expect(typeof fn, `${name} is exported as a function`).toBe("function");
-  if (typeof fn !== "function") throw new Error(`${name} is not a function`);
-  return (...args) => Reflect.apply(fn, undefined, args);
-}
-
-function addShake(engine: GwenEngine, id: EntityId, intensity: number, opts?: unknown): void {
-  verb("addCameraShake")(engine, id, intensity, opts);
+function addShake(engine: GwenEngine, id: EntityId, intensity: number, opts?: ShakeOpts): void {
+  addCameraShake(engine, id, intensity, opts);
 }
 
 function clearShake(engine: GwenEngine, id: EntityId): void {
-  verb("clearCameraShake")(engine, id);
+  clearCameraShake(engine, id);
 }
 
 function thrownBy(run: () => void): unknown {
@@ -617,7 +609,7 @@ describe("addCameraShake and clearCameraShake", () => {
   it("clearCameraShake on a camera that never shook does nothing and does not throw", async () => {
     const engine = await makeEngine();
     const camera = addCamera(engine);
-    const clear = verb("clearCameraShake");
+    const clear = clearCameraShake;
 
     expect(thrownBy(() => clear(engine, camera))).toBeUndefined();
     await engine.advance(DT);
@@ -664,7 +656,6 @@ describe.each(["addCameraShake", "clearCameraShake"])(
       const engine = await makeEngine();
       const camera = addCamera(engine);
       engine.destroyEntity(camera);
-      verb(name);
       const thrown = thrownBy(() => call(engine, camera));
 
       expect(codeOf(thrown)).toBe("CAMERA:NOT_A_CAMERA");
@@ -675,7 +666,6 @@ describe.each(["addCameraShake", "clearCameraShake"])(
     it("throws CAMERA:NOT_A_CAMERA for a live entity with no Camera component and writes nothing", async () => {
       const engine = await makeEngine();
       const plain = engine.createEntity();
-      verb(name);
       const thrown = thrownBy(() => call(engine, plain));
 
       expect(codeOf(thrown)).toBe("CAMERA:NOT_A_CAMERA");
@@ -689,7 +679,7 @@ describe("a live camera id", () => {
   it("addCameraShake on a live camera does not throw and stores the trauma", async () => {
     const engine = await makeEngine();
     const camera = addCamera(engine);
-    const add = verb("addCameraShake");
+    const add = addCameraShake;
 
     expect(thrownBy(() => add(engine, camera, 0.5))).toBeUndefined();
     expect(shakeOf(engine, camera)?.trauma).toBeCloseTo(0.5, 5);
@@ -699,7 +689,7 @@ describe("a live camera id", () => {
     const engine = await makeEngine();
     const camera = addCamera(engine);
     addShake(engine, camera, 0.5);
-    const clear = verb("clearCameraShake");
+    const clear = clearCameraShake;
 
     expect(thrownBy(() => clear(engine, camera))).toBeUndefined();
     expect(shakeOf(engine, camera)?.trauma).toBe(0);
@@ -710,7 +700,7 @@ describe("a live camera id", () => {
     const dead = addCamera(engine);
     engine.destroyEntity(dead);
     const plain = engine.createEntity();
-    const add = verb("addCameraShake");
+    const add = addCameraShake;
 
     expect(codeOf(thrownBy(() => add(engine, dead, 0.5, { maxAngle: 10 })))).toBe(
       "CAMERA:INVALID_SHAKE_OPTIONS",
@@ -729,7 +719,7 @@ const OFFSET_RULE = "a finite number of 0 or more";
 interface Rejection {
   readonly name: string;
   readonly intensity: number;
-  readonly opts?: unknown;
+  readonly opts?: ShakeOpts;
   readonly field: string;
   readonly rule: string;
   readonly received: number;
@@ -861,7 +851,7 @@ describe("addCameraShake validation", () => {
     async ({ intensity, opts, field, rule, received }) => {
       const engine = await makeEngine();
       const camera = addCamera(engine, { projectionType: 1 });
-      const add = verb("addCameraShake");
+      const add = addCameraShake;
       const thrown = thrownBy(() => add(engine, camera, intensity, opts));
 
       expect(codeOf(thrown)).toBe("CAMERA:INVALID_SHAKE_OPTIONS");
@@ -901,7 +891,7 @@ describe("addCameraShake validation", () => {
     const engine = await makeEngine();
     const camera = addCamera(engine, { projectionType: 1 });
     addShake(engine, camera, 0.5, { decay: 2, maxAngle: 0.1 });
-    const add = verb("addCameraShake");
+    const add = addCameraShake;
     const thrown = thrownBy(() => add(engine, camera, 0.4, { decay: 5, maxAngle: 10 }));
     const after = shakeOf(engine, camera);
 
