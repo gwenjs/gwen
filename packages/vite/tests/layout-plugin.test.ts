@@ -1,10 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import type { Plugin } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ViteErrorCodes } from "../src/errors.generated.js";
 import { generateLayoutsModule, gwenLayoutPlugin } from "../src/plugins/layout.js";
+import { createServer, withoutPrebundle } from "./isolated-server.js";
 
 describe("generateLayoutsModule", () => {
   it("returns empty layouts object when no files given", () => {
@@ -68,9 +69,9 @@ function thrown(caught: unknown): Failure {
   return { code: "", message: "thrown value was not an Error", cause: undefined };
 }
 
-function outcomeOf<T>(run: () => T): Outcome<T> {
+async function outcomeOf<T>(run: () => Promise<T>): Promise<Outcome<T>> {
   try {
-    return { value: run() };
+    return { value: await run() };
   } catch (caught) {
     return thrown(caught);
   }
@@ -78,12 +79,15 @@ function outcomeOf<T>(run: () => T): Outcome<T> {
 
 describe("gwenLayoutPlugin", () => {
   let root = "";
+  const servers: ViteDevServer[] = [];
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), "gwen-layout-plugin-"));
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    for (const server of servers) await server.close();
+    servers.length = 0;
     rmSync(root, { recursive: true, force: true });
   });
 
@@ -96,30 +100,28 @@ describe("gwenLayoutPlugin", () => {
     return full;
   }
 
-  /** Runs `configResolved`, `resolveId` and `load` of the plugin against `root`. */
-  function loadLayouts(plugin: Plugin): Outcome<unknown> {
-    const configResolved = plugin.configResolved;
-    expect(typeof configResolved).toBe("function");
-    if (typeof configResolved !== "function") return thrown(undefined);
-    Reflect.apply(configResolved, plugin, [{ root }]);
-
-    const resolveId = plugin.resolveId;
-    expect(typeof resolveId).toBe("function");
-    if (typeof resolveId !== "function") return thrown(undefined);
-    const resolved: unknown = Reflect.apply(resolveId, plugin, ["virtual:gwen/layouts"]);
-    expect(typeof resolved).toBe("string");
-    if (typeof resolved !== "string") return thrown(undefined);
-
-    const load = plugin.load;
-    expect(typeof load).toBe("function");
-    if (typeof load !== "function") return thrown(undefined);
-    return outcomeOf(() => {
-      const value: unknown = Reflect.apply(load, plugin, [resolved]);
-      return value;
+  /** Runs `resolveId` and `load` of the plugin on a real dev server of `root`. */
+  async function loadLayouts(plugin: Plugin): Promise<Outcome<unknown>> {
+    const server = await createServer({
+      configFile: false,
+      root,
+      logLevel: "silent",
+      appType: "custom",
+      optimizeDeps: { noDiscovery: true },
+      plugins: [plugin, withoutPrebundle()],
+      server: { middlewareMode: true, hmr: false, watch: null, fs: { strict: false } },
+    });
+    servers.push(server);
+    const resolved = await server.pluginContainer.resolveId("virtual:gwen/layouts");
+    expect(resolved?.id).toBe("\0virtual:gwen/layouts");
+    if (resolved === null) return thrown(undefined);
+    return outcomeOf(async () => {
+      const value = await server.pluginContainer.load(resolved.id);
+      return typeof value === "object" && value !== null ? value.code : value;
     });
   }
 
-  it("load returns a lazy import for a bare and an aliased defineLayout under src/layouts", () => {
+  it("load returns a lazy import for a bare and an aliased defineLayout under src/layouts", async () => {
     const aliased = writeLayout(
       "src/layouts/a.ts",
       'import { defineLayout as dl } from "@gwenjs/core/actor";\nexport const A = dl({});\n',
@@ -129,26 +131,26 @@ describe("gwenLayoutPlugin", () => {
       layout: { include: ["src/layouts/**/*.ts"] },
       autoImports: AUTO,
     });
-    const outcome = loadLayouts(plugin);
+    const outcome = await loadLayouts(plugin);
     expect(isFailure(outcome) ? undefined : outcome.value).toBe(
       `export const layouts = {\n  'A': () => import('${aliased}'),\n  'L': () => import('${bare}'),\n};\n`,
     );
   });
 
-  it("load finds no layout for a bare defineLayout when autoImports is not given", () => {
+  it("load finds no layout for a bare defineLayout when autoImports is not given", async () => {
     writeLayout("src/layouts/l.ts", "export const L = defineLayout({});\n");
     const plugin = gwenLayoutPlugin({ layout: { include: ["src/layouts/**/*.ts"] } });
-    const outcome = loadLayouts(plugin);
+    const outcome = await loadLayouts(plugin);
     expect(isFailure(outcome) ? undefined : outcome.value).toBe("export const layouts = {};\n");
   });
 
-  it("load throws VITE:TRANSFORM_PARSE_FAILED for an unparsable layout file", () => {
+  it("load throws VITE:TRANSFORM_PARSE_FAILED for an unparsable layout file", async () => {
     writeLayout("src/layouts/bad.ts", "export const L = defineLayout(() => { const = ; });\n");
     const plugin = gwenLayoutPlugin({
       layout: { include: ["src/layouts/**/*.ts"] },
       autoImports: AUTO,
     });
-    const outcome = loadLayouts(plugin);
+    const outcome = await loadLayouts(plugin);
     expect(isFailure(outcome) ? outcome.code : undefined).toBe(
       ViteErrorCodes.TRANSFORM_PARSE_FAILED,
     );

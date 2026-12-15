@@ -62,11 +62,15 @@ function numbersOf(code: string): number[] {
       return;
     }
     if (typeof node !== "object" || node === null) return;
-    if (Reflect.get(node, "type") === "Literal" && typeof Reflect.get(node, "value") === "number") {
-      const value: unknown = Reflect.get(node, "value");
-      if (typeof value === "number") values.push(value);
+    if (
+      "type" in node &&
+      node.type === "Literal" &&
+      "value" in node &&
+      typeof node.value === "number"
+    ) {
+      values.push(node.value);
     }
-    for (const key of Object.keys(node)) visit(Reflect.get(node, key));
+    for (const child of Object.values(node)) visit(child);
   };
   visit(parseSync("chunk.js", code).program);
   return values.sort((a, b) => a - b);

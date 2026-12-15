@@ -26,9 +26,9 @@ describe("an invalid local module", () => {
     expect(failure).toBeInstanceOf(Error);
     const cause: unknown = failure instanceof Error ? failure.cause : undefined;
     expect([
-      Reflect.get(Object(failure), "code"),
-      Reflect.get(Object(cause), "code"),
-      Reflect.get(Object(cause), "fields"),
+      failure instanceof Error && "code" in failure ? failure.code : undefined,
+      typeof cause === "object" && cause !== null && "code" in cause ? cause.code : undefined,
+      typeof cause === "object" && cause !== null && "fields" in cause ? cause.fields : undefined,
       failure instanceof Error && failure.message.includes("meta.name"),
     ]).toEqual(["APP:MODULE_LOAD_FAILED", "KIT:MODULE_INVALID", ["meta.name"], true]);
   }, 120_000);

@@ -13,8 +13,12 @@ import { fileURLToPath } from "node:url";
 import { GwenApp } from "@gwenjs/app/resolve";
 import { describe, expect, it } from "vitest";
 import { ENGINE_ENTRIES } from "../src/pipeline/canonical.js";
+import {
+  engineEntryDeclarations,
+  gwenVirtualTypes,
+  writeVirtualTypes,
+} from "../src/virtual-types.js";
 import { build } from "./isolated-server.js";
-import { fnOf, loadModule } from "./namespace-fn.js";
 
 const testsDir = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = join(testsDir, "..");
@@ -22,8 +26,9 @@ const repoRoot = join(pkgRoot, "..", "..");
 const fixture = join(testsDir, "fixtures", "virtual-types");
 const tscBin = createRequire(import.meta.url).resolve("typescript/bin/tsc");
 
-const loadVirtualTypes = (): Promise<unknown> =>
-  loadModule(() => import(/* @vite-ignore */ ["..", "src", "virtual-types.js"].join("/")));
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
 
 function readJson(file: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
@@ -78,7 +83,6 @@ describe("engine entry editor types", () => {
   it("declares each entry as its core target", async () => {
     const out = openOut();
     try {
-      const writeVirtualTypes = fnOf(await loadVirtualTypes(), "writeVirtualTypes");
       writeVirtualTypes(out);
       const diagnostics = tsc(out, [join(out, "virtual.d.ts"), join(fixture, "check.ts")]);
       expect(
@@ -96,7 +100,8 @@ describe("engine entry editor types", () => {
 
   it("exports ./virtual as types and writes it", async () => {
     const manifest = readJson(join(pkgRoot, "package.json"));
-    expect(Reflect.get(Object(manifest["exports"]), "./virtual")).toEqual({
+    const exportsField = manifest["exports"];
+    expect(isRecord(exportsField) ? exportsField["./virtual"] : undefined).toEqual({
       types: "./dist/virtual.d.ts",
     });
     expect(readJson(join(pkgRoot, "public-api.snap.json"))["./virtual"]).toEqual({
@@ -108,11 +113,8 @@ describe("engine entry editor types", () => {
     );
     expect(readFileSync(join(pkgRoot, "vite.config.ts"), "utf8")).toContain("gwenVirtualTypes()");
 
-    const mod = await loadVirtualTypes();
     const root = realTmp();
     try {
-      const plugin = Reflect.get(Object(mod), "gwenVirtualTypes");
-      expect(typeof plugin, "gwenVirtualTypes is exported").toBe("function");
       mkdirSync(join(root, "src"), { recursive: true });
       writeFileSync(join(root, "src", "main.ts"), "export const x = 1;\n");
       // A real build: `emptyOutDir` wipes `dist` first, `closeBundle` writes the file after.
@@ -120,12 +122,12 @@ describe("engine entry editor types", () => {
         root,
         configFile: false,
         logLevel: "silent",
-        plugins: [Reflect.apply(Object(plugin), undefined, [])],
+        plugins: [gwenVirtualTypes()],
         build: { lib: { entry: "src/main.ts", formats: ["es"] }, outDir: "dist" },
         server: { host: "127.0.0.1" },
       });
       const written = readFileSync(join(root, "dist", "virtual.d.ts"), "utf8");
-      expect(written).toContain(fnOf(mod, "engineEntryDeclarations")());
+      expect(written).toContain(engineEntryDeclarations());
       expect(written).toContain('declare module "virtual:gwen/env"');
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -133,14 +135,13 @@ describe("engine entry editor types", () => {
   }, 120_000);
 
   it("gwen prepare writes the declarations", async () => {
-    const mod = await loadVirtualTypes();
-    const declarations = fnOf(mod, "engineEntryDeclarations")();
+    const declarations = engineEntryDeclarations();
     expect(typeof declarations).toBe("string");
     const root = realTmp();
     try {
       await new GwenApp().prepare(root);
       const env = readFileSync(join(root, ".gwen", "types", "env.d.ts"), "utf8");
-      expect(env).toContain(String(declarations));
+      expect(env).toContain(declarations);
       expect(env.match(/declare module "#gwen\//g)).toHaveLength(ENGINE_ENTRIES.length);
     } finally {
       rmSync(root, { recursive: true, force: true });
@@ -150,7 +151,6 @@ describe("engine entry editor types", () => {
   it("an internal name fails quoting the id", async () => {
     const out = openOut();
     try {
-      const writeVirtualTypes = fnOf(await loadVirtualTypes(), "writeVirtualTypes");
       writeVirtualTypes(out);
       const diagnostics = tsc(out, [join(out, "virtual.d.ts"), join(fixture, "internal.ts")]);
       expect(diagnostics).toHaveLength(2);
@@ -168,9 +168,8 @@ describe("engine entry editor types", () => {
 
   it("tsconfig.base paths map the ids to core sources", () => {
     const compilerOptions = readJson(join(repoRoot, "tsconfig.base.json"))["compilerOptions"];
-    const paths = Object.fromEntries(
-      Object.entries(Object(Reflect.get(Object(compilerOptions), "paths"))),
-    );
+    const rawPaths = isRecord(compilerOptions) ? compilerOptions["paths"] : undefined;
+    const paths = isRecord(rawPaths) ? rawPaths : {};
     const source: Record<string, string> = {
       "@gwenjs/core": "./packages/core/src/index.ts",
       "@gwenjs/core/bridge": "./packages/core/src/bridge/index.ts",

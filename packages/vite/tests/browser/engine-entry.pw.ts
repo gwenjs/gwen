@@ -7,6 +7,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { gwen } from "@gwenjs/vite";
 
+declare global {
+  var __engineEntry: { counter: number; same: boolean } | undefined;
+}
+
 const PLUGIN = "gwen-engine-entry-plugin";
 /** A quoted `#gwen/<x>` specifier: the plugin's own comment may name `#gwen/` without importing it. */
 const ENGINE_SPECIFIER = /["'`]#gwen\/\w/;
@@ -110,8 +114,8 @@ test("client dev server runs the plugin system pre-bundled", async ({ page }) =>
   const requests: string[] = [];
   page.on("request", (request) => requests.push(new URL(request.url()).pathname));
   await page.goto(run.url);
-  await page.waitForFunction(() => Reflect.get(globalThis, "__engineEntry") !== undefined);
-  expect(await page.evaluate(() => Reflect.get(globalThis, "__engineEntry"))).toEqual({
+  await page.waitForFunction(() => globalThis.__engineEntry !== undefined);
+  expect(await page.evaluate(() => globalThis.__engineEntry)).toEqual({
     counter: 3,
     same: true,
   });
@@ -136,8 +140,8 @@ test("client dev server runs the plugin system excluded from pre-bundling", asyn
   const requests: string[] = [];
   page.on("request", (request) => requests.push(new URL(request.url()).pathname));
   await page.goto(run.url);
-  await page.waitForFunction(() => Reflect.get(globalThis, "__engineEntry") !== undefined);
-  expect(await page.evaluate(() => Reflect.get(globalThis, "__engineEntry"))).toEqual({
+  await page.waitForFunction(() => globalThis.__engineEntry !== undefined);
+  expect(await page.evaluate(() => globalThis.__engineEntry)).toEqual({
     counter: 3,
     same: true,
   });

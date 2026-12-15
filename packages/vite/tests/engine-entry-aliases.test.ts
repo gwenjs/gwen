@@ -9,8 +9,8 @@ import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { engineEntryAliases } from "../src/engine-entry-aliases.js";
 import { ENGINE_ENTRIES } from "../src/pipeline/canonical.js";
-import { fnOf, loadModule } from "./namespace-fn.js";
 
 const fixture = fileURLToPath(new URL("./fixtures/engine-entry-aliases/", import.meta.url));
 const vitestBin = join(
@@ -28,24 +28,20 @@ const NAMES: Record<string, string> = {
   "#gwen/tween": "easeInCubic",
 };
 
-const loadEntry = (): Promise<unknown> =>
-  loadModule(() => import(/* @vite-ignore */ ["..", "src", "index.js"].join("/")));
-
 describe("engine entry aliases", () => {
   it("each entry resolves to its target", async () => {
     expect(Object.keys(NAMES).sort()).toEqual(ENGINE_ENTRIES.map((entry) => entry.id).sort());
     for (const entry of ENGINE_ENTRIES) {
       const name = NAMES[entry.id] ?? "";
-      const viaId: unknown = await import(/* @vite-ignore */ entry.id).catch((e: unknown) => e);
-      const viaTarget: unknown = await import(/* @vite-ignore */ entry.target);
-      const expected: unknown = Reflect.get(Object(viaTarget), name);
+      const viaId: Record<string, unknown> = await import(/* @vite-ignore */ entry.id);
+      const viaTarget: Record<string, unknown> = await import(/* @vite-ignore */ entry.target);
+      const expected = viaTarget[name];
       expect(typeof expected, `${entry.target} exports ${name}`).toBe("function");
-      expect(Reflect.get(Object(viaId), name), `${entry.id} ${name}`).toBe(expected);
+      expect(viaId[name], `${entry.id} ${name}`).toBe(expected);
     }
   });
 
   it("exported alias list resolves entries", async () => {
-    const engineEntryAliases = fnOf(await loadEntry(), "engineEntryAliases");
     const aliases = engineEntryAliases();
     expect(aliases).toEqual(
       ENGINE_ENTRIES.map((entry) => ({
@@ -53,7 +49,7 @@ describe("engine entry aliases", () => {
         replacement: entry.target,
       })),
     );
-    expect(engineEntryAliases((target: unknown) => `/src/${String(target)}`)).toEqual(
+    expect(engineEntryAliases((target) => `/src/${target}`)).toEqual(
       ENGINE_ENTRIES.map((entry) => ({
         find: new RegExp(`^${entry.id}$`),
         replacement: `/src/${entry.target}`,
