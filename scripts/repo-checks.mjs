@@ -7,6 +7,7 @@ export const checks = [
   "node scripts/arch-check.mjs --map architecture/map.json --baseline architecture/baseline.json --root .",
   "node scripts/generated-files.mjs --marks",
   "node scripts/generated-files.mjs --check",
+  "node scripts/no-reflect.mjs --check",
 ];
 
 /**

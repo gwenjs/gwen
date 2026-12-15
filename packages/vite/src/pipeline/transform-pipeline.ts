@@ -56,7 +56,8 @@ function isSourceLoc(value: unknown): value is SourceLoc {
 }
 
 function readOwnLoc(err: GwenError): SourceLoc | undefined {
-  const loc: unknown = Object.getOwnPropertyDescriptor(err, "loc")?.value;
+  if (!Object.hasOwn(err, "loc") || !("loc" in err)) return undefined;
+  const loc: unknown = err.loc;
   if (!isSourceLoc(loc)) return undefined;
   return loc;
 }

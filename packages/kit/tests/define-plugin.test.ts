@@ -570,8 +570,8 @@ describe("definePlugin() — declaration form", () => {
     servicesApi.minor = 9;
     optionsApi.minor = 9;
 
-    const servicesValue = Object.getOwnPropertyDescriptor(services, "extensionApi")?.value;
-    const optionsValue = Object.getOwnPropertyDescriptor(withOptions, "extensionApi")?.value;
+    const servicesValue = services.extensionApi;
+    const optionsValue = withOptions.extensionApi;
     expect(Object.hasOwn(services, "extensionApi")).toBe(true);
     expect(Object.getOwnPropertyDescriptor(services, "extensionApi")?.enumerable).toBe(true);
     expect(Object.getOwnPropertyDescriptor(services, "extensionApi")?.writable).toBe(false);
