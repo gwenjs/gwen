@@ -140,6 +140,25 @@ describe("ADR 0003 wasm build profile", () => {
     }
   });
 
+  it("ADR 0003 Decision records the simd128 physics3d change", () => {
+    const decision = section(readAdr(), "Decision");
+    for (const token of [
+      "simd128",
+      "physics3d",
+      "bit for bit",
+      "replays",
+      "deterministic",
+      "alone",
+      "interleaved",
+      "shared",
+      "auto",
+      "isolated",
+      "1648044585",
+    ]) {
+      expect(decision, `Decision does not hold ${token}`).toContain(token);
+    }
+  });
+
   it("internals README lists ADR 0003 and the link resolves", () => {
     expect(existsSync(path.join(repoRoot, ADR_FILE)), `${ADR_FILE} does not exist`).toBe(true);
     const readme = read(README_FILE);
