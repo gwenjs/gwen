@@ -17,7 +17,7 @@ function recordingKit(calls: string[]): GwenKit {
   const proxy = new Proxy(target, {
     get(target, key) {
       if (typeof key !== "string") return undefined;
-      if (key in target) return Reflect.get(target, key);
+      if (key === "options") return target.options;
       return (..._args: readonly unknown[]) => {
         calls.push(key);
       };
@@ -140,8 +140,8 @@ describe("@gwenjs/physics2d module", () => {
         () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics2d"),
         () => undefined,
       );
-    const exportName = declaration?.export ?? "";
-    expect(typeof Reflect.get(entry, exportName)).toBe("function");
+    expect(declaration?.export).toBe("Physics2DPlugin");
+    expect(typeof entry.Physics2DPlugin).toBe("function");
   });
 
   it("the module defaults carry no gravity key, so pixelsPerMeter decides the gravity", async () => {

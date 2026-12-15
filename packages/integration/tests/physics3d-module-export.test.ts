@@ -11,7 +11,7 @@ function recordingKit(calls: string[]): GwenKit {
   const proxy = new Proxy(target, {
     get(target, key) {
       if (typeof key !== "string") return undefined;
-      if (key in target) return Reflect.get(target, key);
+      if (key === "options") return target.options;
       return (..._args: readonly unknown[]) => {
         calls.push(key);
       };
@@ -76,8 +76,8 @@ describe("@gwenjs/physics3d module export", () => {
         () => app.pluginDeclarations.find((item) => item.src === "@gwenjs/physics3d"),
         () => undefined,
       );
-    const exportName = declaration?.export ?? "";
-    expect(typeof Reflect.get(entry, exportName)).toBe("function");
+    expect(declaration?.export).toBe("Physics3DPlugin");
+    expect(typeof entry.Physics3DPlugin).toBe("function");
   });
 
   it("the module hands the app a vite plugin named gwen:physics3d that has no transform hook", async () => {

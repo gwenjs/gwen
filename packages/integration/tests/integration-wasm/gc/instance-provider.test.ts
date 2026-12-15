@@ -98,7 +98,7 @@ async function stoppedHeld(): Promise<{
 
 describe("isolated wasm instance gc", () => {
   it("isolated: stopping A frees A's instance while B is alive", async () => {
-    expect(typeof Reflect.get(globalThis, "gc")).toBe("function");
+    expect(typeof globalThis.gc).toBe("function");
     let collected = 0;
     for (let n = 0; n < 20; n += 1) {
       const ref = await stoppedMemory();
@@ -128,7 +128,7 @@ describe("isolated wasm instance gc", () => {
   }, 120_000);
 
   it("isolated: a held view, glue Engine or service does not pin the instance after stop()", async () => {
-    expect(typeof Reflect.get(globalThis, "gc")).toBe("function");
+    expect(typeof globalThis.gc).toBe("function");
     const engineB = await createEngine({
       variant: "physics2d",
       wasmInstance: "isolated",
@@ -162,7 +162,7 @@ describe("wasmInstance auto", () => {
   afterEach(resetAutoFallbackLog);
 
   it("auto: the pool is collectable after its last engine stops", async () => {
-    expect(typeof Reflect.get(globalThis, "gc")).toBe("function");
+    expect(typeof globalThis.gc).toBe("function");
     const opts = {
       variant: "light" as const,
       wasmInstance: "auto" as const,

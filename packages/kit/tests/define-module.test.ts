@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi } from "vitest";
-import { defineGwenModule } from "../src/module";
+import { defineGwenModule, validateGwenModule } from "../src/module";
 import type { GwenKit } from "@gwenjs/schema";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -167,7 +167,7 @@ describe("defineGwenModule() — definition validation", () => {
   } {
     let caught: unknown;
     try {
-      Reflect.apply(defineGwenModule, undefined, [definition]);
+      validateGwenModule(definition);
     } catch (error) {
       caught = error;
     }
@@ -222,6 +222,12 @@ describe("defineGwenModule() — definition validation", () => {
       setup: 1,
     });
     expect(error.fields).toEqual(["meta.name", "meta.configKey", "defaults", "setup"]);
+  });
+
+  it("defineGwenModule() runs the same validation", () => {
+    expect(() => defineGwenModule({ meta: { name: "" }, setup() {} })).toThrow(
+      /KIT:MODULE_INVALID/,
+    );
   });
 
   it('"@gwenjs/core:tween" is accepted', () => {

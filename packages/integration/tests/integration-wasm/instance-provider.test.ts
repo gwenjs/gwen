@@ -34,6 +34,11 @@ import { Physics2DPlugin } from "@gwenjs/physics2d";
 import "@gwenjs/physics3d";
 import { Physics3DPlugin } from "@gwenjs/physics3d";
 
+declare global {
+  /** The error the capacity glue throws; set by the glue module the test writes. */
+  var __gwenOom: unknown;
+}
+
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 
 /**
@@ -428,7 +433,8 @@ describe("shared wasm instance", () => {
     WebAssembly.instantiate = new Proxy(originalInstantiate, {
       apply(target, thisArg, argArray) {
         instantiateCalls += 1;
-        return Reflect.apply(target, thisArg, argArray);
+        const [source, imports] = argArray;
+        return target.call(thisArg, source, imports);
       },
     });
     class CountingInstance extends OriginalInstance {
@@ -1292,12 +1298,12 @@ describe("wasmInstance auto", () => {
       expect(warns[0]?.payload).toMatchObject({
         reason: "capacity",
         mode: "auto",
-        cause: Reflect.get(globalThis, "__gwenOom"),
+        cause: globalThis.__gwenOom,
       });
     } finally {
       await stopAll(engines);
       rmSync(dir, { recursive: true, force: true });
-      Reflect.deleteProperty(globalThis, "__gwenOom");
+      delete globalThis.__gwenOom;
     }
   }, 60_000);
 

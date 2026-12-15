@@ -27,7 +27,7 @@ const DISPOSED_MESSAGE = [
 ].join("\n");
 
 function assertGc(): void {
-  expect(typeof Reflect.get(globalThis, "gc")).toBe("function");
+  expect(typeof globalThis.gc).toBe("function");
 }
 
 function capture(run: () => unknown): unknown {
@@ -46,37 +46,35 @@ function expectDisposed(caught: unknown): void {
   expect(caught.message).toBe(DISPOSED_MESSAGE);
 }
 
+/** The glue wrapper `create_entity` returns. */
+type GlueEntity = ReturnType<ReturnType<WasmBridgeImpl["engine"]>["create_entity"]>;
+
 /** Keep the glue object `create_entity` returns so a test can read `__wbg_ptr`. */
 function captureCreateEntity(bridge: WasmBridgeImpl): {
   restore(): void;
-  wrapper(): object | undefined;
+  wrapper(): GlueEntity | undefined;
 } {
   const glue = bridge.engine();
-  const original = Reflect.get(glue, "create_entity");
-  if (typeof original !== "function") {
-    return {
-      restore(): void {
-        return;
-      },
-      wrapper(): undefined {
-        return undefined;
-      },
-    };
-  }
-  let held: object | undefined;
-  Reflect.set(glue, "create_entity", () => {
-    const created: unknown = Reflect.apply(original, glue, []);
-    if (typeof created === "object" && created !== null) held = created;
+  const original = glue.create_entity;
+  let held: GlueEntity | undefined;
+  glue.create_entity = () => {
+    const created = original.call(glue);
+    held = created;
     return created;
-  });
+  };
   return {
     restore(): void {
-      Reflect.set(glue, "create_entity", original);
+      glue.create_entity = original;
     },
-    wrapper(): object | undefined {
+    wrapper(): GlueEntity | undefined {
       return held;
     },
   };
+}
+
+/** The `__wbg_ptr` the glue sets to 0 when it frees a wrapper. */
+function wrapperPtr(wrapper: GlueEntity): unknown {
+  return "__wbg_ptr" in wrapper ? wrapper.__wbg_ptr : undefined;
 }
 
 function holdArray(view: MemoryView<"u8">): WeakRef<Uint8Array> {
@@ -222,19 +220,15 @@ describe("bridge dispose", () => {
     const engine = await createEngine({ _bridge: bridge });
     try {
       assertGc();
-      expect(typeof Reflect.get(bridge, "dispose")).toBe("function");
       await engine.stop();
       expect(bridge.isActive()).toBe(true);
       expect(bridge.countEntities()).toBe(0);
-      const dispose = Reflect.get(bridge, "dispose");
-      if (typeof dispose !== "function") return;
-      Reflect.apply(dispose, bridge, []);
+      bridge.dispose();
       expect(bridge.isActive()).toBe(false);
       expectDisposed(capture(() => bridge.countEntities()));
     } finally {
       await engine.stop();
-      const dispose = Reflect.get(bridge, "dispose");
-      if (typeof dispose === "function") Reflect.apply(dispose, bridge, []);
+      bridge.dispose();
     }
   });
 
@@ -266,14 +260,12 @@ describe("bridge dispose", () => {
     const { engine, bridge } = await owned("light");
     try {
       assertGc();
-      expect(typeof Reflect.get(bridge, "dispose")).toBe("function");
       let disposeCount = 0;
-      const original = Reflect.get(bridge, "dispose");
-      if (typeof original !== "function") return;
-      Reflect.set(bridge, "dispose", () => {
+      const original = bridge.dispose.bind(bridge);
+      bridge.dispose = () => {
         disposeCount += 1;
-        Reflect.apply(original, bridge, []);
-      });
+        original();
+      };
       await engine.stop();
       await engine.stop();
       expect(disposeCount).toBe(1);
@@ -288,10 +280,7 @@ describe("bridge dispose", () => {
     const engine = await createEngine({ _bridge: bridge });
     try {
       assertGc();
-      expect(typeof Reflect.get(bridge, "dispose")).toBe("function");
-      const dispose = Reflect.get(bridge, "dispose");
-      if (typeof dispose !== "function") return;
-      Reflect.apply(dispose, bridge, []);
+      bridge.dispose();
       let caught: unknown;
       try {
         await bridge.init("light", nodeArtefactUrls("light"));
@@ -301,8 +290,7 @@ describe("bridge dispose", () => {
       expectDisposed(caught);
     } finally {
       await engine.stop();
-      const dispose = Reflect.get(bridge, "dispose");
-      if (typeof dispose === "function") Reflect.apply(dispose, bridge, []);
+      bridge.dispose();
     }
   });
 
@@ -376,7 +364,7 @@ describe("bridge dispose", () => {
       expect(id.index).toBeGreaterThanOrEqual(0);
       expect(wrapper).not.toBeUndefined();
       if (wrapper === undefined) return;
-      expect(Reflect.get(wrapper, "__wbg_ptr")).toBe(0);
+      expect(wrapperPtr(wrapper)).toBe(0);
     } finally {
       captured.restore();
       await engine.stop();
@@ -393,7 +381,7 @@ describe("bridge dispose", () => {
       expect(typeof id).toBe("bigint");
       expect(wrapper).not.toBeUndefined();
       if (wrapper === undefined) return;
-      expect(Reflect.get(wrapper, "__wbg_ptr")).toBe(0);
+      expect(wrapperPtr(wrapper)).toBe(0);
     } finally {
       captured.restore();
       await engine.stop();
@@ -636,13 +624,11 @@ describe("bridge dispose", () => {
     const warnings = await collectLeakWarnings(() =>
       dropStoppedAndLeaked(async (stopped) => {
         const bridge = stopped.inject("wasm:bridge");
-        const original = Reflect.get(bridge, "dispose");
-        expect(typeof original).toBe("function");
-        if (typeof original !== "function") return;
-        Reflect.set(bridge, "dispose", () => {
-          Reflect.apply(original, bridge, []);
+        const original = bridge.dispose.bind(bridge);
+        bridge.dispose = () => {
+          original();
           throw new Error("bridge dispose failed");
-        });
+        };
         let caught: unknown;
         try {
           await stopped.stop();
