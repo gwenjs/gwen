@@ -49,16 +49,16 @@ interface Window {
 }
 
 function collectGc(): () => void {
-  const current = Reflect.get(globalThis, "gc");
-  if (typeof current === "function") return () => Reflect.apply(current, undefined, []);
+  const current = globalThis.gc;
+  if (typeof current === "function") return () => current();
   v8.setFlagsFromString("--expose-gc");
-  const exposed = Reflect.get(globalThis, "gc");
-  if (typeof exposed === "function") return () => Reflect.apply(exposed, undefined, []);
+  const exposed = globalThis.gc;
+  if (typeof exposed === "function") return () => exposed();
   const fromVm: unknown = vm.runInNewContext("gc");
   if (typeof fromVm !== "function") {
     throw new Error("[GWEN] measureAllocations: no garbage collector is available");
   }
-  return () => Reflect.apply(fromVm, undefined, []);
+  return () => fromVm();
 }
 
 function objectSpacesUsed(): number {

@@ -22,6 +22,7 @@ import {
 import { CoreErrorCodes, type EntityId, type GwenEngine } from "../../src/index.js";
 import { componentRegistryFor } from "../../src/engine/engine-component-registry.js";
 import { setEntityDormant } from "../../src/engine/engine-internals.js";
+import { createEntityReader } from "../../src/introspection/entities.js";
 import { createEngine } from "../../src/node.js";
 import { defineComponent, Types } from "../../src/schema.js";
 import { createRealEngine, type RealEngineHandle } from "./harness.js";
@@ -135,6 +136,25 @@ function caught(run: () => unknown): unknown {
     return error;
   }
   return undefined;
+}
+
+/** A reader whose every dependency throws: a bad request must be refused before any dependency runs. */
+function guardOnlyReader(): ReturnType<typeof createEntityReader> {
+  const fail = (): never => {
+    throw new Error("a dependency ran before the request was checked");
+  };
+  return createEntityReader({
+    maxPageSize: 1000,
+    state: fail,
+    total: fail,
+    sources: fail,
+    query: fail,
+    read: fail,
+    actor: fail,
+    dormant: fail,
+    alive: fail,
+    has: fail,
+  });
 }
 
 describe.runIf(__GWEN_DEV__)("introspection entities", () => {
@@ -258,7 +278,7 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
     expect(intro.entity(-1n)).toBeUndefined();
     expect(intro.entity(2n ** 64n)).toBeUndefined();
     expect(intro.entity(2n ** 64n - 1n)).toBeUndefined();
-    expect(Reflect.apply(intro.entity, intro, [1])).toBeUndefined();
+    expect(guardOnlyReader().entity(1)).toBeUndefined();
   });
 
   it("values keep a bigint field, a vec2 and a bool, and are frozen", async () => {
@@ -378,7 +398,7 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
       ["5", '"5"'],
     ];
     for (const [limit, text] of shown) {
-      const error = caught(() => Reflect.apply(intro.entities, intro, [{ offset: 0, limit }]));
+      const error = caught(() => guardOnlyReader().entities({ offset: 0, limit }));
       expect(error).toMatchObject({ code: "CORE:INTROSPECTION_PAGE_INVALID" });
       expect(String(error)).toContain(`Page limit is ${text}.`);
     }
@@ -399,7 +419,7 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
       [undefined, "undefined"],
     ];
     for (const [offset, text] of shown) {
-      const error = caught(() => Reflect.apply(intro.entities, intro, [{ offset, limit: 1 }]));
+      const error = caught(() => guardOnlyReader().entities({ offset, limit: 1 }));
       expect(error).toMatchObject({ code: "CORE:INTROSPECTION_PAGE_INVALID" });
       expect(String(error)).toContain(`Page offset is ${text}.`);
     }
@@ -415,7 +435,7 @@ describe.runIf(__GWEN_DEV__)("introspection entities", () => {
       [5, "5"],
       ["x", '"x"'],
     ] as const) {
-      const error = caught(() => Reflect.apply(intro.entities, intro, [page]));
+      const error = caught(() => guardOnlyReader().entities(page));
       expect(error).toMatchObject({ code: "CORE:INTROSPECTION_PAGE_INVALID" });
       expect(String(error)).toContain(`Page page is ${text}.`);
     }

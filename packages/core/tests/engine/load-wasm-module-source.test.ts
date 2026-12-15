@@ -183,7 +183,7 @@ describe("loadWasmModule source", () => {
       expect(typeof version).toBe("function");
       if (typeof version !== "function")
         throw new Error("gwen_plugin_api_version is not a function");
-      const returned: unknown = Reflect.apply(version, undefined, []);
+      const returned: unknown = version();
       expect(returned).toBe(2_001_000);
       expect(handle.engine.getWasmModule("m")).toBe(loaded);
     } finally {

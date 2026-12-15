@@ -14,10 +14,13 @@ const CEILING = 500;
 async function loadCodeLines(): Promise<(text: string, rust: boolean) => number> {
   const url = pathToFileURL(path.join(repoRoot, "scripts/arch-size.mjs")).href;
   const mod: unknown = await import(url);
-  const fn = typeof mod === "object" && mod !== null ? Reflect.get(mod, "codeLines") : null;
+  if (typeof mod !== "object" || mod === null || !("codeLines" in mod)) {
+    throw new Error("scripts/arch-size.mjs: no codeLines");
+  }
+  const fn = mod.codeLines;
   if (typeof fn !== "function") throw new Error("scripts/arch-size.mjs: no codeLines");
   return (text, rust) => {
-    const count: unknown = Reflect.apply(fn, undefined, [text, rust]);
+    const count: unknown = fn(text, rust);
     if (typeof count !== "number") throw new Error("scripts/arch-size.mjs: codeLines is no number");
     return count;
   };
@@ -27,15 +30,17 @@ function sizeRowsOf(file: string): unknown[] {
   const baseline: unknown = JSON.parse(
     readFileSync(path.join(repoRoot, "architecture/baseline.json"), "utf8"),
   );
-  const entries: unknown =
-    typeof baseline === "object" && baseline !== null ? Reflect.get(baseline, "entries") : [];
+  if (typeof baseline !== "object" || baseline === null || !("entries" in baseline)) return [];
+  const entries: unknown = baseline.entries;
   if (!Array.isArray(entries)) return [];
   return entries.filter(
     (entry: unknown) =>
       typeof entry === "object" &&
       entry !== null &&
-      Reflect.get(entry, "rule") === "size:ts" &&
-      Reflect.get(entry, "file") === file,
+      "rule" in entry &&
+      "file" in entry &&
+      entry.rule === "size:ts" &&
+      entry.file === file,
   );
 }
 

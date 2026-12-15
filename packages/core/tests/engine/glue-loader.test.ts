@@ -5,7 +5,7 @@
  * and the page needs no `blob:` entry in its CSP.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { GwenError } from "@gwenjs/schema";
 import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
+
+declare global {
+  var __gwenGlue_rejected: unknown;
+}
 
 const MINIMAL_WASM_URL = `data:application/wasm;base64,${Buffer.from(
   "0061736d010000000105016000017f03020100071b01176777656e5f706c7567696e5f6170695f76657273696f6e00000a0901070041e890fa000b",
@@ -64,9 +68,7 @@ describe("loadWasmGlue", () => {
   it("a relative jsUrl with no location rejects with CORE:WASM_LOAD_ERROR", async () => {
     const jsUrl = "relative/gwen_core.js";
     // No `location`: the loader uses `jsUrl` as its own base, and `new URL(jsUrl, jsUrl)` throws.
-    const hadLocation = Reflect.has(globalThis, "location");
-    const previousLocation = Reflect.get(globalThis, "location");
-    if (hadLocation) Reflect.deleteProperty(globalThis, "location");
+    vi.stubGlobal("location", undefined);
 
     const bridge = new WasmBridgeImpl();
     let caught: unknown;
@@ -77,7 +79,7 @@ describe("loadWasmGlue", () => {
       caught = err;
     } finally {
       bridge._reset();
-      if (hadLocation) Reflect.set(globalThis, "location", previousLocation);
+      vi.unstubAllGlobals();
     }
 
     expect(caught).toBeInstanceOf(GwenError);
@@ -91,9 +93,7 @@ describe("loadWasmGlue", () => {
     const jsUrl = "relative/gwen_core.js";
     // `new URL(jsUrl, base)` turns the URL object into a string: the glue resolves against it,
     // so the failure comes from `import()` of an http URL, not from the URL parser.
-    const hadLocation = Reflect.has(globalThis, "location");
-    const previousLocation = Reflect.get(globalThis, "location");
-    Reflect.set(globalThis, "location", { href: new URL("http://127.0.0.1:9/") });
+    vi.stubGlobal("location", { href: new URL("http://127.0.0.1:9/") });
 
     const bridge = new WasmBridgeImpl();
     let caught: unknown;
@@ -104,8 +104,7 @@ describe("loadWasmGlue", () => {
       caught = err;
     } finally {
       bridge._reset();
-      if (hadLocation) Reflect.set(globalThis, "location", previousLocation);
-      else Reflect.deleteProperty(globalThis, "location");
+      vi.unstubAllGlobals();
     }
 
     expect(caught).toBeInstanceOf(GwenError);
@@ -120,7 +119,7 @@ describe("loadWasmGlue", () => {
 
   it("init wraps a plain glue init Error as CORE:WASM_LOAD_ERROR and keeps the cause", async () => {
     const rejected = new Error("glue init failed");
-    Reflect.set(globalThis, "__gwenGlue_rejected", rejected);
+    globalThis.__gwenGlue_rejected = rejected;
     try {
       const caught = await catchThrowingGlue("throw globalThis.__gwenGlue_rejected;");
       expect(caught).toBeInstanceOf(GwenError);
@@ -129,7 +128,7 @@ describe("loadWasmGlue", () => {
       expect(caught.cause).toBe(rejected);
       expect(caught.code).toBe(CoreErrorCodes.WASM_LOAD_ERROR);
     } finally {
-      Reflect.deleteProperty(globalThis, "__gwenGlue_rejected");
+      delete globalThis.__gwenGlue_rejected;
     }
   });
   it("init maps a non-Error glue failure to CORE:WASM_CAPACITY_EXHAUSTED, keeps the cause and sets docsUrl", async () => {

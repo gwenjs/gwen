@@ -114,12 +114,12 @@ function failureOf(caught: unknown): {
   }
   return {
     name: caught.name,
-    code: Reflect.get(caught, "code"),
-    module: Reflect.get(caught, "module"),
-    expected: Reflect.get(caught, "expected"),
-    actual: Reflect.get(caught, "actual"),
-    composable: Reflect.get(caught, "composable"),
-    hint: Reflect.get(caught, "hint"),
+    code: "code" in caught ? caught.code : undefined,
+    module: "module" in caught ? caught.module : undefined,
+    expected: "expected" in caught ? caught.expected : undefined,
+    actual: "actual" in caught ? caught.actual : undefined,
+    composable: "composable" in caught ? caught.composable : undefined,
+    hint: "hint" in caught ? caught.hint : undefined,
     message: caught.message,
   };
 }

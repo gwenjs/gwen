@@ -6,6 +6,7 @@ import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
 import type { GwenExtensionApi, GwenPlugin } from "@gwenjs/schema";
 import { definePlugin, isExtensionApiCompatible } from "@gwenjs/kit/plugin";
+import { isRecord } from "../../src/utils/guards";
 import "../support/plugin-registry";
 
 const engines: GwenEngine[] = [];
@@ -24,8 +25,8 @@ function api(major: number, minor: number): GwenExtensionApi {
   return { major, minor };
 }
 
-function field(error: unknown, key: string): unknown {
-  return error !== null && typeof error === "object" ? Reflect.get(error, key) : undefined;
+function details(error: unknown): Record<string, unknown> {
+  return isRecord(error) ? error : {};
 }
 
 function messageOf(error: unknown): string {
@@ -76,8 +77,8 @@ describe("extension API at engine.use", () => {
     const engine = await open();
     const setups = { n: 0 };
     const error = await rejected(engine.use(extensionOf("ext", "base", 1, 0, setups)));
-    expect(field(error, "missing")).toEqual([{ kind: "plugin", name: "base" }]);
-    expect(field(error, "code")).toBe("CORE:PLUGIN_DEPENDENCY_MISSING");
+    expect(details(error).missing).toEqual([{ kind: "plugin", name: "base" }]);
+    expect(details(error).code).toBe("CORE:PLUGIN_DEPENDENCY_MISSING");
     expect(setups.n).toBe(0);
   });
 
@@ -86,8 +87,8 @@ describe("extension API at engine.use", () => {
     const setups = { n: 0 };
     await engine.use(countPlugin("base", { n: 0 }, api(2, 0)));
     const error = await rejected(engine.use(extensionOf("ext", "base", 1, 0, setups)));
-    expect(field(error, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
-    expect(field(error, "mismatches")).toEqual([
+    expect(details(error).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+    expect(details(error).mismatches).toEqual([
       { base: "base", required: { major: 1, minor: 0 }, actual: { major: 2, minor: 0 } },
     ]);
     expect(setups.n).toBe(0);
@@ -99,8 +100,8 @@ describe("extension API at engine.use", () => {
     await engine.use(countPlugin("base", { n: 0 }, api(1, 1)));
     const low = { n: 0 };
     const error = await rejected(engine.use(extensionOf("low", "base", 1, 2, low)));
-    expect(field(error, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
-    expect(field(error, "mismatches")).toEqual([
+    expect(details(error).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+    expect(details(error).mismatches).toEqual([
       { base: "base", required: { major: 1, minor: 2 }, actual: { major: 1, minor: 1 } },
     ]);
     expect(low.n).toBe(0);
@@ -117,10 +118,10 @@ describe("extension API at engine.use", () => {
     const setups = { n: 0 };
     await engine.use(countPlugin("base", { n: 0 }));
     const error = await rejected(engine.use(extensionOf("ext", "base", 1, 0, setups)));
-    expect(field(error, "mismatches")).toEqual([
+    expect(details(error).mismatches).toEqual([
       { base: "base", required: { major: 1, minor: 0 }, actual: null },
     ]);
-    expect(field(error, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+    expect(details(error).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
     expect(setups.n).toBe(0);
   });
 
@@ -141,13 +142,13 @@ describe("extension API at engine.use", () => {
       },
     };
     const missing = await rejected(engine.use(ext));
-    expect(field(missing, "missing")).toEqual([{ kind: "plugin", name: "gone" }]);
-    expect(field(missing, "code")).toBe("CORE:PLUGIN_DEPENDENCY_MISSING");
+    expect(details(missing).missing).toEqual([{ kind: "plugin", name: "gone" }]);
+    expect(details(missing).code).toBe("CORE:PLUGIN_DEPENDENCY_MISSING");
     expect(setups.n).toBe(0);
     await engine.use(countPlugin("gone", { n: 0 }, api(1, 0)));
     const mismatch = await rejected(engine.use(ext));
-    expect(field(mismatch, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
-    expect(field(mismatch, "mismatches")).toEqual([
+    expect(details(mismatch).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+    expect(details(mismatch).mismatches).toEqual([
       { base: "base", required: { major: 1, minor: 0 }, actual: { major: 2, minor: 0 } },
     ]);
     expect(setups.n).toBe(0);
@@ -158,8 +159,8 @@ describe("extension API at engine.use", () => {
     await engine.use(countPlugin("base", { n: 0 }, api(1, 0)));
     await expect(engine.use(extensionOf("ext", "base", 1, 0, { n: 0 }))).resolves.toBeUndefined();
     const error = await rejected(engine.unuse("base"));
-    expect(field(error, "code")).toBe("CORE:PLUGIN_IN_USE");
-    expect(field(error, "dependents")).toEqual(["ext"]);
+    expect(details(error).code).toBe("CORE:PLUGIN_IN_USE");
+    expect(details(error).dependents).toEqual(["ext"]);
     expect(engine.getStats().plugins).toEqual(["base", "ext"]);
   });
 
@@ -213,10 +214,10 @@ describe("extension API at engine.use", () => {
       teardown: tear("E2"),
     });
     const baseBlocked = await rejected(engine.unuse("base"));
-    expect(field(baseBlocked, "code")).toBe("CORE:PLUGIN_IN_USE");
-    expect(field(baseBlocked, "dependents")).toEqual(["E1"]);
+    expect(details(baseBlocked).code).toBe("CORE:PLUGIN_IN_USE");
+    expect(details(baseBlocked).dependents).toEqual(["E1"]);
     const midBlocked = await rejected(engine.unuse("E1"));
-    expect(field(midBlocked, "dependents")).toEqual(["E2"]);
+    expect(details(midBlocked).dependents).toEqual(["E2"]);
     await engine.stop();
     expect(order).toEqual(["E2", "E1", "base"]);
   });
@@ -236,10 +237,10 @@ describe("extension API at engine.use", () => {
       },
     });
     const blocked = await rejected(engine.unuse("base"));
-    expect(field(blocked, "dependents")).toEqual(["A", "B"]);
+    expect(details(blocked).dependents).toEqual(["A", "B"]);
     await expect(engine.unuse("A")).resolves.toBeUndefined();
     const still = await rejected(engine.unuse("base"));
-    expect(field(still, "dependents")).toEqual(["B"]);
+    expect(details(still).dependents).toEqual(["B"]);
     await engine.startExternal();
     await engine.advance(1 / 60);
     expect(updates).toBe(1);
@@ -251,8 +252,8 @@ describe("extension API at engine.use", () => {
     const setups = { n: 0 };
     await engineA.use(countPlugin("base", { n: 0 }, api(1, 0)));
     const error = await rejected(engineB.use(extensionOf("ext", "base", 1, 0, setups)));
-    expect(field(error, "missing")).toEqual([{ kind: "plugin", name: "base" }]);
-    expect(field(error, "code")).toBe("CORE:PLUGIN_DEPENDENCY_MISSING");
+    expect(details(error).missing).toEqual([{ kind: "plugin", name: "base" }]);
+    expect(details(error).code).toBe("CORE:PLUGIN_DEPENDENCY_MISSING");
     expect(setups.n).toBe(0);
     expect(engineA.getStats().plugins).toEqual(["base"]);
     expect(engineB.getStats().plugins).toEqual([]);
@@ -268,8 +269,8 @@ describe("extension API at engine.use", () => {
     await engine.unuse("base");
     await engine.use(countPlugin("base", { n: 0 }, api(2, 0)));
     const error = await rejected(engine.use(extensionOf("ext", "base", 1, 0, setups)));
-    expect(field(error, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
-    expect(field(error, "mismatches")).toEqual([
+    expect(details(error).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+    expect(details(error).mismatches).toEqual([
       { base: "base", required: { major: 1, minor: 0 }, actual: { major: 2, minor: 0 } },
     ]);
     expect(setups.n).toBe(1);
@@ -355,9 +356,9 @@ describe("extension API at engine.use", () => {
         },
       };
       const error = await rejected(engine.use(Object.assign(plugin, row.extra)));
-      expect(field(error, "code")).toBe("CORE:PLUGIN_INVALID_SHAPE");
-      expect(field(error, "plugin")).toBe("bad");
-      expect(field(error, "keys")).toEqual(row.keys);
+      expect(details(error).code).toBe("CORE:PLUGIN_INVALID_SHAPE");
+      expect(details(error).plugin).toBe("bad");
+      expect(details(error).keys).toEqual(row.keys);
       expect(messageOf(error)).toContain(row.fragment);
       expect(setups.n).toBe(0);
     }
@@ -373,7 +374,7 @@ describe("extension API at engine.use", () => {
     await engine.use(countPlugin("base", { n: 0 }, api(2, 0)));
     // The object form of the same requirement is checked against the base major.
     const checked = await rejected(engine.use(extensionOf("typed", "base", 1, 0, setups)));
-    expect(field(checked, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+    expect(details(checked).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
     expect(setups.n).toBe(0);
     await expect(
       engine.use({
@@ -426,7 +427,7 @@ describe("extension API at engine.use", () => {
         expect(error).toBeUndefined();
         expect(setups.n).toBe(1);
       } else {
-        expect(field(error, "code")).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
+        expect(details(error).code).toBe("CORE:PLUGIN_EXTENSION_API_MISMATCH");
         expect(setups.n).toBe(0);
       }
     }

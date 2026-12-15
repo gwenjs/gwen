@@ -133,8 +133,8 @@ function emptyPage(available: boolean): GwenIntrospectionEntityPage {
 
 /** Paged reads for one engine. */
 export function createEntityReader(deps: EntityReaderDeps): {
-  readonly entities: (page: GwenIntrospectionPageRequest) => GwenIntrospectionEntityPage;
-  readonly entity: (id: bigint) => GwenIntrospectionEntity | undefined;
+  readonly entities: (page: unknown) => GwenIntrospectionEntityPage;
+  readonly entity: (id: unknown) => GwenIntrospectionEntity | undefined;
 } {
   const definitions = new WeakMap<ComponentLayoutSource, Definition>();
 
@@ -193,7 +193,7 @@ export function createEntityReader(deps: EntityReaderDeps): {
     });
   }
 
-  function entities(page: GwenIntrospectionPageRequest): GwenIntrospectionEntityPage {
+  function entities(page: unknown): GwenIntrospectionEntityPage {
     const { offset, limit } = checkPage(page, deps.maxPageSize);
     const state = deps.state();
     if (state === "faulted") return emptyPage(false);
@@ -218,7 +218,7 @@ export function createEntityReader(deps: EntityReaderDeps): {
     });
   }
 
-  function entity(id: bigint): GwenIntrospectionEntity | undefined {
+  function entity(id: unknown): GwenIntrospectionEntity | undefined {
     if (typeof id !== "bigint" || id < 0n || id > MAX_ENTITY_ID) return undefined;
     const state = deps.state();
     if (state === "faulted" || state === "stopped") return undefined;

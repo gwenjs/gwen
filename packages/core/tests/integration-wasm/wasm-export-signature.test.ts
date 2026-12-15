@@ -3,6 +3,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { isRecord } from "../../src/utils/guards.js";
 import { createRealEngine } from "./harness.js";
 
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
@@ -21,15 +22,18 @@ function readLock(variant: Variant): Lock {
     new URL(`../../../../scripts/wasm-interface/${variant}.lock.json`, import.meta.url),
   );
   const lock: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
-  const record = typeof lock === "object" && lock !== null ? lock : {};
-  const field = (name: string): string[] => {
-    const value: unknown = Reflect.get(record, name);
+  const record: Record<string, unknown> = isRecord(lock) ? lock : {};
+  const lines = (name: string, value: unknown): string[] => {
     if (!Array.isArray(value) || !value.every((line) => typeof line === "string")) {
       throw new Error(`${variant}.lock.json has no "${name}" list of lines`);
     }
     return value;
   };
-  return { js: field("js"), wasm: field("wasm"), dts: field("dts") };
+  return {
+    js: lines("js", record.js),
+    wasm: lines("wasm", record.wasm),
+    dts: lines("dts", record.dts),
+  };
 }
 
 // Free functions exported by wasm-bindgen, outside the Engine and JsEntityId classes.

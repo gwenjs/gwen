@@ -139,9 +139,9 @@ function withFingerprint(
 async function counted(run: () => Promise<void>): Promise<unknown> {
   let calls = 0;
   WebAssembly.instantiate = new Proxy(originalInstantiate, {
-    apply(target, thisArg, argArray) {
+    apply(target, thisArg, argArray: Parameters<typeof originalInstantiate>) {
       calls += 1;
-      return Reflect.apply(target, thisArg, argArray);
+      return target.apply(thisArg, argArray);
     },
   });
   class CountingInstance extends OriginalInstance {
@@ -174,8 +174,9 @@ function expectAbi(error: unknown, actual: number | null): void {
   if (!(error instanceof GwenError)) throw new Error("init did not throw");
   expect(error.code).toBe("CORE:WASM_ABI_MISMATCH");
   expect(error).toBeInstanceOf(GwenCoreAbiError);
-  expect(Reflect.get(error, "expected")).toBe(2);
-  expect(Reflect.get(error, "actual")).toBe(actual);
+  if (!(error instanceof GwenCoreAbiError)) throw new Error("init did not throw an ABI error");
+  expect(error.expected).toBe(2);
+  expect(error.actual).toBe(actual);
   expect(error.message).toContain(actual === null ? "null" : String(actual));
   expect(error.message).toContain("2");
 }
