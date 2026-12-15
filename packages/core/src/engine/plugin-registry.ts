@@ -1,5 +1,5 @@
 import type { Hookable } from "hookable";
-import type { GwenServiceKey, IGwenLogger } from "@gwenjs/schema";
+import type { GwenRuntimeHookName, GwenServiceKey, IGwenLogger } from "@gwenjs/schema";
 import { GwenScope, isUpdatePhaseHook, withSystemDepth } from "../context/scope.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { GwenPluginDependencyError, GwenPluginProvideError } from "../core/error-classes/plugin.js";
@@ -420,7 +420,7 @@ export class PluginRegistry implements PluginInstallHost {
       get(target, prop) {
         if (prop === "hook") {
           // removeHook with a bad name is harmless, unchecked on purpose.
-          return (event: string, fn: (...args: unknown[]) => unknown) => {
+          return (event: GwenRuntimeHookName, fn: (...args: unknown[]) => unknown) => {
             assertHookName(String(event), "engine.hooks.hook", false);
             const setup = currentPluginSetupTarget();
             let registered =
@@ -442,9 +442,7 @@ export class PluginRegistry implements PluginInstallHost {
               }
             }
             tracker.track(pluginName, event, registered);
-            const register = readMember(target, "hook");
-            if (typeof register !== "function") return undefined;
-            return register.call(target, event, registered);
+            return target.hook(event, registered);
           };
         }
         if (prop === "callHook") return callHook;

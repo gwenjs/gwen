@@ -10,7 +10,8 @@
  */
 export function readMember(target: unknown, key: string | symbol): unknown {
   if (isReadable(target)) return target[key];
-  if (target === null || target === undefined) return anyThis.call(target, key);
+  if (target === null || target === undefined)
+    return Function.prototype.call.call(readOnThis, target, key);
   return Object(target)[key];
 }
 
@@ -20,11 +21,8 @@ function isReadable(value: unknown): value is Record<string | symbol, unknown> {
 
 /**
  * Strict-mode `this` stays `null` or `undefined`: the read below throws the native `TypeError`.
- * `Function.call` takes any `this`, so the caller needs no cast.
+ * `Function.prototype.call` takes any `this`, so the caller needs no cast.
  */
 function readOnThis(this: Record<string | symbol, unknown>, key: string | symbol): unknown {
   return this[key];
 }
-
-/** `readOnThis` seen as a plain `Function`: its `call` takes any `this`. */
-const anyThis: Function = readOnThis;
