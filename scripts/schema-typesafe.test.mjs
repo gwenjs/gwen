@@ -15,6 +15,7 @@ const AT = "@";
 const DIRECTIVE = new RegExp(`(//|/\\*).*${AT}ts-(expect-error|ignore|nocheck)`);
 const ANY = "an" + "y";
 const UNKNOWN = "un" + "known";
+const BANNED = "Ref" + "lect";
 
 /** The unsafe constructs of one source text, as `{ rule, line }` rows. The AST ignores strings and comments. */
 export function findViolations(source) {
@@ -35,10 +36,10 @@ export function findViolations(source) {
       add("any", node.getStart(file));
     } else if (
       ts.isIdentifier(node) &&
-      node.text === "Reflect" &&
+      node.text === BANNED &&
       !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node)
     ) {
-      add("Reflect", node.getStart(file));
+      add(BANNED, node.getStart(file));
     }
     ts.forEachChild(node, visit);
   };
@@ -55,7 +56,7 @@ function checkTheScan() {
     ["cast", "const a = b as number;"],
     ["cast", `const a = b as ${UNKNOWN} as number;`, 2],
     ["cast", "const a = <number>b;"],
-    ["Reflect", "Reflect.get(view, name);"],
+    [BANNED, `${BANNED}.get(view, name);`],
     ["any", `const a: ${ANY} = 1;`],
     ["non-null", "const a = map.get(key)!;"],
     ["directive", `// ${AT}ts-expect-error nope\nconst a: number = 'x';`],
@@ -75,19 +76,21 @@ function checkTheScan() {
     "export { a as b } from './c';",
     "if (a !== b || c != d) run();",
     "const ok = !flag && !(a || b);",
-    `const s = 'a as b, ${ANY}, Reflect, x!';`,
-    `const t = \`a as b \${one} ${ANY} Reflect\`;`,
+    `const s = 'a as b, ${ANY}, ${BANNED}, x!';`,
+    `const t = \`a as b \${one} ${ANY} ${BANNED}\`;`,
     "const r = /^[gs]et!any$/;",
-    `// as ${ANY} Reflect x!\nconst a = 1;`,
-    "const x = obj.Reflect;",
+    `// as ${ANY} ${BANNED} x!\nconst a = 1;`,
+    `const x = obj.${BANNED};`,
   ];
   for (const source of safe) {
     assert.deepEqual(findViolations(source), [], source);
   }
 }
 
-test("schema files hold no cast, Reflect, any-type, non-null or directive", () => {
+test("schema files hold no cast, banned global, any-type, non-null or directive", () => {
   checkTheScan();
+  const own = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  assert.equal(own.includes(BANNED), false, "this file spells the banned global in one piece");
   for (const file of FILES) {
     const rows = findViolations(readFileSync(path.join(root, file), "utf8"));
     assert.deepEqual(
