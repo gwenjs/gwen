@@ -195,6 +195,15 @@ test.describe("firefox", () => {
     }
   });
 
+  test("firefox: warm-up bound counts from the test start", async ({ page }) => {
+    test.setTimeout(WARMUP_BOUND_MS + 1_000);
+    // The bound is already spent when loading starts, as when `browser.newPage` was slow.
+    const startedAt = Date.now() - WARMUP_BOUND_MS;
+    await expect(
+      loadIsolated(page, "firefox warm-up spent", WARMUP_BOUND_MS, startedAt),
+    ).rejects.toBeInstanceOf(errors.TimeoutError);
+  });
+
   test("firefox: isolated engines exhaust at or before 1000 with CORE:WASM_CAPACITY_EXHAUSTED", async ({
     page,
   }) => {
