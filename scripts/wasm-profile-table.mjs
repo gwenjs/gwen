@@ -113,32 +113,34 @@ export function sumMedianNs(benches) {
  * @returns {{ key: string, file: string, group: string, name: string, median: number, p99: number }[]}
  */
 export function includedBenchRows(report) {
-  if (!report || typeof report !== "object") return [];
-  const files = Reflect.get(report, "files");
+  if (!report || typeof report !== "object" || !("files" in report)) return [];
+  const files = report.files;
   if (!Array.isArray(files)) return [];
   /** @type {{ key: string, file: string, group: string, name: string, median: number, p99: number }[]} */
   const found = [];
   for (const file of files) {
     if (!file || typeof file !== "object") continue;
-    const fileName = String(Reflect.get(file, "filepath") ?? Reflect.get(file, "name") ?? "");
-    const groups = Reflect.get(file, "groups");
-    if (!Array.isArray(groups)) continue;
+    const filepath = "filepath" in file ? file.filepath : undefined;
+    const fileLabel = "name" in file ? file.name : undefined;
+    const fileName = String(filepath ?? fileLabel ?? "");
+    if (!("groups" in file) || !Array.isArray(file.groups)) continue;
+    const groups = file.groups;
     for (const group of groups) {
       if (!group || typeof group !== "object") continue;
-      const fullName = String(Reflect.get(group, "fullName") ?? "");
-      const rows = Reflect.get(group, "benchmarks");
-      if (!Array.isArray(rows)) continue;
+      const fullName = String("fullName" in group ? (group.fullName ?? "") : "");
+      if (!("benchmarks" in group) || !Array.isArray(group.benchmarks)) continue;
+      const rows = group.benchmarks;
       for (const bench of rows) {
         if (!bench || typeof bench !== "object") continue;
-        const name = String(Reflect.get(bench, "name") ?? "");
+        const name = String("name" in bench ? (bench.name ?? "") : "");
         if (`${fileName}\n${fullName}\n${name}`.includes(NON_WASM_MARK)) continue;
         found.push({
           key: `${fileName}\n${fullName}\n${name}`,
           file: fileName,
           group: fullName,
           name,
-          median: Number(Reflect.get(bench, "median")),
-          p99: Number(Reflect.get(bench, "p99")),
+          median: Number("median" in bench ? bench.median : undefined),
+          p99: Number("p99" in bench ? bench.p99 : undefined),
         });
       }
     }

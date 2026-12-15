@@ -449,33 +449,6 @@ function writeReportOnly(root, catalog) {
   writeFileSync(stampPath, `${JSON.stringify(stamp, null, 2)}\n`);
 }
 
-/**
- * @param {unknown} reports
- * @param {string} name
- * @returns {boolean}
- */
-function isReportRow(reports, name) {
-  return Boolean(reports && typeof reports === 'object' && Object.prototype.hasOwnProperty.call(reports, name));
-}
-
-/**
- * @param {unknown} reports
- * @param {string} name
- * @returns {{ raw: number, gzip: number, brotli: number } | null}
- */
-function readReportRow(reports, name) {
-  if (!reports || typeof reports !== 'object') return null;
-  const row = Object.prototype.hasOwnProperty.call(reports, name)
-    ? Reflect.get(reports, name)
-    : null;
-  if (!row || typeof row !== 'object') return null;
-  return {
-    raw: Number(Reflect.get(row, 'raw')),
-    gzip: Number(Reflect.get(row, 'gzip')),
-    brotli: Number(Reflect.get(row, 'brotli')),
-  };
-}
-
 function main() {
   const catalog = JSON.parse(readFileSync(path.join(ROOT, 'wasm-size.json'), 'utf8'));
   if (process.argv.includes('--write-report-only')) {
@@ -498,13 +471,21 @@ function main() {
   }
   /** @type {Record<string, { raw: number, gzip: number, brotli: number } | null>} */
   const reports = {};
-  const stampedReports = stamp?.reportOnly;
+  const stamped = stamp?.reportOnly;
+  const stampedRows = new Map(
+    stamped && typeof stamped === 'object' ? Object.entries(stamped) : [],
+  );
   for (const [name, entry] of Object.entries(catalog.reportOnly ?? {})) {
     const full = path.join(ROOT, entry.path);
+    const row = stampedRows.get(name);
     if (existsSync(full)) {
       reports[name] = measureBuffer(readFileSync(full));
-    } else if (isReportRow(stampedReports, name)) {
-      reports[name] = readReportRow(stampedReports, name);
+    } else if (row && typeof row === 'object') {
+      reports[name] = {
+        raw: Number('raw' in row ? row.raw : undefined),
+        gzip: Number('gzip' in row ? row.gzip : undefined),
+        brotli: Number('brotli' in row ? row.brotli : undefined),
+      };
     } else {
       reports[name] = null;
     }

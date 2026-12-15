@@ -39,31 +39,28 @@ export async function openDevExample(page: Page): Promise<void> {
   await page.goto("/");
 }
 
-function booleanField(source: object, key: string): boolean | undefined {
-  const value: unknown = Reflect.get(source, key);
+function asBoolean(value: unknown): boolean | undefined {
   return typeof value === "boolean" ? value : undefined;
 }
 
-function numberField(source: object, key: string): number {
-  const value: unknown = Reflect.get(source, key);
+function asNumber(value: unknown): number {
   return typeof value === "number" ? value : Number.NaN;
 }
 
-function stringField(source: object, key: string): string {
-  const value: unknown = Reflect.get(source, key);
+function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
 function errorList(source: object): ProbeSnapshot["errors"] {
-  const value: unknown = Reflect.get(source, "errors");
+  const value: unknown = "errors" in source ? source.errors : undefined;
   if (!Array.isArray(value)) return [];
   const errors: { level: string; code: string; message: string }[] = [];
   for (const entry of value) {
     if (typeof entry !== "object" || entry === null) continue;
     errors.push({
-      level: stringField(entry, "level"),
-      code: stringField(entry, "code"),
-      message: stringField(entry, "message"),
+      level: asString("level" in entry ? entry.level : undefined),
+      code: asString("code" in entry ? entry.code : undefined),
+      message: asString("message" in entry ? entry.message : undefined),
     });
   }
   return errors;
@@ -77,19 +74,28 @@ export async function snap(page: Page): Promise<ProbeSnapshot | undefined> {
     return probe.snapshot();
   });
   if (typeof value !== "object" || value === null) return undefined;
-  const sceneValue: unknown = Reflect.get(value, "scene");
+  const state = "state" in value ? value.state : undefined;
+  const scene = "scene" in value ? value.scene : undefined;
+  const frameCount = "frameCount" in value ? value.frameCount : undefined;
+  const entityCount = "entityCount" in value ? value.entityCount : undefined;
+  const hasPhaseMs = "hasPhaseMs" in value ? value.hasPhaseMs : undefined;
+  const coinsCollected = "coinsCollected" in value ? value.coinsCollected : undefined;
+  const playerX = "playerX" in value ? value.playerX : undefined;
+  const driftX = "driftX" in value ? value.driftX : undefined;
+  const fps = "fps" in value ? value.fps : undefined;
+  const rawFrameTimeMs = "rawFrameTimeMs" in value ? value.rawFrameTimeMs : undefined;
   return {
-    state: stringField(value, "state"),
-    scene: typeof sceneValue === "string" ? sceneValue : null,
-    frameCount: numberField(value, "frameCount"),
-    entityCount: numberField(value, "entityCount"),
+    state: asString(state),
+    scene: typeof scene === "string" ? scene : null,
+    frameCount: asNumber(frameCount),
+    entityCount: asNumber(entityCount),
     errors: errorList(value),
-    hasPhaseMs: booleanField(value, "hasPhaseMs"),
-    coinsCollected: numberField(value, "coinsCollected"),
-    playerX: numberField(value, "playerX"),
-    driftX: numberField(value, "driftX"),
-    fps: numberField(value, "fps"),
-    rawFrameTimeMs: numberField(value, "rawFrameTimeMs"),
+    hasPhaseMs: asBoolean(hasPhaseMs),
+    coinsCollected: asNumber(coinsCollected),
+    playerX: asNumber(playerX),
+    driftX: asNumber(driftX),
+    fps: asNumber(fps),
+    rawFrameTimeMs: asNumber(rawFrameTimeMs),
   };
 }
 
