@@ -67,9 +67,10 @@ function isHmrCode(value: unknown): value is ViteHmrCode {
 
 function isReload(value: unknown): value is GwenHmrReload {
   if (!isRecord(value)) return false;
-  return (
-    isHmrCode(value.code) && typeof value.file === "string" && typeof value.reason === "string"
-  );
+  const code = value.code;
+  const file = value.file;
+  const reason = value.reason;
+  return isHmrCode(code) && typeof file === "string" && typeof reason === "string";
 }
 
 function readReload(raw: string): GwenHmrReload | null {
