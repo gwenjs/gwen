@@ -111,8 +111,9 @@ function smallest(values: readonly number[]): number {
  * (feedback, compiled code metadata) at times the test does not control, and
  * the calls that read the counters allocate too. A real per-operation
  * allocation shows in every window; a one-off shows in a few. The report uses
- * the smallest window, drops every window with a GC, and throws when fewer than
- * three are left. `measureFrameAllocations` in `bench/alloc/measure.ts` applies
+ * the smallest window, drops every window with a GC and measures again until
+ * `repeats` windows are kept, at most `2 * repeats` attempts. It throws when
+ * fewer than three are kept. `measureFrameAllocations` in `bench/alloc/measure.ts` applies
  * the same rule to frames.
  *
  * Test-only. Promoting this helper is #57.
@@ -134,9 +135,10 @@ export async function measureAllocations(
   const floorAllocated = smallest(floors.map((window) => window.allocated));
   const floorRetained = smallest(floors.map((window) => window.retained));
 
+  const maxAttempts = 2 * repeats;
   const kept: Window[] = [];
   const all: Window[] = [];
-  for (let i = 0; i < repeats; i += 1) {
+  while (kept.length < repeats && all.length < maxAttempts) {
     const window = await measureWindow(gc, run);
     all.push(window);
     if (window.gcCount === 0) kept.push(window);
@@ -144,7 +146,7 @@ export async function measureAllocations(
   if (kept.length < MIN_KEPT_WINDOWS) {
     const seen = all.map((window) => `${window.allocated}/gc${window.gcCount}`).join(", ");
     throw new Error(
-      `[GWEN] measureAllocations: unstable (GC in every window): ${kept.length} of ${repeats} windows had no GC (allocated/gc: ${seen})`,
+      `[GWEN] measureAllocations: unstable (GC in every window): ${kept.length} of ${all.length} attempts had no GC (allocated/gc: ${seen})`,
     );
   }
   const windows = kept.map((window) => window.allocated);
@@ -159,7 +161,7 @@ export async function measureAllocations(
     retainedBytes,
     bytesPerOp: allocatedBytes / opts.ops,
     windows,
-    droppedWindows: repeats - kept.length,
+    droppedWindows: all.length - kept.length,
     floorBytes: floorAllocated,
   };
 }

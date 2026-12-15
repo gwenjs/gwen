@@ -196,11 +196,13 @@ describe("EntityManager", () => {
       const small = await open(1);
       let id = small.createEntity();
 
+      let everyDestroyReturnedTrue = true;
       for (let i = 0; i < 70_000; i++) {
-        expect(small.destroyEntity(id)).toBe(true);
+        if (!small.destroyEntity(id)) everyDestroyReturnedTrue = false;
         id = small.createEntity();
       }
 
+      expect(everyDestroyReturnedTrue).toBe(true);
       expect(entityGeneration(id)).toBeGreaterThan(65_535);
     });
 
@@ -210,11 +212,13 @@ describe("EntityManager", () => {
       expect(small.destroyEntity(stale)).toBe(true);
 
       let current = small.createEntity();
+      let everyDestroyReturnedTrue = true;
       for (let i = 0; i < 70_000; i++) {
-        expect(small.destroyEntity(current)).toBe(true);
+        if (!small.destroyEntity(current)) everyDestroyReturnedTrue = false;
         current = small.createEntity();
       }
 
+      expect(everyDestroyReturnedTrue).toBe(true);
       expect(small.isAlive(stale)).toBe(false);
       expect(small.destroyEntity(stale)).toBe(false);
       expect(small.isAlive(current)).toBe(true);

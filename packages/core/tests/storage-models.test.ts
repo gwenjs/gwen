@@ -11,30 +11,35 @@ import {
   type StorageModel,
 } from "../bench/storage-models/models";
 
+const floats = new Float32Array(1);
+const words = new Uint32Array(floats.buffer);
+
 function bits(value: number): number {
-  const floats = new Float32Array(1);
-  const words = new Uint32Array(floats.buffer);
   floats[0] = value;
   return words[0] ?? 0;
 }
 
-function assertSame(left: StorageModel, right: StorageModel, entity: number): void {
+/** Names of the fields that differ between two models at one entity. */
+function mismatches(left: StorageModel, right: StorageModel, entity: number): string[] {
+  const found: string[] = [];
   const leftPos = left.position(entity);
   const rightPos = right.position(entity);
-  expect(bits(leftPos[0]), `position.x ${entity}`).toBe(bits(rightPos[0]));
-  expect(bits(leftPos[1]), `position.y ${entity}`).toBe(bits(rightPos[1]));
+  if (bits(leftPos[0]) !== bits(rightPos[0])) found.push(`position.x ${entity}`);
+  if (bits(leftPos[1]) !== bits(rightPos[1])) found.push(`position.y ${entity}`);
   const leftVel = left.velocity(entity);
   const rightVel = right.velocity(entity);
-  expect(bits(leftVel[0]), `velocity.vx ${entity}`).toBe(bits(rightVel[0]));
-  expect(bits(leftVel[1]), `velocity.vy ${entity}`).toBe(bits(rightVel[1]));
+  if (bits(leftVel[0]) !== bits(rightVel[0])) found.push(`velocity.vx ${entity}`);
+  if (bits(leftVel[1]) !== bits(rightVel[1])) found.push(`velocity.vy ${entity}`);
   const leftHealth = left.health(entity);
   const rightHealth = right.health(entity);
-  expect(leftHealth === undefined, `health presence ${entity}`).toBe(rightHealth === undefined);
-  if (leftHealth && rightHealth) {
-    expect(bits(leftHealth[0]), `health.current ${entity}`).toBe(bits(rightHealth[0]));
-    expect(bits(leftHealth[1]), `health.max ${entity}`).toBe(bits(rightHealth[1]));
+  if ((leftHealth === undefined) !== (rightHealth === undefined)) {
+    found.push(`health presence ${entity}`);
+  } else if (leftHealth && rightHealth) {
+    if (bits(leftHealth[0]) !== bits(rightHealth[0])) found.push(`health.current ${entity}`);
+    if (bits(leftHealth[1]) !== bits(rightHealth[1])) found.push(`health.max ${entity}`);
   }
-  expect(left.hasEnemy(entity), `enemy ${entity}`).toBe(right.hasEnemy(entity));
+  if (left.hasEnemy(entity) !== right.hasEnemy(entity)) found.push(`enemy ${entity}`);
+  return found;
 }
 
 describe("storage model equivalence", () => {
@@ -51,10 +56,11 @@ describe("storage model equivalence", () => {
         runFrame(sparse, frame, DT);
         runFrame(chunked, frame, DT);
       }
+      const found: string[] = [];
       for (let entity = 0; entity < count; entity++) {
-        assertSame(packed, sparse, entity);
-        assertSame(packed, chunked, entity);
+        found.push(...mismatches(packed, sparse, entity), ...mismatches(packed, chunked, entity));
       }
+      expect(found).toEqual([]);
     });
   }
 
