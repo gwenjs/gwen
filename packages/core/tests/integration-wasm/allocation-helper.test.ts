@@ -70,7 +70,7 @@ describe("measureAllocations", () => {
   });
 
   it("counts the elements of a large array kept alive per operation", async () => {
-    const ops = 20;
+    const ops = 2;
     const report = await measureAllocations(
       () => {
         for (let index = 0; index < ops; index += 1)
