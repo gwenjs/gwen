@@ -30,10 +30,13 @@ const knownFindings: string[] = Array.isArray(knownEntry)
   : [];
 
 describe(`${manifest.name} public API`, () => {
-  it("value names match public-api.snap.json", async () => {
+  it("finds its entry without a helper", () => {
     expect(knownEntry).toEqual([
       'CONFORMANCE:PRIVATE_EXPORT value "_dispatchSensorEnter" of subpath "./internal" starts with "_"',
     ]);
+  });
+
+  it("value names match public-api.snap.json", async () => {
     const report = await checkSnapshot(pkgRoot);
     const actual = report.findings.map((finding) => `${finding.code} ${finding.message}`);
     expect(actual.sort()).toEqual(knownFindings.sort());
