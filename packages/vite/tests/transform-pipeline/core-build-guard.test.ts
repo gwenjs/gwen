@@ -166,12 +166,22 @@ it("a second import hits the cache", async () => {
   });
 });
 
+/** The dev define as a global: it is ABSENT when the app is loaded from source, not `undefined`. */
+interface DevHolder {
+  __GWEN_DEV__?: boolean | undefined;
+}
+
+function holdsDevFlag(g: typeof globalThis): g is typeof globalThis & DevHolder {
+  return g === globalThis;
+}
+
 it("a package with no ./module export passes when the app source has no dev define", async () => {
-  // The dev server loads `@gwenjs/app` from source in some setups: `__GWEN_DEV__` is then undefined.
-  const key = "__GWEN_DEV__";
-  const had = Object.hasOwn(globalThis, key);
-  const saved: unknown = Reflect.get(globalThis, key);
-  Reflect.deleteProperty(globalThis, key);
+  // The dev server loads `@gwenjs/app` from source in some setups: `__GWEN_DEV__` is then absent.
+  const holder = globalThis;
+  if (!holdsDevFlag(holder)) throw new Error("globalThis cannot hold the dev flag");
+  const had = Object.hasOwn(holder, "__GWEN_DEV__");
+  const saved = holder.__GWEN_DEV__;
+  delete holder.__GWEN_DEV__;
   try {
     await withRoot(async (root) => {
       writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
@@ -179,7 +189,7 @@ it("a package with no ./module export passes when the app source has no dev defi
       await expect(run(root, source, light)).resolves.toBeNull();
     });
   } finally {
-    if (had) Reflect.set(globalThis, key, saved);
+    if (had) holder.__GWEN_DEV__ = saved;
   }
 });
 
