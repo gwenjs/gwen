@@ -139,7 +139,7 @@ export function createSystemHandle(inner: GwenPlugin): {
 
   const isIsolatedNow = (): boolean => {
     const probe: unknown = readMember(inner, "_isIsolated");
-    return typeof probe === "function" && Boolean(Reflect.apply(probe, inner, []));
+    return typeof probe === "function" && Boolean(probe.apply(inner, []));
   };
 
   /** A system is active only when none of its inactive flags are set and it is not isolated. */

@@ -10,6 +10,7 @@
  */
 
 import type { GwenErrorTarget, GwenScopeMeta, PluginErrorContext } from "@gwenjs/schema";
+import { readMember } from "../utils/read-member.js";
 
 interface IsolationState {
   order: GwenErrorTarget[];
@@ -37,7 +38,7 @@ export function isThenable(value: unknown): value is PromiseLike<unknown> {
   return (
     (typeof value === "object" || typeof value === "function") &&
     value !== null &&
-    typeof Reflect.get(value, "then") === "function"
+    typeof readMember(value, "then") === "function"
   );
 }
 
@@ -131,7 +132,7 @@ function reportFailure(
 }
 
 function engineIsFaulted(engine: object): boolean {
-  return Reflect.get(engine, "state") === "faulted";
+  return readMember(engine, "state") === "faulted";
 }
 
 function forward(

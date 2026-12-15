@@ -4,6 +4,8 @@
  * Prod builds drop that branch. This module is not a public export.
  */
 
+import { readMember } from "../utils/read-member.js";
+
 interface LeakRegistry {
   register(target: object, heldValue: string, unregisterToken: object): void;
   unregister(unregisterToken: object): void;
@@ -27,7 +29,7 @@ let leakSerial = 0;
 function devRegistry(): LeakRegistry | undefined {
   if (__GWEN_DEV__) {
     if (leakRegistry === undefined) {
-      const ctor: unknown = Reflect.get(globalThis, "FinalizationRegistry");
+      const ctor: unknown = readMember(globalThis, "FinalizationRegistry");
       if (isLeakRegistryConstructor(ctor)) {
         leakRegistry = new ctor((label: string) => {
           console.warn(

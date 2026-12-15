@@ -5,6 +5,7 @@ import type {
   InitWasmOptions,
   GwenCoreGlueFactoryModule,
 } from "./wasm-bridge-types.js";
+import { readMember } from "../utils/read-member.js";
 
 // #region Module loading & initialization ─────────────────────────────────────
 
@@ -98,10 +99,10 @@ export async function loadGlueFactory(jsUrl: string): Promise<GwenCoreGlueFactor
   // Resolve to an absolute URL. `globalThis.location` is available in both
   // the main thread (window.location) and module workers (self.location).
   // Node has no `location`, so the glue URL is its own base.
-  const location: unknown = Reflect.get(globalThis, "location");
+  const location: unknown = readMember(globalThis, "location");
   const href: unknown =
     (typeof location === "object" && location !== null) || typeof location === "function"
-      ? Reflect.get(location, "href")
+      ? readMember(location, "href")
       : undefined;
   let absoluteUrl: string;
   try {

@@ -18,6 +18,7 @@ import {
 import { requiredPlugins } from "./plugin-requirements.js";
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { assertHookName } from "../hooks/hook-name.js";
+import { readMember } from "../utils/read-member.js";
 
 import type { ScopeEngine } from "../context/scope.js";
 
@@ -441,15 +442,15 @@ export class PluginRegistry implements PluginInstallHost {
               }
             }
             tracker.track(pluginName, event, registered);
-            const register = Reflect.get(target, "hook");
+            const register = readMember(target, "hook");
             if (typeof register !== "function") return undefined;
-            return Reflect.apply(register, target, [event, registered]);
+            return register.call(target, event, registered);
           };
         }
         if (prop === "callHook") return callHook;
         if (prop === "callHookParallel") return callHookParallel;
         if (prop === "callHookWith") return callHookWith;
-        return Reflect.get(target, prop);
+        return readMember(target, prop);
       },
     });
     return scoped;
@@ -489,7 +490,7 @@ export class PluginRegistry implements PluginInstallHost {
             this._recordProvide(pluginName, key, value);
           };
         }
-        return Reflect.get(target, prop);
+        return readMember(target, prop);
       },
     });
     // setup() receives this proxy. Pool dormancy looks the proxy up, not the class.
@@ -523,9 +524,9 @@ type LooseCall = (...args: readonly unknown[]) => unknown;
 
 /** Read a hookable method and keep the live hookable as `this`. */
 function readCall(target: object, prop: string): LooseCall {
-  const value: unknown = Reflect.get(target, prop);
+  const value: unknown = readMember(target, prop);
   if (typeof value !== "function") return () => undefined;
-  return (...args) => Reflect.apply(value, target, args);
+  return (...args) => value.apply(target, args);
 }
 
 /**

@@ -9,7 +9,7 @@
 
 import { createDisposable } from "../disposable.js";
 import type { ActorDefinition } from "../actor/runtime/types.js";
-import { readMember } from "../scene/runtime/read-member.js";
+import { readMember } from "../utils/read-member.js";
 import type { GwenScope } from "../context/scope.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import type { SceneFactory } from "../scene/runtime/define-scene.js";
@@ -35,13 +35,13 @@ export interface HotSceneFactory extends SceneFactory {
 
 function isSceneRecord(value: unknown): value is SceneRecord {
   if (typeof value !== "object" || value === null) return false;
-  return Reflect.get(value, "engines") instanceof Set;
+  return readMember(value, "engines") instanceof Set;
 }
 
 function isActorDefinition(value: unknown): value is ActorDefinition<unknown, unknown> {
   if (typeof value !== "object" || value === null) return false;
   if (!("__actorName__" in value) || !("plugin" in value)) return false;
-  const name: unknown = Reflect.get(value, "__actorName__");
+  const name: unknown = readMember(value, "__actorName__");
   return typeof name === "string";
 }
 
@@ -87,8 +87,8 @@ export function rememberSceneEngine(factory: object, engine: ScopeEngine): void 
 function isSystemHandle(value: unknown): value is SystemHandle {
   if (typeof value !== "object" || value === null) return false;
   return (
-    typeof Reflect.get(value, "pause") === "function" &&
-    typeof Reflect.get(value, "_scenePause") === "function"
+    typeof readMember(value, "pause") === "function" &&
+    typeof readMember(value, "_scenePause") === "function"
   );
 }
 

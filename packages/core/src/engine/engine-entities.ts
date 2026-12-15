@@ -24,6 +24,7 @@ import { unwrapEngine } from "./engine-local.js";
 
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "./types/engine.js";
 import type { GwenPluginEngine } from "@gwenjs/schema";
+import { readMember } from "../utils/read-member.js";
 
 type EngineParts6 = GwenPluginEngine & GwenEngineHooksFacet & GwenEngineStatsFacet;
 
@@ -532,11 +533,11 @@ export class EngineEntities {
   ): void {
     const defaults = def.defaults ?? {};
     for (const key of Object.keys(def.schema)) {
-      const provided = Reflect.get(data, key);
+      const provided = readMember(data, key);
       if (Object.prototype.hasOwnProperty.call(data, key) && provided !== undefined) {
         scratch[key] = provided;
       } else {
-        scratch[key] = Reflect.get(defaults, key);
+        scratch[key] = readMember(defaults, key);
       }
     }
   }

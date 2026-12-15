@@ -4,6 +4,7 @@ import type { WasmSurfaceHandle, WasmSurfaceSpec } from "@gwenjs/schema";
 import type { CoreVariant, WasmBridge, WasmEngineBase } from "./wasm-bridge-types.js";
 import { getWasmBridge } from "./wasm-bridge.js";
 import { poisonWasmBridge, toGwenWasmError } from "./wasm-errors.js";
+import { readMember } from "../utils/read-member.js";
 
 /** Thrown by `requireExports` when a declared name is absent. */
 const BridgeErrorCodes = {
@@ -76,7 +77,7 @@ class SurfaceHandle<Exports extends object = WasmEngineBase> implements WasmSurf
     const engine = this.bridge.engine();
     const missing: string[] = [];
     for (const name of this.names) {
-      if (typeof Reflect.get(engine, name) !== "function") missing.push(name);
+      if (typeof readMember(engine, name) !== "function") missing.push(name);
     }
     if (missing.length === 0) return;
     throw new GwenError(

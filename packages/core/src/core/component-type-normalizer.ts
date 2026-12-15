@@ -2,6 +2,7 @@ import type { ComponentDefinition, ComponentSchema } from "../schema";
 import type { ComponentType } from "../types/entity";
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../errors.generated";
+import { readMember } from "../utils/read-member.js";
 
 /**
  * Public component reference accepted by ECS APIs.
@@ -15,7 +16,7 @@ export function isComponentDefinition(
   value: unknown,
 ): value is ComponentDefinition<ComponentSchema> {
   return (
-    typeof value === "object" && value !== null && typeof Reflect.get(value, "name") === "string"
+    typeof value === "object" && value !== null && typeof readMember(value, "name") === "string"
   );
 }
 

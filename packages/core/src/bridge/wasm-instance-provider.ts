@@ -10,6 +10,7 @@ import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { toSentence } from "../core/error-classes/wasm.js";
 import type { GwenCoreGlueFactoryModule, GwenCoreGlueInstance } from "./wasm-bridge-types.js";
+import { readMember } from "../utils/read-member.js";
 
 export type WasmInstanceMode = "shared" | "isolated" | "auto";
 
@@ -281,7 +282,7 @@ function isWeakHandleConstructor(value: unknown): value is WeakHandleConstructor
  * The shared entry then keeps the bridge alive, so a collected bridge is not skipped.
  */
 export function weakHandle<T extends object>(target: T): WeakHandle<T> {
-  const ctor: unknown = Reflect.get(globalThis, "WeakRef");
+  const ctor: unknown = readMember(globalThis, "WeakRef");
   if (isWeakHandleConstructor(ctor)) {
     return new ctor(target);
   }

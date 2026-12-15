@@ -30,6 +30,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
 import { GwenActorError } from "../../core/error-classes/actor";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
+import { readMember } from "../../utils/read-member.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -355,7 +356,7 @@ export function useActor<Props, PublicAPI>(
     get(target, prop: string | symbol): unknown {
       // Priority 1: ActorHandle own methods
       if (typeof prop === "string" && _HANDLE_OWN_KEYS.has(prop)) {
-        return Reflect.get(target, prop);
+        return readMember(target, prop);
       }
 
       // Priority 2: PublicAPI property / method delegation
@@ -371,8 +372,8 @@ export function useActor<Props, PublicAPI>(
             // Throws while that factory still waits; calls the api once it exists.
             const first = onOwnEngine(() => actorDef._instances.values().next().value);
             if (pendingSafeApi(first, actorDef.__actorName__, "useActor")) {
-              const method: unknown = Reflect.get(handle, prop);
-              if (typeof method === "function") return Reflect.apply(method, undefined, args);
+              const method: unknown = readMember(handle, prop);
+              if (typeof method === "function") return method(...args);
             }
             throw new GwenActorError(
               ActorErrorCodes.NO_LIVE_INSTANCE,
@@ -387,13 +388,10 @@ export function useActor<Props, PublicAPI>(
           };
         }
         // A public API that is an object or a function is read in place. A primitive is boxed to read its properties.
-        const value: unknown =
-          typeof api === "object" || typeof api === "function"
-            ? Reflect.get(api, prop)
-            : Reflect.get(Object(api), prop);
+        const value: unknown = readMember(api, prop);
         if (typeof value === "function") {
           const wrapped = (...args: unknown[]): unknown =>
-            onOwnEngine(() => Reflect.apply(value, api, args));
+            onOwnEngine(() => value.apply(api, args));
           _methodCache.set(prop, wrapped);
           return wrapped;
         }
@@ -401,7 +399,7 @@ export function useActor<Props, PublicAPI>(
       }
 
       // Fallback: symbol or unknown prop
-      return Reflect.get(target, prop);
+      return readMember(target, prop);
     },
   });
   return handle as ActorHandle<Props, PublicAPI> & (PublicAPI extends void ? unknown : PublicAPI); // boundary: the Proxy answers keys of PublicAPI that the ActorHandle type does not declare, so the intersection with PublicAPI holds only at run time

@@ -1,4 +1,5 @@
 import type { ComponentDefinition, ComponentSchema } from "../schema.js";
+import { readMember } from "../utils/read-member.js";
 
 /** ES2021 global. The core `lib` is ES2020, so its type is declared here. */
 declare const AggregateError: new (errors: readonly unknown[], message: string) => Error;
@@ -51,7 +52,7 @@ function copyOwnFields(data: object): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
   for (const key in data) {
     if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
-    copy[key] = Reflect.get(data, key);
+    copy[key] = readMember(data, key);
   }
   return copy;
 }

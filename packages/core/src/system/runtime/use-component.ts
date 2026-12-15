@@ -5,6 +5,7 @@ import type { EntityId } from "../../engine/engine-api";
 import { warnPerEntityPath } from "../../engine/engine-internals";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "./define-system";
+import { readMember } from "../../utils/read-member.js";
 
 import type {
   GwenEngineHooksFacet,
@@ -49,13 +50,13 @@ function componentHandle<D extends ComponentDef>(
       if (typeof prop !== "string") return undefined;
       const comp = engine.getComponent(entityId, def);
       if (comp === undefined || !(prop in comp)) return undefined;
-      return Reflect.get(comp, prop);
+      return readMember(comp, prop);
     },
 
     set(_target, prop: string | symbol, value: unknown): boolean {
       if (typeof prop !== "string") return false;
       const patch: Partial<InferComponent<D>> = {};
-      Reflect.set(patch, prop, value);
+      Object.assign(patch, { [prop]: value });
       engine.addComponent(entityId, def, patch);
       return true;
     },

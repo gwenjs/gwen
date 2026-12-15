@@ -3,6 +3,7 @@ import { computeSchemaLayout, type SchemaLayout } from "../schema.js";
 import { entityGeneration, entityIndex, type EntityId } from "../types/entity.js";
 import type { StringPoolManager } from "../utils/string-pool.js";
 import type { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
+import { readMember } from "../utils/read-member.js";
 
 /** The layout of one component and the scratch record its cold writes reuse. */
 export interface StoredLayout {
@@ -22,7 +23,7 @@ function freezeValue(value: unknown): void {
   if (value === null || typeof value !== "object") return;
   if (Object.isFrozen(value)) return;
   Object.freeze(value);
-  for (const key of Object.keys(value)) freezeValue(Reflect.get(value, key));
+  for (const key of Object.keys(value)) freezeValue(readMember(value, key));
 }
 
 /**

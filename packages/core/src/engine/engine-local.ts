@@ -14,6 +14,7 @@ import { engineContext, GwenContextError, GwenContextErrorCodes } from "./contex
 import { createDisposable } from "../disposable";
 import { CoreErrorCodes } from "../errors.generated";
 import { engineDev } from "./dev-seam.js";
+import { readMember } from "../utils/read-member.js";
 
 /** Brand on {@link GwenEngineImpl}. The hooks proxy forwards it. */
 export const gwenEngineSelf = Symbol.for("@gwenjs/engine");
@@ -63,7 +64,7 @@ export function createEngineLocal<T>(
         },
       );
     }
-    if (Reflect.get(real.disposables, "closed")) {
+    if (readMember(real.disposables, "closed")) {
       throw new GwenError(
         CoreErrorCodes.ENGINE_DISPOSED,
         "Cannot create a per-engine value after engine.stop().",

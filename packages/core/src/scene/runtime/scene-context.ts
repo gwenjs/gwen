@@ -163,7 +163,7 @@ export function useSystem(plugin: GwenPlugin): SystemHandle {
   // the systems that depend on them.
   const discover: unknown = readMember(plugin, "_discover");
   if (typeof discover === "function") {
-    Reflect.apply(discover, plugin, []);
+    discover.apply(plugin, []);
   }
 
   // Wrap the plugin with pause/resume/destroy lifecycle gates.

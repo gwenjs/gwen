@@ -29,6 +29,7 @@ import { releaseChunkQuery } from "../engine/chunk-query.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import type { ComponentLayoutSource } from "../engine/engine-component-registry.js";
 import { createEntityId, entityIndex } from "../types/entity.js";
+import { readMember } from "../utils/read-member.js";
 
 /** Definition of one registered component, as the chunk query and the reader need it. */
 type Definition = ComponentDefinition<ComponentSchema>;
@@ -105,11 +106,11 @@ function checkPage(page: unknown, maxPageSize: number): GwenIntrospectionPageReq
   if (typeof page !== "object" || page === null) {
     throw pageInvalid("page", page, maxPageSize, "Expected an object.");
   }
-  const offset: unknown = Reflect.get(page, "offset");
+  const offset: unknown = readMember(page, "offset");
   if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0) {
     throw pageInvalid("offset", offset, maxPageSize, "Expected a safe integer of 0 or more.");
   }
-  const limit: unknown = Reflect.get(page, "limit");
+  const limit: unknown = readMember(page, "limit");
   if (
     typeof limit !== "number" ||
     !Number.isSafeInteger(limit) ||

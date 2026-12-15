@@ -24,6 +24,7 @@ import { isComponentDefinition } from "../../core/component-type-normalizer";
 import { CoreErrorCodes } from "../../errors.generated";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
+import { readMember } from "../../utils/read-member.js";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -122,7 +123,7 @@ function plainObject(value: unknown): value is Record<string, unknown> {
 
 function isPrefabValue(value: object): value is PrefabDefinition<readonly ComponentDef[]> {
   return (
-    Array.isArray(Reflect.get(value, "components")) && plainObject(Reflect.get(value, "extensions"))
+    Array.isArray(readMember(value, "components")) && plainObject(readMember(value, "extensions"))
   );
 }
 
@@ -130,13 +131,13 @@ function isSlotValue(
   value: object,
 ): value is { def: ComponentDef; defaults: Record<string, unknown> } {
   return (
-    isComponentDefinition(Reflect.get(value, "def")) && plainObject(Reflect.get(value, "defaults"))
+    isComponentDefinition(readMember(value, "def")) && plainObject(readMember(value, "defaults"))
   );
 }
 
 function copyDefaults(defaults: object): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
-  for (const key of Object.keys(defaults)) copy[key] = Reflect.get(defaults, key);
+  for (const key of Object.keys(defaults)) copy[key] = readMember(defaults, key);
   return copy;
 }
 

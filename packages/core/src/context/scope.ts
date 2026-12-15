@@ -26,6 +26,7 @@ import { getCurrentScope, _setCurrentScope } from "@gwenjs/kit";
 import { ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
+import { readMember } from "../utils/read-member.js";
 
 let _scopeIdCounter = 0;
 
@@ -208,11 +209,11 @@ export class GwenScope implements IGwenScope {
 /** `engine` is `GwenEngineBase` and has no frame counter. System hooks need one. */
 function isScopeEngine(value: unknown): value is ScopeEngine {
   if (typeof value !== "object" || value === null) return false;
-  const frameCount: unknown = Reflect.get(value, "frameCount");
-  const errors: unknown = Reflect.get(value, "errors");
+  const frameCount: unknown = readMember(value, "frameCount");
+  const errors: unknown = readMember(value, "errors");
   if (typeof frameCount !== "number") return false;
   if (typeof errors !== "object" || errors === null) return false;
-  return typeof Reflect.get(errors, "emit") === "function";
+  return typeof readMember(errors, "emit") === "function";
 }
 
 /**
@@ -221,7 +222,7 @@ function isScopeEngine(value: unknown): value is ScopeEngine {
  * that file imports `engine/context.ts`, which imports this file: a value import closes a cycle.
  */
 function realEngineOf(engine: ScopeEngine): ScopeEngine {
-  const inner: unknown = Reflect.get(engine, Symbol.for("@gwenjs/engine"));
+  const inner: unknown = readMember(engine, Symbol.for("@gwenjs/engine"));
   return isScopeEngine(inner) ? inner : engine;
 }
 
