@@ -126,8 +126,13 @@ describe("the entry installs config declarations", () => {
     expect(code.indexOf('await import("/src/plugin-dev.ts")')).toBeGreaterThan(positions[2] ?? 0);
     expect(code.indexOf('await import("/src/plugin-dev.ts")')).toBeLessThan(positions[3] ?? 0);
 
-    expect(await chunksOf("development")).toContain("config-dev-only-sentinel");
-    expect(await chunksOf("production")).not.toContain("config-dev-only-sentinel");
+    // The option is in the config, the sentinel in the plugin body: each one proves its own part.
+    const development = await chunksOf("development");
+    expect(development).toContain("config-dev-only-option");
+    expect(development).toContain("config-dev-only-sentinel");
+    const production = await chunksOf("production");
+    expect(production).not.toContain("config-dev-only-option");
+    expect(production).not.toContain("config-dev-only-sentinel");
   }, 120_000);
 });
 

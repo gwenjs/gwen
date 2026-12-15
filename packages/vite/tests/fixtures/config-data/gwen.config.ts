@@ -13,7 +13,7 @@ export default {
     {
       src: "/src/plugin-dev.ts",
       export: "PluginDev",
-      options: { tag: "config-dev-only-sentinel" },
+      options: { tag: "config-dev-only-option" },
       devOnly: true,
     },
   ],
