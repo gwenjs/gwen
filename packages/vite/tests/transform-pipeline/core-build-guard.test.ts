@@ -168,9 +168,10 @@ it("a second import hits the cache", async () => {
 
 it("a package with no ./module export passes when the app source has no dev define", async () => {
   // The dev server loads `@gwenjs/app` from source in some setups: `__GWEN_DEV__` is then undefined.
-  const saved = Object.getOwnPropertyDescriptor(globalThis, "__GWEN_DEV__");
-  const undef = { value: undefined, configurable: true, writable: true };
-  Object.defineProperty(globalThis, "__GWEN_DEV__", undef);
+  const key = "__GWEN_DEV__";
+  const had = Object.hasOwn(globalThis, key);
+  const saved: unknown = Reflect.get(globalThis, key);
+  Reflect.deleteProperty(globalThis, key);
   try {
     await withRoot(async (root) => {
       writeBuildPackage(root, "@fix/entryless", { moduleEntry: false });
@@ -178,7 +179,7 @@ it("a package with no ./module export passes when the app source has no dev defi
       await expect(run(root, source, light)).resolves.toBeNull();
     });
   } finally {
-    Object.defineProperty(globalThis, "__GWEN_DEV__", saved ?? undef);
+    if (had) Reflect.set(globalThis, key, saved);
   }
 });
 
