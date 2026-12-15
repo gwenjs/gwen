@@ -20,7 +20,7 @@
     "query.raw": { "bytesPerFrame": 4070, "bytesPerEntityFrame": 0 },
     "query.entities": { "bytesPerFrame": 165829, "bytesPerEntityFrame": 146.1 },
     "bulk.query": { "bytesPerFrame": 6014, "bytesPerEntityFrame": 0 },
-    "bulk.components": { "bytesPerFrame": 133220, "bytesPerEntityFrame": 128.1 },
+    "bulk.components": { "bytesPerFrame": 5640, "bytesPerEntityFrame": 0 },
     "pool.cycle": { "bytesPerFrame": 4148, "bytesPerEntityFrame": 0, "frames": 4 },
     "tween.tick": { "bytesPerFrame": 4731, "bytesPerEntityFrame": 0 },
     "entity.index": { "bytesPerFrame": 3342, "bytesPerEntityFrame": 0 },

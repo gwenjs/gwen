@@ -19,7 +19,7 @@
  * ```
  */
 
-import { createEntityId, unpackEntityId, type EntityId } from "../engine/engine-api";
+import { createEntityId, type EntityId } from "../engine/engine-api";
 import { CoreErrorCodes, GwenError } from "@gwenjs/schema";
 import { GwenWasmPanicError, toSentence } from "../core/error-classes/wasm";
 import {
@@ -94,6 +94,23 @@ import type {
 export { poisonWasmBridge, toGwenWasmError } from "./wasm-errors.js";
 
 // #region WasmBridge implementation (hot path — do not split) ─────────────────
+
+/** Eight bytes that split one BigInt entity id into its two uint32 lanes. */
+const ID_LANES = new DataView(new ArrayBuffer(8));
+
+/**
+ * Fill `slots` and `gens` from `entities`. A BigInt written to a DataView and
+ * read back as two uint32 lanes allocates nothing. `unpackEntityId` builds an
+ * object and two BigInts per id. `entityIndex` and `entityGeneration` still
+ * allocated on ids with a generation above 0 (measured, bench/alloc).
+ */
+function splitEntityIds(entities: EntityId[], slots: Uint32Array, gens: Uint32Array): void {
+  for (let i = 0; i < entities.length; i++) {
+    ID_LANES.setBigUint64(0, uncheckedAt(entities, i), true);
+    slots[i] = ID_LANES.getUint32(0, true);
+    gens[i] = ID_LANES.getUint32(4, true);
+  }
+}
 
 /**
  * Concrete implementation of `WasmBridge`.
@@ -819,11 +836,7 @@ export class WasmBridgeImpl implements WasmBridge {
     // Build flat Uint32Array pairs for slots/gens (two separate arrays for Rust).
     const slots = new Uint32Array(n);
     const gens = new Uint32Array(n);
-    for (let i = 0; i < n; i++) {
-      const { index, generation } = unpackEntityId(uncheckedAt(entities, i));
-      slots[i] = index;
-      gens[i] = generation;
-    }
+    splitEntityIds(entities, slots, gens);
 
     // Pre-allocate the output buffer (pre-zeroed by the JS runtime).
     const outBuf = new Uint8Array(n * componentSize);
@@ -840,11 +853,7 @@ export class WasmBridgeImpl implements WasmBridge {
 
     const slots = new Uint32Array(n);
     const gens = new Uint32Array(n);
-    for (let i = 0; i < n; i++) {
-      const { index, generation } = unpackEntityId(uncheckedAt(entities, i));
-      slots[i] = index;
-      gens[i] = generation;
-    }
+    splitEntityIds(entities, slots, gens);
 
     // Pass data as a Uint8Array view over the Float32Array buffer — no copy.
     const dataBytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
