@@ -189,9 +189,10 @@ function tail(file) {
  * @param {string} url
  * @param {import("node:child_process").ChildProcess} child
  * @param {string} logPath
+ * @param {number} timeoutMs
  */
-async function waitForPing(url, child, logPath) {
-  const deadline = Date.now() + 30_000;
+async function waitForPing(url, child, logPath, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
   let last = "no response";
   while (Date.now() < deadline) {
     if (child.exitCode !== null || child.signalCode !== null) {
@@ -209,30 +210,72 @@ async function waitForPing(url, child, logPath) {
   throw new Error(`STACK:REGISTRY_TIMEOUT: ${last}\n${tail(logPath)}`);
 }
 
+const REGISTER_TRIES = 3;
+const REGISTER_RETRY_MS = 200;
+const REQUEST_TIMEOUT_MS = 5000;
+const PING_TIMEOUT_MS = 30_000;
+
+/**
+ * The code a failed fetch reports: `error.cause.code` for a reset or a refusal (fetch wraps the socket error),
+ * "TIMEOUT" for an aborted per-try limit (name TimeoutError, no code).
+ * @param {unknown} error
+ * @returns {string}
+ */
+function fetchFailureCode(error) {
+  if (error instanceof Error && error.name === "TimeoutError") return "TIMEOUT";
+  const cause = error instanceof Error ? error.cause : undefined;
+  if (cause && typeof cause === "object" && "code" in cause && typeof cause.code === "string") {
+    return cause.code;
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 /**
  * Verdaccio does not accept an arbitrary bearer token. Register a throw-away htpasswd user and keep the returned token.
+ * A reset or a per-try timeout is transient: the PUT is sent again, 3 tries in all, 200 ms apart.
+ * A refusal, any HTTP status and a missing token are final.
  * @param {string} url
  * @param {string} [user]
  * @param {string} [password]
+ * @param {{ requestTimeoutMs?: number }} [options]
  * @returns {Promise<string>}
  */
 async function registerStackUser(
   url,
   user = "stack",
   password = `pw-${randomBytes(16).toString("hex")}`,
+  { requestTimeoutMs = REQUEST_TIMEOUT_MS } = {},
 ) {
-  const response = await fetch(`${url}-/user/org.couchdb.user:${user}`, {
-    method: "PUT",
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify({ name: user, password, email: "stack@example.com" }),
-  });
-  const text = await response.text();
-  if (!response.ok) throw new Error(`STACK:REGISTRY_AUTH: ${response.status} ${text}`);
-  const body = JSON.parse(text);
-  if (typeof body.token !== "string" || body.token.length === 0) {
-    throw new Error(`STACK:REGISTRY_AUTH: missing token ${text}`);
+  for (let attempt = 1; ; attempt += 1) {
+    /** @type {string} */
+    let text;
+    /** @type {Response} */
+    let response;
+    try {
+      response = await fetch(`${url}-/user/org.couchdb.user:${user}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", accept: "application/json" },
+        body: JSON.stringify({ name: user, password, email: "stack@example.com" }),
+        signal: AbortSignal.timeout(requestTimeoutMs),
+      });
+      text = await response.text();
+    } catch (error) {
+      const code = fetchFailureCode(error);
+      if ((code === "ECONNRESET" || code === "TIMEOUT") && attempt < REGISTER_TRIES) {
+        await delay(REGISTER_RETRY_MS);
+        continue;
+      }
+      throw new Error(`STACK:REGISTRY_AUTH: ${code} after ${attempt} attempts`);
+    }
+    if (!response.ok) {
+      throw new Error(`STACK:REGISTRY_AUTH: ${response.status} after ${attempt} attempts\n${text}`);
+    }
+    const body = JSON.parse(text);
+    if (typeof body.token !== "string" || body.token.length === 0) {
+      throw new Error(`STACK:REGISTRY_AUTH: missing token after ${attempt} attempts\n${text}`);
+    }
+    return body.token;
   }
-  return body.token;
 }
 
 /**
@@ -305,7 +348,22 @@ function rethrowIfFailed(failed, failure) {
 }
 
 /**
- * @param {{ bin?: string, command?: string, args?: string[] }} [options]
+ * A registry that never answers its ping is relaunched once (a stalled start); one that exits is not.
+ * @param {unknown} error
+ * @returns {boolean}
+ */
+function isPingTimeout(error) {
+  return error instanceof Error && error.message.startsWith("STACK:REGISTRY_TIMEOUT");
+}
+
+/**
+ * @typedef {{ bin?: string, command?: string, args?: string[], requestTimeoutMs?: number, pingTimeoutMs?: number }} RegistryOptions
+ * `pingTimeoutMs`: how long one launch may fail its ping (default 30000), for each of the two launches.
+ * `requestTimeoutMs`: per-try limit of the user PUT (default 5000).
+ */
+
+/**
+ * @param {RegistryOptions} [options]
  * @param {(ctx: { url: string, npmrc: string, storage: string }) => unknown} fn
  */
 export async function withRegistry(options = {}, fn) {
@@ -320,18 +378,34 @@ export async function withRegistry(options = {}, fn) {
   /** @type {unknown} */
   let failure;
   try {
-    const port = await freePort();
     const configPath = path.join(tempDir, "config.json");
-    const config = buildConfig({ storage, port });
-    config.auth = { htpasswd: { file: path.join(tempDir, "htpasswd") } };
-    // JSON is valid YAML; Verdaccio reads this file.
-    writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
-    const launch = verdaccioLaunch(configPath, port, options);
-    child = spawnDetached(launch.command, launch.args, tempDir);
-    await onceSpawned(child);
+    const logPath = path.join(tempDir, "verdaccio.log");
+    const pingTimeoutMs = options.pingTimeoutMs ?? PING_TIMEOUT_MS;
+    let port = 0;
+    for (let launchNumber = 1; ; launchNumber += 1) {
+      port = await freePort();
+      const config = buildConfig({ storage, port });
+      config.auth = { htpasswd: { file: path.join(tempDir, "htpasswd") } };
+      // JSON is valid YAML; Verdaccio reads this file.
+      writeFileSync(configPath, `${JSON.stringify(config, null, 2)}\n`);
+      const launch = verdaccioLaunch(configPath, port, options);
+      child = spawnDetached(launch.command, launch.args, tempDir);
+      await onceSpawned(child);
+      try {
+        await waitForPing(`http://127.0.0.1:${port}/`, child, logPath, pingTimeoutMs);
+        break;
+      } catch (error) {
+        if (launchNumber > 1 || !isPingTimeout(error)) throw error;
+        await killProcessGroup(child);
+        child = undefined;
+      }
+    }
     const url = `http://127.0.0.1:${port}/`;
-    await waitForPing(url, child, path.join(tempDir, "verdaccio.log"));
-    const token = (await registerStackUser(url)).replace(/\s+/g, "");
+    const token = (
+      await registerStackUser(url, undefined, undefined, {
+        requestTimeoutMs: options.requestTimeoutMs,
+      })
+    ).replace(/\s+/g, "");
     const npmrc = path.join(tempDir, "npmrc");
     writeFileSync(npmrc, `//127.0.0.1:${port}/:_authToken=${token}\n`);
     result = await fn({ url, npmrc, storage });

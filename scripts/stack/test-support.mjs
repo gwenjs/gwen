@@ -160,23 +160,33 @@ export function satisfiesCaret(text, base) {
   return comparePrerelease(version.prerelease, ["alpha", "0"]) >= 0;
 }
 
+const PING_TRIES = 3;
+
 /**
  * What a check for "the registry is gone" sees at `url`: the error code, or "CONNECTED".
- * A fresh socket cannot be reset: a connect() to a closed loopback port can only be refused.
+ * A fresh socket cannot be reset by a closed loopback port, yet a reset was seen on CI (cause unknown).
+ * An ECONNRESET is tried again on a new socket, 3 tries at most; every other outcome is final.
  * fetch reuses a keep-alive socket the dead server left in its pool, and that one answers ECONNRESET.
  * @param {string} url
+ * @param {{ connect?: typeof connect }} [options] `connect` opens the socket (a test can script it)
  * @returns {Promise<unknown>}
  */
-export function pingOutcome(url) {
+export async function pingOutcome(url, { connect: open = connect } = {}) {
   const { hostname, port } = new URL(url);
-  return new Promise((resolve) => {
-    const socket = connect({ host: hostname, port: Number(port) });
-    socket.once("connect", () => {
-      socket.destroy();
-      resolve("CONNECTED");
+  /** @type {unknown} */
+  let outcome;
+  for (let attempt = 1; attempt <= PING_TRIES; attempt += 1) {
+    outcome = await new Promise((resolve) => {
+      const socket = open({ host: hostname, port: Number(port) });
+      socket.once("connect", () => {
+        socket.destroy();
+        resolve("CONNECTED");
+      });
+      socket.once("error", (error) => {
+        resolve("code" in error ? error.code : undefined);
+      });
     });
-    socket.once("error", (error) => {
-      resolve("code" in error ? error.code : undefined);
-    });
-  });
+    if (outcome !== "ECONNRESET") return outcome;
+  }
+  return outcome;
 }
