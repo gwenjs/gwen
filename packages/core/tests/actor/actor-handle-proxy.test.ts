@@ -86,6 +86,39 @@ describe("ActorHandle Proxy — method delegation", () => {
 
     (handle as unknown as { move(x: number, y: number): void }).move(10, 20);
     expect(moveSpy).toHaveBeenCalledWith(10, 20);
+
+    // A primitive public API is boxed: its methods run on the value, not on the prototype.
+    const primitives = await createEngine();
+    try {
+      const Str = defineActor("PrimString", SimplePrefab, (): string => "hello");
+      const Num = defineActor("PrimNumber", SimplePrefab, (): number => 42);
+      const Bool = defineActor("PrimBoolean", SimplePrefab, (): boolean => true);
+      const Big = defineActor("PrimBigint", SimplePrefab, (): bigint => 7n);
+      const Sym = defineActor("PrimSymbol", SimplePrefab, (): symbol => Symbol("s"));
+      for (const actor of [Str, Num, Bool, Big, Sym]) {
+        await primitives.use(actor._plugin);
+        actor._plugin.spawn?.();
+      }
+      let upper: unknown;
+      let fixed: unknown;
+      let flag: unknown;
+      let big: unknown;
+      let description: unknown;
+      primitives.run(() => {
+        upper = useActor(Str).toUpperCase();
+        fixed = useActor(Num).toFixed(1);
+        flag = useActor(Bool).toString();
+        big = useActor(Big).toString();
+        description = useActor(Sym).description;
+      });
+      expect(upper).toBe("HELLO");
+      expect(fixed).toBe("42.0");
+      expect(flag).toBe("true");
+      expect(big).toBe("7");
+      expect(description).toBe("s");
+    } finally {
+      await primitives.stop();
+    }
   });
 
   it("delegates property reads (non-function values)", async () => {
