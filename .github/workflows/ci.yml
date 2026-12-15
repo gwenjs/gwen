@@ -904,7 +904,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
-    # Shard 1 of 3. Per-binary times, runs 49316675877 and 49341096901: lib 339-464 s, core_errors 230-483 s,
+    # Shard 1 of 5. Per-binary times, runs 49316675877 and 49341096901: lib 339-464 s, core_errors 230-483 s,
     # engine_core 146-310 s, link_bulk 243 s, chunk_store_layout 200 s, transform_lifecycle 160 s,
     # bitset_total 146 s, ecs_proptest 99 s. About 35 minutes, under the 82 minutes that are never raised.
     timeout-minutes: 82
@@ -934,7 +934,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
-    # Shard 2 of 3: archetype_storage alone, 2488-3568 s in runs 49316675877 and 49341096901 (about 60 minutes).
+    # Shard 2 of 5: archetype_storage alone, 2488-3568 s in runs 49316675877 and 49341096901 (about 60 minutes).
     # Under the 82 minutes that are never raised.
     timeout-minutes: 82
     env:
@@ -961,8 +961,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: [changes]
     if: needs.changes.outputs.miri_full == 'true'
-    # Shard 3 of 3: every other gwen-core test binary, each under 15 s in runs 49316675877 and 49341096901.
-    # Under the 82 minutes that are never raised.
+    # Shard 3 of 5: the 27 binaries before module_direction. Run 49488483597: all done 8 minutes after the
+    # job start (07:30 to 07:38). Under the 82 minutes that are never raised.
     timeout-minutes: 82
     env:
       MIRI_TOOLCHAIN: nightly-2026-10-01
@@ -977,11 +977,81 @@ jobs:
           prefix-key: v1-miri-full-rest-2026-12-15
           workspaces: '. -> target'
           cache-on-failure: true
-      - name: Miri gwen-core other binaries
+      - name: Miri gwen-core binaries before module_direction
         # Test binaries read source files: Miri isolation blocks open (run 49316675877).
         env:
           MIRIFLAGS: -Zmiri-disable-isolation
-        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test bindings_engine_layout --test bindings_physics2d_layout --test bindings_physics3d_body --test bindings_physics3d_character --test bindings_physics3d_collider --test bindings_physics3d_force --test bindings_physics3d_joint --test bindings_physics3d_kinematic --test bindings_physics3d_nav --test bindings_physics3d_query --test bindings_physics3d_world --test build_tools_test --test bulk_ops_layout --test chunk_exports --test deterministic_maps --test doc_plain_exports --test ecs_migration_alloc --test engine_bulk --test engine_entity --test engine_transform2d --test engine_transform3d --test entity_tests --test extended_tests --test fingerprint --test instance_state --test link_physics2d --test link_physics3d --test module_direction --test no_global_state --test physics2d_body_node --test physics2d_bulk_path --test physics2d_errors --test physics2d_events --test physics2d_export_results --test physics2d_float_probe --test physics2d_hierarchy_pose --test physics2d_length_unit --test physics2d_one_way --test physics2d_panic_results --test physics2d_parent_move --test physics2d_pose_ownership --test physics2d_rapier_036 --test physics2d_read_scratch --test physics2d_world_layout --test physics3d_body_node --test physics3d_cc_joint_probe --test physics3d_cc_joint_results --test physics3d_collider_probe --test physics3d_collider_results --test physics3d_errors --test physics3d_events --test physics3d_export_results --test physics3d_extended_tests --test physics3d_float_probe --test physics3d_magnitude_probe --test physics3d_nav_state --test physics3d_navgrid_path --test physics3d_overlap_bulk --test physics3d_panic_results --test physics3d_rapier_036 --test physics3d_step_alloc --test physics3d_world_layout --test physics_common --test physics_step_alloc --test physics_step_miri --test physics_unsync_callbacks --test shared_buffer --test shared_buffer_drop --test stats_json --test storage_models_equivalence --test transform3d_has --test transform3d_store --test transform_add_bounds --test transform_has --test transform_history --test transform_parent_move --test transform_propagation --test unsafe_sites --test wasm_bindgen_tests
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test bindings_engine_layout --test bindings_physics2d_layout --test bindings_physics3d_body --test bindings_physics3d_character --test bindings_physics3d_collider --test bindings_physics3d_force --test bindings_physics3d_joint --test bindings_physics3d_kinematic --test bindings_physics3d_nav --test bindings_physics3d_query --test bindings_physics3d_world --test build_tools_test --test bulk_ops_layout --test chunk_exports --test deterministic_maps --test doc_plain_exports --test ecs_migration_alloc --test engine_bulk --test engine_entity --test engine_transform2d --test engine_transform3d --test entity_tests --test extended_tests --test fingerprint --test instance_state --test link_physics2d --test link_physics3d
+
+  rust-miri-full-direction:
+    name: Miri full direction ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # Shard 4 of 5: the 17 module_direction tests in 5 groups of 3 or 4. Run 49488483597: that binary alone ran
+    # 74 minutes for 9 tests, the slowest 8 to 12 minutes each. 4 tests * 12 minutes = 48 minutes plus the
+    # build, under the 82 minutes that are never raised.
+    timeout-minutes: 82
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: 1
+            tests: new_surface_ref_leak_names_file_rule_and_line real_scan_root_alias_has_no_hit physics_ref_record_boundaries_and_comment_and_test_items_count physics_modules_are_read_from_lib_rs_cfg_forms
+          - group: 2
+            tests: scanner_boundaries_for_surface_ref_and_js_name bindings_keeps_strides_on_two_separate_use_lines physics_ref_stale_record_and_recorded_hit_pass real_scan_physics_ref_set_files_and_record
+          - group: 3
+            tests: known_exception_at_count_passes_and_one_more_fails engine_files_hold_the_six_methods_and_have_no_direction_hit physics_ref_physics_side_and_link_exempt_lookalikes_fail
+          - group: 4
+            tests: stale_exception_asks_to_remove_the_entry engine_struct_holds_only_the_core_and_physics_fields physics_ref_feature_word_and_mod_line_are_not_hits
+          - group: 5
+            tests: real_scan_surface_ref_and_js_name_match_day_one_lists physics_ref_new_hit_names_file_rule_and_line physics_ref_through_link_is_a_hit_and_boundaries_hold
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          prefix-key: v1-miri-full-direction-2026-12-15
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Miri gwen-core module_direction tests
+        # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test module_direction -- --exact ${{ matrix.tests }}
+
+  rust-miri-full-tail:
+    name: Miri full tail
+    runs-on: ubuntu-latest
+    needs: [changes]
+    if: needs.changes.outputs.miri_full == 'true'
+    # Shard 5 of 5: the 51 binaries after module_direction. Not measured in run 49488483597 (cancelled before
+    # them). Estimate: each under 15 s in run 49316675877, so about 13 minutes plus the build.
+    # Under the 82 minutes that are never raised: split again from the next run if it goes over.
+    timeout-minutes: 82
+    env:
+      MIRI_TOOLCHAIN: nightly-2026-10-01
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: dtolnay/rust-toolchain@7e38f4b43b4db5c8dd498af069a4f6196df1d067 # master
+        with:
+          toolchain: ${{ env.MIRI_TOOLCHAIN }}
+          components: miri, rust-src
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
+        with:
+          prefix-key: v1-miri-full-tail-2026-12-15
+          workspaces: '. -> target'
+          cache-on-failure: true
+      - name: Miri gwen-core binaries after module_direction
+        # Test binaries read source files: Miri isolation blocks open (run 49316675877).
+        env:
+          MIRIFLAGS: -Zmiri-disable-isolation
+        run: cargo +${{ env.MIRI_TOOLCHAIN }} miri test --no-fail-fast -p gwen-core --test no_global_state --test physics2d_body_node --test physics2d_bulk_path --test physics2d_errors --test physics2d_events --test physics2d_export_results --test physics2d_float_probe --test physics2d_hierarchy_pose --test physics2d_length_unit --test physics2d_one_way --test physics2d_panic_results --test physics2d_parent_move --test physics2d_pose_ownership --test physics2d_rapier_036 --test physics2d_read_scratch --test physics2d_world_layout --test physics3d_body_node --test physics3d_cc_joint_probe --test physics3d_cc_joint_results --test physics3d_collider_probe --test physics3d_collider_results --test physics3d_errors --test physics3d_events --test physics3d_export_results --test physics3d_extended_tests --test physics3d_float_probe --test physics3d_magnitude_probe --test physics3d_nav_state --test physics3d_navgrid_path --test physics3d_overlap_bulk --test physics3d_panic_results --test physics3d_rapier_036 --test physics3d_step_alloc --test physics3d_world_layout --test physics_common --test physics_step_alloc --test physics_step_miri --test physics_unsync_callbacks --test shared_buffer --test shared_buffer_drop --test stats_json --test storage_models_equivalence --test transform3d_has --test transform3d_store --test transform_add_bounds --test transform_has --test transform_history --test transform_parent_move --test transform_propagation --test unsafe_sites --test wasm_bindgen_tests
 
   rust-miri-physics:
     name: Miri physics full
@@ -1437,7 +1507,7 @@ jobs:
   ci-status:
     name: CI Status
     runs-on: ubuntu-latest
-    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-physics, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro]
+    needs: [changes, lint, rust, rust-lint, script-tests, typescript, ts-plan, typescript-tests, bench, api-surface, storage-bench, alloc-gate, agent-hygiene, verify-red, rust-miri, rust-miri-step, rust-miri-full, rust-miri-full-archetype, rust-miri-full-rest, rust-miri-full-direction, rust-miri-full-tail, rust-miri-physics, wasm-size, rust-deny, docs-check, example-smoke, browser-wasm, vite-hmr-e2e, glue-shape, npm-audit, wasm-capacity, stack-pack, plugin-conformance-selftest, plugin-conformance-matrix, one-copy, wasm-repro]
     if: always()
     steps:
       # A skipped job (draft, or a path this run did not select) is not a failure.
@@ -1463,6 +1533,8 @@ jobs:
             "${{ needs['rust-miri-full'].result }}" \
             "${{ needs['rust-miri-full-archetype'].result }}" \
             "${{ needs['rust-miri-full-rest'].result }}" \
+            "${{ needs['rust-miri-full-direction'].result }}" \
+            "${{ needs['rust-miri-full-tail'].result }}" \
             "${{ needs['rust-miri-physics'].result }}" \
             "${{ needs['wasm-size'].result }}" \
             "${{ needs['rust-deny'].result }}" \
