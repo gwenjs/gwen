@@ -22,11 +22,6 @@ function keysOf(value: unknown): string[] {
   return typeof value === "object" && value !== null ? Object.keys(value) : [];
 }
 
-function fieldOf(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
-  return Object.entries(value).find(([name]) => name === key)?.[1];
-}
-
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -38,8 +33,10 @@ function publishedPackages(): string[] {
     const rel = `packages/${dir}/package.json`;
     if (!existsSync(path.join(root, rel))) continue;
     const pkg: unknown = JSON.parse(text(rel));
-    const name = fieldOf(pkg, "name");
-    if (fieldOf(pkg, "private") !== true && typeof name === "string") {
+    if (typeof pkg !== "object" || pkg === null) continue;
+    const name = Object.hasOwn(pkg, "name") && "name" in pkg ? pkg.name : undefined;
+    const isPrivate = Object.hasOwn(pkg, "private") && "private" in pkg ? pkg.private : undefined;
+    if (isPrivate !== true && typeof name === "string") {
       names.push(name.replace(/^@gwenjs\//, ""));
     }
   }
@@ -98,10 +95,21 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
     const inManifest = keysOf(manifest).map((key) => key.replace(/^packages\//, ""));
     expect(inManifest.length).toBeGreaterThanOrEqual(11);
     const config: unknown = JSON.parse(text("release-please-config.json"));
-    const groups = fieldOf(config, "linked-versions");
-    const linked = (Array.isArray(groups) ? groups : [])
+    const groups =
+      typeof config === "object" &&
+      config !== null &&
+      Object.hasOwn(config, "linked-versions") &&
+      "linked-versions" in config
+        ? config["linked-versions"]
+        : undefined;
+    const groupList: unknown[] = Array.isArray(groups) ? groups : [];
+    const linked = groupList
       .flatMap((group) => {
-        const components = fieldOf(group, "components");
+        if (typeof group !== "object" || group === null) return [];
+        const components =
+          Object.hasOwn(group, "components") && "components" in group
+            ? group.components
+            : undefined;
         return Array.isArray(components) ? components : [];
       })
       .map((component) => String(component).replace(/^packages\//, ""));
@@ -192,6 +200,10 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
       rule4,
     )?.[1];
     const kit: unknown = JSON.parse(text("packages/plugin-conformance/package.json"));
+    const kitExports =
+      typeof kit === "object" && kit !== null && Object.hasOwn(kit, "exports") && "exports" in kit
+        ? kit.exports
+        : undefined;
     const facts: Record<string, boolean> = {
       "uses: gwenjs/gwen/.github/workflows/<file>@v1-alpha": usesPath !== undefined,
       "the workflow file exists": usesPath !== undefined && existsSync(path.join(root, usesPath)),
@@ -200,7 +212,7 @@ describe("CONTRIBUTING.md: where official plugins live", () => {
         "a full commit SHA of gwenjs/gwen is accepted",
       ),
       "@gwenjs/plugin-conformance/vitest": mentions(rule4, "@gwenjs/plugin-conformance/vitest"),
-      "the kit exports ./vitest": keysOf(fieldOf(kit, "exports")).includes("./vitest"),
+      "the kit exports ./vitest": keysOf(kitExports).includes("./vitest"),
       "tests/plugin.conformance.test.ts": mentions(rule4, "tests/plugin.conformance.test.ts"),
       "public-api.snap.json": mentions(rule4, "public-api.snap.json"),
     };

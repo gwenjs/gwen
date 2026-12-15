@@ -53,11 +53,6 @@ function jsonFences(rel: string): unknown[] {
     .map((fence): unknown => JSON.parse(fence.code));
 }
 
-function field(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
-  return Object.entries(value).find(([name]) => name === key)?.[1];
-}
-
 function prefix(rel: string): string {
   return rel.startsWith("docs/fr/") ? "/fr" : "";
 }
@@ -74,12 +69,21 @@ function outline(rel: string): string[] {
   return lines;
 }
 
-/** Names a public-api snapshot lists for `entry`. */
-function snapshotNames(pkg: string, entry: string): string[] {
-  const snap: unknown = JSON.parse(text(`packages/${pkg}/public-api.snap.json`));
-  const own = field(snap, entry);
-  const values = field(own, "values");
-  const types = field(own, "types");
+/** The parsed public-api snapshot of `pkg`. */
+function snapshot(pkg: string): unknown {
+  return JSON.parse(text(`packages/${pkg}/public-api.snap.json`));
+}
+
+/** Names one snapshot entry lists, as `values` and `types`. */
+function snapshotNames(own: unknown): string[] {
+  const values =
+    typeof own === "object" && own !== null && Object.hasOwn(own, "values") && "values" in own
+      ? own.values
+      : undefined;
+  const types =
+    typeof own === "object" && own !== null && Object.hasOwn(own, "types") && "types" in own
+      ? own.types
+      : undefined;
   return [...(Array.isArray(values) ? values : []), ...(Array.isArray(types) ? types : [])].map(
     String,
   );
@@ -163,9 +167,33 @@ describe("extending a plugin docs", () => {
 
   it.each(PAGES)("%s names the surface that exists in the public snapshots", (rel) => {
     const page = text(rel);
-    const kit = snapshotNames("kit", "./plugin");
-    const schema = snapshotNames("schema", ".");
-    const core = snapshotNames("core", ".");
+    const kitSnap = snapshot("kit");
+    const schemaSnap = snapshot("schema");
+    const coreSnap = snapshot("core");
+    const kit = snapshotNames(
+      typeof kitSnap === "object" &&
+        kitSnap !== null &&
+        Object.hasOwn(kitSnap, "./plugin") &&
+        "./plugin" in kitSnap
+        ? kitSnap["./plugin"]
+        : undefined,
+    );
+    const schema = snapshotNames(
+      typeof schemaSnap === "object" &&
+        schemaSnap !== null &&
+        Object.hasOwn(schemaSnap, ".") &&
+        "." in schemaSnap
+        ? schemaSnap["."]
+        : undefined,
+    );
+    const core = snapshotNames(
+      typeof coreSnap === "object" &&
+        coreSnap !== null &&
+        Object.hasOwn(coreSnap, ".") &&
+        "." in coreSnap
+        ? coreSnap["."]
+        : undefined,
+    );
     const names: readonly [string, readonly string[]][] = [
       ["createExtensionRegistry", kit],
       ["GwenExtensionService", schema],
@@ -193,18 +221,56 @@ describe("extending a plugin docs", () => {
 
   it.each(PAGES)("%s shows a base manifest and an extension manifest that follow rule 7", (rel) => {
     const [base, extension] = jsonFences(rel);
-    const exportsOf = field(base, "exports");
+    if (typeof base !== "object" || base === null)
+      throw new Error("base manifest is not an object");
+    if (typeof extension !== "object" || extension === null)
+      throw new Error("extension manifest is not an object");
+    const exportsOf =
+      Object.hasOwn(base, "exports") && "exports" in base ? base.exports : undefined;
     expect(
       Object.keys(typeof exportsOf === "object" && exportsOf !== null ? exportsOf : {}),
     ).toEqual([".", "./module", "./extension"]);
-    expect(typeof field(field(base, "gwen"), "hookNamespace")).toBe("string");
-    const peers = field(extension, "peerDependencies");
-    const dev = field(extension, "devDependencies");
-    const extended = field(field(extension, "gwen"), "extends");
+    const baseGwen = Object.hasOwn(base, "gwen") && "gwen" in base ? base.gwen : undefined;
+    const hookNamespace =
+      typeof baseGwen === "object" &&
+      baseGwen !== null &&
+      Object.hasOwn(baseGwen, "hookNamespace") &&
+      "hookNamespace" in baseGwen
+        ? baseGwen.hookNamespace
+        : undefined;
+    expect(typeof hookNamespace).toBe("string");
+    const peers =
+      Object.hasOwn(extension, "peerDependencies") && "peerDependencies" in extension
+        ? extension.peerDependencies
+        : undefined;
+    const dev =
+      Object.hasOwn(extension, "devDependencies") && "devDependencies" in extension
+        ? extension.devDependencies
+        : undefined;
+    const extensionGwen =
+      Object.hasOwn(extension, "gwen") && "gwen" in extension ? extension.gwen : undefined;
+    const extended =
+      typeof extensionGwen === "object" &&
+      extensionGwen !== null &&
+      Object.hasOwn(extensionGwen, "extends") &&
+      "extends" in extensionGwen
+        ? extensionGwen.extends
+        : undefined;
     expect(extended).toEqual(["score"]);
-    expect(field(peers, "score")).toMatch(/^\^\d+\.\d+\.\d+$/);
-    expect(field(dev, "score")).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(field(extension, "dependencies")).toBeUndefined();
+    const peerScore =
+      typeof peers === "object" &&
+      peers !== null &&
+      Object.hasOwn(peers, "score") &&
+      "score" in peers
+        ? peers.score
+        : undefined;
+    const devScore =
+      typeof dev === "object" && dev !== null && Object.hasOwn(dev, "score") && "score" in dev
+        ? dev.score
+        : undefined;
+    expect(peerScore).toMatch(/^\^\d+\.\d+\.\d+$/);
+    expect(devScore).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(Object.hasOwn(extension, "dependencies")).toBe(false);
   });
 
   it("the EN and FR pages have the same headings and anchors, and the FR links stay in /fr", () => {
