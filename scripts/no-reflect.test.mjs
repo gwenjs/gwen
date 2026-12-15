@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { findLines } from "./no-reflect.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SCRIPT = join(repoRoot, "scripts/no-reflect.mjs");
@@ -97,7 +98,7 @@ test("accepts strings, comments, member names and descriptor save and restore", 
   });
 });
 
-test("scans every extension and skips nested dist, node_modules, generated glue and untracked files", () => {
+test("scans every extension and skips nested dist, node_modules and untracked files", () => {
   const hit = `${WORD}.get(a, b);\n`;
   const scanned = ["a.ts", "a.mts", "a.cts", "a.tsx", "a.js", "a.mjs", "a.cjs"];
   const skipped = [
@@ -106,7 +107,6 @@ test("scans every extension and skips nested dist, node_modules, generated glue 
     "a/b/dist/c/x.js",
     "node_modules/x.js",
     "pkg/node_modules/y/x.js",
-    "scripts/fixtures/wasm-factory/glue.js",
     "notes.md",
   ];
   const files = Object.fromEntries([...scanned, ...skipped, "untracked.ts"].map((f) => [f, hit]));
@@ -121,6 +121,50 @@ test("scans every extension and skips nested dist, node_modules, generated glue 
     },
     [...scanned, ...skipped],
   );
+});
+
+test("reports a planted global in the wasm-factory glue folder", () => {
+  withRepo(
+    { "scripts/fixtures/wasm-factory/glue.js": `const a = 1;\nconst b = ${WORD}.set(a, "k", 1);\n` },
+    (dir) => {
+      const found = check(dir);
+      assert.equal(found.status, 1);
+      assert.match(found.out, /scripts\/fixtures\/wasm-factory\/glue\.js:2/);
+    },
+  );
+});
+
+test("the committed wasm-factory glue holds no banned global", () => {
+  for (const file of ["dev-physics2d.js", "release-light.js"]) {
+    const rel = `scripts/fixtures/wasm-factory/${file}`;
+    const lines = findLines(readFileSync(join(repoRoot, rel), "utf8"), rel);
+    assert.deepEqual(lines, [], rel);
+  }
+});
+
+test("the rust sources hold no js_sys reflection call and no cast", () => {
+  const result = spawnSync("git", ["grep", "-n", "-F", `js_sys::${WORD}`, "--", "crates/"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+    env: cleanEnv(),
+  });
+  assert.equal(result.stdout, "");
+  const errors = readFileSync(join(repoRoot, "crates/gwen-core/src/bindings/js_error.rs"), "utf8");
+  assert.ok(!errors.includes("unchecked_into"));
+  assert.ok(!errors.includes("dyn_into"));
+});
+
+test("the locks and the golden list no set import of the old reflection call", () => {
+  const files = [
+    "scripts/wasm-interface/light.lock.json",
+    "scripts/wasm-interface/physics2d.lock.json",
+    "scripts/wasm-interface/physics3d.lock.json",
+    "scripts/wasm-factory.golden.json",
+  ];
+  for (const file of files) {
+    const text = readFileSync(join(repoRoot, file), "utf8");
+    assert.ok(!text.includes("__wbg_set_8ee2d34facb8466e"), file);
+  }
 });
 
 test("passes on the repo tree", () => {
