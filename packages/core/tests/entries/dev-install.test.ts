@@ -34,9 +34,8 @@ function jsonAt(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-function member(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
-  return Reflect.get(value, key);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 /** `./dist/system-entry.js` is built from `src/system-entry.ts` or `src/system-entry/index.ts`. */
@@ -50,16 +49,13 @@ function sourceFor(distFile: string): string | null {
 
 function entriesLayerPaths(): string[] {
   const map = jsonAt(`${repoRoot}architecture/map.json`);
-  const rules = member(map, "rules");
-  if (!Array.isArray(rules)) return [];
-  for (const rule of rules) {
-    if (member(rule, "id") !== "layers:@gwenjs/core") continue;
-    const layers = member(rule, "layers");
-    if (!Array.isArray(layers)) return [];
-    for (const layer of layers) {
-      const paths = member(layer, "paths");
-      if (member(layer, "name") === "entries" && Array.isArray(paths)) {
-        return paths.filter((path): path is string => typeof path === "string");
+  if (!isRecord(map) || !Array.isArray(map.rules)) return [];
+  for (const rule of map.rules) {
+    if (!isRecord(rule) || rule.id !== "layers:@gwenjs/core") continue;
+    if (!Array.isArray(rule.layers)) return [];
+    for (const layer of rule.layers) {
+      if (isRecord(layer) && layer.name === "entries" && Array.isArray(layer.paths)) {
+        return layer.paths.filter((path): path is string => typeof path === "string");
       }
     }
   }
@@ -67,9 +63,11 @@ function entriesLayerPaths(): string[] {
 }
 
 function exportTarget(subpath: string): string {
-  const exportsMap = member(jsonAt(`${coreDir}package.json`), "exports");
-  const target = member(member(exportsMap, subpath), "import");
-  return typeof target === "string" ? target : "";
+  const manifest = jsonAt(`${coreDir}package.json`);
+  if (!isRecord(manifest) || !isRecord(manifest.exports)) return "";
+  const block = new Map(Object.entries(manifest.exports)).get(subpath);
+  if (!isRecord(block)) return "";
+  return typeof block.import === "string" ? block.import : "";
 }
 
 describe("dev install", () => {

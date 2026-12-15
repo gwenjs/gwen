@@ -13,8 +13,6 @@ import { defineScene } from "@gwenjs/core/scene";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import * as kit from "@gwenjs/kit";
 
-const tryUseEngine: unknown = Reflect.get(kit, "tryUseEngine");
-
 const engines: { stop: () => Promise<void> }[] = [];
 
 afterEach(async () => {
@@ -22,10 +20,6 @@ afterEach(async () => {
   const pending = engines.splice(0);
   for (const engine of pending) await engine.stop();
 });
-
-function isTryUseEngine(value: unknown): value is () => GwenEngineBase | undefined {
-  return typeof value === "function";
-}
 
 function isGwenEngineBase(value: unknown): value is GwenEngineBase {
   if (typeof value !== "object" || value === null) return false;
@@ -35,13 +29,10 @@ function isGwenEngineBase(value: unknown): value is GwenEngineBase {
   return "hooks" in value && typeof value.hooks === "object" && value.hooks !== null;
 }
 
-/** Call the kit export when it is a function. Throws an assertion error otherwise. */
+/** Call the kit export and check what it returns. */
 function callTryUseEngine(): GwenEngineBase | undefined {
-  expect(typeof tryUseEngine).toBe("function");
-  if (!isTryUseEngine(tryUseEngine)) {
-    throw new Error("tryUseEngine is not a function");
-  }
-  const value: unknown = tryUseEngine();
+  expect(typeof kit.tryUseEngine).toBe("function");
+  const value: unknown = kit.tryUseEngine();
   if (value === undefined) return undefined;
   expect(isGwenEngineBase(value)).toBe(true);
   if (!isGwenEngineBase(value)) {
@@ -80,12 +71,12 @@ async function openEngine() {
 
 describe("tryUseEngine", () => {
   it("returns undefined outside any context", () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     expectCurrent(undefined);
   });
 
   it("returns the engine inside engine.run and undefined after it", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engine = await openEngine();
     engine.run(() => {
       expectCurrent(engine);
@@ -94,7 +85,7 @@ describe("tryUseEngine", () => {
   });
 
   it("nested runs: B inside A, then A again", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engineA = await openEngine();
     const engineB = await openEngine();
     engineA.run(() => {
@@ -108,7 +99,7 @@ describe("tryUseEngine", () => {
   });
 
   it("executeAsync restores the engine after an await", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engineA = await openEngine();
     const engineB = await openEngine();
     let duringTry: GwenEngineBase | undefined;
@@ -129,7 +120,7 @@ describe("tryUseEngine", () => {
   });
 
   it("engine-local use() and tryUseEngine name the same engine", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engine = await openEngine();
     const slot = createEngineLocal((current) => current);
     engine.run(() => {
@@ -140,7 +131,7 @@ describe("tryUseEngine", () => {
   });
 
   it("activate / deactivate", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engine = await openEngine();
     engine.activate();
     expectCurrent(engine);
@@ -149,7 +140,7 @@ describe("tryUseEngine", () => {
   });
 
   it("two engines: B.run inside A.activate returns B, then A", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engineA = await openEngine();
     const engineB = await openEngine();
     engineA.activate();
@@ -161,7 +152,7 @@ describe("tryUseEngine", () => {
   });
 
   it("inside a system factory and a plugin setup", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engine = await openEngine();
     let systemEngine: GwenEngineBase | undefined;
     let systemMatched = false;
@@ -189,7 +180,7 @@ describe("tryUseEngine", () => {
   });
 
   it("inside an actor factory and a scene factory", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engine = await openEngine();
     const position = defineComponent({
       name: "TryUseEnginePos",
@@ -225,7 +216,7 @@ describe("tryUseEngine", () => {
   });
 
   it("after stop it returns undefined outside run", async () => {
-    expect(typeof tryUseEngine).toBe("function");
+    expect(typeof kit.tryUseEngine).toBe("function");
     const engine = await openEngine();
     engine.run(() => {
       expectCurrent(engine);

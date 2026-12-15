@@ -14,34 +14,28 @@ function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-function recordAt(value: unknown, key: string): Record<string, unknown> | null {
-  if (typeof value !== "object" || value === null || !(key in value)) return null;
-  const found: unknown = Reflect.get(value, key);
-  if (typeof found !== "object" || found === null) return null;
-  return Object.fromEntries(Object.entries(found));
-}
-
-function keysAt(value: unknown, key: string): string[] {
-  const found = recordAt(value, key);
-  return found === null ? [] : Object.keys(found);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 describe("core has no internal entry", () => {
   it("exports has no ./internal", () => {
-    expect(keysAt(readJson(`${coreDir}package.json`), "exports")).not.toContain("./internal");
+    const manifest = readJson(`${coreDir}package.json`);
+    const keys =
+      isRecord(manifest) && isRecord(manifest.exports) ? Object.keys(manifest.exports) : [];
+    expect(keys).not.toContain("./internal");
   });
 
   it("snapshot has no ./internal block", () => {
-    expect(
-      Object.keys(
-        recordAt({ snapshot: readJson(`${coreDir}public-api.snap.json`) }, "snapshot") ?? {},
-      ),
-    ).not.toContain("./internal");
+    const snapshot = readJson(`${coreDir}public-api.snap.json`);
+    expect(isRecord(snapshot) ? Object.keys(snapshot) : []).not.toContain("./internal");
   });
 
   it("tsconfig paths has no internal", () => {
-    const options = recordAt(readJson(`${repoRoot}tsconfig.base.json`), "compilerOptions");
-    expect(keysAt(options, "paths")).not.toContain("@gwenjs/core/internal");
+    const tsconfig = readJson(`${repoRoot}tsconfig.base.json`);
+    const options = isRecord(tsconfig) ? tsconfig.compilerOptions : undefined;
+    const paths = isRecord(options) && isRecord(options.paths) ? Object.keys(options.paths) : [];
+    expect(paths).not.toContain("@gwenjs/core/internal");
   });
 
   it("src/internal.ts does not exist", () => {
@@ -49,7 +43,8 @@ describe("core has no internal entry", () => {
   });
 
   it("root exports GwenCoreGlueFactoryModule", () => {
-    const root = recordAt(readJson(`${coreDir}public-api.snap.json`), ".");
-    expect(root?.types).toContain("GwenCoreGlueFactoryModule");
+    const snapshot = readJson(`${coreDir}public-api.snap.json`);
+    const root = isRecord(snapshot) ? new Map(Object.entries(snapshot)).get(".") : undefined;
+    expect(isRecord(root) ? root.types : undefined).toContain("GwenCoreGlueFactoryModule");
   });
 });

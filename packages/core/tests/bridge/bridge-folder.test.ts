@@ -159,10 +159,13 @@ function walk(dir: string): string[] {
 async function loadIsProductionPath(): Promise<(file: string) => boolean> {
   const url = pathToFileURL(path.join(repoRoot, "scripts/move-proof-paths.mjs")).href;
   const mod: unknown = await import(url);
-  const fn = typeof mod === "object" && mod !== null ? Reflect.get(mod, "isProductionPath") : null;
+  if (typeof mod !== "object" || mod === null || !("isProductionPath" in mod)) {
+    throw new Error("scripts/move-proof-paths.mjs: no isProductionPath");
+  }
+  const fn = mod.isProductionPath;
   if (typeof fn !== "function")
     throw new Error("scripts/move-proof-paths.mjs: no isProductionPath");
-  return (file) => Reflect.apply(fn, undefined, [file]) === true;
+  return (file) => fn(file) === true;
 }
 
 describe("bridge folder", () => {

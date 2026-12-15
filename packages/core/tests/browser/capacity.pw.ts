@@ -12,11 +12,10 @@ function playwrightVersion(): string {
   if (typeof required !== "object" || required === null) {
     throw new Error("Playwright package.json is not an object.");
   }
-  const version: unknown = Reflect.get(required, "version");
-  if (typeof version !== "string") {
+  if (!("version" in required) || typeof required.version !== "string") {
     throw new Error("Playwright package.json has no string version.");
   }
-  return version;
+  return required.version;
 }
 
 test.beforeAll(async ({ browser }) => {

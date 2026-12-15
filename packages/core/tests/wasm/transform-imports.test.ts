@@ -13,7 +13,7 @@ describe("buildTransformImports", () => {
   it("returns abi_version equal to 2_001_000", () => {
     const imports: WebAssembly.ModuleImports = buildTransformImports(1024, 32, 10_000);
     const abi = imports["abi_version"];
-    const value = typeof abi === "function" ? Reflect.apply(abi, undefined, []) : undefined;
+    const value = typeof abi === "function" ? abi() : undefined;
     expect(value).toBe(2_001_000);
     expect(value).toBe(GWEN_PLUGIN_API_VERSION);
   });

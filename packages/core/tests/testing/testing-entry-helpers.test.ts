@@ -24,7 +24,7 @@ describe("testing entry helpers", () => {
         "[GWEN] measureAllocations: ops must be a positive integer.\n",
       ),
     });
-    expect(Reflect.get(globalThis, "gc")).toBeUndefined();
+    expect(globalThis.gc).toBeUndefined();
     await expect(
       entry.measureAllocations(() => undefined, { warmup: 0, ops: 1 }),
     ).rejects.toMatchObject({

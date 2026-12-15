@@ -131,17 +131,15 @@ describe("API surface (RFC-V2-013)", () => {
   });
 
   it("exposes GwenTransformRefError on the root and CORE:TRANSFORM_REF_INVALID in CoreErrorCodes", () => {
-    expect(typeof Reflect.get(core, "GwenTransformRefError")).toBe("function");
-    expect(Reflect.get(core.CoreErrorCodes, "TRANSFORM_REF_INVALID")).toBe(
-      "CORE:TRANSFORM_REF_INVALID",
-    );
+    expect(typeof core.GwenTransformRefError).toBe("function");
+    expect(core.CoreErrorCodes.TRANSFORM_REF_INVALID).toBe("CORE:TRANSFORM_REF_INVALID");
   });
 
   it("exposes useTransform3D and Transform3DHandle on the actor entry only", () => {
-    expect(typeof Reflect.get(actor, "useTransform3D")).toBe("function");
-    expect(Reflect.get(core, "useTransform3D")).toBeUndefined();
-    expect(Reflect.get(system, "useTransform3D")).toBeUndefined();
-    expect(Reflect.get(scene, "useTransform3D")).toBeUndefined();
+    expect(typeof actor.useTransform3D).toBe("function");
+    expect("useTransform3D" in core).toBe(false);
+    expect("useTransform3D" in system).toBe(false);
+    expect("useTransform3D" in scene).toBe(false);
   });
 
   it("exposes runScenePreload from @gwenjs/core/internal only", () => {
@@ -153,14 +151,14 @@ describe("API surface (RFC-V2-013)", () => {
   });
 
   it("keeps readInterpolatedTransform2D off the root", () => {
-    expect(Reflect.get(core, "readInterpolatedTransform2D")).toBeUndefined();
+    expect("readInterpolatedTransform2D" in core).toBe(false);
   });
 
   it("exposes readInterpolatedTransform2D from @gwenjs/core/internal", () => {
-    expect(typeof Reflect.get(transformPair, "readInterpolatedTransform2D")).toBe("function");
+    expect(typeof transformPair.readInterpolatedTransform2D).toBe("function");
   });
 
   it("exposes transformPairOf from @gwenjs/core/internal", () => {
-    expect(typeof Reflect.get(transformPair, "transformPairOf")).toBe("function");
+    expect(typeof transformPair.transformPairOf).toBe("function");
   });
 });

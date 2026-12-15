@@ -28,8 +28,9 @@ async function rejection(run: () => Promise<unknown>): Promise<unknown> {
 describe("core error codes shared with schema", () => {
   it("CoreErrorCodes is one object from schema and from core", () => {
     expect(coreCodes).toBe(schemaCodes);
+    const schemaByKey = new Map(Object.entries(schemaCodes));
     for (const [key, code] of Object.entries(coreCodes)) {
-      expect(Reflect.get(schemaCodes, key)).toBe(code);
+      expect(schemaByKey.get(key)).toBe(code);
     }
   });
 
