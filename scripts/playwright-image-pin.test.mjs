@@ -32,19 +32,29 @@ function pins(overrides = {}) {
 }
 
 /**
- * @param {Record<string, string | null>} images
+ * A job calls the pull-image action with the image in `with:`. `null` means no image.
+ * `{ container }` puts the image under `container:`, which no longer counts.
+ *
+ * @param {Record<string, string | null | { container: string }>} images
  * @returns {string}
  */
 function workflow(images) {
   const jobs = Object.entries(images).map(([id, image]) => {
-    const container = image == null ? "" : `    container:\n      image: ${image}\n`;
-    return `  ${id}:\n${container}    runs-on: ubuntu-latest\n    steps:\n      - run: pnpm test\n`;
+    let step = "";
+    if (typeof image === "string") {
+      step = `      - uses: ./.github/actions/pull-image\n        with:\n          image: ${image}\n`;
+    }
+    const container =
+      image != null && typeof image === "object"
+        ? `    container:\n      image: ${image.container}\n`
+        : "";
+    return `  ${id}:\n${container}    runs-on: ubuntu-latest\n    steps:\n${step}      - run: pnpm test\n`;
   });
   return `jobs:\n${jobs.join("\n")}`;
 }
 
 function pinnedWorkflow() {
-  /** @type {Record<string, string | null>} */
+  /** @type {Record<string, string | null | { container: string }>} */
   const images = {};
   for (const id of JOBS) images[id] = IMAGE;
   return workflow(images);
@@ -104,6 +114,21 @@ test("playwright image check names IMAGE_ABSENT for a job without image", () => 
   const yaml = workflow({
     lint: null,
     "example-smoke": null,
+    "browser-wasm": IMAGE,
+    "vite-hmr-e2e": IMAGE,
+  });
+  const result = checkPlaywrightImage(yaml, pins());
+  assert.deepEqual(result, [
+    {
+      code: "IMAGE_ABSENT",
+      message: "example-smoke has no Playwright image",
+    },
+  ]);
+});
+
+test("playwright image check names IMAGE_ABSENT for a job with a container image", () => {
+  const yaml = workflow({
+    "example-smoke": { container: IMAGE },
     "browser-wasm": IMAGE,
     "vite-hmr-e2e": IMAGE,
   });

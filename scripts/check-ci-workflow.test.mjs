@@ -3039,26 +3039,91 @@ test("playwright jobs install no system dependencies or browsers at CI time", ()
   }
 });
 
-test("playwright jobs run in an image pinned by version and digest", () => {
+const PULL_IMAGE_USES = "./.github/actions/pull-image";
+
+/**
+ * The pull-image step of one job: its position among the steps and its `with:` values.
+ *
+ * @param {string} job
+ * @returns {{ at: number, image: string | undefined, home: string | undefined, names: string[] } | null}
+ */
+function pullImageStep(job) {
+  const steps = jobSteps(job);
+  const at = steps.findIndex((step) => step.startsWith(`      - uses: ${PULL_IMAGE_USES}`));
+  if (at === -1) return null;
+  const step = steps[at] ?? "";
+  return {
+    at,
+    image: /^ {10}image: (\S+)\s*$/m.exec(step)?.[1],
+    home: /^ {10}home: (\S+)\s*$/m.exec(step)?.[1],
+    names: steps.map((text) => text.split("\n")[0] ?? ""),
+  };
+}
+
+test("playwright jobs call the pull-image action with the pinned image", () => {
   const pin = JSON.parse(readFileSync(join(root, "packages/core/package.json"), "utf8"))
     .devDependencies["@playwright/test"];
   assert.match(pin, /^\d+\.\d+\.\d+$/);
   const image = new RegExp(
     `^mcr\\.microsoft\\.com/playwright:v${pin.replace(/\./g, "\\.")}-[a-z0-9]+@sha256:[a-f0-9]{64}$`,
   );
+  /** @type {string[]} */
+  const images = [];
   for (const id of PLAYWRIGHT_JOBS) {
-    const job = jobBlock(readCi(), id);
-    const found = /^ {6}image: (\S+)\s*$/m.exec(job);
-    assert.ok(found, `${id} has no container image`);
-    assert.match(found[1], image, id);
+    const found = pullImageStep(jobBlock(readCi(), id));
+    assert.ok(found, `${id} does not call the pull-image action`);
+    assert.ok(found.image, `${id} gives no image to the pull-image action`);
+    assert.match(found.image, image, id);
+    images.push(found.image);
+    const checkout = found.names.findIndex((line) => line.includes("actions/checkout@"));
+    const setup = found.names.findIndex((line) =>
+      line.includes("./.github/actions/setup-node-pnpm"),
+    );
+    assert.equal(checkout < found.at && found.at < setup, true, `${id} step order`);
+  }
+  assert.equal(new Set(images).size, 1, images.join());
+  const action = readFileSync(join(root, ".github/actions/pull-image/action.yml"), "utf8");
+  assert.match(action, /pull-image\.sh/);
+  assert.match(action, /--ipc=host/);
+  for (const mount of [
+    "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE",
+    "$RUNNER_TEMP:$RUNNER_TEMP",
+    "$RUNNER_TOOL_CACHE:$RUNNER_TOOL_CACHE",
+    "$HOME:$HOME",
+  ]) {
+    assert.equal(action.includes(mount), true, mount);
   }
 });
 
-test("browser-wasm sets HOME to /root at job level", () => {
+test("playwright jobs have no container block and keep timeout-minutes 10", () => {
+  for (const id of PLAYWRIGHT_JOBS) {
+    const job = jobBlock(readCi(), id);
+    assert.notEqual(job, "", `${id} job is absent`);
+    assert.doesNotMatch(job, /^ {4}container:/m, id);
+    assert.match(job, /^ {4}timeout-minutes: 10$/m, id);
+  }
+});
+
+test("playwright jobs run their steps through a docker exec shell", () => {
+  for (const id of PLAYWRIGHT_JOBS) {
+    const job = jobBlock(readCi(), id);
+    const shell = /^ {8}shell: (.+)$/m.exec(childLines(job, "    defaults:"))?.[1];
+    assert.ok(shell, `${id} has no defaults.run.shell`);
+    assert.match(shell, /^docker exec /, id);
+    for (const forwarded of ["PATH", "CI", "GITHUB_STEP_SUMMARY"]) {
+      assert.equal(shell.includes(` -e ${forwarded} `), true, `${id} forwards ${forwarded}`);
+    }
+    assert.match(shell, / playwright bash .*\{0\}$/, id);
+  }
+  const action = readFileSync(join(root, ".github/actions/pull-image/action.yml"), "utf8");
+  assert.match(action, /--name/);
+});
+
+test("browser-wasm passes HOME /root to the container, not to the host job env", () => {
   const job = jobBlock(readCi(), "browser-wasm");
   assert.notEqual(job, "", "browser-wasm job is absent");
-  const env = childLines(job, "    env:");
-  assert.match(env, /^ {6}HOME: \/root$/m);
+  assert.doesNotMatch(childLines(job, "    env:"), /HOME/);
+  assert.equal(pullImageStep(job)?.home, "/root");
   assert.equal(
     namedSteps(job).some((step) => step.run === "pnpm --filter @gwenjs/core test:browser"),
     true,
