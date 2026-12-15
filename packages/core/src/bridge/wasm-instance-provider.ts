@@ -281,7 +281,8 @@ function isWeakHandleConstructor(value: unknown): value is WeakHandleConstructor
  * The shared entry then keeps the bridge alive, so a collected bridge is not skipped.
  */
 export function weakHandle<T extends object>(target: T): WeakHandle<T> {
-  const ctor: unknown = Reflect.get(globalThis, "WeakRef");
+  const host: object = globalThis;
+  const ctor: unknown = "WeakRef" in host ? host.WeakRef : undefined;
   if (isWeakHandleConstructor(ctor)) {
     return new ctor(target);
   }

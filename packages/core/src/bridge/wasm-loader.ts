@@ -1,5 +1,6 @@
 import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../errors.generated";
+import { isObjectLike } from "../utils/guards";
 import type {
   CoreVariant,
   InitWasmOptions,
@@ -98,11 +99,8 @@ export async function loadGlueFactory(jsUrl: string): Promise<GwenCoreGlueFactor
   // Resolve to an absolute URL. `globalThis.location` is available in both
   // the main thread (window.location) and module workers (self.location).
   // Node has no `location`, so the glue URL is its own base.
-  const location: unknown = Reflect.get(globalThis, "location");
-  const href: unknown =
-    (typeof location === "object" && location !== null) || typeof location === "function"
-      ? Reflect.get(location, "href")
-      : undefined;
+  const location: unknown = globalThis.location;
+  const href: unknown = isObjectLike(location) ? location.href : undefined;
   let absoluteUrl: string;
   try {
     // `new URL` coerces a base that is not a string, as it did when the base was read as `location?.href`.

@@ -35,7 +35,7 @@ export function checkPluginApiVersion(
   const versionFn = exports["gwen_plugin_api_version"];
   let actual: number | null = null;
   if (typeof versionFn === "function") {
-    const returned: unknown = Reflect.apply(versionFn, undefined, []);
+    const returned: unknown = versionFn();
     if (typeof returned === "number") actual = returned;
   }
   if (actual === GWEN_PLUGIN_API_VERSION) return;

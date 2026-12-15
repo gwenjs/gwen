@@ -25,6 +25,7 @@ import { assertHookName } from "../hooks/hook-name.js";
 import { getCurrentScope, _setCurrentScope } from "@gwenjs/kit";
 import { ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
+import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
 
 let _scopeIdCounter = 0;
@@ -207,12 +208,20 @@ export class GwenScope implements IGwenScope {
 
 /** `engine` is `GwenEngineBase` and has no frame counter. System hooks need one. */
 function isScopeEngine(value: unknown): value is ScopeEngine {
-  if (typeof value !== "object" || value === null) return false;
-  const frameCount: unknown = Reflect.get(value, "frameCount");
-  const errors: unknown = Reflect.get(value, "errors");
+  if (!isRecord(value)) return false;
+  const frameCount: unknown = value.frameCount;
+  const errors: unknown = value.errors;
   if (typeof frameCount !== "number") return false;
-  if (typeof errors !== "object" || errors === null) return false;
-  return typeof Reflect.get(errors, "emit") === "function";
+  if (!isRecord(errors)) return false;
+  return typeof errors.emit === "function";
+}
+
+/** Key of the engine behind a setup proxy. It must equal `gwenEngineSelf` in `engine/engine-local.ts`. */
+const ENGINE_SELF: unique symbol = Symbol.for("@gwenjs/engine");
+
+/** An engine that may serve its real engine under {@link ENGINE_SELF}. */
+interface MaybeEngineSelf {
+  readonly [ENGINE_SELF]?: unknown;
 }
 
 /**
@@ -220,8 +229,8 @@ function isScopeEngine(value: unknown): value is ScopeEngine {
  * The key must equal `gwenEngineSelf` in `engine/engine-local.ts`. It is not imported because
  * that file imports `engine/context.ts`, which imports this file: a value import closes a cycle.
  */
-function realEngineOf(engine: ScopeEngine): ScopeEngine {
-  const inner: unknown = Reflect.get(engine, Symbol.for("@gwenjs/engine"));
+function realEngineOf(engine: ScopeEngine & MaybeEngineSelf): ScopeEngine {
+  const inner: unknown = engine[ENGINE_SELF];
   return isScopeEngine(inner) ? inner : engine;
 }
 

@@ -106,15 +106,11 @@ describe("Error class inheritance — all extend GwenError", () => {
   });
 
   it("GwenCoreAbiError is a GwenError with CORE:WASM_ABI_MISMATCH", () => {
-    const ctor: unknown = Reflect.get(core, "GwenCoreAbiError");
-    expect(typeof ctor).toBe("function");
-    if (typeof ctor !== "function") return;
-    const made: unknown = Reflect.construct(ctor, [2, 3]);
+    const made = new core.GwenCoreAbiError(2, 3);
     expect(made).toBeInstanceOf(GwenError);
-    if (!(made instanceof GwenError)) return;
     expect(made.name).toBe("GwenCoreAbiError");
     expect(made.code).toBe("CORE:WASM_ABI_MISMATCH");
-    expect(Reflect.get(made, "expected")).toBe(2);
-    expect(Reflect.get(made, "actual")).toBe(3);
+    expect(made.expected).toBe(2);
+    expect(made.actual).toBe(3);
   });
 });

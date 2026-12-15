@@ -9,7 +9,7 @@
 
 import { createDisposable } from "../disposable.js";
 import type { ActorDefinition } from "../actor/runtime/types.js";
-import { readMember } from "../scene/runtime/read-member.js";
+import { isRecord } from "../utils/guards.js";
 import type { GwenScope } from "../context/scope.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
 import type { SceneFactory } from "../scene/runtime/define-scene.js";
@@ -33,24 +33,33 @@ export interface HotSceneFactory extends SceneFactory {
   readonly [HOT_SCENE]: SceneRecord;
 }
 
+/** A scene factory that may carry the {@link SceneRecord} under {@link HOT_SCENE}. */
+interface MaybeHotScene {
+  readonly [HOT_SCENE]?: unknown;
+}
+
+/** A plugin that may carry the handle or the actor definition a dev build stored on it. */
+interface MaybeHotPlugin {
+  readonly [HOT_HANDLE]?: unknown;
+  readonly [HOT_ACTOR_OWNER]?: unknown;
+}
+
 function isSceneRecord(value: unknown): value is SceneRecord {
-  if (typeof value !== "object" || value === null) return false;
-  return Reflect.get(value, "engines") instanceof Set;
+  return isRecord(value) && value.engines instanceof Set;
 }
 
 function isActorDefinition(value: unknown): value is ActorDefinition<unknown, unknown> {
-  if (typeof value !== "object" || value === null) return false;
+  if (!isRecord(value)) return false;
   if (!("__actorName__" in value) || !("plugin" in value)) return false;
-  const name: unknown = Reflect.get(value, "__actorName__");
-  return typeof name === "string";
+  return typeof value.__actorName__ === "string";
 }
 
 /**
  * Installs of a scene factory. Undefined when `defineScene` did not write one.
  * `factory` is the function object. `sceneName` is attached after that function is created.
  */
-export function sceneRecordOf(factory: object): SceneRecord | undefined {
-  const value = readMember(factory, HOT_SCENE);
+export function sceneRecordOf(factory: object & MaybeHotScene): SceneRecord | undefined {
+  const value = factory[HOT_SCENE];
   return isSceneRecord(value) ? value : undefined;
 }
 
@@ -85,22 +94,22 @@ export function rememberSceneEngine(factory: object, engine: ScopeEngine): void 
 }
 
 function isSystemHandle(value: unknown): value is SystemHandle {
-  if (typeof value !== "object" || value === null) return false;
   return (
-    typeof Reflect.get(value, "pause") === "function" &&
-    typeof Reflect.get(value, "_scenePause") === "function"
+    isRecord(value) && typeof value.pause === "function" && typeof value._scenePause === "function"
   );
 }
 
 /** Handle `createSystemHandle` stored on its wrapper. Undefined for any other plugin. */
-export function handleOf(plugin: GwenPlugin): SystemHandle | undefined {
-  const value = readMember(plugin, HOT_HANDLE);
+export function handleOf(plugin: GwenPlugin & MaybeHotPlugin): SystemHandle | undefined {
+  const value = plugin[HOT_HANDLE];
   return isSystemHandle(value) ? value : undefined;
 }
 
 /** Actor definition that owns `plugin`. Undefined for a system or a dependency. */
-export function actorOwnerOf(plugin: GwenPlugin): ActorDefinition<unknown, unknown> | undefined {
-  const value = readMember(plugin, HOT_ACTOR_OWNER);
+export function actorOwnerOf(
+  plugin: GwenPlugin & MaybeHotPlugin,
+): ActorDefinition<unknown, unknown> | undefined {
+  const value = plugin[HOT_ACTOR_OWNER];
   return isActorDefinition(value) ? value : undefined;
 }
 

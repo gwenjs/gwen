@@ -22,6 +22,7 @@ import { GwenError, type GwenPrefabExtensions } from "@gwenjs/schema";
 
 import { isComponentDefinition } from "../../core/component-type-normalizer";
 import { CoreErrorCodes } from "../../errors.generated";
+import { isRecord } from "../../utils/guards";
 import type { InferComponent } from "../../schema";
 import type { ComponentDef } from "../../system/runtime/define-system";
 
@@ -121,22 +122,18 @@ function plainObject(value: unknown): value is Record<string, unknown> {
 }
 
 function isPrefabValue(value: object): value is PrefabDefinition<readonly ComponentDef[]> {
-  return (
-    Array.isArray(Reflect.get(value, "components")) && plainObject(Reflect.get(value, "extensions"))
-  );
+  return isRecord(value) && Array.isArray(value.components) && plainObject(value.extensions);
 }
 
 function isSlotValue(
   value: object,
 ): value is { def: ComponentDef; defaults: Record<string, unknown> } {
-  return (
-    isComponentDefinition(Reflect.get(value, "def")) && plainObject(Reflect.get(value, "defaults"))
-  );
+  return isRecord(value) && isComponentDefinition(value.def) && plainObject(value.defaults);
 }
 
 function copyDefaults(defaults: object): Record<string, unknown> {
   const copy: Record<string, unknown> = {};
-  for (const key of Object.keys(defaults)) copy[key] = Reflect.get(defaults, key);
+  for (const [key, value] of Object.entries(defaults)) copy[key] = value;
   return copy;
 }
 
