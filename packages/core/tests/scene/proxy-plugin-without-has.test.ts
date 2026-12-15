@@ -100,10 +100,11 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
 });
 
 describe("readMember", () => {
-  it("throws the native TypeError of Reflect.get for null and for undefined", () => {
+  it("throws a TypeError with the direct-read message for null and for undefined", () => {
     expect(() => readMember(null, "_discover")).toThrow(TypeError);
     expect(() => readMember(undefined, "_discover")).toThrow(TypeError);
-    expect(() => readMember(null, "_discover")).toThrow("Reflect.get called on non-object");
+    expect(() => readMember(null, "_discover")).toThrow("Cannot read properties of null");
+    expect(() => readMember(undefined, "_discover")).toThrow("Cannot read properties of undefined");
   });
 
   it("reads a key a proxy serves through get, from an object and from a function", () => {

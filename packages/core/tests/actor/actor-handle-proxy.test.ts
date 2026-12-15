@@ -71,10 +71,13 @@ describe("ActorHandle Proxy — method delegation", () => {
   it("delegates method calls with arguments correctly", async () => {
     const engine = await createEngine();
     const moveSpy = vi.fn();
+    const api = {
+      move(x: number, y: number) {
+        moveSpy(x, y, this);
+      },
+    };
 
-    const Actor = defineActor("MoveTest", SimplePrefab, () => {
-      return { move: (x: number, y: number) => moveSpy(x, y) };
-    });
+    const Actor = defineActor("MoveTest", SimplePrefab, () => api);
 
     await engine.use(Actor._plugin);
     Actor._plugin.spawn?.();
@@ -85,7 +88,7 @@ describe("ActorHandle Proxy — method delegation", () => {
     });
 
     (handle as unknown as { move(x: number, y: number): void }).move(10, 20);
-    expect(moveSpy).toHaveBeenCalledWith(10, 20);
+    expect(moveSpy).toHaveBeenCalledWith(10, 20, api);
   });
 
   it("delegates property reads (non-function values)", async () => {
