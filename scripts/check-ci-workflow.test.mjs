@@ -2182,6 +2182,23 @@ test("rust-miri-physics runs the two physics legs on the miri_full trigger", () 
   );
 });
 
+test("rust-miri-physics timeout is twice the wall measured on a run with the event tests", () => {
+  const job = jobBlock(readCi(), "rust-miri-physics");
+  const wall = job.match(/^ {4}# Wall (\d+)s: .*\brun (\d{9,})\b/m);
+  assert.ok(wall, "the wall comment with a run id is missing");
+  const seconds = Number(wall[1]);
+  assert.notEqual(seconds, 129, "129 s is the wall of the run without the event tests");
+  const found = job.match(/2 \* ceil\((\d+)\/60\) = (\d+)\./);
+  assert.ok(found, "the timeout comment is missing");
+  assert.equal(Number(found[1]), seconds);
+  const minutes = 2 * Math.ceil(seconds / 60);
+  assert.equal(Number(found[2]), minutes);
+  const timeout = job.match(/timeout-minutes:\s*(\d+)/);
+  assert.ok(timeout, "timeout-minutes is missing");
+  assert.equal(Number(timeout[1]), minutes);
+  assert.doesNotMatch(job, /leaves out|expected escalation/);
+});
+
 test("ci-status waits for rust-miri-physics", () => {
   const status = jobBlock(readCi(), "ci-status");
   assert.match(status, /needs: \[[^\]]*\brust-miri-physics\b[^\]]*\]/);
