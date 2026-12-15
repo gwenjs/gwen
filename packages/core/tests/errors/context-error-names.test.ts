@@ -65,9 +65,7 @@ const ENGINE_CONTEXTS = [
 ];
 
 function useTransform3D(): unknown {
-  const fn: unknown = Reflect.get(actorEntry, "useTransform3D");
-  if (typeof fn !== "function") throw new TypeError("useTransform3D is not a function");
-  return Reflect.apply(fn, undefined, []);
+  return actorEntry.useTransform3D();
 }
 
 function thrownBy(fn: () => unknown): GwenContextError {

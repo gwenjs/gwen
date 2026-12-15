@@ -96,14 +96,9 @@ const shared: Held[] = [];
 const auto: AutoHeld[] = [];
 
 function failed(err: unknown): Made {
-  const name =
-    typeof err === "object" && err !== null && "name" in err
-      ? String(Reflect.get(err, "name"))
-      : "";
+  const name = typeof err === "object" && err !== null && "name" in err ? String(err.name) : "";
   const message =
-    typeof err === "object" && err !== null && "message" in err
-      ? String(Reflect.get(err, "message"))
-      : String(err);
+    typeof err === "object" && err !== null && "message" in err ? String(err.message) : String(err);
   if (err instanceof GwenError) return { ok: false, code: err.code, count: 0, name, message };
   return { ok: false, count: 0, name, message };
 }

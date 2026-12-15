@@ -49,10 +49,9 @@ describe("error-classes split", () => {
   it("every domain module exports its classes and the old path returns the same objects", async () => {
     expect(listedModules()).toEqual(Object.keys(MODULES).sort());
     for (const [file, names] of Object.entries(MODULES)) {
-      const moved = await loadModule(file);
+      const moved = new Map(Object.entries(await loadModule(file)));
       for (const name of names) {
-        const value = Reflect.get(moved, name);
-        expect(typeof value, `${file} exports ${name}`).toBe("function");
+        expect(typeof moved.get(name), `${file} exports ${name}`).toBe("function");
       }
     }
   });

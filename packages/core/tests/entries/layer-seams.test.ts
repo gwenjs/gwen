@@ -12,9 +12,8 @@ const coreDir = fileURLToPath(new URL("../../", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const src = join(coreDir, "src");
 
-function member(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
-  return Reflect.get(value, key);
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 function textOf(file: string): string {
@@ -120,10 +119,12 @@ describe("layer seams", () => {
     const baseline: unknown = JSON.parse(
       readFileSync(join(repoRoot, "architecture", "baseline.json"), "utf8"),
     );
-    const entries: unknown = member(baseline, "entries");
-    const rows = Array.isArray(entries)
-      ? entries.filter((entry) => member(entry, "rule") === "layers:@gwenjs/core")
-      : [];
+    const rows =
+      isRecord(baseline) && Array.isArray(baseline.entries)
+        ? baseline.entries.filter(
+            (entry) => isRecord(entry) && entry.rule === "layers:@gwenjs/core",
+          )
+        : [];
     expect(rows).toEqual([]);
   });
 });

@@ -89,14 +89,6 @@ describe("EngineComponentRegistry lanes", () => {
   });
 });
 
-function gwenComponentLimitError(): unknown {
-  return Reflect.get(EngineErrors, "GwenComponentLimitError");
-}
-
-function isErrorClass(value: unknown): value is new (...args: never[]) => Error {
-  return typeof value === "function";
-}
-
 function handBridge(): {
   bridge: WasmBridge;
   released: number[];
@@ -180,9 +172,6 @@ describe("EngineComponentRegistry release", () => {
   it("the limit error carries component, owner, max and used", () => {
     const { bridge } = handBridge();
     const registry = new EngineComponentRegistry(bridge);
-    const LimitError = gwenComponentLimitError();
-    expect(typeof LimitError).toBe("function");
-    if (!isErrorClass(LimitError)) return;
     for (let i = 1; i <= 128; i += 1) registry.getOrRegister(`Full${i}`);
     let caught: unknown;
     try {
@@ -190,7 +179,7 @@ describe("EngineComponentRegistry release", () => {
     } catch (error: unknown) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(LimitError);
+    expect(caught).toBeInstanceOf(EngineErrors.GwenComponentLimitError);
     expect(caught).toBeInstanceOf(GwenError);
     expect(caught).not.toBeInstanceOf(GwenWasmError);
     expect(caught).toMatchObject({
@@ -206,9 +195,6 @@ describe("EngineComponentRegistry release", () => {
   it("owner is the nearest plugin scope's meta.name", async () => {
     const { bridge } = handBridge();
     const registry = new EngineComponentRegistry(bridge);
-    const LimitError = gwenComponentLimitError();
-    expect(typeof LimitError).toBe("function");
-    if (!isErrorClass(LimitError)) return;
     for (let i = 1; i <= 128; i += 1) registry.getOrRegister(`Base${i}`);
     const engine = await createEngine({ maxEntities: 100 });
     const plugin = new GwenScope(engine, { type: "plugin", name: "p" });
@@ -227,7 +213,7 @@ describe("EngineComponentRegistry release", () => {
       plugin.dispose();
       await engine.stop();
     }
-    expect(caught).toBeInstanceOf(LimitError);
+    expect(caught).toBeInstanceOf(EngineErrors.GwenComponentLimitError);
     expect(caught).toMatchObject({ component: "FromChild", owner: "p", max: 128, used: 128 });
     expect(registry.get("FromChild")).toBeUndefined();
   });
@@ -258,21 +244,20 @@ describe("EngineComponentRegistry release", () => {
     );
     hand.failRegister.error = wasmError;
     const registry = new EngineComponentRegistry(hand.bridge);
-    const LimitError = gwenComponentLimitError();
-    expect(typeof LimitError).toBe("function");
-    if (!isErrorClass(LimitError)) return;
     let caught: unknown;
     try {
       registry.getOrRegister("Boom");
     } catch (error: unknown) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(LimitError);
+    expect(caught).toBeInstanceOf(EngineErrors.GwenComponentLimitError);
     expect(caught).not.toBeInstanceOf(GwenWasmError);
     expect(caught).toMatchObject({ max: 128, used: 128 });
     expect(typeof caught).toBe("object");
-    if (typeof caught !== "object" || caught === null) return;
-    expect(Reflect.get(caught, "cause")).toBe(wasmError);
+    if (typeof caught !== "object" || caught === null || !("cause" in caught)) {
+      throw new Error("expected the rethrown error to carry a cause");
+    }
+    expect(caught.cause).toBe(wasmError);
     expect(registry.get("Boom")).toBeUndefined();
     expect(registry.usedCount()).toBe(0);
 

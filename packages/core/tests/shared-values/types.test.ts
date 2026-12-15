@@ -18,11 +18,12 @@ describe("Types shared with schema", () => {
   it("every member of Types is the same descriptor from schema and from core", () => {
     expect(schema.Types).toBeTypeOf("object");
     const schemaTypes: Readonly<Record<string, unknown>> = schema.Types;
+    const coreTypes = new Map(Object.entries(Types));
     const keys = Object.keys(Types);
     expect(keys).toHaveLength(15);
     for (const key of keys) {
       expect(schemaTypes[key]).toBeDefined();
-      expect(schemaTypes[key]).toBe(Reflect.get(Types, key));
+      expect(schemaTypes[key]).toBe(coreTypes.get(key));
     }
   });
 

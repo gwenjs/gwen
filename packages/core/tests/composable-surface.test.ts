@@ -186,10 +186,6 @@ function valueExports(entry: object): string[] {
     .sort();
 }
 
-function exportOf(entry: object, name: string): unknown {
-  return Reflect.get(entry, name);
-}
-
 function difference(left: readonly string[], right: readonly string[]): string[] {
   const rightSet = new Set(right);
   return left.filter((name) => !rightSet.has(name)).sort();
@@ -206,7 +202,7 @@ function recordingKit(stored: AutoImport[]): GwenKit {
   const proxy = new Proxy(target, {
     get(receiver, key) {
       if (typeof key !== "string") return undefined;
-      if (key in receiver) return Reflect.get(receiver, key);
+      if (key === "options") return receiver.options;
       if (key === "addAutoImports") {
         return (rows: AutoImport[]) => {
           stored.push(...rows);
@@ -362,8 +358,8 @@ describe("composable surface", () => {
   });
 
   it("onTransitionExit, useSequence exist and the old names do not", () => {
-    expect(typeof exportOf(scene, "onTransitionExit")).toBe("function");
-    expect(typeof exportOf(tween, "useSequence")).toBe("function");
+    expect(typeof new Map(Object.entries(scene)).get("onTransitionExit")).toBe("function");
+    expect(typeof new Map(Object.entries(tween)).get("useSequence")).toBe("function");
     const leftovers = ENTRY_NAMES.flatMap((name) =>
       ["onTransitionLeave", "defineSequence"]
         .filter((old) => old in (ENTRIES[name] ?? {}))
@@ -373,7 +369,7 @@ describe("composable surface", () => {
   });
 
   it("getCurrentScope is exported and useCurrentScope is not", () => {
-    expect(typeof exportOf(kit, "getCurrentScope")).toBe("function");
+    expect(typeof new Map(Object.entries(kit)).get("getCurrentScope")).toBe("function");
     expect("useCurrentScope" in kit).toBe(false);
   });
 });

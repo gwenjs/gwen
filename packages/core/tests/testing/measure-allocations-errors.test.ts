@@ -37,7 +37,7 @@ describe("measureAllocations errors", () => {
   });
 
   it("missing gc rejects with CORE:ALLOC_GC_MISSING", async () => {
-    expect(Reflect.get(globalThis, "gc")).toBeUndefined();
+    expect(globalThis.gc).toBeUndefined();
     const error = await rejection(measureAllocations(() => undefined, { warmup: 0, ops: 1 }));
     expect(error.code).toBe("CORE:ALLOC_GC_MISSING");
     expectShape(error);

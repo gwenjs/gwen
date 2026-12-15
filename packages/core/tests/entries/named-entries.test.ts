@@ -34,21 +34,25 @@ function readJson(file: string): unknown {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-function recordAt(value: unknown, key: string): Record<string, unknown> | null {
-  if (typeof value !== "object" || value === null || !(key in value)) return null;
-  const found: unknown = Reflect.get(value, key);
-  if (typeof found !== "object" || found === null) return null;
-  return Object.fromEntries(Object.entries(found));
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function exportsMap(): Record<string, unknown> | null {
+  const manifest = readJson(`${coreDir}package.json`);
+  return isRecord(manifest) && isRecord(manifest.exports) ? manifest.exports : null;
 }
 
 function exportKeys(): string[] {
-  const exportsMap = recordAt(readJson(`${coreDir}package.json`), "exports");
-  return exportsMap === null ? [] : Object.keys(exportsMap);
+  const map = exportsMap();
+  return map === null ? [] : Object.keys(map);
 }
 
 function snapshotBlock(subpath: string): { values: unknown; types: unknown } | null {
-  const block = recordAt(readJson(`${coreDir}public-api.snap.json`), subpath);
-  if (block === null) return null;
+  const snapshot = readJson(`${coreDir}public-api.snap.json`);
+  if (!isRecord(snapshot)) return null;
+  const block = new Map(Object.entries(snapshot)).get(subpath);
+  if (!isRecord(block)) return null;
   return { values: block.values, types: block.types };
 }
 
@@ -56,7 +60,7 @@ function snapshotBlock(subpath: string): { values: unknown; types: unknown } | n
 async function load(specifier: string): Promise<Record<string, unknown> | null> {
   try {
     const loaded: unknown = await import(/* @vite-ignore */ specifier);
-    return recordAt({ loaded }, "loaded");
+    return isRecord(loaded) ? Object.fromEntries(Object.entries(loaded)) : null;
   } catch {
     return null;
   }
@@ -71,12 +75,12 @@ describe("named core entries", () => {
     const keys = exportKeys();
     expect(keys).toContain("./bootstrap");
     expect(keys).toContain("./hmr");
-    const exportsMap = recordAt(readJson(`${coreDir}package.json`), "exports");
-    expect(recordAt(exportsMap, "./bootstrap")).toEqual({
+    const map = new Map(Object.entries(exportsMap() ?? {}));
+    expect(map.get("./bootstrap")).toEqual({
       types: "./dist/bootstrap.d.ts",
       import: "./dist/bootstrap.js",
     });
-    expect(recordAt(exportsMap, "./hmr")).toEqual({
+    expect(map.get("./hmr")).toEqual({
       types: "./dist/hmr-entry.d.ts",
       import: "./dist/hmr-entry.js",
     });
@@ -99,11 +103,10 @@ describe("named core entries", () => {
   });
 
   it("tsconfig paths map both specifiers", () => {
-    const paths = recordAt(
-      recordAt(readJson(`${repoRoot}tsconfig.base.json`), "compilerOptions"),
-      "paths",
-    );
-    expect(paths?.["@gwenjs/core/bootstrap"]).toEqual(["./packages/core/src/bootstrap.ts"]);
-    expect(paths?.["@gwenjs/core/hmr"]).toEqual(["./packages/core/src/hmr-entry.ts"]);
+    const tsconfig = readJson(`${repoRoot}tsconfig.base.json`);
+    const options = isRecord(tsconfig) ? tsconfig.compilerOptions : undefined;
+    const paths = isRecord(options) && isRecord(options.paths) ? options.paths : {};
+    expect(paths["@gwenjs/core/bootstrap"]).toEqual(["./packages/core/src/bootstrap.ts"]);
+    expect(paths["@gwenjs/core/hmr"]).toEqual(["./packages/core/src/hmr-entry.ts"]);
   });
 });

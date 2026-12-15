@@ -12,7 +12,7 @@ function recordingKit(stored: unknown[]): GwenKit {
   const proxy = new Proxy(target, {
     get(receiver, key) {
       if (typeof key !== "string") return undefined;
-      if (key in receiver) return Reflect.get(receiver, key);
+      if (key === "options") return receiver.options;
       if (key === "addPlugin") {
         return (decl: unknown) => {
           stored.push(decl);

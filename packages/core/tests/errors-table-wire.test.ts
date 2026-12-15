@@ -24,11 +24,11 @@ const ERROR_CLASSES_DIR = path.resolve(
 
 function tableCodes(): string[] {
   const raw: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
-  const codes: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, "codes") : [];
-  if (!Array.isArray(codes)) return [];
-  return codes.flatMap((item: unknown) => {
-    const name = typeof item === "object" && item !== null ? Reflect.get(item, "name") : undefined;
-    return typeof name === "string" ? [`CORE:${name}`] : [];
+  if (typeof raw !== "object" || raw === null || !("codes" in raw)) return [];
+  if (!Array.isArray(raw.codes)) return [];
+  return raw.codes.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null || !("name" in item)) return [];
+    return typeof item.name === "string" ? [`CORE:${item.name}`] : [];
   });
 }
 

@@ -16,16 +16,12 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 
 type Reporter = (engine: object | null, source: string, hook: string, result: unknown) => void;
 
-function readExport(entry: object, name: string): unknown {
-  return Reflect.get(entry, name);
-}
-
 function isReporter(value: unknown): value is Reporter {
   return typeof value === "function";
 }
 
 function reportRejectedHook(): Reporter {
-  const value = readExport(core, "reportRejectedHook");
+  const value = new Map(Object.entries(core)).get("reportRejectedHook");
   expect(typeof value).toBe("function");
   if (!isReporter(value)) throw new Error("reportRejectedHook is not a function");
   return value;
@@ -61,10 +57,9 @@ function isStringList(value: unknown): value is readonly string[] {
 
 function snapValues(parsed: unknown, subpath: string): readonly string[] {
   if (typeof parsed !== "object" || parsed === null) return [];
-  const entry: unknown = Reflect.get(parsed, subpath);
-  if (typeof entry !== "object" || entry === null) return [];
-  const values: unknown = Reflect.get(entry, "values");
-  return isStringList(values) ? values : [];
+  const entry = new Map(Object.entries(parsed)).get(subpath);
+  if (typeof entry !== "object" || entry === null || !("values" in entry)) return [];
+  return isStringList(entry.values) ? entry.values : [];
 }
 
 function rootReadmeValues(readme: string): string {
