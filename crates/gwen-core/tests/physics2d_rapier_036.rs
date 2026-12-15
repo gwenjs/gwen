@@ -251,3 +251,97 @@ fn low_preset_does_not_tunnel_a_fast_box() -> Result<(), Physics2DError> {
     assert_eq!(x <= 0.30, true, "x={x}");
     Ok(())
 }
+
+const FAR_SMALL_RADIUS: f32 = 0.05;
+const MOVER_SLOT: u32 = 0;
+const FAR_SMALL_SLOT: u32 = 1;
+const BAD_SLOT: u32 = 0;
+const WITNESS_SLOT: u32 = 1;
+
+fn position_of(world: &PhysicsWorld, slot: u32) -> Result<(f32, f32), Physics2DError> {
+    let (x, y, _angle) = world
+        .get_position(slot)
+        .ok_or(Physics2DError::BodyNotFound { slot })?;
+    Ok((x, y))
+}
+
+/// A far fixed ball of radius 0.05 must not stop a second, moving body.
+#[test]
+fn a_moving_ball_keeps_moving_beside_a_far_ball_of_radius_005() -> Result<(), Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    dynamic_ball(&mut world, MOVER_SLOT)?;
+    let far = world.add_rigid_body(
+        FAR_SMALL_SLOT,
+        FAR_X,
+        0.0,
+        BodyType::Fixed,
+        BodyOptions::default(),
+    )?;
+    world.add_ball_collider(far, FAR_SMALL_RADIUS, ColliderOptions::default())?;
+    assert_eq!(world.set_linear_velocity(MOVER_SLOT, 1.0, 0.0), true);
+    world.step(DT)?;
+    let (x_first, _) = position_of(&world, MOVER_SLOT)?;
+    for _ in 1..60 {
+        world.step(DT)?;
+    }
+    let (x_last, y_last) = position_of(&world, MOVER_SLOT)?;
+    assert_eq!(
+        x_last != x_first,
+        true,
+        "x stayed at {x_first} after 60 steps"
+    );
+    assert_eq!(
+        x_last.is_finite() && y_last.is_finite(),
+        true,
+        "position ({x_last}, {y_last}) is not finite"
+    );
+    Ok(())
+}
+
+/// Two dynamic balls apart; the bad one gets `bad_vx`, the witness moves at 1 m/s.
+fn bad_velocity_beside_a_witness(bad_vx: f32) -> Result<PhysicsWorld, Physics2DError> {
+    let mut world = PhysicsWorld::new(0.0, 0.0);
+    for (slot, x) in [(BAD_SLOT, 0.0), (WITNESS_SLOT, 5.0)] {
+        let handle =
+            world.add_rigid_body(slot, x, 1.0, BodyType::Dynamic, BodyOptions::default())?;
+        world.add_ball_collider(handle, 0.2, ColliderOptions::default())?;
+    }
+    assert_eq!(world.set_linear_velocity(WITNESS_SLOT, 1.0, 0.0), true);
+    assert_eq!(world.set_linear_velocity(BAD_SLOT, bad_vx, 0.0), true);
+    Ok(world)
+}
+
+/// After one step the bad body is disabled and the witness moved with finite values.
+fn assert_bad_disabled_witness_steps(world: &mut PhysicsWorld) -> Result<(), Physics2DError> {
+    world.step(DT)?;
+    assert_eq!(
+        world.is_body_enabled(BAD_SLOT),
+        false,
+        "the body with a non-finite velocity is still enabled"
+    );
+    assert_eq!(world.is_body_enabled(WITNESS_SLOT), true);
+    let (x, y) = position_of(world, WITNESS_SLOT)?;
+    let (vx, vy) = world
+        .get_linear_velocity(WITNESS_SLOT)
+        .ok_or(Physics2DError::BodyNotFound { slot: WITNESS_SLOT })?;
+    assert_eq!(
+        [x, y, vx, vy].iter().copied().all(f32::is_finite),
+        true,
+        "witness state ({x}, {y}, {vx}, {vy}) is not finite"
+    );
+    assert_eq!(x != 5.0, true, "witness x did not change: {x}");
+    Ok(())
+}
+
+#[test]
+fn an_infinite_velocity_body_is_disabled_and_the_other_keeps_stepping() -> Result<(), Physics2DError>
+{
+    let mut world = bad_velocity_beside_a_witness(f32::INFINITY)?;
+    assert_bad_disabled_witness_steps(&mut world)
+}
+
+#[test]
+fn a_nan_velocity_body_is_disabled_and_the_other_keeps_stepping() -> Result<(), Physics2DError> {
+    let mut world = bad_velocity_beside_a_witness(f32::NAN)?;
+    assert_bad_disabled_witness_steps(&mut world)
+}
