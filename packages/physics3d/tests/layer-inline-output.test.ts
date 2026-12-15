@@ -6,7 +6,6 @@
  */
 
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -16,15 +15,16 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build, type Plugin } from "vite";
+import { resolveConfig, type ConfigEnv, type Plugin, type UserConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
 import { localVitePlugin } from "./support/local-vite-plugin";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
+const packageRoot = join(here, "..");
 // The shared cases are written on the physics2d name and rebuilt here on the physics3d name;
 // `physics3d-source` is the one case written on this package.
 const sharedFixturesRoot = join(here, "..", "..", "physics2d", "tests", "fixtures", "layer-inline");
@@ -33,6 +33,7 @@ const fixtureRoots = [sharedFixturesRoot, ownFixturesRoot];
 const UNIT = "physics:layer-inline";
 const TWO_D = "@gwenjs/physics2d";
 const THIS_PACKAGE = "@gwenjs/physics3d";
+const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
 /** Temp project in the package dir, outside the `tests` include of tsc; jiti resolves the workspace packages from here. */
 async function withProject(
@@ -57,49 +58,19 @@ async function withProject(
   }
 }
 
-/** True for a package specifier; a relative or absolute path is bundled so the pipeline can follow a barrel. */
-function isBare(id: string): boolean {
-  return !id.startsWith(".") && !isAbsolute(id);
-}
-
-/**
- * One real Vite build of `entry` in the project at `root`, with `gwen()` and a probe placed right
- * after the pipeline plugin. Vite calls every hook with its own plugin context.
- *
- * @returns The pipeline plugin, and what the pipeline handed on for `entry`: the text, or the raised error.
- */
-async function buildEntry(
-  root: string,
-  entry: string,
-): Promise<{ pipeline: Plugin; output: string | { readonly code: string } }> {
-  const plugins = gwen().map(localVitePlugin);
-  const pipeline = plugins.find((plugin) => plugin.name === "gwen:transform-pipeline");
-  if (pipeline === undefined) throw new Error("missing gwen:transform-pipeline");
-  let output: string | { readonly code: string } = { code: "" };
-  const probe: Plugin = {
-    name: "test:probe",
-    enforce: "pre",
-    transform(code, id) {
-      if (id === entry) output = code;
-      return null;
-    },
-  };
-  try {
-    await build({
-      configFile: false,
-      root,
-      logLevel: "silent",
-      plugins: [...plugins, probe],
-      build: {
-        write: false,
-        minify: false,
-        rollupOptions: { input: entry, external: isBare },
-      },
-    });
-  } catch (error) {
-    output = { code: errorCode(isRecord(error) ? error["cause"] : error) };
+/** The pipeline plugin of `gwen()`, after its `config` hook loaded the project modules. */
+async function loadPipeline(root: string): Promise<Plugin> {
+  let main: Plugin | undefined;
+  let pipeline: Plugin | undefined;
+  for (const plugin of gwen().map(localVitePlugin)) {
+    if (plugin.name === "gwen") main = plugin;
+    if (plugin.name === "gwen:transform-pipeline") pipeline = plugin;
   }
-  return { pipeline, output };
+  if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
+  const hook: unknown = main.config;
+  if (typeof hook !== "function") throw new Error("config hook missing");
+  await hook({ root } satisfies UserConfig, serveEnv);
+  return pipeline;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -118,12 +89,45 @@ function errorCode(error: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
+/** Calls a plugin hook, a function or an `{ handler }` object, with the host as `this`. */
+function callHook(hook: unknown, args: readonly unknown[]): unknown {
+  const fn = isRecord(hook) && "handler" in hook ? hook["handler"] : hook;
+  if (typeof fn !== "function") throw new Error("plugin hook missing");
+  return fn.apply(host, args);
+}
+
+/** What the plugin calls on `this` while it transforms: errors throw, imports resolve beside the importer. */
+const host = {
+  error(value: unknown): never {
+    if (value instanceof Error) throw value;
+    throw Object.assign(new Error("plugin error"), isRecord(value) ? value : {});
+  },
+  async resolve(source: string, importer?: string): Promise<{ id: string } | null> {
+    if (importer === undefined || !source.startsWith(".")) return null;
+    return { id: join(dirname(importer), `${source}.ts`) };
+  },
+  warn(): void {},
+};
+
+/** `configResolved` then `buildStart`, with a real resolved config, as Vite does. */
+async function prepare(pipeline: Plugin, root: string): Promise<void> {
+  const config = await resolveConfig({ configFile: false, logLevel: "silent", root }, "serve");
+  await callHook(pipeline.configResolved, [config]);
+  await callHook(pipeline.buildStart, [{}]);
+}
+
+async function transform(pipeline: Plugin, code: string, id: string): Promise<string | null> {
+  const result = await callHook(pipeline.transform, [code, id]);
+  if (typeof result === "string") return result;
+  if (isRecord(result) && typeof result["code"] === "string") return result["code"];
+  return null;
+}
+
 async function layerUnitsOf(withModule: boolean): Promise<string[]> {
   let found: string[] = [];
   await withProject(withModule, async (root) => {
-    const entry = join(root, "src", "app.ts");
-    writeFileSync(entry, "export const app = 1;\n");
-    const { pipeline } = await buildEntry(root, entry);
+    const pipeline = await loadPipeline(root);
+    await prepare(pipeline, root);
     found = unitNames(pipeline).filter((name) => name.endsWith(":layer-inline"));
   });
   return found;
@@ -183,13 +187,14 @@ function fixtureCases(): Case[] {
 async function buildCase(item: Case): Promise<string | { readonly code: string }> {
   let built: string | { readonly code: string } = { code: "" };
   await withProject(true, async (root) => {
-    // The case folder is copied into the project: a barrel is followed inside the project root.
-    const dir = join(root, "cases", item.name);
-    mkdirSync(dir, { recursive: true });
-    if (existsSync(item.dir)) cpSync(item.dir, dir, { recursive: true });
-    const entry = join(dir, basename(item.id));
-    writeFileSync(entry, item.input);
-    built = (await buildEntry(root, entry)).output;
+    const pipeline = await loadPipeline(root);
+    await prepare(pipeline, packageRoot);
+    try {
+      const code = await transform(pipeline, item.input, item.id);
+      built = code === null ? item.input : code;
+    } catch (error) {
+      built = { code: errorCode(error) };
+    }
   });
   return built;
 }
