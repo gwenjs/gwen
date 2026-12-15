@@ -16,9 +16,12 @@ interface Prefixes {
 
 function isPrefixes(value: unknown): value is Prefixes {
   if (typeof value !== "object" || value === null) return false;
-  const framework: unknown = Reflect.get(value, "framework");
-  const plugin: unknown = Reflect.get(value, "plugin");
-  return Array.isArray(framework) && Array.isArray(plugin);
+  return (
+    "framework" in value &&
+    "plugin" in value &&
+    Array.isArray(value.framework) &&
+    Array.isArray(value.plugin)
+  );
 }
 
 /** `prefixesOf` of `scripts/errors-rules.mjs`: table prefixes and namespace rows. */
@@ -27,7 +30,9 @@ async function readPrefixes(): Promise<Prefixes> {
     pathToFileURL(path.join(root, "scripts/errors-rules.mjs")).href
   );
   const prefixesOf: unknown =
-    typeof rules === "object" && rules !== null ? Reflect.get(rules, "prefixesOf") : undefined;
+    typeof rules === "object" && rules !== null && "prefixesOf" in rules
+      ? rules.prefixesOf
+      : undefined;
   if (typeof prefixesOf !== "function") throw new Error("prefixesOf is not exported");
   const found: unknown = prefixesOf(root);
   if (!isPrefixes(found)) throw new Error("prefixesOf returned an unexpected shape");

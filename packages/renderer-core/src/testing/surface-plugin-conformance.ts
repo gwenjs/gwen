@@ -172,7 +172,7 @@ async function install(session: Session, options: SurfacePluginConformanceOption
   }
   if (!isSurface(service)) {
     throw fail(
-      `"${options.serviceKey}" is not a surface renderer: its kind is ${String(Reflect.get(service, "kind"))}.`,
+      `"${options.serviceKey}" is not a surface renderer: its kind is ${kindOf(service)}.`,
     );
   }
   const real = service.renderViews.bind(service);
@@ -187,9 +187,17 @@ async function install(session: Session, options: SurfacePluginConformanceOption
 function isSurface(value: unknown): value is SurfaceRendererService {
   if (typeof value !== "object" || value === null) return false;
   return (
-    Reflect.get(value, "kind") === "surface" &&
-    typeof Reflect.get(value, "renderViews") === "function"
+    "kind" in value &&
+    value.kind === "surface" &&
+    "renderViews" in value &&
+    typeof value.renderViews === "function"
   );
+}
+
+function kindOf(value: unknown): string {
+  return typeof value === "object" && value !== null && "kind" in value
+    ? String(value.kind)
+    : "undefined";
 }
 
 function layerSelector(session: Session): string {

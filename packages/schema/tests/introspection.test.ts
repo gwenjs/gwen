@@ -11,10 +11,11 @@ function coreTableCodes(): string[] {
   const raw: unknown = JSON.parse(
     readFileSync(path.join(pkgRoot, "..", "core", "errors.table.json"), "utf8"),
   );
-  const codes: unknown = typeof raw === "object" && raw !== null ? Reflect.get(raw, "codes") : [];
+  const codes: unknown = typeof raw === "object" && raw !== null && "codes" in raw ? raw.codes : [];
   if (!Array.isArray(codes)) return [];
   return codes.flatMap((item: unknown) => {
-    const name = typeof item === "object" && item !== null ? Reflect.get(item, "name") : undefined;
+    const name =
+      typeof item === "object" && item !== null && "name" in item ? item.name : undefined;
     return typeof name === "string" ? [`CORE:${name}`] : [];
   });
 }

@@ -16,7 +16,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, resolveConfig } from "vite";
-import type { ConfigEnv, Plugin, UserConfig, ViteDevServer } from "vite";
+import type { Plugin, ViteDevServer } from "vite";
 import { describe, expect, it, vi } from "vitest";
 import { gwen } from "@gwenjs/vite";
 import { extractFences } from "../src/fences.js";
@@ -34,8 +34,6 @@ vi.hoisted(() => {
     "@gwenjs/schema": source("../../schema/src/index.ts"),
   });
 });
-
-const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
 function writeConfig(root: string, modules: readonly string[]): void {
   const list = modules.map((name) => JSON.stringify(name)).join(", ");
@@ -104,9 +102,17 @@ async function loadProject(root: string): Promise<Plugin> {
     if (plugin.name === "gwen:transform-pipeline") pipeline = plugin;
   }
   if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
-  const hook: unknown = main.config;
-  if (typeof hook !== "function") throw new Error("config hook missing");
-  await Reflect.apply(hook, undefined, [{ root } satisfies UserConfig, serveEnv]).then(
+  // Vite runs the `config` hook of `main` while it resolves the config.
+  await resolveConfig(
+    {
+      configFile: false,
+      root,
+      logLevel: "silent",
+      plugins: [main],
+      server: { host: "127.0.0.1" },
+    },
+    "serve",
+  ).then(
     () => undefined,
     () => undefined,
   );

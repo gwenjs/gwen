@@ -1,10 +1,8 @@
 /**
  * @file Test support for the render host tests.
  *
- * `renderHost` reads `RenderHostPlugin` from the package root at call time, so a test file
- * loads (and fails on an assertion, not on an import) while the export is absent.
+ * `renderHost` builds `RenderHostPlugin` from the package root.
  */
-import { expect } from "vitest";
 import { definePlugin } from "@gwenjs/kit/plugin";
 import type { GwenEngineBase, GwenPlugin } from "@gwenjs/schema";
 import * as rendererCore from "../../src/index.js";
@@ -14,18 +12,15 @@ import type { RendererService, SurfaceRendererService } from "../../src/types.js
 /** What `RenderHostPlugin(options)` returns: a plugin that declares its provided keys. */
 export type RenderHost = GwenPlugin & { readonly provides: readonly string[] };
 
-/** Options of the host, spelled out so the tests compile before the export exists. */
+/** Options of the host. */
 export interface RenderHostTestOptions {
   container?: HTMLElement | undefined;
   viewports?: Record<string, { x: number; y: number; width: number; height: number }> | undefined;
 }
 
-/** `RenderHostPlugin(options)` read from the package root. Fails on an assertion when absent. */
+/** `RenderHostPlugin(options)` from the package root. */
 export function renderHost(options: RenderHostTestOptions = {}): RenderHost {
-  const factory: unknown = Reflect.get(rendererCore, "RenderHostPlugin");
-  expect(typeof factory, "RenderHostPlugin export").toBe("function");
-  if (typeof factory !== "function") throw new TypeError("RenderHostPlugin is not exported");
-  return factory(options);
+  return rendererCore.RenderHostPlugin(options);
 }
 
 /** Everything a surface renderer saw. */

@@ -51,9 +51,15 @@ describe("GWEN_ERROR_NAMESPACES", () => {
     for (const [prefix, row] of Object.entries(GWEN_ERROR_NAMESPACES)) {
       expect(Object.isFrozen(row), `row ${prefix}`).toBe(true);
     }
-    expect(Reflect.set(GWEN_ERROR_NAMESPACES, "EXTRA", { owner: "x", docsBase: "y" })).toBe(false);
+    expect(() =>
+      Object.defineProperty(GWEN_ERROR_NAMESPACES, "EXTRA", {
+        value: { owner: "x", docsBase: "y" },
+      }),
+    ).toThrow(TypeError);
     expect(Object.hasOwn(GWEN_ERROR_NAMESPACES, "EXTRA")).toBe(false);
-    expect(Reflect.set(GWEN_ERROR_NAMESPACES.CORE ?? {}, "owner", "evil")).toBe(false);
+    expect(() =>
+      Object.defineProperty(GWEN_ERROR_NAMESPACES.CORE ?? {}, "owner", { value: "evil" }),
+    ).toThrow(TypeError);
     expect(GWEN_ERROR_NAMESPACES.CORE?.owner).toBe("core");
   });
 });

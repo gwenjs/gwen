@@ -107,10 +107,10 @@ describe("component types in schema", () => {
   });
 
   it("every Types descriptor is frozen", () => {
-    const keys = Object.keys(schema.Types);
-    expect(keys).toHaveLength(15);
-    for (const key of keys) {
-      expect(Object.isFrozen(Reflect.get(schema.Types, key)), key).toBe(true);
+    const entries = Object.entries(schema.Types);
+    expect(entries).toHaveLength(15);
+    for (const [key, descriptor] of entries) {
+      expect(Object.isFrozen(descriptor), key).toBe(true);
     }
     expect(() => Object.assign(schema.Types.f32, { byteLength: 8 })).toThrow(TypeError);
     expect(schema.Types.f32.byteLength).toBe(4);

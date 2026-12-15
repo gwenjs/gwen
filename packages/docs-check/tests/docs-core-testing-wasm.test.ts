@@ -15,9 +15,12 @@ function text(rel: string): string {
 function snapshotEntry(): { values: unknown; types: unknown } {
   const snap: unknown = JSON.parse(text("packages/core/public-api.snap.json"));
   if (typeof snap !== "object" || snap === null) return { values: [], types: [] };
-  const own: unknown = Reflect.get(snap, "./testing");
+  const own: unknown = "./testing" in snap ? snap["./testing"] : undefined;
   if (typeof own !== "object" || own === null) return { values: [], types: [] };
-  return { values: Reflect.get(own, "values"), types: Reflect.get(own, "types") };
+  return {
+    values: "values" in own ? own.values : undefined,
+    types: "types" in own ? own.types : undefined,
+  };
 }
 
 describe("core testing entry wasm lookups docs", () => {

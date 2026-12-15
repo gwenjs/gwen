@@ -255,24 +255,8 @@ function cameraState(x: number): CameraState {
   };
 }
 
-type CameraProviderRun = (
-  engine: GwenEngine,
-  options: { readonly viewportId: string; readonly dt?: number },
-) => Promise<void>;
-
-function providerSuite(): CameraProviderRun {
-  const suite: unknown = Reflect.get(testing, "runCameraProviderConformance");
-  expect(typeof suite).toBe("function");
-  if (typeof suite !== "function") {
-    throw new Error("runCameraProviderConformance is not a function");
-  }
-  return async (engine, options) => {
-    const result: unknown = Reflect.apply(suite, undefined, [engine, options]);
-    if (!(result instanceof Promise)) {
-      throw new Error("runCameraProviderConformance did not return a promise");
-    }
-    await result;
-  };
+function providerSuite(): typeof testing.runCameraProviderConformance {
+  return testing.runCameraProviderConformance;
 }
 
 async function rejectionOf(run: () => Promise<void>): Promise<GwenError> {
@@ -287,9 +271,10 @@ async function rejectionOf(run: () => Promise<void>): Promise<GwenError> {
   return caught;
 }
 
+/** Listeners on hook `name`, from the public introspection service (dev builds only). */
 function listenerCount(engine: GwenEngine, name: string): number {
-  const list: unknown = Reflect.get(Reflect.get(engine.hooks, "_hooks"), name);
-  return Array.isArray(list) ? list.length : 0;
+  const introspection = engine.tryInject("introspection");
+  return introspection?.hooks().find((hook) => hook.name === name)?.count ?? 0;
 }
 
 async function openHosted(): Promise<GwenEngine> {
@@ -438,50 +423,77 @@ describe("runCameraProviderConformance", () => {
     expect(dts).toEqual([1 / 60, 0.05]);
   });
 
-  it("a run leaves the engine:after-update and engine:render listener counts unchanged", async () => {
-    const run = providerSuite();
-    const engine = await openHosted();
-    await engine.use(writeAfterUpdate());
-    const before = [
-      listenerCount(engine, "engine:after-update"),
-      listenerCount(engine, "engine:render"),
-    ];
-    expect(before[0]).toBeGreaterThan(0);
-    await run(engine, { viewportId: "main" });
-    expect([
-      listenerCount(engine, "engine:after-update"),
-      listenerCount(engine, "engine:render"),
-    ]).toEqual(before);
-  });
-
-  it("a run during another advance rejects the engine error and leaves the listener counts unchanged", async () => {
-    const run = providerSuite();
-    const engine = await openHosted();
-    let release = (): void => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await engine.use(pauseAfterUpdate(gate));
-    const before = [
-      listenerCount(engine, "engine:after-update"),
-      listenerCount(engine, "engine:render"),
-    ];
-    expect(before[0]).toBeGreaterThan(0);
-    const outer = engine.advance(1 / 60);
-    try {
-      const error = await rejectionOf(() => run(engine, { viewportId: "main" }));
-      expect(error.code).toBe("CORE:ADVANCE_REENTRANT");
-      expect(error.message).toContain(
-        "advance() called re-entrantly — only one advance per frame.",
-      );
+  it.runIf(__GWEN_DEV__)(
+    "a run leaves the engine:after-update and engine:render listener counts unchanged",
+    async () => {
+      const run = providerSuite();
+      const engine = await openHosted();
+      await engine.use(writeAfterUpdate());
+      const before = [
+        listenerCount(engine, "engine:after-update"),
+        listenerCount(engine, "engine:render"),
+      ];
+      expect(before[0]).toBeGreaterThan(0);
+      await run(engine, { viewportId: "main" });
       expect([
         listenerCount(engine, "engine:after-update"),
         listenerCount(engine, "engine:render"),
       ]).toEqual(before);
-    } finally {
-      release();
-      await outer;
-    }
+    },
+  );
+
+  it.runIf(__GWEN_DEV__)(
+    "a run during another advance rejects the engine error and leaves the listener counts unchanged",
+    async () => {
+      const run = providerSuite();
+      const engine = await openHosted();
+      let release = (): void => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await engine.use(pauseAfterUpdate(gate));
+      const before = [
+        listenerCount(engine, "engine:after-update"),
+        listenerCount(engine, "engine:render"),
+      ];
+      expect(before[0]).toBeGreaterThan(0);
+      const outer = engine.advance(1 / 60);
+      try {
+        const error = await rejectionOf(() => run(engine, { viewportId: "main" }));
+        expect(error.code).toBe("CORE:ADVANCE_REENTRANT");
+        expect(error.message).toContain(
+          "advance() called re-entrantly — only one advance per frame.",
+        );
+        expect([
+          listenerCount(engine, "engine:after-update"),
+          listenerCount(engine, "engine:render"),
+        ]).toEqual(before);
+      } finally {
+        release();
+        await outer;
+      }
+    },
+  );
+
+  it("a run keeps a listener of another plugin firing once per advance, in dev and prod", async () => {
+    const run = providerSuite();
+    const engine = await openHosted();
+    let fired = 0;
+    await engine.use(writeAfterUpdate());
+    await engine.use({
+      name: "count-after-update",
+      setup(host) {
+        host.hooks.hook("engine:after-update", () => {
+          fired += 1;
+        });
+      },
+    });
+    await engine.advance(1 / 60);
+    expect(fired).toBe(1);
+    await run(engine, { viewportId: "main" });
+    const afterRun = fired;
+    await engine.advance(1 / 60);
+    expect(fired - afterRun).toBe(1);
   });
 
   it("an engine without cameraManager rejects naming the service", async () => {

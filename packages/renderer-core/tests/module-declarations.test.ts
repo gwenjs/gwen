@@ -16,7 +16,8 @@ function declarationKit(declared: PluginDeclaration[]): GwenKit {
   const proxy = new Proxy(target, {
     get(target, key) {
       if (typeof key !== "string") return undefined;
-      if (key in target) return Reflect.get(target, key);
+      if (key === "options") return target.options;
+      if (key === "addPlugin") return target.addPlugin;
       return () => undefined;
     },
   });

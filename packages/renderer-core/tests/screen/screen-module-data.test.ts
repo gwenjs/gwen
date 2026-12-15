@@ -22,7 +22,8 @@ function recordingKit(declared: PluginDeclaration[]): GwenKit {
   const proxy = new Proxy(target, {
     get(self, key) {
       if (typeof key !== "string") return undefined;
-      if (key in self) return Reflect.get(self, key);
+      if (key === "options") return self.options;
+      if (key === "addPlugin") return self.addPlugin;
       return () => undefined;
     },
   });
@@ -31,12 +32,22 @@ function recordingKit(declared: PluginDeclaration[]): GwenKit {
 }
 
 /** `codes[name == code][lang].fix` of the error table, `undefined` when a step is missing. */
+function fixText(entry: unknown): string | undefined {
+  if (typeof entry !== "object" || entry === null || !("fix" in entry)) return undefined;
+  return typeof entry.fix === "string" ? entry.fix : undefined;
+}
+
 function fixOf(table: unknown, code: string, lang: "en" | "fr"): string | undefined {
-  const codes: unknown = Reflect.get(Object(table), "codes");
+  if (typeof table !== "object" || table === null || !("codes" in table)) return undefined;
+  const codes: unknown = table.codes;
   if (!Array.isArray(codes)) return undefined;
-  const entry: unknown = codes.find((item: unknown) => Reflect.get(Object(item), "name") === code);
-  const fix: unknown = Reflect.get(Object(Reflect.get(Object(entry), lang)), "fix");
-  return typeof fix === "string" ? fix : undefined;
+  const row: unknown = codes.find(
+    (item: unknown) =>
+      typeof item === "object" && item !== null && "name" in item && item.name === code,
+  );
+  if (typeof row !== "object" || row === null) return undefined;
+  if (lang === "en") return "en" in row ? fixText(row.en) : undefined;
+  return "fr" in row ? fixText(row.fr) : undefined;
 }
 
 /** The config key `screen.sizeProvider`, written as a path or as an object literal. */

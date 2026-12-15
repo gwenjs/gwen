@@ -1,11 +1,16 @@
 import { readFile } from "node:fs/promises";
-import nodeModule, { createRequire } from "node:module";
+import nodeModule from "node:module";
 import { describe, expect, it, vi } from "vitest";
 import { ConformanceErrorCodes } from "@gwenjs/plugin-conformance";
 import { runPluginConformance } from "@gwenjs/plugin-conformance/runtime";
 import { ensureEngineEntryHook } from "../../src/runtime/engine-entry-hook.js";
 import { withPrivateTmpdir, writeDeep } from "../helpers/fixture.js";
 import { factorySource, findingsWithCode, spec, writePluginPackage } from "../helpers/runtime.js";
+
+declare global {
+  /** Set by a built fixture file: the marker of the core copy it reached. */
+  var __gwenEntryHookMarker: unknown;
+}
 
 /** Key a built fixture file sets on `globalThis` with the marker of the core copy it reached. */
 const MARKER_KEY = "__gwenEntryHookMarker";
@@ -15,8 +20,8 @@ const GUARD_KEY = Symbol.for("@gwenjs/plugin-conformance/engine-entry-hook");
 
 /** Read the marker a fixture file set, and remove it. */
 function takeMarker(): unknown {
-  const marker: unknown = Reflect.get(globalThis, MARKER_KEY);
-  Reflect.deleteProperty(globalThis, MARKER_KEY);
+  const marker = globalThis.__gwenEntryHookMarker;
+  delete globalThis.__gwenEntryHookMarker;
   return marker;
 }
 
@@ -167,19 +172,13 @@ describe("runPluginConformance #gwen entry hook", () => {
   });
 
   it("reports INVALID_SPEC without registerHooks instead of throwing", async () => {
-    const nodeModule: unknown = createRequire(import.meta.url)("node:module");
-    if (
-      typeof nodeModule !== "function" &&
-      (typeof nodeModule !== "object" || nodeModule === null)
-    ) {
-      throw new Error("node:module is not an object");
-    }
-    const registerHooks: unknown = Reflect.get(nodeModule, "registerHooks");
-    const hadGuard = Reflect.has(globalThis, GUARD_KEY);
-    const guard: unknown = Reflect.get(globalThis, GUARD_KEY);
+    const saved = Object.getOwnPropertyDescriptor(nodeModule, "registerHooks");
     try {
-      Reflect.deleteProperty(nodeModule, "registerHooks");
-      Reflect.deleteProperty(globalThis, GUARD_KEY);
+      Object.defineProperty(nodeModule, "registerHooks", {
+        value: undefined,
+        writable: true,
+        configurable: true,
+      });
       await withPrivateTmpdir(async (dir) => {
         await writePluginPackage(dir, {
           name: "@fixture/plugin",
@@ -195,9 +194,7 @@ describe("runPluginConformance #gwen entry hook", () => {
         expect(findings[0]?.message).toContain("22.15");
       });
     } finally {
-      Reflect.set(nodeModule, "registerHooks", registerHooks);
-      if (hadGuard) Reflect.set(globalThis, GUARD_KEY, guard);
-      else Reflect.deleteProperty(globalThis, GUARD_KEY);
+      if (saved !== undefined) Object.defineProperty(nodeModule, "registerHooks", saved);
     }
   });
 

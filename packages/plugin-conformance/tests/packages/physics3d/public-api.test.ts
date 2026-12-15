@@ -21,19 +21,17 @@ const known: unknown = JSON.parse(
   readFileSync(path.join(pkgRoot, "../../scripts/snapshot-known-findings.json"), "utf8"),
 );
 
-function knownFindings(name: string): string[] {
-  if (typeof known !== "object" || known === null) return [];
-  const list: unknown = Reflect.get(known, name);
-  return Array.isArray(list) ? list.filter((item): item is string => typeof item === "string") : [];
-}
+const knownEntry: unknown =
+  typeof known === "object" && known !== null
+    ? Object.entries(known).find(([key]) => key === manifest.name)?.[1]
+    : undefined;
+const knownFindings: string[] = Array.isArray(knownEntry)
+  ? knownEntry.filter((item): item is string => typeof item === "string")
+  : [];
 
 describe(`${manifest.name} public API`, () => {
   it("finds its entry without a helper", () => {
-    const entry =
-      typeof known === "object" && known !== null
-        ? Object.entries(known).find(([key]) => key === manifest.name)
-        : undefined;
-    expect(entry?.[1]).toEqual([
+    expect(knownEntry).toEqual([
       'CONFORMANCE:PRIVATE_EXPORT value "_dispatchSensorEnter" of subpath "./internal" starts with "_"',
     ]);
   });
@@ -41,6 +39,6 @@ describe(`${manifest.name} public API`, () => {
   it("value names match public-api.snap.json", async () => {
     const report = await checkSnapshot(pkgRoot);
     const actual = report.findings.map((finding) => `${finding.code} ${finding.message}`);
-    expect(actual.sort()).toEqual(knownFindings(manifest.name).sort());
+    expect(actual.sort()).toEqual(knownFindings.sort());
   });
 });

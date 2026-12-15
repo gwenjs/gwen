@@ -32,7 +32,7 @@ export function registerComposableSurface(
       api.it(`${name} outside any context throws GwenContextError`, () => {
         const composable = entry[name];
         const outcome = thrownBy(() =>
-          typeof composable === "function" ? Reflect.apply(composable, undefined, []) : undefined,
+          typeof composable === "function" ? composable() : undefined,
         );
         const reason = {
           returned: `${name} returned instead of throwing`,
@@ -47,7 +47,7 @@ export function registerComposableSurface(
         const composable = entry[name];
         let value: unknown;
         const outcome = thrownBy(() => {
-          value = typeof composable === "function" ? Reflect.apply(composable, undefined, []) : 1;
+          value = typeof composable === "function" ? composable() : 1;
         });
         const reason = {
           returned: value === undefined ? "" : `${name} returned a value instead of undefined`,

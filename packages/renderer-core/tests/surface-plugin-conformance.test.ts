@@ -19,22 +19,8 @@ declare module "@gwenjs/schema" {
   }
 }
 
-interface PluginConformanceOptions {
-  readonly plugin: () => GwenPlugin;
-  readonly serviceKey: "renderer:fixture";
-  readonly createEngine?: () => Promise<RealEngineHandle>;
-}
-
-/** `runSurfacePluginConformance` read by name: the file loads, and fails on an assertion, while it is absent. */
-function pluginSuite(): (options: PluginConformanceOptions) => Promise<void> {
-  const suite: unknown = Reflect.get(testing, "runSurfacePluginConformance");
-  expect(typeof suite, "runSurfacePluginConformance export").toBe("function");
-  if (typeof suite !== "function") throw new TypeError("runSurfacePluginConformance is missing");
-  return async (options) => {
-    const result: unknown = Reflect.apply(suite, undefined, [options]);
-    if (!(result instanceof Promise)) throw new TypeError("the suite did not return a promise");
-    await result;
-  };
+function pluginSuite(): typeof testing.runSurfacePluginConformance {
+  return testing.runSurfacePluginConformance;
 }
 
 async function rejectionOf(run: () => Promise<void>): Promise<GwenError> {
