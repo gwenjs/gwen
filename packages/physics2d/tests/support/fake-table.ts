@@ -35,7 +35,7 @@ export interface FakeBridgeOptions {
 }
 
 /** The exports each `fakeTable` table declared absent, and each `dropExport` removed. */
-const absences = new WeakMap<object, Set<string>>();
+const absences = new WeakMap<object, Set<ExportName>>();
 
 /**
  * Kinds 1 and 2: an own key the build does not export, and a function that takes more
@@ -68,7 +68,7 @@ export function nameArityFaults(table: object): string[] {
  * @param absent - The exports the test declares absent (not a function).
  * @returns One line per fault, empty when aligned.
  */
-export function tableFaults(table: Exports, absent: readonly string[]): string[] {
+export function tableFaults(table: Exports, absent: readonly ExportName[]): string[] {
   const faults = nameArityFaults(table);
   for (const name of PHYSICS2D_WASM_EXPORTS) {
     const present = typeof table[name] === "function";
@@ -111,7 +111,7 @@ export function fakeTable(
 /** Removes an export from a table after creation, and records it as declared absent. */
 export function dropExport(table: FakeTable, name: ExportName): void {
   delete table[name];
-  const dropped = absences.get(table) ?? new Set<string>();
+  const dropped = absences.get(table) ?? new Set<ExportName>();
   dropped.add(name);
   absences.set(table, dropped);
 }

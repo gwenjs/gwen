@@ -90,7 +90,7 @@ describe("fake table alignment (physics2d)", () => {
     dropExport(table, "physics_add_rigid_body");
     expect(bridge.tryInject("wasm:bridge")).toBe(bridge.service);
     expect(bridge.tryInject("other")).toBeUndefined();
-    delete table.physics_step;
+    Object.defineProperty(table, "physics_step", { value: undefined });
     expect(() => bridge.tryInject("wasm:bridge")).toThrow(
       "physics_step: missing and not declared absent",
     );
