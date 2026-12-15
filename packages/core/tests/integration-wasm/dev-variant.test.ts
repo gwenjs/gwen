@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { expect, it, type TestContext } from "vitest";
+import { isRecord } from "../../src/utils/guards.js";
 import { createEngine } from "../../src/engine/engine-factory.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { WasmBridgeImpl } from "../../src/bridge/wasm-bridge.js";
@@ -20,13 +21,13 @@ const RELEASE = {
 function devPath(variant: Variant, name: string): string {
   return path.join(coreRoot, "wasm", `${variant}-dev`, name);
 }
-function field(value: unknown, key: string): unknown {
-  return value !== null && typeof value === "object" ? Reflect.get(value, key) : undefined;
-}
 function exportImport(key: string): string | undefined {
   const parsed: unknown = JSON.parse(readFileSync(path.join(coreRoot, "package.json"), "utf8"));
-  const imported = field(field(field(parsed, "exports"), key), "import");
-  return typeof imported === "string" ? imported : undefined;
+  if (!isRecord(parsed) || !isRecord(parsed.exports)) return undefined;
+  for (const [name, target] of Object.entries(parsed.exports)) {
+    if (name === key && isRecord(target) && typeof target.import === "string") return target.import;
+  }
+  return undefined;
 }
 function gate(variant: Variant, ctx: TestContext): boolean {
   const release = path.join(coreRoot, "wasm", variant, "gwen_core_bg.wasm");
@@ -71,9 +72,8 @@ for (const variant of VARIANTS) {
   it(`${variant}-dev exports the same glue names as the release glue`, async (ctx) => {
     if (!gate(variant, ctx)) return;
     const loaded: unknown = await import(`@gwenjs/core/wasm/${variant}-dev/factory`);
-    const createGlue = field(loaded, "createGlue");
-    if (typeof createGlue !== "function") throw new Error(variant);
-    const glue: unknown = Reflect.apply(createGlue, undefined, []);
+    if (!isRecord(loaded) || typeof loaded.createGlue !== "function") throw new Error(variant);
+    const glue: unknown = loaded.createGlue();
     if (glue === null || typeof glue !== "object") throw new Error(variant);
     expect(Object.keys(glue).sort()).toEqual(Object.keys(RELEASE[variant].createGlue()).sort());
   });

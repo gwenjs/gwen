@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-import { GwenError } from "@gwenjs/schema";
 import { CONTRACT as lightContract } from "@gwenjs/core/wasm/light/factory";
 import { CONTRACT as physics2dContract } from "@gwenjs/core/wasm/physics2d/factory";
 import { CONTRACT as physics3dContract } from "@gwenjs/core/wasm/physics3d/factory";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { GwenCoreAbiError } from "../../src/core/error-classes/wasm.js";
 import {
   checkGwenModule,
   GwenWasmMismatchError,
@@ -162,9 +162,9 @@ beforeEach(() => {
   instanceCalls = 0;
   sectionReads = 0;
   WebAssembly.instantiate = new Proxy(originalInstantiate, {
-    apply(target, thisArg, argArray) {
+    apply(target, thisArg, argArray: Parameters<typeof originalInstantiate>) {
       instantiateCalls += 1;
-      return Reflect.apply(target, thisArg, argArray);
+      return target.apply(thisArg, argArray);
     },
   });
   const Parent = OriginalInstance;
@@ -332,8 +332,8 @@ it("a Module without gwen.fingerprint is rejected with actual <no gwen.fingerpri
   } catch (error: unknown) {
     caught = error;
   }
-  expect(caught).toBeInstanceOf(GwenError);
-  if (!(caught instanceof GwenError)) throw new Error("checkGwenModule did not throw");
+  expect(caught).toBeInstanceOf(GwenCoreAbiError);
+  if (!(caught instanceof GwenCoreAbiError)) throw new Error("checkGwenModule did not throw");
   expect(caught.code).toBe("CORE:WASM_ABI_MISMATCH");
-  expect(Reflect.get(caught, "actual")).toBeNull();
+  expect(caught.actual).toBeNull();
 });

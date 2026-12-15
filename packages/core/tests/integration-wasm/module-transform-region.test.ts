@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
+import { GwenWasmAbiError } from "../../src/core/error-classes/wasm.js";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 import type { WasmModuleOptions } from "../../src/engine/engine-types.js";
 import type { RealEngineHandle } from "../../src/testing/create-real-engine.js";
@@ -443,12 +444,12 @@ describe("module transform region", () => {
       } catch (error: unknown) {
         caught = error;
       }
-      if (!(caught instanceof Error)) {
-        throw new Error("expected Error");
+      if (!(caught instanceof GwenWasmAbiError)) {
+        throw new Error("expected GwenWasmAbiError");
       }
       expect(caught.name).toBe("GwenWasmAbiError");
-      expect(Reflect.get(caught, "code")).toBe(CoreErrorCodes.WASM_MODULE_ABI_MISMATCH);
-      expect(Reflect.get(caught, "actual")).toBe(2);
+      expect(caught.code).toBe(CoreErrorCodes.WASM_MODULE_ABI_MISMATCH);
+      expect(caught.actual).toBe(2);
       expect(caught.message).toContain("2001000");
       expect(() => started.engine.getWasmModule("abi-before-region")).toThrow();
       await started.advance(1, 1 / 60);

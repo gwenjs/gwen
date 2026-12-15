@@ -3,6 +3,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { isRecord } from "../../src/utils/guards.js";
+
 /**
  * `physics_init(grav_x, grav_y, max_entities, length_unit?)` through the raw
  * physics2d glue. The plugin passes no unit yet, so it cannot reach this path.
@@ -74,32 +76,29 @@ type Physics2dGlue = {
 /** The linear memory each engine of the glue lives in, to view its read scratch. */
 const memoryOf = new WeakMap<LengthUnitEngine, WebAssembly.Memory>();
 
-const METHODS = [
-  "free",
-  "physics_init",
-  "physics_add_rigid_body",
-  "physics_add_ball_collider",
-  "physics_add_box_collider",
-  "physics_apply_impulse",
-  "physics_step",
-  "physics_read_position",
-  "physics_read_linear_velocity",
-  "physics_get_read_scratch_ptr",
-];
+function hasEngineMethods(proto: Record<string, unknown>): boolean {
+  return (
+    typeof proto.free === "function" &&
+    typeof proto.physics_init === "function" &&
+    typeof proto.physics_add_rigid_body === "function" &&
+    typeof proto.physics_add_ball_collider === "function" &&
+    typeof proto.physics_add_box_collider === "function" &&
+    typeof proto.physics_apply_impulse === "function" &&
+    typeof proto.physics_step === "function" &&
+    typeof proto.physics_read_position === "function" &&
+    typeof proto.physics_read_linear_velocity === "function" &&
+    typeof proto.physics_get_read_scratch_ptr === "function"
+  );
+}
 
 function isEngineCtor(value: unknown): value is EngineCtor {
   if (typeof value !== "function") return false;
-  const proto: unknown = Reflect.get(value, "prototype");
-  if (typeof proto !== "object" || proto === null) return false;
-  return METHODS.every((name) => typeof Reflect.get(proto, name) === "function");
+  const proto: unknown = value.prototype;
+  return isRecord(proto) && hasEngineMethods(proto);
 }
 
 function isGlue(value: unknown): value is Physics2dGlue {
-  if (typeof value !== "object" || value === null) return false;
-  return (
-    isEngineCtor(Reflect.get(value, "Engine")) &&
-    typeof Reflect.get(value, "initSync") === "function"
-  );
+  return isRecord(value) && isEngineCtor(value.Engine) && typeof value.initSync === "function";
 }
 
 function wasmBytes(): Uint8Array<ArrayBuffer> {
@@ -113,8 +112,7 @@ function wasmBytes(): Uint8Array<ArrayBuffer> {
 }
 
 function memoryExport(exports: unknown): WebAssembly.Memory {
-  const memory: unknown =
-    typeof exports === "object" && exports !== null ? Reflect.get(exports, "memory") : null;
+  const memory: unknown = isRecord(exports) ? exports.memory : null;
   if (!(memory instanceof WebAssembly.Memory)) {
     throw new Error("physics2d glue has no memory export");
   }
@@ -249,8 +247,8 @@ function thrown(run: () => unknown): Thrown {
   try {
     run();
   } catch (err: unknown) {
-    if (typeof err !== "object" || err === null) return { code: undefined, message: undefined };
-    return { code: Reflect.get(err, "code"), message: Reflect.get(err, "message") };
+    if (!isRecord(err)) return { code: undefined, message: undefined };
+    return { code: err.code, message: err.message };
   }
   return { code: undefined, message: undefined };
 }

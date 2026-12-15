@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { defineComponent, Types } from "../../src/schema.js";
 import { entityGeneration, entityIndex } from "../../src/types/entity.js";
+import { isRecord } from "../../src/utils/guards.js";
 import { useQuery } from "../../src/system/runtime/define-system.js";
 import { createRealEngine } from "./harness.js";
 
@@ -28,12 +29,10 @@ interface Lanes {
   readonly generation: unknown;
 }
 
-/** The two lanes of one entity field of a chunk column, or `undefined` lanes when it is not one. */
-function lanesOf(columns: unknown, field: string): Lanes {
-  const column = typeof columns === "object" && columns !== null ? Reflect.get(columns, field) : {};
-  const lane = (name: string): unknown =>
-    typeof column === "object" && column !== null ? Reflect.get(column, name) : undefined;
-  return { index: lane("index"), generation: lane("generation") };
+/** The two lanes of one entity field column, or `undefined` lanes when it is not one. */
+function lanesOf(column: unknown): Lanes {
+  if (!isRecord(column)) return { index: undefined, generation: undefined };
+  return { index: column.index, generation: column.generation };
 }
 
 describe("an entity field in the real chunk store", () => {
@@ -73,7 +72,7 @@ describe("an entity field in the real chunk store", () => {
       const query = engine.run(() => useQuery([Follower]));
       let rows = 0;
       for (const chunk of query) {
-        const lanes = lanesOf(chunk.get(Follower), "target");
+        const lanes = lanesOf(chunk.get(Follower).target);
         expect(lanes.index).toBeInstanceOf(Uint32Array);
         expect(lanes.generation).toBeInstanceOf(Uint32Array);
         if (!(lanes.index instanceof Uint32Array) || !(lanes.generation instanceof Uint32Array)) {
@@ -108,7 +107,7 @@ describe("an entity field in the real chunk store", () => {
 
       const query = engine.run(() => useQuery([Follower]));
       for (const chunk of query) {
-        const lanes = lanesOf(chunk.get(Follower), "target");
+        const lanes = lanesOf(chunk.get(Follower).target);
         expect(lanes.generation).toBeInstanceOf(Uint32Array);
         if (!(lanes.generation instanceof Uint32Array)) continue;
         for (let row = 0; row < chunk.count; row += 1) {
@@ -140,8 +139,8 @@ describe("an entity field in the real chunk store", () => {
       let checked = 0;
       for (const chunk of query) {
         const columns = chunk.get(TwoRefs);
-        const a = lanesOf(columns, "a");
-        const b = lanesOf(columns, "b");
+        const a = lanesOf(columns.a);
+        const b = lanesOf(columns.b);
         const lanes = [a.index, a.generation, b.index, b.generation];
         for (const lane of lanes) expect(lane).toBeInstanceOf(Uint32Array);
         expect(new Set(lanes).size).toBe(4);
@@ -170,7 +169,7 @@ describe("an entity field in the real chunk store", () => {
       const query = engine.run(() => useQuery([Follower]));
       let rows = 0;
       for (const chunk of query) {
-        const lanes = lanesOf(chunk.get(Follower), "target");
+        const lanes = lanesOf(chunk.get(Follower).target);
         expect(lanes.index).toBeInstanceOf(Uint32Array);
         expect(lanes.generation).toBeInstanceOf(Uint32Array);
         if (!(lanes.index instanceof Uint32Array) || !(lanes.generation instanceof Uint32Array)) {

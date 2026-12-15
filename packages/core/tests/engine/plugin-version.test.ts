@@ -4,6 +4,7 @@
 
 import { describe, it, expect } from "vitest";
 import { checkPluginApiVersion } from "../../src/engine/engine-types";
+import { GwenWasmAbiError } from "../../src/core/error-classes/wasm";
 import { GWEN_PLUGIN_API_VERSION } from "../../src/core/plugin-api";
 
 const ADVICE = "recompile the plugin against the current gwen-wasm-utils / ABI version.";
@@ -12,10 +13,6 @@ function abiMessage(moduleName: string, shown: string): string {
   const what = `Plugin "${moduleName}" declares ABI version ${shown}, expected 2001000.`;
   const fix = __GWEN_DEV__ ? `\nFix: ${ADVICE}` : "";
   return `[checkPluginApiVersion()] ${what}${fix}\nSee https://gwenjs.github.io/gwen/api/errors#core-wasm-module-abi-mismatch (CORE:WASM_MODULE_ABI_MISMATCH)`;
-}
-
-function readField(value: object, key: string): unknown {
-  return Reflect.get(value, key);
 }
 
 describe("checkPluginApiVersion", () => {
@@ -27,15 +24,15 @@ describe("checkPluginApiVersion", () => {
     } catch (error: unknown) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(Error);
-    if (!(caught instanceof Error)) return;
+    expect(caught).toBeInstanceOf(GwenWasmAbiError);
+    if (!(caught instanceof GwenWasmAbiError)) return;
     expect(caught.name).toBe("GwenWasmAbiError");
-    expect(readField(caught, "code")).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
-    expect(readField(caught, "module")).toBe("bare");
-    expect(readField(caught, "expected")).toBe(2_001_000);
-    expect(readField(caught, "actual")).toBeNull();
-    expect(readField(caught, "composable")).toBe("checkPluginApiVersion");
-    expect(readField(caught, "hint")).toBe(__GWEN_DEV__ ? ADVICE : undefined);
+    expect(caught.code).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
+    expect(caught.module).toBe("bare");
+    expect(caught.expected).toBe(2_001_000);
+    expect(caught.actual).toBeNull();
+    expect(caught.composable).toBe("checkPluginApiVersion");
+    expect(caught.hint).toBe(__GWEN_DEV__ ? ADVICE : undefined);
     expect(caught.message.split("\n")[0]).not.toContain("Fix:");
     expect(caught.message).toBe(abiMessage("bare", "none declared"));
   });
@@ -49,13 +46,13 @@ describe("checkPluginApiVersion", () => {
     } catch (error: unknown) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(Error);
-    if (!(caught instanceof Error)) return;
+    expect(caught).toBeInstanceOf(GwenWasmAbiError);
+    if (!(caught instanceof GwenWasmAbiError)) return;
     expect(caught.name).toBe("GwenWasmAbiError");
-    expect(readField(caught, "code")).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
-    expect(readField(caught, "actual")).toBeNull();
-    expect(readField(caught, "composable")).toBe("checkPluginApiVersion");
-    expect(readField(caught, "hint")).toBe(__GWEN_DEV__ ? ADVICE : undefined);
+    expect(caught.code).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
+    expect(caught.actual).toBeNull();
+    expect(caught.composable).toBe("checkPluginApiVersion");
+    expect(caught.hint).toBe(__GWEN_DEV__ ? ADVICE : undefined);
     expect(caught.message.split("\n")[0]).not.toContain("Fix:");
     expect(caught.message).toContain("none declared");
     expect(caught.message).toContain("bad-export");
@@ -71,10 +68,10 @@ describe("checkPluginApiVersion", () => {
     } catch (error: unknown) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(Error);
-    if (!(caught instanceof Error)) return;
-    expect(readField(caught, "code")).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
-    expect(readField(caught, "actual")).toBeNull();
+    expect(caught).toBeInstanceOf(GwenWasmAbiError);
+    if (!(caught instanceof GwenWasmAbiError)) return;
+    expect(caught.code).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
+    expect(caught.actual).toBeNull();
     expect(caught.message).toContain('Plugin "text-version"');
     expect(caught.message).toContain("none declared");
   });
@@ -89,15 +86,15 @@ describe("checkPluginApiVersion", () => {
     } catch (error: unknown) {
       caught = error;
     }
-    expect(caught).toBeInstanceOf(Error);
-    if (!(caught instanceof Error)) return;
+    expect(caught).toBeInstanceOf(GwenWasmAbiError);
+    if (!(caught instanceof GwenWasmAbiError)) return;
     expect(caught.name).toBe("GwenWasmAbiError");
-    expect(readField(caught, "code")).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
-    expect(readField(caught, "module")).toBe("next");
-    expect(readField(caught, "expected")).toBe(2_001_000);
-    expect(readField(caught, "actual")).toBe(2_000_001);
-    expect(readField(caught, "composable")).toBe("checkPluginApiVersion");
-    expect(readField(caught, "hint")).toBe(__GWEN_DEV__ ? ADVICE : undefined);
+    expect(caught.code).toBe("CORE:WASM_MODULE_ABI_MISMATCH");
+    expect(caught.module).toBe("next");
+    expect(caught.expected).toBe(2_001_000);
+    expect(caught.actual).toBe(2_000_001);
+    expect(caught.composable).toBe("checkPluginApiVersion");
+    expect(caught.hint).toBe(__GWEN_DEV__ ? ADVICE : undefined);
     expect(caught.message.split("\n")[0]).not.toContain("Fix:");
     expect(caught.message).toBe(abiMessage("next", "2000001"));
   });

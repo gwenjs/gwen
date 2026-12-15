@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it } from "vitest";
 
+import { isRecord } from "../../src/utils/guards.js";
+
 const VARIANTS = ["light", "physics2d", "physics3d"] as const;
 type Variant = (typeof VARIANTS)[number];
 
@@ -31,11 +33,10 @@ async function loadFactory(variant: Variant): Promise<unknown> {
   }
 }
 
-function contractField(loaded: unknown, field: string): unknown {
-  if (typeof loaded !== "object" || loaded === null || !("CONTRACT" in loaded)) return undefined;
+function contractOf(loaded: unknown): Record<string, unknown> | undefined {
+  if (!isRecord(loaded)) return undefined;
   const contract = loaded.CONTRACT;
-  if (typeof contract !== "object" || contract === null) return undefined;
-  return Reflect.get(contract, field);
+  return isRecord(contract) ? contract : undefined;
 }
 
 it.each(VARIANTS)(
@@ -54,7 +55,7 @@ it.each(VARIANTS)("%s factory CONTRACT.buildId equals the binary's gwen.build", 
   const module = new WebAssembly.Module(wasmBytes(variant));
   const build = sectionText(module, "gwen.build");
   expect(build).toHaveLength(1);
-  expect(contractField(await loadFactory(variant), "buildId")).toBe(build[0]);
+  expect(contractOf(await loadFactory(variant))?.buildId).toBe(build[0]);
 });
 
 it.each(VARIANTS)("%s fingerprint names its variant and the ABI number", async (variant) => {
@@ -63,7 +64,7 @@ it.each(VARIANTS)("%s fingerprint names its variant and the ABI number", async (
   expect(fingerprint).toHaveLength(1);
   const fromBinary = fingerprint[0] ?? "";
   const prefix = `gwen-core;variant=${variant};abi=`;
-  expect(contractField(await loadFactory(variant), "fingerprint")).toBe(fromBinary);
+  expect(contractOf(await loadFactory(variant))?.fingerprint).toBe(fromBinary);
   expect(fromBinary.startsWith(prefix)).toBe(true);
   expect(/^\d+/.test(fromBinary.slice(prefix.length))).toBe(true);
 });

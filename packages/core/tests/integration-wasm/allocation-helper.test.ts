@@ -73,7 +73,7 @@ describe("measureAllocations", () => {
     await expect(
       measureAllocations(
         () => {
-          Reflect.apply(collect, undefined, []);
+          collect();
         },
         { warmup: 4, ops: OPS },
       ),

@@ -277,7 +277,10 @@ describe("EntityOpQueue", () => {
     }
     expect(caught).toBeInstanceOf(Error);
     expect(caught instanceof Error ? caught.message : "").toBe("Several deferred ops failed");
-    expect(Reflect.get(Object(caught), "errors")).toEqual([hookError, callbackError]);
+    expect(caught instanceof Error && "errors" in caught ? caught.errors : undefined).toEqual([
+      hookError,
+      callbackError,
+    ]);
     expect(second.log).toEqual(["destroy 2/0", "create 3/0"]);
 
     const lone = new EntityOpQueue();

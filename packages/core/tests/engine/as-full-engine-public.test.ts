@@ -13,19 +13,9 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 
 type Narrower = (base: GwenEngineBase) => GwenEngine;
 
-function readExport(entry: object, name: string): unknown {
-  return Reflect.get(entry, name);
-}
-
-function isNarrower(value: unknown): value is Narrower {
-  return typeof value === "function";
-}
-
 function asFullEngine(): Narrower {
-  const value = readExport(core, "asFullEngine");
-  expect(typeof value).toBe("function");
-  if (!isNarrower(value)) throw new Error("asFullEngine is not a function");
-  return value;
+  expect(typeof core.asFullEngine).toBe("function");
+  return core.asFullEngine;
 }
 
 function readText(relative: string): string {
@@ -64,12 +54,10 @@ describe("asFullEngine from @gwenjs/core", () => {
   });
 
   it("root and internal export the same two functions", () => {
-    expect(typeof readExport(core, "reportRejectedHook")).toBe("function");
-    expect(typeof readExport(core, "asFullEngine")).toBe("function");
-    expect(readExport(core, "reportRejectedHook")).toBe(
-      readExport(rejectedHookModule, "reportRejectedHook"),
-    );
-    expect(readExport(core, "asFullEngine")).toBe(readExport(contextModule, "asFullEngine"));
+    expect(typeof core.reportRejectedHook).toBe("function");
+    expect(typeof core.asFullEngine).toBe("function");
+    expect(core.reportRejectedHook).toBe(rejectedHookModule.reportRejectedHook);
+    expect(core.asFullEngine).toBe(contextModule.asFullEngine);
   });
 
   it("declares the public GwenEngine type as its return type", () => {

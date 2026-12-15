@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { GwenError } from "@gwenjs/schema";
 
-import * as EngineErrors from "../../src/core/error-classes/component.js";
+import { GwenComponentLimitError } from "../../src/core/error-classes/component.js";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { GwenWasmError } from "../../src/core/error-classes/wasm.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
@@ -10,14 +10,6 @@ import { componentRegistryFor } from "../../src/engine/engine-component-registry
 import { defineComponent, Types } from "../../src/schema.js";
 import { useQuery } from "../../src/system/runtime/define-system.js";
 import { createRealEngine } from "./harness.js";
-
-function gwenComponentLimitError(): unknown {
-  return Reflect.get(EngineErrors, "GwenComponentLimitError");
-}
-
-function isErrorClass(value: unknown): value is new (...args: never[]) => Error {
-  return typeof value === "function";
-}
 
 function usedTypes(engine: GwenEngine): number {
   return engine.getCapacity().componentTypes.used;
@@ -30,10 +22,6 @@ describe("capacity limits", () => {
     try {
       const engine = handle.engine;
       expect(typeof engine.getCapacity).toBe("function");
-      const LimitError = gwenComponentLimitError();
-      expect(typeof LimitError).toBe("function");
-      if (!isErrorClass(LimitError)) return;
-
       let caught: unknown;
       try {
         await engine.use({
@@ -46,7 +34,7 @@ describe("capacity limits", () => {
         caught = error;
       }
 
-      expect(caught).toBeInstanceOf(LimitError);
+      expect(caught).toBeInstanceOf(GwenComponentLimitError);
       expect(caught).toBeInstanceOf(GwenError);
       expect(caught).not.toBeInstanceOf(GwenWasmError);
       expect(caught).toMatchObject({
@@ -79,7 +67,7 @@ describe("capacity limits", () => {
         } catch (error: unknown) {
           runCaught = error;
         }
-        expect(runCaught).toBeInstanceOf(LimitError);
+        expect(runCaught).toBeInstanceOf(GwenComponentLimitError);
         expect(runCaught).toMatchObject({
           component: "RunLimit129",
           owner: null,

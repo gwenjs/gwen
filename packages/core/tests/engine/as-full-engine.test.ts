@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { GwenEngine } from "../../src/engine/types/engine";
 import { asFullEngine } from "../../src/engine/engine-local";
 import { createEngine } from "../../src/node";
 
@@ -7,7 +8,7 @@ describe("asFullEngine", () => {
     const engine = await createEngine();
     try {
       let received: unknown;
-      let narrowed: unknown;
+      let narrowed: GwenEngine | undefined;
       await engine.use({
         name: "as-full-engine-probe",
         setup(base) {
@@ -17,7 +18,7 @@ describe("asFullEngine", () => {
       });
       expect(narrowed).toBe(received);
       expect(narrowed).toBeDefined();
-      expect(Reflect.get(Object(narrowed), "frameCount")).toBe(engine.frameCount);
+      expect(narrowed?.frameCount).toBe(engine.frameCount);
     } finally {
       await engine.stop();
     }
