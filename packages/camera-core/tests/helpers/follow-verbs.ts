@@ -8,12 +8,8 @@ import type { GwenEngine } from "#gwen/core";
 import { expect } from "vitest";
 import { GwenError, type EntityId } from "@gwenjs/schema";
 import { Camera } from "../../src/components.js";
-import {
-  clearCameraFollow,
-  getCameraFollow,
-  setCameraFollow,
-  setCameraViewport,
-} from "../../src/engine-verbs.js";
+import { setCameraViewport } from "../../src/engine-verbs.js";
+import { clearCameraFollow, getCameraFollow, setCameraFollow } from "../../src/index.js";
 import type { CameraFollowInfo, FollowOpts } from "../../src/types.js";
 import { setCameraFollowUnchecked } from "./unchecked-follow.js";
 
