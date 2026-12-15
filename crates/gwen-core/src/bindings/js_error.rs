@@ -6,40 +6,42 @@ use crate::physics2d::Physics2DError;
 #[cfg(feature = "physics3d")]
 use crate::physics3d::Physics3DError;
 
+#[wasm_bindgen::prelude::wasm_bindgen]
+extern "C" {
+    /// A JS `Error` that carries the stable engine error `code`.
+    #[wasm_bindgen(extends = js_sys::Error, js_name = Error)]
+    type CodedError;
+
+    #[wasm_bindgen(constructor, js_class = "Error")]
+    fn new(message: &str) -> CodedError;
+
+    #[wasm_bindgen(method, setter, structural)]
+    fn set_code(this: &CodedError, code: &str);
+}
+
+/// Builds the JS `Error` with its `message` and its `code`.
+fn coded_error(message: &str, code: &str) -> wasm_bindgen::JsValue {
+    let error = CodedError::new(message);
+    error.set_code(code);
+    wasm_bindgen::JsValue::from(error)
+}
+
 impl From<CoreError> for wasm_bindgen::JsValue {
     fn from(err: CoreError) -> Self {
-        let js_error = js_sys::Error::new(&err.to_string());
-        let _ = js_sys::Reflect::set(
-            &js_error,
-            &wasm_bindgen::JsValue::from_str("code"),
-            &wasm_bindgen::JsValue::from_str(err.code()),
-        );
-        wasm_bindgen::JsValue::from(js_error)
+        coded_error(&err.to_string(), err.code())
     }
 }
 
 #[cfg(feature = "physics2d")]
 impl From<Physics2DError> for wasm_bindgen::JsValue {
     fn from(err: Physics2DError) -> Self {
-        let js_error = js_sys::Error::new(&err.to_string());
-        let _ = js_sys::Reflect::set(
-            &js_error,
-            &wasm_bindgen::JsValue::from_str("code"),
-            &wasm_bindgen::JsValue::from_str(err.code()),
-        );
-        wasm_bindgen::JsValue::from(js_error)
+        coded_error(&err.to_string(), err.code())
     }
 }
 
 #[cfg(feature = "physics3d")]
 impl From<Physics3DError> for wasm_bindgen::JsValue {
     fn from(err: Physics3DError) -> Self {
-        let js_error = js_sys::Error::new(&err.to_string());
-        let _ = js_sys::Reflect::set(
-            &js_error,
-            &wasm_bindgen::JsValue::from_str("code"),
-            &wasm_bindgen::JsValue::from_str(err.code()),
-        );
-        wasm_bindgen::JsValue::from(js_error)
+        coded_error(&err.to_string(), err.code())
     }
 }
