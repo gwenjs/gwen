@@ -36,12 +36,8 @@ export function bareName(spec: string): string | null {
   return `${scope}/${name}`;
 }
 
-function read(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
-}
-
 function isMissingFile(error: unknown): boolean {
-  return read(error, "code") === "ENOENT";
+  return typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT";
 }
 
 function isMissingEntry(error: unknown): boolean {
@@ -53,7 +49,11 @@ function hasModuleExport(root: string, name: string): boolean {
   const dir = join(root, "node_modules", ...name.split("/"));
   try {
     const pkg: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf-8"));
-    return read(read(pkg, "exports"), "./module") !== undefined;
+    const exp =
+      typeof pkg === "object" && pkg !== null && "exports" in pkg ? pkg.exports : undefined;
+    return (
+      typeof exp === "object" && exp !== null && "./module" in exp && exp["./module"] !== undefined
+    );
   } catch (error) {
     if (isMissingFile(error)) return false;
     throw error;
@@ -77,8 +77,16 @@ function entryOf(root: string, name: string): string | null {
 
 async function declaredBuild(entry: string): Promise<string | null> {
   const mod: unknown = await import(pathToFileURL(entry).href);
-  const exported = read(mod, "default") ?? mod;
-  const id = read(read(read(exported, "meta"), "coreBuild"), "id");
+  const fallback =
+    typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined;
+  const exported = fallback ?? mod;
+  const meta =
+    typeof exported === "object" && exported !== null && "meta" in exported
+      ? exported.meta
+      : undefined;
+  const build =
+    typeof meta === "object" && meta !== null && "coreBuild" in meta ? meta.coreBuild : undefined;
+  const id = typeof build === "object" && build !== null && "id" in build ? build.id : undefined;
   if (typeof id !== "string" || id === LIGHT_BUILD) return null;
   return id;
 }

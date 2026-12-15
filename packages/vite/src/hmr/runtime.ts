@@ -67,10 +67,9 @@ function isHmrCode(value: unknown): value is ViteHmrCode {
 
 function isReload(value: unknown): value is GwenHmrReload {
   if (!isRecord(value)) return false;
-  const code: unknown = Reflect.get(value, "code");
-  const file: unknown = Reflect.get(value, "file");
-  const reason: unknown = Reflect.get(value, "reason");
-  return isHmrCode(code) && typeof file === "string" && typeof reason === "string";
+  return (
+    isHmrCode(value.code) && typeof value.file === "string" && typeof value.reason === "string"
+  );
 }
 
 function readReload(raw: string): GwenHmrReload | null {
@@ -208,25 +207,25 @@ function isSystem(value: unknown): value is SystemFactory {
 }
 
 function isActor(value: unknown): value is AnyActor {
-  return isRecord(value) && typeof Reflect.get(value, "__actorName__") === "string";
+  return isRecord(value) && typeof value.__actorName__ === "string";
 }
 
 function isScene(value: unknown): value is SceneFactory {
-  return typeof value === "function" && typeof Reflect.get(value, "sceneName") === "string";
+  return typeof value === "function" && "sceneName" in value && typeof value.sceneName === "string";
 }
 
 function isLayout(value: unknown): value is AnyLayout {
   return (
     isRecord(value) &&
-    typeof Reflect.get(value, "__layoutName__") === "string" &&
-    typeof Reflect.get(value, "_factory") === "function"
+    typeof value.__layoutName__ === "string" &&
+    typeof value._factory === "function"
   );
 }
 
 function isComponent(value: unknown): value is ComponentLayout {
   if (!isRecord(value)) return false;
-  if (typeof Reflect.get(value, "name") !== "string") return false;
-  return Array.isArray(Reflect.get(value, "_fields"));
+  if (typeof value.name !== "string") return false;
+  return Array.isArray(value._fields);
 }
 
 function isExportKind(value: string): value is ExportKind {

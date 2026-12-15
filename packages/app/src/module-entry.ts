@@ -10,11 +10,6 @@ import path from "node:path";
 import { GwenError } from "@gwenjs/schema";
 import { AppErrorCodes } from "./error-codes";
 
-/** Read `key` from `value` when it is an object, else `undefined`. */
-function readField(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
-}
-
 /**
  * Absolute path of `<root>/node_modules/<name>`'s `./module` entry.
  *
@@ -29,7 +24,11 @@ export function resolveModuleEntry(root: string, name: string): string {
   const parts = name.startsWith("@") ? name.split("/").slice(0, 2) : [name];
   const pkgDir = path.join(root, "node_modules", ...parts);
   const pkgJson: unknown = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf-8"));
-  const entry = moduleExport(readField(pkgJson, "exports"));
+  const exp =
+    typeof pkgJson === "object" && pkgJson !== null && "exports" in pkgJson
+      ? pkgJson.exports
+      : undefined;
+  const entry = moduleExport(exp);
   if (entry === undefined) {
     throw new GwenError(
       AppErrorCodes.MODULE_ENTRY_MISSING,
@@ -47,9 +46,11 @@ export function resolveModuleEntry(root: string, name: string): string {
 
 /** String path of `exports["./module"]`, or `undefined` when it is absent. */
 function moduleExport(exp: unknown): string | undefined {
-  const sub = readField(exp, "./module");
+  const sub =
+    typeof exp === "object" && exp !== null && "./module" in exp ? exp["./module"] : undefined;
   if (typeof sub === "string") return sub;
   if (typeof sub !== "object" || sub === null) return undefined;
-  const picked = readField(sub, "import") ?? readField(sub, "default");
+  const imported = "import" in sub ? sub.import : undefined;
+  const picked = imported ?? ("default" in sub ? sub.default : undefined);
   return typeof picked === "string" ? picked : undefined;
 }

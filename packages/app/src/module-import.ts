@@ -54,7 +54,7 @@ export async function loadModule(
       throw packageLoadError(
         name,
         cause,
-        cause instanceof Error && Reflect.get(cause, "code") === "ENOENT",
+        cause instanceof Error && "code" in cause && cause.code === "ENOENT",
       );
     }
     try {

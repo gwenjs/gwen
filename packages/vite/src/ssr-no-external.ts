@@ -49,8 +49,8 @@ function peersOnCore(dir: string): boolean {
   try {
     const manifest: unknown = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
     if (typeof manifest !== "object" || manifest === null) return false;
-    const peers: unknown = Reflect.get(manifest, "peerDependencies");
-    return typeof peers === "object" && peers !== null && Reflect.has(peers, CORE);
+    const peers: unknown = "peerDependencies" in manifest ? manifest.peerDependencies : undefined;
+    return typeof peers === "object" && peers !== null && CORE in peers;
   } catch {
     return false;
   }

@@ -897,7 +897,7 @@ The same name with the same type in several files is one entry. The same name wi
 
 Limits:
 
-- The plugin matches the method name `loadWasmModule` on any object, and a bare call bound by a destructuring pattern. A local function with that name, an aliased method, `.call`, `.apply`, `Reflect.apply` and `engine['loadWasmModule']` are not seen.
+- The plugin matches the method name `loadWasmModule` on any object, and a bare call bound by a destructuring pattern. A local function with that name, an aliased method, `.call`, `.apply` and `engine['loadWasmModule']` are not seen.
 - `.d.ts`, test and spec files, `node_modules`, `.vue` and `.svelte` sources are not read. A module shipped by an npm package declares its own entry: nothing is generated for it.
 - Vite 8 reports no file creation or deletion to `handleHotUpdate`. After you add or delete a file that holds a call, restart the dev server.
 - The file is written by the Vite plugin only. `gwen prepare` does not write it.
