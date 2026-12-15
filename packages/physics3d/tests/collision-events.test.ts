@@ -164,7 +164,7 @@ function resetMock(candidate: unknown): void {
   }
   const reset = candidate.mockReset;
   if (typeof reset !== "function") throw new Error("expected a mock function");
-  Reflect.apply(reset, candidate, []);
+  reset.call(candidate);
 }
 
 function runFrame(hookMap: Map<string, (...args: unknown[]) => unknown>, dt: number): void {

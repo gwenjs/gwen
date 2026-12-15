@@ -41,10 +41,10 @@ export const value = 1 + /*@map*/ kept;
 
 /** Records the url each call receives, so a test reads the string the browser would fetch. */
 const RECORDER = `export function useMeshCollider(options) {
-  Reflect.get(globalThis, "__bvhUrls").push(String(options.__bvhUrl));
+  globalThis.__bvhUrls.push(String(options.__bvhUrl));
 }
 export function preloadMeshCollider(url) {
-  Reflect.get(globalThis, "__bvhUrls").push(String(url));
+  globalThis.__bvhUrls.push(String(url));
 }
 `;
 
@@ -159,7 +159,7 @@ function registerModuleUnits(pipeline: Plugin, only?: string): void {
     typeof api === "object" && api !== null && "registerKit" in api ? api.registerKit : undefined;
   if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
   for (const unit of moduleUnits()) {
-    if (only === undefined || unit.name === only) Reflect.apply(register, api, [unit]);
+    if (only === undefined || unit.name === only) register.call(api, unit);
   }
 }
 
@@ -1009,11 +1009,13 @@ it.each([
         expect(clientCode).toContain(devUrl(name));
         expect(urlsFromClient(clientCode)).toEqual([`${served}${name}`, `${served}${name}`]);
         const urls: string[] = [];
-        Reflect.set(globalThis, "__bvhUrls", urls);
+        // `Worker` is declared by the lib types, so `globalThis` is assignable to this optional view.
+        const globals: Partial<Record<"__bvhUrls" | "Worker", unknown>> = globalThis;
+        Object.defineProperty(globalThis, "__bvhUrls", { value: urls, configurable: true });
         try {
           await server.ssrLoadModule("/src/game.ts");
         } finally {
-          Reflect.deleteProperty(globalThis, "__bvhUrls");
+          delete globals.__bvhUrls;
         }
         expect(urls).toEqual([`${served}${name}`, `${served}${name}`]);
         await withHttp(server, async (port) => {

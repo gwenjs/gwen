@@ -72,9 +72,9 @@ interface Transform3DHandle {
 
 /** `useTransform3D` from the actor entry. A missing export throws, it does not crash the import. */
 function useTransform3D(): Transform3DHandle {
-  const fn: unknown = Reflect.get(actor, "useTransform3D");
+  const fn: unknown = "useTransform3D" in actor ? actor.useTransform3D : undefined;
   if (typeof fn !== "function") throw new TypeError("useTransform3D is not a function");
-  const handle: unknown = Reflect.apply(fn, undefined, []);
+  const handle: unknown = fn.call(undefined);
   if (!isTransform3DHandle(handle)) throw new Error("useTransform3D did not return a handle");
   return handle;
 }
@@ -459,7 +459,9 @@ describe("transform:3d reader on real wasm", () => {
       expect(reader2d).toBeDefined();
       if (reader2d === undefined) throw new Error("the engine does not provide transform:2d");
       const ref2d = reader2d.track(handle.engine.createEntity());
-      const error = caught(() => Reflect.apply(reader.read, reader, [ref2d, sample()]));
+      // A 2D ref is not a `TransformRef3D`: method bivariance lets the reader take it as is.
+      const loose: { read(ref: unknown, out: TransformSample3D): boolean } = reader;
+      const error = caught(() => loose.read(ref2d, sample()));
       expect(error).toMatchObject({
         code: "CORE:TRANSFORM_REF_INVALID",
         reason: "foreign-engine",
@@ -623,19 +625,15 @@ describe("transform:3d reader on real wasm", () => {
  * `has` fails, so the base fails on an assertion and not on a TypeError.
  */
 function hasOf(reader: TransformReader3D): (id: EntityId) => boolean {
-  const has: unknown = Reflect.get(reader, "has");
-  expect(typeof has).toBe("function");
-  return (id) => {
-    if (typeof has !== "function") throw new TypeError("the transform:3d reader has no has");
-    return Reflect.apply(has, reader, [id]) === true;
-  };
+  expect(typeof reader.has).toBe("function");
+  return (id) => reader.has(id);
 }
 
 describe("transform:3d reader has on real wasm", () => {
   it("the transform:3d reader exposes has", async () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
     try {
-      expect(typeof Reflect.get(readerOf(handle.engine), "has")).toBe("function");
+      expect(typeof readerOf(handle.engine).has).toBe("function");
     } finally {
       await handle.dispose();
     }
@@ -847,7 +845,9 @@ describe("transform:3d reader has on real wasm", () => {
     try {
       const reader = readerOf(handle.engine);
       hasOf(reader);
-      const error = caught(() => Reflect.apply(Reflect.get(reader, "has"), reader, [3]));
+      // `3` is not an `EntityId` on purpose: method bivariance lets the reader take it as is.
+      const loose: { has(entity: unknown): boolean } = reader;
+      const error = caught(() => loose.has(3));
       expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
       expect(error).toHaveProperty(
         "message",
@@ -864,7 +864,9 @@ describe("transform:3d reader has on real wasm", () => {
       const reader = readerOf(handle.engine);
       hasOf(reader);
       await handle.dispose();
-      const error = caught(() => Reflect.apply(Reflect.get(reader, "has"), reader, [3]));
+      // `3` is not an `EntityId` on purpose: method bivariance lets the reader take it as is.
+      const loose: { has(entity: unknown): boolean } = reader;
+      const error = caught(() => loose.has(3));
       expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
     } finally {
       await handle.dispose();

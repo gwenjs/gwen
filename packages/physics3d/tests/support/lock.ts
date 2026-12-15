@@ -11,7 +11,9 @@ function lockRows(list: "js" | "fallible"): readonly string[] {
   );
   const lock: unknown = JSON.parse(readFileSync(path, "utf8"));
   const rows: unknown =
-    typeof lock === "object" && lock !== null ? Reflect.get(lock, list) : undefined;
+    typeof lock === "object" && lock !== null
+      ? Object.getOwnPropertyDescriptor(lock, list)?.value
+      : undefined;
   if (!Array.isArray(rows) || !rows.every((row) => typeof row === "string")) {
     throw new Error(`physics3d.lock.json has no "${list}" list of rows`);
   }

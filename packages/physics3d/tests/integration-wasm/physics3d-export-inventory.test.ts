@@ -49,16 +49,18 @@ function throwingMembers(cls: Function, owner: string): string[] {
 
 /** Every `Class.member` and module function of the glue whose body holds `throw takeObject(`. */
 function glueThrowingNames(glue: object): string[] {
-  const Engine: unknown = Reflect.get(glue, "Engine");
-  const JsEntityId: unknown = Reflect.get(glue, "JsEntityId");
+  const Engine: unknown = "Engine" in glue ? glue.Engine : undefined;
+  const JsEntityId: unknown = "JsEntityId" in glue ? glue.JsEntityId : undefined;
   if (typeof Engine !== "function") throw new TypeError("the glue has no Engine");
   return [
     ...throwingMembers(Engine, "Engine"),
     ...(typeof JsEntityId === "function" ? throwingMembers(JsEntityId, "JsEntityId") : []),
-    ...Object.keys(glue).filter((name) => {
-      const member: unknown = Reflect.get(glue, name);
-      return !GLUE_RUNTIME.has(name) && typeof member === "function" && throws(member);
-    }),
+    ...Object.entries(glue)
+      .filter(
+        ([name, member]) =>
+          !GLUE_RUNTIME.has(name) && typeof member === "function" && throws(member),
+      )
+      .map(([name]) => name),
   ].sort();
 }
 
@@ -110,7 +112,7 @@ describe("physics3d export inventory", () => {
 
 function errorCode(key: string): unknown {
   if (!Object.hasOwn(Physics3DErrorCodes, key)) return undefined;
-  const value: unknown = Reflect.get(Physics3DErrorCodes, key);
+  const value: unknown = Object.getOwnPropertyDescriptor(Physics3DErrorCodes, key)?.value;
   return value;
 }
 
@@ -119,7 +121,7 @@ function thrownWasmCode(run: () => unknown): unknown {
     run();
   } catch (err: unknown) {
     if (typeof err !== "object" || err === null) return undefined;
-    return Reflect.get(err, "code");
+    return "code" in err ? err.code : undefined;
   }
   return undefined;
 }
@@ -167,8 +169,10 @@ async function loadPhysics3dGlue(): Promise<Physics3dGlue> {
 function isPhysics3dGlue(value: unknown): value is Physics3dGlue {
   if (typeof value !== "object" || value === null) return false;
   return (
-    typeof Reflect.get(value, "Engine") === "function" &&
-    typeof Reflect.get(value, "initSync") === "function"
+    "Engine" in value &&
+    typeof value.Engine === "function" &&
+    "initSync" in value &&
+    typeof value.initSync === "function"
   );
 }
 
@@ -192,13 +196,18 @@ function isPhysics3dEngineCtor(
   value: unknown,
 ): value is new (maxEntities: number) => Physics3dEngine {
   if (typeof value !== "function") return false;
-  const proto: unknown = Reflect.get(value, "prototype");
+  const proto: unknown = value.prototype;
   if (typeof proto !== "object" || proto === null) return false;
   return (
-    typeof Reflect.get(proto, "free") === "function" &&
-    typeof Reflect.get(proto, "physics3d_init") === "function" &&
-    typeof Reflect.get(proto, "physics3d_cast_ray") === "function" &&
-    typeof Reflect.get(proto, "physics3d_project_point") === "function" &&
-    typeof Reflect.get(proto, "physics3d_step") === "function"
+    "free" in proto &&
+    typeof proto.free === "function" &&
+    "physics3d_init" in proto &&
+    typeof proto.physics3d_init === "function" &&
+    "physics3d_cast_ray" in proto &&
+    typeof proto.physics3d_cast_ray === "function" &&
+    "physics3d_project_point" in proto &&
+    typeof proto.physics3d_project_point === "function" &&
+    "physics3d_step" in proto &&
+    typeof proto.physics3d_step === "function"
   );
 }

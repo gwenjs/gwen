@@ -64,13 +64,13 @@ describe("physics3d tests run on the real path", () => {
       readFileSync(join(repoRoot, "architecture/baseline.json"), "utf8"),
     );
     const entries: unknown =
-      typeof parsed === "object" && parsed !== null ? Reflect.get(parsed, "entries") : [];
+      typeof parsed === "object" && parsed !== null && "entries" in parsed ? parsed.entries : [];
     const rows: unknown[] = Array.isArray(entries) ? entries : [];
     const offences: string[] = [];
     for (const row of rows) {
       if (typeof row !== "object" || row === null) continue;
-      const file: unknown = Reflect.get(row, "file");
-      const to: unknown = Reflect.get(row, "to");
+      const file: unknown = "file" in row ? row.file : undefined;
+      const to: unknown = "to" in row ? row.to : undefined;
       if (typeof file !== "string" || typeof to !== "string") continue;
       if (!file.startsWith("packages/physics3d/tests/")) continue;
       if (to === "@gwenjs/core" || to === "@gwenjs/physics-core") offences.push(`${file} -> ${to}`);

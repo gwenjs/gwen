@@ -92,8 +92,9 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("throws GwenError when createBody receives a number id", () => {
     const { service } = setup();
+    const loose: { createBody(entityId: unknown): unknown } = service;
     expect(() => {
-      Reflect.apply(service.createBody, service, [1]);
+      loose.createBody(1);
     }).toThrow(GwenError);
     expect(service.getBodyCount()).toBe(0);
   });
@@ -257,7 +258,9 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("removes the body when engine.destroyEntity runs", async () => {
     const engine = await createEngine({ maxEntities: 16 });
-    Reflect.apply(engine.provide, engine, ["wasm:bridge", mockBridge.service]);
+    // The fake service is not a `WasmBridgeImpl`; method bivariance lets the host take it as is.
+    const host: { provide(key: string, service: unknown): void } = engine;
+    host.provide("wasm:bridge", mockBridge.service);
     engine.activate();
     try {
       await engine.use(Physics3DPlugin());
@@ -279,7 +282,9 @@ describe("Physics3D entity API (foundation)", () => {
 
   it("cleans hook subscription and local registry on plugin destroy", async () => {
     const engine = await createEngine({ maxEntities: 16 });
-    Reflect.apply(engine.provide, engine, ["wasm:bridge", mockBridge.service]);
+    // The fake service is not a `WasmBridgeImpl`; method bivariance lets the host take it as is.
+    const host: { provide(key: string, service: unknown): void } = engine;
+    host.provide("wasm:bridge", mockBridge.service);
     engine.activate();
     const plugin = Physics3DPlugin({ gravity: { x: 0, y: 0, z: 0 } });
     try {

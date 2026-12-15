@@ -283,7 +283,7 @@ export const anchor = useMeshCollider("./x.glb");
           addAutoImports() {},
           addVitePlugin() {},
           addSourceTransform(unit) {
-            Reflect.apply(register, api, [unit]);
+            register.call(api, unit);
           },
           extendViteConfig() {},
           hook() {},

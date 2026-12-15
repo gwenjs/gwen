@@ -258,10 +258,10 @@ describe("bulkSpawnStaticBoxes — WASM mode", () => {
   it("destroys the entities it created when Rust rejects the spawn, and registers no body", () => {
     const { service, engine } = setup();
     const destroyed: EntityId[] = [];
-    Reflect.set(engine, "destroyEntity", (id: EntityId): boolean => {
+    engine.destroyEntity = (id: EntityId): boolean => {
       destroyed.push(id);
       return true;
-    });
+    };
     const rejected = Object.assign(new Error("positions: expected 6, actual 3"), {
       code: "PHYSICS3D:BUFFER_LENGTH_MISMATCH",
     });

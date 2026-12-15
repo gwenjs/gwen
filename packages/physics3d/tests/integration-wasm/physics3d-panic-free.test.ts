@@ -25,7 +25,7 @@ type DisabledReason = "non-finite" | "out-of-bounds" | "velocity";
 
 function errorCode(key: string): unknown {
   if (!Object.hasOwn(Physics3DErrorCodes, key)) return undefined;
-  const value: unknown = Reflect.get(Physics3DErrorCodes, key);
+  const value: unknown = Object.getOwnPropertyDescriptor(Physics3DErrorCodes, key)?.value;
   return value;
 }
 

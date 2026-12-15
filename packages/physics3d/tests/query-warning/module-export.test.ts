@@ -29,11 +29,11 @@ export const movementSystem = defineSystem(() => {
 function warningsOf(source: string): string[] {
   const plugin = gwenPhysics3DOptimizerPlugin();
   const hook = plugin.transform;
-  const run = typeof hook === "function" ? hook : hook?.handler;
+  const run: unknown = typeof hook === "function" ? hook : hook?.handler;
   const warns: string[] = [];
   expect(typeof run).toBe("function");
-  if (run === undefined) return warns;
-  Reflect.apply(run, { warn: (message: string) => warns.push(message) }, [source, "system.ts"]);
+  if (typeof run !== "function") return warns;
+  run.call({ warn: (message: string) => warns.push(message) }, source, "system.ts");
   return warns;
 }
 

@@ -95,7 +95,7 @@ function pipelineWith(units: readonly GwenSourceTransform[]): Plugin {
   const api: unknown = pipeline.api;
   const register: unknown = isRecord(api) ? api["registerKit"] : undefined;
   if (typeof register !== "function") throw new Error("registerKit is absent from the pipeline");
-  for (const unit of units) Reflect.apply(register, api, [unit]);
+  for (const unit of units) register.call(api, unit);
   return pipeline;
 }
 

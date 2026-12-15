@@ -26,6 +26,18 @@ function isSentencedWasmError(value: unknown): value is GwenWasmError<string> {
   return true;
 }
 
+/** The constructor of a `GwenWasmError` class: core's, or the one a surface mapped with. */
+type WasmErrorConstructor = new (
+  code: string,
+  message: string,
+  exportName: string,
+  cause: unknown,
+) => GwenWasmError<string>;
+
+function isWasmErrorConstructor(value: unknown): value is WasmErrorConstructor {
+  return typeof value === "function" && value.prototype instanceof Error;
+}
+
 /**
  * Map a value thrown by a physics3d export.
  *
@@ -41,12 +53,9 @@ export function mapPhysics3DError(ctx: PluginContext, err: unknown, exportName: 
   const mapped = surface.mapError(err, exportName);
   if (!isSentencedWasmError(mapped)) return mapped;
   if (!(err instanceof Error)) return mapped;
-  return Reflect.construct(mapped.constructor, [
-    mapped.code,
-    toSentence(err.message),
-    mapped.exportName,
-    mapped.cause,
-  ]);
+  const ErrorClass: unknown = mapped.constructor;
+  if (!isWasmErrorConstructor(ErrorClass)) return mapped;
+  return new ErrorClass(mapped.code, toSentence(err.message), mapped.exportName, mapped.cause);
 }
 
 /**

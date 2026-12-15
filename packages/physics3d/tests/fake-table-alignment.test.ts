@@ -7,7 +7,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import type { Physics3DWasmBridge } from "../src/plugin/bridge";
 import { PHYSICS3D_WASM_EXPORTS } from "../src/plugin/wasm-export-names";
 import { fullBridge } from "./support/full-bridge";
-import { dropExport, fakeBridge, fakeTable } from "./support/fake-table";
+import { dropExport, fakeBridge, fakeTable, type Exports } from "./support/fake-table";
 import * as support from "./support/fake-table";
 import { partialBridge } from "./support/partial-bridge";
 
@@ -70,7 +70,8 @@ describe("fake table alignment (physics3d)", () => {
     dropExport(table, "physics3d_add_body");
     expect(bridge.tryInject("wasm:bridge")).toBe(bridge.service);
     expect(bridge.tryInject("other")).toBeUndefined();
-    Reflect.deleteProperty(table, "physics3d_step");
+    const view: Exports = table;
+    delete view.physics3d_step;
     expect(() => bridge.tryInject("wasm:bridge")).toThrow(
       "physics3d_step: missing and not declared absent",
     );
@@ -160,9 +161,6 @@ function readSource(file: string): { importsFakeTable: boolean; deletesExports: 
       importsFakeTable = true;
     }
     if (ts.isDeleteExpression(node)) deletesExports = true;
-    if (ts.isCallExpression(node) && node.expression.getText(source) === "Reflect.deleteProperty") {
-      deletesExports = true;
-    }
     ts.forEachChild(node, visit);
   };
   visit(source);
