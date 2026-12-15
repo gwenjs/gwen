@@ -6,6 +6,7 @@
  */
 
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -17,14 +18,13 @@ import {
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveConfig, type ConfigEnv, type Plugin, type UserConfig } from "vite";
+import { createServer, type Plugin, type ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
 import { localVitePlugin } from "./support/local-vite-plugin";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
-const packageRoot = join(here, "..");
 // The shared cases are written on the physics2d name and rebuilt here on the physics3d name;
 // `physics3d-source` is the one case written on this package.
 const sharedFixturesRoot = join(here, "..", "..", "physics2d", "tests", "fixtures", "layer-inline");
@@ -33,17 +33,66 @@ const fixtureRoots = [sharedFixturesRoot, ownFixturesRoot];
 const UNIT = "physics:layer-inline";
 const TWO_D = "@gwenjs/physics2d";
 const THIS_PACKAGE = "@gwenjs/physics3d";
-const serveEnv: ConfigEnv = { command: "serve", mode: "development" };
 
-/** Temp project in the package dir, outside the `tests` include of tsc; jiti resolves the workspace packages from here. */
+/** A dev server on a temp project, and the code each module had when it left the `gwen()` plugins. */
+interface Session {
+  readonly root: string;
+  readonly server: ViteDevServer;
+  readonly seen: Map<string, string>;
+}
+
+/** Records, per id, the code the `gwen()` plugins hand on (before esbuild strips the types). */
+function capturePlugin(seen: Map<string, string>): Plugin {
+  return {
+    name: "test:capture",
+    enforce: "pre",
+    transform(code, id) {
+      seen.set(id, code);
+      return null;
+    },
+  };
+}
+
+/** Bare specifiers are not followed beyond the project: the fixtures name packages this test project does not hold. */
+function bareExternal(): Plugin {
+  return {
+    name: "test:bare-external",
+    enforce: "pre",
+    resolveId(source) {
+      if (source.startsWith(".") || source.startsWith("/")) return null;
+      return { id: source, external: true };
+    },
+  };
+}
+
+/** `gwen()` adds its `@gwenjs/*` entries to `optimizeDeps.include`; emptied, no server starts a cold pre-bundle. */
+function withoutPrebundle(): Plugin {
+  return {
+    name: "test:no-prebundle",
+    configResolved(config) {
+      config.optimizeDeps.include = [];
+      for (const environment of Object.values(config.environments)) {
+        environment.optimizeDeps.include = [];
+      }
+    },
+  };
+}
+
+/**
+ * Temp project in the package dir, outside the `tests` include of tsc; jiti resolves the workspace packages from here.
+ * The fixtures are copied under the project root, so a barrel is followed inside it.
+ */
 async function withProject(
   withModule: boolean,
-  run: (root: string) => Promise<void>,
+  run: (session: Session) => Promise<void>,
 ): Promise<void> {
   const root = realpathSync(mkdtempSync(join(here, "..", ".tmp-layer-inline-")));
+  let server: ViteDevServer | undefined;
   try {
     mkdirSync(join(root, "src"));
     writeFileSync(join(root, "gwen.config.ts"), "export default { modules: [] };\n");
+    for (const fixtures of fixtureRoots)
+      cpSync(fixtures, join(root, "fixtures"), { recursive: true });
     if (withModule) {
       const dir = join(root, "src", "modules", "physics3d");
       mkdirSync(dir, { recursive: true });
@@ -52,33 +101,37 @@ async function withProject(
         `export { default } from ${JSON.stringify(moduleEntry)};\n`,
       );
     }
-    await run(root);
+    const seen = new Map<string, string>();
+    server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      clearScreen: false,
+      cacheDir: join(root, ".vite"),
+      plugins: [
+        ...gwen().map(localVitePlugin),
+        capturePlugin(seen),
+        bareExternal(),
+        withoutPrebundle(),
+      ],
+      server: { middlewareMode: true, hmr: false, watch: null, host: "127.0.0.1" },
+    });
+    await run({ root, server, seen });
   } finally {
+    await server?.close();
     rmSync(root, { recursive: true, force: true });
   }
-}
-
-/** The pipeline plugin of `gwen()`, after its `config` hook loaded the project modules. */
-async function loadPipeline(root: string): Promise<Plugin> {
-  let main: Plugin | undefined;
-  let pipeline: Plugin | undefined;
-  for (const plugin of gwen().map(localVitePlugin)) {
-    if (plugin.name === "gwen") main = plugin;
-    if (plugin.name === "gwen:transform-pipeline") pipeline = plugin;
-  }
-  if (main === undefined || pipeline === undefined) throw new Error("missing gwen plugins");
-  const hook: unknown = main.config;
-  if (typeof hook !== "function") throw new Error("config hook missing");
-  await hook({ root } satisfies UserConfig, serveEnv);
-  return pipeline;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function unitNames(plugin: Plugin): string[] {
-  const api: unknown = plugin.api;
+function unitNames(session: Session): string[] {
+  const pipeline = session.server.config.plugins.find(
+    (plugin) => plugin.name === "gwen:transform-pipeline",
+  );
+  const api: unknown = pipeline?.api;
   if (!isRecord(api) || !Array.isArray(api["names"])) return [];
   return api["names"].filter((name): name is string => typeof name === "string");
 }
@@ -89,46 +142,19 @@ function errorCode(error: unknown): string {
   return typeof code === "string" ? code : "";
 }
 
-/** Calls a plugin hook, a function or an `{ handler }` object, with the host as `this`. */
-function callHook(hook: unknown, args: readonly unknown[]): unknown {
-  const fn = isRecord(hook) && "handler" in hook ? hook["handler"] : hook;
-  if (typeof fn !== "function") throw new Error("plugin hook missing");
-  return fn.apply(host, args);
-}
-
-/** What the plugin calls on `this` while it transforms: errors throw, imports resolve beside the importer. */
-const host = {
-  error(value: unknown): never {
-    if (value instanceof Error) throw value;
-    throw Object.assign(new Error("plugin error"), isRecord(value) ? value : {});
-  },
-  async resolve(source: string, importer?: string): Promise<{ id: string } | null> {
-    if (importer === undefined || !source.startsWith(".")) return null;
-    return { id: join(dirname(importer), `${source}.ts`) };
-  },
-  warn(): void {},
-};
-
-/** `configResolved` then `buildStart`, with a real resolved config, as Vite does. */
-async function prepare(pipeline: Plugin, root: string): Promise<void> {
-  const config = await resolveConfig({ configFile: false, logLevel: "silent", root }, "serve");
-  await callHook(pipeline.configResolved, [config]);
-  await callHook(pipeline.buildStart, [{}]);
-}
-
-async function transform(pipeline: Plugin, code: string, id: string): Promise<string | null> {
-  const result = await callHook(pipeline.transform, [code, id]);
-  if (typeof result === "string") return result;
-  if (isRecord(result) && typeof result["code"] === "string") return result["code"];
-  return null;
+/** The code `gwen()` hands on for `code` at `id`; a rejection of the real container is the error to read. */
+async function transform(session: Session, code: string, id: string): Promise<string> {
+  await session.server.environments.client.moduleGraph.ensureEntryFromUrl(id);
+  await session.server.pluginContainer.transform(code, id);
+  const handed = session.seen.get(id);
+  if (handed === undefined) throw new Error(`no plugin handed on ${id}`);
+  return handed;
 }
 
 async function layerUnitsOf(withModule: boolean): Promise<string[]> {
   let found: string[] = [];
-  await withProject(withModule, async (root) => {
-    const pipeline = await loadPipeline(root);
-    await prepare(pipeline, root);
-    found = unitNames(pipeline).filter((name) => name.endsWith(":layer-inline"));
+  await withProject(withModule, async (session) => {
+    found = unitNames(session).filter((name) => name.endsWith(":layer-inline"));
   });
   return found;
 }
@@ -186,12 +212,10 @@ function fixtureCases(): Case[] {
 /** One build of a case on a fresh project: the transformed text, or the error code it raised. */
 async function buildCase(item: Case): Promise<string | { readonly code: string }> {
   let built: string | { readonly code: string } = { code: "" };
-  await withProject(true, async (root) => {
-    const pipeline = await loadPipeline(root);
-    await prepare(pipeline, packageRoot);
+  await withProject(true, async (session) => {
+    const id = join(session.root, "fixtures", item.name, basename(item.id));
     try {
-      const code = await transform(pipeline, item.input, item.id);
-      built = code === null ? item.input : code;
+      built = await transform(session, item.input, id);
     } catch (error) {
       built = { code: errorCode(error) };
     }

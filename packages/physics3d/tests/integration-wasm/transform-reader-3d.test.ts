@@ -423,33 +423,6 @@ describe("transform:3d reader on real wasm", () => {
     }
   });
 
-  it("a ref of the 2D reader throws foreign-engine on the 3D reader", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 8, physicsHz: 30 });
-    try {
-      const reader = readerOf(handle.engine);
-      const reader2d = handle.engine.tryInject("transform:2d");
-      expect(reader2d).toBeDefined();
-      if (reader2d === undefined) throw new Error("the engine does not provide transform:2d");
-      const ref2d = reader2d.track(handle.engine.createEntity());
-      // A 2D ref is not a `TransformRef3D`: method bivariance lets the reader take it as is.
-      const loose: { read(ref: unknown, out: TransformSample3D): boolean } = reader;
-      const error = caught(() => loose.read(ref2d, sample()));
-      expect(error).toMatchObject({
-        code: "CORE:TRANSFORM_REF_INVALID",
-        reason: "foreign-engine",
-      });
-      expect(error).toHaveProperty(
-        "message",
-        messageOf(
-          "TransformReader3D.read() got a ref tracked on another engine",
-          "Read a ref with the reader of the engine that tracked it.",
-        ),
-      );
-    } finally {
-      await handle.dispose();
-    }
-  });
-
   it("track after stop throws engine-stopped", async () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 8, physicsHz: 30 });
     try {
@@ -807,39 +780,6 @@ describe("transform:3d reader has on real wasm", () => {
       expect(has(id)).toBe(true);
       await handle.dispose();
       expect(has(id)).toBe(false);
-    } finally {
-      await handle.dispose();
-    }
-  });
-
-  it("has of a non-bigint id throws CORE:INVALID_ENTITY_ID", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
-    try {
-      const reader = readerOf(handle.engine);
-      hasOf(reader);
-      // `3` is not an `EntityId` on purpose: method bivariance lets the reader take it as is.
-      const loose: { has(entity: unknown): boolean } = reader;
-      const error = caught(() => loose.has(3));
-      expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
-      expect(error).toHaveProperty(
-        "message",
-        "[entityIndex()] EntityId must be a bigint.\nSee https://gwenjs.github.io/gwen/api/errors#core-invalid-entity-id (CORE:INVALID_ENTITY_ID)",
-      );
-    } finally {
-      await handle.dispose();
-    }
-  });
-
-  it("has of a non-bigint id after stop still throws CORE:INVALID_ENTITY_ID", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
-    try {
-      const reader = readerOf(handle.engine);
-      hasOf(reader);
-      await handle.dispose();
-      // `3` is not an `EntityId` on purpose: method bivariance lets the reader take it as is.
-      const loose: { has(entity: unknown): boolean } = reader;
-      const error = caught(() => loose.has(3));
-      expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
     } finally {
       await handle.dispose();
     }

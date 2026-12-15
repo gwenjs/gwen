@@ -9,7 +9,18 @@ import { createRealEngine } from "@gwenjs/core/testing";
 const DOCS = "https://gwenjs.github.io/gwen/api/errors#core-transform-ref-invalid";
 
 function sample() {
-  return { x: -1, y: -1, z: -1, qx: -1, qy: -1, qz: -1, qw: -1, scaleX: -1, scaleY: -1, scaleZ: -1 };
+  return {
+    x: -1,
+    y: -1,
+    z: -1,
+    qx: -1,
+    qy: -1,
+    qz: -1,
+    qw: -1,
+    scaleX: -1,
+    scaleY: -1,
+    scaleZ: -1,
+  };
 }
 
 function readerOf(engine) {

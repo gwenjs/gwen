@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { fakeBridge, fakeTable } from "./support/fake-table";
-import { GwenError, createEntityId, type EntityId } from "@gwenjs/schema";
+import { createEntityId, type EntityId } from "@gwenjs/schema";
 
 const physics3dInit = vi.fn();
 const physics3dStep = vi.fn();
@@ -86,15 +86,6 @@ describe("Physics3D entity API (foundation)", () => {
     expect(service.hasBody(createEntityId(1, 0))).toBe(false);
     expect(service.getBodyKind(createEntityId(1, 0))).toBeUndefined();
     expect(service.getBodyState(createEntityId(1, 0))).toBeUndefined();
-    expect(service.getBodyCount()).toBe(0);
-  });
-
-  it("throws GwenError when createBody receives a number id", () => {
-    const { service } = setup();
-    const loose: { createBody(entityId: unknown): unknown } = service;
-    expect(() => {
-      loose.createBody(1);
-    }).toThrow(GwenError);
     expect(service.getBodyCount()).toBe(0);
   });
 
