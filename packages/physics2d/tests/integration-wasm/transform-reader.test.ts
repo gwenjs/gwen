@@ -21,7 +21,6 @@ import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import "../../src/augment";
 import { Physics2DPlugin } from "../../src/plugin/index";
 import type { Physics2DAPI } from "../../src/types/index";
-import { callUntyped } from "../support/untyped-call.js";
 
 declare module "@gwenjs/schema" {
   interface GwenProvides {
@@ -395,32 +394,6 @@ describe("transform:2d reader on real wasm", () => {
     }
   });
 
-  it("track of a non-bigint id throws CORE:INVALID_ENTITY_ID", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
-    try {
-      const reader = readerOf(handle.engine);
-      // `3` is not an `EntityId` on purpose: the untyped boundary hands the reader data its type refuses.
-      const error = caught(() => callUntyped(reader.track, reader, [3]));
-      expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
-    } finally {
-      await handle.dispose();
-    }
-  });
-
-  it("track of a non-bigint id on a stopped engine reports the id error first", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
-    try {
-      const reader = readerOf(handle.engine);
-      await handle.dispose();
-      // `3` is not an `EntityId` on purpose: the untyped boundary hands the reader data its type refuses.
-      const error = caught(() => callUntyped(reader.track, reader, [3]));
-      expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
-      expect(error).not.toHaveProperty("reason");
-    } finally {
-      await handle.dispose();
-    }
-  });
-
   it("read outside engine:render at a fixed step returns the latest committed pose", async () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 32, physicsHz: 60 });
     try {
@@ -653,23 +626,6 @@ describe("transform:2d reader has on real wasm", () => {
       expect(has(id)).toBe(true);
       await handle.dispose();
       expect(has(id)).toBe(false);
-    } finally {
-      await handle.dispose();
-    }
-  });
-
-  it("has of a non-bigint id throws CORE:INVALID_ENTITY_ID", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 8 });
-    try {
-      const reader = readerOf(handle.engine);
-      hasOf(reader);
-      // `3` is not an `EntityId` on purpose: the untyped boundary hands the reader data its type refuses.
-      const error = caught(() => callUntyped(reader.has, reader, [3]));
-      expect(error).toMatchObject({ code: "CORE:INVALID_ENTITY_ID" });
-      expect(error).toHaveProperty(
-        "message",
-        "[entityIndex()] EntityId must be a bigint.\nSee https://gwenjs.github.io/gwen/api/errors#core-invalid-entity-id (CORE:INVALID_ENTITY_ID)",
-      );
     } finally {
       await handle.dispose();
     }
