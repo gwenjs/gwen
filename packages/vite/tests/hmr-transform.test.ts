@@ -117,7 +117,12 @@ async function transformAs(list: Plugin[], command: "serve" | "build", code: str
     resolve: async () => null,
     warn() {},
   };
-  const out: unknown = await transform.call(host as never, code, id);
+  const out: unknown = await transform.call(host as never, code, id, {
+    moduleType: "ts",
+    rawId: id,
+    attributes: {},
+    phase: "evaluation",
+  });
   return typeof out === "object" && out !== null && "code" in out ? String(out.code) : code;
 }
 
