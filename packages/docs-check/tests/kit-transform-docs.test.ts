@@ -195,7 +195,7 @@ describe("kit source transforms, documented example", () => {
       try {
         server = await openServer(root, [pipeline]);
         const result = await server.transformRequest("/src/game.ts");
-        expect(result?.code).toContain("aliased = 16711680");
+        expect(result?.code).toMatch(/aliased = (16711680|0xff0000)/);
         expect(result?.code).toContain("namespaced = 65280");
         expect(result?.code).toContain("barreled = 255");
         expect(result?.code).not.toContain("paint(");
@@ -223,7 +223,7 @@ describe("kit source transforms, documented example", () => {
       try {
         server = await openServer(root, [pipeline]);
         const result = await server.transformRequest("/src/game.ts");
-        expect(result?.code).toContain("red = 16711680");
+        expect(result?.code).toMatch(/red = (16711680|0xff0000)/);
         expect(result?.code).not.toContain("/.vite/deps/");
       } finally {
         await server?.close();
