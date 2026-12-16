@@ -3,7 +3,7 @@
  * It reads its port from the config.json that withRegistry wrote in its working directory, and counts its own
  * launches and PUTs in `counterDir` (a directory of the test, so the counts survive the teardown of the temp dir).
  * ping: "serve" answers; "hang-first" does not listen on the first launch; "hang-always" never listens;
- * "exit" exits at once; "refuse" answers one ping with `connection: close` and then closes its listener;
+ * "exit" exits at once; "refuse" closes its listener and answers one ping with `connection: close`;
  * "refuse-hold" is "refuse" followed by a 300 ms block of the event loop, to make a late close certain.
  * put plan: a comma list of ok | reset | stall | 401 | 503; the last entry repeats.
  * stall answers only after 2.5 s: a client without a per-try limit gets a late token, it does not wait forever.
@@ -29,14 +29,14 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
     if (req.url === "/-/ping") {
       if (ping === "refuse" || ping === "refuse-hold") {
         res.setHeader("connection", "close");
+        server.close();
         res.end("{}");
         if (ping === "refuse-hold") {
           const until = Date.now() + 300;
           while (Date.now() < until) {
-            // busy wait: the loop cannot close the listener yet
+            // busy wait: the loop stays blocked after the answer, the listener is already closed
           }
         }
-        server.close();
         return;
       }
       res.end("{}");
