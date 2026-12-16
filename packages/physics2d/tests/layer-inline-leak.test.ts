@@ -142,25 +142,19 @@ describe("layer-inline temp projects of the physics2d package", () => {
           for (const pid of childrenOf(child.pid)) workers.add(pid);
         };
         const seen = new Set<string>();
+        let left: string[] = [];
         try {
-          let ticks = 0;
-          // Poll fast: a project can live a few tens of ms, and the interrupt must land while it exists.
-          await until(
-            () => {
-              if (hasExited(child)) throw new Error("the run ended before it made a temp project");
-              ticks += 1;
-              if (ticks % 25 === 1) refreshWorkers();
-              if (listProjects().some((name) => !before.has(name))) refreshWorkers();
-              for (const name of listProjects()) if (isOurs(name)) seen.add(name);
-              return seen.size > 0;
-            },
-            "a temp project of the run",
-            1,
-          );
+          await until(() => {
+            if (hasExited(child)) throw new Error("the run ended before it made a temp project");
+            refreshWorkers();
+            for (const name of listProjects()) if (isOurs(name)) seen.add(name);
+            return seen.size > 0;
+          }, "a temp project of the run");
           child.kill("SIGINT");
           await until(() => hasExited(child), "the interrupted run to end");
           await until(() => [...workers].every((pid) => !isAlive(pid)), "the workers to end");
           for (const name of listProjects()) if (isOurs(name)) seen.add(name);
+          left = [...seen].filter((name) => existsSync(join(packageDir, name)));
         } finally {
           if (!hasExited(child)) child.kill("SIGKILL");
           for (const pid of workers) {
@@ -174,7 +168,7 @@ describe("layer-inline temp projects of the physics2d package", () => {
         const names = [...seen];
         expect(names.length).toBeGreaterThan(0);
         expect(names.filter((name) => PID_NAME.exec(name) === null)).toEqual([]);
-        expect(names.filter((name) => existsSync(join(packageDir, name)))).toEqual([]);
+        expect(left).toEqual([]);
       }),
     CASE_TIMEOUT_MS,
   );
