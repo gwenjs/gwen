@@ -5,22 +5,13 @@
  * reads it, and the pipeline plugin transforms the layer-inline fixture inputs of `@gwenjs/vite`.
  */
 
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, type Plugin, type ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
+import { makeTempProject, removeTempProject } from "./support/layer-inline-temp";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
@@ -79,7 +70,7 @@ async function withProject(
   withModule: boolean | string,
   run: (session: Session) => Promise<void>,
 ): Promise<void> {
-  const root = realpathSync(mkdtempSync(join(here, "..", ".tmp-layer-inline-")));
+  const root = makeTempProject(join(here, ".."));
   let server: ViteDevServer | undefined;
   try {
     mkdirSync(join(root, "src"));
@@ -108,7 +99,7 @@ async function withProject(
     await run({ root, server, seen });
   } finally {
     await server?.close();
-    rmSync(root, { recursive: true, force: true });
+    removeTempProject(root);
   }
 }
 
