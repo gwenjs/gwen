@@ -250,10 +250,24 @@ export async function applyTransform(
   const host = createHost(resolveId, onWarn);
   const transform = plugin.transform;
   if (typeof transform === "function") {
-    return pipelineCode(await transform.call(host as never, code, id));
+    return pipelineCode(
+      await transform.call(host as never, code, id, {
+        moduleType: "ts",
+        rawId: id,
+        attributes: {},
+        phase: "evaluation",
+      }),
+    );
   }
   if (transform === undefined || transform === null) return null;
-  return pipelineCode(await transform.handler.call(host as never, code, id));
+  return pipelineCode(
+    await transform.handler.call(host as never, code, id, {
+      moduleType: "ts",
+      rawId: id,
+      attributes: {},
+      phase: "evaluation",
+    }),
+  );
 }
 
 /**
