@@ -1,0 +1,157 @@
+/**
+ * The temp projects of `layer-inline-output.test.ts` must not outlive an interrupted run.
+ * Each case spawns the real `vitest run` of that file in this package, as CI or a developer does.
+ */
+
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const packageDir = join(here, "..");
+const vitestEntry = join(packageDir, "node_modules", "vitest", "vitest.mjs");
+const PREFIX = ".tmp-layer-inline-";
+const PID_NAME = /^\.tmp-layer-inline-(\d+)-/;
+const OUTPUT_TEST = "tests/layer-inline-output.test.ts";
+const CASE_TIMEOUT_MS = 90_000;
+const WAIT_MS = 45_000;
+
+/** The spawned run gets no Vitest or Git variable of the worker that spawns it. */
+function childEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("VITEST") || key.startsWith("GIT_")) continue;
+    env[key] = value;
+  }
+  return env;
+}
+
+function listProjects(): string[] {
+  return readdirSync(packageDir).filter((name) => name.startsWith(PREFIX));
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return !(error instanceof Error && "code" in error && error.code === "ESRCH");
+  }
+}
+
+function childrenOf(pid: number): number[] {
+  try {
+    const out = execFileSync("pgrep", ["-P", String(pid)], { encoding: "utf8" });
+    return out
+      .split("\n")
+      .filter((line) => line !== "")
+      .map(Number);
+  } catch {
+    // pgrep exits 1 when the process has no child.
+    return [];
+  }
+}
+
+function hasExited(child: ChildProcess): boolean {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+async function until(condition: () => boolean, what: string): Promise<void> {
+  const deadline = Date.now() + WAIT_MS;
+  while (!condition()) {
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
+    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+  }
+}
+
+/** Runs the output test file and resolves with its exit code once it has ended. */
+async function runOutputTest(): Promise<number | null> {
+  const child = spawn(process.execPath, [vitestEntry, "run", OUTPUT_TEST], {
+    cwd: packageDir,
+    env: childEnv(),
+    stdio: "ignore",
+  });
+  try {
+    await until(() => hasExited(child), "the vitest run to end");
+    return child.exitCode;
+  } finally {
+    if (!hasExited(child)) child.kill("SIGKILL");
+  }
+}
+
+describe("layer-inline temp projects of the physics3d package", () => {
+  it(
+    "leaves no temp project after the run is interrupted by SIGINT",
+    async () => {
+      const before = new Set(listProjects());
+      const workers = new Set<number>();
+      // A dir of this run: a name without a pid (old naming), or one made by a worker of the run.
+      const isOurs = (name: string): boolean => {
+        if (before.has(name)) return false;
+        const match = PID_NAME.exec(name);
+        return match === null || workers.has(Number(match[1]));
+      };
+      const child = spawn(process.execPath, [vitestEntry, "run", OUTPUT_TEST], {
+        cwd: packageDir,
+        env: childEnv(),
+        stdio: "ignore",
+      });
+      let leaked: string[] = [];
+      try {
+        await until(() => {
+          if (child.pid !== undefined) {
+            for (const pid of childrenOf(child.pid)) workers.add(pid);
+          }
+          if (hasExited(child)) throw new Error("the run ended before it made a temp project");
+          return listProjects().some(isOurs);
+        }, "a temp project of the run");
+        child.kill("SIGINT");
+        await until(() => hasExited(child), "the interrupted run to end");
+        await until(() => [...workers].every((pid) => !isAlive(pid)), "the workers to end");
+        leaked = listProjects().filter(isOurs);
+      } finally {
+        if (!hasExited(child)) child.kill("SIGKILL");
+        for (const pid of workers) {
+          if (isAlive(pid)) process.kill(pid, "SIGKILL");
+        }
+        for (const name of listProjects().filter(isOurs)) {
+          rmSync(join(packageDir, name), { recursive: true, force: true });
+        }
+      }
+      expect(leaked).toEqual([]);
+    },
+    CASE_TIMEOUT_MS,
+  );
+
+  it(
+    "sweeps temp projects of dead pids and keeps those of live pids",
+    async () => {
+      const dead = spawnSync(process.execPath, ["-e", ""]);
+      if (dead.pid === undefined) throw new Error("the helper process has no pid");
+      const stale = join(packageDir, `${PREFIX}${dead.pid}-stale`);
+      const live = join(packageDir, `${PREFIX}${process.pid}-live`);
+      let exitCode: number | null = null;
+      let staleLeft = true;
+      let liveLeft = false;
+      try {
+        for (const dir of [stale, live]) {
+          mkdirSync(dir);
+          writeFileSync(join(dir, "marker.txt"), "planted\n");
+        }
+        exitCode = await runOutputTest();
+        staleLeft = existsSync(stale);
+        liveLeft = existsSync(live);
+      } finally {
+        for (const dir of [stale, live]) rmSync(dir, { recursive: true, force: true });
+      }
+      expect({ exitCode, staleLeft, liveLeft }).toEqual({
+        exitCode: 0,
+        staleLeft: false,
+        liveLeft: true,
+      });
+    },
+    CASE_TIMEOUT_MS,
+  );
+});
