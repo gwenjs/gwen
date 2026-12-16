@@ -8,6 +8,7 @@
  */
 import {
   createLogger,
+  type DevEnvironment,
   type HotPayload,
   type Plugin,
   type ServerHook,
@@ -49,17 +50,22 @@ class WatcherView {
   constructor(private readonly owner: FakeServer) {}
 
   emit(event: WatchEvent, file: string): boolean {
+    this.owner.hotStarted();
     return this.owner.live.watcher.emit(event, file);
   }
 
   /**
-   * Calls the listeners of `emit` in order and waits for what they return: Vite's own `change` listener
-   * is async (plugin `watchChange`, then the hot update), and it sends its payload when it is done.
+   * Calls the listeners of `emit` in order and waits for what they return, then for Vite to finish the
+   * hot update of every file emitted so far. Since Vite 8.4 its own listeners return nothing: they run
+   * `watchChange`, then the hot update, and send the payloads when they are done. The end of that work
+   * is the return of `server.hotUpdateEnvironments`, which the probe wraps.
    */
   async emitAndWait(event: WatchEvent, file: string): Promise<void> {
+    this.owner.hotStarted();
     const pending: unknown[] = [];
     for (const listener of this.owner.live.watcher.listeners(event)) pending.push(listener(file));
     await Promise.all(pending);
+    await this.owner.hotIdle();
   }
 
   listenerCount(event: WatchEvent): number {
@@ -108,8 +114,30 @@ export class FakeServer {
   /** True while the probe loads the virtual modules: Vite's own `watcher.add` calls are not recorded. */
   warming = false;
   private server: ViteDevServer | undefined;
+  /** Watcher events emitted through the view, and hot updates Vite finished, to tell when Vite is idle. */
+  private hotStartedCount = 0;
+  private hotEndedCount = 0;
+  private hotWaiters: Array<() => void> = [];
 
   constructor(readonly root: string) {}
+
+  /** One watcher event was emitted: Vite's listener starts one hot update for it. */
+  hotStarted(): void {
+    this.hotStartedCount += 1;
+  }
+
+  /** One hot update of Vite ended: its payloads, if any, are sent. */
+  hotEnded(): void {
+    this.hotEndedCount += 1;
+    for (const wake of this.hotWaiters.splice(0)) wake();
+  }
+
+  /** Resolves when Vite has finished the hot update of every event emitted so far. */
+  async hotIdle(): Promise<void> {
+    while (this.hotEndedCount < this.hotStartedCount) {
+      await new Promise<void>((resolve) => this.hotWaiters.push(resolve));
+    }
+  }
 
   /** The real server. It exists once the probe's `configureServer` has run. */
   get live(): ViteDevServer {
@@ -177,6 +205,25 @@ function probeOf(controls: FakeServer): Plugin {
   return {
     name: "test:probe",
     enforce: "pre",
+    config() {
+      return {
+        server: {
+          // Vite calls it once the hot update of a file is done: `fire` waits for this return.
+          hotUpdateEnvironments: async (
+            live,
+            hmr: (environment: DevEnvironment) => Promise<void>,
+          ) => {
+            try {
+              await Promise.all(
+                Object.values(live.environments).map((environment) => hmr(environment)),
+              );
+            } finally {
+              controls.hotEnded();
+            }
+          },
+        },
+      };
+    },
     async resolveId(source) {
       if (!source.startsWith(FACTORY_PREFIX)) return null;
       controls.asked.push(source);
@@ -285,5 +332,4 @@ export async function fire(
   file: string,
 ): Promise<void> {
   await server.watcher.emitAndWait(event, file);
-  await settle();
 }
