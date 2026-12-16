@@ -23,6 +23,7 @@ import {
   withRepoCheckout,
 } from "./stack/registry.mjs";
 import { git, initRepo, pingOutcome, writeWorkspace } from "./stack/test-support.mjs";
+import { STAND_IN } from "./stack-registry-stand-in.mjs";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 const registryScript = join(repoRoot, "scripts/stack/registry.mjs");
@@ -1184,56 +1185,6 @@ test("publishSatellites logs one STACK:PUBLISHED line per satellite with its ver
 });
 
 /**
- * Stand-in registry run as `node -e <source> <ping> <counterDir> <put plan>`.
- * It reads its port from the config.json that withRegistry wrote in its working directory, and counts its own
- * launches and PUTs in `counterDir` (a directory of the test, so the counts survive the teardown of the temp dir).
- * ping: "serve" answers; "hang-first" does not listen on the first launch; "hang-always" never listens;
- * "exit" exits at once; "refuse" answers one ping with `connection: close` and then closes its listener.
- * put plan: a comma list of ok | reset | stall | 401 | 503; the last entry repeats.
- * stall answers only after 2.5 s: a client without a per-try limit gets a late token, it does not wait forever.
- */
-const STAND_IN = `
-const http = require("node:http");
-const fs = require("node:fs");
-const path = require("node:path");
-const [, ping, counterDir, plan] = process.argv;
-function next(prefix) {
-  const count = fs.readdirSync(counterDir).filter((name) => name.startsWith(prefix + "-")).length + 1;
-  fs.writeFileSync(path.join(counterDir, prefix + "-" + count), String(process.pid));
-  return count;
-}
-const launch = next("launch");
-if (ping === "exit") process.exit(3);
-if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
-  setInterval(() => {}, 1000);
-} else {
-  const steps = plan.split(",");
-  const port = Number(JSON.parse(fs.readFileSync("config.json", "utf8")).listen.split(":")[1]);
-  const server = http.createServer((req, res) => {
-    if (req.url === "/-/ping") {
-      if (ping === "refuse") {
-        res.setHeader("connection", "close");
-        res.end("{}");
-        server.close();
-        return;
-      }
-      res.end("{}");
-      return;
-    }
-    const step = steps[Math.min(next("put"), steps.length) - 1];
-    if (step === "reset") req.socket.resetAndDestroy();
-    else if (step === "stall") setTimeout(() => res.end(JSON.stringify({ token: "late" })), 2500);
-    else if (step === "ok") res.end(JSON.stringify({ token: "tok" }));
-    else {
-      res.statusCode = Number(step);
-      res.end("refused by the stand-in");
-    }
-  });
-  server.listen(port, "127.0.0.1");
-}
-`;
-
-/**
  * @param {string} counterDir
  * @param {string} prefix
  * @returns {number}
@@ -1392,6 +1343,18 @@ test("withRegistry names the attempts and does not retry a refusal or a 401", as
     }
   }
   assert.deepEqual(seen, expected);
+});
+
+test("withRegistry reports one refused attempt when the refusing registry holds its close after the ping answer", async () => {
+  const run = await runStandIn({ ping: "refuse-hold" });
+  try {
+    assert.deepEqual(
+      { message: firstLineOfError(run), puts: countFiles(run.counterDir, "put") },
+      { message: "STACK:REGISTRY_AUTH: ECONNREFUSED after 1 attempts", puts: 0 },
+    );
+  } finally {
+    rmSync(run.counterDir, { recursive: true, force: true });
+  }
 });
 
 test("withRegistry relaunches the registry once after a ping timeout", async () => {
