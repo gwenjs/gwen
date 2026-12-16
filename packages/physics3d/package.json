@@ -52,7 +52,7 @@
     "hookable": "^6.0.1",
     "magic-string": "^0.30.21",
     "typescript": "^6.0.2",
-    "vite": "^8.0.3",
+    "vite": "^8.4.4",
     "vite-plugin-dts": "^4.5.4",
     "vitest": "^4.1.2"
   },
