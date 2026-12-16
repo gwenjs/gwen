@@ -367,6 +367,13 @@ export function gwenDevStripPlugin(): Plugin {
       }
       return { code: next, map: null };
     },
+    outputOptions(options) {
+      // Vite keeps JSDoc comments when minify is off, and the doc text of a dev-only API
+      // (an error code, a hint) must not stay in a prod bundle. Other comment kinds are kept.
+      if (!report || options.comments === false) return null;
+      const kept = typeof options.comments === "object" ? options.comments : {};
+      return { ...options, comments: { legal: true, annotation: true, ...kept, jsdoc: false } };
+    },
     generateBundle(_options, bundle) {
       if (!report) return;
       let sites = 0;
