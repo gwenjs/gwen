@@ -154,6 +154,13 @@ function occurrences(text: string, needle: string): number {
   return count;
 }
 
+/** The red tint value. The kit transform writes it in decimal and Vite's oxc stage may print it in hex. */
+const RED_VALUE = /16711680|0xff0000/;
+
+function redCount(text: string): number {
+  return occurrences(text, "16711680") + occurrences(text, "0xff0000");
+}
+
 function returnedPluginCount(result: unknown, name: string): number {
   if (!isRecord(result) || !Array.isArray(result["plugins"])) return 0;
   let count = 0;
@@ -444,7 +451,7 @@ describe("kit source transforms", () => {
       try {
         server = await openServer(root, [pipeline]);
         const result = await server.transformRequest("/src/game.ts");
-        expect(result?.code).toContain("16711680");
+        expect(result?.code).toMatch(RED_VALUE);
         expect(result?.code).not.toContain("defineTint(");
         if (result?.code === undefined) return;
         mapCheck(source, result.code, result.map);
@@ -477,7 +484,7 @@ describe("kit source transforms", () => {
       try {
         server = await openServer(root, [pipeline]);
         const result = await server.transformRequest("/src/game.ts");
-        expect(result?.code).toContain("16711680");
+        expect(result?.code).toMatch(RED_VALUE);
         expect(result?.code).toContain("65280");
         expect(result?.code).toContain("255");
         expect(result?.code).not.toContain("paint(");
@@ -508,7 +515,7 @@ describe("kit source transforms", () => {
         server = await openServer(root, [pipeline]);
         const result = await server.transformRequest("/src/game.ts");
         expect(result?.code).toContain('defineTint("red")');
-        expect(result?.code).toContain("16711680");
+        expect(result?.code).toMatch(RED_VALUE);
       } finally {
         await server?.close();
       }
@@ -534,7 +541,7 @@ describe("kit source transforms", () => {
         server = await openServer(root, [pipeline]);
         const result = await server.transformRequest("/src/game.ts");
         expect(result?.code).toContain("defineTint(color)");
-        expect(result?.code).toContain("16711680");
+        expect(result?.code).toMatch(RED_VALUE);
       } finally {
         await server?.close();
       }
@@ -939,7 +946,7 @@ describe("kit source transforms", () => {
       try {
         server = await openServer(root, [pipeline, tap]);
         const served = await server.transformRequest("/src/game.ts");
-        expect(served?.code).toContain("16711680");
+        expect(served?.code).toMatch(RED_VALUE);
         await build({
           configFile: false,
           root,
@@ -951,7 +958,7 @@ describe("kit source transforms", () => {
             rollupOptions: { input: join(root, "src", "game.ts") },
           },
         });
-        expect(captured.code).toContain("16711680");
+        expect(captured.code).toMatch(RED_VALUE);
         expect(served?.code).toBe(captured.code);
       } finally {
         await server?.close();
@@ -1132,8 +1139,8 @@ describe("kit source transforms", () => {
           await rightServer.restart();
           const leftResult = await leftServer.transformRequest("/src/game.ts");
           const rightResult = await rightServer.transformRequest("/src/game.ts");
-          expect(leftResult?.code).toContain("16711680");
-          expect(rightResult?.code).toContain("16711680");
+          expect(leftResult?.code).toMatch(RED_VALUE);
+          expect(rightResult?.code).toMatch(RED_VALUE);
         } finally {
           await leftServer?.close();
           await rightServer?.close();
@@ -1164,8 +1171,8 @@ describe("kit source transforms", () => {
           expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":1500');
           const leftKept = await leftServer.transformRequest("/src/game.ts");
           const rightKept = await rightServer.transformRequest("/src/game.ts");
-          expect(occurrences(leftKept?.code ?? "", "16711680")).toBe(1);
-          expect(occurrences(rightKept?.code ?? "", "16711680")).toBe(1);
+          expect(redCount(leftKept?.code ?? "")).toBe(1);
+          expect(redCount(rightKept?.code ?? "")).toBe(1);
           writeRestartConfig(left, ["@example/tint"], 2000);
           writeRestartConfig(right, ["@example/tint"], 2500);
           await leftServer.restart();
@@ -1202,8 +1209,8 @@ describe("kit source transforms", () => {
           expect(await loadId(rightServer, ENTRY_ID)).toContain('"maxEntities":2500');
           const leftResult = await leftServer.transformRequest("/src/game.ts");
           const rightResult = await rightServer.transformRequest("/src/game.ts");
-          expect(occurrences(leftResult?.code ?? "", "16711680")).toBe(1);
-          expect(occurrences(rightResult?.code ?? "", "16711680")).toBe(1);
+          expect(redCount(leftResult?.code ?? "")).toBe(1);
+          expect(redCount(rightResult?.code ?? "")).toBe(1);
           expect(lateRegisterCode(leftServer)).toBe(ViteErrorCodes.TRANSFORM_UNSUPPORTED);
           expect(lateRegisterCode(rightServer)).toBe(ViteErrorCodes.TRANSFORM_UNSUPPORTED);
         } finally {
