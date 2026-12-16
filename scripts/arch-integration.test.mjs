@@ -192,7 +192,7 @@ test("the integration manifest and tsconfig follow the contract", () => {
     "@gwenjs/vite": "workspace:*",
     "@types/node": "^25.6.0",
     typescript: "^6.0.2",
-    vite: "^8.0.3",
+    vite: "^8.4.4",
     vitest: "^4.1.2",
   });
   const tsconfig = readJson("packages/integration/tsconfig.json");
