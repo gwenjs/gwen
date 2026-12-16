@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { createServer, type Plugin, type ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import { gwen } from "@gwenjs/vite";
-import { makeTempProject, removeTempProject } from "./support/layer-inline-temp";
+import { makeTempProject, removeTempProject } from "./src/layer-inline-temp";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const moduleEntry = join(here, "..", "src", "module.ts");
