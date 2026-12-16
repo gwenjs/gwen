@@ -27,11 +27,14 @@
       "GwenConfigLoadError",
       "inferModuleName",
       "loadRawGwenConfig",
+      "resolveCoreBuild",
       "resolveGwenConfig",
       "resolveModuleEntry",
       "scanLocalModuleFiles"
     ],
     "types": [
+      "CoreBuildDeclaration",
+      "CoreBuildResolution",
       "GwenBuildHooks",
       "GwenModuleEntry",
       "GwenModuleOptions",

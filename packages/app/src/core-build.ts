@@ -33,6 +33,11 @@ export function defaultCoreBuild(): CoreBuildResolution {
  * the explicit `engine.variant` when set, else `light`.
  * One issue per module whose build differs from the first declared, and one
  * when the explicit variant differs from it.
+ * Reads `meta.coreBuild` only: it runs no module `setup`.
+ *
+ * @param loaded The loaded modules, in load order.
+ * @param explicit The configured `engine.variant`, or `undefined` when none is set.
+ * @returns The resolution, and `issues`: the `engine.variant` conflicts, empty when none.
  */
 export function resolveCoreBuild(
   loaded: readonly { mod: GwenModule }[],

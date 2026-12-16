@@ -28,3 +28,5 @@ export type {
 } from "./types";
 export { GwenApp } from "./app";
 export { inferModuleName, scanLocalModuleFiles } from "./local-modules";
+export { resolveCoreBuild } from "./core-build";
+export type { CoreBuildDeclaration, CoreBuildResolution } from "./core-build";
