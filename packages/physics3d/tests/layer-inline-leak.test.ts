@@ -67,11 +67,11 @@ function hasExited(child: ChildProcess): boolean {
   return child.exitCode !== null || child.signalCode !== null;
 }
 
-async function until(condition: () => boolean, what: string): Promise<void> {
+async function until(condition: () => boolean, what: string, stepMs = 25): Promise<void> {
   const deadline = Date.now() + WAIT_MS;
   while (!condition()) {
     if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
-    await new Promise<void>((resolve) => setTimeout(resolve, 25));
+    await new Promise<void>((resolve) => setTimeout(resolve, stepMs));
   }
 }
 
@@ -126,6 +126,7 @@ describe("layer-inline temp projects of the physics3d package", () => {
         const before = new Set(listProjects());
         const workers = new Set<number>();
         // A dir of this run: a name without a pid (old naming), or one made by a worker of the run.
+        // Dirs of other live pids (a sibling run of the suite) are not ours.
         const isOurs = (name: string): boolean => {
           if (before.has(name)) return false;
           const match = PID_NAME.exec(name);
@@ -136,29 +137,44 @@ describe("layer-inline temp projects of the physics3d package", () => {
           env: childEnv(),
           stdio: "ignore",
         });
-        let leaked: string[] = [];
+        const refreshWorkers = (): void => {
+          if (child.pid === undefined) return;
+          for (const pid of childrenOf(child.pid)) workers.add(pid);
+        };
+        const seen = new Set<string>();
         try {
-          await until(() => {
-            if (child.pid !== undefined) {
-              for (const pid of childrenOf(child.pid)) workers.add(pid);
-            }
-            if (hasExited(child)) throw new Error("the run ended before it made a temp project");
-            return listProjects().some(isOurs);
-          }, "a temp project of the run");
+          let ticks = 0;
+          // Poll fast: a project can live a few tens of ms, and the interrupt must land while it exists.
+          await until(
+            () => {
+              if (hasExited(child)) throw new Error("the run ended before it made a temp project");
+              ticks += 1;
+              if (ticks % 25 === 1) refreshWorkers();
+              if (listProjects().some((name) => !before.has(name))) refreshWorkers();
+              for (const name of listProjects()) if (isOurs(name)) seen.add(name);
+              return seen.size > 0;
+            },
+            "a temp project of the run",
+            1,
+          );
           child.kill("SIGINT");
           await until(() => hasExited(child), "the interrupted run to end");
           await until(() => [...workers].every((pid) => !isAlive(pid)), "the workers to end");
-          leaked = listProjects().filter(isOurs);
+          for (const name of listProjects()) if (isOurs(name)) seen.add(name);
         } finally {
           if (!hasExited(child)) child.kill("SIGKILL");
           for (const pid of workers) {
             if (isAlive(pid)) process.kill(pid, "SIGKILL");
           }
-          for (const name of listProjects().filter(isOurs)) {
-            rmSync(join(packageDir, name), { recursive: true, force: true });
+          for (const name of listProjects()) {
+            if (isOurs(name)) rmSync(join(packageDir, name), { recursive: true, force: true });
           }
         }
-        expect(leaked).toEqual([]);
+        // (1) the run made a project, (2) each is named after the worker that made it, (3) none is left.
+        const names = [...seen];
+        expect(names.length).toBeGreaterThan(0);
+        expect(names.filter((name) => PID_NAME.exec(name) === null)).toEqual([]);
+        expect(names.filter((name) => existsSync(join(packageDir, name)))).toEqual([]);
       }),
     CASE_TIMEOUT_MS,
   );
