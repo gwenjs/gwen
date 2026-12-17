@@ -178,6 +178,16 @@ describe("module features", () => {
       `"audioTimeScale" (${AUDIO_FLAG}) declared by "@gwenjs/audio" and "@acme/audio"`,
     );
 
+    const sameName = await setupOn(new GwenApp(), [
+      audioOwner("@gwenjs/audio"),
+      moduleWithFeaturesUnchecked("@acme/audio", [
+        { name: "audioTimeScale", flag: "__GWEN_ACME_TIME__" },
+      ]),
+    ]);
+    expect(configError(sameName, "APP:CONFIG_CONFLICT")?.message).toContain(
+      '"@gwenjs/audio" and "@acme/audio"',
+    );
+
     const sameFlag = await setupOn(new GwenApp(), [
       moduleWithFeaturesUnchecked("@gwenjs/audio", [{ name: "audioTimeScale", flag: AUDIO_FLAG }]),
       moduleWithFeaturesUnchecked("@acme/audio", [{ name: "audioSpeed", flag: AUDIO_FLAG }]),
