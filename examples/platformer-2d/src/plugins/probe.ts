@@ -21,6 +21,14 @@ export interface ExampleProbeSnapshot {
   driftX: number;
   fps: number;
   rawFrameTimeMs: number;
+  /** The reasons that hold the simulation now. */
+  simulationHoldReasons: string[];
+  /** The `engine:afterTick` passes with `engine.time.deltaTime > 0`. */
+  steps: number;
+  /** Every `engine:afterTick` pass, held or not. */
+  ticks: number;
+  /** `steps` at the first pass seen visible after a hidden one. `null` until then. */
+  stepsAtFirstShownTick: number | null;
 }
 
 /**
@@ -48,6 +56,10 @@ export default definePlugin(() => {
       let scene: string | null = null;
       const errors: ProbeError[] = [];
       let coinsCollected = 0;
+      let steps = 0;
+      let ticks = 0;
+      let seenHidden = false;
+      let stepsAtFirstShownTick: number | null = null;
       off.push(
         useHook("engine:state-change", (payload: EngineStateChangePayload) => {
           state = payload.to;
@@ -60,6 +72,16 @@ export default definePlugin(() => {
         }),
         useHook("game:coin-collected", () => {
           coinsCollected += 1;
+        }),
+        useHook("engine:afterTick", () => {
+          ticks += 1;
+          if (engine.time.deltaTime > 0) steps += 1;
+          if (document.visibilityState === "hidden") {
+            seenHidden = true;
+            stepsAtFirstShownTick = null;
+          } else if (seenHidden && stepsAtFirstShownTick === null) {
+            stepsAtFirstShownTick = steps;
+          }
         }),
       );
       window.__gwenProbe = {
@@ -79,6 +101,10 @@ export default definePlugin(() => {
             driftX: row === undefined ? 0 : row.x,
             fps: stats.fps,
             rawFrameTimeMs: stats.rawFrameTime * 1000,
+            simulationHoldReasons: engine.time.simulationHoldReasons.slice(),
+            steps,
+            ticks,
+            stepsAtFirstShownTick,
           };
         },
       };

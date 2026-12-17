@@ -5,7 +5,7 @@ if (desktopChrome === undefined) throw new Error("Desktop Chrome device is absen
 
 export default defineConfig({
   testDir: "e2e",
-  testMatch: ["**/smoke.spec.ts", "**/frame-time.pw.ts"],
+  testMatch: ["**/smoke.spec.ts", "**/frame-time.pw.ts", "**/hidden-hold.pw.ts"],
   globalSetup: "./e2e/global-setup.ts",
   retries: 0,
   workers: 1,

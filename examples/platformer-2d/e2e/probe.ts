@@ -19,6 +19,10 @@ export interface ProbeSnapshot {
   driftX: number;
   fps: number;
   rawFrameTimeMs: number;
+  simulationHoldReasons: string[];
+  steps: number;
+  ticks: number;
+  stepsAtFirstShownTick: number | null;
 }
 
 function serverReachable(): boolean {
@@ -49,6 +53,10 @@ function asNumber(value: unknown): number {
 
 function asString(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
 }
 
 function errorList(source: object): ProbeSnapshot["errors"] {
@@ -84,6 +92,10 @@ export async function snap(page: Page): Promise<ProbeSnapshot | undefined> {
   const driftX = "driftX" in value ? value.driftX : undefined;
   const fps = "fps" in value ? value.fps : undefined;
   const rawFrameTimeMs = "rawFrameTimeMs" in value ? value.rawFrameTimeMs : undefined;
+  const reasons = "simulationHoldReasons" in value ? value.simulationHoldReasons : undefined;
+  const steps = "steps" in value ? value.steps : undefined;
+  const ticks = "ticks" in value ? value.ticks : undefined;
+  const shown = "stepsAtFirstShownTick" in value ? value.stepsAtFirstShownTick : undefined;
   return {
     state: asString(state),
     scene: typeof scene === "string" ? scene : null,
@@ -96,6 +108,10 @@ export async function snap(page: Page): Promise<ProbeSnapshot | undefined> {
     driftX: asNumber(driftX),
     fps: asNumber(fps),
     rawFrameTimeMs: asNumber(rawFrameTimeMs),
+    simulationHoldReasons: stringList(reasons),
+    steps: asNumber(steps),
+    ticks: asNumber(ticks),
+    stepsAtFirstShownTick: typeof shown === "number" ? shown : null,
   };
 }
 
