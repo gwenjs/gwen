@@ -369,15 +369,15 @@ describe("gwen() options — no crate build path", () => {
         plugins: [spy, ...gwen()],
         server: { host: "127.0.0.1", port: 0 },
       });
-      const optionsAreManifestOptimizerAndDebugOnly: Exclude<
+      const optionsAreManifestOptimizerDebugAndFeaturesOnly: Exclude<
         keyof GwenPluginOptions,
-        "manifestPath" | "optimizer" | "debug"
+        "manifestPath" | "optimizer" | "debug" | "features"
       > extends never
         ? true
         : false = true;
       expect(recorded.filter((entry) => entry === path.join(root, "src"))).toEqual([]);
       expect(fs.existsSync(path.join(root, ".gwen", "wasm"))).toBe(false);
-      expect(optionsAreManifestOptimizerAndDebugOnly).toBe(true);
+      expect(optionsAreManifestOptimizerDebugAndFeaturesOnly).toBe(true);
     } finally {
       await server?.close();
       fs.rmSync(root, { recursive: true, force: true });
