@@ -81,6 +81,7 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
   onRender: [{ kind: "frame", call: () => system.onRender(() => {}) }],
   useQuery: [{ kind: "engine", call: () => system.useQuery([Position]) }],
   useComponentLookup: [{ kind: "engine", call: () => system.useComponentLookup(Position) }],
+  useTimer: [{ kind: "engine", call: () => system.useTimer(1, () => {}) }],
   useService: [{ kind: "engine", call: () => system.useService("composable-context") }],
   useWasmModule: [{ kind: "engine", call: () => system.useWasmModule("composable-context") }],
   useComponent: [

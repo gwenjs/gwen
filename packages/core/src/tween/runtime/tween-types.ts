@@ -22,6 +22,19 @@ export type { EasingName };
  */
 export type TweenableValue = number | Vec2 | Vec3 | Color;
 
+// ── TweenGate ────────────────────────────────────────────────────────────────
+
+/**
+ * The clock of the scope that owns a tween: the tween is skipped while `paused` and ticks with
+ * the real step while `realTime`. A scope is one. A tween with no owner has no gate.
+ *
+ * @internal
+ */
+export interface TweenGate {
+  readonly paused: boolean;
+  readonly realTime: boolean;
+}
+
 // ── TweenOptions ─────────────────────────────────────────────────────────────
 
 /**

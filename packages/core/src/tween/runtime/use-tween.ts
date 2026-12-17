@@ -9,6 +9,8 @@
 
 import { useEngine } from "../../engine/engine-local";
 import { getTweenManager } from "./tween-manager";
+import { onCleanupIfActive } from "../../cleanup-context";
+import { GwenScope } from "../../context/scope.js";
 import type { TweenableValue, TweenOptions, TweenHandle } from "./tween-types";
 
 // ── useTween ──────────────────────────────────────────────────────────────────
@@ -20,9 +22,9 @@ import type { TweenableValue, TweenOptions, TweenHandle } from "./tween-types";
  * `defineActor()`, or `engine.run()`).
  *
  * The returned handle is backed by a slot from the engine's {@link TweenPool}.
- * The slot is **not** automatically released when the calling scope ends — for
- * now, call `manager.release(slot)` manually when the tween is no longer
- * needed. Automatic lifecycle cleanup will be handled in T5 via a Vite plugin.
+ * The tween belongs to the current scope: it stands still while that scope is paused,
+ * and its slot is released when the scope is disposed. With no current scope it ticks on
+ * every frame and stays claimed until `manager.release(slot)`.
  *
  * @typeParam T - The type of value to animate: `number`, `Vec2`, `Vec3`, or `Color`.
  * @param options - Tween configuration (duration, easing, loop, yoyo).
@@ -43,5 +45,7 @@ export function useTween<T extends TweenableValue>(
 ): TweenHandle<T> | null {
   const engine = useEngine("useTween");
   const manager = getTweenManager(engine);
-  return manager.claim(options);
+  const handle = manager.claim(options, GwenScope.current());
+  if (handle !== null) onCleanupIfActive(() => manager.release(handle));
+  return handle;
 }
