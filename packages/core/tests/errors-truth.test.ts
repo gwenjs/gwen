@@ -37,7 +37,28 @@ describe("error codes match what can be emitted", () => {
       expect(body, rel).toContain("Fix. ");
     }
   });
-  it("three codes are gone and each page has 255 anchors", () => {
+  it("scene navigation codes have a constant and a fix in both pages", () => {
+    const names = [
+      "SCENE_UNKNOWN",
+      "SCENE_REPLACE_OVERLAY",
+      "SCENE_NAV_AWAIT_IN_HANDLER",
+      "SCENE_KEEPALIVE_OVERLAY",
+      "SCENE_GUARD_LOOP",
+      "FEATURE_DISABLED",
+    ];
+    const codes = new Map(Object.entries(CoreErrorCodes));
+    for (const name of names) {
+      expect(codes.get(name), name).toBe(`CORE:${name}`);
+      const anchor = `core-${name.toLowerCase().replaceAll("_", "-")}`;
+      for (const rel of PAGES) {
+        const body = section(readText(rel), anchor);
+        expect(body, `${rel} ${name}`).toContain(`### CORE:${name} {#${anchor}}`);
+        expect(body, `${rel} ${name}`).toContain("Cause. ");
+        expect(body, `${rel} ${name}`).toContain("Fix. ");
+      }
+    }
+  });
+  it("three codes are gone and each page has 261 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -45,7 +66,7 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(255);
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(261);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");
