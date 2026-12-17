@@ -38,6 +38,24 @@ export const mover = defineSystem('Mover', () => {
 })
 ```
 
+## Build flags and `featureDisabled`
+
+`@gwenjs/schema` declares the build flags once, and `@gwenjs/kit` loads that declaration. A file that imports `@gwenjs/kit` only can read `__GWEN_DEV__` and each engine flag (`__GWEN_SCENES__`, `__GWEN_SCENE_NAV__`, `__GWEN_SCENE_STACK__`, `__GWEN_SCENE_KEEPALIVE__`, `__GWEN_SCENE_GUARDS__`, `__GWEN_SCENE_PRELOAD__`, `__GWEN_SCENE_HISTORY__`, `__GWEN_SIM_HOLD__`, `__GWEN_HIDDEN_HOLD__`). `__GWEN_DEV__` is a `boolean`. An engine flag is `boolean | undefined`. Read it as `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
+
+A flag a module owns is named by that module, never by kit. The module declares it in `features` of `defineGwenModule`. Its runtime file types it at module scope, with `declare const __GWEN_X__: boolean | undefined`, and reads it with the same `typeof` form. With no define it reads `true`.
+
+`featureDisabled(namespace, feature, what)` returns the `GwenError` to throw when a gated call runs while its feature is off:
+
+```ts
+import { featureDisabled } from "@gwenjs/kit";
+
+if (!timeScaleOn) throw featureDisabled("AUDIO", "audioTimeScale", "followTimeScale");
+```
+
+The code is `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` above). The docs link uses the docs base of that namespace. A dev build says `followTimeScale needs the build feature "audioTimeScale", which is off in this build. Set features.audioTimeScale = true in gwen.config.ts.` A prod build says `features.audioTimeScale is off (followTimeScale)`. A game that never calls the helper pays no byte for it.
+
+The rule for satellite error codes: one namespace per package, listed in `GWEN_ERROR_NAMESPACES` of `@gwenjs/schema` with its docs base. The disabled code is always `<NAMESPACE>:FEATURE_DISABLED`. A namespace the table does not hold, or an empty argument, throws `KIT:FEATURE_DISABLED_INVALID`. The `error-prefix` check of `@gwenjs/plugin-conformance` reports a `featureDisabled` call whose namespace is not the `gwen.errorPrefix` of the package.
+
 ## `@gwenjs/kit/plugin`
 
 Plugin authoring utilities and schema type re-exports.

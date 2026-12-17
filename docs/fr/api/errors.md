@@ -36,6 +36,8 @@ onStart(async () => {
 | `ASSETS`         | `@gwenjs/assets` (gwenjs/assets)                 | `AssetsErrorCodes`        | `https://gwenjs.github.io/assets`         |
 | `RENDERER_THREE` | `@gwenjs/renderer-three` (gwenjs/renderer-three) | `RendererThreeErrorCodes` | `https://gwenjs.github.io/renderer-three` |
 | `INSPECTOR`      | `@gwenjs/inspector` (gwenjs/inspector)           | `InspectorErrorCodes`     | `https://gwenjs.github.io/inspector`      |
+| `INPUT`          | `@gwenjs/input` (gwenjs/input)                   | —                         | `https://gwenjs.github.io/input`          |
+| `RENDERER_HTML`  | `@gwenjs/renderer-html` (gwenjs/renderer-html)   | —                         | `https://gwenjs.github.io/renderer-html`  |
 
 `RENDERER_THREE` lève `NOT_MOUNTED` et `OBJECT_ALREADY_ATTACHED`, et signale `WEBGL_UNAVAILABLE` sur `engine.errors`. `INSPECTOR` n'a aucun code sur cette page. Les codes `AUDIO:` sont documentés sur le site du plugin, [gwenjs.github.io/audio/api/errors](https://gwenjs.github.io/audio/api/errors), pas ici. Les codes `ASSETS:` sont documentés sur le site du plugin, [gwenjs.github.io/assets/api/errors](https://gwenjs.github.io/assets/api/errors), pas ici. Les codes `RENDERER_THREE:` sont documentés sur le site du plugin, [gwenjs.github.io/renderer-three/api/errors](https://gwenjs.github.io/renderer-three/api/errors), pas ici.
 
@@ -234,6 +236,7 @@ Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix
 - `KIT:MODULE_INVALID` {#kit-module-invalid} Levé par `defineGwenModule()` quand `meta`, `meta.name`, `meta.configKey`, `meta.version`, `defaults`, `setup` ou `validate` est invalide. `fields` liste chaque chemin en échec. Le message nomme ces champs.
 - `KIT:SOURCE_TRANSFORM_INVALID` {#kit-source-transform-invalid} Levé par `kit.addSourceTransform` quand `run` n'est pas une fonction, quand `name` n'est pas `<namespace>:<transform>` en minuscules, ou quand l'espace de noms est `gwen`. Le message est `Source transform "<name>" is invalid: <reason>.` (`packages/app/src/app.ts`).
 - `KIT:SOURCE_TRANSFORM_DUPLICATE` {#kit-source-transform-duplicate} Levé par `kit.addSourceTransform` quand ce nom est déjà enregistré. Le message nomme le premier module : `Source transform "<name>" is already registered by module "<first>".` (`packages/app/src/app.ts`).
+- `KIT:FEATURE_DISABLED_INVALID` {#kit-feature-disabled-invalid} Levé par `featureDisabled(namespace, feature, what)` quand `namespace` n'est pas une clé de `GWEN_ERROR_NAMESPACES` (un nom hérité comme `toString` ou `__proto__` ne compte pas), ou quand `namespace`, `feature` ou `what` est une chaîne vide. Le message nomme l'argument et la valeur reçue. Le helper ne construit `<NAMESPACE>:FEATURE_DISABLED` que pour un espace de noms que la table contient.
 <!-- errors-table:end KIT -->
 
 <!-- errors-table:start SCHEMA | node scripts/errors-table.mjs --write -->

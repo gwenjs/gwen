@@ -1,9 +1,23 @@
 /**
- * Build-time dev flag. Vitest, `@gwenjs/vite`, and package lib builds supply the value.
- * Runtime code reads the identifier only inside an allowed gate.
+ * Build-time flags, declared once for every program that loads `@gwenjs/schema` or `@gwenjs/kit`.
+ * `__GWEN_DEV__` is always defined: Vitest, `@gwenjs/vite`, and package lib builds supply it.
+ * An engine flag is `boolean | undefined`: it is undefined when no plugin defines it, so a read is
+ * `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`. Runtime code reads each identifier only
+ * inside an allowed gate. A flag a module owns is typed by that module, never here.
+ * They are `var`, not `const`: `packages/math/src/gwen-dev.d.ts` declares `__GWEN_DEV__` the same
+ * way, and a `const` clashes with any other declaration (TS2451) in one program.
  */
 declare global {
-  const __GWEN_DEV__: boolean;
+  var __GWEN_DEV__: boolean;
+  var __GWEN_SCENES__: boolean | undefined;
+  var __GWEN_SCENE_NAV__: boolean | undefined;
+  var __GWEN_SCENE_STACK__: boolean | undefined;
+  var __GWEN_SCENE_KEEPALIVE__: boolean | undefined;
+  var __GWEN_SCENE_GUARDS__: boolean | undefined;
+  var __GWEN_SCENE_PRELOAD__: boolean | undefined;
+  var __GWEN_SCENE_HISTORY__: boolean | undefined;
+  var __GWEN_SIM_HOLD__: boolean | undefined;
+  var __GWEN_HIDDEN_HOLD__: boolean | undefined;
 }
 
 /**
@@ -66,6 +80,11 @@ export const GWEN_ERROR_NAMESPACES: Readonly<
     "https://gwenjs.github.io/renderer-three",
   ),
   INSPECTOR: /* @__PURE__ */ namespaceRow("inspector", "https://gwenjs.github.io/inspector"),
+  INPUT: /* @__PURE__ */ namespaceRow("input", "https://gwenjs.github.io/input"),
+  RENDERER_HTML: /* @__PURE__ */ namespaceRow(
+    "renderer-html",
+    "https://gwenjs.github.io/renderer-html",
+  ),
 });
 
 /** `CORE:OUTSIDE_ACTOR_CONTEXT` → `core-outside-actor-context`. Pure. */

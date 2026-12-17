@@ -31,6 +31,16 @@
       "fr": {
         "note": "Levé par `kit.addSourceTransform` quand ce nom est déjà enregistré. Le message nomme le premier module : `Source transform \"<name>\" is already registered by module \"<first>\".` (`packages/app/src/app.ts`)."
       }
+    },
+    {
+      "name": "FEATURE_DISABLED_INVALID",
+      "kind": "listed",
+      "en": {
+        "note": "Thrown by `featureDisabled(namespace, feature, what)` when `namespace` is not a key of `GWEN_ERROR_NAMESPACES` (an inherited name such as `toString` or `__proto__` does not count), or when `namespace`, `feature` or `what` is an empty string. The message names the argument and the value received. The helper builds `<NAMESPACE>:FEATURE_DISABLED` only for a namespace the table holds."
+      },
+      "fr": {
+        "note": "Levé par `featureDisabled(namespace, feature, what)` quand `namespace` n'est pas une clé de `GWEN_ERROR_NAMESPACES` (un nom hérité comme `toString` ou `__proto__` ne compte pas), ou quand `namespace`, `feature` ou `what` est une chaîne vide. Le message nomme l'argument et la valeur reçue. Le helper ne construit `<NAMESPACE>:FEATURE_DISABLED` que pour un espace de noms que la table contient."
+      }
     }
   ]
 }
