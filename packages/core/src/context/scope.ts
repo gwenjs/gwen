@@ -29,6 +29,7 @@ import { isUpdateHook, ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
+import { ownerOfBorn } from "./scope-halt.js";
 
 let _scopeIdCounter = 0;
 
@@ -67,7 +68,10 @@ export class GwenScope implements IGwenScope {
   private _stateFns: ((state: GwenScopeState, previous: GwenScopeState) => void)[] | null = null;
   private _seen: GwenScopeState = "active";
 
-  /** The scene scope that owns this scope. Always null until scene ownership lands. */
+  /**
+   * The scene scope that owns this scope, set when the scope is born. Always null for a scene
+   * scope and on an engine whose scene runtime did not turn ownership on.
+   */
   owner: GwenScope | null = null;
   /** `true`: update-phase handlers get real time. The simulation clock is the default. */
   realTime = false;
@@ -173,6 +177,7 @@ export class GwenScope implements IGwenScope {
       forgetTarget(engine, this.meta.id);
     });
     if (parent) parent._children.push(this);
+    if (meta.type !== "scene") this.owner = ownerOfBorn(realEngineOf(engine), GwenScope.current());
   }
 
   run<T>(fn: () => T): T {
