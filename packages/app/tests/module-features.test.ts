@@ -216,10 +216,11 @@ describe("module features", () => {
         { name: "audioPitch", flag: "__GWEN_AUDIO_PITCH__", uses: [{ import: "usePitch" }] },
         { name: "audioTime", flag: "__GWEN_audio-time__" },
         "nope",
+        { name: "audioPich", uses: [{ import: "usePitch", from: "@gwenjs/audio" }] },
       ]),
     ]);
     const issues = issuesOf(error, "APP:CONFIG_INVALID");
-    expect(issues).toHaveLength(3);
+    expect(issues).toHaveLength(4);
     for (const issue of issues) expect(issue.owner).toBe("@acme/bad");
     const noFrom = issues.filter((issue) =>
       issue.expected.includes("uses: an array of { import, from }"),
@@ -232,6 +233,9 @@ describe("module features", () => {
     expect(unknown).toHaveLength(1);
     for (const name of GWEN_ENGINE_FEATURES) expect(unknown[0]?.expected).toContain(`"${name}"`);
     expect(unknown[0]?.expected).toContain('"audioPitch"');
+    const misspelled = issues.filter((issue) => issue.received.includes('"audioPich"'));
+    expect(misspelled).toHaveLength(1);
+    expect(misspelled[0]?.expected).toContain('"audioPitch"');
   });
 
   it("C1 C3 features.audioTimeScale false with and without the module", async () => {
