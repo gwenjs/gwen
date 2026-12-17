@@ -51,6 +51,7 @@ describe("gwen:features scan — boundaries", () => {
   it("E7 a call turns scenes on, empty and comment-only none", () => {
     expect(featuresOf(`export const S = defineScene("S", () => {});`)).toEqual(["scenes"]);
     expect(featuresOf(`export const S = { defineScene };`)).toEqual([]);
+    expect(featuresOf(`register(defineScene, onPreload);`)).toEqual([]);
     expect(featureUsesIn("", "src/x.ts")).toEqual([]);
     expect(featureUsesIn("// defineScene", "src/x.ts")).toEqual([]);
     const other = `import { defineSystem } from "@gwenjs/core/system"; defineSystem(() => {});`;
