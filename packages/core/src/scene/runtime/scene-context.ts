@@ -44,8 +44,6 @@ export interface SceneSetupContext {
    * A context without it (`_withSceneContext`) keeps the one-callback overwrite of `onEnterCb`.
    */
   onEnterCbs?: SceneEnterCallback[];
-  /** Same as `onEnterCbs`, for `onExit`. Nothing reads it yet. */
-  onExitCbs?: Array<() => void | Promise<void>>;
   onTransitionExitCb?: (payload: { from: string; to: string }) => void | Promise<void>;
   onTransitionEnterCb?: (payload: { from: string; to: string }) => void | Promise<void>;
   onPreloadCbs: Array<(event: ScenePreloadEvent) => void | Promise<void>>;
@@ -240,8 +238,7 @@ export function onExit(cb: () => void | Promise<void>): void {
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onExit");
   }
-  if (ctx.onExitCbs) ctx.onExitCbs.push(cb);
-  else ctx.onExitCb = cb;
+  ctx.onExitCb = cb;
 }
 
 /**

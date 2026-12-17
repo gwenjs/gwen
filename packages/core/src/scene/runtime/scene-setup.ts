@@ -39,7 +39,6 @@ function buildScene(scene: SceneFactory): SceneBuild {
     handles: [],
     onPreloadCbs: [],
     onEnterCbs: [],
-    onExitCbs: [],
   };
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = scene.sceneName;
