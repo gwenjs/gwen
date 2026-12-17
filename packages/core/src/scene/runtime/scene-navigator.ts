@@ -1,8 +1,9 @@
 /**
  * @file The scene navigator of one engine: a request queue, `replace` and the overlays (`push`,
- * `back`, `close`). A request waits in one pending slot and runs at the next microtask, or at the end of the frame when it was asked inside
- * one; one move runs at a time and the last request wins. An identical request shares the promise
- * of the one pending or running. A request on a stopping or stopped engine resolves `stopped`.
+ * `back`, `close`). A request waits in one pending slot and runs at the next microtask, or at the
+ * end of the frame when it was asked inside one; one move runs at a time and the last request wins.
+ * An identical request shares the promise of the one pending or running. A request on a stopping
+ * or stopped engine resolves `stopped`.
  */
 
 import { GwenError } from "@gwenjs/schema";
@@ -20,22 +21,14 @@ import { CoreErrorCodes } from "../../errors.generated.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { sameParams } from "./scene-compare";
-import { featureOff, STACK } from "./scene-flags";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
-import {
-  createOverlayStack,
-  entriesOf,
-  MAX_OVERLAYS,
-  stackNames,
-  syncOverlays,
-} from "./scene-overlays";
+import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 type Params = Record<string, unknown> | undefined;
 
-/** What a request asks for. `back` names no scene: its `name` is empty. */
 type Verb = "replace" | "push" | "back" | "close";
 
 interface Request {
@@ -181,26 +174,6 @@ async function replaceScene(nav: Navigation, request: Request): Promise<Navigati
   return { ok: true, scene: request.name, from: from?.name ?? null };
 }
 
-/** The names of the live scenes, bottom first. */
-function liveNames(nav: Navigation): GwenSceneName[] {
-  return stackNames(nav.current?.name ?? null, nav.overlays);
-}
-
-/** The live scenes with their kind and state, bottom first. */
-function liveEntries(nav: Navigation) {
-  const base = nav.current;
-  const options = base === null ? undefined : nav.scenes.get(base.name)?.options;
-  return entriesOf(
-    base === null ? null : { name: base.name, options: options ?? {} },
-    nav.overlays,
-  );
-}
-
-/** Tell `scene:stack` that an overlay opened or closed. */
-async function emitStack(nav: Navigation): Promise<void> {
-  await nav.engine.hooks.callHook("scene:stack", liveNames(nav), liveEntries(nav));
-}
-
 /** Leave `overlay`: the hooks around its exit, its exit, its destruction. It never stays in the stack. */
 async function leaveOverlay(nav: Navigation, overlay: Overlay): Promise<void> {
   const { engine, overlays } = nav;
@@ -215,20 +188,18 @@ async function leaveOverlay(nav: Navigation, overlay: Overlay): Promise<void> {
   }
 }
 
+function topOverlay(nav: Navigation): Overlay | undefined {
+  return nav.overlays.list[nav.overlays.list.length - 1];
+}
+
 /** Close every overlay, the top one first. The first failure stops the loop and is rethrown. */
 async function closeAllOverlays(nav: Navigation): Promise<void> {
-  for (
-    let top = nav.overlays.list[nav.overlays.list.length - 1];
-    top !== undefined;
-    top = nav.overlays.list[nav.overlays.list.length - 1]
-  ) {
+  for (let top = topOverlay(nav); top !== undefined; top = topOverlay(nav)) {
     await leaveOverlay(nav, top);
   }
 }
 
-function refusal(reason: NavigationRefusal, message?: string): NavigationResult {
-  return message === undefined ? { ok: false, reason } : { ok: false, reason, message };
-}
+const refusal = (reason: NavigationRefusal): NavigationResult => ({ ok: false, reason });
 
 /**
  * Open the overlay `request.name` over the top scene, under the hold `navigation`. A modal covers
@@ -240,15 +211,17 @@ async function pushOverlay(nav: Navigation, request: Request): Promise<Navigatio
   if (scene === undefined) throw unknownScene(nav, request.name);
   const kind = scene.options?.overlay;
   const { engine, overlays } = nav;
-  if (kind === undefined) return refusal("denied", "push is not available yet");
-  if (nav.current === null) return refusal("denied", "push needs a scene in place");
+  if (kind === undefined)
+    return {
+      ok: false,
+      reason: "denied",
+      message: "push is not available yet",
+    };
   if (overlays.list.some((overlay) => overlay.instance.name === request.name)) {
     return refusal("already-open");
   }
-  if (overlays.list.length >= MAX_OVERLAYS) {
-    return refusal("too-deep");
-  }
-  const from = overlays.list[overlays.list.length - 1]?.instance.name ?? nav.current.name;
+  if (overlays.list.length >= MAX_OVERLAYS) return refusal("too-deep");
+  const from = topOverlay(nav)?.instance.name ?? nav.current?.name ?? null;
   const release = engine.time.holdSimulation("navigation");
   try {
     const instance = await enterScene(nav, scene, from, request.params);
@@ -263,7 +236,7 @@ async function pushOverlay(nav: Navigation, request: Request): Promise<Navigatio
 
 /** Close `overlay`, under the hold `navigation`. The result names the scene on top and the one closed. */
 async function closeOverlay(nav: Navigation, overlay: Overlay): Promise<NavigationResult> {
-  const { engine, overlays } = nav;
+  const { engine } = nav;
   const closed = overlay.instance.name;
   const release = engine.time.holdSimulation("navigation");
   try {
@@ -273,64 +246,27 @@ async function closeOverlay(nav: Navigation, overlay: Overlay): Promise<Navigati
   }
   return {
     ok: true,
-    scene: overlays.list[overlays.list.length - 1]?.instance.name ?? nav.current?.name ?? closed,
+    scene: topOverlay(nav)?.instance.name ?? nav.current?.name ?? closed,
     from: closed,
   };
 }
 
-/** The names of the open overlays, bottom first. */
-function overlayNames(nav: Navigation): string {
-  return nav.overlays.list.map((overlay) => overlay.instance.name).join("\n");
-}
-
-/**
- * Run `move`, then tell `scene:stack` when the open overlays are not the ones from before it.
- * A move that fails tells it too, as the stack may have changed before the failure: the error
- * of the move is the one that rejects, a `scene:stack` handler that throws then is logged.
- */
-async function emittingStack(
-  nav: Navigation,
-  move: () => Promise<NavigationResult>,
-): Promise<NavigationResult> {
-  const before = overlayNames(nav);
-  let result: NavigationResult;
-  try {
-    result = await move();
-  } catch (error) {
-    if (overlayNames(nav) !== before) {
-      try {
-        await emitStack(nav);
-      } catch (hookError) {
-        nav.engine.logger
-          .child("scene-setup")
-          .error("a scene:stack handler threw after a failed move", { error: String(hookError) });
-      }
-    }
-    throw error;
-  }
-  if (overlayNames(nav) !== before) await emitStack(nav);
-  return result;
-}
-
 /** Run one request: `replace`, or a move of the overlay stack. */
 function runRequest(nav: Navigation, request: Request): Promise<NavigationResult> {
-  const { list } = nav.overlays;
   switch (request.verb) {
     case "replace":
-      return emittingStack(nav, () => replaceScene(nav, request));
+      return replaceScene(nav, request);
     case "push":
-      return emittingStack(nav, () => pushOverlay(nav, request));
+      return pushOverlay(nav, request);
     case "back": {
-      const top = list[list.length - 1];
-      return top === undefined
-        ? Promise.resolve(refusal("empty-history"))
-        : emittingStack(nav, () => closeOverlay(nav, top));
+      const top = topOverlay(nav);
+      return top === undefined ? Promise.resolve(refusal("empty-history")) : closeOverlay(nav, top);
     }
     case "close": {
-      const overlay = list.find((open) => open.instance.name === request.name);
+      const overlay = nav.overlays.list.find((open) => open.instance.name === request.name);
       return overlay === undefined
         ? Promise.resolve(refusal("not-open"))
-        : emittingStack(nav, () => closeOverlay(nav, overlay));
+        : closeOverlay(nav, overlay);
     }
   }
 }
@@ -398,23 +334,9 @@ function submit(
   return promise;
 }
 
-/** A name asked of a verb: refused at once when the scene is unknown, or the feature is off. */
-function checkAsk(nav: Navigation, verb: Verb, name: GwenSceneName): Promise<never> | null {
-  if (!STACK && (verb === "push" || verb === "close")) {
-    return Promise.reject(featureOff("sceneStack", `${verb}()`, verb));
-  }
-  if (!nav.scenes.has(name)) return Promise.reject(unknownScene(nav, name));
-  const overlay = nav.scenes.get(name)?.options?.overlay !== undefined;
-  if (verb === "replace" && overlay) {
-    return Promise.reject(
-      new GwenError(
-        CoreErrorCodes.SCENE_REPLACE_OVERLAY,
-        `"${name}" is an overlay. Open it with push().`,
-        { composable: "replace" },
-      ),
-    );
-  }
-  return null;
+/** A name asked of a verb: refused at once when the scene is unknown. */
+function checkName(nav: Navigation, name: GwenSceneName): Promise<never> | null {
+  return nav.scenes.has(name) ? null : Promise.reject(unknownScene(nav, name));
 }
 
 export interface SceneNavigation {
@@ -433,7 +355,7 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     engine,
     scenes: new Map(),
     current: null,
-    overlays: createOverlayStack(),
+    overlays: { list: [], hold: null },
     entry: null,
     leaving: null,
     pending: null,
@@ -441,14 +363,15 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
   };
   const navigator: GwenSceneNavigator = {
     get entries() {
-      return liveEntries(nav);
+      const options = nav.current === null ? undefined : nav.scenes.get(nav.current.name)?.options;
+      return entriesOf(nav.current?.name ?? null, options ?? {}, nav.overlays);
     },
     kept: 0,
     get current() {
       return nav.current?.name ?? nav.leaving;
     },
     get stack() {
-      return liveNames(nav);
+      return stackNames(nav.current?.name ?? null, nav.overlays);
     },
     get history() {
       return nav.entry === null ? [] : [nav.entry.name];
@@ -458,20 +381,20 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
       const [params, options] = args;
       const clearHistory = isRecord(options) && options.clearHistory === true;
       return (
-        checkAsk(nav, "replace", name) ??
+        checkName(nav, name) ??
         submit(nav, "replace", name, isRecord(params) ? params : undefined, clearHistory)
       );
     },
     push(name: GwenSceneName, ...args: readonly unknown[]) {
       const [params] = args;
       return (
-        checkAsk(nav, "push", name) ??
+        checkName(nav, name) ??
         submit(nav, "push", name, isRecord(params) ? params : undefined, false)
       );
     },
     back: () => submit(nav, "back", "", undefined, false),
     close: (name: GwenSceneName) =>
-      checkAsk(nav, "close", name) ?? submit(nav, "close", name, undefined, false),
+      checkName(nav, name) ?? submit(nav, "close", name, undefined, false),
   };
   // Made once: a frame of this engine calls it at its end and allocates only when a request waits.
   setAfterFrame(key, () => {

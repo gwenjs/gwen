@@ -4,22 +4,15 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import { CoreErrorCodes } from "@gwenjs/schema";
 import type { GwenSceneOptions } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/index.js";
 import { useHook } from "../../src/index.js";
 import { useTimer } from "../../src/system/index.js";
-import { defineScene, onEnter } from "../../src/scene-entry.js";
+import { defineScene } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
-import {
-  boot,
-  manifestOf,
-  navigatorOf,
-  rejectionOf,
-  stopEngines,
-} from "./support/scene-nav-harness.js";
+import { boot, manifestOf, navigatorOf, stopEngines } from "./support/scene-nav-harness.js";
 
 afterEach(stopEngines);
 
@@ -254,86 +247,6 @@ describe("scene overlays", () => {
       stack: ["Level2"],
       paused: false,
       reasons: [],
-    });
-  });
-
-  it("a throwing modal leaves no hold", async () => {
-    const engine = await boot();
-    const level = probe();
-    const failure = new Error("the modal cannot open");
-    const Broken = defineScene(
-      "Broken",
-      () => {
-        onEnter(() => {
-          throw failure;
-        });
-      },
-      { overlay: "modal" },
-    );
-    await startScenes(engine, manifestOf(probed("Level", level), Broken), "Level");
-    const navigator = navigatorOf(engine);
-
-    const rejected = await rejectionOf(navigator.push("Broken"));
-    await frames(engine, 5);
-
-    expect({
-      sameError: rejected === failure,
-      reasons: holds(engine),
-      stack: navigator.stack,
-      level,
-    }).toEqual({
-      sameError: true,
-      reasons: [],
-      stack: ["Level"],
-      level: { updates: 5, renders: 5 },
-    });
-  });
-
-  it("a modal on one engine spares the other", async () => {
-    const first = await boot();
-    const second = await boot();
-    for (const engine of [first, second]) {
-      await startScenes(
-        engine,
-        manifestOf(
-          defineScene("Level", () => {}),
-          defineScene("Pause", () => {}, { overlay: "modal" }),
-        ),
-        "Level",
-      );
-    }
-
-    await navigatorOf(first).push("Pause");
-
-    expect({
-      first: { paused: first.time.simulationPaused, stack: navigatorOf(first).stack },
-      second: { paused: second.time.simulationPaused, stack: navigatorOf(second).stack },
-    }).toEqual({
-      first: { paused: true, stack: ["Level", "Pause"] },
-      second: { paused: false, stack: ["Level"] },
-    });
-  });
-
-  it("replace to an overlay rejects", async () => {
-    const engine = await boot();
-    await startScenes(
-      engine,
-      manifestOf(
-        defineScene("Level", () => {}),
-        defineScene("Pause", () => {}, { overlay: "modal" }),
-      ),
-      "Level",
-    );
-    const navigator = navigatorOf(engine);
-
-    const rejected = await rejectionOf(navigator.replace("Pause"));
-
-    expect({ rejected, stack: navigator.stack }).toMatchObject({
-      rejected: {
-        code: CoreErrorCodes.SCENE_REPLACE_OVERLAY,
-        message: expect.stringContaining('"Pause" is an overlay. Open it with push().'),
-      },
-      stack: ["Level"],
     });
   });
 

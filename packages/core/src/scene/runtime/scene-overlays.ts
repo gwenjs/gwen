@@ -1,8 +1,4 @@
-/**
- * @file The overlay stack of one engine: which overlays are open, which scene each one covers, and
- * the one `overlay` hold of the modal ones. The navigator moves scenes; this file only reads and
- * sets the cover state from the stack.
- */
+/** @file The overlay stack of one engine: what each open overlay covers, and the one `overlay` hold. */
 
 import type { GwenSceneName, GwenSceneOptions, SceneStackEntry } from "@gwenjs/schema";
 import type { SceneOverlayKind } from "@gwenjs/schema";
@@ -28,10 +24,6 @@ export interface OverlayStack {
   hold: (() => void) | null;
 }
 
-export function createOverlayStack(): OverlayStack {
-  return { list: [], hold: null };
-}
-
 /** True when a modal sits above the scene at `index` (the base is -1). */
 function modalAbove(list: readonly Overlay[], index: number): boolean {
   return list.some((overlay, at) => at > index && overlay.kind === "modal");
@@ -45,16 +37,17 @@ export function stackNames(base: GwenSceneName | null, stack: OverlayStack): Gwe
 
 /** The live scenes with their kind and state, bottom first. None while no base scene is in. */
 export function entriesOf(
-  base: { readonly name: GwenSceneName; readonly options: GwenSceneOptions } | null,
+  base: GwenSceneName | null,
+  baseOptions: GwenSceneOptions,
   stack: OverlayStack,
 ): SceneStackEntry[] {
   if (base === null) return [];
   return [
     {
-      name: base.name,
+      name: base,
       kind: "scene",
       state: modalAbove(stack.list, -1) ? "covered" : "active",
-      options: base.options,
+      options: baseOptions,
     },
     ...stack.list.map(
       (overlay, at): SceneStackEntry => ({
