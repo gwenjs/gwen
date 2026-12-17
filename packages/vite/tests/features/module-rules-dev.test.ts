@@ -74,6 +74,8 @@ describe("gwen() — module rules on the dev server", () => {
     });
     try {
       await server.listen();
+      // The feature of the module joins the plan: the config fixes its flag on the dev server.
+      expect(server.config.define?.["__GWEN_AUDIO_TIMESCALE__"]).toBe("false");
       const page = await server.transformRequest("/main.js");
       const dependency = /from "([^"]*\/deps\/[^"]*)"/.exec(page?.code ?? "")?.[1];
       expect(dependency).toBeDefined();
