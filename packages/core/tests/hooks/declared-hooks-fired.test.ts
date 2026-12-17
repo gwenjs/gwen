@@ -9,6 +9,8 @@ const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const DECLARATION = path.join(REPO_ROOT, "packages/schema/src/runtime-hooks.ts");
 
 const VIEWPORT_HOOKS = new Set(["viewport:add", "viewport:resize", "viewport:remove"]);
+/** Hooks declared before their core firing site exists. Remove `zone:status` with #1307 (ZONE-1). */
+const DECLARED_AHEAD: ReadonlySet<string> = new Set(["zone:status"]);
 const FIRING_CALLEES = new Set([
   "callHook",
   "callHookWith",
@@ -221,6 +223,7 @@ function missingFiringSites(declarationText: string, sources: readonly HookSourc
   }));
   const missing: string[] = [];
   for (const name of declaredHookNames(declarationText)) {
+    if (DECLARED_AHEAD.has(name)) continue;
     const found = firedByFile.some((file) => ownerMatches(name, file.path) && file.fired.has(name));
     if (!found) missing.push(name);
   }

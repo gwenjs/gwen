@@ -118,6 +118,16 @@ export type {
 export type { GwenPrefabExtensions, GwenSceneExtensions, GwenUIExtensions } from "./extensions";
 export type { GwenSceneName, GwenSceneRegistry } from "./scene-names";
 
+// ─── Zones ───────────────────────────────────────────────────────────────────
+
+export type {
+  GwenZoneArea,
+  GwenZoneEvent,
+  GwenZoneFocus,
+  GwenZoneStatus,
+  GwenZoneStreamer,
+} from "./zones";
+
 // ─── Hook map ────────────────────────────────────────────────────────────────
 
 export type { HookHandlerMap, InferHooks } from "./hook-types";
