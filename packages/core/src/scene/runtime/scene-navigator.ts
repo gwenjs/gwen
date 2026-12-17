@@ -71,8 +71,11 @@ async function replaceScene(nav: Navigation, request: Request): Promise<Navigati
   try {
     if (from !== null) {
       await engine.hooks.callHook("scene:beforeLeave", from.name);
-      await leaveInstance(engine, from);
-      nav.current = null;
+      try {
+        await leaveInstance(engine, from);
+      } finally {
+        nav.current = null; // destroyed or not, it is never left a second time
+      }
       await engine.hooks.callHook("scene:leave", from.name);
     }
     const instance = engine.run(() => createInstance(engine, scene));
