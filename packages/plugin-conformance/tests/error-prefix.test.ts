@@ -91,6 +91,32 @@ describe("error-prefix check", () => {
     expect(found[1]?.message).toContain("TINT");
   });
 
+  it("reports a foreign featureDisabled namespace", async () => {
+    const source = [
+      'export const own = featureDisabled("TINT", "tint", "paint");',
+      'export const foreign = featureDisabled("CORE", "tint", "paint");',
+      'export const member = kit.featureDisabled("AUDIO", "tint", "paint");',
+      'export const computed = featureDisabled(namespace, "tint", "paint");',
+    ];
+    const root = await prepare({ prefix: "TINT", source });
+    // A test file is not read.
+    await writeDeep(
+      root,
+      "src/feature.test.ts",
+      'export const t = featureDisabled("KIT", "a", "b");',
+    );
+    const report = await run(root);
+    expect(report.checks).toContain("error-prefix");
+    const found = prefixFindings(report);
+    expect(found.map((finding) => finding.code)).toEqual([FOREIGN, FOREIGN]);
+    expect(found.map((finding) => finding.file)).toEqual(["src/index.ts", "src/index.ts"]);
+    expect(found.map((finding) => finding.line)).toEqual([2, 3]);
+    expect(found[0]?.message).toContain("CORE");
+    expect(found[0]?.message).toContain("TINT");
+    expect(found[1]?.message).toContain("AUDIO");
+    expect(found[0]?.hint).toContain("TINT");
+  });
+
   it("reports an extension that throws its base's prefix", async () => {
     const source = ['export const fail = () => new BaseError("BASE:FAILED");'];
     const root = await prepare({ prefix: "EXT", bases: ["@fixture/base"], source });
