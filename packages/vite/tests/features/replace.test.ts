@@ -37,8 +37,10 @@ describe("flagEdits", () => {
       "catch parameter": `try {} catch (${FLAG}) { use(${FLAG}); }`,
       "class member": `class C { ${FLAG} = 1; static ${FLAG}() {} }`,
       "type query": `type T = typeof ${FLAG};`,
-      "import specifier": `import { ${FLAG} } from "m";`,
     };
+    // A name the module imports is its own binding: the read after it is not the flag.
+    const imports = `import { ${FLAG} } from "m";\n${read}\n`;
+    expect(flagEdits("x.ts", imports, DEFINES)).toBeUndefined();
     for (const [label, source] of Object.entries(kept)) {
       expect(flagEdits("x.ts", `${source}\n${read}\n`, DEFINES)?.code, label).toBe(
         `${source}\nconst read = false;\n`,
