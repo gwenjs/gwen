@@ -161,7 +161,6 @@ async function replaceScene(nav: Navigation, request: Request): Promise<Navigati
   const { engine } = nav;
   const from = nav.current;
   const previous = from === null ? null : nav.entry;
-  const hadOverlays = nav.overlays.list.length > 0;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
   try {
@@ -179,7 +178,6 @@ async function replaceScene(nav: Navigation, request: Request): Promise<Navigati
     release();
   }
   await engine.hooks.callHook("scene:enter", request.name, request.params);
-  if (hadOverlays) await emitStack(nav);
   return { ok: true, scene: request.name, from: from?.name ?? null };
 }
 
@@ -260,7 +258,6 @@ async function pushOverlay(nav: Navigation, request: Request): Promise<Navigatio
     release();
   }
   await engine.hooks.callHook("scene:enter", request.name, request.params);
-  await emitStack(nav);
   return { ok: true, scene: request.name, from };
 }
 
@@ -274,7 +271,6 @@ async function closeOverlay(nav: Navigation, overlay: Overlay): Promise<Navigati
   } finally {
     release();
   }
-  await emitStack(nav);
   return {
     ok: true,
     scene: overlays.list[overlays.list.length - 1]?.instance.name ?? nav.current?.name ?? closed,
@@ -282,23 +278,59 @@ async function closeOverlay(nav: Navigation, overlay: Overlay): Promise<Navigati
   };
 }
 
+/** The names of the open overlays, bottom first. */
+function overlayNames(nav: Navigation): string {
+  return nav.overlays.list.map((overlay) => overlay.instance.name).join("\n");
+}
+
+/**
+ * Run `move`, then tell `scene:stack` when the open overlays are not the ones from before it.
+ * A move that fails tells it too, as the stack may have changed before the failure: the error
+ * of the move is the one that rejects, a `scene:stack` handler that throws then is logged.
+ */
+async function emittingStack(
+  nav: Navigation,
+  move: () => Promise<NavigationResult>,
+): Promise<NavigationResult> {
+  const before = overlayNames(nav);
+  let result: NavigationResult;
+  try {
+    result = await move();
+  } catch (error) {
+    if (overlayNames(nav) !== before) {
+      try {
+        await emitStack(nav);
+      } catch (hookError) {
+        nav.engine.logger
+          .child("scene-setup")
+          .error("a scene:stack handler threw after a failed move", { error: String(hookError) });
+      }
+    }
+    throw error;
+  }
+  if (overlayNames(nav) !== before) await emitStack(nav);
+  return result;
+}
+
 /** Run one request: `replace`, or a move of the overlay stack. */
 function runRequest(nav: Navigation, request: Request): Promise<NavigationResult> {
   const { list } = nav.overlays;
   switch (request.verb) {
     case "replace":
-      return replaceScene(nav, request);
+      return emittingStack(nav, () => replaceScene(nav, request));
     case "push":
-      return pushOverlay(nav, request);
+      return emittingStack(nav, () => pushOverlay(nav, request));
     case "back": {
       const top = list[list.length - 1];
-      return top === undefined ? Promise.resolve(refusal("empty-history")) : closeOverlay(nav, top);
+      return top === undefined
+        ? Promise.resolve(refusal("empty-history"))
+        : emittingStack(nav, () => closeOverlay(nav, top));
     }
     case "close": {
       const overlay = list.find((open) => open.instance.name === request.name);
       return overlay === undefined
         ? Promise.resolve(refusal("not-open"))
-        : closeOverlay(nav, overlay);
+        : emittingStack(nav, () => closeOverlay(nav, overlay));
     }
   }
 }
