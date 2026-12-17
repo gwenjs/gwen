@@ -389,9 +389,18 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     };
     const arenaId = spawn("old");
     const otherId = spawn("other");
+    // Spawned with no handle: no scene handle owns it.
+    const foreignId = first.Unit._plugin.spawn();
     await hotReplaceScene(first.Arena, second.Arena);
     const alive = (id: EntityId): boolean => second.Unit._instances.has(id);
-    return { engine, arenaId, otherId, alive, swapOther: () => hotReplaceScene(Other, OtherV2) };
+    return {
+      engine,
+      arenaId,
+      otherId,
+      foreignId,
+      alive,
+      swapOther: () => hotReplaceScene(Other, OtherV2),
+    };
   }
 
   it("a swap of one scene leaves the ids of another scene sharing the actor and hands its own to its new handle", async () => {
@@ -404,11 +413,12 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
   });
 
   it("after a swap, the swapped scene's actors stay alive and its new handle despawns them on leave", async () => {
-    const { engine, arenaId, alive } = await twoScenesSharingAnActor();
+    const { engine, arenaId, foreignId, alive } = await twoScenesSharingAnActor();
     const afterSwap = alive(arenaId);
     await engine.hooks.callHook("scene:beforeLeave", "Arena");
 
-    expect([afterSwap, alive(arenaId)]).toEqual([true, false]);
+    // The actor no handle owns stays: leaving a scene despawns only what its handle owns.
+    expect([afterSwap, alive(arenaId), alive(foreignId)]).toEqual([true, false, true]);
   });
 
   it("two engines are both swapped", async () => {
