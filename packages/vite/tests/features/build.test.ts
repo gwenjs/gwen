@@ -4,7 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Plugin } from "vite";
 import { build } from "../isolated-server.js";
+import { gwenAutoImportsPlugin } from "../../src/plugins/auto-imports.js";
 import type { FeaturesOption } from "../../src/features/flags.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 
@@ -64,7 +66,7 @@ interface Report {
 async function flagsOf(
   features: FeaturesOption = {},
   plugin = gwenFeaturesPlugin(() => features),
-  options: { readonly external?: string[] } = {},
+  options: { readonly external?: string[]; readonly others?: Plugin[] } = {},
 ): Promise<Report> {
   run += 1;
   const outDir = path.join(root, `dist-${run}`);
@@ -72,7 +74,7 @@ async function flagsOf(
     root,
     configFile: false,
     logLevel: "silent",
-    plugins: [plugin],
+    plugins: [plugin, ...(options.others ?? [])],
     build: {
       outDir,
       minify: false,
@@ -195,5 +197,79 @@ describe("gwen:features — the build follows the module graph", { timeout: TIME
     );
     await expect(flagsOf({}, plugin)).rejects.toThrow("broken.js");
     expect(plugin.api?.flags().size).toBe(0);
+  });
+
+  it("a defineScene call with no import, filled in by the auto-import table, turns scenes on", async () => {
+    write("scene.js", `export const Menu = defineScene("Menu", () => {});\n`);
+    write("main.js", `${MAIN}export { Menu } from "./scene.js";\n`);
+    const autoImports = [{ name: "defineScene", from: "@gwenjs/core/scene" }];
+    const others = [gwenAutoImportsPlugin({ autoImports, dts: false })];
+    const flags = await flagsOf({}, undefined, { others });
+    expect([flags.SCENES, flags.STACK]).toEqual([true, false]);
+  });
+
+  it("a use behind the module that reads a flag turns its flag on", async () => {
+    write("menu.js", USE);
+    const cases: Readonly<Record<string, readonly [string, string]>> = {
+      // main -> engine (reads the flags) -> menu
+      behindEngine: [
+        MAIN,
+        `${fs.readFileSync(path.join(root, "engine/flags.js"), "utf8")}\nexport { Menu } from "../menu.js";\n`,
+      ],
+      // the entry reads a flag and imports menu itself
+      entryReads: [
+        `${MAIN}export const own = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;\nexport { Menu } from "./menu.js";\n`,
+        fs.readFileSync(path.join(root, "engine/flags.js"), "utf8"),
+      ],
+    };
+    const scenes: Record<string, boolean> = {};
+    for (const [name, [main, engine]] of Object.entries(cases)) {
+      write("main.js", main);
+      write("engine/flags.js", engine);
+      scenes[name] = (await flagsOf()).SCENES;
+    }
+    expect(scenes).toEqual({ behindEngine: true, entryReads: true });
+  });
+
+  it("a second entry that loads late is read before the first entry gets its flags", async () => {
+    write("menu.js", USE);
+    write(
+      "a.js",
+      `export const scenes = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;\n`,
+    );
+    write("b.js", `export { Menu } from "./menu.js";\n`);
+    // b.js is not loaded until a.js is in transform: its load comes after a.js started.
+    let startA = (): void => undefined;
+    const startedA = new Promise<void>((resolve) => (startA = resolve));
+    const late: Plugin = {
+      name: "test:late-entry",
+      enforce: "pre",
+      transform(_code, id) {
+        if (id.endsWith("a.js")) startA();
+        return null;
+      },
+      async load(id) {
+        if (id.endsWith("b.js")) await startedA;
+        return null;
+      },
+    };
+    const outDir = path.join(root, "dist-late");
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [late, gwenFeaturesPlugin()],
+      build: {
+        outDir,
+        minify: false,
+        rollupOptions: {
+          input: { a: path.join(root, "a.js"), b: path.join(root, "b.js") },
+          preserveEntrySignatures: "strict",
+          output: { entryFileNames: "[name].js" },
+        },
+      },
+    });
+    const loaded: unknown = await import(pathToFileURL(path.join(outDir, "a.js")).href);
+    expect(loaded).toMatchObject({ scenes: true });
   });
 });
