@@ -6,6 +6,10 @@
  * a bare auto-imported name, a local or a shadowed one all count. That can only turn a flag on.
  * The third argument of a `defineScene` call turns on the option flags it sets. One the scan
  * cannot read turns the four on, marked `doubt`.
+ * The scene navigator (the result of `useScenes()`, `sceneRuntimeOf()`, `inject("scenes")`,
+ * `tryInject("scenes")` or `useService("scenes")`) is followed as a value: `push` and `back`
+ * turn `sceneHistory` on. A navigator that leaves the code the scan can read turns it on too,
+ * marked `doubt`. `holdSimulation` turns `simulationHold` on, read by its name outside types.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -13,18 +17,27 @@ import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pi
 import type { FeatureUse } from "./names.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
-type Api = "defineScene" | "onPreload";
+type Api = "defineScene" | "onPreload" | "useScenes" | "sceneRuntimeOf";
 
-const APIS: readonly Api[] = ["defineScene", "onPreload"];
+const APIS: readonly Api[] = ["defineScene", "onPreload", "useScenes", "sceneRuntimeOf"];
 
 function apiOf(name: string | null): Api | null {
-  if (name === "defineScene" || name === "onPreload") return name;
-  return null;
+  return APIS.find((api) => api === name) ?? null;
 }
 
+/** True for the functions whose result is the scene navigator. */
+function isNavigatorApi(api: Api): boolean {
+  return api === "useScenes" || api === "sceneRuntimeOf";
+}
+
+const HOLD = "holdSimulation";
+
 /** A module with none of these words has no use the scan can find: it is not parsed. */
+const TRIGGERS: readonly string[] = [...APIS, HOLD, "inject", "Inject", "useService"];
+
+/** True when the text of a module can hold a use: a cheap test before the parse. */
 export function mayUseFeatures(code: string): boolean {
-  return APIS.some((word) => code.includes(word));
+  return TRIGGERS.some((word) => code.includes(word));
 }
 
 /** TypeScript nodes that hold a value expression. Every other `TS*` node is a type: skipped. */
@@ -54,12 +67,25 @@ const TRANSPARENT = new Set([
   "AwaitExpression",
 ]);
 
+/** Parents that read a value and keep nothing of it. */
+const INERT = new Set([
+  "ExpressionStatement",
+  "UnaryExpression",
+  "BinaryExpression",
+  "IfStatement",
+  "WhileStatement",
+  "DoWhileStatement",
+]);
+
 interface ModuleFacts {
   readonly parents: Map<Node, Node>;
   /** Identifier nodes that read a value, by name. */
   readonly references: Map<string, Node[]>;
   readonly members: Node[];
+  readonly calls: Node[];
   readonly patterns: Node[];
+  /** The word `holdSimulation`, as an identifier or a whole string, outside types. */
+  readonly holds: Node[];
 }
 
 /** True for an identifier that names a property or a specifier: not a read of a value. */
@@ -114,7 +140,9 @@ function collect(program: Program): ModuleFacts {
     parents: new Map(),
     references: new Map(),
     members: [],
+    calls: [],
     patterns: [],
+    holds: [],
   };
   const declared = new Set<object>();
   walk(program, {
@@ -127,14 +155,21 @@ function collect(program: Program): ModuleFacts {
       for (const name of declaredBy(node)) declared.add(name);
       switch (node.type) {
         case "Identifier": {
+          if (node.name === HOLD) facts.holds.push(node);
           if (declared.has(node) || isNameOnly(node, parent)) return;
           const list = facts.references.get(node.name);
           if (list === undefined) facts.references.set(node.name, [node]);
           else list.push(node);
           return;
         }
+        case "Literal":
+          if (node.value === HOLD) facts.holds.push(node);
+          return;
         case "MemberExpression":
           facts.members.push(node);
+          return;
+        case "CallExpression":
+          facts.calls.push(node);
           return;
         case "ObjectPattern":
           facts.patterns.push(node);
@@ -161,6 +196,8 @@ function nameOf(node: { readonly name?: string; readonly value?: unknown }): str
 class Scan {
   readonly found: Found[] = [];
   private readonly aliases = new Map<string, Api>();
+  /** Names that hold the scene navigator. */
+  private readonly navigators = new Set<string>();
   /** Names waiting for a pass over their references. */
   private readonly queue: string[] = [];
 
@@ -171,18 +208,14 @@ class Scan {
 
   run(): void {
     for (const api of APIS) this.alias(api, api);
-    for (const statement of this.program.body) {
-      if (statement.type !== "ImportDeclaration" || statement.importKind === "type") continue;
-      for (const spec of statement.specifiers) {
-        if (spec.type !== "ImportSpecifier" || spec.importKind === "type") continue;
-        this.alias(spec.local.name, apiOf(nameOf(spec.imported)));
-      }
-    }
+    this.readModuleSyntax();
+    for (const node of this.facts.holds) this.use("simulationHold", node, "`holdSimulation`");
     for (const pattern of this.facts.patterns) this.readPattern(pattern);
     for (const member of this.facts.members) {
       const api = apiOf(memberName(member));
       if (api !== null) this.apiReference(api, member);
     }
+    for (const call of this.facts.calls) this.readInject(call);
     // A name is queued once. Its pass can queue new names (an alias of an alias).
     for (let index = 0; index < this.queue.length; index += 1) {
       const name = this.queue[index];
@@ -200,6 +233,54 @@ class Scan {
     this.queue.push(name);
   }
 
+  private navigator(name: string): void {
+    if (this.navigators.has(name)) return;
+    this.navigators.add(name);
+    this.queue.push(name);
+  }
+
+  /** The navigator leaves the code the scan can read: `sceneHistory` stays on, marked `doubt`. */
+  private doubt(node: Node, what: string): void {
+    this.use("sceneHistory", node, what, true);
+  }
+
+  /** Imports (aliases) and exports (a navigator function under another name). */
+  private readModuleSyntax(): void {
+    for (const statement of this.program.body) {
+      if (statement.type === "ImportDeclaration") {
+        if (statement.importKind === "type") continue;
+        for (const spec of statement.specifiers) {
+          if (spec.type !== "ImportSpecifier" || spec.importKind === "type") continue;
+          this.alias(spec.local.name, apiOf(nameOf(spec.imported)));
+        }
+      } else if (statement.type === "ExportNamedDeclaration" && statement.exportKind !== "type") {
+        for (const spec of statement.specifiers) {
+          const local = nameOf(spec.local);
+          // With a source the local name is the imported one. Without, it is a binding of this module.
+          const api = statement.source === null ? this.aliases.get(local) : apiOf(local);
+          if (api === undefined || api === null || !isNavigatorApi(api)) continue;
+          if (nameOf(spec.exported) !== api)
+            this.doubt(spec, `\`${api}\` exported under another name`);
+        }
+      }
+    }
+  }
+
+  /** `x.inject("scenes")`, `x.tryInject("scenes")` and `useService("scenes")` give the navigator. */
+  private readInject(call: Node): void {
+    if (call.type !== "CallExpression") return;
+    const name =
+      call.callee.type === "Identifier" && call.callee.name === "useService"
+        ? "useService"
+        : memberName(call.callee);
+    if (name !== "inject" && name !== "tryInject" && name !== "useService") return;
+    const key = call.arguments[0];
+    if (key === undefined) return;
+    const text = literalKey(key);
+    if (text === "scenes") this.navigatorValue(call);
+    else if (text === null) this.doubt(call, `\`${name}()\` with a key the scan cannot read`);
+  }
+
   /** `const { defineScene: ds } = anything`: `ds` is the function. */
   private readPattern(pattern: Node): void {
     if (pattern.type !== "ObjectPattern") return;
@@ -213,8 +294,11 @@ class Scan {
 
   private readReferences(name: string): void {
     const api = this.aliases.get(name);
-    if (api === undefined) return;
-    for (const node of this.facts.references.get(name) ?? []) this.apiReference(api, node);
+    const nodes = this.facts.references.get(name) ?? [];
+    for (const node of nodes) {
+      if (api !== undefined) this.apiReference(api, node);
+      if (this.navigators.has(name)) this.navigatorValue(node);
+    }
   }
 
   /** The node that receives the value of `node`, past the wrappers that change nothing. */
@@ -235,9 +319,76 @@ class Scan {
       if (api === "defineScene") {
         this.use("scenes", parent, "`defineScene()`");
         this.found.push(...sceneOptionUses(parent));
-      } else this.use("scenePreload", parent, "`onPreload()`");
-    } else if (parent.type === "VariableDeclarator" && parent.init === value) {
-      if (parent.id.type === "Identifier") this.alias(parent.id.name, api);
+      } else if (api === "onPreload") this.use("scenePreload", parent, "`onPreload()`");
+      else this.navigatorValue(parent);
+    } else if (
+      parent.type === "VariableDeclarator" &&
+      parent.init === value &&
+      parent.id.type === "Identifier"
+    ) {
+      this.alias(parent.id.name, api);
+    } else if (isNavigatorApi(api) && !INERT.has(parent.type)) {
+      this.doubt(node, `\`${api}\` is used as a value`);
+    }
+  }
+
+  /** `node` holds the scene navigator. Reads what is done with it. */
+  private navigatorValue(node: Node): void {
+    const { value, parent } = this.receiver(node);
+    if (parent === null || INERT.has(parent.type)) return;
+    switch (parent.type) {
+      case "MemberExpression": {
+        if (parent.object !== value) break;
+        const name = memberName(parent);
+        if (name === null) this.doubt(parent, "a navigator method the scan cannot read");
+        else if (name === "push" || name === "back") {
+          this.use("sceneHistory", parent, `\`${name}()\` on the scene navigator`);
+        }
+        return;
+      }
+      case "VariableDeclarator":
+        if (parent.init !== value) return;
+        if (parent.id.type === "Identifier") this.navigator(parent.id.name);
+        else this.navigatorPattern(parent.id);
+        return;
+      case "AssignmentExpression":
+        if (parent.left === value) return;
+        if (parent.left.type === "Identifier") {
+          this.navigator(parent.left.name);
+          return;
+        }
+        break;
+      case "LogicalExpression":
+        this.navigatorValue(parent);
+        return;
+      case "ConditionalExpression":
+        if (parent.test !== value) this.navigatorValue(parent);
+        return;
+      default:
+    }
+    this.doubt(node, "the scene navigator leaves the code the scan can read");
+  }
+
+  /** `const { push, back } = navigator`. */
+  private navigatorPattern(pattern: Node): void {
+    if (pattern.type !== "ObjectPattern") {
+      this.doubt(pattern, "the scene navigator is destructured");
+      return;
+    }
+    for (const property of pattern.properties) {
+      if (property.type === "RestElement") {
+        this.doubt(property, "the scene navigator is destructured with a rest");
+        continue;
+      }
+      const name = property.computed
+        ? literalKey(property.key)
+        : property.key.type === "Identifier"
+          ? property.key.name
+          : literalKey(property.key);
+      if (name === null) this.doubt(property, "a navigator method the scan cannot read");
+      else if (name === "push" || name === "back") {
+        this.use("sceneHistory", property, `\`${name}()\` on the scene navigator`);
+      }
     }
   }
 }
