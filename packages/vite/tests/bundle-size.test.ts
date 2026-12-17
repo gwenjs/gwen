@@ -486,6 +486,30 @@ describe("bundle-size", () => {
     expectMarkers(dist.text, markers, false);
   });
 
+  it("app-light has no ZONE_ and a zone-import build holds ZONE_", async () => {
+    const light = await distOf("light");
+    expectMarkers(light.text, ["ZONE_", "zone:status"], false);
+    // The control: a build that imports `@gwenjs/core/zone` carries the zone error codes.
+    const out = path.join(tmp, "zone-app");
+    const failure = await build({
+      root: path.join(repoRoot, "packages/vite/tests/fixtures/zone-app"),
+      configFile: false,
+      plugins: gwen(),
+      logLevel: "silent",
+      mode: "production",
+      build: { outDir: out, emptyOutDir: true, minify: true },
+    }).then(
+      () => undefined,
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    );
+    expect(failure).toBeUndefined();
+    const zoneText = walk(out)
+      .filter((file) => file.endsWith(".js"))
+      .map((file) => fs.readFileSync(path.join(out, file), "utf8"))
+      .join("\n");
+    expectMarkers(zoneText, ["ZONE_"], true);
+  }, 120_000);
+
   it("physics3d dist holds the BVH worker binary next to the core binary", async () => {
     const dist = await distOf("physics3d");
     const bvhSha = sha(bvhWasm);
