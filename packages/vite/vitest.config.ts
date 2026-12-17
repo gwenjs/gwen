@@ -7,7 +7,7 @@ const shared = {
   environment: "node" as const,
   include: ["tests/**/*.test.ts"],
   globalSetup: ["tests/vite-cache-root.setup.ts"],
-  exclude: [...configDefaults.exclude, "tests/bundle-size.test.ts"],
+  exclude: [...configDefaults.exclude, "tests/bundle-*.test.ts"],
 };
 
 export default defineConfig({
