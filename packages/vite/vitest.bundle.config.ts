@@ -6,7 +6,11 @@ export default defineConfig({
   test: {
     name: "bundle",
     environment: "node",
-    include: ["tests/bundle-size.test.ts", "tests/bundle-scene-lean.test.ts"],
+    include: [
+      "tests/bundle-size.test.ts",
+      "tests/bundle-scene-lean.test.ts",
+      "tests/bundle-hidden-hold.test.ts",
+    ],
     fileParallelism: false,
     env: { NODE_ENV: "production" },
     testTimeout: 120_000,
