@@ -143,6 +143,64 @@ describe("scene:stack", () => {
     ]);
   });
 
+  it("a replace that fails after it closed the overlays emits once", async () => {
+    const engine = await boot();
+    const calls = recordStack(engine);
+    const failure = new Error("the target cannot enter");
+    await startScenes(
+      engine,
+      manifestOf(
+        defineScene("Level", () => {}),
+        defineScene("Pause", () => {}, { overlay: "modal" }),
+        defineScene("Broken", () => {
+          onEnter(() => {
+            throw failure;
+          });
+        }),
+      ),
+      "Level",
+    );
+    const navigator = navigatorOf(engine);
+    await navigator.push("Pause");
+    calls.length = 0;
+
+    const rejected = await rejectionOf(navigator.replace("Broken"));
+
+    expect({ sameError: rejected === failure, calls, stack: navigator.stack }).toEqual({
+      sameError: true,
+      calls: [{ stack: ["Level"], entries: [level], holds: [] }],
+      stack: ["Level"],
+    });
+  });
+
+  it("a close whose scene:leave handler throws still emits once", async () => {
+    const engine = await boot();
+    const calls = recordStack(engine);
+    const failure = new Error("a leave handler failed");
+    engine.hooks.hook("scene:leave", (name) => {
+      if (name === "Pause") throw failure;
+    });
+    await startScenes(
+      engine,
+      manifestOf(
+        defineScene("Level", () => {}),
+        defineScene("Pause", () => {}, { overlay: "modal" }),
+      ),
+      "Level",
+    );
+    const navigator = navigatorOf(engine);
+    await navigator.push("Pause");
+    calls.length = 0;
+
+    const rejected = await rejectionOf(navigator.close("Pause"));
+
+    expect({ sameError: rejected === failure, calls, stack: navigator.stack }).toEqual({
+      sameError: true,
+      calls: [{ stack: ["Level"], entries: [level], holds: [] }],
+      stack: ["Level"],
+    });
+  });
+
   it("a refused or failed move emits nothing", async () => {
     const engine = await boot();
     const calls = recordStack(engine);
