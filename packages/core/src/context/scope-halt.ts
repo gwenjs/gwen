@@ -17,13 +17,26 @@ interface FrameSlot {
   scope: GwenScope | null;
   /** The scene scopes entered and not destroyed, in entry order. */
   readonly awake: GwenScope[];
+  /** Called by {@link leaveFrame} at the end of every frame of the engine, or null. */
+  after: (() => void) | null;
 }
 
 const slots = new WeakMap<object, FrameSlot>();
 
 /** Turn scene ownership on for `engine` (the real engine). A second call changes nothing. */
 export function enableScopeOwnership(engine: object): void {
-  if (!slots.has(engine)) slots.set(engine, { scope: null, awake: [] });
+  if (!slots.has(engine)) slots.set(engine, { scope: null, awake: [], after: null });
+}
+
+/**
+ * Set the function `engine` calls at the end of each of its frames, whether or not the frame set
+ * a scope. Turns ownership on when it is off. One function per engine: a second call replaces it.
+ * The caller makes it once, not per frame: the frame path allocates nothing for it.
+ */
+export function setAfterFrame(engine: object, after: () => void): void {
+  enableScopeOwnership(engine);
+  const slot = slots.get(engine);
+  if (slot !== undefined) slot.after = after;
 }
 
 /** Set the slot from the awake scenes: one scene is the slot, none or several leave it null. */
@@ -68,12 +81,15 @@ export function enterFrame(engine: object): boolean {
 }
 
 /**
- * A frame that {@link enterFrame} answered true for ends. The scope current before the first open
- * frame comes back when the last one ends: frames of two engines overlap across awaits, and the
- * current scope is shared by the whole process.
+ * A frame of `engine` ends. `entered` is what {@link enterFrame} answered. When it is true, the
+ * scope current before the first open frame comes back when the last one ends: frames of two
+ * engines overlap across awaits, and the current scope is shared by the whole process. Then the
+ * after-frame function of `engine` runs, `entered` or not.
  */
-export function leaveFrame(entered: boolean): void {
-  if (!entered || --framesOpen > 0) return;
-  _setCurrentScope(outsideFrames);
-  outsideFrames = null;
+export function leaveFrame(engine: object, entered: boolean): void {
+  if (entered && --framesOpen === 0) {
+    _setCurrentScope(outsideFrames);
+    outsideFrames = null;
+  }
+  slots.get(engine)?.after?.();
 }

@@ -1,12 +1,15 @@
 /**
  * @file The scene navigator of one engine: a request queue and `replace`. A request waits in one
- * pending slot and runs at the next microtask; one move runs at a time and the last request wins.
- * An identical request shares the promise of the one pending or running.
+ * pending slot and runs at the next microtask, or at the end of the frame when it was asked inside
+ * one; one move runs at a time and the last request wins. An identical request shares the promise
+ * of the one pending or running. A request on a stopping or stopped engine resolves `stopped`.
  */
 
 import { GwenError } from "@gwenjs/schema";
 import type { GwenSceneName, GwenSceneNavigator, NavigationResult } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
+import { setAfterFrame } from "../../context/scope-halt.js";
+import { readInFrame } from "../../engine/engine-internals.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { isRecord } from "../../utils/guards.js";
@@ -39,6 +42,18 @@ interface Navigation {
 }
 
 const SUPERSEDED: NavigationResult = { ok: false, reason: "superseded" };
+const STOPPED: NavigationResult = { ok: false, reason: "stopped" };
+
+/** True once `engine.stop()` started: a navigation is refused from then on. */
+function isStopped(nav: Navigation): boolean {
+  const { state } = nav.engine;
+  return state === "stopping" || state === "stopped";
+}
+
+/** True while a frame of the engine runs: the after-frame call drains then, not a microtask. */
+function inFrame(nav: Navigation): boolean {
+  return readInFrame(unwrapEngine(nav.engine));
+}
 
 function unknownScene(nav: Navigation, name: GwenSceneName): GwenError {
   const known = nav.scenes.size === 0 ? "none" : [...nav.scenes.keys()].join(", ");
@@ -78,11 +93,18 @@ async function replaceScene(nav: Navigation, request: Request): Promise<Navigati
   return { ok: true, scene: request.name, from: from?.name ?? null };
 }
 
-/** Run the pending request when none runs, then look at the next one. Extra calls do nothing. */
+/**
+ * Run the pending request when none runs, then look at the next one. Extra calls do nothing. A
+ * frame in flight keeps the request: the after-frame call drains it. A stopped engine refuses it.
+ */
 function drain(nav: Navigation): void {
   const request = nav.pending;
-  if (nav.running !== null || request === null) return;
+  if (nav.running !== null || request === null || inFrame(nav)) return;
   nav.pending = null;
+  if (isStopped(nav)) {
+    request.resolve(STOPPED);
+    return;
+  }
   nav.running = request;
   void replaceScene(nav, request)
     .then(request.resolve, request.reject)
@@ -116,7 +138,7 @@ function submit(
     reject = fail;
   });
   nav.pending = { ...ask, promise, resolve, reject };
-  queueMicrotask(() => drain(nav));
+  if (!inFrame(nav)) queueMicrotask(() => drain(nav));
   return promise;
 }
 
@@ -167,6 +189,10 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     back: () => denied("back"),
     close: () => denied("close"),
   };
+  // Made once: a frame of this engine calls it at its end and allocates only when a request waits.
+  setAfterFrame(key, () => {
+    if (nav.pending !== null) queueMicrotask(() => drain(nav));
+  });
   const navigation: SceneNavigation = { navigator, scenes: nav.scenes };
   navigations.set(key, navigation);
   engine.provide("scenes", navigator);
