@@ -29,3 +29,4 @@ features:
     title: Zero Config
     details: A single `pnpm create @gwenjs/create my-game` gets you a working game in minutes.
 ---
+<!-- throwaway: Bundle gate proof, do not merge -->
