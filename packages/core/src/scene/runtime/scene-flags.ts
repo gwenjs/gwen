@@ -19,3 +19,7 @@ export function featureOff(feature: GwenFeatureName, what: string, composable: s
     { composable },
   );
 }
+
+/** The build flag of overlay scenes, `push` and `close` (undefined in tests and plain Node: on). */
+export const STACK: boolean =
+  typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
