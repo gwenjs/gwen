@@ -19,6 +19,7 @@
  * ```
  */
 
+import { getCurrentScope } from "@gwenjs/kit";
 import { useEngine } from "../../engine/engine-local";
 import { popEngine, pushEngine } from "../../engine/engine-local";
 import { toGwenWasmError } from "../../bridge/wasm-errors";
@@ -31,6 +32,17 @@ import { entityIndex } from "../../engine/engine-api";
 import type { EntityId } from "../../engine/engine-api";
 import type { LayoutDefinition, LayoutHandle, UseLayoutOptions, PlaceHandle } from "./types";
 
+/** What a host gives the layouts created while it sets up: a default chunk size, and a load tracker. */
+export interface LayoutAmbient {
+  /** Chunk size of a layout that names none. `undefined` keeps the one-pass load. */
+  readonly chunkSize: number | undefined;
+  /** Receives the load of every non-lazy layout created meanwhile. */
+  track(loading: Promise<void>): void;
+}
+
+/** Set by a host around its setup. `null` everywhere else. */
+export const layoutAmbient: { current: LayoutAmbient | null } = { current: null };
+
 /**
  * Returns a handle for loading and disposing a layout instance.
  *
@@ -41,6 +53,10 @@ import type { LayoutDefinition, LayoutHandle, UseLayoutOptions, PlaceHandle } fr
  * @param options   - `lazy`: defer load until `load()` is called.
  *                    `chunkSize`: spawn at most this many entities per frame (positive integer).
  * @returns A `LayoutHandle` with `load()`, `dispose()`, `refs`, and `active`.
+ *
+ * The layout belongs to the scope current when it is created, if any: its chunk hook pauses
+ * and resumes with that scope, and the layout is disposed with it. A `load()` after that
+ * scope was disposed spawns nothing.
  * @throws {GwenError} `CORE:INVALID_CHUNK_SIZE` if `chunkSize` is not a positive integer.
  *
  * @example
@@ -55,7 +71,8 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   layoutDef: LayoutDefinition<Refs>,
   options: UseLayoutOptions = {},
 ): LayoutHandle<Refs> {
-  const chunkSize = options.chunkSize;
+  const ambient = layoutAmbient.current;
+  const chunkSize = options.chunkSize ?? ambient?.chunkSize;
   if (chunkSize !== undefined && !(Number.isInteger(chunkSize) && chunkSize > 0)) {
     throw new GwenError(
       CoreErrorCodes.INVALID_CHUNK_SIZE,
@@ -65,8 +82,11 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
   }
 
   const engine = useEngine("useLayout");
+  const owner = getCurrentScope();
 
   let _active = false;
+  /** Set by the owner scope's cleanup: the layout is gone for good and `load()` spawns nothing. */
+  let _ownerGone = false;
   let _refs: Refs = {} as Refs; // boundary: an empty record stands for Refs until the layout loads, because Refs is a generic record whose keys the layout creates
   let _entityIds: EntityId[] = [];
   /** Pending progressive load, shared by every `load()` call until it settles. */
@@ -135,7 +155,12 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
         _cancel = undefined;
         _pending = undefined;
       };
-      const unhook = engine.hooks.hook("engine:before-update", () => {
+      // Owned: the chunk hook pauses with the owner scope and goes with it.
+      const chunkHook = (fn: () => void): (() => void) =>
+        owner === null
+          ? engine.hooks.hook("engine:before-update", fn)
+          : owner.hook("engine:before-update", fn);
+      const unhook = chunkHook(() => {
         if (cancelled) return;
         const slice = queue.slice(next, next + size);
         const frameEngine = pushEngine(engine);
@@ -195,6 +220,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
    * Re-establishes the engine context even if called outside the original engine.run()
    */
   function load(): Promise<void> {
+    if (_ownerGone) return Promise.resolve();
     if (_active) return Promise.resolve();
     if (_pending !== undefined) return _pending;
     try {
@@ -372,9 +398,18 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
     });
   }
 
+  // Disposed with the scope that made it. A failed cleanup is reported: the scope's other
+  // cleanups still run.
+  owner?.onCleanup(() => {
+    _ownerGone = true;
+    dispose().catch((error: unknown) => reportDisposeFailure(error));
+  });
+
   if (!options.lazy) {
+    const loading = load();
+    ambient?.track(loading);
     // Nobody awaits a non-lazy load: report a failure on the engine error bus.
-    load().catch((error: unknown) => {
+    loading.catch((error: unknown) => {
       engine.errors.emit({
         level: "error",
         code: CoreErrorCodes.LAYOUT_LOAD_FAILED,
