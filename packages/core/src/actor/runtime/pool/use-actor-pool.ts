@@ -8,7 +8,7 @@
  * actor plugin and the pool plugin via the `scene:registrar` service, so that
  * `pool.acquire()` works as soon as `onEnter` fires. A pool with no `scope`
  * option is destroyed (`pool.destroyAll()`) when the scene emits
- * `scene:beforeLeave`. A pool defined with `scope: "global"` or a custom scope
+ * `scene:beforeLeave`. It is also destroyed when the scope that asked for it last is disposed. A pool defined with `scope: "global"` or a custom scope
  * is not: it survives scene changes and follows its own scope. In any other
  * context the composable registers nothing, even after a scene factory has run
  * on the same engine.
@@ -33,7 +33,7 @@
 import { useEngine } from "../../../engine/engine-local";
 import { GwenScope } from "../../../context/scope.js";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
-import { actorPluginOf } from "./define-actor-pool";
+import { actorPluginOf, poolOwners } from "./define-actor-pool";
 import type { ActorPool, ActorPoolDefinition } from "./types";
 
 export function useActorPool<Props, PublicAPI>(
@@ -64,5 +64,21 @@ export function useActorPool<Props, PublicAPI>(
     }
   }
 
-  return definition._pool;
+  // An unscoped pool belongs to the last scope that asked for it: that scope destroys it when it
+  // is disposed. An earlier asker's disposal leaves it alone.
+  const pool = definition._pool;
+  if (scope !== null && pool.scope === undefined && poolOwners.get(pool) !== scope) {
+    poolOwners.set(pool, scope);
+    scope.onCleanup(() => {
+      if (poolOwners.get(pool) !== scope) return;
+      poolOwners.delete(pool);
+      try {
+        pool.destroyAll();
+      } catch (error) {
+        emitHookFailure(engine, `pool:${pool.actorName}`, "scope:dispose", error);
+      }
+    });
+  }
+
+  return pool;
 }

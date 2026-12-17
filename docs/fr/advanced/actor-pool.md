@@ -362,7 +362,8 @@ onEnter(async () => {
 | `useActorPool(definition)` dans une scène, sans `scope` | `destroyAll()` à la sortie de la scène |
 | `scope: 'global'` | Survit aux changements de scène. `destroyAll()` à `engine:stop` |
 | `scope: CustomScope` | `onMount` à l'installation, `onUnmount` à l'arrêt. Survit aux changements de scène |
-| Aucun (défaut) | Gestion manuelle de `destroyAll()` |
+| Aucun (défaut), demandé dans un système, un acteur ou le setup d'un plugin | `destroyAll()` quand le dernier scope qui a demandé le pool est détruit. La destruction d'un demandeur plus ancien ne le touche pas |
+| Aucun (défaut), demandé sans scope | Gestion manuelle de `destroyAll()` |
 
 ## Référence API
 

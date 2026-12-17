@@ -21,7 +21,7 @@ import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { emitActorDisable, emitActorEnable } from "../../../engine/hook-dispatch.js";
 import { TransformReader2DImpl } from "../../../engine/transform-reader-2d";
 
-import type { ScopeEngine } from "../../../context/scope";
+import type { GwenScope, ScopeEngine } from "../../../context/scope";
 
 /** The first error of a release, wrapped so that `undefined` can still be thrown. Built only on a throw. */
 interface ReleaseFailure {
@@ -29,6 +29,9 @@ interface ReleaseFailure {
 }
 
 const actorPlugins = new WeakMap<object, GwenPlugin>();
+
+/** The scope that owns each unscoped pool: the last one that asked for it through `useActorPool`. */
+export const poolOwners: WeakMap<object, GwenScope> = new WeakMap();
 
 /** Actor plugin stored for `useActorPool()`. Not part of the public pool definition. */
 export function actorPluginOf(definition: object): GwenPlugin {
