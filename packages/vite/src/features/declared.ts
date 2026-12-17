@@ -186,12 +186,8 @@ class Declared {
         continue;
       }
       if (key !== rule.rule.option) {
-        if (
-          property.value.type === "ObjectExpression" ||
-          property.value.type === "ArrayExpression"
-        ) {
-          this.readValue(rule, property.value);
-        }
+        // The option is searched at any depth: what the scan cannot read is a doubt.
+        this.readValue(rule, property.value);
         continue;
       }
       const expected = rule.rule.value;
@@ -204,7 +200,11 @@ class Declared {
 
   /** Reads one node. True: the walk skips its children. */
   private visit(node: Node, parent: Node | null): boolean {
-    if (node.type.startsWith("TSType") || node.type === "TSInterfaceDeclaration") {
+    // `<T>expr` is a `TSTypeAssertion`: a type node that holds an expression.
+    if (
+      (node.type.startsWith("TSType") && node.type !== "TSTypeAssertion") ||
+      node.type === "TSInterfaceDeclaration"
+    ) {
       return true;
     }
     if (node.type === "ImportDeclaration" || node.type === "ExportNamedDeclaration") {
