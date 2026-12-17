@@ -16,7 +16,6 @@ afterEach(async () => {
   if (failed) throw failed.reason;
 });
 
-/** `use-scenes.ts` loaded fresh. A missing file fails on an assertion, not on the import. */
 async function loadUseScenes() {
   const loaded = await import("../../src/scene/runtime/use-scenes.js").catch(() => undefined);
   expect(loaded, "src/scene/runtime/use-scenes.ts exports useScenes").toBeDefined();

@@ -12,10 +12,8 @@ const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const fixture = path.join(repoRoot, "packages/vite/tests/fixtures/scene-lean");
 const bootstrapDist = path.join(repoRoot, "packages/core/dist/bootstrap.js");
 
-/** Text only the scene navigator holds: its refusal, its denial and its unknown scene message. */
 const NAVIGATOR_MARKERS = ["superseded", "is not available yet", "Known scenes:"] as const;
 
-/** The JS of a production build of the fixture, with `__GWEN_SCENE_NAV__` set to `flag`. */
 async function buildWith(flag: boolean): Promise<string> {
   const result = await build({
     root: fixture,

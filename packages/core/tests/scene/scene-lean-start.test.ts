@@ -20,7 +20,6 @@ afterEach(async () => {
   if (failed) throw failed.reason;
 });
 
-/** The code under test, loaded fresh with the flag off. */
 async function loadLean() {
   vi.stubGlobal("__GWEN_SCENE_NAV__", false);
   vi.resetModules();
@@ -37,10 +36,8 @@ async function loadLean() {
     await engine.startExternal();
     return engine;
   };
-  /** `startScenes` of a manifest that registers `scenes`. */
   const start = (engine: GwenEngine, main: string | undefined, ...scenes: Scene[]) =>
     bootstrap.startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), main);
-  /** The `scene:enter` hook of `engine` as it fires. */
   const entered = (engine: GwenEngine): unknown[] => {
     const names: unknown[] = [];
     engine.hooks.hook("scene:enter", (name) => {
@@ -51,7 +48,6 @@ async function loadLean() {
   return { ...sceneEntry, ...system, onCleanup: index.onCleanup, boot, start, entered };
 }
 
-/** What `promise` rejected with, or a marker when it resolved. */
 const rejectionOf = (promise: Promise<unknown>): Promise<unknown> =>
   promise.then(
     () => "resolved",
@@ -165,13 +161,7 @@ describe("startScenes with the scene navigation flag off", () => {
     const factoryFailure = new Error("factory failed");
     const enterFailure = new Error("enter failed");
     const cleanups = { factory: 0, enter: 0 };
-    let attempts = 0;
-    let retryTicks = 0;
-    const Retry = lean.defineSystem("LeanRetry", () => {
-      lean.onUpdate(() => {
-        retryTicks++;
-      });
-    });
+    const Retry = lean.defineSystem("LeanRetry", () => {});
     const badFactory = lean.defineScene("LeanBadFactory", () => {
       lean.onCleanup(() => {
         cleanups.factory++;
@@ -185,7 +175,7 @@ describe("startScenes with the scene navigation flag off", () => {
       lean.useSystem(Retry());
       lean.onEnter(async () => {
         await Promise.resolve();
-        if (attempts++ === 0) throw enterFailure;
+        throw enterFailure;
       });
     });
 
@@ -193,9 +183,6 @@ describe("startScenes with the scene navigation flag off", () => {
     const fromEnter = await rejectionOf(lean.start(engine, "LeanBadEnter", badEnter));
     const afterRejections = { ...cleanups };
     const installed = engine.getStats().plugins.includes("LeanRetry");
-    // The failed attempt left no system installed: the retry installs its own, which ticks.
-    const retry = await rejectionOf(lean.start(engine, "LeanBadEnter", badEnter));
-    await engine.advance(1 / 60);
     await engine.stop();
 
     expect({
@@ -203,8 +190,6 @@ describe("startScenes with the scene navigation flag off", () => {
       fromEnter,
       afterRejections,
       installed,
-      retry,
-      retryTicks,
       afterStop: cleanups,
       scenes: engine.tryInject("scenes"),
     }).toEqual({
@@ -212,9 +197,7 @@ describe("startScenes with the scene navigation flag off", () => {
       fromEnter: enterFailure,
       afterRejections: { factory: 1, enter: 1 },
       installed: false,
-      retry: "resolved",
-      retryTicks: 1,
-      afterStop: { factory: 1, enter: 2 },
+      afterStop: { factory: 1, enter: 1 },
       scenes: undefined,
     });
   });

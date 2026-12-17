@@ -17,17 +17,15 @@ import type { SceneSetupContext } from "./scene-context";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 
-/** The one scene of the engine. */
 interface LeanScene {
   readonly name: GwenSceneName;
   readonly scope: GwenScope;
   readonly ctx: SceneSetupContext;
-  /** True once every `onEnter` ended. Only an entered scene runs its `onExit`. */
+  readonly installed: string[];
   entered: boolean;
   destroyed: boolean;
 }
 
-/** Dispose the scope of `scene` once and destroy its system handles. */
 function destroy(scene: LeanScene): void {
   if (scene.destroyed) return;
   scene.destroyed = true;
@@ -65,6 +63,7 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
     name: factory.sceneName,
     scope,
     ctx,
+    installed: [],
     entered: false,
     destroyed: false,
   };
@@ -97,6 +96,11 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
 /** Destroy a half-entered scene, tell the hooks and the error bus. Never throws. */
 async function fail(engine: SceneEngine, scene: LeanScene, error: unknown): Promise<void> {
   const source = `scene:${scene.name}`;
+  for (const name of [...scene.installed].reverse()) {
+    await engine
+      .unuse(name)
+      .catch((e: unknown) => emitHookFailure(engine, source, "scene:enter", e));
+  }
   try {
     destroy(scene);
   } catch (cleanupError) {
@@ -114,7 +118,11 @@ async function fail(engine: SceneEngine, scene: LeanScene, error: unknown): Prom
 async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   const info: SceneEnterInfo = { from: null, fresh: true };
   try {
-    for (const plugin of scene.ctx.systems) await engine.use(plugin);
+    for (const plugin of scene.ctx.systems) {
+      const taken = engine.getStats().plugins.includes(plugin.name);
+      await engine.use(plugin);
+      if (!taken) scene.installed.push(plugin.name);
+    }
     for (const cb of scene.ctx.onEnterCbs ?? []) {
       await engine.run(() => cb(undefined, info));
     }

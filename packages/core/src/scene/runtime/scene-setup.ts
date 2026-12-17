@@ -22,8 +22,7 @@ export interface SceneManifestRegistry {
 
 /**
  * Provide the navigator of `engine` as the service `scenes`, register the scenes of `manifest`
- * on it, and enter `main` as `replace(main)`. With the build flag `__GWEN_SCENE_NAV__` off, it
- * takes the lean path instead: it enters `main` and provides no navigator and no `scenes` service.
+ * on it, and enter `main` as `replace(main)`.
  *
  * Runs its factory once, installs its systems paused, awaits each `onEnter` in call order, as
  * `cb(undefined, { from: null, fresh: true })`, then resumes the systems. Resolves to `undefined`
