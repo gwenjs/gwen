@@ -850,6 +850,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "GwenSceneExtensions",
     "GwenSceneName",
     "GwenSceneNavigator",
+    "GwenSceneOptions",
     "GwenSceneParams",
     "GwenSceneRegistry",
     "GwenScopeMeta",

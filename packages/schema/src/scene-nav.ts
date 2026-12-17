@@ -11,6 +11,7 @@
  * - `CORE:FEATURE_DISABLED`: a feature was used while its build flag is off.
  */
 import type { GwenSceneName } from "./scene-names.js";
+import type { GwenSceneOptions } from "./scene-options.js";
 
 /** `modal`: holds the simulation, stops the scenes below. `passthrough`: the game keeps running. */
 export type SceneOverlayKind = "modal" | "passthrough";
@@ -94,6 +95,8 @@ export interface SceneStackEntry {
   readonly kind: "scene" | SceneOverlayKind;
   /** `covered`: under a modal overlay (its update phases are stopped). */
   readonly state: "active" | "covered";
+  /** The options the scene was defined with, satellite keys included. */
+  readonly options: GwenSceneOptions;
 }
 
 /**

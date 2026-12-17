@@ -128,6 +128,7 @@
       "GwenSceneExtensions",
       "GwenSceneName",
       "GwenSceneNavigator",
+      "GwenSceneOptions",
       "GwenSceneParams",
       "GwenSceneRegistry",
       "GwenScopeMeta",
