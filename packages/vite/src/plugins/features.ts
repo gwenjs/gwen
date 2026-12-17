@@ -63,9 +63,13 @@ export function gwenFeaturesPlugin(
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
   const packageOf = createPackageLookup();
+  /** The cache of the dependency optimizer, with `/`: its chunks are package code. */
+  let cacheDir = "";
   /** The rules that apply to a module: not the ones of its own package. */
   const rulesFor = (id: string): readonly DeclaredRule[] => {
     if (plan.rules.length === 0 || id.startsWith("\0")) return plan.rules;
+    // A pre-bundled chunk holds the code of packages, maybe several: no rule is read there.
+    if (cacheDir !== "" && id.split("\\").join("/").startsWith(cacheDir)) return [];
     const owner = packageOf(pathWithoutQuery(id));
     if (owner === undefined) return plan.rules;
     return plan.rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
@@ -87,6 +91,10 @@ export function gwenFeaturesPlugin(
     api: {
       flags: (environment = "client") => graphs.get(environment)?.values ?? new Map(),
       doubts: (environment = "client") => graphs.get(environment)?.doubts() ?? [],
+    },
+
+    configResolved(config) {
+      cacheDir = `${config.cacheDir.split("\\").join("/")}/`;
     },
 
     config(userConfig, env) {
