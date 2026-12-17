@@ -16,7 +16,12 @@ type IsWritable<T, K extends keyof T> = Equal<Pick<T, K>, { -readonly [P in K]: 
 
 describe("zone contracts", () => {
   it("a schema-only listener types the zone:status event as GwenZoneEvent", () => {
-    const hooks: HookBusBase = { hook() {}, removeHook() {} };
+    const hooks: HookBusBase = {
+      hook() {
+        return () => {};
+      },
+      removeHook() {},
+    };
     hooks.hook("zone:status", (event) => {
       expectTypeOf(event).toEqualTypeOf<GwenZoneEvent>();
       expectTypeOf(event.zone).toEqualTypeOf<string>();

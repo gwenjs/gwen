@@ -220,7 +220,7 @@ export type {
 
 // ─── Scope ───────────────────────────────────────────────────────────────────
 
-export type { GwenScopeType, GwenScopeMeta, IGwenScope } from "./scope";
+export type { GwenScopeType, GwenScopeMeta, GwenScopeState, IGwenScope } from "./scope";
 
 // ─── Engine config ───────────────────────────────────────────────────────────
 

@@ -29,9 +29,32 @@ interface HookSlot {
   owner: ScopedHookable;
   call: (...args: unknown[]) => unknown;
   readonly name: string;
+  /** An update-phase hook. A covered scope skips it; render and events still run. */
+  readonly timed: boolean;
   /** Dev only: 0 in a production build. A reused slot keeps the seq it was created with. */
   readonly seq: number;
   unsub: () => void;
+}
+
+/**
+ * The five update-phase hook names. A covered scope does not receive them.
+ * Not {@link isUpdatePhaseHook} (three names, in `context/scope.ts`): that one counts
+ * per-entity callers, this one decides what a halted scope skips.
+ */
+export function isUpdateHook(name: string): boolean {
+  return (
+    name === "engine:tick" ||
+    name === "engine:before-update" ||
+    name === "engine:update" ||
+    name === "engine:after-update" ||
+    name === "engine:afterTick"
+  );
+}
+
+/** The slow path of a handler call: true when `slot` must be skipped. Reads `_gate`, not 0. */
+function gated(slot: HookSlot): boolean {
+  const gate = slot.owner._gate;
+  return gate === 2 || (gate === 1 && slot.timed);
 }
 
 /** Next seq per parent bus, so handlers from several scopes share one order. */
@@ -83,6 +106,33 @@ export function releaseSlots(slots: HookSlots): void {
 export class ScopedHookable {
   /** When `true`, all registered handlers are skipped on dispatch. */
   private _paused = false;
+
+  /**
+   * 0 covered or asleep by the scene runtime: 0 running, 1 covered (update-phase handlers are
+   * skipped), 2 asleep (every handler is skipped).
+   */
+  private _stop: 0 | 1 | 2 = 0;
+
+  /**
+   * The one field the dispatch reads. 0: every handler runs. 1: covered, update-phase handlers
+   * are skipped. 2: no handler runs (paused on its own, or asleep). Resolved when the state
+   * changes, not on every call.
+   * @internal
+   */
+  _gate: 0 | 1 | 2 = 0;
+
+  /** Told after `pause()` or `resume()` changed the flag. Set by the owning scope. @internal */
+  _onPause: (() => void) | null = null;
+
+  private _resolve(): void {
+    this._gate = this._paused || this._stop === 2 ? 2 : this._stop;
+  }
+
+  /** Set the stop level given by the scene runtime. @internal */
+  _setStop(value: 0 | 1 | 2): void {
+    this._stop = value;
+    this._resolve();
+  }
 
   /** Drops this scope's isolation entry. Does not unregister handlers. @internal */
   private _forgetIsolation: (() => void) | null = null;
@@ -138,12 +188,13 @@ export class ScopedHookable {
       owner: this,
       call,
       name,
+      timed: isUpdateHook(name),
       seq: __GWEN_DEV__ ? nextSeq(this._parent) : 0,
       unsub: noop,
     };
     // Arity 0-4 stays allocation-free. A longer call uses apply.
     const wrapped = function (a: unknown, b: unknown, c: unknown, d: unknown) {
-      if (slot.owner._paused) return;
+      if (slot.owner._gate !== 0 && gated(slot)) return;
       const fire = slot.call;
       if (arguments.length > 4) return Function.prototype.apply.call(fire, undefined, arguments);
       if (__GWEN_DEV__) {
@@ -272,7 +323,10 @@ export class ScopedHookable {
    * `scope.pause()` on the actor's scope.
    */
   pause(): void {
+    if (this._paused) return;
     this._paused = true;
+    this._resolve();
+    this._onPause?.();
   }
 
   /**
@@ -283,13 +337,21 @@ export class ScopedHookable {
    * calls `scope.resume()` on the actor's scope.
    */
   resume(): void {
+    if (!this._paused) return;
     this._paused = false;
+    this._resolve();
+    this._onPause?.();
   }
 
   /**
-   * Returns `true` if this scope is currently paused.
+   * Returns `true` if this scope is paused on its own, or halted by the scene runtime.
    */
   get paused(): boolean {
+    return this._paused || this._stop !== 0;
+  }
+
+  /** `true` when `pause()` was called and `resume()` was not. @internal */
+  get pausedOnItsOwn(): boolean {
     return this._paused;
   }
 
