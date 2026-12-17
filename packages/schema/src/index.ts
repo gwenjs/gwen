@@ -250,3 +250,15 @@ export type {
 
 export { CORE_RANGE } from "./core-range";
 export { FRAMEWORK_RANGES } from "./framework-ranges.generated";
+
+// ─── Build features ──────────────────────────────────────────────────────────
+
+export { GWEN_ENGINE_FEATURES } from "./features";
+export type {
+  GwenFeatureDeclaration,
+  GwenFeatureName,
+  GwenFeatureRegistry,
+  GwenFeatureRule,
+  GwenFeaturesConfig,
+  GwenModuleFeature,
+} from "./features";
