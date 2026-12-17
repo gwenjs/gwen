@@ -15,10 +15,6 @@ import { FeatureGraph } from "../features/graph.js";
 import { featureUsesIn, importSourcesOf } from "../features/scan.js";
 import { flagEdits } from "../features/replace.js";
 
-export { featureUsesIn } from "../features/scan.js";
-export type { FeatureUse } from "../features/names.js";
-export type { FeaturesOption } from "../features/flags.js";
-
 /** What the plugin decided, for tests and build reports. */
 export interface GwenFeaturesApi {
   /** Feature name to its value in the last build of the environment. Empty in dev. */
@@ -62,9 +58,8 @@ export function gwenFeaturesPlugin(
       if (!build) {
         // Dev: an absent flag reads as on. Only what the option fixes is defined.
         const fixed = new Map<string, boolean>();
-        for (const entry of plan.table) {
-          const value = option[entry.name];
-          if (value !== undefined) fixed.set(entry.name, value);
+        for (const [name, value] of Object.entries(option)) {
+          if (value !== undefined) fixed.set(name, value);
         }
         open = new Set();
         return { define: definesOf(plan, fixed) };

@@ -1,9 +1,10 @@
 /**
- * The module graph of one build, as `gwen:features` sees it: which modules are still to be
- * read, the uses found so far, and the modules that wait for the end of the scan.
+ * The module graph of one build, as `gwen:features` sees it: the modules still to be read, the
+ * uses found so far, and the modules that wait for the end of the scan.
  *
- * The scan is over when every module a parsed module imports is parsed too, except the ones
- * that wait and the external ones. Nothing here uses time: the test is on the sets only.
+ * The scan is over when every expected module is read or waits. Nothing here uses time: the test
+ * is on the sets only. Expected: the entries, the imports of a parsed module, and the imports of
+ * a waiting module (found before it is parsed). External imports are never expected.
  */
 import type { FeatureUse } from "./names.js";
 
@@ -14,23 +15,19 @@ export class FeatureGraph {
   values: ReadonlyMap<string, boolean> = new Map();
   private readonly uses = new Map<string, readonly FeatureUse[]>();
   private readonly expected = new Set<string>();
-  private readonly done = new Set<string>();
-  private readonly waiting = new Set<string>();
+  /** Modules that were parsed, or wait in `transform`. */
+  private readonly ready = new Set<string>();
   private readonly outside = new Set<string>();
   private wake: (() => void)[] = [];
   private aborted = false;
   private over = false;
   private settled = false;
 
-  /**
-   * A new build. `keep` (watch mode) keeps the uses of the last build: a rebuild does not read
-   * a cached module again.
-   */
+  /** A new build. `keep` (watch mode) keeps the uses of the last one: a cached module is not read again. */
   start(keep: boolean): void {
     if (!keep) this.uses.clear();
     this.expected.clear();
-    this.done.clear();
-    this.waiting.clear();
+    this.ready.clear();
     this.outside.clear();
     this.wake = [];
     this.aborted = false;
@@ -42,38 +39,30 @@ export class FeatureGraph {
   /** The build failed: the modules that wait are let go, with no value. */
   abort(): void {
     this.aborted = true;
-    for (const done of this.wake) done();
-    this.wake = [];
+    this.release();
   }
 
   /** `id` will be parsed: an entry, known at `buildStart`. */
   expect(id: string): void {
-    if (!this.over && !this.outside.has(id)) this.expected.add(id);
+    this.discovered([id]);
   }
 
   /**
-   * `id` was parsed and imports `imports` (resolved ids). Gives back the imports seen for the
-   * first time: the caller asks the bundler which of them are external.
+   * Imports of a module, known before it is parsed (it waits) or once it is. Gives back the ones
+   * seen for the first time: the caller starts their load, or asks the bundler if they are external.
    */
-  parsed(id: string, imports: readonly string[]): string[] {
-    this.done.add(id);
-    const fresh = this.discovered(imports);
-    this.check();
+  discovered(imports: readonly string[]): string[] {
+    if (this.over) return [];
+    const fresh = imports.filter((id) => !this.outside.has(id) && !this.expected.has(id));
+    for (const id of fresh) this.expected.add(id);
     return fresh;
   }
 
-  /**
-   * Modules that a module imports, known before it is parsed (it waits in `transform`). Gives
-   * back the ones seen for the first time: the caller starts their load.
-   */
-  discovered(imports: readonly string[]): string[] {
-    const fresh: string[] = [];
-    if (this.over) return fresh;
-    for (const dependency of imports) {
-      if (this.outside.has(dependency) || this.expected.has(dependency)) continue;
-      this.expected.add(dependency);
-      fresh.push(dependency);
-    }
+  /** `id` was parsed and imports `imports` (resolved ids). */
+  parsed(id: string, imports: readonly string[]): string[] {
+    this.ready.add(id);
+    const fresh = this.discovered(imports);
+    this.check();
     return fresh;
   }
 
@@ -95,7 +84,7 @@ export class FeatureGraph {
    */
   async settle(id: string, resolve: Resolve): Promise<ReadonlyMap<string, boolean> | undefined> {
     if (!this.over && !this.aborted) {
-      this.waiting.add(id);
+      this.ready.add(id);
       const released = new Promise<void>((done) => this.wake.push(done));
       this.check();
       await released;
@@ -114,10 +103,12 @@ export class FeatureGraph {
 
   private check(): void {
     if (this.over || this.expected.size === 0) return;
-    for (const id of this.expected) {
-      if (!this.done.has(id) && !this.waiting.has(id)) return;
-    }
+    for (const id of this.expected) if (!this.ready.has(id)) return;
     this.over = true;
+    this.release();
+  }
+
+  private release(): void {
     for (const done of this.wake) done();
     this.wake = [];
   }
