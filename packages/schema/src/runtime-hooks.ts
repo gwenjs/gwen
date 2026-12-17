@@ -5,6 +5,7 @@ import type { GwenPrefabExtensions } from "./extensions.js";
 import type { GwenProvides } from "./plugin.js";
 import type { ViewportRegion } from "./renderer.js";
 import type { GwenSceneName } from "./scene-names.js";
+import type { GwenZoneEvent } from "./zones.js";
 
 /** Why a service value was stored or removed. */
 export type ServiceChangeReason = "install" | "unuse" | "stop" | "overwrite" | "hot-replace";
@@ -129,6 +130,8 @@ export interface GwenRuntimeHooks {
   "engine:stop": () => void;
   /** Fired once per real lifecycle transition. Not fired for a no-op. */
   "engine:state-change": (payload: EngineStateChangePayload) => void;
+  /** Fired after a zone changes status. A notification: nothing awaits it. */
+  "zone:status": (event: GwenZoneEvent) => void;
   /** Fired after a plugin completes its `setup()` and is registered in the engine. */
   "plugin:registered": (pluginName: string) => void;
   /** Fired after a service value is stored. Not fired for an engine-owned key or an unchanged value. */
