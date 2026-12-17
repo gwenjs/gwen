@@ -16,10 +16,11 @@ const BOOTSTRAP_VALUES = [
   "TweenPlugin",
   "WasmBridgeImpl",
   "executeAsync",
+  "holdWhenHidden",
   "registerSceneHandles",
   "runScenePreload",
 ];
-const BOOTSTRAP_TYPES = ["TweenPluginOptions"];
+const BOOTSTRAP_TYPES = ["TweenPluginOptions", "VisibilitySource"];
 const HMR_VALUES = [
   "hotCompareComponent",
   "hotReplaceActor",
