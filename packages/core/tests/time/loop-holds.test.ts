@@ -3,6 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEngine } from "../../src/node";
 import type { GwenEngine } from "../../src/index";
 import { activateTestWasm } from "../helpers/activate-test-wasm";
+import { createRealEngine } from "../integration-wasm/harness";
+import { entityIndex } from "../../src/types/entity";
+import { readInterpolatedTransform2D, transformPairOf } from "../../src/engine/transform-pair";
 
 // (func (export "gwen_plugin_api_version") (result i32) (i32.const 2001000))
 const MINIMAL_WASM = Uint8Array.from(
@@ -284,5 +287,34 @@ describe("the loop under a simulation hold", () => {
 
     expect(engine.time.simulationPaused).toBe(true);
     expect(seen.passes.map((p) => [r4(p.dt), r4(p.real)])).toEqual([[0.0083, 0.0167]]);
+  });
+
+  it("a held pass keeps the interpolated pose of the frame before the hold", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 32, physicsHz: 60 });
+    try {
+      const wasm = handle.bridge.engine();
+      const slot = entityIndex(handle.engine.createEntity());
+      wasm.add_entity_transform(slot, 0, 0, 0, 1, 1);
+      const out = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+      const poses: number[] = [];
+      handle.engine.hooks.hook("engine:update", (dt) => {
+        if (dt > 0) wasm.translate_entity(slot, 1, 0);
+      });
+      handle.engine.hooks.hook("engine:render", (alpha) => {
+        const pair = transformPairOf(handle.engine);
+        const ok = pair !== null && readInterpolatedTransform2D(pair, slot, alpha, out);
+        poses.push(ok ? out.x : Number.NaN);
+      });
+
+      await handle.advance(5, 1 / 120);
+      const before = poses.slice();
+      handle.engine.time.holdSimulation("menu");
+      await handle.advance(3, 1 / 120);
+
+      expect(before.map(r4)).toEqual([0, 0, 0, 0, 0.5]);
+      expect(poses.slice(before.length).map(r4)).toEqual([0.5, 0.5, 0.5]);
+    } finally {
+      await handle.dispose();
+    }
   });
 });
