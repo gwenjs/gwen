@@ -12,8 +12,15 @@ import { startScenes } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
 import { defineSystem, onUpdate } from "../../src/system/index.js";
+import { onCleanup } from "../../src/index.js";
 import { defineScene, onEnter, onExit, useSystem } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
+
+declare module "@gwenjs/schema" {
+  interface GwenPluginRegistry {
+    ReplaceHeld: {};
+  }
+}
 
 const engines: GwenEngine[] = [];
 
@@ -197,6 +204,80 @@ describe("scene replace", () => {
     await navigatorOf(engine).replace("B", { level: 3 });
 
     expect(order).toEqual(["beforeLeave:A", "leave:A", 'enter:B:{"level":3}']);
+  });
+
+  it("a system that cannot be uninstalled does not stop the move", async () => {
+    const engine = await boot();
+    let exits = 0;
+    const Low = defineSystem("ReplaceLow", () => {});
+    const Held = defineSystem("ReplaceHeld", () => {});
+    const A = defineScene("A", () => {
+      useSystem(Low());
+      useSystem(Held());
+      onExit(() => {
+        exits++;
+      });
+    });
+    const B = defineScene("B", () => {});
+    await startScenes(engine, manifestOf(A, B), "A");
+    // Another plugin needs ReplaceHeld, so `unuse("ReplaceHeld")` rejects with PLUGIN_IN_USE.
+    await engine.use({
+      name: "ReplaceDependent",
+      requires: { plugins: ["ReplaceHeld"] },
+      setup() {},
+    });
+    const navigator = navigatorOf(engine);
+
+    const result = await navigator.replace("B");
+    const installed = engine.getStats().plugins;
+
+    expect({
+      result,
+      current: navigator.current,
+      exits,
+      lowGone: !installed.includes("ReplaceLow"),
+      heldStays: installed.includes("ReplaceHeld"),
+    }).toEqual({
+      result: { ok: true, scene: "B", from: "A" },
+      current: "B",
+      exits: 1,
+      lowGone: true,
+      heldStays: true,
+    });
+  });
+
+  it("a failed leave clears current and never exits the scene twice", async () => {
+    const engine = await boot();
+    const failure = new Error("cleanup rejects");
+    let exits = 0;
+    const A = defineScene("A", () => {
+      onCleanup(() => {
+        throw failure;
+      });
+      onExit(() => {
+        exits++;
+      });
+    });
+    const B = defineScene("B", () => {});
+    await startScenes(engine, manifestOf(A, B), "A");
+    const navigator = navigatorOf(engine);
+
+    const rejected = await navigator.replace("B").then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    const afterFailure = {
+      current: navigator.current,
+      reasons: [...engine.time.simulationHoldReasons],
+    };
+    const again = await navigator.replace("B");
+
+    expect({ sameError: rejected === failure, afterFailure, again, exits }).toEqual({
+      sameError: true,
+      afterFailure: { current: null, reasons: [] },
+      again: { ok: true, scene: "B", from: null },
+      exits: 1,
+    });
   });
 
   it("later members are inert", async () => {
