@@ -129,6 +129,7 @@
       "GwenSceneName",
       "GwenSceneRegistry",
       "GwenScopeMeta",
+      "GwenScopeState",
       "GwenScopeType",
       "GwenServiceKey",
       "GwenSourceRange",

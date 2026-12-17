@@ -49,7 +49,9 @@ function scopeWith(logger: IGwenLogger, meta: GwenScopeMeta): IGwenScope {
       return undefined;
     },
     hooks: {
-      hook() {},
+      hook() {
+        return () => {};
+      },
       removeHook() {},
     },
     logger,
@@ -67,6 +69,13 @@ function scopeWith(logger: IGwenLogger, meta: GwenScopeMeta): IGwenScope {
     engine,
     parent: null,
     paused: false,
+    state: "active",
+    owner: null,
+    scene: null,
+    realTime: false,
+    onStateChange() {
+      return () => {};
+    },
     hookCount: 0,
     childCount: 0,
     cleanupCount: 0,

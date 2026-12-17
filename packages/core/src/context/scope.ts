@@ -18,7 +18,9 @@ import type {
   GwenEngineBase,
   GwenRuntimeHookName,
   GwenRuntimeHooks,
+  GwenSceneName,
   GwenScopeMeta,
+  GwenScopeState,
   IGwenScope,
 } from "@gwenjs/schema";
 import { assertHookName } from "../hooks/hook-name.js";
@@ -29,6 +31,8 @@ import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
 
 let _scopeIdCounter = 0;
+
+function noopStop(): void {}
 
 /**
  * What a scope runs on: the engine base surface, the real hook bus behind `hooks`, the frame
@@ -60,6 +64,15 @@ export class GwenScope implements IGwenScope {
   private _children: GwenScope[] = [];
   private _disposed = false;
   private _hookCount = 0;
+  private _stateFns: ((state: GwenScopeState, previous: GwenScopeState) => void)[] | null = null;
+  private _seen: GwenScopeState = "active";
+
+  /** The scene scope that owns this scope. Always null until scene ownership lands. */
+  owner: GwenScope | null = null;
+  /** `true`: update-phase handlers get real time. The simulation clock is the default. */
+  realTime = false;
+  /** @internal The name of the scene this scope is the scope of. Set by the scene runtime. */
+  sceneName: GwenSceneName | null = null;
 
   get hookCount(): number {
     return this._hookCount;
@@ -75,6 +88,53 @@ export class GwenScope implements IGwenScope {
 
   get paused(): boolean {
     return this._hookable.paused;
+  }
+
+  /** What this scope is doing: active, covered, asleep or dormant (paused on its own). */
+  get state(): GwenScopeState {
+    const stop = this._stop;
+    if (stop !== 0) return stop === 2 ? "asleep" : "covered";
+    return this._hookable.pausedOnItsOwn ? "dormant" : "active";
+  }
+
+  /** The name of the scene that owns this scope (its own for a scene scope), or null. */
+  get scene(): GwenSceneName | null {
+    const scene = this.meta.type === "scene" ? this : this.owner;
+    return scene === null ? null : scene.sceneName;
+  }
+
+  /** Call `fn` on each change of `state`. Returns the function that stops it. */
+  onStateChange(fn: (state: GwenScopeState, previous: GwenScopeState) => void): () => void {
+    if (this._disposed) return noopStop;
+    (this._stateFns ??= []).push(fn);
+    return () => {
+      const at = this._stateFns?.indexOf(fn) ?? -1;
+      if (at !== -1) this._stateFns?.splice(at, 1);
+    };
+  }
+
+  /** Tell the listeners if `state` moved since the last call. */
+  private _sync(): void {
+    const previous = this._seen;
+    const state = this.state;
+    if (state === previous) return;
+    this._seen = state;
+    if (this._stateFns === null) return;
+    for (const fn of this._stateFns.slice()) fn(state, previous);
+  }
+
+  /** The stop level of this scope alone: 0 running, 1 covered, 2 asleep. @internal */
+  private _stop: 0 | 1 | 2 = 0;
+
+  /**
+   * Set the stop level of this scope alone. Called only by the scene runtime: cover and sleep
+   * are not public (decision 22).
+   * @internal
+   */
+  _halt(level: 0 | 1 | 2): void {
+    this._stop = level;
+    this._hookable._setStop(level);
+    this._sync();
   }
 
   static current(): GwenScope | null {
@@ -100,6 +160,9 @@ export class GwenScope implements IGwenScope {
     this.meta = Object.freeze(resolvedMeta);
     this.parent = parent;
     this._hookable = customHookable || new ScopedHookable(engine.hooks);
+    this._hookable._onPause = () => {
+      this._sync();
+    };
     this._hookable.setIsolationForget(() => {
       forgetTarget(engine, this.meta.id);
     });
@@ -159,6 +222,7 @@ export class GwenScope implements IGwenScope {
   dispose(): void {
     if (this._disposed) return;
     this._disposed = true;
+    this._stateFns = null;
 
     // A throw stops nothing: the first error in execution order is rethrown at the end.
     let failure: { error: unknown } | undefined;

@@ -125,8 +125,8 @@ export type GwenPluginServiceKey = Exclude<GwenServiceKey, GwenEngineServiceKey>
  * ```
  */
 export interface HookBusBase {
-  /** Register a typed listener for a declared hook event. */
-  hook<K extends GwenRuntimeHookName>(event: K, fn: GwenRuntimeHooks[K]): void;
+  /** Register a typed listener for a declared hook event. Returns the function that removes it. */
+  hook<K extends GwenRuntimeHookName>(event: K, fn: GwenRuntimeHooks[K]): () => void;
 
   /** Remove a typed listener for a declared hook event. */
   removeHook<K extends GwenRuntimeHookName>(event: K, fn: GwenRuntimeHooks[K]): void;

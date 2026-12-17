@@ -10,6 +10,7 @@
 
 import type { GwenEngineBase } from "./plugin.js";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "./runtime-hooks.js";
+import type { GwenSceneName } from "./scene-names.js";
 
 /** Discriminant for the runtime object that owns a scope. */
 export type GwenScopeType = "engine" | "plugin" | "scene" | "actor" | "system";
@@ -27,6 +28,15 @@ export interface GwenScopeMeta {
 }
 
 /**
+ * What a scope is doing.
+ * - `active`: its handlers run.
+ * - `covered`: its scene is under a modal overlay. Update-phase handlers are skipped; render and events run.
+ * - `asleep`: its scene sleeps (`keepAlive`). No handler runs.
+ * - `dormant`: paused on its own (`pause()`, a released pooled actor). No handler runs.
+ */
+export type GwenScopeState = "active" | "covered" | "asleep" | "dormant";
+
+/**
  * Public contract for a GWEN execution scope.
  *
  * Plugin authors type their scope references as `IGwenScope` (from `@gwenjs/schema`)
@@ -37,6 +47,14 @@ export interface IGwenScope {
   readonly meta: GwenScopeMeta;
   readonly engine: GwenEngineBase;
   readonly parent: IGwenScope | null;
+  /** What this scope is doing. See {@link GwenScopeState}. */
+  readonly state: GwenScopeState;
+  /** The scene scope that owns this scope, or `null` (a scope created outside any scene). */
+  readonly owner: IGwenScope | null;
+  /** Name of the scene that owns this scope (its own name for a scene scope), or `null`. */
+  readonly scene: GwenSceneName | null;
+  /** `true` when the update-phase handlers of this scope get real time (no `timeScale`, no hold). */
+  readonly realTime: boolean;
   /** `true` when the scope's hooks are silenced (pool dormancy). */
   readonly paused: boolean;
   /** Number of active hook subscriptions in this scope. */
@@ -45,6 +63,11 @@ export interface IGwenScope {
   readonly childCount: number;
   /** Number of pending cleanup callbacks. */
   readonly cleanupCount: number;
+  /**
+   * Call `fn` each time `state` changes, with the new and the previous state. Returns the
+   * function that stops it. Replaces a per-frame poll of `paused`.
+   */
+  onStateChange(fn: (state: GwenScopeState, previous: GwenScopeState) => void): () => void;
   /** Subscribe to a runtime hook. Returns an unsubscribe function. */
   hook<K extends GwenRuntimeHookName>(name: K, fn: GwenRuntimeHooks[K]): () => void;
   /** Register a cleanup callback — executed LIFO when this scope is disposed. */

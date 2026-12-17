@@ -37,7 +37,9 @@ function plainEngine(): GwenEngineBase {
       return undefined;
     },
     hooks: {
-      hook() {},
+      hook() {
+        return () => {};
+      },
       removeHook() {},
     },
     logger,
@@ -58,6 +60,13 @@ function foreignScope(): IGwenScope {
     engine: plainEngine(),
     parent: null,
     paused: false,
+    state: "active",
+    owner: null,
+    scene: null,
+    realTime: false,
+    onStateChange() {
+      return () => {};
+    },
     hookCount: 0,
     childCount: 0,
     cleanupCount: 0,

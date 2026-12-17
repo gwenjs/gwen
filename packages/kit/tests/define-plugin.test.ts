@@ -59,7 +59,9 @@ function plainEngine(): GwenEngine {
       return undefined;
     },
     hooks: {
-      hook() {},
+      hook() {
+        return () => {};
+      },
       removeHook() {},
     },
     logger,
