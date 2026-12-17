@@ -9,8 +9,17 @@ const REPO_ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const DECLARATION = path.join(REPO_ROOT, "packages/schema/src/runtime-hooks.ts");
 
 const VIEWPORT_HOOKS = new Set(["viewport:add", "viewport:resize", "viewport:remove"]);
-/** Hooks declared before their core firing site exists. Remove `zone:status` with #1307 (ZONE-1). */
-const DECLARED_AHEAD: ReadonlySet<string> = new Set(["zone:status"]);
+/**
+ * Hooks declared before their core firing site exists. Remove `zone:status` with #1307 (ZONE-1).
+ * Remove the four `scene:` hooks with the scene runtime (#1269 RUN-3a and later).
+ */
+const DECLARED_AHEAD: ReadonlySet<string> = new Set([
+  "zone:status",
+  "scene:stack",
+  "scene:sleep",
+  "scene:wake",
+  "scene:error",
+]);
 const FIRING_CALLEES = new Set([
   "callHook",
   "callHookWith",

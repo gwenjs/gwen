@@ -27,11 +27,13 @@ export const FRAMEWORK_OWNER = "framework provider";
 
 /**
  * When the engine provides a service key. `dev` = provided only under `__GWEN_DEV__`.
+ * `never` = typed in `GwenEngineServices`, installed by no engine of this package (`scenes`
+ * until the scene runtime exists): it never counts as installed.
  * A `dev` key never counts as installed, except for a `devOnly` declaration. A declaration
  * without `devOnly` that requires it fails with `APP:SERVICE_PROVIDER_MISSING` unless it lists
  * the key in `requires.optional`.
  */
-type EngineKeyAvailability = "always" | "dev";
+type EngineKeyAvailability = "always" | "dev" | "never";
 
 /**
  * Availability of every engine-owned service key. Every new engine key must state its
@@ -43,6 +45,7 @@ const ENGINE_SERVICE_KEYS: Record<GwenEngineServiceKey, EngineKeyAvailability> =
   "wasm:bridge": "always",
   memory: "always",
   introspection: "dev",
+  scenes: "never",
   "transform:2d": "always",
   "transform:3d": "always",
 };
