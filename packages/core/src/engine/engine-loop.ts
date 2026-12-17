@@ -483,7 +483,7 @@ export class EngineLoop {
       this._flushIdle();
       // Inner finally clears each phase. This covers a throw between those tries.
       if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
-      leaveFrame(this.deps.owner, scopeSet);
+      leaveFrame(scopeSet);
       popEngine(this.deps.owner, previousEngine);
     }
   }

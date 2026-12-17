@@ -33,7 +33,6 @@ export interface SceneInstance {
   readonly onExit: readonly (() => void | Promise<void>)[];
   /** True once every `onEnter` ended. Only an entered instance runs its `onExit`. */
   entered: boolean;
-  /** The names of the systems this instance installed, in install order. */
   readonly installed: string[];
 }
 
@@ -144,33 +143,31 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   return instance;
 }
 
-/** Uninstall `installed`, last first. An `unuse` that rejects is logged: the others still run. */
+/** Uninstall the systems of `instance`, last first. An `unuse` that rejects is logged. */
 async function unuseInstalled(
   engine: SceneEngine,
-  installed: readonly string[],
-  scene: GwenSceneName,
+  instance: SceneInstance,
   when: string,
 ): Promise<void> {
-  for (const name of [...installed].reverse()) {
+  for (const name of [...instance.installed].reverse()) {
     try {
       await engine.unuse(name);
     } catch (unuseError) {
       engine.logger
         .child("scene-setup")
-        .error(`unuse threw after ${when}`, { scene, error: String(unuseError) });
+        .error(`unuse threw after ${when}`, { scene: instance.name, error: String(unuseError) });
     }
   }
 }
 
 /**
- * Leave `instance`: run its `onExit` callbacks in call order, uninstall the systems it installed,
- * then destroy it. A system left installed would keep its name and hide a later instance of the
- * same scene. An `unuse` that rejects is logged and the others still run, as when an enter fails.
+ * Leave `instance`: run its `onExit` callbacks, uninstall the systems it installed (one left
+ * installed would hide a later instance of the same scene), then destroy it.
  */
 export async function leaveInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
   try {
     if (instance.entered) await exitInstance(engine, instance);
-    await unuseInstalled(engine, instance.installed, instance.name, "the scene left");
+    await unuseInstalled(engine, instance, "the scene left");
   } finally {
     destroyInstance(engine, instance);
   }
@@ -181,9 +178,6 @@ export async function leaveInstance(engine: SceneEngine, instance: SceneInstance
  * `onEnter` gets `params` and `{ from, fresh: true }`. On a failure the instance is destroyed,
  * `scene:error` fires once, the failure is reported once (`context.hook === "scene:enter"`) and
  * the error is rethrown.
- *
- * @param from   The scene left, or null at start.
- * @param params What the caller of `replace` passed.
  */
 export async function enterInstance(
   engine: SceneEngine,
@@ -220,7 +214,7 @@ async function failInstance(
   error: unknown,
 ): Promise<void> {
   const log = engine.logger.child("scene-setup");
-  await unuseInstalled(engine, installed, instance.name, "onEnter failed");
+  await unuseInstalled(engine, instance, "onEnter failed");
   try {
     destroyInstance(engine, instance);
   } catch (cleanupError) {
