@@ -181,8 +181,15 @@ async function listenContacts(
   });
 }
 
+const started = new WeakSet<GwenEngine>();
+
+/** One real frame: before-update steps the adapter, then update dispatches its events. */
 async function update(engine: GwenEngine): Promise<void> {
-  await engine.hooks.callHook("engine:update", 0.016);
+  if (!started.has(engine)) {
+    await engine.startExternal();
+    started.add(engine);
+  }
+  await engine.advance(0.016);
 }
 
 it("dispatches contacts on engine:update through the per-engine registry", async () => {
@@ -201,6 +208,92 @@ it("dispatches contacts on engine:update through the per-engine registry", async
   expect(received[0]).toEqual({
     entityA,
     entityB,
+    aColliderId: 7,
+    bColliderId: 8,
+    started: true,
+  });
+});
+
+it("a frame queued during a freeze is not dispatched and is delivered once after resume", async () => {
+  const engine = await openEngine();
+  const box = harness(LAYOUT_16);
+  await usePlugin(engine, "freeze-plugin", box);
+  const entityA = engine.createEntity();
+  const entityB = engine.createEntity();
+  box.owners.set(1, entityA);
+  box.owners.set(2, entityB);
+  const received: CollisionContact[] = [];
+  await listenContacts(engine, received);
+  await engine.startExternal();
+  engine.timeScale = 0;
+  box.frames.push(frame16([[1, 2, 7, 8, true]]));
+  await engine.advance(0.016);
+  expect(received.length).toBe(0);
+  expect(box.frames.length).toBe(1);
+  engine.timeScale = 1;
+  await engine.advance(0.016);
+  expect(received.length).toBe(1);
+  expect(received[0]).toEqual({
+    entityA,
+    entityB,
+    aColliderId: 7,
+    bColliderId: 8,
+    started: true,
+  });
+  expect(box.frames.length).toBe(0);
+  engine.timeScale = 0;
+  box.frames.push(frame16([[1, 2, 9, 10, true]]));
+  await engine.advance(0.016);
+  expect(received.length).toBe(1);
+  expect(box.frames.length).toBe(1);
+});
+
+it("one plugin object on two engines: the frozen engine dispatches nothing, the running one does", async () => {
+  const engineA = await openEngine();
+  const engineB = await openEngine();
+  const boxes: Harness[] = [];
+  const plugin = api.createPhysicsPlugin(
+    "one-object",
+    SERVICE_KEY,
+    () => {
+      const box = harness(LAYOUT_16);
+      boxes.push(box);
+      return box.adapter;
+    },
+    { defaults: {} },
+  )();
+  await engineA.use(plugin);
+  await engineB.use(plugin);
+  const boxA = boxes[0];
+  const boxB = boxes[1];
+  const entityA1 = engineA.createEntity();
+  const entityA2 = engineA.createEntity();
+  const entityB1 = engineB.createEntity();
+  const entityB2 = engineB.createEntity();
+  boxA?.owners.set(1, entityA1);
+  boxA?.owners.set(2, entityA2);
+  boxB?.owners.set(1, entityB1);
+  boxB?.owners.set(2, entityB2);
+  const receivedA: CollisionContact[] = [];
+  const receivedB: CollisionContact[] = [];
+  await listenContacts(engineA, receivedA);
+  await listenContacts(engineB, receivedB);
+  await engineA.startExternal();
+  await engineB.startExternal();
+  engineA.timeScale = 0;
+  boxA?.frames.push(frame16([[1, 2, 5, 6, true]]));
+  boxB?.frames.push(frame16([[1, 2, 7, 8, true]]));
+  // Registered after the plugin's own hook: B has stepped when the frozen engine runs a whole frame.
+  engineB.hooks.hook("engine:before-update", async () => {
+    await engineA.advance(0.016);
+  });
+  await engineB.advance(0.016);
+  expect(receivedA.length).toBe(0);
+  expect(boxA?.frames.length).toBe(1);
+  expect(receivedB.length).toBe(1);
+  expect(receivedB[0]).toEqual({
+    entityA: entityB1,
+    entityB: entityB2,
     aColliderId: 7,
     bColliderId: 8,
     started: true,
