@@ -26,7 +26,7 @@
  * ```
  */
 
-import type { GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
+import type { GwenSceneName, GwenSceneOptions, ScenePreloadEvent } from "@gwenjs/schema";
 import { _withSceneContext } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { engineContext } from "../../engine/context";
@@ -36,6 +36,9 @@ import type { SystemHandle } from "./system-handle";
 import type {} from "../engine-plugin";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
+
+/** The options of a scene: the third argument of `defineScene`. */
+export type SceneOptions = GwenSceneOptions;
 
 /** Minimal scene registry interface passed to scene factories. */
 export interface SceneRegistry {
@@ -90,6 +93,10 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
    * can identify scenes without executing the factory.
    */
   readonly sceneName: N;
+  /** The factory given to `defineScene`. `defineScene` never runs it. */
+  readonly factory: () => void;
+  /** The options given to `defineScene`, absent when there were none. */
+  readonly options?: SceneOptions;
 }
 
 // ── Implementation ────────────────────────────────────────────────────────────
@@ -125,6 +132,7 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  *
  * @param name    Unique scene name (used by the engine router).
  * @param factory Called once at bootstrap to declare systems and hooks.
+ * @param options Options of the scene. Kept as data on the returned `SceneFactory`.
  *
  * @example
  * ```typescript
@@ -140,6 +148,7 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
 export function defineScene<const N extends GwenSceneName>(
   name: N,
   factory: () => void,
+  options?: SceneOptions,
 ): SceneFactory<N> {
   // The SceneDefinition is engine-independent — factory runs once.
   let _def: SceneDefinition<N> | null = null;
@@ -176,5 +185,9 @@ export function defineScene<const N extends GwenSceneName>(
     return _def;
   };
 
-  return Object.assign(call, { sceneName: name });
+  return Object.assign(call, {
+    sceneName: name,
+    factory,
+    ...(options !== undefined ? { options } : {}),
+  });
 }

@@ -11,7 +11,7 @@
  * - `onPreload(cb)` — callback while this scene is the preload target
  */
 
-import type { ScenePreloadEvent } from "@gwenjs/schema";
+import type { SceneEnterInfo, ScenePreloadEvent } from "@gwenjs/schema";
 import { GwenContextError, GwenContextErrorCodes, engineContext } from "../../engine/context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { ContextSlot } from "../../engine/context-slot";
@@ -26,11 +26,26 @@ import { sceneDev } from "./dev-seam.js";
 
 // ─── Internal context type ────────────────────────────────────────────────────
 
+/**
+ * A callback of `onEnter`. `info` is given by `startScenes` only: the old path calls it with `params`.
+ */
+export type SceneEnterCallback = (
+  params?: Record<string, unknown>,
+  info?: SceneEnterInfo,
+) => void | Promise<void>;
+
 export interface SceneSetupContext {
   systems: GwenPlugin[];
   handles: SystemHandle[];
-  onEnterCb?: (params?: Record<string, unknown>) => void | Promise<void>;
+  onEnterCb?: SceneEnterCallback;
   onExitCb?: () => void | Promise<void>;
+  /**
+   * Set only by the per-call builder of `scene-setup.ts`. `onEnter` pushes to it, in call order.
+   * A context without it (`_withSceneContext`) keeps the one-callback overwrite of `onEnterCb`.
+   */
+  onEnterCbs?: SceneEnterCallback[];
+  /** Same as `onEnterCbs`, for `onExit`. Nothing reads it yet. */
+  onExitCbs?: Array<() => void | Promise<void>>;
   onTransitionExitCb?: (payload: { from: string; to: string }) => void | Promise<void>;
   onTransitionEnterCb?: (payload: { from: string; to: string }) => void | Promise<void>;
   onPreloadCbs: Array<(event: ScenePreloadEvent) => void | Promise<void>>;
@@ -102,6 +117,14 @@ export function _withSceneContext(factory: () => void, owner?: object): SceneSet
   });
 
   return ctx;
+}
+
+/**
+ * Run `fn` with `ctx` as the active scene context, then restore the previous one.
+ * @internal
+ */
+export function _runInSceneContext<T>(ctx: SceneSetupContext, fn: () => T): T {
+  return _sceneCtx.run(ctx, fn);
 }
 
 /**
@@ -187,12 +210,13 @@ export function useSystem(plugin: GwenPlugin & Partial<DiscoverablePlugin>): Sys
  * })
  * ```
  */
-export function onEnter(cb: (params?: Record<string, unknown>) => void | Promise<void>): void {
+export function onEnter(cb: SceneEnterCallback): void {
   const ctx = _getActiveSceneContext();
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onEnter");
   }
-  ctx.onEnterCb = cb;
+  if (ctx.onEnterCbs) ctx.onEnterCbs.push(cb);
+  else ctx.onEnterCb = cb;
 }
 
 /**
@@ -216,7 +240,8 @@ export function onExit(cb: () => void | Promise<void>): void {
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onExit");
   }
-  ctx.onExitCb = cb;
+  if (ctx.onExitCbs) ctx.onExitCbs.push(cb);
+  else ctx.onExitCb = cb;
 }
 
 /**
