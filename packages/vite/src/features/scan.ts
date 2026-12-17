@@ -17,23 +17,46 @@ import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pi
 import type { FeatureUse } from "./names.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
-type Api = "defineScene" | "onPreload" | "useScenes" | "sceneRuntimeOf";
+type Api =
+  | "defineScene"
+  | "onPreload"
+  | "useScenes"
+  | "sceneRuntimeOf"
+  | "useService"
+  | "inject"
+  | "tryInject";
 
-const APIS: readonly Api[] = ["defineScene", "onPreload", "useScenes", "sceneRuntimeOf"];
+const APIS: readonly Api[] = [
+  "defineScene",
+  "onPreload",
+  "useScenes",
+  "sceneRuntimeOf",
+  "useService",
+  "inject",
+  "tryInject",
+];
+
+/** `inject` and `tryInject` are methods: their bare name is no source, a member or an alias is. */
+const BARE: readonly Api[] = APIS.filter((api) => api !== "inject" && api !== "tryInject");
 
 function apiOf(name: string | null): Api | null {
   return APIS.find((api) => api === name) ?? null;
 }
 
-/** True for the functions whose result is the scene navigator. */
+/** True for the functions that give the scene navigator, or can: `useService("scenes")`. */
 function isNavigatorApi(api: Api): boolean {
-  return api === "useScenes" || api === "sceneRuntimeOf";
+  return api !== "defineScene" && api !== "onPreload";
+}
+
+/** True for the functions that read the navigator from a key. */
+function isKeyed(api: Api): boolean {
+  return api === "useService" || api === "inject" || api === "tryInject";
 }
 
 const HOLD = "holdSimulation";
 
 /** A module with none of these words has no use the scan can find: it is not parsed. */
-const TRIGGERS: readonly string[] = [...APIS, HOLD, "inject", "Inject", "useService"];
+const TRIGGERS: readonly string[] = [...APIS, HOLD, "Inject"];
 
 /** True when the text of a module can hold a use: a cheap test before the parse. */
 export function mayUseFeatures(code: string): boolean {
@@ -82,7 +105,6 @@ interface ModuleFacts {
   /** Identifier nodes that read a value, by name. */
   readonly references: Map<string, Node[]>;
   readonly members: Node[];
-  readonly calls: Node[];
   readonly patterns: Node[];
   /** The word `holdSimulation`, as an identifier or a whole string, outside types. */
   readonly holds: Node[];
@@ -140,7 +162,6 @@ function collect(program: Program): ModuleFacts {
     parents: new Map(),
     references: new Map(),
     members: [],
-    calls: [],
     patterns: [],
     holds: [],
   };
@@ -167,9 +188,6 @@ function collect(program: Program): ModuleFacts {
           return;
         case "MemberExpression":
           facts.members.push(node);
-          return;
-        case "CallExpression":
-          facts.calls.push(node);
           return;
         case "ObjectPattern":
           facts.patterns.push(node);
@@ -207,20 +225,20 @@ class Scan {
   ) {}
 
   run(): void {
-    for (const api of APIS) this.alias(api, api);
-    this.readModuleSyntax();
+    for (const api of BARE) this.alias(api, api);
+    this.readImports();
     for (const node of this.facts.holds) this.use("simulationHold", node, "`holdSimulation`");
     for (const pattern of this.facts.patterns) this.readPattern(pattern);
     for (const member of this.facts.members) {
       const api = apiOf(memberName(member));
       if (api !== null) this.apiReference(api, member);
     }
-    for (const call of this.facts.calls) this.readInject(call);
     // A name is queued once. Its pass can queue new names (an alias of an alias).
     for (let index = 0; index < this.queue.length; index += 1) {
       const name = this.queue[index];
       if (name !== undefined) this.readReferences(name);
     }
+    this.readExports();
   }
 
   private use(feature: string, node: Node, what: string, doubt = false): void {
@@ -244,41 +262,53 @@ class Scan {
     this.use("sceneHistory", node, what, true);
   }
 
-  /** Imports (aliases) and exports (a navigator function under another name). */
-  private readModuleSyntax(): void {
+  private readImports(): void {
     for (const statement of this.program.body) {
-      if (statement.type === "ImportDeclaration") {
-        if (statement.importKind === "type") continue;
-        for (const spec of statement.specifiers) {
-          if (spec.type !== "ImportSpecifier" || spec.importKind === "type") continue;
-          this.alias(spec.local.name, apiOf(nameOf(spec.imported)));
-        }
-      } else if (statement.type === "ExportNamedDeclaration" && statement.exportKind !== "type") {
-        for (const spec of statement.specifiers) {
-          const local = nameOf(spec.local);
-          // With a source the local name is the imported one. Without, it is a binding of this module.
-          const api = statement.source === null ? this.aliases.get(local) : apiOf(local);
-          if (api === undefined || api === null || !isNavigatorApi(api)) continue;
-          if (nameOf(spec.exported) !== api)
-            this.doubt(spec, `\`${api}\` exported under another name`);
-        }
+      if (statement.type !== "ImportDeclaration" || statement.importKind === "type") continue;
+      for (const spec of statement.specifiers) {
+        if (spec.type !== "ImportSpecifier" || spec.importKind === "type") continue;
+        this.alias(spec.local.name, apiOf(nameOf(spec.imported)));
       }
     }
   }
 
+  /**
+   * Exports, once every navigator and alias is known: a navigator, or a function that gives it
+   * under another name, leaves the module.
+   */
+  private readExports(): void {
+    for (const statement of this.program.body) {
+      if (statement.type !== "ExportNamedDeclaration" || statement.exportKind === "type") continue;
+      for (const spec of statement.specifiers) {
+        const local = nameOf(spec.local);
+        // With a source the local name is the imported one. Without, it is a binding of this module.
+        if (statement.source === null && this.navigators.has(local)) {
+          this.doubt(spec, "a scene navigator exported by its module");
+          continue;
+        }
+        const api = statement.source === null ? this.aliases.get(local) : apiOf(local);
+        if (api === undefined || api === null || !isNavigatorApi(api)) continue;
+        if (nameOf(spec.exported) !== api)
+          this.doubt(spec, `\`${api}\` exported under another name`);
+      }
+    }
+  }
+
+  /** True when `declarator` is a top-level `export const|let|var`. */
+  private isExported(declarator: Node): boolean {
+    const declaration = this.facts.parents.get(declarator);
+    const outer = declaration === undefined ? undefined : this.facts.parents.get(declaration);
+    return outer?.type === "ExportNamedDeclaration";
+  }
+
   /** `x.inject("scenes")`, `x.tryInject("scenes")` and `useService("scenes")` give the navigator. */
-  private readInject(call: Node): void {
+  private readKeyed(api: Api, call: Node): void {
     if (call.type !== "CallExpression") return;
-    const name =
-      call.callee.type === "Identifier" && call.callee.name === "useService"
-        ? "useService"
-        : memberName(call.callee);
-    if (name !== "inject" && name !== "tryInject" && name !== "useService") return;
     const key = call.arguments[0];
     if (key === undefined) return;
     const text = literalKey(key);
     if (text === "scenes") this.navigatorValue(call);
-    else if (text === null) this.doubt(call, `\`${name}()\` with a key the scan cannot read`);
+    else if (text === null) this.doubt(call, `\`${api}()\` with a key the scan cannot read`);
   }
 
   /** `const { defineScene: ds } = anything`: `ds` is the function. */
@@ -320,12 +350,16 @@ class Scan {
         this.use("scenes", parent, "`defineScene()`");
         this.found.push(...sceneOptionUses(parent));
       } else if (api === "onPreload") this.use("scenePreload", parent, "`onPreload()`");
+      else if (isKeyed(api)) this.readKeyed(api, parent);
       else this.navigatorValue(parent);
     } else if (
       parent.type === "VariableDeclarator" &&
       parent.init === value &&
       parent.id.type === "Identifier"
     ) {
+      if (isNavigatorApi(api) && this.isExported(parent)) {
+        this.doubt(parent, `\`${api}\` exported by its module`);
+      }
       this.alias(parent.id.name, api);
     } else if (isNavigatorApi(api) && !INERT.has(parent.type)) {
       this.doubt(node, `\`${api}\` is used as a value`);
@@ -348,6 +382,7 @@ class Scan {
       }
       case "VariableDeclarator":
         if (parent.init !== value) return;
+        if (this.isExported(parent)) this.doubt(parent, "a scene navigator exported by its module");
         if (parent.id.type === "Identifier") this.navigator(parent.id.name);
         else this.navigatorPattern(parent.id);
         return;
