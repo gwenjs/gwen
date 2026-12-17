@@ -403,6 +403,14 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     expect([...afterSwap, alive(arenaId), alive(otherId)]).toEqual([true, true, true, false]);
   });
 
+  it("after a swap, the swapped scene's actors stay alive and its new handle despawns them on leave", async () => {
+    const { engine, arenaId, alive } = await twoScenesSharingAnActor();
+    const afterSwap = alive(arenaId);
+    await engine.hooks.callHook("scene:beforeLeave", "Arena");
+
+    expect([afterSwap, alive(arenaId)]).toEqual([true, false]);
+  });
+
   it("two engines are both swapped", async () => {
     const a = await boot();
     const b = await boot();
