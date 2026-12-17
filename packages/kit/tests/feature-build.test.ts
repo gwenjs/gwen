@@ -40,11 +40,12 @@ export const fail = () => featureDisabled("AUDIO", "audioTimeScale", "followTime
 `;
 
 // Both vitest projects load this file. One project is enough for real builds.
-describe.runIf(__GWEN_DEV__)("featureDisabled in prod builds", () => {
+describe("featureDisabled in prod builds", () => {
   let dir = "";
   let run = 0;
 
   beforeAll(() => {
+    if (!__GWEN_DEV__) return;
     dir = mkdtempSync(path.join(os.tmpdir(), "gwen-kit-feature-"));
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "package.json"), '{ "name": "fixture", "type": "module" }');
@@ -99,28 +100,39 @@ describe.runIf(__GWEN_DEV__)("featureDisabled in prod builds", () => {
       : undefined;
   }
 
-  it("prod builds on, off, no define", async () => {
-    expect(await outcomeOf({ __GWEN_AUDIO_TIMESCALE__: "true" }), "flag on").toBe("followed");
-    const off = await outcomeOf({ __GWEN_AUDIO_TIMESCALE__: "false" });
-    expect(off, "flag off").toEqual(expect.stringMatching(/^AUDIO:FEATURE_DISABLED\|/));
-    expect(off, "flag off").toEqual(
-      expect.stringContaining("features.audioTimeScale is off (followTimeScale)"),
-    );
-    expect(await outcomeOf({}), "no define").toBe("followed");
-  }, 60_000);
+  it.runIf(__GWEN_DEV__)(
+    "prod builds on, off, no define",
+    async () => {
+      expect(await outcomeOf({ __GWEN_AUDIO_TIMESCALE__: "true" }), "flag on").toBe("followed");
+      const off = await outcomeOf({ __GWEN_AUDIO_TIMESCALE__: "false" });
+      expect(off, "flag off").toEqual(expect.stringMatching(/^AUDIO:FEATURE_DISABLED\|/));
+      expect(off, "flag off").toEqual(
+        expect.stringContaining("features.audioTimeScale is off (followTimeScale)"),
+      );
+      expect(await outcomeOf({}), "no define").toBe("followed");
+    },
+    60_000,
+  );
 
-  it("unused helper leaves no text", async () => {
-    for (const dev of ["true", "false"]) {
-      const text = readFileSync(await bundle("unused.ts", { __GWEN_DEV__: dev }, true), "utf8");
-      expect(text, `dev ${dev}`).not.toContain("needs the build feature");
-      expect(text, `dev ${dev}`).not.toContain("FEATURE_DISABLED");
-    }
-    // The same build holds both texts as soon as the helper is called.
-    const withDev = readFileSync(await bundle("called.ts", { __GWEN_DEV__: "true" }, true), "utf8");
-    expect(withDev).toContain("needs the build feature");
-    expect(withDev).toContain("FEATURE_DISABLED");
-    const prod = readFileSync(await bundle("called.ts", { __GWEN_DEV__: "false" }, true), "utf8");
-    expect(prod).toContain("FEATURE_DISABLED");
-    expect(prod).not.toContain("needs the build feature");
-  }, 60_000);
+  it.runIf(__GWEN_DEV__)(
+    "unused helper leaves no text",
+    async () => {
+      for (const dev of ["true", "false"]) {
+        const text = readFileSync(await bundle("unused.ts", { __GWEN_DEV__: dev }, true), "utf8");
+        expect(text, `dev ${dev}`).not.toContain("needs the build feature");
+        expect(text, `dev ${dev}`).not.toContain("FEATURE_DISABLED");
+      }
+      // The same build holds both texts as soon as the helper is called.
+      const withDev = readFileSync(
+        await bundle("called.ts", { __GWEN_DEV__: "true" }, true),
+        "utf8",
+      );
+      expect(withDev).toContain("needs the build feature");
+      expect(withDev).toContain("FEATURE_DISABLED");
+      const prod = readFileSync(await bundle("called.ts", { __GWEN_DEV__: "false" }, true), "utf8");
+      expect(prod).toContain("FEATURE_DISABLED");
+      expect(prod).not.toContain("needs the build feature");
+    },
+    60_000,
+  );
 });
