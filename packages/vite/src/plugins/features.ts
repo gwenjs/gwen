@@ -1,9 +1,23 @@
 /**
  * `gwen:features`: sets the build flags of the optional engine features, so a game pays only for
  * what it uses.
+ *
+ * - `features.<name>` in the option: `true` keeps the feature, `false` leaves it out.
+ * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
+ * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on.
+ *   The modules that read a flag wait for the end of the scan, then get the value: the flag
+ *   follows what is bundled, not what is under `src/`.
  */
 import type { Plugin } from "vite";
-import type { FeaturesOption } from "../features/flags.js";
+import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
+import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
+import { FeatureGraph } from "../features/graph.js";
+import { featureUsesIn } from "../features/scan.js";
+import { flagEdits } from "../features/replace.js";
+
+export { featureUsesIn } from "../features/scan.js";
+export type { FeatureUse } from "../features/names.js";
+export type { FeaturesOption } from "../features/flags.js";
 
 /** What the plugin decided, for tests and build reports. */
 export interface GwenFeaturesApi {
@@ -14,14 +28,96 @@ export interface GwenFeaturesApi {
 /**
  * The `gwen:features` plugin.
  *
- * @param _features - The `features` option of `gwen()`.
+ * @param features - The `features` option of `gwen()`.
  */
 export function gwenFeaturesPlugin(
-  _features: () => FeaturesOption | undefined = () => undefined,
+  features: () => FeaturesOption | undefined = () => undefined,
 ): Plugin<GwenFeaturesApi> {
+  let build = false;
+  let plan: FeaturePlan = planFeatures();
+  /** Flags with no value before the scan. Empty in dev. */
+  let open: ReadonlySet<string> = new Set();
+  const graphs = new Map<string, FeatureGraph>();
+  const graphOf = (name: string): FeatureGraph => {
+    let graph = graphs.get(name);
+    if (graph === undefined) {
+      graph = new FeatureGraph();
+      graphs.set(name, graph);
+    }
+    return graph;
+  };
+
   return {
     name: "gwen:features",
     enforce: "pre",
-    api: { flags: () => new Map() },
+
+    api: {
+      flags: (environment = "client") => graphs.get(environment)?.values ?? new Map(),
+    },
+
+    config(_userConfig, env) {
+      build = env.command === "build";
+      const option = features() ?? {};
+      plan = planFeatures(option);
+      if (!build) {
+        // Dev: an absent flag reads as on. Only what the option fixes is defined.
+        const fixed = new Map<string, boolean>();
+        for (const entry of plan.table) {
+          const value = option[entry.name];
+          if (value !== undefined) fixed.set(entry.name, value);
+        }
+        open = new Set();
+        return { define: definesOf(plan, fixed) };
+      }
+      const certain = resolveFeatures(plan, undefined);
+      open = new Set(plan.table.filter((entry) => !certain.has(entry.name)).map((e) => e.flag));
+      return { define: definesOf(plan, certain) };
+    },
+
+    buildStart() {
+      if (build) graphOf(this.environment.name).start(this.meta.watchMode);
+    },
+
+    moduleParsed(info) {
+      if (!build) return;
+      const graph = graphOf(this.environment.name);
+      const fresh = graph.parsed(info.id, [...info.importedIds, ...info.dynamicallyImportedIds]);
+      // An external import is never parsed. Until the bundler says so, it counts as a module
+      // to wait for: ask it.
+      for (const dependency of fresh) {
+        if (dependency.startsWith("\0")) continue;
+        this.resolve(dependency, info.id).then(
+          (resolved) => {
+            if (resolved === null || resolved.external !== false) graph.external(dependency);
+          },
+          () => graph.external(dependency),
+        );
+      }
+    },
+
+    async transform(code, id) {
+      if (!build) return null;
+      const graph = graphOf(this.environment.name);
+      if (this.getModuleInfo(id)?.isEntry === true) graph.expect(id);
+      try {
+        graph.record(id, featureUsesIn(code, id));
+      } catch (error) {
+        // The modules that wait for the scan must not keep the failed build open.
+        graph.abort();
+        throw error;
+      }
+      if (![...open].some((flag) => code.includes(flag))) return null;
+      // This module reads a flag the scan decides: it waits for every other module.
+      const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
+      if (values === undefined) return null;
+      return flagEdits(id, code, definesOf(plan, values)) ?? null;
+    },
+
+    buildEnd(error) {
+      if (!build) return;
+      const graph = graphOf(this.environment.name);
+      if (error !== undefined) graph.abort();
+      else graph.finish((found) => resolveFeatures(plan, found));
+    },
   };
 }
