@@ -250,6 +250,7 @@ describe("scene navigation queue", () => {
   it("startScenes provides the navigator", async () => {
     const unknown = await boot();
     const known = await boot();
+    const bare = await boot();
     const log: string[] = [];
     const before = unknown.disposables.size;
     const provideBefore = unknown.tryInject("scenes");
@@ -257,18 +258,22 @@ describe("scene navigation queue", () => {
     const none = await startScenes(unknown, manifestOf(loggedScene("A", log)), "Nope");
     const missing = await startScenes(unknown, manifestOf(), undefined);
     await startScenes(known, manifestOf(loggedScene("A", log)), "A");
+    const bareBefore = bare.disposables.size;
+    await startScenes(bare, manifestOf(), undefined);
 
     expect({
       before: provideBefore,
       results: [none, missing],
-      disposables: unknown.disposables.size - before,
+      disposables: [unknown.disposables.size - before, bare.disposables.size - bareBefore],
+      bareCurrent: navigatorOf(bare).current,
       unknownCurrent: navigatorOf(unknown).current,
       knownCurrent: navigatorOf(known).current,
       log,
     }).toEqual({
       before: undefined,
       results: [undefined, undefined],
-      disposables: 0,
+      disposables: [0, 0],
+      bareCurrent: null,
       unknownCurrent: null,
       knownCurrent: "A",
       log: ["enter:A"],

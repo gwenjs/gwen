@@ -107,6 +107,7 @@ describe("scene replace", () => {
       leaving = resolve;
     });
     const seen: { reasons: readonly string[]; current: string | null }[] = [];
+    const entering: (string | null)[] = [];
     let ticks = 0;
     const Counter = defineSystem("ReplaceCounter", () => {
       onUpdate(() => {
@@ -125,6 +126,9 @@ describe("scene replace", () => {
     });
     const B = defineScene("B", () => {
       useSystem(Counter());
+      onEnter(() => {
+        entering.push(navigatorOf(engine).current);
+      });
     });
     try {
       await startScenes(engine, manifestOf(A, B), "A");
@@ -138,8 +142,9 @@ describe("scene replace", () => {
       const reasonsAfter = [...engine.time.simulationHoldReasons];
       await engine.advance(1 / 60);
 
-      expect({ seen, ticksDuring, reasonsAfter, ticksAfter: ticks }).toEqual({
+      expect({ seen, entering, ticksDuring, reasonsAfter, ticksAfter: ticks }).toEqual({
         seen: [{ reasons: ["navigation"], current: "A" }],
+        entering: ["A"],
         ticksDuring: 0,
         reasonsAfter: [],
         ticksAfter: 1,
