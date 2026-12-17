@@ -358,6 +358,51 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     ]).toEqual([true, false, true]);
   });
 
+  /** Arena (old, then new) and Other (v1, then v2 without the actor) share one actor. */
+  async function twoScenesSharingAnActor() {
+    const engine = await boot();
+    const Hp = defineComponent({ name: "ShareHp", schema: { hp: Types.f32 } });
+    const HpPrefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
+    const spawners = new Map<string, () => EntityId>();
+    const make = (tag: string) => {
+      const Unit = defineActor("ShareUnit", HpPrefab, () => ({ tag }));
+      const Arena = defineScene("Arena", () => {
+        const handle = useActor(Unit);
+        spawners.set(tag, () => handle.spawn());
+      });
+      return { Unit, Arena };
+    };
+    const first = make("old");
+    const second = make("new");
+    const Other = defineScene("Other", () => {
+      const handle = useActor(first.Unit);
+      spawners.set("other", () => handle.spawn());
+    });
+    const OtherV2 = defineScene("Other", () => {});
+    await install(engine, first.Arena);
+    await install(engine, Other);
+    await engine.hooks.callHook("scene:enter", "Arena");
+    const spawn = (tag: string): EntityId => {
+      const id = spawners.get(tag)?.();
+      if (id === undefined) throw new Error(`no handle for ${tag}`);
+      return id;
+    };
+    const arenaId = spawn("old");
+    const otherId = spawn("other");
+    await hotReplaceScene(first.Arena, second.Arena);
+    const alive = (id: EntityId): boolean => second.Unit._instances.has(id);
+    return { engine, arenaId, otherId, alive, swapOther: () => hotReplaceScene(Other, OtherV2) };
+  }
+
+  it("a swap of one scene leaves the ids of another scene sharing the actor and hands its own to its new handle", async () => {
+    const { arenaId, otherId, alive, swapOther } = await twoScenesSharingAnActor();
+    const afterSwap = [alive(arenaId), alive(otherId)];
+    // Other's new factory has no handle of the actor: its old scope releases its own ids only.
+    await swapOther();
+
+    expect([...afterSwap, alive(arenaId), alive(otherId)]).toEqual([true, true, true, false]);
+  });
+
   it("two engines are both swapped", async () => {
     const a = await boot();
     const b = await boot();
