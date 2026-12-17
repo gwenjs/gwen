@@ -1,0 +1,89 @@
+/**
+ * @file The overlay stack of one engine: which overlays are open, which scene each one covers, and
+ * the one `overlay` hold of the modal ones. The navigator moves scenes; this file only reads and
+ * sets the cover state from the stack.
+ */
+
+import type { GwenSceneName, GwenSceneOptions, SceneStackEntry } from "@gwenjs/schema";
+import type { SceneOverlayKind } from "@gwenjs/schema";
+import type { requireEngine } from "../../engine/context";
+import type { SceneInstance } from "./scene-instances";
+
+type SceneEngine = ReturnType<typeof requireEngine>;
+
+/** How many overlays are open at most, the base scene not counted. */
+export const MAX_OVERLAYS = 8;
+
+/** An open overlay: its instance, its kind and the options its scene was defined with. */
+export interface Overlay {
+  readonly instance: SceneInstance;
+  readonly kind: SceneOverlayKind;
+  readonly options: GwenSceneOptions;
+}
+
+/** The open overlays of an engine, bottom first, and the release of the hold they share. */
+export interface OverlayStack {
+  readonly list: Overlay[];
+  /** The release of the hold `overlay`, or null while no modal is open. */
+  hold: (() => void) | null;
+}
+
+export function createOverlayStack(): OverlayStack {
+  return { list: [], hold: null };
+}
+
+/** True when a modal sits above the scene at `index` (the base is -1). */
+function modalAbove(list: readonly Overlay[], index: number): boolean {
+  return list.some((overlay, at) => at > index && overlay.kind === "modal");
+}
+
+/** The names of the live scenes, bottom first. `base` is the scene in place, or null. */
+export function stackNames(base: GwenSceneName | null, stack: OverlayStack): GwenSceneName[] {
+  const names = stack.list.map((overlay) => overlay.instance.name);
+  return base === null ? names : [base, ...names];
+}
+
+/** The live scenes with their kind and state, bottom first. None while no base scene is in. */
+export function entriesOf(
+  base: { readonly name: GwenSceneName; readonly options: GwenSceneOptions } | null,
+  stack: OverlayStack,
+): SceneStackEntry[] {
+  if (base === null) return [];
+  return [
+    {
+      name: base.name,
+      kind: "scene",
+      state: modalAbove(stack.list, -1) ? "covered" : "active",
+      options: base.options,
+    },
+    ...stack.list.map(
+      (overlay, at): SceneStackEntry => ({
+        name: overlay.instance.name,
+        kind: overlay.kind,
+        state: modalAbove(stack.list, at) ? "covered" : "active",
+        options: overlay.options,
+      }),
+    ),
+  ];
+}
+
+/**
+ * Cover every scene under a modal and take or free the hold `overlay`: one hold while at least one
+ * modal is open, none otherwise. A scene that nothing covers runs again.
+ */
+export function syncOverlays(
+  engine: SceneEngine,
+  base: SceneInstance | null,
+  stack: OverlayStack,
+): void {
+  base?.scope._halt(modalAbove(stack.list, -1) ? 1 : 0);
+  stack.list.forEach((overlay, at) => {
+    overlay.instance.scope._halt(modalAbove(stack.list, at) ? 1 : 0);
+  });
+  const modal = modalAbove(stack.list, -1);
+  if (modal && stack.hold === null) stack.hold = engine.time.holdSimulation("overlay");
+  if (!modal && stack.hold !== null) {
+    stack.hold();
+    stack.hold = null;
+  }
+}

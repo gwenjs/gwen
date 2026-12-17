@@ -31,6 +31,7 @@ import { _withSceneContext } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { engineContext } from "../../engine/context";
 import { sceneDev } from "./dev-seam.js";
+import { featureOff, STACK } from "./scene-flags";
 import type { SystemHandle } from "./system-handle";
 // Type-only: loads the `declare module "@gwenjs/schema"` that adds "scene:hook-registry". No runtime effect.
 import type {} from "../engine-plugin";
@@ -150,6 +151,9 @@ export function defineScene<const N extends GwenSceneName>(
   factory: () => void,
   options?: SceneOptions,
 ): SceneFactory<N> {
+  if (options?.overlay !== undefined && !STACK) {
+    throw featureOff("sceneStack", `defineScene("${name}", ..., { overlay })`, "defineScene");
+  }
   // The SceneDefinition is engine-independent — factory runs once.
   let _def: SceneDefinition<N> | null = null;
 
