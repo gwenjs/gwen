@@ -265,7 +265,11 @@ describe("scene instances", () => {
         teardowns++;
       },
     });
+    let cleanups = 0;
     const scene = defineScene("InstSharedScene", () => {
+      onCleanup(() => {
+        cleanups++;
+      });
       useSystem({ name: "InstShared", setup() {} });
       onEnter(() => {
         throw new Error("enter failed");
@@ -277,6 +281,7 @@ describe("scene instances", () => {
     expect({
       installed: engine.getStats().plugins.includes("InstShared"),
       teardowns,
-    }).toEqual({ installed: true, teardowns: 0 });
+      cleanups,
+    }).toEqual({ installed: true, teardowns: 0, cleanups: 1 });
   });
 });
