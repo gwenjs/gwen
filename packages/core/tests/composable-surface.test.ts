@@ -110,6 +110,7 @@ const SURFACE: Record<EntryName, Classification> = {
       "useWasmModule",
       "useComponent",
       "useComponentLookup",
+      "useTimer",
     ],
     allowlist: {},
   },
