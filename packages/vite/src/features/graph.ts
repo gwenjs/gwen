@@ -169,6 +169,19 @@ export class FeatureGraph {
     this.settled = true;
   }
 
+  /** For each feature every use of which is a doubt: its first use. */
+  doubts(): FeatureUse[] {
+    const sure = new Set<string>();
+    const first = new Map<string, FeatureUse>();
+    for (const uses of this.uses.values()) {
+      for (const use of uses) {
+        if (!use.doubt) sure.add(use.feature);
+        else if (!first.has(use.feature)) first.set(use.feature, use);
+      }
+    }
+    return [...first.values()].filter((use) => !sure.has(use.feature));
+  }
+
   private check(): void {
     if (this.over || this.expected.size === 0) return;
     for (const id of this.expected) if (!this.ready.has(id)) return;

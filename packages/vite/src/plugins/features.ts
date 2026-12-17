@@ -8,10 +8,12 @@
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`.
  */
+import { isAbsolute, relative, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
+import type { FeatureUse } from "../features/names.js";
 import type { ScanTiming } from "../features/graph.js";
 import { featureUsesIn, importSourcesOf } from "../features/scan.js";
 import { flagEdits } from "../features/replace.js";
@@ -20,6 +22,18 @@ import { flagEdits } from "../features/replace.js";
 export interface GwenFeaturesApi {
   /** Feature name to its value in the last build of the environment. Empty in dev. */
   flags(environment?: string): ReadonlyMap<string, boolean>;
+  /**
+   * Features that are on only because the scan could not read a use: for each one, its first use.
+   * The file is relative to the project root. Empty in dev.
+   */
+  doubts(environment?: string): readonly FeatureUse[];
+}
+
+/** The path shown for a module: relative to the root when it is under it. */
+function shownPath(root: string, id: string): string {
+  if (id.startsWith("\0")) return id;
+  const path = relative(root, id);
+  return path.startsWith("..") || isAbsolute(path) ? id : path;
 }
 
 /**
@@ -35,6 +49,7 @@ export function gwenFeaturesPlugin(
   timing?: ScanTiming,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
+  let root = process.cwd();
   let plan: FeaturePlan = planFeatures();
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
@@ -54,9 +69,11 @@ export function gwenFeaturesPlugin(
 
     api: {
       flags: (environment = "client") => graphs.get(environment)?.values ?? new Map(),
+      doubts: (environment = "client") => graphs.get(environment)?.doubts() ?? [],
     },
 
-    config(_userConfig, env) {
+    config(userConfig, env) {
+      root = resolve(userConfig.root ?? process.cwd());
       build = env.command === "build";
       const option = features() ?? {};
       plan = planFeatures(option);
@@ -110,7 +127,7 @@ export function gwenFeaturesPlugin(
         if (!build) return null;
         const graph = graphOf(this.environment.name);
         try {
-          graph.record(id, featureUsesIn(code, id));
+          graph.record(id, featureUsesIn(code, shownPath(root, id)));
         } catch (error) {
           // The modules that wait for the scan must not keep the failed build open.
           graph.abort();
@@ -137,6 +154,13 @@ export function gwenFeaturesPlugin(
       const graph = graphOf(this.environment.name);
       if (error !== undefined) graph.abort();
       else graph.finish((found) => resolveFeatures(plan, found));
+      // One note per flag the scan keeps on only to stay safe.
+      for (const use of graph.doubts()) {
+        if (graph.values.get(use.feature) !== true) continue;
+        this.info(
+          `[gwen:features] "${use.feature}" is in the build to stay safe: ${use.file}:${use.line} has ${use.what}. Set features.${use.feature} in gwen.config.ts to decide.`,
+        );
+      }
     },
   };
 }
