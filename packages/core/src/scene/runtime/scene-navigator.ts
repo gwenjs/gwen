@@ -15,7 +15,7 @@ import { CoreErrorCodes } from "../../errors.generated.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { sameParams } from "./scene-compare";
-import { createInstance, enterInstance, leaveInstance } from "./scene-instances";
+import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
@@ -31,11 +31,19 @@ interface Request {
   readonly reject: (error: unknown) => void;
 }
 
+/** The history entry: the scene last entered and the params it got. It outlives a failed rollback. */
+interface Entry {
+  readonly name: GwenSceneName;
+  readonly params: Params;
+}
+
 interface Navigation {
   readonly engine: SceneEngine;
   readonly scenes: Map<GwenSceneName, SceneFactory>;
   /** The scene in place, or null while none is entered. */
   current: SceneInstance | null;
+  /** The last good entry. Set when a scene is in, kept while the target enters, cleared by a failed leave. */
+  entry: Entry | null;
   leaving: GwenSceneName | null;
   pending: Request | null;
   running: Request | null;
@@ -64,27 +72,86 @@ function unknownScene(nav: Navigation, name: GwenSceneName): GwenError {
   );
 }
 
-/** Leave the scene in place, then enter the target, under the hold `navigation`. */
+/** Leave `from`. A failed leave clears the history entry: there is nothing to go back to. */
+async function leaveScene(nav: Navigation, from: SceneInstance): Promise<void> {
+  const { engine } = nav;
+  await engine.hooks.callHook("scene:beforeLeave", from.name);
+  try {
+    try {
+      await leaveInstance(engine, from);
+    } finally {
+      nav.current = null; // destroyed or not, it is never left a second time
+    }
+    await engine.hooks.callHook("scene:leave", from.name);
+  } catch (error) {
+    nav.entry = null;
+    throw error;
+  }
+}
+
+/** Make an instance of `scene` and enter it. A factory that throws is reported like an `onEnter`. */
+async function enterScene(
+  nav: Navigation,
+  scene: SceneFactory,
+  from: GwenSceneName | null,
+  params: Params,
+): Promise<SceneInstance> {
+  const { engine } = nav;
+  let instance: SceneInstance;
+  try {
+    instance = engine.run(() => createInstance(engine, scene));
+  } catch (error) {
+    await reportFailure(engine, scene.sceneName, error);
+    throw error;
+  }
+  await enterInstance(engine, instance, from, params);
+  return instance;
+}
+
+/**
+ * The target failed to enter: enter `previous` again as a fresh instance, with its own params and
+ * `info.from` the failed scene. Never throws. A rollback that fails is reported by `enterScene`:
+ * no scene is in then, and the history entry stays.
+ */
+async function rollback(nav: Navigation, previous: Entry | null, failed: GwenSceneName) {
+  const scene = previous === null ? undefined : nav.scenes.get(previous.name);
+  if (previous === null || scene === undefined) return;
+  try {
+    nav.current = await enterScene(nav, scene, failed, previous.params);
+  } catch {
+    return; // already reported once, by `enterScene`
+  }
+  try {
+    await nav.engine.hooks.callHook("scene:enter", previous.name, previous.params);
+  } catch (error) {
+    nav.engine.logger
+      .child("scene-setup")
+      .error("a scene:enter handler threw after a rollback", { error: String(error) });
+  }
+}
+
+/**
+ * Leave the scene in place, then enter the target, under the hold `navigation`. The history entry
+ * stays until the target is in. A target that fails puts the previous scene back and rejects with
+ * its error. A failed leave is not rolled back.
+ */
 async function replaceScene(nav: Navigation, request: Request): Promise<NavigationResult> {
   const scene = nav.scenes.get(request.name);
   if (scene === undefined) throw unknownScene(nav, request.name);
   const { engine } = nav;
   const from = nav.current;
+  const previous = from === null ? null : nav.entry;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
   try {
-    if (from !== null) {
-      await engine.hooks.callHook("scene:beforeLeave", from.name);
-      try {
-        await leaveInstance(engine, from);
-      } finally {
-        nav.current = null; // destroyed or not, it is never left a second time
-      }
-      await engine.hooks.callHook("scene:leave", from.name);
+    if (from !== null) await leaveScene(nav, from);
+    try {
+      nav.current = await enterScene(nav, scene, nav.leaving, request.params);
+      nav.entry = { name: request.name, params: request.params };
+    } catch (error) {
+      await rollback(nav, previous, request.name);
+      throw error;
     }
-    const instance = engine.run(() => createInstance(engine, scene));
-    await enterInstance(engine, instance, nav.leaving, request.params);
-    nav.current = instance;
   } finally {
     nav.leaving = null;
     release();
@@ -162,11 +229,12 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     engine,
     scenes: new Map(),
     current: null,
+    entry: null,
     leaving: null,
     pending: null,
     running: null,
   };
-  const names = (): GwenSceneName[] => (nav.current === null ? [] : [nav.current.name]);
+  const stackNames = (): GwenSceneName[] => (nav.current === null ? [] : [nav.current.name]);
   const navigator: GwenSceneNavigator = {
     entries: [],
     kept: 0,
@@ -174,10 +242,10 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
       return nav.current?.name ?? nav.leaving;
     },
     get stack() {
-      return names();
+      return stackNames();
     },
     get history() {
-      return names();
+      return nav.entry === null ? [] : [nav.entry.name];
     },
     // The public signature is a typed rest tuple per scene: read it as loose arguments here.
     replace(name: GwenSceneName, ...args: readonly unknown[]) {
