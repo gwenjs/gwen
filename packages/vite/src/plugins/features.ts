@@ -2,13 +2,15 @@
  * `gwen:features`: sets the build flags of the optional engine features, so a game pays only for
  * what it uses.
  *
- * - `features.<name>` in the option: `true` keeps the feature, `false` leaves it out.
+ * - `features.<name>` in the option: `true` keeps the feature, `false` leaves it out. A use of a
+ *   feature set to `false` fails with `VITE:FEATURE_OFF`, in the build and on the dev server.
  * - Dev server: only the values the option fixes are defined. An absent flag reads as on.
  * - Build: every module of the graph is read, `node_modules` included. A use turns its flag on.
  *   The modules that read a flag wait for the end of the scan, then get the value: the flag
  *   follows what is bundled, not what is under `src/`.
  */
-import { isAbsolute, relative, resolve } from "node:path";
+import { statSync } from "node:fs";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import type { Plugin } from "vite";
 import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
@@ -51,6 +53,8 @@ export function gwenFeaturesPlugin(
   let build = false;
   let root = process.cwd();
   let plan: FeaturePlan = planFeatures();
+  /** The config sets a feature to `false`: a module that uses one is a failure. */
+  let guarded = false;
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
   const graphs = new Map<string, FeatureGraph>();
@@ -76,7 +80,9 @@ export function gwenFeaturesPlugin(
       root = resolve(userConfig.root ?? process.cwd());
       build = env.command === "build";
       const option = features() ?? {};
-      plan = planFeatures(option);
+      const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });
+      plan = planFeatures(option, { scenes: scenes?.isDirectory() === true });
+      guarded = [...plan.fixed.values()].some((value) => !value.on);
       if (!build) {
         // Dev: an absent flag reads as on. Only what the option fixes is defined.
         const fixed = new Map<string, boolean>();
@@ -124,10 +130,17 @@ export function gwenFeaturesPlugin(
     transform: {
       order: "post",
       async handler(code, id) {
-        if (!build) return null;
+        if (!build) {
+          // Dev reads no scan: only a module that uses a feature the config sets to `false` fails.
+          if (guarded) resolveFeatures(plan, featureUsesIn(code, shownPath(root, id)));
+          return null;
+        }
         const graph = graphOf(this.environment.name);
         try {
-          graph.record(id, featureUsesIn(code, shownPath(root, id)));
+          const uses = featureUsesIn(code, shownPath(root, id));
+          graph.record(id, uses);
+          // A use of a false feature fails here, in the module: not at the end of the scan.
+          if (guarded) resolveFeatures(plan, uses);
         } catch (error) {
           // The modules that wait for the scan must not keep the failed build open.
           graph.abort();

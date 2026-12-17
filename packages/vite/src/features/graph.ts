@@ -134,9 +134,16 @@ export class FeatureGraph {
     if (this.expected.delete(id)) this.check();
   }
 
-  /** Keeps the uses of one module. */
+  /**
+   * Keeps the uses of one module. Throws `VITE:FEATURE_OFF` when the scan is over and the module
+   * uses a feature it left out: the module came too late to turn the flag on.
+   */
   record(id: string, uses: readonly FeatureUse[]): void {
     this.progress();
+    if (this.settled) {
+      const late = uses.find((use) => !use.doubt && this.values.get(use.feature) === false);
+      if (late !== undefined) throw this.leftOut(late);
+    }
     if (uses.length === 0) this.uses.delete(id);
     else this.uses.set(id, uses);
   }
@@ -165,7 +172,13 @@ export class FeatureGraph {
   finish(resolve: Resolve): void {
     this.disarm();
     if (this.settled) return;
-    this.values = resolve([...this.uses.values()].flat());
+    try {
+      this.values = resolve([...this.uses.values()].flat());
+    } catch (error) {
+      // Every module that waits throws this one error, not one each.
+      if (error instanceof GwenError) this.failure = error;
+      throw error;
+    }
     this.settled = true;
   }
 
@@ -217,6 +230,20 @@ export class FeatureGraph {
       this.failure = this.timeout();
       this.abort();
     } else this.arm();
+  }
+
+  private leftOut(use: FeatureUse): GwenError {
+    return new GwenError(
+      ViteErrorCodes.FEATURE_OFF,
+      `${use.file}:${use.line} uses ${use.what}, but the "${use.feature}" feature was left out: ` +
+        `the scan was over when this module was read.`,
+      {
+        composable: "gwen",
+        hint: devHint(
+          `Set features.${use.feature} to true in gwen.config.ts, or import this module from the entry.`,
+        ),
+      },
+    );
   }
 
   private timeout(): GwenError {
