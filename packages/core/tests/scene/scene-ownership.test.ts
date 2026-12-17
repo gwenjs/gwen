@@ -9,6 +9,7 @@ import type { IGwenScope } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/index.js";
+import { onCleanup } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
@@ -23,6 +24,7 @@ import {
 } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
+import { navigatorOf } from "./support/scene-nav-harness.js";
 
 const engines: GwenEngine[] = [];
 
@@ -179,16 +181,52 @@ describe("scene ownership", () => {
     ]);
   });
 
-  it("two scenes on one engine: each factory actor reads its own scene, a frame actor reads none", async () => {
+  it("after a replace a frame actor reads the new scene as owner", async () => {
+    const engine = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await engine.use(Thing._plugin);
+    let nextScope: IGwenScope | null = null;
+    let things: ActorHandle<void, void> | undefined;
+    const Spawner = defineSystem("OwnershipReplaceSpawner", () => {
+      let done = false;
+      onUpdate(() => {
+        if (done) return;
+        done = true;
+        things?.spawn();
+      });
+    });
+    const First = defineScene("OwnershipFirst", () => {});
+    const Next = defineScene("OwnershipNext", () => {
+      nextScope = getCurrentScope();
+      things = useActor(Thing);
+      useSystem(Spawner());
+    });
+    await engine.startExternal();
+    await startScenes(engine, manifestOf(First, Next), "OwnershipFirst");
+
+    await navigatorOf(engine).replace("OwnershipNext");
+    await engine.advance(1 / 60);
+
+    const scene = kept(nextScope, "next scene factory");
+    const actor = kept(born[0], "actor spawned in onUpdate");
+    expect([actor.owner === scene, actor.scene]).toEqual([true, "OwnershipNext"]);
+  });
+
+  it("two scenes on one engine replace: the frame actor reads the second", async () => {
     const engine = await boot();
     const born: IGwenScope[] = [];
     const scenes: IGwenScope[] = [];
+    let leftCleanups = 0;
     const Thing = keepingActor(born);
     await engine.use(Thing._plugin);
     const loose = engine.run(() => useActor(Thing));
     const Left = defineScene("OwnershipLeft", () => {
       scenes.push(kept(getCurrentScope(), "left factory"));
       useActor(Thing).spawn();
+      onCleanup(() => {
+        leftCleanups++;
+      });
     });
     const Right = defineScene("OwnershipRight", () => {
       scenes.push(kept(getCurrentScope(), "right factory"));
@@ -208,11 +246,12 @@ describe("scene ownership", () => {
     const [left, right] = [kept(scenes[0], "left"), kept(scenes[1], "right")];
     const frameActor = kept(born[2], "frame actor");
     expect([
+      leftCleanups,
       kept(born[0], "left actor").owner === left,
       kept(born[1], "right actor").owner === right,
-      inFrame,
-      frameActor.owner,
-    ]).toEqual([true, true, null, null]);
+      inFrame === right,
+      frameActor.owner === right,
+    ]).toEqual([1, true, true, true, true]);
   });
 
   it("a rejected onEnter leaves no stale frame scope", async () => {
