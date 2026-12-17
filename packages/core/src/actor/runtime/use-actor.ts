@@ -26,6 +26,7 @@ import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
 import { actorTablesFor } from "./actor-context";
+import type { SceneHandle } from "./actor-context";
 import { spawnActor } from "./spawn-tuple";
 import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
@@ -390,7 +391,34 @@ export function useActor<Props, PublicAPI>(
   // A scope releases what its handle spawned when it is disposed. A scene scope lives across
   // leaves, so it also releases on `scene:beforeLeave`, through the guarded hook of its scope.
   if (scope !== null) {
-    scope.onCleanup(() => releaseOwned("scope:dispose"));
+    // A hot swap runs the new scene factory, then disposes the old scope: the next handle of the same
+    // actor made under another scene scope inherits the ids, which the swap keeps alive.
+    const sceneHandles = actorTablesFor(engine).sceneHandles;
+    const mine: SceneHandle | null =
+      scope.meta.type === "scene" && owned !== null
+        ? { scope, plugin: actorDef._plugin.name, owned }
+        : null;
+    if (mine !== null) sceneHandles.add(mine);
+    scope.onCleanup(() => {
+      if (mine !== null) {
+        let after = false;
+        let heir: SceneHandle | undefined;
+        for (const other of sceneHandles) {
+          if (other === mine) after = true;
+          else if (after && other.plugin === mine.plugin && other.scope !== scope) {
+            heir = other;
+            break;
+          }
+        }
+        sceneHandles.delete(mine);
+        if (heir !== undefined) {
+          for (const id of mine.owned) heir.owned.add(id);
+          mine.owned.clear();
+          return;
+        }
+      }
+      releaseOwned("scope:dispose");
+    });
     if (scope.meta.type === "scene") {
       scope.hook("scene:beforeLeave", () => {
         const n = __GWEN_DEV__ && engine.debug ? onOwnEngine(liveOwned) : 0;

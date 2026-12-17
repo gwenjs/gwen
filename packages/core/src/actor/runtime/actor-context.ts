@@ -20,6 +20,13 @@ export const _actorCtx = /* @__PURE__ */ new ContextSlot<ActorContext>();
  */
 export const _actorScopes = new WeakMap<ActorInstance<unknown>, GwenScope>();
 
+/** The ids one `useActor` handle owns, made under a scene scope. */
+export interface SceneHandle {
+  readonly scope: GwenScope;
+  readonly plugin: string;
+  readonly owned: Set<EntityId>;
+}
+
 export interface ActorTables {
   actors: Map<EntityId, ActorPlugin<unknown>>;
   instances: Map<EntityId, ActorInstance<unknown>>;
@@ -27,6 +34,11 @@ export interface ActorTables {
   poolRelease: Map<EntityId, (id: EntityId) => void>;
   /** The scope that owns each unscoped pool: the last one that asked for it. */
   poolOwners: Map<object, GwenScope>;
+  /**
+   * The `useActor` handles made under a scene scope, oldest first. A hot swap runs the new factory
+   * before it disposes the old scope: the old handle hands what it owns to the next one.
+   */
+  sceneHandles: Set<SceneHandle>;
   /** Dev only: the ids each live `useActor` handle owns, so a test can read how big the sets stay. */
   ownedSets: Set<ReadonlySet<EntityId>>;
 }
@@ -37,6 +49,7 @@ const actorTables = createEngineLocal<ActorTables>(() => ({
   owners: new Map(),
   poolRelease: new Map(),
   poolOwners: new Map(),
+  sceneHandles: new Set(),
   ownedSets: new Set(),
 }));
 
