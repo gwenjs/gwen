@@ -25,7 +25,7 @@ export interface TimerHandle {
 
 /** Options of {@link useTimer}. */
 export interface TimerOptions {
-  /** Call every `seconds` instead of once. With `seconds` 0 the timer is a one-shot. */
+  /** Call every `seconds` instead of once. With `seconds` 0, or within the rounding slack of 0 (1e-9), the timer is a one-shot. */
   readonly repeat?: boolean;
 }
 
@@ -49,7 +49,7 @@ export interface TimerOptions {
 export function useTimer(seconds: number, fn: () => void, options?: TimerOptions): TimerHandle {
   const engine = requireEngine("useTimer");
   const scope = GwenScope.current();
-  const repeat = options?.repeat === true && seconds > 0;
+  const repeat = options?.repeat === true && seconds > EPS;
   let left = seconds;
   let done = false;
   let off: () => void = () => {};
