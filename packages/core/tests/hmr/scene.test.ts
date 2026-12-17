@@ -345,7 +345,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     if (id === undefined) throw new Error("no handle for the old scene");
 
     // Spawned with no handle: no scene handle owns it.
-    const foreign = second.Unit._plugin.spawn();
+    const foreign = first.Unit._plugin.spawn();
 
     await hotReplaceScene(first.Arena, second.Arena);
     const afterSwap = second.Unit._instances.has(id);
