@@ -3,21 +3,25 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { ViteDevServer } from "vite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
 
-let root = "";
-const write = (rel: string, code: string): void => {
+const roots: string[] = [];
+const write = (root: string, rel: string, code: string): void => {
   const file = path.join(root, rel);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, code);
 };
 
-beforeEach(() => {
-  root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-module-rules-gwen-")));
+/** A project of its own per config: the config loader keeps the first read of a path. */
+function project(config: string): string {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-module-rules-gwen-")));
+  roots.push(root);
+  write(root, "gwen.config.ts", config);
   // A module that needs `sceneStack` in every build: a bare name in its `features`.
   write(
+    root,
     "node_modules/@acme/menus/package.json",
     JSON.stringify({
       name: "@acme/menus",
@@ -27,17 +31,21 @@ beforeEach(() => {
     }),
   );
   write(
+    root,
     "node_modules/@acme/menus/module.mjs",
     `export default { meta: { name: "@acme/menus" }, features: ["sceneStack"], setup() {} };\n`,
   );
-});
+  return root;
+}
+
 afterEach(() => {
-  fs.rmSync(root, { recursive: true, force: true });
+  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
+  roots.length = 0;
 });
 
-/** Starts a dev server of `gwen()` on the project. Gives the failure, or undefined. */
+/** Starts a dev server of `gwen()` on a project. Gives the failure, or undefined. */
 async function startWith(features: string): Promise<unknown> {
-  write("gwen.config.ts", `export default { modules: ["@acme/menus"], ${features} };\n`);
+  const root = project(`export default { modules: ["@acme/menus"], ${features} };\n`);
   let failure: unknown;
   let server: ViteDevServer | undefined;
   try {
