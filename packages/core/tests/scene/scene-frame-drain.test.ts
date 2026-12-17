@@ -398,6 +398,10 @@ describe("scene navigation and the frame", () => {
     await engine.advance(1 / 60);
     await first;
     const inFrameLog = [...log];
+    // Let the first move finish for good: its own end must not drain the next request.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
     // Outside any frame now: the drain is a microtask, so the move ends before a timer set first.
     let timerFired = false;
     setTimeout(() => {
