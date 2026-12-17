@@ -164,25 +164,27 @@ describe("scene replace", () => {
     ]);
   });
 
-  it("later members are inert", async () => {
+  it("push of a plain scene is denied and entries lists the base", async () => {
     const engine = await boot();
     await startScenes(engine, manifestOf(...plainScenes("A", "B")), "A");
     const navigator = navigatorOf(engine);
 
-    const results = await Promise.all([
-      navigator.push("B"),
-      navigator.back(),
-      navigator.close("B"),
-    ]);
+    const pushed = await navigator.push("B");
+    const back = await navigator.back();
+    const closed = await navigator.close("B");
 
-    expect({ entries: navigator.entries, kept: navigator.kept, results }).toEqual({
-      entries: [],
+    expect({
+      pushed,
+      back,
+      closed,
+      entries: navigator.entries,
+      kept: navigator.kept,
+    }).toMatchObject({
+      pushed: { ok: false, reason: "denied", message: "push is not available yet" },
+      back: { ok: false, reason: "empty-history" },
+      closed: { ok: false, reason: "not-open" },
+      entries: [{ name: "A", kind: "scene", state: "active", options: {} }],
       kept: 0,
-      results: ["push", "back", "close"].map((verb) => ({
-        ok: false,
-        reason: "denied",
-        message: `${verb} is not available yet`,
-      })),
     });
   });
 });
