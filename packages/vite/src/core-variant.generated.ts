@@ -3,3 +3,4 @@
 export const CORE_VARIANTS = ["light", "physics2d", "physics3d"] as const;
 
 export type CoreVariant = (typeof CORE_VARIANTS)[number];
+// throwaway: Bundle gate proof, do not merge
