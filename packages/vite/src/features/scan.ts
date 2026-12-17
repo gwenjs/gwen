@@ -63,7 +63,7 @@ interface ModuleFacts {
 }
 
 /** True for an identifier that names a property or a specifier: not a read of a value. */
-function isNameOnly(node: Node, parent: Node | null): boolean {
+function isNameOnly(node: Node, parent: Node | null, facts: ModuleFacts): boolean {
   if (parent === null) return false;
   switch (parent.type) {
     case "MemberExpression":
@@ -75,10 +75,16 @@ function isNameOnly(node: Node, parent: Node | null): boolean {
       return parent.key === node && !parent.computed;
     case "VariableDeclarator":
       return parent.id === node;
+    case "ExportSpecifier": {
+      // `export { local as exported }` reads `local`, unless it re-exports from another module.
+      const declaration = facts.parents.get(parent);
+      const fromSource =
+        declaration?.type === "ExportNamedDeclaration" && declaration.source !== null;
+      return parent.local !== node || fromSource;
+    }
     case "ImportSpecifier":
     case "ImportDefaultSpecifier":
     case "ImportNamespaceSpecifier":
-    case "ExportSpecifier":
     case "LabeledStatement":
     case "BreakStatement":
     case "ContinueStatement":
@@ -127,7 +133,7 @@ function collect(program: Program): ModuleFacts {
       for (const name of declaredBy(node)) declared.add(name);
       switch (node.type) {
         case "Identifier": {
-          if (declared.has(node) || isNameOnly(node, parent)) return;
+          if (declared.has(node) || isNameOnly(node, parent, facts)) return;
           const list = facts.references.get(node.name);
           if (list === undefined) facts.references.set(node.name, [node]);
           else list.push(node);
@@ -236,6 +242,13 @@ class Scan {
     else for (const feature of SCENE_OPTION_FEATURES) this.use(feature, node, what, true);
   }
 
+  /** True for a declarator of `export const x = ...`. */
+  private isExported(declarator: Node): boolean {
+    const declaration = this.facts.parents.get(declarator);
+    if (declaration === undefined) return false;
+    return this.facts.parents.get(declaration)?.type === "ExportNamedDeclaration";
+  }
+
   private apiReference(api: Api, node: Node): void {
     if (api === "defineScene") this.use("scenes", node, "`defineScene`");
     const { value, parent } = this.receiver(node);
@@ -248,6 +261,7 @@ class Scan {
     if (parent.type === "VariableDeclarator" && parent.init === value) {
       if (parent.id.type === "Identifier") {
         this.alias(parent.id.name, api);
+        if (this.isExported(parent)) this.escape(api, node, "is exported");
         return;
       }
     }
