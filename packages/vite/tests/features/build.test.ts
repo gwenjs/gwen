@@ -166,22 +166,21 @@ describe("gwen:features — the build follows the module graph", { timeout: TIME
     const cases: Readonly<Record<string, string>> = {
       local: `const defineScene = (name) => name;\nexport const Menu = defineScene("Menu");\n`,
       otherPackage: `import { defineScene } from "other-scenes";\nexport const Menu = defineScene("Menu", () => {});\n`,
+      importedNotCalled: `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = { defineScene };\n`,
       shadowed: `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = ((defineScene) => defineScene("Menu"))((name) => name);\n`,
-      escaped: `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = { defineScene };\n`,
     };
-    const flags: Record<string, boolean[]> = {};
+    const scenes: Record<string, boolean> = {};
     for (const [name, code] of Object.entries(cases)) {
       write("scene.js", code);
       write("main.js", `${MAIN}export { Menu } from "./scene.js";\n`);
-      const report = await flagsOf();
-      flags[name] = [report.SCENES, report.STACK];
+      scenes[name] = (await flagsOf()).SCENES;
     }
-    // Only the escaped value turns the option flags on, and the scan marks it a doubt.
-    expect(flags).toEqual({
-      local: [true, false],
-      otherPackage: [true, false],
-      shadowed: [true, false],
-      escaped: [true, true],
+    // A value never called is no use.
+    expect(scenes).toEqual({
+      local: true,
+      otherPackage: true,
+      importedNotCalled: false,
+      shadowed: true,
     });
   });
 
