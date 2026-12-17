@@ -1,8 +1,8 @@
 import type { GwenModule } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { BUILT_IN_MODULES } from "./built-in-modules";
-import type { ResolvedGwenConfig } from "./config";
-import { featureIssues } from "./features";
+import { readConfigFile, type ResolvedGwenConfig } from "./config";
+import { featureIssues, moduleFeatures, type FeatureRegistry } from "./features";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
@@ -51,6 +51,7 @@ export function prepareModules(
   config: ResolvedGwenConfig,
   defaults: readonly LoadedModule[],
   loaded: readonly LoadedModule[],
+  features: FeatureRegistry,
 ) {
   const record = recordOf(config);
   const all: LoadedModule[] = [
@@ -67,7 +68,9 @@ export function prepareModules(
     const key = mod.meta.configKey;
     if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) owners.set(key, mod.meta.name);
   }
-  const issues: GwenConfigIssue[] = featureIssues(record.features);
+  const unique = [...new Map(all.map((entry) => [entry.mod.meta.name, entry.mod])).values()];
+  const plan = moduleFeatures(unique);
+  const issues: GwenConfigIssue[] = [...featureIssues(record.features, plan.known), ...plan.issues];
   for (const key of Object.keys(record)) {
     if (RESERVED_KEYS.has(key) || owners.has(key)) continue;
     issues.push(
@@ -110,6 +113,7 @@ export function prepareModules(
     if (earlyMods.has(entry.mod)) builtIn.push(run);
     else users.push({ ...run, label: entry.name });
   }
+  if (issues.length === 0) features.start(plan.entries, plan.known, readConfigFile(config));
   return { issues, builtIn, users };
 }
 

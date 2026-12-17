@@ -76,6 +76,7 @@ function moduleUnits(options: Physics3DConfig): GwenSourceTransform[] {
       units.push(unit);
     },
     extendViteConfig() {},
+    useFeature() {},
     hook() {},
     options: {},
   };

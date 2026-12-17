@@ -12,6 +12,7 @@ it("the 3D module declares its terminal sources", () => {
     addVitePlugin() {},
     addSourceTransform: (unit) => void units.push(unit),
     extendViteConfig() {},
+    useFeature() {},
     hook() {},
     options: {},
   };

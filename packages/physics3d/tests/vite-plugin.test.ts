@@ -50,6 +50,7 @@ function moduleUnits(): GwenSourceTransform[] {
       units.push(unit);
     },
     extendViteConfig() {},
+    useFeature() {},
     hook() {},
     options: {},
   };

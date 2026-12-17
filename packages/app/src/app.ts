@@ -37,8 +37,7 @@ import {
   insertFrameworkProviders,
   type OwnedDeclaration,
 } from "./provider-resolution";
-import { isRecord } from "./kit-validators";
-import { quotedTransformName } from "./kit-validators";
+import { isRecord, quotedTransformName } from "./kit-validators";
 import { isTransformName } from "./kit-validators";
 import { registeredOwner } from "./kit-validators";
 import { sourceTransformInvalid } from "./kit-validators";
@@ -48,6 +47,7 @@ import { prepareModules } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
 import { loadModule } from "./module-import";
 import { generateGwenTsConfig } from "./gwen-dir";
+import { FeatureRegistry } from "./features";
 
 // ─── GwenApp ──────────────────────────────────────────────────────────────────
 
@@ -272,7 +272,7 @@ export class GwenApp {
       defaults.push({ name: mod.meta.name, mod });
     }
 
-    const prepared = prepareModules(config, defaults, loaded);
+    const prepared = prepareModules(config, defaults, loaded, this.features);
     const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
     const issues = [...prepared.issues, ...picked.issues];
     if (issues.length > 0) {
@@ -407,6 +407,12 @@ export class GwenApp {
     return this._viteConfigExtenders.reduce((cfg, fn) => merge(cfg, fn(cfg)), base);
   }
 
+  /**
+   * The features the modules declare or need: `features.list()`, set by {@link GwenApp.setupModules}
+   * and empty before. The unknown names `kit.useFeature` got fail `APP:CONFIG_INVALID` at `build:done`.
+   */
+  readonly features = new FeatureRegistry(this.buildHooks);
+
   // ── _createKit ───────────────────────────────────────────────────────────────
 
   /**
@@ -483,6 +489,9 @@ export class GwenApp {
         app._sourceTransforms.push(transform);
         app._sourceTransformOwners.push(moduleName);
       },
+
+      /** Records the feature the module needs. The names are checked once every `setup` has run. */
+      useFeature: (feature) => app.features.use(moduleName, feature),
 
       /** Queues a Vite config extender function. */
       extendViteConfig(extender: (c: ViteUserConfig) => Partial<ViteUserConfig>): void {

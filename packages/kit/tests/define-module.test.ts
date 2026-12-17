@@ -22,6 +22,7 @@ function mockKit(): GwenKit {
     addVitePlugin: vi.fn(),
     addSourceTransform() {},
     extendViteConfig: vi.fn(),
+    useFeature() {},
     hook: vi.fn(),
     options: {},
   };
