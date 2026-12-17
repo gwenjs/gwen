@@ -263,4 +263,60 @@ describe("scene ownership", () => {
       aloneFrame.current(),
     ]).toEqual([true, true, false, null, null]);
   });
+
+  it("an actor spawned outside any frame reads owner null while one scene is awake", async () => {
+    const engine = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await engine.use(Thing._plugin);
+    const loose = engine.run(() => useActor(Thing));
+    const Level = defineScene("Level", () => {});
+    await startScenes(engine, manifestOf(Level), "Level");
+
+    loose.spawn();
+
+    expect([kept(born[0], "actor spawned between frames").owner, getCurrentScope()]).toEqual([
+      null,
+      null,
+    ]);
+  });
+
+  it("a scope born on engine B inside a frame of engine A does not read A's scene", async () => {
+    const first = await boot();
+    const second = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await first.use(Thing._plugin);
+    await second.use(Thing._plugin);
+    const onSecond = second.run(() => useActor(Thing));
+    const Level = defineScene("Level", () => {});
+    first.hooks.hook("engine:update", () => {
+      second.run(() => onSecond.spawn());
+    });
+    await first.startExternal();
+    await startScenes(first, manifestOf(Level), "Level");
+    await startScenes(second, manifestOf(Level), "Level");
+
+    await first.advance(1 / 60);
+
+    expect(kept(born[0], "actor of the second engine").owner).toBeNull();
+  });
+
+  it("frames of two engines that overlap leave no scene scope current", async () => {
+    const first = await boot();
+    const second = await boot();
+    const Level = defineScene("Level", () => {});
+    for (const engine of [first, second]) {
+      engine.hooks.hook("engine:update", async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      await engine.startExternal();
+      await startScenes(engine, manifestOf(Level), "Level");
+    }
+
+    await Promise.all([first.advance(1 / 60), second.advance(1 / 60)]);
+
+    expect(getCurrentScope()).toBeNull();
+  });
 });
