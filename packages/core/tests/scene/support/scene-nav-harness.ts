@@ -10,8 +10,11 @@ import type { SceneFactory } from "../../../src/scene-entry.js";
 
 const engines: GwenEngine[] = [];
 
-export async function boot(): Promise<GwenEngine> {
-  const engine = await createEngine({ maxEntities: 64 });
+/** An engine started for the test. `options` adds to the defaults, for a fixed-step engine. */
+export async function boot(
+  options: Partial<NonNullable<Parameters<typeof createEngine>[0]>> = {},
+): Promise<GwenEngine> {
+  const engine = await createEngine({ maxEntities: 64, ...options });
   engines.push(engine);
   await engine.startExternal();
   return engine;

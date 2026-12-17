@@ -296,4 +296,120 @@ describe("scene navigation and the frame", () => {
 
     expect({ outcome, log }).toEqual({ outcome: { ok: false, reason: "stopped" }, log: [] });
   });
+
+  it("a replace asked in a fixed-step step enters the scene after the display frame", async () => {
+    const engine = await boot({ physicsHz: 60 });
+    const log: string[] = [];
+    let move: Promise<NavigationResult> | undefined;
+    const B = defineScene("B", () => {
+      onEnter(() => {
+        log.push("enter:B");
+      });
+    });
+    await startScenes(
+      engine,
+      manifestOf(
+        defineScene("A", () => {}),
+        B,
+      ),
+      "A",
+    );
+    slowFrames(engine);
+    engine.hooks.hook("engine:tick", () => {
+      log.push("tick");
+      move ??= navigatorOf(engine).replace("B");
+    });
+    engine.hooks.hook("engine:afterTick", () => void log.push("afterTick"));
+
+    await engine.advance(1 / 60);
+    let settled = false;
+    void move?.then(() => {
+      settled = true;
+    });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect({ settled, log, result: settled ? await move : "pending" }).toEqual({
+      settled: true,
+      log: ["tick", "afterTick", "enter:B"],
+      result: { ok: true, scene: "B", from: "A" },
+    });
+  });
+
+  it("a replace asked just before a fixed-step advance enters the scene after it", async () => {
+    const engine = await boot({ physicsHz: 60 });
+    const log: string[] = [];
+    const B = defineScene("B", () => {
+      onEnter(() => {
+        log.push("enter:B");
+      });
+    });
+    await startScenes(
+      engine,
+      manifestOf(
+        defineScene("A", () => {}),
+        B,
+      ),
+      "A",
+    );
+    slowFrames(engine);
+    engine.hooks.hook("engine:tick", () => void log.push("tick"));
+    engine.hooks.hook("engine:afterTick", () => void log.push("afterTick"));
+
+    const move = navigatorOf(engine).replace("B");
+    await engine.advance(1 / 60);
+    let settled = false;
+    void move.then(() => {
+      settled = true;
+    });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
+
+    expect({ settled, log }).toEqual({ settled: true, log: ["tick", "afterTick", "enter:B"] });
+  });
+
+  it("a request asked after a frame is entered before the next macrotask", async () => {
+    const engine = await boot();
+    const log: string[] = [];
+    let first: Promise<NavigationResult> | undefined;
+    const entering = (name: string): SceneFactory =>
+      defineScene(name, () => {
+        onEnter(() => {
+          log.push(`enter:${name}`);
+        });
+      });
+    await startScenes(
+      engine,
+      manifestOf(
+        defineScene("A", () => {}),
+        entering("B"),
+        entering("C"),
+      ),
+      "A",
+    );
+    slowFrames(engine);
+    engine.hooks.hook("engine:tick", () => {
+      first ??= navigatorOf(engine).replace("B");
+    });
+    engine.hooks.hook("engine:afterTick", () => void log.push("afterTick"));
+
+    await engine.advance(1 / 60);
+    await first;
+    const inFrameLog = [...log];
+    // Outside any frame now: the drain is a microtask, so the move ends before a timer set first.
+    let timerFired = false;
+    setTimeout(() => {
+      timerFired = true;
+    }, 0);
+    const second = await navigatorOf(engine).replace("C");
+
+    expect({ inFrameLog, second, timerFired, log }).toEqual({
+      inFrameLog: ["afterTick", "enter:B"],
+      second: { ok: true, scene: "C", from: "B" },
+      timerFired: false,
+      log: ["afterTick", "enter:B", "enter:C"],
+    });
+  });
 });
