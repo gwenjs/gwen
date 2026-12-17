@@ -19,8 +19,8 @@ export interface SceneManifestRegistry {
 }
 
 /**
- * Provide the scene navigator of `engine` as the service `scenes`, register the scenes of
- * `manifest` on it, and enter `main` through it, as `replace(main)`.
+ * Provide the navigator of `engine` as the service `scenes`, register the scenes of `manifest`
+ * on it, and enter `main` as `replace(main)`.
  *
  * Runs its factory once, installs its systems paused, awaits each `onEnter` in call order, as
  * `cb(undefined, { from: null, fresh: true })`, then resumes the systems. Resolves to `undefined`
