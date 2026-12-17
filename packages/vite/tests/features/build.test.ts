@@ -3,7 +3,6 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import type { Plugin } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { build } from "../isolated-server.js";
 import type { FeaturesOption } from "../../src/features/flags.js";
@@ -65,7 +64,7 @@ interface Report {
 async function flagsOf(
   features: FeaturesOption = {},
   plugin = gwenFeaturesPlugin(() => features),
-  options: { readonly external?: string[]; readonly others?: Plugin[] } = {},
+  options: { readonly external?: string[] } = {},
 ): Promise<Report> {
   run += 1;
   const outDir = path.join(root, `dist-${run}`);
@@ -73,7 +72,7 @@ async function flagsOf(
     root,
     configFile: false,
     logLevel: "silent",
-    plugins: [plugin, ...(options.others ?? [])],
+    plugins: [plugin],
     build: {
       outDir,
       minify: false,
@@ -181,25 +180,20 @@ describe("gwen:features — the build follows the module graph", { timeout: TIME
     });
   });
 
-  it("a build that fails in another plugin lets the waiting modules go", async () => {
+  it("a module the scan cannot parse fails the build and clears the answer", async () => {
     const plugin = gwenFeaturesPlugin();
     write("lazy.js", USE);
     write("main.js", `${MAIN}export const load = () => import("./lazy.js");\n`);
     // A first build that works leaves an answer in the plugin: SCENES is true.
     expect((await flagsOf({}, plugin)).SCENES).toBe(true);
     expect(plugin.api?.flags().get("scenes")).toBe(true);
-    // The second build fails in another plugin while the engine module waits for the scan.
-    write("main.js", `${MAIN}import "./mid.js";\n`);
-    write("mid.js", `import "./boom.js";\n`);
-    write("boom.js", `export const boom = 1;\n`);
-    const boom: Plugin = {
-      name: "test:boom",
-      transform(_code, id) {
-        if (id.endsWith("boom.js")) throw new Error("boom in another plugin");
-        return null;
-      },
-    };
-    await expect(flagsOf({}, plugin, { others: [boom] })).rejects.toThrow("boom in another plugin");
+    // The second build reaches a module the scan cannot parse, while the engine module waits.
+    write("main.js", `${MAIN}import "./broken.js";\n`);
+    write(
+      "broken.js",
+      `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = defineScene(;\n`,
+    );
+    await expect(flagsOf({}, plugin)).rejects.toThrow("broken.js");
     expect(plugin.api?.flags().size).toBe(0);
   });
 });
