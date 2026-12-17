@@ -20,13 +20,14 @@ const viteFixture = path.resolve(here, "../../vite/tests/fixtures/engine-entry/p
 const TABLE_FILE = "vite/src/pipeline/engine-entries.ts";
 
 const CORE = "@gwenjs/core";
-const SIX_ROWS: Readonly<Record<string, string>> = {
+const ENTRY_ROWS: Readonly<Record<string, string>> = {
   "#gwen/actor": "@gwenjs/core/actor",
   "#gwen/bridge": "@gwenjs/core/bridge",
   "#gwen/core": "@gwenjs/core",
   "#gwen/scene": "@gwenjs/core/scene",
   "#gwen/system": "@gwenjs/core/system",
   "#gwen/tween": "@gwenjs/core/tween",
+  "#gwen/zone": "@gwenjs/core/zone",
 };
 
 /** `<code> <file>:<line> <message>` of each import or peer finding, in report order. */
@@ -107,21 +108,21 @@ it(
 
 it("the generated entry mapping holds the six rows of the vite table", async () => {
   const generated = await load((await run(process.execPath, [script, "--stdout"])).stdout);
-  expect(generated).toEqual(SIX_ROWS);
+  expect(generated).toEqual(ENTRY_ROWS);
   expect((await run(process.execPath, [script, "--stdout"])).stdout).toBe(
     await readFile(committed, "utf8"),
   );
 });
 
 it("a five-row or seven-row table changes the mapping and fails --check", async () => {
-  const rows = Object.entries(SIX_ROWS).map(([id, target]) => ({ id, target }));
+  const rows = Object.entries(ENTRY_ROWS).map(([id, target]) => ({ id, target }));
   const five = rows.slice(0, 5);
   const seven = [...rows, { id: "#gwen/extra", target: "@gwenjs/core/extra" }];
   await withTree(async (root) => {
     await writeTable(root, rows);
     const out = path.join(root, "out.ts");
     await run(process.execPath, [script, "--packages", root, "--out", out]);
-    expect(await load(await readFile(out, "utf8"))).toEqual(SIX_ROWS);
+    expect(await load(await readFile(out, "utf8"))).toEqual(ENTRY_ROWS);
 
     for (const changed of [five, seven]) {
       await writeTable(root, changed);

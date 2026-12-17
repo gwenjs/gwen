@@ -26,6 +26,7 @@ const NAMES: Record<string, string> = {
   "#gwen/actor": "defineActor",
   "#gwen/scene": "defineScene",
   "#gwen/tween": "easeInCubic",
+  "#gwen/zone": "defineZone",
 };
 
 describe("engine entry aliases", () => {

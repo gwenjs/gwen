@@ -22,35 +22,44 @@ function readExportKeys(): string[] {
   return Object.keys(exportsMap);
 }
 
-const SIX = [
+const SEVEN = [
   { id: "#gwen/core", target: "@gwenjs/core" },
   { id: "#gwen/bridge", target: "@gwenjs/core/bridge" },
   { id: "#gwen/system", target: "@gwenjs/core/system" },
   { id: "#gwen/actor", target: "@gwenjs/core/actor" },
   { id: "#gwen/scene", target: "@gwenjs/core/scene" },
   { id: "#gwen/tween", target: "@gwenjs/core/tween" },
+  { id: "#gwen/zone", target: "@gwenjs/core/zone" },
 ] as const;
 
 describe("engine entry table", () => {
   it("engine entry table agrees with core exports", () => {
     expect(typeof canonical.engineEntriesAgree).toBe("function");
     const keys = readExportKeys();
-    expect(canonical.ENGINE_ENTRIES).toEqual(SIX);
-    expect(canonical.engineEntriesAgree(SIX, keys)).toBe(true);
-    expect(canonical.engineEntriesAgree(SIX.slice(0, 5), keys)).toBe(false);
+    expect(canonical.ENGINE_ENTRIES).toEqual(SEVEN);
+    expect(canonical.engineEntriesAgree(SEVEN, keys)).toBe(true);
+    expect(canonical.engineEntriesAgree(SEVEN.slice(0, 6), keys)).toBe(false);
     expect(
       canonical.engineEntriesAgree(
-        [...SIX, { id: "#gwen/missing", target: "@gwenjs/core/missing" }],
+        [...SEVEN, { id: "#gwen/missing", target: "@gwenjs/core/missing" }],
         keys,
       ),
     ).toBe(false);
-    expect(canonical.engineEntriesAgree([...SIX], [...keys, "./missing"])).toBe(false);
+    expect(canonical.engineEntriesAgree([...SEVEN], [...keys, "./missing"])).toBe(false);
     expect(canonical.engineEntriesAgree([], keys)).toBe(false);
   });
 
+  it("engine entry table holds seven rows ending with #gwen/zone", () => {
+    expect(canonical.ENGINE_ENTRIES).toHaveLength(7);
+    expect(canonical.ENGINE_ENTRIES.at(-1)).toEqual({
+      id: "#gwen/zone",
+      target: "@gwenjs/core/zone",
+    });
+  });
+
   it("ignores the bootstrap and hmr core keys", () => {
-    const keys = [".", "./bridge", "./system", "./actor", "./scene", "./tween"];
-    expect(canonical.engineEntriesAgree(SIX, [...keys, "./bootstrap", "./hmr"])).toBe(true);
+    const keys = [".", "./bridge", "./system", "./actor", "./scene", "./tween", "./zone"];
+    expect(canonical.engineEntriesAgree(SEVEN, [...keys, "./bootstrap", "./hmr"])).toBe(true);
   });
 
   it("ignores the excluded core keys", () => {
@@ -64,7 +73,16 @@ describe("engine entry table", () => {
       "./system/module",
       "./package.json",
     ];
-    const keys = [".", "./bridge", "./system", "./actor", "./scene", "./tween", ...excluded];
-    expect(canonical.engineEntriesAgree(SIX, keys)).toBe(true);
+    const keys = [
+      ".",
+      "./bridge",
+      "./system",
+      "./actor",
+      "./scene",
+      "./tween",
+      "./zone",
+      ...excluded,
+    ];
+    expect(canonical.engineEntriesAgree(SEVEN, keys)).toBe(true);
   });
 });

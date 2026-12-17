@@ -10,6 +10,7 @@ export const system: Same<typeof import("#gwen/system"), typeof import("@gwenjs/
 export const actor: Same<typeof import("#gwen/actor"), typeof import("@gwenjs/core/actor")> = true;
 export const scene: Same<typeof import("#gwen/scene"), typeof import("@gwenjs/core/scene")> = true;
 export const tween: Same<typeof import("#gwen/tween"), typeof import("@gwenjs/core/tween")> = true;
+export const zone: Same<typeof import("#gwen/zone"), typeof import("@gwenjs/core/zone")> = true;
 
 // Control: two different targets are not the same type.
 export const control: Same<typeof import("#gwen/core"), typeof import("@gwenjs/core/system")> =
