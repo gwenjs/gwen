@@ -19,7 +19,7 @@ describe("sim-hold source", () => {
     const own = path.join(src, SIM_HOLD_FILE);
     const exported = [
       ...readFileSync(own, "utf8").matchAll(/^export (?:const|function) (\w+)/gm),
-    ].map((match) => match[1]);
+    ].flatMap((match) => (match[1] === undefined ? [] : [match[1]]));
     const others = sourceFiles(src)
       .filter((file) => file !== own)
       .map((file) => readFileSync(file, "utf8"));
