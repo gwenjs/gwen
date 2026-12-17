@@ -14,6 +14,7 @@
 import type { DeepPartial } from "./config.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenPluginRequires, GwenServiceKey } from "./plugin.js";
+import type { GwenFeatureName, GwenModuleFeature } from "./features.js";
 import type { GwenSourceTransform } from "./source-transform.js";
 
 /**
@@ -277,6 +278,17 @@ export interface GwenKit {
   addSourceTransform(transform: GwenSourceTransform): void;
 
   /**
+   * Says the module needs a feature in this build, whatever the source uses. Call it from `setup`,
+   * for example when a module option turns the feature on. An unknown name fails the build
+   * (`APP:CONFIG_INVALID`) once every module has run its `setup`.
+   *
+   * @param feature - An engine feature, or a feature a module of the build declares.
+   * @example
+   * if (options.timeScale) gwen.useFeature('audioTimeScale')
+   */
+  useFeature(feature: GwenFeatureName): void;
+
+  /**
    * Extends the Vite user config. The extender receives the accumulated config
    * and returns a partial override. Overrides apply as a shallow spread: the
    * last extender's top-level keys replace earlier ones.
@@ -349,6 +361,14 @@ export interface GwenModuleDefinition<Options extends object = Record<string, un
    * Merged with the user's module section by `mergeLayers`, user values over these defaults.
    */
   defaults?: DeepPartial<Options>;
+
+  /**
+   * Optional features the module declares or needs, see {@link GwenModuleFeature}.
+   * A name alone says the module needs that feature in every build.
+   * A declaration with a `flag` makes the module own the feature; without one it adds `uses`
+   * to an existing feature. `@gwenjs/app` checks them and lists them.
+   */
+  features?: readonly GwenModuleFeature[];
 
   /**
    * Checks resolved options for this module.
