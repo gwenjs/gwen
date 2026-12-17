@@ -228,6 +228,30 @@ Cause. `canEnter` guards redirected more than 8 times in one navigation. Fix. Br
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. A feature was used while its build flag is off. Fix. Let the gwen:features plugin find the use in src/, or set the feature to true under `features` in gwen.config.ts.
+
+### CORE:ZONE_OPTIONS {#core-zone-options}
+
+Cause. `defineZone` received a name that is not a non-empty string, an `area` that is missing or holds a non-finite number or a negative size, or a `setup` that is not a function. The message names the zone and the wrong field. A size of 0 and a name already used by another zone are accepted. Fix. Pass a non-empty string name, an `area` of finite `x`, `y` and sizes of 0 or more, and a `setup` function.
+
+### CORE:ZONE_UNKNOWN {#core-zone-unknown}
+
+Cause. A streamer call named a zone that is not in its zone list. The message lists the known zones. Fix. Check the zone name passed to the call, and add the zone to the list of the streamer.
+
+### CORE:ZONE_LOAD_FAILED {#core-zone-load-failed}
+
+Cause. The `load` of a zone rejected, or its `setup` threw. The error goes to the error bus with the source `zone:<name>`, and the zone stays unloaded. Fix. Read the cause in the message and fix the `load` or the `setup` of that zone.
+
+### CORE:ZONE_UNLOAD_FAILED {#core-zone-unload-failed}
+
+Cause. A cleanup of a zone threw while the zone unloaded. The error goes to the error bus with the source `zone:<name>`. The other cleanups still run. Fix. Read the cause in the message and fix the `onUnload` handler or the cleanup that threw.
+
+### CORE:ZONE_UNLOADED {#core-zone-unloaded}
+
+Cause. A `pin()` waiter was rejected because the zone unloaded before it became active. Fix. Pin the zone again, or wait for the zone to be wanted before you call `pin()`.
+
+### CORE:ZONE_HOOK_FAILED {#core-zone-hook-failed}
+
+Cause. A `zone:status` listener rejected. The error goes to the error bus with the source `zone:<name>`. The zone is not affected. Fix. Read the cause in the message and fix the `zone:status` listener.
 <!-- errors-table:end CORE -->
 
 ## @gwenjs/kit

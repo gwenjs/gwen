@@ -10,4 +10,5 @@ export const ENGINE_ENTRY_ROWS: readonly { readonly id: string; readonly target:
   { id: "#gwen/actor", target: "@gwenjs/core/actor" },
   { id: "#gwen/scene", target: "@gwenjs/core/scene" },
   { id: "#gwen/tween", target: "@gwenjs/core/tween" },
+  { id: "#gwen/zone", target: "@gwenjs/core/zone" },
 ];

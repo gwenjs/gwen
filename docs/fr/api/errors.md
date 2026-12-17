@@ -228,6 +228,30 @@ Cause. Les gardes `canEnter` ont redirigé plus de 8 fois dans une navigation. F
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
 Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Laissez le plugin gwen:features trouver l'usage dans src/, ou mettez la fonction à true sous `features` dans gwen.config.ts.
+
+### CORE:ZONE_OPTIONS {#core-zone-options}
+
+Cause. `defineZone` a reçu un nom qui n'est pas une chaîne non vide, une `area` absente ou qui contient un nombre non fini ou une taille négative, ou un `setup` qui n'est pas une fonction. Le message nomme la zone et le champ fautif. Une taille de 0 et un nom déjà pris par une autre zone sont acceptés. Fix. Passez un nom en chaîne non vide, une `area` de `x`, `y` finis et de tailles à 0 ou plus, et une fonction `setup`.
+
+### CORE:ZONE_UNKNOWN {#core-zone-unknown}
+
+Cause. Un appel du streamer nomme une zone qui n'est pas dans sa liste. Le message liste les zones connues. Fix. Vérifiez le nom de zone passé à l'appel, et ajoutez la zone à la liste du streamer.
+
+### CORE:ZONE_LOAD_FAILED {#core-zone-load-failed}
+
+Cause. Le `load` d'une zone a été rejeté, ou son `setup` a levé. L'erreur va sur le bus d'erreurs avec la source `zone:<name>`, et la zone reste déchargée. Fix. Lisez la cause dans le message et corrigez le `load` ou le `setup` de cette zone.
+
+### CORE:ZONE_UNLOAD_FAILED {#core-zone-unload-failed}
+
+Cause. Un nettoyage de zone a levé pendant le déchargement. L'erreur va sur le bus d'erreurs avec la source `zone:<name>`. Les autres nettoyages s'exécutent quand même. Fix. Lisez la cause dans le message et corrigez le rappel `onUnload` ou le nettoyage qui a levé.
+
+### CORE:ZONE_UNLOADED {#core-zone-unloaded}
+
+Cause. Une attente de `pin()` a été rejetée parce que la zone s'est déchargée avant d'être active. Fix. Épinglez la zone de nouveau, ou attendez que la zone soit voulue avant d'appeler `pin()`.
+
+### CORE:ZONE_HOOK_FAILED {#core-zone-hook-failed}
+
+Cause. Un écouteur de `zone:status` a été rejeté. L'erreur va sur le bus d'erreurs avec la source `zone:<name>`. La zone n'est pas touchée. Fix. Lisez la cause dans le message et corrigez l'écouteur de `zone:status`.
 <!-- errors-table:end CORE -->
 
 ## @gwenjs/kit
