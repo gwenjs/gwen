@@ -254,4 +254,29 @@ describe("scene instances", () => {
       cleanups: 1,
     });
   });
+
+  it("a plugin installed before the scene survives a rejecting onEnter", async () => {
+    const engine = await boot();
+    let teardowns = 0;
+    await engine.use({
+      name: "InstShared",
+      setup() {},
+      teardown() {
+        teardowns++;
+      },
+    });
+    const scene = defineScene("InstSharedScene", () => {
+      useSystem({ name: "InstShared", setup() {} });
+      onEnter(() => {
+        throw new Error("enter failed");
+      });
+    });
+
+    await startScenes(engine, manifestOf(scene), "InstSharedScene").catch(() => {});
+
+    expect({
+      installed: engine.getStats().plugins.includes("InstShared"),
+      teardowns,
+    }).toEqual({ installed: true, teardowns: 0 });
+  });
 });
