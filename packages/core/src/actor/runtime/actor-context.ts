@@ -25,6 +25,8 @@ export interface ActorTables {
   instances: Map<EntityId, ActorInstance<unknown>>;
   owners: Map<EntityId, EntityId>;
   poolRelease: Map<EntityId, (id: EntityId) => void>;
+  /** The scope that owns each unscoped pool: the last one that asked for it. */
+  poolOwners: Map<object, GwenScope>;
 }
 
 const actorTables = createEngineLocal<ActorTables>(() => ({
@@ -32,6 +34,7 @@ const actorTables = createEngineLocal<ActorTables>(() => ({
   instances: new Map(),
   owners: new Map(),
   poolRelease: new Map(),
+  poolOwners: new Map(),
 }));
 
 /** Actor lookup tables for one engine. Entity ids are not unique across engines. */
