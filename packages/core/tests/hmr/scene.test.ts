@@ -3,6 +3,7 @@ import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { onCleanup } from "../../src/cleanup-context";
+import type { EntityId } from "../../src/engine/engine-api";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { useHook } from "../../src/hooks/use-hook";
 import { registerSceneHandles } from "../../src/bootstrap.js";
@@ -287,12 +288,15 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
   it("the old scene scope is disposed: its useActor despawn hook is gone and the new one runs", async () => {
     const engine = await boot();
     const leaveLog: string[] = [];
+    // Each scope's handle owns what it spawns: spawn through it, as a game does.
+    const spawners = new Map<string, () => EntityId>();
     const Hp = defineComponent({ name: "ScopeHp", schema: { hp: Types.f32 } });
     const HpPrefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
     const make = (tag: string) => {
       const Unit = defineActor("ScopeUnit", HpPrefab, () => ({ tag }));
       const Arena = defineScene("Arena", () => {
-        useActor(Unit);
+        const handle = useActor(Unit);
+        spawners.set(tag, () => handle.spawn());
         useHook("scene:beforeLeave", () => {
           leaveLog.push(tag);
         });
@@ -302,7 +306,8 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     const first = make("old");
     const second = make("new");
     await install(engine, first.Arena);
-    const id = first.Unit._plugin.spawn();
+    const id = spawners.get("old")?.();
+    if (id === undefined) throw new Error("no handle for the old scene");
     const listeners = engine.getStats().hookListeners;
 
     const report = await hotReplaceScene(first.Arena, second.Arena);
@@ -311,7 +316,8 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     // hotReplaceActor shares one instance map, so either leave hook clears both ids.
     // The listener count stays one for one. Only the new scope's hook pushes "new".
     expect(engine.getStats().hookListeners).toBe(listeners);
-    const nextId = second.Unit._plugin.spawn();
+    const nextId = spawners.get("new")?.();
+    if (nextId === undefined) throw new Error("no handle for the new scene");
     await engine.hooks.callHook("scene:beforeLeave", "Arena");
     expect(first.Unit._instances.has(id)).toBe(false);
     expect(second.Unit._instances.has(nextId)).toBe(false);

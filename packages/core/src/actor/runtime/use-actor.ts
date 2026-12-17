@@ -237,6 +237,9 @@ export function useActor<Props, PublicAPI>(
     // already installed externally.
   }
 
+  // Only a handle made under a scope owns what it spawns: that scope releases it.
+  const scope = GwenScope.current();
+  const owned: Set<EntityId> | null = scope === null ? null : new Set();
   let _singletonId: EntityId | undefined;
   const _methodCache = new Map<string, (...args: unknown[]) => unknown>();
 
@@ -253,10 +256,13 @@ export function useActor<Props, PublicAPI>(
 
   const baseHandle: ActorHandle<Props, PublicAPI> = {
     spawn(props?: Props): EntityId {
-      return onOwnEngine(() => spawnActor(actorDef._plugin, props));
+      const id = onOwnEngine(() => spawnActor(actorDef._plugin, props));
+      owned?.add(id);
+      return id;
     },
 
     despawn(id: EntityId): void {
+      owned?.delete(id);
       if (_singletonId === id) {
         _singletonId = undefined;
         _methodCache.clear();
@@ -265,6 +271,7 @@ export function useActor<Props, PublicAPI>(
     },
 
     despawnAll(): void {
+      owned?.clear();
       _singletonId = undefined;
       _methodCache.clear();
       onOwnEngine(() => {
@@ -318,6 +325,7 @@ export function useActor<Props, PublicAPI>(
           return _singletonId;
         }
         _singletonId = spawnActor(actorDef._plugin, props);
+        owned?.add(_singletonId);
         return _singletonId;
       });
     },
@@ -326,29 +334,45 @@ export function useActor<Props, PublicAPI>(
   // Dev only: a hot swap makes the next method call read the new public API.
   if (__GWEN_DEV__) actorDev().trackActorHandle(actorDef, engine, () => _methodCache.clear());
 
-  // Auto-cleanup: despawn live instances when the enclosing scene exits.
-  // Mirrors the pattern used by useActorPool — scoped to the active GwenScope so
-  // the hook is removed as soon as the scene's scope is disposed.
-  const scope = GwenScope.current();
-  if (scope) {
-    scope.hook("scene:beforeLeave", () => {
-      const n = actorDef._instances.size;
-      if (n > 0) {
-        if (__GWEN_DEV__ && engine.debug) {
+  /**
+   * Despawn the ids this handle spawned that are still alive and forget them. A throw stops
+   * nothing: each failure goes on the bus (no target, nothing is isolated) and the loop goes on.
+   */
+  const releaseOwned = (hook: string): void => {
+    if (owned === null || owned.size === 0) return;
+    const ids = Array.from(owned);
+    owned.clear();
+    _singletonId = undefined;
+    _methodCache.clear();
+    onOwnEngine(() => {
+      for (const id of ids) {
+        if (!actorDef._instances.has(id)) continue;
+        try {
+          actorDef._plugin.despawn(id);
+        } catch (error) {
+          emitHookFailure(engine, `actor:${actorDef._plugin.name}`, hook, error);
+        }
+      }
+    });
+  };
+
+  // A scope releases what its handle spawned when it is disposed. A scene scope lives across
+  // leaves, so it also releases on `scene:beforeLeave`, through the guarded hook of its scope.
+  if (scope !== null) {
+    scope.onCleanup(() => releaseOwned("scope:dispose"));
+    if (scope.meta.type === "scene") {
+      scope.hook("scene:beforeLeave", () => {
+        const n = owned?.size ?? 0;
+        if (n > 0 && __GWEN_DEV__ && engine.debug) {
           engine.logger.warn(
             `[auto-cleanup] ${n} instance(s) of "${actorDef._plugin.name}" were not despawned ` +
               `before scene exit — cleaned up automatically. ` +
               `Add onExit(() => actor.despawnAll()) to silence this warning.`,
           );
         }
-        // A guarded scene hook would isolate the scene: the error goes on the bus with no target.
-        try {
-          baseHandle.despawnAll();
-        } catch (error) {
-          emitHookFailure(engine, `actor:${actorDef._plugin.name}`, "scene:beforeLeave", error);
-        }
-      }
-    });
+        releaseOwned("scene:beforeLeave");
+      });
+    }
   }
 
   // Proxy: ActorHandle methods take priority; everything else delegates to PublicAPI.
