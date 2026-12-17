@@ -177,7 +177,15 @@ export class GwenScope implements IGwenScope {
       forgetTarget(engine, this.meta.id);
     });
     if (parent) parent._children.push(this);
-    if (meta.type !== "scene") this.owner = ownerOfBorn(realEngineOf(engine), GwenScope.current());
+    if (meta.type !== "scene") {
+      const real = engineKey(engine);
+      const ambient = GwenScope.current();
+      // A scope current on another engine owns nothing here (`engine.run` keeps the scope).
+      this.owner = ownerOfBorn(
+        real,
+        ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
+      );
+    }
   }
 
   run<T>(fn: () => T): T {
@@ -307,6 +315,12 @@ interface MaybeEngineSelf {
 function realEngineOf(engine: ScopeEngine & MaybeEngineSelf): ScopeEngine {
   const inner: unknown = engine[ENGINE_SELF];
   return isScopeEngine(inner) ? inner : engine;
+}
+
+/** The real engine behind `engine`, which may be a setup proxy: the key of per-engine state. */
+function engineKey(engine: GwenEngineBase & MaybeEngineSelf): object {
+  const inner: unknown = engine[ENGINE_SELF];
+  return isRecord(inner) ? inner : engine;
 }
 
 type GuardedHook = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;

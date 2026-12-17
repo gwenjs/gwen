@@ -321,7 +321,7 @@ export class EngineLoop {
     // when no other engine has run. `finally` restores the engine found on
     // entry when this engine is still current, and never clears another engine.
     const previousEngine = pushEngine(this.deps.owner);
-    const previousScope = enterFrame(this.deps.owner);
+    const scopeSet = enterFrame(this.deps.owner);
     // Single per-frame debug read. Timers, sentinels, and the budget scan sit under it.
     const instrument = __GWEN_DEV__ && this.deps.config.debug;
     let t0 = 0;
@@ -483,7 +483,7 @@ export class EngineLoop {
       this._flushIdle();
       // Inner finally clears each phase. This covers a throw between those tries.
       if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
-      leaveFrame(previousScope);
+      leaveFrame(scopeSet);
       popEngine(this.deps.owner, previousEngine);
     }
   }

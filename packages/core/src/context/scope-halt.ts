@@ -39,39 +39,41 @@ export function wakeScene(engine: object, scene: GwenScope): void {
   refresh(slot);
 }
 
-/** `scene` is destroyed: it leaves the awake scenes. A no-op when it was never awake. */
-export function sleepScene(engine: object, scene: GwenScope): void {
-  const slot = slots.get(engine);
-  const at = slot === undefined ? -1 : slot.awake.indexOf(scene);
-  if (slot === undefined || at === -1) return;
-  slot.awake.splice(at, 1);
-  refresh(slot);
-}
-
 /**
  * The scene that owns a scope born now on `engine`: `ambient` when it is a scene scope, else the
- * owner of `ambient`, else the scene of the frame slot. Null when the engine has no ownership.
+ * owner of `ambient`. `ambient` is the scope current at birth, or null when none is current or it
+ * belongs to another engine. Null when the engine has no ownership. A frame makes its scene current
+ * ({@link enterFrame}), so a scope born between frames has no owner.
  */
 export function ownerOfBorn(engine: object, ambient: GwenScope | null): GwenScope | null {
-  const slot = slots.get(engine);
-  if (slot === undefined) return null;
-  if (ambient === null) return slot.scope;
-  if (ambient.meta.type === "scene") return ambient;
-  return ambient.owner ?? slot.scope;
+  if (ambient === null || !slots.has(engine)) return null;
+  return ambient.meta.type === "scene" ? ambient : ambient.owner;
+}
+
+/** Frames of any engine that set the current scope and have not ended. */
+let framesOpen = 0;
+/** The scope that was current when the first of those frames began. */
+let outsideFrames: IGwenScope | null = null;
+
+/**
+ * A frame starts on `engine`: its slot scope becomes the current scope. Returns true when it did,
+ * and the frame must then call {@link leaveFrame}. An engine without a slot scope changes nothing.
+ */
+export function enterFrame(engine: object): boolean {
+  const scope = slots.get(engine)?.scope;
+  if (scope === undefined || scope === null) return false;
+  if (framesOpen++ === 0) outsideFrames = getCurrentScope();
+  _setCurrentScope(scope);
+  return true;
 }
 
 /**
- * A frame starts on `engine`: its slot scope becomes the current scope. Returns the scope that was
- * current, for {@link leaveFrame}. An engine without a slot scope leaves the current scope alone.
+ * A frame that {@link enterFrame} answered true for ends. The scope current before the first open
+ * frame comes back when the last one ends: frames of two engines overlap across awaits, and the
+ * current scope is shared by the whole process.
  */
-export function enterFrame(engine: object): IGwenScope | null {
-  const previous = getCurrentScope();
-  const scope = slots.get(engine)?.scope;
-  if (scope !== undefined && scope !== null) _setCurrentScope(scope);
-  return previous;
-}
-
-/** The frame ends: the scope that was current at {@link enterFrame} is current again. */
-export function leaveFrame(previous: IGwenScope | null): void {
-  _setCurrentScope(previous);
+export function leaveFrame(entered: boolean): void {
+  if (!entered || --framesOpen > 0) return;
+  _setCurrentScope(outsideFrames);
+  outsideFrames = null;
 }
