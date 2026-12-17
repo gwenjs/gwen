@@ -5,7 +5,8 @@
  * ping: "serve" answers; "hang-first" does not listen on the first launch; "hang-always" never listens;
  * "exit" exits at once; "refuse" closes its listener and answers one ping with `connection: close`;
  * "refuse-hold" is "refuse" followed by a 300 ms block of the event loop, to make a late close certain.
- * put plan: a comma list of ok | reset | stall | 401 | 503; the last entry repeats.
+ * put plan: a comma list of ok | reset | stall | hold | 401 | 503; the last entry repeats.
+ * hold counts the PUT, then blocks the event loop for 1.5 s without an answer: the PUTs sent meanwhile wait unread.
  * stall answers only after 2.5 s: a client without a per-try limit gets a late token, it does not wait forever.
  */
 export const STAND_IN = `
@@ -44,7 +45,12 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
     }
     const step = steps[Math.min(next("put"), steps.length) - 1];
     if (step === "reset") req.socket.resetAndDestroy();
-    else if (step === "stall") setTimeout(() => res.end(JSON.stringify({ token: "late" })), 2500);
+    else if (step === "hold") {
+      const until = Date.now() + 1500;
+      while (Date.now() < until) {
+        // busy wait: the loop reads nothing, a later PUT stays in the accept backlog
+      }
+    } else if (step === "stall") setTimeout(() => res.end(JSON.stringify({ token: "late" })), 2500);
     else if (step === "ok") res.end(JSON.stringify({ token: "tok" }));
     else {
       res.statusCode = Number(step);

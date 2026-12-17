@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createNetServer } from "node:net";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { createConnection, createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -1250,6 +1258,25 @@ function firstLineOfError(run) {
   return "error" in run.outcome ? (run.outcome.error.split("\n")[0] ?? "") : "no error";
 }
 
+/**
+ * Connect to the stand-in as soon as it listens. A bare connection changes nothing in any mode.
+ * @param {number} port
+ * @returns {Promise<import("node:net").Socket>}
+ */
+async function connectWhenListening(port) {
+  for (let tries = 0; ; tries += 1) {
+    /** @type {import("node:net").Socket | undefined} */
+    const socket = await new Promise((resolve) => {
+      const attempt = createConnection({ port, host: "127.0.0.1" });
+      attempt.once("connect", () => resolve(attempt));
+      attempt.once("error", () => resolve(undefined));
+    });
+    if (socket) return socket;
+    if (tries > 400) throw new Error(`nothing listened on ${port}`);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 test("pingOutcome retries a reset and still reports a persistent one", async () => {
   /**
    * @param {string[]} codes
@@ -1314,6 +1341,88 @@ test("withRegistry registers again after a reset and after a stalled PUT", async
     rmSync(run.counterDir, { recursive: true, force: true });
   }
 });
+
+test("withRegistry counts a PUT the stand-in reads only after the per-try limit", async () => {
+  // Try 1 is read, try 2 blocks the stand-in for 1.5 s, try 3 is written at ~1 s and aborted at ~1.3 s, unread.
+  const run = await runStandIn({ plan: "stall,hold,stall", requestTimeoutMs: 300 });
+  try {
+    assert.deepEqual(
+      { message: firstLineOfError(run), puts: countFiles(run.counterDir, "put") },
+      { message: "STACK:REGISTRY_AUTH: TIMEOUT after 3 attempts", puts: 3 },
+    );
+  } finally {
+    rmSync(run.counterDir, { recursive: true, force: true });
+  }
+});
+
+test(
+  "the stand-in exits cleanly on SIGTERM in every listening mode",
+  { timeout: 30000 },
+  async () => {
+    // [ping mode, put plan, request written just before SIGTERM]. A refusing stand-in exits by itself once its
+    // listener is closed, so its ping is written and SIGTERM follows at once: a signal sent after the ping answer
+    // would race that own exit.
+    const pingRequest = "GET /-/ping HTTP/1.1\r\nhost: x\r\n\r\n";
+    const putRequest =
+      "PUT /-/user/org.couchdb.user:x HTTP/1.1\r\nhost: x\r\ncontent-length: 2\r\n\r\n{}";
+    /** @type {[string, string, string][]} */
+    const modes = [
+      ["serve", "ok", ""],
+      ["serve", "ok", pingRequest],
+      ["refuse", "ok", pingRequest],
+      ["refuse-hold", "ok", pingRequest],
+      ["serve", "stall", putRequest],
+    ];
+    /** @type {string[]} */
+    const seen = [];
+    /** @type {string[]} */
+    const expected = [];
+    for (const [mode, plan, request] of modes) {
+      const dir = mkdtempSync(join(tmpdir(), "gwen-stand-in-exit-"));
+      const counterDir = join(dir, "counters");
+      mkdirSync(counterDir);
+      const port = await new Promise((resolve, reject) => {
+        const probe = createNetServer();
+        probe.on("error", reject);
+        probe.listen(0, "127.0.0.1", () => {
+          const address = probe.address();
+          probe.close(() => resolve(address && typeof address === "object" ? address.port : 0));
+        });
+      });
+      writeFileSync(join(dir, "config.json"), JSON.stringify({ listen: `127.0.0.1:${port}` }));
+      const child = spawn(process.execPath, ["-e", STAND_IN, mode, counterDir, plan], {
+        cwd: dir,
+        stdio: "ignore",
+      });
+      /** @type {Promise<{ code: number | null, signal: string | null }>} */
+      const exited = new Promise((resolve) => {
+        child.once("exit", (code, signal) => resolve({ code, signal }));
+      });
+      /** @type {import("node:net").Socket | undefined} */
+      let socket;
+      try {
+        socket = await connectWhenListening(port);
+        socket.on("error", () => {});
+        if (request) socket.write(request);
+        if (request === putRequest) {
+          while (countFiles(counterDir, "put") < 1) {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+        }
+        child.kill("SIGTERM");
+        const end = await exited;
+        const name = `${mode}/${plan}/${request.split(" ")[0] || "connect"}`;
+        seen.push(`${name}: code ${end.code} signal ${end.signal}`);
+        expected.push(`${name}: code 0 signal null`);
+      } finally {
+        socket?.destroy();
+        child.kill("SIGKILL");
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+    assert.deepEqual(seen, expected);
+  },
+);
 
 test("withRegistry names the attempts and does not retry a refusal or a 401", async () => {
   /** @type {[string, { ping?: string, plan?: string, requestTimeoutMs?: number }, string, number][]} */
