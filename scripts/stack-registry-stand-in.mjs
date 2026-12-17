@@ -7,6 +7,10 @@
  * "refuse-hold" is "refuse" followed by a 300 ms block of the event loop, to make a late close certain.
  * put plan: a comma list of ok | reset | stall | hold | 401 | 503; the last entry repeats.
  * hold counts the PUT, then blocks the event loop for 1.5 s without an answer: the PUTs sent meanwhile wait unread.
+ * Where a server listens, SIGTERM drains before exiting: the stand-in sends one request to its own port and exits (code 0)
+ * from that request's handler, or at once when no listener is left. The accept backlog is FIFO, so every PUT written
+ * before the signal is read, and counted, first. Counters: conn-N is an accepted connection, bytes-N one that had read
+ * bytes at exit (the drain request itself is not counted).
  * stall answers only after 2.5 s: a client without a per-try limit gets a late token, it does not wait forever.
  */
 export const STAND_IN = `
@@ -26,7 +30,19 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
 } else {
   const steps = plan.split(",");
   const port = Number(JSON.parse(fs.readFileSync("config.json", "utf8")).listen.split(":")[1]);
+  /** @type {Map<import("node:net").Socket, number>} */
+  const sockets = new Map();
   const server = http.createServer((req, res) => {
+    if (req.url === "/-/drain") {
+      const own = sockets.get(req.socket);
+      sockets.delete(req.socket);
+      fs.rmSync(path.join(counterDir, "conn-" + own));
+      for (const [socket, id] of sockets) {
+        if (socket.bytesRead > 0) fs.writeFileSync(path.join(counterDir, "bytes-" + id), "");
+      }
+      res.end("{}", () => process.exit(0));
+      return;
+    }
     if (req.url === "/-/ping") {
       if (ping === "refuse" || ping === "refuse-hold") {
         res.setHeader("connection", "close");
@@ -56,6 +72,15 @@ if (ping === "hang-always" || (ping === "hang-first" && launch === 1)) {
       res.statusCode = Number(step);
       res.end("refused by the stand-in");
     }
+  });
+  server.on("connection", (socket) => {
+    sockets.set(socket, next("conn"));
+  });
+  process.once("SIGTERM", () => {
+    if (!server.listening) process.exit(0);
+    http
+      .get({ host: "127.0.0.1", port, path: "/-/drain", agent: false })
+      .on("error", () => process.exit(0));
   });
   server.listen(port, "127.0.0.1");
 }
