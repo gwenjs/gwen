@@ -52,6 +52,15 @@ export function wakeScene(engine: object, scene: GwenScope): void {
   refresh(slot);
 }
 
+/** `scene` is destroyed: it no longer counts as awake. A no-op on an engine without ownership. */
+export function unwakeScene(engine: object, scene: GwenScope): void {
+  const slot = slots.get(engine);
+  const at = slot?.awake.indexOf(scene) ?? -1;
+  if (slot === undefined || at === -1) return;
+  slot.awake.splice(at, 1);
+  refresh(slot);
+}
+
 /**
  * The scene that owns a scope born now on `engine`: `ambient` when it is a scene scope, else the
  * owner of `ambient`. `ambient` is the scope current at birth, or null when none is current or it

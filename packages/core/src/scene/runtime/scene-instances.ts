@@ -9,7 +9,7 @@
 
 import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
-import { enableScopeOwnership, wakeScene } from "../../context/scope-halt.js";
+import { enableScopeOwnership, unwakeScene, wakeScene } from "../../context/scope-halt.js";
 import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
@@ -53,8 +53,22 @@ function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
   const live = runtimes.get(engine).live;
   const at = live.indexOf(instance);
   if (at !== -1) live.splice(at, 1);
+  unwakeScene(unwrapEngine(engine), instance.scope);
   for (const handle of instance.handles) handle.destroy();
   instance.scope.dispose();
+}
+
+/** The engine disposable of the runtime: dispose the scope of each instance still live. */
+function disposeLive(runtime: SceneRuntime): void {
+  let failure: { error: unknown } | undefined;
+  for (const instance of runtime.live.splice(0)) {
+    try {
+      instance.scope.dispose();
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+  if (failure !== undefined) throw failure.error;
 }
 
 /**
@@ -134,12 +148,12 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   if (!runtime.stopHooked) {
     runtime.stopHooked = true;
     engine.hooks.hook("engine:stop", () => stopInstances(engine, runtime));
+    // Safety net, made once per engine: a scope nothing destroyed earlier is disposed with it.
+    engine.disposables.add(
+      "scene-scope",
+      createDisposable(() => disposeLive(runtime)),
+    );
   }
-  // Safety net: a scope that nothing destroyed earlier is disposed with the engine disposables.
-  engine.disposables.add(
-    "scene-scope",
-    createDisposable(() => scope.dispose()),
-  );
   return instance;
 }
 
@@ -213,20 +227,33 @@ async function failInstance(
   installed: readonly string[],
   error: unknown,
 ): Promise<void> {
-  const log = engine.logger.child("scene-setup");
   await unuseInstalled(engine, instance, "onEnter failed");
   try {
     destroyInstance(engine, instance);
   } catch (cleanupError) {
-    log.error("cleanup threw after onEnter failed", {
+    engine.logger.child("scene-setup").error("cleanup threw after onEnter failed", {
       scene: instance.name,
       error: String(cleanupError),
     });
   }
+  await reportFailure(engine, instance.name, error);
+}
+
+/**
+ * Tell `scene:error` and the error bus (`context.hook === "scene:enter"`) that `scene` failed to
+ * enter, once. Never throws: a `scene:error` handler that throws is logged.
+ */
+export async function reportFailure(
+  engine: SceneEngine,
+  scene: GwenSceneName,
+  error: unknown,
+): Promise<void> {
   try {
-    await engine.hooks.callHook("scene:error", { scene: instance.name, error });
+    await engine.hooks.callHook("scene:error", { scene, error });
   } catch (hookError) {
-    log.error("a scene:error handler threw", { scene: instance.name, error: String(hookError) });
+    engine.logger
+      .child("scene-setup")
+      .error("a scene:error handler threw", { scene, error: String(hookError) });
   }
-  emitHookFailure(engine, `scene:${instance.name}`, "scene:enter", error);
+  emitHookFailure(engine, `scene:${scene}`, "scene:enter", error);
 }
