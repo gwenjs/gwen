@@ -344,11 +344,18 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     const id = spawners.get("old")?.();
     if (id === undefined) throw new Error("no handle for the old scene");
 
+    // Spawned with no handle: no scene handle owns it.
+    const foreign = second.Unit._plugin.spawn();
+
     await hotReplaceScene(first.Arena, second.Arena);
     const afterSwap = second.Unit._instances.has(id);
     await engine.hooks.callHook("scene:beforeLeave", "Arena");
 
-    expect([afterSwap, second.Unit._instances.has(id)]).toEqual([true, false]);
+    expect([
+      afterSwap,
+      second.Unit._instances.has(id),
+      second.Unit._instances.has(foreign),
+    ]).toEqual([true, false, true]);
   });
 
   it("two engines are both swapped", async () => {
