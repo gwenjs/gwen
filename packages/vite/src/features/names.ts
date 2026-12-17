@@ -2,6 +2,7 @@
  * The feature table of the build: the optional features of the engine and the define each
  * one reads at runtime. A module cannot add a row here.
  */
+import type { GwenFeatureRule } from "@gwenjs/schema";
 
 /** One feature: its `features` key and the define its runtime code reads. */
 export interface FeatureEntry {
@@ -11,6 +12,15 @@ export interface FeatureEntry {
   readonly owner: string;
   /** The feature is also on when one of these is on. */
   readonly with: readonly string[];
+}
+
+/** One rule of a module, with the feature it turns on and the packages it does not read. */
+export interface DeclaredRule {
+  readonly feature: string;
+  readonly rule: GwenFeatureRule;
+  /** The `meta.name` of the module that declares the rule. */
+  readonly module: string;
+  readonly packages: readonly string[];
 }
 
 /** One use of a feature in a module. */
