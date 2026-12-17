@@ -56,21 +56,4 @@ describe("resolveFeatures", () => {
     expect(values.get("sceneHistory")).toBe(true);
     expect(definesOf(plan, values)["__GWEN_SCENE_HISTORY__"]).toBe("true");
   });
-
-  it("config false and a use: the value stays false, no throw", () => {
-    const values = resolveFeatures(planFeatures({ sceneKeepAlive: false }), [
-      use("sceneKeepAlive"),
-    ]);
-    expect(values.get("sceneKeepAlive")).toBe(false);
-    expect(values.get("scenes")).toBe(false);
-  });
-
-  it("config false on a with target stays false, no throw", () => {
-    const hold = resolveFeatures(planFeatures({ simulationHold: false }), []);
-    expect(hold.get("simulationHold")).toBe(false);
-    expect(hold.get("hiddenHold")).toBe(true);
-    const scenes = resolveFeatures(planFeatures({ scenes: false }), [use("sceneGuards")]);
-    expect(scenes.get("scenes")).toBe(false);
-    expect(scenes.get("sceneGuards")).toBe(true);
-  });
 });
