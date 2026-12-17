@@ -364,10 +364,11 @@
       "TweenPlugin",
       "WasmBridgeImpl",
       "executeAsync",
+      "holdWhenHidden",
       "registerSceneHandles",
       "runScenePreload"
     ],
-    "types": ["TweenPluginOptions"]
+    "types": ["TweenPluginOptions", "VisibilitySource"]
   },
   "./hmr": {
     "values": [
