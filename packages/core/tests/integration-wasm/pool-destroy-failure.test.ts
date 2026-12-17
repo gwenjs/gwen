@@ -6,6 +6,8 @@ import { defineComponent, Types } from "../../src/schema";
 import type { EntityId } from "../../src/engine/engine-api";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import { onCleanup } from "../../src/index";
+import { getCurrentScope } from "@gwenjs/kit";
+import { defineSystem } from "../../src/system/runtime/define-system";
 import { useHook } from "../../src/hooks/use-hook";
 import {
   defineActor,
@@ -260,6 +262,31 @@ describe("a pool destroyAll whose release or despawn throws", () => {
         [[boom, undefined, "scene:beforeLeave"]],
         0,
         false,
+      ]);
+    }));
+
+  it("an unscoped pool whose destroyAll throws on owner dispose reports it on the error bus with no target", () =>
+    withEngine(async (engine, { events, mode }) => {
+      const { definition, ids } = await poolOf(engine, mode, 2, {}, 1);
+      let owner: { dispose(): void } | null = null;
+      let ranAfter = false;
+      await engine.use(
+        defineSystem("pool-destroy-failure-owner", () => {
+          // Registered before the pool: the scope runs it after the pool's destroy.
+          onCleanup(() => {
+            ranAfter = true;
+          });
+          useActorPool(definition);
+          owner = getCurrentScope();
+        })(),
+      );
+      if (owner === null) throw new Error("the system factory did not run");
+      mode.cleanup.set(at(ids, 0), boom);
+      attempt(() => owner?.dispose());
+      expect([ranAfter, engine.isolated().length, seen(events)]).toEqual([
+        true,
+        0,
+        [[boom, undefined, "scope:dispose"]],
       ]);
     }));
 });
