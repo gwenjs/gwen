@@ -69,7 +69,7 @@ export const GameScene = defineScene('game', () => {
 ```
 
 ::: info Cleanup automatique à la sortie de scène
-`useActor()` enregistre un filet de sécurité qui despawn automatiquement toutes les instances restantes à la sortie de la scène. Vous n'avez pas besoin d'un `onExit` explicite pour l'exactitude.
+Un handle `useActor()` créé dans la factory d'une scène enregistre un filet de sécurité. À la sortie de la scène, il despawn les instances que ce handle a créées et qui sont encore vivantes. Les instances créées par un autre handle, ou créées sans handle, ne sont pas touchées. Un handle créé dans un système ou dans le setup d'un plugin libère ses instances quand son propre scope est détruit, pas à la sortie de scène. Vous n'avez pas besoin d'un `onExit` explicite pour l'exactitude.
 
 Cependant, si des instances sont encore vivantes à la sortie sans `onExit` explicite, GWEN émet un avertissement dev (nécessite `engine.debug: true` dans `gwen.config.ts`) :
 

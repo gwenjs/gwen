@@ -32,6 +32,9 @@ import { GwenActorError } from "../../core/error-classes/actor";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { hasKey, isObjectLike } from "../../utils/guards.js";
 
+/** The size at which a handle first sweeps the dead ids out of the set it owns. */
+const OWNED_SWEEP_FLOOR = 64;
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /**
@@ -240,6 +243,9 @@ export function useActor<Props, PublicAPI>(
   // Only a handle made under a scope owns what it spawns: that scope releases it.
   const scope = GwenScope.current();
   const owned: Set<EntityId> | null = scope === null ? null : new Set();
+  // An actor can leave by another path (`_plugin.despawn`, another handle, a parent cascade) and
+  // stay in `owned`. The set is swept of dead ids each time it doubles: it stays within twice the live count.
+  let sweepAt = OWNED_SWEEP_FLOOR;
   let _singletonId: EntityId | undefined;
   const _methodCache = new Map<string, (...args: unknown[]) => unknown>();
 
@@ -254,11 +260,23 @@ export function useActor<Props, PublicAPI>(
     return onOwnEngine(fn);
   };
 
+  /** Remember `id`, after dropping the ids that are no longer alive when the set has doubled. */
+  const own = (id: EntityId): void => {
+    if (owned === null) return;
+    if (owned.size >= sweepAt) {
+      for (const kept of owned) if (!actorDef._instances.has(kept)) owned.delete(kept);
+      sweepAt = Math.max(OWNED_SWEEP_FLOOR, owned.size * 2);
+    }
+    owned.add(id);
+  };
+
   const baseHandle: ActorHandle<Props, PublicAPI> = {
     spawn(props?: Props): EntityId {
-      const id = onOwnEngine(() => spawnActor(actorDef._plugin, props));
-      owned?.add(id);
-      return id;
+      return onOwnEngine(() => {
+        const id = spawnActor(actorDef._plugin, props);
+        own(id);
+        return id;
+      });
     },
 
     despawn(id: EntityId): void {
@@ -325,7 +343,7 @@ export function useActor<Props, PublicAPI>(
           return _singletonId;
         }
         _singletonId = spawnActor(actorDef._plugin, props);
-        owned?.add(_singletonId);
+        own(_singletonId);
         return _singletonId;
       });
     },
@@ -333,6 +351,13 @@ export function useActor<Props, PublicAPI>(
 
   // Dev only: a hot swap makes the next method call read the new public API.
   if (__GWEN_DEV__) actorDev().trackActorHandle(actorDef, engine, () => _methodCache.clear());
+
+  /** How many of the ids this handle spawned are still alive. */
+  const liveOwned = (): number => {
+    let live = 0;
+    if (owned !== null) for (const id of owned) if (actorDef._instances.has(id)) live++;
+    return live;
+  };
 
   /**
    * Despawn the ids this handle spawned that are still alive and forget them. A throw stops
@@ -362,7 +387,7 @@ export function useActor<Props, PublicAPI>(
     scope.onCleanup(() => releaseOwned("scope:dispose"));
     if (scope.meta.type === "scene") {
       scope.hook("scene:beforeLeave", () => {
-        const n = owned?.size ?? 0;
+        const n = __GWEN_DEV__ && engine.debug ? onOwnEngine(liveOwned) : 0;
         if (n > 0 && __GWEN_DEV__ && engine.debug) {
           engine.logger.warn(
             `[auto-cleanup] ${n} instance(s) of "${actorDef._plugin.name}" were not despawned ` +
