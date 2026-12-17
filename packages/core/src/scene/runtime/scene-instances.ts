@@ -9,9 +9,10 @@
 
 import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
+import { enableScopeOwnership, sleepScene, wakeScene } from "../../context/scope-halt.js";
 import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
-import { createEngineLocal } from "../../engine/engine-local.js";
+import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
@@ -51,6 +52,7 @@ function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
   const live = runtimes.get(engine).live;
   const at = live.indexOf(instance);
   if (at !== -1) live.splice(at, 1);
+  sleepScene(unwrapEngine(engine), instance.scope);
   for (const handle of instance.handles) handle.destroy();
   instance.scope.dispose();
 }
@@ -91,6 +93,8 @@ async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promis
  */
 export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneInstance {
   const runtime = runtimes.get(engine);
+  // From the first scene on, a scope born under a scene of this engine is owned by it.
+  enableScopeOwnership(unwrapEngine(engine));
   const ctx: SceneSetupContext = {
     systems: [],
     handles: [],
@@ -162,6 +166,7 @@ export async function enterInstance(engine: SceneEngine, instance: SceneInstance
   }
   for (const handle of instance.handles) handle._sceneResume();
   instance.entered = true;
+  wakeScene(unwrapEngine(engine), instance.scope);
 }
 
 /** Undo a half-entered instance, tell the hooks and the error bus. Never throws. */
