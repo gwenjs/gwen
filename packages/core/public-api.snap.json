@@ -123,6 +123,7 @@
       "useComponentLookup",
       "useQuery",
       "useService",
+      "useTimer",
       "useWasmModule"
     ],
     "types": [
@@ -134,7 +135,9 @@
       "EntityAccessor",
       "LiveQuery",
       "Query",
-      "QueryChunk"
+      "QueryChunk",
+      "TimerHandle",
+      "TimerOptions"
     ]
   },
   "./actor": {

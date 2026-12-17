@@ -9,7 +9,7 @@
  */
 
 import { EASING_MAP } from "./easing";
-import type { TweenHandle, TweenOptions, TweenableValue } from "./tween-types";
+import type { TweenGate, TweenHandle, TweenOptions, TweenableValue } from "./tween-types";
 import { lerp } from "@gwenjs/math";
 import { GwenError, type IGwenLogger } from "@gwenjs/schema";
 import { GwenConfigError } from "../../engine/config-error";
@@ -104,6 +104,9 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
   private _completeCbs: Array<() => void> = [];
   private _valueType: ValueType = "number";
   private _onReturnLeg: boolean = false; // True during yoyo reverse
+
+  /** The scope clock this tween follows. Null: no owner, it ticks on every frame. */
+  _gate: TweenGate | null = null;
 
   // ─ Pre-allocated scratch objects for zero-alloc vector updates ──────────
   private readonly _vec2Scratch = { x: 0, y: 0 };
@@ -280,6 +283,7 @@ export class TweenSlot implements TweenHandle<TweenableValue> {
    * @internal
    */
   _configure(options: TweenOptions<TweenableValue>): void {
+    this._gate = null;
     this._duration = options.duration;
     this._loop = options.loop ?? false;
     this._yoyo = options.yoyo ?? false;
@@ -481,7 +485,10 @@ export class TweenPool {
    *   exhausted, or when policy is `'grow'` but `maxSize` has been reached.
    * @since 1.0.0
    */
-  claim<T extends TweenableValue>(options: TweenOptions<T>): TweenHandle<T> | null {
+  claim<T extends TweenableValue>(
+    options: TweenOptions<T>,
+    gate: TweenGate | null = null,
+  ): TweenHandle<T> | null {
     if (this._available.length === 0) {
       switch (this._policy.onExhausted) {
         case "grow": {
@@ -519,6 +526,7 @@ export class TweenPool {
 
     const slot = popUnchecked(this._available);
     slot._configure(options);
+    slot._gate = gate;
     this._active.add(slot);
 
     // Emit a debug warning when approaching capacity (warnAt threshold)
@@ -611,9 +619,10 @@ export class TweenPool {
    * corrupting Set iteration.
    *
    * @param dt - Time delta in seconds
+   * @param unscaled - Real time delta, for the tweens of a real-time scope
    * @internal
    */
-  tick(dt: number): void {
+  tick(dt: number, unscaled: number = dt): void {
     // Copy active slots into pre-allocated buffer, then iterate buffer.
     // This allows onComplete callbacks to safely call release() without
     // corrupting Set iteration.
@@ -622,7 +631,10 @@ export class TweenPool {
       this._tickBuffer[count++] = slot;
     }
     for (let i = 0; i < count; i++) {
-      uncheckedAt(this._tickBuffer, i).tick(dt);
+      const slot = uncheckedAt(this._tickBuffer, i);
+      const gate = slot._gate;
+      if (gate === null) slot.tick(dt);
+      else if (!gate.paused) slot.tick(gate.realTime ? unscaled : dt);
     }
   }
 }

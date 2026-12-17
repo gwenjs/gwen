@@ -20,6 +20,7 @@ export default {
       { name: "useWasmModule", from: "@gwenjs/core/system" },
       { name: "useComponent", from: "@gwenjs/core/system" },
       { name: "useComponentLookup", from: "@gwenjs/core/system" },
+      { name: "useTimer", from: "@gwenjs/core/system" },
       { name: "defineHooks", from: "@gwenjs/core" },
     ]);
   },

@@ -3,7 +3,7 @@
  * Lifecycle managed by TweenPlugin — do not instantiate directly.
  */
 import { useEngine } from "../../engine/engine-local.js";
-import type { TweenHandle, TweenOptions, TweenableValue } from "./tween-types.js";
+import type { TweenGate, TweenHandle, TweenOptions, TweenableValue } from "./tween-types.js";
 import { TweenPool, type TweenPoolPolicy } from "./tween-pool.js";
 import type { GwenEngineBase, IGwenLogger } from "@gwenjs/schema";
 import type { GwenPluginEngine } from "@gwenjs/schema";
@@ -31,12 +31,15 @@ export class TweenManager {
     // Hook registered via the scoped proxy provided by engine.use() —
     // ScopedHooksTracker tracks it and removes it on engine.stop() / unuse().
     engine.hooks.hook("engine:tick", (dt: number) => {
-      this._tick(dt);
+      this._pool.tick(dt, engine.time.realDeltaTime);
     });
   }
 
-  claim<T extends TweenableValue>(options: TweenOptions<T>): TweenHandle<T> | null {
-    return this._pool.claim(options);
+  claim<T extends TweenableValue>(
+    options: TweenOptions<T>,
+    gate: TweenGate | null = null,
+  ): TweenHandle<T> | null {
+    return this._pool.claim(options, gate);
   }
 
   release<T extends TweenableValue>(slot: TweenHandle<T>): void {
@@ -47,10 +50,6 @@ export class TweenManager {
   _shutdown(): void {
     // Hooks are removed automatically by ScopedHooksTracker.
     // Placeholder for future pool cleanup logic (e.g. releasing TypedArray buffers).
-  }
-
-  private _tick(dt: number): void {
-    this._pool.tick(dt);
   }
 }
 

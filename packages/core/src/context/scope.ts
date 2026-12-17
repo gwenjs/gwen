@@ -25,7 +25,7 @@ import type {
 } from "@gwenjs/schema";
 import { assertHookName } from "../hooks/hook-name.js";
 import { getCurrentScope, _setCurrentScope } from "@gwenjs/kit";
-import { ScopedHookable } from "../hooks/scoped-hookable.js";
+import { isUpdateHook, ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
@@ -189,12 +189,12 @@ export class GwenScope implements IGwenScope {
     assertHookName(name, "scope.hook", false);
     this._hookCount++;
     const target = targetFromScopeMeta(this.meta);
-    const guarded = guardHandler(
-      fn as (...args: unknown[]) => unknown, // boundary: guardHandler wraps any hook handler, so it takes an untyped function where fn is typed for hook K
-      target,
-      String(name),
-      this.engine,
-    );
+    const call = fn as (...args: unknown[]) => unknown; // boundary: guardHandler wraps any hook handler, so it takes an untyped function where fn is typed for hook K
+    // A real-time scope reads the real step on every update-phase hook. Chosen once, here:
+    // a simulation-clock scope pays nothing.
+    const timed =
+      this.realTime && isUpdateHook(name) ? () => call(this.engine.time.realDeltaTime) : call;
+    const guarded = guardHandler(timed, target, String(name), this.engine);
     const scopeEngine: unknown = this.engine;
     let tracked =
       this.meta.type === "system" && isScopeEngine(scopeEngine)

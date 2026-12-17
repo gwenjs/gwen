@@ -12,6 +12,7 @@ import { GwenError } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated";
 import { uncheckedAt } from "@gwenjs/kit";
 import { getTweenManager } from "./tween-manager";
+import { GwenScope } from "../../context/scope.js";
 import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 
 // ── useSequence ────────────────────────────────────────────────────────────
@@ -66,6 +67,8 @@ import type { SequenceHandle, SequenceStep, TweenHandle } from "./tween-types";
 export function useSequence(steps: SequenceStep[]): SequenceHandle {
   const engine = useEngine("useSequence");
   const manager = getTweenManager(engine);
+  // Read once, here: a wait step is claimed later, from a tween callback, outside any scope.
+  const gate = GwenScope.current();
 
   // ── Internal state ──────────────────────────────────────────────────────────
 
@@ -120,7 +123,7 @@ export function useSequence(steps: SequenceStep[]): SequenceHandle {
       // Policy is 'grow' (default) or 'throw' in typical engine usage.
       // Under 'drop' policy with an exhausted pool, claim() returns null and the
       // sequence throws CORE:TWEEN_POOL_EXHAUSTED — callers must not use 'drop' policy with useSequence.
-      const waitSlot = manager.claim<number>({ duration: waitDuration });
+      const waitSlot = manager.claim<number>({ duration: waitDuration }, gate);
       if (waitSlot === null) {
         throw new GwenError(
           CoreErrorCodes.TWEEN_POOL_EXHAUSTED,
