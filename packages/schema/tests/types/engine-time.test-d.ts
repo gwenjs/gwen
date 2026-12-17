@@ -18,8 +18,10 @@ describe("engine time contract", () => {
       expectTypeOf(engine.time.simulationPaused).toEqualTypeOf<boolean>();
       expectTypeOf(engine.time.realDeltaTime).toEqualTypeOf<number>();
       expectTypeOf(engine.time.timeScale).toEqualTypeOf<number>();
-      // @ts-expect-error a reason is a string
-      engine.time.holdSimulation(1);
+      expectTypeOf(engine.time.holdSimulation).parameters.toEqualTypeOf<
+        [reason?: GwenHoldReason]
+      >();
+      expectTypeOf<number>().not.toExtend<GwenHoldReason>();
     } catch {
       // type assertions are checked by the compiler, not at run time
     }
