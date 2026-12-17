@@ -27,6 +27,8 @@ export interface ActorTables {
   poolRelease: Map<EntityId, (id: EntityId) => void>;
   /** The scope that owns each unscoped pool: the last one that asked for it. */
   poolOwners: Map<object, GwenScope>;
+  /** Dev only: the ids each live `useActor` handle owns, so a test can read how big the sets stay. */
+  ownedSets: Set<ReadonlySet<EntityId>>;
 }
 
 const actorTables = createEngineLocal<ActorTables>(() => ({
@@ -35,6 +37,7 @@ const actorTables = createEngineLocal<ActorTables>(() => ({
   owners: new Map(),
   poolRelease: new Map(),
   poolOwners: new Map(),
+  ownedSets: new Set(),
 }));
 
 /** Actor lookup tables for one engine. Entity ids are not unique across engines. */

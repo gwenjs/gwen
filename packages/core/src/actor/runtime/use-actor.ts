@@ -25,6 +25,7 @@ import { actorDev } from "./dev-seam.js";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
+import { actorTablesFor } from "./actor-context";
 import { spawnActor } from "./spawn-tuple";
 import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
@@ -246,6 +247,11 @@ export function useActor<Props, PublicAPI>(
   // An actor can leave by another path (`_plugin.despawn`, another handle, a parent cascade) and
   // stay in `owned`. The set is swept of dead ids each time it doubles: it stays within twice the live count.
   let sweepAt = OWNED_SWEEP_FLOOR;
+  if (__GWEN_DEV__ && owned !== null) {
+    const sets = actorTablesFor(engine).ownedSets;
+    sets.add(owned);
+    scope?.onCleanup(() => sets.delete(owned));
+  }
   let _singletonId: EntityId | undefined;
   const _methodCache = new Map<string, (...args: unknown[]) => unknown>();
 
