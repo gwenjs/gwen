@@ -9,6 +9,8 @@ Accepted.
 `GwenEngine` is the sum of ten facets declared in `packages/core/src/engine/types/engine.ts`: `GwenEngine<Group>Facet` for Instance, Plugins, Hooks, Context, Lifecycle, WasmModules, Ecs, Config, Disposables and Stats.
 `GwenEngine` declares no member of its own. It extends the facets and the base `GwenPluginEngine`, minus the members a facet narrows (`hooks`, `memory`, `disposables`).
 The members move unchanged: `keyof GwenEngine` is the same list as before the split.
+The engine gains one member, `time`, with #1248 (TIME-1). It is the engine time of ADR 0013. Until that change lands, the list does not hold it.
+The test `packages/core/tests/types/engine-facets.test-d.ts` freezes the member list. The line for `time` is added there by the change of #1248 (TIME-1).
 architecture/map.json holds one `forbidden-name` rule, `forbidden-name:GwenEngine`, for `@gwenjs/core`.
 It counts the production files of `packages/core/src` that name `GwenEngine` as an exact word of code. A comment, a string, `GwenEngineOptions`, `GwenEngineBase` and a test file do not count. A file counts once.
 No file is recorded in architecture/baseline.json: the rule has no baseline row. A new file naming `GwenEngine` fails.
