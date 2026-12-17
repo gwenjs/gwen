@@ -3,6 +3,7 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
+import type { EntityId } from "@gwenjs/core";
 import type { GwenErrorPayload, IGwenScope } from "@gwenjs/schema";
 import { onCleanup } from "@gwenjs/core";
 import { createEngine } from "@gwenjs/core/node";
@@ -10,6 +11,7 @@ import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import type { ActorHandle } from "@gwenjs/core/actor";
 import { defineSystem } from "@gwenjs/core/system";
 import { getCurrentScope } from "@gwenjs/kit";
+import { actorTablesFor } from "../../src/actor/runtime/actor-context";
 import { stubValue } from "../helpers/stub-component";
 
 type Engine = Awaited<ReturnType<typeof createEngine>>;
@@ -24,8 +26,8 @@ afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
 });
 
-async function openEngine(): Promise<Engine> {
-  const engine = await createEngine({ maxEntities: 64 });
+async function openEngine(maxEntities = 64): Promise<Engine> {
+  const engine = await createEngine({ maxEntities });
   engines.push(engine);
   return engine;
 }
@@ -153,4 +155,26 @@ describe("useActor ownership", () => {
       right.run(() => onRight.handle.count()),
     ]).toEqual([0, 3]);
   });
+
+  it.runIf(__GWEN_DEV__)(
+    "a handle sweeps the ids despawned by another path out of the set it owns",
+    async () => {
+      const engine = await openEngine(256);
+      const Thing = thingOf([]);
+      await engine.use(Thing._plugin);
+      const owner = await ownerOf(engine, "ownership-swept", Thing);
+      const ids: EntityId[] = [];
+      // More ids than the sweep floor (64), all gone by `_plugin.despawn`, not by the handle.
+      for (let n = 1; n <= 100; n++) ids.push(owner.handle.spawn({ n }));
+      engine.run(() => {
+        for (const id of ids) Thing._plugin.despawn(id);
+      });
+
+      // The set sweeps when it has doubled (64, then 128): the 29th spawn after the despawns sweeps.
+      for (let n = 101; n <= 129; n++) owner.handle.spawn({ n });
+
+      const owned = [...actorTablesFor(engine).ownedSets].map((set) => set.size);
+      expect([owned, owner.handle.count()]).toEqual([[29], 29]);
+    },
+  );
 });
