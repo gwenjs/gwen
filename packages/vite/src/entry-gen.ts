@@ -257,8 +257,8 @@ export function generateEntryModule(
   lines.push(
     'import { createEngine } from "@gwenjs/core";',
     hasScenesDir
-      ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/bootstrap";'
-      : 'import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";',
+      ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles, holdWhenHidden } from "@gwenjs/core/bootstrap";'
+      : 'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
     ...bootstrapDeclarations.map((d, i) =>
       d.export
         ? `import { ${d.export} as _gwenBoot${i} } from ${JSON.stringify(d.src)};`
@@ -313,7 +313,10 @@ export function generateEntryModule(
     ...declarationInstalls(declarations, "_gwenPlugin", "_gwenMod"),
   ];
 
-  bootstrapLines.push("  for (const factory of _localPlugins) await engine.use(factory());");
+  bootstrapLines.push(
+    "  for (const factory of _localPlugins) await engine.use(factory());",
+    '  if (typeof __GWEN_HIDDEN_HOLD__ === "undefined" || __GWEN_HIDDEN_HOLD__) holdWhenHidden(engine, document);',
+  );
 
   if (hasScenesDir) {
     bootstrapLines.push(
