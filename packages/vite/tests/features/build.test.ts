@@ -161,24 +161,27 @@ describe("gwen:features — the build follows the module graph", { timeout: TIME
     expect(plugin.api?.flags().get("scenes")).toBe(false);
   });
 
-  it("a defineScene not imported from @gwenjs/core/scene turns nothing on", async () => {
+  it("defineScene of any source or scope turns scenes on", async () => {
+    // Names are followed by name, not by scope: a wrong guess can only turn a flag on.
     const cases: Readonly<Record<string, string>> = {
       local: `const defineScene = (name) => name;\nexport const Menu = defineScene("Menu");\n`,
       otherPackage: `import { defineScene } from "other-scenes";\nexport const Menu = defineScene("Menu", () => {});\n`,
-      importedNotCalled: `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = { defineScene };\n`,
       shadowed: `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = ((defineScene) => defineScene("Menu"))((name) => name);\n`,
+      escaped: `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = { defineScene };\n`,
     };
-    const scenes: Record<string, boolean> = {};
+    const flags: Record<string, boolean[]> = {};
     for (const [name, code] of Object.entries(cases)) {
       write("scene.js", code);
       write("main.js", `${MAIN}export { Menu } from "./scene.js";\n`);
-      scenes[name] = (await flagsOf()).SCENES;
+      const report = await flagsOf();
+      flags[name] = [report.SCENES, report.STACK];
     }
-    expect(scenes).toEqual({
-      local: false,
-      otherPackage: false,
-      importedNotCalled: false,
-      shadowed: false,
+    // Only the escaped value turns the option flags on, and the scan marks it a doubt.
+    expect(flags).toEqual({
+      local: [true, false],
+      otherPackage: [true, false],
+      shadowed: [true, false],
+      escaped: [true, true],
     });
   });
 
