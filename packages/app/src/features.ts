@@ -95,27 +95,17 @@ function declared(
   issues: GwenConfigIssue[],
 ): ModuleFeature {
   const path = `${module}.features.${name}`;
+  const bad = (expected: string, value: unknown) =>
+    issues.push(issue(path, expected, value, module));
   const flag = declaration["flag"];
   const uses = listOf(declaration["uses"], isRule);
   const withNames = listOf(declaration["with"], isText);
   const packages = listOf(declaration["packages"], isText);
-  if (uses === undefined)
-    issues.push(
-      issue(
-        path,
-        "uses: an array of { import, from } or { call, option, from }",
-        declaration["uses"],
-        module,
-      ),
-    );
-  if (withNames === undefined)
-    issues.push(issue(path, "with: an array of feature names", declaration["with"], module));
-  if (packages === undefined)
-    issues.push(
-      issue(path, "packages: an array of package names", declaration["packages"], module),
-    );
+  if (uses === undefined) bad("uses: an array of { import, from }", declaration["uses"]);
+  if (withNames === undefined) bad("with: an array of feature names", declaration["with"]);
+  if (packages === undefined) bad("packages: an array of package names", declaration["packages"]);
   if (flag !== undefined && !(typeof flag === "string" && FLAG_FORM.test(flag)))
-    issues.push(issue(path, 'a flag "__GWEN_<NAME>__"', flag, module));
+    bad('a flag "__GWEN_<NAME>__"', flag);
   const base = {
     name,
     module,
@@ -188,7 +178,10 @@ export function moduleFeatures(modules: readonly GwenModule[]): ModuleFeaturePla
           issues.push(issue(`${module}.features.${item}`, nameList(known), item, module));
         entries.push({ name: item, module, required: true, uses: [], with: [], packages: [] });
       } else if (isPlainRecord(item) && typeof item["name"] === "string" && item["name"] !== "") {
-        entries.push(declared(item, item["name"], module, issues));
+        const name = item["name"];
+        if (item["flag"] === undefined && !known.includes(name))
+          issues.push(issue(`${module}.features.${name}`, nameList(known), name, module));
+        entries.push(declared(item, name, module, issues));
       } else {
         issues.push(issue(`${module}.features`, "a feature name or a declaration", item, module));
       }
