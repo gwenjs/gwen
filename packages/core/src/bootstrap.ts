@@ -5,6 +5,8 @@
 
 import { installDev } from "./dev-install.js";
 export { executeAsync } from "./engine/context";
+export { holdWhenHidden } from "./engine/hold-when-hidden";
+export type { VisibilitySource } from "./engine/hold-when-hidden";
 export { WasmBridgeImpl } from "./bridge/wasm-bridge";
 export { SceneEnginePlugin } from "./scene/engine-plugin";
 export { runScenePreload } from "./scene/run-scene-preload";
