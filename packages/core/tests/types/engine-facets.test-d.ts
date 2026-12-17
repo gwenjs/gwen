@@ -4,7 +4,7 @@ import type { GwenPluginEngine } from "@gwenjs/schema";
 import type { GwenEngine } from "../../src/index";
 import type * as Engine from "../../src/engine/types/engine";
 
-/** Every key of `GwenEngine` on the base commit: 45 own members and the inherited ones. */
+/** Every key of `GwenEngine` on the base commit: 46 own members and the inherited ones. */
 type FrozenKeys =
   | "activate"
   | "addComponent"
@@ -49,6 +49,7 @@ type FrozenKeys =
   | "state"
   | "stop"
   | "targetFPS"
+  | "time"
   | "timeScale"
   | "tryInject"
   | "unuse"
