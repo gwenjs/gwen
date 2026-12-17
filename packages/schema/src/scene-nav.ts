@@ -97,7 +97,8 @@ export interface SceneStackEntry {
 }
 
 /**
- * Scene navigation. Game code gets it from `useScenes()`; a plugin from `engine.inject("scenes")`.
+ * Scene navigation. Game code gets it from `useScenes()`; a plugin from `engine.tryInject("scenes")`,
+ * which is `undefined` until the scene runtime provides it.
  * Every call resolves with one `NavigationResult`. An unknown scene and a failure reject.
  */
 export interface GwenSceneNavigator {
