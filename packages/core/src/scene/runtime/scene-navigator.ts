@@ -11,6 +11,7 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
+import { sameParams } from "./scene-compare";
 import { createInstance, enterInstance, leaveInstance } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 
@@ -20,6 +21,8 @@ type Params = Record<string, unknown> | undefined;
 interface Request {
   readonly name: GwenSceneName;
   readonly params: Params;
+  /** The option `clearHistory`; a missing one is false. */
+  readonly clearHistory: boolean;
   readonly promise: Promise<NavigationResult>;
   readonly resolve: (result: NavigationResult) => void;
   readonly reject: (error: unknown) => void;
@@ -89,15 +92,20 @@ function drain(nav: Navigation): void {
     });
 }
 
-function same(a: Request, b: Pick<Request, "name" | "params">): boolean {
-  return a.name === b.name && Object.is(a.params, b.params);
+function same(a: Request, b: Pick<Request, "name" | "params" | "clearHistory">): boolean {
+  return a.name === b.name && a.clearHistory === b.clearHistory && sameParams(a.params, b.params);
 }
 
 /** Queue the call, or give back the promise of an identical one pending or running. */
-function submit(nav: Navigation, name: GwenSceneName, params: Params): Promise<NavigationResult> {
+function submit(
+  nav: Navigation,
+  name: GwenSceneName,
+  params: Params,
+  clearHistory: boolean,
+): Promise<NavigationResult> {
   if (!nav.scenes.has(name)) return Promise.reject(unknownScene(nav, name));
   const { pending, running } = nav;
-  const ask = { name, params };
+  const ask = { name, params, clearHistory };
   if (pending !== null && same(pending, ask)) return pending.promise;
   if (pending === null && running !== null && same(running, ask)) return running.promise;
   pending?.resolve(SUPERSEDED);
@@ -151,8 +159,9 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     },
     // The public signature is a typed rest tuple per scene: read it as loose arguments here.
     replace(name: GwenSceneName, ...args: readonly unknown[]) {
-      const [params] = args;
-      return submit(nav, name, isRecord(params) ? params : undefined);
+      const [params, options] = args;
+      const clearHistory = isRecord(options) && options.clearHistory === true;
+      return submit(nav, name, isRecord(params) ? params : undefined, clearHistory);
     },
     push: () => denied("push"),
     back: () => denied("back"),
