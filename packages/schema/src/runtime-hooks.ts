@@ -1,5 +1,6 @@
 import type { EntityId } from "./entity.js";
 import type { EngineStateChangePayload } from "./engine-state.js";
+import type { GwenHoldReason } from "./engine-time.js";
 import type { GwenErrorTarget } from "./errors.js";
 import type { GwenPrefabExtensions } from "./extensions.js";
 import type { GwenProvides } from "./plugin.js";
@@ -131,6 +132,12 @@ export interface GwenRuntimeHooks {
   "engine:stop": () => void;
   /** Fired once per real lifecycle transition. Not fired for a no-op. */
   "engine:state-change": (payload: EngineStateChangePayload) => void;
+  /** Fired when the first simulation hold is taken. `reasons` is a copy of the live reasons. */
+  "engine:pause": (reasons: readonly GwenHoldReason[]) => void;
+  /** Fired when the last simulation hold is released. `reasons` is empty. */
+  "engine:resume": (reasons: readonly GwenHoldReason[]) => void;
+  /** Fired when `timeScale` changes to another value. Not fired for the same value. */
+  "engine:timescale": (scale: number, previous: number) => void;
   /** Fired after a zone changes status. A notification: nothing awaits it. */
   "zone:status": (event: GwenZoneEvent) => void;
   /** Fired after a plugin completes its `setup()` and is registered in the engine. */
