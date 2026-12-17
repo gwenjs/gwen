@@ -397,15 +397,19 @@ describe("generateEntryModule — bootstrap correctness", () => {
   it("imports createEngine from @gwenjs/core and WasmBridgeImpl from @gwenjs/core/bootstrap", () => {
     const code = entryModule(false);
     expect(code).toContain('import { createEngine } from "@gwenjs/core";');
-    expect(code).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
+    expect(code).toContain(
+      'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
+    );
   });
 
   it("the entry imports from @gwenjs/core/bootstrap with or without scenes", () => {
     const without = entryModule(false);
     const withScenes = entryModule(true);
-    expect(without).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
+    expect(without).toContain(
+      'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
+    );
     expect(withScenes).toContain(
-      'import { WasmBridgeImpl, runScenePreload, registerSceneHandles } from "@gwenjs/core/bootstrap";',
+      'import { WasmBridgeImpl, runScenePreload, registerSceneHandles, holdWhenHidden } from "@gwenjs/core/bootstrap";',
     );
     expect(without).not.toContain("@gwenjs/core/internal");
     expect(withScenes).not.toContain("@gwenjs/core/internal");
@@ -618,7 +622,9 @@ describe("generateEntryModule — bootstrap correctness", () => {
   it("without scenes: no runScenePreload import or call, unlike the entry with scenes", () => {
     const without = entryModule(false);
     expect(without).not.toContain("runScenePreload");
-    expect(without).toContain('import { WasmBridgeImpl } from "@gwenjs/core/bootstrap";');
+    expect(without).toContain(
+      'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
+    );
     expect(entryModule(true)).toContain("runScenePreload");
   });
 
