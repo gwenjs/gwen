@@ -46,7 +46,7 @@ export class FeatureGraph {
     this.wake = [];
   }
 
-  /** `id` will be parsed: an entry, or an import of a parsed module. */
+  /** `id` will be parsed: an entry, known at `buildStart`. */
   expect(id: string): void {
     if (!this.over && !this.outside.has(id)) this.expected.add(id);
   }
@@ -57,14 +57,23 @@ export class FeatureGraph {
    */
   parsed(id: string, imports: readonly string[]): string[] {
     this.done.add(id);
-    if (this.over) return [];
+    const fresh = this.discovered(imports);
+    this.check();
+    return fresh;
+  }
+
+  /**
+   * Modules that a module imports, known before it is parsed (it waits in `transform`). Gives
+   * back the ones seen for the first time: the caller starts their load.
+   */
+  discovered(imports: readonly string[]): string[] {
     const fresh: string[] = [];
+    if (this.over) return fresh;
     for (const dependency of imports) {
       if (this.outside.has(dependency) || this.expected.has(dependency)) continue;
       this.expected.add(dependency);
       fresh.push(dependency);
     }
-    this.check();
     return fresh;
   }
 
