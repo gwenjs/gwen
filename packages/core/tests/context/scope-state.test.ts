@@ -4,6 +4,14 @@
 
 import { afterEach, describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
+import {
+  defineActor,
+  defineActorPool,
+  definePrefab,
+  useActorPool,
+  useEntityId,
+} from "@gwenjs/core/actor";
+import { hotReplaceActor } from "@gwenjs/core/hmr";
 import { defineSystem } from "@gwenjs/core/system";
 import { getCurrentScope } from "@gwenjs/kit";
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
@@ -102,6 +110,18 @@ describe("scope state", () => {
     expect(seen.render()).toBe(3);
     expect(seen.leave()).toBe(1);
     expect(scope.state).toBe("active");
+
+    // The engine bus hands back the function that unsubscribes: one fire, then none.
+    let engineFires = 0;
+    const off = engine.hooks.hook("engine:update", () => {
+      engineFires++;
+    });
+    await frames(engine, 1);
+    expect(engineFires).toBe(1);
+    off();
+    off();
+    await frames(engine, 1);
+    expect(engineFires).toBe(1);
   });
 
   it("onStateChange fires once per change with state and previous", async () => {
@@ -164,4 +184,58 @@ describe("scope state", () => {
     expect(() => off()).not.toThrow();
     expect(heard).toBe(0);
   });
+
+  it("a listener that resumes inside a change leaves every last event equal to the state", async () => {
+    const engine = await openEngine();
+    const scope = await systemScope(engine, "reentrant");
+    const first: string[] = [];
+    const second: string[] = [];
+    scope.onStateChange((state, previous) => {
+      first.push(`${previous}>${state}`);
+      if (state === "dormant") scope.resume();
+    });
+    scope.onStateChange((state, previous) => {
+      second.push(`${previous}>${state}`);
+    });
+
+    scope.pause();
+
+    expect(scope.state).toBe("active");
+    expect(first.at(-1)).toBe("dormant>active");
+    expect(second.at(-1)).toBe("dormant>active");
+  });
+
+  it.runIf(__GWEN_DEV__)(
+    "a dormant pooled actor swapped in place reports dormant>active once when acquired",
+    async () => {
+      const engine = await openEngine();
+      const scopes = new Map<bigint, IGwenScope>();
+      const unit = () =>
+        defineActor("StateUnit", definePrefab([]), () => {
+          const scope = getCurrentScope();
+          if (scope !== null) scopes.set(useEntityId(), scope);
+          return {};
+        });
+      const Unit = unit();
+      await engine.use(Unit._plugin);
+      const definition = defineActorPool(Unit, { size: 2 });
+      await engine.use(definition.plugin);
+      const pool = engine.run(() => useActorPool(definition));
+      const first = pool.acquire();
+      pool.release(first);
+      await frames(engine, 1);
+
+      await hotReplaceActor(Unit, unit());
+      const swapped = scopes.get(first);
+      const changes: string[] = [];
+      swapped?.onStateChange((state, previous) => {
+        changes.push(`${previous}>${state}`);
+      });
+      expect(swapped?.state).toBe("dormant");
+      expect(pool.acquire()).toBe(first);
+
+      expect(changes).toEqual(["dormant>active"]);
+      expect(swapped?.state).toBe("active");
+    },
+  );
 });
