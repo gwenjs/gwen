@@ -262,3 +262,4 @@ export type {
   GwenFeaturesConfig,
   GwenModuleFeature,
 } from "./features";
+// throwaway: Bundle gate proof, do not merge
