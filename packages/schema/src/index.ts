@@ -132,6 +132,7 @@ export type {
   SceneReplaceArgs,
   SceneStackEntry,
 } from "./scene-nav";
+export type { GwenSceneOptions } from "./scene-options";
 
 // ─── Zones ───────────────────────────────────────────────────────────────────
 
