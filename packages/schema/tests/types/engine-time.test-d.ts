@@ -18,8 +18,8 @@ describe("engine time contract", () => {
       expectTypeOf(engine.time.simulationPaused).toEqualTypeOf<boolean>();
       expectTypeOf(engine.time.realDeltaTime).toEqualTypeOf<number>();
       expectTypeOf(engine.time.timeScale).toEqualTypeOf<number>();
-      expectTypeOf(engine.time.holdSimulation).parameters.toEqualTypeOf<
-        [reason?: GwenHoldReason]
+      expectTypeOf<Parameters<GwenEngineTime["holdSimulation"]>>().toEqualTypeOf<
+        [reason?: GwenHoldReason | undefined]
       >();
       expectTypeOf<number>().not.toExtend<GwenHoldReason>();
     } catch {
