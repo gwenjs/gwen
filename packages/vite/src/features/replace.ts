@@ -37,18 +37,6 @@ function isNameOnly(node: Node, parent: Node | null): boolean {
   }
 }
 
-/** Names an `import` binds. The tracker does not declare them. */
-function importedNames(program: Node): Set<string> {
-  const names = new Set<string>();
-  walk(program, {
-    enter(node) {
-      if (node.type !== "ImportDeclaration") return;
-      for (const specifier of node.specifiers) names.add(specifier.local.name);
-    },
-  });
-  return names;
-}
-
 /** The module with each flag of `defines` replaced, or undefined when it reads none. */
 export function flagEdits(
   id: string,
@@ -59,7 +47,6 @@ export function flagEdits(
   const parseAs = isScriptModule(id) ? id : `${pathWithoutQuery(id)}.js`;
   const { program } = parseModule(parseAs, code);
   const output = new MagicString(code);
-  const imported = importedNames(program);
   const scope = new ScopeTracker();
   let edits = 0;
   walk(program, {
@@ -67,7 +54,7 @@ export function flagEdits(
     enter(node, parent) {
       if (node.type !== "Identifier") return;
       const value = defines[node.name];
-      if (value === undefined || imported.has(node.name) || isNameOnly(node, parent)) return;
+      if (value === undefined || isNameOnly(node, parent)) return;
       // The module binds the name itself: a parameter, a local or a module `const`.
       // `declare const __GWEN_X__: boolean` only types the define, and its reads are the flag.
       const bound = scope.getDeclaration(node.name);
