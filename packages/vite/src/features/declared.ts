@@ -1,0 +1,288 @@
+/**
+ * The rules a module declares (`uses` of a feature declaration), read on the syntax tree.
+ * The plugin knows no module feature: this file only runs the two rule kinds.
+ *
+ * A rule is tied to one export of one package. The scan finds the local names of that export
+ * (import, alias, namespace member, a bare auto-imported name) and reads only those: the same
+ * word on another function or in a plain object is not a use.
+ */
+import type { Node, Program } from "oxc-parser";
+import { walk } from "../oxc/index.js";
+import type { DeclaredRule } from "./names.js";
+import type { Found } from "./scene-options.js";
+
+/** The export a rule follows. */
+function exportOf(rule: DeclaredRule["rule"]): string {
+  return "import" in rule ? rule.import : rule.call;
+}
+
+/** True when the text of a module can match the rule: it names the package or the export. */
+export function ruleMayMatch(code: string, rule: DeclaredRule["rule"]): boolean {
+  return code.includes(exportOf(rule)) || code.includes(rule.from);
+}
+
+function fromPackage(source: string, from: string): boolean {
+  return source === from || source.startsWith(`${from}/`);
+}
+
+function whatOf(rule: DeclaredRule): string {
+  if (rule.rule.what !== undefined) return `${rule.rule.what} (${rule.module})`;
+  if ("import" in rule.rule) return `\`${rule.rule.import}\` of ${rule.rule.from}`;
+  const value = rule.rule.value === undefined ? "" : `: ${JSON.stringify(rule.rule.value)}`;
+  return `\`${rule.rule.option}${value}\` on \`${rule.rule.call}()\` of ${rule.rule.from}`;
+}
+
+function nameOf(node: { readonly name?: string; readonly value?: unknown }): string {
+  if (typeof node.name === "string") return node.name;
+  return typeof node.value === "string" ? node.value : "";
+}
+
+/** The static name of an object key, or null when it is computed from a value. */
+function keyOf(property: Node): string | null {
+  if (property.type !== "Property") return null;
+  const key = property.key;
+  if (!property.computed && key.type === "Identifier") return key.name;
+  if (key.type === "Literal" && typeof key.value === "string") return key.value;
+  return null;
+}
+
+/** Literals and functions hold no option. Anything else can: a variable, a call, a member. */
+function holdsNoOption(node: Node): boolean {
+  return (
+    node.type === "Literal" ||
+    node.type === "TemplateLiteral" ||
+    node.type === "ArrowFunctionExpression" ||
+    node.type === "FunctionExpression" ||
+    (node.type === "Identifier" && node.name === "undefined")
+  );
+}
+
+class Declared {
+  readonly found: Found[] = [];
+  /** Local name to the rules that follow it. */
+  private readonly locals = new Map<string, DeclaredRule[]>();
+  /** Local namespace name to its import source. */
+  private readonly namespaces = new Map<string, string>();
+  /** Local names imported from a package no rule follows: not ours, even with the same word. */
+  private readonly foreign = new Set<string>();
+
+  constructor(private readonly rules: readonly DeclaredRule[]) {}
+
+  private add(rule: DeclaredRule, node: Node, doubt: boolean, how = ""): void {
+    this.found.push({
+      feature: rule.feature,
+      at: node.start,
+      what: how === "" ? whatOf(rule) : `${whatOf(rule)}: ${how}`,
+      doubt,
+    });
+  }
+
+  private follow(local: string, rule: DeclaredRule): void {
+    this.locals.set(local, [...(this.locals.get(local) ?? []), rule]);
+  }
+
+  private rulesOf(name: string, source: string): DeclaredRule[] {
+    return this.rules.filter(
+      (rule) => exportOf(rule.rule) === name && fromPackage(source, rule.rule.from),
+    );
+  }
+
+  private rulesFrom(source: string): DeclaredRule[] {
+    return this.rules.filter((rule) => fromPackage(source, rule.rule.from));
+  }
+
+  /** The export leaves the module under a name the scan does not follow. */
+  private leaves(rule: DeclaredRule, node: Node, how: string): void {
+    // For an `import` rule the reference is the use. For a `call` rule the options are unseen.
+    this.add(rule, node, "call" in rule.rule, "call" in rule.rule ? how : "");
+  }
+
+  readModuleSyntax(program: Program): void {
+    for (const statement of program.body) {
+      if (statement.type === "ImportDeclaration") {
+        if (statement.importKind === "type") continue;
+        const source = statement.source.value;
+        for (const spec of statement.specifiers) {
+          if (spec.type === "ImportNamespaceSpecifier") {
+            if (this.rulesFrom(source).length > 0) this.namespaces.set(spec.local.name, source);
+          } else if (spec.type === "ImportSpecifier" && spec.importKind !== "type") {
+            const rules = this.rulesOf(nameOf(spec.imported), source);
+            if (rules.length === 0) this.foreign.add(spec.local.name);
+            for (const rule of rules) {
+              this.follow(spec.local.name, rule);
+              if ("import" in rule.rule) this.add(rule, spec, false);
+            }
+          } else {
+            this.foreign.add(spec.local.name);
+          }
+        }
+      } else if (statement.type === "ExportAllDeclaration") {
+        for (const rule of this.rulesFrom(statement.source.value)) {
+          this.add(rule, statement, true, "the package is re-exported");
+        }
+      } else if (statement.type === "ExportNamedDeclaration" && statement.source !== null) {
+        if (statement.exportKind === "type") continue;
+        for (const spec of statement.specifiers) {
+          for (const rule of this.rulesOf(nameOf(spec.local), statement.source.value)) {
+            this.leaves(rule, spec, "the function is re-exported");
+          }
+        }
+      }
+    }
+    // A name no import binds can be an auto-import of the package.
+    for (const rule of this.rules) {
+      const name = exportOf(rule.rule);
+      if (!this.locals.has(name) && !this.foreign.has(name)) this.follow(name, rule);
+    }
+  }
+
+  /** `node` is a read of the export `rule` follows. `parent` is the node that holds it. */
+  private reference(rule: DeclaredRule, node: Node, parent: Node | null): void {
+    if ("import" in rule.rule) {
+      this.add(rule, node, false);
+      return;
+    }
+    if (parent !== null && parent.type === "CallExpression" && parent.callee === node) {
+      this.readCall(rule, parent);
+      return;
+    }
+    if (parent !== null && parent.type === "ExpressionStatement") return;
+    this.add(rule, node, true, "the function is used as a value");
+  }
+
+  private readCall(rule: DeclaredRule, call: Node): void {
+    if (call.type !== "CallExpression" || !("call" in rule.rule)) return;
+    const index = rule.rule.argument;
+    const spreadBefore = call.arguments.some(
+      (argument, at) => argument.type === "SpreadElement" && (index === undefined || at <= index),
+    );
+    if (spreadBefore) {
+      this.add(rule, call, true, "arguments from a spread");
+      return;
+    }
+    const read = index === undefined ? call.arguments : call.arguments.slice(index, index + 1);
+    for (const argument of read) this.readValue(rule, argument);
+  }
+
+  /** Looks for the option in an object literal, at any depth. */
+  private readValue(rule: DeclaredRule, node: Node): void {
+    if (!("call" in rule.rule) || holdsNoOption(node)) return;
+    if (node.type === "ArrayExpression") {
+      for (const element of node.elements) if (element !== null) this.readValue(rule, element);
+      return;
+    }
+    if (node.type !== "ObjectExpression") {
+      this.add(rule, node, true, "options the scan cannot read");
+      return;
+    }
+    for (const property of node.properties) {
+      if (property.type === "SpreadElement") {
+        this.add(rule, property, true, "options from a spread");
+        continue;
+      }
+      const key = keyOf(property);
+      if (key === null) {
+        this.add(rule, property, true, "an option with a computed key");
+        continue;
+      }
+      if (key !== rule.rule.option) {
+        if (
+          property.value.type === "ObjectExpression" ||
+          property.value.type === "ArrayExpression"
+        ) {
+          this.readValue(rule, property.value);
+        }
+        continue;
+      }
+      const expected = rule.rule.value;
+      if (expected === undefined) this.add(rule, property, false);
+      else if (property.value.type !== "Literal")
+        this.add(rule, property, true, "a value the scan cannot read");
+      else if (property.value.value === expected) this.add(rule, property, false);
+    }
+  }
+
+  /** Reads one node. True: the walk skips its children. */
+  private visit(node: Node, parent: Node | null): boolean {
+    if (node.type.startsWith("TSType") || node.type === "TSInterfaceDeclaration") {
+      return true;
+    }
+    if (node.type === "ImportDeclaration" || node.type === "ExportNamedDeclaration") {
+      return node.source !== null;
+    }
+    if (node.type === "ImportExpression") {
+      const source = node.source.type === "Literal" ? node.source.value : null;
+      if (typeof source !== "string") return false;
+      for (const rule of this.rulesFrom(source)) {
+        this.add(rule, node, true, "the package is loaded by a dynamic import");
+      }
+      return false;
+    }
+    if (node.type === "MemberExpression") {
+      if (node.object.type !== "Identifier") return false;
+      const source = this.namespaces.get(node.object.name);
+      if (source === undefined) return false;
+      const name = node.computed
+        ? node.property.type === "Literal"
+          ? node.property.value
+          : null
+        : node.property.type === "Identifier"
+          ? node.property.name
+          : null;
+      if (typeof name !== "string") {
+        for (const rule of this.rulesFrom(source)) {
+          this.add(rule, node, true, "a member of the package the scan cannot read");
+        }
+        return false;
+      }
+      for (const rule of this.rulesOf(name, source)) this.reference(rule, node, parent);
+      return false;
+    }
+    if (node.type !== "Identifier") return false;
+    if (parent !== null) {
+      if (parent.type === "MemberExpression") {
+        if (parent.property === node && !parent.computed) return false;
+        // The namespace object of a member access is read by the member case.
+        if (parent.object === node && this.namespaces.has(node.name)) return false;
+      }
+      if (
+        parent.type === "Property" &&
+        parent.key === node &&
+        !parent.computed &&
+        !parent.shorthand
+      )
+        return false;
+      if (parent.type === "VariableDeclarator" && parent.id === node) return false;
+      if (parent.type === "MethodDefinition" || parent.type === "PropertyDefinition") {
+        if (parent.key === node && !parent.computed) return false;
+      }
+    }
+    const source = this.namespaces.get(node.name);
+    if (source !== undefined) {
+      for (const rule of this.rulesFrom(source)) {
+        this.add(rule, node, true, "the package namespace is used as a value");
+      }
+      return false;
+    }
+    for (const rule of this.locals.get(node.name) ?? []) this.reference(rule, node, parent);
+    return false;
+  }
+
+  readTree(program: Program): void {
+    const visit = (node: Node, parent: Node | null): boolean => this.visit(node, parent);
+    walk(program, {
+      enter(node, parent) {
+        if (visit(node, parent)) this.skip();
+      },
+    });
+  }
+}
+
+/** The uses the declared rules find in one parsed module. */
+export function declaredUses(program: Program, rules: readonly DeclaredRule[]): Found[] {
+  if (rules.length === 0) return [];
+  const declared = new Declared(rules);
+  declared.readModuleSyntax(program);
+  declared.readTree(program);
+  return declared.found;
+}
