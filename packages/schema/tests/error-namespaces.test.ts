@@ -45,6 +45,17 @@ describe("GWEN_ERROR_NAMESPACES", () => {
     }
   });
 
+  it("holds INPUT and RENDERER_HTML", () => {
+    expect(GWEN_ERROR_NAMESPACES.INPUT).toEqual({
+      owner: "input",
+      docsBase: "https://gwenjs.github.io/input",
+    });
+    expect(GWEN_ERROR_NAMESPACES.RENDERER_HTML).toEqual({
+      owner: "renderer-html",
+      docsBase: "https://gwenjs.github.io/renderer-html",
+    });
+  });
+
   it("freezes the record and each row", () => {
     expect(typeof GWEN_ERROR_NAMESPACES).toBe("object");
     expect(Object.isFrozen(GWEN_ERROR_NAMESPACES)).toBe(true);
