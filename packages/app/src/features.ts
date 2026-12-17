@@ -76,26 +76,15 @@ function isRule(value: unknown): value is GwenFeatureRule {
   return text("from") && (text("import") || (text("call") && text("option")));
 }
 
-function strings(value: unknown): string[] | undefined {
-  if (value === undefined) return [];
-  if (!Array.isArray(value)) return undefined;
-  const items: string[] = [];
-  for (const item of value) {
-    if (typeof item !== "string") return undefined;
-    items.push(item);
-  }
-  return items;
+function isText(value: unknown): value is string {
+  return typeof value === "string";
 }
 
-function rules(value: unknown): GwenFeatureRule[] | undefined {
+/** `value` as a list of items that all pass `accept`. Absent gives `[]`, anything else `undefined`. */
+function listOf<T>(value: unknown, accept: (item: unknown) => item is T): T[] | undefined {
   if (value === undefined) return [];
-  if (!Array.isArray(value)) return undefined;
-  const items: GwenFeatureRule[] = [];
-  for (const item of value) {
-    if (!isRule(item)) return undefined;
-    items.push(item);
-  }
-  return items;
+  if (!Array.isArray(value) || !value.every(accept)) return undefined;
+  return value;
 }
 
 /** The entry of a declaration with `name`. Pushes an issue for each malformed field. */
@@ -107,9 +96,9 @@ function declared(
 ): ModuleFeature {
   const path = `${module}.features.${name}`;
   const flag = declaration["flag"];
-  const uses = rules(declaration["uses"]);
-  const withNames = strings(declaration["with"]);
-  const packages = strings(declaration["packages"]);
+  const uses = listOf(declaration["uses"], isRule);
+  const withNames = listOf(declaration["with"], isText);
+  const packages = listOf(declaration["packages"], isText);
   if (uses === undefined)
     issues.push(
       issue(
