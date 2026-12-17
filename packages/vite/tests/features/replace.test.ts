@@ -4,7 +4,7 @@ import { flagEdits } from "../../src/features/replace.js";
 const DEFINES = { __GWEN_SCENE_STACK__: "false" };
 
 describe("flagEdits", () => {
-  it("replaces the identifier only and gives undefined with no flag", () => {
+  it("flagEdits replaces the identifier only and gives undefined with no flag", () => {
     const code = [
       "declare const __GWEN_SCENE_STACK__: boolean;",
       "// __GWEN_SCENE_STACK__ in a comment",
