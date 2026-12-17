@@ -324,6 +324,33 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene", () => {
     expect(leaveLog).toEqual(["new"]);
   });
 
+  it("a swap keeps the actors the old scene handle spawned and the new handle releases them on leave", async () => {
+    const engine = await boot();
+    const Hp = defineComponent({ name: "SwapHp", schema: { hp: Types.f32 } });
+    const HpPrefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
+    const spawners = new Map<string, () => EntityId>();
+    const make = (tag: string) => {
+      const Unit = defineActor("SwapUnit", HpPrefab, () => ({ tag }));
+      const Arena = defineScene("Arena", () => {
+        const handle = useActor(Unit);
+        spawners.set(tag, () => handle.spawn());
+      });
+      return { Unit, Arena };
+    };
+    const first = make("old");
+    const second = make("new");
+    await install(engine, first.Arena);
+    await engine.hooks.callHook("scene:enter", "Arena");
+    const id = spawners.get("old")?.();
+    if (id === undefined) throw new Error("no handle for the old scene");
+
+    await hotReplaceScene(first.Arena, second.Arena);
+    const afterSwap = second.Unit._instances.has(id);
+    await engine.hooks.callHook("scene:beforeLeave", "Arena");
+
+    expect([afterSwap, second.Unit._instances.has(id)]).toEqual([true, false]);
+  });
+
   it("two engines are both swapped", async () => {
     const a = await boot();
     const b = await boot();
