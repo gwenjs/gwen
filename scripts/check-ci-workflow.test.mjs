@@ -4705,3 +4705,54 @@ test("wasm-repro is listed in ci-status needs and its result is read", () => {
   assert.match(status, /needs: \[[^\]]*\bwasm-repro\b[^\]]*\]/);
   assert.match(status, /needs\['wasm-repro'\]\.result/);
 });
+
+test("bundle-gate runs test:bundle after the four artifacts and build:ts", () => {
+  const job = jobBlock(readCi(), "bundle-gate");
+  assert.notEqual(job, "", "bundle-gate job is absent");
+  assert.match(job, /^ {4}name: Bundle gate$/m);
+  const buildAt = job.indexOf("run: pnpm build:ts");
+  const gateAt = job.indexOf("run: pnpm --filter @gwenjs/vite test:bundle");
+  assert.notEqual(buildAt, -1, "no pnpm build:ts step");
+  assert.equal(gateAt > buildAt, true, "the bundle gate must run after the build");
+  for (const [name, artifactPath] of [
+    ["physics3d-build-tools", "packages/physics3d/build-tools/"],
+    ["physics3d-wasm-bvh", "packages/physics3d/wasm/bvh/"],
+    ["physics3d-fracture-wasm", "packages/physics3d-fracture/wasm/"],
+    ["core-wasm", "packages/core/wasm/"],
+  ]) {
+    const found = new RegExp(
+      `name: ${name}\\n\\s+path: ${artifactPath.replace(/\//g, "\\/")}`,
+    ).exec(job);
+    assert.ok(found, name);
+    assert.equal(found.index < buildAt, true, name);
+  }
+  assert.doesNotMatch(job, /continue-on-error/);
+});
+
+test("bundle-gate needs changes and rust and runs on code", () => {
+  const job = jobBlock(readCi(), "bundle-gate");
+  assert.notEqual(job, "", "bundle-gate job is absent");
+  assert.match(job, /^ {4}needs: \[changes, rust\]$/m);
+  assert.match(job, /^ {4}if: needs\.changes\.outputs\.code == 'true'$/m);
+});
+
+test("ci-status needs and reads bundle-gate", () => {
+  const report = evaluateCiStatus(readCi());
+  assert.equal(report.jobs.includes("bundle-gate"), true);
+  assert.equal(report.needs.includes("bundle-gate"), true);
+  assert.deepEqual(report.unread, []);
+  assert.match(jobBlock(readCi(), "ci-status"), /needs\['bundle-gate'\]\.result/);
+});
+
+test("bundle-gate writes the summary after the gate even on failure", () => {
+  const job = jobBlock(readCi(), "bundle-gate");
+  assert.notEqual(job, "", "bundle-gate job is absent");
+  const gate = stepText(job, "Bundle gate");
+  assert.match(gate, /run: pnpm --filter @gwenjs\/vite test:bundle/);
+  const summaryAt = job.indexOf('node scripts/bundle-gate-summary.mjs >> "$GITHUB_STEP_SUMMARY"');
+  assert.notEqual(summaryAt, -1, "no summary step");
+  assert.equal(summaryAt > job.indexOf(gate) + gate.length - 1, true, "the summary comes after");
+  const summary = stepText(job, "Bundle gate summary");
+  assert.match(summary, /^ {8}if: always\(\)$/m);
+  assert.doesNotMatch(summary, /--measured/);
+});
