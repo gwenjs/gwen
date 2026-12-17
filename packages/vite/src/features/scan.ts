@@ -14,7 +14,8 @@
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
-import type { FeatureUse } from "./names.js";
+import { declaredUses, ruleMayMatch } from "./declared.js";
+import type { DeclaredRule, FeatureUse } from "./names.js";
 import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
 type Api =
@@ -428,13 +429,22 @@ class Scan {
   }
 }
 
-/** The uses of optional features in one parsed module, in source order, one per feature and line. */
-export function scanProgram(program: Program, code: string, file: string): FeatureUse[] {
+/**
+ * The uses of optional features in one parsed module, in source order, one per feature and line.
+ * `rules` are the rules the modules declare, already narrowed to this module.
+ */
+export function scanProgram(
+  program: Program,
+  code: string,
+  file: string,
+  rules: readonly DeclaredRule[] = [],
+): FeatureUse[] {
   const scan = new Scan(program, collect(program));
   scan.run();
+  const found = [...scan.found, ...declaredUses(program, rules)];
   const seen = new Set<string>();
   const uses: FeatureUse[] = [];
-  for (const one of scan.found.sort((a, b) => a.at - b.at)) {
+  for (const one of found.sort((a, b) => a.at - b.at)) {
     const line = lineColumn(code, one.at).line;
     const key = `${one.feature}:${line}`;
     if (seen.has(key)) continue;
@@ -446,11 +456,18 @@ export function scanProgram(program: Program, code: string, file: string): Featu
 
 /**
  * The uses of optional features in the text of one module. `id` is the module id, a query allowed.
- * A module the parser refuses fails the build (`VITE:TRANSFORM_PARSE_FAILED`).
+ * `rules` are the rules of the modules that apply to this one. A module the parser refuses fails
+ * the build (`VITE:TRANSFORM_PARSE_FAILED`).
  */
-export function featureUsesIn(code: string, id: string): FeatureUse[] {
-  if (!isScriptModule(id) || !mayUseFeatures(code)) return [];
-  return scanProgram(parseModule(id, code).program, code, pathWithoutQuery(id));
+export function featureUsesIn(
+  code: string,
+  id: string,
+  rules: readonly DeclaredRule[] = [],
+): FeatureUse[] {
+  if (!isScriptModule(id)) return [];
+  const active = rules.filter((rule) => ruleMayMatch(code, rule.rule));
+  if (!mayUseFeatures(code) && active.length === 0) return [];
+  return scanProgram(parseModule(id, code).program, code, pathWithoutQuery(id), active);
 }
 
 /** The modules `code` imports or re-exports, and the literal targets of its `import()`. */
