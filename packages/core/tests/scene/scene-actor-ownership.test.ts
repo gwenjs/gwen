@@ -85,9 +85,11 @@ describe("scene actor ownership", () => {
           away: { scene: Away, on: {} },
         },
       });
+      const other = engine.run(() => useActor(Thing));
       const nav = engine.run(() => useSceneRouter(Router));
       const sceneHandle = kept[0];
       if (sceneHandle === undefined) throw new Error("the scene factory kept no handle");
+      other.spawn();
       const ids = [sceneHandle.spawn(), sceneHandle.spawn(), sceneHandle.spawn()];
       // Another path than the handle: the documented `_plugin.despawn`.
       engine.run(() => {
@@ -96,7 +98,11 @@ describe("scene actor ownership", () => {
 
       await nav.send("GO");
 
-      expect(entries.filter((entry) => entry.message.includes("[auto-cleanup]"))).toEqual([]);
+      // No false warning for ids gone by another path, and the other handle's actor stays.
+      expect([
+        entries.filter((entry) => entry.message.includes("[auto-cleanup]")),
+        other.count(),
+      ]).toEqual([[], 1]);
     },
   );
 });
