@@ -233,23 +233,22 @@ describe("gwen:features — the build follows the module graph", { timeout: TIME
 
   it("a second entry that loads late is read before the first entry gets its flags", async () => {
     write("menu.js", USE);
+    write("helper.js", `export const helper = 1;\n`);
     write(
       "a.js",
-      `export const scenes = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;\n`,
+      `import "./helper.js";\nexport const scenes = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;\n`,
     );
     write("b.js", `export { Menu } from "./menu.js";\n`);
-    // b.js is not loaded until a.js is in transform: its load comes after a.js started.
-    let startA = (): void => undefined;
-    const startedA = new Promise<void>((resolve) => (startA = resolve));
+    // b.js is not loaded until helper.js, the only module a.js imports, is parsed.
+    let parsedHelper = (): void => undefined;
+    const helperParsed = new Promise<void>((resolve) => (parsedHelper = resolve));
     const late: Plugin = {
       name: "test:late-entry",
-      enforce: "pre",
-      transform(_code, id) {
-        if (id.endsWith("a.js")) startA();
-        return null;
+      moduleParsed(info) {
+        if (info.id.endsWith("helper.js")) parsedHelper();
       },
       async load(id) {
-        if (id.endsWith("b.js")) await startedA;
+        if (id.endsWith("b.js")) await helperParsed;
         return null;
       },
     };
