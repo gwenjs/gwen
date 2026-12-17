@@ -278,6 +278,11 @@ describe("declared core hooks", () => {
     expect(missingFiringSites(declaration, sources)).toEqual([]);
   });
 
+  it("a hook declared ahead of its firing site is not reported, an unlisted one is", () => {
+    const synthetic = `${declaration}\n"zone:status": () => void;\n"engine:never": () => void;\n`;
+    expect(missingFiringSites(synthetic, sources)).toEqual(["engine:never"]);
+  });
+
   it('reports a test-only declaration "engine:never"', () => {
     const synthetic = `${declaration}\n"engine:never": () => void;\n`;
     expect(missingFiringSites(synthetic, sources)).toEqual(["engine:never"]);
