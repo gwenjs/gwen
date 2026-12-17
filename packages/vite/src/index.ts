@@ -14,7 +14,7 @@ import {
   resolveModuleEntry,
   type ResolvedGwenConfig,
 } from "@gwenjs/app/resolve";
-import type { GwenFeaturesConfig, PluginDeclaration, GwenModule } from "@gwenjs/schema";
+import type { PluginDeclaration, GwenModule } from "@gwenjs/schema";
 import type { AutoImport, ViteUserConfig } from "@gwenjs/kit";
 import {
   gwenLocalPluginsPlugin,
@@ -34,7 +34,6 @@ import {
   underDir,
   watchRestart,
 } from "./hmr/server.js";
-import { gwenFeaturesPlugin } from "./plugins/features.js";
 import { gwenHmrPlugin } from "./plugins/hmr.js";
 import type { LocalPluginsDirOption } from "./plugins/local-plugins.js";
 import type { GwenOptimizerUserOptions } from "./types.js";
@@ -76,12 +75,6 @@ export interface GwenPluginOptions extends GwenDebugOption {
    * @default true
    */
   optimizer?: boolean | GwenOptimizerUserOptions;
-
-  /**
-   * Optional engine features. Absent: the build keeps a feature when a module it bundles uses it.
-   * `true` keeps it, `false` leaves it out. The dev server defines only the values set here.
-   */
-  features?: GwenFeaturesConfig;
 }
 
 // ── Virtual module IDs ────────────────────────────────────────────────────────
@@ -488,7 +481,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
   return [
     mainPlugin,
-    gwenFeaturesPlugin(() => options.features),
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
     gwenEngineEntryPlugin(),
