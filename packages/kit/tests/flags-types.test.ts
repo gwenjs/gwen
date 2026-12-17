@@ -19,6 +19,16 @@ const ENGINE_FLAGS = [
   "__GWEN_HIDDEN_HOLD__",
 ];
 
+const OPTIONS: ts.CompilerOptions = {
+  target: ts.ScriptTarget.ES2022,
+  module: ts.ModuleKind.ESNext,
+  moduleResolution: ts.ModuleResolutionKind.Bundler,
+  lib: ["lib.es2022.d.ts", "lib.dom.d.ts", "lib.dom.iterable.d.ts", "lib.esnext.disposable.d.ts"],
+  types: [],
+  strict: true,
+  noEmit: true,
+};
+
 const MODULE = `import { defineGwenModule } from "@gwenjs/kit/module";
 
 export default defineGwenModule({
@@ -88,18 +98,7 @@ describe("build flags", () => {
     const program = ts.createProgram({
       rootNames: [path.join(fixture, "module.ts"), path.join(fixture, "runtime.ts")],
       options: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        lib: [
-          "lib.es2022.d.ts",
-          "lib.dom.d.ts",
-          "lib.dom.iterable.d.ts",
-          "lib.esnext.disposable.d.ts",
-        ],
-        types: [],
-        strict: true,
-        noEmit: true,
+        ...OPTIONS,
         skipLibCheck: true,
       },
     });
@@ -112,19 +111,8 @@ describe("build flags", () => {
     const program = ts.createProgram({
       rootNames: [schemaIndex, kitIndex, path.join(repo, "packages/math/src/gwen-dev.d.ts")],
       options: {
-        target: ts.ScriptTarget.ES2022,
-        module: ts.ModuleKind.ESNext,
-        moduleResolution: ts.ModuleResolutionKind.Bundler,
-        lib: [
-          "lib.es2022.d.ts",
-          "lib.dom.d.ts",
-          "lib.dom.iterable.d.ts",
-          "lib.esnext.disposable.d.ts",
-        ],
-        types: [],
+        ...OPTIONS,
         paths: { "@gwenjs/schema": [schemaIndex] },
-        strict: true,
-        noEmit: true,
         skipLibCheck: false,
       },
     });
