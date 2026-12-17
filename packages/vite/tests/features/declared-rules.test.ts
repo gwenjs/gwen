@@ -73,6 +73,13 @@ describe("gwen:features — rules declared by a module", () => {
     expect(doubtsOf(`${AUDIO}playSound(hit, { [key]: true });`)).toEqual([
       ["audioTimeScale", true],
     ]);
+    // The option is searched at any depth: a variable or a call below a key can hold it.
+    expect(
+      doubtsOf(`import { AudioPlugin } from "@gwenjs/audio"; AudioPlugin({ buses: shared });`),
+    ).toEqual([["audioTimeScale", true]]);
+    expect(
+      doubtsOf(`import { AudioPlugin } from "@gwenjs/audio"; AudioPlugin({ buses: makeBuses() });`),
+    ).toEqual([["audioTimeScale", true]]);
     expect(doubtsOf(`${AUDIO}playSound(...args);`)).toEqual([["audioTimeScale", true]]);
     expect(doubtsOf(`${CAMERA}useCamera({ clock: mode });`)).toEqual([["cameraRealClock", true]]);
     expect(doubtsOf(`${AUDIO}export const play = playSound;`)).toEqual([["audioTimeScale", true]]);
@@ -94,6 +101,11 @@ describe("gwen:features — rules declared by a module", () => {
   it("D9 a comment, a string and a type are not a use", () => {
     const code = `// useAsset(x)\nexport const doc = "useCamera({ clock: 'real' })"; interface O { useAsset: 1 }`;
     expect(featuresOf(code)).toEqual([]);
+    // A type assertion is a type node that holds an expression: the call under it is a use.
+    expect(featuresOf(`${CAMERA}const c = <Cam>useCamera({ clock: "real" });`)).toEqual([
+      "cameraRealClock",
+    ]);
+    expect(featuresOf(`const c = <Cam>useCamera({ clock: "real" });`)).toEqual(["cameraRealClock"]);
   });
 
   it("D10 an empty rule list means nothing, the same code with its rules is a use", () => {
