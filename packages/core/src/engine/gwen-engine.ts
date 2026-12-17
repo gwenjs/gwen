@@ -588,9 +588,9 @@ export class GwenEngineImpl
   get time(): GwenEngineTime {
     return this;
   }
-  /** Real time of the current pass. The loop feeds it in a later change: it reads 0 until then. */
+  /** Real time of the current pass: capped raw frame time, no `timeScale`, no hold. */
   get realDeltaTime(): number {
-    return 0;
+    return this._stats.realDeltaTime;
   }
   /** Uncapped, unscaled wall-frame duration in seconds. */
   get rawFrameTime(): number {

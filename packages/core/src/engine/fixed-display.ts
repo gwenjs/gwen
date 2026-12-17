@@ -1,11 +1,10 @@
-import { clamp } from "@gwenjs/math";
-
 import type { EngineFramePhaseMs } from "./engine-types.js";
 import { transformBridge } from "../bridge/transform-bridge.js";
 import { installHistoryViews, type HistoryViews } from "./history-views.js";
 import { installHistoryViews3D, type HistoryViews3D } from "./history-views-3d.js";
 import type { TransformPair2D } from "./transform-pair.js";
 import { beginPass, setPassOn } from "./dev-seam.js";
+import { isHeld, passDt, realSeconds } from "./sim-hold.js";
 
 /** The bridge calls the frame loop actually makes. */
 export interface EngineLoopBridge {
@@ -38,6 +37,8 @@ import { isThenable } from "../context/error-isolation.js";
 /** Clock shared by `start()` and `advance()`. One object for the engine's life. */
 export interface FixedStepState {
   accumulator: number;
+  /** Real time of the frames since the last pass. The first pass of a display frame takes it. */
+  realSeconds: number;
   fixedDt: number;
   armed: boolean;
   frame: MutableEngineFrame;
@@ -64,6 +65,7 @@ export interface DisplayTiming {
 export function createFixedStepState(): FixedStepState {
   return {
     accumulator: 0,
+    realSeconds: 0,
     fixedDt: 0,
     armed: false,
     frame: {
@@ -88,6 +90,7 @@ export function createFixedStepState(): FixedStepState {
  */
 export function armFixedStepState(state: FixedStepState, deps: EngineLoopDeps): void {
   state.accumulator = 0;
+  state.realSeconds = 0;
   const hz = deps.config.physicsHz;
   if (hz > 0) {
     state.fixedDt = 1 / hz;
@@ -109,38 +112,48 @@ export async function runFixedDisplay(
   state: FixedStepState,
   deps: EngineLoopDeps,
   rawSeconds: number,
-  runStep: (dt: number) => Promise<void>,
+  runStep: (dt: number, held: boolean) => Promise<void>,
   phaseSlot: () => EngineFramePhaseMs,
   timing: DisplayTiming,
   readNow: () => number,
 ): Promise<void> {
   const fixedDt = state.fixedDt;
   // A non-finite or negative dt adds nothing. The first rAF stamp can be
-  // older than `markStart()`. The variable-loop path is unchanged.
-  state.accumulator += Math.min(finiteElapsed(rawSeconds), deps.config.maxDeltaSeconds);
+  // older than `markStart()`. A hold, like `timeScale`, is read once per display frame.
+  const held = isHeld(deps.config.simulationHolds);
+  const timeScale = deps.config.timeScale;
+  const real = realSeconds(rawSeconds, deps.config.maxDeltaSeconds);
+  state.realSeconds += real;
+  if (!held) state.accumulator += real;
   // A 0-step display never reaches `commitFrameHistory`. Seed here so the first render
   // after `track` still reads the pose committed before that display's steps.
   if (state.history3dWanted && state.history3d === null) seedHistory3D(state, deps);
   let steps = 0;
+  let passed = false;
   state.sumPhases = true;
   state.inDisplay = true;
   timing.timed = false;
   try {
+    // Under a hold: one pass of dt 0, no step, and the accumulator keeps its value.
     while (
-      state.accumulator >= fixedDt &&
-      steps < deps.config.maxCatchupSteps &&
+      (held ? !passed : state.accumulator >= fixedDt && steps < deps.config.maxCatchupSteps) &&
       deps.state.state === "running"
     ) {
-      const scaledDt = fixedDt * clamp(deps.config.timeScale, 0, 100);
+      const scaledDt = passDt(fixedDt, timeScale, held);
+      deps.stats.setRealDeltaTime(state.realSeconds);
+      state.realSeconds = 0;
       deps.stats.setDeltaTime(scaledDt);
       try {
-        await runStep(scaledDt);
+        await runStep(scaledDt, held);
       } catch (err) {
         deps.policy.handleFrameLoopError(err);
       }
       if (deps.state.state !== "running") break;
-      state.accumulator -= fixedDt;
-      steps++;
+      passed = true;
+      if (!held) {
+        state.accumulator -= fixedDt;
+        steps++;
+      }
     }
     if (
       steps === deps.config.maxCatchupSteps &&
@@ -154,7 +167,15 @@ export async function runFixedDisplay(
     if (deps.state.state !== "running") return;
     const alpha = displayAlpha(state.accumulator, fixedDt);
     try {
-      await renderDisplayPass(state.frame, alpha, deps, state.sumPhases, phaseSlot, readNow);
+      await renderDisplayPass(
+        state.frame,
+        alpha,
+        deps,
+        state.sumPhases,
+        phaseSlot,
+        readNow,
+        passed,
+      );
     } catch (err) {
       deps.policy.handleFrameLoopError(err);
     }
@@ -177,11 +198,6 @@ export function emitEngineRender(deps: EngineLoopDeps, alpha: number): unknown {
   return result.then(undefined, (error: unknown) => {
     deps.policy.reportCaught(error, "engine:render");
   });
-}
-
-function finiteElapsed(rawSeconds: number): number {
-  if (!Number.isFinite(rawSeconds) || rawSeconds < 0) return 0;
-  return rawSeconds;
 }
 
 function displayAlpha(accumulator: number, fixedDt: number): number {
@@ -251,6 +267,7 @@ async function renderDisplayPass(
   sumPhases: boolean,
   phaseSlot: () => EngineFramePhaseMs,
   readNow: () => number,
+  passed: boolean,
 ): Promise<void> {
   frame.alpha = alpha;
   frame.rendering = true;
@@ -261,7 +278,7 @@ async function renderDisplayPass(
     if (__GWEN_DEV__) {
       // A display frame with steps renders inside the record of its last step.
       // One with no step starts a record of its own.
-      if (frame.steps === 0) beginPass(deps.owner, deps.stats.frameCount, instrument, readNow);
+      if (!passed) beginPass(deps.owner, deps.stats.frameCount, instrument, readNow);
       else setPassOn(deps.owner, instrument);
     }
     const renderDone = emitEngineRender(deps, alpha);
