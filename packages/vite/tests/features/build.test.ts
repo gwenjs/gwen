@@ -42,7 +42,11 @@ beforeEach(() => {
   );
   // Stands for the scene entry of the engine: the module a game imports `defineScene` from.
   writePackage("@gwenjs/core", {
-    "scene.js": `export const defineScene = (name, setup) => ({ name, setup });\n`,
+    "scene.js": [
+      `export const defineScene = (name, setup) => ({ name, setup });`,
+      `export const useScenes = () => ({ push: () => 1, back: () => 1 });`,
+      ``,
+    ].join("\n"),
   });
   // Another package that also exports a `defineScene`.
   writePackage("other-scenes", {
@@ -66,7 +70,12 @@ interface Report {
 async function flagsOf(
   features: FeaturesOption = {},
   plugin = gwenFeaturesPlugin(() => features),
-  options: { readonly external?: string[]; readonly others?: Plugin[] } = {},
+  options: {
+    readonly external?: string[];
+    readonly others?: Plugin[];
+    /** Receives the message of every log the build emits. */
+    readonly logs?: string[];
+  } = {},
 ): Promise<Report> {
   run += 1;
   const outDir = path.join(root, `dist-${run}`);
@@ -79,7 +88,12 @@ async function flagsOf(
       outDir,
       minify: false,
       lib: { entry: path.join(root, "main.js"), formats: ["es"], fileName: "out" },
-      rollupOptions: { external: options.external ?? [] },
+      rollupOptions: {
+        external: options.external ?? [],
+        onLog(_level, log) {
+          options.logs?.push(log.message);
+        },
+      },
     },
   });
   const loaded: unknown = await import(pathToFileURL(path.join(outDir, "out.js")).href);
@@ -272,5 +286,67 @@ describe("gwen:features — the build follows the module graph", { timeout: TIME
     });
     const loaded: unknown = await import(pathToFileURL(path.join(outDir, "a.js")).href);
     expect(loaded).toMatchObject({ scenes: true });
+  });
+});
+
+const NAV = `import { useScenes } from "@gwenjs/core/scene";\n`;
+/** A module the scan cannot read: the navigator leaves it in an array. */
+const DOUBTFUL = `${NAV}export const all = () => [useScenes()];\n`;
+/** A module with a sure `push`. */
+const SURE = `${NAV}export const go = () => useScenes().push("Shop");\n`;
+
+describe("gwen:features — doubts of the build", { timeout: TIMEOUT }, () => {
+  it("G12 a returned navigator keeps sceneHistory and is listed by doubts()", async () => {
+    write("nav.js", DOUBTFUL);
+    write("main.js", `${MAIN}export { all } from "./nav.js";\n`);
+    const plugin = gwenFeaturesPlugin();
+    expect((await flagsOf({}, plugin)).HISTORY).toBe(true);
+    expect(plugin.api?.doubts().map((use) => [use.feature, use.file, use.line])).toEqual([
+      ["sceneHistory", "nav.js", 2],
+    ]);
+    // A second module with a sure `push`: the flag has a proof, it is no doubt.
+    write("sure.js", SURE);
+    write("main.js", `${MAIN}export { all } from "./nav.js";\nexport { go } from "./sure.js";\n`);
+    expect((await flagsOf({}, plugin)).HISTORY).toBe(true);
+    expect(plugin.api?.doubts()).toEqual([]);
+  });
+
+  it("G12b two doubting modules give one doubts() entry", async () => {
+    write("a-nav.js", DOUBTFUL);
+    write("b-nav.js", DOUBTFUL);
+    write(
+      "main.js",
+      `${MAIN}export { all } from "./a-nav.js";\nexport { all as other } from "./b-nav.js";\n`,
+    );
+    const plugin = gwenFeaturesPlugin();
+    expect((await flagsOf({}, plugin)).HISTORY).toBe(true);
+    const doubts = plugin.api?.doubts() ?? [];
+    expect(doubts.map((use) => [use.feature, use.line])).toEqual([["sceneHistory", 2]]);
+    expect(["a-nav.js", "b-nav.js"]).toContain(doubts[0]?.file);
+  });
+
+  it("N1 one note per doubted flag at buildEnd", async () => {
+    write("a-nav.js", DOUBTFUL);
+    write("b-nav.js", DOUBTFUL);
+    write(
+      "main.js",
+      `${MAIN}export { all } from "./a-nav.js";\nexport { all as other } from "./b-nav.js";\n`,
+    );
+    const logs: string[] = [];
+    expect((await flagsOf({}, undefined, { logs })).HISTORY).toBe(true);
+    const notes = logs.filter((message) => message.startsWith("[gwen:features]"));
+    expect(notes).toHaveLength(1);
+    const note = notes[0] ?? "";
+    expect(note.startsWith(`[gwen:features] "sceneHistory" is in the build to stay safe: `)).toBe(
+      true,
+    );
+    expect(note).toContain("-nav.js:2 has ");
+    expect(note.endsWith(". Set features.sceneHistory in gwen.config.ts to decide.")).toBe(true);
+    // A flag with a sure use gets no note.
+    write("sure.js", SURE);
+    write("main.js", `${MAIN}export { go } from "./sure.js";\n`);
+    const quiet: string[] = [];
+    expect((await flagsOf({}, undefined, { logs: quiet })).HISTORY).toBe(true);
+    expect(quiet.filter((message) => message.startsWith("[gwen:features]"))).toEqual([]);
   });
 });
