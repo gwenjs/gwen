@@ -69,7 +69,7 @@ export const GameScene = defineScene('game', () => {
 ```
 
 ::: info Auto-cleanup on scene exit
-`useActor()` registers a safety-net cleanup that automatically despawns any remaining instances when the scene exits. You do not need an explicit `onExit` for correctness.
+A `useActor()` handle made in a scene factory registers a safety-net cleanup. When the scene exits, it despawns the instances that this handle spawned and are still alive. Instances spawned by another handle, or spawned without a handle, are not touched. A handle made in a system or in a plugin setup releases its instances when its own scope is disposed, not at scene exit. You do not need an explicit `onExit` for correctness.
 
 However, if you leave instances alive at exit without an explicit `onExit`, GWEN emits a dev warning (requires `engine.debug: true` in `gwen.config.ts`):
 
