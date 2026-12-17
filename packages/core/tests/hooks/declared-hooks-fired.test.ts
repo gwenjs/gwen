@@ -282,7 +282,10 @@ describe("declared core hooks", () => {
   });
 
   it("a hook declared ahead of its firing site is not reported, an unlisted one is", () => {
-    const synthetic = `${declaration}\n"zone:status": () => void;\n"engine:never": () => void;\n`;
+    // The real declaration holds zone:status, core has no firing site for it yet.
+    expect(declaredHookNames(declaration)).toContain("zone:status");
+    expect(firedHookNames(sources)).not.toContain("zone:status");
+    const synthetic = `${declaration}\n"engine:never": () => void;\n`;
     expect(missingFiringSites(synthetic, sources)).toEqual(["engine:never"]);
   });
 
