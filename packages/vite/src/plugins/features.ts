@@ -12,6 +12,7 @@ import type { Plugin } from "vite";
 import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
+import type { ScanTiming } from "../features/graph.js";
 import { featureUsesIn, importSourcesOf } from "../features/scan.js";
 import { flagEdits } from "../features/replace.js";
 
@@ -25,9 +26,13 @@ export interface GwenFeaturesApi {
  * The `gwen:features` plugin.
  *
  * @param features - The `features` option of `gwen()`.
+ * @param timing - The idle limit of the scan and the clock it reads. Not an option of `gwen()`:
+ *   only a test gives one. A scan that makes no progress for the limit fails the build with
+ *   `VITE:FEATURE_SCAN_TIMEOUT`.
  */
 export function gwenFeaturesPlugin(
   features: () => FeaturesOption | undefined = () => undefined,
+  timing?: ScanTiming,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
   let plan: FeaturePlan = planFeatures();
@@ -37,7 +42,7 @@ export function gwenFeaturesPlugin(
   const graphOf = (name: string): FeatureGraph => {
     let graph = graphs.get(name);
     if (graph === undefined) {
-      graph = new FeatureGraph();
+      graph = new FeatureGraph(timing);
       graphs.set(name, graph);
     }
     return graph;

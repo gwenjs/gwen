@@ -44,6 +44,8 @@ export const ViteErrorCodes = {
   HMR_CONFIG_CHANGED: "VITE:HMR_CONFIG_CHANGED",
   /** `watchWasm` sends this code when the one `gwen_core_bg.wasm` next to the factory the dev entry imports is rewritten (`packages/vite/src/hmr/wasm.ts:32`). The reason is `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. A workspace-linked core only: Vite's watcher ignores `node_modules`, so an installed package is not watched; restart the dev server after an update. `gwen()` only (not `gwenVitePlugin()`). Vite also sends its own `full-reload` for the same file. The runtime can still render a payload that carries the code (`packages/vite/src/hmr/runtime.ts:110`). */
   HMR_WASM_REBUILT: "VITE:HMR_WASM_REBUILT",
+  /** The scan of `gwen:features` made no progress for the idle limit (30 s): no module was parsed, recorded or marked external. `FeatureGraph#fire` (`packages/vite/src/features/graph.ts`) fails the build and every module that waits in `settle` (`packages/vite/src/features/graph.ts`) throws this error, also one that begins to wait later. The message is `The scan of the build made no progress for <limit> ms. pending: <ids>. waiting: <ids>.` (`packages/vite/src/features/graph.ts`). `pending` lists the expected modules that are neither parsed nor waiting. `waiting` lists the modules that hold for the end of the scan. The `Fix:` line is present only when `NODE_ENV` is not `production`. Only the build scans: the dev server never waits. */
+  FEATURE_SCAN_TIMEOUT: "VITE:FEATURE_SCAN_TIMEOUT",
 } as const;
 
 export const ENGINE_CODES = [] as const;
