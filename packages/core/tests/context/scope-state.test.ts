@@ -147,11 +147,12 @@ describe("scope state", () => {
   it("a disposed scope ignores pause, resume and onStateChange", async () => {
     const engine = await openEngine();
     const scope = await systemScope(engine, "disposed");
-    scope.dispose();
     let heard = 0;
     const listener = (): void => {
       heard++;
     };
+    scope.onStateChange(listener);
+    scope.dispose();
 
     expect(() => scope.pause()).not.toThrow();
     expect(() => scope.resume()).not.toThrow();
@@ -159,6 +160,7 @@ describe("scope state", () => {
     expect(() => {
       off = scope.onStateChange(listener);
     }).not.toThrow();
+    expect(() => scope.pause()).not.toThrow();
     expect(() => off()).not.toThrow();
     expect(heard).toBe(0);
   });
