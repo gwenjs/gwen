@@ -8,6 +8,7 @@
  * @module
  */
 
+import { linkSceneHeir } from "../actor/runtime/actor-context.js";
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import type { GwenScope } from "../context/scope.js";
 import { CoreErrorCodes } from "../errors.generated.js";
@@ -112,8 +113,11 @@ function retireScope(prev: SceneFactory, next: SceneFactory, engine: ScopeEngine
   const from = sceneRecordOf(prev);
   if (from === undefined) return;
   const oldScope = from.scope;
-  if (oldScope === undefined || oldScope === sceneRecordOf(next)?.scope) return;
+  const newScope = sceneRecordOf(next)?.scope;
+  if (oldScope === undefined || oldScope === newScope) return;
   delete from.scope;
+  // The new scope of the same scene takes over the actors the old scope's handles own.
+  if (newScope !== undefined) linkSceneHeir(oldScope, newScope);
   disposeScope(oldScope, prev.sceneName, engine);
 }
 
