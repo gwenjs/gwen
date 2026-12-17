@@ -373,6 +373,10 @@ Cause. `gwen()` envoie ce code quand `gwen.config.ts` est modifié, ajouté ou r
 ### VITE:HMR_WASM_REBUILT {#vite-hmr-wasm-rebuilt}
 
 Cause. `watchWasm` envoie ce code quand le seul `gwen_core_bg.wasm` à côté de la fabrique que l'entrée de dev importe est réécrit (`packages/vite/src/hmr/wasm.ts:32`). La raison est `the <variant> WASM core was rebuilt (gwen_core_bg.wasm, <size> bytes)`. Un cœur lié dans l'espace de travail seulement : le surveillant de Vite ignore `node_modules`, donc un paquet installé n'est pas surveillé ; relancez le serveur de dev après une mise à jour. `gwen()` seulement (pas `gwenVitePlugin()`). Vite envoie aussi son propre `full-reload` pour le même fichier. Le runtime peut quand même afficher une charge utile qui porte le code (`packages/vite/src/hmr/runtime.ts:110`). Fix. Laissez la page se recharger pour charger le nouveau cœur.
+
+### VITE:FEATURE_SCAN_TIMEOUT {#vite-feature-scan-timeout}
+
+Cause. Le scan de `gwen:features` n'a fait aucun progrès pendant la limite d'inactivité (30 s) : aucun module n'a été analysé, enregistré ou marqué externe. `FeatureGraph#fire` (`packages/vite/src/features/graph.ts`) fait échouer le build et chaque module qui attend dans `settle` (`packages/vite/src/features/graph.ts`) lève cette erreur, y compris celui qui se met à attendre plus tard. Le message est `The scan of the build made no progress for <limit> ms. pending: <ids>. waiting: <ids>.` (`packages/vite/src/features/graph.ts`). `pending` liste les modules attendus ni analysés ni en attente. `waiting` liste les modules qui attendent la fin du scan. La ligne `Fix:` n'est présente que si `NODE_ENV` n'est pas `production`. Seul le build scanne : le serveur de dev n'attend jamais. Fix. N'attendez pas un module qui lit un drapeau de fonctionnalité depuis un hook d'un module pas encore analysé, par exemple `this.load` dans `transform`.
 <!-- errors-table:end VITE -->
 
 ## @gwenjs/math
