@@ -1,7 +1,7 @@
 /**
- * The one scan rule: a `defineScene` imported from `@gwenjs/core/scene` and called turns `scenes`
- * on. The rule reads the syntax tree: a local `defineScene`, one imported from another package,
- * a shadowed name, or an import that is never called are not uses. An aliased import is.
+ * The one scan rule: a `defineScene` imported from `@gwenjs/core/scene` (alias included) and
+ * called turns `scenes` on. A local one, one from another package, a shadowed name, or an import
+ * that is never called is not a use.
  */
 import { ScopeTracker, walk } from "../oxc/index.js";
 import { buildImportTable } from "../pipeline/import-table.js";
