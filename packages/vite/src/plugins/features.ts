@@ -12,7 +12,7 @@ import type { Plugin } from "vite";
 import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
-import { featureUsesIn } from "../features/scan.js";
+import { featureUsesIn, importSourcesOf } from "../features/scan.js";
 import { flagEdits } from "../features/replace.js";
 
 export { featureUsesIn } from "../features/scan.js";
@@ -74,8 +74,16 @@ export function gwenFeaturesPlugin(
       return { define: definesOf(plan, certain) };
     },
 
-    buildStart() {
-      if (build) graphOf(this.environment.name).start(this.meta.watchMode);
+    async buildStart({ input }) {
+      if (!build) return;
+      const graph = graphOf(this.environment.name);
+      graph.start(this.meta.watchMode);
+      // Every entry is expected before any module can settle: a slow one is not left out.
+      const entries = typeof input === "string" ? [input] : Object.values(input ?? {});
+      for (const entry of entries) {
+        const resolved = await this.resolve(entry, undefined, { isEntry: true });
+        if (resolved !== null && resolved.external === false) graph.expect(resolved.id);
+      }
     },
 
     moduleParsed(info) {
@@ -95,22 +103,33 @@ export function gwenFeaturesPlugin(
       }
     },
 
-    async transform(code, id) {
-      if (!build) return null;
-      const graph = graphOf(this.environment.name);
-      if (this.getModuleInfo(id)?.isEntry === true) graph.expect(id);
-      try {
-        graph.record(id, featureUsesIn(code, id));
-      } catch (error) {
-        // The modules that wait for the scan must not keep the failed build open.
-        graph.abort();
-        throw error;
-      }
-      if (![...open].some((flag) => code.includes(flag))) return null;
-      // This module reads a flag the scan decides: it waits for every other module.
-      const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
-      if (values === undefined) return null;
-      return flagEdits(id, code, definesOf(plan, values)) ?? null;
+    // After the other plugins: the scan reads the text the bundler gets, auto-imports included.
+    transform: {
+      order: "post",
+      async handler(code, id) {
+        if (!build) return null;
+        const graph = graphOf(this.environment.name);
+        try {
+          graph.record(id, featureUsesIn(code, id));
+        } catch (error) {
+          // The modules that wait for the scan must not keep the failed build open.
+          graph.abort();
+          throw error;
+        }
+        if (![...open].some((flag) => code.includes(flag))) return null;
+        // This module reads a flag the scan decides: it waits for every other module. It is held
+        // before it is parsed, so its imports are found and loaded here, or the scan would end
+        // without them.
+        for (const source of importSourcesOf(code, id)) {
+          const resolved = await this.resolve(source, id);
+          if (resolved === null || resolved.external !== false) continue;
+          if (graph.discovered([resolved.id]).length > 0)
+            this.load({ id: resolved.id }).catch(() => {});
+        }
+        const values = await graph.settle(id, (found) => resolveFeatures(plan, found));
+        if (values === undefined) return null;
+        return flagEdits(id, code, definesOf(plan, values)) ?? null;
+      },
     },
 
     buildEnd(error) {
