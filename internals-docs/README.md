@@ -12,6 +12,7 @@ This directory contains documentation for contributors working on the GWEN engin
 - **[WASM build profile](./adr/0003-wasm-build-profile.md)** — ADR 0003, profile matrix of #93: measured tables, recommendation, choices left to the maintainer
 - **[WASM size baselines](./adr/0006-wasm-size-baselines-rapier-0-36.md)** — ADR 0006, size cost of Rapier 0.36.1 accepted
 - **[Separate crates trial](./adr/0011-separate-crates-trial.md)** — ADR 0011, 3D physics in its own crate: measured numbers, costs, recommendation no-go
+- **[Scene runtime rules](./adr/0013-scene-runtime.md)** — ADR 0013, four owners, gates, scope states, ownership, flags, dependency direction
 - **[Contributing Guide](./contributing.md)** — Setup, build commands, commit conventions, release process
 - **[WASM & Crate Builds](./crate-builds.md)** — Rust/WASM variants, build process, output locations
 
