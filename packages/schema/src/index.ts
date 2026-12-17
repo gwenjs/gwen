@@ -107,6 +107,7 @@ export type { EntityId, ComponentType } from "./entity";
 
 // ─── Engine state ────────────────────────────────────────────────────────────
 
+export type { GwenEngineTime, GwenHoldReason } from "./engine-time";
 export type {
   EngineStateChangePayload,
   GwenEngineState,

@@ -26,6 +26,7 @@ import type { AssetsService } from "./assets.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenIntrospection } from "./introspection.js";
 import type { EngineErrorBus, EngineMemory } from "./engine-contracts.js";
+import type { GwenEngineTime } from "./engine-time.js";
 import type { GwenSceneNavigator } from "./scene-nav.js";
 
 /**
@@ -211,6 +212,9 @@ export interface GwenEngineBase {
 
   /** Hook bus for subscribing to engine lifecycle and custom game events. */
   readonly hooks: HookBusBase;
+
+  /** Simulation time: holds, time scale and real delta time. */
+  readonly time: GwenEngineTime;
 
   /**
    * Structured logger for this engine instance.

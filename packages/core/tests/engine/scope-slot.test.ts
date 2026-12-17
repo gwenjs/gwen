@@ -43,6 +43,18 @@ function plainEngine(): GwenEngineBase {
       removeHook() {},
     },
     logger,
+    time: {
+      deltaTime: 0,
+      realDeltaTime: 0,
+      timeScale: 1,
+      simulationPaused: false,
+      simulationHoldReasons: [],
+      holdSimulation() {
+        return () => {};
+      },
+      pausable: true,
+      pauseWhenHidden: true,
+    },
     run<T>(fn: () => T): T {
       return fn();
     },

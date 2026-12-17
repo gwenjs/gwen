@@ -7,10 +7,13 @@ import { createHooks, type Hookable } from "hookable";
 import {
   ENGINE_DEFAULTS,
   GWEN_INTROSPECTION_DEFAULT_MAX_PAGE,
+  type GwenHoldReason,
   type GwenLogLevel,
   type IGwenLogger,
 } from "@gwenjs/schema";
 import type { GwenRuntimeHooks } from "./runtime-hooks";
+import { CoreErrorCodes } from "../errors.generated.js";
+import { isolateListeners, type SimHoldHook } from "./sim-hold.js";
 import { stringPoolFor } from "./string-pool-for.js";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
@@ -50,11 +53,63 @@ import type { ScopeEngine } from "../context/scope.js";
 import { DisposableRegistry, createDisposable } from "../disposable.js";
 import type { ComponentType } from "../types/entity";
 
+const noHold = (): void => {};
+
 export abstract class EngineCollaborators {
   readonly maxEntities: number;
   readonly targetFPS: number;
   readonly maxDeltaSeconds: number;
-  timeScale: number = 1;
+  private _timeScale = 1;
+  /** A change emits `engine:timescale` with the new and the previous value. */
+  get timeScale(): number {
+    return this._timeScale;
+  }
+  set timeScale(value: number) {
+    const previous = this._timeScale;
+    if (value === previous) return;
+    this._timeScale = value;
+    this._emitSimHook("engine:timescale", [value, previous]);
+  }
+  /** `false` makes every hold a no-op (server, headless). */
+  pausable = true;
+  /** `false` keeps the simulation running while the tab is hidden. Read by the hidden-tab hold. */
+  pauseWhenHidden = true;
+  private readonly _holdReasons: GwenHoldReason[] = [];
+  /** True while at least one hold is live. */
+  get simulationPaused(): boolean {
+    return this._holdReasons.length > 0;
+  }
+  /** The reason of each live hold, oldest first. */
+  get simulationHoldReasons(): readonly GwenHoldReason[] {
+    return this._holdReasons;
+  }
+  /** Stop simulation time until the returned function is called. Holds add up. */
+  holdSimulation(reason: GwenHoldReason = "game"): () => void {
+    if (!this.pausable) return noHold;
+    this._holdReasons.push(reason);
+    if (this._holdReasons.length === 1)
+      this._emitSimHook("engine:pause", [this._holdReasons.slice()]);
+    let live = true;
+    return () => {
+      if (!live) return;
+      live = false;
+      const at = this._holdReasons.indexOf(reason);
+      if (at !== -1) this._holdReasons.splice(at, 1);
+      if (this._holdReasons.length === 0) this._emitSimHook("engine:resume", [[]]);
+    };
+  }
+  private _emitSimHook<K extends SimHoldHook>(
+    name: K,
+    args: Parameters<GwenRuntimeHooks[K]>,
+  ): void {
+    const report = (error: unknown, hook: SimHoldHook): void => {
+      this._policy.reportCaught(error, hook, {
+        code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
+        source: hook,
+      });
+    };
+    this.hooks.callHookWith(isolateListeners(this.asEngine(), report, name), name, args);
+  }
   readonly variant: CoreVariant;
   readonly debug: boolean;
   readonly logger: IGwenLogger;

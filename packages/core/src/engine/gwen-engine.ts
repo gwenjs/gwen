@@ -22,7 +22,7 @@
  *   engine-factory.ts                           — createEngine and setupGwen
  */
 
-import { GwenError, type GwenErrorTarget } from "@gwenjs/schema";
+import { GwenError, type GwenEngineTime, type GwenErrorTarget } from "@gwenjs/schema";
 import { engineContext } from "./context";
 import { gwenEngineSelf, popEngine, pushEngine, unwrapEngine } from "./engine-local";
 import {
@@ -583,6 +583,14 @@ export class GwenEngineImpl
 
   get deltaTime(): number {
     return this._stats.deltaTime;
+  }
+  /** The time facet. The engine object holds its members; only `time` is on the public type. */
+  get time(): GwenEngineTime {
+    return this;
+  }
+  /** Real time of the current pass. The loop feeds it in a later change: it reads 0 until then. */
+  get realDeltaTime(): number {
+    return 0;
   }
   /** Uncapped, unscaled wall-frame duration in seconds. */
   get rawFrameTime(): number {
