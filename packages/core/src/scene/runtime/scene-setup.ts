@@ -7,7 +7,8 @@
  */
 
 import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
-import type { GwenEngine } from "../../engine/types/engine";
+import { requireEngine } from "../../engine/context";
+import type { GwenEngineContextFacet } from "../../engine/types/engine";
 import { GwenScope } from "../../context/scope.js";
 import { createDisposable } from "../../disposable.js";
 import type { SceneFactory } from "./define-scene";
@@ -27,11 +28,12 @@ interface SceneBuild {
 }
 
 /**
- * Run the factory of `scene` once, in a new scene scope and a new context of `engine`.
+ * Run the factory of `scene` once, in a new scene scope and a new context of the active engine.
  * The scope joins `engine.disposables` only after the factory returned. When it throws, the scope
  * is disposed at once (its cleanups run once) and the error is rethrown: nothing stays behind.
  */
-function buildScene(engine: GwenEngine, scene: SceneFactory): SceneBuild {
+function buildScene(scene: SceneFactory): SceneBuild {
+  const engine = requireEngine("startScenes");
   const ctx: SceneSetupContext = {
     systems: [],
     handles: [],
@@ -74,7 +76,7 @@ function buildScene(engine: GwenEngine, scene: SceneFactory): SceneBuild {
  * @param main     The scene to enter.
  */
 export async function startScenes(
-  engine: GwenEngine,
+  engine: GwenEngineContextFacet,
   manifest: (registry: SceneManifestRegistry) => void,
   main: GwenSceneName | undefined,
 ): Promise<void> {
@@ -88,7 +90,7 @@ export async function startScenes(
   const scene = scenes.get(main);
   if (scene === undefined) return;
 
-  const built = engine.run(() => buildScene(engine, scene));
+  const built = engine.run(() => buildScene(scene));
   const info: SceneEnterInfo = { from: null, fresh: true };
   for (const cb of built.onEnter) {
     await engine.run(() => cb(undefined, info));
