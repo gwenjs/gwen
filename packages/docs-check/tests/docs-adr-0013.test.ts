@@ -72,8 +72,17 @@ describe("ADR 0013 scene runtime rules", () => {
   it("ADR 0013 names the four scope states", () => {
     const states = section(readAdr(), "Scope states");
     for (const state of STATES) {
-      expect(states, `the state ${state} is missing`).toMatch(new RegExp(`\`${state}\``));
+      expect(states, `the state ${state} has no description`).toMatch(
+        new RegExp(`^- \`${state}\`: \\S`, "m"),
+      );
     }
+    const item = (state: string): string =>
+      states.split("\n").find((line) => line.startsWith(`- \`${state}\`:`)) ?? "";
+    expect(item("active")).toMatch(/handlers run/);
+    expect(item("covered")).toMatch(/update phases are skipped/);
+    expect(item("covered")).toMatch(/render and events still run/i);
+    expect(item("asleep")).toMatch(/no handler runs/i);
+    expect(item("dormant")).toMatch(/no handler runs/i);
   });
 
   it("ADR 0013 states the flag rule with both error codes", () => {
