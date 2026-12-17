@@ -15,3 +15,16 @@ export function addSourceTransformUnchecked(kit, value) {
 export function removePrototypePollution() {
   delete Object.prototype.polluted;
 }
+
+/** Calls `kit.useFeature(value)` with a value of any shape. */
+export function useFeatureUnchecked(kit, value) {
+  kit.useFeature(value);
+}
+
+/**
+ * A module whose `features` is any value, as a JS module author may write it. `setup` defaults
+ * to a function that does nothing.
+ */
+export function moduleWithFeaturesUnchecked(name, features, setup = () => {}) {
+  return { meta: { name }, features, setup };
+}
