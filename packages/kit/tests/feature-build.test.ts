@@ -39,7 +39,7 @@ const CALLED = `import { featureDisabled } from "@gwenjs/kit";
 export const fail = () => featureDisabled("AUDIO", "audioTimeScale", "followTimeScale");
 `;
 
-// Both vitest projects load this file. One project is enough for real builds.
+// Both vitest projects load this file. One project is enough for real builds
 describe("featureDisabled in prod builds", () => {
   let dir = "";
   let run = 0;
@@ -86,7 +86,7 @@ describe("featureDisabled in prod builds", () => {
         },
       });
     } catch (error) {
-      // The build fails when kit has no `featureDisabled`: report it as a failed expectation.
+      // The build fails when kit has no featureDisabled: report it as a failed expectation.
       expect(String(error), `${entry} builds`).toBe("");
     }
     return path.join(outDir, "out.js");
