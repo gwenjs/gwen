@@ -22,7 +22,8 @@ import type { CollisionContact, Dim } from "./types.js";
  * `prefab:instantiate`, `entity:destroy`, `engine:before-update` and `engine:update`
  * on that same engine. `beginFrame`, when the adapter has one, runs on every
  * `engine:before-update`. `step` runs only when `dt > 0`.
- * `engine:update` reads `eventView`. No view, or a count of 0, emits nothing.
+ * `engine:update` reads `eventView` only after a step ran in the same frame: no step, no
+ * dispatch, and the queued events stay for the next step. No view, or a count of 0, emits nothing.
  * Otherwise sensor transitions run first. Inside one transition the registry
  * callbacks (`onSensorEnter` / `onSensorExit`) run, then `physics:sensor:changed`.
  * When the resolved contact list is empty, the plugin calls neither
@@ -90,6 +91,7 @@ export function createPhysicsPlugin<
         const tracker = createSensorTracker();
         const created = makeAdapter(engine, config, { sensors: tracker.sensors });
         const pool: InternalCollisionEvent[] = [];
+        let stepped = false;
         engine.provide(serviceKey, created.api);
         engine.hooks.hook("prefab:instantiate", (entityId, extensions) => {
           created.onPrefab?.(entityId, extensions);
@@ -102,10 +104,12 @@ export function createPhysicsPlugin<
         });
         engine.hooks.hook("engine:before-update", (dt) => {
           created.beginFrame?.(dt);
-          if (!(dt > 0)) return;
+          stepped = dt > 0;
+          if (!stepped) return;
           created.step(dt);
         });
         engine.hooks.hook("engine:update", () => {
+          if (!stepped) return;
           const packed = created.eventView();
           if (packed === undefined) return;
           while (pool.length < packed.count) {
