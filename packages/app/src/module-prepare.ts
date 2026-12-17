@@ -2,6 +2,7 @@ import type { GwenModule } from "@gwenjs/kit/module";
 import { formatReceived, type GwenConfigIssue } from "@gwenjs/schema";
 import { BUILT_IN_MODULES } from "./built-in-modules";
 import type { ResolvedGwenConfig } from "./config";
+import { featureIssues } from "./features";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
@@ -20,6 +21,7 @@ const RESERVED_KEYS = new Set([
   "localPluginsDir",
   "localModulesDir",
   "mainScene",
+  "features",
 ]);
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
@@ -65,7 +67,7 @@ export function prepareModules(
     const key = mod.meta.configKey;
     if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) owners.set(key, mod.meta.name);
   }
-  const issues: GwenConfigIssue[] = [];
+  const issues: GwenConfigIssue[] = featureIssues(record.features);
   for (const key of Object.keys(record)) {
     if (RESERVED_KEYS.has(key) || owners.has(key)) continue;
     issues.push(

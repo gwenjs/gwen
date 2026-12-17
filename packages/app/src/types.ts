@@ -6,7 +6,7 @@
  */
 
 import type { GwenBuildHooks } from "@gwenjs/kit/module";
-import type { GwenEngineConfig } from "@gwenjs/schema";
+import type { GwenEngineConfig, GwenFeaturesConfig } from "@gwenjs/schema";
 import type {
   GwenModuleOptions,
   GwenSceneName,
@@ -105,6 +105,18 @@ export interface GwenUserConfig extends GwenModuleOptions {
 
   /** Logger configuration. */
   logger?: GwenLoggerConfig;
+
+  /**
+   * Optional engine features of the build. `true` keeps a feature, `false` leaves it out.
+   * A name that is not an engine feature, or a value that is not a boolean, fails `APP:CONFIG_INVALID`.
+   * The `features` option of `gwen()` wins key by key.
+   *
+   * @example
+   * ```ts
+   * features: { sceneHistory: true, hiddenHold: false }
+   * ```
+   */
+  features?: GwenFeaturesConfig;
 
   /**
    * Global CSS files to inject into every page.
