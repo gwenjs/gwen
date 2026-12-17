@@ -1,0 +1,266 @@
+/**
+ * @file Scene ownership: a scope born under a scene reads that scene as `owner`, on an engine
+ * given to `startScenes` only. Every test goes through the public scene and actor APIs.
+ */
+
+import { afterEach, describe, expect, it } from "vitest";
+import { getCurrentScope } from "@gwenjs/kit";
+import type { IGwenScope } from "@gwenjs/schema";
+
+import { startScenes } from "../../src/bootstrap.js";
+import type { GwenEngine } from "../../src/index.js";
+import { createEngine } from "../../src/node.js";
+import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
+import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
+import type { ActorHandle } from "../../src/actor/index.js";
+import { defineSystem, onUpdate } from "../../src/system/index.js";
+import {
+  defineScene,
+  defineSceneRouter,
+  onEnter,
+  useSceneRouter,
+  useSystem,
+} from "../../src/scene-entry.js";
+import type { SceneFactory } from "../../src/scene-entry.js";
+import { stubValue } from "../helpers/stub-component";
+
+const engines: GwenEngine[] = [];
+
+async function boot(): Promise<GwenEngine> {
+  const engine = await createEngine({ maxEntities: 64 });
+  engines.push(engine);
+  return engine;
+}
+
+afterEach(async () => {
+  let failure: { error: unknown } | undefined;
+  for (const engine of engines.splice(0)) {
+    try {
+      await engine.stop();
+    } catch (error) {
+      failure ??= { error };
+    }
+  }
+  if (failure) throw failure.error;
+});
+
+/** A manifest that registers each given scene. */
+function manifestOf(
+  ...scenes: SceneFactory[]
+): (registry: { register(s: SceneFactory): void }) => void {
+  return (registry) => {
+    for (const scene of scenes) registry.register(scene);
+  };
+}
+
+/** The scope a test kept. A test that kept none fails here, not on a later read of null. */
+function kept(scope: IGwenScope | null | undefined, what: string): IGwenScope {
+  if (scope === null || scope === undefined) throw new Error(`${what}: no scope was kept`);
+  return scope;
+}
+
+const Hp = stubValue("SceneOwnershipHp");
+const Prefab = definePrefab([{ def: Hp, defaults: { value: 1 } }]);
+
+/** An actor that keeps its own scope, in spawn order. */
+function keepingActor(born: IGwenScope[]) {
+  return defineActor(Prefab, () => {
+    born.push(kept(getCurrentScope(), "actor factory"));
+  });
+}
+
+describe("scene ownership", () => {
+  it("a factory actor and a system scope read the scene scope as owner", async () => {
+    const engine = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await engine.use(Thing._plugin);
+    let sceneScope: IGwenScope | null = null;
+    let systemScope: IGwenScope | null = null;
+    const Probe = defineSystem("OwnershipProbe", () => {
+      systemScope = getCurrentScope();
+    });
+    const Level = defineScene("Level", () => {
+      sceneScope = getCurrentScope();
+      useSystem(Probe());
+      useActor(Thing).spawn();
+    });
+
+    await startScenes(engine, manifestOf(Level), "Level");
+
+    const scene = kept(sceneScope, "scene factory");
+    const system = kept(systemScope, "system setup");
+    const actor = kept(born[0], "factory actor");
+    expect([actor.owner === scene, system.owner === scene]).toEqual([true, true]);
+    expect([actor.scene, system.scene]).toEqual(["Level", "Level"]);
+  });
+
+  it("an actor spawned inside onUpdate reads the scene scope as owner", async () => {
+    const engine = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await engine.use(Thing._plugin);
+    let sceneScope: IGwenScope | null = null;
+    let things: ActorHandle<void, void> | undefined;
+    const Spawner = defineSystem("OwnershipSpawner", () => {
+      let done = false;
+      onUpdate(() => {
+        if (done) return;
+        done = true;
+        things?.spawn();
+      });
+    });
+    const Level = defineScene("Level", () => {
+      sceneScope = getCurrentScope();
+      things = useActor(Thing);
+      useSystem(Spawner());
+    });
+    await engine.startExternal();
+    await startScenes(engine, manifestOf(Level), "Level");
+
+    await engine.advance(1 / 60);
+
+    const scene = kept(sceneScope, "scene factory");
+    const actor = kept(born[0], "actor spawned in onUpdate");
+    expect([actor.owner === scene, actor.scene]).toEqual([true, "Level"]);
+  });
+
+  it("the scene scope has no owner while its factory actor reads it as owner", async () => {
+    const engine = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await engine.use(Thing._plugin);
+    let sceneScope: IGwenScope | null = null;
+    const Level = defineScene("Level", () => {
+      sceneScope = getCurrentScope();
+      useActor(Thing).spawn();
+    });
+
+    await startScenes(engine, manifestOf(Level), "Level");
+
+    const scene = kept(sceneScope, "scene factory");
+    const actor = kept(born[0], "factory actor");
+    expect([scene.owner, scene.scene, actor.owner === scene]).toEqual([null, "Level", true]);
+  });
+
+  it("an engine on the router path reads owner null after another engine started scenes", async () => {
+    const first = await boot();
+    const second = await boot();
+    await second.use(SceneEnginePlugin());
+    const born: IGwenScope[] = [];
+    const scenes: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await first.use(Thing._plugin);
+    await second.use(Thing._plugin);
+    const Level = defineScene("Level", () => {
+      scenes.push(kept(getCurrentScope(), "scene factory"));
+      useActor(Thing).spawn();
+    });
+    const Menu = defineScene("OwnershipMenu", () => {});
+    const Router = defineSceneRouter({
+      initial: "menu",
+      routes: {
+        menu: { scene: Menu, on: { PLAY: "level" } },
+        level: { scene: Level, on: {} },
+      },
+    });
+
+    await startScenes(first, manifestOf(Level), "Level");
+    await second.run(async () => {
+      await useSceneRouter(Router).send("PLAY");
+    });
+
+    const onFirst = kept(born[0], "actor of the first engine");
+    const onSecond = kept(born[1], "actor of the second engine");
+    expect([onFirst.owner === scenes[0], onSecond.owner, onSecond.scene]).toEqual([
+      true,
+      null,
+      null,
+    ]);
+  });
+
+  it("two scenes on one engine: each factory actor reads its own scene, a frame actor reads none", async () => {
+    const engine = await boot();
+    const born: IGwenScope[] = [];
+    const scenes: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await engine.use(Thing._plugin);
+    const loose = engine.run(() => useActor(Thing));
+    const Left = defineScene("OwnershipLeft", () => {
+      scenes.push(kept(getCurrentScope(), "left factory"));
+      useActor(Thing).spawn();
+    });
+    const Right = defineScene("OwnershipRight", () => {
+      scenes.push(kept(getCurrentScope(), "right factory"));
+      useActor(Thing).spawn();
+    });
+    let inFrame: IGwenScope | null | undefined;
+    engine.hooks.hook("engine:update", () => {
+      inFrame = getCurrentScope();
+      loose.spawn();
+    });
+    await engine.startExternal();
+
+    await startScenes(engine, manifestOf(Left, Right), "OwnershipLeft");
+    await startScenes(engine, manifestOf(Left, Right), "OwnershipRight");
+    await engine.advance(1 / 60);
+
+    const [left, right] = [kept(scenes[0], "left"), kept(scenes[1], "right")];
+    const frameActor = kept(born[2], "frame actor");
+    expect([
+      kept(born[0], "left actor").owner === left,
+      kept(born[1], "right actor").owner === right,
+      inFrame,
+      frameActor.owner,
+    ]).toEqual([true, true, null, null]);
+  });
+
+  it("a rejected onEnter leaves no stale frame scope", async () => {
+    const withLevel = await boot();
+    const alone = await boot();
+    const born: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    await withLevel.use(Thing._plugin);
+    await alone.use(Thing._plugin);
+    let levelScope: IGwenScope | null = null;
+    let badScope: IGwenScope | null = null;
+    const Level = defineScene("Level", () => {
+      levelScope = getCurrentScope();
+    });
+    const Bad = defineScene("OwnershipBad", () => {
+      badScope = getCurrentScope();
+      onEnter(() => {
+        throw new Error("onEnter rejects");
+      });
+    });
+    const frame = (engine: GwenEngine): { current: () => IGwenScope | null } => {
+      const loose = engine.run(() => useActor(Thing));
+      let current: IGwenScope | null = null;
+      engine.hooks.hook("engine:update", () => {
+        current = getCurrentScope();
+        loose.spawn();
+      });
+      return { current: () => current };
+    };
+    const levelFrame = frame(withLevel);
+    const aloneFrame = frame(alone);
+    await withLevel.startExternal();
+    await alone.startExternal();
+
+    await startScenes(withLevel, manifestOf(Level), "Level");
+    await startScenes(withLevel, manifestOf(Bad), "OwnershipBad").catch(() => {});
+    await startScenes(alone, manifestOf(Bad), "OwnershipBad").catch(() => {});
+    await withLevel.advance(1 / 60);
+    await alone.advance(1 / 60);
+
+    const level = kept(levelScope, "level factory");
+    const bad = kept(badScope, "bad factory");
+    expect([
+      kept(born[0], "frame actor with Level").owner === level,
+      levelFrame.current() === level,
+      levelFrame.current() === bad,
+      kept(born[1], "frame actor alone").owner,
+      aloneFrame.current(),
+    ]).toEqual([true, true, false, null, null]);
+  });
+});
