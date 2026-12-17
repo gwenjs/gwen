@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { errors, expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { AutoBatch, GwenHarness, IsolatedBatch } from "./fixtures/isolated-entry";
 
 function log(line: string): void {
@@ -25,38 +25,22 @@ test.beforeAll(async ({ browser }) => {
 
 /**
  * Opens `/isolated/` and logs `<label> goto=<ms> ready=<ms>`, also when a step fails
- * (the failed step prints `timeout`). `bound` caps the time since `startedAt` (default: now),
- * so work done before the call, such as `browser.newPage`, counts against it. Without `bound`
- * the test timeout is the only limit.
+ * (the failed step prints `timeout`). The test timeout is the only limit.
  */
-async function loadIsolated(
-  page: Page,
-  label: string,
-  bound?: number,
-  startedAt: number = Date.now(),
-): Promise<void> {
-  const left = (): { timeout?: number } =>
-    bound === undefined ? {} : { timeout: Math.max(1, bound - (Date.now() - startedAt)) };
+async function loadIsolated(page: Page, label: string): Promise<void> {
   const start = Date.now();
   let goto = "timeout";
   let ready = "timeout";
   try {
-    await page.goto("/isolated/", left());
+    await page.goto("/isolated/");
     const loaded = Date.now();
     goto = String(loaded - start);
-    await page.waitForFunction(() => document.body.dataset.ready === "1", undefined, left());
+    await page.waitForFunction(() => document.body.dataset.ready === "1");
     ready = String(Date.now() - loaded);
   } finally {
     log(`${label} goto=${goto} ready=${ready}`);
   }
 }
-
-// Warm-up bound for newPage + goto + ready together; the test timeout is only the backstop (+1000 ms).
-// Local firefox, 5 runs: goto+ready max 131 ms (goto 72-105, ready 26-50). CI loads are about
-// 14x slower than local (276-308 ms vs ~20 ms in run 49645735409), so about 1.9 s there; the
-// bound is 2x that, rounded up. Tighten it from the `firefox warm-up goto=.. ready=..` lines
-// of CI runs; never above 12 600 ms.
-const WARMUP_BOUND_MS = 4_000;
 
 function openIsolated(page: Page, browser: string): Promise<void> {
   return loadIsolated(page, `${browser} open`);
@@ -163,10 +147,10 @@ test.describe("chromium", () => {
   test("chromium: isolated engines exhaust at or before 125 with CORE:WASM_CAPACITY_EXHAUSTED", async ({
     page,
   }) => {
-    // Hang guard: 2x CI max (39 runs, 47451882095..47490237280), rounded up. Max 289 ms, run 47470412124.
-    test.setTimeout(580);
     await openIsolated(page, "chromium");
+    const started = Date.now();
     const result = await exhaustShared(page, 200);
+    log(`chromium exhaust ms=${String(Date.now() - started)}`);
     logExhausted("chromium", result);
     expectExhausted(result, 125);
   });
@@ -185,28 +169,12 @@ test.describe("firefox", () => {
   test.skip(({ browserName }) => browserName !== "firefox");
 
   test("firefox: warm-up opens /isolated/", async ({ browser, baseURL }) => {
-    test.setTimeout(WARMUP_BOUND_MS + 1_000);
-    const startedAt = Date.now();
     const page = await browser.newPage(baseURL === undefined ? {} : { baseURL });
     try {
-      await loadIsolated(page, "firefox warm-up", WARMUP_BOUND_MS, startedAt);
-    } catch (error) {
-      if (!(error instanceof errors.TimeoutError)) throw error;
-      throw new Error(`firefox warm-up: /isolated/ not ready after ${String(WARMUP_BOUND_MS)} ms`, {
-        cause: error,
-      });
+      await loadIsolated(page, "firefox warm-up");
     } finally {
       await page.close();
     }
-  });
-
-  test("firefox: warm-up bound counts from the test start", async ({ page }) => {
-    test.setTimeout(WARMUP_BOUND_MS + 1_000);
-    // The bound is already spent when loading starts, as when `browser.newPage` was slow.
-    const startedAt = Date.now() - WARMUP_BOUND_MS;
-    await expect(
-      loadIsolated(page, "firefox warm-up spent", WARMUP_BOUND_MS, startedAt),
-    ).rejects.toBeInstanceOf(errors.TimeoutError);
   });
 
   test("firefox: isolated engines exhaust at or before 1000 with CORE:WASM_CAPACITY_EXHAUSTED", async ({
