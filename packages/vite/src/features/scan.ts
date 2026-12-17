@@ -1,17 +1,21 @@
 /**
  * The feature scan of one module, on its AST. No text pattern.
  *
- * A use the scan can read turns its flag on. A use it cannot read (a spread, a computed key,
- * a value that leaves the module) turns the flags it could set on too, marked `doubt`.
- *
- * Names are followed by name, not by scope: a shadowed name counts as the framework one.
- * That can only turn a flag on.
+ * A call of `defineScene` turns `scenes` on, a call of `onPreload` turns `scenePreload` on.
+ * Names are followed by name, not by scope: an import from any source, an alias, a member,
+ * a bare auto-imported name, a local or a shadowed one all count. That can only turn a flag on.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
 import type { FeatureUse } from "./names.js";
-import { literalKey, sceneOptionUses, type Found, SCENE_OPTION_FEATURES } from "./scene-options.js";
+
+/** One use, at an offset of the module text. */
+interface Found {
+  readonly feature: string;
+  readonly at: number;
+  readonly what: string;
+}
 
 type Api = "defineScene" | "onPreload";
 
@@ -63,7 +67,7 @@ interface ModuleFacts {
 }
 
 /** True for an identifier that names a property or a specifier: not a read of a value. */
-function isNameOnly(node: Node, parent: Node | null, facts: ModuleFacts): boolean {
+function isNameOnly(node: Node, parent: Node | null): boolean {
   if (parent === null) return false;
   switch (parent.type) {
     case "MemberExpression":
@@ -75,16 +79,10 @@ function isNameOnly(node: Node, parent: Node | null, facts: ModuleFacts): boolea
       return parent.key === node && !parent.computed;
     case "VariableDeclarator":
       return parent.id === node;
-    case "ExportSpecifier": {
-      // `export { local as exported }` reads `local`, unless it re-exports from another module.
-      const declaration = facts.parents.get(parent);
-      const fromSource =
-        declaration?.type === "ExportNamedDeclaration" && declaration.source !== null;
-      return parent.local !== node || fromSource;
-    }
     case "ImportSpecifier":
     case "ImportDefaultSpecifier":
     case "ImportNamespaceSpecifier":
+    case "ExportSpecifier":
     case "LabeledStatement":
     case "BreakStatement":
     case "ContinueStatement":
@@ -133,7 +131,7 @@ function collect(program: Program): ModuleFacts {
       for (const name of declaredBy(node)) declared.add(name);
       switch (node.type) {
         case "Identifier": {
-          if (declared.has(node) || isNameOnly(node, parent, facts)) return;
+          if (declared.has(node) || isNameOnly(node, parent)) return;
           const list = facts.references.get(node.name);
           if (list === undefined) facts.references.set(node.name, [node]);
           else list.push(node);
@@ -156,7 +154,8 @@ function collect(program: Program): ModuleFacts {
 function memberName(node: Node): string | null {
   if (node.type !== "MemberExpression") return null;
   if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
-  return literalKey(node.property);
+  const key = node.property;
+  return key.type === "Literal" && typeof key.value === "string" ? key.value : null;
 }
 
 function nameOf(node: { readonly name?: string; readonly value?: unknown }): string {
@@ -196,8 +195,8 @@ class Scan {
     }
   }
 
-  private use(feature: string, node: Node, what: string, doubt = false): void {
-    this.found.push({ feature, at: node.start, what, doubt });
+  private use(feature: string, node: Node, what: string): void {
+    this.found.push({ feature, at: node.start, what });
   }
 
   private alias(name: string, api: Api | null): void {
@@ -214,7 +213,6 @@ class Scan {
       const api = apiOf(property.key.type === "Identifier" ? property.key.name : null);
       if (api === null) continue;
       if (property.value.type === "Identifier") this.alias(property.value.name, api);
-      else this.escape(api, property, "is destructured into a pattern");
     }
   }
 
@@ -235,37 +233,15 @@ class Scan {
     return { value, parent };
   }
 
-  /** The framework function leaves the code the scan can read. */
-  private escape(api: Api, node: Node, how: string): void {
-    const what = `\`${api}\` ${how}`;
-    if (api === "onPreload") this.use("scenePreload", node, what);
-    else for (const feature of SCENE_OPTION_FEATURES) this.use(feature, node, what, true);
-  }
-
-  /** True for a declarator of `export const x = ...`. */
-  private isExported(declarator: Node): boolean {
-    const declaration = this.facts.parents.get(declarator);
-    if (declaration === undefined) return false;
-    return this.facts.parents.get(declaration)?.type === "ExportNamedDeclaration";
-  }
-
   private apiReference(api: Api, node: Node): void {
-    if (api === "defineScene") this.use("scenes", node, "`defineScene`");
     const { value, parent } = this.receiver(node);
-    if (parent === null || parent.type === "ExpressionStatement") return;
+    if (parent === null) return;
     if (parent.type === "CallExpression" && parent.callee === value) {
-      if (api === "defineScene") this.found.push(...sceneOptionUses(parent));
+      if (api === "defineScene") this.use("scenes", parent, "`defineScene()`");
       else this.use("scenePreload", parent, "`onPreload()`");
-      return;
+    } else if (parent.type === "VariableDeclarator" && parent.init === value) {
+      if (parent.id.type === "Identifier") this.alias(parent.id.name, api);
     }
-    if (parent.type === "VariableDeclarator" && parent.init === value) {
-      if (parent.id.type === "Identifier") {
-        this.alias(parent.id.name, api);
-        if (this.isExported(parent)) this.escape(api, node, "is exported");
-        return;
-      }
-    }
-    this.escape(api, node, "is used as a value");
   }
 }
 
@@ -280,7 +256,7 @@ export function scanProgram(program: Program, code: string, file: string): Featu
     const key = `${one.feature}:${line}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    uses.push({ feature: one.feature, what: one.what, file, line, doubt: one.doubt });
+    uses.push({ feature: one.feature, what: one.what, file, line, doubt: false });
   }
   return uses;
 }
