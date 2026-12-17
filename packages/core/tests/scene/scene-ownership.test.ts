@@ -270,27 +270,38 @@ describe("scene ownership", () => {
     const Thing = keepingActor(born);
     await engine.use(Thing._plugin);
     const loose = engine.run(() => useActor(Thing));
-    const Level = defineScene("Level", () => {});
+    let sceneScope: IGwenScope | null = null;
+    const Level = defineScene("Level", () => {
+      sceneScope = getCurrentScope();
+      useActor(Thing).spawn();
+    });
     await startScenes(engine, manifestOf(Level), "Level");
 
     loose.spawn();
 
-    expect([kept(born[0], "actor spawned between frames").owner, getCurrentScope()]).toEqual([
-      null,
-      null,
-    ]);
+    const scene = kept(sceneScope, "scene factory");
+    expect([
+      kept(born[0], "factory actor").owner === scene,
+      kept(born[1], "actor spawned between frames").owner,
+      getCurrentScope(),
+    ]).toEqual([true, null, null]);
   });
 
   it("a scope born on engine B inside a frame of engine A does not read A's scene", async () => {
     const first = await boot();
     const second = await boot();
     const born: IGwenScope[] = [];
+    const scenes: IGwenScope[] = [];
     const Thing = keepingActor(born);
     await first.use(Thing._plugin);
     await second.use(Thing._plugin);
+    const onFirst = first.run(() => useActor(Thing));
     const onSecond = second.run(() => useActor(Thing));
-    const Level = defineScene("Level", () => {});
+    const Level = defineScene("Level", () => {
+      scenes.push(kept(getCurrentScope(), "scene factory"));
+    });
     first.hooks.hook("engine:update", () => {
+      onFirst.spawn();
       second.run(() => onSecond.spawn());
     });
     await first.startExternal();
@@ -299,24 +310,39 @@ describe("scene ownership", () => {
 
     await first.advance(1 / 60);
 
-    expect(kept(born[0], "actor of the second engine").owner).toBeNull();
+    expect([
+      kept(born[0], "frame actor of the first engine").owner === scenes[0],
+      kept(born[1], "actor of the second engine").owner,
+    ]).toEqual([true, null]);
   });
 
   it("frames of two engines that overlap leave no scene scope current", async () => {
     const first = await boot();
     const second = await boot();
-    const Level = defineScene("Level", () => {});
+    const born: IGwenScope[] = [];
+    const scenes: IGwenScope[] = [];
+    const Thing = keepingActor(born);
+    const Level = defineScene("Level", () => {
+      scenes.push(kept(getCurrentScope(), "scene factory"));
+    });
+    let probe = false;
     for (const engine of [first, second]) {
+      await engine.use(Thing._plugin);
+      const handle = engine.run(() => useActor(Thing));
       engine.hooks.hook("engine:update", async () => {
         await Promise.resolve();
         await Promise.resolve();
+        if (probe && engine === first) handle.spawn();
       });
       await engine.startExternal();
       await startScenes(engine, manifestOf(Level), "Level");
     }
 
     await Promise.all([first.advance(1 / 60), second.advance(1 / 60)]);
+    const afterOverlap = getCurrentScope();
+    probe = true;
+    await first.advance(1 / 60);
 
-    expect(getCurrentScope()).toBeNull();
+    expect([afterOverlap, kept(born[0], "probe actor").owner === scenes[0]]).toEqual([null, true]);
   });
 });
