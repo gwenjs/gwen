@@ -4,7 +4,6 @@ import { GwenError } from "@gwenjs/schema";
 import type { GwenFeatureName } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated.js";
 
-/** False in a build with the feature `sceneNavigation` off: the game enters one scene and stays. */
 export const NAV: boolean = typeof __GWEN_SCENE_NAV__ !== "undefined" ? __GWEN_SCENE_NAV__ : true;
 
 /**
