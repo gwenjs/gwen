@@ -31,6 +31,24 @@ export const mover = defineSystem('Mover', () => {
 })
 ```
 
+## Flags de build et `featureDisabled`
+
+`@gwenjs/schema` déclare une seule fois les flags de build, et `@gwenjs/kit` charge cette déclaration. Un fichier qui importe seulement `@gwenjs/kit` peut lire `__GWEN_DEV__` et chaque flag du moteur (`__GWEN_SCENES__`, `__GWEN_SCENE_NAV__`, `__GWEN_SCENE_STACK__`, `__GWEN_SCENE_KEEPALIVE__`, `__GWEN_SCENE_GUARDS__`, `__GWEN_SCENE_PRELOAD__`, `__GWEN_SCENE_HISTORY__`, `__GWEN_SIM_HOLD__`, `__GWEN_HIDDEN_HOLD__`). `__GWEN_DEV__` est un `boolean`. Un flag du moteur est `boolean | undefined`. Lis-le avec `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
+
+Un flag qu'un module possède est nommé par ce module, jamais par kit. Le module le déclare dans `features` de `defineGwenModule`. Son fichier d'exécution le type au niveau du module, avec `declare const __GWEN_X__: boolean | undefined`, et le lit avec la même forme `typeof`. Sans define, il vaut `true`.
+
+`featureDisabled(namespace, feature, what)` retourne la `GwenError` à lancer quand un appel protégé s'exécute alors que sa fonctionnalité est désactivée :
+
+```ts
+import { featureDisabled } from "@gwenjs/kit";
+
+if (!timeScaleOn) throw featureDisabled("AUDIO", "audioTimeScale", "followTimeScale");
+```
+
+Le code est `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` ci-dessus). Le lien de docs utilise la base de docs de cet espace de noms. Un build dev dit `followTimeScale needs the build feature "audioTimeScale", which is off in this build. Set features.audioTimeScale = true in gwen.config.ts.` Un build prod dit `features.audioTimeScale is off (followTimeScale)`. Un jeu qui n'appelle jamais le helper ne paie aucun octet pour lui.
+
+La règle des codes d'erreur d'un satellite : un espace de noms par package, listé dans `GWEN_ERROR_NAMESPACES` de `@gwenjs/schema` avec sa base de docs. Le code de fonctionnalité désactivée est toujours `<NAMESPACE>:FEATURE_DISABLED`. Un espace de noms que la table ne contient pas, ou un argument vide, lance `KIT:FEATURE_DISABLED_INVALID`. Le contrôle `error-prefix` de `@gwenjs/plugin-conformance` signale un appel `featureDisabled` dont l'espace de noms n'est pas le `gwen.errorPrefix` du package.
+
 ## Définition de plugins
 
 ### definePlugin(declaration?, factory)

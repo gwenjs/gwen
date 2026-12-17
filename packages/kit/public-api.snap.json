@@ -8,6 +8,7 @@
       "KitErrorCodes",
       "_engineSlot",
       "_setCurrentScope",
+      "featureDisabled",
       "getCurrentScope",
       "tryUseEngine",
       "uncheckedAt",

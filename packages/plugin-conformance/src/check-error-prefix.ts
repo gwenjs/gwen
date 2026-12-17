@@ -58,19 +58,38 @@ interface CodeLiteral {
   readonly code: string;
   readonly prefix: string;
   readonly line: number;
+  /** The first argument is the whole code of `new <X>Error(...)`, or the namespace of `featureDisabled(...)`. */
+  readonly kind: "code" | "namespace";
 }
 
-/** Code literals passed as the first argument of `new <X>Error(...)`. */
+/** The helper of `@gwenjs/kit` whose first argument is the namespace of the code it builds. */
+const NAMESPACE_HELPER = "featureDisabled";
+
+/**
+ * Literals passed as the first argument of `new <X>Error(...)` (a code) and of
+ * `featureDisabled(...)` (a namespace). A first argument that is not a string literal is not read.
+ */
 function codeLiterals(source: ts.SourceFile): CodeLiteral[] {
   const found: CodeLiteral[] = [];
   const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && classNameOf(node.expression) === NAMESPACE_HELPER) {
+      const first = node.arguments[0];
+      if (first !== undefined && isStringLiteralLike(first)) {
+        found.push({
+          code: first.text,
+          prefix: first.text,
+          line: lineOf(source, first),
+          kind: "namespace",
+        });
+      }
+    }
     if (ts.isNewExpression(node)) {
       const name = classNameOf(node.expression);
       const first = node.arguments?.[0];
       if (name !== undefined && ERROR_CLASS.test(name) && first !== undefined) {
         const prefix = isStringLiteralLike(first) ? CODE_SHAPE.exec(first.text)?.[1] : undefined;
         if (isStringLiteralLike(first) && prefix !== undefined) {
-          found.push({ code: first.text, prefix, line: lineOf(source, first) });
+          found.push({ code: first.text, prefix, line: lineOf(source, first), kind: "code" });
         }
       }
     }
@@ -96,13 +115,21 @@ async function literalFindings(
     for (const literal of codeLiterals(parseSource(file, text))) {
       if (literal.prefix === prefix) continue;
       findings.push(
-        finding(
-          ConformanceErrorCodes.ERROR_PREFIX_FOREIGN,
-          `${pkg} throws "${literal.code}", which has the prefix "${literal.prefix}", but its gwen.errorPrefix is "${prefix}"`,
-          `Write the code as "${prefix}:<CODE>".`,
-          file.relative,
-          literal.line,
-        ),
+        literal.kind === "namespace"
+          ? finding(
+              ConformanceErrorCodes.ERROR_PREFIX_FOREIGN,
+              `${pkg} calls ${NAMESPACE_HELPER}("${literal.code}", ...), but its gwen.errorPrefix is "${prefix}"`,
+              `Pass "${prefix}" as the namespace.`,
+              file.relative,
+              literal.line,
+            )
+          : finding(
+              ConformanceErrorCodes.ERROR_PREFIX_FOREIGN,
+              `${pkg} throws "${literal.code}", which has the prefix "${literal.prefix}", but its gwen.errorPrefix is "${prefix}"`,
+              `Write the code as "${prefix}:<CODE>".`,
+              file.relative,
+              literal.line,
+            ),
       );
     }
   }
@@ -158,7 +185,9 @@ async function manifestFindings(
  * absent from the report). The value must match `^[A-Z][A-Z0-9_]*$`, must not be the
  * `gwen.errorPrefix` of an installed base of `gwen.extends`, and must not be a prefix that
  * `GWEN_ERROR_NAMESPACES` gives to another package. A code literal of a non-test `src` file, the
- * first argument of `new <X>Error(...)`, whose prefix is not `gwen.errorPrefix` is a finding.
+ * first argument of `new <X>Error(...)`, whose prefix is not `gwen.errorPrefix` is a finding. So is
+ * the string literal namespace, first argument of `featureDisabled(...)`, that is not
+ * `gwen.errorPrefix`.
  */
 export async function checkErrorPrefix(
   context: PackageContext,

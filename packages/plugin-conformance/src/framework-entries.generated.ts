@@ -359,6 +359,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "ViteUserConfig",
     "_engineSlot",
     "_setCurrentScope",
+    "featureDisabled",
     "getCurrentScope",
     "tryUseEngine",
     "uncheckedAt",

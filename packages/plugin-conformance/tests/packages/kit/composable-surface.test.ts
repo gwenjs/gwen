@@ -12,6 +12,7 @@ import * as kitPlugin from "@gwenjs/kit/plugin";
 
 const ALLOW: Readonly<Record<string, string>> = {
   _setCurrentScope: "marked @internal, engine use only (scope-slot.ts)",
+  featureDisabled: "returns the GwenError to throw, reads no context (feature.ts)",
   uncheckedAt: "plain indexed read, a cast proven by the caller, reads no context (unchecked.ts)",
   optionalService: "live read of a service, undefined when absent (plugin/watch-service.ts)",
   satisfiesPluginContract: "compile-time check that returns its plugin, not a composable",

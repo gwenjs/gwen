@@ -21,5 +21,6 @@ export {
 } from "./context-errors.js";
 export { KitErrorCodes } from "./errors.generated.js";
 export { uncheckedAt } from "./unchecked.js";
+export { featureDisabled } from "./feature.js";
 export { GwenModuleDefinitionError } from "./module-errors.js";
 export type { GwenContextErrorCode, GwenContextBoundary } from "./context-errors.js";

@@ -1,8 +1,12 @@
 /**
- * Build-time flag for this package's own typecheck.
- * Not imported, and excluded from the published `.d.ts` rollup: schema already
- * declares the same `const` for every program that loads both packages.
- * A second `declare global` in `errors.ts` clashes with schema when one program
- * loads both packages, so the flag stays in this file, which only the math program includes.
+ * Build-flag declaration for this package's own typecheck.
+ * Not imported, and excluded from the published `.d.ts` rollup: `@gwenjs/schema` already declares
+ * the same `var` for every program that loads both packages. Math has no dependency on schema, so
+ * this program needs its own copy. Both are `var` of the same type: a `const` here would clash with
+ * schema's declaration (TS2451) in one program.
  */
-declare const __GWEN_DEV__: boolean;
+declare global {
+  var __GWEN_DEV__: boolean;
+}
+
+export {};
