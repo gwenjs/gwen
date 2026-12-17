@@ -51,14 +51,14 @@ function describeAll(diagnostics: readonly ts.Diagnostic[]): string[] {
   });
 }
 
-// Both vitest projects load this file. Only the dev project builds `dist/`: two builds into one
-// directory would race.
+// Both vitest projects load this file. Only the dev project builds dist/: two builds into one
+// directory would race
 describe("build flags", () => {
   let fixture = "";
 
   beforeAll(() => {
     if (!__GWEN_DEV__) return;
-    // The test builds kit and schema itself: `dist/` may not exist in a fresh checkout.
+    // The test builds kit and schema itself: dist/ may not exist in a fresh checkout.
     const built = spawnSync("pnpm", ["--filter", "@gwenjs/kit...", "build"], {
       cwd: repo,
       encoding: "utf8",
@@ -67,7 +67,7 @@ describe("build flags", () => {
     for (const dts of ["packages/schema/dist/index.d.ts", "packages/kit/dist/index.d.ts"]) {
       expect(existsSync(path.join(repo, dts)), `${dts} was built`).toBe(true);
     }
-    // A satellite outside the repo: kit and schema resolve through node_modules to their `dist/`.
+    // A satellite outside the repo: kit and schema resolve through node_modules to their dist/.
     fixture = mkdtempSync(path.join(os.tmpdir(), "gwen-kit-flags-"));
     mkdirSync(path.join(fixture, "node_modules/@gwenjs"), { recursive: true });
     for (const name of ["kit", "schema"]) {
