@@ -10,6 +10,8 @@ import type { GwenSceneName } from "@gwenjs/schema";
 import { requireEngine } from "../../engine/context";
 import type { GwenEngineContextFacet } from "../../engine/types/engine";
 import type { SceneFactory } from "./define-scene";
+import { NAV } from "./scene-flags";
+import { startLean } from "./scene-start-lean";
 import { navigationOf } from "./scene-navigator";
 
 /** What a manifest registers its scenes with. It takes the `SceneFactory`, not its call result. */
@@ -20,7 +22,8 @@ export interface SceneManifestRegistry {
 
 /**
  * Provide the navigator of `engine` as the service `scenes`, register the scenes of `manifest`
- * on it, and enter `main` as `replace(main)`.
+ * on it, and enter `main` as `replace(main)`. With the build flag `__GWEN_SCENE_NAV__` off, it
+ * takes the lean path instead: it enters `main` and provides no navigator and no `scenes` service.
  *
  * Runs its factory once, installs its systems paused, awaits each `onEnter` in call order, as
  * `cb(undefined, { from: null, fresh: true })`, then resumes the systems. Resolves to `undefined`
@@ -38,6 +41,7 @@ export async function startScenes(
   main: GwenSceneName | undefined,
 ): Promise<void> {
   const full = engine.run(() => requireEngine("startScenes"));
+  if (!NAV) return startLean(full, manifest, main);
   const { navigator, scenes } = navigationOf(full);
   manifest({
     register(scene) {
