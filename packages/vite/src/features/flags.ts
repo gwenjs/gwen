@@ -6,7 +6,13 @@
 import { GwenError } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
 import { devHint } from "../pipeline/dev-hint.js";
-import { ENGINE_FEATURES, type FeatureEntry, type FeatureUse } from "./names.js";
+import {
+  ENGINE_FEATURES,
+  type DeclaredRule,
+  type FeatureEntry,
+  type FeatureUse,
+  type ModuleFeatureInput,
+} from "./names.js";
 
 /** `features` of the config: feature name to `true`, `false` or absent. */
 export type FeaturesOption = Readonly<Record<string, boolean | undefined>>;
@@ -16,6 +22,8 @@ export interface FeaturePlan {
   readonly table: readonly FeatureEntry[];
   /** Features with a value before the scan, and why. */
   readonly fixed: ReadonlyMap<string, { readonly on: boolean; readonly why: string }>;
+  /** The rules the modules declare, for the scan. */
+  readonly rules: readonly DeclaredRule[];
 }
 
 /** Why a feature is on, and whether a use proves it (a doubt does not). */
@@ -33,26 +41,60 @@ function featureOff(what: string, fix: string): GwenError {
 }
 
 /** A feature the config sets to `false` while `source`, which it follows, is on. */
-function sourceOn(why: string, source: string, cause: string, name: string): GwenError {
+function sourceOn(why: string, source: string, cause: string, entry: FeatureEntry): GwenError {
+  const owner =
+    entry.owner === "engine"
+      ? ""
+      : `The module "${entry.owner}" owns "${entry.name}", which follows "${source}": `;
   return featureOff(
-    `${why}, but "${source}" is on: ${cause}.`,
-    `Set features.${name} to true in gwen.config.ts, or remove what turns "${source}" on.`,
+    `${owner}${why}, but "${source}" is on: ${cause}.`,
+    `Set features.${entry.name} to true in gwen.config.ts, or remove what turns "${source}" on.`,
   );
 }
 
 /**
- * The feature table and the values the config fixes. Throws `VITE:FEATURE_OFF` when the config
- * sets a feature to `false` and another value or the project needs it.
- * `facts.scenes`: the project has a scene directory.
+ * The engine table, with the features the modules own and the `with` they add. A feature a module
+ * owns has a flag; one without is an engine feature the module only uses.
+ */
+function tableOf(modules: readonly ModuleFeatureInput[]): FeatureEntry[] {
+  const table: FeatureEntry[] = [...ENGINE_FEATURES];
+  for (const feature of modules) {
+    if (feature.flag === undefined || table.some((entry) => entry.name === feature.name)) continue;
+    table.push({ name: feature.name, flag: feature.flag, owner: feature.module, with: [] });
+  }
+  return table.map((entry) => ({
+    ...entry,
+    with: [...entry.with, ...modules.filter((m) => m.name === entry.name).flatMap((m) => m.with)],
+  }));
+}
+
+/**
+ * The feature table and the values the config and the modules fix. Throws `VITE:FEATURE_OFF` when
+ * the config sets a feature to `false` and another value, a module or the project needs it.
+ * `facts.scenes`: the project has a scene directory. `modules`: `GwenApp.features.list()`.
  */
 export function planFeatures(
   option: FeaturesOption = {},
   facts: { readonly scenes?: boolean } = {},
+  modules: readonly ModuleFeatureInput[] = [],
 ): FeaturePlan {
+  const table = tableOf(modules);
   const fixed = new Map<string, { on: boolean; why: string }>();
   for (const [name, on] of Object.entries(option)) {
     if (on === undefined) continue;
     fixed.set(name, { on, why: `features.${name} is ${String(on)} in the config` });
+  }
+  for (const feature of modules) {
+    if (!feature.required) continue;
+    const own = fixed.get(feature.name);
+    if (own === undefined) {
+      fixed.set(feature.name, { on: true, why: `the module "${feature.module}" needs it` });
+    } else if (!own.on) {
+      throw featureOff(
+        `The module "${feature.module}" needs the feature "${feature.name}", but ${own.why}.`,
+        `Set features.${feature.name} to true in gwen.config.ts, or remove the module "${feature.module}".`,
+      );
+    }
   }
   if (facts.scenes === true) {
     const scenes = fixed.get("scenes");
@@ -67,15 +109,23 @@ export function planFeatures(
   // The hidden-tab hold has no use to find: it is on unless the config says no.
   if (!fixed.has("hiddenHold")) fixed.set("hiddenHold", { on: true, why: "it is on by default" });
   // A false feature stays false: no feature it follows may be on already.
-  for (const entry of ENGINE_FEATURES) {
+  for (const entry of table) {
     const own = fixed.get(entry.name);
     if (own === undefined || own.on) continue;
     for (const source of entry.with) {
       const found = fixed.get(source);
-      if (found?.on === true) throw sourceOn(own.why, source, found.why, entry.name);
+      if (found?.on === true) throw sourceOn(own.why, source, found.why, entry);
     }
   }
-  return { table: ENGINE_FEATURES, fixed };
+  const rules = modules.flatMap((feature) =>
+    feature.uses.map((rule) => ({
+      feature: feature.name,
+      rule,
+      module: feature.module,
+      packages: feature.packages,
+    })),
+  );
+  return { table, fixed, rules };
 }
 
 /**
@@ -115,7 +165,7 @@ export function resolveFeatures(
       if (own?.on === false) {
         const cause = sure === undefined ? undefined : on.get(sure);
         if (sure !== undefined && cause !== undefined) {
-          throw sourceOn(own.why, sure, cause.text, entry.name);
+          throw sourceOn(own.why, sure, cause.text, entry);
         }
         continue;
       }

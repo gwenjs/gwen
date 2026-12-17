@@ -15,9 +15,11 @@ import type { Plugin } from "vite";
 import { definesOf, planFeatures, resolveFeatures } from "../features/flags.js";
 import type { FeaturePlan, FeaturesOption } from "../features/flags.js";
 import { FeatureGraph } from "../features/graph.js";
-import type { FeatureUse } from "../features/names.js";
+import type { DeclaredRule, FeatureUse, ModuleFeatureInput } from "../features/names.js";
+import { createPackageLookup } from "../features/package-of.js";
 import type { ScanTiming } from "../features/graph.js";
 import { featureUsesIn, importSourcesOf } from "../features/scan.js";
+import { pathWithoutQuery } from "../pipeline/parse.js";
 import { flagEdits } from "../features/replace.js";
 
 /** What the plugin decided, for tests and build reports. */
@@ -42,6 +44,8 @@ function shownPath(root: string, id: string): string {
  * The `gwen:features` plugin.
  *
  * @param features - The `features` option of `gwen()`.
+ * @param modules - The features of the modules (`GwenApp.features.list()`), read when the config
+ *   is resolved. Their rules turn their features on, except in the module's own packages.
  * @param timing - The idle limit of the scan and the clock it reads. Not an option of `gwen()`:
  *   only a test gives one. A scan that makes no progress for the limit fails the build with
  *   `VITE:FEATURE_SCAN_TIMEOUT`.
@@ -49,6 +53,7 @@ function shownPath(root: string, id: string): string {
 export function gwenFeaturesPlugin(
   features: () => FeaturesOption | undefined = () => undefined,
   timing?: ScanTiming,
+  modules: () => readonly ModuleFeatureInput[] | undefined = () => undefined,
 ): Plugin<GwenFeaturesApi> {
   let build = false;
   let root = process.cwd();
@@ -57,6 +62,14 @@ export function gwenFeaturesPlugin(
   let guarded = false;
   /** Flags with no value before the scan. Empty in dev. */
   let open: ReadonlySet<string> = new Set();
+  const packageOf = createPackageLookup();
+  /** The rules that apply to a module: not the ones of its own package. */
+  const rulesFor = (id: string): readonly DeclaredRule[] => {
+    if (plan.rules.length === 0 || id.startsWith("\0")) return plan.rules;
+    const owner = packageOf(pathWithoutQuery(id));
+    if (owner === undefined) return plan.rules;
+    return plan.rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
+  };
   const graphs = new Map<string, FeatureGraph>();
   const graphOf = (name: string): FeatureGraph => {
     let graph = graphs.get(name);
@@ -81,7 +94,7 @@ export function gwenFeaturesPlugin(
       build = env.command === "build";
       const option = features() ?? {};
       const scenes = statSync(join(root, "src", "scenes"), { throwIfNoEntry: false });
-      plan = planFeatures(option, { scenes: scenes?.isDirectory() === true });
+      plan = planFeatures(option, { scenes: scenes?.isDirectory() === true }, modules() ?? []);
       guarded = [...plan.fixed.values()].some((value) => !value.on);
       if (!build) {
         // Dev: an absent flag reads as on. Only what the option fixes is defined.
@@ -132,12 +145,13 @@ export function gwenFeaturesPlugin(
       async handler(code, id) {
         if (!build) {
           // Dev reads no scan: only a module that uses a feature the config sets to `false` fails.
-          if (guarded) resolveFeatures(plan, featureUsesIn(code, shownPath(root, id)));
+          if (guarded)
+            resolveFeatures(plan, featureUsesIn(code, shownPath(root, id), rulesFor(id)));
           return null;
         }
         const graph = graphOf(this.environment.name);
         try {
-          const uses = featureUsesIn(code, shownPath(root, id));
+          const uses = featureUsesIn(code, shownPath(root, id), rulesFor(id));
           graph.record(id, uses);
           // A use of a false feature fails here, in the module: not at the end of the scan.
           if (guarded) resolveFeatures(plan, uses);

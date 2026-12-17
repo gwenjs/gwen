@@ -14,12 +14,28 @@ export interface FeatureEntry {
   readonly with: readonly string[];
 }
 
+/** One feature of a module, as `GwenApp.features.list()` gives it. */
+export interface ModuleFeatureInput {
+  /** The key in `features` of `gwen.config.ts`. */
+  readonly name: string;
+  /** `meta.name` of the module that declares or needs it. */
+  readonly module: string;
+  /** The module needs the feature in every build. */
+  readonly required: boolean;
+  /** The define the runtime reads. Present when the module owns the feature. */
+  readonly flag?: string;
+  readonly uses: readonly GwenFeatureRule[];
+  readonly with: readonly string[];
+  readonly packages: readonly string[];
+}
+
 /** One rule of a module, with the feature it turns on and the packages it does not read. */
 export interface DeclaredRule {
   readonly feature: string;
   readonly rule: GwenFeatureRule;
-  /** The `meta.name` of the module that declares the rule. */
+  /** The `meta.name` of the module that declares the rule. Its own package is not read. */
   readonly module: string;
+  /** Other packages of the module that are not read either. */
   readonly packages: readonly string[];
 }
 

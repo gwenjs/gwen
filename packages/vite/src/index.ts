@@ -488,7 +488,11 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
 
   return [
     mainPlugin,
-    gwenFeaturesPlugin(() => ({ ..._resolved?.features, ...options.features })),
+    gwenFeaturesPlugin(
+      () => ({ ..._resolved?.features, ...options.features }),
+      undefined,
+      () => _app?.features.list(),
+    ),
     pipeline,
     gwenHmrPlugin(pipeline.api, {}, { variant: () => _resolved?.engine.variant }),
     gwenEngineEntryPlugin(),
