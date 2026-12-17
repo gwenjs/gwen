@@ -211,6 +211,7 @@
       "SceneDefinition",
       "SceneFactory",
       "SceneInput",
+      "SceneOptions",
       "SceneRegistry",
       "SceneRouterDefinition",
       "SceneRouterHandle",
@@ -366,7 +367,8 @@
       "executeAsync",
       "holdWhenHidden",
       "registerSceneHandles",
-      "runScenePreload"
+      "runScenePreload",
+      "startScenes"
     ],
     "types": ["TweenPluginOptions", "VisibilitySource"]
   },
