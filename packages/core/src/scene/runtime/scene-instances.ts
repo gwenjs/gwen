@@ -33,6 +33,8 @@ export interface SceneInstance {
   readonly onExit: readonly (() => void | Promise<void>)[];
   /** True once every `onEnter` ended. Only an entered instance runs its `onExit`. */
   entered: boolean;
+  /** The names of the systems this instance installed, in install order. */
+  readonly installed: string[];
 }
 
 /** The state of one engine: its live instances in creation order. */
@@ -127,6 +129,7 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     onEnter: ctx.onEnterCbs ?? [],
     onExit: ctx.onExitCbs ?? [],
     entered: false,
+    installed: [],
   };
   runtime.live.push(instance);
   if (!runtime.stopHooked) {
@@ -142,13 +145,36 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
 }
 
 /**
- * Install the systems of `instance`, await each `onEnter` in call order, then resume the systems.
- * On a failure the instance is destroyed, `scene:error` fires once, the failure is reported once
- * (`context.hook === "scene:enter"`) and the error is rethrown.
+ * Leave `instance`: run its `onExit` callbacks in call order, uninstall the systems it installed,
+ * then destroy it. A system left installed would keep its name and hide a later instance of the
+ * same scene.
  */
-export async function enterInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
-  const info: SceneEnterInfo = { from: null, fresh: true };
-  const installed: string[] = [];
+export async function leaveInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
+  try {
+    if (instance.entered) await exitInstance(engine, instance);
+    for (const name of [...instance.installed].reverse()) await engine.unuse(name);
+  } finally {
+    destroyInstance(engine, instance);
+  }
+}
+
+/**
+ * Install the systems of `instance`, await each `onEnter` in call order, then resume the systems.
+ * `onEnter` gets `params` and `{ from, fresh: true }`. On a failure the instance is destroyed,
+ * `scene:error` fires once, the failure is reported once (`context.hook === "scene:enter"`) and
+ * the error is rethrown.
+ *
+ * @param from   The scene left, or null at start.
+ * @param params What the caller of `replace` passed.
+ */
+export async function enterInstance(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  from: GwenSceneName | null = null,
+  params?: Record<string, unknown>,
+): Promise<void> {
+  const info: SceneEnterInfo = { from, fresh: true };
+  const installed = instance.installed;
   try {
     for (const plugin of instance.systems) {
       // `use` resolves without installing when the name is taken: only an absent one is ours to undo.
@@ -157,7 +183,7 @@ export async function enterInstance(engine: SceneEngine, instance: SceneInstance
       if (!taken) installed.push(plugin.name);
     }
     for (const cb of instance.onEnter) {
-      await engine.run(() => cb(undefined, info));
+      await engine.run(() => cb(params, info));
     }
   } catch (error) {
     await failInstance(engine, instance, installed, error);
