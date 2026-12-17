@@ -4,18 +4,14 @@
  * A call of `defineScene` turns `scenes` on, a call of `onPreload` turns `scenePreload` on.
  * Names are followed by name, not by scope: an import from any source, an alias, a member,
  * a bare auto-imported name, a local or a shadowed one all count. That can only turn a flag on.
+ * The third argument of a `defineScene` call turns on the option flags it sets. One the scan
+ * cannot read turns the four on, marked `doubt`.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
 import { isScriptModule, lineColumn, parseModule, pathWithoutQuery } from "../pipeline/parse.js";
 import type { FeatureUse } from "./names.js";
-
-/** One use, at an offset of the module text. */
-interface Found {
-  readonly feature: string;
-  readonly at: number;
-  readonly what: string;
-}
+import { literalKey, sceneOptionUses, type Found } from "./scene-options.js";
 
 type Api = "defineScene" | "onPreload";
 
@@ -154,8 +150,7 @@ function collect(program: Program): ModuleFacts {
 function memberName(node: Node): string | null {
   if (node.type !== "MemberExpression") return null;
   if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
-  const key = node.property;
-  return key.type === "Literal" && typeof key.value === "string" ? key.value : null;
+  return literalKey(node.property);
 }
 
 function nameOf(node: { readonly name?: string; readonly value?: unknown }): string {
@@ -195,8 +190,8 @@ class Scan {
     }
   }
 
-  private use(feature: string, node: Node, what: string): void {
-    this.found.push({ feature, at: node.start, what });
+  private use(feature: string, node: Node, what: string, doubt = false): void {
+    this.found.push({ feature, at: node.start, what, doubt });
   }
 
   private alias(name: string, api: Api | null): void {
@@ -237,8 +232,10 @@ class Scan {
     const { value, parent } = this.receiver(node);
     if (parent === null) return;
     if (parent.type === "CallExpression" && parent.callee === value) {
-      if (api === "defineScene") this.use("scenes", parent, "`defineScene()`");
-      else this.use("scenePreload", parent, "`onPreload()`");
+      if (api === "defineScene") {
+        this.use("scenes", parent, "`defineScene()`");
+        this.found.push(...sceneOptionUses(parent));
+      } else this.use("scenePreload", parent, "`onPreload()`");
     } else if (parent.type === "VariableDeclarator" && parent.init === value) {
       if (parent.id.type === "Identifier") this.alias(parent.id.name, api);
     }
@@ -256,7 +253,7 @@ export function scanProgram(program: Program, code: string, file: string): Featu
     const key = `${one.feature}:${line}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    uses.push({ feature: one.feature, what: one.what, file, line, doubt: false });
+    uses.push({ feature: one.feature, what: one.what, file, line, doubt: one.doubt });
   }
   return uses;
 }
