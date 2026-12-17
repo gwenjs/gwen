@@ -40,6 +40,11 @@ export interface SceneSetupContext {
   onEnterCb?: SceneEnterCallback;
   onExitCb?: () => void | Promise<void>;
   /**
+   * Set only by the per-call builder of `scene-setup.ts`. `onExit` pushes to it, in call order.
+   * A context without it keeps the one-callback overwrite of `onExitCb`.
+   */
+  onExitCbs?: Array<() => void | Promise<void>>;
+  /**
    * Set only by the per-call builder of `scene-setup.ts`. `onEnter` pushes to it, in call order.
    * A context without it (`_withSceneContext`) keeps the one-callback overwrite of `onEnterCb`.
    */
@@ -220,7 +225,8 @@ export function onEnter(cb: SceneEnterCallback): void {
 /**
  * Register a callback to run when this scene is deactivated.
  *
- * Must be called inside a `defineScene()` factory.
+ * Must be called inside a `defineScene()` factory. Under `startScenes`, several calls
+ * accumulate and run in call order at `engine.stop()`, before the scene scope is disposed.
  *
  * @param cb - Called when the engine routes away from this scene.
  * @throws {GwenContextError} If called outside a `defineScene()` factory.
@@ -238,7 +244,8 @@ export function onExit(cb: () => void | Promise<void>): void {
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onExit");
   }
-  ctx.onExitCb = cb;
+  if (ctx.onExitCbs) ctx.onExitCbs.push(cb);
+  else ctx.onExitCb = cb;
 }
 
 /**

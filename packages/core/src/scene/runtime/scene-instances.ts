@@ -1,0 +1,197 @@
+/**
+ * @file Scene instances of one engine: create, enter, exit, destroy.
+ *
+ * An instance is one run of a scene factory on one engine: its scope, its systems and its
+ * `onEnter` and `onExit` callbacks. The engine keeps the live ones in an engine-local state.
+ * The exit runs from the awaited `engine:stop` hook, before plugin teardown, so the services
+ * `onExit` reads are still live. The instance is destroyed right after its exit.
+ */
+
+import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
+import { GwenScope } from "../../context/scope.js";
+import { requireEngine } from "../../engine/context";
+import { createDisposable } from "../../disposable.js";
+import { createEngineLocal } from "../../engine/engine-local.js";
+import type { GwenPlugin } from "../../engine/engine-types";
+import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
+import type { SceneFactory } from "./define-scene";
+import { _runInSceneContext } from "./scene-context";
+import type { SceneEnterCallback, SceneSetupContext } from "./scene-context";
+import type { SystemHandle } from "./system-handle";
+
+/** The engine a scene runs on: what `requireEngine` returns. */
+type SceneEngine = ReturnType<typeof requireEngine>;
+
+/** One run of a scene factory on one engine. */
+export interface SceneInstance {
+  readonly name: GwenSceneName;
+  readonly scope: GwenScope;
+  readonly systems: readonly GwenPlugin[];
+  readonly handles: readonly SystemHandle[];
+  readonly onEnter: readonly SceneEnterCallback[];
+  readonly onExit: readonly (() => void | Promise<void>)[];
+  /** True once every `onEnter` ended. Only an entered instance runs its `onExit`. */
+  entered: boolean;
+}
+
+/** The state of one engine: its live instances in creation order. */
+interface SceneRuntime {
+  readonly live: SceneInstance[];
+  /** True once the `engine:stop` handler of this engine is registered. */
+  stopHooked: boolean;
+}
+
+const runtimes = createEngineLocal<SceneRuntime>(() => ({ live: [], stopHooked: false }));
+
+/**
+ * Dispose the scope of `instance` once and forget the instance. A system handle is destroyed.
+ * The first error of the scope cleanups is rethrown.
+ */
+function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
+  const live = runtimes.get(engine).live;
+  const at = live.indexOf(instance);
+  if (at !== -1) live.splice(at, 1);
+  for (const handle of instance.handles) handle.destroy();
+  instance.scope.dispose();
+}
+
+/**
+ * Run the `onExit` callbacks of `instance` in call order, awaiting each. A callback that throws
+ * is reported once on the error bus (`context.hook === "scene:leave"`). The next one still runs.
+ */
+async function exitInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
+  for (const cb of instance.onExit) {
+    try {
+      await engine.run(() => cb());
+    } catch (error) {
+      emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+    }
+  }
+}
+
+/** The `engine:stop` handler: exit then destroy each live instance, last created first. */
+async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promise<void> {
+  for (const instance of [...runtime.live].reverse()) {
+    try {
+      if (instance.entered) await exitInstance(engine, instance);
+    } finally {
+      try {
+        destroyInstance(engine, instance);
+      } catch (error) {
+        emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+      }
+    }
+  }
+}
+
+/**
+ * Run the factory of `scene` once, in a new scene scope and a new context of `engine`.
+ * The systems start paused. When the factory throws, the scope is disposed at once (its cleanups
+ * run once) and the error is rethrown: nothing stays behind.
+ */
+export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneInstance {
+  const runtime = runtimes.get(engine);
+  const ctx: SceneSetupContext = {
+    systems: [],
+    handles: [],
+    onPreloadCbs: [],
+    onEnterCbs: [],
+    onExitCbs: [],
+  };
+  const scope = new GwenScope(engine, { type: "scene" });
+  scope.sceneName = scene.sceneName;
+  try {
+    _runInSceneContext(ctx, () => scope.run(scene.factory));
+  } catch (error) {
+    try {
+      scope.dispose();
+    } catch (cleanupError) {
+      // The factory error is the one to report. A cleanup that fails too is logged.
+      engine.logger.child("scene-setup").error("cleanup threw after the factory threw", {
+        scene: scene.sceneName,
+        error: String(cleanupError),
+      });
+    }
+    throw error;
+  }
+  // `useSystem` already hooked each system. Pause them before anything can await.
+  for (const handle of ctx.handles) handle._scenePause();
+  const instance: SceneInstance = {
+    name: scene.sceneName,
+    scope,
+    systems: ctx.systems,
+    handles: ctx.handles,
+    onEnter: ctx.onEnterCbs ?? [],
+    onExit: ctx.onExitCbs ?? [],
+    entered: false,
+  };
+  runtime.live.push(instance);
+  if (!runtime.stopHooked) {
+    runtime.stopHooked = true;
+    engine.hooks.hook("engine:stop", () => stopInstances(engine, runtime));
+  }
+  // Safety net: a scope that nothing destroyed earlier is disposed with the engine disposables.
+  engine.disposables.add(
+    "scene-scope",
+    createDisposable(() => scope.dispose()),
+  );
+  return instance;
+}
+
+/**
+ * Install the systems of `instance`, await each `onEnter` in call order, then resume the systems.
+ * On a failure the instance is destroyed, `scene:error` fires once, the failure is reported once
+ * (`context.hook === "scene:enter"`) and the error is rethrown.
+ */
+export async function enterInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
+  const info: SceneEnterInfo = { from: null, fresh: true };
+  const installed: string[] = [];
+  try {
+    for (const plugin of instance.systems) {
+      await engine.use(plugin);
+      installed.push(plugin.name);
+    }
+    for (const cb of instance.onEnter) {
+      await engine.run(() => cb(undefined, info));
+    }
+  } catch (error) {
+    await failInstance(engine, instance, installed, error);
+    throw error;
+  }
+  for (const handle of instance.handles) handle._sceneResume();
+  instance.entered = true;
+}
+
+/** Undo a half-entered instance, tell the hooks and the error bus. Never throws. */
+async function failInstance(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  installed: readonly string[],
+  error: unknown,
+): Promise<void> {
+  const log = engine.logger.child("scene-setup");
+  for (const name of [...installed].reverse()) {
+    try {
+      await engine.unuse(name);
+    } catch (unuseError) {
+      log.error("unuse threw after onEnter failed", {
+        scene: instance.name,
+        error: String(unuseError),
+      });
+    }
+  }
+  try {
+    destroyInstance(engine, instance);
+  } catch (cleanupError) {
+    log.error("cleanup threw after onEnter failed", {
+      scene: instance.name,
+      error: String(cleanupError),
+    });
+  }
+  try {
+    await engine.hooks.callHook("scene:error", { scene: instance.name, error });
+  } catch (hookError) {
+    log.error("a scene:error handler threw", { scene: instance.name, error: String(hookError) });
+  }
+  emitHookFailure(engine, `scene:${instance.name}`, "scene:enter", error);
+}
