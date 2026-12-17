@@ -120,7 +120,11 @@ export class GwenScope implements IGwenScope {
     if (state === previous) return;
     this._seen = state;
     if (this._stateFns === null) return;
-    for (const fn of this._stateFns.slice()) fn(state, previous);
+    // A listener may change the state again. The nested call told everyone: stop this round.
+    for (const fn of this._stateFns.slice()) {
+      if (this._seen !== state) return;
+      fn(state, previous);
+    }
   }
 
   /** The stop level of this scope alone: 0 running, 1 covered, 2 asleep. @internal */
@@ -160,6 +164,8 @@ export class GwenScope implements IGwenScope {
     this.meta = Object.freeze(resolvedMeta);
     this.parent = parent;
     this._hookable = customHookable || new ScopedHookable(engine.hooks);
+    // A hookable can arrive already paused (a hot-swapped dormant actor): start from its state.
+    this._seen = this.state;
     this._hookable._onPause = () => {
       this._sync();
     };
