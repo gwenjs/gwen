@@ -91,6 +91,28 @@ describe("useTimer", () => {
     expect(value.zero.done).toBe(true);
   });
 
+  it("repeat with seconds within the rounding slack is one shot, not an endless loop", async () => {
+    expect(typeof useTimer).toBe("function");
+    const engine = await openEngine();
+    let calls = 0;
+    let stop: () => void = () => {};
+    await arm(engine, "tiny", () => {
+      // the guard cancels after 3 calls, so a catch-up loop that does not end still returns
+      const timer = useTimer(
+        1e-12,
+        () => {
+          calls++;
+          if (calls >= 3) stop();
+        },
+        { repeat: true },
+      );
+      stop = () => timer.cancel();
+    });
+
+    await frames(engine, 1);
+    expect(calls).toBe(1);
+  });
+
   it("zero second timer fires on the first frame", async () => {
     expect(typeof useTimer).toBe("function");
     const engine = await openEngine();
