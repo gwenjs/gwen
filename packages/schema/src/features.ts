@@ -1,0 +1,110 @@
+/**
+ * Optional features a build can leave out. A game pays only for the ones it uses.
+ * `@gwenjs/vite` (`gwen:features`) turns each one on when a module of the build uses it.
+ * The engine declares its own. A module declares more with `features` of `defineGwenModule`.
+ */
+
+/**
+ * Every optional feature, by its key in `features` of `gwen.config.ts`.
+ * A module that declares a feature adds its key by declaration merging:
+ * `declare module "@gwenjs/schema" { interface GwenFeatureRegistry { audioTimeScale: boolean } }`.
+ *
+ * - `scenes`: the game has scenes.
+ * - `sceneNavigation`: the game navigates between scenes.
+ * - `sceneStack`: overlay scenes (`overlay: "modal" | "passthrough"`).
+ * - `sceneKeepAlive`: `keepAlive: true`.
+ * - `sceneGuards`: `canEnter`.
+ * - `scenePreload`: `preload` and `onPreload()`.
+ * - `sceneHistory`: `push()` of a scene and `back()`.
+ * - `simulationHold`: `holdSimulation()`.
+ * - `hiddenHold`: the simulation holds while the tab is hidden. On unless set to `false`.
+ */
+export interface GwenFeatureRegistry {
+  scenes: boolean;
+  sceneNavigation: boolean;
+  sceneStack: boolean;
+  sceneKeepAlive: boolean;
+  sceneGuards: boolean;
+  scenePreload: boolean;
+  sceneHistory: boolean;
+  simulationHold: boolean;
+  hiddenHold: boolean;
+}
+
+/** One optional feature: of the engine, or declared by a module. */
+export type GwenFeatureName = Extract<keyof GwenFeatureRegistry, string>;
+
+/** The features of the engine. A module cannot declare one of these names. */
+export const GWEN_ENGINE_FEATURES: readonly string[] = Object.freeze([
+  "scenes",
+  "sceneNavigation",
+  "sceneStack",
+  "sceneKeepAlive",
+  "sceneGuards",
+  "scenePreload",
+  "sceneHistory",
+  "simulationHold",
+  "hiddenHold",
+]);
+
+/**
+ * The `features` key of `gwen.config.ts`.
+ * Absent: the build decides from the modules it bundles. `true`: always in the build.
+ * `false`: never in the build, and a use is a build error (`VITE:FEATURE_OFF`).
+ *
+ * @example
+ * ```ts
+ * export default defineConfig({ features: { sceneHistory: true, hiddenHold: false } })
+ * ```
+ */
+export type GwenFeaturesConfig = Partial<Record<GwenFeatureName, boolean>>;
+
+/**
+ * How a use of a feature looks in source. Data only: the build reads it on the syntax tree.
+ * A rule is tied to a function of one package (`from`): the same word on another function, or
+ * as a plain property, is not a use.
+ *
+ * - `import`: the code uses that export of `from` (`useAsset` of `@gwenjs/assets`).
+ * - `call` + `option`: a call of that export of `from` sets the key `option` in an object
+ *   literal argument, at any depth. `argument` (0-based) names the one argument to read; absent,
+ *   every argument is read. With `value`, only that literal counts.
+ *
+ * What the build cannot read (a spread, a computed key, options in a variable, the function
+ * used as a value) turns the feature on, to stay safe.
+ */
+export type GwenFeatureRule =
+  | { readonly import: string; readonly from: string; readonly what?: string }
+  | {
+      readonly call: string;
+      readonly from: string;
+      readonly option: string;
+      readonly argument?: number;
+      readonly value?: string | number | boolean;
+      readonly what?: string;
+    };
+
+/**
+ * One feature a module declares or extends.
+ * With `flag`, the module owns the feature: `name` becomes a key of `features`, and the build
+ * defines `flag` as `true` or `false`. Runtime code reads it as
+ * `typeof __GWEN_X__ !== "undefined" ? __GWEN_X__ : true`.
+ * Without `flag`, `name` is an existing feature and `uses` adds ways to turn it on.
+ */
+export interface GwenFeatureDeclaration {
+  /** The key in `features` of `gwen.config.ts`. */
+  readonly name: string;
+  /** The define the runtime code reads, `__GWEN_<NAME>__`. Only on the module that owns the feature. */
+  readonly flag?: `__GWEN_${string}__`;
+  /** Each rule turns the feature on when a module of the build matches it. */
+  readonly uses?: readonly GwenFeatureRule[];
+  /** The feature is also on when one of these features is on. */
+  readonly with?: readonly string[];
+  /**
+   * Packages that implement the feature: `uses` is not read in their files.
+   * The package of the module (`meta.name`) is always one of them.
+   */
+  readonly packages?: readonly string[];
+}
+
+/** A feature name: the module needs it in every build. Or a declaration. */
+export type GwenModuleFeature = GwenFeatureName | GwenFeatureDeclaration;
