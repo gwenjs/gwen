@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -47,7 +47,6 @@ describe("featureDisabled in prod builds", () => {
   beforeAll(() => {
     if (!__GWEN_DEV__) return;
     dir = mkdtempSync(path.join(os.tmpdir(), "gwen-kit-feature-"));
-    mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, "package.json"), '{ "name": "fixture", "type": "module" }');
     writeFileSync(path.join(dir, "gated.ts"), GATED);
     writeFileSync(path.join(dir, "unused.ts"), UNUSED);

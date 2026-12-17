@@ -1,7 +1,3 @@
-/**
- * @file The error of a build feature that is off, for a satellite that imports kit only.
- */
-
 import { GwenError, GWEN_ERROR_NAMESPACES } from "@gwenjs/schema";
 import { KitErrorCodes } from "./errors.generated.js";
 
@@ -25,11 +21,6 @@ function refusal(argument: string, received: string, reason: string): GwenError 
  * @returns A `GwenError`. It is not thrown here.
  * @throws {GwenError} `KIT:FEATURE_DISABLED_INVALID` when an argument is empty or `namespace` is
  * not a key of `GWEN_ERROR_NAMESPACES`.
- *
- * @example
- * ```ts
- * if (!timeScaleOn) throw featureDisabled("AUDIO", "audioTimeScale", "followTimeScale");
- * ```
  */
 export function featureDisabled(namespace: string, feature: string, what: string): GwenError {
   if (namespace === "") throw refusal("namespace", namespace, "is empty");

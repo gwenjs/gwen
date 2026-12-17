@@ -75,12 +75,8 @@ function codeLiterals(source: ts.SourceFile): CodeLiteral[] {
     if (ts.isCallExpression(node) && classNameOf(node.expression) === NAMESPACE_HELPER) {
       const first = node.arguments[0];
       if (first !== undefined && isStringLiteralLike(first)) {
-        found.push({
-          code: first.text,
-          prefix: first.text,
-          line: lineOf(source, first),
-          kind: "namespace",
-        });
+        const { text } = first;
+        found.push({ code: text, prefix: text, line: lineOf(source, first), kind: "namespace" });
       }
     }
     if (ts.isNewExpression(node)) {
@@ -114,22 +110,17 @@ async function literalFindings(
     if (text === undefined) continue;
     for (const literal of codeLiterals(parseSource(file, text))) {
       if (literal.prefix === prefix) continue;
+      const helper = literal.kind === "namespace";
       findings.push(
-        literal.kind === "namespace"
-          ? finding(
-              ConformanceErrorCodes.ERROR_PREFIX_FOREIGN,
-              `${pkg} calls ${NAMESPACE_HELPER}("${literal.code}", ...), but its gwen.errorPrefix is "${prefix}"`,
-              `Pass "${prefix}" as the namespace.`,
-              file.relative,
-              literal.line,
-            )
-          : finding(
-              ConformanceErrorCodes.ERROR_PREFIX_FOREIGN,
-              `${pkg} throws "${literal.code}", which has the prefix "${literal.prefix}", but its gwen.errorPrefix is "${prefix}"`,
-              `Write the code as "${prefix}:<CODE>".`,
-              file.relative,
-              literal.line,
-            ),
+        finding(
+          ConformanceErrorCodes.ERROR_PREFIX_FOREIGN,
+          helper
+            ? `${pkg} calls ${NAMESPACE_HELPER}("${literal.code}", ...), but its gwen.errorPrefix is "${prefix}"`
+            : `${pkg} throws "${literal.code}", which has the prefix "${literal.prefix}", but its gwen.errorPrefix is "${prefix}"`,
+          helper ? `Pass "${prefix}" as the namespace.` : `Write the code as "${prefix}:<CODE>".`,
+          file.relative,
+          literal.line,
+        ),
       );
     }
   }
