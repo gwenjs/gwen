@@ -7,6 +7,7 @@ import type { GwenEngine } from "../../src/index.js";
 declare module "@gwenjs/schema" {
   interface GwenPluginRegistry {
     LeanTick: {};
+    LeanRetry: {};
   }
 }
 
@@ -164,6 +165,13 @@ describe("startScenes with the scene navigation flag off", () => {
     const factoryFailure = new Error("factory failed");
     const enterFailure = new Error("enter failed");
     const cleanups = { factory: 0, enter: 0 };
+    let attempts = 0;
+    let retryTicks = 0;
+    const Retry = lean.defineSystem("LeanRetry", () => {
+      lean.onUpdate(() => {
+        retryTicks++;
+      });
+    });
     const badFactory = lean.defineScene("LeanBadFactory", () => {
       lean.onCleanup(() => {
         cleanups.factory++;
@@ -174,28 +182,39 @@ describe("startScenes with the scene navigation flag off", () => {
       lean.onCleanup(() => {
         cleanups.enter++;
       });
+      lean.useSystem(Retry());
       lean.onEnter(async () => {
         await Promise.resolve();
-        throw enterFailure;
+        if (attempts++ === 0) throw enterFailure;
       });
     });
 
     const fromFactory = await rejectionOf(lean.start(engine, "LeanBadFactory", badFactory));
     const fromEnter = await rejectionOf(lean.start(engine, "LeanBadEnter", badEnter));
     const afterRejections = { ...cleanups };
+    const installed = engine.getStats().plugins.includes("LeanRetry");
+    // The failed attempt left no system installed: the retry installs its own, which ticks.
+    const retry = await rejectionOf(lean.start(engine, "LeanBadEnter", badEnter));
+    await engine.advance(1 / 60);
     await engine.stop();
 
     expect({
       fromFactory,
       fromEnter,
       afterRejections,
+      installed,
+      retry,
+      retryTicks,
       afterStop: cleanups,
       scenes: engine.tryInject("scenes"),
     }).toEqual({
       fromFactory: factoryFailure,
       fromEnter: enterFailure,
       afterRejections: { factory: 1, enter: 1 },
-      afterStop: { factory: 1, enter: 1 },
+      installed: false,
+      retry: "resolved",
+      retryTicks: 1,
+      afterStop: { factory: 1, enter: 2 },
       scenes: undefined,
     });
   });
