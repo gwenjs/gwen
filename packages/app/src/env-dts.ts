@@ -45,4 +45,8 @@ declare module "#gwen/scene" {
 declare module "#gwen/tween" {
   export * from "@gwenjs/core/tween";
 }
+
+declare module "#gwen/zone" {
+  export * from "@gwenjs/core/zone";
+}
 `;

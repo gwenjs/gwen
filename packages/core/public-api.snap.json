@@ -385,5 +385,9 @@
       "hotReplaceSystem"
     ],
     "types": ["GwenHotKind", "GwenHotReloadReason", "GwenHotReport"]
+  },
+  "./zone": {
+    "values": ["defineZone"],
+    "types": ["ZoneContext", "ZoneDefinition", "ZoneOptions"]
   }
 }

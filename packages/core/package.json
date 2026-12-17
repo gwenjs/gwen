@@ -41,6 +41,10 @@
       "types": "./dist/tween-entry.d.ts",
       "import": "./dist/tween-entry.js"
     },
+    "./zone": {
+      "types": "./dist/zone-entry.d.ts",
+      "import": "./dist/zone-entry.js"
+    },
     "./system/module": {
       "types": "./dist/system/module.d.ts",
       "import": "./dist/system/module.js"

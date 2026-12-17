@@ -13,7 +13,7 @@ import type { GwenRuntimeHookName, GwenRuntimeHooks } from "./runtime-hooks.js";
 import type { GwenSceneName } from "./scene-names.js";
 
 /** Discriminant for the runtime object that owns a scope. */
-export type GwenScopeType = "engine" | "plugin" | "scene" | "actor" | "system";
+export type GwenScopeType = "engine" | "plugin" | "scene" | "actor" | "system" | "zone";
 
 /** Immutable identity metadata attached to every `GwenScope`. */
 export interface GwenScopeMeta {
