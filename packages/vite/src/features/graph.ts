@@ -39,9 +39,9 @@ export const SCAN_IDLE_LIMIT_MS = 30_000;
 
 const timers = new WeakMap<ScanHandle, ReturnType<typeof setTimeout>>();
 
-/** The real time: `Date.now` and `setTimeout`. */
+/** The real time: `process.hrtime` and `setTimeout`. */
 export const realClock: ScanClock = {
-  now: () => Date.now(),
+  now: () => Number(process.hrtime.bigint() / 1_000_000n),
   set(fn, ms) {
     const handle: ScanHandle = {};
     timers.set(handle, setTimeout(fn, ms));
