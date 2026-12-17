@@ -144,15 +144,33 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   return instance;
 }
 
+/** Uninstall `installed`, last first. An `unuse` that rejects is logged: the others still run. */
+async function unuseInstalled(
+  engine: SceneEngine,
+  installed: readonly string[],
+  scene: GwenSceneName,
+  when: string,
+): Promise<void> {
+  for (const name of [...installed].reverse()) {
+    try {
+      await engine.unuse(name);
+    } catch (unuseError) {
+      engine.logger
+        .child("scene-setup")
+        .error(`unuse threw after ${when}`, { scene, error: String(unuseError) });
+    }
+  }
+}
+
 /**
  * Leave `instance`: run its `onExit` callbacks in call order, uninstall the systems it installed,
  * then destroy it. A system left installed would keep its name and hide a later instance of the
- * same scene.
+ * same scene. An `unuse` that rejects is logged and the others still run, as when an enter fails.
  */
 export async function leaveInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
   try {
     if (instance.entered) await exitInstance(engine, instance);
-    for (const name of [...instance.installed].reverse()) await engine.unuse(name);
+    await unuseInstalled(engine, instance.installed, instance.name, "the scene left");
   } finally {
     destroyInstance(engine, instance);
   }
@@ -202,16 +220,7 @@ async function failInstance(
   error: unknown,
 ): Promise<void> {
   const log = engine.logger.child("scene-setup");
-  for (const name of [...installed].reverse()) {
-    try {
-      await engine.unuse(name);
-    } catch (unuseError) {
-      log.error("unuse threw after onEnter failed", {
-        scene: instance.name,
-        error: String(unuseError),
-      });
-    }
-  }
+  await unuseInstalled(engine, installed, instance.name, "onEnter failed");
   try {
     destroyInstance(engine, instance);
   } catch (cleanupError) {
