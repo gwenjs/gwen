@@ -148,8 +148,10 @@ export async function enterInstance(engine: SceneEngine, instance: SceneInstance
   const installed: string[] = [];
   try {
     for (const plugin of instance.systems) {
+      // `use` resolves without installing when the name is taken: only an absent one is ours to undo.
+      const taken = engine.getStats().plugins.includes(plugin.name);
       await engine.use(plugin);
-      installed.push(plugin.name);
+      if (!taken) installed.push(plugin.name);
     }
     for (const cb of instance.onEnter) {
       await engine.run(() => cb(undefined, info));
