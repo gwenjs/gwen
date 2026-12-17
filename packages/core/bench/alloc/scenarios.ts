@@ -305,8 +305,8 @@ export function createScenario(path: AllocPathName, options?: ScenarioOptions): 
           const poolDef = defineActorPool(actor, { size: 2 * entities });
           await handle.engine.use(actor._plugin);
           await handle.engine.use(poolDef.plugin);
+          const pool = handle.engine.run(() => useActorPool(poolDef));
           const system = defineSystem("alloc-pool-driver", () => {
-            const pool = useActorPool(poolDef);
             const held: EntityId[] = Array.from({ length: entities });
             let frame = 0;
             onUpdate(() => {

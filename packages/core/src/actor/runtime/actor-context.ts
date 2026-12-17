@@ -32,8 +32,6 @@ export interface ActorTables {
   instances: Map<EntityId, ActorInstance<unknown>>;
   owners: Map<EntityId, EntityId>;
   poolRelease: Map<EntityId, (id: EntityId) => void>;
-  /** The scope that owns each unscoped pool: the last one that asked for it. */
-  poolOwners: Map<object, GwenScope>;
   /**
    * The `useActor` handles made under a scene scope, oldest first. A hot swap runs the new factory
    * before it disposes the old scope: the old handle hands what it owns to the next one.
@@ -48,7 +46,6 @@ const actorTables = createEngineLocal<ActorTables>(() => ({
   instances: new Map(),
   owners: new Map(),
   poolRelease: new Map(),
-  poolOwners: new Map(),
   sceneHandles: new Set(),
   ownedSets: new Set(),
 }));
