@@ -1556,6 +1556,7 @@ describe("Physics2DPlugin — onUpdate policy", () => {
     seedSingleCollisionEvent(3, 4);
 
     await initPlugin(plugin, mockBridge, engine);
+    await engine.hooks._trigger("engine:before-update", 0.016);
     await engine.hooks._trigger("engine:update", 0.016);
 
     expect(engine.hooks.callHook).not.toHaveBeenCalledWith(
