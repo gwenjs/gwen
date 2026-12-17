@@ -85,4 +85,16 @@ export const CoreErrorCodes = {
   WASM_CAPACITY_EXHAUSTED: "CORE:WASM_CAPACITY_EXHAUSTED",
   INVALID_ENGINE: "CORE:INVALID_ENGINE",
   ENGINE_LOCAL_REENTRANT: "CORE:ENGINE_LOCAL_REENTRANT",
+  /** A navigation named a scene that is not registered. */
+  SCENE_UNKNOWN: "CORE:SCENE_UNKNOWN",
+  /** `replace` (or a guard redirect) targeted a scene declared with `overlay`. */
+  SCENE_REPLACE_OVERLAY: "CORE:SCENE_REPLACE_OVERLAY",
+  /** A navigation asked inside `onEnter` or `onExit` was awaited there. It runs after that handler ends, so the await would never end. */
+  SCENE_NAV_AWAIT_IN_HANDLER: "CORE:SCENE_NAV_AWAIT_IN_HANDLER",
+  /** A scene sets both `keepAlive` and `overlay`. */
+  SCENE_KEEPALIVE_OVERLAY: "CORE:SCENE_KEEPALIVE_OVERLAY",
+  /** `canEnter` guards redirected more than 8 times in one navigation. */
+  SCENE_GUARD_LOOP: "CORE:SCENE_GUARD_LOOP",
+  /** A feature was used while its build flag is off. */
+  FEATURE_DISABLED: "CORE:FEATURE_DISABLED",
 } as const;

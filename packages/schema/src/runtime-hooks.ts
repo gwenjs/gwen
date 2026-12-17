@@ -5,6 +5,7 @@ import type { GwenPrefabExtensions } from "./extensions.js";
 import type { GwenProvides } from "./plugin.js";
 import type { ViewportRegion } from "./renderer.js";
 import type { GwenSceneName } from "./scene-names.js";
+import type { SceneStackEntry } from "./scene-nav.js";
 import type { GwenZoneEvent } from "./zones.js";
 
 /** Why a service value was stored or removed. */
@@ -175,6 +176,17 @@ export interface GwenRuntimeHooks {
   "scene:beforeLeave": (name: GwenSceneName) => void;
   /** Fired by the router after a scene is fully left. Payload: scene name. */
   "scene:leave": (name: GwenSceneName) => void;
+  /** The stack of live scenes changed (an overlay opened or closed). Bottom first. */
+  "scene:stack": (stack: readonly GwenSceneName[], entries: readonly SceneStackEntry[]) => void;
+  /**
+   * A `keepAlive` scene went to sleep. `entities` are the ones it owns, now dormant.
+   * A plugin that holds a resource per entity (a physics body) stops it here.
+   */
+  "scene:sleep": (name: GwenSceneName, entities: ReadonlySet<EntityId>) => void;
+  /** A sleeping scene woke. `entities` are the ones `scene:sleep` named. */
+  "scene:wake": (name: GwenSceneName, entities: ReadonlySet<EntityId>) => void;
+  /** A scene could not be entered. The half-built instance is already released. */
+  "scene:error": (payload: { readonly scene: GwenSceneName; readonly error: unknown }) => void;
   /**
    * Fired by the router before the leave animation. Async — awaited before
    * `scene:beforeLeave`. Payload: { from, to }.

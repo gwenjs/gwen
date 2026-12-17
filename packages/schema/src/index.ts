@@ -117,6 +117,21 @@ export type {
 
 export type { GwenPrefabExtensions, GwenSceneExtensions, GwenUIExtensions } from "./extensions";
 export type { GwenSceneName, GwenSceneRegistry } from "./scene-names";
+export type {
+  GwenSceneNavigator,
+  GwenSceneParams,
+  NavigationRefusal,
+  NavigationResult,
+  SceneEnterInfo,
+  SceneExitInfo,
+  SceneGuard,
+  SceneGuardVerdict,
+  SceneOverlayKind,
+  SceneParamsArgs,
+  SceneParamsOf,
+  SceneReplaceArgs,
+  SceneStackEntry,
+} from "./scene-nav";
 
 // ─── Zones ───────────────────────────────────────────────────────────────────
 

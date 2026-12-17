@@ -26,6 +26,7 @@ import type { AssetsService } from "./assets.js";
 import type { GwenConfigIssue } from "./engine-config.js";
 import type { GwenIntrospection } from "./introspection.js";
 import type { EngineErrorBus, EngineMemory } from "./engine-contracts.js";
+import type { GwenSceneNavigator } from "./scene-nav.js";
 
 /**
  * Services the engine itself registers. A plugin never declares them in
@@ -53,6 +54,8 @@ export interface GwenEngineServices {
   errors: EngineErrorBus;
   /** Linear-memory views. Same object as `engine.memory`. */
   memory: EngineMemory;
+  /** Scene navigation. Typed, never installed by this package: read it via `engine.tryInject('scenes')` until the scene runtime provides it. */
+  scenes: GwenSceneNavigator;
   /** Read-only view of the engine. Dev only: absent in a prod build. Read it via `engine.tryInject('introspection')` or `requires.services`. */
   introspection: GwenIntrospection;
 }

@@ -202,6 +202,30 @@ Cause. `computeSchemaLayout` found a numeric field whose `read` or `write` is no
 - `CORE:WASM_CAPACITY_EXHAUSTED` {#core-wasm-capacity-exhausted} Thrown by `initWasm`, from the instance providers (`packages/core/src/engine/wasm-instance-provider.ts:57`), when `glue.initSync` throws a `RangeError` or a value that is not an `Error` (`packages/core/src/engine/wasm-instance-provider.ts:58`). The message is `Cannot create another WASM instance (mode "${mode}", ${live} live).` (`packages/core/src/engine/wasm-instance-provider.ts:61`). `cause` is the thrown value (`packages/core/src/engine/wasm-instance-provider.ts:64`). In development, `hint` is `Use wasmInstance: "shared", fewer engines per process, or worker threads.` (`packages/core/src/engine/wasm-instance-provider.ts:65`). The fallbacks are `wasmInstance: "shared"`, fewer engines per process, or worker threads. `mode` can be `"auto"` only when the pool instance itself cannot be created (`packages/core/src/engine/wasm-instance-provider.ts:185`); otherwise `auto` joins the pool.
 - `CORE:INVALID_ENGINE` {#core-invalid-engine} Thrown by `createEngineLocal().get()` when the argument is not an engine.
 - `CORE:ENGINE_LOCAL_REENTRANT` {#core-engine-local-reentrant} Thrown by `createEngineLocal().get()` when `init` reads the same local for the engine it is building.
+
+### CORE:SCENE_UNKNOWN {#core-scene-unknown}
+
+Cause. A navigation named a scene that is not registered. Fix. Check the name passed to `push`, `replace` or `redirect`. The message lists the registered scenes.
+
+### CORE:SCENE_REPLACE_OVERLAY {#core-scene-replace-overlay}
+
+Cause. `replace` (or a guard redirect) targeted a scene declared with `overlay`. Fix. Open an overlay with `push`. Use `replace` for normal scenes only.
+
+### CORE:SCENE_NAV_AWAIT_IN_HANDLER {#core-scene-nav-await-in-handler}
+
+Cause. A navigation asked inside `onEnter` or `onExit` was awaited there. It runs after that handler ends, so the await would never end. Fix. Call `push` / `replace` / `back` without `await` inside `onEnter` and `onExit`.
+
+### CORE:SCENE_KEEPALIVE_OVERLAY {#core-scene-keepalive-overlay}
+
+Cause. A scene sets both `keepAlive` and `overlay`. Fix. Remove one. An overlay is closed, never kept.
+
+### CORE:SCENE_GUARD_LOOP {#core-scene-guard-loop}
+
+Cause. `canEnter` guards redirected more than 8 times in one navigation. Fix. Break the redirect cycle: one of the guards must return `true` or `deny()`.
+
+### CORE:FEATURE_DISABLED {#core-feature-disabled}
+
+Cause. A feature was used while its build flag is off. Fix. Let the gwen:features plugin find the use in src/, or set the feature to true under `features` in gwen.config.ts.
 <!-- errors-table:end CORE -->
 
 ## @gwenjs/kit
