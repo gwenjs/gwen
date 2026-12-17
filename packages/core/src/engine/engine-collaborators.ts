@@ -79,6 +79,10 @@ export abstract class EngineCollaborators {
   get simulationPaused(): boolean {
     return this._holdReasons.length > 0;
   }
+  /** Live holds. The loop reads it each frame. @internal */
+  get simulationHolds(): number {
+    return this._holdReasons.length;
+  }
   /** The reason of each live hold, oldest first. */
   get simulationHoldReasons(): readonly GwenHoldReason[] {
     return this._holdReasons;

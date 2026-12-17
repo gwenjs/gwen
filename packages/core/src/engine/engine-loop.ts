@@ -1,6 +1,5 @@
 import { type Hookable } from "hookable";
 import { GwenError, type IGwenLogger } from "@gwenjs/schema";
-import { clamp } from "@gwenjs/math";
 
 import type { GwenRuntimeHooks } from "./runtime-hooks.js";
 import { popEngine, pushEngine } from "./engine-local.js";
@@ -27,6 +26,7 @@ import { recordPhaseBudget } from "./phase-budget.js";
 import { setFramePhase } from "./engine-internals.js";
 import { transformBridge } from "../bridge/transform-bridge.js";
 import { beginPass, setPassOn } from "./dev-seam.js";
+import { beginVariablePass } from "./engine-loop-pass.js";
 
 import type { ScopeEngine } from "../context/scope.js";
 
@@ -45,6 +45,8 @@ export interface EngineLoopConfig {
   targetFPS: number;
   maxDeltaSeconds: number;
   debug: boolean;
+  /** Live simulation holds. A loop with no hold list leaves it out: it counts as 0. */
+  readonly simulationHolds?: number;
 }
 
 /** Module stepping used between `engine:before-update` and `update_transforms`. */
@@ -108,7 +110,7 @@ export class EngineLoop {
         this._fixed,
         this.deps,
         rawSeconds,
-        (scaledDt) => this._runFrame(scaledDt, false),
+        (scaledDt, held) => this._runFrame(scaledDt, false, held),
         () => this._phaseSlot(),
         this._timing,
         () => performance.now(),
@@ -186,13 +188,10 @@ export class EngineLoop {
 
         const rawSeconds = (now - this._lastFrameTime) / 1000;
         this.deps.stats.recordRawFrameTime(rawSeconds);
-        const dt =
-          Math.min(rawSeconds, this.deps.config.maxDeltaSeconds) *
-          clamp(this.deps.config.timeScale, 0, 100);
+        const held = beginVariablePass(this.deps, rawSeconds);
         this._lastFrameTime = now;
-        this.deps.stats.setDeltaTime(dt);
         try {
-          await this._runFrame(dt);
+          await this._runFrame(this.deps.stats.deltaTime, true, held);
         } catch (err) {
           this.deps.policy.handleFrameLoopError(err);
         } finally {
@@ -226,12 +225,10 @@ export class EngineLoop {
       }
       return;
     }
-    // Cap dt at maxDeltaSeconds to prevent spiral-of-death after tab suspension.
-    const cappedDt =
-      Math.min(dt, this.deps.config.maxDeltaSeconds) * clamp(this.deps.config.timeScale, 0, 100);
-    this.deps.stats.setDeltaTime(cappedDt);
+    // The real time is capped at maxDeltaSeconds to prevent spiral-of-death after tab suspension.
+    const held = beginVariablePass(this.deps, dt);
     try {
-      await this._runFrame(cappedDt, true);
+      await this._runFrame(this.deps.stats.deltaTime, true, held);
     } catch (err) {
       this.deps.policy.handleFrameLoopError(err);
     } finally {
@@ -317,7 +314,7 @@ export class EngineLoop {
     this.deps.policy.reportMemoryGrow(error, frame);
   }
 
-  private async _runFrame(dt: number, includeRender = true): Promise<void> {
+  private async _runFrame(dt: number, includeRender: boolean, held: boolean): Promise<void> {
     // Phases start with this engine current. Each hook handler re-asserts it
     // before it runs. After an await, the continuation keeps this engine only
     // when no other engine has run. `finally` restores the engine found on
@@ -374,7 +371,7 @@ export class EngineLoop {
         if (memoryGrow !== undefined) await memoryGrow;
       }
       if (this.deps.state.isFaulted()) return;
-      this.deps.modules.stepAll(dt);
+      if (!held) this.deps.modules.stepAll(dt);
       if (instrument) t5 = performance.now();
 
       // Memory sentinel — dev+debug only, and only when shared memory is active.

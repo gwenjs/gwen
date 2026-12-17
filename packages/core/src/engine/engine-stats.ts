@@ -23,6 +23,7 @@ export interface EngineStatsRecorderDeps {
  */
 export class EngineStatsRecorder {
   private _deltaTime = 0;
+  private _realDeltaTime = 0;
   /** Completed frames. The loop calls {@link frameCompleted} once per finished `_runFrame`. */
   private _frameCount = 0;
   /** Smoothed FPS. First positive raw sample is exact; later samples use a 0.5s EMA. */
@@ -36,6 +37,11 @@ export class EngineStatsRecorder {
 
   get deltaTime(): number {
     return this._deltaTime;
+  }
+
+  /** Real time of the current pass: capped, finite, no `timeScale`, no hold. */
+  get realDeltaTime(): number {
+    return this._realDeltaTime;
   }
 
   /** Uncapped, unscaled wall-frame duration in seconds. */
@@ -55,6 +61,10 @@ export class EngineStatsRecorder {
 
   setDeltaTime(seconds: number): void {
     this._deltaTime = seconds;
+  }
+
+  setRealDeltaTime(seconds: number): void {
+    this._realDeltaTime = seconds;
   }
 
   recordRawFrameTime(rawSeconds: number): void {
