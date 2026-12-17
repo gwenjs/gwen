@@ -118,6 +118,7 @@ export class EngineLoop {
       );
     } finally {
       this._flushIdle();
+      leaveFrame(this.deps.owner, false); // the display ended: a request asked in a step drains now
     }
   }
 
