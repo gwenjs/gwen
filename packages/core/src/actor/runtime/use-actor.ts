@@ -247,10 +247,12 @@ export function useActor<Props, PublicAPI>(
   // An actor can leave by another path (`_plugin.despawn`, another handle, a parent cascade) and
   // stay in `owned`. The set is swept of dead ids each time it doubles: it stays within twice the live count.
   let sweepAt = OWNED_SWEEP_FLOOR;
-  if (__GWEN_DEV__ && owned !== null) {
-    const sets = actorTablesFor(engine).ownedSets;
-    sets.add(owned);
-    scope?.onCleanup(() => sets.delete(owned));
+  if (__GWEN_DEV__) {
+    if (owned !== null) {
+      const sets = actorTablesFor(engine).ownedSets;
+      sets.add(owned);
+      scope?.onCleanup(() => sets.delete(owned));
+    }
   }
   let _singletonId: EntityId | undefined;
   const _methodCache = new Map<string, (...args: unknown[]) => unknown>();
@@ -405,13 +407,15 @@ export function useActor<Props, PublicAPI>(
     });
     if (scope.meta.type === "scene") {
       scope.hook("scene:beforeLeave", () => {
-        const n = __GWEN_DEV__ && engine.debug ? onOwnEngine(liveOwned) : 0;
-        if (n > 0 && __GWEN_DEV__ && engine.debug) {
-          engine.logger.warn(
-            `[auto-cleanup] ${n} instance(s) of "${actorDef._plugin.name}" were not despawned ` +
-              `before scene exit — cleaned up automatically. ` +
-              `Add onExit(() => actor.despawnAll()) to silence this warning.`,
-          );
+        if (__GWEN_DEV__ && engine.debug) {
+          const n = onOwnEngine(liveOwned);
+          if (n > 0) {
+            engine.logger.warn(
+              `[auto-cleanup] ${n} instance(s) of "${actorDef._plugin.name}" were not despawned ` +
+                `before scene exit — cleaned up automatically. ` +
+                `Add onExit(() => actor.despawnAll()) to silence this warning.`,
+            );
+          }
         }
         releaseOwned("scene:beforeLeave");
       });
