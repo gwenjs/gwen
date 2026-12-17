@@ -17,13 +17,17 @@ interface FrameSlot {
   scope: GwenScope | null;
   /** The scene scopes entered and not destroyed, in entry order. */
   readonly awake: GwenScope[];
+  /** Frames of this engine in flight. */
+  open: number;
+  /** Run once, in order, when the last of those frames ends. */
+  readonly after: (() => void)[];
 }
 
 const slots = new WeakMap<object, FrameSlot>();
 
 /** Turn scene ownership on for `engine` (the real engine). A second call changes nothing. */
 export function enableScopeOwnership(engine: object): void {
-  if (!slots.has(engine)) slots.set(engine, { scope: null, awake: [] });
+  if (!slots.has(engine)) slots.set(engine, { scope: null, awake: [], open: 0, after: [] });
 }
 
 /** Set the slot from the awake scenes: one scene is the slot, none or several leave it null. */
@@ -56,24 +60,45 @@ let framesOpen = 0;
 let outsideFrames: IGwenScope | null = null;
 
 /**
- * A frame starts on `engine`: its slot scope becomes the current scope. Returns true when it did,
- * and the frame must then call {@link leaveFrame}. An engine without a slot scope changes nothing.
+ * A frame starts on `engine`: it counts as open, and its slot scope becomes the current scope.
+ * Returns true when the scope was set. The frame calls {@link leaveFrame} either way. An engine
+ * without a slot changes nothing.
  */
 export function enterFrame(engine: object): boolean {
-  const scope = slots.get(engine)?.scope;
-  if (scope === undefined || scope === null) return false;
+  const slot = slots.get(engine);
+  if (slot === undefined) return false;
+  slot.open++;
+  const scope = slot.scope;
+  if (scope === null) return false;
   if (framesOpen++ === 0) outsideFrames = getCurrentScope();
   _setCurrentScope(scope);
   return true;
 }
 
 /**
- * A frame that {@link enterFrame} answered true for ends. The scope current before the first open
- * frame comes back when the last one ends: frames of two engines overlap across awaits, and the
- * current scope is shared by the whole process.
+ * Run `run` once, when the frame in flight on `engine` ends, after the scope current before it is
+ * back. Returns false and keeps nothing when no frame of this engine is in flight: the caller runs
+ * `run` itself. `run` must not throw.
  */
-export function leaveFrame(entered: boolean): void {
-  if (!entered || --framesOpen > 0) return;
-  _setCurrentScope(outsideFrames);
-  outsideFrames = null;
+export function afterFrame(engine: object, run: () => void): boolean {
+  const slot = slots.get(engine);
+  if (slot === undefined || slot.open === 0) return false;
+  slot.after.push(run);
+  return true;
+}
+
+/**
+ * A frame of `engine` that {@link enterFrame} started ends. `entered` is its answer. The scope
+ * current before the first open frame comes back when the last one ends: frames of two engines
+ * overlap across awaits, and the current scope is shared by the whole process. The calls of
+ * {@link afterFrame} run last.
+ */
+export function leaveFrame(engine: object, entered: boolean): void {
+  if (entered && --framesOpen === 0) {
+    _setCurrentScope(outsideFrames);
+    outsideFrames = null;
+  }
+  const slot = slots.get(engine);
+  if (slot === undefined || slot.open === 0 || --slot.open > 0 || slot.after.length === 0) return;
+  for (const run of slot.after.splice(0)) run();
 }

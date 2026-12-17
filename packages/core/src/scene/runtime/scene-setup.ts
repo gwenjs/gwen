@@ -10,7 +10,7 @@ import type { GwenSceneName } from "@gwenjs/schema";
 import { requireEngine } from "../../engine/context";
 import type { GwenEngineContextFacet } from "../../engine/types/engine";
 import type { SceneFactory } from "./define-scene";
-import { createInstance, enterInstance } from "./scene-instances";
+import { navigationOf } from "./scene-navigator";
 
 /** What a manifest registers its scenes with. It takes the `SceneFactory`, not its call result. */
 export interface SceneManifestRegistry {
@@ -19,7 +19,8 @@ export interface SceneManifestRegistry {
 }
 
 /**
- * Build the `main` scene of `manifest` on `engine` and enter it.
+ * Provide the scene navigator of `engine` as the service `scenes`, register the scenes of
+ * `manifest` on it, and enter `main` through it, as `replace(main)`.
  *
  * Runs its factory once, installs its systems paused, awaits each `onEnter` in call order, as
  * `cb(undefined, { from: null, fresh: true })`, then resumes the systems. Resolves to `undefined`
@@ -36,17 +37,13 @@ export async function startScenes(
   manifest: (registry: SceneManifestRegistry) => void,
   main: GwenSceneName | undefined,
 ): Promise<void> {
-  const scenes = new Map<GwenSceneName, SceneFactory>();
+  const full = engine.run(() => requireEngine("startScenes"));
+  const { navigator, scenes } = navigationOf(full);
   manifest({
     register(scene) {
       scenes.set(scene.sceneName, scene);
     },
   });
-  if (main === undefined) return;
-  const scene = scenes.get(main);
-  if (scene === undefined) return;
-
-  const full = engine.run(() => requireEngine("startScenes"));
-  const instance = engine.run(() => createInstance(full, scene));
-  await enterInstance(full, instance);
+  if (main === undefined || !scenes.has(main)) return;
+  await navigator.replace(main);
 }
