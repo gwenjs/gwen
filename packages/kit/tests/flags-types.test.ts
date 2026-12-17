@@ -53,10 +53,11 @@ function describeAll(diagnostics: readonly ts.Diagnostic[]): string[] {
 
 // Both vitest projects load this file. Only the dev project builds `dist/`: two builds into one
 // directory would race.
-describe.runIf(__GWEN_DEV__)("build flags", () => {
+describe("build flags", () => {
   let fixture = "";
 
   beforeAll(() => {
+    if (!__GWEN_DEV__) return;
     // The test builds kit and schema itself: `dist/` may not exist in a fresh checkout.
     const built = spawnSync("pnpm", ["--filter", "@gwenjs/kit...", "build"], {
       cwd: repo,
@@ -83,7 +84,7 @@ describe.runIf(__GWEN_DEV__)("build flags", () => {
     if (fixture !== "") rmSync(fixture, { recursive: true, force: true });
   });
 
-  it("kit-only fixture typechecks on the built types", () => {
+  it.runIf(__GWEN_DEV__)("kit-only fixture typechecks on the built types", () => {
     const program = ts.createProgram({
       rootNames: [path.join(fixture, "module.ts"), path.join(fixture, "runtime.ts")],
       options: {
@@ -105,7 +106,7 @@ describe.runIf(__GWEN_DEV__)("build flags", () => {
     expect(describeAll(ts.getPreEmitDiagnostics(program))).toEqual([]);
   });
 
-  it("schema, kit and math share one program", () => {
+  it.runIf(__GWEN_DEV__)("schema, kit and math share one program", () => {
     const schemaIndex = path.join(repo, "packages/schema/src/index.ts");
     const kitIndex = path.join(repo, "packages/kit/src/index.ts");
     const program = ts.createProgram({
