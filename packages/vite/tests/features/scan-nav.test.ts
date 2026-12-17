@@ -34,6 +34,28 @@ describe("gwen:features scan — the scene navigator", () => {
     expect(usesOf(runtime)).toEqual(SURE);
   });
 
+  it("M1e an aliased or destructured source is followed, or a doubt", () => {
+    const SYSTEM = `import { useService as svc } from "@gwenjs/core/system";\n`;
+    const forms: Readonly<Record<string, string>> = {
+      importAlias: `${SYSTEM}export const go = () => svc("scenes").push("x");`,
+      memberDestructured: `export const go = (sys) => { const { useService: u } = sys; return u("scenes").push(1); };`,
+      injectDestructured: `export const go = (engine) => { const { inject } = engine; return inject("scenes").push("x"); };`,
+      tryInjectDestructured: `export const go = (engine) => { const { tryInject } = engine; return tryInject("scenes")?.back(); };`,
+      variableAlias: `export const go = (engine) => { const find = engine.inject; return find("scenes").push("x"); };`,
+    };
+    const found: Record<string, [string, boolean][]> = {};
+    for (const [id, code] of Object.entries(forms)) found[id] = usesOf(code);
+    expect(found).toEqual({
+      importAlias: SURE,
+      memberDestructured: SURE,
+      injectDestructured: SURE,
+      tryInjectDestructured: SURE,
+      variableAlias: SURE,
+    });
+    expect(usesOf(`${SYSTEM}export const go = (key) => svc(key);`)).toEqual(DOUBT);
+    expect(usesOf(`${SYSTEM}export const go = () => svc("audio").push(1);`)).toEqual([]);
+  });
+
   it("M3 M6 M7 A7b A2 A5 readable forms of push and back", () => {
     const forms: Readonly<Record<string, string>> = {
       M3: `${SCENE}const { push, back } = useScenes(); void push("Shop"); void back();`,
@@ -55,10 +77,28 @@ describe("gwen:features scan — the scene navigator", () => {
       A3b: `export { useScenes as navigator } from "@gwenjs/core/scene";`,
       A9: `${SCENE}export class Menu { scenes = useScenes(); open() { return this.scenes.push("Shop"); } }`,
       A10: `export function service(engine, key) { return engine.inject(key); }`,
+      exportedBinding: `${SCENE}const nav = useScenes(); export { nav };`,
+      exportedConst: `${SCENE}export const nav = useScenes();`,
+      exportedLet: `${SCENE}export let nav = useScenes();`,
+      exportedInject: `export const nav = engine.inject("scenes");`,
+      exportedAliasBinding: `${SCENE}const us = useScenes; export { us as nav };`,
+      exportedAliasDeclaration: `${SCENE}export const us = useScenes;`,
     };
     const found: Record<string, [string, boolean][]> = {};
     for (const [id, code] of Object.entries(forms)) found[id] = usesOf(code);
-    expect(found).toEqual({ M2: DOUBT, A3: DOUBT, A3b: DOUBT, A9: DOUBT, A10: DOUBT });
+    expect(found).toEqual({
+      M2: DOUBT,
+      A3: DOUBT,
+      A3b: DOUBT,
+      A9: DOUBT,
+      A10: DOUBT,
+      exportedBinding: DOUBT,
+      exportedConst: DOUBT,
+      exportedLet: DOUBT,
+      exportedInject: DOUBT,
+      exportedAliasBinding: DOUBT,
+      exportedAliasDeclaration: DOUBT,
+    });
   });
 
   it("M2b spread, bracket with a value, array and return are doubts", () => {
