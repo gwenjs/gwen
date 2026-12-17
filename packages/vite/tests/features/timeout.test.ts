@@ -237,46 +237,26 @@ describe("gwen:features — the idle limit of the scan", { timeout: TIMEOUT }, (
     write("main.js", `export const x = 1;\n`);
     await buildMain(scanning(idle));
     expect(idle.timers).toHaveLength(0);
-    // Two modules wait while a third one is still to be read: the first one arms the timer, the
-    // second one finds it live.
+    // Two modules wait while a third one is still to be read. `b.js` is read only once a timer
+    // exists: the first module that waits (`a.js`) must have armed it, and a build that arms later
+    // hangs here. When `b.js` waits in its turn it finds the timer live.
     const clock = new VirtualClock();
-    const events: string[] = [];
-    const set = clock.set;
-    clock.set = (fn, ms) => {
-      events.push("set");
-      return set(fn, ms);
-    };
     const reader = (name: string): string =>
       `export const ${name} = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;\n`;
     write("main.js", `export * from "./a.js";\nexport * from "./b.js";\nexport * from "./c.js";\n`);
     write("a.js", reader("a"));
     write("b.js", reader("b"));
     write("c.js", `export const c = 3;\n`);
-    let reachedB = (): void => undefined;
-    const bReached = new Promise<void>((resolve) => (reachedB = resolve));
-    const spy: Plugin = {
-      name: "test:order",
-      enforce: "pre",
-      moduleParsed(info) {
-        events.push(`parsed:${path.basename(info.id)}`);
-      },
-      transform(_code, id) {
-        if (id === idOf("b.js")) reachedB();
-        return null;
-      },
-      // c.js is read only once b.js reached the scan: both readers wait before the scan can end.
+    const holdB: Plugin = {
+      name: "test:hold-b",
       async load(id) {
-        if (id !== idOf("c.js")) return null;
-        await bReached;
-        await new Promise<void>((resolve) => setImmediate(resolve));
+        if (id === idOf("b.js")) await clock.armed;
         return null;
       },
     };
-    await buildMain(scanning(clock), [spy]);
+    await buildMain(scanning(clock), [holdB]);
     expect(clock.timers).toHaveLength(1);
     expect(clock.maxLive).toBe(1);
-    expect(events.indexOf("set")).toBeLessThan(events.indexOf("parsed:a.js"));
-    expect(events.indexOf("set")).toBeLessThan(events.indexOf("parsed:b.js"));
   });
 
   it("after the timeout no module waits and the same plugin builds again", async () => {
