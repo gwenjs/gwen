@@ -48,6 +48,31 @@ describe("gwen:features scan — names", () => {
       ["scenes", false],
     ]);
   });
+
+  const ESCAPED = [
+    ["sceneGuards", true],
+    ["sceneKeepAlive", true],
+    ["scenePreload", true],
+    ["sceneStack", true],
+    ["scenes", false],
+  ];
+  const flagsOf = (code: string): (string | boolean)[][] =>
+    featureUsesIn(code, "src/x.ts")
+      .map((use) => [use.feature, use.doubt])
+      .sort();
+
+  it("A13 an export specifier of defineScene is an escape", () => {
+    expect(flagsOf(`${SCENE}export { defineScene as ds };`)).toEqual(ESCAPED);
+    expect(flagsOf(`${SCENE}const ds = defineScene; export { ds };`)).toEqual(ESCAPED);
+  });
+
+  it("A13 an exported alias declarator of defineScene is an escape", () => {
+    expect(flagsOf(`${SCENE}export const ds = defineScene;`)).toEqual(ESCAPED);
+  });
+
+  it("A13 a re-export from another module is no use", () => {
+    expect(flagsOf(`export { defineScene } from "./other.js";`)).toEqual([]);
+  });
 });
 
 describe("gwen:features scan — boundaries", () => {
