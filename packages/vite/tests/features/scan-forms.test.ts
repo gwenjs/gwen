@@ -34,6 +34,8 @@ describe("gwen:features scan — names", () => {
     expect(optionsOf(namespace)).toEqual(["scenePreload"]);
     const member = `export const Level = engine.scene.defineScene("Level", () => {}, { keepAlive: true });`;
     expect(optionsOf(member)).toEqual(["sceneKeepAlive"]);
+    const destructured = `const { defineScene: ds } = await import("@gwenjs/core/scene"); export const L = ds("L", () => {}, { overlay: "modal" });`;
+    expect(optionsOf(destructured)).toEqual(["sceneStack"]);
   });
 
   it("A13 escaped defineScene: four flags, doubt", () => {
