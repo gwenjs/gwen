@@ -333,9 +333,9 @@ function setRatioRow(dir, ms, ref, rss = 0.59) {
 test("room cost passes when rooms and reference are slow by the same factor", () => {
   const dir = stage("pass-x64");
   try {
-    setRatioRow(dir, [6, 6, 6, 6, 6], [6, 6, 6, 6, 6]);
+    setRatioRow(dir, [1.5, 1.5, 1.5, 1.5, 1.5], [6, 6, 6, 6, 6]);
     const result = assertPass(dir, "x64");
-    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 1);
+    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 0.25);
   } finally {
     release(dir);
   }
@@ -347,6 +347,37 @@ test("room cost fails with slow rooms and a normal reference and names room_cost
     setRatioRow(dir, [6, 9, 7, 8, 12], [1, 2, 1, 1, 1]);
     const result = assertFailedOnly(dir, ROOM_CHECK, "x64");
     assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 4.5);
+  } finally {
+    release(dir);
+  }
+});
+
+test("room ratio 0.25 passes and 0.26 fails", () => {
+  const at = stage("pass-x64");
+  try {
+    setRatioRow(at, [0.25, 9, 9, 9, 9], [1, 1, 1, 1, 1]);
+    const result = assertPass(at, "x64");
+    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 0.25);
+    assert.equal(result.json?.checks?.[ROOM_CHECK]?.threshold?.room_ratio, 0.25);
+  } finally {
+    release(at);
+  }
+  const above = stage("pass-x64");
+  try {
+    setRatioRow(above, [0.26, 9, 9, 9, 9], [1, 1, 1, 1, 1]);
+    const result = assertFailedOnly(above, ROOM_CHECK, "x64");
+    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 0.26);
+  } finally {
+    release(above);
+  }
+});
+
+test("room cost fails with a 2.3 ms room over a 7.7 ms reference and names room_cost_le_2ms_1mib_physics3d", () => {
+  const dir = stage("pass-x64");
+  try {
+    setRatioRow(dir, [2.3, 2.3, 2.3, 2.3, 2.3], [7.7, 7.7, 7.7, 7.7, 7.7]);
+    const result = assertFailedOnly(dir, ROOM_CHECK, "x64");
+    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 2.3 / 7.7);
   } finally {
     release(dir);
   }
@@ -411,16 +442,16 @@ test("room cost fails on empty, zero, negative, null, string or mismatched ref_s
 test("room cost rss 1.0 passes and 1.01 fails on the ratio branch", () => {
   const pass = stage("pass-x64");
   try {
-    setRatioRow(pass, [6, 6, 6, 6, 6], [6, 6, 6, 6, 6], 1.0);
+    setRatioRow(pass, [1.5, 1.5, 1.5, 1.5, 1.5], [6, 6, 6, 6, 6], 1.0);
     assertPass(pass, "x64");
   } finally {
     release(pass);
   }
   const fail = stage("pass-x64");
   try {
-    setRatioRow(fail, [6, 6, 6, 6, 6], [6, 6, 6, 6, 6], 1.01);
+    setRatioRow(fail, [1.5, 1.5, 1.5, 1.5, 1.5], [6, 6, 6, 6, 6], 1.01);
     const result = assertFailedOnly(fail, ROOM_CHECK, "x64");
-    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 1);
+    assert.equal(result.json?.checks?.[ROOM_CHECK]?.measured?.room_ratio, 0.25);
     assert.equal(result.json?.checks?.[ROOM_CHECK]?.threshold?.rss_per_room_mib, 1.0);
   } finally {
     release(fail);
