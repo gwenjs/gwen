@@ -155,6 +155,13 @@ impl Physics2DLink {
         Ok(())
     }
 
+    /// Freezes or unfreezes the body in `slot`. No world or no body does nothing.
+    pub fn set_body_dormant(&mut self, slot: u32, dormant: bool) {
+        if let Some(world) = self.world.as_mut() {
+            world.set_body_dormant(slot, dormant);
+        }
+    }
+
     /// Writes `[x, y, rotation]` into the read scratch; `false` means no body.
     pub fn read_position(
         &mut self,

@@ -57,6 +57,7 @@ impl PhysicsWorld {
 
     /// Removes a rigid body and all its colliders from the simulation.
     pub fn remove_rigid_body(&mut self, entity_index: u32) {
+        self.dormant_slots.remove(&entity_index);
         if let Some(handle) = self.entity_to_body.remove(&entity_index) {
             self.body_to_entity.remove(&handle);
             let raw = handle.0.into_raw_parts().0;
@@ -70,6 +71,29 @@ impl PhysicsWorld {
                 &mut self.soft_bodies,
                 true,
             );
+        }
+    }
+
+    /// Freezes (`dormant`) or unfreezes the body in this slot. A slot with no body does nothing.
+    ///
+    /// A freeze disables an enabled body and keeps its velocity. A body the step guard
+    /// disabled is not recorded, so the wake leaves it disabled. The wake enables only a
+    /// body this call froze, then wakes it with its velocity.
+    pub fn set_body_dormant(&mut self, entity_index: u32, dormant: bool) {
+        let Some(&handle) = self.entity_to_body.get(&entity_index) else {
+            return;
+        };
+        let Some(body) = self.rigid_body_set.get_mut(handle) else {
+            return;
+        };
+        if dormant {
+            if body.is_enabled() {
+                body.set_enabled(false);
+                self.dormant_slots.insert(entity_index);
+            }
+        } else if self.dormant_slots.remove(&entity_index) {
+            body.set_enabled(true);
+            body.wake_up(true);
         }
     }
 
