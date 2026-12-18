@@ -5,7 +5,7 @@ import { popEngine, pushEngine } from "./engine-local";
 
 declare const __GWEN_SIM_HOLD__: boolean | undefined;
 /** False in a build with no hold. When the flag is not defined (tests, plain Node) it counts as on. */
-export const SIM_HOLD = typeof __GWEN_SIM_HOLD__ !== "undefined" ? __GWEN_SIM_HOLD__ : true;
+const SIM_HOLD = typeof __GWEN_SIM_HOLD__ !== "undefined" ? __GWEN_SIM_HOLD__ : true;
 
 /** True when `holds` live holds stop the simulation. Always false in a build with no hold. */
 export function isHeld(holds: number | undefined): boolean {
