@@ -3,10 +3,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { startScenes } from "../../src/bootstrap.js";
-import type { GwenEngine } from "../../src/index.js";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import {
   boot,
+  frames,
   gate,
   manifestOf,
   navigatorOf,
@@ -15,14 +15,6 @@ import {
 } from "./support/scene-nav-harness.js";
 
 afterEach(stopEngines);
-
-/** Advance `count` frames; a macrotask passes after each, so the move runs on between two frames. */
-async function frames(engine: GwenEngine, count: number): Promise<void> {
-  for (let frame = 0; frame < count; frame++) {
-    await engine.advance(0.1);
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  }
-}
 
 describe("a navigation during a transition", () => {
   it("a second navigation waits", async () => {

@@ -3,7 +3,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { startScenes } from "../../src/bootstrap.js";
-import type { GwenEngine } from "../../src/index.js";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import {
@@ -13,23 +12,10 @@ import {
   plainScenes,
   rejectionOf,
   stopEngines,
+  watchGates,
 } from "./support/scene-nav-harness.js";
 
 afterEach(stopEngines);
-
-/** Record each gate as `kind from>to`, on an engine not started with scenes yet. */
-function watchGates(engine: GwenEngine): string[] {
-  const gates: string[] = [];
-  engine.hooks.hook(
-    "scene:transition:leave",
-    ({ from, to }) => void gates.push(`leave ${from}>${to}`),
-  );
-  engine.hooks.hook(
-    "scene:transition:enter",
-    ({ from, to }) => void gates.push(`enter ${from}>${to}`),
-  );
-  return gates;
-}
 
 async function start(main: string, ...scenes: SceneFactory[]) {
   const engine = await boot();

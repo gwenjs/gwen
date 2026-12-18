@@ -12,6 +12,7 @@ import type { GwenEngine } from "../../src/index.js";
 import { defineScene } from "../../src/scene-entry.js";
 import {
   boot,
+  frames,
   manifestOf,
   navigatorOf,
   plainScenes,
@@ -20,8 +21,6 @@ import {
 } from "./support/scene-nav-harness.js";
 
 afterEach(stopEngines);
-
-const FRAME = 0.1;
 
 const NEVER = (): Promise<void> => new Promise<void>(() => {});
 
@@ -35,41 +34,36 @@ async function started(extra = defineScene("B", () => {})) {
   return { engine, navigator: navigatorOf(engine), entries };
 }
 
-/**
- * Advance `count` frames of 0.1 s. A macrotask passes after each one, as between two frames of a
- * real loop: the move runs on to its next real wait before the next frame counts.
- */
-async function frames(engine: GwenEngine, count: number): Promise<void> {
-  for (let frame = 0; frame < count; frame++) {
-    await engine.advance(FRAME);
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  }
-}
-
-/** The move of `replace("B")`, the results it settled with and the scene in place, after frames. */
+/** What `replace("B")` settled with and the scene in place, after each count of frames. */
 async function afterFrames(engine: GwenEngine, move: Promise<NavigationResult>, steps: number[]) {
   const settled: NavigationResult[] = [];
   void move.then((result) => void settled.push(result));
   const seen: { settled: NavigationResult[]; current: string | null }[] = [];
-  const navigator = navigatorOf(engine);
   for (const count of steps) {
     await frames(engine, count);
-    seen.push({ settled: [...settled], current: navigator.current });
+    seen.push({ settled: [...settled], current: navigatorOf(engine).current });
   }
   return seen;
 }
 
+/** A stuck leave hook, with a hold of the simulation or not: 47 frames, then 6 more. */
+async function stuckLeave(hold: boolean) {
+  const { engine, navigator } = await started();
+  engine.hooks.hook("scene:transition:leave", NEVER);
+  const release = hold ? engine.time.holdSimulation("game") : () => {};
+  const seen = await afterFrames(engine, navigator.replace("B"), [47, 6]);
+  release();
+  return seen;
+}
+
+const CUT = [
+  { settled: [], current: "A" },
+  { settled: [{ ok: true, scene: "B", from: "A" }], current: "B" },
+];
+
 describe("the cap of a transition", () => {
   it("a stuck leave hook is cut at 5 s", async () => {
-    const { engine, navigator } = await started();
-    engine.hooks.hook("scene:transition:leave", NEVER);
-
-    const seen = await afterFrames(engine, navigator.replace("B"), [47, 6]);
-
-    expect(seen).toEqual([
-      { settled: [], current: "A" },
-      { settled: [{ ok: true, scene: "B", from: "A" }], current: "B" },
-    ]);
+    expect(await stuckLeave(false)).toEqual(CUT);
   });
 
   it("the cut warns once", async () => {
@@ -88,17 +82,7 @@ describe("the cap of a transition", () => {
   });
 
   it("the cap counts real time under a hold", async () => {
-    const { engine, navigator } = await started();
-    engine.hooks.hook("scene:transition:leave", NEVER);
-    const release = engine.time.holdSimulation("game");
-
-    const seen = await afterFrames(engine, navigator.replace("B"), [47, 6]);
-    release();
-
-    expect(seen).toEqual([
-      { settled: [], current: "A" },
-      { settled: [{ ok: true, scene: "B", from: "A" }], current: "B" },
-    ]);
+    expect(await stuckLeave(true)).toEqual(CUT);
   });
 
   it("a rejecting leave hook leaves A in place", async () => {
