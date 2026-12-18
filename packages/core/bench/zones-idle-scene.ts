@@ -4,11 +4,11 @@
  */
 import type { GwenZoneStatus } from "@gwenjs/schema";
 
-import { startScenes } from "../../src/bootstrap.js";
-import { createEngine } from "../../src/node.js";
-import { defineScene } from "../../src/scene-entry.js";
-import { defineZone, useZones } from "../../src/zone-entry.js";
-import type { UseZonesStreamer, ZoneDefinition } from "../../src/zone-entry.js";
+import { startScenes } from "../src/bootstrap.js";
+import { createEngine } from "../src/node.js";
+import { defineScene } from "../src/scene-entry.js";
+import { defineZone, useZones } from "../src/zone-entry.js";
+import type { UseZonesStreamer, ZoneDefinition } from "../src/zone-entry.js";
 
 export const WARMUP_FRAMES = 2000;
 export const TIMED_FRAMES = 1000;
