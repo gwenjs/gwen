@@ -3,5 +3,5 @@ export {};
 
 declare global {
   var __zoneSetup: string | undefined;
-  var __zoneState: { ticks: number } | undefined;
+  var __zoneState: { ticks: number; stamp?: string } | undefined;
 }
