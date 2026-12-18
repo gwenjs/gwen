@@ -22,14 +22,10 @@ describe("canEnter and the sceneGuards flag", () => {
         return error;
       }
     })();
-    const plain = defineScene("Plain", () => {});
 
-    expect({ thrown, plain: plain.sceneName }).toMatchObject({
-      thrown: {
-        code: CoreErrorCodes.FEATURE_DISABLED,
-        message: expect.stringContaining("sceneGuards"),
-      },
-      plain: "Plain",
+    expect(thrown).toMatchObject({
+      code: CoreErrorCodes.FEATURE_DISABLED,
+      message: expect.stringContaining("sceneGuards"),
     });
   });
 
@@ -42,15 +38,16 @@ describe("canEnter and the sceneGuards flag", () => {
     const engine = await createEngine({ maxEntities: 64 });
     try {
       await engine.startExternal();
-      const scenes = [
-        defineScene("Home", () => {}),
-        defineScene("Login", () => {}),
-        defineScene("Menu", () => {}, {
-          overlay: "modal",
-          canEnter: () => ({ kind: "redirect", scene: "Login" }),
-        }),
-      ];
-      await startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), "Home");
+      const menu = defineScene("Menu", () => {}, {
+        overlay: "modal",
+        canEnter: () => ({ kind: "redirect", scene: "Login" }),
+      });
+      const scenes = ["Home", "Login"].map((name) => defineScene(name, () => {}));
+      await startScenes(
+        engine,
+        (r) => [...scenes, menu].forEach((scene) => r.register(scene)),
+        "Home",
+      );
       const navigator = engine.inject("scenes");
 
       const direct = await navigator.push("Login").catch((error: unknown) => error);

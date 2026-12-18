@@ -290,10 +290,7 @@ async function emittingStack(
   return result;
 }
 
-/**
- * Judge the guards of `target` (and of the scenes it redirects to) before anything is left, then
- * run `enter` with the scene that passed. A refusal resolves with its result.
- */
+/** Judge the guards of `target` and of its redirects before anything is left, then run `enter`. */
 async function guarded(
   nav: Navigation,
   verb: "replace" | "push" | "back",
@@ -302,6 +299,7 @@ async function guarded(
   enter: (entry: Entry) => Promise<NavigationResult>,
 ): Promise<NavigationResult> {
   const admission = await admit(nav.scenes, verb, target.name, target.params, from);
+  if (isStopped(nav)) return STOPPED; // the engine stopped while a guard ran
   return admission.kind === "denied" ? admission.result : enter(admission.entry);
 }
 
