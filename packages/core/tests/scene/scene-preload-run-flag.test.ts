@@ -15,36 +15,19 @@ describe("preload and the scenePreload flag", () => {
     const { startScenes } = await import("../../src/bootstrap.js");
     const { createEngine } = await import("../../src/node.js");
     const { defineScene, onPreload } = await import("../../src/scene-entry.js");
+    const disabled = expect.objectContaining({
+      code: CoreErrorCodes.FEATURE_DISABLED,
+      message: expect.stringContaining("scenePreload"),
+    });
 
-    const option = (() => {
-      try {
-        defineScene("WithOption", () => {}, { preload: () => {} });
-        return undefined;
-      } catch (error) {
-        return error;
-      }
-    })();
+    expect(() => defineScene("WithOption", () => {}, { preload: () => {} })).toThrow(disabled);
 
     const engine = await createEngine({ maxEntities: 64 });
     try {
       await engine.startExternal();
-      const factory = defineScene("WithFactory", () => {
-        onPreload(() => {});
-      });
-      const hook = await startScenes(engine, (r) => r.register(factory), "WithFactory").catch(
-        (error: unknown) => error,
-      );
-
-      expect({ option, hook }).toMatchObject({
-        option: {
-          code: CoreErrorCodes.FEATURE_DISABLED,
-          message: expect.stringContaining("scenePreload"),
-        },
-        hook: {
-          code: CoreErrorCodes.FEATURE_DISABLED,
-          message: expect.stringContaining("scenePreload"),
-        },
-      });
+      const factory = defineScene("WithFactory", () => onPreload(() => {}));
+      const register = (r: { register(scene: typeof factory): void }) => r.register(factory);
+      await expect(startScenes(engine, register, "WithFactory")).rejects.toEqual(disabled);
     } finally {
       await engine.stop();
     }
