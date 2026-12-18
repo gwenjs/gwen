@@ -8,7 +8,9 @@ const CEILING_MIN = 12000;
 const VM_MAX_GIB = 10.1;
 const ROOM_MS_MAX = 2.0;
 // Room cost over the same-process reference run (ref_samples), the best chunk of the row.
-const ROOM_RATIO_MAX = 2.0;
+// 2 / 7.815 = 0.256, floored to 0.25: 2 ms over 7.815 ms, the highest per-job reference
+// minimum (run 50325635033). A bound only goes down (#1393).
+const ROOM_RATIO_MAX = 0.25;
 const ROOM_RSS_MAX = 1.0;
 const LEAK_SURVIVED = 3000;
 const ULIMITS = [16, 32, 64];
