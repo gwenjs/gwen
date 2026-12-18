@@ -17,7 +17,7 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { _runInSceneContext } from "./scene-context";
-import type { SceneEnterCallback, SceneSetupContext } from "./scene-context";
+import type { SceneEnterCallback, ScenePreloadCallback, SceneSetupContext } from "./scene-context";
 import type { SystemHandle } from "./system-handle";
 
 /** The engine a scene runs on: what `requireEngine` returns. */
@@ -30,6 +30,8 @@ export interface SceneInstance {
   readonly systems: readonly GwenPlugin[];
   readonly handles: readonly SystemHandle[];
   readonly onEnter: readonly SceneEnterCallback[];
+  /** The callbacks of `onPreload()`, run while this instance is the target of a navigation. */
+  readonly onPreload?: readonly ScenePreloadCallback[];
   readonly onExit: readonly (() => void | Promise<void>)[];
   /** True once every `onEnter` ended. Only an entered instance runs its `onExit`. */
   entered: boolean;
@@ -140,6 +142,7 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     systems: ctx.systems,
     handles: ctx.handles,
     onEnter: ctx.onEnterCbs ?? [],
+    onPreload: ctx.onPreloadCbs,
     onExit: ctx.onExitCbs ?? [],
     entered: false,
     installed: [],
