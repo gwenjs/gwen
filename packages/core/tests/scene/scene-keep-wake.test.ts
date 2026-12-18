@@ -104,18 +104,19 @@ describe("keepAlive wake", () => {
       const things = useActor(Thing);
       hand.spawn = () => void things.spawn();
     });
-    await startScenes(
-      engine,
-      manifestOf(
-        defineScene("Town", () => {}, { keepAlive: true }),
-        House,
-      ),
+    const town: { scope: IGwenScope | null } = { scope: null };
+    const Town = defineScene(
       "Town",
+      () => {
+        town.scope = getCurrentScope();
+      },
+      { keepAlive: true },
     );
+    await startScenes(engine, manifestOf(Town, House), "Town");
 
     await navigatorOf(engine).push("House");
     await engine.advance(1 / 60);
 
-    expect(owner).toBe("House");
+    expect({ owner, town: town.scope?.state }).toEqual({ owner: "House", town: "asleep" });
   });
 });
