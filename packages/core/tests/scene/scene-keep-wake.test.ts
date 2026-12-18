@@ -169,34 +169,30 @@ describe("keepAlive wake", () => {
       cleanups: 0,
       state: "",
     };
-    const town: { scope: IGwenScope | null } = { scope: null };
+    const town: { scope: IGwenScope | null; spawn: () => void } = { scope: null, spawn: () => {} };
     const Thing = defineActor("KeepWakeThing", Prefab, () => {
       onCleanup(() => void born.cleanups++);
       born.owner = getCurrentScope()?.owner?.scene ?? null;
     });
     await engine.use(Thing._plugin);
-    let townSpawn = false;
+    // The spawn runs from a hook of the engine, not of a scene: only the frame slot says whose it is.
+    const hand: { spawn: (() => void) | null } = { spawn: null };
+    engine.hooks.hook("engine:update", () => {
+      hand.spawn?.();
+      hand.spawn = null;
+    });
     const Town = defineScene(
       "Town",
       () => {
         town.scope = getCurrentScope();
         const things = useActor(Thing);
-        useHook("engine:update", () => {
-          if (!townSpawn) return;
-          townSpawn = false;
-          things.spawn();
-        });
+        town.spawn = () => void (hand.spawn = () => void things.spawn());
       },
       { keepAlive: true },
     );
     const House = defineScene("House", () => {
       const things = useActor(Thing);
-      let spawned = false;
-      useHook("engine:update", () => {
-        if (spawned) return;
-        spawned = true;
-        things.spawn();
-      });
+      hand.spawn = () => void things.spawn();
     });
     await startScenes(engine, manifestOf(Town, House), "Town");
     const navigator = navigatorOf(engine);
@@ -207,7 +203,7 @@ describe("keepAlive wake", () => {
     await navigator.back();
     const afterBack = born.cleanups;
     born.owner = null;
-    townSpawn = true;
+    town.spawn();
     await engine.advance(1 / 60);
 
     expect({ inHouse, afterBack, townOwner: born.owner }).toEqual({
