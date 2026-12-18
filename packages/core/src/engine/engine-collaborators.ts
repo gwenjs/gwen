@@ -91,8 +91,9 @@ export abstract class EngineCollaborators {
     return this._holdReasons;
   }
   /**
-   * Stop simulation time until the returned function is called. Holds add up. Throws
-   * `CORE:FEATURE_DISABLED` in a build whose `simulationHold` flag is off.
+   * Stop simulation time until the returned function is called. Holds add up.
+   *
+   * @throws {GwenError} `CORE:FEATURE_DISABLED` when the build has the feature `simulationHold` off.
    */
   holdSimulation(reason: GwenHoldReason = "game"): () => void {
     // Read in place, not through a constant: a build with the flag on folds the test and drops the throw.
