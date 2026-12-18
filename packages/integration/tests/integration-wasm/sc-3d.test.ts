@@ -1,14 +1,9 @@
 /**
- * 3D contacts at the edges of a scene: a contact pending when a body sleeps is dropped, the
- * pair is detected again after the wake, and nothing reaches a scene that left or another engine.
- * Three listeners hear every contact: the global `physics:collision` hook, a scene system and the
- * `onContact` of the ball actor. Real WASM, 60 Hz, no gravity: the ball (radius 0.5) falls at
- * speed 10 from y=4.8 onto a ground whose top is at y=1, and the first contact starts in frame 21
- * (the control test pins it).
- *
- * A body sleeps through `setEntityDormant`, the seam of `@gwenjs/core/testing`, from a hook that
- * runs after the physics step and before the dispatch of the same frame: no navigation lands
- * there (it holds the simulation first), so a contact is only pending at sleep this way.
+ * 3D contacts at the edges of a scene: a contact pending when a body sleeps is dropped, the pair
+ * is found again after the wake, nothing reaches a scene that left or another engine. Real WASM,
+ * 60 Hz, no gravity: the ball (radius 0.5) falls at speed 10 from y=4.8 onto a ground whose top is at y=1; the first contact starts in frame 21 (the control test pins it).
+ * A body sleeps through `setEntityDormant` from a hook that runs after the physics step and before
+ * its dispatch: a navigation holds the simulation first, so it never lands there.
  */
 import { afterEach, describe, expect, it } from "vitest";
 import type { EntityId } from "@gwenjs/schema";
@@ -18,6 +13,8 @@ import {
   closeWorlds,
   enter,
   makeTown,
+  NONE,
+  ONE,
   openWorld,
   runTo,
   setDormant,
@@ -62,9 +59,6 @@ const dim3d: Dim = {
     });
   },
 };
-
-const ONE = { started: 1, stopped: 0 };
-const NONE = { started: 0, stopped: 0 };
 
 describe("3D contacts at the edges of a scene", () => {
   it("3d: no sleep gives exactly 1 started", async () => {
