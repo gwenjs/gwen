@@ -19,17 +19,21 @@ export const MAX_TRANSITION_SECONDS = 5;
 /**
  * Run the gate of `kind`, in order, one step at a time: on the leave the hook then `callbacks`,
  * on the enter `callbacks` then the hook. A step that throws at once rejects like a later one.
+ * Once `cut.done` is set the move went on without the gate: no later step runs.
  */
 async function callGate(
   engine: SceneEngine,
   kind: "leave" | "enter",
   payload: { from: GwenSceneName; to: GwenSceneName },
   callbacks: readonly SceneTransitionCallback[],
+  cut: { done: boolean },
 ): Promise<void> {
   if (kind === "leave") await engine.hooks.callHook("scene:transition:leave", payload);
   for (const cb of callbacks) {
+    if (cut.done) return;
     await engine.run(() => cb({ from: payload.from, to: payload.to }));
   }
+  if (cut.done) return;
   if (kind === "enter") await engine.hooks.callHook("scene:transition:enter", payload);
 }
 
@@ -46,13 +50,15 @@ export function transitionGate(
   to: GwenSceneName,
   callbacks: readonly SceneTransitionCallback[] = [],
 ): Promise<void> {
-  const step = callGate(engine, kind, { from, to }, callbacks);
+  const cut = { done: false };
+  const step = callGate(engine, kind, { from, to }, callbacks, cut);
   return new Promise<void>((resolve, reject) => {
     let left = MAX_TRANSITION_SECONDS;
     const unhook = engine.hooks.hook("engine:afterTick", () => {
       left -= engine.time.realDeltaTime;
       if (left > 0) return;
       unhook();
+      cut.done = true;
       engine.logger.warn(
         `[scene] The ${kind} transition from "${from}" to "${to}" did not end within ${MAX_TRANSITION_SECONDS} s. The navigation goes on without it.`,
       );
