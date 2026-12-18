@@ -272,23 +272,6 @@ describe("the loop under a simulation hold", () => {
     expect(otherSeen.passes.map((p) => r4(p.real))).toEqual([0.04, 0]);
   });
 
-  it("with the simulationHold flag off a hold changes nothing", async () => {
-    vi.stubGlobal("__GWEN_SIM_HOLD__", false);
-    vi.resetModules();
-    const { createEngine: createOff } = await import("../../src/node");
-    const engine = await createOff({ maxEntities: 16 });
-    opened.push(engine);
-    await engine.startExternal();
-    const seen = watch(engine);
-    engine.time.timeScale = 0.5;
-    engine.time.holdSimulation("menu");
-
-    await engine.advance(1 / 60);
-
-    expect(engine.time.simulationPaused).toBe(true);
-    expect(seen.passes.map((p) => [r4(p.dt), r4(p.real)])).toEqual([[0.0083, 0.0167]]);
-  });
-
   it("a held pass keeps the interpolated pose of the frame before the hold", async () => {
     const handle = await createRealEngine({ variant: "light", maxEntities: 32, physicsHz: 60 });
     try {

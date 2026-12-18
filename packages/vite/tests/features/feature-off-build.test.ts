@@ -141,7 +141,7 @@ describe("gwen:features — FEATURE_OFF in a build", { timeout: TIMEOUT }, () =>
     expect(errors).toHaveLength(1);
     expect(codeOf(errors[0])).toBe(CODE);
     expect(messageOf(errors[0])).toContain("late.js:2");
-    expect(messageOf(errors[0])).toContain('"sceneHistory" feature was left out');
+    expect(messageOf(errors[0])).toContain('"sceneNavigation" feature was left out');
   });
 
   it("scenes false with src/scenes fails the build", async () => {

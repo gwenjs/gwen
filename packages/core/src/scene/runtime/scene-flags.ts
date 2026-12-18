@@ -1,24 +1,9 @@
 /** @file The build flag of scene navigation (undefined in tests and plain Node: on) and its error. */
 
-import { GwenError } from "@gwenjs/schema";
-import type { GwenFeatureName } from "@gwenjs/schema";
-import { CoreErrorCodes } from "../../errors.generated.js";
-
 export const NAV: boolean = typeof __GWEN_SCENE_NAV__ !== "undefined" ? __GWEN_SCENE_NAV__ : true;
 
-/**
- * The error of a use of `feature` (`what`, from the public function `composable`) while its build
- * flag is off. The caller throws it. A dev build says how to turn the feature on.
- */
-export function featureOff(feature: GwenFeatureName, what: string, composable: string): GwenError {
-  return new GwenError(
-    CoreErrorCodes.FEATURE_DISABLED,
-    __GWEN_DEV__
-      ? `${what} needs the build feature "${feature}", which is off in this build. The gwen:features plugin turns it on when it finds the use in src/. Set features.${feature} = true in gwen.config.ts when the use is built at run time.`
-      : `features.${feature} is off (${what})`,
-    { composable },
-  );
-}
+/** The error of a use of a feature whose flag is off, built in `context/scope-halt`. */
+export { featureOff } from "../../context/scope-halt.js";
 
 /** The build flag of overlay scenes, `push` and `close` (undefined in tests and plain Node: on). */
 export const STACK: boolean =

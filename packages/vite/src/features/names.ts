@@ -52,6 +52,7 @@ export interface FeatureUse {
 }
 
 const SCENE_FEATURES = [
+  "sceneNavigation",
   "sceneStack",
   "sceneKeepAlive",
   "sceneGuards",
@@ -66,10 +67,12 @@ const engine = (name: string, flag: string, also: readonly string[] = []): Featu
   with: also,
 });
 
-/** The features of the engine. `sceneNavigation` has no row yet. */
+/** The features of the engine. */
 export const ENGINE_FEATURES: readonly FeatureEntry[] = [
   // Every scene feature needs scenes.
   engine("scenes", "__GWEN_SCENES__", SCENE_FEATURES),
+  // `push`, `back`, overlays and `keepAlive` all go through the navigator.
+  engine("sceneNavigation", "__GWEN_SCENE_NAV__", ["sceneStack", "sceneHistory", "sceneKeepAlive"]),
   engine("sceneStack", "__GWEN_SCENE_STACK__"),
   engine("sceneKeepAlive", "__GWEN_SCENE_KEEPALIVE__"),
   engine("sceneGuards", "__GWEN_SCENE_GUARDS__"),

@@ -8,7 +8,9 @@
  */
 
 import { _setCurrentScope, getCurrentScope } from "@gwenjs/kit";
-import type { IGwenScope } from "@gwenjs/schema";
+import { GwenError } from "@gwenjs/schema";
+import type { GwenFeatureName, IGwenScope } from "@gwenjs/schema";
+import { CoreErrorCodes } from "../errors.generated.js";
 import type { GwenScope } from "./scope.js";
 
 /** The scene scope a frame runs under, and the scenes awake on one engine. */
@@ -93,6 +95,20 @@ export function ownerOfBorn(engine: object, ambient: GwenScope | null): GwenScop
  */
 export const KEEPALIVE: boolean =
   typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
+
+/**
+ * The error of a use of `feature` (`what`, from the public function `composable`) while its build
+ * flag is off. The caller throws it, in dev and in prod. A dev build says how to turn the feature on.
+ */
+export function featureOff(feature: GwenFeatureName, what: string, composable: string): GwenError {
+  return new GwenError(
+    CoreErrorCodes.FEATURE_DISABLED,
+    __GWEN_DEV__
+      ? `${what} needs the build feature "${feature}", which is off in this build. Set features.${feature} = true in gwen.config.ts.`
+      : `features.${feature} is off (${what})`,
+    { composable },
+  );
+}
 
 /** A hook handler as the hook bus calls it: up to four arguments. */
 type Call = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;

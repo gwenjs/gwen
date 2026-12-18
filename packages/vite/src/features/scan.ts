@@ -7,9 +7,9 @@
  * The third argument of a `defineScene` call turns on the option flags it sets. One the scan
  * cannot read turns the four on, marked `doubt`.
  * The scene navigator (the result of `useScenes()`, `sceneRuntimeOf()`, `inject("scenes")`,
- * `tryInject("scenes")` or `useService("scenes")`) is followed as a value: `push` and `back`
- * turn `sceneHistory` on. A navigator that leaves the code the scan can read turns it on too,
- * marked `doubt`. `holdSimulation` turns `simulationHold` on, read by its name outside types.
+ * `tryInject("scenes")` or `useService("scenes")`) is followed as a value: each one turns
+ * `sceneNavigation` on, and `push` and `back` turn `sceneHistory` on. A navigator that leaves
+ * the code the scan can read turns both on too, marked `doubt`. `holdSimulation` turns `simulationHold` on, read by its name outside types.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -258,8 +258,9 @@ class Scan {
     this.queue.push(name);
   }
 
-  /** The navigator leaves the code the scan can read: `sceneHistory` stays on, marked `doubt`. */
+  /** The navigator leaves the code the scan can read: `sceneNavigation` and `sceneHistory` stay on, marked `doubt`. */
   private doubt(node: Node, what: string): void {
+    this.use("sceneNavigation", node, what, true);
     this.use("sceneHistory", node, what, true);
   }
 
@@ -369,6 +370,7 @@ class Scan {
 
   /** `node` holds the scene navigator. Reads what is done with it. */
   private navigatorValue(node: Node): void {
+    this.use("sceneNavigation", node, "the scene navigator");
     const { value, parent } = this.receiver(node);
     if (parent === null || INERT.has(parent.type)) return;
     switch (parent.type) {

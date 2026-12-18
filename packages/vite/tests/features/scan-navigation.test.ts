@@ -37,7 +37,7 @@ describe("gwen:features scan — sceneNavigation", () => {
     const lone = `${SCENE}export const Main = defineScene("Main", () => {});`;
 
     expect({ leaves: usesOf(leaves), unreadable: usesOf(unreadable), lone: usesOf(lone) }).toEqual({
-      leaves: ["sceneHistory:doubt", "sceneNavigation:doubt", "sceneNavigation:sure"],
+      leaves: ["sceneHistory:doubt", "sceneNavigation:doubt"],
       unreadable: ["sceneHistory:doubt", "sceneNavigation:doubt"],
       lone: [],
     });
