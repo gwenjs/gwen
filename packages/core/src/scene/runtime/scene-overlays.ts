@@ -3,9 +3,13 @@
 import type { GwenSceneName, GwenSceneOptions, SceneStackEntry } from "@gwenjs/schema";
 import type { SceneOverlayKind } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
+import { unwrapEngine } from "../../engine/engine-local.js";
 import type { SceneInstance } from "./scene-instances";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
+
+/** The overlay stack of each engine that took a hold, for `releaseHold`. */
+const stacks = new WeakMap<object, OverlayStack>();
 
 /** How many overlays are open at most, the base scene not counted. */
 export const MAX_OVERLAYS = 8;
@@ -74,16 +78,21 @@ export function syncOverlays(
     overlay.instance.scope._halt(modalAbove(stack.list, at) ? 1 : 0);
   });
   const modal = modalAbove(stack.list, -1);
-  if (modal && stack.hold === null) stack.hold = engine.time.holdSimulation("overlay");
+  if (modal && stack.hold === null) {
+    stack.hold = engine.time.holdSimulation("overlay");
+    stacks.set(unwrapEngine(engine), stack);
+  }
   if (!modal && stack.hold !== null) {
     stack.hold();
     stack.hold = null;
   }
 }
 
-/** Free the hold `overlay` of `stack`, once: `engine.stop()` ends every modal. */
-export function releaseHold(stack: OverlayStack): void {
-  const { hold } = stack;
+/** Free the hold `overlay` of `engine`, once: `engine.stop()` ends every modal. */
+export function releaseHold(engine: SceneEngine): void {
+  const stack = stacks.get(unwrapEngine(engine));
+  const hold = stack?.hold;
+  if (stack === undefined || hold === null || hold === undefined) return;
   stack.hold = null;
-  hold?.();
+  hold();
 }
