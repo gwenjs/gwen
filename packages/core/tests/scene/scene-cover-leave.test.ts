@@ -1,7 +1,4 @@
-/**
- * @file Leaving an overlay is not leaving the scene under it: that scene keeps its actors and
- * pools. Replacing the scene still releases them. Real engines.
- */
+/** @file Leaving an overlay keeps the actors and pools of the scene under it. Real engines. */
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -27,14 +24,10 @@ describe("scene cover leave", () => {
     const engine = await boot();
     const destroyed = { actor: 0, pooled: 0 };
     const Thing = defineActor("CoverLeaveThing", Prefab, () => {
-      onDestroy(() => {
-        destroyed.actor++;
-      });
+      onDestroy(() => destroyed.actor++);
     });
     const Unit = defineActor("CoverLeaveUnit", Prefab, () => {
-      onDestroy(() => {
-        destroyed.pooled++;
-      });
+      onDestroy(() => destroyed.pooled++);
     });
     const UnitPool = defineActorPool(Unit, { size: 2 });
     await engine.use(Thing._plugin);

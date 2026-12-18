@@ -1,7 +1,4 @@
-/**
- * @file A cover touches one engine only, and a failed overlay or a failed leave keeps the cover
- * right. Real engines, `startScenes`, `push`, `back` and `engine.advance`.
- */
+/** @file A cover touches one engine only; a failed overlay or leave keeps it right. Real engines. */
 
 import { afterEach, describe, expect, it } from "vitest";
 import { getCurrentScope } from "@gwenjs/kit";
@@ -24,70 +21,57 @@ import {
 
 afterEach(stopEngines);
 
-async function frames(engine: GwenEngine, count: number): Promise<void> {
-  for (let frame = 0; frame < count; frame++) await engine.advance(1 / 60);
-}
-
 const Prefab = definePrefab([{ def: stubValue("CoverEnginesHp"), defaults: { value: 1 } }]);
+const modal = { overlay: "modal" } as const;
+const Broken = defineScene(
+  "Broken",
+  () =>
+    onEnter(() => {
+      throw new Error("the overlay cannot open");
+    }),
+  modal,
+);
 
-/** What one engine's `Level` kept: its actor updates and its scopes. */
-interface World {
-  updates: number;
-  inFrame: boolean[];
-  scene: IGwenScope | null;
-  actor: IGwenScope | null;
-}
-
-/** Install a `Level` with one actor and one system on `engine`. `tag` keeps definitions apart. */
-async function world(engine: GwenEngine, tag: string): Promise<World> {
-  const seen: World = { updates: 0, inFrame: [], scene: null, actor: null };
+/** Start a `Level` (one actor, one system) on `engine`. `tag` keeps definitions apart. */
+async function world(engine: GwenEngine, tag: string) {
+  const seen = {
+    updates: 0,
+    inFrame: [] as boolean[],
+    scene: null as IGwenScope | null,
+    actor: null as IGwenScope | null,
+  };
   const Thing = defineActor(`CoverEnginesThing${tag}`, Prefab, () => {
     seen.actor = getCurrentScope();
-    useHook("engine:update", () => {
-      seen.updates++;
-    });
+    useHook("engine:update", () => seen.updates++);
   });
   await engine.use(Thing._plugin);
-  const Probe = defineSystem(`CoverEnginesProbe${tag}`, () => {
-    onUpdate(() => {
-      seen.inFrame.push(getCurrentScope() === seen.scene);
-    });
+  const Probe = defineSystem(`CoverEnginesProbe${tag}`, () =>
+    onUpdate(() => seen.inFrame.push(getCurrentScope() === seen.scene)),
+  );
+  const Level = defineScene("Level", () => {
+    seen.scene = getCurrentScope();
+    useSystem(Probe());
+    useActor(Thing).spawn();
   });
   await startScenes(
     engine,
     manifestOf(
-      defineScene("Level", () => {
-        seen.scene = getCurrentScope();
-        useSystem(Probe());
-        useActor(Thing).spawn();
-      }),
-      defineScene("Pause", () => {}, { overlay: "modal" }),
-      defineScene(
-        "Broken",
-        () => {
-          onEnter(() => {
-            throw new Error("the overlay cannot open");
-          });
-        },
-        { overlay: "modal" },
-      ),
+      Level,
+      defineScene("Pause", () => {}, modal),
+      Broken,
     ),
     "Level",
   );
+  await engine.advance(1 / 60);
   return seen;
 }
 
 describe("scene cover on two engines and on failures", () => {
   it("a modal on one engine leaves the other engine running", async () => {
-    const engineA = await boot();
-    const engineB = await boot();
-    const a = await world(engineA, "A");
-    const b = await world(engineB, "B");
-    await frames(engineA, 1);
-    await frames(engineB, 1);
+    const [engineA, engineB] = [await boot(), await boot()];
+    const [a, b] = [await world(engineA, "A"), await world(engineB, "B")];
     const hooksB = b.actor?.hookCount;
-    const baseA = a.updates;
-    const baseB = b.updates;
+    const [baseA, baseB] = [a.updates, b.updates];
 
     await navigatorOf(engineA).push("Pause");
     for (let frame = 0; frame < 3; frame++) {
@@ -116,41 +100,35 @@ describe("scene cover on two engines and on failures", () => {
     const engine = await boot();
     const level = await world(engine, "F");
     const changes: string[] = [];
-    level.scene?.onStateChange((state, previous) => {
-      changes.push(`${previous}>${state}`);
-    });
+    level.scene?.onStateChange((state, previous) => changes.push(`${previous}>${state}`));
     const navigator = navigatorOf(engine);
+    const framesUpdated = async (): Promise<number> => {
+      const from = level.updates;
+      for (let frame = 0; frame < 3; frame++) await engine.advance(1 / 60);
+      return level.updates - from;
+    };
 
     await navigator.push("Pause");
     const rejected = await rejectionOf(navigator.push("Broken"));
-    const coveredFrom = level.updates;
-    await frames(engine, 3);
-    const afterFailedOpen = {
-      rejected: rejected instanceof Error,
-      state: level.scene?.state,
-      changes: [...changes],
-      updates: level.updates - coveredFrom,
-    };
+    const failedOpen = [
+      rejected instanceof Error,
+      level.scene?.state,
+      [...changes],
+      await framesUpdated(),
+    ];
     const off = engine.hooks.hook("scene:beforeLeave", () => {
       throw new Error("the leave hook fails");
     });
     await rejectionOf(navigator.back());
     off();
-    const base = level.updates;
-    await frames(engine, 3);
 
     expect({
-      afterFailedOpen,
+      failedOpen,
       state: level.scene?.state,
       changes,
-      updates: level.updates - base,
+      updates: await framesUpdated(),
     }).toEqual({
-      afterFailedOpen: {
-        rejected: true,
-        state: "covered",
-        changes: ["active>covered"],
-        updates: 0,
-      },
+      failedOpen: [true, "covered", ["active>covered"], 0],
       state: "active",
       changes: ["active>covered", "covered>active"],
       updates: 3,
