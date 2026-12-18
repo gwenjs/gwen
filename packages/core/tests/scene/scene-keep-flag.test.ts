@@ -28,4 +28,24 @@ describe("keepAlive and the sceneKeepAlive flag", () => {
       message: expect.stringContaining("sceneKeepAlive"),
     });
   });
+
+  it("flag off with keepAlive false does not throw", async () => {
+    vi.stubGlobal("__GWEN_SCENE_KEEPALIVE__", false);
+    vi.resetModules();
+    const { defineScene } = await import("../../src/scene-entry.js");
+
+    const scene = defineScene("Town", () => {}, { keepAlive: false });
+
+    expect(scene.sceneName).toBe("Town");
+  });
+
+  it("flag on with keepAlive true does not throw", async () => {
+    vi.stubGlobal("__GWEN_SCENE_KEEPALIVE__", true);
+    vi.resetModules();
+    const { defineScene } = await import("../../src/scene-entry.js");
+
+    const scene = defineScene("Town", () => {}, { keepAlive: true });
+
+    expect(scene.sceneName).toBe("Town");
+  });
 });
