@@ -10,7 +10,7 @@
  * - `CORE:SCENE_GUARD_LOOP`: `canEnter` guards redirected more than 8 times in one navigation.
  * - `CORE:FEATURE_DISABLED`: a feature was used while its build flag is off.
  */
-import type { GwenSceneName } from "./scene-names.js";
+import type { GwenOverlaySceneName, GwenSceneName } from "./scene-names.js";
 import type { GwenSceneOptions } from "./scene-options.js";
 
 /** `modal`: holds the simulation, stops the scenes below. `passthrough`: the game keeps running. */
@@ -115,8 +115,8 @@ export interface GwenSceneNavigator {
   readonly current: GwenSceneName | null;
   /** Base scene, then the open overlays. Bottom first. */
   readonly stack: readonly GwenSceneName[];
-  /** Enter `name` in place of the current scene. Closes every overlay. */
-  replace<N extends GwenSceneName>(
+  /** Enter `name` in place of the current scene. Closes every overlay. An overlay name is a type error. */
+  replace<N extends Exclude<GwenSceneName, GwenOverlaySceneName>>(
     name: N,
     ...args: SceneReplaceArgs<N>
   ): Promise<NavigationResult>;

@@ -8,7 +8,9 @@ export type {
   SceneDefinition,
   SceneFactory,
   SceneOptions,
+  SceneOptionsRefusal,
   SceneRegistry,
+  SceneSelf,
 } from "./runtime/define-scene";
 
 export {

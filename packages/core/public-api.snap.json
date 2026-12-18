@@ -219,10 +219,12 @@
       "SceneFactory",
       "SceneInput",
       "SceneOptions",
+      "SceneOptionsRefusal",
       "SceneRegistry",
       "SceneRouterDefinition",
       "SceneRouterHandle",
       "SceneRouterOptions",
+      "SceneSelf",
       "StatesOf",
       "SystemHandle",
       "TransitionEffect"
