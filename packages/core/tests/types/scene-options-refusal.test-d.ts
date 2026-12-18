@@ -21,6 +21,13 @@ function checkOptions(): void {
   expectTypeOf<{ readonly keepAlive: true; readonly overlay: "passthrough" }>().not.toExtend<
     OptionsParam<{ readonly keepAlive: true; readonly overlay: "passthrough" }>
   >();
+  // Refused: a key that is not an option (a typo of `keepAlive`, an unknown key).
+  expectTypeOf<{ readonly overlay: "modal"; readonly keepalive: true }>().not.toExtend<
+    OptionsParam<{ readonly overlay: "modal"; readonly keepalive: true }>
+  >();
+  expectTypeOf<{ readonly keepAlive: true; readonly typo: 1 }>().not.toExtend<
+    OptionsParam<{ readonly keepAlive: true; readonly typo: 1 }>
+  >();
   // Accepted.
   expectTypeOf<{ readonly keepAlive: true }>().toExtend<
     OptionsParam<{ readonly keepAlive: true }>
