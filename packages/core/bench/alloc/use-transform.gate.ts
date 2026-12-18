@@ -25,12 +25,14 @@ const MAX_BYTES_PER_PASS_TWO_ENGINES = 1.26;
 /**
  * Highest accepted heap bytes per `engine.advance` frame when the actor holds a `useTransform`
  * handle and makes no call on it. The median includes the engine's own allocations per frame.
- * Measured on the base (`e93ce9e02`) on Node 22, real `light` WASM, median of 15 GC-free samples
- * of `ZERO_CALL_FRAMES` frames each, whole file run, three runs: 2827.9, 2874.56, 2827.9 B per
- * frame. The limit is the highest of those medians. A view rebuilt per frame (two views, in an
- * `engine:before-update` hook of `useTransform`) measured 5075.42, 5075.24, 5075.42.
+ * Measured on the base (`03b58e2b1`) on Node 22, real `light` WASM, median of 15 GC-free samples
+ * of `ZERO_CALL_FRAMES` frames each, whole file run: 2834.28 B per frame on most runs, 2882.4 on
+ * 5 of 40 runs (`_runFrame` held eight timer locals in every frame, 48 B more in the async frame
+ * on those runs). The limit is the median of a run with the timers held in one object made only
+ * when the engine is in debug. A view rebuilt per frame (two views, in an `engine:before-update`
+ * hook of `useTransform`) measured 5075.42. Lower it from measured runs only.
  */
-const MAX_BYTES_PER_PASS_ZERO_CALLS = 2874.56;
+const MAX_BYTES_PER_PASS_ZERO_CALLS = 2778.7;
 /** `engine.advance` calls per sample: `ops` of the sample equals this number. */
 const ZERO_CALL_FRAMES = 400;
 const ZERO_CALL_DT = 1 / 60;
@@ -136,7 +138,7 @@ test("two engines in turn stay within the bytes-per-pass budget", async () => {
   }
 }, 300_000);
 
-test("frames with no handle call stay within the budget", async () => {
+test("zero-call frames stay within the lowered budget", async () => {
   const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
   try {
     const Actor = defineActor("gate-transform-idle", definePrefab([]), () => ({
