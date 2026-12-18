@@ -239,7 +239,7 @@ Cause. Un appel du streamer nomme une zone qui n'est pas dans sa liste. Le messa
 
 ### CORE:ZONE_LOAD_FAILED {#core-zone-load-failed}
 
-Cause. Le `load` d'une zone a été rejeté, ou son `setup` a levé. L'erreur va sur le bus d'erreurs avec la source `zone:<name>`, et la zone reste déchargée. Fix. Lisez la cause dans le message et corrigez le `load` ou le `setup` de cette zone.
+Cause. Le `load` d'une zone a été rejeté ou a levé, son `setup` a levé, ou un layout créé dans `setup` n'a pas chargé. L'erreur va sur le bus d'erreurs avec la source `zone:<name>`. La zone est `failed` et ne construit rien. Elle est retentée quand le focus est sorti de `unloadDistance` puis revient. Fix. Lisez la cause dans le message et corrigez le `load` ou le `setup` de cette zone.
 
 ### CORE:ZONE_UNLOAD_FAILED {#core-zone-unload-failed}
 

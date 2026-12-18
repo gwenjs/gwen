@@ -2,6 +2,7 @@ import { GwenError } from "@gwenjs/schema";
 import type { GwenZoneFocus, GwenZoneStatus, GwenZoneStreamer } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
+import { layoutAmbient } from "../../actor/runtime/use-layout.js";
 import { useEngine } from "../../engine/engine-local.js";
 import { onEnter } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
@@ -13,17 +14,27 @@ export interface UseZonesOptions {
   readonly loadDistance: number;
   /** A zone unloads when the focus is farther. Default: `loadDistance * 1.5`. */
   readonly unloadDistance?: number;
-  /** Zones that may load at once. Default 1. */
+  /** Zones that may be `loading` or `spawning` at once. Default 1. */
   readonly maxLoading?: number;
+  /** Entities each layout of a zone setup spawns per frame. A positive integer. Default 32. */
+  readonly chunkSize?: number;
 }
 
 export type UseZonesStreamer = Pick<GwenZoneStreamer, "loaded" | "status">;
+
+/** One load of a zone. It is the `signal` of `load`; `ready` turns true when `load` is done. */
+interface Attempt {
+  aborted: boolean;
+  ready: boolean;
+}
 
 interface Zone {
   readonly definition: ZoneDefinition<unknown>;
   readonly name: string;
   status: GwenZoneStatus;
   scope: GwenScope | null;
+  /** The load in progress. Dropped when the zone unloads: a late promise then changes nothing. */
+  attempt: Attempt | null;
 }
 
 function distanceSquared({ definition }: Zone, focus: GwenZoneFocus): number {
@@ -38,8 +49,10 @@ const zoneError = (code: string, message: string): GwenError =>
 
 /**
  * Stream `zones` around a focus point, from a `defineScene()` factory, once the scene is entered.
- * One zone loads per frame. `load`, `distance`, `state`, `keepState` and the zone callbacks are
- * not used yet.
+ * One zone starts to load per frame, at most `maxLoading` at a time. `load` runs off the frame; then
+ * `setup` runs on a frame, and its layouts spawn `chunkSize` entities per frame. A zone whose load
+ * or setup fails is `failed` until the focus leaves `unloadDistance`. `distance`, `state`,
+ * `keepState` and the zone callbacks are not used yet.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_SCENE_CONTEXT` outside a scene factory.
  * @throws {GwenError} `CORE:ZONE_OPTIONS` for a bad option or a zone listed twice, and
@@ -53,6 +66,7 @@ export function useZones(
   if (sceneScope === null || sceneScope.meta.type !== "scene") {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "useZones");
   }
+  const owner: GwenScope = sceneScope; // narrowed once: the functions below do not lose it
   const engine = useEngine("useZones");
   const loadDistance = options.loadDistance;
   const unloadDistance = options.unloadDistance ?? loadDistance * 1.5;
@@ -61,6 +75,13 @@ export function useZones(
     throw zoneError(
       ZoneErrorCodes.OPTIONS,
       `useZones needs loadDistance >= 0, unloadDistance >= loadDistance and maxLoading >= 1. Received ${[loadDistance, unloadDistance, maxLoading].join(", ")}.`,
+    );
+  }
+  const chunkSize = options.chunkSize ?? 32;
+  if (!Number.isInteger(chunkSize) || chunkSize < 1) {
+    throw zoneError(
+      ZoneErrorCodes.OPTIONS,
+      `useZones chunkSize must be a positive integer, received ${String(chunkSize)}.`,
     );
   }
   const loadSquared = loadDistance * loadDistance;
@@ -72,27 +93,102 @@ export function useZones(
     if (byName.has(name)) {
       throw zoneError(ZoneErrorCodes.OPTIONS, `Zone "${name}" is listed twice in useZones.`);
     }
-    const zone: Zone = { definition, name, status: "unloaded", scope: null };
+    const zone: Zone = { definition, name, status: "unloaded", scope: null, attempt: null };
     list.push(zone);
     byName.set(name, zone);
   }
   let loaded: readonly string[] = []; // new array only on a change
+  const counts = (status: GwenZoneStatus): boolean => status === "active" || status === "spawning";
+  const reason = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error);
+  const report = (zone: Zone, code: string, error: unknown): void =>
+    engine.errors.emit({
+      level: "error",
+      code,
+      message: `[GWEN] zone "${zone.name}": ${reason(error)}`,
+      source: `zone:${zone.name}`,
+      error,
+    });
   function setStatus(zone: Zone, status: GwenZoneStatus): void {
     const previous = zone.status;
     if (previous === status) return;
     zone.status = status;
-    if (previous === "active" || status === "active") {
-      loaded = list.filter((entry) => entry.status === "active").map((entry) => entry.name);
+    if (counts(previous) !== counts(status)) {
+      loaded = list.filter((entry) => counts(entry.status)).map((entry) => entry.name);
     }
     const event = { scene: sceneScope?.sceneName ?? null, zone: zone.name, status, previous };
     void Promise.resolve(engine.hooks.callHook("zone:status", event)).catch((error: unknown) =>
-      engine.errors.emit({
-        level: "error",
-        code: ZoneErrorCodes.HOOK_FAILED,
-        message: `[GWEN] zone "${zone.name}": ${error instanceof Error ? error.message : String(error)}`,
-        source: `zone:${zone.name}`,
-        error,
-      }),
+      report(zone, ZoneErrorCodes.HOOK_FAILED, error),
+    );
+  }
+  /** Abort the load of `zone` and release everything it holds. */
+  function release(zone: Zone): void {
+    if (zone.attempt !== null) zone.attempt.aborted = true;
+    zone.attempt = null;
+    zone.scope?.dispose(); // everything a zone holds hangs on its scope
+    zone.scope = null;
+  }
+  /** Fail `zone` unless `attempt` is not its current load any more. */
+  function fail(zone: Zone, attempt: Attempt, error: unknown): void {
+    if (zone.attempt !== attempt) return;
+    release(zone);
+    setStatus(zone, "failed");
+    report(zone, ZoneErrorCodes.LOAD_FAILED, error);
+  }
+  function busy(): number {
+    let count = 0;
+    for (const zone of list)
+      if (zone.status === "loading" || zone.status === "spawning") count += 1;
+    return count;
+  }
+  function startLoad(zone: Zone): void {
+    const attempt: Attempt = { aborted: false, ready: false };
+    zone.attempt = attempt;
+    setStatus(zone, "loading");
+    const { options: zoneOptions } = zone.definition;
+    if (zoneOptions.load === undefined) {
+      attempt.ready = true;
+      build(zone, attempt); // nothing to wait for: the setup runs on the tick that picked the zone
+      return;
+    }
+    let loading: Promise<void>;
+    try {
+      loading = Promise.resolve(zoneOptions.load(attempt));
+    } catch (error) {
+      fail(zone, attempt, error);
+      return;
+    }
+    loading.then(
+      () => void (attempt.ready = true),
+      (error: unknown) => fail(zone, attempt, error),
+    );
+  }
+  /** Run the setup of a zone whose load is done. Its layouts then spawn `chunkSize` a frame. */
+  function build(zone: Zone, attempt: Attempt): void {
+    const name = `zone:${zone.name}`;
+    const scope = owner.run(() => new GwenScope(engine, { type: "zone", name }, owner));
+    zone.scope = scope;
+    const context: ZoneContext<unknown> = {
+      name: zone.name,
+      state: undefined,
+      onUpdate: () => {},
+      onUnload: () => {},
+    };
+    const layouts: Promise<void>[] = [];
+    const previous = layoutAmbient.current;
+    layoutAmbient.current = { chunkSize, track: (loading) => void layouts.push(loading) };
+    try {
+      engine.run(() => scope.run(() => zone.definition.options.setup(context)));
+    } catch (error) {
+      fail(zone, attempt, error);
+      return;
+    } finally {
+      layoutAmbient.current = previous;
+    }
+    setStatus(zone, "spawning");
+    Promise.all(layouts).then(
+      () => void (zone.attempt === attempt && setStatus(zone, "active")),
+      (error: unknown) => fail(zone, attempt, error),
     );
   }
   // Streaming starts when the scene is entered, not while it is being built or preloaded.
@@ -103,35 +199,29 @@ export function useZones(
     const focus = options.focus();
     let nearest: Zone | null = null;
     let nearestDistance = Infinity;
+    let built: Zone | null = null;
     for (const zone of list) {
       const distance = distanceSquared(zone, focus);
       if (zone.status !== "unloaded") {
-        if (distance <= unloadSquared) continue;
-        zone.scope?.dispose(); // everything a zone holds hangs on its scope
-        zone.scope = null;
-        setStatus(zone, "unloaded");
+        if (distance > unloadSquared) {
+          release(zone);
+          setStatus(zone, "unloaded");
+        } else if (built === null && zone.status === "loading" && zone.attempt?.ready === true) {
+          built = zone; // one setup per frame
+        }
       } else if (distance <= loadSquared && distance < nearestDistance) {
         nearest = zone;
         nearestDistance = distance;
       }
     }
-    if (nearest === null) return;
-    setStatus(nearest, "loading");
-    const name = `zone:${nearest.name}`;
-    const scope = sceneScope.run(() => new GwenScope(engine, { type: "zone", name }, sceneScope));
-    nearest.scope = scope;
-    const context: ZoneContext<unknown> = {
-      name: nearest.name,
-      state: undefined,
-      onUpdate: () => {},
-      onUnload: () => {},
-    };
-    const zone = nearest;
-    engine.run(() => scope.run(() => zone.definition.options.setup(context)));
-    setStatus(nearest, "active");
+    if (built?.attempt) build(built, built.attempt);
+    if (nearest !== null && busy() < maxLoading) startLoad(nearest);
   });
   sceneScope.onCleanup(() => {
-    for (const zone of list) setStatus(zone, "unloaded");
+    for (const zone of list) {
+      release(zone);
+      setStatus(zone, "unloaded");
+    }
   });
   return {
     get loaded() {
