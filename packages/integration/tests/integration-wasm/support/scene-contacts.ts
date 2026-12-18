@@ -1,8 +1,4 @@
-/**
- * Shared set-up of the scene contact tests (2D and 3D): a real engine on 60 Hz, a `Town` scene
- * with a ball that falls onto a ground, and the three listeners of a contact: the global
- * `physics:collision` hook, a scene system (`useHook`) and the `onContact` of the ball actor.
- */
+/** A Town scene (ball, ground) and its three listeners: global `physics:collision`, a system, `onContact`. */
 import { Types, type EntityId } from "@gwenjs/schema";
 import type { GwenEngine } from "#gwen/core";
 import type { SceneFactory } from "#gwen/scene";
@@ -13,50 +9,38 @@ import { defineScene, onExit, useSystem } from "#gwen/scene";
 import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwenjs/core/testing";
 import { runScenes } from "../../fixtures/scene-driver/index";
 
-export const STEP = 1 / 60;
 export const ONE = { started: 1, stopped: 0 };
 export const NONE = { started: 0, stopped: 0 };
 
-/** A contact as a listener gets it. */
 export interface Contact {
   readonly entityA: EntityId;
   readonly entityB: EntityId;
   readonly started: boolean;
 }
 
-/** One contact a listener heard, with the frame it heard it in. */
 export interface Heard {
   readonly frame: number;
   readonly started: boolean;
   readonly a: EntityId;
   readonly b: EntityId;
-  /** The scene of the listener had run its `onExit` when it heard this. */
   readonly afterExit: boolean;
 }
 
-/** What differs between the 2D and the 3D world. */
 export interface Dim {
   readonly variant: "physics2d" | "physics3d";
   install(handle: RealEngineHandle): Promise<void>;
-  /** In the ball actor: a dynamic ball, no gravity, falling toward the ground at speed 10. */
   ballBody(): void;
-  /** In the ground actor: a fixed ground the ball touches at frame 21, or one it never touches. */
   groundBody(far: boolean): void;
-  /** In the ball actor: register `listener` as the `onContact` of the actor. */
   onContact(listener: (contact: Contact) => void): void;
-  /** Move the ball 5 units away from the ground and stop it. */
   moveAway(handle: RealEngineHandle, ball: EntityId): void;
 }
 
-/** One scene of a world: its ids and what its system and its actor heard. */
 export interface Town {
   readonly name: string;
   readonly scene: SceneFactory;
   readonly system: Heard[];
   readonly actor: Heard[];
-  /** The ball, then the ground, once the scene has been entered. */
   readonly ids: EntityId[];
-  /** `exited` turns true when the `onExit` of the scene runs. */
   readonly flags: { exited: boolean };
 }
 
@@ -64,11 +48,9 @@ export interface World {
   readonly handle: RealEngineHandle;
   readonly engine: GwenEngine;
   readonly dim: Dim;
-  /** Everything the global `physics:collision` hook heard. */
   readonly global: Heard[];
   readonly errors: unknown[];
   frame: number;
-  /** Actions that run after the physics step of a frame, before the contacts are dispatched. */
   readonly after: Map<number, Array<() => void>>;
 }
 
@@ -81,8 +63,6 @@ const Prefab = definePrefab([{ def: Marker, defaults: { v: 0 } }]);
 let counter = 0;
 
 const opened: World[] = [];
-
-/** Stop every world a test opened. Call it in `afterEach`. */
 export async function closeWorlds(): Promise<void> {
   for (const world of opened.splice(0)) await world.handle.dispose();
 }
@@ -119,7 +99,6 @@ export async function openWorld(dim: Dim): Promise<World> {
     kept = true;
     return world;
   } finally {
-    // A world that was not handed to the test is released here; the others by `closeWorlds`.
     if (!kept) await handle.dispose();
   }
 }
@@ -134,10 +113,7 @@ function heard(world: World, contact: Contact, afterExit: boolean): Heard {
   };
 }
 
-/**
- * A scene `name` with a ball, a ground, a system and the `onContact` of the ball. A `far` ground
- * is never touched. `keepAlive` makes the scene sleep its entities when it is left by a `push`.
- */
+/** A scene with a ball, a ground (a `far` one is never touched), a system and the ball's `onContact`. */
 export async function makeTown(
   world: World,
   name: string,
@@ -180,7 +156,6 @@ export async function makeTown(
   return { name, scene, system, actor, ids, flags };
 }
 
-/** Register `towns` on the engine and enter the first one. */
 export async function enter(world: World, ...towns: Town[]): Promise<void> {
   const first = towns[0];
   if (first === undefined) return;
@@ -191,11 +166,10 @@ export async function enter(world: World, ...towns: Town[]): Promise<void> {
   );
 }
 
-/** Advance until frame `last` (frames count from 1). */
 export async function runTo(world: World, last: number): Promise<void> {
   while (world.frame < last) {
     world.frame += 1;
-    await world.handle.advance(1, STEP);
+    await world.handle.advance(1, 1 / 60);
   }
 }
 
@@ -206,7 +180,6 @@ export function afterStep(world: World, frame: number, action: () => void): void
   world.after.set(frame, actions);
 }
 
-/** Sleep (`dormant`) or wake the body of `id`, as the scene runtime does. */
 export function setDormant(world: World, id: EntityId, dormant: boolean): void {
   if (!setEntityDormant(world.engine, id, dormant)) throw new Error("scene-contacts: no entity");
 }
@@ -223,13 +196,7 @@ export function tally(list: readonly Heard[], from: number, to: number): Count {
   return { started, stopped: inside.length - started };
 }
 
-/** The tally of the three listeners of `town`, in a fixed shape. */
-export function tallies(
-  world: World,
-  town: Town,
-  from: number,
-  to: number,
-): Record<"global" | "system" | "actor", Count> {
+export function tallies(world: World, town: Town, from: number, to: number): Seen {
   return {
     global: tally(world.global, from, to),
     system: tally(town.system, from, to),
@@ -237,24 +204,72 @@ export function tallies(
   };
 }
 
-/**
- * A contact delivered in frame 21, then the ball sleeps from frame 30 and wakes in frame 35 (`away`
- * moves it off the ground at the wake), run to frame 60.
- */
-export async function sleepAfterContact(
+export type Seen = Record<"global" | "system" | "actor", Count>;
+
+interface Plan {
+  readonly sleep: number;
+  readonly wake: number;
+  readonly away: boolean;
+}
+
+/** A keepAlive Town entered and run to frame `last`; the ball sleeps and wakes as `plan` says. */
+export async function sleepRun(
   dim: Dim,
-  away: boolean,
+  last: number,
+  plan?: Plan,
 ): Promise<{ world: World; town: Town }> {
   const world = await openWorld(dim);
   const town = await makeTown(world, "Town", { keepAlive: true, far: false });
   await enter(world, town);
   const [ball] = town.ids;
   if (ball === undefined) throw new Error("the ball was not spawned");
-  afterStep(world, 30, () => setDormant(world, ball, true));
-  afterStep(world, 35, () => {
-    setDormant(world, ball, false);
-    if (away) dim.moveAway(world.handle, ball);
-  });
-  await runTo(world, 60);
+  if (plan !== undefined) {
+    afterStep(world, plan.sleep, () => setDormant(world, ball, true));
+    afterStep(world, plan.wake, () => {
+      setDormant(world, ball, false);
+      if (plan.away) dim.moveAway(world.handle, ball);
+    });
+  }
+  await runTo(world, last);
   return { world, town };
+}
+
+/** Contact in `Left` (frame 21), then `replace("Next")` in frame 30, run to frame 90. */
+export async function replaceRun(dim: Dim) {
+  const world = await openWorld(dim);
+  const left = await makeTown(world, "Left", { keepAlive: true, far: false });
+  const next = await makeTown(world, "Next", { keepAlive: false, far: false });
+  await enter(world, left, next);
+  await runTo(world, 30);
+  const before = tallies(world, left, 1, 30);
+  await world.engine.inject("scenes").replace("Next");
+  await runTo(world, 90);
+  const leftIds = new Set<EntityId>(left.ids);
+  const naming = (list: readonly Heard[]) =>
+    list.filter((item) => leftIds.has(item.a) || leftIds.has(item.b)).length;
+  const afterExit = (list: readonly Heard[]) => list.filter((item) => item.afterExit).length;
+  return {
+    leftHeardBefore: before,
+    leftAfterExit: { system: afterExit(left.system), actor: afterExit(left.actor) },
+    globalNamingLeftAfterExit: naming(world.global.filter((item) => item.frame > 30)),
+    nextStarted: tallies(world, next, 31, 90),
+    nextNamingLeft: naming(next.system) + naming(next.actor),
+    engineErrors: world.errors.length,
+  };
+}
+
+/** Engine A touches in frame 21; engine B has a ground it never touches; run both to frame 55. */
+export async function twoEnginesRun(dim: Dim) {
+  const [a, b] = [await openWorld(dim), await openWorld(dim)];
+  const townA = await makeTown(a, "Town", { keepAlive: true, far: false });
+  const townB = await makeTown(b, "Town", { keepAlive: true, far: true });
+  await enter(a, townA);
+  await enter(b, townB);
+  await Promise.all([runTo(a, 55), runTo(b, 55)]);
+  return {
+    aSystem: tally(townA.system, 1, 55),
+    bSystem: tally(townB.system, 1, 55),
+    bActor: tally(townB.actor, 1, 55),
+    bGlobal: tally(b.global, 1, 55),
+  };
 }

@@ -1,7 +1,4 @@
-/**
- * Starts the scenes of a test on a real engine. `startScenes` lives on `@gwenjs/core/bootstrap`,
- * a path a test may not name (the `core-dependency` rule of architecture/map.json); a fixture may.
- */
+/** `startScenes` lives on `@gwenjs/core/bootstrap`: a test may not name it (`core-dependency`), a fixture may. */
 import { startScenes } from "@gwenjs/core/bootstrap";
 import type { GwenEngine } from "@gwenjs/core";
 import type { SceneFactory } from "@gwenjs/core/scene";
