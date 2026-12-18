@@ -44,6 +44,13 @@ function refresh(slot: FrameSlot): void {
   slot.scope = slot.awake.length === 1 ? (slot.awake[0] ?? null) : null;
 }
 
+/** The scene scopes awake on `engine`, in entry order. Empty on an engine without ownership. */
+export function awakeScenes(engine: object): readonly GwenScope[] {
+  return slots.get(engine)?.awake ?? NONE_AWAKE;
+}
+
+const NONE_AWAKE: readonly GwenScope[] = [];
+
 /** `scene` is entered: it counts as awake. A no-op on an engine without ownership. */
 export function wakeScene(engine: object, scene: GwenScope): void {
   const slot = slots.get(engine);
