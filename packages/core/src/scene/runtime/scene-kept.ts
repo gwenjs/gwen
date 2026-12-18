@@ -3,6 +3,7 @@
 import type { GwenSceneName } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
 import type { Entry } from "./scene-history";
+import { wakeEntities } from "./scene-dormant";
 import { leaveInstance, sleepInstance, wakeInstance } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 
@@ -57,6 +58,8 @@ async function release(
 ): Promise<void> {
   kept.delete(entry);
   try {
+    // Its sleep set entities dormant that nothing else wakes: hand them back before it goes.
+    wakeEntities(engine, instance.scope);
     await run(() => leaveInstance(engine, instance));
   } catch (error) {
     engine.logger.child("scene-setup").error("a kept scene failed to be destroyed", {

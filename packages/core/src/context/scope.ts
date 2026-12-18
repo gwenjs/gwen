@@ -29,7 +29,7 @@ import { isUpdateHook, ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
-import { globalHandlers, KEEPALIVE, ownerOfBorn, realStep } from "./scope-halt.js";
+import { sceneHandlers, KEEPALIVE, ownerOfBorn, realStep } from "./scope-halt.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 
 let _scopeIdCounter = 0;
@@ -229,18 +229,13 @@ export class GwenScope implements IGwenScope {
         tracked = withSystemDepth(realEngineOf(scopeEngine), guarded);
       }
     }
+    // A handler of a scene, or of a scope it owns, tells the entity recorder it is the scene's (under the real step, which unwraps to it).
+    if (KEEPALIVE && (this.owner !== null || this.meta.type === "scene")) {
+      tracked = sceneHandlers.wrap?.(this, tracked) ?? tracked;
+    }
     // A real-time scope reads the real step on every update-phase hook. Chosen once, here, and
     // outside the guard so a scope that later moves to the simulation clock can unwrap it.
     if (this.realTime && isUpdateHook(name)) tracked = realStep(this, tracked);
-    // A system no scene owns keeps its entities out of a scene's sleep.
-    if (
-      KEEPALIVE &&
-      this.owner === null &&
-      this.meta.type === "system" &&
-      globalHandlers.wrap !== null
-    ) {
-      tracked = globalHandlers.wrap(engineKey(this.engine), tracked);
-    }
     const unsub = this._hookable.hook(name, tracked as GwenRuntimeHooks[K]); // boundary: tracked is the untyped wrapper; hook() wants the intersection of every hook signature for a generic K
     return () => {
       unsub();
