@@ -6,6 +6,8 @@ export interface LayoutAmbient {
   readonly chunkSize: number | undefined;
   /** Receives the load of every non-lazy layout created meanwhile. */
   track(loading: Promise<void>): void;
+  /** Read on each chunk step: true defers the step to a later frame. Absent: never deferred. */
+  readonly held?: () => boolean;
 }
 
 /** Set by a host around its setup. `null` everywhere else. */
