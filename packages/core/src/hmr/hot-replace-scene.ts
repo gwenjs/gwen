@@ -36,6 +36,7 @@ import type {
   SceneFactory,
   SceneRegistry,
 } from "../scene/runtime/define-scene.js";
+import type { SceneInstance } from "../scene/runtime/scene-instances.js";
 import type { SystemHandle } from "../scene/runtime/system-handle.js";
 import type { GwenHotReport } from "./types.js";
 
@@ -158,13 +159,12 @@ function emitSetupFailure(engine: ScopeEngine, name: string, error: unknown): vo
   });
 }
 
-/** The inline actors the live instances of scene `name` asked `useActor` for, by actor name. */
+/** The inline actors of `instances`, by actor name. */
 function actorsOf(
-  engine: ScopeEngine,
-  name: string,
+  instances: readonly SceneInstance[],
 ): Map<string, ActorDefinition<unknown, unknown>> {
   const found = new Map<string, ActorDefinition<unknown, unknown>>();
-  for (const instance of sceneInstancesOf(engine, name)) {
+  for (const instance of instances) {
     for (const plugin of instance.actors ?? []) {
       const definition = actorOwnerOf(plugin);
       if (definition !== undefined) found.set(definition.__actorName__, definition);
@@ -173,13 +173,15 @@ function actorsOf(
   return found;
 }
 
-/** An actor the new code defines under an installed name takes over the instances of the old one. */
+/**
+ * An actor the new code defines under an installed name takes over the instances of the old one.
+ * Runs once the new factory ran and before the new scene enters: `onEnter` can spawn it then.
+ */
 async function swapActors(
-  engine: ScopeEngine,
-  name: string,
   before: ReadonlyMap<string, ActorDefinition<unknown, unknown>>,
+  built: SceneInstance,
 ): Promise<void> {
-  for (const [actor, definition] of actorsOf(engine, name)) {
+  for (const [actor, definition] of actorsOf([built])) {
     const previous = before.get(actor);
     if (previous !== undefined && previous !== definition) {
       await hotReplaceActor(previous, definition);
@@ -222,13 +224,13 @@ async function swapInRuntime(
   for (const engine of engines) {
     const blocker = blockerOf(engine, name);
     if (blocker !== undefined) return { count, report: reload(name, "plugin-in-use", blocker) };
-    const before = actorsOf(engine, name);
+    const before = actorsOf(sceneInstancesOf(engine, name));
     try {
-      if ((await sceneRuntimeOf(engine).hotReplace(next)) > 0) count += 1;
+      const swapped = sceneRuntimeOf(engine).hotReplace(next, (built) => swapActors(before, built));
+      if ((await swapped) > 0) count += 1;
     } catch {
       // Reported once by the scene runtime. The engine keeps no instance until the next save.
     }
-    await swapActors(engine, name, before);
   }
   return { count };
 }

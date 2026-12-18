@@ -23,7 +23,7 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
-import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
+import { actorDev, fillActorDev } from "../../actor/runtime/dev-seam";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
@@ -79,19 +79,21 @@ export interface SceneInstance {
 }
 
 /**
- * Dev only: collect the actor plugins `useActor` registers while a factory runs, so a swap can
- * pair the actors of the old and the new code. Nothing is installed: actors are installed by `use`.
+ * Dev only: collect the actor plugins `useActor` is called with while a factory runs, so a swap can
+ * pair the actors of the old and the new code. `useActor` tells the dev side about each handle:
+ * this wraps that call for the factory only. Nothing is provided on the engine and nothing is installed.
+ * @returns the function that puts the previous dev side back.
  */
-function collectActors(engine: SceneEngine, actors: GwenPlugin[]): () => void {
-  let open = true;
-  engine.provide(SCENE_REGISTRAR_KEY, {
-    register(plugin) {
-      if (open && !actors.includes(plugin)) actors.push(plugin);
+function collectActors(actors: GwenPlugin[]): () => void {
+  const previous = actorDev();
+  fillActorDev({
+    ...previous,
+    trackActorHandle(definition, engine, drop) {
+      if (!actors.includes(definition._plugin)) actors.push(definition._plugin);
+      previous.trackActorHandle(definition, engine, drop);
     },
   });
-  return () => {
-    open = false;
-  };
+  return () => fillActorDev(previous);
 }
 
 /** The state of one engine: its live instances in creation order. */
@@ -242,7 +244,7 @@ export function createInstance(
   if (KEEPALIVE && scene.options?.keepAlive === true) watchEntities(engine, scope);
   const frames: FrameRequest[] = [];
   const actors: GwenPlugin[] = [];
-  const closeActors = __GWEN_DEV__ ? collectActors(engine, actors) : undefined;
+  const closeActors = __GWEN_DEV__ ? collectActors(actors) : undefined;
   try {
     _runInSceneContext(ctx, () =>
       collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
