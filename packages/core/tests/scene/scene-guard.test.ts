@@ -10,6 +10,7 @@ import { defineScene, onEnter, onExit } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import {
   boot,
+  gate,
   manifestOf,
   navigatorOf,
   plainScenes,
@@ -188,6 +189,33 @@ describe("canEnter guards", () => {
     expect({ result, current: navigator.current }).toEqual({
       result: { ok: false, reason: "denied", message: "late" },
       current: "Home",
+    });
+  });
+
+  it("a guard still pending when the engine stops resolves stopped", async () => {
+    const log: string[] = [];
+    const [reached, hold] = [gate(), gate()];
+    const { engine, navigator } = await start(
+      "Home",
+      logged("Home", log),
+      defineScene("Next", () => {}, {
+        canEnter: async () => {
+          reached.open();
+          await hold.promise;
+          return true;
+        },
+      }),
+    );
+    const pending = navigator.replace("Next");
+    await reached.promise;
+
+    const stopping = engine.stop();
+    hold.open();
+    await stopping;
+
+    expect({ result: await pending, log }).toEqual({
+      result: { ok: false, reason: "stopped" },
+      log: ["enter Home", "exit Home"],
     });
   });
 

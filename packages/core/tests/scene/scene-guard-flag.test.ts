@@ -32,4 +32,40 @@ describe("canEnter and the sceneGuards flag", () => {
       plain: "Plain",
     });
   });
+
+  it("a redirect of a push needs the flag of its target", async () => {
+    vi.stubGlobal("__GWEN_SCENE_HISTORY__", false);
+    vi.resetModules();
+    const { startScenes } = await import("../../src/bootstrap.js");
+    const { createEngine } = await import("../../src/node.js");
+    const { defineScene } = await import("../../src/scene-entry.js");
+    const engine = await createEngine({ maxEntities: 64 });
+    try {
+      await engine.startExternal();
+      const scenes = [
+        defineScene("Home", () => {}),
+        defineScene("Login", () => {}),
+        defineScene("Menu", () => {}, {
+          overlay: "modal",
+          canEnter: () => ({ kind: "redirect", scene: "Login" }),
+        }),
+      ];
+      await startScenes(engine, (registry) => scenes.forEach((s) => registry.register(s)), "Home");
+      const navigator = engine.inject("scenes");
+
+      const direct = await navigator.push("Login").catch((error: unknown) => error);
+      const redirected = await navigator.push("Menu").catch((error: unknown) => error);
+
+      expect({ direct, redirected, history: navigator.history }).toMatchObject({
+        direct: { code: CoreErrorCodes.FEATURE_DISABLED },
+        redirected: {
+          code: CoreErrorCodes.FEATURE_DISABLED,
+          message: expect.stringContaining("sceneHistory"),
+        },
+        history: ["Home"],
+      });
+    } finally {
+      await engine.stop();
+    }
+  });
 });
