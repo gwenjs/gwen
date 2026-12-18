@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getCurrentScope } from "@gwenjs/kit";
 
 import { startScenes } from "../../src/bootstrap.js";
-import { useHook } from "../../src/index.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
 import { defineSystem, useTimer } from "../../src/system/index.js";
 import { TweenPlugin } from "../../src/tween/engine-plugin";
