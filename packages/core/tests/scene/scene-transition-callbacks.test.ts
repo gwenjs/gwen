@@ -156,7 +156,8 @@ describe("the transition callbacks", () => {
   it("a leave hook that ends after the cut runs no later callback", async () => {
     const log: string[] = [];
     const A = scene("A", [() => void log.push("exit")]);
-    const { engine, navigator } = await started([A, scene("B")]);
+    const B = scene("B", [], [() => void log.push("enter")]);
+    const { engine, navigator } = await started([A, B]);
     const hook = gate();
     engine.hooks.hook("scene:transition:leave", () => hook.promise);
 
@@ -164,7 +165,8 @@ describe("the transition callbacks", () => {
     hook.open();
     await frames(engine, 2);
 
-    expect({ seen, log }).toEqual({ seen: CUT_LEAVE, log: [] });
+    // B is in after the cut (its enter callback ran); the late hook starts no `onTransitionExit`.
+    expect({ seen, log }).toEqual({ seen: CUT_LEAVE, log: ["enter"] });
   });
 
   it("an enter callback that ends after the cut runs no later hook", async () => {
