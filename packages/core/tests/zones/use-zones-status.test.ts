@@ -9,7 +9,7 @@ const show = (events: GwenZoneEvent[]): string =>
   events.map((e) => `${e.scene}:${e.zone}:${e.previous}>${e.status}`).join(" ");
 
 describe("useZones status and scopes", () => {
-  it("zone:status gives one ordered event per change", async () => {
+  it("status events per load include spawning", async () => {
     const { engine, world, streamer, errors } = await w.launch(2, 1);
     await w.frames(engine, 3); // no listener yet: nothing throws, nothing reaches the error bus
     const silent = `${streamer.loaded.join()}/${errors.length}`;
@@ -27,12 +27,12 @@ describe("useZones status and scopes", () => {
     await w.navigatorOf(engine).replace("Away");
     await w.frames(engine, 3);
     expect([silent, moved, removed, show(heard), errors.length].join(" | ")).toBe(
-      "Z0/0 | World:Z0:active>unloaded World:Z1:unloaded>loading World:Z1:loading>active | " +
-        "3/Z0 | World:Z0:active>unloaded | 0",
+      "Z0/0 | World:Z0:active>unloaded World:Z1:unloaded>loading World:Z1:loading>spawning " +
+        "World:Z1:spawning>active | 4/Z0 | World:Z0:active>unloaded | 0",
     );
   });
 
-  it("a rejecting zone:status listener gives ZONE_HOOK_FAILED", async () => {
+  it("rejecting listener gives three hook failures", async () => {
     const { engine, streamer, errors } = await w.launch(1, 1);
     engine.hooks.hook("zone:status", async () => {
       await Promise.resolve();
@@ -41,7 +41,7 @@ describe("useZones status and scopes", () => {
     await w.frames(engine, 3);
     const seen = errors.map((event) => `${event.code}@${event.source}`).join();
     expect(`${seen} ${streamer.loaded.join()} ${streamer.status("Z0")}`).toBe(
-      "CORE:ZONE_HOOK_FAILED@zone:Z0,CORE:ZONE_HOOK_FAILED@zone:Z0 Z0 active",
+      Array(3).fill("CORE:ZONE_HOOK_FAILED@zone:Z0").join() + " Z0 active",
     );
   });
 

@@ -5,7 +5,7 @@ import type { GwenErrorPayload } from "@gwenjs/schema";
 import type { GwenEngine } from "../../src/index.js";
 import { defineScene } from "../../src/scene-entry.js";
 import type { ZoneContext } from "../../src/zone-entry.js";
-import { boot, manifestOf } from "../scene/support/scene-nav-harness.js";
+import { boot, frames, manifestOf } from "../scene/support/scene-nav-harness.js";
 import { ZONE_ENTRY_FILE, defineZoneOf, useZonesOf } from "./zone-support.js";
 import type { UseZones } from "./zone-support.js";
 
@@ -13,7 +13,30 @@ import type { UseZones } from "./zone-support.js";
 export * from "../scene/support/scene-nav-harness.js";
 export type Streamer = ReturnType<UseZones>;
 export type StreamOptions = Parameters<UseZones>[1];
+export type Streaming = Partial<StreamOptions> & { readonly chunkSize?: number };
 export const entities = (engine: GwenEngine): number => engine.getStats().entityCount;
+export const tick = (): Promise<void> => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/** Entities spawned in each of the next `count` frames, as `a,b,c`. */
+export async function spawnsPer(engine: GwenEngine, count: number): Promise<string> {
+  const spawned: number[] = [];
+  for (let frame = 0; frame < count; frame += 1) {
+    const before = entities(engine);
+    await frames(engine, 1);
+    spawned.push(entities(engine) - before);
+  }
+  return spawned.join();
+}
+
+/** A layout of `count` rocks. */
+export function rocksLayout(count: number) {
+  const Rock = actor.definePrefab([]);
+  return actor.defineLayout(() => {
+    const refs: Record<string, ReturnType<typeof actor.placePrefab>> = {};
+    for (let i = 0; i < count; i += 1) refs[`r${i}`] = actor.placePrefab(Rock);
+    return refs;
+  });
+}
 
 /** `count` zones side by side (zone i covers x in [i*100, i*100+100]), `rocks` rocks each. */
 export async function row(
@@ -23,12 +46,7 @@ export async function row(
   zoneOptions: Record<string, unknown> = {},
 ) {
   const define = await defineZoneOf(ZONE_ENTRY_FILE);
-  const Rock = actor.definePrefab([]);
-  const Rocks = actor.defineLayout(() => {
-    const refs: Record<string, ReturnType<typeof actor.placePrefab>> = {};
-    for (let i = 0; i < rocks; i += 1) refs[`r${i}`] = actor.placePrefab(Rock);
-    return refs;
-  });
+  const Rocks = rocksLayout(rocks);
   const zones = Array.from({ length: count }, (_, i) =>
     define(`Z${i}`, {
       area: { x: i * 100, y: 0, width: 100, height: 100 },
@@ -50,7 +68,7 @@ export async function row(
     names: zones.map((zone) => zone.zoneName),
     focus,
     focusCalls,
-    options: (more: Partial<StreamOptions> = {}): StreamOptions => ({
+    options: (more: Streaming = {}): StreamOptions => ({
       focus: watched,
       loadDistance: 20,
       unloadDistance: 60,
@@ -66,15 +84,18 @@ export async function launch(
     extra?: (zone: ZoneContext<unknown>) => void;
     zoneOptions?: Record<string, unknown>;
     before?: (world: Awaited<ReturnType<typeof row>>) => void;
+    options?: Streaming;
+    ready?: (engine: GwenEngine) => Promise<unknown>;
   } = {},
 ) {
   const engine = await boot();
+  await config.ready?.(engine);
   const world = await row(count, rocks, config.extra, config.zoneOptions);
   const useZones = await useZonesOf(ZONE_ENTRY_FILE);
   let streamer: Streamer | undefined;
   const World = defineScene("World", () => {
     config.before?.(world);
-    streamer = useZones(world.zones, world.options());
+    streamer = useZones(world.zones, world.options(config.options));
   });
   const Away = defineScene("Away", () => {});
   await startScenes(engine, manifestOf(World, Away), "World");
