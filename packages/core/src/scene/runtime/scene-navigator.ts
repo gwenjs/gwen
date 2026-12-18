@@ -30,6 +30,8 @@ import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
+import { handled, trapped, watchWait } from "./scene-await-trap";
+import { transitionGate } from "./scene-transition";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 type Params = Record<string, unknown> | undefined;
@@ -61,6 +63,9 @@ interface Navigation {
   leaving: GwenSceneName | null;
   pending: Request | null;
   running: Request | null;
+  /** Dev: the `onEnter` and `onExit` runs in flight, and the frames a request waited behind one. */
+  handlers: number;
+  waitFrames: number;
 }
 
 const SUPERSEDED: NavigationResult = { ok: false, reason: "superseded" };
@@ -77,13 +82,18 @@ function inFrame(nav: Navigation): boolean {
   return readInFrame(unwrapEngine(nav.engine));
 }
 
+/** Run an enter or an exit. In dev it counts as a handler in flight, for the await trap. */
+function inHandler(nav: Navigation, run: () => Promise<void>): Promise<void> {
+  return __GWEN_DEV__ ? handled(nav, run) : run();
+}
+
 /** Leave `from`. A failed leave drops the top history entry: that scene is gone. */
 async function leaveScene(nav: Navigation, from: SceneInstance): Promise<void> {
   const { engine } = nav;
   await engine.hooks.callHook("scene:beforeLeave", from.name);
   try {
     try {
-      await leaveInstance(engine, from);
+      await inHandler(nav, () => leaveInstance(engine, from));
     } finally {
       nav.current = null; // destroyed or not, it is never left a second time
     }
@@ -114,7 +124,7 @@ async function enterScene(
     await reportFailure(engine, scene.sceneName, error);
     throw error;
   }
-  await enterInstance(engine, instance, from, params);
+  await inHandler(nav, () => enterInstance(engine, instance, from, params));
   return instance;
 }
 
@@ -164,6 +174,7 @@ async function moveScene(
   nav.leaving = from?.name ?? null;
   try {
     try {
+      if (from !== null) await transitionGate(engine, "leave", from.name, target.name);
       await closeAllOverlays(nav);
       if (from !== null) await leaveScene(nav, from);
     } catch (error) {
@@ -184,6 +195,7 @@ async function moveScene(
     release();
   }
   await engine.hooks.callHook("scene:enter", target.name, target.params);
+  if (from !== null) await transitionGate(engine, "enter", from.name, target.name);
   return { ok: true, scene: target.name, from: from?.name ?? null };
 }
 
@@ -208,7 +220,7 @@ async function leaveOverlay(nav: Navigation, overlay: Overlay): Promise<void> {
   const { engine, overlays } = nav;
   try {
     await engine.hooks.callHook("scene:beforeLeave", overlay.instance.name);
-    await leaveInstance(engine, overlay.instance);
+    await inHandler(nav, () => leaveInstance(engine, overlay.instance));
     await engine.hooks.callHook("scene:leave", overlay.instance.name);
   } finally {
     const at = overlays.list.indexOf(overlay);
@@ -412,7 +424,12 @@ function same(a: Request, b: Pick<Request, "verb" | "name" | "params" | "clearHi
   );
 }
 
-/** Queue the call, or give back the promise of an identical one pending or running. */
+/**
+ * Queue the call, or give back the promise of an identical one pending or running. In dev, a
+ * request awaited inside the `onEnter` or `onExit` it waits for rejects with
+ * `CORE:SCENE_NAV_AWAIT_IN_HANDLER`. A production build has no trap: such an await does not settle
+ * (DECISIONS 34); call the navigation without `await` there.
+ */
 function submit(
   nav: Navigation,
   verb: Verb,
@@ -428,10 +445,14 @@ function submit(
   if (running !== null) running.superseded = true;
   let resolve: Request["resolve"] = () => {};
   let reject: Request["reject"] = () => {};
-  const promise = new Promise<NavigationResult>((ok, fail) => {
+  const executor = (ok: Request["resolve"], fail: Request["reject"]): void => {
     resolve = ok;
     reject = fail;
-  });
+  };
+  // Dev: awaiting a request asked inside a handler rejects, as it would never end.
+  const promise: Promise<NavigationResult> = __GWEN_DEV__
+    ? trapped(executor, ask, nav, nav.handlers > 0)
+    : new Promise<NavigationResult>(executor);
   nav.pending = { ...ask, superseded: false, promise, resolve, reject };
   if (!inFrame(nav)) queueMicrotask(() => drain(nav));
   return promise;
@@ -472,6 +493,8 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     leaving: null,
     pending: null,
     running: null,
+    handlers: 0,
+    waitFrames: 0,
   };
   const navigator: GwenSceneNavigator = {
     get entries() {
@@ -510,6 +533,7 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
   // Made once: a frame of this engine calls it at its end and allocates only when a request waits.
   setAfterFrame(key, () => {
     if (nav.pending !== null) queueMicrotask(() => drain(nav));
+    if (__GWEN_DEV__) watchWait(engine, nav, nav.running === null ? null : nav.pending);
   });
   const navigation: SceneNavigation = { navigator, scenes: nav.scenes };
   navigations.set(key, navigation);
