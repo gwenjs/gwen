@@ -30,7 +30,7 @@ import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
 import { ownerOfBorn } from "./scope-halt.js";
-import { ownBy } from "./scope-own.js";
+import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 
 let _scopeIdCounter = 0;
 
@@ -130,8 +130,19 @@ export class GwenScope implements IGwenScope {
     // A listener may change the state again. The nested call told everyone: stop this round.
     for (const fn of this._stateFns.slice()) {
       if (this._seen !== state) return;
-      fn(state, previous);
+      try {
+        fn(state, previous);
+      } catch (error) {
+        this._reportListener(error);
+      }
     }
+  }
+
+  /** A state listener threw: tell the error bus. The cascade and the other listeners go on. */
+  private _reportListener(error: unknown): void {
+    const engine: unknown = this.engine;
+    if (isScopeEngine(engine)) emitHookFailure(engine, this.meta.id, "onStateChange", error);
+    else this._logFailure(error);
   }
 
   /** The stop level of this scope alone: 0 running, 1 covered, 2 asleep. @internal */
@@ -191,7 +202,7 @@ export class GwenScope implements IGwenScope {
         real,
         ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
       );
-      if (this.owner !== null) this.owner._owned = ownBy(this.owner._owned, this);
+      if (this.owner !== null) (this.owner._owned ??= new Set()).add(this);
     }
   }
 
