@@ -134,6 +134,7 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * @param name    Unique scene name (used by the engine router).
  * @param factory Called once at bootstrap to declare systems and hooks.
  * @param options Options of the scene. Kept as data on the returned `SceneFactory`.
+ * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.overlay` is set and the build has the feature `sceneStack` off.
  *
  * @example
  * ```typescript
