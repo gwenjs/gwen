@@ -63,6 +63,48 @@ describe("scene lean bundle", () => {
   });
 });
 
+/** The `source` of the errors a zone rebuilt by a hot swap reports. A minifier keeps a string literal. */
+const HOT_MARKER = "zone-hot-swap";
+const zoneFixture = path.join(repoRoot, "packages/vite/tests/fixtures/zone-hot-lean");
+const coreDist = (file: string): string => path.join(repoRoot, "packages/core/dist", file);
+
+/** A build of `zone-hot-lean`, a scene that calls `useZones`, with no HMR runtime. */
+async function buildZones(devBuild: boolean): Promise<string> {
+  const result = await build({
+    root: zoneFixture,
+    configFile: false,
+    logLevel: "silent",
+    mode: "production",
+    resolve: {
+      alias: {
+        "@gwenjs/core/bootstrap": coreDist("bootstrap.js"),
+        "@gwenjs/core/scene": coreDist("scene-entry.js"),
+        "@gwenjs/core/zone": coreDist("zone-entry.js"),
+      },
+    },
+    define: { __GWEN_DEV__: String(devBuild), __GWEN_SCENE_NAV__: "true" },
+    build: {
+      write: false,
+      minify: true,
+      lib: { entry: path.join(zoneFixture, "src/main.ts"), formats: ["es"], fileName: "out" },
+    },
+  });
+  return (Array.isArray(result) ? result : [result])
+    .flatMap((group) => ("output" in group ? group.output : []))
+    .flatMap((item) => (item.type === "chunk" ? [item.code] : []))
+    .join("\n");
+}
+
+describe("zone hot bundle", () => {
+  it("dev build holds the marker, prod does not", async () => {
+    const built = { dev: await buildZones(true), prod: await buildZones(false) };
+    expect([built.dev.includes(HOT_MARKER), built.prod.includes(HOT_MARKER)]).toEqual([
+      true,
+      false,
+    ]);
+  });
+});
+
 /** The event name `holdWhenHidden` listens to. A minifier keeps a string literal. */
 const HOLD_MARKER = "visibilitychange";
 const lightApp = path.join(repoRoot, "packages/vite/tests/fixtures/app-light");
