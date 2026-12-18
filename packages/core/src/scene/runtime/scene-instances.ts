@@ -17,6 +17,7 @@ import {
 } from "../../context/scope-halt.js";
 import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
+import { _collectFrameHooks } from "../../system/runtime/define-system.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
@@ -64,6 +65,10 @@ export interface SceneInstance {
   asleep: boolean;
   /** The scope of the current entry, a child of `scope`: what `onEnter` makes lives in it. */
   entry: GwenScope | null;
+  /** The frame hooks the factory asked for, each a function that hooks one and returns its unhook. */
+  readonly frames: readonly (() => () => void)[];
+  /** The unhook of each frame hook now live: set once `onEnter` ended, emptied at `onExit`. */
+  unhooks: (() => void)[];
   readonly installed: string[];
   /** Dev only: the params the entry got, for a hot swap that enters the new code with them. */
   params?: Record<string, unknown> | undefined;
@@ -125,13 +130,27 @@ async function exitInstance(
   instance: SceneInstance,
   info: SceneExitInfo,
 ): Promise<void> {
-  for (const cb of instance.onExit) {
-    try {
-      await engine.run(() => cb(info));
-    } catch (error) {
-      emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+  try {
+    for (const cb of instance.onExit) {
+      try {
+        await engine.run(() => cb(info));
+      } catch (error) {
+        emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+      }
     }
+  } finally {
+    unhookFrames(instance);
   }
+}
+
+/** Hook the frame hooks of `instance`: called once its `onEnter` callbacks all ended. */
+function hookFrames(instance: SceneInstance): void {
+  instance.unhooks = instance.frames.map((install) => install());
+}
+
+/** Unhook the frame hooks of `instance`, once. */
+function unhookFrames(instance: SceneInstance): void {
+  for (const unhook of instance.unhooks.splice(0)) unhook();
 }
 
 /** What `onExit` gets at `engine.stop()`. */
@@ -196,8 +215,13 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
       clock === "real" || (clock === undefined && scene.options?.overlay === "modal");
   }
   if (KEEPALIVE && scene.options?.keepAlive === true) watchEntities(engine, scope);
+  const frames: (() => () => void)[] = [];
   try {
-    _runInSceneContext(ctx, () => scope.run(scene.factory));
+    _runInSceneContext(ctx, () =>
+      _collectFrameHooks({ scope, add: (install) => void frames.push(install) }, () =>
+        scope.run(scene.factory),
+      ),
+    );
   } catch (error) {
     if (KEEPALIVE) unwatchEntities(scope);
     try {
@@ -223,6 +247,8 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     entered: false,
     asleep: false,
     entry: null,
+    frames,
+    unhooks: [],
     installed: [],
   };
   runtime.live.push(instance);
@@ -304,6 +330,7 @@ export async function enterInstance(
   }
   // `engine.stop()` destroyed it, and dropped the runtime with the engine.
   if (runtimes.peek(engine)?.live.includes(instance) !== true) return false;
+  hookFrames(instance);
   for (const handle of instance.handles) handle._sceneResume();
   instance.entered = true;
   wakeScene(unwrapEngine(engine), instance.scope);
@@ -391,6 +418,7 @@ export async function wakeInstance(
     await failInstance(engine, instance, instance.installed, error);
     throw error;
   }
+  hookFrames(instance);
   for (const handle of instance.handles) handle._sceneResume();
   wakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);

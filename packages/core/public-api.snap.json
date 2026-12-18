@@ -207,7 +207,9 @@
       "onTransitionEnter",
       "onTransitionExit",
       "redirect",
+      "useOwnerScene",
       "useSceneRouter",
+      "useScenes",
       "useSystem"
     ],
     "types": [

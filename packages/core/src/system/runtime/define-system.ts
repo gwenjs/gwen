@@ -49,6 +49,7 @@ import {
   type SystemInstall,
 } from "./dev-seam.js";
 import { GwenScope } from "../../context/scope.js";
+import { ContextSlot } from "../../engine/context-slot.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
@@ -68,6 +69,28 @@ type RenderFn = (alpha: number) => void;
 // ─── Lifecycle composables ───────────────────────────────────────────────────
 
 /**
+ * The frame hooks of a scene factory, collected while it runs. The scene runtime hooks them once
+ * `onEnter` ended and unhooks them at `onExit`.
+ * @internal
+ */
+export interface FrameSink {
+  /** The scene scope the factory runs in: only a call made in it is collected. */
+  readonly scope: GwenScope;
+  /** Keep `install`: it hooks the handler and returns the function that unhooks it. */
+  add(install: () => () => void): void;
+}
+
+const frameSink = /* @__PURE__ */ new ContextSlot<FrameSink>();
+
+/**
+ * Run `fn` (a scene factory) so that its frame composables are collected in `sink`.
+ * @internal
+ */
+export function _collectFrameHooks<T>(sink: FrameSink, fn: () => T): T {
+  return frameSink.run(sink, fn);
+}
+
+/**
  * Returns the active scope when it is a system or an actor scope.
  *
  * A scene factory and a plugin setup run in a scope too (`scene`, `plugin`).
@@ -85,16 +108,28 @@ function frameScope(composable: string): GwenScope {
 }
 
 /**
+ * Collect `install` when a scene factory runs under `startScenes` and its scene scope is current.
+ * A factory of another path (the old router, the lean start) has no sink: the caller throws.
+ */
+function collect(install: (scope: GwenScope) => () => void): boolean {
+  const sink = frameSink.get();
+  const scope = GwenScope.current();
+  if (sink === null || scope === null || scope !== sink.scope) return false;
+  sink.add(() => install(scope));
+  return true;
+}
+
+/**
  * Registers a callback to run every frame during the `engine:before-update`
  * phase — before physics. Must be called synchronously inside a
  * {@link defineSystem} setup callback or a {@link defineActor} factory.
  *
  * @param fn - Callback receiving delta time in seconds.
- * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system or an actor factory.
+ * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onBeforeUpdate(fn: UpdateFn): void {
-  const scope = frameScope("onBeforeUpdate");
-  scope.hook("engine:before-update", fn);
+  if (collect((scope) => scope.hook("engine:before-update", fn))) return;
+  frameScope("onBeforeUpdate").hook("engine:before-update", fn);
 }
 
 /**
@@ -103,11 +138,11 @@ export function onBeforeUpdate(fn: UpdateFn): void {
  * setup callback or a {@link defineActor} factory.
  *
  * @param fn - Callback receiving delta time in seconds.
- * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system or an actor factory.
+ * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onUpdate(fn: UpdateFn): void {
-  const scope = frameScope("onUpdate");
-  scope.hook("engine:update", fn);
+  if (collect((scope) => scope.hook("engine:update", fn))) return;
+  frameScope("onUpdate").hook("engine:update", fn);
 }
 
 /**
@@ -116,11 +151,11 @@ export function onUpdate(fn: UpdateFn): void {
  * callback or a {@link defineActor} factory.
  *
  * @param fn - Callback receiving delta time in seconds.
- * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system or an actor factory.
+ * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onAfterUpdate(fn: UpdateFn): void {
-  const scope = frameScope("onAfterUpdate");
-  scope.hook("engine:after-update", fn);
+  if (collect((scope) => scope.hook("engine:after-update", fn))) return;
+  frameScope("onAfterUpdate").hook("engine:after-update", fn);
 }
 
 /**
@@ -130,11 +165,11 @@ export function onAfterUpdate(fn: UpdateFn): void {
  * {@link defineActor} factory.
  *
  * @param fn - Render callback. Receives `alpha`.
- * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system or an actor factory.
+ * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onRender(fn: RenderFn): void {
-  const scope = frameScope("onRender");
-  scope.hook("engine:render", fn);
+  if (collect((scope) => scope.hook("engine:render", fn))) return;
+  frameScope("onRender").hook("engine:render", fn);
 }
 
 // ─── DiscoverablePlugin ───────────────────────────────────────────────────────
