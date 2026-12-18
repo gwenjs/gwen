@@ -148,4 +148,103 @@ describe("scene cover clock", () => {
       },
     );
   });
+
+  /** A pool made by `Level`; `Pause` (modal) acquires from it in its factory, `Level` on request. */
+  async function sharedPool() {
+    const engine = await boot();
+    const seen: { steps: number[]; depths: number[] } = { steps: [], depths: [] };
+    const Unit = defineActor("CoverClockShared", Prefab, () =>
+      useHook("engine:update", (dt) => {
+        seen.steps.push(dt);
+        seen.depths.push(new Error().stack?.split("\n").length ?? 0);
+      }),
+    );
+    const UnitPool = defineActorPool(Unit, { size: 1 });
+    await engine.use(Unit._plugin);
+    await engine.use(UnitPool.plugin);
+    const hand: { acquire: () => void; release: () => void } = {
+      acquire: () => {},
+      release: () => {},
+    };
+    let acquireInLevel = false;
+    const Level = defineScene("Level", () => {
+      const pool = useActorPool(UnitPool);
+      let held: ReturnType<typeof pool.acquire> | null = null;
+      hand.acquire = () => {
+        held = pool.acquire();
+      };
+      hand.release = () => {
+        if (held !== null) pool.release(held);
+        held = null;
+      };
+      hand.acquire();
+      hand.release();
+      useHook("engine:update", () => {
+        if (!acquireInLevel) return;
+        acquireInLevel = false;
+        hand.acquire();
+      });
+    });
+    const Pause = defineScene(
+      "Pause",
+      () => {
+        hand.acquire();
+      },
+      { overlay: "modal" },
+    );
+    await startScenes(engine, manifestOf(Level, Pause), "Level");
+    await engine.advance(1 / 60);
+    return {
+      engine,
+      seen,
+      release: async () => {
+        hand.release();
+        await engine.advance(1 / 60);
+      },
+      reacquireInLevel: () => {
+        acquireInLevel = true;
+      },
+    };
+  }
+
+  it("a pooled actor acquired under a modal again and again keeps one call depth", async () => {
+    const limit = Error.stackTraceLimit;
+    Error.stackTraceLimit = Number.POSITIVE_INFINITY;
+    try {
+      const { engine, seen, release } = await sharedPool();
+      const depths: number[] = [];
+      for (let cycle = 0; cycle < 3; cycle++) {
+        await navigatorOf(engine).push("Pause");
+        seen.depths.length = 0;
+        await engine.advance(1 / 60);
+        depths.push(seen.depths.at(-1) ?? 0);
+        await release();
+        await navigatorOf(engine).back();
+      }
+
+      expect(depths[1]).toBe(depths[0]);
+      expect(depths[2]).toBe(depths[0]);
+    } finally {
+      Error.stackTraceLimit = limit;
+    }
+  });
+
+  it("a pooled actor re-acquired under the level after a modal gets the simulation step", async () => {
+    const { engine, seen, release, reacquireInLevel } = await sharedPool();
+    engine.timeScale = 0.5;
+    await navigatorOf(engine).push("Pause");
+    await engine.advance(1 / 60);
+    await release();
+    await navigatorOf(engine).back();
+    reacquireInLevel();
+    await engine.advance(1 / 60);
+    seen.steps.length = 0;
+    for (let frame = 0; frame < 3; frame++) await engine.advance(1 / 60);
+
+    expect(seen.steps.map((dt) => Number(dt.toFixed(6)))).toEqual([
+      Number((1 / 120).toFixed(6)),
+      Number((1 / 120).toFixed(6)),
+      Number((1 / 120).toFixed(6)),
+    ]);
+  });
 });
