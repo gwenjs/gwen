@@ -49,7 +49,7 @@ import {
   type SystemInstall,
 } from "./dev-seam.js";
 import { GwenScope } from "../../context/scope.js";
-import { ContextSlot } from "../../engine/context-slot.js";
+import { frameSink, type FrameHook } from "../../scene/runtime/scene-frames.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
@@ -69,54 +69,24 @@ type RenderFn = (alpha: number) => void;
 // ─── Lifecycle composables ───────────────────────────────────────────────────
 
 /**
- * The frame hooks of a scene factory, collected while it runs. The scene runtime hooks them once
- * `onEnter` ended and unhooks them at `onExit`.
- * @internal
- */
-export interface FrameSink {
-  /** The scene scope the factory runs in: only a call made in it is collected. */
-  readonly scope: GwenScope;
-  /** Keep `install`: it hooks the handler and returns the function that unhooks it. */
-  add(install: () => () => void): void;
-}
-
-const frameSink = /* @__PURE__ */ new ContextSlot<FrameSink>();
-
-/**
- * Run `fn` (a scene factory) so that its frame composables are collected in `sink`.
- * @internal
- */
-export function _collectFrameHooks<T>(sink: FrameSink, fn: () => T): T {
-  return frameSink.run(sink, fn);
-}
-
-/**
- * Returns the active scope when it is a system or an actor scope.
+ * Hook `fn` on the frame phase `name` of the current system or actor.
  *
- * A scene factory and a plugin setup run in a scope too (`scene`, `plugin`).
- * They do not own a frame loop, so they are rejected.
+ * A scene factory run by `startScenes` collects it instead: the scene runtime hooks it after
+ * `onEnter` and unhooks it at `onExit`. Any other scope (a plugin setup, a factory of the old router
+ * or of the lean start, a run-time call in `onEnter`) owns no frame loop and is rejected.
  *
  * @param composable - Public name reported in the error.
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` for any other scope.
  */
-function frameScope(composable: string): GwenScope {
+function hookFrame(composable: string, name: FrameHook, fn: (n: number) => void): void {
   const scope = GwenScope.current();
-  if (scope?.meta.type !== "system" && scope?.meta.type !== "actor") {
+  if (scope?.meta.type === "system" || scope?.meta.type === "actor") {
+    scope.hook(name, fn);
+  } else if (scope === frameSink?.scope) {
+    frameSink.add(name, fn);
+  } else {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SYSTEM_CONTEXT, composable);
   }
-  return scope;
-}
-
-/**
- * Collect `install` when a scene factory runs under `startScenes` and its scene scope is current.
- * A factory of another path (the old router, the lean start) has no sink: the caller throws.
- */
-function collect(install: (scope: GwenScope) => () => void): boolean {
-  const sink = frameSink.get();
-  const scope = GwenScope.current();
-  if (sink === null || scope === null || scope !== sink.scope) return false;
-  sink.add(() => install(scope));
-  return true;
 }
 
 /**
@@ -128,8 +98,7 @@ function collect(install: (scope: GwenScope) => () => void): boolean {
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onBeforeUpdate(fn: UpdateFn): void {
-  if (collect((scope) => scope.hook("engine:before-update", fn))) return;
-  frameScope("onBeforeUpdate").hook("engine:before-update", fn);
+  hookFrame("onBeforeUpdate", "engine:before-update", fn);
 }
 
 /**
@@ -141,8 +110,7 @@ export function onBeforeUpdate(fn: UpdateFn): void {
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onUpdate(fn: UpdateFn): void {
-  if (collect((scope) => scope.hook("engine:update", fn))) return;
-  frameScope("onUpdate").hook("engine:update", fn);
+  hookFrame("onUpdate", "engine:update", fn);
 }
 
 /**
@@ -154,8 +122,7 @@ export function onUpdate(fn: UpdateFn): void {
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onAfterUpdate(fn: UpdateFn): void {
-  if (collect((scope) => scope.hook("engine:after-update", fn))) return;
-  frameScope("onAfterUpdate").hook("engine:after-update", fn);
+  hookFrame("onAfterUpdate", "engine:after-update", fn);
 }
 
 /**
@@ -168,8 +135,7 @@ export function onAfterUpdate(fn: UpdateFn): void {
  * @throws {GwenContextError} `CORE:OUTSIDE_SYSTEM_CONTEXT` outside a system, an actor factory or a scene factory run by `startScenes`.
  */
 export function onRender(fn: RenderFn): void {
-  if (collect((scope) => scope.hook("engine:render", fn))) return;
-  frameScope("onRender").hook("engine:render", fn);
+  hookFrame("onRender", "engine:render", fn);
 }
 
 // ─── DiscoverablePlugin ───────────────────────────────────────────────────────

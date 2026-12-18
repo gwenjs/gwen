@@ -17,7 +17,7 @@ import {
 } from "../../context/scope-halt.js";
 import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
-import { _collectFrameHooks } from "../../system/runtime/define-system.js";
+import { collectFrameHooks, type FrameRequest } from "./scene-frames";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
@@ -65,8 +65,8 @@ export interface SceneInstance {
   asleep: boolean;
   /** The scope of the current entry, a child of `scope`: what `onEnter` makes lives in it. */
   entry: GwenScope | null;
-  /** The frame hooks the factory asked for, each a function that hooks one and returns its unhook. */
-  readonly frames: readonly (() => () => void)[];
+  /** The frame hooks the factory asked for. */
+  readonly frames: readonly FrameRequest[];
   /** The unhook of each frame hook now live: set once `onEnter` ended, emptied at `onExit`. */
   unhooks: (() => void)[];
   readonly installed: string[];
@@ -145,7 +145,7 @@ async function exitInstance(
 
 /** Hook the frame hooks of `instance`: called once its `onEnter` callbacks all ended. */
 function hookFrames(instance: SceneInstance): void {
-  instance.unhooks = instance.frames.map((install) => install());
+  instance.unhooks = instance.frames.map(({ name, fn }) => instance.scope.hook(name, fn));
 }
 
 /** Unhook the frame hooks of `instance`, once. */
@@ -215,10 +215,10 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
       clock === "real" || (clock === undefined && scene.options?.overlay === "modal");
   }
   if (KEEPALIVE && scene.options?.keepAlive === true) watchEntities(engine, scope);
-  const frames: (() => () => void)[] = [];
+  const frames: FrameRequest[] = [];
   try {
     _runInSceneContext(ctx, () =>
-      _collectFrameHooks({ scope, add: (install) => void frames.push(install) }, () =>
+      collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
         scope.run(scene.factory),
       ),
     );
