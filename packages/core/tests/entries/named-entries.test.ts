@@ -30,6 +30,7 @@ const HMR_VALUES = [
   "hotReplacePlugin",
   "hotReplaceScene",
   "hotReplaceSystem",
+  "hotReplaceZone",
 ];
 const HMR_TYPES = ["GwenHotKind", "GwenHotReloadReason", "GwenHotReport"];
 
