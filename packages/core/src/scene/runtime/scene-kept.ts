@@ -1,4 +1,4 @@
-/** @file The scenes a `push` left asleep (`keepAlive`): put to sleep, woken when the push fails, destroyed with their entry. */
+/** @file The scenes a `push` left asleep (`keepAlive`): put to sleep, woken by `back` or when the push fails, destroyed with their entry. */
 
 import type { GwenSceneName } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
@@ -30,7 +30,7 @@ export async function sleepScene(
   kept.set(entry, from);
 }
 
-/** Wake `instance`, kept under `entry`, after the push that slept it failed at `from`. It is no longer kept. */
+/** Wake `instance`, kept under `entry`, for a `back` or a failed push, from `from`. It is no longer kept. */
 export async function wakeKept(
   engine: SceneEngine,
   kept: Kept,
