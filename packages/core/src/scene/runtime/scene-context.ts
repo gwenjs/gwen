@@ -79,6 +79,12 @@ export interface SceneSetupContext {
   onTransitionEnterCbs?: SceneTransitionCallback[];
   onPreloadCbs: ScenePreloadCallback[];
   registrar?: SceneRegistrar;
+  /**
+   * Set only by the scene runtime (`createInstance`, the lean start). The plugins `useActor` and
+   * `useActorPool` register while the factory runs, with their deps, in call order, each once. They
+   * are not in `systems`: an enter installs them first and never undoes them on a leave.
+   */
+  actorPlugins?: GwenPlugin[];
 }
 
 // ─── Module-level context slot ────────────────────────────────────────────────
@@ -148,12 +154,38 @@ export function _withSceneContext(factory: () => void, owner?: object): SceneSet
   return ctx;
 }
 
+/** The engine a scene runs on: it hosts the registrar for the factory call. */
+type RegistrarHost = NonNullable<ReturnType<typeof engineContext.tryUse>>;
+
 /**
  * Run `fn` with `ctx` as the active scene context, then restore the previous one.
+ *
+ * With `host` and a `ctx.actorPlugins` list, `scene:registrar` is provided on `host` for the call
+ * only: `useActor` and `useActorPool` fill the list. After the call the registrar that was there
+ * is put back; a registrar of a call that ended ignores every later `register`.
  * @internal
  */
-export function _runInSceneContext<T>(ctx: SceneSetupContext, fn: () => T): T {
-  return _sceneCtx.run(ctx, fn);
+export function _runInSceneContext<T>(
+  ctx: SceneSetupContext,
+  fn: () => T,
+  host?: RegistrarHost,
+): T {
+  const list = ctx.actorPlugins;
+  if (host === undefined || list === undefined) return _sceneCtx.run(ctx, fn);
+  let open = true;
+  const registrar: SceneRegistrar = {
+    register(plugin: GwenPlugin): void {
+      if (open && !list.includes(plugin)) list.push(plugin);
+    },
+  };
+  const outer = host.tryInject(SCENE_REGISTRAR_KEY);
+  host.provide(SCENE_REGISTRAR_KEY, registrar);
+  try {
+    return _sceneCtx.run(ctx, fn);
+  } finally {
+    open = false;
+    if (outer !== undefined) host.provide(SCENE_REGISTRAR_KEY, outer);
+  }
 }
 
 /**

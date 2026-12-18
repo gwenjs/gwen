@@ -52,6 +52,8 @@ export interface SceneInstance {
   readonly name: GwenSceneName;
   readonly scope: GwenScope;
   readonly systems: readonly GwenPlugin[];
+  /** The plugins `useActor` and `useActorPool` registered: installed before `systems`, never undone. */
+  readonly actorPlugins: readonly GwenPlugin[];
   readonly handles: readonly SystemHandle[];
   readonly onEnter: readonly SceneEnterCallback[];
   /** The callbacks of `onPreload()`, run while this instance is the target of a navigation. */
@@ -226,6 +228,7 @@ export function createInstance(
   const ctx: SceneSetupContext = {
     systems: [],
     handles: [],
+    actorPlugins: [],
     onPreloadCbs: [],
     onEnterCbs: [],
     onExitCbs: [],
@@ -246,10 +249,13 @@ export function createInstance(
   const actors: GwenPlugin[] = [];
   const closeActors = __GWEN_DEV__ ? collectActors(actors) : undefined;
   try {
-    _runInSceneContext(ctx, () =>
-      collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
-        scope.run(scene.factory),
-      ),
+    _runInSceneContext(
+      ctx,
+      () =>
+        collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
+          scope.run(scene.factory),
+        ),
+      engine,
     );
   } catch (error) {
     if (KEEPALIVE) unwatchEntities(scope);
@@ -274,6 +280,7 @@ export function createInstance(
     name: scene.sceneName,
     scope,
     systems: ctx.systems,
+    actorPlugins: ctx.actorPlugins ?? [],
     handles: ctx.handles,
     onEnter: ctx.onEnterCbs ?? [],
     onPreload: ctx.onPreloadCbs,
@@ -354,6 +361,11 @@ export async function enterInstance(
   const installed = instance.installed;
   if (__GWEN_DEV__) instance.params = params;
   try {
+    // Not in `installed`: a leave keeps them, and so does a hot swap, which leaves first.
+    for (const plugin of instance.actorPlugins) {
+      // One the game or an earlier scene installed stays as it is: no second `use`, no warning.
+      if (!engine.getStats().plugins.includes(plugin.name)) await engine.use(plugin);
+    }
     for (const plugin of instance.systems) {
       // `use` resolves without installing when the name is taken: only an absent one is ours to undo.
       const taken = engine.getStats().plugins.includes(plugin.name);
