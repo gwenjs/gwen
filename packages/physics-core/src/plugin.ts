@@ -2,7 +2,7 @@
  * Shared physics plugin. A dimension package supplies the adapter.
  */
 
-import { asFullEngine, reportRejectedHook } from "#gwen/core";
+import { asFullEngine, isEntityDormant, reportRejectedHook } from "#gwen/core";
 import type { GwenEngine } from "#gwen/core";
 import { tryUseEngine } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
@@ -31,6 +31,8 @@ import type { CollisionContact, Dim } from "./types.js";
  * that frame still run. Otherwise the order continues with `physics:collision`,
  * `onContact`, then `onContacts`.
  * A rejected `physics:collision` or `physics:sensor:changed` handler is reported.
+ * A contact that names a dormant entity is dropped, never queued: the pair is detected again
+ * after the wake if it still touches.
  * `entity:destroy` forgets that entity's sensor counts, drops sensor callbacks
  * and contact callbacks bound to that owner, and does not fire an exit.
  * `teardown` clears that engine's contact and sensor callbacks, then calls `dispose`.
@@ -129,6 +131,8 @@ export function createPhysicsPlugin<
             const entityA = created.resolveEntity(event.slotA);
             const entityB = created.resolveEntity(event.slotB);
             if (entityA === undefined || entityB === undefined) continue;
+            // A body asleep (a dormant entity) hears nothing: the pair is found again after the wake.
+            if (isEntityDormant(engine, entityA) || isEntityDormant(engine, entityB)) continue;
             const contact: CollisionContact = {
               entityA,
               entityB,
