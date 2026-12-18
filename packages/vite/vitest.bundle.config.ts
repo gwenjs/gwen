@@ -10,6 +10,7 @@ export default defineConfig({
       "tests/bundle-size.test.ts",
       "tests/bundle-scene-lean.test.ts",
       "tests/bundle-scene-hot.test.ts",
+      "tests/bundle-features-off.test.ts",
     ],
     fileParallelism: false,
     env: { NODE_ENV: "production" },

@@ -57,6 +57,7 @@ describe("gwen() — features of gwen.config.ts", () => {
       __GWEN_SCENE_GUARDS__: "false",
       __GWEN_HIDDEN_HOLD__: "false",
       __GWEN_SCENES__: "true",
+      __GWEN_SCENE_NAV__: "true",
       __GWEN_SIM_HOLD__: "true",
     });
   });

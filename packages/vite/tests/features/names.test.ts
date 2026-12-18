@@ -9,4 +9,12 @@ describe("ENGINE_FEATURES", () => {
       expect(GWEN_ENGINE_FEATURES, entry.name).toContain(entry.name);
     }
   });
+
+  it("the vite table names equal GWEN_ENGINE_FEATURES", () => {
+    const names = ENGINE_FEATURES.map((entry) => entry.name).sort();
+    const row = ENGINE_FEATURES.find((entry) => entry.name === "sceneNavigation");
+
+    expect(names).toEqual([...GWEN_ENGINE_FEATURES].sort());
+    expect(row).toMatchObject({ flag: "__GWEN_SCENE_NAV__", owner: "engine" });
+  });
 });

@@ -24,7 +24,7 @@ async function loadUseScenes() {
 }
 
 const DEV_WHAT =
-  'useScenes() needs the build feature "sceneNavigation", which is off in this build. The gwen:features plugin turns it on when it finds the use in src/. Set features.sceneNavigation = true in gwen.config.ts when the use is built at run time.';
+  'useScenes() needs the build feature "sceneNavigation", which is off in this build. Set features.sceneNavigation = true in gwen.config.ts.';
 const PROD_WHAT = "features.sceneNavigation is off (useScenes())";
 
 describe("useScenes and the scene navigation flag", () => {
