@@ -80,3 +80,10 @@ export function syncOverlays(
     stack.hold = null;
   }
 }
+
+/** Free the hold `overlay` of `stack`, once: `engine.stop()` ends every modal. */
+export function releaseHold(stack: OverlayStack): void {
+  const { hold } = stack;
+  stack.hold = null;
+  hold?.();
+}

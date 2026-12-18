@@ -134,8 +134,14 @@ async function exitInstance(
 /** What `onExit` gets at `engine.stop()`. */
 const STOPPED: SceneExitInfo = { to: null, kept: false };
 
-/** The `engine:stop` handler: exit then destroy each live instance, last created first. */
+/**
+ * The `engine:stop` handler: exit then destroy each live instance, last created first. A cleanup
+ * that throws does not stop the loop. The first error is thrown by ONE `scene-scope` disposable,
+ * so `stop()` rejects with it (`disposeAll` runs last in first out: one per error would surface the
+ * last). Each later error is reported on the error bus.
+ */
 async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promise<void> {
+  let failure: { error: unknown } | undefined;
   for (const instance of [...runtime.live].reverse()) {
     try {
       if (instance.entered && !instance.asleep) await exitInstance(engine, instance, STOPPED);
@@ -143,10 +149,19 @@ async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promis
       try {
         destroyInstance(engine, instance);
       } catch (error) {
-        emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+        if (failure === undefined) failure = { error };
+        else emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
       }
     }
   }
+  if (failure === undefined) return;
+  const { error } = failure;
+  engine.disposables.add(
+    "scene-scope",
+    createDisposable(() => {
+      throw error;
+    }),
+  );
 }
 
 /**
@@ -184,11 +199,8 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     try {
       scope.dispose();
     } catch (cleanupError) {
-      // The factory error is the one to report. A cleanup that fails too is logged.
-      engine.logger.child("scene-setup").error("cleanup threw after the factory threw", {
-        scene: scene.sceneName,
-        error: String(cleanupError),
-      });
+      // The factory error is the one that rejects. A cleanup that fails too is reported once.
+      emitHookFailure(engine, `scene:${scene.sceneName}`, "scene:leave", cleanupError);
     }
     throw error;
   }
@@ -262,14 +274,15 @@ export async function leaveInstance(
  * Install the systems of `instance`, await each `onEnter` in call order, then resume the systems.
  * `onEnter` gets `params` and `{ from, fresh: true }`. On a failure the instance is destroyed,
  * `scene:error` fires once, the failure is reported once (`context.hook === "scene:enter"`) and
- * the error is rethrown.
+ * the error is rethrown. Resolves `false` when `engine.stop()` destroyed the instance meanwhile:
+ * it never gets in.
  */
 export async function enterInstance(
   engine: SceneEngine,
   instance: SceneInstance,
   from: GwenSceneName | null = null,
   params?: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   const info: SceneEnterInfo = { from, fresh: true };
   const installed = instance.installed;
   try {
@@ -284,10 +297,13 @@ export async function enterInstance(
     await failInstance(engine, instance, installed, error);
     throw error;
   }
+  // `engine.stop()` destroyed it, and dropped the runtime with the engine.
+  if (runtimes.peek(engine)?.live.includes(instance) !== true) return false;
   for (const handle of instance.handles) handle._sceneResume();
   instance.entered = true;
   wakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
+  return true;
 }
 
 /**
