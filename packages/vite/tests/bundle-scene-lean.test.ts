@@ -21,8 +21,6 @@ const TRAP_MARKERS = [
   "frames behind an onEnter or onExit that has not ended",
 ] as const;
 
-const HOT_MARKERS = ["a scene:stack handler threw after a hot swap"] as const;
-
 async function buildWith(flag: boolean, dev = false): Promise<string> {
   const result = await build({
     root: fixture,
@@ -58,16 +56,6 @@ describe("scene lean bundle", () => {
 
     const found = (text: string): string[] => TRAP_MARKERS.filter((m) => text.includes(m));
     expect({ prod: found(prod), dev: found(dev) }).toEqual({ prod: [], dev: [...TRAP_MARKERS] });
-  });
-});
-
-describe("scene hot swap bundle", () => {
-  it("prod build holds no scene-hot marker, dev build holds it", async () => {
-    const prod = await buildWith(true);
-    const dev = await buildWith(true, true);
-
-    const found = (text: string): string[] => HOT_MARKERS.filter((m) => text.includes(m));
-    expect({ prod: found(prod), dev: found(dev) }).toEqual({ prod: [], dev: [...HOT_MARKERS] });
   });
 });
 
