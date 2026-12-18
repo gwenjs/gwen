@@ -19,8 +19,10 @@ import {
   openWorld,
   runTo,
   setDormant,
+  sleepAfterContact,
   tallies,
   tally,
+  type Count,
   type Dim,
 } from "./support/scene-contacts";
 
@@ -85,6 +87,21 @@ describe("2D contacts at the edges of a scene", () => {
     }).toEqual({
       frames21to22: { global: NONE, system: NONE, actor: NONE },
       frames21to55: { global: ONE, system: ONE, actor: ONE },
+    });
+  });
+
+  it("2d: a contact delivered before the sleep ends once, touching or not after the wake", async () => {
+    const seen: Record<string, Record<"global" | "system" | "actor", Count>> = {};
+    for (const away of [false, true]) {
+      const { world, town } = await sleepAfterContact(dim2d, away);
+      seen[away ? "moved away" : "still touching"] = tallies(world, town, 1, 60);
+    }
+
+    const twice = { started: 2, stopped: 1 };
+    const once = { started: 1, stopped: 1 };
+    expect(seen).toEqual({
+      "still touching": { global: twice, system: twice, actor: twice },
+      "moved away": { global: once, system: once, actor: once },
     });
   });
 
