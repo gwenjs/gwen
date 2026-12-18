@@ -327,4 +327,21 @@ describe("one preload per navigation", () => {
       log: ["game:cleanup", "menu:exit"],
     });
   });
+  it("a failed leave destroys the built target", async () => {
+    const cleanups: string[] = [];
+    const failure = new Error("leave refused");
+    const Game = defineScene("Game", () => {
+      onCleanup(() => {
+        cleanups.push("Game");
+      });
+    });
+    const { engine, navigator } = await start("Menu", ...plainScenes("Menu"), Game);
+    engine.hooks.hook("scene:beforeLeave", () => {
+      throw failure;
+    });
+
+    const thrown = await rejectionOf(navigator.replace("Game"));
+
+    expect({ thrown, cleanups }).toEqual({ thrown: failure, cleanups: ["Game"] });
+  });
 });
