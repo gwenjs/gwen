@@ -26,8 +26,7 @@ import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { dropOrphans, sleepScene, wakeKept } from "./scene-kept";
-import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
-import type { Built } from "./scene-preload";
+import { discardBuilt, prepare, takeBuilt, type Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
@@ -116,6 +115,8 @@ async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneNam
 /**
  * Enter `built`, or make an instance of `scene` and enter it. A factory that throws is reported
  * like an `onEnter`. Resolves null when `engine.stop()` destroyed the instance while it entered.
+ * On a hot swap (`hot`) a factory that throws is reported as a setup failure of the scene instead,
+ * and a cleanup of its scope that throws too is reported with the hook `hot-replace`.
  */
 async function enterScene(
   nav: Navigation,
@@ -123,14 +124,15 @@ async function enterScene(
   from: GwenSceneName | null,
   params: Params,
   built?: Built,
+  hot = false,
 ): Promise<SceneInstance | null> {
   const { engine } = nav;
   let instance: SceneInstance;
   try {
     instance =
-      built === undefined ? engine.run(() => createInstance(engine, scene)) : takeBuilt(built);
+      built === undefined ? engine.run(() => createInstance(engine, scene, hot)) : takeBuilt(built);
   } catch (error) {
-    await reportFailure(engine, scene.sceneName, error);
+    await reportFailure(engine, scene.sceneName, error, hot);
     throw error;
   }
   const entered = await inHandler(nav, () => enterInstance(engine, instance, from, params));
