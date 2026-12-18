@@ -19,6 +19,8 @@ export default {
       { name: "defineScene", from: "@gwenjs/core/scene" },
       { name: "deny", from: "@gwenjs/core/scene" },
       { name: "redirect", from: "@gwenjs/core/scene" },
+      { name: "useScenes", from: "@gwenjs/core/scene" },
+      { name: "useOwnerScene", from: "@gwenjs/core/scene" },
       { name: "useSystem", from: "@gwenjs/core/scene" },
       { name: "onEnter", from: "@gwenjs/core/scene" },
       { name: "onExit", from: "@gwenjs/core/scene" },

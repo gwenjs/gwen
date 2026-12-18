@@ -1,6 +1,7 @@
-/** @file `useScenes()`, the scene navigator of the current engine. Not on a public entry yet. */
+/** @file `useScenes()`, the scene navigator of the current engine, and `useOwnerScene()`. */
 
-import type { GwenSceneNavigator } from "@gwenjs/schema";
+import { getCurrentScope } from "@gwenjs/kit";
+import type { GwenSceneName, GwenSceneNavigator } from "@gwenjs/schema";
 import { requireEngine } from "../../engine/context";
 import { featureOff, NAV } from "./scene-flags";
 
@@ -13,4 +14,13 @@ import { featureOff, NAV } from "./scene-flags";
 export function useScenes(): GwenSceneNavigator {
   if (!NAV) throw featureOff("sceneNavigation", "useScenes()", "useScenes");
   return requireEngine("useScenes").inject("scenes");
+}
+
+/**
+ * The name of the scene that owns the code that runs, or `null` outside any scene. It reads the
+ * current scope: the scene factory, a system or an actor of the scene, or a frame hook of it.
+ * It throws in no context.
+ */
+export function useOwnerScene(): GwenSceneName | null {
+  return getCurrentScope()?.scene ?? null;
 }

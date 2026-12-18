@@ -13,6 +13,9 @@ import { GwenScope } from "../context/scope.js";
 /** Rounding slack of the countdown: `0.1 - 6 / 60` is a hair above 0 in floating point. */
 const EPS = 1e-9;
 
+/** Dev only: the navigators (one per engine) whose engine already got the warning of a timer made outside any scope. */
+const warnedOutside = /* @__PURE__ */ new WeakSet<object>();
+
 /** A running timer. */
 export interface TimerHandle {
   /** Seconds left before the next call. Never below 0. */
@@ -49,6 +52,17 @@ export interface TimerOptions {
 export function useTimer(seconds: number, fn: () => void, options?: TimerOptions): TimerHandle {
   const engine = requireEngine("useTimer");
   const scope = GwenScope.current();
+  if (__GWEN_DEV__) {
+    // Once per engine: a timer made with no scope while a scene is current ignores that scene's clock.
+    const navigator = scope === null ? engine.tryInject("scenes") : undefined;
+    const base = navigator?.current;
+    if (navigator !== undefined && typeof base === "string" && !warnedOutside.has(navigator)) {
+      warnedOutside.add(navigator);
+      engine.logger.warn(
+        `[scene] useTimer() was called outside any scope while scene "${base}" is current`,
+      );
+    }
+  }
   const repeat = options?.repeat === true && seconds > EPS;
   let left = seconds;
   let done = false;
