@@ -5,16 +5,23 @@
  * @module
  */
 
-import type { GwenEngine } from "../../engine/types/engine";
+import type {
+  GwenEngineHooksFacet,
+  GwenEngineInstanceFacet,
+  GwenEngineStatsFacet,
+} from "../../engine/types/engine";
 import type { ZoneDefinition } from "./define-zone.js";
 
 /** The `source` of the errors a zone reports when it is rebuilt by a hot swap. */
 export const ZONE_HOT_SOURCE = "zone-hot-swap";
 
+/** The facets of the engine a hot swap reads: its state, its hooks and its frame stats. */
+export type HotEngine = GwenEngineInstanceFacet & GwenEngineHooksFacet & GwenEngineStatsFacet;
+
 /** What a hot swap needs from one `useZones` streamer. */
 export interface HotStreamer {
   /** The engine the streamer runs on. */
-  readonly engine: GwenEngine;
+  readonly engine: HotEngine;
   /** Replace the definition of the zone `next.zoneName`. True when that zone was loaded and is rebuilt. */
   swap(next: ZoneDefinition<unknown>): boolean;
 }
