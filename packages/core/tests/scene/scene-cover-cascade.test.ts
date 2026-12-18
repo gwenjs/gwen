@@ -1,18 +1,13 @@
-/**
- * @file Covering a scene halts what it owns: its systems and actors stop updating, keep rendering
- * and keep hearing events. Real engines, `startScenes`, `push` of a modal, `back()` and
- * `engine.advance`.
- */
+/** @file A modal halts what its scene owns; render and events still arrive. Real engines. */
 
 import { afterEach, describe, expect, it } from "vitest";
 
 import { startScenes } from "../../src/bootstrap.js";
-import type { GwenEngine } from "../../src/index.js";
 import { useHook } from "../../src/index.js";
 import {
   defineActor,
-  definePrefab,
   defineActorPool,
+  definePrefab,
   useActor,
   useActorPool,
 } from "../../src/actor/index.js";
@@ -30,63 +25,33 @@ declare module "@gwenjs/schema" {
 
 afterEach(stopEngines);
 
-/** How often each handler of one scope ran. */
-interface Tally {
-  before: number;
-  update: number;
-  render: number;
-  ping: number;
+/** What one scope heard: before-update, update and render calls, then pings. */
+type Heard = [number, number, number, number];
+
+/** Count the four events on the current scope into `into`. */
+function listen(into: Heard): void {
+  useHook("engine:before-update", () => into[0]++);
+  useHook("engine:update", () => into[1]++);
+  useHook("engine:render", () => into[2]++);
+  useHook("cover:ping", () => into[3]++);
 }
 
-function tally(): Tally {
-  return { before: 0, update: 0, render: 0, ping: 0 };
-}
-
-/** Count the update, before-update, render and ping handlers of the current scope into `into`. */
-function listen(into: Tally): void {
-  useHook("engine:before-update", () => {
-    into.before++;
-  });
-  useHook("engine:update", () => {
-    into.update++;
-  });
-  useHook("engine:render", () => {
-    into.render++;
-  });
-  useHook("cover:ping", () => {
-    into.ping++;
-  });
-}
-
-async function frames(engine: GwenEngine, count: number): Promise<void> {
-  for (let frame = 0; frame < count; frame++) await engine.advance(1 / 60);
-}
-
-const Hp = stubValue("CoverCascadeHp");
-const Prefab = definePrefab([{ def: Hp, defaults: { value: 1 } }]);
+const Prefab = definePrefab([{ def: stubValue("CoverCascadeHp"), defaults: { value: 1 } }]);
 
 describe("scene cover cascade", () => {
   it("a modal halts the system and actor of the level and events still arrive", async () => {
     const engine = await boot();
-    const scene = tally();
-    const system = tally();
-    const actor = tally();
-    const pooled = tally();
-    const Thing = defineActor("CoverThing", Prefab, () => {
-      listen(actor);
-    });
-    const Pooled = defineActor("CoverPooled", Prefab, () => {
-      listen(pooled);
-    });
+    const zero = (): Heard => [0, 0, 0, 0];
+    const heard = { scene: zero(), system: zero(), actor: zero(), pooled: zero() };
+    const Thing = defineActor("CoverThing", Prefab, () => listen(heard.actor));
+    const Pooled = defineActor("CoverPooled", Prefab, () => listen(heard.pooled));
     const PooledPool = defineActorPool(Pooled, { size: 2 });
-    await engine.use(Thing._plugin);
-    await engine.use(Pooled._plugin);
-    await engine.use(PooledPool.plugin);
-    const Probe = defineSystem("CoverProbe", () => {
-      listen(system);
-    });
+    for (const plugin of [Thing._plugin, Pooled._plugin, PooledPool.plugin]) {
+      await engine.use(plugin);
+    }
+    const Probe = defineSystem("CoverProbe", () => listen(heard.system));
     const Level = defineScene("Level", () => {
-      listen(scene);
+      listen(heard.scene);
       useSystem(Probe());
       useActor(Thing).spawn();
       const pool = useActorPool(PooledPool);
@@ -94,51 +59,35 @@ describe("scene cover cascade", () => {
     });
     const Pause = defineScene("Pause", () => {}, { overlay: "modal" });
     await startScenes(engine, manifestOf(Level, Pause), "Level");
-    await frames(engine, 1);
-    const ownTally = (): Record<string, Tally> => ({
-      system: { ...system },
-      actor: { ...actor },
-      pooled: { ...pooled },
-    });
-    const start = ownTally();
+    const advance = async (count: number): Promise<void> => {
+      for (let frame = 0; frame < count; frame++) await engine.advance(1 / 60);
+    };
+    /** What each scope heard since the last call. */
+    const take = (): typeof heard => {
+      const out = structuredClone(heard);
+      for (const counts of Object.values(heard)) counts.fill(0);
+      return out;
+    };
+    await advance(1);
+    take();
 
-    await frames(engine, 3);
-    const before = ownTally();
+    await advance(3);
+    const before = take();
     await navigatorOf(engine).push("Pause");
-    await frames(engine, 3);
+    await advance(3);
     await engine.hooks.callHook("cover:ping");
-    const covered = ownTally();
-    const sceneCovered = { ...scene };
+    const covered = take();
     await navigatorOf(engine).back();
-    await frames(engine, 3);
-    const after = ownTally();
+    await advance(3);
+    const after = take();
 
-    const delta = (to: Tally, from: Tally): Tally => ({
-      before: to.before - from.before,
-      update: to.update - from.update,
-      render: to.render - from.render,
-      ping: to.ping - from.ping,
-    });
-    const steps = (of: string): Tally[] => [
-      delta(before[of] ?? tally(), start[of] ?? tally()),
-      delta(covered[of] ?? tally(), before[of] ?? tally()),
-      delta(after[of] ?? tally(), covered[of] ?? tally()),
-    ];
-    const live = { before: 3, update: 3, render: 3, ping: 0 };
-    expect({
-      system: steps("system"),
-      actor: steps("actor"),
-      pooled: steps("pooled"),
-      scenePing: sceneCovered.ping,
-    }).toEqual({
-      system: [live, { before: 0, update: 0, render: 3, ping: 1 }, live],
-      actor: [live, { before: 0, update: 0, render: 3, ping: 1 }, live],
-      pooled: [
-        { before: 0, update: 0, render: 0, ping: 0 },
-        { before: 0, update: 0, render: 0, ping: 0 },
-        { before: 0, update: 0, render: 0, ping: 0 },
-      ],
-      scenePing: 1,
+    const live: Heard = [3, 3, 3, 0];
+    const frozen: Heard = [0, 0, 3, 1];
+    const silent = zero();
+    expect({ before, covered, after }).toEqual({
+      before: { scene: live, system: live, actor: live, pooled: silent },
+      covered: { scene: frozen, system: frozen, actor: frozen, pooled: silent },
+      after: { scene: live, system: live, actor: live, pooled: silent },
     });
   });
 });
