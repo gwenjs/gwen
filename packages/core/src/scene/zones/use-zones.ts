@@ -3,6 +3,9 @@ import type { GwenZoneFocus, GwenZoneStatus, GwenZoneStreamer } from "@gwenjs/sc
 import { GwenScope } from "../../context/scope.js";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
 import { layoutAmbient } from "../../actor/runtime/layout-ambient.js";
+import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key.js";
+import type { GwenPlugin } from "../../engine/engine-types.js";
+import type { EntityId } from "../../types/entity.js";
 import { useEngine } from "../../engine/engine-local.js";
 import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
@@ -27,7 +30,13 @@ export interface UseZonesOptions {
   readonly persist?: boolean;
 }
 
-export type UseZonesStreamer = Pick<GwenZoneStreamer, "loaded" | "status" | "stateOf">;
+export type UseZonesStreamer = GwenZoneStreamer;
+
+/** A `pin()` that waits for its zone to be `active`. */
+interface Waiter {
+  readonly resolve: () => void;
+  readonly reject: (error: unknown) => void;
+}
 
 /** One load of a zone. It is the `signal` of `load`; `ready` turns true when `load` is done. */
 interface Attempt {
@@ -48,6 +57,12 @@ interface Zone {
   held: KeptState | null;
   /** The `onUnload` callbacks of the current load, in registration order. */
   unloads: (() => void)[];
+  /** Kept loaded whatever the distance, until `unpin` or the scene leaves. */
+  pinned: boolean;
+  /** The `pin()` calls that wait for `active`. */
+  waiters: Waiter[];
+  /** Entities created while the setup ran, destroyed with the zone. */
+  made: EntityId[];
 }
 
 /** Squared distance from `focus` to the zone: its own `distance` when it has one (below 0 counts as 0; NaN is far). */
@@ -73,11 +88,16 @@ const zoneError = (code: string, message: string): GwenError =>
  * or setup fails is `failed` until the focus leaves `unloadDistance`. A zone keeps its `state`
  * between unloads unless `keepState` is false; the state dies with the scene instance. `onUnload`
  * callbacks run in order on the full zone, before its entities go; one that throws is reported as
- * `CORE:ZONE_UNLOAD_FAILED` and the next still runs.
+ * `CORE:ZONE_UNLOAD_FAILED` and the next still runs. `pin()` keeps a zone loaded whatever the
+ * distance and resolves when it is `active`; `settled()` resolves when no zone is loading.
+ * What a setup makes dies with the zone: the entities it creates, and the actors it uses, which
+ * are installed on the engine when the setup runs.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_SCENE_CONTEXT` outside a scene factory.
  * @throws {GwenError} `CORE:ZONE_OPTIONS` for a bad option or a zone listed twice, and
- * `CORE:ZONE_UNKNOWN` from `status()` and `stateOf()` for a name that is not in the list.
+ * `CORE:ZONE_UNKNOWN` from `status()`, `stateOf()`, `pin()` and `unpin()` for a name that is not
+ * in the list. A `pin()` rejects with `CORE:ZONE_UNLOADED` when its zone unloads before it is
+ * `active`, and with the load error when the zone fails.
  */
 export function useZones(
   zones: readonly ZoneDefinition<unknown>[],
@@ -125,10 +145,15 @@ export function useZones(
       attempt: null,
       held: kept?.get(key) ?? null,
       unloads: [],
+      pinned: false,
+      waiters: [],
+      made: [],
     };
     list.push(zone);
     byName.set(name, zone);
   }
+  const installed = new Set<GwenPlugin>(); // the actor plugins a zone setup put on the engine
+  const idle: (() => void)[] = []; // the `settled()` calls that wait
   let loaded: readonly string[] = []; // new array only on a change
   const counts = (status: GwenZoneStatus): boolean => status === "active" || status === "spawning";
   const reason = (error: unknown): string =>
@@ -141,6 +166,12 @@ export function useZones(
       source: `zone:${zone.name}`,
       error,
     });
+  function busy(): number {
+    let count = 0;
+    for (const zone of list)
+      if (zone.status === "loading" || zone.status === "spawning") count += 1;
+    return count;
+  }
   function setStatus(zone: Zone, status: GwenZoneStatus): void {
     const previous = zone.status;
     if (previous === status) return;
@@ -148,11 +179,15 @@ export function useZones(
     if (counts(previous) !== counts(status)) {
       loaded = list.filter((entry) => counts(entry.status)).map((entry) => entry.name);
     }
+    if (idle.length > 0 && busy() === 0) for (const resolve of idle.splice(0)) resolve();
     const event = { scene: sceneScope?.sceneName ?? null, zone: zone.name, status, previous };
     void Promise.resolve(engine.hooks.callHook("zone:status", event)).catch((error: unknown) =>
       report(zone, ZoneErrorCodes.HOOK_FAILED, error),
     );
   }
+  const settle = (zone: Zone, error: unknown): void => {
+    for (const waiter of zone.waiters.splice(0)) waiter.reject(error);
+  };
   /** Abort the load of `zone`, run its `onUnload` callbacks, then release everything it holds. */
   function release(zone: Zone): void {
     if (zone.attempt !== null) zone.attempt.aborted = true;
@@ -166,6 +201,8 @@ export function useZones(
     }
     zone.scope?.dispose(); // everything a zone holds hangs on its scope
     zone.scope = null;
+    for (const id of zone.made.splice(0)) if (engine.isAlive(id)) engine.destroyEntity(id);
+    settle(zone, zoneError(ZoneErrorCodes.UNLOADED, `Zone "${zone.name}" was unloaded.`));
     if (zone.definition.options.keepState === false) {
       zone.held = null;
       kept?.delete(zone.key);
@@ -174,15 +211,10 @@ export function useZones(
   /** Fail `zone` unless `attempt` is not its current load any more. */
   function fail(zone: Zone, attempt: Attempt, error: unknown): void {
     if (zone.attempt !== attempt) return;
+    settle(zone, error);
     release(zone);
     setStatus(zone, "failed");
     report(zone, ZoneErrorCodes.LOAD_FAILED, error);
-  }
-  function busy(): number {
-    let count = 0;
-    for (const zone of list)
-      if (zone.status === "loading" || zone.status === "spawning") count += 1;
-    return count;
   }
   function startLoad(zone: Zone): void {
     const attempt: Attempt = { aborted: false, ready: false };
@@ -213,6 +245,19 @@ export function useZones(
     zone.scope = scope;
     const layouts: Promise<void>[] = [];
     const previous = layoutAmbient.current;
+    const outer = engine.tryInject(SCENE_REGISTRAR_KEY);
+    // The scene registrar only collects plugins for a scene that is being built: this one installs.
+    engine.provide(SCENE_REGISTRAR_KEY, {
+      register(plugin: GwenPlugin): void {
+        if (installed.has(plugin)) return;
+        installed.add(plugin);
+        engine.use(plugin).catch((error: unknown) => {
+          installed.delete(plugin);
+          fail(zone, attempt, error);
+        });
+      },
+    });
+    const stopMaking = engine.hooks.hook("entity:spawn", (id) => void zone.made.push(id));
     layoutAmbient.current = {
       chunkSize,
       track: (loading) => void layouts.push(loading),
@@ -232,11 +277,17 @@ export function useZones(
       fail(zone, attempt, error);
       return;
     } finally {
+      stopMaking();
+      if (outer !== undefined) engine.provide(SCENE_REGISTRAR_KEY, outer);
       layoutAmbient.current = previous;
     }
     setStatus(zone, "spawning");
     Promise.all(layouts).then(
-      () => void (zone.attempt === attempt && setStatus(zone, "active")),
+      () => {
+        if (zone.attempt !== attempt) return;
+        setStatus(zone, "active");
+        for (const waiter of zone.waiters.splice(0)) waiter.resolve();
+      },
       (error: unknown) => fail(zone, attempt, error),
     );
   }
@@ -252,15 +303,18 @@ export function useZones(
     for (const zone of list) {
       const distance = distanceSquared(zone, focus);
       if (zone.status !== "unloaded") {
-        if (!(distance <= unloadSquared)) {
+        if (!zone.pinned && !(distance <= unloadSquared)) {
           release(zone);
           setStatus(zone, "unloaded");
         } else if (built === null && zone.status === "loading" && zone.attempt?.ready === true) {
           built = zone; // one setup per frame
         }
-      } else if (distance <= loadSquared && distance < nearestDistance) {
-        nearest = zone;
-        nearestDistance = distance;
+      } else if (zone.pinned || distance <= loadSquared) {
+        const rank = zone.pinned ? -1 : distance; // a pinned zone goes first
+        if (rank < nearestDistance) {
+          nearest = zone;
+          nearestDistance = rank;
+        }
       }
     }
     if (built?.attempt) build(built, built.attempt);
@@ -268,6 +322,7 @@ export function useZones(
   });
   const unloadAll = (): void => {
     for (const zone of list) {
+      zone.pinned = false;
       release(zone);
       setStatus(zone, "unloaded");
     }
@@ -292,5 +347,17 @@ export function useZones(
     },
     status: (name: string): GwenZoneStatus => named(name).status,
     stateOf: (name: string): unknown => named(name).held?.value,
+    pin(name: string): Promise<void> {
+      const zone = named(name);
+      zone.pinned = true;
+      if (zone.status === "active") return Promise.resolve();
+      if (zone.status === "failed") setStatus(zone, "unloaded"); // a pin retries a failed zone
+      return new Promise<void>((resolve, reject) => void zone.waiters.push({ resolve, reject }));
+    },
+    unpin(name: string): void {
+      named(name).pinned = false;
+    },
+    settled: (): Promise<void> =>
+      busy() === 0 ? Promise.resolve() : new Promise<void>((resolve) => void idle.push(resolve)),
   };
 }
