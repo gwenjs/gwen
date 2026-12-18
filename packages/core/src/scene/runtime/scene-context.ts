@@ -11,7 +11,7 @@
  * - `onPreload(cb)` — callback while this scene is the preload target
  */
 
-import type { SceneEnterInfo, ScenePreloadEvent } from "@gwenjs/schema";
+import type { SceneEnterInfo, SceneExitInfo, ScenePreloadEvent } from "@gwenjs/schema";
 import { GwenContextError, GwenContextErrorCodes, engineContext } from "../../engine/context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { ContextSlot } from "../../engine/context-slot";
@@ -38,6 +38,15 @@ export type SceneEnterCallback = (
   info?: SceneEnterInfo,
 ) => void | Promise<void>;
 
+/**
+ * A callback of `onExit`. `info` is given by the scene runtime; the old router path calls it with
+ * none. It is optional here and bivariant (a method type) so a callback that requires it, which
+ * is what `onExit` accepts, is stored as it is.
+ */
+export type SceneExitCallback = {
+  bivarianceHack(info?: SceneExitInfo): void | Promise<void>;
+}["bivarianceHack"];
+
 /** A callback of `onTransitionExit` or `onTransitionEnter`: it gets the two scenes of the move. */
 export type SceneTransitionCallback = (payload: {
   from: string;
@@ -48,12 +57,12 @@ export interface SceneSetupContext {
   systems: GwenPlugin[];
   handles: SystemHandle[];
   onEnterCb?: SceneEnterCallback;
-  onExitCb?: () => void | Promise<void>;
+  onExitCb?: SceneExitCallback;
   /**
    * Set only by the per-call builder of `scene-setup.ts`. `onExit` pushes to it, in call order.
    * A context without it keeps the one-callback overwrite of `onExitCb`.
    */
-  onExitCbs?: Array<() => void | Promise<void>>;
+  onExitCbs?: SceneExitCallback[];
   /**
    * Set only by the per-call builder of `scene-setup.ts`. `onEnter` pushes to it, in call order.
    * A context without it (`_withSceneContext`) keeps the one-callback overwrite of `onEnterCb`.
@@ -256,7 +265,7 @@ export function onEnter(cb: SceneEnterCallback): void {
  * })
  * ```
  */
-export function onExit(cb: () => void | Promise<void>): void {
+export function onExit(cb: (info: SceneExitInfo) => void | Promise<void>): void {
   const ctx = _getActiveSceneContext();
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onExit");

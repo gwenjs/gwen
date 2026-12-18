@@ -7,7 +7,7 @@
  * `onExit` reads are still live. The instance is destroyed right after its exit.
  */
 
-import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
+import type { GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import {
   awakeScenes,
@@ -26,6 +26,7 @@ import { STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
 import type {
   SceneEnterCallback,
+  SceneExitCallback,
   ScenePreloadCallback,
   SceneSetupContext,
   SceneTransitionCallback,
@@ -44,7 +45,7 @@ export interface SceneInstance {
   readonly onEnter: readonly SceneEnterCallback[];
   /** The callbacks of `onPreload()`, run while this instance is the target of a navigation. */
   readonly onPreload?: readonly ScenePreloadCallback[];
-  readonly onExit: readonly (() => void | Promise<void>)[];
+  readonly onExit: readonly SceneExitCallback[];
   /** The callbacks of `onTransitionExit()`, run in the leave gate while this instance is left. */
   readonly onTransitionExit: readonly SceneTransitionCallback[];
   /** The callbacks of `onTransitionEnter()`, run in the enter gate once this instance is in. */
@@ -104,21 +105,28 @@ function disposeLive(runtime: SceneRuntime): void {
  * Run the `onExit` callbacks of `instance` in call order, awaiting each. A callback that throws
  * is reported once on the error bus (`context.hook === "scene:leave"`). The next one still runs.
  */
-async function exitInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
+async function exitInstance(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  info: SceneExitInfo,
+): Promise<void> {
   for (const cb of instance.onExit) {
     try {
-      await engine.run(() => cb());
+      await engine.run(() => cb(info));
     } catch (error) {
       emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
     }
   }
 }
 
+/** What `onExit` gets at `engine.stop()`. */
+const STOPPED: SceneExitInfo = { to: null, kept: false };
+
 /** The `engine:stop` handler: exit then destroy each live instance, last created first. */
 async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promise<void> {
   for (const instance of [...runtime.live].reverse()) {
     try {
-      if (instance.entered) await exitInstance(engine, instance);
+      if (instance.entered) await exitInstance(engine, instance, STOPPED);
     } finally {
       try {
         destroyInstance(engine, instance);
@@ -216,12 +224,16 @@ async function unuseInstalled(
 }
 
 /**
- * Leave `instance`: run its `onExit` callbacks, uninstall the systems it installed (one left
- * installed would hide a later instance of the same scene), then destroy it.
+ * Leave `instance` for `to`: run its `onExit` callbacks, uninstall the systems it installed (one
+ * left installed would hide a later instance of the same scene), then destroy it.
  */
-export async function leaveInstance(engine: SceneEngine, instance: SceneInstance): Promise<void> {
+export async function leaveInstance(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  to: GwenSceneName | null = null,
+): Promise<void> {
   try {
-    if (instance.entered) await exitInstance(engine, instance);
+    if (instance.entered) await exitInstance(engine, instance, { to, kept: false });
     await unuseInstalled(engine, instance, "the scene left");
   } finally {
     destroyInstance(engine, instance);
