@@ -15,6 +15,7 @@
 
 import type { Hookable } from "hookable";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
+import { NAV } from "../context/scope-halt.js";
 import { assertHookName } from "./hook-name.js";
 import { timingSeam, type SystemTiming } from "./timing-seam.js";
 
@@ -186,7 +187,8 @@ export class ScopedHookable {
   hook<K extends GwenRuntimeHookName>(name: K, fn: GwenRuntimeHooks[K]): () => void {
     assertHookName(name, "scope.hook", false);
     const plain = fn as (...args: unknown[]) => unknown; // boundary: the wrapper below calls fn with arguments of unknown type, where fn is typed for hook K
-    const call = this._wrap?.(plain) ?? plain;
+    // Only `trackScope` sets a wrapper, and only a build with scene navigation runs it.
+    const call = NAV ? (this._wrap?.(plain) ?? plain) : plain;
     const reused = this._reuse(name, call);
     if (reused !== null) return this._release(reused);
 

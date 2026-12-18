@@ -90,6 +90,13 @@ export function ownerOfBorn(engine: object, ambient: GwenScope | null): GwenScop
 }
 
 /**
+ * The build flag of scene navigation (undefined in tests and plain Node: on). `scene-flags` re-exports it.
+ * It is read here too, so a build without `sceneNavigation` drops the halt cascade, the owner
+ * tracking and the per-handler tracking from the scope and the hook bus.
+ */
+export const NAV: boolean = typeof __GWEN_SCENE_NAV__ !== "undefined" ? __GWEN_SCENE_NAV__ : true;
+
+/**
  * The build flag of `keepAlive` (undefined in tests and plain Node: on). `scene-flags` re-exports it. It is
  * read here too, so a build without `keepAlive` drops the code of {@link sceneHandlers} from the scope.
  */
@@ -155,7 +162,8 @@ export function leaveFrame(engine: object, entered: boolean): void {
     _setCurrentScope(outsideFrames);
     outsideFrames = null;
   }
-  slots.get(engine)?.after?.();
+  // Only the navigator sets an after-frame function: a build without it has nothing to call.
+  if (NAV) slots.get(engine)?.after?.();
 }
 
 /** A hook handler of any arity. */

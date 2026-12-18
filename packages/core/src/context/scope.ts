@@ -29,7 +29,7 @@ import { isUpdateHook, ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
-import { sceneHandlers, KEEPALIVE, ownerOfBorn, realStep } from "./scope-halt.js";
+import { sceneHandlers, KEEPALIVE, NAV, ownerOfBorn, realStep } from "./scope-halt.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 
 let _scopeIdCounter = 0;
@@ -196,8 +196,9 @@ export class GwenScope implements IGwenScope {
         real,
         ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
       );
-      this.owner?._owned?.add(this);
-    } else {
+      // Only a build with scene navigation halts the scopes a scene owns: it alone keeps the set.
+      if (NAV) this.owner?._owned?.add(this);
+    } else if (NAV) {
       this._owned = new Set();
     }
   }
@@ -296,7 +297,7 @@ export class GwenScope implements IGwenScope {
     }
 
     // An owned scope leaves the cascade of its scene.
-    this.owner?._owned?.delete(this);
+    if (NAV) this.owner?._owned?.delete(this);
 
     if (failure) throw failure.error;
   }

@@ -13,6 +13,7 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { _runInSceneContext } from "./scene-context";
+import { featureOff } from "./scene-flags";
 import type { SceneSetupContext } from "./scene-context";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
@@ -157,6 +158,14 @@ export async function startLean(
   });
   const factory = main === undefined ? undefined : scenes.get(main);
   if (factory === undefined) return;
+  // A modal covers the scene below it: the halt cascade is not in this build.
+  if (factory.options?.overlay === "modal") {
+    throw featureOff(
+      "sceneNavigation",
+      `a modal scene "${factory.sceneName}" as main`,
+      "startScenes",
+    );
+  }
   const scene = engine.run(() => create(engine, factory));
   await enter(engine, scene);
   await engine.hooks.callHook("scene:enter", scene.name, undefined);
