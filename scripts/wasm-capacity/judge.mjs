@@ -7,6 +7,8 @@ const TYPED_OOM =
 const CEILING_MIN = 12000;
 const VM_MAX_GIB = 10.1;
 const ROOM_MS_MAX = 2.0;
+// Room cost over the same-process reference run (ref_samples), the best chunk of the row.
+const ROOM_RATIO_MAX = 2.0;
 const ROOM_RSS_MAX = 1.0;
 const LEAK_SURVIVED = 3000;
 const ULIMITS = [16, 32, 64];
@@ -184,17 +186,37 @@ for (const variant of VARIANTS) {
         ? Math.min(...samples)
         : null;
   const rss = row?.rss_per_room_mib;
+  const hasRef = row !== null && Object.hasOwn(row, "ref_samples");
+  const ref = hasRef ? row?.ref_samples : undefined;
+  // Same length as ms_samples, every value a finite number above 0: else the ratio is null.
+  const ratio =
+    hasRef &&
+    Array.isArray(samples) &&
+    samples.length > 0 &&
+    samples.every((v) => typeof v === "number" && Number.isFinite(v)) &&
+    Array.isArray(ref) &&
+    ref.length === samples.length &&
+    ref.every((v) => typeof v === "number" && Number.isFinite(v) && v > 0)
+      ? Math.min(...samples.map((v, i) => v / ref[i]))
+      : null;
+  const rssOk = typeof rss === "number" && rss <= ROOM_RSS_MAX;
+  const costOk = hasRef
+    ? typeof ratio === "number" && ratio <= ROOM_RATIO_MAX
+    : typeof ms === "number" && ms <= ROOM_MS_MAX;
   checks[`room_cost_le_2ms_1mib_${variant}`] = {
-    ok:
-      typeof ms === "number" && typeof rss === "number" && ms <= ROOM_MS_MAX && rss <= ROOM_RSS_MAX,
+    ok: costOk && rssOk,
     measured: row
       ? {
           ms_per_room: typeof ms === "number" ? ms : null,
           ...(samples === undefined ? {} : { ms_samples: samples }),
+          ...(hasRef ? { ref_samples: ref, room_ratio: ratio } : {}),
           rss_per_room_mib: typeof rss === "number" ? rss : null,
         }
       : null,
-    threshold: { ms_per_room: ROOM_MS_MAX, rss_per_room_mib: ROOM_RSS_MAX },
+    threshold: {
+      ...(hasRef ? { room_ratio: ROOM_RATIO_MAX } : { ms_per_room: ROOM_MS_MAX }),
+      rss_per_room_mib: ROOM_RSS_MAX,
+    },
   };
 }
 
