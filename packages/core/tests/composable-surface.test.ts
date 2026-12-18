@@ -149,6 +149,8 @@ const SURFACE: Record<EntryName, Classification> = {
       "defineScene",
       "defineSceneRouter",
       "useSceneRouter",
+      "useScenes",
+      "useOwnerScene",
       "useSystem",
       "onEnter",
       "onExit",
