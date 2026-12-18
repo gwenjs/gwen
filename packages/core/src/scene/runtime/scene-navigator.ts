@@ -6,7 +6,6 @@
  * running. A request on a stopping or stopped engine resolves `stopped`.
  */
 
-import { GwenError } from "@gwenjs/schema";
 import type {
   GwenSceneName,
   GwenSceneNavigator,
@@ -18,7 +17,6 @@ import type { requireEngine } from "../../engine/context";
 import { setAfterFrame } from "../../context/scope-halt.js";
 import { readInFrame } from "../../engine/engine-internals.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
-import { CoreErrorCodes } from "../../errors.generated.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { sameParams } from "./scene-compare";
@@ -27,6 +25,7 @@ import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
+import { admit, replaceOverlay, unknownScene } from "./scene-guard";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
 
@@ -72,15 +71,6 @@ function isStopped(nav: Navigation): boolean {
 /** True while a frame of the engine runs: the after-frame call drains then, not a microtask. */
 function inFrame(nav: Navigation): boolean {
   return readInFrame(unwrapEngine(nav.engine));
-}
-
-function unknownScene(nav: Navigation, name: GwenSceneName): GwenError {
-  const known = nav.scenes.size === 0 ? "none" : [...nav.scenes.keys()].join(", ");
-  return new GwenError(
-    CoreErrorCodes.SCENE_UNKNOWN,
-    `Scene "${name}" is not registered. Known scenes: ${known}.`,
-    { composable: "replace" },
-  );
 }
 
 /** Leave `from`. A failed leave drops the top history entry: that scene is gone. */
@@ -152,7 +142,7 @@ async function moveScene(
   move: HistoryMove,
 ): Promise<NavigationResult> {
   const scene = nav.scenes.get(target.name);
-  if (scene === undefined) throw unknownScene(nav, target.name);
+  if (scene === undefined) throw unknownScene(nav.scenes, target.name);
   const { engine } = nav;
   const from = nav.current;
   const previous = from === null ? null : (nav.history[nav.history.length - 1] ?? null);
@@ -226,11 +216,11 @@ const refusal = (reason: NavigationRefusal): NavigationResult => ({ ok: false, r
  */
 async function pushOverlay(
   nav: Navigation,
-  request: Request,
+  request: Entry,
   kind: SceneOverlayKind,
 ): Promise<NavigationResult> {
   const scene = nav.scenes.get(request.name);
-  if (scene === undefined) throw unknownScene(nav, request.name);
+  if (scene === undefined) throw unknownScene(nav.scenes, request.name);
   const { engine, overlays } = nav;
   if (overlays.list.some((overlay) => overlay.instance.name === request.name)) {
     return refusal("already-open");
@@ -301,6 +291,27 @@ async function emittingStack(
 }
 
 /**
+ * Judge the guards of `target` (and of the scenes it redirects to) before anything is left, then
+ * run `enter` with the scene that passed. A refusal resolves with its result.
+ */
+async function guarded(
+  nav: Navigation,
+  verb: "replace" | "push" | "back",
+  target: Entry,
+  from: GwenSceneName | null,
+  enter: (entry: Entry) => Promise<NavigationResult>,
+): Promise<NavigationResult> {
+  const admission = await admit(nav.scenes, verb, target.name, target.params, from);
+  return admission.kind === "denied" ? admission.result : enter(admission.entry);
+}
+
+/** The scene in place for the guard of a push: the top overlay when the scene is an overlay. */
+function pushedOver(nav: Navigation, name: GwenSceneName): GwenSceneName | null {
+  const over = nav.scenes.get(name)?.options?.overlay !== undefined;
+  return (over ? topOverlay(nav)?.instance.name : undefined) ?? nav.current?.name ?? null;
+}
+
+/**
  * Run one request. `back` is read when it runs, not when it was asked: an open overlay is closed,
  * else the history is walked back, and that needs the flag `sceneHistory`.
  */
@@ -308,14 +319,17 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
   switch (request.verb) {
     case "replace":
       return emittingStack(nav, () =>
-        moveScene(nav, request, request.clearHistory ? "clear" : "replace"),
+        guarded(nav, "replace", request, nav.current?.name ?? null, (entry) =>
+          moveScene(nav, entry, request.clearHistory ? "clear" : "replace"),
+        ),
       );
-    case "push": {
-      const kind = nav.scenes.get(request.name)?.options?.overlay;
+    case "push":
       return emittingStack(nav, () =>
-        kind === undefined ? moveScene(nav, request, "push") : pushOverlay(nav, request, kind),
+        guarded(nav, "push", request, pushedOver(nav, request.name), (entry) => {
+          const kind = nav.scenes.get(entry.name)?.options?.overlay;
+          return kind === undefined ? moveScene(nav, entry, "push") : pushOverlay(nav, entry, kind);
+        }),
       );
-    }
     case "back": {
       const top = topOverlay(nav);
       if (top !== undefined) return emittingStack(nav, () => closeOverlay(nav, top));
@@ -323,7 +337,11 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
       const target = backTarget(nav.history, nav.current !== null);
       return target === undefined
         ? Promise.resolve(refusal("empty-history"))
-        : emittingStack(nav, () => moveScene(nav, target.entry, target.move));
+        : emittingStack(nav, () =>
+            guarded(nav, "back", target.entry, nav.current?.name ?? null, (entry) =>
+              moveScene(nav, entry, target.move),
+            ),
+          );
     }
     case "close": {
       const overlay = nav.overlays.list.find((open) => open.instance.name === request.name);
@@ -400,19 +418,13 @@ function submit(
 /** A name asked of a verb: refused at once when the scene is unknown, or the feature is off. */
 function checkAsk(nav: Navigation, verb: Verb, name: GwenSceneName): Promise<never> | null {
   if (!STACK && verb === "close") return Promise.reject(featureOff("sceneStack", "close()", verb));
-  if (!nav.scenes.has(name)) return Promise.reject(unknownScene(nav, name));
+  if (!nav.scenes.has(name)) return Promise.reject(unknownScene(nav.scenes, name));
   const overlay = nav.scenes.get(name)?.options?.overlay !== undefined;
   if (verb === "push" && (overlay ? !STACK : !HISTORY)) {
     return Promise.reject(featureOff(overlay ? "sceneStack" : "sceneHistory", "push()", verb));
   }
   if (verb === "replace" && overlay) {
-    return Promise.reject(
-      new GwenError(
-        CoreErrorCodes.SCENE_REPLACE_OVERLAY,
-        `"${name}" is an overlay. Open it with push().`,
-        { composable: "replace" },
-      ),
-    );
+    return Promise.reject(replaceOverlay(name));
   }
   return null;
 }

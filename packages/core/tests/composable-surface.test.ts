@@ -156,7 +156,10 @@ const SURFACE: Record<EntryName, Classification> = {
       "onTransitionEnter",
       "onPreload",
     ],
-    allowlist: {},
+    allowlist: {
+      deny: "verdict value of a canEnter guard, read as data by the navigator",
+      redirect: "verdict value of a canEnter guard, read as data by the navigator",
+    },
   },
   tween: {
     prefixed: ["useTween", "useSequence"],

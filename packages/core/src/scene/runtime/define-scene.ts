@@ -31,7 +31,7 @@ import { _withSceneContext } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { engineContext } from "../../engine/context";
 import { sceneDev } from "./dev-seam.js";
-import { featureOff, STACK } from "./scene-flags";
+import { featureOff, GUARDS, STACK } from "./scene-flags";
 import type { SystemHandle } from "./system-handle";
 // Type-only: loads the `declare module "@gwenjs/schema"` that adds "scene:hook-registry". No runtime effect.
 import type {} from "../engine-plugin";
@@ -134,7 +134,7 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * @param name    Unique scene name (used by the engine router).
  * @param factory Called once at bootstrap to declare systems and hooks.
  * @param options Options of the scene. Kept as data on the returned `SceneFactory`.
- * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.overlay` is set and the build has the feature `sceneStack` off.
+ * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.overlay` is set and the build has the feature `sceneStack` off, or `options.canEnter` is set and it has `sceneGuards` off.
  *
  * @example
  * ```typescript
@@ -154,6 +154,9 @@ export function defineScene<const N extends GwenSceneName>(
 ): SceneFactory<N> {
   if (options?.overlay !== undefined && !STACK) {
     throw featureOff("sceneStack", `defineScene("${name}", ..., { overlay })`, "defineScene");
+  }
+  if (options?.canEnter !== undefined && !GUARDS) {
+    throw featureOff("sceneGuards", `defineScene("${name}", ..., { canEnter })`, "defineScene");
   }
   // The SceneDefinition is engine-independent — factory runs once.
   let _def: SceneDefinition<N> | null = null;
