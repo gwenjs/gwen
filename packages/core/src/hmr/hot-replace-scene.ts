@@ -22,7 +22,14 @@ import { hotReplaceSystem } from "./hot-replace-system.js";
 import { registerSceneHandles } from "./scene-handles.js";
 import { actorOwnerOf, handleOf, sceneRecordOf } from "./scene-installs.js";
 import { factoryOf, type SceneSystemFactory } from "../scene/runtime/dev-seam.js";
-import { sceneEnginesHolding, sceneRuntimeOf } from "../scene/runtime/scene-hot.js";
+import {
+  sceneEnginesHolding,
+  sceneEnginesStopping,
+  sceneInstancesOf,
+  sceneRuntimeOf,
+} from "../scene/runtime/scene-hot.js";
+import { planCascade } from "./plugin-cascade.js";
+import { pluginHostOf } from "./plugin-host.js";
 import { sceneIsEntered } from "../scene/engine-plugin.js";
 import type {
   SceneDefinition,
@@ -151,22 +158,79 @@ function emitSetupFailure(engine: ScopeEngine, name: string, error: unknown): vo
   });
 }
 
+/** The inline actors the live instances of scene `name` asked `useActor` for, by actor name. */
+function actorsOf(
+  engine: ScopeEngine,
+  name: string,
+): Map<string, ActorDefinition<unknown, unknown>> {
+  const found = new Map<string, ActorDefinition<unknown, unknown>>();
+  for (const instance of sceneInstancesOf(engine, name)) {
+    for (const plugin of instance.actors ?? []) {
+      const definition = actorOwnerOf(plugin);
+      if (definition !== undefined) found.set(definition.__actorName__, definition);
+    }
+  }
+  return found;
+}
+
+/** An actor the new code defines under an installed name takes over the instances of the old one. */
+async function swapActors(
+  engine: ScopeEngine,
+  name: string,
+  before: ReadonlyMap<string, ActorDefinition<unknown, unknown>>,
+): Promise<void> {
+  for (const [actor, definition] of actorsOf(engine, name)) {
+    const previous = before.get(actor);
+    if (previous !== undefined && previous !== definition) {
+      await hotReplaceActor(previous, definition);
+    }
+  }
+}
+
+/**
+ * The plugin a swap of scene `name` would fail to unuse: an installed plugin of its live instances
+ * that a plugin outside them still requires. Found before anything is left. Undefined when none.
+ */
+function blockerOf(engine: ScopeEngine, name: string): string | undefined {
+  const host = pluginHostOf(engine);
+  if (host === undefined) return undefined;
+  const owned = new Set<string>();
+  for (const instance of sceneInstancesOf(engine, name)) {
+    for (const installed of instance.installed) owned.add(installed);
+  }
+  for (const installed of [...owned].reverse()) {
+    const plan = planCascade(engine, host, installed);
+    const dependents = [...plan.members.map((member) => member.name), ...plan.blockers];
+    if (dependents.some((dependent) => !owned.has(dependent))) return installed;
+  }
+  return undefined;
+}
+
 /**
  * Swap `next` on each engine started with `startScenes`, through its scene runtime.
- * A rejection (a throwing `next`) does not count: the scene runtime already reported it once on the
- * error bus, with the source `scene:<name>`, and the other engines are still swapped.
- * @returns the number of engines that now run `next`.
+ * An engine whose instances hold a plugin another plugin requires is not touched: the first one
+ * reports `plugin-in-use`, as the old body does. A rejection (a throwing `next`) does not count: the
+ * scene runtime already reported it once on the error bus and the other engines are still swapped.
+ * @returns the number of engines that now run `next`, or the reload that stops the swap.
  */
-async function swapInRuntime(engines: readonly ScopeEngine[], next: SceneFactory): Promise<number> {
+async function swapInRuntime(
+  engines: readonly ScopeEngine[],
+  next: SceneFactory,
+): Promise<{ readonly count: number; readonly report?: GwenHotReport }> {
+  const name = next.sceneName;
   let count = 0;
   for (const engine of engines) {
+    const blocker = blockerOf(engine, name);
+    if (blocker !== undefined) return { count, report: reload(name, "plugin-in-use", blocker) };
+    const before = actorsOf(engine, name);
     try {
       if ((await sceneRuntimeOf(engine).hotReplace(next)) > 0) count += 1;
     } catch {
       // Reported once by the scene runtime. The engine keeps no instance until the next save.
     }
+    await swapActors(engine, name, before);
   }
-  return count;
+  return { count };
 }
 
 /**
@@ -281,8 +345,11 @@ export async function hotReplaceScene(
 ): Promise<GwenHotReport> {
   const name = prev.sceneName;
   if (next.sceneName !== name) return reload(name, "scene-set-changed", next.sceneName);
+  if (sceneEnginesStopping(name).length > 0) return reload(name, "engine-not-running");
   const runtime = sceneEnginesHolding(name);
-  let count = await swapInRuntime(runtime, next);
+  const swapped = await swapInRuntime(runtime, next);
+  if (swapped.report !== undefined) return swapped.report;
+  let count = swapped.count;
   const held = new Set<object>(runtime.map(unwrapEngine));
   const engines = Array.from(sceneRecordOf(prev)?.engines ?? []).filter(
     (engine) => !held.has(unwrapEngine(engine)),

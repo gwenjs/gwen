@@ -23,6 +23,8 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
+import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
+import { CoreErrorCodes } from "../../errors.generated.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
 import {
@@ -72,6 +74,24 @@ export interface SceneInstance {
   readonly installed: string[];
   /** Dev only: the params the entry got, for a hot swap that enters the new code with them. */
   params?: Record<string, unknown> | undefined;
+  /** Dev only: the actor plugins the factory asked `useActor` for, for a hot swap of the actors. */
+  readonly actors?: readonly GwenPlugin[];
+}
+
+/**
+ * Dev only: collect the actor plugins `useActor` registers while a factory runs, so a swap can
+ * pair the actors of the old and the new code. Nothing is installed: actors are installed by `use`.
+ */
+function collectActors(engine: SceneEngine, actors: GwenPlugin[]): () => void {
+  let open = true;
+  engine.provide(SCENE_REGISTRAR_KEY, {
+    register(plugin) {
+      if (open && !actors.includes(plugin)) actors.push(plugin);
+    },
+  });
+  return () => {
+    open = false;
+  };
 }
 
 /** The state of one engine: its live instances in creation order. */
@@ -190,9 +210,14 @@ async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promis
 /**
  * Run the factory of `scene` once, in a new scene scope and a new context of `engine`.
  * The systems start paused. When the factory throws, the scope is disposed at once (its cleanups
- * run once) and the error is rethrown: nothing stays behind.
+ * run once) and the error is rethrown: nothing stays behind. A cleanup that throws too is reported
+ * on the error bus, with the hook `hot-replace` on a hot swap (`hot`), else `scene:leave`.
  */
-export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneInstance {
+export function createInstance(
+  engine: SceneEngine,
+  scene: SceneFactory,
+  hot = false,
+): SceneInstance {
   const runtime = runtimes.get(engine);
   // From the first scene on, a scope born under a scene of this engine is owned by it.
   enableScopeOwnership(unwrapEngine(engine));
@@ -216,6 +241,8 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   }
   if (KEEPALIVE && scene.options?.keepAlive === true) watchEntities(engine, scope);
   const frames: FrameRequest[] = [];
+  const actors: GwenPlugin[] = [];
+  const closeActors = __GWEN_DEV__ ? collectActors(engine, actors) : undefined;
   try {
     _runInSceneContext(ctx, () =>
       collectFrameHooks({ scope, add: (name, fn) => void frames.push({ name, fn }) }, () =>
@@ -228,9 +255,16 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
       scope.dispose();
     } catch (cleanupError) {
       // The factory error is the one that rejects. A cleanup that fails too is reported once.
-      emitHookFailure(engine, `scene:${scene.sceneName}`, "scene:leave", cleanupError);
+      emitHookFailure(
+        engine,
+        `scene:${scene.sceneName}`,
+        (__GWEN_DEV__ ? hot : false) ? "hot-replace" : "scene:leave",
+        cleanupError,
+      );
     }
     throw error;
+  } finally {
+    closeActors?.();
   }
   // `useSystem` already hooked each system. Pause them before anything can await.
   for (const handle of ctx.handles) handle._scenePause();
@@ -250,6 +284,7 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     frames,
     unhooks: [],
     installed: [],
+    ...(__GWEN_DEV__ ? { actors } : {}),
   };
   runtime.live.push(instance);
   if (!runtime.stopHooked) {
@@ -457,6 +492,7 @@ export async function reportFailure(
   engine: SceneEngine,
   scene: GwenSceneName,
   error: unknown,
+  hotFactory = false,
 ): Promise<void> {
   try {
     await engine.hooks.callHook("scene:error", { scene, error });
@@ -465,5 +501,19 @@ export async function reportFailure(
       .child("scene-setup")
       .error("a scene:error handler threw", { scene, error: String(hookError) });
   }
-  emitHookFailure(engine, `scene:${scene}`, "scene:enter", error);
+  if (__GWEN_DEV__ ? hotFactory : false) emitSetupFailure(engine, scene, error);
+  else emitHookFailure(engine, `scene:${scene}`, "scene:enter", error);
+}
+
+/** A factory that throws on a hot swap: reported like the old swap did, as a setup failure of `scene`. */
+function emitSetupFailure(engine: SceneEngine, scene: GwenSceneName, error: unknown): void {
+  const detail = error instanceof Error ? error.message : String(error);
+  engine.errors.emit({
+    level: "error",
+    code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
+    message: `[${scene}] setup threw: ${detail}`,
+    source: scene,
+    error,
+    context: { phase: "setup" },
+  });
 }

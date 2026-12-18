@@ -15,6 +15,7 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { readInFrame } from "../../engine/engine-internals.js";
 import type { GwenEngineContextFacet } from "../../engine/types/engine";
 import type { SceneFactory } from "./define-scene";
+import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { handled } from "./scene-await-trap";
 import { leaveInstance } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
@@ -28,6 +29,8 @@ type EnterScene = (
   scene: SceneFactory,
   from: string | null,
   params: Record<string, unknown> | undefined,
+  built: undefined,
+  hot: true,
 ) => Promise<SceneInstance | null>;
 
 /** A swap asked and not run yet. */
@@ -152,6 +155,18 @@ async function dropKept(nav: Navigation, name: string): Promise<number> {
 }
 
 /**
+ * Leave and destroy `instance` for a swap. A cleanup of its scope that throws does not stop the
+ * swap: it is reported once on the error bus, with the hook `hot-replace`.
+ */
+async function leaveForSwap(nav: Navigation, instance: SceneInstance, name: string): Promise<void> {
+  try {
+    await handled(nav, () => leaveInstance(nav.engine, instance, name));
+  } catch (error) {
+    emitHookFailure(nav.engine, `scene:${name}`, "hot-replace", error);
+  }
+}
+
+/**
  * Leave and destroy the base instance of `name`, then enter the new one with the same params. A
  * top history entry with no instance (a broken save left it) is entered with no leave. 1 when
  * one was entered, 0 when the base is another scene or `stop()` came first.
@@ -170,12 +185,12 @@ async function rebuildBase(
     if (old.name !== name) return 0;
     params = old.params;
     try {
-      await handled(nav, () => leaveInstance(nav.engine, old, name));
+      await leaveForSwap(nav, old, name);
     } finally {
       nav.current = null; // destroyed or not, it is never left a second time
     }
   }
-  nav.current = await enter(nav, next, name, params);
+  nav.current = await enter(nav, next, name, params, undefined, true);
   return nav.current === null ? 0 : 1;
 }
 
@@ -195,8 +210,8 @@ async function rebuildOverlays(
     const { list } = nav.overlays;
     const at = list.indexOf(overlay);
     list.splice(at, 1);
-    await handled(nav, () => leaveInstance(nav.engine, overlay.instance, name));
-    const fresh = await enter(nav, next, name, overlay.instance.params);
+    await leaveForSwap(nav, overlay.instance, name);
+    const fresh = await enter(nav, next, name, overlay.instance.params, undefined, true);
     if (fresh === null) return rebuilt;
     list.splice(at, 0, { instance: fresh, kind: overlay.kind, options: next.options ?? {} });
     rebuilt += 1;
@@ -224,12 +239,12 @@ async function swap(nav: Navigation, enter: EnterScene, next: SceneFactory): Pro
   }
 }
 
-/** The live navigations of the engines that run. */
+/** The navigations of the engines that run. A stopped one is dropped, a stopping one is not listed. */
 function liveNavigations(): Navigation[] {
   const live: Navigation[] = [];
   for (const nav of navigations) {
-    if (isStopped(nav)) navigations.delete(nav);
-    else live.push(nav);
+    if (nav.engine.state === "stopped") navigations.delete(nav);
+    else if (!isStopped(nav)) live.push(nav);
   }
   return live;
 }
@@ -246,6 +261,41 @@ export function sceneEnginesHolding(name: string): Navigation["engine"][] {
         .filter((nav) => nav.scenes.has(name))
         .map((nav) => nav.engine)
     : [];
+}
+
+/**
+ * The engines whose scene runtime holds scene `name` and whose `stop()` runs: a swap cannot land.
+ *
+ * @param name - The name of the scene a save of its file replaces.
+ */
+export function sceneEnginesStopping(name: string): Navigation["engine"][] {
+  return __GWEN_DEV__
+    ? [...navigations]
+        .filter((nav) => nav.engine.state === "stopping" && nav.scenes.has(name))
+        .map((nav) => nav.engine)
+    : [];
+}
+
+/**
+ * The live instances of scene `name` on `engine`: the base, the open overlays and the sleeping ones.
+ * A swap reads what each installed and which actors its factory asked for.
+ *
+ * @param engine - An engine started with `startScenes`.
+ * @param name - The name of the scene a save of its file replaces.
+ */
+export function sceneInstancesOf(engine: GwenEngineContextFacet, name: string): SceneInstance[] {
+  const key = unwrapEngine(engine);
+  const nav = liveNavigations().find((live) => unwrapEngine(live.engine) === key);
+  if (nav === undefined) return [];
+  const found: SceneInstance[] = [];
+  if (nav.current?.name === name) found.push(nav.current);
+  for (const overlay of nav.overlays.list) {
+    if (overlay.instance.name === name) found.push(overlay.instance);
+  }
+  for (const instance of nav.kept.values()) {
+    if (instance.name === name) found.push(instance);
+  }
+  return found;
 }
 
 /**
