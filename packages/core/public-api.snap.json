@@ -389,7 +389,8 @@
       "hotReplaceLayout",
       "hotReplacePlugin",
       "hotReplaceScene",
-      "hotReplaceSystem"
+      "hotReplaceSystem",
+      "hotReplaceZone"
     ],
     "types": ["GwenHotKind", "GwenHotReloadReason", "GwenHotReport"]
   },

@@ -10,5 +10,6 @@ export {
   hotReplacePlugin,
   hotReplaceScene,
   hotReplaceSystem,
+  hotReplaceZone,
 } from "./hmr/index";
 export type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "./hmr/index";

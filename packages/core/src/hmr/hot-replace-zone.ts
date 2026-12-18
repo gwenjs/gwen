@@ -1,0 +1,30 @@
+import type { ZoneDefinition } from "../scene/zones/define-zone.js";
+import { liveStreamers } from "../scene/zones/zone-hot.js";
+import { settle } from "./frame.js";
+import type { GwenHotReport } from "./types.js";
+
+/**
+ * Rebuild the zone named `next.zoneName` in every `useZones` streamer, on every engine, with its
+ * new definition.
+ *
+ * A loaded zone unloads and loads again on the next frame: its new `setup` runs once, its entities
+ * are made again, and its state stays, even with `keepState: false`. A zone that is not loaded, or
+ * that no streamer lists, takes the new definition for its next load. A setup that throws is
+ * reported as `CORE:ZONE_LOAD_FAILED` on a later frame and the zone is `failed` until the next save.
+ * An engine that is not `idle` or `running` is left alone, and so is every engine in a production
+ * build, where no streamer is recorded. A swap asked during a frame applies after that frame.
+ *
+ * @param next - The definition `defineZone` returned after the edit.
+ * @returns `applied`, with the number of zones rebuilt.
+ * @internal
+ */
+export async function hotReplaceZone(next: ZoneDefinition<unknown>): Promise<GwenHotReport> {
+  let count = 0;
+  for (const engine of new Set(Array.from(liveStreamers, (streamer) => streamer.engine))) {
+    if (!(await settle(engine))) continue;
+    for (const streamer of Array.from(liveStreamers)) {
+      if (streamer.engine === engine && streamer.swap(next)) count += 1;
+    }
+  }
+  return { status: "applied", kind: "zone", name: next.zoneName, count };
+}

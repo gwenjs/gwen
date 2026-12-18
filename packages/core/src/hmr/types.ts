@@ -8,7 +8,7 @@
  */
 
 /** What kind of definition a hot replacement targeted. */
-export type GwenHotKind = "system" | "actor" | "scene" | "layout" | "component" | "plugin";
+export type GwenHotKind = "system" | "actor" | "scene" | "layout" | "component" | "plugin" | "zone";
 
 /**
  * Why a definition could not be swapped in place and the page has to reload.

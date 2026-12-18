@@ -6,11 +6,13 @@ import { layoutAmbient } from "../../actor/runtime/layout-ambient.js";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key.js";
 import type { GwenPlugin } from "../../engine/engine-types.js";
 import type { EntityId } from "../../types/entity.js";
-import { useEngine } from "../../engine/engine-local.js";
+import { unwrapEngine, useEngine } from "../../engine/engine-local.js";
 import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
 import { ZoneErrorCodes } from "./zone-codes.js";
 import { keptStates } from "./zone-persist.js";
+import { ZONE_HOT_SOURCE, liveStreamers, swapped } from "./zone-hot.js";
+import type { HotStreamer } from "./zone-hot.js";
 import type { KeptState } from "./zone-persist.js";
 
 export interface UseZonesOptions {
@@ -45,7 +47,7 @@ interface Attempt {
 }
 
 interface Zone {
-  readonly definition: ZoneDefinition<unknown>;
+  definition: ZoneDefinition<unknown>; // a dev hot swap replaces it
   readonly name: string;
   /** Where the state is kept when `persist` is on: `<scene>/<zone>`. */
   readonly key: string;
@@ -163,7 +165,7 @@ export function useZones(
       level: "error",
       code,
       message: `[GWEN] zone "${zone.name}": ${reason(error)}`,
-      source: `zone:${zone.name}`,
+      source: __GWEN_DEV__ && swapped.has(zone) ? ZONE_HOT_SOURCE : `zone:${zone.name}`,
       error,
     });
   function busy(): number {
@@ -176,6 +178,7 @@ export function useZones(
     const previous = zone.status;
     if (previous === status) return;
     zone.status = status;
+    if (__GWEN_DEV__ && (status === "active" || status === "unloaded")) swapped.delete(zone);
     if (counts(previous) !== counts(status)) {
       loaded = list.filter((entry) => counts(entry.status)).map((entry) => entry.name);
     }
@@ -331,6 +334,28 @@ export function useZones(
   // zones are full. A scene put to sleep (`kept`) keeps its zones. The cleanup is the fallback.
   onExit((info) => void (info.kept || unloadAll()));
   sceneScope.onCleanup(unloadAll);
+  if (__GWEN_DEV__) {
+    const hot: HotStreamer = {
+      engine: unwrapEngine(engine),
+      swap(next) {
+        const zone = byName.get(next.zoneName);
+        if (zone === undefined) return false;
+        const wasLoaded = zone.status !== "unloaded" && zone.status !== "failed";
+        const { held } = zone;
+        const waiters = zone.waiters.splice(0); // a `pin()` that waits for the zone waits for the new one
+        release(zone);
+        setStatus(zone, "unloaded");
+        zone.waiters.push(...waiters);
+        zone.definition = next;
+        zone.held = held; // a hot swap keeps the state, `keepState: false` too
+        if (held !== null) kept?.set(zone.key, held);
+        swapped.add(zone);
+        return wasLoaded;
+      },
+    };
+    liveStreamers.add(hot);
+    sceneScope.onCleanup(() => void liveStreamers.delete(hot));
+  }
   function named(name: string): Zone {
     const zone = byName.get(name);
     if (zone === undefined) {
