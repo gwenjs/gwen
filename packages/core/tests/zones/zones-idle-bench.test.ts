@@ -1,6 +1,6 @@
 /** The scene of `bench/zones.bench.ts` measures idle zones: none loads, and the engine stops. */
 import { describe, expect, it } from "vitest";
-import { measureZonesIdle } from "../../bench/fixtures/zones-idle-scene.js";
+import { measureZonesIdle } from "../../bench/zones-idle-scene.js";
 
 describe("zones idle bench scene", () => {
   it("far zones never load in the idle scene, for 0, 100 and 1000 zones", async () => {
