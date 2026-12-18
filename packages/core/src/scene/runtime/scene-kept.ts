@@ -44,7 +44,33 @@ export async function wakeKept(
   return instance;
 }
 
-/** Destroy the kept instances whose history entry is gone (a `clear`, or the oldest one dropped). */
+/** The most scenes asleep at once: past it the oldest is released. */
+export const MAX_KEPT = 4;
+
+/** Destroy the kept `instance` of `entry`. A cleanup that throws is logged. */
+async function release(
+  engine: SceneEngine,
+  kept: Kept,
+  entry: Entry,
+  instance: SceneInstance,
+  run: RunHandler,
+): Promise<void> {
+  kept.delete(entry);
+  try {
+    await run(() => leaveInstance(engine, instance));
+  } catch (error) {
+    engine.logger.child("scene-setup").error("a kept scene failed to be destroyed", {
+      scene: instance.name,
+      error: String(error),
+    });
+  }
+}
+
+/**
+ * Destroy the kept instances whose history entry is gone (a `clear`, or the oldest one dropped),
+ * then the oldest ones past {@link MAX_KEPT}. A released one keeps its history entry: a `back` to
+ * it builds a fresh instance.
+ */
 export async function dropOrphans(
   engine: SceneEngine,
   kept: Kept,
@@ -52,15 +78,10 @@ export async function dropOrphans(
   run: RunHandler,
 ): Promise<void> {
   for (const [entry, instance] of kept) {
-    if (history.includes(entry)) continue;
-    kept.delete(entry);
-    try {
-      await run(() => leaveInstance(engine, instance));
-    } catch (error) {
-      engine.logger.child("scene-setup").error("a kept scene failed to be destroyed", {
-        scene: instance.name,
-        error: String(error),
-      });
-    }
+    if (!history.includes(entry)) await release(engine, kept, entry, instance, run);
+  }
+  for (const [entry, instance] of kept) {
+    if (kept.size <= MAX_KEPT) break;
+    await release(engine, kept, entry, instance, run);
   }
 }

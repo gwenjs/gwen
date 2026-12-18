@@ -7,7 +7,7 @@
  * `onExit` reads are still live. The instance is destroyed right after its exit.
  */
 
-import type { EntityId, GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
+import type { GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import {
   awakeScenes,
@@ -24,6 +24,7 @@ import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
+import { setEntering, sleepEntities, wakeEntities, watchEntities } from "./scene-dormant";
 import type {
   SceneEnterCallback,
   SceneExitCallback,
@@ -168,6 +169,7 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     scope.realTime =
       clock === "real" || (clock === undefined && scene.options?.overlay === "modal");
   }
+  if (KEEPALIVE && scene.options?.keepAlive === true) watchEntities(engine, scope);
   try {
     _runInSceneContext(ctx, () => scope.run(scene.factory));
   } catch (error) {
@@ -296,13 +298,17 @@ async function runEnter(
     ? scene.run(() => new GwenScope(engine, { type: "zone", name: "entry" }, scene))
     : null;
   instance.entry = entry;
-  for (const cb of instance.onEnter) {
-    await engine.run(() => (entry === null ? cb(params, info) : entry.run(() => cb(params, info))));
+  if (KEEPALIVE) setEntering(engine, scene);
+  try {
+    for (const cb of instance.onEnter) {
+      await engine.run(() =>
+        entry === null ? cb(params, info) : entry.run(() => cb(params, info)),
+      );
+    }
+  } finally {
+    if (KEEPALIVE) setEntering(engine, null);
   }
 }
-
-/** The entities a sleeping scene names on `scene:sleep`. None until entities go dormant with it. */
-const NO_ENTITIES: ReadonlySet<EntityId> = new Set();
 
 /**
  * Put `instance` to sleep for a `push` to `to`: run its `onExit` with `kept: true`, dispose its
@@ -323,10 +329,11 @@ export async function sleepInstance(
   instance.entry = null;
   instance.scope._halt(2);
   instance.asleep = true;
+  const slept = sleepEntities(engine, instance.scope);
   unwakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
   try {
-    const told = engine.hooks.callHook("scene:sleep", instance.name, NO_ENTITIES);
+    const told = engine.hooks.callHook("scene:sleep", instance.name, slept);
     reportRejectedHook(engine, `scene:${instance.name}`, "scene:sleep", told);
   } catch (error) {
     emitHookFailure(engine, `scene:${instance.name}`, "scene:sleep", error);
@@ -348,6 +355,7 @@ export async function wakeInstance(
   for (const handle of instance.handles) handle._scenePause();
   instance.scope._halt(0);
   instance.asleep = false;
+  const woke = wakeEntities(engine, instance.scope);
   try {
     await runEnter(engine, instance, params, { from, fresh: false });
   } catch (error) {
@@ -358,7 +366,7 @@ export async function wakeInstance(
   wakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
   try {
-    const told = engine.hooks.callHook("scene:wake", instance.name, NO_ENTITIES);
+    const told = engine.hooks.callHook("scene:wake", instance.name, woke);
     reportRejectedHook(engine, `scene:${instance.name}`, "scene:wake", told);
   } catch (error) {
     emitHookFailure(engine, `scene:${instance.name}`, "scene:wake", error);
