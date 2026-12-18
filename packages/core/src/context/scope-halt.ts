@@ -87,6 +87,18 @@ export function ownerOfBorn(engine: object, ambient: GwenScope | null): GwenScop
   return ambient.meta.type === "scene" ? ambient : ambient.owner;
 }
 
+/** A hook handler as the hook bus calls it: up to four arguments. */
+type Call = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;
+
+/**
+ * How a handler of a system no scene owns is wrapped, given the real engine. The scene runtime sets
+ * it when `keepAlive` is built in. Such a handler runs under the frame slot like a scene's own, so
+ * the wrapper is what tells the entities it spawns from the scene's.
+ */
+export const globalHandlers: { wrap: ((engine: object, call: Call) => Call) | null } = {
+  wrap: null,
+};
+
 /** Frames of any engine that set the current scope and have not ended. */
 let framesOpen = 0;
 /** The scope that was current when the first of those frames began. */
