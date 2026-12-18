@@ -93,26 +93,33 @@ export async function openWorld(dim: Dim): Promise<World> {
     physicsHz: 60,
     scenes: true,
   });
-  const world: World = {
-    handle,
-    engine: handle.engine,
-    dim,
-    global: [],
-    errors: [],
-    frame: 0,
-    after: new Map(),
-  };
-  opened.push(world);
-  await dim.install(handle);
-  // Registered after the physics plugin: these hooks run after its step, before its dispatch.
-  handle.engine.hooks.hook("engine:before-update", () => {
-    for (const action of world.after.get(world.frame) ?? []) action();
-  });
-  handle.engine.hooks.hook("physics:collision", (contacts) => {
-    for (const contact of contacts) world.global.push(heard(world, contact, false));
-  });
-  handle.engine.hooks.hook("engine:error", (error) => void world.errors.push(error));
-  return world;
+  let kept = false;
+  try {
+    const world: World = {
+      handle,
+      engine: handle.engine,
+      dim,
+      global: [],
+      errors: [],
+      frame: 0,
+      after: new Map(),
+    };
+    await dim.install(handle);
+    // Registered after the physics plugin: these hooks run after its step, before its dispatch.
+    handle.engine.hooks.hook("engine:before-update", () => {
+      for (const action of world.after.get(world.frame) ?? []) action();
+    });
+    handle.engine.hooks.hook("physics:collision", (contacts) => {
+      for (const contact of contacts) world.global.push(heard(world, contact, false));
+    });
+    handle.engine.hooks.hook("engine:error", (error) => void world.errors.push(error));
+    opened.push(world);
+    kept = true;
+    return world;
+  } finally {
+    // A world that was not handed to the test is released here; the others by `closeWorlds`.
+    if (!kept) await handle.dispose();
+  }
 }
 
 function heard(world: World, contact: Contact, afterExit: boolean): Heard {
