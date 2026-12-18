@@ -380,7 +380,7 @@ export function defineActorPool<Props, PublicAPI>(
         // Dev only: a hot swap runs the new factory with the props of the last acquire.
         if (__GWEN_DEV__) inst._props = props;
         inst._scope.resume();
-        // The actor follows the scene that acquires it now: its owner, level and clock change.
+        // The actor follows the scene that acquires it now: its owner, level, clock and tracking change.
         lateFollow.adopt?.(_actorScopes.get(inst));
         for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
         for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();

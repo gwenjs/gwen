@@ -8,8 +8,16 @@ import { lateFollow, ownerOfBorn } from "./scope-halt.js";
 /** A hook handler as the hook bus calls it. */
 export type TrackedHandler = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;
 
+/** A hook handler of any arity. */
+type Handler = (...args: unknown[]) => unknown;
+
 /** The handler each tracked wrapper runs, to unwrap it when the tracking changes. */
 const inners = new WeakMap<TrackedHandler, TrackedHandler>();
+
+/** The handler under the scene switch of `call`, or `call` itself when it carries none. */
+function plainOf(call: Handler): Handler {
+  return inners.get(call) ?? call;
+}
 
 /**
  * `inner` run with `scene` as the current scope. The scope current before comes back after the
@@ -36,15 +44,29 @@ export function trackScope(scope: GwenScope, scene: IGwenScope | null): void {
   const hookable = scope._hookable;
   hookable._wrap = scene === null ? undefined : (call) => trackedCall(scene, call);
   for (const slot of hookable._slots) {
-    const plain = inners.get(slot.call) ?? slot.call;
+    const plain = plainOf(slot.call);
     slot.call = hookable._wrap?.(plain) ?? plain;
   }
   for (const owned of scope._owned ?? []) trackScope(owned, scene);
 }
 
-/** `scope` takes the level, the clock and the tracking of `scene`, the scene scope it belongs to. */
+/** `inner` run with the real step in place of the held one. */
+function realStep(scope: GwenScope, inner: Handler): Handler {
+  return () => inner(scope.engine.time.realDeltaTime);
+}
+
+/**
+ * `scope` takes the level, the clock and the tracking of `scene`, the scene scope it belongs to.
+ * A handler registered before the clock changed keeps the step it was registered with: each
+ * update-phase one is wrapped to read the real step now.
+ */
 function follow(scope: GwenScope, scene: GwenScope): void {
   scope.realTime = scene.realTime;
+  if (scope.realTime) {
+    for (const slot of scope._hookable._slots) {
+      if (slot.timed) slot.call = realStep(scope, plainOf(slot.call));
+    }
+  }
   trackScope(scope, scene._hookable._wrap === undefined ? null : scene);
   if (scene._stop !== 0 || scope._stop !== 0) scope._halt(scene._stop);
 }
