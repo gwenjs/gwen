@@ -213,17 +213,22 @@ describe("scene cover clock", () => {
     try {
       const { engine, seen, release } = await sharedPool();
       const depths: number[] = [];
+      const moving: boolean[] = [];
       for (let cycle = 0; cycle < 3; cycle++) {
         await navigatorOf(engine).push("Pause");
         seen.depths.length = 0;
+        seen.steps.length = 0;
         await engine.advance(1 / 60);
         depths.push(seen.depths.at(-1) ?? 0);
+        moving.push((seen.steps.at(-1) ?? 0) > 0);
         await release();
         await navigatorOf(engine).back();
       }
 
-      expect(depths[1]).toBe(depths[0]);
-      expect(depths[2]).toBe(depths[0]);
+      expect({ moving, sameDepth: depths.map((depth) => depth === depths[0]) }).toEqual({
+        moving: [true, true, true],
+        sameDepth: [true, true, true],
+      });
     } finally {
       Error.stackTraceLimit = limit;
     }
@@ -232,8 +237,11 @@ describe("scene cover clock", () => {
   it("a pooled actor re-acquired under the level after a modal gets the simulation step", async () => {
     const { engine, seen, release, reacquireInLevel } = await sharedPool();
     engine.timeScale = 0.5;
+    const rounded = (steps: readonly number[]) => steps.map((dt) => Number(dt.toFixed(6)));
     await navigatorOf(engine).push("Pause");
+    seen.steps.length = 0;
     await engine.advance(1 / 60);
+    const underModal = rounded(seen.steps);
     await release();
     await navigatorOf(engine).back();
     reacquireInLevel();
@@ -241,10 +249,9 @@ describe("scene cover clock", () => {
     seen.steps.length = 0;
     for (let frame = 0; frame < 3; frame++) await engine.advance(1 / 60);
 
-    expect(seen.steps.map((dt) => Number(dt.toFixed(6)))).toEqual([
-      Number((1 / 120).toFixed(6)),
-      Number((1 / 120).toFixed(6)),
-      Number((1 / 120).toFixed(6)),
-    ]);
+    expect({ underModal, underLevel: rounded(seen.steps) }).toEqual({
+      underModal: rounded([1 / 60]),
+      underLevel: rounded([1 / 120, 1 / 120, 1 / 120]),
+    });
   });
 });
