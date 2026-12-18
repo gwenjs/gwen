@@ -2,7 +2,7 @@ import { GwenError } from "@gwenjs/schema";
 import type { GwenZoneFocus, GwenZoneStatus, GwenZoneStreamer } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import { GwenContextError, GwenContextErrorCodes } from "../../engine/context.js";
-import { layoutAmbient } from "../../actor/runtime/use-layout.js";
+import { layoutAmbient } from "../../actor/runtime/layout-ambient.js";
 import { useEngine } from "../../engine/engine-local.js";
 import { onEnter } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
