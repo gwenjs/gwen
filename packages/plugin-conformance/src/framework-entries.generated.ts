@@ -350,7 +350,15 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "useTween",
   ],
   "@gwenjs/core/tween/module": ["default"],
-  "@gwenjs/core/zone": ["ZoneContext", "ZoneDefinition", "ZoneOptions", "defineZone"],
+  "@gwenjs/core/zone": [
+    "UseZonesOptions",
+    "UseZonesStreamer",
+    "ZoneContext",
+    "ZoneDefinition",
+    "ZoneOptions",
+    "defineZone",
+    "useZones",
+  ],
   "@gwenjs/kit": [
     "AutoImport",
     "DeepPartial",

@@ -394,7 +394,7 @@
     "types": ["GwenHotKind", "GwenHotReloadReason", "GwenHotReport"]
   },
   "./zone": {
-    "values": ["defineZone"],
-    "types": ["ZoneContext", "ZoneDefinition", "ZoneOptions"]
+    "values": ["defineZone", "useZones"],
+    "types": ["UseZonesOptions", "UseZonesStreamer", "ZoneContext", "ZoneDefinition", "ZoneOptions"]
   }
 }

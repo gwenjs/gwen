@@ -10,11 +10,9 @@ const DECLARATION = path.join(REPO_ROOT, "packages/schema/src/runtime-hooks.ts")
 
 const VIEWPORT_HOOKS = new Set(["viewport:add", "viewport:resize", "viewport:remove"]);
 /**
- * Hooks declared before their core firing site exists. Remove `zone:status` with #1307 (ZONE-1).
- * Remove the four `scene:` hooks with the scene runtime (#1269 RUN-3a and later).
+ * Hooks declared before their core firing site exists. Remove the four `scene:` hooks with the scene runtime (#1269 RUN-3a and later).
  */
 const DECLARED_AHEAD: ReadonlySet<string> = new Set([
-  "zone:status",
   "scene:stack",
   "scene:sleep",
   "scene:wake",
@@ -291,9 +289,9 @@ describe("declared core hooks", () => {
   });
 
   it("a hook declared ahead of its firing site is not reported, an unlisted one is", () => {
-    // The real declaration holds zone:status, core has no firing site for it yet.
-    expect(declaredHookNames(declaration)).toContain("zone:status");
-    expect(firedHookNames(sources)).not.toContain("zone:status");
+    // The real declaration holds scene:stack, core has no firing site for it yet.
+    expect(declaredHookNames(declaration)).toContain("scene:stack");
+    expect(firedHookNames(sources)).not.toContain("scene:stack");
     const synthetic = `${declaration}\n"engine:never": () => void;\n`;
     expect(missingFiringSites(synthetic, sources)).toEqual(["engine:never"]);
   });

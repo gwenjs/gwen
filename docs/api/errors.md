@@ -231,7 +231,7 @@ Cause. A feature was used while its build flag is off. Fix. Let the gwen:feature
 
 ### CORE:ZONE_OPTIONS {#core-zone-options}
 
-Cause. `defineZone` received a name that is not a non-empty string, an `area` that is missing or holds a non-finite number or a negative size, or a `setup` that is not a function. The message names the zone and the wrong field. A size of 0 and a name already used by another zone are accepted. Fix. Pass a non-empty string name, an `area` of finite `x`, `y` and sizes of 0 or more, and a `setup` function.
+Cause. `defineZone` received a name that is not a non-empty string, an `area` that is missing or holds a non-finite number or a negative size, or a `setup` that is not a function. The message names the zone and the wrong field. A size of 0 and a name already used by another zone are accepted. `useZones` received a `loadDistance` below 0, an `unloadDistance` below `loadDistance`, a `maxLoading` below 1, or a zone listed twice. The message gives the values received or the zone name. Fix. Pass a non-empty string name, an `area` of finite `x`, `y` and sizes of 0 or more, and a `setup` function. For `useZones`, pass a `loadDistance` of 0 or more, an `unloadDistance` of at least `loadDistance`, a `maxLoading` of 1 or more, and list each zone once.
 
 ### CORE:ZONE_UNKNOWN {#core-zone-unknown}
 
