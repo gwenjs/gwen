@@ -14,7 +14,7 @@ import {
 import type { GwenRuntimeHooks } from "./runtime-hooks";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { featureOff } from "../context/scope-halt.js";
-import { isolateListeners, SIM_HOLD, type SimHoldHook } from "./sim-hold.js";
+import { isolateListeners, type SimHoldHook } from "./sim-hold.js";
 import { stringPoolFor } from "./string-pool-for.js";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
@@ -53,6 +53,8 @@ import type { GwenEngineOptions } from "./engine-types.js";
 import type { ScopeEngine } from "../context/scope.js";
 import { DisposableRegistry, createDisposable } from "../disposable.js";
 import type { ComponentType } from "../types/entity";
+
+declare const __GWEN_SIM_HOLD__: boolean | undefined;
 
 const noHold = (): void => {};
 
@@ -93,7 +95,9 @@ export abstract class EngineCollaborators {
    * `CORE:FEATURE_DISABLED` in a build whose `simulationHold` flag is off.
    */
   holdSimulation(reason: GwenHoldReason = "game"): () => void {
-    if (!SIM_HOLD) throw featureOff("simulationHold", "holdSimulation()", "holdSimulation");
+    // Read in place, not through a constant: a build with the flag on folds the test and drops the throw.
+    if (typeof __GWEN_SIM_HOLD__ !== "undefined" && !__GWEN_SIM_HOLD__)
+      throw featureOff("simulationHold", "holdSimulation()", "holdSimulation");
     if (!this.pausable) return noHold;
     this._holdReasons.push(reason);
     if (this._holdReasons.length === 1)
