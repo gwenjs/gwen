@@ -60,15 +60,19 @@ export interface SceneSelf<N extends string = string> {
 }
 
 /**
- * The options of a scene, or `Refusal` when `Options` sets both `keepAlive: true` and `overlay`.
- * An overlay is never kept. `Refusal` types `overlay` as `never`, so the literal fails to compile.
+ * What the `options` literal of `defineScene` must also satisfy, beside `Options` itself:
+ * - a key that is not in `SceneOptions` (a typo, an unknown key) is typed `never`, which brings back
+ *   the excess-property check the generic `Options` drops. Merged satellite keys are in `keyof SceneOptions`;
+ * - with `keepAlive: true` and `overlay`, `overlay` is `never`: an overlay is never kept.
  */
-export type SceneOptionsRefusal<Options extends SceneOptions> = Options extends {
+export type SceneOptionsRefusal<Options extends SceneOptions> = {
+  readonly [Key in Exclude<keyof Options, keyof SceneOptions>]: never;
+} & (Options extends {
   readonly keepAlive: true;
   readonly overlay: NonNullable<SceneOptions["overlay"]>;
 }
   ? { readonly overlay: never }
-  : unknown;
+  : unknown);
 
 /** Minimal scene registry interface passed to scene factories. */
 export interface SceneRegistry {
