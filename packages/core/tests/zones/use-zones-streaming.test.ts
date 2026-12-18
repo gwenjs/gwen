@@ -101,7 +101,7 @@ describe("useZones streaming", () => {
     expect([together, left].join(" ")).toBe("Z0/Z2 /Z2/0/2");
   });
 
-  it("later options ignored, load runs once", async () => {
+  it("an infinite custom distance keeps every callback of the zone from running", async () => {
     const calls = { load: 0, state: 0, update: 0, unload: 0 };
     const { engine, world, streamer } = await w.launch(1, 1, {
       extra: (zone) => {
@@ -116,9 +116,9 @@ describe("useZones streaming", () => {
       },
     });
     await w.frames(engine, 4);
-    const loaded = streamer.loaded.join(); // `distance: Infinity` changed nothing: box distance 0
+    const loaded = streamer.loaded.join(); // `distance: Infinity` is far, though the focus is in the box
     world.focus.x = 5000;
     await w.frames(engine, 4);
-    expect([loaded, streamer.loaded.length, ...Object.values(calls)].join()).toBe("Z0,0,1,0,0,0");
+    expect([loaded, streamer.loaded.length, ...Object.values(calls)].join()).toBe(",0,0,0,0,0");
   });
 });
