@@ -26,12 +26,15 @@
  * ```
  */
 
+import { GwenError } from "@gwenjs/schema";
 import type { GwenSceneName, GwenSceneOptions, ScenePreloadEvent } from "@gwenjs/schema";
+import { CoreErrorCodes } from "../../errors.generated.js";
 import { _withSceneContext } from "./scene-context";
+import type { SceneExitCallback } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { engineContext } from "../../engine/context";
 import { sceneDev } from "./dev-seam.js";
-import { featureOff, GUARDS, PRELOAD, STACK } from "./scene-flags";
+import { featureOff, GUARDS, KEEPALIVE, PRELOAD, STACK } from "./scene-flags";
 import type { SystemHandle } from "./system-handle";
 // Type-only: loads the `declare module "@gwenjs/schema"` that adds "scene:hook-registry". No runtime effect.
 import type {} from "../engine-plugin";
@@ -63,7 +66,7 @@ export interface SceneDefinition<N extends GwenSceneName = GwenSceneName> {
   /** Optional callback fired when the engine routes to this scene. */
   readonly onEnter?: (params?: Record<string, unknown>) => void | Promise<void>;
   /** Optional callback fired when the engine routes away from this scene. */
-  readonly onExit?: () => void | Promise<void>;
+  readonly onExit?: SceneExitCallback;
   /** Optional async callback fired before the leave animation (scene:transition:leave). */
   readonly onTransitionExit?: (payload: {
     from: GwenSceneName;
@@ -134,7 +137,8 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * @param name    Unique scene name (used by the engine router).
  * @param factory Called once at bootstrap to declare systems and hooks.
  * @param options Options of the scene. Kept as data on the returned `SceneFactory`.
- * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.overlay` is set and the build has the feature `sceneStack` off, `options.canEnter` is set and it has `sceneGuards` off, or `options.preload` is set and it has `scenePreload` off.
+ * @throws {GwenError} `CORE:SCENE_KEEPALIVE_OVERLAY` in dev when `options` sets both `keepAlive` and `overlay`.
+ * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.keepAlive` is true and the build has the feature `sceneKeepAlive` off, `options.overlay` is set and it has `sceneStack` off, `options.canEnter` is set and it has `sceneGuards` off, or `options.preload` is set and it has `scenePreload` off.
  *
  * @example
  * ```typescript
@@ -154,6 +158,23 @@ export function defineScene<const N extends GwenSceneName>(
 ): SceneFactory<N> {
   if (options?.overlay !== undefined && !STACK) {
     throw featureOff("sceneStack", `defineScene("${name}", ..., { overlay })`, "defineScene");
+  }
+  if (options?.keepAlive === true) {
+    if (!KEEPALIVE) {
+      throw featureOff(
+        "sceneKeepAlive",
+        `defineScene("${name}", ..., { keepAlive })`,
+        "defineScene",
+      );
+    }
+    if (__GWEN_DEV__) {
+      if (options.overlay !== undefined) {
+        throw new GwenError(
+          CoreErrorCodes.SCENE_KEEPALIVE_OVERLAY,
+          `Scene "${name}" sets both keepAlive and overlay. An overlay is never kept.`,
+        );
+      }
+    }
   }
   if (options?.canEnter !== undefined && !GUARDS) {
     throw featureOff("sceneGuards", `defineScene("${name}", ..., { canEnter })`, "defineScene");

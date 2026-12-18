@@ -87,13 +87,13 @@ function inHandler(nav: Navigation, run: () => Promise<void>): Promise<void> {
   return __GWEN_DEV__ ? handled(nav, run) : run();
 }
 
-/** Leave `from`. A failed leave drops the top history entry: that scene is gone. */
-async function leaveScene(nav: Navigation, from: SceneInstance): Promise<void> {
+/** Leave `from` for `to`. A failed leave drops the top history entry: that scene is gone. */
+async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneName): Promise<void> {
   const { engine } = nav;
   await engine.hooks.callHook("scene:beforeLeave", from.name);
   try {
     try {
-      await inHandler(nav, () => leaveInstance(engine, from));
+      await inHandler(nav, () => leaveInstance(engine, from, to));
     } finally {
       nav.current = null; // destroyed or not, it is never left a second time
     }
@@ -179,7 +179,7 @@ async function moveScene(
         await transitionGate(engine, "leave", from.name, target.name, from.onTransitionExit);
       }
       await closeAllOverlays(nav);
-      if (from !== null) await leaveScene(nav, from);
+      if (from !== null) await leaveScene(nav, from, target.name);
     } catch (error) {
       await discardBuilt(engine, early); // the target never gets in: it is not left built
       throw error;

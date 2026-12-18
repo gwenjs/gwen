@@ -72,7 +72,7 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
     try {
       for (const cb of scene.entered && !scene.destroyed ? (ctx.onExitCbs ?? []) : []) {
         try {
-          await engine.run(() => cb());
+          await engine.run(() => cb({ to: null, kept: false }));
         } catch (error) {
           emitHookFailure(engine, `scene:${scene.name}`, "scene:leave", error);
         }
