@@ -13,6 +13,7 @@ const FOCUS = () => ({ x: 0, y: 0 });
 const Marker = stubValue("ZonePauseMarker");
 
 describe("zone pause", () => {
+  // Contract test: zone pause > a modal freezes the streamer and a game hold taken under it outlives the close
   it("a modal freezes the streamer and a game hold taken under it outlives the close", async () => {
     const assets = w.gate();
     const world = await flags([
@@ -58,6 +59,7 @@ describe("zone pause", () => {
     ]);
   });
 
+  // Contract test: zone pause > a keepAlive world sleeps with its zones and wakes the same under a hold
   it("a keepAlive world sleeps with its zones and wakes the same under a hold", async () => {
     const ids: EntityId[] = [];
     const world = await flags([
