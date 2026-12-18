@@ -27,9 +27,15 @@
  */
 
 import { GwenError } from "@gwenjs/schema";
-import type { GwenSceneName, GwenSceneOptions, ScenePreloadEvent } from "@gwenjs/schema";
+import type {
+  GwenSceneName,
+  GwenSceneOptions,
+  SceneEnterInfo,
+  SceneParamsOf,
+  ScenePreloadEvent,
+} from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated.js";
-import { _withSceneContext } from "./scene-context";
+import { _withSceneContext, onEnter } from "./scene-context";
 import type { SceneExitCallback } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { engineContext } from "../../engine/context";
@@ -43,6 +49,26 @@ import type {} from "../engine-plugin";
 
 /** The options of a scene: the third argument of `defineScene`. */
 export type SceneOptions = GwenSceneOptions;
+
+/**
+ * The argument of a scene factory: what the scene can declare, typed for its name.
+ * `onEnter` is the one of `@gwenjs/core/scene`, with `params` typed from `GwenSceneParams`.
+ */
+export interface SceneSelf<N extends string = string> {
+  /** Run `cb` when the scene is entered. `params` is the entry of `N` in `GwenSceneParams`. */
+  onEnter(cb: (params: SceneParamsOf<N>, info?: SceneEnterInfo) => void | Promise<void>): void;
+}
+
+/**
+ * The options of a scene, or `Refusal` when `Options` sets both `keepAlive: true` and `overlay`.
+ * An overlay is never kept. `Refusal` types `overlay` as `never`, so the literal fails to compile.
+ */
+export type SceneOptionsRefusal<Options extends SceneOptions> = Options extends {
+  readonly keepAlive: true;
+  readonly overlay: NonNullable<SceneOptions["overlay"]>;
+}
+  ? { readonly overlay: never }
+  : unknown;
 
 /** Minimal scene registry interface passed to scene factories. */
 export interface SceneRegistry {
@@ -103,13 +129,18 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
   readonly options?: SceneOptions;
 }
 
+/** True when `factory` declares no parameter, so it never reads `self`. */
+function takesNoSelf(factory: (self: SceneSelf) => void): factory is () => void {
+  return factory.length === 0;
+}
+
 // ── Implementation ────────────────────────────────────────────────────────────
 
 /**
  * Define a game scene.
  *
- * The factory receives no arguments. Declare systems and lifecycle hooks
- * via composables:
+ * The factory receives `self` (see {@link SceneSelf}); read it only for a typed `onEnter`.
+ * Declare systems and lifecycle hooks via composables:
  * - `useSystem([...])` — systems active while this scene runs
  * - `onEnter(cb)` — called when the engine routes to this scene
  * - `onExit(cb)` — called when the engine routes away from this scene
@@ -135,7 +166,7 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * accessible on the returned definition.
  *
  * @param name    Unique scene name (used by the engine router).
- * @param factory Called once at bootstrap to declare systems and hooks.
+ * @param factory Called once at bootstrap to declare systems and hooks. `self.onEnter` types `params` from `GwenSceneParams`.
  * @param options Options of the scene. Kept as data on the returned `SceneFactory`.
  * @throws {GwenError} `CORE:SCENE_KEEPALIVE_OVERLAY` in dev when `options` sets both `keepAlive` and `overlay`.
  * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.keepAlive` is true and the build has the feature `sceneKeepAlive` off, `options.overlay` is set and it has `sceneStack` off, `options.canEnter` is set and it has `sceneGuards` off, or `options.preload` is set and it has `scenePreload` off.
@@ -151,11 +182,21 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * })
  * ```
  */
-export function defineScene<const N extends GwenSceneName>(
+export function defineScene<
+  const N extends GwenSceneName,
+  const Options extends SceneOptions = SceneOptions,
+>(
   name: N,
-  factory: () => void,
+  factory: (self: SceneSelf<N>) => void,
+  options?: Options & SceneOptionsRefusal<Options>,
+): SceneFactory<N>;
+// The implementation signature is loose on purpose: inside it the name is a plain string, so
+// `self.onEnter` is the untyped composable. The overload above is the typed contract.
+export function defineScene(
+  name: GwenSceneName,
+  factory: (self: SceneSelf) => void,
   options?: SceneOptions,
-): SceneFactory<N> {
+): SceneFactory {
   if (options?.overlay !== undefined && !STACK) {
     throw featureOff("sceneStack", `defineScene("${name}", ..., { overlay })`, "defineScene");
   }
@@ -182,13 +223,17 @@ export function defineScene<const N extends GwenSceneName>(
   if (options?.preload !== undefined && !PRELOAD) {
     throw featureOff("scenePreload", `defineScene("${name}", ..., { preload })`, "defineScene");
   }
+  // The runtime calls `SceneFactory.factory` with no argument, so a factory that reads its
+  // `self` is stored behind a thunk that hands it over. A factory with no parameter is stored as given.
+  const self: SceneSelf = { onEnter };
+  const stored: () => void = takesNoSelf(factory) ? factory : () => factory(self);
   // The SceneDefinition is engine-independent — factory runs once.
-  let _def: SceneDefinition<N> | null = null;
+  let _def: SceneDefinition | null = null;
 
-  const call = (_registry: SceneRegistry): SceneDefinition<N> => {
+  const call = (_registry: SceneRegistry): SceneDefinition => {
     // Run factory only once — SceneDefinition is engine-independent.
     if (!_def) {
-      const ctx = _withSceneContext(factory, call);
+      const ctx = _withSceneContext(stored, call);
       _def = {
         name,
         systems: ctx.systems,
@@ -219,7 +264,7 @@ export function defineScene<const N extends GwenSceneName>(
 
   return Object.assign(call, {
     sceneName: name,
-    factory,
+    factory: stored,
     ...(options !== undefined ? { options } : {}),
   });
 }

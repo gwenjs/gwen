@@ -9,6 +9,7 @@ describe("keepAlive guard", () => {
   it.runIf(__GWEN_DEV__)("keepAlive with overlay throws", () => {
     const thrown = (() => {
       try {
+        // @ts-expect-error -- an overlay is never kept: the type refuses it, the runtime check stays
         defineScene("Both", () => {}, { keepAlive: true, overlay: "modal" });
         return undefined;
       } catch (error) {
