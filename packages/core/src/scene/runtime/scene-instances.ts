@@ -7,7 +7,7 @@
  * `onExit` reads are still live. The instance is destroyed right after its exit.
  */
 
-import type { GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
+import type { EntityId, GwenSceneName, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
 import {
   awakeScenes,
@@ -19,10 +19,10 @@ import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
-import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
+import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
-import { STACK } from "./scene-flags";
+import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
 import type {
   SceneEnterCallback,
@@ -52,6 +52,10 @@ export interface SceneInstance {
   readonly onTransitionEnter: readonly SceneTransitionCallback[];
   /** True once every `onEnter` ended. Only an entered instance runs its `onExit`. */
   entered: boolean;
+  /** True while a `push` keeps this instance asleep: its `onExit` already ran. */
+  asleep: boolean;
+  /** The scope of the current entry, a child of `scope`: what `onEnter` makes lives in it. */
+  entry: GwenScope | null;
   readonly installed: string[];
 }
 
@@ -126,7 +130,7 @@ const STOPPED: SceneExitInfo = { to: null, kept: false };
 async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promise<void> {
   for (const instance of [...runtime.live].reverse()) {
     try {
-      if (instance.entered) await exitInstance(engine, instance, STOPPED);
+      if (instance.entered && !instance.asleep) await exitInstance(engine, instance, STOPPED);
     } finally {
       try {
         destroyInstance(engine, instance);
@@ -191,6 +195,8 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     onTransitionExit: ctx.onTransitionExitCbs ?? [],
     onTransitionEnter: ctx.onTransitionEnterCbs ?? [],
     entered: false,
+    asleep: false,
+    entry: null,
     installed: [],
   };
   runtime.live.push(instance);
@@ -233,7 +239,9 @@ export async function leaveInstance(
   to: GwenSceneName | null = null,
 ): Promise<void> {
   try {
-    if (instance.entered) await exitInstance(engine, instance, { to, kept: false });
+    if (instance.entered && !instance.asleep) {
+      await exitInstance(engine, instance, { to, kept: false });
+    }
     await unuseInstalled(engine, instance, "the scene left");
   } finally {
     destroyInstance(engine, instance);
@@ -261,15 +269,91 @@ export async function enterInstance(
       await engine.use(plugin);
       if (!taken) installed.push(plugin.name);
     }
-    for (const cb of instance.onEnter) {
-      await engine.run(() => cb(params, info));
-    }
+    await runEnter(engine, instance, params, info);
   } catch (error) {
     await failInstance(engine, instance, installed, error);
     throw error;
   }
   for (const handle of instance.handles) handle._sceneResume();
   instance.entered = true;
+  wakeScene(unwrapEngine(engine), instance.scope);
+  trackAwake(engine);
+}
+
+/**
+ * Await each `onEnter` in call order. With `keepAlive` built in they run in a new entry scope, a
+ * child of the scene scope, so a sleep disposes what they made (a timer, a hook) and nothing else.
+ */
+async function runEnter(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  params: Record<string, unknown> | undefined,
+  info: SceneEnterInfo,
+): Promise<void> {
+  const scene = instance.scope;
+  // Born under the scene scope: the scene owns it, so it is halted with the scene.
+  const entry = KEEPALIVE
+    ? scene.run(() => new GwenScope(engine, { type: "zone", name: "entry" }, scene))
+    : null;
+  instance.entry = entry;
+  for (const cb of instance.onEnter) {
+    await engine.run(() => (entry === null ? cb(params, info) : entry.run(() => cb(params, info))));
+  }
+}
+
+/** The entities a sleeping scene names on `scene:sleep`. None until entities go dormant with it. */
+const NO_ENTITIES: ReadonlySet<EntityId> = new Set();
+
+/**
+ * Put `instance` to sleep for a `push` to `to`: run its `onExit` with `kept: true`, dispose its
+ * entry scope, halt its scope and everything it owns, and tell `scene:sleep` without awaiting it.
+ * A listener that throws or rejects is reported on the error bus. Nothing is destroyed.
+ */
+export async function sleepInstance(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  to: GwenSceneName,
+): Promise<void> {
+  await exitInstance(engine, instance, { to, kept: true });
+  try {
+    instance.entry?.dispose();
+  } catch (error) {
+    emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+  }
+  instance.entry = null;
+  instance.scope._halt(2);
+  instance.asleep = true;
+  unwakeScene(unwrapEngine(engine), instance.scope);
+  trackAwake(engine);
+  try {
+    const told = engine.hooks.callHook("scene:sleep", instance.name, NO_ENTITIES);
+    reportRejectedHook(engine, `scene:${instance.name}`, "scene:sleep", told);
+  } catch (error) {
+    emitHookFailure(engine, `scene:${instance.name}`, "scene:sleep", error);
+  }
+}
+
+/**
+ * Wake a sleeping `instance` for a `back` from `from`: pause its systems, lift the halt, run its
+ * `onEnter` in a new entry scope with `{ from, fresh: false }`, resume its systems. On a failure
+ * the instance is destroyed like a failed first entry, and the error is rethrown.
+ */
+export async function wakeInstance(
+  engine: SceneEngine,
+  instance: SceneInstance,
+  from: GwenSceneName | null,
+  params?: Record<string, unknown>,
+): Promise<void> {
+  for (const handle of instance.handles) handle._scenePause();
+  instance.scope._halt(0);
+  instance.asleep = false;
+  try {
+    await runEnter(engine, instance, params, { from, fresh: false });
+  } catch (error) {
+    await failInstance(engine, instance, instance.installed, error);
+    throw error;
+  }
+  for (const handle of instance.handles) handle._sceneResume();
   wakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
 }

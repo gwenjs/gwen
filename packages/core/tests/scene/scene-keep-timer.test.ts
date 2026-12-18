@@ -26,7 +26,7 @@ describe("keepAlive timer", () => {
       () => {
         factories++;
         onEnter((_params, info) => {
-          fresh.push(info.fresh);
+          fresh.push(info?.fresh === true);
           useTimer(0.05, () => void fired++, { repeat: true });
         });
       },
