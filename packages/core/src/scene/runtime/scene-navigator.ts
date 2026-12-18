@@ -186,15 +186,22 @@ async function moveScene(
   const from = nav.current;
   const previous = from === null ? null : (nav.history[nav.history.length - 1] ?? null);
   const same = from?.name === target.name;
-  // A `push` leaves a keepAlive scene asleep.
+  // A `push` leaves a keepAlive scene asleep; a `back` to a scene asleep wakes it instead of making it.
   const keeping =
     KEEPALIVE &&
     move === "push" &&
     from !== null &&
     previous !== null &&
     nav.scenes.get(from.name)?.options?.keepAlive === true;
+  const below = nav.history[nav.history.length - 2];
+  const sleeper =
+    KEEPALIVE && move === "back" && below !== undefined ? nav.kept.get(below) : undefined;
+  const waking = sleeper?.name === target.name ? sleeper : undefined;
   let entered: SceneInstance | null = null;
-  const early = same ? undefined : await prepare(engine, scene, from?.name ?? null, nav.running);
+  const early =
+    same || waking !== undefined
+      ? undefined
+      : await prepare(engine, scene, from?.name ?? null, nav.running);
   if (early?.kind === "over") return early.result;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
@@ -219,9 +226,13 @@ async function moveScene(
       throw error;
     }
     try {
-      const prepared = same ? await prepare(engine, scene, nav.leaving, null) : early;
+      const prepared =
+        same && waking === undefined ? await prepare(engine, scene, nav.leaving, null) : early;
       if (prepared?.kind === "over") return prepared.result;
-      nav.current = await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
+      nav.current =
+        waking !== undefined && below !== undefined
+          ? await wakeKept(engine, nav.kept, below, waking, nav.leaving, run(nav))
+          : await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
       entered = nav.current;
       commitMove(nav.history, move, target);
     } catch (error) {

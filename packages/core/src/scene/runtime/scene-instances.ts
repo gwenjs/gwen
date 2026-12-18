@@ -22,7 +22,7 @@ import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
-import { STACK } from "./scene-flags";
+import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
 import type {
   SceneEnterCallback,
@@ -54,6 +54,8 @@ export interface SceneInstance {
   entered: boolean;
   /** True while a `push` keeps this instance asleep: its `onExit` already ran. */
   asleep: boolean;
+  /** The scope of the current entry, a child of `scope`: what `onEnter` makes lives in it. */
+  entry: GwenScope | null;
   readonly installed: string[];
 }
 
@@ -194,6 +196,7 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     onTransitionEnter: ctx.onTransitionEnterCbs ?? [],
     entered: false,
     asleep: false,
+    entry: null,
     installed: [],
   };
   runtime.live.push(instance);
@@ -277,15 +280,24 @@ export async function enterInstance(
   trackAwake(engine);
 }
 
-/** Await each `onEnter` of `instance` in call order. */
+/**
+ * Await each `onEnter` of `instance` in call order. With `keepAlive` built in they run in a new
+ * entry scope, a child of the scene scope, so a sleep disposes what they made (a timer, a hook).
+ */
 async function runEnter(
   engine: SceneEngine,
   instance: SceneInstance,
   params: Record<string, unknown> | undefined,
   info: SceneEnterInfo,
 ): Promise<void> {
+  const scene = instance.scope;
+  // Born under the scene scope: the scene owns it, so it is halted with the scene.
+  const entry = KEEPALIVE
+    ? scene.run(() => new GwenScope(engine, { type: "zone", name: "entry" }, scene))
+    : null;
+  instance.entry = entry;
   for (const cb of instance.onEnter) {
-    await engine.run(() => cb(params, info));
+    await engine.run(() => (entry === null ? cb(params, info) : entry.run(() => cb(params, info))));
   }
 }
 
@@ -293,8 +305,8 @@ async function runEnter(
 const NO_ENTITIES: ReadonlySet<EntityId> = new Set();
 
 /**
- * Put `instance` to sleep for a `push` to `to`: run its `onExit` with `kept: true`, halt its scope
- * and everything it owns, and tell `scene:sleep` without awaiting it.
+ * Put `instance` to sleep for a `push` to `to`: run its `onExit` with `kept: true`, dispose its
+ * entry scope, halt its scope and everything it owns, and tell `scene:sleep` without awaiting it.
  * A listener that throws or rejects is reported on the error bus. Nothing is destroyed.
  */
 export async function sleepInstance(
@@ -303,6 +315,12 @@ export async function sleepInstance(
   to: GwenSceneName,
 ): Promise<void> {
   await exitInstance(engine, instance, { to, kept: true });
+  try {
+    instance.entry?.dispose();
+  } catch (error) {
+    emitHookFailure(engine, `scene:${instance.name}`, "scene:leave", error);
+  }
+  instance.entry = null;
   instance.scope._halt(2);
   instance.asleep = true;
   unwakeScene(unwrapEngine(engine), instance.scope);
@@ -316,9 +334,10 @@ export async function sleepInstance(
 }
 
 /**
- * Wake a sleeping `instance` after the push that slept it failed: pause its systems, lift the halt,
- * run its `onEnter` with `{ from, fresh: false }`, resume its systems. On a failure
- * the instance is destroyed like a failed first entry, and the error is rethrown.
+ * Wake a sleeping `instance` (a `back`, or the rollback of the push that slept it): pause its
+ * systems, lift the halt, run its `onEnter` in a new entry scope with `{ from, fresh: false }`,
+ * resume its systems and tell `scene:wake` without awaiting it. On a failure the instance is
+ * destroyed like a failed first entry, and the error is rethrown.
  */
 export async function wakeInstance(
   engine: SceneEngine,
@@ -338,6 +357,12 @@ export async function wakeInstance(
   for (const handle of instance.handles) handle._sceneResume();
   wakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
+  try {
+    const told = engine.hooks.callHook("scene:wake", instance.name, NO_ENTITIES);
+    reportRejectedHook(engine, `scene:${instance.name}`, "scene:wake", told);
+  } catch (error) {
+    emitHookFailure(engine, `scene:${instance.name}`, "scene:wake", error);
+  }
 }
 
 /** Undo a half-entered instance, tell the hooks and the error bus. Never throws. */
