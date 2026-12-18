@@ -74,6 +74,9 @@ export function gwenFeaturesPlugin(
     if (owner === undefined) return plan.rules;
     return plan.rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
   };
+  /** The package a module belongs to, or `undefined` for a virtual module. */
+  const ownerOf = (id: string): string | undefined =>
+    id.startsWith("\0") ? undefined : packageOf(pathWithoutQuery(id));
   const graphs = new Map<string, FeatureGraph>();
   const graphOf = (name: string): FeatureGraph => {
     let graph = graphs.get(name);
@@ -154,12 +157,15 @@ export function gwenFeaturesPlugin(
         if (!build) {
           // Dev reads no scan: only a module that uses a feature the config sets to `false` fails.
           if (guarded)
-            resolveFeatures(plan, featureUsesIn(code, shownPath(root, id), rulesFor(id)));
+            resolveFeatures(
+              plan,
+              featureUsesIn(code, shownPath(root, id), rulesFor(id), ownerOf(id)),
+            );
           return null;
         }
         const graph = graphOf(this.environment.name);
         try {
-          const uses = featureUsesIn(code, shownPath(root, id), rulesFor(id));
+          const uses = featureUsesIn(code, shownPath(root, id), rulesFor(id), ownerOf(id));
           graph.record(id, uses);
           // A use of a false feature fails here, in the module: not at the end of the scan.
           if (guarded) resolveFeatures(plan, uses);

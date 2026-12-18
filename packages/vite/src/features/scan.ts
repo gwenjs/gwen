@@ -457,16 +457,25 @@ export function scanProgram(
 }
 
 /**
+ * The packages that run the optional features: none of their own modules is a use of one. `kit`
+ * reads a service by the key its caller gives (`watchService`), which the scan cannot read.
+ */
+const ENGINE_PACKAGES: ReadonlySet<string> = new Set(["@gwenjs/core", "@gwenjs/kit"]);
+
+/**
  * The uses of optional features in the text of one module. `id` is the module id, a query allowed.
- * `rules` are the rules of the modules that apply to this one. A module the parser refuses fails
- * the build (`VITE:TRANSFORM_PARSE_FAILED`).
+ * `rules` are the rules of the modules that apply to this one. `owner` is the package of the module.
+ * An engine package is the runtime of the features, not a game that uses them: the `useScenes` of
+ * `@gwenjs/core` reads `inject("scenes")`, and a use found there would turn a feature on for every
+ * build. A module the parser refuses fails the build (`VITE:TRANSFORM_PARSE_FAILED`).
  */
 export function featureUsesIn(
   code: string,
   id: string,
   rules: readonly DeclaredRule[] = [],
+  owner?: string,
 ): FeatureUse[] {
-  if (!isScriptModule(id)) return [];
+  if ((owner !== undefined && ENGINE_PACKAGES.has(owner)) || !isScriptModule(id)) return [];
   const active = rules.filter((rule) => ruleMayMatch(code, rule.rule));
   if (!mayUseFeatures(code) && active.length === 0) return [];
   return scanProgram(parseModule(id, code).program, code, pathWithoutQuery(id), active);
