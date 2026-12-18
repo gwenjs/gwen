@@ -33,6 +33,7 @@ export interface SceneManifestRegistry {
  *                 order, then disposes the scope.
  * @param manifest Registers the scenes of the game.
  * @param main     The scene to enter.
+ * @throws {GwenError} `CORE:FEATURE_DISABLED` when the build has `sceneNavigation` off and `main` is a modal scene.
  */
 export async function startScenes(
   engine: GwenEngineContextFacet,
