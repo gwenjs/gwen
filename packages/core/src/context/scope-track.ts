@@ -3,7 +3,7 @@
 import { getCurrentScope, _setCurrentScope } from "@gwenjs/kit";
 import type { IGwenScope } from "@gwenjs/schema";
 import { engineKey, GwenScope } from "./scope.js";
-import { lateFollow, ownerOfBorn } from "./scope-halt.js";
+import { lateFollow, ownerOfBorn, realStep, steps } from "./scope-halt.js";
 
 /** A hook handler as the hook bus calls it. */
 export type TrackedHandler = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;
@@ -50,21 +50,11 @@ export function trackScope(scope: GwenScope, scene: IGwenScope | null): void {
   for (const owned of scope._owned ?? []) trackScope(owned, scene);
 }
 
-/** The handler each real-step wrapper runs, to unwrap it when the clock changes. */
-const steps = new WeakMap<Handler, Handler>();
-
-/** `inner` run with the real step in place of the held one. */
-function realStep(scope: GwenScope, inner: Handler): Handler {
-  const real = () => inner(scope.engine.time.realDeltaTime);
-  steps.set(real, inner);
-  return real;
-}
-
 /**
  * `scope` takes the level, the clock and the tracking of `scene`, the scene scope it belongs to.
  * Each update-phase handler registered before the clock changed carries one wrapper that reads the
- * real step, or none: the wrapper is replaced, never stacked. (A handler registered while the scope
- * was on the real clock reads it from its registration, whatever clock the scope has later.)
+ * real step, or none: the wrapper is replaced, never stacked. A handler registered while the scope
+ * was on the real clock carries the same wrapper, so it follows the clock the scope has later.
  */
 function follow(scope: GwenScope, scene: GwenScope): void {
   scope.realTime = scene.realTime;

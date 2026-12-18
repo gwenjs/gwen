@@ -117,3 +117,16 @@ export function leaveFrame(engine: object, entered: boolean): void {
   }
   slots.get(engine)?.after?.();
 }
+
+/** A hook handler of any arity. */
+type Handler = (...args: unknown[]) => unknown;
+
+/** The handler each real-step wrapper runs, to unwrap it when the clock changes. */
+export const steps = new WeakMap<Handler, Handler>();
+
+/** `inner` run with the real step in place of the held one. */
+export function realStep(scope: GwenScope, inner: Handler): Handler {
+  const real = () => inner(scope.engine.time.realDeltaTime);
+  steps.set(real, inner);
+  return real;
+}

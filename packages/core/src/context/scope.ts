@@ -29,7 +29,7 @@ import { isUpdateHook, ScopedHookable } from "../hooks/scoped-hookable.js";
 import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
-import { ownerOfBorn } from "./scope-halt.js";
+import { ownerOfBorn, realStep } from "./scope-halt.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 
 let _scopeIdCounter = 0;
@@ -217,11 +217,7 @@ export class GwenScope implements IGwenScope {
     this._hookCount++;
     const target = targetFromScopeMeta(this.meta);
     const call = fn as (...args: unknown[]) => unknown; // boundary: guardHandler wraps any hook handler, so it takes an untyped function where fn is typed for hook K
-    // A real-time scope reads the real step on every update-phase hook. Chosen once, here:
-    // a simulation-clock scope pays nothing.
-    const timed =
-      this.realTime && isUpdateHook(name) ? () => call(this.engine.time.realDeltaTime) : call;
-    const guarded = guardHandler(timed, target, String(name), this.engine);
+    const guarded = guardHandler(call, target, String(name), this.engine);
     const scopeEngine: unknown = this.engine;
     let tracked =
       this.meta.type === "system" && isScopeEngine(scopeEngine)
@@ -233,6 +229,9 @@ export class GwenScope implements IGwenScope {
         tracked = withSystemDepth(realEngineOf(scopeEngine), guarded);
       }
     }
+    // A real-time scope reads the real step on every update-phase hook. Chosen once, here, and
+    // outside the guard so a scope that later moves to the simulation clock can unwrap it.
+    if (this.realTime && isUpdateHook(name)) tracked = realStep(this, tracked);
     const unsub = this._hookable.hook(name, tracked as GwenRuntimeHooks[K]); // boundary: tracked is the untyped wrapper; hook() wants the intersection of every hook signature for a generic K
     return () => {
       unsub();
