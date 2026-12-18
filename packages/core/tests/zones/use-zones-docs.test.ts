@@ -16,7 +16,7 @@ describe("ZONE_OPTIONS documentation", () => {
 });
 
 describe("ZONE_LOAD_FAILED documentation", () => {
-  it("ZONE_LOAD_FAILED names failed and retry", () => {
+  it("ZONE_LOAD_FAILED cause: failed, retry", () => {
     const table =
       /"ZONE_LOAD_FAILED"[^]*?`failed`[^]*?`unloadDistance`[^]*?"fr"[^]*?`failed`[^]*?`unloadDistance`[^]*?"ZONE_UNLOAD_FAILED"/;
     const page =
