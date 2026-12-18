@@ -46,7 +46,7 @@ declare module "../src/engine/engine-types.js" {
   }
 }
 
-type Kind = "engine" | "cleanup" | "frame" | "actor" | "scene" | "layout";
+type Kind = "engine" | "cleanup" | "frame" | "actor" | "scene" | "layout" | "owner";
 
 interface Cell {
   /** Which column of the matrix the call belongs to. */
@@ -109,6 +109,9 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
   placePrefab: [{ kind: "layout", call: () => actor.placePrefab(Prefab) }],
 
   useSceneRouter: [{ kind: "engine", call: () => scene.useSceneRouter(Router) }],
+  useScenes: [{ kind: "engine", call: () => scene.useScenes() }],
+  // Reads the current scope and returns null without one: it throws in no context.
+  useOwnerScene: [{ kind: "owner", call: () => scene.useOwnerScene() }],
   useSystem: [{ kind: "scene", call: () => scene.useSystem(SomeSystem()) }],
   onEnter: [{ kind: "scene", call: () => scene.onEnter(() => {}) }],
   onExit: [{ kind: "scene", call: () => scene.onExit(() => {}) }],
@@ -126,9 +129,10 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
 };
 
 const CODES: Readonly<
-  Record<Kind, { outside: GwenContextErrorCode; run: GwenContextErrorCode | null }>
+  Record<Kind, { outside: GwenContextErrorCode | null; run: GwenContextErrorCode | null }>
 > = {
   engine: { outside: GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT, run: null },
+  owner: { outside: null, run: null },
   cleanup: {
     outside: GwenContextErrorCodes.OUTSIDE_CLEANUP_CONTEXT,
     run: GwenContextErrorCodes.OUTSIDE_CLEANUP_CONTEXT,
@@ -209,7 +213,13 @@ describe("composable context matrix", () => {
 
     for (const [name, cells] of Object.entries(ROWS)) {
       for (const cell of cells) {
-        const problem = mismatch(name, thrownBy(cell.call), CODES[cell.kind].outside);
+        const thrown = thrownBy(cell.call);
+        const code = CODES[cell.kind].outside;
+        if (code === null) {
+          if (thrown !== undefined) divergences.push(`outside ${name}: threw ${String(thrown)}`);
+          continue;
+        }
+        const problem = mismatch(name, thrown, code);
         if (problem !== null) divergences.push(`outside ${problem}`);
       }
     }
