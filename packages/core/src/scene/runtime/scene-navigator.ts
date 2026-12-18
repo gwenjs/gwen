@@ -20,11 +20,12 @@ import { unwrapEngine } from "../../engine/engine-local.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { sameParams } from "./scene-compare";
-import { featureOff, HISTORY, STACK } from "./scene-flags";
+import { featureOff, HISTORY, KEEPALIVE, STACK } from "./scene-flags";
 import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
+import { dropOrphans, sleepScene, wakeKept } from "./scene-kept";
 import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
 import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
@@ -60,6 +61,8 @@ interface Navigation {
   readonly overlays: OverlayStack;
   /** The entries, last one on top. Changed once the target is in. */
   readonly history: Entry[];
+  /** The instances asleep, by the history entry they were left from: they live as long as it does. */
+  readonly kept: Map<Entry, SceneInstance>;
   leaving: GwenSceneName | null;
   pending: Request | null;
   running: Request | null;
@@ -85,6 +88,11 @@ function inFrame(nav: Navigation): boolean {
 /** Run an enter or an exit. In dev it counts as a handler in flight, for the await trap. */
 function inHandler(nav: Navigation, run: () => Promise<void>): Promise<void> {
   return __GWEN_DEV__ ? handled(nav, run) : run();
+}
+
+/** The task runner of `nav`: `inHandler` bound to it. */
+function run(nav: Navigation): (task: () => Promise<void>) => Promise<void> {
+  return (task) => inHandler(nav, task);
 }
 
 /** Leave `from` for `to`. A failed leave drops the top history entry: that scene is gone. */
@@ -129,15 +137,24 @@ async function enterScene(
 }
 
 /**
- * The target failed to enter: enter `previous` again as a fresh instance, with its own params and
- * `info.from` the failed scene. Never throws. A rollback that fails is reported by `enterScene`:
+ * The target failed to enter: enter `previous` again as a fresh instance (or wake it, when it was
+ * put to sleep for this move), with its own params and `info.from` the failed scene. Never throws. A rollback that fails is reported by `enterScene`:
  * no scene is in then, and the history stays.
  */
-async function rollback(nav: Navigation, previous: Entry | null, failed: GwenSceneName) {
+async function rollback(
+  nav: Navigation,
+  previous: Entry | null,
+  failed: GwenSceneName,
+  slept?: SceneInstance,
+) {
   const scene = previous === null ? undefined : nav.scenes.get(previous.name);
   if (previous === null || scene === undefined) return;
   try {
-    nav.current = await enterScene(nav, scene, failed, previous.params);
+    // A scene put to sleep for this move wakes again: it is not made a second time.
+    nav.current =
+      slept === undefined
+        ? await enterScene(nav, scene, failed, previous.params)
+        : await wakeKept(nav.engine, nav.kept, previous, slept, failed, run(nav));
   } catch {
     return; // already reported once, by `enterScene`
   }
@@ -168,8 +185,22 @@ async function moveScene(
   const from = nav.current;
   const previous = from === null ? null : (nav.history[nav.history.length - 1] ?? null);
   const same = from?.name === target.name;
+  // A `push` leaves a keepAlive scene asleep; a `back` to a scene asleep wakes it instead of making it.
+  const keeping =
+    KEEPALIVE &&
+    move === "push" &&
+    from !== null &&
+    previous !== null &&
+    nav.scenes.get(from.name)?.options?.keepAlive === true;
+  const below = nav.history[nav.history.length - 2];
+  const sleeper =
+    KEEPALIVE && move === "back" && below !== undefined ? nav.kept.get(below) : undefined;
+  const waking = sleeper?.name === target.name ? sleeper : undefined;
   let entered: SceneInstance | null = null;
-  const early = same ? undefined : await prepare(engine, scene, from?.name ?? null, nav.running);
+  const early =
+    same || waking !== undefined
+      ? undefined
+      : await prepare(engine, scene, from?.name ?? null, nav.running);
   if (early?.kind === "over") return early.result;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
@@ -179,7 +210,16 @@ async function moveScene(
         await transitionGate(engine, "leave", from.name, target.name, from.onTransitionExit);
       }
       await closeAllOverlays(nav);
-      if (from !== null) await leaveScene(nav, from, target.name);
+      if (from !== null) {
+        if (!keeping) await leaveScene(nav, from, target.name);
+        else {
+          try {
+            await sleepScene(engine, nav.kept, from, target.name, previous, run(nav));
+          } finally {
+            nav.current = null; // asleep or not, it is never left a second time
+          }
+        }
+      }
     } catch (error) {
       await discardBuilt(engine, early); // the target never gets in: it is not left built
       throw error;
@@ -187,17 +227,26 @@ async function moveScene(
     try {
       const prepared = same ? await prepare(engine, scene, nav.leaving, null) : early;
       if (prepared?.kind === "over") return prepared.result;
-      nav.current = await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
+      nav.current =
+        waking !== undefined && below !== undefined
+          ? await wakeKept(engine, nav.kept, below, waking, nav.leaving, run(nav))
+          : await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
       entered = nav.current;
       commitMove(nav.history, move, target);
     } catch (error) {
-      await rollback(nav, previous, target.name);
+      await rollback(
+        nav,
+        previous,
+        target.name,
+        keeping && previous !== null ? nav.kept.get(previous) : undefined,
+      );
       throw error;
     }
   } finally {
     nav.leaving = null;
     release();
   }
+  if (KEEPALIVE && nav.kept.size > 0) await dropOrphans(engine, nav.kept, nav.history, run(nav));
   await engine.hooks.callHook("scene:enter", target.name, target.params);
   if (from !== null) {
     const callbacks = entered?.onTransitionEnter ?? [];
@@ -496,6 +545,7 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     current: null,
     overlays: { list: [], hold: null },
     history: [],
+    kept: new Map(),
     leaving: null,
     pending: null,
     running: null,
@@ -506,7 +556,9 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     get entries() {
       return liveEntries(nav);
     },
-    kept: 0,
+    get kept() {
+      return nav.kept.size;
+    },
     get current() {
       return nav.current?.name ?? nav.leaving;
     },

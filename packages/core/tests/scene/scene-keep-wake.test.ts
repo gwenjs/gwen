@@ -39,7 +39,9 @@ async function town(tag: string, ...more: ReturnType<typeof plainScenes>) {
       const scope = getCurrentScope();
       if (scope !== null && !scopes.has("scene")) scopes.set("scene", scope);
       useSystem(Probe());
-      onEnter((_params, info) => void seen.enters.push(info));
+      onEnter((_params, info) => {
+        if (info !== undefined) seen.enters.push(info);
+      });
     },
     { keepAlive: true },
   );
@@ -167,7 +169,7 @@ describe("keepAlive wake", () => {
       cleanups: 0,
       state: "",
     };
-    let townScope: IGwenScope | null = null;
+    const town: { scope: IGwenScope | null } = { scope: null };
     const Thing = defineActor("KeepWakeThing", Prefab, () => {
       onCleanup(() => void born.cleanups++);
       born.owner = getCurrentScope()?.owner?.scene ?? null;
@@ -177,7 +179,7 @@ describe("keepAlive wake", () => {
     const Town = defineScene(
       "Town",
       () => {
-        townScope = getCurrentScope();
+        town.scope = getCurrentScope();
         const things = useActor(Thing);
         useHook("engine:update", () => {
           if (!townSpawn) return;
@@ -201,7 +203,7 @@ describe("keepAlive wake", () => {
 
     await navigator.push("House");
     await engine.advance(1 / 60);
-    const inHouse = { ...born, state: townScope?.state ?? "missing" };
+    const inHouse = { ...born, state: town.scope?.state ?? "missing" };
     await navigator.back();
     const afterBack = born.cleanups;
     born.owner = null;
