@@ -225,7 +225,8 @@ async function moveScene(
       throw error;
     }
     try {
-      const prepared = same ? await prepare(engine, scene, nav.leaving, null) : early;
+      const prepared =
+        same && waking === undefined ? await prepare(engine, scene, nav.leaving, null) : early;
       if (prepared?.kind === "over") return prepared.result;
       nav.current =
         waking !== undefined && below !== undefined
