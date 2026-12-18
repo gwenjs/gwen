@@ -142,6 +142,8 @@ export function fakeBridge(table: FakeTable, options: FakeBridgeOptions = {}) {
     getLinearMemory: () => memory,
     allocSharedBuffer: options.alloc ?? ((): number => 0),
     freeSharedBuffer: options.free ?? ((): void => {}),
+    /** No entity is dormant: the physics-core dispatch asks before it delivers a contact. */
+    isEntityDormant: (): boolean => false,
     ...options.extra,
   };
   return {

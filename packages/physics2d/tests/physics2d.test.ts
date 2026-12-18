@@ -105,6 +105,8 @@ function makeMockEngine(_wasm: any) {
       provided[key] = value;
     }),
     isAlive: () => true,
+    /** The bridge answers that no entity is dormant. */
+    tryInject: (_name: string) => ({ isEntityDormant: (): boolean => false }),
     disposables: { add() {} },
     hooks: {
       hook: vi.fn((name: string, handler: (...args: any[]) => void) => {
