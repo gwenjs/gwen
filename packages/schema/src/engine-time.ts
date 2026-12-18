@@ -21,7 +21,11 @@ export interface GwenEngineTime {
   readonly simulationPaused: boolean;
   /** The reason of each live hold, oldest first. */
   readonly simulationHoldReasons: readonly GwenHoldReason[];
-  /** Stop simulation time until the returned function is called. Holds add up. */
+  /**
+   * Stop simulation time until the returned function is called. Holds add up.
+   *
+   * @throws {GwenError} `CORE:FEATURE_DISABLED` when the build has the feature `simulationHold` off.
+   */
   holdSimulation(reason?: GwenHoldReason): () => void;
   /** `false` makes every hold a no-op (server, headless). */
   pausable: boolean;
