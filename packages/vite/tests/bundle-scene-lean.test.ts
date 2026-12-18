@@ -16,7 +16,6 @@ const bootstrapDist = path.join(repoRoot, "packages/core/dist/bootstrap.js");
 
 const NAVIGATOR_MARKERS = ["superseded", "threw after a rollback", "Known scenes:"] as const;
 
-/** The two texts of the await trap: its rejection and its 300-frame warning. Dev builds only. */
 const TRAP_MARKERS = [
   "was awaited inside onEnter or onExit",
   "frames behind an onEnter or onExit that has not ended",

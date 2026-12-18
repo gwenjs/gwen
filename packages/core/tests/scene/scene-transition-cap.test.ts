@@ -1,14 +1,10 @@
-/**
- * @file A transition hook is cut after 5 s of engine real time: one warning, the move goes on.
- * Real engines, through `startScenes`, the `scenes` service and `engine.advance`.
- */
+/** @file A transition hook is cut after 5 s of engine real time: one warning, the move goes on. */
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenLogEntry, NavigationResult } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import { onCleanup } from "../../src/index.js";
-import type { GwenEngine } from "../../src/index.js";
 import { defineScene } from "../../src/scene-entry.js";
 import {
   boot,
@@ -34,24 +30,18 @@ async function started(extra = defineScene("B", () => {})) {
   return { engine, navigator: navigatorOf(engine), entries };
 }
 
-/** What `replace("B")` settled with and the scene in place, after each count of frames. */
-async function afterFrames(engine: GwenEngine, move: Promise<NavigationResult>, steps: number[]) {
-  const settled: NavigationResult[] = [];
-  void move.then((result) => void settled.push(result));
-  const seen: { settled: NavigationResult[]; current: string | null }[] = [];
-  for (const count of steps) {
-    await frames(engine, count);
-    seen.push({ settled: [...settled], current: navigatorOf(engine).current });
-  }
-  return seen;
-}
-
-/** A stuck leave hook, with a hold of the simulation or not: 47 frames, then 6 more. */
+/** A stuck leave hook, with a hold of the simulation or not: what `replace("B")` did at 47 and 53 frames. */
 async function stuckLeave(hold: boolean) {
   const { engine, navigator } = await started();
   engine.hooks.hook("scene:transition:leave", NEVER);
   const release = hold ? engine.time.holdSimulation("game") : () => {};
-  const seen = await afterFrames(engine, navigator.replace("B"), [47, 6]);
+  const settled: NavigationResult[] = [];
+  void navigator.replace("B").then((result) => void settled.push(result));
+  const seen = [];
+  for (const count of [47, 6]) {
+    await frames(engine, count);
+    seen.push({ settled: [...settled], current: navigator.current });
+  }
   release();
   return seen;
 }
@@ -70,7 +60,8 @@ describe("the cap of a transition", () => {
     const warnings = async (hook: "leave" | "enter"): Promise<string[]> => {
       const { engine, navigator, entries } = await started();
       engine.hooks.hook(`scene:transition:${hook}`, NEVER);
-      await afterFrames(engine, navigator.replace("B"), [60]);
+      void navigator.replace("B");
+      await frames(engine, 60);
       return entries.filter((entry) => entry.level === "warn").map((entry) => entry.message);
     };
 
