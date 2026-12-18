@@ -51,6 +51,14 @@ export function awakeScenes(engine: object): readonly GwenScope[] {
 
 const NONE_AWAKE: readonly GwenScope[] = [];
 
+/**
+ * How a pooled scope acquired now follows its scene. The scene runtime installs it when overlays
+ * are built in; it stays null in a one-scene build, which carries no code for it.
+ */
+export const lateFollow: { adopt: ((scope: GwenScope | undefined) => void) | null } = {
+  adopt: null,
+};
+
 /** `scene` is entered: it counts as awake. A no-op on an engine without ownership. */
 export function wakeScene(engine: object, scene: GwenScope): void {
   const slot = slots.get(engine);

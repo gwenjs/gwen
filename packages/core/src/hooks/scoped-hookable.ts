@@ -17,8 +17,6 @@ import type { Hookable } from "hookable";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
 import { assertHookName } from "./hook-name.js";
 import { timingSeam, type SystemTiming } from "./timing-seam.js";
-import type { IGwenScope } from "@gwenjs/schema";
-import { trackedCall } from "../context/scope-track.js";
 
 // ─── Hook slots ───────────────────────────────────────────────────────────────
 
@@ -27,11 +25,9 @@ import { trackedCall } from "../context/scope-track.js";
  * `call` on every dispatch, so a hot swap re-targets the slot in place and the handler keeps
  * its position on the bus.
  */
-interface HookSlot {
+export interface HookSlot {
   owner: ScopedHookable;
   call: (...args: unknown[]) => unknown;
-  /** The handler before a scene switch wrapped it, or null while it runs plain. */
-  plain: ((...args: unknown[]) => unknown) | null;
   readonly name: string;
   /** An update-phase hook. A covered scope skips it; render and events still run. */
   readonly timed: boolean;
@@ -141,29 +137,13 @@ export class ScopedHookable {
   /** Drops this scope's isolation entry. Does not unregister handlers. @internal */
   private _forgetIsolation: (() => void) | null = null;
 
-  /** Slots this scope owns. Each holds the unsubscribe function returned by `parent.hook()`. */
-  private _slots: HookSlot[] = [];
+  /** Slots this scope owns. Each holds the unsubscribe function returned by `parent.hook()`. @internal */
+  _slots: HookSlot[] = [];
 
-  /**
-   * The scene scope this scope's handlers run under, set while two scenes are awake, else null.
-   * Written by {@link trackSlots} only.
-   * @internal
-   */
-  _scene: IGwenScope | null = null;
-
-  /**
-   * Run every handler of this scope with `scene` current, or plain with null. The handlers
-   * registered later follow the same state.
-   * @internal
-   */
-  _track(scene: IGwenScope | null): void {
-    this._scene = scene;
-    for (const slot of this._slots) {
-      const plain = slot.plain ?? slot.call;
-      slot.plain = scene === null ? null : plain;
-      slot.call = scene === null ? plain : trackedCall(scene, plain);
-    }
-  }
+  /** Wraps each handler registered from now on with a scene current, or undefined to run it plain. Set by `trackScope` only. @internal */
+  declare _wrap:
+    | ((call: (...args: unknown[]) => unknown) => (...args: unknown[]) => unknown)
+    | undefined;
 
   /**
    * Dev only: where a system scope adds the time of its handlers.
@@ -205,15 +185,14 @@ export class ScopedHookable {
    */
   hook<K extends GwenRuntimeHookName>(name: K, fn: GwenRuntimeHooks[K]): () => void {
     assertHookName(name, "scope.hook", false);
-    const call = fn as (...args: unknown[]) => unknown; // boundary: the wrapper below calls fn with arguments of unknown type, where fn is typed for hook K
+    const plain = fn as (...args: unknown[]) => unknown; // boundary: the wrapper below calls fn with arguments of unknown type, where fn is typed for hook K
+    const call = this._wrap?.(plain) ?? plain;
     const reused = this._reuse(name, call);
     if (reused !== null) return this._release(reused);
 
-    const scene = this._scene;
     const slot: HookSlot = {
       owner: this,
-      call: scene === null ? call : trackedCall(scene, call),
-      plain: scene === null ? null : call,
+      call,
       name,
       timed: isUpdateHook(name),
       seq: __GWEN_DEV__ ? nextSeq(this._parent) : 0,
@@ -267,8 +246,9 @@ export class ScopedHookable {
     };
   }
 
-  /** Take the next slot of `name` from the swapped-out scope and point it here, or null. */
+  /** Take the next slot of `name` from the swapped-out scope and point it here, or null. Dev only: a build without hot swap has no swapped-out scope. */
   private _reuse(name: string, call: (...args: unknown[]) => unknown): HookSlot | null {
+    if (!__GWEN_DEV__) return null;
     const list = this._adopt?.get(name);
     if (list === undefined) return null;
     const index = this._taken.get(name) ?? 0;
@@ -277,9 +257,7 @@ export class ScopedHookable {
     this._taken.set(name, index + 1);
     slot.owner = this;
     slot.call = call;
-    slot.plain = null;
     this._slots.push(slot);
-    if (this._scene !== null) this._track(this._scene);
     return slot;
   }
 

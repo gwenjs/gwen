@@ -21,6 +21,7 @@ import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
+import { installFollow, trackScope } from "../../context/scope-track.js";
 import { STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
 import type { SceneEnterCallback, ScenePreloadCallback, SceneSetupContext } from "./scene-context";
@@ -74,7 +75,7 @@ function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
 function trackAwake(engine: SceneEngine): void {
   if (!STACK) return;
   const awake = awakeScenes(unwrapEngine(engine));
-  for (const scene of awake) scene._track(awake.length > 1 ? scene : null);
+  for (const scene of awake) trackScope(scene, awake.length > 1 ? scene : null);
 }
 
 /** The engine disposable of the runtime: dispose the scope of each instance still live. */
@@ -139,9 +140,11 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   scope.sceneName = scene.sceneName;
   // A modal runs on the real clock unless it asks for `sim`. Set before the factory: a scope reads it at birth.
   const clock = scene.options?.clock;
-  if (STACK)
+  if (STACK) {
+    installFollow(scope);
     scope.realTime =
       clock === "real" || (clock === undefined && scene.options?.overlay === "modal");
+  }
   try {
     _runInSceneContext(ctx, () => scope.run(scene.factory));
   } catch (error) {

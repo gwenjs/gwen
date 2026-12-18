@@ -61,11 +61,12 @@ export class GwenScope implements IGwenScope {
   readonly engine: ScopeEngine;
   readonly parent: GwenScope | null;
 
-  private _hookable: ScopedHookable;
+  /** @internal */
+  readonly _hookable: ScopedHookable;
   private _cleanups: (() => void)[] = [];
   private _children: GwenScope[] = [];
-  /** The scopes born under this scene scope, null on any other scope. Halting walks it, not `_children`. */
-  private _owned: Set<GwenScope> | null = null;
+  /** The scopes born under this scene scope, null on any other scope. Halting walks it, not `_children`. @internal */
+  _owned: Set<GwenScope> | null = null;
   private _disposed = false;
   private _hookCount = 0;
   private _stateFns: ((state: GwenScopeState, previous: GwenScopeState) => void)[] | null = null;
@@ -140,7 +141,7 @@ export class GwenScope implements IGwenScope {
   }
 
   /** The stop level of this scope alone: 0 running, 1 covered, 2 asleep. @internal */
-  private _stop: 0 | 1 | 2 = 0;
+  _stop: 0 | 1 | 2 = 0;
 
   /**
    * Set the stop level of this scope, then of every scope it owns, at the same level. Called only
@@ -153,41 +154,6 @@ export class GwenScope implements IGwenScope {
     this._hookable._setStop(level);
     this._sync();
     for (const scope of this._owned ?? []) scope._halt(level);
-  }
-
-  /**
-   * Take the level, the clock and the tracking of `scene`, the scene scope this scope belongs to
-   * now. A scope born under a covered scene is born covered.
-   */
-  private _follow(scene: GwenScope): void {
-    this.realTime = scene.realTime;
-    this._hookable._track(scene._hookable._scene);
-    if (scene._stop !== 0 || this._stop !== 0) this._halt(scene._stop);
-  }
-
-  /**
-   * A pooled scope acquired now follows the scene current now: its owner, level, clock and
-   * tracking change at once. Nothing changes when no scene is current.
-   * @internal
-   */
-  _adoptCurrent(): void {
-    const real = engineKey(this.engine);
-    const ambient = GwenScope.current();
-    const next = ownerOfBorn(
-      real,
-      ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
-    );
-    if (next === null || next === this.owner) return;
-    this.owner?._owned?.delete(this);
-    this.owner = next;
-    next._owned?.add(this);
-    this._follow(next);
-  }
-
-  /** Run the handlers of this scope and of what it owns under `scene`, or plain with null. @internal */
-  _track(scene: GwenScope | null): void {
-    this._hookable._track(scene);
-    for (const scope of this._owned ?? []) scope._track(scene);
   }
 
   static current(): GwenScope | null {
@@ -231,7 +197,6 @@ export class GwenScope implements IGwenScope {
         ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
       );
       this.owner?._owned?.add(this);
-      if (this.owner !== null) this._follow(this.owner);
     } else {
       this._owned = new Set();
     }
@@ -370,7 +335,7 @@ function realEngineOf(engine: ScopeEngine & MaybeEngineSelf): ScopeEngine {
 }
 
 /** The real engine behind `engine`, which may be a setup proxy: the key of per-engine state. */
-function engineKey(engine: GwenEngineBase & MaybeEngineSelf): object {
+export function engineKey(engine: GwenEngineBase & MaybeEngineSelf): object {
   const inner: unknown = engine[ENGINE_SELF];
   return isRecord(inner) ? inner : engine;
 }
