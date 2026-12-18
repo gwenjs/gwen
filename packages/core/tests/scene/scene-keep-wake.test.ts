@@ -89,6 +89,31 @@ describe("keepAlive wake", () => {
     });
   });
 
+  it("back after a push to the same scene builds no third instance", async () => {
+    const { navigator, seen, scope } = await town("E");
+    const first = scope("scene");
+
+    await navigator.push("Town");
+    const afterPush = seen.factories;
+    const back = await navigator.back();
+
+    expect({
+      back: back.ok,
+      afterPush,
+      factories: seen.factories,
+      kept: navigator.kept,
+      history: navigator.history,
+      state: first.state,
+    }).toEqual({
+      back: true,
+      afterPush: 2,
+      factories: 2,
+      kept: 0,
+      history: ["Town"],
+      state: "active",
+    });
+  });
+
   it("scene scope states over a modal, push and back", async () => {
     const { navigator, watch } = await town("B");
     const changes = watch("scene");
