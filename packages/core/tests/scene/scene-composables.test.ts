@@ -207,7 +207,7 @@ describe("useOwnerScene", () => {
 });
 
 describe("frame hooks through sleep, wake and hot replace", () => {
-  it("onUpdate sleeps under a pushed scene and runs once per frame after back", async () => {
+  it("onUpdate sleeps under a pushed scene, runs once per frame after back", async () => {
     const engine = await boot();
     const calls = { level: 0 };
     // keepAlive: the instance sleeps under the push and wakes on back, so its hooks are hooked again.
