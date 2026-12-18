@@ -236,3 +236,25 @@ export function tallies(
     actor: tally(town.actor, from, to),
   };
 }
+
+/**
+ * A contact delivered in frame 21, then the ball sleeps from frame 30 and wakes in frame 35 (`away`
+ * moves it off the ground at the wake), run to frame 60.
+ */
+export async function sleepAfterContact(
+  dim: Dim,
+  away: boolean,
+): Promise<{ world: World; town: Town }> {
+  const world = await openWorld(dim);
+  const town = await makeTown(world, "Town", { keepAlive: true, far: false });
+  await enter(world, town);
+  const [ball] = town.ids;
+  if (ball === undefined) throw new Error("the ball was not spawned");
+  afterStep(world, 30, () => setDormant(world, ball, true));
+  afterStep(world, 35, () => {
+    setDormant(world, ball, false);
+    if (away) dim.moveAway(world.handle, ball);
+  });
+  await runTo(world, 60);
+  return { world, town };
+}
