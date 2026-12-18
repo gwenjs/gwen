@@ -28,6 +28,34 @@ export async function spawnsPer(engine: GwenEngine, count: number): Promise<stri
   return spawned.join();
 }
 
+/** Move the focus to `x`, then run `count` frames. */
+export async function visit(
+  engine: GwenEngine,
+  world: { readonly focus: { x: number } },
+  x: number,
+  count = 4,
+): Promise<void> {
+  world.focus.x = x;
+  await frames(engine, count);
+}
+
+/** Add one to `state.visits` and return it. -1 when `state` is no `{ visits }` counter. */
+export function visits(state: unknown): number {
+  if (typeof state !== "object" || state === null || !("visits" in state)) return -1;
+  if (typeof state.visits !== "number") return -1;
+  state.visits += 1;
+  return state.visits;
+}
+
+/**
+ * The kept state of a zone. A streamer with no `stateOf` gives a text instead of throwing, so the
+ * assertion of the test fails and not the read.
+ */
+export function stateOf(streamer: Streamer, name: string): unknown {
+  if (!("stateOf" in streamer) || typeof streamer.stateOf !== "function") return "no stateOf";
+  return streamer.stateOf(name);
+}
+
 /** A layout of `count` rocks. */
 export function rocksLayout(count: number) {
   const Rock = actor.definePrefab([]);
@@ -102,5 +130,7 @@ export async function launch(
   const errors: GwenErrorPayload[] = [];
   engine.errors.on((event) => void errors.push(event));
   const started = streamer ?? expect.fail("the World scene did not run");
-  return { engine, world, streamer: started, errors };
+  /** The streamer of the scene as it runs now: a scene entered again builds a new one. */
+  const current = (): Streamer => streamer ?? expect.fail("the World scene did not run");
+  return { engine, world, streamer: started, current, errors };
 }
