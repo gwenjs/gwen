@@ -58,13 +58,13 @@ export interface ScopeEngine extends GwenEngineBase {
  */
 export class GwenScope implements IGwenScope {
   readonly meta: GwenScopeMeta;
-  readonly engine: GwenEngineBase;
+  readonly engine: ScopeEngine;
   readonly parent: GwenScope | null;
 
   private _hookable: ScopedHookable;
   private _cleanups: (() => void)[] = [];
   private _children: GwenScope[] = [];
-  /** The scopes born under this scene scope. Null until one is. Halting walks it, not `_children`. */
+  /** The scopes born under this scene scope, null on any other scope. Halting walks it, not `_children`. */
   private _owned: Set<GwenScope> | null = null;
   private _disposed = false;
   private _hookCount = 0;
@@ -133,16 +133,10 @@ export class GwenScope implements IGwenScope {
       try {
         fn(state, previous);
       } catch (error) {
-        this._reportListener(error);
+        // A listener that throws is reported: the cascade and the other listeners go on.
+        emitHookFailure(this.engine, this.meta.id, "onStateChange", error);
       }
     }
-  }
-
-  /** A state listener threw: tell the error bus. The cascade and the other listeners go on. */
-  private _reportListener(error: unknown): void {
-    const engine: unknown = this.engine;
-    if (isScopeEngine(engine)) emitHookFailure(engine, this.meta.id, "onStateChange", error);
-    else this._logFailure(error);
   }
 
   /** The stop level of this scope alone: 0 running, 1 covered, 2 asleep. @internal */
@@ -158,8 +152,7 @@ export class GwenScope implements IGwenScope {
     this._stop = level;
     this._hookable._setStop(level);
     this._sync();
-    if (this._owned === null) return;
-    for (const scope of this._owned) scope._halt(level);
+    for (const scope of this._owned ?? []) scope._halt(level);
   }
 
   static current(): GwenScope | null {
@@ -202,7 +195,9 @@ export class GwenScope implements IGwenScope {
         real,
         ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
       );
-      if (this.owner !== null) (this.owner._owned ??= new Set()).add(this);
+      this.owner?._owned?.add(this);
+    } else {
+      this._owned = new Set();
     }
   }
 
@@ -290,14 +285,14 @@ export class GwenScope implements IGwenScope {
       }
     }
 
-    // An owned scope leaves the cascade of its scene.
-    this.owner?._owned?.delete(this);
-
     // Unregister from parent
     if (this.parent) {
       const idx = this.parent._children.indexOf(this);
       if (idx !== -1) this.parent._children.splice(idx, 1);
     }
+
+    // An owned scope leaves the cascade of its scene.
+    this.owner?._owned?.delete(this);
 
     if (failure) throw failure.error;
   }
