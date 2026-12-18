@@ -14,6 +14,7 @@ import type { GwenScope } from "../context/scope.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { GwenPluginDependencyError } from "../core/error-classes/plugin.js";
 import type { GwenPlugin } from "../engine/engine-types.js";
+import { unwrapEngine } from "../engine/engine-local.js";
 import { emitHookFailure } from "../hooks/report-rejected-hook.js";
 import { hotReplaceActor } from "./hot-replace-actor.js";
 import { isLive, settle } from "./frame.js";
@@ -21,6 +22,7 @@ import { hotReplaceSystem } from "./hot-replace-system.js";
 import { registerSceneHandles } from "./scene-handles.js";
 import { actorOwnerOf, handleOf, sceneRecordOf } from "./scene-installs.js";
 import { factoryOf, type SceneSystemFactory } from "../scene/runtime/dev-seam.js";
+import { sceneEnginesHolding, sceneRuntimeOf } from "../scene/runtime/scene-hot.js";
 import { sceneIsEntered } from "../scene/engine-plugin.js";
 import type {
   SceneDefinition,
@@ -150,6 +152,24 @@ function emitSetupFailure(engine: ScopeEngine, name: string, error: unknown): vo
 }
 
 /**
+ * Swap `next` on each engine started with `startScenes`, through its scene runtime.
+ * A rejection (a throwing `next`) does not count: the scene runtime already reported it once on the
+ * error bus, with the source `scene:<name>`, and the other engines are still swapped.
+ * @returns the number of engines that now run `next`.
+ */
+async function swapInRuntime(engines: readonly ScopeEngine[], next: SceneFactory): Promise<number> {
+  let count = 0;
+  for (const engine of engines) {
+    try {
+      if ((await sceneRuntimeOf(engine).hotReplace(next)) > 0) count += 1;
+    } catch {
+      // Reported once by the scene runtime. The engine keeps no instance until the next save.
+    }
+  }
+  return count;
+}
+
+/**
  * The collect pass already subscribed `plugin`. Tear that copy down when the installed
  * plugin is the one that stays.
  */
@@ -261,13 +281,16 @@ export async function hotReplaceScene(
 ): Promise<GwenHotReport> {
   const name = prev.sceneName;
   if (next.sceneName !== name) return reload(name, "scene-set-changed", next.sceneName);
-  const record = sceneRecordOf(prev);
-  if (record === undefined || record.engines.size === 0) return applied(name, 0);
-  const engines = Array.from(record.engines);
+  const runtime = sceneEnginesHolding(name);
+  let count = await swapInRuntime(runtime, next);
+  const held = new Set<object>(runtime.map(unwrapEngine));
+  const engines = Array.from(sceneRecordOf(prev)?.engines ?? []).filter(
+    (engine) => !held.has(unwrapEngine(engine)),
+  );
+  if (engines.length === 0) return applied(name, count);
   if (!engines.every(isLive)) return reload(name, "engine-not-running");
 
   const prevDef = prev(emptyRegistry);
-  let count = 0;
   let retiredScope = false;
   for (const engine of engines) {
     // A stop can land while the frame ends.
