@@ -133,11 +133,32 @@ describe.runIf(__GWEN_DEV__)("a zone file saved in dev", () => {
     const failed = [streamer.status("Z0"), errors.map((e) => `${e.code} ${e.source}`)];
     const healed = await hot(await saved(() => {}));
     await w.frames(engine, 4);
-    expect([broken, failed, healed.status, streamer.status("Z0")]).toEqual([
+    const active = streamer.status("Z0");
+    const second = await hot(
+      await saved((zone) =>
+        zone.onUnload(() => {
+          throw new Error("boom");
+        }),
+      ),
+    );
+    await w.frames(engine, 4);
+    await w.visit(engine, world, 5000); // far: the healed zone unloads and its onUnload throws
+    expect([
+      broken,
+      failed,
+      healed.status,
+      active,
+      second.status,
+      streamer.status("Z0"),
+      errors.map((e) => `${e.code} ${e.source}`),
+    ]).toEqual([
       { status: "applied", kind: "zone", name: "Z0", count: 1 },
       ["failed", ["CORE:ZONE_LOAD_FAILED zone-hot-swap"]],
       "applied",
       "active",
+      "applied",
+      "unloaded",
+      ["CORE:ZONE_LOAD_FAILED zone-hot-swap", "CORE:ZONE_UNLOAD_FAILED zone:Z0"],
     ]);
   });
 
