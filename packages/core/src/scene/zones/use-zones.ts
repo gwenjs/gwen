@@ -160,14 +160,19 @@ export function useZones(
   const counts = (status: GwenZoneStatus): boolean => status === "active" || status === "spawning";
   const reason = (error: unknown): string =>
     error instanceof Error ? error.message : String(error);
-  const report = (zone: Zone, code: string, error: unknown): void =>
+  const report = (zone: Zone, code: string, error: unknown): void => {
+    let source = `zone:${zone.name}`;
+    if (__GWEN_DEV__) {
+      if (swapped.has(zone)) source = ZONE_HOT_SOURCE;
+    }
     engine.errors.emit({
       level: "error",
       code,
       message: `[GWEN] zone "${zone.name}": ${reason(error)}`,
-      source: __GWEN_DEV__ && swapped.has(zone) ? ZONE_HOT_SOURCE : `zone:${zone.name}`,
+      source,
       error,
     });
+  };
   function busy(): number {
     let count = 0;
     for (const zone of list)
@@ -178,7 +183,9 @@ export function useZones(
     const previous = zone.status;
     if (previous === status) return;
     zone.status = status;
-    if (__GWEN_DEV__ && (status === "active" || status === "unloaded")) swapped.delete(zone);
+    if (__GWEN_DEV__) {
+      if (status === "active" || status === "unloaded") swapped.delete(zone);
+    }
     if (counts(previous) !== counts(status)) {
       loaded = list.filter((entry) => counts(entry.status)).map((entry) => entry.name);
     }
