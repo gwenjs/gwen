@@ -164,7 +164,7 @@ describe("scene replace", () => {
     ]);
   });
 
-  it("push of a plain scene is denied and entries lists the base", async () => {
+  it("push of a plain scene enters it, back returns and entries lists the base", async () => {
     const engine = await boot();
     await startScenes(engine, manifestOf(...plainScenes("A", "B")), "A");
     const navigator = navigatorOf(engine);
@@ -180,8 +180,8 @@ describe("scene replace", () => {
       entries: navigator.entries,
       kept: navigator.kept,
     }).toMatchObject({
-      pushed: { ok: false, reason: "denied", message: "push is not available yet" },
-      back: { ok: false, reason: "empty-history" },
+      pushed: { ok: true, scene: "B", from: "A" },
+      back: { ok: true, scene: "A", from: "B" },
       closed: { ok: false, reason: "not-open" },
       entries: [{ name: "A", kind: "scene", state: "active", options: {} }],
       kept: 0,
