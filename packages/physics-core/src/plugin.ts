@@ -2,10 +2,11 @@
  * Shared physics plugin. A dimension package supplies the adapter.
  */
 
-import { asFullEngine, isEntityDormant, reportRejectedHook } from "#gwen/core";
+import { asFullEngine, reportRejectedHook } from "#gwen/core";
 import type { GwenEngine } from "#gwen/core";
 import { tryUseEngine } from "@gwenjs/kit";
 import { definePlugin } from "@gwenjs/kit/plugin";
+import { entityGeneration, entityIndex } from "@gwenjs/schema";
 import type { GwenConfigIssue, GwenPluginServiceKey, GwenProvides } from "@gwenjs/schema";
 import type { PhysicsAdapter } from "./adapter.js";
 import { readCollisionEvents } from "./events.js";
@@ -124,6 +125,8 @@ export function createPhysicsPlugin<
             noteSide(event.slotA, event.aColliderId, event.started);
             noteSide(event.slotB, event.bColliderId, event.started);
           }
+          // An engine with no bridge has no dormant entity.
+          const bridge = engine.tryInject("wasm:bridge");
           const contacts: CollisionContact[] = [];
           for (let index = 0; index < written; index += 1) {
             const event = pool[index];
@@ -132,7 +135,13 @@ export function createPhysicsPlugin<
             const entityB = created.resolveEntity(event.slotB);
             if (entityA === undefined || entityB === undefined) continue;
             // A body asleep (a dormant entity) hears nothing: the pair is found again after the wake.
-            if (isEntityDormant(engine, entityA) || isEntityDormant(engine, entityB)) continue;
+            if (
+              bridge !== undefined &&
+              (bridge.isEntityDormant(entityIndex(entityA), entityGeneration(entityA)) ||
+                bridge.isEntityDormant(entityIndex(entityB), entityGeneration(entityB)))
+            ) {
+              continue;
+            }
             const contact: CollisionContact = {
               entityA,
               entityB,
