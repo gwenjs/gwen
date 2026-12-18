@@ -29,7 +29,7 @@ import { dropOrphans, sleepScene, wakeKept } from "./scene-kept";
 import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
 import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
-import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
+import { entriesOf, MAX_OVERLAYS, releaseHold, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
 import { handled, trapped, watchWait } from "./scene-await-trap";
 import { transitionGate } from "./scene-transition";
@@ -114,7 +114,7 @@ async function leaveScene(nav: Navigation, from: SceneInstance, to: GwenSceneNam
 
 /**
  * Enter `built`, or make an instance of `scene` and enter it. A factory that throws is reported
- * like an `onEnter`.
+ * like an `onEnter`. Resolves null when `engine.stop()` destroyed the instance while it entered.
  */
 async function enterScene(
   nav: Navigation,
@@ -122,7 +122,7 @@ async function enterScene(
   from: GwenSceneName | null,
   params: Params,
   built?: Built,
-): Promise<SceneInstance> {
+): Promise<SceneInstance | null> {
   const { engine } = nav;
   let instance: SceneInstance;
   try {
@@ -132,8 +132,11 @@ async function enterScene(
     await reportFailure(engine, scene.sceneName, error);
     throw error;
   }
-  await inHandler(nav, () => enterInstance(engine, instance, from, params));
-  return instance;
+  let entered = false;
+  await inHandler(nav, async () => {
+    entered = await enterInstance(engine, instance, from, params);
+  });
+  return entered ? instance : null;
 }
 
 /**
@@ -156,6 +159,7 @@ async function rollback(
       slept === undefined
         ? await enterScene(nav, scene, failed, previous.params)
         : await wakeKept(nav.engine, nav.kept, previous, slept, failed, run(nav));
+    if (nav.current === null) return; // the engine stopped: nothing is back
   } catch {
     return; // already reported once, by `enterScene`
   }
@@ -229,11 +233,13 @@ async function moveScene(
       const prepared =
         same && waking === undefined ? await prepare(engine, scene, nav.leaving, null) : early;
       if (prepared?.kind === "over") return prepared.result;
-      nav.current =
+      const arrived =
         waking !== undefined && below !== undefined
           ? await wakeKept(engine, nav.kept, below, waking, nav.leaving, run(nav))
           : await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
-      entered = nav.current;
+      if (arrived === null) return STOPPED; // the engine stopped while the target entered
+      nav.current = arrived;
+      entered = arrived;
       commitMove(nav.history, move, target);
     } catch (error) {
       await rollback(
@@ -323,6 +329,7 @@ async function pushOverlay(
   const release = engine.time.holdSimulation("navigation");
   try {
     const instance = await enterScene(nav, scene, from, request.params, prepared.built);
+    if (instance === null) return STOPPED; // the engine stopped while the overlay entered
     overlays.list.push({ instance, kind, options: scene.options ?? {} });
     syncOverlays(engine, nav.current, overlays);
   } finally {
@@ -591,6 +598,8 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
       checkAsk(nav, "close", name) ?? submit(nav, "close", name, undefined, false),
   };
   // Made once: a frame of this engine calls it at its end and allocates only when a request waits.
+  // A modal's hold belongs to the engine: `engine.stop()` frees it, whichever scene is left.
+  engine.hooks.hook("engine:stop", () => releaseHold(nav.overlays));
   setAfterFrame(key, () => {
     if (nav.pending !== null) queueMicrotask(() => drain(nav));
     if (__GWEN_DEV__) watchWait(engine, nav, nav.running === null ? null : nav.pending);
