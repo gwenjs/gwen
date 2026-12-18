@@ -25,11 +25,8 @@ describe("a navigation during a transition", () => {
         onEnter(() => void log.push(`${name} entered`));
       });
     const engine = await boot();
-    await startScenes(
-      engine,
-      manifestOf(...plainScenes("A"), entering("B"), entering("Menu")),
-      "A",
-    );
+    const manifest = manifestOf(...plainScenes("A"), entering("B"), entering("Menu"));
+    await startScenes(engine, manifest, "A");
     engine.hooks.hook("scene:transition:leave", async ({ to }) => {
       if (to !== "B") return;
       log.push("transition starts");
@@ -37,7 +34,6 @@ describe("a navigation during a transition", () => {
       log.push("transition ends");
     });
     const navigator = navigatorOf(engine);
-
     const first = navigator.replace("B");
     await frames(engine, 3);
     const second = navigator.replace("Menu");

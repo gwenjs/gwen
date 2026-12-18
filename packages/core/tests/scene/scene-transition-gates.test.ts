@@ -35,10 +35,11 @@ describe("the transition gates", () => {
     await navigator.push("Pause");
     await navigator.back();
 
+    const between = ["leave A>B", "enter A>B"];
     expect({ first, afterReplace, last: gates }).toEqual({
       first: [],
-      afterReplace: ["leave A>B", "enter A>B"],
-      last: ["leave A>B", "enter A>B"],
+      afterReplace: between,
+      last: between,
     });
   });
 

@@ -1,8 +1,8 @@
 /**
- * @file The two gates of a move between two scenes: the hooks `scene:transition:leave` (before the
- * leave) and `scene:transition:enter` (after the enter). A gate that does not end is cut after
- * `MAX_TRANSITION_SECONDS` of engine real time: one warning, the move goes on. The time is read on
- * `engine:afterTick`, so a hold of the simulation does not stop it. No wall-clock timer.
+ * @file The gates of a move between two scenes: the hooks `scene:transition:leave` (before the
+ * leave) and `scene:transition:enter` (after the enter). One that does not end is cut after
+ * `MAX_TRANSITION_SECONDS` of engine real time, read on `engine:afterTick` (a hold does not stop
+ * it, no wall-clock timer): one warning, the move goes on.
  */
 
 import type { GwenSceneName } from "@gwenjs/schema";
@@ -13,7 +13,7 @@ type SceneEngine = ReturnType<typeof requireEngine>;
 /** Seconds of engine real time a gate may take before it is cut. */
 export const MAX_TRANSITION_SECONDS = 5;
 
-/** Call the hook of `kind`. A handler that throws at once rejects, as one that rejects later. */
+/** Call the hook of `kind`; a handler that throws at once rejects like a later one. */
 async function callGate(
   engine: SceneEngine,
   kind: "leave" | "enter",

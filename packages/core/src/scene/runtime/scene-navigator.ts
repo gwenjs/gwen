@@ -449,7 +449,6 @@ function submit(
     resolve = ok;
     reject = fail;
   };
-  // Dev: awaiting a request asked inside a handler rejects, as it would never end.
   const promise: Promise<NavigationResult> = __GWEN_DEV__
     ? trapped(executor, ask, nav, nav.handlers > 0)
     : new Promise<NavigationResult>(executor);

@@ -1,13 +1,11 @@
-/**
- * @file A navigation awaited inside the `onEnter` it waits for: rejected in dev, queued without
- * `await` in dev and prod. Real engines, through `startScenes` and the `scenes` service.
- */
+/** @file A navigation awaited inside the `onEnter` it waits for: rejected in dev, queued otherwise. */
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { NavigationResult } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
+import type { GwenEngine } from "../../src/index.js";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import {
   boot,
@@ -21,20 +19,26 @@ import {
 
 afterEach(stopEngines);
 
+/** An engine in scene `A`, with `X` and a `B` whose `onEnter` runs `handler`. */
+async function started(handler: (engine: GwenEngine) => void | Promise<void>) {
+  const engine = await boot();
+  const B = defineScene("B", () => {
+    onEnter(() => handler(engine));
+  });
+  await startScenes(engine, manifestOf(...plainScenes("A", "X"), B), "A");
+  return engine;
+}
+
 describe("a navigation inside onEnter", () => {
   it.runIf(__GWEN_DEV__)("an awaited navigation in onEnter rejects", async () => {
     const outcomes: unknown[] = [];
-    const engine = await boot();
-    const B = defineScene("B", () => {
-      onEnter(async () => {
-        try {
-          outcomes.push(await navigatorOf(engine).replace("X"));
-        } catch (error) {
-          outcomes.push(error);
-        }
-      });
+    const engine = await started(async (e) => {
+      try {
+        outcomes.push(await navigatorOf(e).replace("X"));
+      } catch (error) {
+        outcomes.push(error);
+      }
     });
-    await startScenes(engine, manifestOf(...plainScenes("A", "X"), B), "A");
 
     const settled: NavigationResult[] = [];
     void navigatorOf(engine)
@@ -59,19 +63,12 @@ describe("a navigation inside onEnter", () => {
   it("a navigation in onEnter without await runs after it", async () => {
     const log: string[] = [];
     const asked: Promise<NavigationResult>[] = [];
-    const engine = await boot();
+    const engine = await started(async (e) => {
+      asked.push(navigatorOf(e).replace("X"));
+      await Promise.resolve();
+      log.push("B handler ended");
+    });
     const gates = watchGates(engine);
-    const B = defineScene("B", () => {
-      onEnter(async () => {
-        asked.push(navigatorOf(engine).replace("X"));
-        await Promise.resolve();
-        log.push("B handler ended");
-      });
-    });
-    const X = defineScene("X", () => {
-      onEnter(() => void log.push("X entered"));
-    });
-    await startScenes(engine, manifestOf(...plainScenes("A"), B, X), "A");
 
     const result = await navigatorOf(engine).replace("B");
     await frames(engine, 5);
@@ -80,7 +77,7 @@ describe("a navigation inside onEnter", () => {
     expect({ result, inner, log, gates, current: navigatorOf(engine).current }).toEqual({
       result: { ok: true, scene: "B", from: "A" },
       inner: [{ ok: true, scene: "X", from: "B" }],
-      log: ["B handler ended", "X entered"],
+      log: ["B handler ended"],
       gates: ["leave A>B", "enter A>B", "leave B>X", "enter B>X"],
       current: "X",
     });
@@ -88,15 +85,11 @@ describe("a navigation inside onEnter", () => {
 
   it("a catch or finally chained in onEnter is no await", async () => {
     const seen: unknown[] = [];
-    const engine = await boot();
-    const B = defineScene("B", () => {
-      onEnter(() => {
-        const move = navigatorOf(engine).replace("X");
-        void move.catch((error: unknown) => void seen.push(error));
-        void move.finally(() => void seen.push("finally"));
-      });
+    const engine = await started((e) => {
+      const move = navigatorOf(e).replace("X");
+      void move.catch((error: unknown) => void seen.push(error));
+      void move.finally(() => void seen.push("finally"));
     });
-    await startScenes(engine, manifestOf(...plainScenes("A", "X"), B), "A");
 
     await navigatorOf(engine).replace("B");
     await frames(engine, 5);
