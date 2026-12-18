@@ -4,7 +4,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import { getCurrentScope } from "@gwenjs/kit";
 
 import { startScenes } from "../../src/bootstrap.js";
-import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
+import {
+  defineActor,
+  defineActorPool,
+  definePrefab,
+  useActor,
+  useActorPool,
+} from "../../src/actor/index.js";
+import { useHook } from "../../src/index.js";
 import { defineSystem, useTimer } from "../../src/system/index.js";
 import { TweenPlugin } from "../../src/tween/engine-plugin";
 import { useTween } from "../../src/tween/runtime/use-tween";
@@ -104,5 +111,41 @@ describe("scene cover clock", () => {
       level: tweens.level?.value,
       pauseMoved: (tweens.pause?.value ?? 0) > 0,
     }).toEqual({ level: 0, pauseMoved: true });
+  });
+
+  it("a pooled actor re-acquired under a modal gets the real step, not the held one", async () => {
+    const engine = await boot();
+    const steps: number[] = [];
+    const Unit = defineActor("CoverClockUnit", Prefab, () =>
+      useHook("engine:update", (dt) => steps.push(dt)),
+    );
+    const UnitPool = defineActorPool(Unit, { size: 1 });
+    await engine.use(Unit._plugin);
+    await engine.use(UnitPool.plugin);
+    const Level = defineScene("Level", () => {
+      const pool = useActorPool(UnitPool);
+      pool.release(pool.acquire());
+    });
+    const Pause = defineScene(
+      "Pause",
+      () => {
+        useActorPool(UnitPool).acquire();
+      },
+      { overlay: "modal" },
+    );
+    await startScenes(engine, manifestOf(Level, Pause), "Level");
+    await engine.advance(1 / 60);
+
+    await navigatorOf(engine).push("Pause");
+    const from = steps.length;
+    for (let frame = 0; frame < 3; frame++) await engine.advance(1 / 60);
+    const underModal = steps.slice(from);
+
+    expect({ frames: underModal.length, moving: underModal.filter((dt) => dt > 0).length }).toEqual(
+      {
+        frames: 3,
+        moving: 3,
+      },
+    );
   });
 });
