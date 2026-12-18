@@ -9,7 +9,9 @@
  * The scene navigator (the result of `useScenes()`, `sceneRuntimeOf()`, `inject("scenes")`,
  * `tryInject("scenes")` or `useService("scenes")`) is followed as a value: each one turns
  * `sceneNavigation` on, and `push` and `back` turn `sceneHistory` on. A navigator that leaves
- * the code the scan can read turns both on too, marked `doubt`. `holdSimulation` turns `simulationHold` on, read by its name outside types.
+ * the code the scan can read turns both on too, marked `doubt`. `watchService("scenes", cb)` of
+ * `@gwenjs/kit` turns `sceneNavigation` on and `sceneHistory` on as a `doubt`: `cb` gets the navigator.
+ * `holdSimulation` turns `simulationHold` on, read by its name outside types.
  */
 import type { Node, Program } from "oxc-parser";
 import { walk } from "../oxc/index.js";
@@ -24,6 +26,7 @@ type Api =
   | "useScenes"
   | "sceneRuntimeOf"
   | "useService"
+  | "watchService"
   | "inject"
   | "tryInject";
 
@@ -33,6 +36,7 @@ const APIS: readonly Api[] = [
   "useScenes",
   "sceneRuntimeOf",
   "useService",
+  "watchService",
   "inject",
   "tryInject",
 ];
@@ -49,9 +53,9 @@ function isNavigatorApi(api: Api): boolean {
   return api !== "defineScene" && api !== "onPreload";
 }
 
-/** True for the functions that read the navigator from a key. */
+/** True for the functions that read a service from a key, `watchService` into a callback. */
 function isKeyed(api: Api): boolean {
-  return api === "useService" || api === "inject" || api === "tryInject";
+  return api === "useService" || api === "watchService" || api === "inject" || api === "tryInject";
 }
 
 const HOLD = "holdSimulation";
@@ -303,13 +307,17 @@ class Scan {
     return outer?.type === "ExportNamedDeclaration";
   }
 
-  /** `x.inject("scenes")`, `x.tryInject("scenes")` and `useService("scenes")` give the navigator. */
+  /** `x.inject("scenes")`, `x.tryInject("scenes")`, `useService("scenes")` and `watchService("scenes", cb)` give the navigator. */
   private readKeyed(api: Api, call: Node): void {
     if (call.type !== "CallExpression") return;
     const key = call.arguments[0];
     if (key === undefined) return;
     const text = literalKey(key);
-    if (text === "scenes") this.navigatorValue(call);
+    // `watchService("scenes", cb)` hands the navigator to `cb`: a use, and it leaves the code read.
+    if (text === "scenes" && api === "watchService") {
+      this.use("sceneNavigation", call, "`watchService()` on the scene navigator");
+      this.use("sceneHistory", call, "the scene navigator goes to a callback", true);
+    } else if (text === "scenes") this.navigatorValue(call);
     else if (text === null) this.doubt(call, `\`${api}()\` with a key the scan cannot read`);
   }
 
