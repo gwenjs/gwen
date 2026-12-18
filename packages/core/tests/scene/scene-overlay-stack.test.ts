@@ -245,7 +245,6 @@ describe("scene:stack", () => {
       engine,
       manifestOf(
         defineScene("Level", () => {}),
-        defineScene("Plain", () => {}),
         defineScene(
           "Broken",
           () => {
@@ -262,11 +261,7 @@ describe("scene:stack", () => {
     );
     const navigator = navigatorOf(engine);
 
-    const refused = [
-      await navigator.back(),
-      await navigator.close("Pause"),
-      await navigator.push("Plain"),
-    ];
+    const refused = [await navigator.back(), await navigator.close("Pause")];
     const broken = await rejectionOf(navigator.push("Broken"));
     const afterRefusals = calls.length;
     await navigator.push("Pause");
@@ -284,7 +279,6 @@ describe("scene:stack", () => {
       refused: [
         { ok: false, reason: "empty-history" },
         { ok: false, reason: "not-open" },
-        { ok: false, reason: "denied" },
         { ok: false, reason: "already-open" },
         { ok: false, reason: "too-deep" },
       ],

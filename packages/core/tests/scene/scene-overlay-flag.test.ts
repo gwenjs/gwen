@@ -22,6 +22,11 @@ const disabled = {
 
 describe("overlay scenes and the sceneStack flag", () => {
   it("flag off refuses overlays, push and close", async () => {
+    // An overlay cannot be defined with the flag off: define it while the flag is on.
+    vi.resetModules();
+    const Pause = (await import("../../src/scene-entry.js")).defineScene("Pause", () => {}, {
+      overlay: "modal",
+    });
     vi.stubGlobal("__GWEN_SCENE_STACK__", false);
     vi.resetModules();
     const { startScenes } = await import("../../src/bootstrap.js");
@@ -31,12 +36,11 @@ describe("overlay scenes and the sceneStack flag", () => {
     engines.push(engine);
     await engine.startExternal();
     const A = defineScene("A", () => {});
-    const B = defineScene("B", () => {});
     await startScenes(
       engine,
       (registry) => {
         registry.register(A);
-        registry.register(B);
+        registry.register(Pause);
       },
       "A",
     );
@@ -50,8 +54,8 @@ describe("overlay scenes and the sceneStack flag", () => {
         return error;
       }
     })();
-    const pushed = await navigator.push("B").catch((error: unknown) => error);
-    const closed = await navigator.close("B").catch((error: unknown) => error);
+    const pushed = await navigator.push("Pause").catch((error: unknown) => error);
+    const closed = await navigator.close("Pause").catch((error: unknown) => error);
 
     expect({ thrown, pushed, closed }).toMatchObject({
       thrown: disabled,
