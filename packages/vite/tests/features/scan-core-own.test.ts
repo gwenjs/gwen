@@ -39,4 +39,22 @@ describe("gwen:features scan — modules of the engine packages", () => {
       game: ["sceneHistory:doubt", "sceneNavigation:doubt"],
     });
   });
+
+  it("a game that calls watchService of @gwenjs/kit on scenes keeps sceneNavigation on", () => {
+    const watch = (call: string): string[] =>
+      featureUsesIn(`import { watchService } from "@gwenjs/kit";\n${call}`, "src/game.ts")
+        .map((use) => `${use.feature}:${use.doubt ? "doubt" : "sure"}`)
+        .sort();
+
+    // The navigator goes to the callback: `sceneNavigation` is a use, `sceneHistory` a doubt.
+    expect({
+      scenes: watch(`watchService("scenes", (navigator) => navigator?.push("Shop"));`),
+      unreadable: watch(`export const stop = (key) => watchService(key, () => {});`),
+      other: watch(`watchService("input", () => {});`),
+    }).toEqual({
+      scenes: ["sceneHistory:doubt", "sceneNavigation:sure"],
+      unreadable: ["sceneHistory:doubt", "sceneNavigation:doubt"],
+      other: [],
+    });
+  });
 });
