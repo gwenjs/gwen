@@ -138,7 +138,6 @@ jobs:
               - 'packages/math/src/**'
               - 'packages/kit/src/**'
               - 'packages/core/src/**'
-              - 'scripts/wasm-capacity/**'
             storage:
               - 'crates/gwen-core/**'
               - 'Cargo.toml'
