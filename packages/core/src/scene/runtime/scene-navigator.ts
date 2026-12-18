@@ -23,13 +23,19 @@ import { sameParams } from "./scene-compare";
 import { featureOff, HISTORY, KEEPALIVE, STACK } from "./scene-flags";
 import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
-import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
+import {
+  adoptOverlays,
+  createInstance,
+  enterInstance,
+  leaveInstance,
+  reportFailure,
+} from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { dropOrphans, sleepScene, wakeKept } from "./scene-kept";
 import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
 import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
-import { entriesOf, MAX_OVERLAYS, releaseHold, stackNames, syncOverlays } from "./scene-overlays";
+import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
 import { handled, trapped, watchWait } from "./scene-await-trap";
 import { transitionGate } from "./scene-transition";
@@ -86,7 +92,7 @@ function inFrame(nav: Navigation): boolean {
 }
 
 /** Run an enter or an exit. In dev it counts as a handler in flight, for the await trap. */
-function inHandler(nav: Navigation, run: () => Promise<void>): Promise<void> {
+function inHandler<T>(nav: Navigation, run: () => Promise<T>): Promise<T> {
   return __GWEN_DEV__ ? handled(nav, run) : run();
 }
 
@@ -132,10 +138,7 @@ async function enterScene(
     await reportFailure(engine, scene.sceneName, error);
     throw error;
   }
-  let entered = false;
-  await inHandler(nav, async () => {
-    entered = await enterInstance(engine, instance, from, params);
-  });
+  const entered = await inHandler(nav, () => enterInstance(engine, instance, from, params));
   return entered ? instance : null;
 }
 
@@ -331,6 +334,7 @@ async function pushOverlay(
     const instance = await enterScene(nav, scene, from, request.params, prepared.built);
     if (instance === null) return STOPPED; // the engine stopped while the overlay entered
     overlays.list.push({ instance, kind, options: scene.options ?? {} });
+    adoptOverlays(engine, overlays);
     syncOverlays(engine, nav.current, overlays);
   } finally {
     release();
@@ -598,8 +602,6 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
       checkAsk(nav, "close", name) ?? submit(nav, "close", name, undefined, false),
   };
   // Made once: a frame of this engine calls it at its end and allocates only when a request waits.
-  // A modal's hold belongs to the engine: `engine.stop()` frees it, whichever scene is left.
-  engine.hooks.hook("engine:stop", () => releaseHold(nav.overlays));
   setAfterFrame(key, () => {
     if (nav.pending !== null) queueMicrotask(() => drain(nav));
     if (__GWEN_DEV__) watchWait(engine, nav, nav.running === null ? null : nav.pending);
