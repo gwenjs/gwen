@@ -14,7 +14,7 @@ const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const fixture = path.join(repoRoot, "packages/vite/tests/fixtures/scene-lean");
 const bootstrapDist = path.join(repoRoot, "packages/core/dist/bootstrap.js");
 
-const NAVIGATOR_MARKERS = ["superseded", "is not available yet", "Known scenes:"] as const;
+const NAVIGATOR_MARKERS = ["superseded", "threw after a rollback", "Known scenes:"] as const;
 
 async function buildWith(flag: boolean): Promise<string> {
   const result = await build({
