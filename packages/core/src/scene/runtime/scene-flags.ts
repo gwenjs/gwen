@@ -28,6 +28,10 @@ export const STACK: boolean =
 export const HISTORY: boolean =
   typeof __GWEN_SCENE_HISTORY__ !== "undefined" ? __GWEN_SCENE_HISTORY__ : true;
 
+/** The build flag of `preload` and `onPreload()` (undefined in tests and plain Node: on). */
+export const PRELOAD: boolean =
+  typeof __GWEN_SCENE_PRELOAD__ !== "undefined" ? __GWEN_SCENE_PRELOAD__ : true;
+
 /** The build flag of `canEnter` guards (undefined in tests and plain Node: on). */
 export const GUARDS: boolean =
   typeof __GWEN_SCENE_GUARDS__ !== "undefined" ? __GWEN_SCENE_GUARDS__ : true;

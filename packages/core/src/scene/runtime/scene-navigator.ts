@@ -25,6 +25,8 @@ import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
+import { prepare, takeBuilt } from "./scene-preload";
+import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
 import type { Overlay, OverlayStack } from "./scene-overlays";
@@ -40,6 +42,8 @@ interface Request {
   readonly params: Params;
   /** The option `clearHistory`; a missing one is false. */
   readonly clearHistory: boolean;
+  /** True once another request was asked while this one ran: a preload then gives way. */
+  superseded: boolean;
   readonly promise: Promise<NavigationResult>;
   readonly resolve: (result: NavigationResult) => void;
   readonly reject: (error: unknown) => void;
@@ -90,17 +94,22 @@ async function leaveScene(nav: Navigation, from: SceneInstance): Promise<void> {
   }
 }
 
-/** Make an instance of `scene` and enter it. A factory that throws is reported like an `onEnter`. */
+/**
+ * Enter `built`, or make an instance of `scene` and enter it. A factory that throws is reported
+ * like an `onEnter`.
+ */
 async function enterScene(
   nav: Navigation,
   scene: SceneFactory,
   from: GwenSceneName | null,
   params: Params,
+  built?: Built,
 ): Promise<SceneInstance> {
   const { engine } = nav;
   let instance: SceneInstance;
   try {
-    instance = engine.run(() => createInstance(engine, scene));
+    instance =
+      built === undefined ? engine.run(() => createInstance(engine, scene)) : takeBuilt(built);
   } catch (error) {
     await reportFailure(engine, scene.sceneName, error);
     throw error;
@@ -132,9 +141,11 @@ async function rollback(nav: Navigation, previous: Entry | null, failed: GwenSce
 }
 
 /**
- * Leave the scene in place, then enter the target, under the hold `navigation`. The history stays
- * as it was until the target is in, then `move` changes it. A target that fails puts the previous
- * scene back and rejects with its error. A failed leave is not rolled back.
+ * Preload the target, leave the scene in place, then enter the target, under the hold `navigation`.
+ * A target is built and preloaded before the leave, so the scene in place runs meanwhile; the same
+ * scene is built and preloaded after it. The history stays as it was until the target is in, then
+ * `move` changes it. A target that fails puts the previous scene back and rejects with its error.
+ * A failed leave is not rolled back.
  */
 async function moveScene(
   nav: Navigation,
@@ -146,13 +157,18 @@ async function moveScene(
   const { engine } = nav;
   const from = nav.current;
   const previous = from === null ? null : (nav.history[nav.history.length - 1] ?? null);
+  const same = from?.name === target.name;
+  const early = same ? undefined : await prepare(engine, scene, from?.name ?? null, nav.running);
+  if (early?.kind === "over") return early.result;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
   try {
     await closeAllOverlays(nav);
     if (from !== null) await leaveScene(nav, from);
     try {
-      nav.current = await enterScene(nav, scene, nav.leaving, target.params);
+      const prepared = same ? await prepare(engine, scene, nav.leaving, null) : early;
+      if (prepared?.kind === "over") return prepared.result;
+      nav.current = await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
       commitMove(nav.history, move, target);
     } catch (error) {
       await rollback(nav, previous, target.name);
@@ -227,9 +243,11 @@ async function pushOverlay(
   }
   if (overlays.list.length >= MAX_OVERLAYS) return refusal("too-deep");
   const from = topOverlay(nav)?.instance.name ?? nav.current?.name ?? null;
+  const prepared = await prepare(engine, scene, from, nav.running);
+  if (prepared.kind === "over") return prepared.result;
   const release = engine.time.holdSimulation("navigation");
   try {
-    const instance = await enterScene(nav, scene, from, request.params);
+    const instance = await enterScene(nav, scene, from, request.params, prepared.built);
     overlays.list.push({ instance, kind, options: scene.options ?? {} });
     syncOverlays(engine, nav.current, overlays);
   } finally {
@@ -402,13 +420,14 @@ function submit(
   if (pending !== null && same(pending, ask)) return pending.promise;
   if (pending === null && running !== null && same(running, ask)) return running.promise;
   pending?.resolve(SUPERSEDED);
+  if (running !== null) running.superseded = true;
   let resolve: Request["resolve"] = () => {};
   let reject: Request["reject"] = () => {};
   const promise = new Promise<NavigationResult>((ok, fail) => {
     resolve = ok;
     reject = fail;
   });
-  nav.pending = { ...ask, promise, resolve, reject };
+  nav.pending = { ...ask, superseded: false, promise, resolve, reject };
   if (!inFrame(nav)) queueMicrotask(() => drain(nav));
   return promise;
 }

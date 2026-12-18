@@ -23,8 +23,12 @@ import type { SceneRegistrar } from "./scene-registrar";
 import { GwenScope } from "../../context/scope.js";
 import { createDisposable } from "../../disposable.js";
 import { sceneDev } from "./dev-seam.js";
+import { featureOff, PRELOAD } from "./scene-flags";
 
 // ─── Internal context type ────────────────────────────────────────────────────
+
+/** A callback of `onPreload()`: it gets the event of the preload it runs in. */
+export type ScenePreloadCallback = (event: ScenePreloadEvent) => void | Promise<void>;
 
 /**
  * A callback of `onEnter`. `info` is given by `startScenes` only: the old path calls it with `params`.
@@ -51,7 +55,7 @@ export interface SceneSetupContext {
   onEnterCbs?: SceneEnterCallback[];
   onTransitionExitCb?: (payload: { from: string; to: string }) => void | Promise<void>;
   onTransitionEnterCb?: (payload: { from: string; to: string }) => void | Promise<void>;
-  onPreloadCbs: Array<(event: ScenePreloadEvent) => void | Promise<void>>;
+  onPreloadCbs: ScenePreloadCallback[];
   registrar?: SceneRegistrar;
 }
 
@@ -256,6 +260,7 @@ export function onExit(cb: () => void | Promise<void>): void {
  *
  * @param cb - Called on `scene:preload` when this scene is the target.
  * @throws {GwenContextError} If called outside a `defineScene()` factory.
+ * @throws {GwenError} `CORE:FEATURE_DISABLED` when the build has the feature `scenePreload` off.
  *
  * @example
  * ```ts
@@ -266,7 +271,8 @@ export function onExit(cb: () => void | Promise<void>): void {
  * })
  * ```
  */
-export function onPreload(cb: (event: ScenePreloadEvent) => void | Promise<void>): void {
+export function onPreload(cb: ScenePreloadCallback): void {
+  if (!PRELOAD) throw featureOff("scenePreload", "onPreload()", "onPreload");
   const ctx = _getActiveSceneContext();
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onPreload");
