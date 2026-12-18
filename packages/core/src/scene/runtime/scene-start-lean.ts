@@ -144,6 +144,7 @@ async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
  * @param engine   The engine the scene belongs to.
  * @param manifest Registers the scenes of the game.
  * @param main     The scene to enter.
+ * @throws {GwenError} `CORE:FEATURE_DISABLED` when `main` is a modal scene: the build has `sceneNavigation` off.
  */
 export async function startLean(
   engine: SceneEngine,
