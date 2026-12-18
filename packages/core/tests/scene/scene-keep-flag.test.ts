@@ -8,44 +8,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Load `defineScene` with the flag set to `flag`, then define a scene with `options`: its name, or what it threw. */
+async function defineWith(flag: boolean, options: { keepAlive: boolean }): Promise<unknown> {
+  vi.stubGlobal("__GWEN_SCENE_KEEPALIVE__", flag);
+  vi.resetModules();
+  const { defineScene } = await import("../../src/scene-entry.js");
+  try {
+    return defineScene("Town", () => {}, options).sceneName;
+  } catch (error) {
+    return error;
+  }
+}
+
 describe("keepAlive and the sceneKeepAlive flag", () => {
   it("flag off throws FEATURE_DISABLED", async () => {
-    vi.stubGlobal("__GWEN_SCENE_KEEPALIVE__", false);
-    vi.resetModules();
-    const { defineScene } = await import("../../src/scene-entry.js");
+    const offAndKept = await defineWith(false, { keepAlive: true });
+    const offAndNotKept = await defineWith(false, { keepAlive: false });
+    const onAndKept = await defineWith(true, { keepAlive: true });
 
-    const thrown = (() => {
-      try {
-        defineScene("Town", () => {}, { keepAlive: true });
-        return undefined;
-      } catch (error) {
-        return error;
-      }
-    })();
-
-    expect(thrown).toMatchObject({
+    expect({ offAndNotKept, onAndKept }).toEqual({ offAndNotKept: "Town", onAndKept: "Town" });
+    expect(offAndKept).toMatchObject({
       code: CoreErrorCodes.FEATURE_DISABLED,
       message: expect.stringContaining("sceneKeepAlive"),
     });
-  });
-
-  it("flag off with keepAlive false does not throw", async () => {
-    vi.stubGlobal("__GWEN_SCENE_KEEPALIVE__", false);
-    vi.resetModules();
-    const { defineScene } = await import("../../src/scene-entry.js");
-
-    const scene = defineScene("Town", () => {}, { keepAlive: false });
-
-    expect(scene.sceneName).toBe("Town");
-  });
-
-  it("flag on with keepAlive true does not throw", async () => {
-    vi.stubGlobal("__GWEN_SCENE_KEEPALIVE__", true);
-    vi.resetModules();
-    const { defineScene } = await import("../../src/scene-entry.js");
-
-    const scene = defineScene("Town", () => {}, { keepAlive: true });
-
-    expect(scene.sceneName).toBe("Town");
   });
 });
