@@ -9,13 +9,19 @@
 
 import type { GwenSceneName, SceneEnterInfo } from "@gwenjs/schema";
 import { GwenScope } from "../../context/scope.js";
-import { enableScopeOwnership, unwakeScene, wakeScene } from "../../context/scope-halt.js";
+import {
+  awakeScenes,
+  enableScopeOwnership,
+  unwakeScene,
+  wakeScene,
+} from "../../context/scope-halt.js";
 import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
+import { STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
 import type { SceneEnterCallback, ScenePreloadCallback, SceneSetupContext } from "./scene-context";
 import type { SystemHandle } from "./system-handle";
@@ -56,8 +62,19 @@ function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
   const at = live.indexOf(instance);
   if (at !== -1) live.splice(at, 1);
   unwakeScene(unwrapEngine(engine), instance.scope);
+  trackAwake(engine);
   for (const handle of instance.handles) handle.destroy();
   instance.scope.dispose();
+}
+
+/**
+ * With several scenes awake no frame slot is current: each handler of a scene runs with its own
+ * scene current. With one, the frame slot does it and no handler carries a switch.
+ */
+function trackAwake(engine: SceneEngine): void {
+  if (!STACK) return;
+  const awake = awakeScenes(unwrapEngine(engine));
+  for (const scene of awake) scene._track(awake.length > 1 ? scene : null);
 }
 
 /** The engine disposable of the runtime: dispose the scope of each instance still live. */
@@ -120,6 +137,11 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   };
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = scene.sceneName;
+  // A modal runs on the real clock unless it asks for `sim`. Set before the factory: a scope reads it at birth.
+  const clock = scene.options?.clock;
+  if (STACK)
+    scope.realTime =
+      clock === "real" || (clock === undefined && scene.options?.overlay === "modal");
   try {
     _runInSceneContext(ctx, () => scope.run(scene.factory));
   } catch (error) {
@@ -221,6 +243,7 @@ export async function enterInstance(
   for (const handle of instance.handles) handle._sceneResume();
   instance.entered = true;
   wakeScene(unwrapEngine(engine), instance.scope);
+  trackAwake(engine);
 }
 
 /** Undo a half-entered instance, tell the hooks and the error bus. Never throws. */

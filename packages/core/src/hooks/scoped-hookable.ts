@@ -17,6 +17,8 @@ import type { Hookable } from "hookable";
 import type { GwenRuntimeHookName, GwenRuntimeHooks } from "@gwenjs/schema";
 import { assertHookName } from "./hook-name.js";
 import { timingSeam, type SystemTiming } from "./timing-seam.js";
+import type { IGwenScope } from "@gwenjs/schema";
+import { trackedCall } from "../context/scope-track.js";
 
 // ─── Hook slots ───────────────────────────────────────────────────────────────
 
@@ -28,6 +30,8 @@ import { timingSeam, type SystemTiming } from "./timing-seam.js";
 interface HookSlot {
   owner: ScopedHookable;
   call: (...args: unknown[]) => unknown;
+  /** The handler before a scene switch wrapped it, or null while it runs plain. */
+  plain: ((...args: unknown[]) => unknown) | null;
   readonly name: string;
   /** An update-phase hook. A covered scope skips it; render and events still run. */
   readonly timed: boolean;
@@ -141,6 +145,27 @@ export class ScopedHookable {
   private _slots: HookSlot[] = [];
 
   /**
+   * The scene scope this scope's handlers run under, set while two scenes are awake, else null.
+   * Written by {@link trackSlots} only.
+   * @internal
+   */
+  _scene: IGwenScope | null = null;
+
+  /**
+   * Run every handler of this scope with `scene` current, or plain with null. The handlers
+   * registered later follow the same state.
+   * @internal
+   */
+  _track(scene: IGwenScope | null): void {
+    this._scene = scene;
+    for (const slot of this._slots) {
+      const plain = slot.plain ?? slot.call;
+      slot.plain = scene === null ? null : plain;
+      slot.call = scene === null ? plain : trackedCall(scene, plain);
+    }
+  }
+
+  /**
    * Dev only: where a system scope adds the time of its handlers.
    * `defineSystem` sets it. A `declare` field emits nothing in a production build.
    * @internal
@@ -184,9 +209,11 @@ export class ScopedHookable {
     const reused = this._reuse(name, call);
     if (reused !== null) return this._release(reused);
 
+    const scene = this._scene;
     const slot: HookSlot = {
       owner: this,
-      call,
+      call: scene === null ? call : trackedCall(scene, call),
+      plain: scene === null ? null : call,
       name,
       timed: isUpdateHook(name),
       seq: __GWEN_DEV__ ? nextSeq(this._parent) : 0,
@@ -250,7 +277,9 @@ export class ScopedHookable {
     this._taken.set(name, index + 1);
     slot.owner = this;
     slot.call = call;
+    slot.plain = null;
     this._slots.push(slot);
+    if (this._scene !== null) this._track(this._scene);
     return slot;
   }
 

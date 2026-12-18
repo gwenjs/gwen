@@ -155,6 +155,41 @@ export class GwenScope implements IGwenScope {
     for (const scope of this._owned ?? []) scope._halt(level);
   }
 
+  /**
+   * Take the level, the clock and the tracking of `scene`, the scene scope this scope belongs to
+   * now. A scope born under a covered scene is born covered.
+   */
+  private _follow(scene: GwenScope): void {
+    this.realTime = scene.realTime;
+    this._hookable._track(scene._hookable._scene);
+    if (scene._stop !== 0 || this._stop !== 0) this._halt(scene._stop);
+  }
+
+  /**
+   * A pooled scope acquired now follows the scene current now: its owner, level, clock and
+   * tracking change at once. Nothing changes when no scene is current.
+   * @internal
+   */
+  _adoptCurrent(): void {
+    const real = engineKey(this.engine);
+    const ambient = GwenScope.current();
+    const next = ownerOfBorn(
+      real,
+      ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
+    );
+    if (next === null || next === this.owner) return;
+    this.owner?._owned?.delete(this);
+    this.owner = next;
+    next._owned?.add(this);
+    this._follow(next);
+  }
+
+  /** Run the handlers of this scope and of what it owns under `scene`, or plain with null. @internal */
+  _track(scene: GwenScope | null): void {
+    this._hookable._track(scene);
+    for (const scope of this._owned ?? []) scope._track(scene);
+  }
+
   static current(): GwenScope | null {
     const slot = getCurrentScope();
     if (!(slot instanceof GwenScope)) return null;
@@ -196,6 +231,7 @@ export class GwenScope implements IGwenScope {
         ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
       );
       this.owner?._owned?.add(this);
+      if (this.owner !== null) this._follow(this.owner);
     } else {
       this._owned = new Set();
     }
