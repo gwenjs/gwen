@@ -23,13 +23,7 @@ import { sameParams } from "./scene-compare";
 import { featureOff, HISTORY, KEEPALIVE, STACK } from "./scene-flags";
 import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
-import {
-  adoptOverlays,
-  createInstance,
-  enterInstance,
-  leaveInstance,
-  reportFailure,
-} from "./scene-instances";
+import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { dropOrphans, sleepScene, wakeKept } from "./scene-kept";
 import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
@@ -334,7 +328,6 @@ async function pushOverlay(
     const instance = await enterScene(nav, scene, from, request.params, prepared.built);
     if (instance === null) return STOPPED; // the engine stopped while the overlay entered
     overlays.list.push({ instance, kind, options: scene.options ?? {} });
-    adoptOverlays(engine, overlays);
     syncOverlays(engine, nav.current, overlays);
   } finally {
     release();
