@@ -19,8 +19,9 @@ const SCOPE_MARKERS = [
   "_owned?.add",
   // The halt cascade: `leaveFrame` calls the after-frame function of the engine.
   ".after?.()",
-  // Per-handler tracking of `scoped-hookable` and `scope-track`.
-  "_wrap",
+  // Per-handler tracking of `scoped-hookable` and `scope-track`. A bare `_wrap` also matches the
+  // `__wrap` of the wasm-bindgen glue, which every build holds.
+  "._wrap?.(",
 ] as const;
 
 interface Built {
