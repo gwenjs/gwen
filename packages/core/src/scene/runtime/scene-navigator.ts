@@ -168,13 +168,16 @@ async function moveScene(
   const from = nav.current;
   const previous = from === null ? null : (nav.history[nav.history.length - 1] ?? null);
   const same = from?.name === target.name;
+  let entered: SceneInstance | null = null;
   const early = same ? undefined : await prepare(engine, scene, from?.name ?? null, nav.running);
   if (early?.kind === "over") return early.result;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
   try {
     try {
-      if (from !== null) await transitionGate(engine, "leave", from.name, target.name);
+      if (from !== null) {
+        await transitionGate(engine, "leave", from.name, target.name, from.onTransitionExit);
+      }
       await closeAllOverlays(nav);
       if (from !== null) await leaveScene(nav, from);
     } catch (error) {
@@ -185,6 +188,7 @@ async function moveScene(
       const prepared = same ? await prepare(engine, scene, nav.leaving, null) : early;
       if (prepared?.kind === "over") return prepared.result;
       nav.current = await enterScene(nav, scene, nav.leaving, target.params, prepared?.built);
+      entered = nav.current;
       commitMove(nav.history, move, target);
     } catch (error) {
       await rollback(nav, previous, target.name);
@@ -195,7 +199,10 @@ async function moveScene(
     release();
   }
   await engine.hooks.callHook("scene:enter", target.name, target.params);
-  if (from !== null) await transitionGate(engine, "enter", from.name, target.name);
+  if (from !== null) {
+    const callbacks = entered?.onTransitionEnter ?? [];
+    await transitionGate(engine, "enter", from.name, target.name, callbacks);
+  }
   return { ok: true, scene: target.name, from: from?.name ?? null };
 }
 

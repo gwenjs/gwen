@@ -38,6 +38,12 @@ export type SceneEnterCallback = (
   info?: SceneEnterInfo,
 ) => void | Promise<void>;
 
+/** A callback of `onTransitionExit` or `onTransitionEnter`: it gets the two scenes of the move. */
+export type SceneTransitionCallback = (payload: {
+  from: string;
+  to: string;
+}) => void | Promise<void>;
+
 export interface SceneSetupContext {
   systems: GwenPlugin[];
   handles: SystemHandle[];
@@ -53,8 +59,15 @@ export interface SceneSetupContext {
    * A context without it (`_withSceneContext`) keeps the one-callback overwrite of `onEnterCb`.
    */
   onEnterCbs?: SceneEnterCallback[];
-  onTransitionExitCb?: (payload: { from: string; to: string }) => void | Promise<void>;
-  onTransitionEnterCb?: (payload: { from: string; to: string }) => void | Promise<void>;
+  onTransitionExitCb?: SceneTransitionCallback;
+  onTransitionEnterCb?: SceneTransitionCallback;
+  /**
+   * Set only by the per-call builder of `createInstance`. `onTransitionExit` pushes to it, in call
+   * order. A context without it keeps the one-callback overwrite of `onTransitionExitCb`.
+   */
+  onTransitionExitCbs?: SceneTransitionCallback[];
+  /** As `onTransitionExitCbs`, for `onTransitionEnter`. */
+  onTransitionEnterCbs?: SceneTransitionCallback[];
   onPreloadCbs: ScenePreloadCallback[];
   registrar?: SceneRegistrar;
 }
@@ -300,14 +313,13 @@ export function onPreload(cb: ScenePreloadCallback): void {
  * })
  * ```
  */
-export function onTransitionExit(
-  cb: (payload: { from: string; to: string }) => void | Promise<void>,
-): void {
+export function onTransitionExit(cb: SceneTransitionCallback): void {
   const ctx = _getActiveSceneContext();
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onTransitionExit");
   }
-  ctx.onTransitionExitCb = cb;
+  if (ctx.onTransitionExitCbs) ctx.onTransitionExitCbs.push(cb);
+  else ctx.onTransitionExitCb = cb;
 }
 
 /**
@@ -330,12 +342,11 @@ export function onTransitionExit(
  * })
  * ```
  */
-export function onTransitionEnter(
-  cb: (payload: { from: string; to: string }) => void | Promise<void>,
-): void {
+export function onTransitionEnter(cb: SceneTransitionCallback): void {
   const ctx = _getActiveSceneContext();
   if (!ctx) {
     throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_SCENE_CONTEXT, "onTransitionEnter");
   }
-  ctx.onTransitionEnterCb = cb;
+  if (ctx.onTransitionEnterCbs) ctx.onTransitionEnterCbs.push(cb);
+  else ctx.onTransitionEnterCb = cb;
 }

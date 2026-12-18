@@ -24,7 +24,12 @@ import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
 import { STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
-import type { SceneEnterCallback, ScenePreloadCallback, SceneSetupContext } from "./scene-context";
+import type {
+  SceneEnterCallback,
+  ScenePreloadCallback,
+  SceneSetupContext,
+  SceneTransitionCallback,
+} from "./scene-context";
 import type { SystemHandle } from "./system-handle";
 
 /** The engine a scene runs on: what `requireEngine` returns. */
@@ -40,6 +45,10 @@ export interface SceneInstance {
   /** The callbacks of `onPreload()`, run while this instance is the target of a navigation. */
   readonly onPreload?: readonly ScenePreloadCallback[];
   readonly onExit: readonly (() => void | Promise<void>)[];
+  /** The callbacks of `onTransitionExit()`, run in the leave gate while this instance is left. */
+  readonly onTransitionExit: readonly SceneTransitionCallback[];
+  /** The callbacks of `onTransitionEnter()`, run in the enter gate once this instance is in. */
+  readonly onTransitionEnter: readonly SceneTransitionCallback[];
   /** True once every `onEnter` ended. Only an entered instance runs its `onExit`. */
   entered: boolean;
   readonly installed: string[];
@@ -135,6 +144,8 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     onPreloadCbs: [],
     onEnterCbs: [],
     onExitCbs: [],
+    onTransitionExitCbs: [],
+    onTransitionEnterCbs: [],
   };
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = scene.sceneName;
@@ -169,6 +180,8 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
     onEnter: ctx.onEnterCbs ?? [],
     onPreload: ctx.onPreloadCbs,
     onExit: ctx.onExitCbs ?? [],
+    onTransitionExit: ctx.onTransitionExitCbs ?? [],
+    onTransitionEnter: ctx.onTransitionEnterCbs ?? [],
     entered: false,
     installed: [],
   };
