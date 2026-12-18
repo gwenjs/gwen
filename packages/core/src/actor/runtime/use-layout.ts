@@ -31,17 +31,10 @@ import { CoreErrorCodes } from "../../errors.generated";
 import { entityIndex } from "../../engine/engine-api";
 import type { EntityId } from "../../engine/engine-api";
 import type { LayoutDefinition, LayoutHandle, UseLayoutOptions, PlaceHandle } from "./types";
+import { layoutAmbient } from "./layout-ambient.js";
 
-/** What a host gives the layouts created while it sets up: a default chunk size, and a load tracker. */
-export interface LayoutAmbient {
-  /** Chunk size of a layout that names none. `undefined` keeps the one-pass load. */
-  readonly chunkSize: number | undefined;
-  /** Receives the load of every non-lazy layout created meanwhile. */
-  track(loading: Promise<void>): void;
-}
-
-/** Set by a host around its setup. `null` everywhere else. */
-export const layoutAmbient: { current: LayoutAmbient | null } = { current: null };
+export { layoutAmbient };
+export type { LayoutAmbient } from "./layout-ambient.js";
 
 /**
  * Returns a handle for loading and disposing a layout instance.
