@@ -17,25 +17,19 @@ import type { GwenEngineContextFacet } from "../../engine/types/engine";
 import type { SceneFactory } from "./define-scene";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { handled } from "./scene-await-trap";
-import { leaveInstance } from "./scene-instances";
+import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { release } from "./scene-kept";
 import type { Navigation } from "./scene-navigator";
 import { entriesOf, stackNames, syncOverlays } from "./scene-overlays";
 
-/** Makes an instance of `scene` on the engine of `nav` and enters it. Null when `stop()` came first. */
-type EnterScene = (
-  nav: Navigation,
-  scene: SceneFactory,
-  from: string | null,
-  params: Record<string, unknown> | undefined,
-  built: undefined,
-  hot: true,
-) => Promise<SceneInstance | null>;
+/** Told of the new instance of a swap once its factory ran, before it enters. */
+export type BuiltHook = (instance: SceneInstance) => Promise<void>;
 
 /** A swap asked and not run yet. */
 interface HotRequest {
   readonly next: SceneFactory;
+  readonly built: BuiltHook;
   readonly resolve: (count: number) => void;
   readonly reject: (error: unknown) => void;
 }
@@ -44,7 +38,6 @@ interface HotRequest {
 interface HotQueue {
   readonly waiting: HotRequest[];
   readonly drain: (nav: Navigation) => void;
-  readonly enter: EnterScene;
   busy: boolean;
 }
 
@@ -55,7 +48,7 @@ const navigations = new Set<Navigation>();
 /** What a test or a dev tool drives. */
 export interface SceneRuntimeDev {
   /** Swap `next` on this engine: the number of instances rebuilt or dropped. 0 in a production build. */
-  hotReplace(next: SceneFactory): Promise<number>;
+  hotReplace(next: SceneFactory, built?: BuiltHook): Promise<number>;
 }
 
 function isStopped(nav: Navigation): boolean {
@@ -68,13 +61,9 @@ function inFrame(nav: Navigation): boolean {
 }
 
 /** Made with the navigation of an engine: its queue of swaps. `drain` runs the navigator's queue. */
-export function registerHot(
-  nav: Navigation,
-  drain: (nav: Navigation) => void,
-  enter: EnterScene,
-): void {
+export function registerHot(nav: Navigation, drain: (nav: Navigation) => void): void {
   liveNavigations();
-  queues.set(nav, { waiting: [], drain, enter, busy: false });
+  queues.set(nav, { waiting: [], drain, busy: false });
   navigations.add(nav);
 }
 
@@ -96,7 +85,7 @@ export function hotTurn(nav: Navigation): boolean {
   if (request === undefined || nav.running !== null || inFrame(nav)) return false;
   queue.waiting.shift();
   queue.busy = true;
-  void swap(nav, queue.enter, request.next).then(
+  void swap(nav, request.next, request.built).then(
     (count) => finish(nav, queue, () => request.resolve(count)),
     (error: unknown) => finish(nav, queue, () => request.reject(error)),
   );
@@ -111,11 +100,11 @@ function finish(nav: Navigation, queue: HotQueue, settle: () => void): void {
 }
 
 /** Ask `nav` to swap `next`. Resolves with the number of instances rebuilt or dropped. */
-function submit(nav: Navigation, next: SceneFactory): Promise<number> {
+function submit(nav: Navigation, next: SceneFactory, built: BuiltHook): Promise<number> {
   const queue = queues.get(nav);
   if (queue === undefined) return Promise.resolve(0);
   const asked = new Promise<number>((resolve, reject) => {
-    queue.waiting.push({ next, resolve, reject });
+    queue.waiting.push({ next, built, resolve, reject });
   });
   if (!inFrame(nav)) queueMicrotask(() => queue.drain(nav));
   return asked;
@@ -155,6 +144,31 @@ async function dropKept(nav: Navigation, name: string): Promise<number> {
 }
 
 /**
+ * Make the new instance of `next` and enter it with `params`. `built` hears of it first: the actors
+ * of the new code take over those the old code spawned before `onEnter` can spawn one. A factory that
+ * throws is reported as a setup failure of the scene, and rejects. Null when `stop()` came first.
+ */
+async function enterNew(
+  nav: Navigation,
+  next: SceneFactory,
+  from: string,
+  params: Record<string, unknown> | undefined,
+  built: BuiltHook,
+): Promise<SceneInstance | null> {
+  const { engine } = nav;
+  let instance: SceneInstance;
+  try {
+    instance = engine.run(() => createInstance(engine, next, true));
+  } catch (error) {
+    await reportFailure(engine, next.sceneName, error, true);
+    throw error;
+  }
+  await built(instance);
+  const entered = await handled(nav, () => enterInstance(engine, instance, from, params));
+  return entered ? instance : null;
+}
+
+/**
  * Leave and destroy `instance` for a swap. A cleanup of its scope that throws does not stop the
  * swap: it is reported once on the error bus, with the hook `hot-replace`.
  */
@@ -171,11 +185,7 @@ async function leaveForSwap(nav: Navigation, instance: SceneInstance, name: stri
  * top history entry with no instance (a broken save left it) is entered with no leave. 1 when
  * one was entered, 0 when the base is another scene or `stop()` came first.
  */
-async function rebuildBase(
-  nav: Navigation,
-  enter: EnterScene,
-  next: SceneFactory,
-): Promise<number> {
+async function rebuildBase(nav: Navigation, next: SceneFactory, built: BuiltHook): Promise<number> {
   const name = next.sceneName;
   const old = nav.current;
   let params = nav.history[nav.history.length - 1]?.params;
@@ -190,7 +200,7 @@ async function rebuildBase(
       nav.current = null; // destroyed or not, it is never left a second time
     }
   }
-  nav.current = await enter(nav, next, name, params, undefined, true);
+  nav.current = await enterNew(nav, next, name, params, built);
   return nav.current === null ? 0 : 1;
 }
 
@@ -200,8 +210,8 @@ async function rebuildBase(
  */
 async function rebuildOverlays(
   nav: Navigation,
-  enter: EnterScene,
   next: SceneFactory,
+  built: BuiltHook,
 ): Promise<number> {
   const name = next.sceneName;
   let rebuilt = 0;
@@ -211,7 +221,7 @@ async function rebuildOverlays(
     const at = list.indexOf(overlay);
     list.splice(at, 1);
     await leaveForSwap(nav, overlay.instance, name);
-    const fresh = await enter(nav, next, name, overlay.instance.params, undefined, true);
+    const fresh = await enterNew(nav, next, name, overlay.instance.params, built);
     if (fresh === null) return rebuilt;
     list.splice(at, 0, { instance: fresh, kind: overlay.kind, options: next.options ?? {} });
     rebuilt += 1;
@@ -220,7 +230,7 @@ async function rebuildOverlays(
 }
 
 /** The swap of `next` on `nav`, under the hold `hmr`. Never runs beside a navigation. */
-async function swap(nav: Navigation, enter: EnterScene, next: SceneFactory): Promise<number> {
+async function swap(nav: Navigation, next: SceneFactory, built: BuiltHook): Promise<number> {
   const name = next.sceneName;
   if (isStopped(nav) || !nav.scenes.has(name)) return 0;
   nav.scenes.set(name, next);
@@ -228,8 +238,8 @@ async function swap(nav: Navigation, enter: EnterScene, next: SceneFactory): Pro
   const free = nav.engine.time.holdSimulation("hmr");
   try {
     const dropped = await dropKept(nav, name);
-    const base = await rebuildBase(nav, enter, next);
-    return dropped + base + (await rebuildOverlays(nav, enter, next));
+    const base = await rebuildBase(nav, next, built);
+    return dropped + base + (await rebuildOverlays(nav, next, built));
   } catch (error) {
     if (!isStopped(nav) && namesOf(nav) !== before) await tellStack(nav);
     throw error;
@@ -306,12 +316,17 @@ export function sceneInstancesOf(engine: GwenEngineContextFacet, name: string): 
  */
 export function sceneRuntimeOf(engine: GwenEngineContextFacet): SceneRuntimeDev {
   return {
-    hotReplace: (next) => (__GWEN_DEV__ ? hotReplaceOn(engine, next) : Promise.resolve(0)),
+    hotReplace: (next, built = async () => {}) =>
+      __GWEN_DEV__ ? hotReplaceOn(engine, next, built) : Promise.resolve(0),
   };
 }
 
-function hotReplaceOn(engine: GwenEngineContextFacet, next: SceneFactory): Promise<number> {
+function hotReplaceOn(
+  engine: GwenEngineContextFacet,
+  next: SceneFactory,
+  built: BuiltHook,
+): Promise<number> {
   const key = unwrapEngine(engine);
   const nav = liveNavigations().find((live) => unwrapEngine(live.engine) === key);
-  return nav === undefined ? Promise.resolve(0) : submit(nav, next);
+  return nav === undefined ? Promise.resolve(0) : submit(nav, next, built);
 }
