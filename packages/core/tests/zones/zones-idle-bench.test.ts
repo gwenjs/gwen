@@ -9,20 +9,11 @@ describe("zones idle bench scene", () => {
       const run = await measureZonesIdle(count);
       try {
         const loaded = run.statuses.filter((status) => status !== "unloaded").length;
-        seen.push(`${count}:${run.statuses.length}:${loaded}:${run.events}`);
+        seen.push(`${count}:${run.statuses.length}:${loaded}:${run.events}:${run.engine.state}`);
       } finally {
         if (run.engine.state !== "stopped") await run.engine.stop();
       }
     }
-    expect(seen).toEqual(["0:0:0:0", "100:100:0:0", "1000:1000:0:0"]);
-  });
-
-  it("the engine is stopped once the idle run returns", async () => {
-    const run = await measureZonesIdle(100);
-    try {
-      expect(run.engine.state).toBe("stopped");
-    } finally {
-      if (run.engine.state !== "stopped") await run.engine.stop();
-    }
+    expect(seen).toEqual(["0:0:0:0:stopped", "100:100:0:0:stopped", "1000:1000:0:0:stopped"]);
   });
 });
