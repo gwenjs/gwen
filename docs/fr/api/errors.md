@@ -227,7 +227,7 @@ Cause. Les gardes `canEnter` ont redirigé plus de 8 fois dans une navigation. F
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
-Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Laissez le plugin gwen:features trouver l'usage dans src/, ou mettez la fonction à true sous `features` dans gwen.config.ts.
+Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix. Mettez `features.<feature> = true` dans gwen.config.ts.
 
 ### CORE:ZONE_OPTIONS {#core-zone-options}
 

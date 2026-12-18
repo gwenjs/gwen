@@ -227,7 +227,7 @@ Cause. `canEnter` guards redirected more than 8 times in one navigation. Fix. Br
 
 ### CORE:FEATURE_DISABLED {#core-feature-disabled}
 
-Cause. A feature was used while its build flag is off. Fix. Let the gwen:features plugin find the use in src/, or set the feature to true under `features` in gwen.config.ts.
+Cause. A feature was used while its build flag is off. Fix. Set `features.<feature> = true` in gwen.config.ts.
 
 ### CORE:ZONE_OPTIONS {#core-zone-options}
 
