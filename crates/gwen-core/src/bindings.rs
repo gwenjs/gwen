@@ -122,17 +122,20 @@ impl std::ops::DerefMut for Engine {
 }
 
 impl Engine {
-    /// The 2D body of slot `index` follows a dormant flip, only when the core accepted it.
-    #[cfg(feature = "physics2d")]
+    /// The 2D and 3D bodies of slot `index` follow a dormant flip, only when the core accepted it.
+    ///
+    /// A build with no physics has no body to follow.
     fn follow_dormant(&mut self, index: u32, dormant: bool, accepted: bool) {
-        if accepted {
-            self.physics2d.set_body_dormant(index, dormant);
+        if !accepted {
+            return;
         }
+        #[cfg(feature = "physics2d")]
+        self.physics2d.set_body_dormant(index, dormant);
+        #[cfg(feature = "physics3d")]
+        self.physics3d.set_body_dormant(index, dormant);
+        #[cfg(not(any(feature = "physics2d", feature = "physics3d")))]
+        let _ = (index, dormant);
     }
-
-    /// A build without 2D physics has no body to follow.
-    #[cfg(not(feature = "physics2d"))]
-    fn follow_dormant(&mut self, _index: u32, _dormant: bool, _accepted: bool) {}
 }
 
 #[wasm_bindgen]

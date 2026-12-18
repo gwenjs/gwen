@@ -29,6 +29,13 @@ impl Physics3DLink {
         self.nav = Some(NavState3D::new());
     }
 
+    /// Freezes or unfreezes the body in `slot`. No world or no body does nothing.
+    pub fn set_body_dormant(&mut self, slot: u32, dormant: bool) {
+        if let Some(world) = self.world.as_mut() {
+            world.set_body_dormant(slot, dormant);
+        }
+    }
+
     /// Mutably borrows the navigation state, or refuses when there is no world.
     fn nav_mut(&mut self) -> Result<&mut NavState3D, Physics3DError> {
         self.nav.as_mut().ok_or(Physics3DError::WorldNotInitialized)
