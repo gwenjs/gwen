@@ -379,6 +379,11 @@ describe("dev gate scan", { timeout: SCAN_TEST_MS }, () => {
     expect(scanSource(bare, "bare.ts").some((item) => item.includes("NODE_ENV"))).toBe(true);
   });
 
+  it("accepts the dev guard of the hot swap reuse in scoped-hookable.ts", () => {
+    const file = "packages/core/src/hooks/scoped-hookable.ts";
+    expect(scanSource(readFileSync(join(repoRoot, file), "utf8"), file)).toEqual([]);
+  });
+
   it("scans runtime sources and vitest defines", () => {
     const files: string[] = [];
     const packages = join(repoRoot, "packages");
