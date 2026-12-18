@@ -6,7 +6,6 @@ import type { IGwenScope, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
-import type { ActorHandle } from "../../src/actor/index.js";
 import { onCleanup, useHook } from "../../src/index.js";
 import { defineSystem } from "../../src/system/index.js";
 import { defineScene, onEnter, onExit, useSystem } from "../../src/scene-entry.js";
@@ -169,17 +168,22 @@ describe("keepAlive wake", () => {
       state: "",
     };
     let townScope: IGwenScope | null = null;
-    let townThings: ActorHandle<void, unknown> | null = null;
     const Thing = defineActor("KeepWakeThing", Prefab, () => {
       onCleanup(() => void born.cleanups++);
       born.owner = getCurrentScope()?.owner?.scene ?? null;
     });
     await engine.use(Thing._plugin);
+    let townSpawn = false;
     const Town = defineScene(
       "Town",
       () => {
         townScope = getCurrentScope();
-        townThings = useActor(Thing);
+        const things = useActor(Thing);
+        useHook("engine:update", () => {
+          if (!townSpawn) return;
+          townSpawn = false;
+          things.spawn();
+        });
       },
       { keepAlive: true },
     );
@@ -201,7 +205,8 @@ describe("keepAlive wake", () => {
     await navigator.back();
     const afterBack = born.cleanups;
     born.owner = null;
-    townThings?.spawn();
+    townSpawn = true;
+    await engine.advance(1 / 60);
 
     expect({ inHouse, afterBack, townOwner: born.owner }).toEqual({
       inHouse: { owner: "House", cleanups: 0, state: "asleep" },

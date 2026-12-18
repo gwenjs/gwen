@@ -50,9 +50,10 @@ describe("keepAlive timer", () => {
     const before = fired;
     await steps(30);
 
+    // 0.05 s at 1/60 fires every 3rd step: 10 in 30 steps, as one plain entry does. Stacked ones fire more.
     expect({ asleepFires, afterLastWake: fired - before, factories, fresh }).toEqual({
       asleepFires: 0,
-      afterLastWake: 9,
+      afterLastWake: 10,
       factories: 1,
       fresh: [true, false, false, false],
     });
