@@ -14,6 +14,7 @@ import { useHook } from "../../../hooks/use-hook";
 import { afterPendingEntityOps } from "../../../engine/engine-entities";
 import { actorTablesFor } from "../define-actor";
 import { _actorScopes } from "../actor-context";
+import { lateFollow } from "../../../context/scope-halt.js";
 import { uncheckedAt } from "@gwenjs/kit";
 import { ownedPluginName } from "../../../internal/unchecked.js";
 import { ActorErrorCodes } from "../../../errors.generated";
@@ -380,7 +381,7 @@ export function defineActorPool<Props, PublicAPI>(
         if (__GWEN_DEV__) inst._props = props;
         inst._scope.resume();
         // The actor follows the scene that acquires it now: its owner, level and clock change.
-        _actorScopes.get(inst)?._adoptCurrent();
+        lateFollow.adopt?.(_actorScopes.get(inst));
         for (let i = 0; i < inst._reset.length; i += 1) uncheckedAt(inst._reset, i)(props);
         for (let i = 0; i < inst._enable.length; i += 1) uncheckedAt(inst._enable, i)();
         markDormant(candidate, false);
