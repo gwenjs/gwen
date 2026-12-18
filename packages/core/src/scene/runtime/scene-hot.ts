@@ -1,0 +1,253 @@
+/**
+ * @file Dev only: swap a scene in the scene runtime of an engine started with `startScenes`.
+ *
+ * A save of a scene file asks each engine for a `hot` request. It waits in a queue of its own and
+ * runs when no navigation runs and no frame is in flight, so it never interleaves with a move and
+ * never supersedes one. The swap runs under the hold `hmr`: the live base instance and the live
+ * overlays of the scene are left, destroyed and built again from the new definition with their
+ * params, a sleeping instance is dropped (its history entry stays: `back()` builds the new code),
+ * and a top history entry a broken save left with no instance is entered. A broken save rejects with
+ * its error, reports `scene:error` once and leaves the entry with no instance until the next save.
+ * The navigator reaches this file behind `__GWEN_DEV__` only: a production build holds none of it.
+ */
+
+import { unwrapEngine } from "../../engine/engine-local.js";
+import { readInFrame } from "../../engine/engine-internals.js";
+import type { GwenEngineContextFacet } from "../../engine/types/engine";
+import type { SceneFactory } from "./define-scene";
+import { handled } from "./scene-await-trap";
+import { leaveInstance } from "./scene-instances";
+import type { SceneInstance } from "./scene-instances";
+import { release } from "./scene-kept";
+import type { Navigation } from "./scene-navigator";
+import { entriesOf, stackNames, syncOverlays } from "./scene-overlays";
+
+/** Makes an instance of `scene` on the engine of `nav` and enters it. Null when `stop()` came first. */
+type EnterScene = (
+  nav: Navigation,
+  scene: SceneFactory,
+  from: string | null,
+  params: Record<string, unknown> | undefined,
+) => Promise<SceneInstance | null>;
+
+/** A swap asked and not run yet. */
+interface HotRequest {
+  readonly next: SceneFactory;
+  readonly resolve: (count: number) => void;
+  readonly reject: (error: unknown) => void;
+}
+
+/** The hot swaps of one navigation: the requests waiting, and whether one runs. */
+interface HotQueue {
+  readonly waiting: HotRequest[];
+  readonly drain: (nav: Navigation) => void;
+  readonly enter: EnterScene;
+  busy: boolean;
+}
+
+const queues = new WeakMap<Navigation, HotQueue>();
+/** Every navigation made in dev: what a save of a scene file swaps. A stopped one is dropped when one is made or met. */
+const navigations = new Set<Navigation>();
+
+/** What a test or a dev tool drives. */
+export interface SceneRuntimeDev {
+  /** Swap `next` on this engine: the number of instances rebuilt or dropped. 0 in a production build. */
+  hotReplace(next: SceneFactory): Promise<number>;
+}
+
+function isStopped(nav: Navigation): boolean {
+  const { state } = nav.engine;
+  return state === "stopping" || state === "stopped";
+}
+
+function inFrame(nav: Navigation): boolean {
+  return readInFrame(unwrapEngine(nav.engine));
+}
+
+/** Made with the navigation of an engine: its queue of swaps. `drain` runs the navigator's queue. */
+export function registerHot(
+  nav: Navigation,
+  drain: (nav: Navigation) => void,
+  enter: EnterScene,
+): void {
+  liveNavigations();
+  queues.set(nav, { waiting: [], drain, enter, busy: false });
+  navigations.add(nav);
+}
+
+/** True while a swap waits at the end of the frame. */
+export function hotWaits(nav: Navigation): boolean {
+  const queue = queues.get(nav);
+  return queue !== undefined && !queue.busy && queue.waiting.length > 0;
+}
+
+/**
+ * The turn of the swaps in the navigator's drain. True while one runs or when this call starts one:
+ * no navigation starts then. False when none waits, a navigation runs, or a frame is in flight.
+ */
+export function hotTurn(nav: Navigation): boolean {
+  const queue = queues.get(nav);
+  if (queue === undefined) return false;
+  if (queue.busy) return true;
+  const request = queue.waiting[0];
+  if (request === undefined || nav.running !== null || inFrame(nav)) return false;
+  queue.waiting.shift();
+  queue.busy = true;
+  void swap(nav, queue.enter, request.next).then(
+    (count) => finish(nav, queue, () => request.resolve(count)),
+    (error: unknown) => finish(nav, queue, () => request.reject(error)),
+  );
+  return true;
+}
+
+/** Free the turn before the caller wakes: a call made right after the await is a new request. */
+function finish(nav: Navigation, queue: HotQueue, settle: () => void): void {
+  queue.busy = false;
+  queueMicrotask(() => queue.drain(nav));
+  settle();
+}
+
+/** Ask `nav` to swap `next`. Resolves with the number of instances rebuilt or dropped. */
+function submit(nav: Navigation, next: SceneFactory): Promise<number> {
+  const queue = queues.get(nav);
+  if (queue === undefined) return Promise.resolve(0);
+  const asked = new Promise<number>((resolve, reject) => {
+    queue.waiting.push({ next, resolve, reject });
+  });
+  if (!inFrame(nav)) queueMicrotask(() => queue.drain(nav));
+  return asked;
+}
+
+/** The live names, bottom first. */
+function namesOf(nav: Navigation): string {
+  return stackNames(nav.current?.name ?? null, nav.overlays).join("\n");
+}
+
+/** Tell `scene:stack` the open scenes changed. A handler that throws is logged. */
+async function tellStack(nav: Navigation): Promise<void> {
+  const base = nav.current?.name ?? null;
+  const options = base === null ? undefined : nav.scenes.get(base)?.options;
+  try {
+    await nav.engine.hooks.callHook(
+      "scene:stack",
+      stackNames(base, nav.overlays),
+      entriesOf(base, options ?? {}, nav.overlays),
+    );
+  } catch (error) {
+    nav.engine.logger
+      .child("scene-hot")
+      .error("a scene:stack handler threw after a hot swap", { error: String(error) });
+  }
+}
+
+/** Destroy the instances of `name` asleep. Their history entries stay. */
+async function dropKept(nav: Navigation, name: string): Promise<number> {
+  let dropped = 0;
+  for (const [entry, instance] of [...nav.kept]) {
+    if (instance.name !== name) continue;
+    await release(nav.engine, nav.kept, entry, instance, (task) => handled(nav, task));
+    dropped += 1;
+  }
+  return dropped;
+}
+
+/**
+ * Leave and destroy the base instance of `name`, then enter the new one with the same params. A
+ * top history entry with no instance (a broken save left it) is entered with no leave. 1 when
+ * one was entered, 0 when the base is another scene or `stop()` came first.
+ */
+async function rebuildBase(
+  nav: Navigation,
+  enter: EnterScene,
+  next: SceneFactory,
+): Promise<number> {
+  const name = next.sceneName;
+  const old = nav.current;
+  let params = nav.history[nav.history.length - 1]?.params;
+  if (old === null) {
+    if (nav.history[nav.history.length - 1]?.name !== name) return 0;
+  } else {
+    if (old.name !== name) return 0;
+    params = old.params;
+    try {
+      await handled(nav, () => leaveInstance(nav.engine, old, name));
+    } finally {
+      nav.current = null; // destroyed or not, it is never left a second time
+    }
+  }
+  nav.current = await enter(nav, next, name, params);
+  return nav.current === null ? 0 : 1;
+}
+
+/**
+ * Leave and destroy each open overlay of `name`, then enter a new one in its place. The overlay is
+ * out of the stack from its leave on: a broken save closes it, the instance it left half in is destroyed.
+ */
+async function rebuildOverlays(
+  nav: Navigation,
+  enter: EnterScene,
+  next: SceneFactory,
+): Promise<number> {
+  const name = next.sceneName;
+  let rebuilt = 0;
+  for (const overlay of [...nav.overlays.list]) {
+    if (overlay.instance.name !== name) continue;
+    const { list } = nav.overlays;
+    const at = list.indexOf(overlay);
+    list.splice(at, 1);
+    await handled(nav, () => leaveInstance(nav.engine, overlay.instance, name));
+    const fresh = await enter(nav, next, name, overlay.instance.params);
+    if (fresh === null) return rebuilt;
+    list.splice(at, 0, { instance: fresh, kind: overlay.kind, options: next.options ?? {} });
+    rebuilt += 1;
+  }
+  return rebuilt;
+}
+
+/** The swap of `next` on `nav`, under the hold `hmr`. Never runs beside a navigation. */
+async function swap(nav: Navigation, enter: EnterScene, next: SceneFactory): Promise<number> {
+  const name = next.sceneName;
+  if (isStopped(nav) || !nav.scenes.has(name)) return 0;
+  nav.scenes.set(name, next);
+  const before = namesOf(nav);
+  const free = nav.engine.time.holdSimulation("hmr");
+  try {
+    const dropped = await dropKept(nav, name);
+    const base = await rebuildBase(nav, enter, next);
+    return dropped + base + (await rebuildOverlays(nav, enter, next));
+  } catch (error) {
+    if (!isStopped(nav) && namesOf(nav) !== before) await tellStack(nav);
+    throw error;
+  } finally {
+    if (!isStopped(nav)) syncOverlays(nav.engine, nav.current, nav.overlays);
+    free();
+  }
+}
+
+/** The live navigations of the engines that run. */
+function liveNavigations(): Navigation[] {
+  const live: Navigation[] = [];
+  for (const nav of navigations) {
+    if (isStopped(nav)) navigations.delete(nav);
+    else live.push(nav);
+  }
+  return live;
+}
+
+/**
+ * The dev driver of the scene runtime of `engine`, for tests and the dev tools. An engine with no
+ * scene runtime (no `startScenes`, or the feature `sceneNavigation` off) swaps nothing: 0.
+ *
+ * @param engine - An engine, started with `startScenes` or not.
+ */
+export function sceneRuntimeOf(engine: GwenEngineContextFacet): SceneRuntimeDev {
+  return {
+    hotReplace: (next) => (__GWEN_DEV__ ? hotReplaceOn(engine, next) : Promise.resolve(0)),
+  };
+}
+
+function hotReplaceOn(engine: GwenEngineContextFacet, next: SceneFactory): Promise<number> {
+  const key = unwrapEngine(engine);
+  const nav = liveNavigations().find((live) => unwrapEngine(live.engine) === key);
+  return nav === undefined ? Promise.resolve(0) : submit(nav, next);
+}

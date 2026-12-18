@@ -65,6 +65,8 @@ export interface SceneInstance {
   /** The scope of the current entry, a child of `scope`: what `onEnter` makes lives in it. */
   entry: GwenScope | null;
   readonly installed: string[];
+  /** Dev only: the params the entry got, for a hot swap that enters the new code with them. */
+  params?: Record<string, unknown> | undefined;
 }
 
 /** The state of one engine: its live instances in creation order. */
@@ -287,6 +289,7 @@ export async function enterInstance(
 ): Promise<boolean> {
   const info: SceneEnterInfo = { from, fresh: true };
   const installed = instance.installed;
+  if (__GWEN_DEV__) instance.params = params;
   try {
     for (const plugin of instance.systems) {
       // `use` resolves without installing when the name is taken: only an absent one is ours to undo.

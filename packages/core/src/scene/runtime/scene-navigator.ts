@@ -33,6 +33,7 @@ import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overl
 import type { Overlay, OverlayStack } from "./scene-overlays";
 import { handled, trapped, watchWait } from "./scene-await-trap";
 import { transitionGate } from "./scene-transition";
+import { hotTurn, hotWaits, registerHot } from "./scene-hot";
 
 type SceneEngine = ReturnType<typeof requireEngine>;
 type Params = Record<string, unknown> | undefined;
@@ -52,7 +53,7 @@ interface Request {
   readonly reject: (error: unknown) => void;
 }
 
-interface Navigation {
+export interface Navigation {
   readonly engine: SceneEngine;
   readonly scenes: Map<GwenSceneName, SceneFactory>;
   /** The scene in place, or null while none is entered. */
@@ -452,6 +453,7 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
  * frame in flight keeps the request: the after-frame call drains it. A stopped engine refuses it.
  */
 function drain(nav: Navigation): void {
+  if (__GWEN_DEV__ ? hotTurn(nav) : false) return; // a swap runs, or starts, before the next move
   const request = nav.pending;
   if (nav.running !== null || request === null || inFrame(nav)) return;
   nav.pending = null;
@@ -596,9 +598,12 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
   };
   // Made once: a frame of this engine calls it at its end and allocates only when a request waits.
   setAfterFrame(key, () => {
-    if (nav.pending !== null) queueMicrotask(() => drain(nav));
+    if (nav.pending !== null || (__GWEN_DEV__ ? hotWaits(nav) : false)) {
+      queueMicrotask(() => drain(nav));
+    }
     if (__GWEN_DEV__) watchWait(engine, nav, nav.running === null ? null : nav.pending);
   });
+  if (__GWEN_DEV__) registerHot(nav, drain, enterScene);
   const navigation: SceneNavigation = { navigator, scenes: nav.scenes };
   navigations.set(key, navigation);
   engine.provide("scenes", navigator);

@@ -19,6 +19,7 @@ const BOOTSTRAP_VALUES = [
   "holdWhenHidden",
   "registerSceneHandles",
   "runScenePreload",
+  "sceneRuntimeOf",
   "startScenes",
 ];
 const BOOTSTRAP_TYPES = ["TweenPluginOptions", "VisibilitySource"];
