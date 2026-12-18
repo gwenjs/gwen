@@ -23,6 +23,7 @@ async function visited(count: number, persist: boolean) {
 }
 
 describe("zone persist", () => {
+  // Contract test: zone persist > persist keeps the states for the way back
   it("persist keeps the states for the way back", async () => {
     const seen: string[] = [];
     for (const persist of [true, false]) {
@@ -45,6 +46,7 @@ describe("zone persist", () => {
     expect(seen).toEqual(['6 0 {"visits":2},{"visits":2} 0', '6 0 {"visits":1},{"visits":1} 0']);
   });
 
+  // Contract test: zone persist > persisted states belong to one engine
   it("persisted states belong to one engine", async () => {
     const visit = async (engine: Awaited<ReturnType<typeof visited>>) => {
       await w.frames(engine.engine, 6);
@@ -73,6 +75,7 @@ describe("zone persist", () => {
     ]);
   });
 
+  // Contract test: zone persist > exit mid-flight releases every zone, also under a hold and on stop
   it("exit mid-flight releases every zone, also under a hold and on stop", async () => {
     const left: string[] = [];
     for (const how of ["replace", "hold", "stop", "persist"]) {

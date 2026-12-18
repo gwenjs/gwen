@@ -49,6 +49,7 @@ async function world(pausable = true) {
 }
 
 describe("zone hold", () => {
+  // Contract test: zone hold > a hold defers load start, setup, chunk steps and teardown
   it("a hold defers load start, setup, chunk steps and teardown", async () => {
     const { engine, snap, move } = await world();
     const before = snap();
@@ -63,6 +64,7 @@ describe("zone hold", () => {
     ]);
   });
 
+  // Contract test: zone hold > the release runs the deferred work, after the last of two holds
   it("the release runs the deferred work, after the last of two holds", async () => {
     const { engine, snap, move } = await world();
     const first = engine.time.holdSimulation("game");
