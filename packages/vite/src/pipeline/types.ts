@@ -40,6 +40,7 @@ export type GwenCallee =
   | "definePrefab"
   | "useActor"
   | "defineLayout"
+  | "defineZone"
   | "defineComponent"
   | "withAsyncContext"
   | "defineHooks"

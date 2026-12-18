@@ -38,7 +38,9 @@ it("bare defineZone and useZones are imported", async () => {
     if (typeof address !== "object" || address === null) throw new Error("no address");
     const body = await (await fetch(`http://127.0.0.1:${address.port}/src/zones.ts`)).text();
     const imports = [
-      ...body.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']@gwenjs\/core\/zone["']/g),
+      ...body.matchAll(
+        /import\s*\{([^}]*)\}\s*from\s*["'][^"']*(?:@gwenjs\/core\/zone|\/zone-entry\.js)["']/g,
+      ),
     ];
     const names = imports.flatMap((found) => (found[1] ?? "").split(",").map((n) => n.trim()));
     expect([imports.length, names.sort()]).toEqual([1, ["defineZone", "useZones"]]);
