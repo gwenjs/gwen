@@ -34,7 +34,6 @@ const label = ({ verb, name }: Asked): string =>
  */
 class NavPromise<T> extends Promise<T> {
   trap: (() => GwenError | null) | null = null;
-  // oxlint-disable-next-line unicorn/no-thenable -- the trap is the point: it answers an await
   override then<A = T, B = never>(
     onFulfilled?: ((value: T) => A | PromiseLike<A>) | null,
     onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null,
