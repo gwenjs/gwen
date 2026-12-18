@@ -57,12 +57,10 @@ export async function dropOrphans(
     try {
       await run(() => leaveInstance(engine, instance));
     } catch (error) {
-      engine.logger
-        .child("scene-setup")
-        .error("a kept scene failed to be destroyed", {
-          scene: instance.name,
-          error: String(error),
-        });
+      engine.logger.child("scene-setup").error("a kept scene failed to be destroyed", {
+        scene: instance.name,
+        error: String(error),
+      });
     }
   }
 }

@@ -6,7 +6,7 @@ import type { IGwenScope, SceneEnterInfo, SceneExitInfo } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
-import { onCleanup, useHook } from "../../src/index.js";
+import { onCleanup } from "../../src/index.js";
 import { defineSystem } from "../../src/system/index.js";
 import { defineScene, onEnter, onExit, useSystem } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
