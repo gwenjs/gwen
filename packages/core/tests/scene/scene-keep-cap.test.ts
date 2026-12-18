@@ -3,7 +3,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { startScenes } from "../../src/bootstrap.js";
-import { onCleanup } from "../../src/index.js";
+import { isEntityDormant, onCleanup } from "../../src/index.js";
+import type { EntityId } from "@gwenjs/schema";
+import { stubValue } from "../helpers/stub-component";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import {
   boot,
@@ -63,6 +65,48 @@ describe("keepAlive cap", () => {
       capped: { kept: 4, room0Cleanups: 1, historyLength: 7 },
       fresh: [true],
       room0Factories: 2,
+    });
+  });
+
+  it("a released sleeper hands its raw entities back awake", async () => {
+    const engine = await boot();
+    const Hp = stubValue("KeepCapHp");
+    const owned: Record<string, EntityId> = {};
+    const withEntity = (name: string) =>
+      defineScene(
+        name,
+        () => {
+          const id = engine.createEntity();
+          engine.addComponent(id, Hp, { value: 1 });
+          owned[name] = id;
+        },
+        { keepAlive: true },
+      );
+    const rooms = ["Room0", "Room1", "Room2", "Room3", "Room4", "Room5"];
+    await startScenes(
+      engine,
+      manifestOf(withEntity("Town"), ...rooms.map(withEntity), ...plainScenes("House", "Title")),
+      "Town",
+    );
+    const navigator = navigatorOf(engine);
+    const state = (name: string) => {
+      const id = owned[name];
+      return id === undefined
+        ? "never built"
+        : { alive: engine.isAlive(id), dormant: isEntityDormant(engine, id) };
+    };
+
+    await navigator.push("House");
+    const asleep = state("Town");
+    await navigator.replace("Title", undefined, { clearHistory: true });
+    const cleared = state("Town");
+    for (const room of rooms) await navigator.push(room);
+
+    expect({ asleep, cleared, capped: state("Room0"), kept: state("Room1") }).toEqual({
+      asleep: { alive: true, dormant: true },
+      cleared: { alive: true, dormant: false },
+      capped: { alive: true, dormant: false },
+      kept: { alive: true, dormant: true },
     });
   });
 });
