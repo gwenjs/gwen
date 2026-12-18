@@ -87,6 +87,13 @@ export function ownerOfBorn(engine: object, ambient: GwenScope | null): GwenScop
   return ambient.meta.type === "scene" ? ambient : ambient.owner;
 }
 
+/**
+ * The build flag of `keepAlive` (undefined in tests and plain Node: on). `scene-flags` re-exports it. It is
+ * read here too, so a build without `keepAlive` drops the code of {@link globalHandlers} from the scope.
+ */
+export const KEEPALIVE: boolean =
+  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
+
 /** A hook handler as the hook bus calls it: up to four arguments. */
 type Call = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;
 

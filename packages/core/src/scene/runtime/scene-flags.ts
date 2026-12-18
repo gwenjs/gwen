@@ -32,9 +32,8 @@ export const HISTORY: boolean =
 export const PRELOAD: boolean =
   typeof __GWEN_SCENE_PRELOAD__ !== "undefined" ? __GWEN_SCENE_PRELOAD__ : true;
 
-/** The build flag of `keepAlive` (undefined in tests and plain Node: on). */
-export const KEEPALIVE: boolean =
-  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
+/** The build flag of `keepAlive` (undefined in tests and plain Node: on), read in `context/scope-halt`. */
+export { KEEPALIVE } from "../../context/scope-halt.js";
 
 /** The build flag of `canEnter` guards (undefined in tests and plain Node: on). */
 export const GUARDS: boolean =
