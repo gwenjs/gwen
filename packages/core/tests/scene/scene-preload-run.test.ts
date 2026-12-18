@@ -28,9 +28,7 @@ function watch(engine: GwenEngine) {
   engine.hooks.hook("scene:preload", (event) => {
     fired.push(`${event.from}>${event.to}`);
   });
-  engine.hooks.hook("scene:preload:progress", (payload) => {
-    progress.push(payload.progress);
-  });
+  engine.hooks.hook("scene:preload:progress", (payload) => void progress.push(payload.progress));
   return { fired, progress };
 }
 
@@ -47,9 +45,7 @@ describe("one preload per navigation", () => {
     const Level = defineScene(
       "Level",
       () => {
-        onPreload(() => {
-          calls.factory++;
-        });
+        onPreload(() => void calls.factory++);
       },
       {
         preload: () => {
@@ -69,12 +65,8 @@ describe("one preload per navigation", () => {
   it("same-scene re-entry preloads after the exit", async () => {
     const log: string[] = [];
     const Level = defineScene("Level", () => {
-      onExit(() => {
-        log.push("level:exit");
-      });
-      onPreload(() => {
-        log.push("level:preload");
-      });
+      onExit(() => void log.push("level:exit"));
+      onPreload(() => void log.push("level:preload"));
     });
     const { navigator, fired } = await start("Level", Level);
     fired.splice(0);
@@ -93,9 +85,7 @@ describe("one preload per navigation", () => {
     const Menu = defineScene(
       "Menu",
       () => {
-        onPreload(() => {
-          preloads.push("Menu");
-        });
+        onPreload(() => void preloads.push("Menu"));
       },
       { overlay: "modal" },
     );
@@ -137,14 +127,10 @@ describe("one preload per navigation", () => {
     const Menu = defineScene("Menu", () => {
       useSystem(
         defineSystem("MenuTicks", () => {
-          onUpdate(() => {
-            ticks++;
-          });
+          onUpdate(() => void ticks++);
         })(),
       );
-      onExit(() => {
-        log.push("menu:exit");
-      });
+      onExit(() => void log.push("menu:exit"));
     });
     const Game = defineScene("Game", () => {
       onPreload(async (event) => {
@@ -155,9 +141,7 @@ describe("one preload per navigation", () => {
         event.progress("level", 2, 2);
         log.push("game:preload:end");
       });
-      onEnter(() => {
-        log.push("game:enter");
-      });
+      onEnter(() => void log.push("game:enter"));
     });
     const { engine, navigator, progress } = await start("Menu", Menu, Game);
     progress.splice(0);
@@ -181,9 +165,7 @@ describe("one preload per navigation", () => {
     const log: string[] = [];
     const failure = new Error("no network");
     const Menu = defineScene("Menu", () => {
-      onExit(() => {
-        log.push("menu:exit");
-      });
+      onExit(() => void log.push("menu:exit"));
     });
     const Game = defineScene("Game", () => {
       onPreload(() => {
@@ -226,12 +208,8 @@ describe("one preload per navigation", () => {
         state.preloads++;
         if (state.fail) throw failure;
       });
-      onEnter((params) => {
-        levels.push(params?.level);
-      });
-      onExit(() => {
-        state.exits++;
-      });
+      onEnter((params) => void levels.push(params?.level));
+      onExit(() => void state.exits++);
     });
     const { engine, navigator } = await start(undefined, Level);
     await navigator.replace("Level", { level: 1 });
@@ -259,9 +237,7 @@ describe("one preload per navigation", () => {
     const reached = gate();
     const hold = gate();
     const Game = defineScene("Game", () => {
-      onCleanup(() => {
-        cleanups.push("Game");
-      });
+      onCleanup(() => void cleanups.push("Game"));
       onPreload(async () => {
         reached.open();
         await hold.promise;
@@ -297,21 +273,15 @@ describe("one preload per navigation", () => {
     const reached = gate();
     const hold = gate();
     const Menu = defineScene("Menu", () => {
-      onExit(() => {
-        log.push("menu:exit");
-      });
+      onExit(() => void log.push("menu:exit"));
     });
     const Game = defineScene("Game", () => {
-      onCleanup(() => {
-        log.push("game:cleanup");
-      });
+      onCleanup(() => void log.push("game:cleanup"));
       onPreload(async () => {
         reached.open();
         await hold.promise;
       });
-      onEnter(() => {
-        log.push("game:enter");
-      });
+      onEnter(() => void log.push("game:enter"));
     });
     const { engine, navigator } = await start("Menu", Menu, Game);
 
@@ -331,9 +301,7 @@ describe("one preload per navigation", () => {
     const cleanups: string[] = [];
     const failure = new Error("leave refused");
     const Game = defineScene("Game", () => {
-      onCleanup(() => {
-        cleanups.push("Game");
-      });
+      onCleanup(() => void cleanups.push("Game"));
     });
     const { engine, navigator } = await start("Menu", ...plainScenes("Menu"), Game);
     engine.hooks.hook("scene:beforeLeave", () => {

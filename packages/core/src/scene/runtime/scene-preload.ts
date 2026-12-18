@@ -42,6 +42,13 @@ async function discard(engine: SceneEngine, instance: SceneInstance): Promise<vo
   }
 }
 
+/** Destroy the instance `prepared` built, when it did and nothing entered it. */
+export async function discardBuilt(engine: SceneEngine, prepared: Prepared | undefined) {
+  if (prepared?.kind === "ready" && prepared.built !== undefined && "instance" in prepared.built) {
+    await discard(engine, prepared.built.instance);
+  }
+}
+
 /** Run the callbacks of the option `preload` and of `onPreload()` while `instance` is the target. */
 async function preloadInstance(
   engine: SceneEngine,

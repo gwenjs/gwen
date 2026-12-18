@@ -25,7 +25,7 @@ import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
-import { prepare, takeBuilt } from "./scene-preload";
+import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
 import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
@@ -163,8 +163,13 @@ async function moveScene(
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
   try {
-    await closeAllOverlays(nav);
-    if (from !== null) await leaveScene(nav, from);
+    try {
+      await closeAllOverlays(nav);
+      if (from !== null) await leaveScene(nav, from);
+    } catch (error) {
+      await discardBuilt(engine, early); // the target never gets in: it is not left built
+      throw error;
+    }
     try {
       const prepared = same ? await prepare(engine, scene, nav.leaving, null) : early;
       if (prepared?.kind === "over") return prepared.result;
