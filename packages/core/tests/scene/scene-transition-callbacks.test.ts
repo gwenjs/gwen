@@ -153,6 +153,34 @@ describe("the transition callbacks", () => {
     });
   });
 
+  it("a leave hook that ends after the cut runs no later callback", async () => {
+    const log: string[] = [];
+    const A = scene("A", [() => void log.push("exit")]);
+    const { engine, navigator } = await started([A, scene("B")]);
+    const hook = gate();
+    engine.hooks.hook("scene:transition:leave", () => hook.promise);
+
+    const seen = await observe(engine, navigator);
+    hook.open();
+    await frames(engine, 2);
+
+    expect({ seen, log }).toEqual({ seen: CUT_LEAVE, log: [] });
+  });
+
+  it("an enter callback that ends after the cut runs no later hook", async () => {
+    const log: string[] = [];
+    const late = gate();
+    const B = scene("B", [], [() => late.promise]);
+    const { engine, navigator } = await started([scene("A"), B]);
+    engine.hooks.hook("scene:transition:enter", () => void log.push("hook enter"));
+
+    const seen = await observe(engine, navigator);
+    late.open();
+    await frames(engine, 2);
+
+    expect({ seen, log }).toEqual({ seen: CUT_ENTER, log: [] });
+  });
+
   it("a rejecting onTransitionExit rejects the navigation", async () => {
     const calls: string[] = [];
     const cleanups: string[] = [];
