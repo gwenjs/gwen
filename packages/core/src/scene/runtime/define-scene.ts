@@ -129,11 +129,6 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
   readonly options?: SceneOptions;
 }
 
-/** True when `factory` declares no parameter, so it never reads `self`. */
-function takesNoSelf(factory: (self: SceneSelf) => void): factory is () => void {
-  return factory.length === 0;
-}
-
 // ── Implementation ────────────────────────────────────────────────────────────
 
 /**
@@ -225,8 +220,7 @@ export function defineScene(
   }
   // The runtime calls `SceneFactory.factory` with no argument, so a factory that reads its
   // `self` is stored behind a thunk that hands it over. A factory with no parameter is stored as given.
-  const self: SceneSelf = { onEnter };
-  const stored: () => void = takesNoSelf(factory) ? factory : () => factory(self);
+  const stored: (...args: never[]) => void = factory.length ? () => factory({ onEnter }) : factory;
   // The SceneDefinition is engine-independent — factory runs once.
   let _def: SceneDefinition | null = null;
 
