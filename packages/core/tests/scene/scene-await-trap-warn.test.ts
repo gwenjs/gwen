@@ -7,6 +7,7 @@ import { startScenes } from "../../src/bootstrap.js";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import {
   boot,
+  frames,
   gate,
   manifestOf,
   navigatorOf,
@@ -38,13 +39,9 @@ describe("a request behind a handler", () => {
     await inEnter.promise;
     void navigator.replace("X");
 
-    const from = engine.frameCount;
     const counts: string[][] = [];
-    for (const upTo of [299, 300, 600]) {
-      while (engine.frameCount < from + upTo) {
-        await engine.advance(0.1);
-        await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      }
+    for (const count of [299, 1, 300]) {
+      await frames(engine, count);
       counts.push(warned());
     }
     forever.open();

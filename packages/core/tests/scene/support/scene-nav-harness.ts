@@ -57,3 +57,19 @@ export function gate(): { promise: Promise<void>; open: () => void } {
 export function rejectionOf<T>(promise: Promise<T>): Promise<unknown> {
   return promise.catch((error: unknown) => error);
 }
+
+/** Advance `count` frames of 0.1 s; a macrotask passes after each, so a move runs on between two. */
+export async function frames(engine: GwenEngine, count: number): Promise<void> {
+  for (let frame = 0; frame < count; frame++) {
+    await engine.advance(0.1);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  }
+}
+
+/** Record each transition gate of `engine` as `kind from>to`. */
+export function watchGates(engine: GwenEngine): string[] {
+  const gates: string[] = [];
+  engine.hooks.hook("scene:transition:leave", (p) => void gates.push(`leave ${p.from}>${p.to}`));
+  engine.hooks.hook("scene:transition:enter", (p) => void gates.push(`enter ${p.from}>${p.to}`));
+  return gates;
+}
