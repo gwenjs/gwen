@@ -24,7 +24,13 @@ import type { SceneFactory } from "./define-scene";
 import { installFollow, trackScope } from "../../context/scope-track.js";
 import { KEEPALIVE, STACK } from "./scene-flags";
 import { _runInSceneContext } from "./scene-context";
-import { setEntering, sleepEntities, wakeEntities, watchEntities } from "./scene-dormant";
+import {
+  setEntering,
+  sleepEntities,
+  unwatchEntities,
+  wakeEntities,
+  watchEntities,
+} from "./scene-dormant";
 import type {
   SceneEnterCallback,
   SceneExitCallback,
@@ -79,6 +85,7 @@ function destroyInstance(engine: SceneEngine, instance: SceneInstance): void {
   if (at !== -1) live.splice(at, 1);
   unwakeScene(unwrapEngine(engine), instance.scope);
   trackAwake(engine);
+  if (KEEPALIVE) unwatchEntities(instance.scope);
   for (const handle of instance.handles) handle.destroy();
   instance.scope.dispose();
 }
@@ -173,6 +180,7 @@ export function createInstance(engine: SceneEngine, scene: SceneFactory): SceneI
   try {
     _runInSceneContext(ctx, () => scope.run(scene.factory));
   } catch (error) {
+    if (KEEPALIVE) unwatchEntities(scope);
     try {
       scope.dispose();
     } catch (cleanupError) {
@@ -298,7 +306,7 @@ async function runEnter(
     ? scene.run(() => new GwenScope(engine, { type: "zone", name: "entry" }, scene))
     : null;
   instance.entry = entry;
-  if (KEEPALIVE) setEntering(engine, scene);
+  if (KEEPALIVE) setEntering(scene, true);
   try {
     for (const cb of instance.onEnter) {
       await engine.run(() =>
@@ -306,7 +314,7 @@ async function runEnter(
       );
     }
   } finally {
-    if (KEEPALIVE) setEntering(engine, null);
+    if (KEEPALIVE) setEntering(scene, false);
   }
 }
 

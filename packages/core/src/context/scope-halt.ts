@@ -89,7 +89,7 @@ export function ownerOfBorn(engine: object, ambient: GwenScope | null): GwenScop
 
 /**
  * The build flag of `keepAlive` (undefined in tests and plain Node: on). `scene-flags` re-exports it. It is
- * read here too, so a build without `keepAlive` drops the code of {@link globalHandlers} from the scope.
+ * read here too, so a build without `keepAlive` drops the code of {@link sceneHandlers} from the scope.
  */
 export const KEEPALIVE: boolean =
   typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
@@ -98,13 +98,18 @@ export const KEEPALIVE: boolean =
 type Call = (a: unknown, b: unknown, c: unknown, d: unknown) => unknown;
 
 /**
- * How a handler of a system no scene owns is wrapped, given the real engine. The scene runtime sets
- * it when `keepAlive` is built in. Such a handler runs under the frame slot like a scene's own, so
- * the wrapper is what tells the entities it spawns from the scene's.
+ * How a handler of a scope a scene owns is wrapped, given the real engine. The scene runtime sets it
+ * when `keepAlive` is built in. Every handler runs under the frame slot, a scene's or not (a plugin,
+ * a scene-less actor), so the wrapper is what tells the entities a scene's handler spawns from the rest.
  */
-export const globalHandlers: { wrap: ((engine: object, call: Call) => Call) | null } = {
+export const sceneHandlers: { wrap: ((scope: GwenScope, call: Call) => Call) | null } = {
   wrap: null,
 };
+
+/** The scope the frame of `engine` made current (the only awake scene), or null. */
+export function frameSlotScope(engine: object): GwenScope | null {
+  return slots.get(engine)?.scope ?? null;
+}
 
 /** Frames of any engine that set the current scope and have not ended. */
 let framesOpen = 0;
