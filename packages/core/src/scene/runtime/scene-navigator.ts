@@ -1,9 +1,9 @@
 /**
- * @file The scene navigator of one engine: a request queue, `replace` and the overlays (`push`,
- * `back`, `close`). A request waits in one pending slot and runs at the next microtask, or at the
- * end of the frame when it was asked inside one; one move runs at a time and the last request wins.
- * An identical request shares the promise of the one pending or running. A request on a stopping
- * or stopped engine resolves `stopped`.
+ * @file The scene navigator of one engine: a request queue, `replace`, `push` and `back` (the
+ * history of plain scenes, and the overlays). A request waits in one pending slot and runs at the
+ * next microtask, or at the end of the frame when it was asked inside one; one move runs at a
+ * time and the last request wins. An identical request shares the promise of the one pending or
+ * running. A request on a stopping or stopped engine resolves `stopped`.
  */
 
 import { GwenError } from "@gwenjs/schema";
@@ -12,6 +12,7 @@ import type {
   GwenSceneNavigator,
   NavigationRefusal,
   NavigationResult,
+  SceneOverlayKind,
 } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
 import { setAfterFrame } from "../../context/scope-halt.js";
@@ -21,7 +22,9 @@ import { CoreErrorCodes } from "../../errors.generated.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
 import { sameParams } from "./scene-compare";
-import { featureOff, STACK } from "./scene-flags";
+import { featureOff, HISTORY, STACK } from "./scene-flags";
+import { backTarget, commitMove } from "./scene-history";
+import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { entriesOf, MAX_OVERLAYS, stackNames, syncOverlays } from "./scene-overlays";
@@ -43,12 +46,6 @@ interface Request {
   readonly reject: (error: unknown) => void;
 }
 
-/** The history entry: the scene last entered and the params it got. It outlives a failed rollback. */
-interface Entry {
-  readonly name: GwenSceneName;
-  readonly params: Params;
-}
-
 interface Navigation {
   readonly engine: SceneEngine;
   readonly scenes: Map<GwenSceneName, SceneFactory>;
@@ -56,8 +53,8 @@ interface Navigation {
   current: SceneInstance | null;
   /** The open overlays over it, and their hold. */
   readonly overlays: OverlayStack;
-  /** The last good entry. Set when a scene is in, kept while the target enters, cleared by a failed leave. */
-  entry: Entry | null;
+  /** The entries, last one on top. Changed once the target is in. */
+  readonly history: Entry[];
   leaving: GwenSceneName | null;
   pending: Request | null;
   running: Request | null;
@@ -86,7 +83,7 @@ function unknownScene(nav: Navigation, name: GwenSceneName): GwenError {
   );
 }
 
-/** Leave `from`. A failed leave clears the history entry: there is nothing to go back to. */
+/** Leave `from`. A failed leave drops the top history entry: that scene is gone. */
 async function leaveScene(nav: Navigation, from: SceneInstance): Promise<void> {
   const { engine } = nav;
   await engine.hooks.callHook("scene:beforeLeave", from.name);
@@ -98,7 +95,7 @@ async function leaveScene(nav: Navigation, from: SceneInstance): Promise<void> {
     }
     await engine.hooks.callHook("scene:leave", from.name);
   } catch (error) {
-    nav.entry = null;
+    nav.history.pop();
     throw error;
   }
 }
@@ -125,7 +122,7 @@ async function enterScene(
 /**
  * The target failed to enter: enter `previous` again as a fresh instance, with its own params and
  * `info.from` the failed scene. Never throws. A rollback that fails is reported by `enterScene`:
- * no scene is in then, and the history entry stays.
+ * no scene is in then, and the history stays.
  */
 async function rollback(nav: Navigation, previous: Entry | null, failed: GwenSceneName) {
   const scene = previous === null ? undefined : nav.scenes.get(previous.name);
@@ -145,34 +142,38 @@ async function rollback(nav: Navigation, previous: Entry | null, failed: GwenSce
 }
 
 /**
- * Leave the scene in place, then enter the target, under the hold `navigation`. The history entry
- * stays until the target is in. A target that fails puts the previous scene back and rejects with
- * its error. A failed leave is not rolled back.
+ * Leave the scene in place, then enter the target, under the hold `navigation`. The history stays
+ * as it was until the target is in, then `move` changes it. A target that fails puts the previous
+ * scene back and rejects with its error. A failed leave is not rolled back.
  */
-async function replaceScene(nav: Navigation, request: Request): Promise<NavigationResult> {
-  const scene = nav.scenes.get(request.name);
-  if (scene === undefined) throw unknownScene(nav, request.name);
+async function moveScene(
+  nav: Navigation,
+  target: Entry,
+  move: HistoryMove,
+): Promise<NavigationResult> {
+  const scene = nav.scenes.get(target.name);
+  if (scene === undefined) throw unknownScene(nav, target.name);
   const { engine } = nav;
   const from = nav.current;
-  const previous = from === null ? null : nav.entry;
+  const previous = from === null ? null : (nav.history[nav.history.length - 1] ?? null);
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
   try {
     await closeAllOverlays(nav);
     if (from !== null) await leaveScene(nav, from);
     try {
-      nav.current = await enterScene(nav, scene, nav.leaving, request.params);
-      nav.entry = { name: request.name, params: request.params };
+      nav.current = await enterScene(nav, scene, nav.leaving, target.params);
+      commitMove(nav.history, move, target);
     } catch (error) {
-      await rollback(nav, previous, request.name);
+      await rollback(nav, previous, target.name);
       throw error;
     }
   } finally {
     nav.leaving = null;
     release();
   }
-  await engine.hooks.callHook("scene:enter", request.name, request.params);
-  return { ok: true, scene: request.name, from: from?.name ?? null };
+  await engine.hooks.callHook("scene:enter", target.name, target.params);
+  return { ok: true, scene: target.name, from: from?.name ?? null };
 }
 
 /** The names of the live scenes, bottom first. */
@@ -223,17 +224,14 @@ const refusal = (reason: NavigationRefusal): NavigationResult => ({ ok: false, r
  * the scenes below it and takes the hold `overlay` once it is in. An overlay that fails to enter
  * leaves the stack as it was and rejects with its error.
  */
-async function pushOverlay(nav: Navigation, request: Request): Promise<NavigationResult> {
+async function pushOverlay(
+  nav: Navigation,
+  request: Request,
+  kind: SceneOverlayKind,
+): Promise<NavigationResult> {
   const scene = nav.scenes.get(request.name);
   if (scene === undefined) throw unknownScene(nav, request.name);
-  const kind = scene.options?.overlay;
   const { engine, overlays } = nav;
-  if (kind === undefined)
-    return {
-      ok: false,
-      reason: "denied",
-      message: "push is not available yet",
-    };
   if (overlays.list.some((overlay) => overlay.instance.name === request.name)) {
     return refusal("already-open");
   }
@@ -302,18 +300,30 @@ async function emittingStack(
   return result;
 }
 
-/** Run one request: `replace`, or a move of the overlay stack. */
+/**
+ * Run one request. `back` is read when it runs, not when it was asked: an open overlay is closed,
+ * else the history is walked back, and that needs the flag `sceneHistory`.
+ */
 function runRequest(nav: Navigation, request: Request): Promise<NavigationResult> {
   switch (request.verb) {
     case "replace":
-      return emittingStack(nav, () => replaceScene(nav, request));
-    case "push":
-      return emittingStack(nav, () => pushOverlay(nav, request));
+      return emittingStack(nav, () =>
+        moveScene(nav, request, request.clearHistory ? "clear" : "replace"),
+      );
+    case "push": {
+      const kind = nav.scenes.get(request.name)?.options?.overlay;
+      return emittingStack(nav, () =>
+        kind === undefined ? moveScene(nav, request, "push") : pushOverlay(nav, request, kind),
+      );
+    }
     case "back": {
       const top = topOverlay(nav);
-      return top === undefined
+      if (top !== undefined) return emittingStack(nav, () => closeOverlay(nav, top));
+      if (!HISTORY) return Promise.reject(featureOff("sceneHistory", "back()", "back"));
+      const target = backTarget(nav.history, nav.current !== null);
+      return target === undefined
         ? Promise.resolve(refusal("empty-history"))
-        : emittingStack(nav, () => closeOverlay(nav, top));
+        : emittingStack(nav, () => moveScene(nav, target.entry, target.move));
     }
     case "close": {
       const overlay = nav.overlays.list.find((open) => open.instance.name === request.name);
@@ -389,11 +399,13 @@ function submit(
 
 /** A name asked of a verb: refused at once when the scene is unknown, or the feature is off. */
 function checkAsk(nav: Navigation, verb: Verb, name: GwenSceneName): Promise<never> | null {
-  if (!STACK && (verb === "push" || verb === "close")) {
-    return Promise.reject(featureOff("sceneStack", `${verb}()`, verb));
-  }
+  if (!STACK && verb === "close") return Promise.reject(featureOff("sceneStack", "close()", verb));
   if (!nav.scenes.has(name)) return Promise.reject(unknownScene(nav, name));
-  if (verb === "replace" && nav.scenes.get(name)?.options?.overlay !== undefined) {
+  const overlay = nav.scenes.get(name)?.options?.overlay !== undefined;
+  if (verb === "push" && (overlay ? !STACK : !HISTORY)) {
+    return Promise.reject(featureOff(overlay ? "sceneStack" : "sceneHistory", "push()", verb));
+  }
+  if (verb === "replace" && overlay) {
     return Promise.reject(
       new GwenError(
         CoreErrorCodes.SCENE_REPLACE_OVERLAY,
@@ -422,7 +434,7 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     scenes: new Map(),
     current: null,
     overlays: { list: [], hold: null },
-    entry: null,
+    history: [],
     leaving: null,
     pending: null,
     running: null,
@@ -439,7 +451,7 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
       return liveNames(nav);
     },
     get history() {
-      return nav.entry === null ? [] : [nav.entry.name];
+      return nav.history.map((entry) => entry.name);
     },
     // The public signature is a typed rest tuple per scene: read it as loose arguments here.
     replace(name: GwenSceneName, ...args: readonly unknown[]) {
