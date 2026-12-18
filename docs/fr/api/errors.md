@@ -231,7 +231,7 @@ Cause. Une fonction est utilisée alors que son drapeau de build est coupé. Fix
 
 ### CORE:ZONE_OPTIONS {#core-zone-options}
 
-Cause. `defineZone` a reçu un nom qui n'est pas une chaîne non vide, une `area` absente ou qui contient un nombre non fini ou une taille négative, ou un `setup` qui n'est pas une fonction. Le message nomme la zone et le champ fautif. Une taille de 0 et un nom déjà pris par une autre zone sont acceptés. Fix. Passez un nom en chaîne non vide, une `area` de `x`, `y` finis et de tailles à 0 ou plus, et une fonction `setup`.
+Cause. `defineZone` a reçu un nom qui n'est pas une chaîne non vide, une `area` absente ou qui contient un nombre non fini ou une taille négative, ou un `setup` qui n'est pas une fonction. Le message nomme la zone et le champ fautif. Une taille de 0 et un nom déjà pris par une autre zone sont acceptés. `useZones` a reçu un `loadDistance` sous 0, un `unloadDistance` sous `loadDistance`, un `maxLoading` sous 1, ou une zone listée deux fois. Le message donne les valeurs reçues ou le nom de la zone. Fix. Passez un nom en chaîne non vide, une `area` de `x`, `y` finis et de tailles à 0 ou plus, et une fonction `setup`. Pour `useZones`, passez un `loadDistance` de 0 ou plus, un `unloadDistance` au moins égal à `loadDistance`, un `maxLoading` de 1 ou plus, et listez chaque zone une seule fois.
 
 ### CORE:ZONE_UNKNOWN {#core-zone-unknown}
 
