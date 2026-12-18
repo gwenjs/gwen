@@ -200,11 +200,13 @@
     "values": [
       "defineScene",
       "defineSceneRouter",
+      "deny",
       "onEnter",
       "onExit",
       "onPreload",
       "onTransitionEnter",
       "onTransitionExit",
+      "redirect",
       "useSceneRouter",
       "useSystem"
     ],
