@@ -14,6 +14,8 @@ import { createRealEngine, setEntityDormant, type RealEngineHandle } from "@gwen
 import { runScenes } from "../../fixtures/scene-driver/index";
 
 export const STEP = 1 / 60;
+export const ONE = { started: 1, stopped: 0 };
+export const NONE = { started: 0, stopped: 0 };
 
 /** A contact as a listener gets it. */
 export interface Contact {
