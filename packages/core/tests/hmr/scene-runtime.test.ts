@@ -6,6 +6,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { defineActor } from "../../src/actor/runtime/define-actor";
+import { defineActorPool } from "../../src/actor/runtime/pool/define-actor-pool";
+import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import * as bootstrap from "../../src/bootstrap.js";
@@ -298,5 +300,71 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on the scene runtime", () => {
       installed: true,
       log: [],
     });
+  });
+
+  it("an inline actor spawned by onEnter is swapped before the new scene enters", async () => {
+    const Hp = defineComponent({ name: "RtEnterHp", schema: { hp: Types.f32 } });
+    const HpPrefab = definePrefab([{ def: Hp, defaults: { hp: 1 } }]);
+    const spawned: EntityId[] = [];
+    const make = (tag: string) => {
+      const Unit = defineActor("EnterUnit", HpPrefab, () => ({ tag }));
+      const Arena = defineScene("Arena", () => {
+        const handle = useActor(Unit);
+        onEnter(() => {
+          spawned.push(handle.spawn());
+        });
+      });
+      return { Unit, Arena };
+    };
+    const first = make("old");
+    const second = make("new");
+    const engine = await startOn([first.Unit._plugin], first.Arena);
+
+    const report = await hotReplaceScene(first.Arena, second.Arena);
+    const last = spawned[spawned.length - 1];
+
+    expect({
+      report,
+      current: navigatorOf(engine).current,
+      spawned: spawned.length,
+      api: last === undefined ? undefined : first.Unit._instances.get(last)?.api,
+    }).toEqual({
+      report: { status: "applied", kind: "scene", name: "Arena", count: 1 },
+      current: "Arena",
+      spawned: 2,
+      api: { tag: "new" },
+    });
+  });
+});
+
+describe("a pool on the scene runtime", () => {
+  it("a pool acquired in onEnter is still active in onExit", async () => {
+    const Hp = defineComponent({ name: "RtPoolHp", schema: { hp: Types.f32 } });
+    const Unit = defineActor(
+      "PoolUnit",
+      definePrefab([{ def: Hp, defaults: { hp: 1 } }]),
+      () => ({}),
+    );
+    const definition = defineActorPool(Unit, { size: 2 });
+    let activeAtExit = -1;
+    const Arena = defineScene("Arena", () => {
+      const pool = useActorPool(definition);
+      onEnter(() => {
+        pool.acquire();
+      });
+      onExit(() => {
+        activeAtExit = pool.stats().active;
+      });
+    });
+    const Other = defineScene("Other", () => {});
+    const engine = await boot();
+    await engine.use(Unit._plugin);
+    await engine.use(definition.plugin);
+    await bootstrap.startScenes(engine, manifestOf(Arena, Other), undefined);
+    await navigatorOf(engine).replace("Arena");
+
+    await navigatorOf(engine).replace("Other");
+
+    expect(activeAtExit).toBe(1);
   });
 });
