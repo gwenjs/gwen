@@ -18,7 +18,6 @@ import { gwen } from "@gwenjs/vite";
 
 const RUNS = fileURLToPath(new URL("../../.hmr-run", import.meta.url));
 const FIXTURE = fileURLToPath(new URL("../fixtures/app-hmr", import.meta.url));
-const ZONE_FIXTURE = fileURLToPath(new URL("../fixtures/zone-hmr-app", import.meta.url));
 const LINKED = fileURLToPath(new URL("../fixtures/app-hmr-linked-plugin", import.meta.url));
 
 /** A real `node_modules` of links to the workspace packages the app resolves. */
@@ -148,8 +147,6 @@ export interface App {
 }
 
 export interface AppOptions {
-  /** The app to copy. Default `app-hmr`. `zone-hmr-app` links the `node_modules` of `app-hmr` too. */
-  readonly fixture?: "app-hmr" | "zone-hmr-app";
   /** Replaces the module list of the copied `gwen.config.ts`, e.g. `["@gwenjs/physics2d"]`. */
   readonly modules?: readonly string[];
   /** Installs `fixture-prebundled-plugin` before listen and pre-bundles it. */
@@ -166,10 +163,7 @@ export async function openApp(options: AppOptions = {}): Promise<App> {
   const root = mkdtempSync(join(RUNS, "app-"));
   let server: ViteDevServer | undefined;
   try {
-    cpSync(options.fixture === "zone-hmr-app" ? ZONE_FIXTURE : FIXTURE, root, {
-      recursive: true,
-      filter: (from) => !from.includes("node_modules"),
-    });
+    cpSync(FIXTURE, root, { recursive: true, filter: (from) => !from.includes("node_modules") });
     linkModules(root);
     if (options.modules !== undefined) {
       const config = join(root, "gwen.config.ts");

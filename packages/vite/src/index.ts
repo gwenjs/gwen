@@ -254,7 +254,8 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
     async config(userConfig) {
       const root = userConfig.root ?? process.cwd();
       projectRoot = root;
-      // A restart reuses this closure: drop the memo, open the re-arm window, keep the live state.
+      // A restart reuses this closure. Drop the memo and open the re-arm window.
+      // Live config, plugins and auto-imports stay until the new load commits.
       if (_loadPromise !== undefined) {
         _loadPromise = undefined;
         pipeline.rearm();
@@ -269,7 +270,6 @@ export function gwen(options: GwenPluginOptions = {}): Plugin[] {
             "@gwenjs/core/system",
             "@gwenjs/core/actor",
             "@gwenjs/core/scene",
-            "@gwenjs/core/zone",
             "@gwenjs/core/bootstrap",
             "@gwenjs/core/hmr",
             "@gwenjs/core/system/module",

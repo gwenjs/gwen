@@ -5,13 +5,11 @@ import {
   hotReplacePlugin,
   hotReplaceScene,
   hotReplaceSystem,
-  hotReplaceZone,
 } from "@gwenjs/core/hmr";
 import type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/hmr";
 import type { ComponentDefinition, ComponentSchema, GwenEngine } from "@gwenjs/core";
 import type { ActorDefinition, LayoutDefinition, PlaceHandle } from "@gwenjs/core/actor";
 import type { SceneFactory } from "@gwenjs/core/scene";
-import type { ZoneDefinition } from "@gwenjs/core/zone";
 import type { DiscoverablePlugin } from "@gwenjs/core/system";
 import { errorDocsUrl } from "@gwenjs/schema";
 import type { GwenPlugin } from "@gwenjs/schema";
@@ -46,7 +44,7 @@ export interface HotLike {
   send(event: string, data?: unknown): void;
 }
 
-type ExportKind = "system" | "actor" | "scene" | "layout" | "zone" | "component";
+type ExportKind = "system" | "actor" | "scene" | "layout" | "component";
 
 type SystemFactory = (...args: never[]) => DiscoverablePlugin;
 type AnyActor = ActorDefinition<unknown, unknown>;
@@ -219,10 +217,6 @@ function isScene(value: unknown): value is SceneFactory {
   return typeof value === "function" && "sceneName" in value && typeof value.sceneName === "string";
 }
 
-function isZone(value: unknown): value is ZoneDefinition<unknown> {
-  return isRecord(value) && typeof value.zoneName === "string" && isRecord(value.options);
-}
-
 function isLayout(value: unknown): value is AnyLayout {
   return (
     isRecord(value) &&
@@ -243,7 +237,6 @@ function isExportKind(value: string): value is ExportKind {
     value === "actor" ||
     value === "scene" ||
     value === "layout" ||
-    value === "zone" ||
     value === "component"
   );
 }
@@ -263,7 +256,6 @@ async function dispatch(
   if (kind === "layout" && isLayout(prev) && isLayout(next)) {
     return hotReplaceLayout<Record<string, PlaceHandle<unknown>>>(prev, next);
   }
-  if (kind === "zone" && isZone(prev) && isZone(next)) return hotReplaceZone(next);
   if (kind === "component" && isComponent(prev) && isComponent(next)) {
     return hotCompareComponent(prev, next);
   }

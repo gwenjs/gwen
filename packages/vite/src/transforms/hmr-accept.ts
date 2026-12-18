@@ -16,7 +16,7 @@ import { ViteErrorCodes } from "../errors.generated.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
 
-type AcceptKind = "system" | "actor" | "scene" | "layout" | "zone" | "component" | "router";
+type AcceptKind = "system" | "actor" | "scene" | "layout" | "component" | "router";
 
 interface ValueRow {
   readonly exported: string;
@@ -66,7 +66,6 @@ function kindOf(callee: GwenCallee): AcceptKind | null {
   if (callee === "defineActor") return "actor";
   if (callee === "defineScene") return "scene";
   if (callee === "defineLayout") return "layout";
-  if (callee === "defineZone") return "zone";
   if (callee === "defineComponent") return "component";
   if (callee === "defineSceneRouter") return "router";
   return null;
