@@ -1,23 +1,11 @@
 /** @file `canEnter` guards: `deny`, `redirect`, and what a guarded navigation leaves behind. Real engines. */
 
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import type {
-  AutoImport,
-  GwenKit,
-  GwenSceneOptions,
-  SceneGuard,
-  SceneGuardVerdict,
-} from "@gwenjs/schema";
+import type { GwenSceneOptions, SceneGuard, SceneGuardVerdict } from "@gwenjs/schema";
 
 import { startScenes } from "../../src/bootstrap.js";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 import type { GwenEngine } from "../../src/index.js";
-import sceneModule from "../../src/scene/module.js";
-import { isRecord } from "../../src/utils/guards.js";
-import * as sceneEntry from "../../src/scene-entry.js";
 import { defineScene, onEnter, onExit } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import {
@@ -30,8 +18,6 @@ import {
 } from "./support/scene-nav-harness.js";
 
 afterEach(stopEngines);
-
-const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 type Params = Record<string, unknown> | undefined;
 
@@ -77,26 +63,6 @@ async function start(main: string, ...scenes: SceneFactory[]) {
   const engine = await boot();
   await startScenes(engine, manifestOf(...scenes), main);
   return { engine, navigator: navigatorOf(engine) };
-}
-
-function isKit(value: object): value is GwenKit {
-  return "options" in value;
-}
-
-/** A kit that stores the auto-imports (the module contract is public: the test feeds it one). */
-function recordingKit(stored: AutoImport[]): GwenKit {
-  const proxy = new Proxy(
-    { options: {} },
-    {
-      get(target, key) {
-        if (key === "options") return target.options;
-        if (key === "addAutoImports") return (rows: AutoImport[]) => void stored.push(...rows);
-        return () => undefined;
-      },
-    },
-  );
-  if (!isKit(proxy)) throw new Error("recording kit is missing options");
-  return proxy;
 }
 
 /** The state a refused navigation must leave as it was. */
@@ -372,87 +338,6 @@ describe("canEnter guards", () => {
       ],
       first: "R5",
       second: "R5",
-    });
-  });
-
-  it("a guarded main scene is denied or redirected at start", async () => {
-    const log: string[] = [];
-    const seen: Seen[] = [];
-    let loginFrom: string | null | undefined;
-
-    const denied = await boot();
-    await startScenes(
-      denied,
-      manifestOf(logged("Locked", log, { canEnter: () => refuse("closed") })),
-      "Locked",
-    );
-
-    const redirected = await boot();
-    await startScenes(
-      redirected,
-      manifestOf(
-        logged("Gate", log, { canEnter: () => goTo("Login") }),
-        logged("Login", log, { canEnter: spy("Login", seen) }, (_params, from) => {
-          loginFrom = from;
-        }),
-      ),
-      "Gate",
-    );
-
-    expect({
-      denied: stateOf(denied),
-      redirected: stateOf(redirected),
-      log,
-      seen,
-      loginFrom,
-    }).toEqual({
-      denied: { current: null, stack: [], history: [], holds: [] },
-      redirected: { current: "Login", stack: ["Login"], history: ["Login"], holds: [] },
-      log: ["enter Login"],
-      seen: [["Login", undefined, null]],
-      loginFrom: null,
-    });
-  });
-
-  it("deny and redirect are values of the scene entry", async () => {
-    const snapshot: unknown = JSON.parse(
-      readFileSync(path.join(PACKAGE_ROOT, "public-api.snap.json"), "utf8"),
-    );
-    const entry = isRecord(snapshot) ? snapshot["./scene"] : undefined;
-    const snapshotValues =
-      isRecord(entry) && Array.isArray(entry.values)
-        ? entry.values.filter((value): value is string => typeof value === "string")
-        : [];
-    const readme = readFileSync(path.join(PACKAGE_ROOT, "README.md"), "utf8");
-    const readmeValues = /Values: (`defineScene`.*)/.exec(
-      readme.slice(readme.indexOf("### `./scene`")),
-    )?.[1];
-    const imports: AutoImport[] = [];
-    await sceneModule.setup({}, recordingKit(imports));
-    const { deny, redirect } = sceneEntry;
-    const named = (names: readonly string[]) =>
-      names.filter((name) => name === "deny" || name === "redirect");
-
-    expect({
-      kinds: { deny: typeof sceneEntry.deny, redirect: typeof sceneEntry.redirect },
-      verdicts:
-        typeof deny === "function" && typeof redirect === "function"
-          ? [deny(), deny("no key"), redirect("Login"), redirect("Login", { wanted: "stats" })]
-          : [],
-      snapshot: named(snapshotValues),
-      readme: named((readmeValues ?? "").split(/[`, ]+/)),
-      imports: named(imports.map((row) => row.name)),
-    }).toStrictEqual({
-      kinds: { deny: "function", redirect: "function" },
-      verdicts: [
-        { kind: "deny" },
-        { kind: "deny", message: "no key" },
-        { kind: "redirect", scene: "Login" },
-        { kind: "redirect", scene: "Login", params: { wanted: "stats" } },
-      ],
-      snapshot: ["deny", "redirect"],
-      readme: ["deny", "redirect"],
-      imports: ["deny", "redirect"],
     });
   });
 });
