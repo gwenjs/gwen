@@ -1,0 +1,331 @@
+//! A dormant entity freezes its 2D rigid body, and the wake gives it back.
+//!
+//! Native only, through the public `Engine`. Never calls `set_body_dormant`.
+//! A test entity has a component row: without one `set_entity_dormant` is
+//! `Ok(false)` and freezes nothing. The step guard is triggered the way
+//! `physics2d_panic_results.rs` does: a dynamic body past `MAX_WORLD_EXTENT`.
+#![cfg(feature = "physics2d")]
+#![allow(
+    clippy::bool_assert_comparison,
+    reason = "test-only code: boolean conditions are compared with assert_eq! so the failure message names the value"
+)]
+
+use gwen_core::bindings::Engine;
+use gwen_core::physics2d::Physics2DError;
+
+#[path = "support/pose.rs"]
+mod pose;
+#[path = "support/velocity.rs"]
+mod velocity;
+
+const ALL: u32 = 0xFFFF_FFFF;
+const MAX_WORLD_EXTENT: f32 = 1.0e7;
+const DT: f32 = 1.0 / 60.0;
+const DYNAMIC: u8 = 1;
+const GRAVITY_Y: f32 = -9.81;
+
+/// `(x, y)` of a body.
+type Pose = (f32, f32);
+
+fn core<T>(result: Result<T, gwen_core::CoreError>) -> Result<T, Physics2DError> {
+    result.map_err(Physics2DError::Core)
+}
+
+fn world(gravity_y: f32) -> Result<(Engine, u32), Physics2DError> {
+    let mut engine = core(Engine::new(16))?;
+    engine.physics_init(0.0, gravity_y, 16, None)?;
+    let type_id = core(engine.register_component(&[0]))?;
+    Ok((engine, type_id))
+}
+
+/// A dynamic box of half-extent 0.5 in `slot`, moving at `velocity`.
+fn add_body(
+    engine: &mut Engine,
+    slot: u32,
+    at: (f32, f32),
+    velocity: (f32, f32),
+) -> Result<(), Physics2DError> {
+    let handle = engine.physics_add_rigid_body(
+        slot,
+        Some(at.0),
+        Some(at.1),
+        DYNAMIC,
+        1.0,
+        1.0,
+        0.0,
+        0.0,
+        velocity.0,
+        velocity.1,
+        None,
+        None,
+    )?;
+    engine.physics_add_box_collider(
+        handle, 0.5, 0.5, 0.0, 0.0, 0, 1.0, ALL, ALL, None, None, None, None,
+    )
+}
+
+/// A live entity with a component row. Returns `(index, generation)`.
+fn entity(engine: &mut Engine, type_id: u32, row: bool) -> Result<(u32, u32), Physics2DError> {
+    let id = core(engine.create_entity())?;
+    let (index, generation) = (id.index(), id.generation());
+    if row {
+        assert_eq!(
+            core(engine.add_component(index, generation, type_id, &[0; 4]))?,
+            true,
+            "the row of slot {index} was refused"
+        );
+    }
+    Ok((index, generation))
+}
+
+/// An entity with a row and a dynamic body at `at`.
+fn bodied(
+    engine: &mut Engine,
+    type_id: u32,
+    at: (f32, f32),
+    velocity: (f32, f32),
+) -> Result<(u32, u32), Physics2DError> {
+    let (index, generation) = entity(engine, type_id, true)?;
+    add_body(engine, index, at, velocity)?;
+    Ok((index, generation))
+}
+
+fn sleep(engine: &mut Engine, id: (u32, u32), dormant: bool) -> Result<bool, Physics2DError> {
+    core(engine.set_entity_dormant(id.0, id.1, dormant))
+}
+
+fn pose_of(engine: &mut Engine, slot: u32) -> Result<(f32, f32), Physics2DError> {
+    let pose = pose::of(engine, slot)?;
+    assert_eq!(pose.len(), 3, "position for slot {slot}");
+    Ok((pose[0], pose[1]))
+}
+
+fn velocity_of(engine: &mut Engine, slot: u32) -> Result<(f32, f32), Physics2DError> {
+    let velocity = velocity::of(engine, slot)?;
+    assert_eq!(velocity.len(), 2, "velocity for slot {slot}");
+    Ok((velocity[0], velocity[1]))
+}
+
+fn steps(engine: &mut Engine, count: u32) -> Result<(), Physics2DError> {
+    for _ in 0..count {
+        engine.physics_step(DT)?;
+    }
+    Ok(())
+}
+
+/// Sleeps `id`, steps, and returns the pose before and after.
+fn frozen_pose(engine: &mut Engine, id: (u32, u32)) -> Result<(Pose, Pose), Physics2DError> {
+    let before = pose_of(engine, id.0)?;
+    assert_eq!(sleep(engine, id, true)?, true, "sleep of slot {}", id.0);
+    steps(engine, 5)?;
+    Ok((before, pose_of(engine, id.0)?))
+}
+
+#[test]
+fn guard_disabled_body_stays_disabled_after_sleep_and_wake() -> Result<(), Physics2DError> {
+    let (mut engine, type_id) = world(GRAVITY_Y)?;
+    let guarded = bodied(
+        &mut engine,
+        type_id,
+        (MAX_WORLD_EXTENT.next_up(), 0.0),
+        (0.0, 0.0),
+    )?;
+    let sibling = bodied(&mut engine, type_id, (0.0, 100.0), (0.0, 0.0))?;
+    steps(&mut engine, 1)?;
+    assert_eq!(
+        engine.is_body_enabled(guarded.0),
+        false,
+        "the step guard left the out-of-bounds body enabled"
+    );
+
+    assert_eq!(sleep(&mut engine, guarded, true)?, true);
+    let (before, asleep) = frozen_pose(&mut engine, sibling)?;
+    assert_eq!(
+        (asleep, engine.is_body_enabled(sibling.0)),
+        (before, false),
+        "the sleeping sibling moved or stayed enabled"
+    );
+
+    assert_eq!(sleep(&mut engine, guarded, false)?, true);
+    assert_eq!(sleep(&mut engine, sibling, false)?, true);
+    // Read before any step: a step would disable an out-of-bounds body again.
+    assert_eq!(
+        engine.is_body_enabled(guarded.0),
+        false,
+        "the wake enabled a body the step guard had disabled"
+    );
+    steps(&mut engine, 5)?;
+    let (_, y) = pose_of(&mut engine, sibling.0)?;
+    assert_eq!(
+        (engine.is_body_enabled(sibling.0), y < before.1),
+        (true, true),
+        "the woken sibling is enabled and falls again"
+    );
+    Ok(())
+}
+
+#[test]
+fn entity_without_body_keeps_result_and_bodied_sibling_freezes() -> Result<(), Physics2DError> {
+    let (mut engine, type_id) = world(GRAVITY_Y)?;
+    let bare = entity(&mut engine, type_id, true)?;
+    let sibling = bodied(&mut engine, type_id, (0.0, 100.0), (0.0, 0.0))?;
+
+    assert_eq!(
+        sleep(&mut engine, bare, true)?,
+        true,
+        "a row with no body is still Ok(true)"
+    );
+    let (before, asleep) = frozen_pose(&mut engine, sibling)?;
+    assert_eq!(
+        (asleep, engine.is_body_enabled(sibling.0)),
+        (before, false),
+        "the bodied sibling of the same world is not frozen"
+    );
+    assert_eq!(sleep(&mut engine, bare, false)?, true);
+    assert_eq!(sleep(&mut engine, sibling, false)?, true);
+    assert_eq!(engine.is_body_enabled(sibling.0), true);
+    Ok(())
+}
+
+#[test]
+fn slot_reuse_after_dormant_removal_stays_guard_disabled() -> Result<(), Physics2DError> {
+    let (mut engine, type_id) = world(GRAVITY_Y)?;
+    let owner = bodied(&mut engine, type_id, (0.0, 100.0), (0.0, 0.0))?;
+    let (before, asleep) = frozen_pose(&mut engine, owner)?;
+    assert_eq!(
+        (asleep, engine.is_body_enabled(owner.0)),
+        (before, false),
+        "the body of the sleeping entity is not frozen"
+    );
+
+    engine.physics_remove_rigid_body(owner.0)?;
+    add_body(
+        &mut engine,
+        owner.0,
+        (MAX_WORLD_EXTENT.next_up(), 0.0),
+        (0.0, 0.0),
+    )?;
+    steps(&mut engine, 1)?;
+    assert_eq!(
+        engine.is_body_enabled(owner.0),
+        false,
+        "the step guard left the new out-of-bounds body enabled"
+    );
+
+    assert_eq!(sleep(&mut engine, owner, false)?, true);
+    // Read before any step: a step would disable an out-of-bounds body again.
+    assert_eq!(
+        engine.is_body_enabled(owner.0),
+        false,
+        "the wake enabled the guard-disabled body of a reused slot"
+    );
+    Ok(())
+}
+
+#[test]
+fn double_sleep_then_wake_enables_once_with_velocity_kept() -> Result<(), Physics2DError> {
+    let (mut engine, type_id) = world(0.0)?;
+    let id = bodied(&mut engine, type_id, (0.0, 0.0), (3.0, 0.0))?;
+    let velocity = velocity_of(&mut engine, id.0)?;
+    assert_eq!(velocity, (3.0, 0.0), "the initial velocity");
+
+    assert_eq!(sleep(&mut engine, id, true)?, true);
+    steps(&mut engine, 1)?;
+    assert_eq!(sleep(&mut engine, id, true)?, true);
+    steps(&mut engine, 1)?;
+    assert_eq!(
+        (pose_of(&mut engine, id.0)?, engine.is_body_enabled(id.0)),
+        ((0.0, 0.0), false),
+        "two sleeps: the body is still and disabled"
+    );
+
+    assert_eq!(sleep(&mut engine, id, false)?, true);
+    assert_eq!(
+        engine.is_body_enabled(id.0),
+        true,
+        "one wake enables the body"
+    );
+    steps(&mut engine, 1)?;
+    let (x, _) = pose_of(&mut engine, id.0)?;
+    assert_eq!(x > 0.0, true, "the woken body moves: x is {x}");
+    assert_eq!(
+        velocity_of(&mut engine, id.0)?,
+        velocity,
+        "the velocity before the first sleep"
+    );
+    Ok(())
+}
+
+#[test]
+fn two_engines_sleep_on_a_leaves_b_moving() -> Result<(), Physics2DError> {
+    let (mut a, type_a) = world(GRAVITY_Y)?;
+    let (mut b, type_b) = world(GRAVITY_Y)?;
+    let body_a = bodied(&mut a, type_a, (0.0, 100.0), (0.0, 0.0))?;
+    let body_b = bodied(&mut b, type_b, (0.0, 100.0), (0.0, 0.0))?;
+    assert_eq!(body_a, body_b, "same slot and generation in both engines");
+
+    let (before_a, after_a) = frozen_pose(&mut a, body_a)?;
+    steps(&mut b, 5)?;
+    let (_, y_b) = pose_of(&mut b, body_b.0)?;
+    assert_eq!(
+        (
+            after_a,
+            a.is_body_enabled(body_a.0),
+            b.is_body_enabled(body_b.0),
+            y_b < 100.0
+        ),
+        (before_a, false, true, true),
+        "A is still, B falls"
+    );
+    Ok(())
+}
+
+#[test]
+fn stale_generation_or_no_row_does_not_freeze_the_live_body() -> Result<(), Physics2DError> {
+    let (mut engine, type_id) = world(GRAVITY_Y)?;
+    let frozen = bodied(&mut engine, type_id, (0.0, 100.0), (0.0, 0.0))?;
+    let old = bodied(&mut engine, type_id, (20.0, 100.0), (0.0, 0.0))?;
+    let (before, asleep) = frozen_pose(&mut engine, frozen)?;
+    assert_eq!(
+        (asleep, engine.is_body_enabled(frozen.0)),
+        (before, false),
+        "the right generation freezes its body"
+    );
+
+    // Slot reuse: destroy, remove the old body, recreate on the same slot, add the live body.
+    engine.physics_remove_rigid_body(old.0)?;
+    assert_eq!(core(engine.delete_entity(old.0, old.1))?, true);
+    let live = entity(&mut engine, type_id, true)?;
+    assert_eq!(live.0, old.0, "the new entity reuses the slot");
+    assert_eq!(live.1 == old.1, false, "the generation moved on");
+    add_body(&mut engine, live.0, (20.0, 100.0), (0.0, 0.0))?;
+    assert_eq!(
+        sleep(&mut engine, old, true)?,
+        false,
+        "the stale generation is Ok(false)"
+    );
+
+    // An entity with no row.
+    let bare = entity(&mut engine, type_id, false)?;
+    add_body(&mut engine, bare.0, (40.0, 100.0), (0.0, 0.0))?;
+    assert_eq!(
+        sleep(&mut engine, bare, true)?,
+        false,
+        "no row is Ok(false)"
+    );
+
+    steps(&mut engine, 5)?;
+    let (_, live_y) = pose_of(&mut engine, live.0)?;
+    let (_, bare_y) = pose_of(&mut engine, bare.0)?;
+    assert_eq!(
+        (
+            engine.is_body_enabled(live.0),
+            live_y < 100.0,
+            engine.is_body_enabled(bare.0),
+            bare_y < 100.0
+        ),
+        (true, true, true, true),
+        "the live bodies keep moving"
+    );
+    Ok(())
+}
