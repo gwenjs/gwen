@@ -50,22 +50,29 @@ export function trackScope(scope: GwenScope, scene: IGwenScope | null): void {
   for (const owned of scope._owned ?? []) trackScope(owned, scene);
 }
 
+/** The handler each real-step wrapper runs, to unwrap it when the clock changes. */
+const steps = new WeakMap<Handler, Handler>();
+
 /** `inner` run with the real step in place of the held one. */
 function realStep(scope: GwenScope, inner: Handler): Handler {
-  return () => inner(scope.engine.time.realDeltaTime);
+  const real = () => inner(scope.engine.time.realDeltaTime);
+  steps.set(real, inner);
+  return real;
 }
 
 /**
  * `scope` takes the level, the clock and the tracking of `scene`, the scene scope it belongs to.
- * A handler registered before the clock changed keeps the step it was registered with: each
- * update-phase one is wrapped to read the real step now.
+ * Each update-phase handler registered before the clock changed carries one wrapper that reads the
+ * real step, or none: the wrapper is replaced, never stacked. (A handler registered while the scope
+ * was on the real clock reads it from its registration, whatever clock the scope has later.)
  */
 function follow(scope: GwenScope, scene: GwenScope): void {
   scope.realTime = scene.realTime;
-  if (scope.realTime) {
-    for (const slot of scope._hookable._slots) {
-      if (slot.timed) slot.call = realStep(scope, plainOf(slot.call));
-    }
+  for (const slot of scope._hookable._slots) {
+    if (!slot.timed) continue;
+    const call = plainOf(slot.call);
+    const bare = steps.get(call) ?? call;
+    slot.call = scope.realTime ? realStep(scope, bare) : bare;
   }
   trackScope(scope, scene._hookable._wrap === undefined ? null : scene);
   if (scene._stop !== 0 || scope._stop !== 0) scope._halt(scene._stop);
