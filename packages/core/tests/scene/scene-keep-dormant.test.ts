@@ -193,6 +193,21 @@ describe("keepAlive dormancy", () => {
       onUpdate(() => void global.push(thing.spawn()));
     });
     await engine.use(Global());
+    const fromPlugin: EntityId[] = [];
+    await engine.use({
+      name: "KeepDormantPluginD",
+      setup(host) {
+        const thing = useActor(Thing);
+        host.hooks.hook("engine:update", () => void fromPlugin.push(thing.spawn()));
+      },
+    });
+    const fromActor: EntityId[] = [];
+    const Ticker = defineActor("KeepDormantTickerD", Prefab, () => {
+      const thing = useActor(Thing);
+      onUpdate(() => void fromActor.push(thing.spawn()));
+    });
+    await engine.use(Ticker._plugin);
+    Ticker._plugin.spawn();
     const late: EntityId[] = [];
     const Town = defineScene(
       "Town",
@@ -213,9 +228,40 @@ describe("keepAlive dormancy", () => {
 
     await navigatorOf(engine).push("House");
 
-    expect({ global: flags(engine, global), late: flags(engine, late) }).toEqual({
+    expect({
+      global: flags(engine, global),
+      plugin: flags(engine, fromPlugin.slice(0, 2)),
+      actor: flags(engine, fromActor.slice(0, 2)),
+      late: flags(engine, late),
+    }).toEqual({
       global: [false, false],
+      plugin: [false, false],
+      actor: [false, false],
       late: [true, true],
+    });
+  });
+
+  it.runIf(__GWEN_DEV__)("the spawn listener lives only while a keepAlive scene does", async () => {
+    const engine = await boot();
+    const intro = engine.tryInject("introspection");
+    expect(intro).toBeDefined();
+    const listeners = (): number =>
+      intro?.hooks().find((row) => row.name === "entity:spawn")?.count ?? 0;
+    const Town = defineScene("Town", () => {}, { keepAlive: true });
+    const before = listeners();
+    await startScenes(engine, manifestOf(Town, ...plainScenes("House")), "Town");
+    const navigator = navigatorOf(engine);
+    const whileTown = listeners();
+
+    await navigator.push("House");
+    const whileAsleep = listeners();
+    await navigator.replace("House", undefined, { clearHistory: true });
+
+    expect({ before, whileTown, whileAsleep, afterTown: listeners() }).toEqual({
+      before: 0,
+      whileTown: 1,
+      whileAsleep: 1,
+      afterTown: 0,
     });
   });
 
