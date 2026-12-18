@@ -16,14 +16,20 @@ const bootstrapDist = path.join(repoRoot, "packages/core/dist/bootstrap.js");
 
 const NAVIGATOR_MARKERS = ["superseded", "threw after a rollback", "Known scenes:"] as const;
 
-async function buildWith(flag: boolean): Promise<string> {
+/** The two texts of the await trap: its rejection and its 300-frame warning. Dev builds only. */
+const TRAP_MARKERS = [
+  "was awaited inside onEnter or onExit",
+  "frames behind an onEnter or onExit that has not ended",
+] as const;
+
+async function buildWith(flag: boolean, dev = false): Promise<string> {
   const result = await build({
     root: fixture,
     configFile: false,
     logLevel: "silent",
     mode: "production",
     resolve: { alias: { "@gwenjs/core/bootstrap": bootstrapDist } },
-    define: { __GWEN_DEV__: "false", __GWEN_SCENE_NAV__: String(flag) },
+    define: { __GWEN_DEV__: String(dev), __GWEN_SCENE_NAV__: String(flag) },
     build: {
       write: false,
       minify: true,
@@ -43,6 +49,14 @@ describe("scene lean bundle", () => {
 
     const found = (text: string): string[] => NAVIGATOR_MARKERS.filter((m) => text.includes(m));
     expect({ off: found(off), on: found(on) }).toEqual({ off: [], on: [...NAVIGATOR_MARKERS] });
+  });
+
+  it("prod build has no trap text, dev build has it", async () => {
+    const prod = await buildWith(true);
+    const dev = await buildWith(true, true);
+
+    const found = (text: string): string[] => TRAP_MARKERS.filter((m) => text.includes(m));
+    expect({ prod: found(prod), dev: found(dev) }).toEqual({ prod: [], dev: [...TRAP_MARKERS] });
   });
 });
 
