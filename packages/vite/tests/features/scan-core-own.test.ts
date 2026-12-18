@@ -1,4 +1,4 @@
-// gwen:features — scan: a module of `@gwenjs/core` reads its own navigator and turns nothing on.
+// gwen:features — scan: a module of the engine packages reads its own navigator and turns nothing on.
 import { describe, expect, it } from "vitest";
 import { featureUsesIn } from "../../src/features/scan.js";
 
@@ -11,7 +11,16 @@ const featuresOf = (owner: string | undefined): string[] =>
     .map((use) => use.feature)
     .sort();
 
-describe("gwen:features scan — modules of @gwenjs/core", () => {
+/** What `watchService` of `@gwenjs/kit` does: it reads a service by a key the scan cannot read. */
+const KIT = `export function watchService(engine, key) { return engine.tryInject(key); }`;
+
+/** The `feature:doubt` pairs the scan finds in `KIT`, sorted, for a module of the package `owner`. */
+const kitOf = (owner: string | undefined): string[] =>
+  featureUsesIn(KIT, "src/watch-service.ts", [], owner)
+    .map((use) => `${use.feature}:${use.doubt ? "doubt" : "sure"}`)
+    .sort();
+
+describe("gwen:features scan — modules of the engine packages", () => {
   it("a module owned by @gwenjs/core holds no scene use and one without owner does", () => {
     expect({
       core: featuresOf("@gwenjs/core"),
@@ -21,6 +30,13 @@ describe("gwen:features scan — modules of @gwenjs/core", () => {
       core: [],
       other: ["sceneHistory", "sceneNavigation"],
       game: ["sceneHistory", "sceneNavigation"],
+    });
+  });
+
+  it("a module owned by @gwenjs/kit holds no doubt and one without owner does", () => {
+    expect({ kit: kitOf("@gwenjs/kit"), game: kitOf(undefined) }).toEqual({
+      kit: [],
+      game: ["sceneHistory:doubt", "sceneNavigation:doubt"],
     });
   });
 });
