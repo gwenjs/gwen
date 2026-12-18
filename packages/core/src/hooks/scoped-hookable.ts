@@ -248,17 +248,19 @@ export class ScopedHookable {
 
   /** Take the next slot of `name` from the swapped-out scope and point it here, or null. Dev only: a build without hot swap has no swapped-out scope. */
   private _reuse(name: string, call: (...args: unknown[]) => unknown): HookSlot | null {
-    if (!__GWEN_DEV__) return null;
-    const list = this._adopt?.get(name);
-    if (list === undefined) return null;
-    const index = this._taken.get(name) ?? 0;
-    const slot = list[index];
-    if (slot === undefined) return null;
-    this._taken.set(name, index + 1);
-    slot.owner = this;
-    slot.call = call;
-    this._slots.push(slot);
-    return slot;
+    if (__GWEN_DEV__) {
+      const list = this._adopt?.get(name);
+      if (list === undefined) return null;
+      const index = this._taken.get(name) ?? 0;
+      const slot = list[index];
+      if (slot === undefined) return null;
+      this._taken.set(name, index + 1);
+      slot.owner = this;
+      slot.call = call;
+      this._slots.push(slot);
+      return slot;
+    }
+    return null;
   }
 
   /**
