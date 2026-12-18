@@ -39,6 +39,8 @@ import type {
   SceneTransitionCallback,
 } from "./scene-context";
 import type { SystemHandle } from "./system-handle";
+import { releaseHold } from "./scene-overlays";
+import type { OverlayStack } from "./scene-overlays";
 
 /** The engine a scene runs on: what `requireEngine` returns. */
 type SceneEngine = ReturnType<typeof requireEngine>;
@@ -71,9 +73,20 @@ interface SceneRuntime {
   readonly live: SceneInstance[];
   /** True once the `engine:stop` handler of this engine is registered. */
   stopHooked: boolean;
+  /** The overlays of this engine, set once a modal opens: `engine.stop()` frees their hold. */
+  overlays: OverlayStack | null;
 }
 
-const runtimes = createEngineLocal<SceneRuntime>(() => ({ live: [], stopHooked: false }));
+const runtimes = createEngineLocal<SceneRuntime>(() => ({
+  live: [],
+  stopHooked: false,
+  overlays: null,
+}));
+
+/** Tell the runtime of `engine` which overlay stack holds its simulation, for `engine.stop()`. */
+export function adoptOverlays(engine: SceneEngine, overlays: OverlayStack): void {
+  runtimes.get(engine).overlays = overlays;
+}
 
 /**
  * Dispose the scope of `instance` once and forget the instance. A system handle is destroyed.
@@ -154,6 +167,7 @@ async function stopInstances(engine: SceneEngine, runtime: SceneRuntime): Promis
       }
     }
   }
+  if (runtime.overlays !== null) releaseHold(runtime.overlays);
   if (failure === undefined) return;
   const { error } = failure;
   engine.disposables.add(

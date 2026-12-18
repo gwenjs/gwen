@@ -66,10 +66,10 @@ export function trapped<T>(
   return promise;
 }
 
-export async function handled(state: TrapState, run: () => Promise<void>): Promise<void> {
+export async function handled<T>(state: TrapState, run: () => Promise<T>): Promise<T> {
   state.handlers += 1;
   try {
-    await run();
+    return await run();
   } finally {
     state.handlers -= 1;
   }
