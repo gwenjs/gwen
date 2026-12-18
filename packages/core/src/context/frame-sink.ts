@@ -4,7 +4,7 @@
  * hooking at once. The scene runtime hooks them after `onEnter` and unhooks them at `onExit`.
  */
 
-import type { GwenScope } from "../../context/scope.js";
+import type { GwenScope } from "./scope.js";
 
 /** The name of a frame phase hook; each handler takes one number (`dt`, or `alpha` for render). */
 export type FrameHook =

@@ -17,7 +17,7 @@ import {
 } from "../../context/scope-halt.js";
 import { requireEngine } from "../../engine/context";
 import { createDisposable } from "../../disposable.js";
-import { collectFrameHooks, type FrameRequest } from "./scene-frames";
+import { collectFrameHooks, type FrameRequest } from "../../context/frame-sink.js";
 import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
