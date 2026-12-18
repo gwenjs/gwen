@@ -13,6 +13,7 @@ export { startScenes } from "./scene/runtime/scene-setup";
 export { runScenePreload } from "./scene/run-scene-preload";
 export { TweenPlugin } from "./tween/engine-plugin";
 export type { TweenPluginOptions } from "./tween/engine-plugin";
+export { sceneRuntimeOf } from "./scene/runtime/scene-hot";
 export { registerSceneHandles } from "./hmr/scene-handles";
 
 installDev();

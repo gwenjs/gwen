@@ -49,7 +49,7 @@ export async function wakeKept(
 export const MAX_KEPT = 4;
 
 /** Destroy the kept `instance` of `entry`. A cleanup that throws is logged. */
-async function release(
+export async function release(
   engine: SceneEngine,
   kept: Kept,
   entry: Entry,
