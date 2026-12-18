@@ -109,6 +109,8 @@ pub struct PhysicsWorld {
     length_unit: f32,
     /// Interleaved `[slot, reason]` pairs. Drained by [`Self::take_disabled_slots`].
     disabled_slots: Vec<u32>,
+    /// Slots whose enabled body a dormant entity froze. A wake enables only these.
+    dormant_slots: FxHashSet<u32>,
 }
 
 struct OneWayHooks<'a> {
@@ -162,6 +164,7 @@ impl PhysicsWorld {
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY * length_unit,
             length_unit,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
+            dormant_slots: FxHashSet::default(),
         };
         world.integration_params.length_unit = length_unit;
         world.set_quality_preset(QualityPreset::Medium);

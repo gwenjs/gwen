@@ -146,7 +146,9 @@ impl Engine {
         generation: u32,
         dormant: bool,
     ) -> Result<bool, CoreError> {
-        self.core.set_entity_dormant(index, generation, dormant)
+        let accepted = self.core.set_entity_dormant(index, generation, dormant)?;
+        self.follow_dormant(index, dormant, accepted);
+        Ok(accepted)
     }
 
     /// `true` when the live row is dormant.
