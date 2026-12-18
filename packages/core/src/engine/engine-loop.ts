@@ -22,7 +22,7 @@ import {
   type DisplayTiming,
   type EngineLoopBridge,
 } from "./fixed-display.js";
-import { recordPhaseBudget } from "./phase-budget.js";
+import { recordPhaseBudget, type PhaseSample } from "./phase-budget.js";
 import { setFramePhase } from "./engine-internals.js";
 import { transformBridge } from "../bridge/transform-bridge.js";
 import { beginPass, setPassOn } from "./dev-seam.js";
@@ -34,6 +34,13 @@ import { enterFrame, leaveFrame } from "../context/scope-halt.js";
 /** The frame clock. The scope timer reads it through the engine's frame meter. */
 function clockNow(): number {
   return performance.now();
+}
+
+/** The phase stamps of one debug frame. A frame without debug makes none. */
+type FrameTimers = Pick<PhaseSample, "t0" | "t1" | "t2" | "t3" | "t5" | "t6" | "t7" | "t8">;
+
+function newFrameTimers(): FrameTimers {
+  return { t0: performance.now(), t1: 0, t2: 0, t3: 0, t5: 0, t6: 0, t7: 0, t8: 0 };
 }
 
 /**
@@ -325,22 +332,15 @@ export class EngineLoop {
     const scopeSet = enterFrame(this.deps.owner);
     // Single per-frame debug read. Timers, sentinels, and the budget scan sit under it.
     const instrument = __GWEN_DEV__ && this.deps.config.debug;
-    let t0 = 0;
-    let t1 = 0;
-    let t2 = 0;
-    let t3 = 0;
-    let t5 = 0;
-    let t6 = 0;
-    let t7 = 0;
-    let t8 = 0;
-    if (instrument) t0 = performance.now();
+    // One object, made only by a debug frame: eight timer locals would sit in every async frame.
+    const timers: FrameTimers | undefined = instrument ? newFrameTimers() : undefined;
     this._inFrame = true;
     try {
       // Inside the try: a stop during an awaited frame must still reach `finally`.
       if (__GWEN_DEV__)
         beginPass(this.deps.owner, this.deps.stats.frameCount + 1, instrument, clockNow);
       // Phase 1 — engine:tick hook (fires before any plugin work)
-      if (instrument) t1 = performance.now();
+      if (timers !== undefined) timers.t1 = performance.now();
       if (this.deps.state.isFaulted()) return;
       {
         const memoryGrow = this._onPhaseBoundary();
@@ -349,7 +349,7 @@ export class EngineLoop {
       if (this.deps.state.isFaulted()) return;
       const tickDone = this._guardHook1("engine:tick", dt);
       if (isThenable(tickDone)) await tickDone;
-      if (instrument) t2 = performance.now();
+      if (timers !== undefined) timers.t2 = performance.now();
 
       // Phase 2 — emit before-update hook (physics plugins step here)
       if (this.deps.state.isFaulted()) return;
@@ -365,7 +365,7 @@ export class EngineLoop {
       } finally {
         if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
       }
-      if (instrument) t3 = performance.now();
+      if (timers !== undefined) timers.t3 = performance.now();
 
       // Phase 3 — community WASM modules step (Cas B: user WASM, registration order)
       if (this.deps.state.isFaulted()) return;
@@ -375,7 +375,7 @@ export class EngineLoop {
       }
       if (this.deps.state.isFaulted()) return;
       if (!held) this.deps.modules.stepAll(dt);
-      if (instrument) t5 = performance.now();
+      if (timers !== undefined) timers.t5 = performance.now();
 
       // Memory sentinel — dev+debug only, and only when shared memory is active.
       if (instrument) this.deps.modules.checkSentinels();
@@ -414,7 +414,7 @@ export class EngineLoop {
       } finally {
         if (__GWEN_DEV__) setFramePhase(this.deps.owner, null);
       }
-      if (instrument) t6 = performance.now();
+      if (timers !== undefined) timers.t6 = performance.now();
 
       // Phase 6a — emit after-update hook
       if (this.deps.state.isFaulted()) return;
@@ -441,7 +441,7 @@ export class EngineLoop {
         if (isThenable(renderDone)) await renderDone;
         this._fixed.frame.rendering = false;
       }
-      if (instrument) t7 = performance.now();
+      if (timers !== undefined) timers.t7 = performance.now();
 
       // Phase 7 — update stats, then fire engine:afterTick hook
       if (this.deps.state.isFaulted()) return;
@@ -453,23 +453,16 @@ export class EngineLoop {
       this.deps.stats.frameCompleted();
       const afterTickDone = this._guardHook1("engine:afterTick", dt);
       if (isThenable(afterTickDone)) await afterTickDone;
-      if (instrument) t8 = performance.now();
+      if (timers !== undefined) timers.t8 = performance.now();
 
-      if (instrument) {
+      if (timers !== undefined) {
         const next = recordPhaseBudget(
           this._phaseSlot(),
           {
             sumPhases: this._fixed.sumPhases,
             displayTimed: this._timing.timed,
             displayT0: this._timing.t0,
-            t0,
-            t1,
-            t2,
-            t3,
-            t5,
-            t6,
-            t7,
-            t8,
+            ...timers,
             targetFPS: this.deps.config.targetFPS,
             frame: this.deps.stats.frameCount,
           },
