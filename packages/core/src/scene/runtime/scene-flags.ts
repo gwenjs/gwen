@@ -1,6 +1,6 @@
 /** @file The build flag of scene navigation (undefined in tests and plain Node: on) and its error. */
 
-export const NAV: boolean = typeof __GWEN_SCENE_NAV__ !== "undefined" ? __GWEN_SCENE_NAV__ : true;
+export { NAV } from "../../context/scope-halt.js";
 
 /** The error of a use of a feature whose flag is off, built in `context/scope-halt`. */
 export { featureOff } from "../../context/scope-halt.js";
