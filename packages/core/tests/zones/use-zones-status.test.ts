@@ -9,7 +9,7 @@ const show = (events: GwenZoneEvent[]): string =>
   events.map((e) => `${e.scene}:${e.zone}:${e.previous}>${e.status}`).join(" ");
 
 describe("useZones status and scopes", () => {
-  it("status events per load include spawning", async () => {
+  it("status events include spawning", async () => {
     const { engine, world, streamer, errors } = await w.launch(2, 1);
     await w.frames(engine, 3); // no listener yet: nothing throws, nothing reaches the error bus
     const silent = `${streamer.loaded.join()}/${errors.length}`;
@@ -32,7 +32,7 @@ describe("useZones status and scopes", () => {
     );
   });
 
-  it("rejecting listener gives three hook failures", async () => {
+  it("rejecting listener: three hook failures", async () => {
     const { engine, streamer, errors } = await w.launch(1, 1);
     engine.hooks.hook("zone:status", async () => {
       await Promise.resolve();

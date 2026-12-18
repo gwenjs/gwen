@@ -9,7 +9,7 @@ type Signal = { readonly aborted: boolean };
 const LOAD_404 = 'CORE:ZONE_LOAD_FAILED|error|zone:Z0|[GWEN] zone "Z0": atlas 404';
 
 describe("zone load", () => {
-  it("gated, resolved and absent load timing", async () => {
+  it("load timing: gated, resolved, absent", async () => {
     const gate = w.gate();
     const gated = await w.launch(1, 1, { zoneOptions: { load: () => gate.promise } });
     const base = w.entities(gated.engine);
@@ -91,7 +91,7 @@ describe("zone load", () => {
     );
   });
 
-  it("failed load or setup is coded and retried", async () => {
+  it("failed load or setup: coded, retried", async () => {
     const seen: string[] = [];
     for (const kind of ["reject", "throw", "setup"]) {
       const fail = { on: true, peak: 0 };
@@ -158,7 +158,7 @@ describe("zone load", () => {
     ]);
   });
 
-  it("two ready loads run one setup per frame", async () => {
+  it("one setup per frame", async () => {
     const [gate, setups] = [w.gate(), { n: 0 }];
     const { engine, world } = await w.launch(2, 0, {
       extra: () => void (setups.n += 1),

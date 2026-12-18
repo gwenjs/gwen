@@ -101,7 +101,7 @@ describe("useZones streaming", () => {
     expect([together, left].join(" ")).toBe("Z0/Z2 /Z2/0/2");
   });
 
-  it("later options ignored and load runs once", async () => {
+  it("later options ignored, load runs once", async () => {
     const calls = { load: 0, state: 0, update: 0, unload: 0 };
     const { engine, world, streamer } = await w.launch(1, 1, {
       extra: (zone) => {
