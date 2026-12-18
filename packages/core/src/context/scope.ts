@@ -30,6 +30,7 @@ import { enterSystemDepth, leaveSystemDepth } from "./system-depth.js";
 import { isRecord } from "../utils/guards.js";
 import { forgetTarget, guardHandler, isThenable, targetFromScopeMeta } from "./error-isolation.js";
 import { ownerOfBorn } from "./scope-halt.js";
+import { ownBy } from "./scope-own.js";
 
 let _scopeIdCounter = 0;
 
@@ -63,6 +64,8 @@ export class GwenScope implements IGwenScope {
   private _hookable: ScopedHookable;
   private _cleanups: (() => void)[] = [];
   private _children: GwenScope[] = [];
+  /** The scopes born under this scene scope. Null until one is. Halting walks it, not `_children`. */
+  private _owned: Set<GwenScope> | null = null;
   private _disposed = false;
   private _hookCount = 0;
   private _stateFns: ((state: GwenScopeState, previous: GwenScopeState) => void)[] | null = null;
@@ -135,14 +138,17 @@ export class GwenScope implements IGwenScope {
   private _stop: 0 | 1 | 2 = 0;
 
   /**
-   * Set the stop level of this scope alone. Called only by the scene runtime: cover and sleep
-   * are not public (decision 22).
+   * Set the stop level of this scope, then of every scope it owns, at the same level. Called only
+   * by the scene runtime: cover and sleep are not public (decision 22). A `pause()` is untouched:
+   * waking an owned scope leaves it dormant.
    * @internal
    */
   _halt(level: 0 | 1 | 2): void {
     this._stop = level;
     this._hookable._setStop(level);
     this._sync();
+    if (this._owned === null) return;
+    for (const scope of this._owned) scope._halt(level);
   }
 
   static current(): GwenScope | null {
@@ -185,6 +191,7 @@ export class GwenScope implements IGwenScope {
         real,
         ambient !== null && engineKey(ambient.engine) === real ? ambient : null,
       );
+      if (this.owner !== null) this.owner._owned = ownBy(this.owner._owned, this);
     }
   }
 
@@ -271,6 +278,9 @@ export class GwenScope implements IGwenScope {
         else failure = { error };
       }
     }
+
+    // An owned scope leaves the cascade of its scene.
+    this.owner?._owned?.delete(this);
 
     // Unregister from parent
     if (this.parent) {

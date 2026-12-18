@@ -20,6 +20,7 @@ import { useEngine } from "../../engine/engine-local";
 import { queuePrefabInstantiate } from "../../engine/hook-dispatch.js";
 import { SCENE_REGISTRAR_KEY } from "./scene-registrar-key";
 import { GwenScope } from "../../context/scope.js";
+import { isOwnLeave } from "../../context/scope-own.js";
 import type { ActorDefinition, PrefabDefinition } from "./types";
 import { actorDev } from "./dev-seam.js";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
@@ -406,7 +407,9 @@ export function useActor<Props, PublicAPI>(
       releaseOwned("scope:dispose");
     });
     if (scope.meta.type === "scene") {
-      scope.hook("scene:beforeLeave", () => {
+      scope.hook("scene:beforeLeave", (leaving) => {
+        // An overlay that leaves is not this scene leaving.
+        if (!isOwnLeave(scope, leaving)) return;
         if (__GWEN_DEV__ && engine.debug) {
           const n = onOwnEngine(liveOwned);
           if (n > 0) {

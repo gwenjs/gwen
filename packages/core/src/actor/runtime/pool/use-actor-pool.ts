@@ -32,6 +32,7 @@
  */
 import { useEngine } from "../../../engine/engine-local";
 import { GwenScope } from "../../../context/scope.js";
+import { isOwnLeave } from "../../../context/scope-own.js";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
 import { actorPluginOf, poolOwners } from "./define-actor-pool";
 import type { ActorPool, ActorPoolDefinition } from "./types";
@@ -54,7 +55,9 @@ export function useActorPool<Props, PublicAPI>(
     // custom-scope pool outlives scenes: its own scope owns its lifecycle.
     if (definition._pool.scope === undefined) {
       // A guarded scene hook would isolate the scene: the error goes on the bus with no target.
-      scope.hook("scene:beforeLeave", () => {
+      scope.hook("scene:beforeLeave", (leaving) => {
+        // An overlay that leaves is not this scene leaving.
+        if (!isOwnLeave(scope, leaving)) return;
         try {
           definition._pool.destroyAll();
         } catch (error) {
