@@ -154,7 +154,7 @@ export function useLayout<Refs extends Record<string, PlaceHandle<unknown>>>(
           ? engine.hooks.hook("engine:before-update", fn)
           : owner.hook("engine:before-update", fn);
       const unhook = chunkHook(() => {
-        if (cancelled) return;
+        if (cancelled || ambient?.held?.() === true) return;
         const slice = queue.slice(next, next + size);
         const frameEngine = pushEngine(engine);
         try {

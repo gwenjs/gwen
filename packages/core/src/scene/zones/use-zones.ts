@@ -7,6 +7,8 @@ import { useEngine } from "../../engine/engine-local.js";
 import { onEnter, onExit } from "../runtime/scene-context.js";
 import type { ZoneContext, ZoneDefinition } from "./define-zone.js";
 import { ZoneErrorCodes } from "./zone-codes.js";
+import { keptStates } from "./zone-persist.js";
+import type { KeptState } from "./zone-persist.js";
 
 export interface UseZonesOptions {
   readonly focus: () => GwenZoneFocus;
@@ -18,6 +20,11 @@ export interface UseZonesOptions {
   readonly maxLoading?: number;
   /** Entities each layout of a zone setup spawns per frame. A positive integer. Default 32. */
   readonly chunkSize?: number;
+  /**
+   * Keep the zone states on the engine, by `<scene>/<zone>`, so they survive a scene that is left
+   * and entered again. Default false: a state dies with the scene instance.
+   */
+  readonly persist?: boolean;
 }
 
 export type UseZonesStreamer = Pick<GwenZoneStreamer, "loaded" | "status" | "stateOf">;
@@ -31,12 +38,14 @@ interface Attempt {
 interface Zone {
   readonly definition: ZoneDefinition<unknown>;
   readonly name: string;
+  /** Where the state is kept when `persist` is on: `<scene>/<zone>`. */
+  readonly key: string;
   status: GwenZoneStatus;
   scope: GwenScope | null;
   /** The load in progress. Dropped when the zone unloads: a late promise then changes nothing. */
   attempt: Attempt | null;
   /** The state of the zone, boxed so an `undefined` state is told from none. Lives with the streamer. */
-  held: { readonly value: unknown } | null;
+  held: KeptState | null;
   /** The `onUnload` callbacks of the current load, in registration order. */
   unloads: (() => void)[];
 }
@@ -98,6 +107,7 @@ export function useZones(
   }
   const loadSquared = loadDistance * loadDistance;
   const unloadSquared = unloadDistance * unloadDistance;
+  const kept = options.persist === true ? keptStates(engine) : null;
   const list: Zone[] = [];
   const byName = new Map<string, Zone>();
   for (const definition of zones) {
@@ -105,13 +115,15 @@ export function useZones(
     if (byName.has(name)) {
       throw zoneError(ZoneErrorCodes.OPTIONS, `Zone "${name}" is listed twice in useZones.`);
     }
+    const key = `${sceneScope.sceneName ?? ""}/${name}`;
     const zone: Zone = {
       definition,
       name,
+      key,
       status: "unloaded",
       scope: null,
       attempt: null,
-      held: null,
+      held: kept?.get(key) ?? null,
       unloads: [],
     };
     list.push(zone);
@@ -154,7 +166,10 @@ export function useZones(
     }
     zone.scope?.dispose(); // everything a zone holds hangs on its scope
     zone.scope = null;
-    if (zone.definition.options.keepState === false) zone.held = null;
+    if (zone.definition.options.keepState === false) {
+      zone.held = null;
+      kept?.delete(zone.key);
+    }
   }
   /** Fail `zone` unless `attempt` is not its current load any more. */
   function fail(zone: Zone, attempt: Attempt, error: unknown): void {
@@ -198,9 +213,14 @@ export function useZones(
     zone.scope = scope;
     const layouts: Promise<void>[] = [];
     const previous = layoutAmbient.current;
-    layoutAmbient.current = { chunkSize, track: (loading) => void layouts.push(loading) };
+    layoutAmbient.current = {
+      chunkSize,
+      track: (loading) => void layouts.push(loading),
+      held: () => engine.time.simulationPaused, // a hold defers the chunk steps
+    };
     try {
       const held = (zone.held ??= { value: zone.definition.options.state?.() });
+      kept?.set(zone.key, held);
       const context: ZoneContext<unknown> = {
         name: zone.name,
         state: held.value,
@@ -224,7 +244,7 @@ export function useZones(
   let entered = false;
   onEnter(() => void (entered = true));
   sceneScope.hook("engine:before-update", () => {
-    if (!entered) return;
+    if (!entered || engine.time.simulationPaused) return; // a hold defers load start, setup and teardown
     const focus = options.focus();
     let nearest: Zone | null = null;
     let nearestDistance = Infinity;
