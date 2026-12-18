@@ -43,6 +43,7 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   const ctx: SceneSetupContext = {
     systems: [],
     handles: [],
+    actorPlugins: [],
     onPreloadCbs: [],
     onEnterCbs: [],
     onExitCbs: [],
@@ -50,7 +51,7 @@ function create(engine: SceneEngine, factory: SceneFactory): LeanScene {
   const scope = new GwenScope(engine, { type: "scene" });
   scope.sceneName = factory.sceneName;
   try {
-    _runInSceneContext(ctx, () => scope.run(factory.factory));
+    _runInSceneContext(ctx, () => scope.run(factory.factory), engine);
   } catch (error) {
     try {
       scope.dispose();
@@ -119,6 +120,10 @@ async function fail(engine: SceneEngine, scene: LeanScene, error: unknown): Prom
 async function enter(engine: SceneEngine, scene: LeanScene): Promise<void> {
   const info: SceneEnterInfo = { from: null, fresh: true };
   try {
+    // Not in `installed`: they stay with the engine.
+    for (const plugin of scene.ctx.actorPlugins ?? []) {
+      if (!engine.getStats().plugins.includes(plugin.name)) await engine.use(plugin);
+    }
     for (const plugin of scene.ctx.systems) {
       const taken = engine.getStats().plugins.includes(plugin.name);
       await engine.use(plugin);
