@@ -25,7 +25,7 @@ describe("useZones streaming", () => {
     );
   });
 
-  it("empty list, loadDistance 0 and twelve zones in range", async () => {
+  it("twelve zones load one at a time", async () => {
     const engine = await w.boot();
     const useZones = await useZonesOf(ZONE_ENTRY_FILE);
     const [empty, edge, many] = [await w.row(0, 0), await w.row(1, 1), await w.row(12, 1)];
@@ -38,7 +38,7 @@ describe("useZones streaming", () => {
     await startScenes(engine, w.manifestOf(World), "World");
     edge.focus.x = 100.5; // max + 0.5: outside
     const lengths: number[] = [];
-    for (let i = 0; i < 12; i += 1) {
+    for (let i = 0; i < 24; i += 1) {
       await w.frames(engine, 1);
       lengths.push(out.many?.loaded.length ?? -1);
     }
@@ -48,7 +48,7 @@ describe("useZones streaming", () => {
     await w.frames(engine, 3);
     const seen = [out.none?.loaded.length, lengths.join(), rocks, outside];
     seen.push(out.edge?.loaded.length);
-    expect(seen.join(" ")).toBe("0 1,2,3,4,5,6,7,8,9,10,11,12 12 0 1");
+    expect(seen.join(" ")).toBe("0 1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12 12 0 1");
   });
 
   it("focus is not called while onEnter is pending", async () => {
@@ -101,7 +101,7 @@ describe("useZones streaming", () => {
     expect([together, left].join(" ")).toBe("Z0/Z2 /Z2/0/2");
   });
 
-  it("options and callbacks of later tickets are ignored", async () => {
+  it("later options ignored and load runs once", async () => {
     const calls = { load: 0, state: 0, update: 0, unload: 0 };
     const { engine, world, streamer } = await w.launch(1, 1, {
       extra: (zone) => {
@@ -119,6 +119,6 @@ describe("useZones streaming", () => {
     const loaded = streamer.loaded.join(); // `distance: Infinity` changed nothing: box distance 0
     world.focus.x = 5000;
     await w.frames(engine, 4);
-    expect([loaded, streamer.loaded.length, ...Object.values(calls)].join()).toBe("Z0,0,0,0,0,0");
+    expect([loaded, streamer.loaded.length, ...Object.values(calls)].join()).toBe("Z0,0,1,0,0,0");
   });
 });

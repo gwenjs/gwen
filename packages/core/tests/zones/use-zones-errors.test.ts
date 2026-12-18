@@ -72,4 +72,25 @@ describe("useZones errors", () => {
     const outside = failureOf(() => useZones(world.zones, world.options()));
     expect(outside).toMatch(/OUTSIDE_SCENE_CONTEXT.*useZones/s);
   });
+
+  it("useZones refuses a bad chunkSize", async () => {
+    const useZones = await useZonesOf(ZONE_ENTRY_FILE);
+    const failures: string[] = [];
+    await w.launch(1, 1, {
+      before: (world) => {
+        for (const chunkSize of [0, -1, 1.5]) {
+          const focus = () => ({ x: 0, y: 0 });
+          failures.push(
+            failureOf(() => useZones(world.zones, { focus, loadDistance: 20, ...{ chunkSize } })),
+          );
+        }
+      },
+    });
+    const text = "useZones chunkSize must be a positive integer, received";
+    expect(failures).toEqual(
+      [0, -1, 1.5].map((n) =>
+        expect.stringContaining(`CORE:ZONE_OPTIONS [useZones()] ${text} ${n}.`),
+      ),
+    );
+  });
 });
