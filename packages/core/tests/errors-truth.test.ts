@@ -15,6 +15,21 @@ const REMOVED = [
 function readText(rel: string): string {
   return readFileSync(path.join(repo, rel), "utf8");
 }
+/** The `fix` text of one code of the core table, in one language; "" when absent. */
+function fixOf(name: string, lang: "en" | "fr"): string {
+  const table: unknown = JSON.parse(readText("packages/core/errors.table.json"));
+  if (typeof table !== "object" || table === null || !("codes" in table)) return "";
+  const codes: unknown = table.codes;
+  if (!Array.isArray(codes)) return "";
+  for (const code of codes) {
+    if (typeof code !== "object" || code === null || !("name" in code)) continue;
+    if (code.name !== name || !(lang in code)) continue;
+    const text: unknown = code[lang];
+    if (typeof text === "object" && text !== null && "fix" in text && typeof text.fix === "string")
+      return text.fix;
+  }
+  return "";
+}
 /** The heading line of `anchor` and its body, up to the next heading or marker. */
 function section(page: string, anchor: string): string {
   const lines = page.split("\n");
@@ -99,6 +114,30 @@ describe("error codes match what can be emitted", () => {
       expect(body, rel).toContain("### PHYSICS2D:STALE_BODY_HANDLE {#physics2d-stale-body-handle}");
       expect(body, rel).toContain("Cause. ");
       expect(body, rel).toContain("Fix. ");
+    }
+  });
+  it("feature disabled fix only says to set features.<feature> = true in gwen.config.ts", () => {
+    const en = fixOf("FEATURE_DISABLED", "en");
+    const fr = fixOf("FEATURE_DISABLED", "fr");
+    expect(en).not.toBe("");
+    expect(fr).not.toBe("");
+    expect(en).toContain("`features.<feature> = true`");
+    expect(en).toContain("gwen.config.ts");
+    expect(en).not.toContain("find the use");
+    expect(en).not.toContain("gwen:features");
+    expect(fr).toContain("`features.<feature> = true`");
+    expect(fr).toContain("gwen.config.ts");
+    expect(fr).not.toContain("trouver l'usage");
+    expect(fr).not.toContain("gwen:features");
+  });
+  it("feature disabled section of both pages holds the new fix and no use-finding text", () => {
+    for (const rel of PAGES) {
+      const body = section(readText(rel), "core-feature-disabled");
+      expect(body, rel).toContain("`features.<feature> = true`");
+      expect(body, rel).toContain("gwen.config.ts");
+      expect(body, rel).not.toContain("find the use");
+      expect(body, rel).not.toContain("trouver l'usage");
+      expect(body, rel).not.toContain("gwen:features");
     }
   });
 });
