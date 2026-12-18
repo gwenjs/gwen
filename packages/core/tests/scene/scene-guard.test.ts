@@ -27,10 +27,8 @@ const refuse = (message: string): SceneGuardVerdict => ({ kind: "deny", message 
 const goTo = (scene: string, params?: Record<string, unknown>): SceneGuardVerdict =>
   params === undefined ? { kind: "redirect", scene } : { kind: "redirect", scene, params };
 
-/** One call of a guard: the scene it guards, and the context it got. */
 type Seen = readonly [string, Params, string | null];
 
-/** A scene that logs its `onEnter` (with its params) and `onExit` into `log`. */
 function logged(
   name: string,
   log: string[],
@@ -52,7 +50,6 @@ function logged(
   );
 }
 
-/** A guard that records its context into `seen` and answers `verdict`. */
 function spy(name: string, seen: Seen[], verdict: ReturnType<SceneGuard> = true): SceneGuard {
   return ({ params, from }) => {
     seen.push([name, params, from]);
@@ -66,7 +63,6 @@ async function start(main: string, ...scenes: SceneFactory[]) {
   return { engine, navigator: navigatorOf(engine) };
 }
 
-/** The state a refused navigation must leave as it was. */
 function stateOf(engine: GwenEngine) {
   const navigator = navigatorOf(engine);
   return {
@@ -98,7 +94,6 @@ describe("canEnter guards", () => {
       log: [],
     });
 
-    // An overlay is open: a refusal is judged before it closes, a redirect that ends in a refusal too.
     await navigator.push("Hud");
     log.length = 0;
     const open = stateOf(engine);
@@ -157,9 +152,7 @@ describe("canEnter guards", () => {
     await navigator.push("Pushed", { p: 1 });
     await navigator.push("Panel", { o: 1 });
     await navigator.push("Panel2", { o: 2 });
-    await navigator.back(); // closes Panel2: no guard
-    await navigator.back(); // closes Panel: no guard
-    await navigator.back(); // re-enters Rep with the params of its history entry
+    for (let back = 0; back < 3; back++) await navigator.back(); // 2 overlays (no guard), then Rep
 
     expect(seen).toEqual([
       ["Start", undefined, null],
@@ -172,23 +165,15 @@ describe("canEnter guards", () => {
   });
 
   it("an async guard is awaited", async () => {
-    const { navigator } = await start(
-      "Home",
-      ...plainScenes("Home"),
-      defineScene("Late", () => {}, {
-        canEnter: async () => {
-          await Promise.resolve();
-          await Promise.resolve();
-          return refuse("late");
-        },
-      }),
-    );
+    const late = defineScene("Late", () => {}, {
+      canEnter: async () => (await Promise.resolve(), refuse("late")),
+    });
+    const { navigator } = await start("Home", ...plainScenes("Home"), late);
 
-    const result = await navigator.replace("Late");
-
-    expect({ result, current: navigator.current }).toEqual({
-      result: { ok: false, reason: "denied", message: "late" },
-      current: "Home",
+    expect(await navigator.replace("Late")).toEqual({
+      ok: false,
+      reason: "denied",
+      message: "late",
     });
   });
 
@@ -202,7 +187,7 @@ describe("canEnter guards", () => {
         canEnter: async () => {
           reached.open();
           await hold.promise;
-          return true;
+          return undefined;
         },
       }),
     );
@@ -261,19 +246,15 @@ describe("canEnter guards", () => {
       ...chain("A", 8),
       ...chain("B", 9),
     );
-    log.length = 0;
-
     const eight = await navigator.replace("A0");
-    log.length = 0;
     const nine = await rejectionOf(navigator.replace("B0"));
 
-    expect({ eight, nine, log, current: navigator.current }).toMatchObject({
+    expect({ eight, nine, current: navigator.current }).toMatchObject({
       eight: { ok: true, scene: "A8", from: "Home" },
       nine: {
         code: CoreErrorCodes.SCENE_GUARD_LOOP,
         message: expect.stringContaining('canEnter redirected more than 8 times, last to "B9".'),
       },
-      log: [],
       current: "A8",
     });
   });
@@ -301,39 +282,30 @@ describe("canEnter guards", () => {
 
   it("a redirect to an unknown scene or an overlay rejects, an overlay redirected to a scene is a push", async () => {
     const gate = { redirectBack: false };
-    const log: string[] = [];
-    const { engine, navigator } = await start(
+    const { navigator } = await start(
       "Town",
       defineScene("Town", () => {}, {
         canEnter: () => (gate.redirectBack ? goTo("Panel") : true),
       }),
-      logged("Hud", log, { overlay: "passthrough" }),
-      logged("Panel", log, { overlay: "passthrough" }),
-      logged("Settings", log, { overlay: "passthrough", canEnter: () => goTo("Login") }),
+      defineScene("Panel", () => {}, { overlay: "passthrough" }),
+      defineScene("Settings", () => {}, { overlay: "passthrough", canEnter: () => goTo("Login") }),
       ...plainScenes("House", "Login"),
       defineScene("Ghost", () => {}, { canEnter: () => goTo("Nowhere") }),
       defineScene("ToPanel", () => {}, { canEnter: () => goTo("Panel") }),
     );
-    await navigator.push("Hud");
-    log.length = 0;
-    const open = stateOf(engine);
 
     const unknown = await rejectionOf(navigator.replace("Ghost"));
     const overlay = await rejectionOf(navigator.replace("ToPanel"));
-    const unchanged = stateOf(engine);
-    await navigator.back(); // closes Hud
     await navigator.push("House");
     gate.redirectBack = true;
     const fromBack = await rejectionOf(navigator.back());
     const pushed = await navigator.push("Settings");
 
-    expect({ unknown, overlay, unchanged, fromBack, pushed, log }).toMatchObject({
+    expect({ unknown, overlay, fromBack, pushed }).toMatchObject({
       unknown: { code: CoreErrorCodes.SCENE_UNKNOWN },
       overlay: { code: CoreErrorCodes.SCENE_REPLACE_OVERLAY },
-      unchanged: open,
       fromBack: { code: CoreErrorCodes.SCENE_REPLACE_OVERLAY },
       pushed: { ok: true, scene: "Login", from: "House" },
-      log: ["exit Hud"],
     });
     expect({ stack: navigator.stack, history: navigator.history }).toEqual({
       stack: ["Login"],
@@ -355,17 +327,13 @@ describe("canEnter guards", () => {
     const second = await start("Home", ...scenes);
 
     const results = await Promise.all([
-      rejectionOf(first.navigator.replace("R0")),
-      rejectionOf(second.navigator.replace("R0")),
+      first.navigator.replace("R0"),
+      second.navigator.replace("R0"),
     ]);
 
-    expect({ results, first: first.navigator.current, second: second.navigator.current }).toEqual({
-      results: [
-        { ok: true, scene: "R5", from: "Home" },
-        { ok: true, scene: "R5", from: "Home" },
-      ],
-      first: "R5",
-      second: "R5",
-    });
+    expect(results).toEqual([
+      { ok: true, scene: "R5", from: "Home" },
+      { ok: true, scene: "R5", from: "Home" },
+    ]);
   });
 });

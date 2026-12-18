@@ -1,34 +1,22 @@
-/**
- * @file The guards `canEnter`: the verdict values `deny` and `redirect`, and the walk of the
- * redirects that runs before a scene is entered. Nothing is left, closed or held while it runs.
- */
+/** @file The guards `canEnter`: the verdicts `deny` and `redirect`, and the walk of the redirects. */
 
 import { GwenError } from "@gwenjs/schema";
 import type { GwenSceneName, NavigationResult, SceneGuardVerdict } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import type { SceneFactory } from "./define-scene";
+import { featureOff, HISTORY, STACK } from "./scene-flags";
 
 type Params = Record<string, unknown> | undefined;
 
 /** How many redirects one navigation follows; the next one rejects `CORE:SCENE_GUARD_LOOP`. */
 export const MAX_REDIRECTS = 8;
 
-/**
- * The verdict of a guard that refuses the scene: the navigation resolves `denied`, nothing changes.
- *
- * @param message Why, handed to the caller in the result.
- */
+/** The verdict that refuses the scene: the navigation resolves `denied` with `message`. */
 export function deny(message?: string): SceneGuardVerdict {
   return message === undefined ? { kind: "deny" } : { kind: "deny", message };
 }
 
-/**
- * The verdict of a guard that sends the navigation to another scene, entered the way the request
- * asked (`replace`, `push` or `back`), with its own guard run first.
- *
- * @param scene  The scene to enter instead.
- * @param params Its params; they reach its guard and its `onEnter`.
- */
+/** The verdict that enters `scene` with `params` instead, as the request asked, its guard run first. */
 export function redirect(
   scene: GwenSceneName,
   params?: Record<string, unknown>,
@@ -102,8 +90,10 @@ export async function admit(
     }
     const next = scenes.get(verdict.scene);
     if (next === undefined) throw unknownScene(scenes, verdict.scene);
-    if (verb !== "push" && next.options?.overlay !== undefined) {
-      throw replaceOverlay(verdict.scene);
+    const overlay = next.options?.overlay !== undefined;
+    if (verb !== "push" && overlay) throw replaceOverlay(verdict.scene);
+    if (verb === "push" && !(overlay ? STACK : HISTORY)) {
+      throw featureOff(overlay ? "sceneStack" : "sceneHistory", "push()", verb);
     }
     entry = { name: verdict.scene, params: verdict.params };
   }
