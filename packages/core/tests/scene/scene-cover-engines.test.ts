@@ -123,10 +123,13 @@ describe("scene cover on two engines and on failures", () => {
 
     await navigator.push("Pause");
     const rejected = await rejectionOf(navigator.push("Broken"));
+    const coveredFrom = level.updates;
+    await frames(engine, 3);
     const afterFailedOpen = {
       rejected: rejected instanceof Error,
       state: level.scene?.state,
       changes: [...changes],
+      updates: level.updates - coveredFrom,
     };
     const off = engine.hooks.hook("scene:beforeLeave", () => {
       throw new Error("the leave hook fails");
@@ -142,7 +145,12 @@ describe("scene cover on two engines and on failures", () => {
       changes,
       updates: level.updates - base,
     }).toEqual({
-      afterFailedOpen: { rejected: true, state: "covered", changes: ["active>covered"] },
+      afterFailedOpen: {
+        rejected: true,
+        state: "covered",
+        changes: ["active>covered"],
+        updates: 0,
+      },
       state: "active",
       changes: ["active>covered", "covered>active"],
       updates: 3,
