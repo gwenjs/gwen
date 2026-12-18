@@ -369,7 +369,7 @@ Types: `ActorDefinition`, `ActorHandle`, `ActorInstance`, `ActorPlugin`, `ActorP
 
 Values: `defineScene`, `defineSceneRouter`, `deny`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `redirect`, `useOwnerScene`, `useSceneRouter`, `useScenes`, `useSystem`
 
-Types: `EventsOf`, `RouteConfig`, `SceneDefinition`, `SceneFactory`, `SceneInput`, `SceneOptions`, `SceneRegistry`, `SceneRouterDefinition`, `SceneRouterHandle`, `SceneRouterOptions`, `StatesOf`, `SystemHandle`, `TransitionEffect`
+Types: `EventsOf`, `RouteConfig`, `SceneDefinition`, `SceneFactory`, `SceneInput`, `SceneOptions`, `SceneOptionsRefusal`, `SceneRegistry`, `SceneRouterDefinition`, `SceneRouterHandle`, `SceneRouterOptions`, `SceneSelf`, `StatesOf`, `SystemHandle`, `TransitionEffect`
 
 <!-- readme-exports:end -->
 
