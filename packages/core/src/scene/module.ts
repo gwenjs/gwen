@@ -27,6 +27,9 @@ export default {
       { name: "onPreload", from: "@gwenjs/core/scene" },
       { name: "onTransitionExit", from: "@gwenjs/core/scene" },
       { name: "onTransitionEnter", from: "@gwenjs/core/scene" },
+      // The zone entry is a lean entry of its own: a game that names no zone never loads it.
+      { name: "defineZone", from: "@gwenjs/core/zone" },
+      { name: "useZones", from: "@gwenjs/core/zone" },
     ]);
   },
 } satisfies GwenModule;
