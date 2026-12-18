@@ -13,7 +13,8 @@ import {
 } from "@gwenjs/schema";
 import type { GwenRuntimeHooks } from "./runtime-hooks";
 import { CoreErrorCodes } from "../errors.generated.js";
-import { isolateListeners, type SimHoldHook } from "./sim-hold.js";
+import { featureOff } from "../context/scope-halt.js";
+import { isolateListeners, SIM_HOLD, type SimHoldHook } from "./sim-hold.js";
 import { stringPoolFor } from "./string-pool-for.js";
 import { consoleLogProvider } from "../logger/console-log-provider";
 import { GwenLogger } from "../logger/gwen-logger";
@@ -87,8 +88,12 @@ export abstract class EngineCollaborators {
   get simulationHoldReasons(): readonly GwenHoldReason[] {
     return this._holdReasons;
   }
-  /** Stop simulation time until the returned function is called. Holds add up. */
+  /**
+   * Stop simulation time until the returned function is called. Holds add up. Throws
+   * `CORE:FEATURE_DISABLED` in a build whose `simulationHold` flag is off.
+   */
   holdSimulation(reason: GwenHoldReason = "game"): () => void {
+    if (!SIM_HOLD) throw featureOff("simulationHold", "holdSimulation()", "holdSimulation");
     if (!this.pausable) return noHold;
     this._holdReasons.push(reason);
     if (this._holdReasons.length === 1)
