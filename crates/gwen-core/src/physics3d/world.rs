@@ -250,6 +250,8 @@ pub struct PhysicsWorld3D {
     max_linear_velocity: f32,
     /// Interleaved `[slot, reason]` pairs recorded by [`Self::guard_dynamic_bodies`].
     disabled_slots: Vec<u32>,
+    /// Slots whose enabled body a dormant entity froze. A wake enables only these.
+    dormant_slots: FxHashSet<u32>,
     /// Dynamic poses filled by [`Self::take_filled_dynamic_poses`] and restored after the step.
     dynamic_pose_scratch: Vec<(u32, [f32; 7])>,
 }
@@ -328,6 +330,7 @@ impl PhysicsWorld3D {
             cc_state: [0.0; MAX_CC_ENTITIES * CC_STATE_STRIDE],
             max_linear_velocity: DEFAULT_MAX_LINEAR_VELOCITY,
             disabled_slots: Vec::with_capacity(DISABLED_SLOT_CAPACITY),
+            dormant_slots: FxHashSet::default(),
             dynamic_pose_scratch: Vec::new(),
         };
         // Apply the default quality preset so solver parameters are consistent.
