@@ -287,7 +287,7 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
         code: event.code,
         source: event.source,
         message: event.message,
-        context: event.context,
+        hook: event.context?.hook,
       })),
       current: navigatorOf(runtime).current,
       plainMoved: sceneRecordOf(v2)?.engines.has(plain),
@@ -298,9 +298,9 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
       reported: [
         {
           code: "CORE:PLUGIN_RUNTIME_ERROR",
-          source: "Menu",
-          message: "[Menu] setup threw: typo in the scene",
-          context: { phase: "setup" },
+          source: "scene:Menu",
+          message: "typo in the scene",
+          hook: "scene:enter",
         },
       ],
       current: null,

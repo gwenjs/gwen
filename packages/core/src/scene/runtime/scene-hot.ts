@@ -235,6 +235,20 @@ function liveNavigations(): Navigation[] {
 }
 
 /**
+ * The live engines whose scene runtime holds scene `name`, for `hotReplaceScene`. Empty in a
+ * production build and when no engine was started with `startScenes`.
+ *
+ * @param name - The name of the scene a save of its file replaces.
+ */
+export function sceneEnginesHolding(name: string): Navigation["engine"][] {
+  return __GWEN_DEV__
+    ? liveNavigations()
+        .filter((nav) => nav.scenes.has(name))
+        .map((nav) => nav.engine)
+    : [];
+}
+
+/**
  * The dev driver of the scene runtime of `engine`, for tests and the dev tools. An engine with no
  * scene runtime (no `startScenes`, or the feature `sceneNavigation` off) swaps nothing: 0.
  *
