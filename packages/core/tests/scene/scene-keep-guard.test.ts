@@ -4,13 +4,17 @@ import { describe, expect, it } from "vitest";
 
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 import { defineScene } from "../../src/scene-entry.js";
+import type { SceneOptions } from "../../src/scene-entry.js";
+
+// The literal `{ keepAlive: true, overlay: "modal" }` no longer compiles: the type refuses it.
+// A `SceneOptions` variable still reaches the dev check.
+const both: SceneOptions = { keepAlive: true, overlay: "modal" };
 
 describe("keepAlive guard", () => {
   it.runIf(__GWEN_DEV__)("keepAlive with overlay throws", () => {
     const thrown = (() => {
       try {
-        // @ts-expect-error -- an overlay is never kept: the type refuses it, the runtime check stays
-        defineScene("Both", () => {}, { keepAlive: true, overlay: "modal" });
+        defineScene("Both", () => {}, both);
         return undefined;
       } catch (error) {
         return error;
