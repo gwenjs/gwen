@@ -49,7 +49,7 @@ import {
   type SystemInstall,
 } from "./dev-seam.js";
 import { GwenScope } from "../../context/scope.js";
-import { frameSink, type FrameHook } from "../../scene/runtime/scene-frames.js";
+import { frameSink, type FrameHook } from "../../context/frame-sink.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
 import { releaseChunkQuery, type Query } from "../../engine/chunk-query.js";
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../../engine/types/engine";
