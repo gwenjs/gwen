@@ -21,26 +21,28 @@ import {
 afterEach(closeYards);
 
 /**
- * Trips 1, 40, 80, 120, 160, 200. The first load grows the heap by 2 pages (19 to 21, measured): the sample of "trip 0"
- * is taken once the first trip is done, so the warm-up is not counted as growth.
+ * Sampled after trips 40, 80, 120, 160 and 200, and after trip 0. Trip 0 is a warm-up trip outside the 200: the first
+ * load grows the heap by 2 pages (19 to 21, measured), so the sample of trip 0 is taken once it is done.
  */
-const SAMPLES = [1, 40, 80, 120, 160, 200];
+const SAMPLES = [40, 80, 120, 160, 200];
 
-/** The pages after each of the trips in {@link SAMPLES}: 6 samples. */
-async function sample(yard: Yard, trip: (index: number) => Promise<void>): Promise<number[]> {
-  const out: number[] = [];
+/** The pages after the warm-up trip 0, then after each of the trips in {@link SAMPLES} of the 200 trips: 6 samples. */
+async function sample(yard: Yard, trip: () => Promise<void>): Promise<number[]> {
+  await trip();
+  const out = [pages(yard)];
   for (let index = 1; index <= 200; index += 1) {
-    await trip(index);
+    await trip();
     if (SAMPLES.includes(index)) out.push(pages(yard));
   }
   return out;
 }
 
-/** Pages at 40..200 equal, and at most 1 page of growth from the first sample to the 40th. */
+/** Pages at 40..200 equal, at most 1 page of growth from trip 0 to trip 40, and a real measure (above 0). */
 function flatAfterWarmup(samples: readonly number[]) {
   const [first = Number.NaN, warm = Number.NaN] = samples;
   return {
     count: samples.length,
+    measured: first > 0,
     warmedUp: samples.slice(1),
     growth: warm - first <= 1,
     flat: samples.slice(1).every((pagesNow) => pagesNow === warm),
@@ -115,6 +117,7 @@ it("200 zone trips keep the WASM pages flat after the first 40", async () => {
 
   expect(flatAfterWarmup(samples)).toEqual({
     count: 6,
+    measured: true,
     warmedUp: Array(5).fill(samples[1]),
     growth: true,
     flat: true,
@@ -133,6 +136,7 @@ it("200 spawn and despawn rounds with no zone keep the WASM pages flat after the
 
   expect(flatAfterWarmup(samples)).toEqual({
     count: 6,
+    measured: true,
     warmedUp: Array(5).fill(samples[1]),
     growth: true,
     flat: true,

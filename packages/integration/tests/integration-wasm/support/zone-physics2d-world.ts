@@ -266,5 +266,6 @@ export function heights(yard: Yard, ids: readonly EntityId[]): number[] {
 
 export const entityCount = (yard: Yard): number => yard.engine.getStats().entityCount;
 
-/** WASM memory in 64 KiB pages. */
-export const pages = (yard: Yard): number => (yard.engine.getStats().wasmMemoryBytes ?? 0) / 65536;
+/** WASM memory in 64 KiB pages. NaN when the engine reports none: the tests then fail on `measured`. */
+export const pages = (yard: Yard): number =>
+  (yard.engine.getStats().wasmMemoryBytes ?? Number.NaN) / 65536;
