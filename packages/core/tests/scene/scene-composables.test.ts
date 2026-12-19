@@ -64,10 +64,21 @@ async function leanFactoryFailure(): Promise<unknown> {
   );
 }
 
-const NINE = ["back", "close", "current", "entries", "history", "kept", "push", "replace", "stack"];
+const TEN = [
+  "back",
+  "close",
+  "current",
+  "entries",
+  "history",
+  "kept",
+  "push",
+  "replace",
+  "sleeping",
+  "stack",
+];
 
 describe("useScenes", () => {
-  it("useScenes in a factory has exactly the nine navigator keys", async () => {
+  it("useScenes in a factory has exactly the ten navigator keys", async () => {
     expect(Object.keys(scene)).toContain("useScenes");
     const engine = await boot();
     let keys: string[] = [];
@@ -77,7 +88,7 @@ describe("useScenes", () => {
 
     await bootstrap.startScenes(engine, manifestOf(Level), "Level");
 
-    expect(keys).toEqual(NINE);
+    expect(keys).toEqual(TEN);
   });
 
   it("two engines give two navigators", async () => {
