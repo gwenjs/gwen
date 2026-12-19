@@ -121,6 +121,7 @@ const frSidebar = [
       { text: 'Prefabs', link: '/fr/essentials/prefabs' },
       { text: 'Scènes', link: '/fr/essentials/scenes' },
       { text: 'Navigation entre scènes', link: '/fr/essentials/scene-navigation' },
+      { text: 'Temps et pause', link: '/fr/essentials/time-and-pause' },
       { text: 'Layouts', link: '/fr/essentials/layouts' },
       { text: 'Hooks', link: '/fr/essentials/hooks' },
     ],
@@ -138,6 +139,7 @@ const frSidebar = [
       { text: 'Étendre Vite', link: '/fr/advanced/vite-config' },
       { text: 'Contexte asynchrone', link: '/fr/advanced/async-context' },
       { text: 'Pipeline de build', link: '/fr/advanced/build-pipeline' },
+      { text: 'Flags de build', link: '/fr/advanced/build-flags' },
     ],
   },
   {

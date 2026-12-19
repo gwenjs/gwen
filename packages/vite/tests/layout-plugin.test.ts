@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Plugin, ViteDevServer } from "vite";
@@ -82,7 +82,8 @@ describe("gwenLayoutPlugin", () => {
   const servers: ViteDevServer[] = [];
 
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "gwen-layout-plugin-"));
+    // The plugin emits real paths: on macOS `$TMPDIR` goes through the `/var` -> `/private/var` symlink.
+    root = realpathSync(mkdtempSync(join(tmpdir(), "gwen-layout-plugin-")));
   });
 
   afterEach(async () => {
