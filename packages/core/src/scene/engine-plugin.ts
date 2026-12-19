@@ -8,7 +8,7 @@ import type { SceneDefinition } from "./runtime/define-scene.js";
 
 // ── GwenProvides augmentation ─────────────────────────────────────────────────
 // Augments `@gwenjs/schema` so the service is properly typed.
-// Same pattern as SceneRegistrar (from scene-registrar.ts).
+// Same pattern as SceneRegistrar (from actor/runtime/scene-registrar-key.ts).
 declare module "@gwenjs/schema" {
   interface GwenProvides {
     "scene:hook-registry": SceneHookRegistry;

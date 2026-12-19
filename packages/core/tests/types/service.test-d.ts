@@ -3,7 +3,7 @@ import { expectTypeOf } from "vitest";
 import type { GwenEngine } from "../../src/engine/types/engine";
 import { useService } from "../../src/system/runtime/define-system";
 import { SCENE_REGISTRAR_KEY } from "../../src/actor/runtime/scene-registrar-key";
-import type { SceneRegistrar } from "../../src/scene/runtime/scene-registrar";
+import type { SceneRegistrar } from "../../src/actor/runtime/scene-registrar-key";
 
 declare const engine: GwenEngine;
 
