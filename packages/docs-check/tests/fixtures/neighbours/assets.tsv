@@ -45,7 +45,7 @@ tests/support/bundle.ts:21:const LINKED = ["@gwenjs/app", "@gwenjs/core"];	*|val
 tests/support/extension.ts:1:import { onCleanup } from "@gwenjs/core";	onCleanup|value|#gwen/core
 tests/support/extension.ts:2:import type { GwenEngine, GwenPlugin } from "@gwenjs/core";	GwenEngine|type|#gwen/core;GwenPlugin|type|@gwenjs/schema
 tests/support/scenes.ts:1:import type { GwenEngine } from "@gwenjs/core";	GwenEngine|type|#gwen/core
-tests/support/scenes.ts:2:import { defineScene, defineSceneRouter, useSceneRouter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;defineSceneRouter|value|#gwen/scene;useSceneRouter|value|#gwen/scene
+tests/support/scenes.ts:2:import { defineScene, defineSceneRouter } from "@gwenjs/core/scene";	defineScene|value|#gwen/scene;defineSceneRouter|value|#gwen/scene
 tests/support/scenes.ts:3:import type { SceneInput } from "@gwenjs/core/scene";	SceneInput|type|#gwen/scene
 tests/support/scenes.ts:4:import { createRealEngine } from "@gwenjs/core/testing";	createRealEngine|value|keep: testing stays allowed in tests
 tests/support/scenes.ts:5:import type { RealEngineHandle } from "@gwenjs/core/testing";	RealEngineHandle|type|keep: testing stays allowed in tests
