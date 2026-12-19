@@ -1,10 +1,11 @@
-// packages/camera-core/tests/camera-clock-feature.test.ts
+// packages/integration/tests/camera-clock-feature.test.ts
 /**
  * @file The camera-core module owns the build feature `cameraRealClock`. A real `gwen()` build of a
  * temp game that lists the real module turns the flag on for each use of the real clock and off for
  * none. Both `cameraRealClock` and `sceneStack` set to false make a use a build error.
  */
 
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -16,10 +17,32 @@ import { gwen } from "@gwenjs/vite";
 /** A build that never ends fails by this timeout. */
 const TIMEOUT = 60_000;
 const MODULE = pathToFileURL(
-  path.join(path.dirname(fileURLToPath(import.meta.url)), "../src/module.ts"),
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "../../camera-core/src/module.ts"),
 ).href;
 
 const roots: string[] = [];
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+
+/** `git grep` of the flag name under `packages/vite/src`: the lines found, none when it is empty. */
+function flagNameInVite(): string {
+  const env: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (!key.startsWith("GIT_") && value !== undefined) env[key] = value;
+  }
+  try {
+    return execFileSync("git", ["grep", "CAMERA_REAL_CLOCK", "--", "packages/vite/src"], {
+      cwd: REPO,
+      env,
+      encoding: "utf8",
+    });
+  } catch (error) {
+    // `git grep` exits with 1 when nothing matches.
+    if (typeof error === "object" && error !== null && "status" in error && error.status === 1) {
+      return "";
+    }
+    throw error;
+  }
+}
 
 /** One flag of the build, as the game reads it. */
 interface Report {
@@ -125,6 +148,22 @@ async function built(root: string): Promise<Report | Error> {
   return report;
 }
 
+/** The codes a failed build carries: its own, and those of the errors Vite wraps (plugin errors). */
+function codesOf(failure: unknown): unknown[] {
+  if (typeof failure !== "object" || failure === null) return [];
+  const own = (item: object): unknown[] => [
+    "code" in item ? item.code : undefined,
+    "pluginCode" in item ? item.pluginCode : undefined,
+  ];
+  const wrapped = "errors" in failure && Array.isArray(failure.errors) ? failure.errors : [];
+  return [
+    ...own(failure),
+    ...wrapped.flatMap((item: unknown) =>
+      typeof item === "object" && item !== null ? own(item) : [],
+    ),
+  ];
+}
+
 const CONFIG = `export default { modules: ["@gwenjs/camera-core"] };\n`;
 const imports = (names: string, from: string): string => `import { ${names} } from "${from}";\n`;
 
@@ -161,6 +200,7 @@ describe("module feature cameraRealClock", { timeout: TIMEOUT }, () => {
     expect(reports["use3DCamera real"]).toMatchObject(on);
     expect(reports["getCamera3dHandle real"]).toMatchObject(on);
     expect(reports["modal scene"]).toMatchObject({ REAL: true, STACK: true });
+    expect(flagNameInVite(), "no flag name in packages/vite/src").toBe("");
   });
 
   it("both flags false fails with VITE:FEATURE_OFF, file and line", async () => {
@@ -170,10 +210,7 @@ describe("module feature cameraRealClock", { timeout: TIMEOUT }, () => {
 
     expect(failure).toBeInstanceOf(Error);
     const text = failure instanceof Error ? failure.message : "";
-    const codes = failure instanceof Error && "errors" in failure ? failure.errors : [];
-    expect(String(failure instanceof Error && "code" in failure ? failure.code : codes)).toContain(
-      "VITE:FEATURE_OFF",
-    );
+    expect(codesOf(failure)).toContain("VITE:FEATURE_OFF");
     expect(text).toContain('game.ts:2 uses clock: "real"');
   });
 });
