@@ -117,7 +117,7 @@ const frSidebar = [
       { text: 'Acteurs', link: '/fr/essentials/actors' },
       { text: 'Prefabs', link: '/fr/essentials/prefabs' },
       { text: 'Scènes', link: '/fr/essentials/scenes' },
-      { text: 'Routeur de scènes', link: '/fr/essentials/scene-router' },
+      { text: 'Navigation entre scènes', link: '/fr/essentials/scene-navigation' },
       { text: 'Layouts', link: '/fr/essentials/layouts' },
       { text: 'Hooks', link: '/fr/essentials/hooks' },
     ],

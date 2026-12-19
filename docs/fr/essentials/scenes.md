@@ -185,7 +185,7 @@ export const GameScene = defineScene('game', () => {
 
 ## Étapes suivantes
 
-- **[Routeur de scènes](/fr/essentials/scene-router)** — Naviguez entre les scènes avec un automate fini.
+- **[Navigation entre scènes](/fr/essentials/scene-navigation)** — Passez d'une scène à l'autre avec `useScenes`.
 - **[Acteurs](/fr/essentials/actors)** — Créez des entités nommées et basées sur des instances dans les scènes.
 - **[Layouts](/fr/essentials/layouts)** — Couches d'UI persistantes qui survivent aux transitions de scènes.
 - **[Hooks](/fr/essentials/hooks)** — Réagissez aux événements du cycle de vie des scènes depuis les systèmes.
