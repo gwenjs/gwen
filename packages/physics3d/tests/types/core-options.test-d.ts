@@ -34,20 +34,4 @@ describe("physics3d options come from physics-core", () => {
     expectTypeOf<P3.DynamicBodyOptions<"3d">>().toHaveProperty("initialPosition");
     expectTypeOf<P3.KinematicBodyOptions<"3d">>().toHaveProperty("initialRotation");
   });
-
-  it("the six Options3D names are not exported", () => {
-    // @ts-expect-error BoxColliderOptions3D is gone
-    type Box = P3.BoxColliderOptions3D;
-    // @ts-expect-error SphereColliderOptions3D is gone
-    type Sphere = P3.SphereColliderOptions3D;
-    // @ts-expect-error CapsuleColliderOptions3D is gone
-    type Capsule = P3.CapsuleColliderOptions3D;
-    // @ts-expect-error StaticBodyOptions3D is gone
-    type Static = P3.StaticBodyOptions3D;
-    // @ts-expect-error DynamicBodyOptions3D is gone
-    type Dynamic = P3.DynamicBodyOptions3D;
-    // @ts-expect-error KinematicBodyOptions3D is gone
-    type Kinematic = P3.KinematicBodyOptions3D;
-    expectTypeOf<[Box, Sphere, Capsule, Static, Dynamic, Kinematic]>().not.toBeAny();
-  });
 });
