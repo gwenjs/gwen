@@ -1,1 +1,1 @@
-export * from "@gwenjs/core/scene";
+export * from "@gwenjs/core/actor";
