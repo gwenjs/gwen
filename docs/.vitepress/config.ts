@@ -22,7 +22,7 @@ const enSidebar = [
       { text: 'Actors', link: '/essentials/actors' },
       { text: 'Prefabs', link: '/essentials/prefabs' },
       { text: 'Scenes', link: '/essentials/scenes' },
-      { text: 'Scene Router', link: '/essentials/scene-router' },
+      { text: 'Scene Navigation', link: '/essentials/scene-navigation' },
       { text: 'Layouts', link: '/essentials/layouts' },
       { text: 'Hooks', link: '/essentials/hooks' },
     ],

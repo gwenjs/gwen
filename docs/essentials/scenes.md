@@ -185,7 +185,7 @@ export const GameScene = defineScene('game', () => {
 
 ## Next Steps
 
-- **[Scene Router](/essentials/scene-router)** — Navigate between scenes with an FSM.
+- **[Scene Navigation](/essentials/scene-navigation)** — Move between scenes with `useScenes()`.
 - **[Actors](/essentials/actors)** — Create named, instance-based entities within scenes.
 - **[Layouts](/essentials/layouts)** — Persistent UI layers that survive scene transitions.
 - **[Hooks](/essentials/hooks)** — React to scene lifecycle events from systems.
