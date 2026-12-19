@@ -26,7 +26,6 @@ description: Comment GWEN réécrit votre source au build, quels appels il recon
 | `gwen:system-name` | Insère le nom de la variable dans `const Name = defineSystem(setup)`. |
 | `gwen:actor-name` | Insère le nom de la variable dans une déclaration `defineActor`. |
 | `gwen:layout-name` | Nomme `const Level1 = defineLayout(...)`. |
-| `gwen:scene-router-name` | Nomme `const AppRouter = defineSceneRouter(...)`. |
 | `gwen:query-hoist` | Remonte le tableau de `useQuery([A, B])` dans une constante de module. |
 | `gwen:hot-path-warn` | Avertit quand `useQuery`, `useService` ou `useWasmModule` est appelé dans un callback de frame. Elle ne modifie jamais la source. |
 
