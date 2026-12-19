@@ -51,7 +51,7 @@ my-game/
 
 Définissez les options du moteur à la compilation :
 
-<<< @/../examples/hello-light/gwen.config.ts{ts}
+<<< @/../examples/hello-light/gwen.config.ts#config{ts}
 
 ## Votre premier composant
 

@@ -17,6 +17,9 @@ export default definePlugin(() => ({
     window.__go = () => {
       void engine.inject("scenes").replace("level");
     };
+    window.__goMenu = () => {
+      void engine.inject("scenes").replace("menu");
+    };
     window.__hmrProbe = {
       snapshot() {
         const stats = engine.getStats();

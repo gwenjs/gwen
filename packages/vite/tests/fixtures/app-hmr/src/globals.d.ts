@@ -34,6 +34,7 @@ declare global {
       };
     };
     __go?: () => void;
+    __goMenu?: () => void;
     __mark?: string;
   }
 }

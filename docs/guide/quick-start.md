@@ -51,7 +51,7 @@ my-game/
 
 Define engine options at build time:
 
-<<< @/../examples/hello-light/gwen.config.ts{ts}
+<<< @/../examples/hello-light/gwen.config.ts#config{ts}
 
 ## Your First Component
 
