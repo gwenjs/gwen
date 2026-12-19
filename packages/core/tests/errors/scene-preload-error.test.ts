@@ -98,10 +98,4 @@ describe("GwenScenePreloadError", () => {
       { verb: "back", composable: "back", line: '[back()] Preload of scene "level" failed.' },
     ]);
   });
-
-  it("names no verb when none was given for a scene being left", () => {
-    const error = new GwenScenePreloadError({ scene: "level", from: "menu", cause: "x" });
-    expect(error.composable).toBeUndefined();
-    expect(error.message.split("\n")[0]).toBe('[GWEN] Preload of scene "level" failed.');
-  });
 });

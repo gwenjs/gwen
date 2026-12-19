@@ -77,7 +77,7 @@ describe("onPreload scene:preload", () => {
       Game(REGISTRY);
     });
 
-    await runScenePreload(engine, "Menu", "Game");
+    await runScenePreload(engine, "Menu", "Game", "replace");
     expect(log).toEqual(["game-1", "game-2"]);
     expect(events).toHaveLength(2);
     expect(events[0]?.from).toBe("Menu");
@@ -85,7 +85,7 @@ describe("onPreload scene:preload", () => {
     expect(events[1]?.from).toBe("Menu");
     expect(events[1]?.to).toBe("Game");
 
-    await runScenePreload(engine, "Game", "Menu");
+    await runScenePreload(engine, "Game", "Menu", "replace");
     expect(log).toEqual(["game-1", "game-2", "menu-1"]);
   });
 
@@ -107,7 +107,7 @@ describe("onPreload scene:preload", () => {
     engine.run(() => {
       Scene(REGISTRY);
     });
-    const run = runScenePreload(engine, "menu", "ParallelPreload");
+    const run = runScenePreload(engine, "menu", "ParallelPreload", "replace");
     try {
       expect(started).toEqual(["a", "b"]);
       held.open();
@@ -133,7 +133,7 @@ describe("onPreload scene:preload", () => {
     engine.run(() => {
       Scene(REGISTRY);
     });
-    const error = await rejectionOf(runScenePreload(engine, "menu", "ThrowPreload"));
+    const error = await rejectionOf(runScenePreload(engine, "menu", "ThrowPreload", "replace"));
     expect(error).toBeInstanceOf(GwenScenePreloadError);
     if (!(error instanceof GwenScenePreloadError)) return;
     expect(error.cause).toBe(boom);
