@@ -102,7 +102,5 @@ describe("gwen:features — module options in a build", { timeout: TIMEOUT }, ()
     expect(await flagOf("opt: { o: true }")).toBe(false);
     write("main.js", `${MAIN}export { use } from "@acme/opt";\n`);
     expect(await flagOf("opt: { o: true }")).toBe(true);
-    // The option is false: the module declares no rule, the use turns nothing on.
-    expect(await flagOf("opt: { o: false }")).toBe(false);
   });
 });

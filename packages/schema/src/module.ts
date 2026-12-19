@@ -316,6 +316,15 @@ export interface GwenKit {
 // ─── GwenModuleDefinition / GwenModule ───────────────────────────────────────
 
 /**
+ * A module's `features` as a function of its resolved options. The parameter is checked
+ * bivariantly, as `setup` of {@link GwenModuleDefinition} is, so `GwenModule<{ o: boolean }>`
+ * assigns to `GwenModule`.
+ */
+export type GwenModuleFeaturesFn<Options extends object = Record<string, unknown>> = {
+  bivarianceHack(options: Options): readonly GwenModuleFeature[];
+}["bivarianceHack"];
+
+/**
  * The definition object passed to `defineGwenModule()`.
  *
  * Describes a build-time module: its metadata, default options, and `setup`
@@ -366,9 +375,14 @@ export interface GwenModuleDefinition<Options extends object = Record<string, un
    * Optional features the module declares or needs, see {@link GwenModuleFeature}.
    * A name alone says the module needs that feature in every build.
    * A declaration with a `flag` makes the module own the feature; without one it adds `uses`
-   * to an existing feature. `@gwenjs/app` checks them and lists them.
+   * to an existing feature. `off: true` fixes the feature to `false`. `@gwenjs/app` checks them
+   * and lists them.
+   *
+   * A function gets the resolved options (user values merged with `defaults`) and returns the
+   * list. `@gwenjs/app` calls it once per module run. A function that throws, or returns
+   * something other than an array, is an `APP:CONFIG_INVALID` issue at `<module>.features`.
    */
-  features?: readonly GwenModuleFeature[];
+  features?: readonly GwenModuleFeature[] | GwenModuleFeaturesFn<Options>;
 
   /**
    * Checks resolved options for this module.

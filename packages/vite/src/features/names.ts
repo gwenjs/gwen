@@ -24,6 +24,8 @@ export interface ModuleFeatureInput {
   readonly required: boolean;
   /** The define the runtime reads. Present when the module owns the feature. */
   readonly flag?: string;
+  /** The module fixes the feature to `false`. */
+  readonly off?: true;
   readonly uses: readonly GwenFeatureRule[];
   readonly with: readonly string[];
   readonly packages: readonly string[];

@@ -69,7 +69,23 @@ export function prepareModules(
     if (key && !RESERVED_KEYS.has(key) && !owners.has(key)) owners.set(key, mod.meta.name);
   }
   const unique = [...new Map(all.map((entry) => [entry.mod.meta.name, entry.mod])).values()];
-  const plan = moduleFeatures(unique);
+  // The options of every module are resolved first: a `features` function reads them.
+  const runIssues: GwenConfigIssue[] = [];
+  const builtIn: ModuleRun[] = [];
+  const users: ModuleRun[] = [];
+  const seenNames = new Set<string>();
+  for (const entry of all) {
+    const moduleName = entry.mod.meta.name;
+    if (seenNames.has(moduleName)) continue;
+    seenNames.add(moduleName);
+    const run = resolveModuleRun(entry, record, owners, runIssues);
+    if (earlyMods.has(entry.mod)) builtIn.push(run);
+    else users.push({ ...run, label: entry.name });
+  }
+  const optionsByName = new Map(
+    [...builtIn, ...users].map((run) => [run.mod.meta.name, run.options]),
+  );
+  const plan = moduleFeatures(unique, (mod) => optionsByName.get(mod.meta.name) ?? {});
   const issues: GwenConfigIssue[] = [...featureIssues(record.features, plan.known), ...plan.issues];
   for (const key of Object.keys(record)) {
     if (RESERVED_KEYS.has(key) || owners.has(key)) continue;
@@ -102,17 +118,7 @@ export function prepareModules(
     }
     if (issue !== undefined) issues.push(issue);
   }
-  const builtIn: ModuleRun[] = [];
-  const users: ModuleRun[] = [];
-  const seenNames = new Set<string>();
-  for (const entry of all) {
-    const moduleName = entry.mod.meta.name;
-    if (seenNames.has(moduleName)) continue;
-    seenNames.add(moduleName);
-    const run = resolveModuleRun(entry, record, owners, issues);
-    if (earlyMods.has(entry.mod)) builtIn.push(run);
-    else users.push({ ...run, label: entry.name });
-  }
+  issues.push(...runIssues);
   if (issues.length === 0) features.start(plan.entries, plan.known, readConfigFile(config));
   return { issues, builtIn, users };
 }
