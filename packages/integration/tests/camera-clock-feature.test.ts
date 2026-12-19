@@ -57,8 +57,8 @@ function write(root: string, rel: string, code: string): void {
 }
 
 /**
- * A game of its own: `gwen.config.ts` lists the real camera-core module, the camera packages are
- * stubs that only export the names the game imports.
+ * A game of its own: `gwen.config.ts` lists the real camera-core module, its package is a
+ * stub that only exports the names the game imports.
  */
 function game(config: string, source: string): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-camera-clock-")));
@@ -101,11 +101,6 @@ function game(config: string, source: string): string {
     root,
     "node_modules/@gwenjs/core/scene.js",
     "export const defineScene = (name, setup, options) => ({ name, setup, options });\n",
-  );
-  stub("@gwenjs/camera2d", "export const use2DCamera = (o) => o;\n");
-  stub(
-    "@gwenjs/camera3d",
-    "export const use3DCamera = (o) => o;\nexport const getCamera3dHandle = (o) => o;\n",
   );
   write(
     root,
@@ -177,9 +172,6 @@ describe("module feature cameraRealClock", { timeout: TIMEOUT }, () => {
       "useCamera real": `${imports("useCamera", "@gwenjs/camera-core")}export const c = useCamera({ clock: "real" });\n`,
       "shake real": `${imports("addCameraShake", "@gwenjs/camera-core")}export const s = (e: unknown) => addCameraShake(e, 1, 1, { clock: "real" });\n`,
       setCameraClock: `${imports("setCameraClock", "@gwenjs/camera-core")}export const s = setCameraClock;\n`,
-      "use2DCamera real": `${imports("use2DCamera", "@gwenjs/camera2d")}export const c = use2DCamera({ clock: "real" });\n`,
-      "use3DCamera real": `${imports("use3DCamera", "@gwenjs/camera3d")}export const c = use3DCamera({ clock: "real" });\n`,
-      "getCamera3dHandle real": `${imports("getCamera3dHandle", "@gwenjs/camera3d")}export const c = getCamera3dHandle({ clock: "real" });\n`,
       "modal scene": `${imports("defineScene", "@gwenjs/core/scene")}export const Pause = defineScene("Pause", () => {}, { overlay: "modal" });\n`,
     };
     const reports: Record<string, Report | Error> = {};
