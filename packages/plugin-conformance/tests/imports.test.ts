@@ -330,6 +330,25 @@ describe("imports check", () => {
   );
 
   it(
+    "accepts startScenes from @gwenjs/core/testing in a test file and reports it in src",
+    { timeout: SLOW_TEST_MS },
+    async () => {
+      const text =
+        'import { startScenes } from "@gwenjs/core/testing";\nexport { startScenes };\n';
+      const report = await checkCopy(async (root) => {
+        await declarePeers(root, ["@gwenjs/core"]);
+        await writeSource(root, "src/a.ts", text);
+        await writeSource(root, "src/b.test.ts", text);
+        await writeDeep(root, "tests/c.ts", text);
+      });
+      const finding = only(report);
+      expect(finding.code).toBe(ConformanceErrorCodes.IMPORT_FORBIDDEN_ENTRY);
+      expect(finding.file).toBe("src/a.ts");
+      expect(finding.line).toBe(1);
+    },
+  );
+
+  it(
     "reports @gwenjs/core/dist/index.js and a relative path leaving the root",
     { timeout: SLOW_TEST_MS },
     async () => {

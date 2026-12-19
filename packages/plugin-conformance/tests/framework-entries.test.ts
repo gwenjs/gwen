@@ -178,6 +178,12 @@ describe("framework entries", () => {
     expect(FRAMEWORK_ENTRIES["@gwenjs/camera-core"]).toContain("CameraCorePlugin");
   });
 
+  it("the generated testing entry lists startScenes and SceneManifestRegistry", () => {
+    const names = FRAMEWORK_ENTRIES["@gwenjs/core/testing"] ?? [];
+    expect(names).toContain("startScenes");
+    expect(names).toContain("SceneManifestRegistry");
+  });
+
   it("lists the test-only entries and the keys the framework already provides", () => {
     expect([...FRAMEWORK_TEST_ONLY_ENTRIES].sort()).toEqual([
       "@gwenjs/core/node",
