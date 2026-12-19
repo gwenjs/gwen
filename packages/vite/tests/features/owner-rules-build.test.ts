@@ -5,7 +5,9 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { build } from "../isolated-server.js";
+import type { Plugin } from "vite";
+import { gwen } from "../../src/index.js";
+import { build, createServer } from "../isolated-server.js";
 import type { FeaturesOption } from "../../src/features/flags.js";
 import type { ModuleFeatureInput } from "../../src/features/names.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
@@ -197,3 +199,73 @@ describe(
     });
   },
 );
+
+/** Pre-bundles the assets package for the dev server; the engine stays outside the chunk. */
+function prebundleAssets(): Plugin {
+  return {
+    name: "test:prebundle-assets",
+    configResolved(config) {
+      config.optimizeDeps.include = ["scene-assets"];
+      config.optimizeDeps.exclude = ["@gwenjs/core"];
+      for (const environment of Object.values(config.environments)) {
+        environment.optimizeDeps.include = ["scene-assets"];
+        environment.optimizeDeps.exclude = ["@gwenjs/core"];
+      }
+    },
+  };
+}
+
+describe("gwen() — the pre-bundled package of a module on the dev server", () => {
+  it("a rule for scenePreload leaves the onPreload of the pre-bundled package out, as in a build", async () => {
+    write(
+      "gwen.config.ts",
+      `export default { modules: ["scene-assets"], features: { scenePreload: false } };\n`,
+    );
+    write(
+      "node_modules/scene-assets/package.json",
+      JSON.stringify({
+        name: "scene-assets",
+        version: "1.0.0",
+        type: "module",
+        exports: { ".": "./index.js", "./module": "./module.mjs" },
+      }),
+    );
+    write("node_modules/scene-assets/index.js", DIST);
+    write(
+      "node_modules/scene-assets/module.mjs",
+      `export default { meta: { name: "scene-assets" }, setup() {}, features: [{ name: "scenePreload", uses: [{ import: "useAsset", from: "scene-assets", what: "\`useAsset()\`" }] }] };\n`,
+    );
+    write(
+      "node_modules/@gwenjs/core/package.json",
+      JSON.stringify({
+        name: "@gwenjs/core",
+        version: "1.0.0",
+        type: "module",
+        exports: { "./scene": "./scene.js" },
+      }),
+    );
+    write(
+      "main.js",
+      `import { preload } from "scene-assets";\nexport const run = () => preload();\n`,
+    );
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      plugins: [...gwen(), prebundleAssets()],
+      server: { host: "127.0.0.1", port: 0 },
+    });
+    try {
+      await server.listen();
+      const page = await server.transformRequest("/main.js");
+      const dependency = /from "([^"]*\/deps\/[^"]*)"/.exec(page?.code ?? "")?.[1];
+      expect(dependency).toBeDefined();
+      // The chunk of the package calls onPreload(): not a use of the feature its module has a rule for.
+      await expect(server.transformRequest(dependency ?? "")).resolves.toMatchObject({
+        code: expect.stringContaining("onPreload"),
+      });
+    } finally {
+      await server.close();
+    }
+  }, 60_000);
+});
