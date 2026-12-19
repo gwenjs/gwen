@@ -3,7 +3,9 @@ export interface Fence {
   /** 1-based line of the opening fence. */
   line: number;
   language: string;
-  tag: "check" | "run" | null;
+  tag: "check" | "run" | "removed" | null;
+  /** Virtual path of the fence in its page project, from a `**<path>.ts**` line before it. */
+  sourcePath?: string;
   code: string;
 }
 
