@@ -41,7 +41,8 @@ function fixture(assertion: string): string {
   mkdirSync(join(root, "tests", "types"), { recursive: true });
   symlinkSync(join(packageDir, "node_modules"), join(root, "node_modules"), "dir");
   const block = devTypecheck();
-  const tsconfig = isRecord(block) && typeof block.tsconfig === "string" ? block.tsconfig : "tsconfig.test.json";
+  const tsconfig =
+    isRecord(block) && typeof block.tsconfig === "string" ? block.tsconfig : "tsconfig.test.json";
   writeFileSync(
     join(root, tsconfig),
     JSON.stringify({
@@ -63,7 +64,7 @@ function fixture(assertion: string): string {
   );
   writeFileSync(
     join(root, "tests", "types", "assertion.test-d.ts"),
-    `import { expectTypeOf } from "vitest";\n${assertion}\n`,
+    `import { expectTypeOf, it } from "vitest";\nit("holds", () => {\n  ${assertion}\n});\n`,
   );
   return root;
 }
@@ -94,7 +95,7 @@ describe.runIf(__GWEN_DEV__)("camera-core typecheck run", () => {
     expect(wrong.status).not.toBe(0);
 
     const right = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<string>();"));
-    expect(right.output).toContain("assertion.test-d.ts");
+    expect(right.output).toContain("1 passed");
     expect(right.status).toBe(0);
   });
 });
