@@ -21,7 +21,6 @@ import actorModule from "../src/actor/module.js";
 import systemModule from "../src/system/module.js";
 import sceneModule from "../src/scene/module.js";
 import tweenModule from "../src/tween/module.js";
-import routerModule from "../src/router/module.js";
 
 const ENTRIES: Record<string, object> = { root, system, actor, scene, tween };
 const ENTRY_NAMES = ["root", "system", "actor", "scene", "tween"] as const;
@@ -147,7 +146,6 @@ const SURFACE: Record<EntryName, Classification> = {
   scene: {
     prefixed: [
       "defineScene",
-      "defineSceneRouter",
       "useScenes",
       "useOwnerScene",
       "useSystem",
@@ -302,7 +300,6 @@ describe("composable surface", () => {
           !EASING_NAMES.includes(name),
       );
 
-    // The router has no entry of its own: its rows point at the scene entry.
     const modules: Record<string, { specifier: string; entry: object; rows: AutoImport[] }> = {
       actor: {
         specifier: "@gwenjs/core/actor",
@@ -317,10 +314,7 @@ describe("composable surface", () => {
       scene: {
         specifier: "@gwenjs/core/scene",
         entry: scene,
-        rows: [
-          ...(await autoImportsOf((gwen) => sceneModule.setup({}, gwen))),
-          ...(await autoImportsOf((gwen) => routerModule.setup({}, gwen))),
-        ],
+        rows: await autoImportsOf((gwen) => sceneModule.setup({}, gwen)),
       },
       tween: {
         specifier: "@gwenjs/core/tween",
@@ -393,15 +387,14 @@ describe("composable surface", () => {
     expect(naming).toEqual([]);
   });
 
-  it("the scene entry and its module export and import no useSceneRouter", async () => {
-    const rows = (await autoImportsOf((gwen) => routerModule.setup({}, gwen))).map(
+  it("the scene entry and its module export neither useSceneRouter nor defineSceneRouter", async () => {
+    const rows = (await autoImportsOf((gwen) => sceneModule.setup({}, gwen))).map(
       (row) => row.name,
     );
     expect({
-      exported: "useSceneRouter" in scene,
-      rows: rows.includes("useSceneRouter"),
-      defineKept: typeof new Map(Object.entries(scene)).get("defineSceneRouter"),
-    }).toEqual({ exported: false, rows: false, defineKept: "function" });
+      exported: ["useSceneRouter", "defineSceneRouter"].filter((name) => name in scene),
+      rows: rows.filter((name) => name === "useSceneRouter" || name === "defineSceneRouter"),
+    }).toEqual({ exported: [], rows: [] });
   });
 
   it("the README blocks and the generated entries name no useSceneRouter", () => {

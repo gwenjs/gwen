@@ -109,8 +109,12 @@ describe("gwen() config hook — optimizeDeps", () => {
     expect(config.optimizeDeps?.include).toContain("@gwenjs/core/system/module");
     expect(config.optimizeDeps?.include).toContain("@gwenjs/core/actor/module");
     expect(config.optimizeDeps?.include).toContain("@gwenjs/core/scene/module");
-    expect(config.optimizeDeps?.include).toContain("@gwenjs/core/router/module");
     expect(config.optimizeDeps?.include).toContain("@gwenjs/core/tween/module");
+  });
+
+  it("optimizeDeps.include omits the removed router subpath", async () => {
+    const config = await configFromTmp();
+    expect(config.optimizeDeps?.include).not.toContain("@gwenjs/core/router/module");
   });
 
   it("optimizeDeps.include holds bootstrap and hmr and drops internal", async () => {

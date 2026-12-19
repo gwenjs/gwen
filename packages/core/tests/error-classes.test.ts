@@ -29,7 +29,6 @@ const MODULES: Record<string, readonly string[]> = {
   "transform.ts": ["GwenTransformRefError"],
   "actor.ts": ["GwenActorError"],
   "hooks.ts": ["GwenHookNameError"],
-  "scene-router.ts": ["GwenSceneRouterError"],
 };
 
 function listedModules(): string[] {

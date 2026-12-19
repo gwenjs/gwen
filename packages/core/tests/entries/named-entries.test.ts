@@ -113,4 +113,21 @@ describe("named core entries", () => {
     expect(paths["@gwenjs/core/bootstrap"]).toEqual(["./packages/core/src/bootstrap.ts"]);
     expect(paths["@gwenjs/core/hmr"]).toEqual(["./packages/core/src/hmr-entry.ts"]);
   });
+
+  it("core has no router subpath", () => {
+    const tsconfig = readJson(`${repoRoot}tsconfig.base.json`);
+    const options = isRecord(tsconfig) ? tsconfig.compilerOptions : undefined;
+    const paths = isRecord(options) && isRecord(options.paths) ? options.paths : {};
+    const build = readFileSync(`${coreDir}vite.config.ts`, "utf8");
+    expect({
+      exported: exportKeys().includes("./router/module"),
+      snapshot: snapshotBlock("./router/module"),
+      path: paths["@gwenjs/core/router/module"],
+      buildEntry: build.includes("router/module"),
+    }).toEqual({ exported: false, snapshot: null, path: undefined, buildEntry: false });
+  });
+
+  it("the router module specifier does not load", async () => {
+    expect(await load("@gwenjs/core/router/module")).toBeNull();
+  });
 });

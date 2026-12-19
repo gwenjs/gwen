@@ -411,7 +411,7 @@ test("explain prints the layer of a core file", () => {
   });
 });
 
-const ORDER = "kernel bridge engine system actor scene router tween dev entries".split(" ");
+const ORDER = "kernel bridge engine system actor scene tween dev entries".split(" ");
 const KERNEL = `types/ utils/ logger/ internal/ core/ components/ context/ hooks/
   schema.ts disposable.ts cleanup-context.ts errors.generated.ts
   engine/engine-api.ts engine/config-error.ts engine/context.ts engine/entity-trace.ts
@@ -437,7 +437,7 @@ test("the committed map holds the core layers in order with record 0009", () => 
   assert.deepEqual(paths("kernel"), KERNEL);
   assert.deepEqual(paths("dev"), ["hmr/", "introspection/", "testing/"]);
   assert.deepEqual(paths("entries"), ENTRIES);
-  for (const name of ["bridge", "engine", "system", "actor", "scene", "router", "tween"])
+  for (const name of ["bridge", "engine", "system", "actor", "scene", "tween"])
     assert.deepEqual(paths(name), [`${name}/`], name);
   const adrs = readdirSync(join(root, "internals-docs/adr")).filter((n) => n.startsWith("0009-"));
   assert.equal(adrs.length, 1);
@@ -447,6 +447,19 @@ test("the committed map holds the core layers in order with record 0009", () => 
     env: gitEnv(),
   });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("the core layers hold no router layer", () => {
+  const parsed = JSON.parse(readFileSync(join(root, "architecture/map.json"), "utf8"));
+  const rule = parsed.rules.find((r) => r.kind === "layers");
+  const adr = readFileSync(join(root, "internals-docs/adr/0009-core-layers.md"), "utf8");
+  assert.deepEqual(
+    {
+      names: rule.layers.map((layer) => layer.name).filter((name) => name === "router"),
+      adr: /\brouter\b/.test(adr),
+    },
+    { names: [], adr: false },
+  );
 });
 
 test("the committed baseline holds no layers entry and the check passes", () => {

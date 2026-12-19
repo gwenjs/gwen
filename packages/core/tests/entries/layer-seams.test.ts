@@ -72,7 +72,7 @@ describe("layer seams", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("scene entry re-exports the router and scene/index.ts does not", () => {
+  it("the scene entry names no router and the router folder is gone", () => {
     const entry = textOf(join(src, "scene-entry.ts"));
     const names = [
       "defineSceneRouter",
@@ -85,10 +85,17 @@ describe("layer seams", () => {
       "TransitionEffect",
       "SceneInput",
     ];
-    const missing = names.filter((name) => !new RegExp(`\\b${name}\\b`).test(entry));
-    expect(missing).toEqual([]);
-    expect(importsOf(join(src, "scene-entry.ts"), "router/")).not.toEqual([]);
-    expect(importsOf(join(src, "scene", "index.ts"), "router/")).toEqual([]);
+    const snapshot: unknown = JSON.parse(
+      readFileSync(join(coreDir, "public-api.snap.json"), "utf8"),
+    );
+    const block = isRecord(snapshot) ? snapshot["./scene"] : undefined;
+    const listed = isRecord(block) ? [block.values, block.types].flat() : [];
+    expect({
+      inEntry: names.filter((name) => new RegExp(`\\b${name}\\b`).test(entry)),
+      inSnapshot: names.filter((name) => listed.includes(name)),
+      routerImports: importsOf(join(src, "scene-entry.ts"), "router/"),
+      folder: existsSync(join(src, "router")),
+    }).toEqual({ inEntry: [], inSnapshot: [], routerImports: [], folder: false });
   });
 
   it("tests outside the router pins name no router composable", () => {
