@@ -5,7 +5,6 @@ import { CoreErrorCodes } from "../../src/errors.generated.js";
 import type { EngineErrorPayload } from "../../src/index.js";
 import type { GwenEngine } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
 import { defineScene, onEnter, useScenes } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 
@@ -14,7 +13,6 @@ const engines: GwenEngine[] = [];
 async function boot(): Promise<{ engine: GwenEngine; seen: EngineErrorPayload[] }> {
   const engine = await createEngine();
   engines.push(engine);
-  await engine.use(SceneEnginePlugin());
   const seen: EngineErrorPayload[] = [];
   engine.hooks.hook("engine:error", (payload) => {
     seen.push(payload);

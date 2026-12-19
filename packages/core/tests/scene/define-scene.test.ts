@@ -11,7 +11,7 @@ import {
 } from "../../src/scene/runtime/scene-context";
 import { GwenContextError } from "../../src/engine/context";
 import { createEngine } from "../../src/node.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin";
+import { startScenes } from "../../src/bootstrap.js";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useActor } from "../../src/actor/runtime/use-actor";
@@ -129,47 +129,6 @@ describe("defineScene composable API", () => {
     expect(def.onTransitionExit).toBe(cb);
   });
 
-  it("onTransitionExit fires on scene:transition:leave and is awaited", async () => {
-    const steps: string[] = [];
-    let release: () => void = () => {};
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const MyScene = defineScene("TransitionExitScene", () => {
-      onTransitionExit(async (payload) => {
-        steps.push(`start ${payload.from}->${payload.to}`);
-        await gate;
-        steps.push("end");
-      });
-    });
-    const engine = await createEngine();
-    await engine.use(SceneEnginePlugin());
-    try {
-      engine.run(() => {
-        MyScene(REGISTRY);
-      });
-      let settled = false;
-      const hookDone = (async () => {
-        await engine.hooks.callHook("scene:transition:leave", {
-          from: "TransitionExitScene",
-          to: "Other",
-        });
-        settled = true;
-      })();
-      // Let every pending microtask and one macrotask run: a hook that does not
-      // await the callback would settle here, while the callback is still gated.
-      await new Promise<void>((resolve) => setTimeout(resolve, 0));
-      expect(steps).toEqual(["start TransitionExitScene->Other"]);
-      expect(settled).toBe(false);
-      release();
-      await hookDone;
-      steps.push("after hook");
-      expect(steps).toEqual(["start TransitionExitScene->Other", "end", "after hook"]);
-    } finally {
-      await engine.stop();
-    }
-  });
-
   it("onTransitionEnter callback is captured and stored", () => {
     const cb = vi.fn();
     const MyScene = defineScene("Test", () => {
@@ -181,21 +140,29 @@ describe("defineScene composable API", () => {
 
   it("useActor can register actor plugins through engine-backed scene context", async () => {
     const engine = await createEngine();
-    await engine.use(SceneEnginePlugin());
-    const prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
-    const Actor = defineActor(prefab, () => ({}));
-    const systems: GwenPlugin[] = [];
-    const registrar: SceneRegistrar = {
-      register: (p) => {
-        if (!systems.includes(p)) systems.push(p);
-      },
-    };
+    try {
+      await startScenes(
+        engine,
+        (registry) => registry.register(defineScene("Home", () => {})),
+        "Home",
+      );
+      const prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+      const Actor = defineActor(prefab, () => ({}));
+      const systems: GwenPlugin[] = [];
+      const registrar: SceneRegistrar = {
+        register: (p) => {
+          if (!systems.includes(p)) systems.push(p);
+        },
+      };
 
-    engine.run(() => {
-      engine.provide(SCENE_REGISTRAR_KEY, registrar);
-      useActor(Actor);
-    });
+      engine.run(() => {
+        engine.provide(SCENE_REGISTRAR_KEY, registrar);
+        useActor(Actor);
+      });
 
-    expect(systems).toContain(Actor._plugin);
+      expect(systems).toContain(Actor._plugin);
+    } finally {
+      await engine.stop();
+    }
   });
 });

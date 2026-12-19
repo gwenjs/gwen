@@ -61,14 +61,12 @@ describe("built-in scene and tween modules", () => {
 
   it("the declared exports exist", async () => {
     const mod = await import("../../src/bootstrap.js");
-    expect(typeof mod.SceneEnginePlugin).toBe("function");
+    expect(typeof mod.startScenes).toBe("function");
     expect(typeof mod.TweenPlugin).toBe("function");
-    if (typeof mod.SceneEnginePlugin !== "function" || typeof mod.TweenPlugin !== "function") {
-      throw new Error("expected plugin factories");
+    if (typeof mod.TweenPlugin !== "function") {
+      throw new Error("expected the TweenPlugin factory");
     }
-    const scene = mod.SceneEnginePlugin();
     const tween = mod.TweenPlugin();
-    expect(scene.name.length).toBeGreaterThan(0);
     expect(tween.name.length).toBeGreaterThan(0);
   });
 });
