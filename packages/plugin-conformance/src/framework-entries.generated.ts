@@ -82,7 +82,6 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "CoreWasmErrorCode",
     "CreateLoggerOptions",
     "EngineCapacity",
-    "EngineConfig",
     "EngineErrorBus",
     "EngineErrorPayload",
     "EngineFrame",

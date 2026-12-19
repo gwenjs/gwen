@@ -59,7 +59,7 @@ Later layers win.
 
 | Layer | Source | What it sets |
 |---|---|---|
-| L0 | Package defaults (`defaults` on the module) | Starting values for that module's section |
+| L0 | Package defaults (`defaults` on the module; `ENGINE_DEFAULTS` from `@gwenjs/schema` for `engine`) | Starting values for that module's section |
 | Derived | `engine.variant` | A default under L1, chosen from the modules you list. With `@gwenjs/physics2d` or `@gwenjs/physics3d` listed, a different variant is `APP:CONFIG_CONFLICT`. Otherwise the value in the file wins |
 | L1 | The matching section in `gwen.config.ts` | Your values, over L0 |
 

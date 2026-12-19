@@ -1,11 +1,5 @@
 import type { GwenModule } from "@gwenjs/schema";
 
-declare module "@gwenjs/schema" {
-  interface GwenModuleOptions {
-    system?: Record<string, never>; // reserved — no options yet
-  }
-}
-
 export default {
   meta: { name: "@gwenjs/core:system" },
   setup(_opts, gwen) {

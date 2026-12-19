@@ -59,7 +59,7 @@ La couche la plus haute l'emporte.
 
 | Couche | Source | Rôle |
 |---|---|---|
-| L0 | Défauts du paquet (`defaults` du module) | Valeurs de départ de la section |
+| L0 | Défauts du paquet (`defaults` du module ; `ENGINE_DEFAULTS` de `@gwenjs/schema` pour `engine`) | Valeurs de départ de la section |
 | Dérivée | `engine.variant` | Un défaut sous L1, déduit des modules listés. Avec `@gwenjs/physics2d` ou `@gwenjs/physics3d` listé, une autre variante est `APP:CONFIG_CONFLICT`. Sinon la valeur du fichier l'emporte |
 | L1 | La section du même nom dans `gwen.config.ts` | Vos valeurs, au-dessus de L0 |
 

@@ -12,7 +12,6 @@
 import { installDev } from "./dev-install.js";
 
 export type { EntityId, ComponentType, ComponentAccessor, Vector2D, Color } from "./types/entity";
-export type { EngineConfig } from "./types/engine-config";
 
 export { createEntityId, unpackEntityId } from "./types/entity";
 

@@ -81,7 +81,7 @@ import { PluginManager } from "../plugin-system/plugin-manager";
 **From root level:**
 
 ```typescript
-import type { EngineConfig } from "../types";
+import type { EntityId } from "../types";
 import { schema } from "../schema";
 ```
 
