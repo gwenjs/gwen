@@ -621,6 +621,9 @@ jobs:
       - name: Core perf gates
         if: needs.changes.outputs.bench_core == 'true'
         run: pnpm --filter @gwenjs/core exec vitest run --dir bench
+      - name: Core scene frame gate
+        if: needs.changes.outputs.bench_core == 'true'
+        run: pnpm --filter @gwenjs/core exec vitest run --config bench/scene-frame.config.ts --project prod
       - name: ECS benchmarks — core
         if: needs.changes.outputs.bench_core == 'true'
         run: pnpm bench:core:ci
