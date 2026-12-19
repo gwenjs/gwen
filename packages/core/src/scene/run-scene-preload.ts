@@ -26,14 +26,15 @@ type EngineParts = GwenEngineHooksFacet & GwenEngineStatsFacet;
  * @param engine - Engine whose hooks receive the preload.
  * @param from - Scene being left, or `null` when the first scene is activated.
  * @param to - Scene being preloaded.
- * @param verb - Navigator verb that asked for the move; the error names it. Unused for the first scene.
+ * @param verb - Navigator verb that asked for the move; required with a scene being left, and the error names it; the first scene has none.
  */
 export async function runScenePreload(
   engine: EngineParts,
-  from: GwenSceneName | null,
-  to: GwenSceneName,
-  verb?: ScenePreloadVerb,
+  ...target:
+    | [from: null, to: GwenSceneName]
+    | [from: GwenSceneName, to: GwenSceneName, verb: ScenePreloadVerb]
 ): Promise<void> {
+  const [from, to, verb] = target;
   const tasks = new Map<string, { loaded: number; total: number }>();
   let settled = false;
   let last = 0;
