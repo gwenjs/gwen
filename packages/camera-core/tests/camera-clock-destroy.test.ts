@@ -13,7 +13,7 @@ import { getCameraStores } from "../src/camera-stores.js";
 import { addCameraShake } from "../src/engine-verbs.js";
 import { useCamera } from "../src/use-camera.js";
 import { closeEngines, makeEngine } from "./helpers/camera-harness.js";
-import { realClockIds } from "./helpers/clock-api.js";
+import { getRealClockCameras } from "../src/clock.js";
 
 afterEach(closeEngines);
 
@@ -41,14 +41,14 @@ describe("real-clock camera cleanup", () => {
     const idA = await realCamera(engineA);
     const idB = await realCamera(engineB);
     expect(idA).toBe(idB);
-    expect(realClockIds(engineA)).toEqual([idA]);
+    expect([...getRealClockCameras(engineA)]).toEqual([idA]);
     expect(realShakes(engineA)).toEqual([idA]);
 
     engineA.destroyEntity(idA);
 
-    expect(realClockIds(engineA)).toEqual([]);
+    expect([...getRealClockCameras(engineA)]).toEqual([]);
     expect(realShakes(engineA)).toEqual([]);
-    expect(realClockIds(engineB)).toEqual([idB]);
+    expect([...getRealClockCameras(engineB)]).toEqual([idB]);
     expect(realShakes(engineB)).toEqual([idB]);
   });
 });
