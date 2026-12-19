@@ -95,7 +95,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const { realCameras, realShakes } = cameraStores;
   const targets = getCameraTargetReader(engine);
   const cameras = useCameraManager();
-  const _viewports = useViewportManager();
+  const viewports = useViewportManager();
 
   // The cameras come from chunk columns. Each optional component of a camera is found by entity
   // reference through a component lookup. A lookup's `columns` are a
@@ -127,6 +127,8 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   // per-viewport tracking for semantic hook emission
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
+  // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
+  const warnedNoCamera = new Set<string>();
 
   // The follows that lost their target, by camera, and the events of this pass. The hook fires
   // after the camera loop, where a handler can change the world at once.
@@ -506,6 +508,21 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       if (!currentActivePerViewport.has(viewportId)) {
         activeEntityPerViewport.delete(viewportId);
         emit("camera:deactivate", { viewportId });
+        if (
+          __GWEN_DEV__ &&
+          viewports.get(viewportId) !== undefined &&
+          !warnedNoCamera.has(viewportId)
+        ) {
+          warnedNoCamera.add(viewportId);
+          engine.logger.warn(
+            `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
+            {
+              // A literal, not `CameraErrorCodes`: the code table stays whole in a production build.
+              code: "CAMERA:NO_ACTIVE_CAMERA",
+              hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
+            },
+          );
+        }
       }
     }
 

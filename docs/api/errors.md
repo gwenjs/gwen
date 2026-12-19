@@ -767,6 +767,10 @@ Cause. `clock: "real"` was used while the build feature `cameraRealClock` is off
 
 Cause. A camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) got an id that is destroyed or has no `Camera` component. Nothing is written. Fix. Add the `Camera` component to the entity, or pass the id of a live camera.
 
+### CAMERA:NO_ACTIVE_CAMERA {#camera-no-active-camera}
+
+Warn only, in a dev build, through `engine.logger.warn`. A viewport that had an active camera lost it, and the viewport still exists. Logged once per viewport and per engine, with one `camera:deactivate`. Never thrown. Call `use2DCamera()` or `use3DCamera()` in the scene, or ignore it for a scene with no world (a menu).
+
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 
 Warn only. Declared on `CameraErrorCodes` and never thrown (`packages/camera-core/src/errors.ts`).

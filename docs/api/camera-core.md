@@ -302,7 +302,7 @@ Strings and complex objects cannot be stored in SoA buffers. The maps (`viewport
 | Hook | Payload | When |
 |---|---|---|
 | `camera:activate` | `{ viewportId: string, entityId: EntityId }` | First time a camera becomes active on a viewport |
-| `camera:deactivate` | `{ viewportId: string }` | Active camera deactivated with no replacement |
+| `camera:deactivate` | `{ viewportId: string }` | Active camera deactivated with no replacement. In a dev build the viewport also logs `CAMERA:NO_ACTIVE_CAMERA` once |
 | `camera:switch` | `{ viewportId: string, from: EntityId, to: EntityId }` | Active camera changes from one entity to another |
 | `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" \| "dormant" }` | A camera loses the target it follows, once; the camera keeps its last position (see [Follow](#follow)) |
 

@@ -302,7 +302,7 @@ Les chaînes et les objets complexes ne peuvent pas être stockés dans les buff
 | Hook | Payload | Quand |
 |---|---|---|
 | `camera:activate` | `{ viewportId: string, entityId: EntityId }` | Première fois qu'une caméra devient active sur un viewport |
-| `camera:deactivate` | `{ viewportId: string }` | La caméra active est désactivée sans remplacement |
+| `camera:deactivate` | `{ viewportId: string }` | La caméra active est désactivée sans remplacement. En build dev, le viewport journalise aussi `CAMERA:NO_ACTIVE_CAMERA`, une fois |
 | `camera:switch` | `{ viewportId: string, from: EntityId, to: EntityId }` | La caméra active change d'une entité à une autre |
 | `camera:follow-lost` | `{ cameraId: EntityId, targetId: EntityId, reason: "destroyed" \| "no-transform" \| "dormant" }` | Une caméra perd la cible qu'elle suit, une seule fois ; la caméra garde sa dernière position (voir [Suivi de cible](#suivi-de-cible)) |
 
