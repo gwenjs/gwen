@@ -1,70 +1,34 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 
-function listTs(dir: string): string[] {
-  const files: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+/** Every `.ts` file under `dir`, as a path relative to `src`. */
+const listTs = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) files.push(...listTs(full));
-    else if (entry.name.endsWith(".ts")) files.push(full);
-  }
-  return files.sort();
-}
+    if (entry.isDirectory()) return listTs(full);
+    return entry.name.endsWith(".ts") ? [path.relative(src, full)] : [];
+  });
 
-/**
- * What a file reads that it does not own: `x["_name"]` or `x._name` where `x` is not `this`
- * (a file reads its own privates through `this`, `layer-manager.ts` included), and any
- * mention of `onCleanupIfActive`.
- */
-function offences(file: string): string[] {
-  const source = ts.createSourceFile(
-    file,
-    readFileSync(file, "utf8"),
-    ts.ScriptTarget.Latest,
-    true,
-  );
-  const own = path.basename(file) === "layer-manager.ts";
-  const found: string[] = [];
-  const at = (node: ts.Node, what: string): void => {
-    const { line } = source.getLineAndCharacterOfPosition(node.getStart());
-    found.push(`${path.relative(src, file)}:${line + 1} ${what}`);
-  };
-  const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && node.text === "onCleanupIfActive") at(node, "onCleanupIfActive");
-    if (!own) {
-      if (
-        ts.isElementAccessExpression(node) &&
-        node.expression.kind !== ts.SyntaxKind.ThisKeyword &&
-        ts.isStringLiteralLike(node.argumentExpression) &&
-        node.argumentExpression.text.startsWith("_")
-      ) {
-        at(node, `["${node.argumentExpression.text}"]`);
-      }
-      if (
-        ts.isPropertyAccessExpression(node) &&
-        node.expression.kind !== ts.SyntaxKind.ThisKeyword &&
-        node.name.text.startsWith("_")
-      ) {
-        at(node, `.${node.name.text}`);
-      }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  return found;
-}
+// `x["_name"]` and `x._name` where `x` is not `this`; `layer-manager.ts` reads its own state.
+const PRIVATE_READ = /\["_\w+"\]|(?<!\bthis)(?<=[\w)\]])\._\w+/;
 
 describe("source scan of the scope-owned code", () => {
   it("src has no private read", () => {
     const files = listTs(src);
-    const hits = files.flatMap(offences);
+    const hits = files.flatMap((file) =>
+      readFileSync(path.join(src, file), "utf8")
+        .split("\n")
+        .flatMap((line, index) => {
+          const privateRead = file !== "layer-manager.ts" && PRIVATE_READ.test(line);
+          return privateRead || line.includes("onCleanupIfActive") ? [`${file}:${index + 1}`] : [];
+        }),
+    );
 
     expect(hits).toEqual([]);
-    expect(files.map((file) => path.relative(src, file))).toContain("use-layer-parallax.ts");
+    expect(files).toContain("use-layer-parallax.ts");
   });
 });
