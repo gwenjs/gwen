@@ -55,4 +55,25 @@ describe(`${manifest.name} public API`, () => {
     const types = snapshot["."].types;
     expect(types).toEqual(expect.arrayContaining(["CollisionContact", "SensorState"]));
   });
+
+  it("the snapshot lists the core option names and no Options3D name", () => {
+    const snapshot = JSON.parse(
+      readFileSync(path.join(pkgRoot, "public-api.snap.json"), "utf8"),
+    ) as {
+      ".": { types: string[]; values: string[] };
+    };
+    const root = snapshot["."];
+    const exported = new Set([...root.types, ...root.values]);
+    const core = [
+      "BoxColliderOptions",
+      "SphereColliderOptions",
+      "CapsuleColliderOptions",
+      "StaticBodyOptions",
+      "DynamicBodyOptions",
+      "KinematicBodyOptions",
+    ];
+    const old = core.map((name) => `${name}3D`);
+    expect(core.filter((name) => !exported.has(name))).toEqual([]);
+    expect(old.filter((name) => exported.has(name))).toEqual([]);
+  });
 });
