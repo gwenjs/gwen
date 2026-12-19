@@ -755,6 +755,14 @@ Cause. An option of `setCameraFollow` is out of range: `lerp` is not a number fr
 
 Cause. An argument of `addCameraShake` (or `useCamera().shake`) is out of range: `intensity` or `maxOffset` is negative or not finite, `decay` is 0 or less, or `maxAngle` is outside 0 to PI. Nothing is stored. Fix. Pass pixels (orthographic) or world units (perspective) for `maxOffset`, and radians for `maxAngle`: `10` is degrees.
 
+### CAMERA:INVALID_CLOCK {#camera-invalid-clock}
+
+Cause. A `clock` option or argument is not `"sim"` or `"real"`: `useCamera`, `addCameraShake` (the `clock` option) or `setCameraClock`. Thrown in a dev build only, before anything is written. A production build never throws and reads `"sim"`. Fix. Pass `"sim"` (stops with the game) or `"real"` (never stops), or leave `clock` out.
+
+### CAMERA:FEATURE_DISABLED {#camera-feature-disabled}
+
+Cause. `clock: "real"` was used while the build feature `cameraRealClock` is off. Thrown in a dev build only, by `useCamera`, `addCameraShake` and `setCameraClock`. A production build never throws and reads `"sim"`. Fix. Set `features.cameraRealClock = true` in gwen.config.ts, or remove `clock: "real"`.
+
 ### CAMERA:NOT_A_CAMERA {#camera-not-a-camera}
 
 Cause. A camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) got an id that is destroyed or has no `Camera` component. Nothing is written. Fix. Add the `Camera` component to the entity, or pass the id of a live camera.

@@ -14,6 +14,10 @@ export const CameraErrorCodes = {
   INVALID_FOLLOW_OPTIONS: "CAMERA:INVALID_FOLLOW_OPTIONS",
   /** An argument of `addCameraShake` (or `useCamera().shake`) is out of range: `intensity` or `maxOffset` is negative or not finite, `decay` is 0 or less, or `maxAngle` is outside 0 to PI. Nothing is stored. */
   INVALID_SHAKE_OPTIONS: "CAMERA:INVALID_SHAKE_OPTIONS",
+  /** A `clock` option or argument is not `"sim"` or `"real"`: `useCamera`, `addCameraShake` (the `clock` option) or `setCameraClock`. Thrown in a dev build only, before anything is written. A production build never throws and reads `"sim"`. */
+  INVALID_CLOCK: "CAMERA:INVALID_CLOCK",
+  /** `clock: "real"` was used while the build feature `cameraRealClock` is off. Thrown in a dev build only, by `useCamera`, `addCameraShake` and `setCameraClock`. A production build never throws and reads `"sim"`. */
+  FEATURE_DISABLED: "CAMERA:FEATURE_DISABLED",
   /** A camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) got an id that is destroyed or has no `Camera` component. Nothing is written. */
   NOT_A_CAMERA: "CAMERA:NOT_A_CAMERA",
   PERSPECTIVE_FALLBACK: "CAMERA:PERSPECTIVE_FALLBACK",

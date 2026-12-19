@@ -21,6 +21,7 @@ export {
   CameraViewportNotFoundError,
   CameraEmptyPathError,
   CameraInvalidShakeOptionsError,
+  CameraInvalidClockError,
   CameraNotACameraError,
   CameraFollowTargetDeadError,
   CameraFollowTargetDormantError,
@@ -71,6 +72,16 @@ export {
   clearCameraFollow,
   getCameraFollow,
 } from "./engine-verbs";
+
+// Camera clock: `"sim"` stops with the game, `"real"` never stops
+export {
+  setCameraClock,
+  getCameraClock,
+  initCameraClock,
+  assertCameraClock,
+  getRealClockCameras,
+  type CameraClock,
+} from "./clock";
 
 export { OrthographicCameraPrefab, PerspectiveCameraPrefab } from "./camera-prefabs";
 export { useCamera } from "./use-camera";
