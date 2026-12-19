@@ -18,6 +18,7 @@
       "UnknownLayerError",
       "defineRendererService",
       "useCameraManager",
+      "useLayerParallax",
       "useScreen",
       "useViewportManager",
       "writeCameraViews"

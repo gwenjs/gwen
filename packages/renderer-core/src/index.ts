@@ -88,6 +88,7 @@ export { useCameraManager } from "./use-camera-manager.js";
 // ── ViewportManager ──────────────────────────────────────────────────────────
 export type { ViewportManager } from "./viewport-manager.js";
 export { useViewportManager } from "./use-viewport-manager.js";
+export { useLayerParallax } from "./use-layer-parallax.js";
 
 // ── ScreenPlugin ─────────────────────────────────────────────────────────────
 export {

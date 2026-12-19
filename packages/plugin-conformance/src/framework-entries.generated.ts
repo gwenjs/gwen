@@ -742,6 +742,7 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "WorldTransform",
     "defineRendererService",
     "useCameraManager",
+    "useLayerParallax",
     "useScreen",
     "useViewportManager",
     "writeCameraViews",
