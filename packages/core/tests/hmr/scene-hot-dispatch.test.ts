@@ -4,7 +4,6 @@
  */
 
 import { afterEach, describe, expect, it } from "vitest";
-import type { GwenErrorPayload } from "@gwenjs/schema";
 
 import { defineActor } from "../../src/actor/runtime/define-actor";
 import { definePrefab } from "../../src/actor/runtime/define-prefab";
@@ -14,11 +13,9 @@ import { unwrapEngine } from "../../src/engine/engine-local.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { onCleanup } from "../../src/cleanup-context";
 import { hotReplaceScene } from "../../src/hmr-entry.js";
-import { sceneRecordOf } from "../../src/hmr/scene-installs.js";
 import { createEngine } from "../../src/node.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin";
 import { defineScene } from "../../src/scene/runtime/define-scene";
-import type { SceneDefinition, SceneFactory } from "../../src/scene/runtime/define-scene";
+import type { SceneFactory } from "../../src/scene/runtime/define-scene";
 import { onEnter, onExit } from "../../src/scene/runtime/scene-context";
 import * as sceneHot from "../../src/scene/runtime/scene-hot.js";
 import { stubValue } from "../helpers/stub-component";
@@ -30,10 +27,10 @@ import {
   stopEngines,
 } from "../scene/support/scene-nav-harness.js";
 
-const plainEngines: GwenEngine[] = [];
+const handEngines: GwenEngine[] = [];
 
 afterEach(async () => {
-  for (const engine of plainEngines.splice(0)) await engine.stop();
+  for (const engine of handEngines.splice(0)) await engine.stop();
   await stopEngines();
 });
 
@@ -43,22 +40,12 @@ function holding(name: string): unknown[] {
   return sceneHot.sceneEnginesHolding(name).map((engine) => unwrapEngine(engine));
 }
 
-/** An engine of the old body: the scene plugin, and the scene installed by hand like the generated entry. */
-async function plainEngine(scene: SceneFactory): Promise<GwenEngine> {
+/** An engine that ran `scene` by hand, without `startScenes`. */
+async function handEngine(scene: SceneFactory): Promise<GwenEngine> {
   const engine = await createEngine();
-  plainEngines.push(engine);
-  await engine.use(SceneEnginePlugin());
-  const def: SceneDefinition = engine.run(() => scene({ register: () => {} }));
-  bootstrap.registerSceneHandles(engine, def.name, def.handles);
-  await engine.hooks.callHook("scene:enter", def.name);
+  handEngines.push(engine);
+  engine.run(() => scene({ register: () => {} }));
   return engine;
-}
-
-/** The errors an engine reports from now on. */
-function errorsOf(engine: GwenEngine): GwenErrorPayload[] {
-  const seen: GwenErrorPayload[] = [];
-  engine.errors.on((event) => void seen.push(event));
-  return seen;
 }
 
 describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
@@ -196,41 +183,6 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
     expect(log).toEqual(["v1:exit", "v1:destroy", "v2:factory", "v2:enter"]);
   });
 
-  it("one call swaps a startScenes engine and a plain engine", async () => {
-    const log: string[] = [];
-    const menu = (tag: string): SceneFactory =>
-      defineScene("Menu", () => {
-        onEnter((_params, info) => {
-          log.push(`${tag}:${info?.fresh === true ? "fresh" : "woken"}`);
-        });
-      });
-    const v1 = menu("v1");
-    const plain = await plainEngine(v1);
-    plain.createEntity();
-    const runtime = await boot();
-    await bootstrap.startScenes(runtime, manifestOf(v1), undefined);
-    await navigatorOf(runtime).replace("Menu");
-    log.length = 0;
-    const v2 = menu("v2");
-
-    const report = await hotReplaceScene(v1, v2);
-
-    const engines = sceneRecordOf(v2)?.engines;
-    expect({
-      report,
-      log,
-      entities: plain.getStats().entityCount,
-      plainMoved: engines?.has(plain),
-      runtimeMoved: engines?.has(runtime),
-    }).toEqual({
-      report: { status: "applied", kind: "scene", name: "Menu", count: 2 },
-      log: ["v2:fresh"],
-      entities: 1,
-      plainMoved: true,
-      runtimeMoved: false,
-    });
-  });
-
   it("two startScenes engines are both swapped", async () => {
     const log: string[] = [];
     const level = (tag: string): SceneFactory =>
@@ -261,52 +213,24 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
     });
   });
 
-  it("a throwing next on a startScenes engine is reported and the plain engine is swapped", async () => {
+  it("a scene run by hand on an engine without startScenes is not swapped", async () => {
     const log: string[] = [];
-    const typo = new Error("typo in the scene");
-    const menu = (broken: boolean): SceneFactory =>
+    const menu = (tag: string): SceneFactory =>
       defineScene("Menu", () => {
+        log.push(`${tag}:factory`);
         onEnter(() => {
-          if (broken) throw typo;
-          log.push("v1");
+          log.push(`${tag}:enter`);
         });
       });
-    const v1 = menu(false);
-    const plain = await plainEngine(v1);
-    const runtime = await boot();
-    await bootstrap.startScenes(runtime, manifestOf(v1), undefined);
-    await navigatorOf(runtime).replace("Menu");
-    const reported = errorsOf(runtime);
-    const v2 = menu(true);
+    const v1 = menu("v1");
+    await handEngine(v1);
+    log.length = 0;
 
-    const report = await rejectionOf(hotReplaceScene(v1, v2));
+    const report = await hotReplaceScene(v1, menu("v2"));
 
-    expect({
-      report,
-      reported: reported.map((event) => ({
-        code: event.code,
-        source: event.source,
-        message: event.message,
-        hook: event.context?.hook,
-      })),
-      current: navigatorOf(runtime).current,
-      plainMoved: sceneRecordOf(v2)?.engines.has(plain),
-      runtimeMoved: sceneRecordOf(v2)?.engines.has(runtime),
-      alive: runtime.state === "running" || runtime.state === "idle",
-    }).toEqual({
-      report: { status: "applied", kind: "scene", name: "Menu", count: 1 },
-      reported: [
-        {
-          code: "CORE:PLUGIN_RUNTIME_ERROR",
-          source: "scene:Menu",
-          message: "typo in the scene",
-          hook: "scene:enter",
-        },
-      ],
-      current: null,
-      plainMoved: true,
-      runtimeMoved: false,
-      alive: true,
+    expect({ report, log }).toEqual({
+      report: { status: "applied", kind: "scene", name: "Menu", count: 0 },
+      log: [],
     });
   });
 });
