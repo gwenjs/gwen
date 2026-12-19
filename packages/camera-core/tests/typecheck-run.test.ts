@@ -87,7 +87,6 @@ afterEach(() => {
   for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-// The dev and prod projects both run this test. Each run has its own temp dir, so they never meet.
 it("a wrong expectTypeOf in tests/types fails vitest run", { timeout: 60_000 }, () => {
   const wrong = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<number>();"));
   expect(wrong.output).toContain("assertion.test-d.ts");
