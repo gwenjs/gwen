@@ -15,6 +15,11 @@ export interface FrameworkProviderTable {
   readonly plugins: Readonly<Record<string, PluginDeclaration>>;
   /** A row here declares `provides` with its own key, so a second consumer finds it installed. */
   readonly services: Readonly<Record<string, PluginDeclaration>>;
+  /**
+   * Plugin name to the specifier of the module that owns its features. The build reads that
+   * module's `features` so a module can extend one; its `setup` never runs.
+   */
+  readonly modules?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -24,4 +29,5 @@ export interface FrameworkProviderTable {
 export const FRAMEWORK_PROVIDERS = {
   plugins: { "camera-core": { src: "@gwenjs/camera-core", export: "CameraCorePlugin" } },
   services: {},
+  modules: { "camera-core": "@gwenjs/camera-core/module" },
 } as const satisfies FrameworkProviderTable;

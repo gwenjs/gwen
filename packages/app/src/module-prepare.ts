@@ -52,6 +52,7 @@ export function prepareModules(
   defaults: readonly LoadedModule[],
   loaded: readonly LoadedModule[],
   features: FeatureRegistry,
+  featureSources: readonly GwenModule[] = [],
 ) {
   const record = recordOf(config);
   const all: LoadedModule[] = [
@@ -85,7 +86,11 @@ export function prepareModules(
   const optionsByName = new Map(
     [...builtIn, ...users].map((run) => [run.mod.meta.name, run.options]),
   );
-  const plan = moduleFeatures(unique, (mod) => optionsByName.get(mod.meta.name) ?? {});
+  const plan = moduleFeatures(
+    unique,
+    (mod) => optionsByName.get(mod.meta.name) ?? {},
+    featureSources,
+  );
   const issues: GwenConfigIssue[] = [...featureIssues(record.features, plan.known), ...plan.issues];
   for (const key of Object.keys(record)) {
     if (RESERVED_KEYS.has(key) || owners.has(key)) continue;

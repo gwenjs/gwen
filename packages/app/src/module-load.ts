@@ -5,6 +5,7 @@
 import { GwenError } from "@gwenjs/schema";
 import { validateGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import { AppErrorCodes, causeText } from "./error-codes";
+import type { FrameworkProviderTable } from "./framework-providers";
 
 /**
  * `APP:MODULE_LOAD_FAILED` for a package import.
@@ -47,4 +48,14 @@ export async function loadDefaultModule(specifier: string): Promise<GwenModule> 
       : undefined) ?? value;
   validateGwenModule(definition, specifier);
   return definition;
+}
+
+/**
+ * Loads the module of each framework provider row that names one. The build reads their
+ * `features`; their `setup` never runs. Rows keep the order of the table.
+ */
+export function loadProviderModules(table: FrameworkProviderTable): Promise<GwenModule[]> {
+  return Promise.all(
+    Object.values(table.modules ?? {}).map((specifier) => loadDefaultModule(specifier)),
+  );
 }
