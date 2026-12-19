@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { CoreErrorCodes, emit } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
 import { startScenes } from "../../src/bootstrap.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
 import { defineScene, useScenes } from "../../src/scene-entry.js";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 
@@ -37,7 +36,6 @@ describe("rejected callHook sites", () => {
   it("a rejected scene:leave rejects replace() and puts nothing on the error bus", async () => {
     const tracked = trackRejections();
     const engine = await createEngine();
-    await engine.use(SceneEnginePlugin());
     const events: GwenErrorPayload[] = [];
     engine.errors.on((event) => {
       events.push(event);
@@ -78,7 +76,6 @@ describe("rejected callHook sites", () => {
   it("a rejected scene:leave rejects back() and removes the overlay from the stack", async () => {
     const tracked = trackRejections();
     const engine = await createEngine();
-    await engine.use(SceneEnginePlugin());
     const events: GwenErrorPayload[] = [];
     engine.errors.on((event) => {
       events.push(event);
