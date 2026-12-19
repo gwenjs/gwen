@@ -1,0 +1,66 @@
+---
+title: Build Flags
+description: The features key of gwen.config.ts, the table of engine flags, the scan rules and the errors a wrong setting gives.
+---
+
+# Build Flags
+
+A build flag removes a part of the engine from your bundle when your game does not use it. GWEN decides each flag from your code, so you rarely set one by hand.
+
+## The features key
+
+`features` is a typed key of `gwen.config.ts`. Each name is an engine flag, or a flag a module declares.
+
+```ts
+// gwen.config.ts
+export default defineConfig({
+  features: { sceneHistory: true, hiddenHold: false },
+});
+```
+
+- Absent: the build decides from the code and the modules it bundles.
+- `true`: the flag is always in the build.
+- `false`: the flag is never in the build. A use of it is a build error.
+
+An unknown name is `APP:CONFIG_INVALID`. Two modules that disagree on a core build or share a `configKey` give `APP:CONFIG_CONFLICT`. In the dev server a flag is on unless the config says `false`.
+
+## Flag table
+
+| Flag | Turned on by | Cost |
+|---|---|---|
+| `scenes` | any `defineScene`, a `src/scenes` folder, or any scene feature | not quoted |
+| `sceneNavigation` | a use of the navigator, such as `useScenes()` | not quoted |
+| `sceneStack` | the option `overlay` on `defineScene` | +333 gzip |
+| `sceneKeepAlive` | the option `keepAlive` on `defineScene` | +346 gzip |
+| `sceneGuards` | the option `canEnter` on `defineScene` | +209 gzip |
+| `scenePreload` | the option `preload`, an `onPreload` import, or `useAsset` | +703 gzip |
+| `sceneHistory` | `push` or `back` on a navigator | +467 gzip |
+| `simulationHold` | the name `holdSimulation`; forced by `hiddenHold` and by `scenes` | not quoted |
+| `hiddenHold` | the config only: it is on by default, `false` opts out | −164 gzip when off |
+| `zones` | the import of `@gwenjs/core/zone` | no zone code without the import |
+
+Costs are gzip bytes measured on the `hello-light` example. A flag with no number has no measured cost to quote.
+
+There is no scope flag. The lean path for a game with one scene is the build with `sceneNavigation` off.
+
+A coded error in production when a flag is off costs +241 gzip.
+
+## The three rules
+
+1. A doubtful use turns the flag on, with a build note. The note gives the file, the line and the reason.
+2. `features.x: false` with a use is a build error with the file and line: `VITE:FEATURE_OFF`. It fires in dev and in build.
+3. A disabled path reached at run time throws in dev and in prod: `CORE:FEATURE_DISABLED`.
+
+An option counts only as the third argument of a call that resolves to `defineScene`. A bare property name is never a use.
+
+## Errors
+
+| Code | When |
+|---|---|
+| `VITE:FEATURE_OFF` | A feature set to `false` is still used. See [VITE:FEATURE_OFF](/api/errors#vite-feature-off). |
+| `CORE:FEATURE_DISABLED` | A disabled path is reached at run time. See [CORE:FEATURE_DISABLED](/api/errors#core-feature-disabled). |
+| `APP:CONFIG_INVALID` | `features` holds an unknown name or a wrong value. See [APP:CONFIG_INVALID](/api/errors#app-config-invalid). |
+| `APP:CONFIG_CONFLICT` | Two modules conflict on a core build or a `configKey`. See [APP:CONFIG_CONFLICT](/api/errors#app-config-conflict). |
+| `VITE:FEATURE_SCAN_TIMEOUT` | The scan of the build made no progress for 30 s. See [VITE:FEATURE_SCAN_TIMEOUT](/api/errors#vite-feature-scan-timeout). |
+
+See [Time and Pause](/essentials/time-and-pause) for `simulationHold` and `hiddenHold`, and [Scene Navigation](/essentials/scene-navigation) for the scene flags.

@@ -13,10 +13,12 @@ const ENGINE_PAGES = [
   "docs/essentials/hooks.md",
   "docs/essentials/scenes.md",
   "docs/essentials/scene-navigation.md",
+  "docs/essentials/time-and-pause.md",
   "docs/advanced/hooks.md",
   "docs/advanced/error-bus.md",
   "docs/advanced/debug-mode.md",
   "docs/advanced/async-context.md",
+  "docs/advanced/build-flags.md",
 ];
 
 function pageFences(file: string): Fence[] {
