@@ -33,11 +33,17 @@ export type {
   GwenSourceTransform,
 } from "@gwenjs/schema";
 
-import type { GwenModuleDefinition, GwenModule } from "@gwenjs/schema";
+import type { GwenModuleDefinition } from "@gwenjs/schema";
+import { toModuleFactory, type GwenModuleFactory } from "./module/factory.js";
 import { GwenModuleDefinitionError } from "./module-errors.js";
 
 function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+/** A module file exports an object, or the function `defineGwenModule()` returns. */
+function isModuleRecord(value: unknown): value is Record<string, unknown> {
+  return isObjectRecord(value) || typeof value === "function";
 }
 
 /** Plain objects and prototype-less records. Arrays and class instances are not. */
@@ -65,7 +71,7 @@ export function validateGwenModule(
   def: unknown,
   fallbackName?: string,
 ): asserts def is GwenModuleDefinition {
-  const record = isObjectRecord(def) ? def : {};
+  const record = isModuleRecord(def) ? def : {};
   const meta = record["meta"];
   const metaRecord = isObjectRecord(meta) ? meta : undefined;
   const rawName = metaRecord?.["name"];
@@ -112,11 +118,12 @@ export function validateGwenModule(
  * They are the primary way to add capabilities to a GWEN project.
  *
  * Invalid fields throw {@link GwenModuleDefinitionError} (`KIT:MODULE_INVALID`).
- * The return value is `definition` itself.
+ * The return value is a function that keeps `meta`, `defaults`, `setup` and the other fields of
+ * `definition`. Call it with partial options to make an entry of `modules`, or list it bare.
  *
  * @template Options - The typed options shape this module accepts.
  * @param definition - Module definition: metadata, defaults, and `setup` function.
- * @returns The same definition, ready for use in `gwen.config.ts`.
+ * @returns The callable module, ready for use in `gwen.config.ts`.
  *
  * @example
  * ```ts
@@ -130,11 +137,13 @@ export function validateGwenModule(
  *     gwen.addAutoImports([{ name: 'usePhysics2D', from: '@gwenjs/physics2d' }])
  *   },
  * })
+ *
+ * // gwen.config.ts: modules: [physics2d({ gravity: 4 })]
  * ```
  */
 export function defineGwenModule<Options extends object = Record<string, unknown>>(
   definition: GwenModuleDefinition<Options>,
-): GwenModule<Options> {
+): GwenModuleFactory<Options> {
   validateGwenModule(definition);
-  return definition;
+  return toModuleFactory<Options>(definition);
 }

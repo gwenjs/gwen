@@ -1,4 +1,4 @@
-import { describe, it } from "vitest";
+import { describe, expectTypeOf, it } from "vitest";
 import { defineGwenModule } from "../src/module";
 
 interface FixtureOptions {
@@ -10,15 +10,13 @@ const fixture = defineGwenModule<FixtureOptions>({ meta: { name: "@test/fixture"
 
 describe("module call options", () => {
   it("the call options are DeepPartial of Options", () => {
-    fixture();
-    fixture({});
-    fixture({ level: 1 });
-    fixture({ pos: { y: 1 } });
-    // @ts-expect-error level is a number
-    fixture({ level: "x" });
-    // @ts-expect-error nope is not an option
-    fixture({ nope: 1 });
-    // @ts-expect-error pos.y is a number
-    fixture({ pos: { y: "a" } });
+    expectTypeOf(fixture).toBeCallableWith();
+    expectTypeOf(fixture).toBeCallableWith({});
+    expectTypeOf(fixture).toBeCallableWith({ level: 1 });
+    expectTypeOf(fixture).toBeCallableWith({ pos: { y: 1 } });
+    type CallOptions = NonNullable<Parameters<typeof fixture>[0]>;
+    expectTypeOf<{ level: string }>().not.toExtend<CallOptions>();
+    expectTypeOf<{ nope: number }>().not.toExtend<CallOptions>();
+    expectTypeOf<{ pos: { y: string } }>().not.toExtend<CallOptions>();
   });
 });

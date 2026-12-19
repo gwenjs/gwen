@@ -19,6 +19,7 @@ import { ViteErrorCodes } from "../errors.generated.js";
 import { walk, type Node } from "../oxc/index.js";
 import { pathWithoutQuery } from "../pipeline/parse.js";
 import type { GwenSourceTransform, TransformEdit } from "../pipeline/types.js";
+import { moduleValueName, type GwenModuleBare, type GwenModuleCall } from "@gwenjs/kit/module";
 import { bareName, createPackageBuildLookup } from "./package-build.js";
 
 type Variant = GwenEngineConfig["variant"];
@@ -28,8 +29,8 @@ export interface VariantGuardOptions {
   readonly root: string;
   /** Resolved engine variant of the build. */
   readonly variant: Variant;
-  /** Resolved module names (`gwenConfig.modules`). */
-  readonly declaredModules: readonly string[];
+  /** Resolved entries of `modules` (`gwenConfig.modules`): a name, a module call, or a bare module. */
+  readonly declaredModules: readonly (string | GwenModuleCall | GwenModuleBare)[];
 }
 
 /** One module reference: the node to point at and the specifier text. */
@@ -118,6 +119,11 @@ function relativeToRoot(root: string, id: string): string | null {
 export function createVariantGuard(options: VariantGuardOptions): GwenSourceTransform {
   const root = normalizeRoot(options.root);
   const lookup = createPackageBuildLookup(root);
+  const declared = new Set(
+    options.declaredModules.map((entry) =>
+      typeof entry === "string" ? entry : moduleValueName(entry),
+    ),
+  );
   return {
     name: "gwen:variant-guard",
     async run(program, ctx) {
@@ -144,7 +150,7 @@ export function createVariantGuard(options: VariantGuardOptions): GwenSourceTran
             `Add "${pkg}" to modules in gwen.config.ts (the variant follows), or remove the import.`,
           );
         }
-        if (!options.declaredModules.includes(pkg)) {
+        if (!declared.has(pkg)) {
           ctx.raise(
             ViteErrorCodes.VARIANT_REQUIRED,
             reference.node,

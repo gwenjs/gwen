@@ -94,7 +94,7 @@ const NON_JSON_OPTIONS: ReadonlyArray<readonly [string, () => unknown]> = [
 // ─── defineGwenModule ─────────────────────────────────────────────────────────
 
 describe("defineGwenModule", () => {
-  it("returns the definition object unchanged", () => {
+  it("returns a callable module that keeps the definition fields", () => {
     const definition = {
       meta: { name: "@test/my-module" },
       defaults: { speed: 1 },
@@ -103,7 +103,9 @@ describe("defineGwenModule", () => {
 
     const mod = defineGwenModule(definition);
 
-    expect(mod).toBe(definition);
+    expect(typeof mod).toBe("function");
+    expect(mod.meta).toBe(definition.meta);
+    expect(mod.setup).toBe(definition.setup);
     expect(mod.meta.name).toBe("@test/my-module");
     expect(mod.defaults).toEqual({ speed: 1 });
     expect(typeof mod.setup).toBe("function");

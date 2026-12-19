@@ -1,7 +1,7 @@
 /**
  * @gwenjs/kit — defineGwenModule() unit tests.
  *
- * `defineGwenModule()` checks the definition and returns the same object.
+ * `defineGwenModule()` checks the definition and returns a callable module that keeps its fields.
  * These tests verify that check, the runtime invariants, and the GwenKit mock.
  */
 
@@ -28,14 +28,26 @@ function mockKit(): GwenKit {
   };
 }
 
+/** The module is a function and keeps the fields of its definition by reference. */
+function expectKeeps(
+  mod: { meta: object; defaults?: object; setup: unknown; validate?: unknown },
+  definition: { meta: object; defaults?: object; setup: unknown; validate?: unknown },
+): void {
+  expect(typeof mod).toBe("function");
+  expect(mod.meta).toBe(definition.meta);
+  expect(mod.setup).toBe(definition.setup);
+  expect(mod.defaults).toBe(definition.defaults);
+  expect(mod.validate).toBe(definition.validate);
+}
+
 // ─── Identity behaviour ───────────────────────────────────────────────────────
 
 describe("defineGwenModule() — identity", () => {
-  it("returns the definition object unchanged (same reference)", () => {
+  it("returns a callable module that keeps the definition fields (same references)", () => {
     const setup = vi.fn();
     const definition = { meta: { name: "@test/module" }, setup };
     const mod = defineGwenModule(definition);
-    expect(mod).toBe(definition);
+    expectKeeps(mod, definition);
   });
 
   it("meta.name is preserved on the returned module", () => {
@@ -230,7 +242,7 @@ describe("defineGwenModule() — definition validation", () => {
 
   it('"@gwenjs/core:tween" is accepted', () => {
     const definition = { meta: { name: "@gwenjs/core:tween" }, setup() {} };
-    expect(defineGwenModule(definition)).toBe(definition);
+    expectKeeps(defineGwenModule(definition), definition);
     expect(thrownBy({ meta: { name: "@gwenjs/core:tween " }, setup() {} }).fields).toEqual([
       "meta.name",
     ]);
@@ -266,7 +278,7 @@ describe("defineGwenModule() — definition validation", () => {
     expect(thrownBy({ meta: { name: "" }, setup() {} }).fields).toEqual(["meta.name"]);
     expect(thrownBy({ setup() {} }).fields).toEqual(["meta"]);
     const good = { meta: { name: "ok" }, setup() {} };
-    expect(defineGwenModule(good)).toBe(good);
+    expectKeeps(defineGwenModule(good), good);
   });
 
   it("a valid definition with defaults, validate, configKey and version is returned unchanged", () => {
@@ -278,9 +290,9 @@ describe("defineGwenModule() — definition validation", () => {
       },
       setup() {},
     };
-    expect(defineGwenModule(definition)).toBe(definition);
+    expectKeeps(defineGwenModule(definition), definition);
     const short = { meta: { name: "a" }, setup() {} };
-    expect(defineGwenModule(short)).toBe(short);
+    expectKeeps(defineGwenModule(short), short);
     expect(thrownBy({ ...definition, meta: { ...definition.meta, version: 1 } }).fields).toEqual([
       "meta.version",
     ]);
@@ -292,7 +304,7 @@ describe("defineGwenModule() — definition validation", () => {
       defaults: Object.create(null),
       setup() {},
     };
-    expect(defineGwenModule(definition)).toBe(definition);
+    expectKeeps(defineGwenModule(definition), definition);
     expect(thrownBy({ ...definition, defaults: new Map() }).fields).toEqual(["defaults"]);
   });
 });

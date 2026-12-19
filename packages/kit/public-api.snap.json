@@ -55,7 +55,14 @@
     ]
   },
   "./module": {
-    "values": ["GwenModuleDefinitionError", "defineGwenModule", "validateGwenModule"],
+    "values": [
+      "GwenModuleDefinitionError",
+      "defineGwenModule",
+      "isGwenModuleBare",
+      "isGwenModuleCall",
+      "moduleValueName",
+      "validateGwenModule"
+    ],
     "types": [
       "GwenAstArgument",
       "GwenAstNode",
@@ -66,7 +73,10 @@
       "GwenImportBinding",
       "GwenKit",
       "GwenModule",
+      "GwenModuleBare",
+      "GwenModuleCall",
       "GwenModuleDefinition",
+      "GwenModuleFactory",
       "GwenSourceRange",
       "GwenSourceTransform",
       "GwenTransformContext",
