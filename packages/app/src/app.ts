@@ -46,7 +46,6 @@ import type { LoadedModule } from "./module-prepare";
 import { prepareModules } from "./module-prepare";
 import { freezeResolved } from "./config-freeze";
 import { loadModule } from "./module-import";
-import { loadConfigEntries } from "./module-entry-value";
 import { generateGwenTsConfig } from "./gwen-dir";
 import { FeatureRegistry } from "./features";
 
@@ -220,7 +219,32 @@ export class GwenApp {
   ): Promise<void> {
     const root = options?.root ?? process.cwd();
     const loaded: LoadedModule[] = [];
-    loaded.push(...(await loadConfigEntries(config.modules ?? [], moduleLoader, root)));
+    for (const name of config.modules ?? []) {
+      let mod: GwenModule;
+      try {
+        mod = moduleLoader
+          ? await moduleLoader(name)
+          : await loadModule(name, undefined, undefined, root);
+      } catch (cause) {
+        if (
+          cause instanceof GwenError &&
+          (cause.code === AppErrorCodes.MODULE_LOAD_FAILED ||
+            cause.code === AppErrorCodes.MODULE_ENTRY_MISSING)
+        ) {
+          throw cause;
+        }
+        const hint =
+          cause instanceof Error && cause.message.includes("Cannot find package")
+            ? ` Hint: run 'gwen add ${name}' to install it.`
+            : "";
+        throw new GwenError(
+          AppErrorCodes.MODULE_LOAD_FAILED,
+          `Failed to load module "${name}": ${causeText(cause)}${hint}`,
+          { cause },
+        );
+      }
+      loaded.push({ name, mod });
+    }
 
     if (config.localModulesDir !== false) {
       const dir = resolve(root, config.localModulesDir ?? "src/modules");
