@@ -49,3 +49,29 @@ it("a value entry declares its package for the guard", async () => {
     loc: { line: 1 },
   });
 });
+
+it("a callable module export keeps its core build", async () => {
+  const callable = join(root, "node_modules", "@gwenjs", "physics3d");
+  mkdirSync(callable, { recursive: true });
+  writeFileSync(
+    join(callable, "package.json"),
+    JSON.stringify({ type: "module", exports: { ".": "./index.js", "./module": "./index.js" } }),
+  );
+  // `defineGwenModule` returns a function that carries the definition: the default export is one.
+  writeFileSync(
+    join(callable, "index.js"),
+    [
+      "export const useRaycast = () => 0;",
+      "const module = () => ({});",
+      'module.meta = { name: "@gwenjs/physics3d", coreBuild: { id: "physics3d" } };',
+      "module.setup = () => {};",
+      "export default module;",
+      "",
+    ].join("\n"),
+  );
+  const source = 'import { useRaycast } from "@gwenjs/physics3d";\nexport const r = useRaycast;\n';
+  const guard = createVariantGuard({ root, variant: "physics2d", declaredModules: [] });
+  await expect(
+    runPipeline(source, { id: join(root, "src", "b.ts"), root, units: [guard] }),
+  ).rejects.toMatchObject({ code: "VITE:VARIANT_REQUIRED", loc: { line: 1 } });
+});
