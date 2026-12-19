@@ -39,7 +39,7 @@ describe("scene navigation page", () => {
     expect(existsSync(path.join(repoRoot, PAGE))).toBe(true);
   });
 
-  it("no English page or sidebar entry links to the router page", () => {
+  it("no English page links to the router page and the French sidebar has no router entry", () => {
     expect(textOf(PAGE)).toContain("useScenes");
     const linking = englishPages()
       .filter((file) => readFileSync(file, "utf8").includes("/essentials/scene-router"))
@@ -47,7 +47,7 @@ describe("scene navigation page", () => {
     expect(linking).toEqual([]);
     const config = textOf("docs/.vitepress/config.ts").split("\n");
     expect(config.filter((line) => line.includes("'/essentials/scene-router'"))).toEqual([]);
-    expect(config.filter((line) => line.includes("'/fr/essentials/scene-router'"))).toHaveLength(1);
+    expect(config.filter((line) => line.includes("'/fr/essentials/scene-router'"))).toEqual([]);
     expect(
       config.filter(
         (line) =>
