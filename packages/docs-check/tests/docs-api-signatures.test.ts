@@ -62,7 +62,9 @@ function parameterNames(file: string): string[] {
 }
 
 function returnsLine(file: string): string {
-  const line = defineActorSection(file).find((entry) => /^\*\*(Returns|Retourne)[^*]*\*\*/.test(entry));
+  const line = defineActorSection(file).find((entry) =>
+    /^\*\*(Returns|Retourne)[^*]*\*\*/.test(entry),
+  );
   expect(line, `${file}: returns line`).toBeDefined();
   return line ?? "";
 }
