@@ -19,7 +19,8 @@ import {
   useEntityId,
 } from "../../src/actor/index";
 import type { ChildrenHandle } from "../../src/actor/index";
-import { defineScene, defineSceneRouter, useSceneRouter } from "../../src/scene-entry";
+import { startScenes } from "../../src/bootstrap";
+import { defineScene, useScenes } from "../../src/scene-entry";
 import { createRealEngine } from "./harness.js";
 
 const Body = defineComponent({
@@ -277,25 +278,26 @@ describe("an actor despawn whose child throws", () => {
   it("an actor handle whose despawnAll throws on scene leave reports it on the error bus with no target and does not isolate the scene", () =>
     withEngine(async (engine, { events, mode }) => {
       const { Plain } = await familyOf(engine, mode);
-      // The router runs the scene factories, not the initial onEnter: spawn through the kept handle.
+      // The scene factory runs, not the initial onEnter: spawn through the kept handle.
       const handles: Array<{ spawn(props: { n: number }): EntityId }> = [];
       const SceneA = defineScene("actor-teardown-failure-a", () => {
         handles.push(useActor(Plain));
       });
       const SceneB = defineScene("actor-teardown-failure-b", () => {});
-      const Router = defineSceneRouter({
-        initial: "a",
-        routes: {
-          a: { scene: SceneA, on: { GO: "b" } },
-          b: { scene: SceneB, on: {} },
+      await startScenes(
+        engine,
+        (registry) => {
+          registry.register(SceneA);
+          registry.register(SceneB);
         },
-      });
+        SceneA.sceneName,
+      );
       mode.fail.set(1, boom);
       const ids: EntityId[] = [];
       await engine.run(async () => {
-        const nav = useSceneRouter(Router);
+        const nav = useScenes();
         for (const handle of handles) ids.push(handle.spawn({ n: 1 }), handle.spawn({ n: 2 }));
-        await nav.send("GO");
+        await nav.replace(SceneB.sceneName);
       });
       expect([seen(events), engine.isolated().length, ids.map((id) => engine.isAlive(id))]).toEqual(
         [

@@ -23,7 +23,6 @@ import {
 } from "@gwenjs/core/actor";
 import { defineSystem } from "@gwenjs/core/system";
 import { defineScene } from "@gwenjs/core/scene";
-import { defineSceneRouter } from "../../src/router/defines/define-scene-router";
 import { defineComponent, Types, type ComponentSchema } from "../../src/schema";
 import { normalizeComponentType } from "../../src/core/component-type-normalizer";
 import { GwenActorError } from "../../src/core/error-classes/actor";
@@ -158,30 +157,6 @@ describe("actor and layout error grammar", () => {
       const handle = useLayout(layout, { lazy: true, chunkSize: 1 });
       expect(handle.active).toBe(false);
     });
-  });
-
-  it("an unknown scene route throws CORE:INVALID_SCENE_ROUTE naming defineSceneRouter", () => {
-    const menu = defineScene("menu", () => {});
-    const initial = caught(() => {
-      defineSceneRouter({
-        initial: "missing" as "menu",
-        routes: { menu: { scene: menu } },
-      });
-    });
-    expect(isGwen(initial)).toBe(true);
-    if (!isGwen(initial)) return;
-    expect(initial.code).toBe("CORE:INVALID_SCENE_ROUTE");
-    expect(initial.composable).toBe("defineSceneRouter");
-    const transition = caught(() => {
-      defineSceneRouter({
-        initial: "menu",
-        routes: { menu: { scene: menu, on: { GO: "missing" as "menu" } } },
-      });
-    });
-    expect(isGwen(transition)).toBe(true);
-    if (!isGwen(transition)) return;
-    expect(transition.code).toBe("CORE:INVALID_SCENE_ROUTE");
-    expect(transition.composable).toBe("defineSceneRouter");
   });
 
   it("an invalid component schema names defineComponent", () => {

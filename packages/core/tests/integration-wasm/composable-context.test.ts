@@ -3,7 +3,7 @@
  *
  * Four columns run the same composables: a system factory, an actor factory,
  * a scene factory and a plugin setup. A global pool survives a scene change
- * driven by the real router; an unscoped pool does not.
+ * driven by `useScenes()`; an unscoped pool does not.
  */
 
 import { describe, expect, it } from "vitest";
@@ -21,7 +21,7 @@ import {
   useEntityId,
 } from "../../src/actor/index.js";
 import { defineComponent, GwenContextError, Types } from "../../src/index.js";
-import { defineSceneRouter, useSceneRouter } from "../../src/router/index.js";
+import { startScenes } from "../../src/bootstrap.js";
 import {
   defineScene,
   onEnter,
@@ -29,6 +29,7 @@ import {
   onPreload,
   onTransitionEnter,
   onTransitionExit,
+  useScenes,
   useSystem,
 } from "../../src/scene/index.js";
 import {
@@ -68,8 +69,8 @@ function outcomeOf(fn: () => unknown): Outcome {
 }
 
 describe("real WASM composable context", () => {
-  it("scene factory and plugin setup reject the frame-phase composables with CORE:OUTSIDE_SYSTEM_CONTEXT, every other column matches the matrix", async () => {
-    const handle = await createRealEngine({ variant: "light", maxEntities: 64 });
+  it("plugin setup rejects the frame-phase composables with CORE:OUTSIDE_SYSTEM_CONTEXT, a scene factory run by startScenes accepts them, every other column matches the matrix", async () => {
+    const handle = await createRealEngine({ variant: "light", maxEntities: 64, scenes: true });
     const divergences: string[] = [];
     try {
       const { engine } = handle;
@@ -86,7 +87,7 @@ describe("real WASM composable context", () => {
       const frame = (name: string, call: () => unknown): Probe => ({
         name,
         call,
-        expected: { system: OK, actor: OK, scene: SYSTEM, plugin: SYSTEM },
+        expected: { system: OK, actor: OK, scene: OK, plugin: SYSTEM },
       });
       const actorOnly = (name: string, call: () => unknown): Probe => ({
         name,
@@ -145,8 +146,13 @@ describe("real WASM composable context", () => {
       engine.run(() => useActor(Probed)).spawn();
 
       // Column: scene factory.
-      engine.run(() =>
-        defineScene("context-scene-column", () => record("scene"))({ register: () => {} }),
+      const ColumnScene = defineScene("context-scene-column", () => record("scene"));
+      await startScenes(
+        engine,
+        (registry) => {
+          registry.register(ColumnScene);
+        },
+        ColumnScene.sceneName,
       );
 
       // Column: plugin setup.
@@ -220,16 +226,17 @@ describe("real WASM composable context", () => {
         useActorPool(CustomDef);
       });
       const SceneB = defineScene("context-pool-scene-b", () => {});
-      const Router = defineSceneRouter({
-        initial: "a",
-        routes: {
-          a: { scene: SceneA, on: { GO: "b" } },
-          b: { scene: SceneB, on: {} },
+      await startScenes(
+        engine,
+        (registry) => {
+          registry.register(SceneA);
+          registry.register(SceneB);
         },
-      });
+        SceneA.sceneName,
+      );
 
       await engine.run(async () => {
-        await useSceneRouter(Router).send("GO");
+        await useScenes().replace(SceneB.sceneName);
       });
 
       globalActive = globalPool.stats().active;
