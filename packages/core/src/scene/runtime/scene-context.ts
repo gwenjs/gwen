@@ -19,7 +19,7 @@ import { createSystemHandle } from "./system-handle";
 import type { SystemHandle } from "./system-handle";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
 import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
-import type { SceneRegistrar } from "./scene-registrar";
+import type { SceneRegistrar } from "../../actor/runtime/scene-registrar-key.js";
 import { GwenScope } from "../../context/scope.js";
 import { createDisposable } from "../../disposable.js";
 import { sceneDev } from "./dev-seam.js";

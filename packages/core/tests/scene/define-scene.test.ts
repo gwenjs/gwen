@@ -17,7 +17,7 @@ import { defineActor } from "../../src/actor/runtime/define-actor";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import { SCENE_REGISTRAR_KEY } from "../../src/actor/runtime/scene-registrar-key";
 import type { GwenPlugin } from "../../src/engine/engine-types.js";
-import type { SceneRegistrar } from "../../src/scene/runtime/scene-registrar";
+import type { SceneRegistrar } from "../../src/actor/runtime/scene-registrar-key";
 
 const dummyPlugin = (name: string) =>
   ({ name, apiVersion: 1, setup() {} }) as unknown as GwenPlugin;
