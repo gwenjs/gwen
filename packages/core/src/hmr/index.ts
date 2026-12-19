@@ -8,4 +8,3 @@ export { hotReplaceLayout } from "./hot-replace-layout.js";
 export { hotReplacePlugin } from "./hot-replace-plugin.js";
 export { hotReplaceScene } from "./hot-replace-scene.js";
 export { hotReplaceZone } from "./hot-replace-zone.js";
-export { registerSceneHandles } from "./scene-handles.js";

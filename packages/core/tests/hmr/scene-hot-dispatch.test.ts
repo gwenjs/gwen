@@ -19,13 +19,7 @@ import type { SceneFactory } from "../../src/scene/runtime/define-scene";
 import { onEnter, onExit } from "../../src/scene/runtime/scene-context";
 import * as sceneHot from "../../src/scene/runtime/scene-hot.js";
 import { stubValue } from "../helpers/stub-component";
-import {
-  boot,
-  manifestOf,
-  navigatorOf,
-  rejectionOf,
-  stopEngines,
-} from "../scene/support/scene-nav-harness.js";
+import { boot, manifestOf, navigatorOf, stopEngines } from "../scene/support/scene-nav-harness.js";
 
 const handEngines: GwenEngine[] = [];
 

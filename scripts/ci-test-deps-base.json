@@ -196,8 +196,6 @@
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/hmr/plugin-host.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/hmr/plugin-swap.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/hmr/readers.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
-{"rule":"forbidden-name:GwenEngine","file":"packages/core/src/hmr/scene-handles.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
-{"rule":"forbidden-name:GwenEngine","file":"packages/core/src/hmr/scene-installs.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/hmr/service-readers.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/index.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/introspection/rows.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},

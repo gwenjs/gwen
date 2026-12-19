@@ -17,7 +17,6 @@ const BOOTSTRAP_VALUES = [
   "WasmBridgeImpl",
   "executeAsync",
   "holdWhenHidden",
-  "registerSceneHandles",
   "runScenePreload",
   "sceneRuntimeOf",
   "startScenes",

@@ -34,10 +34,8 @@ const HANDS: Record<string, RegExp> = {
   "engine/plugin-registry.ts": /new GwenScope\(/,
   "engine/service-change.ts": /pushEngine\(/,
   "hmr/hot-replace-plugin.ts": /retireReaders\(/,
-  "hmr/hot-replace-scene.ts": /emitHookFailure\(/,
   "hmr/layout-installs.ts": /\.engines\.add\(/,
   "hmr/readers.ts": /\.retire\(/,
-  "hmr/scene-installs.ts": /\.engines\.add\(/,
   "scene/engine-plugin.ts": /pushEngine\(/,
 };
 
