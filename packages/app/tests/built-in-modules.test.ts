@@ -59,4 +59,20 @@ describe("GwenApp.setupModules — built-in modules", () => {
       provides: ["tween:manager"],
     });
   });
+
+  it("declares no scene engine plugin and no router auto-import", async () => {
+    const app = new GwenApp();
+    await app.setupModules(resolveLoadedConfig({}));
+
+    const names = app.autoImports.map((i) => i.name);
+    expect({
+      sceneEnginePlugins: app.pluginDeclarations.filter((d) => d.name === "gwen:scene"),
+      router: names.filter((name) => name === "useSceneRouter" || name === "defineSceneRouter"),
+      kept: ["deny", "redirect", "useScenes", "useOwnerScene"].filter((n) => names.includes(n)),
+    }).toEqual({
+      sceneEnginePlugins: [],
+      router: [],
+      kept: ["deny", "redirect", "useScenes", "useOwnerScene"],
+    });
+  });
 });
