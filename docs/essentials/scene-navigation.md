@@ -75,7 +75,7 @@ You can have at most 8 overlays open, the base scene not counted. A ninth `push`
 
 Pass params as the second argument. Read them in `onEnter`, with the scene that was left and whether the instance is new:
 
-```ts
+```ts check
 import { defineScene, onEnter, useScenes } from "@gwenjs/core/scene";
 import { onUpdate } from "@gwenjs/core/system";
 
@@ -83,8 +83,10 @@ declare function goalReached(): boolean;
 
 export default defineScene("Level", () => {
   const scenes = useScenes();
-  onEnter(({ index }, { from, fresh }) => {
-    // from: the scene left, or null at start. fresh: false when a kept scene wakes.
+  onEnter((params, info) => {
+    const index = params?.index;
+    // info?.from: the scene left, or null at start. info?.fresh: false when a kept scene wakes.
+    void [index, info?.from, info?.fresh];
   });
   onUpdate(() => {
     // Next level: a fresh instance, no tick of the old one.
@@ -92,6 +94,8 @@ export default defineScene("Level", () => {
   });
 });
 ```
+
+`params` is `undefined` when the move passed none, so read it with `params?.`. `GwenSceneParams` below types the call side.
 
 Declare the params of each scene in `GwenSceneParams` and the calls are type-checked:
 
@@ -115,7 +119,7 @@ A kept scene lives as long as its history entry. `replace` from the house to the
 
 `canEnter` runs before a scene is entered by `push`, `replace` or `back`. Return `true`, `deny(message)` or `redirect(scene, params?)`. A guard may redirect 8 times at most in one navigation, then the call rejects with `CORE:SCENE_GUARD_LOOP`.
 
-```ts
+```ts check
 import { defineScene, deny } from "@gwenjs/core/scene";
 
 export default defineScene("Vault", () => {}, {
@@ -139,7 +143,7 @@ export default defineScene("Vault", () => {}, {
 | `not-open` | `close` of an overlay that is not open. |
 | `too-deep` | `push` of a ninth overlay. |
 
-```ts
+```ts check
 import type { NavigationResult } from "@gwenjs/schema";
 
 function describe(result: NavigationResult): string {
