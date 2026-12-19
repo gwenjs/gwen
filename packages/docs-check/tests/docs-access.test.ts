@@ -230,6 +230,17 @@ describe("deferred access pages", () => {
     expect(checkFences(tagged)).toEqual([]);
   });
 
+  it("shows the quick-start config region and not the size opt-out of the example", () => {
+    for (const page of ["docs/guide/quick-start.md", "docs/fr/guide/quick-start.md"]) {
+      const text = pageText(page);
+      expect({
+        page,
+        config: text.includes("const config = defineConfig("),
+        optOut: text.includes("hiddenHold"),
+      }).toEqual({ page, config: true, optOut: false });
+    }
+  });
+
   it("keeps the docs-access guide check reporting a real error", () => {
     const files = new Map<string, string>([
       [
