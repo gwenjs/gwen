@@ -12,7 +12,6 @@ const coreDir = fileURLToPath(new URL("../../", import.meta.url));
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 
 const BOOTSTRAP_VALUES = [
-  "SceneEnginePlugin",
   "TweenPlugin",
   "WasmBridgeImpl",
   "executeAsync",
@@ -103,6 +102,26 @@ describe("named core entries", () => {
     expect(sortedKeys(bootstrap)).toEqual(BOOTSTRAP_VALUES);
     expect(sortedKeys(hmr)).toEqual(HMR_VALUES);
     expect(bootstrap?.executeAsync === executeAsync).toBe(true);
+  });
+
+  it("bootstrap lists startScenes, holdWhenHidden and sceneRuntimeOf and not the old bridge plugin", async () => {
+    const oldBridge = `${"Scene"}${"EnginePlugin"}`;
+    const snapshot = snapshotBlock("./bootstrap");
+    const bootstrap = await load("@gwenjs/core/bootstrap");
+    const wanted = ["startScenes", "holdWhenHidden", "sceneRuntimeOf"];
+    expect({
+      snapshotHasWanted: wanted.filter(
+        (name) => Array.isArray(snapshot?.values) && snapshot.values.includes(name),
+      ),
+      snapshotHasOld: Array.isArray(snapshot?.values) && snapshot.values.includes(oldBridge),
+      moduleHasWanted: wanted.filter((name) => bootstrap !== null && name in bootstrap),
+      moduleHasOld: bootstrap !== null && oldBridge in bootstrap,
+    }).toEqual({
+      snapshotHasWanted: wanted,
+      snapshotHasOld: false,
+      moduleHasWanted: wanted,
+      moduleHasOld: false,
+    });
   });
 
   it("tsconfig paths map both specifiers", () => {

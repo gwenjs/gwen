@@ -61,9 +61,13 @@ it("object form rejects an unregistered name", () => {
   }>().not.toExtend<ObjectEntry>();
 });
 
-// gwen:tween and gwen:scene are registered in engine-types.ts, which the core entry emits.
-it("gwen:tween and gwen:scene are plugin names", () => {
-  ({ plugins: ["gwen:tween", "gwen:scene"] }) satisfies GwenPluginRequires;
+// gwen:tween is registered in engine-types.ts, which the core entry emits.
+it("gwen:tween is a plugin name", () => {
+  ({ plugins: ["gwen:tween"] }) satisfies GwenPluginRequires;
   expectTypeOf<"gwen:tween">().toExtend<PluginName>();
-  expectTypeOf<"gwen:scene">().toExtend<PluginName>();
+});
+
+// The scene bridge plugin is gone, so its name left the registry.
+it("gwen:scene is no plugin name", () => {
+  expectTypeOf<"gwen:scene">().not.toExtend<PluginName>();
 });
