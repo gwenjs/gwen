@@ -400,7 +400,7 @@ describe("one preload per navigation", () => {
     });
   });
 
-  it("a failing main scene preload names none", async () => {
+  it("a first scene preload failure names none, a later replace names replace", async () => {
     const Level = defineScene("Level", () => {
       onPreload(() => {
         throw new Error("boom");
@@ -414,6 +414,14 @@ describe("one preload per navigation", () => {
       code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
       composable: undefined,
       message: expect.stringMatching(/^\[GWEN\] Preload of scene "Level" failed\./),
+    });
+
+    const started = await start("Menu", ...plainScenes("Menu"), Level);
+    const later = await rejectionOf(started.navigator.replace("Level"));
+
+    expect(later).toMatchObject({
+      code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
+      composable: "replace",
     });
   });
 });
