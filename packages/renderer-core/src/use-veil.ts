@@ -1,31 +1,12 @@
 /**
- * @file useVeil: one full-screen colour node above the render host, for scene transitions
- * (fade to black, dim under a pause menu).
+ * @file useVeil: one full-screen colour node above the render host, for scene transitions.
  *
- * Opt-in: no plugin of this package reaches this file, no service is provided, no hook is
- * installed until the first `useVeil()` of an engine. A game that does not import it carries
- * none of it.
- *
- * The fade runs on real time (`engine.time.realDeltaTime`): it progresses while the simulation is
- * held by a navigation or a modal overlay. Nothing runs per frame while no fade is live.
- *
- * Ownership: one veil per engine. The scope whose `useVeil()` result last called `show()` or
- * `fadeTo()` owns it. When that scope ends the veil is removed. One exception makes a cross-scene
- * fade work: when the owner ends during a navigation, the veil stays until the `navigation` hold
- * is released, so the entered scene can take it (`fadeTo(0, s)` in its `onEnter`). Not taken: removed
- * on the first tick without that hold, or at once when the navigation fails (`scene:error`).
- *
- * @example
- * ```ts
- * defineScene("Level", () => {
- *   const veil = useVeil();
- *   onEnter(() => void veil.fadeTo(0, 0.25));
- *   onExit(() => {
- *     veil.show({ opacity: 0 });
- *     return veil.fadeTo(1, 0.25);
- *   });
- * });
- * ```
+ * Opt-in: nothing in this package reaches this file, and no hook is installed until the first
+ * `useVeil()` of an engine. The fade runs on `engine.time.realDeltaTime`, so it moves under the
+ * `navigation` hold. One veil per engine, owned by the scope that last called `show()` or
+ * `fadeTo()`. When the owner ends the veil is removed; when it ends during a navigation the veil
+ * waits, so the entered scene can take it (`fadeTo(0, s)` in `onEnter`). Not taken: removed on
+ * the first tick without the hold, or at `scene:error`.
  */
 
 import { useEngine } from "#gwen/core";
@@ -50,11 +31,7 @@ export interface SceneVeil {
   readonly visible: boolean;
   /** Show the veil now. Stops a live fade. */
   show(options?: SceneVeilOptions): void;
-  /**
-   * Move the opacity to `opacity` in `seconds` of real time. Shows the veil when needed.
-   * Resolves when the target is reached, or when another call replaces this fade.
-   * A fade that ends at 0 removes the veil.
-   */
+  /** Fade to `opacity` in `seconds` of real time; resolves at the target or when replaced. Ends at 0: removes. */
   fadeTo(opacity: number, seconds: number): Promise<void>;
   /** Remove the veil now. Stops a live fade. */
   hide(): void;
@@ -68,32 +45,19 @@ interface Fade {
   readonly resolve: () => void;
 }
 
-/** The veil of one engine, shared by every `useVeil()` of that engine. */
-interface EngineVeil {
-  opacity(): number;
-  visible(): boolean;
-  show(scope: IGwenScope | null, options: SceneVeilOptions): void;
-  fadeTo(scope: IGwenScope | null, target: number, seconds: number): Promise<void>;
-  /** `scope` ended. */
-  release(scope: IGwenScope): void;
-  remove(): void;
-}
-
 type VeilEngine = ReturnType<typeof useEngine>;
 
-const veils = new WeakMap<VeilEngine, EngineVeil>();
+const veils = new WeakMap<VeilEngine, Veil>();
 const clamp01 = (n: number): number => (n > 1 ? 1 : n > 0 ? n : 0);
 
 /**
- * The state of one engine's veil. A class on purpose: its steps are called as members
- * (`this.remove()`), never by a local name. A minified bundle gives a local function the short
- * name of an import (`useService` as `m`), and the feature scan of `@gwenjs/vite` follows calls by
- * name, not by scope: it would read that local as `useService()` with a key it cannot read and
- * keep every scene feature in the build.
+ * One engine's veil. A class on purpose: steps are called as members, never by a local name. A
+ * minified bundle can give a local function the name of the `useService` import, and the feature
+ * scan of `@gwenjs/vite` follows calls by name: it would keep every scene feature in the build.
  */
-class Veil implements EngineVeil {
-  private node: HTMLElement | undefined;
-  private level = 0;
+class Veil {
+  node: HTMLElement | undefined;
+  level = 0;
   private color = "#000";
   private fade: Fade | null = null;
   private owner: IGwenScope | null = null;
@@ -108,14 +72,6 @@ class Veil implements EngineVeil {
       if (this.orphan) this.remove();
     });
     engine.hooks.hook("engine:stop", () => this.remove());
-  }
-
-  opacity(): number {
-    return this.level;
-  }
-
-  visible(): boolean {
-    return this.node !== undefined;
   }
 
   show(scope: IGwenScope | null, options: SceneVeilOptions): void {
@@ -200,10 +156,7 @@ class Veil implements EngineVeil {
       const node = parent.ownerDocument.createElement("div");
       node.setAttribute("data-gwen-veil", "");
       node.setAttribute("aria-hidden", "true");
-      node.style.position = "absolute";
-      node.style.inset = "0";
-      node.style.zIndex = "2147483647";
-      node.style.pointerEvents = "auto";
+      node.style.cssText = "position:absolute;inset:0;z-index:2147483647;pointer-events:auto";
       parent.appendChild(node);
       this.node = node;
     }
@@ -232,8 +185,7 @@ class Veil implements EngineVeil {
 }
 
 /**
- * The veil of the current engine, for the calling scope (scene, actor, system, plugin).
- * Created at the first call. Keep the result: its methods work later, in any callback.
+ * The veil of the current engine, for the calling scope. Keep the result: it works in any callback.
  * @throws {GwenContextError} outside an engine context.
  */
 export function useVeil(): SceneVeil {
@@ -245,10 +197,10 @@ export function useVeil(): SceneVeil {
   scope?.onCleanup(() => shared.release(scope));
   return {
     get opacity() {
-      return shared.opacity();
+      return shared.level;
     },
     get visible() {
-      return shared.visible();
+      return shared.node !== undefined;
     },
     show: (options = {}) => shared.show(scope, options),
     fadeTo: (target, seconds) => shared.fadeTo(scope, target, seconds),
