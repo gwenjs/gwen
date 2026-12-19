@@ -17,8 +17,9 @@
  * 4. The final `config` seen by callers is `{ default: cfg }`, so `config.modules` is
  *    `undefined` and all module setup is silently skipped.
  *
- * The fix: provide a custom `resolveModule` to c12 that handles all three
- * wrapping depths (no wrap, single wrap, double wrap).
+ * The fix: provide a custom `resolveModule` to c12 that handles both wrapping
+ * depths (single wrap, double wrap). A module with no `default` export is not a
+ * config: it fails with `APP:CONFIG_LOAD_FAILED`.
  */
 
 import { existsSync } from "node:fs";
@@ -29,12 +30,36 @@ import { isPlainRecord, mergeLayers } from "./merge";
 import type { GwenUserConfig } from "./types";
 import { AppErrorCodes, causeText } from "./error-codes";
 
-/** The `default` member of a module namespace or wrapped CJS export, if it has one. */
-function defaultExportOf(value: unknown): unknown {
-  if ((typeof value !== "object" && typeof value !== "function") || value === null) {
-    return undefined;
-  }
-  return "default" in value ? value.default : undefined;
+/** True when `value` is an object or function that holds a `default` member. */
+function hasDefault(value: unknown): value is { readonly default: unknown } {
+  return (
+    (typeof value === "object" || typeof value === "function") &&
+    value !== null &&
+    "default" in value
+  );
+}
+
+/** True for a CJS export object that carries `__esModule: true`. */
+function isEsModuleMarked(value: unknown): boolean {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "__esModule" in value &&
+    value.__esModule === true
+  );
+}
+
+/**
+ * The config a module holds: its level-1 `default`, or the `default` of that when it is a
+ * double wrap. `found: false` when the module has no default export. Presence decides, not the
+ * value: a `null` or `undefined` default is found and resolves to `{}`.
+ */
+function unwrapConfigModule(mod: unknown): { found: boolean; value: unknown } {
+  if (!hasDefault(mod)) return { found: false, value: undefined };
+  const first = mod.default;
+  if (hasDefault(first)) return { found: true, value: first.default };
+  if (isEsModuleMarked(first)) return { found: false, value: undefined };
+  return { found: true, value: first };
 }
 
 /** c12's defu drops null. This merger keeps it, so null stays a value. */
@@ -100,6 +125,7 @@ export async function loadRawGwenConfig(
   options?: { readonly fresh?: boolean },
 ): Promise<RawGwenConfig> {
   let configFile: string | undefined;
+  let hasDefaultExport = true;
   const importer = options?.fresh === true ? freshConfigImport(cwd) : undefined;
 
   try {
@@ -115,16 +141,17 @@ export async function loadRawGwenConfig(
       extend: false,
       ...(importer === undefined ? {} : { import: importer }),
       // Custom resolver that handles CJS/ESM double-wrapping from jiti-register hook.
-      // Three cases:
-      //   1. No wrapping  → mod IS the config object
-      //   2. Single wrap  → mod.default IS the config object
-      //   3. Double wrap  → mod.default.default IS the config object
+      // Two cases:
+      //   1. Single wrap  → mod.default IS the config object
+      //   2. Double wrap  → mod.default.default IS the config object
       //      (occurs when jiti-register hook intercepts the import and Node.js
       //       then wraps the CJS exports object as an ESM namespace)
+      // No `default` at level 1, or `__esModule` with no `default` at level 2: no config.
+      // c12 hands back only the value, so the miss is read after loadConfig.
       resolveModule: (mod: unknown): GwenUserConfig => {
-        const first = defaultExportOf(mod) ?? mod;
-        const second = defaultExportOf(first) ?? first;
-        return (second ?? {}) as GwenUserConfig; // boundary: the config file is user code, typed GwenUserConfig by contract
+        const unwrapped = unwrapConfigModule(mod);
+        hasDefaultExport = unwrapped.found;
+        return (unwrapped.value ?? {}) as GwenUserConfig; // boundary: the config file is user code, typed GwenUserConfig by contract
       },
     });
 
@@ -134,6 +161,14 @@ export async function loadRawGwenConfig(
       throw new GwenConfigLoadError(
         `No gwen.config.ts (or .js / .mjs / .cjs) found in ${cwd}.`,
         undefined,
+        null,
+      );
+    }
+
+    if (!hasDefaultExport) {
+      throw new GwenConfigLoadError(
+        `${configFile} has no default export. Add \`export default defineConfig({...})\`.`,
+        configFile,
         null,
       );
     }

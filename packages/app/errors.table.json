@@ -90,12 +90,12 @@
       "name": "CONFIG_LOAD_FAILED",
       "kind": "error",
       "en": {
-        "cause": "No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, or the file threw while loading.",
-        "fix": "Add the config file, or fix the syntax error named in the message. When the file threw, `cause` is that error."
+        "cause": "No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, the file has no default export, or the file threw while loading.",
+        "fix": "Add the config file, add `export default defineConfig({...})`, or fix the syntax error named in the message. When the file threw, `cause` is that error."
       },
       "fr": {
-        "cause": "Aucun `gwen.config.ts` (ou `.js` / `.mjs` / `.cjs`) n'a été trouvé, ou le fichier a levé une erreur au chargement.",
-        "fix": "Ajoutez le fichier de config, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, `cause` est cette erreur."
+        "cause": "Aucun `gwen.config.ts` (ou `.js` / `.mjs` / `.cjs`) n'a été trouvé, le fichier n'a pas d'export par défaut, ou le fichier a levé une erreur au chargement.",
+        "fix": "Ajoutez le fichier de config, ajoutez `export default defineConfig({...})`, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, `cause` est cette erreur."
       }
     },
     {
