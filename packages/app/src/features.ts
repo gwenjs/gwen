@@ -162,10 +162,15 @@ function listOfModule(
  * engine feature, a feature or a flag with two owners, a malformed declaration, a bare name no
  * module owns. Only a declaration with a `flag` owns a name. A `features` function is called
  * once per module, with `optionsOf(module)`, and both passes read that result.
+ *
+ * `sources` are modules the build does not run (a framework provider's). A flag-less name that no
+ * module of the build owns takes the declaration of the first source that owns it, listed after
+ * the entries of the modules.
  */
 export function moduleFeatures(
   modules: readonly GwenModule[],
   optionsOf: (mod: GwenModule) => Record<string, unknown>,
+  sources: readonly GwenModule[] = [],
 ): ModuleFeaturePlan {
   const issues: GwenConfigIssue[] = [];
   const lists = new Map<GwenModule, readonly unknown[]>();
@@ -215,6 +220,7 @@ export function moduleFeatures(
       }
     }
   }
+  const provided = sourceFeatures(modules, lists, sources, optionsOf, known, issues);
   const entries: ModuleFeature[] = [];
   for (const mod of modules) {
     const module = mod.meta.name;
@@ -233,7 +239,39 @@ export function moduleFeatures(
       }
     }
   }
-  return { entries, known, issues };
+  return { entries: [...entries, ...provided], known, issues };
+}
+
+/**
+ * The declarations of `sources` that own a name a module of the build extends without a flag.
+ * Pushes the names to `known`, so the config's `features` key accepts them.
+ */
+function sourceFeatures(
+  modules: readonly GwenModule[],
+  lists: ReadonlyMap<GwenModule, readonly unknown[]>,
+  sources: readonly GwenModule[],
+  optionsOf: (mod: GwenModule) => Record<string, unknown>,
+  known: string[],
+  issues: GwenConfigIssue[],
+): ModuleFeature[] {
+  const wanted = new Set<string>();
+  for (const mod of modules) {
+    for (const item of lists.get(mod) ?? []) {
+      if (isPlainRecord(item) && typeof item["name"] === "string" && item["flag"] === undefined)
+        wanted.add(item["name"]);
+    }
+  }
+  const provided: ModuleFeature[] = [];
+  for (const source of sources) {
+    for (const item of listOfModule(source, optionsOf(source), issues)) {
+      if (!isPlainRecord(item) || typeof item["name"] !== "string") continue;
+      const name = item["name"];
+      if (typeof item["flag"] !== "string" || !wanted.has(name) || known.includes(name)) continue;
+      known.push(name);
+      provided.push(declared(item, name, source.meta.name, issues));
+    }
+  }
+  return provided;
 }
 
 /** One call of `kit.useFeature`. */

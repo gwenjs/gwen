@@ -28,7 +28,7 @@ import { defaultCoreBuild, resolveCoreBuild, type CoreBuildResolution } from "./
 import { GwenAppConfigError } from "./config-error";
 import { checkPluginDeclaration, storedPluginDeclaration } from "./plugin-declaration";
 import { BOOTSTRAP_PLUGIN_NAMES, DEFAULT_MODULES } from "./default-modules";
-import { loadDefaultModule } from "./module-load";
+import { loadDefaultModule, loadProviderModules } from "./module-load";
 import { GwenError } from "@gwenjs/schema";
 import { AppErrorCodes, causeText } from "./error-codes";
 import { FRAMEWORK_PROVIDERS, type FrameworkProviderTable } from "./framework-providers";
@@ -272,7 +272,8 @@ export class GwenApp {
       defaults.push({ name: mod.meta.name, mod });
     }
 
-    const prepared = prepareModules(config, defaults, loaded, this.features);
+    const sources = await loadProviderModules(this._providers);
+    const prepared = prepareModules(config, defaults, loaded, this.features, sources);
     const picked = resolveCoreBuild(loaded, readExplicitVariant(config));
     const issues = [...prepared.issues, ...picked.issues];
     if (issues.length > 0) {
