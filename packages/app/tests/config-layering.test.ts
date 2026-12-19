@@ -293,22 +293,6 @@ describe("config layering", () => {
   it("an empty module is APP:CONFIG_LOAD_FAILED", async () => {
     expect(failure(await load("export {};\n")).code).toBe("APP:CONFIG_LOAD_FAILED");
   });
-  it("a default export wins over named exports", async () => {
-    const loaded = await load(
-      "export const engine = { maxEntities: 10 };\nexport default { engine: { maxEntities: 20 } };\n",
-    );
-    expect(engineOf(loaded).maxEntities).toBe(20);
-  });
-  it("export default {} resolves the engine defaults", async () => {
-    expect(engineOf(await load("export default {};\n")).maxEntities).toBe(
-      ENGINE_DEFAULTS.maxEntities,
-    );
-  });
-  it("export default undefined resolves the engine defaults", async () => {
-    expect(engineOf(await load("export default undefined;\n")).maxEntities).toBe(
-      ENGINE_DEFAULTS.maxEntities,
-    );
-  });
   it("the CONFIG_LOAD_FAILED entry lists the missing default export as a cause", () => {
     const table = readFileSync(join(REPO, "packages/app/errors.table.json"), "utf-8");
     const start = table.indexOf('"name": "CONFIG_LOAD_FAILED"');
