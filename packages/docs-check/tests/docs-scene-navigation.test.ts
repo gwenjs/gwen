@@ -126,4 +126,13 @@ describe("scene navigation page", () => {
     expect(enginePages).toContain('"docs/essentials/scene-navigation.md"');
     expect(enginePages).not.toContain('"docs/essentials/scene-router.md"');
   });
+
+  it("every example of the navigation page that imports a name is type-checked", () => {
+    expect(textOf(PAGE)).toContain("useScenes");
+    const unchecked = pageFences()
+      .filter((fence) => fence.language === "ts" && fence.tag === null)
+      .filter((fence) => /^import /m.test(fence.code))
+      .map((fence) => `${fence.file}:${fence.line}`);
+    expect(unchecked).toEqual([]);
+  });
 });
