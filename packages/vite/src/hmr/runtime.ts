@@ -21,7 +21,6 @@ const HMR_CODES = [
   ViteErrorCodes.HMR_NO_BOUNDARY,
   ViteErrorCodes.HMR_FILE_LIST_CHANGED,
   ViteErrorCodes.HMR_SCENE_SET_CHANGED,
-  ViteErrorCodes.HMR_ROUTER_CHANGED,
   ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED,
   ViteErrorCodes.HMR_PLUGIN_IN_USE,
   ViteErrorCodes.HMR_EXTENSION_API_MISMATCH,
@@ -93,8 +92,6 @@ function hintFor(code: ViteHmrCode): string {
       return "A file was added, removed, or renamed. The page reloads so the new file list is loaded.";
     case ViteErrorCodes.HMR_SCENE_SET_CHANGED:
       return "The set of scenes changed. Keep the scene name, or let the page reload.";
-    case ViteErrorCodes.HMR_ROUTER_CHANGED:
-      return "The scene router is not swapped in place. The page reloads.";
     case ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED:
       return "A component field layout changed. Keep the same fields, or reload so stored rows are rebuilt.";
     case ViteErrorCodes.HMR_PLUGIN_IN_USE:
@@ -155,8 +152,6 @@ export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
       return ViteErrorCodes.HMR_COMPONENT_LAYOUT_CHANGED;
     case "scene-set-changed":
       return ViteErrorCodes.HMR_SCENE_SET_CHANGED;
-    case "router-changed":
-      return ViteErrorCodes.HMR_ROUTER_CHANGED;
     case "plugin-in-use":
       return ViteErrorCodes.HMR_PLUGIN_IN_USE;
     case "extension-api-mismatch":

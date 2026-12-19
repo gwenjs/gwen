@@ -16,7 +16,6 @@ export type GwenHotKind = "system" | "actor" | "scene" | "layout" | "component" 
  * - `engine-not-running`: the engine is not `idle` or `running`.
  * - `component-layout-changed`: the component name or its field layout differs.
  * - `scene-set-changed`: the set of scenes differs.
- * - `router-changed`: the scene router differs.
  * - `plugin-in-use`: a plugin that does not name the swapped plugin requires a service it
  *   or of a plugin that requires it owns, or a scene or a plugin outside the swapped plugin
  *   and the plugins that name it read one of those services, or the name changed while a
@@ -30,7 +29,6 @@ export type GwenHotReloadReason =
   | "engine-not-running"
   | "component-layout-changed"
   | "scene-set-changed"
-  | "router-changed"
   | "plugin-in-use"
   | "extension-api-mismatch"
   | "plugin-swap-failed";

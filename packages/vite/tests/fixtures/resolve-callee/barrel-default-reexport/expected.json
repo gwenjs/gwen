@@ -1,1 +1,1 @@
-[{ "callee": "defineSceneRouter", "call": "route(1)" }]
+[{ "callee": "defineScene", "call": "route(1)" }]

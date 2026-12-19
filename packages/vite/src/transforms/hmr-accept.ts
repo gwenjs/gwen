@@ -12,11 +12,10 @@ import type {
   TransformContext,
   TransformEdit,
 } from "../pipeline/types.js";
-import { ViteErrorCodes } from "../errors.generated.js";
 
 const DEFAULT_LOCAL = "__gwenDefault";
 
-type AcceptKind = "system" | "actor" | "scene" | "layout" | "zone" | "component" | "router";
+type AcceptKind = "system" | "actor" | "scene" | "layout" | "zone" | "component";
 
 interface ValueRow {
   readonly exported: string;
@@ -37,15 +36,13 @@ export function hmrAccept(
       if (rows === null) return [];
       if (rows.length === 0) return [];
       const edits: TransformEdit[] = [];
-      if (!hasRouter(rows)) {
-        for (const row of rows) {
-          const call = row.bindCall;
-          const at = row.exportStart;
-          if (call === undefined || at === undefined) continue;
-          edits.push({ kind: "insert", at, text: `let ${DEFAULT_LOCAL};\n` });
-          edits.push({ kind: "insert", at: call.start, text: `(${DEFAULT_LOCAL} = ` });
-          edits.push({ kind: "insert", at: call.end, text: ")" });
-        }
+      for (const row of rows) {
+        const call = row.bindCall;
+        const at = row.exportStart;
+        if (call === undefined || at === undefined) continue;
+        edits.push({ kind: "insert", at, text: `let ${DEFAULT_LOCAL};\n` });
+        edits.push({ kind: "insert", at: call.start, text: `(${DEFAULT_LOCAL} = ` });
+        edits.push({ kind: "insert", at: call.end, text: ")" });
       }
       edits.push({
         kind: "insert",
@@ -68,7 +65,6 @@ function kindOf(callee: GwenCallee): AcceptKind | null {
   if (callee === "defineLayout") return "layout";
   if (callee === "defineZone") return "zone";
   if (callee === "defineComponent") return "component";
-  if (callee === "defineSceneRouter") return "router";
   return null;
 }
 
@@ -81,13 +77,6 @@ function recognised(call: CallExpression, ctx: TransformContext): AcceptKind | n
 function acceptRow(kind: AcceptKind | null, exported: string, local: string): ValueRow | null {
   if (kind === null) return null;
   return { exported, local, kind };
-}
-
-function hasRouter(rows: readonly ValueRow[]): boolean {
-  for (const row of rows) {
-    if (row.kind === "router") return true;
-  }
-  return false;
 }
 
 function unwrap(node: Node): Node {
@@ -217,21 +206,6 @@ function collect(program: Program, ctx: TransformContext): ValueRow[] | null {
 }
 
 function acceptBlock(rows: readonly ValueRow[], file: string): string {
-  if (hasRouter(rows)) {
-    const payload = JSON.stringify({
-      code: ViteErrorCodes.HMR_ROUTER_CHANGED,
-      file,
-      reason: "the scene router changed",
-    });
-    return [
-      "",
-      'import { requestReload as __gwenReload } from "virtual:gwen/hmr";',
-      "if (import.meta.hot) {",
-      `  import.meta.hot.accept(() => __gwenReload(import.meta.hot, ${payload}));`,
-      "}",
-      "",
-    ].join("\n");
-  }
   const pairs = rows.map((row) => `${row.exported}: ["${row.kind}", ${row.local}]`).join(", ");
   return [
     "",

@@ -12,6 +12,7 @@ const REMOVED = [
   ["SCHEMA:MODULES_REQUIRED", "schema-modules-required"],
   ["SCHEMA:INVALID_CONFIG", "schema-invalid-config"],
   ["CORE:INVALID_SCENE_ROUTE", "core-invalid-scene-route"],
+  ["VITE:HMR_ROUTER_CHANGED", "vite-hmr-router-changed"],
 ] as const;
 function readText(rel: string): string {
   return readFileSync(path.join(repo, rel), "utf8");
@@ -74,7 +75,7 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
-  it("the scene router code is gone and each page has 272 anchors", () => {
+  it("the scene router codes are gone and each page has 271 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -82,8 +83,8 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      // The measured count is 272.
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(272);
+      // The measured count is 271: 272 before the vite row VITE:HMR_ROUTER_CHANGED left.
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(271);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");

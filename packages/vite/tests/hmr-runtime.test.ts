@@ -49,9 +49,9 @@ function fakeHot(): HotLike & Recorded {
 }
 
 const reload = {
-  code: "VITE:HMR_ROUTER_CHANGED",
-  file: "src/router.ts",
-  reason: "the router changed",
+  code: "VITE:HMR_SCENE_SET_CHANGED",
+  file: "src/scenes/menu.ts",
+  reason: "the scene set changed",
 } as const;
 
 type Running = Awaited<ReturnType<typeof createEngine>>;
@@ -133,7 +133,6 @@ describe("virtual:gwen/hmr", () => {
     ["engine-not-running", "VITE:HMR_ENGINE_NOT_RUNNING"],
     ["component-layout-changed", "VITE:HMR_COMPONENT_LAYOUT_CHANGED"],
     ["scene-set-changed", "VITE:HMR_SCENE_SET_CHANGED"],
-    ["router-changed", "VITE:HMR_ROUTER_CHANGED"],
     ["plugin-in-use", "VITE:HMR_PLUGIN_IN_USE"],
     ["extension-api-mismatch", "VITE:HMR_EXTENSION_API_MISMATCH"],
     ["plugin-swap-failed", "VITE:HMR_PLUGIN_SWAP_FAILED"],
@@ -171,10 +170,12 @@ describe("virtual:gwen/hmr", () => {
     });
     requestReload(hot, reload);
     expect(JSON.parse(sessionStorage.getItem("gwen:hmr-reload") ?? "null")).toEqual(reload);
-    expect(warns[0]).toContain("[GWEN HMR] full reload — the router changed (src/router.ts)");
+    expect(warns[0]).toContain(
+      "[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts)",
+    );
     expect(warns[0]).toContain("\nFix: ");
-    expect(warns[0]).toContain("(VITE:HMR_ROUTER_CHANGED)");
-    expect(warns[0]).toContain("/api/errors#vite-hmr-router-changed");
+    expect(warns[0]).toContain("(VITE:HMR_SCENE_SET_CHANGED)");
+    expect(warns[0]).toContain("/api/errors#vite-hmr-scene-set-changed");
     expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
     expect(order).toEqual(["reload:true"]);
   });
@@ -274,7 +275,9 @@ describe("virtual:gwen/hmr", () => {
     showStoredReload();
     showStoredReload();
     expect(warns.length).toBe(1);
-    expect(warns[0]).toContain("[GWEN HMR] full reload — the router changed (src/router.ts)");
+    expect(warns[0]).toContain(
+      "[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts)",
+    );
     expect(sessionStorage.getItem("gwen:hmr-reload")).toBeNull();
   });
 
@@ -541,13 +544,15 @@ describe("virtual:gwen/hmr", () => {
     const hot = fakeHot();
     persistReload(hot, reload);
     expect(storedReload()).toEqual(reload);
-    expect(warns[0]).toContain("[GWEN HMR] full reload — the router changed (src/router.ts)");
+    expect(warns[0]).toContain(
+      "[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts)",
+    );
     expect(hot.sent).toEqual([["gwen:hmr-report", reload]]);
     expect(reloads).toBe(1);
     sessionStorage.clear();
     reloads = 0;
     persistReload(hot, { code: "VITE:HMR_NOPE", file: "a.ts", reason: "x" });
-    persistReload(hot, { code: "VITE:HMR_ROUTER_CHANGED", reason: "missing file" });
+    persistReload(hot, { code: "VITE:HMR_SCENE_SET_CHANGED", reason: "missing file" });
     expect(reloads).toBe(0);
     expect(sessionStorage.length).toBe(0);
     const Move = defineSystem("P784Kind", () => {});

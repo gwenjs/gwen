@@ -300,11 +300,11 @@ Un plugin qui nomme le plugin échangé dans `requires.plugins`, directement ou 
 
 Un plugin qui ne nomme pas le plugin échangé et qui requiert encore un de ses services, une scène ou un plugin hors du plugin échangé et des plugins qui le nomment qui a lu un tel service, ou un renommage du plugin, recharge encore la page avec `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/core/src/hmr/hot-replace-plugin.ts:121`).
 
-La page affiche la raison après le rechargement (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:192`).
+La page affiche la raison après le rechargement (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:187`).
 
 ### Garder l'état pendant un échange
 
-`GwenPluginHot` est `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` s'exécute avant le démontage de l'ancien plugin. `restore` s'exécute après le nouveau `setup` et reçoit la valeur sauvée par référence (`packages/schema/src/plugin.ts:372`). Un plugin sans `hot` repart à neuf (`packages/schema/src/plugin.ts:373`). Une exception dans `save` ou `restore` laisse l'échange appliqué. La page affiche `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:176`, `packages/vite/src/hmr/runtime.ts:269`). Le moteur signale `CORE:PLUGIN_RUNTIME_ERROR` et nomme le plugin (`packages/core/src/hmr/hot-replace-plugin.ts:69`). Ce chemin ne tourne qu'en dev (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
+`GwenPluginHot` est `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` s'exécute avant le démontage de l'ancien plugin. `restore` s'exécute après le nouveau `setup` et reçoit la valeur sauvée par référence (`packages/schema/src/plugin.ts:372`). Un plugin sans `hot` repart à neuf (`packages/schema/src/plugin.ts:373`). Une exception dans `save` ou `restore` laisse l'échange appliqué. La page affiche `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:176`, `packages/vite/src/hmr/runtime.ts:264`). Le moteur signale `CORE:PLUGIN_RUNTIME_ERROR` et nomme le plugin (`packages/core/src/hmr/hot-replace-plugin.ts:69`). Ce chemin ne tourne qu'en dev (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
 
 ```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'

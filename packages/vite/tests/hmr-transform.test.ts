@@ -54,10 +54,12 @@ describe("gwen:hmr-accept", () => {
     expect(out).toContain('default: ["system", __gwenDefault]');
     const root = "/Users/me/game";
     const routed = await runPipeline(
-      `import { defineSceneRouter } from "@gwenjs/core/scene";\nexport const AppRouter = defineSceneRouter({});\n`,
+      `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = defineScene("menu", () => {});\n`,
       { units: [hmrAccept({ root })], id: `${root}/src/router.ts` },
     );
-    expect(routed?.code ?? "").toContain('"file":"src/router.ts"');
+    expect(routed?.code ?? "").toContain(
+      '__gwenHot(import.meta.hot, __gwenPrev, next, "src/router.ts")',
+    );
   });
 
   it("a re-export from another module is unrecognised", async () => {
@@ -73,16 +75,6 @@ describe("gwen:hmr-accept", () => {
     expect(aliased).toContain('Move: ["system", Move]');
     const local = await inject(`function defineSystem() {}\nexport const Move = defineSystem();\n`);
     expect(local).not.toContain("import.meta.hot");
-  });
-
-  it("a router module gets the reload variant with VITE:HMR_ROUTER_CHANGED", async () => {
-    const out = await inject(
-      `import { defineSceneRouter } from "@gwenjs/core/scene";\nexport const AppRouter = defineSceneRouter({});\n`,
-      "/src/router.ts",
-    );
-    expect(out).toContain("VITE:HMR_ROUTER_CHANGED");
-    expect(out).toContain("import.meta.hot.accept(");
-    expect(out).not.toContain("__gwenPrev");
   });
 
   it("a module that calls the removed router gets no boundary", async () => {

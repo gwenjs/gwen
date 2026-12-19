@@ -302,11 +302,11 @@ A plugin that names the swapped plugin in `requires.plugins`, directly or throug
 
 A plugin that does not name the swapped plugin and still requires one of its services, a scene or a plugin outside the swapped plugin and the plugins that name it that read such a service, or a rename of the plugin, still reloads the page with `VITE:HMR_PLUGIN_IN_USE` (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/core/src/hmr/hot-replace-plugin.ts:121`).
 
-The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:192`).
+The page prints the reason after the reload (`packages/vite/src/entry-gen.ts:260`, `packages/vite/src/hmr/runtime.ts:187`).
 
 ### Keep state across a swap
 
-`GwenPluginHot` is `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` runs before the old plugin tears down. `restore` runs after the new `setup` and receives the saved value by reference (`packages/schema/src/plugin.ts:372`). A plugin with no `hot` starts fresh (`packages/schema/src/plugin.ts:373`). A throw in `save` or `restore` leaves the swap applied. The page prints `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:176`, `packages/vite/src/hmr/runtime.ts:269`). The engine reports `CORE:PLUGIN_RUNTIME_ERROR` and names the plugin (`packages/core/src/hmr/hot-replace-plugin.ts:69`). This runs in dev only (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
+`GwenPluginHot` is `{ save, restore }` (`packages/schema/src/plugin.ts:375`). `save` runs before the old plugin tears down. `restore` runs after the new `setup` and receives the saved value by reference (`packages/schema/src/plugin.ts:372`). A plugin with no `hot` starts fresh (`packages/schema/src/plugin.ts:373`). A throw in `save` or `restore` leaves the swap applied. The page prints `hot state not restored` (`packages/core/src/hmr/hot-replace-plugin.ts:176`, `packages/vite/src/hmr/runtime.ts:264`). The engine reports `CORE:PLUGIN_RUNTIME_ERROR` and names the plugin (`packages/core/src/hmr/hot-replace-plugin.ts:69`). This runs in dev only (`packages/core/src/hmr/hot-replace-plugin.ts:2`).
 
 ```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
