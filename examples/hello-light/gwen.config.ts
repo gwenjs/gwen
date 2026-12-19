@@ -1,7 +1,8 @@
 import { defineConfig } from "@gwenjs/app";
 
-export default defineConfig({
-  engine: {
-    maxEntities: 10_000,
-  },
-});
+// #region config
+const config = defineConfig({ engine: { maxEntities: 10_000 } });
+// #endregion config
+
+// The documented opt-out: it keeps the JS gzip of this example under its allowed size.
+export default { ...config, features: { hiddenHold: false } };

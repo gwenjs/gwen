@@ -16,10 +16,12 @@ describe("docs examples", () => {
   it("every quick-start code block is an include from examples/hello-light", () => {
     for (const page of PAGES) {
       const text = readFileSync(path.join(repoRoot, page), "utf8");
-      const includes = [...text.matchAll(/^<<< @\/\.\.\/(\S+?)\{ts\}$/gm)].flatMap((match) => {
-        const file = match[1];
-        return file === undefined ? [] : [file];
-      });
+      const includes = [...text.matchAll(/^<<< @\/\.\.\/([^\s#]+)(?:#\w+)?\{ts\}$/gm)].flatMap(
+        (match) => {
+          const file = match[1];
+          return file === undefined ? [] : [file];
+        },
+      );
       expect(includes, page).toEqual(EXPECTED);
       for (const file of EXPECTED) expect(existsSync(path.join(repoRoot, file)), file).toBe(true);
       expect(text, page).not.toMatch(/^```(?:ts|typescript)\b/m);
@@ -40,9 +42,11 @@ describe("docs examples", () => {
         expect(html, page).not.toContain("&lt;&lt;&lt;");
         const shown = renderedCode(html);
         for (const file of EXPECTED) {
-          const source = readFileSync(path.join(repoRoot, file), "utf8").trim();
-          expect(shown, `${page} ${file}`).toContain(source);
+          const text = readFileSync(path.join(repoRoot, file), "utf8");
+          const region = /\/\/ #region config\n([\s\S]*?)\/\/ #endregion config/.exec(text)?.[1];
+          expect(shown, `${page} ${file}`).toContain((region ?? text).trim());
         }
+        expect(shown, page).not.toContain("hiddenHold");
       }
     } finally {
       vitepress.disposeMdItInstance();

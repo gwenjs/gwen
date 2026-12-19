@@ -133,6 +133,7 @@ declare global {
     __hmrProbe?: { snapshot(): Probe };
     __mark?: string;
     __go?: () => void;
+    __goMenu?: () => void;
   }
 }
 

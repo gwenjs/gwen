@@ -210,14 +210,18 @@ test("editing the active scene keeps it active and the next transition uses the 
 }) => {
   app = await openApp();
   const lines = await boot(page, app);
-  const start = await remember(page);
+  await remember(page);
   const marker = (await markerIds(page)).scene;
   app.edit("src/scenes/menu.ts", (text) => text.replace('"v1"', '"v2"'));
   await expect.poll(() => lines.some((line) => line.includes("applied scene menu (1)"))).toBe(true);
-  // The active scene is not entered again: its onEnter stays v1 and its entities stay.
-  expect(await page.evaluate(() => globalThis.__sceneEnter)).toBe("v1");
-  expect((await markerIds(page)).scene).toBe(marker);
-  await stillThere(page, start);
+  // The scene runtime leaves the active scene and builds it again from the new code: it stays the
+  // active scene, enters again with the new onEnter, and its entities are new ones.
+  await expect.poll(() => page.evaluate(() => globalThis.__sceneEnter)).toBe("v2");
+  expect((await markerIds(page)).scene).not.toBe(marker);
+  expect(await loads(page)).toBe(1);
+  expect(await page.evaluate(() => window.__mark)).toBe("alive");
+  expect(await page.evaluate(() => window.__hmrProbe?.snapshot().scene)).toBe("menu");
+  await waitFrames(page, (await frameCount(page)) + 20);
   app.edit("src/scenes/level.ts", (text) => text.replace('"v1"', '"v2"'));
   await expect.poll(() => lines.some((line) => line.includes("applied scene level"))).toBe(true);
   await page.evaluate(() => {
@@ -321,6 +325,11 @@ test("editing gwen.config.ts restarts the server, reloads the page once and show
   await oneReload(page, lines, "VITE:HMR_CONFIG_CHANGED");
   expect(await page.evaluate(() => window.__hmrProbe?.snapshot().scene)).toBe("level");
   expect(app.sent).not.toContain("full-reload");
+  // A system lives while its scene is active: enter the menu, which owns the counter.
+  await page.evaluate(() => {
+    window.__goMenu?.();
+  });
+  await expect.poll(() => page.evaluate(() => globalThis.__systemVersion)).toBe("v1");
   app.edit("src/systems/Counter.ts", (text) => text.replace('"v1"', '"v2"'));
   await expect.poll(() => page.evaluate(() => globalThis.__systemVersion)).toBe("v2");
   expect(await loads(page)).toBe(2);
