@@ -5,6 +5,7 @@ import type { requireEngine } from "../../engine/context";
 import { CoreErrorCodes } from "../../errors.generated.js";
 import { runScenePreload } from "../run-scene-preload.js";
 import { GwenScenePreloadError } from "../scene-preload-error.js";
+import type { ScenePreloadVerb } from "../scene-preload-error.js";
 import type { SceneFactory } from "./define-scene";
 import { PRELOAD } from "./scene-flags";
 import { createInstance, leaveInstance } from "./scene-instances";
@@ -55,6 +56,7 @@ async function preloadInstance(
   scene: SceneFactory,
   instance: SceneInstance,
   from: GwenSceneName | null,
+  verb: ScenePreloadVerb,
 ): Promise<void> {
   const handler = async (event: ScenePreloadEvent): Promise<void> => {
     if (event.to !== instance.name) return;
@@ -64,7 +66,7 @@ async function preloadInstance(
   };
   engine.hooks.hook("scene:preload", handler);
   try {
-    await runScenePreload(engine, from, instance.name);
+    await runScenePreload(engine, from, instance.name, verb);
   } catch (error) {
     if (error instanceof GwenScenePreloadError) {
       engine.errors.emit({
@@ -83,7 +85,7 @@ async function preloadInstance(
 }
 
 /**
- * Build `scene` and run its preload, `from` being the scene in place. Nothing is left yet.
+ * Build `scene` and run its preload, `from` being the scene in place and `verb` the verb that asked. Nothing is left yet.
  * A factory that throws is kept in `built` for the enter to report. A preload that fails
  * destroys the instance and rejects with `CORE:SCENE_PRELOAD_FAILED`. An engine that stopped
  * meanwhile ends the move `stopped` (the stop destroyed the instance). A `request` that was
@@ -95,6 +97,7 @@ export async function prepare(
   scene: SceneFactory,
   from: GwenSceneName | null,
   request: Supersedable | null,
+  verb: ScenePreloadVerb,
 ): Promise<Prepared> {
   if (!PRELOAD) return { kind: "ready", built: undefined };
   let instance: SceneInstance;
@@ -109,7 +112,7 @@ export async function prepare(
   if (request !== null) request.superseded = false;
   let failure: { readonly error: unknown } | undefined;
   try {
-    await preloadInstance(engine, scene, instance, from);
+    await preloadInstance(engine, scene, instance, from, verb);
   } catch (error) {
     failure = { error };
   }

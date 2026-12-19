@@ -10,7 +10,7 @@
 import { installDev } from "./dev-install.js";
 
 export * from "./scene/index.js";
-export { defineSceneRouter, useSceneRouter } from "./router/index.js";
+export { defineSceneRouter } from "./router/index.js";
 export type {
   RouteConfig,
   SceneRouterOptions,

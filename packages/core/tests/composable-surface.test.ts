@@ -148,7 +148,6 @@ const SURFACE: Record<EntryName, Classification> = {
     prefixed: [
       "defineScene",
       "defineSceneRouter",
-      "useSceneRouter",
       "useScenes",
       "useOwnerScene",
       "useSystem",

@@ -175,12 +175,13 @@ async function rollback(
  * A target is built and preloaded before the leave, so the scene in place runs meanwhile; the same
  * scene is built and preloaded after it. The history stays as it was until the target is in, then
  * `move` changes it. A target that fails puts the previous scene back and rejects with its error.
- * A failed leave is not rolled back.
+ * A failed leave is not rolled back. `ask` is the verb of the request: a preload failure names it.
  */
 async function moveScene(
   nav: Navigation,
   target: Entry,
   move: HistoryMove,
+  ask: Exclude<Verb, "close">,
 ): Promise<NavigationResult> {
   const scene = nav.scenes.get(target.name);
   if (scene === undefined) throw unknownScene(nav.scenes, target.name);
@@ -203,7 +204,7 @@ async function moveScene(
   const early =
     same || waking !== undefined
       ? undefined
-      : await prepare(engine, scene, from?.name ?? null, nav.running);
+      : await prepare(engine, scene, from?.name ?? null, nav.running, ask);
   if (early?.kind === "over") return early.result;
   const release = engine.time.holdSimulation("navigation");
   nav.leaving = from?.name ?? null;
@@ -229,7 +230,7 @@ async function moveScene(
     }
     try {
       const prepared =
-        same && waking === undefined ? await prepare(engine, scene, nav.leaving, null) : early;
+        same && waking === undefined ? await prepare(engine, scene, nav.leaving, null, ask) : early;
       if (prepared?.kind === "over") return prepared.result;
       const arrived =
         waking !== undefined && below !== undefined
@@ -322,7 +323,7 @@ async function pushOverlay(
   }
   if (overlays.list.length >= MAX_OVERLAYS) return refusal("too-deep");
   const from = topOverlay(nav)?.instance.name ?? nav.current?.name ?? null;
-  const prepared = await prepare(engine, scene, from, nav.running);
+  const prepared = await prepare(engine, scene, from, nav.running, "push");
   if (prepared.kind === "over") return prepared.result;
   const release = engine.time.holdSimulation("navigation");
   try {
@@ -416,14 +417,16 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
     case "replace":
       return emittingStack(nav, () =>
         guarded(nav, "replace", request, nav.current?.name ?? null, (entry) =>
-          moveScene(nav, entry, request.clearHistory ? "clear" : "replace"),
+          moveScene(nav, entry, request.clearHistory ? "clear" : "replace", "replace"),
         ),
       );
     case "push":
       return emittingStack(nav, () =>
         guarded(nav, "push", request, pushedOver(nav, request.name), (entry) => {
           const kind = nav.scenes.get(entry.name)?.options?.overlay;
-          return kind === undefined ? moveScene(nav, entry, "push") : pushOverlay(nav, entry, kind);
+          return kind === undefined
+            ? moveScene(nav, entry, "push", "push")
+            : pushOverlay(nav, entry, kind);
         }),
       );
     case "back": {
@@ -435,7 +438,7 @@ function runRequest(nav: Navigation, request: Request): Promise<NavigationResult
         ? Promise.resolve(refusal("empty-history"))
         : emittingStack(nav, () =>
             guarded(nav, "back", target.entry, nav.current?.name ?? null, (entry) =>
-              moveScene(nav, entry, target.move),
+              moveScene(nav, entry, target.move, "back"),
             ),
           );
     }

@@ -24,8 +24,6 @@ import { definePrefab } from "../src/actor/runtime/define-prefab";
 import { defineActor } from "../src/actor/runtime/define-actor";
 import { defineActorPool } from "../src/actor/runtime/pool/define-actor-pool";
 import { defineLayout } from "../src/actor/runtime/define-layout";
-import { defineScene } from "../src/scene/index";
-import { defineSceneRouter } from "../src/router/defines/define-scene-router";
 import { defineSystem } from "../src/system/runtime/define-system";
 import { GwenContextError } from "../src/engine/context";
 import { stubComponent } from "./helpers/stub-component";
@@ -60,11 +58,6 @@ const Prefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 const Actor = defineActor(Prefab, () => ({ value: 1 }));
 const PoolDef = defineActorPool(Actor, { size: 2 });
 const Layout = defineLayout(() => ({}));
-const Scene = defineScene("composable-context-scene", () => {});
-const Router = defineSceneRouter({
-  initial: "start",
-  routes: { start: { scene: Scene, on: {} } },
-});
 const SomeSystem = defineSystem("ComposableContextSystem", () => {});
 const SomeEntity = createEntityId(1, 1);
 
@@ -108,7 +101,6 @@ const ROWS: Readonly<Record<string, readonly Cell[]>> = {
   placeGroup: [{ kind: "layout", call: () => actor.placeGroup() }],
   placePrefab: [{ kind: "layout", call: () => actor.placePrefab(Prefab) }],
 
-  useSceneRouter: [{ kind: "engine", call: () => scene.useSceneRouter(Router) }],
   useScenes: [{ kind: "engine", call: () => scene.useScenes() }],
   // Reads the current scope and returns null without one: it throws in no context.
   useOwnerScene: [{ kind: "owner", call: () => scene.useOwnerScene() }],

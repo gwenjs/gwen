@@ -6,7 +6,7 @@
  *
  * The factory is called inside an engine context (the bootstrap wraps
  * `registerScenes` in `engine.run()`), so all engine composables are
- * available: `useEngine()`, `useActor()`, `usePrefab()`, `useSceneRouter()`.
+ * available: `useEngine()`, `useActor()`, `usePrefab()`, `useScenes()`.
  *
  * Scene-specific composables (`useSystem`, `onEnter`, `onExit`, `onPreload`) are
  * imported from `@gwenjs/core/scene`.

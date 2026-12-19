@@ -32,14 +32,11 @@ import {
 import * as actorEntry from "@gwenjs/core/actor";
 import { getWasmBridge } from "../../src/bridge/wasm-bridge";
 import {
-  defineScene,
-  defineSceneRouter,
   onEnter,
   onExit,
   onPreload,
   onTransitionEnter,
   onTransitionExit,
-  useSceneRouter,
   useSystem,
 } from "../../src/scene-entry";
 import {
@@ -114,16 +111,6 @@ describe("context error names", () => {
     expect(error.code).toBe("CORE:OUTSIDE_CLEANUP_CONTEXT");
     expect(error.composable).toBe("onCleanup");
     expect(error.validContexts).toContain("withCleanup()");
-  });
-
-  it("useSceneRouter outside an engine names useSceneRouter", async () => {
-    await open();
-    const scene = defineScene("OutsideMenu", () => {});
-    const router = defineSceneRouter({
-      initial: "menu",
-      routes: { menu: { scene, on: {} } },
-    });
-    expect(thrownBy(() => useSceneRouter(router)).composable).toBe("useSceneRouter");
   });
 
   it("useEngine outside an engine names useEngine and five contexts", async () => {

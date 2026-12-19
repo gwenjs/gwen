@@ -2,7 +2,7 @@
  * @file `defineSceneRouter()` — FSM scene router factory.
  *
  * Declares the set of scenes (states) and their valid transitions.
- * The resulting `SceneRouterDefinition` is consumed by `useSceneRouter()`.
+ * The resulting `SceneRouterDefinition` is the opaque description of that FSM.
  *
  * @example
  * ```typescript
@@ -34,7 +34,7 @@ function isRouteKey(keys: readonly string[], value: unknown): value is string {
  * - All transition targets are keys in `routes`
  *
  * @param options - Router configuration with routes and initial state.
- * @returns An opaque `SceneRouterDefinition` to pass to `useSceneRouter()`.
+ * @returns An opaque `SceneRouterDefinition` describing the FSM.
  *
  * @throws {GwenSceneRouterError} If `initial` is not a valid route key.
  * @throws {GwenSceneRouterError} If any transition target is not a valid route key.

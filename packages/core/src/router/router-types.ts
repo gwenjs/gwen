@@ -58,7 +58,6 @@ export type StatesOf<TRoutes extends Record<string, RouteConfig<TRoutes>>> = key
 
 /**
  * The opaque router definition produced by `defineSceneRouter()`.
- * Pass to `useSceneRouter(router)` to get the runtime handle.
  */
 export interface SceneRouterDefinition<TRoutes extends Record<string, RouteConfig<TRoutes>>> {
   readonly __type: "SceneRouterDefinition";
@@ -66,7 +65,7 @@ export interface SceneRouterDefinition<TRoutes extends Record<string, RouteConfi
 }
 
 /**
- * Runtime handle returned by `useSceneRouter()`.
+ * Runtime handle of a router definition.
  */
 export interface SceneRouterHandle<TRoutes extends Record<string, RouteConfig<TRoutes>>> {
   /**

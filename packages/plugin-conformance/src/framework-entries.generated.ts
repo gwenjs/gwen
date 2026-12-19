@@ -261,7 +261,6 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "onTransitionExit",
     "redirect",
     "useOwnerScene",
-    "useSceneRouter",
     "useScenes",
     "useSystem",
   ],
