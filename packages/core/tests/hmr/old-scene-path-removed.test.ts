@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import * as bootstrap from "../../src/bootstrap.js";
 
 /** Built from two literals, so no file of the repo names it. */
+const BRIDGE_PLUGIN = `${"Scene"}${"EnginePlugin"}`;
 const HANDLE_REGISTRAR = `${"register"}${"SceneHandles"}`;
 const OLD_PATH = new RegExp(`\\b(${HANDLE_REGISTRAR}|scene-installs|scene-handles)\\b`);
 const DEAD_HELPERS =
@@ -50,7 +51,10 @@ describe("the old scene install path", () => {
     expect(named).toEqual([]);
   });
 
-  it("bootstrap exports no scene handle registrar", () => {
-    expect(HANDLE_REGISTRAR in bootstrap).toBe(false);
+  it("bootstrap exports no scene bridge plugin and no scene handle registrar", () => {
+    expect({
+      registrar: HANDLE_REGISTRAR in bootstrap,
+      bridgePlugin: BRIDGE_PLUGIN in bootstrap,
+    }).toEqual({ registrar: false, bridgePlugin: false });
   });
 });
