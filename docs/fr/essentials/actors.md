@@ -389,7 +389,7 @@ Le plugin Vite instrumente automatiquement les `await` dans les callbacks `onEnt
 :::
 
 ::: warning Non valide dans les acteurs
-- ❌ `useSceneRouter` — les acteurs ne naviguent pas. Utilisez `emit` pour signaler une intention ; gérez la navigation dans un système.
+- ❌ `useScenes` — les acteurs ne naviguent pas. Utilisez `emit` pour signaler une intention ; gérez la navigation dans un système.
 - ❌ `useWasmModule` — API de niveau plugin, pas pour le code de jeu.
 :::
 

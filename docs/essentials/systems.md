@@ -299,17 +299,15 @@ export const SpawnSystem = defineSystem(() => {
 
 ## Navigating Between Scenes
 
-Use `useSceneRouter(router)` to access the scene router from a system. Call `nav.send()` to trigger transitions.
+Use `useScenes()` to get the scene navigator from a system. Call `scenes.replace(name)` to move to another scene. See [Scene Navigation](/essentials/scene-navigation).
 
 ```ts
-import { AppRouter } from '../router'
-
 export const GameOverSystem = defineSystem(() => {
-  const nav = useSceneRouter(AppRouter)
+  const scenes = useScenes()
 
   onUpdate(() => {
     if (noLivesRemaining) {
-      nav.send('GAME_OVER')
+      scenes.replace('GameOver')
     }
   })
 })
@@ -361,7 +359,7 @@ If a scene overlay (e.g. a pause menu) freezes the underlying scene, systems are
 | `useService(key)` | Access a service provided by a plugin |
 | `useHook(name, fn)` | Subscribe to an event — `import { useHook } from '@gwenjs/core'` |
 | `useActor(def)` | Spawn/despawn actor instances |
-| `useSceneRouter(router)` | Access scene router handle |
+| `useScenes()` | Get the scene navigator |
 | `SystemHandle.pause()` | Pause frame callbacks |
 | `SystemHandle.resume()` | Resume frame callbacks |
 | `SystemHandle.destroy()` | Permanently remove system |

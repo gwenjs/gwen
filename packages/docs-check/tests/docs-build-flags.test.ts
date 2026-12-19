@@ -1,0 +1,103 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { GWEN_ENGINE_FEATURES } from "@gwenjs/schema";
+import { describe, expect, it } from "vitest";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const PAGE = "docs/advanced/build-flags.md";
+
+/** The text of a repo file, or "" when it does not exist, so a missing page fails on an assertion. */
+function textOf(file: string): string {
+  try {
+    return readFileSync(path.join(repoRoot, file), "utf8");
+  } catch {
+    return "";
+  }
+}
+
+/** The rows of the `## Flag table` section: each row is its trimmed cells. */
+function flagRows(page: string): string[][] {
+  const start = page.search(/^## Flag table$/m);
+  if (start < 0) return [];
+  const rest = page.slice(start + "## Flag table".length);
+  const end = rest.search(/^## /m);
+  const section = end < 0 ? rest : rest.slice(0, end);
+  return section
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) =>
+      line
+        .replace(/^\|/, "")
+        .replace(/\|\s*$/, "")
+        .split("|")
+        .map((cell) => cell.trim()),
+    );
+}
+
+/** The lines of one block of `enSidebar`, from its `text:` line to the next block. */
+function sidebarBlock(config: string, title: string): string[] {
+  const lines = config.split("\n");
+  const first = lines.findIndex((line) => line === "const enSidebar = [");
+  const last = lines.findIndex((line, index) => index > first && line === "]");
+  const english = first < 0 || last < 0 ? [] : lines.slice(first, last);
+  const from = english.findIndex((line) => line === `    text: '${title}',`);
+  if (from < 0) return [];
+  const next = english.findIndex((line, index) => index > from && /^ {4}text: '/.test(line));
+  return english.slice(from, next < 0 ? undefined : next);
+}
+
+describe("build flags page", () => {
+  it("the flag table has one row per engine feature plus zones, each with a turned-on-by cell, and no estimated cost", () => {
+    const page = textOf(PAGE);
+    const [header, , ...rows] = flagRows(page);
+    expect(header).toEqual(["Flag", "Turned on by", "Cost"]);
+    const names = rows.map((row) => /^`([^`]+)`$/.exec(row[0] ?? "")?.[1] ?? "");
+    expect([...names].sort()).toEqual([...GWEN_ENGINE_FEATURES, "zones"].sort());
+    for (const row of rows) {
+      expect([row[0], (row[1] ?? "").length > 0]).toEqual([row[0], true]);
+    }
+    const preload = rows.find((row) => row[0] === "`scenePreload`");
+    expect(preload?.[1]).not.toContain("useAsset");
+    for (const estimated of ["-1500", "-800", "−1500", "−800"]) {
+      expect([estimated, page.includes(estimated)]).toEqual([estimated, false]);
+    }
+  });
+
+  it("the build flags page states the three rules, names the codes and says there is no scope flag", () => {
+    const page = textOf(PAGE);
+    const lower = page.toLowerCase();
+    for (const sentence of [
+      "a doubtful use turns the flag on, with a build note",
+      "`features.x: false` with a use is a build error with the file and line",
+      "a disabled path reached at run time throws in dev and in prod",
+      "there is no scope flag",
+    ]) {
+      expect([sentence, lower.includes(sentence)]).toEqual([sentence, true]);
+    }
+    for (const code of [
+      "VITE:FEATURE_OFF",
+      "CORE:FEATURE_DISABLED",
+      "APP:CONFIG_INVALID",
+      "APP:CONFIG_CONFLICT",
+      "VITE:FEATURE_SCAN_TIMEOUT",
+    ]) {
+      expect([code, page.includes(code)]).toEqual([code, true]);
+    }
+  });
+
+  it("both pages have one entry in their block of the English sidebar", () => {
+    const config = textOf("docs/.vitepress/config.ts");
+    const essentials = sidebarBlock(config, "Essentials");
+    const further = sidebarBlock(config, "Going Further");
+    const time = (line: string): boolean =>
+      line.includes("text: 'Time and Pause'") &&
+      line.includes("link: '/essentials/time-and-pause'");
+    const flags = (line: string): boolean =>
+      line.includes("text: 'Build Flags'") && line.includes("link: '/advanced/build-flags'");
+    expect(essentials.filter(time)).toHaveLength(1);
+    expect(further.filter(flags)).toHaveLength(1);
+    expect(config.split("\n").filter(time)).toHaveLength(1);
+    expect(config.split("\n").filter(flags)).toHaveLength(1);
+  });
+});

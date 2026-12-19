@@ -11,6 +11,10 @@
  *      b. Clamp to CameraBounds
  *      c. Apply CameraShake offset and rotation (does NOT write Camera.x/y/z or rotX/Y/Z)
  *      d. Push CameraState to CameraManager
+ *   Time: one `dt` per camera for follow, path and shake. It is the simulation `dt` of the phase
+ *   (0 while the simulation is held or at `timeScale` 0), or `engine.time.realDeltaTime` for a
+ *   camera on the real clock (`clock.ts`). The shake noise is indexed on the accumulated time of that
+ *   clock, so a stopped clock freezes it.
  *   3. Detect semantic changes per viewport and emit camera:* hooks, then camera:follow-lost
  *      for every follow that lost its target in this pass
  */
@@ -44,6 +48,20 @@ import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
 
 /** The game has scenes: a destroyed camera leaves the side stores. Undefined (tests, Node) counts as on. */
 const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
+
+/** The build has the real camera clock: the cameras and shakes on real time, and their cleanup. */
+const REAL_CLOCK =
+  typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true;
+
+/**
+ * The code of the one warning of this system. It is not on `CameraErrorCodes`: its row of
+ * `errors.table.json` has `constant: false`, so the code stays out of that object, which a production
+ * build keeps whole. Only the dev branch that logs the warning reads it.
+ */
+const CameraSystemErrorCodes = { NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA" } as const;
+
+/** A trauma at or below this is spent: 1e-5 of the peak offset squared is far under a pixel. */
+const TRAUMA_FLOOR = 1e-5;
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
 function shakeOffset(trauma: number, seed: number): number {
@@ -81,9 +99,10 @@ function lostReason(status: CameraTargetStatus): FollowLostEvent["reason"] {
 export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem", () => {
   const engine = useEngine("CameraSystem");
   const cameraStores = getCameraStores(engine);
+  const { realCameras, realShakes } = cameraStores;
   const targets = getCameraTargetReader(engine);
   const cameras = useCameraManager();
-  const _viewports = useViewportManager();
+  const viewports = useViewportManager();
 
   // The cameras come from chunk columns. Each optional component of a camera is found by entity
   // reference through a component lookup. A lookup's `columns` are a
@@ -99,16 +118,24 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   // A destroyed entity leaves the side stores, whoever destroyed it (scope cleanup, a system,
   // `engine.destroyEntity`). No per-frame work: the hook runs once per destroyed entity.
-  if (SCENES) {
+  if (SCENES || REAL_CLOCK) {
     useHook("entity:destroy", (id) => {
-      cameraStores.viewports.delete(id);
-      cameraStores.paths.delete(id);
-      cameraStores.matrices.delete(id);
+      if (SCENES) {
+        cameraStores.viewports.delete(id);
+        cameraStores.paths.delete(id);
+        cameraStores.matrices.delete(id);
+      }
+      if (REAL_CLOCK) {
+        cameraStores.realCameras.delete(id);
+        cameraStores.realShakes.delete(id);
+      }
     });
   }
 
   // per-viewport tracking for semantic hook emission
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
+  // The viewports that already warned of a lost camera (dev only): once per viewport and engine.
+  const warnedNoCamera = new Set<string>();
 
   // The follows that lost their target, by camera, and the events of this pass. The hook fires
   // after the camera loop, where a handler can change the world at once.
@@ -132,9 +159,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   // pass counter: stamps the follow-loss records — scoped per engine instance
   let _frame = 0;
-  // Simulation seconds accumulated by the passes: the shake noise is indexed on them, never on
+  // Seconds accumulated on each clock by the passes: the shake noise is indexed on them, never on
   // frames, so a stopped clock (`timeScale` 0, a hold) freezes the shake.
   let simSeconds = 0;
+  let realSeconds = 0;
 
   // scratch for the shake math, written before each read: the frame allocates nothing
   const shakeTurn = new Float64Array(3);
@@ -190,10 +218,17 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   onAfterUpdate((dt) => {
     _frame++;
-    // Noise seed of this pass: the time at its start, in 1/60 s (+1: frame n at 60 Hz reads seed
-    // n, as before). Two passes with no time between them read the same seed.
-    const seed = simSeconds * 60 + 1;
+    // Noise seeds of this pass: the time at its start, in 1/60 s (+1: frame n at 60 Hz reads seed
+    // n, as before). A clock that did not advance gives the same seed: the shake is frozen.
+    const simSeed = simSeconds * 60 + 1;
     simSeconds += dt;
+    let realDt = dt;
+    let realSeed = simSeed;
+    if (REAL_CLOCK) {
+      realDt = engine.time.realDeltaTime;
+      realSeed = realSeconds * 60 + 1;
+      realSeconds += realDt;
+    }
 
     cameras.clearFrame();
 
@@ -213,6 +248,13 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
         if (!viewportId) continue;
         const index = entityIndex(id);
         const generation = entityGeneration(id);
+        // The one step of this camera: follow, path and shake all read it.
+        let realClock = false;
+        let cameraDt = dt;
+        if (REAL_CLOCK && realCameras.size > 0 && realCameras.has(id)) {
+          realClock = true;
+          cameraDt = realDt;
+        }
 
         let x = uncheckedAt(cam.x, row);
         let y = uncheckedAt(cam.y, row);
@@ -244,7 +286,7 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
             if (status === CameraTargetStatus.Ok) {
               const pose = reads3D ? pose3D : pose2D;
               const targetZ = reads3D ? pose3D.z : 0; // a 2D sample has no z
-              const share = followShare(lerp, dt);
+              const share = followShare(lerp, cameraDt);
               let goalX = offsetX;
               let goalY = offsetY;
               let goalZ = offsetZ;
@@ -278,11 +320,15 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
             const waypointIndex = uncheckedAt(path.index, pathAt);
             const wp = pathData.waypoints[waypointIndex];
             if (wp) {
-              pathData.elapsed += dt;
+              pathData.elapsed += cameraDt;
               // A duration of 0 or less is a jump on the first step that has time. A step with no
               // time moves nothing: `0 / 0` would write NaN to the camera.
               const progress =
-                wp.duration > 0 ? Math.min(pathData.elapsed / wp.duration, 1) : dt > 0 ? 1 : 0;
+                wp.duration > 0
+                  ? Math.min(pathData.elapsed / wp.duration, 1)
+                  : cameraDt > 0
+                    ? 1
+                    : 0;
               path.progress[pathAt] = progress;
               cam = chunk.get(Camera);
               if (progress >= 1) {
@@ -359,12 +405,22 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const shake = shakeLookup.columns;
           const trauma = uncheckedAt(shake.trauma, shakeAt);
           if (trauma > 0) {
+            // One shake can ask for real time on a simulation camera (a UI shake under a pause).
+            let seed = simSeed;
+            let shakeDt = dt;
+            if (REAL_CLOCK && (realClock || (realShakes.size > 0 && realShakes.has(id)))) {
+              seed = realSeed;
+              shakeDt = realDt;
+            }
             shakeX = shakeOffset(trauma, seed) * uncheckedAt(shake.maxX, shakeAt);
             shakeY = shakeOffset(trauma, seed + 100) * uncheckedAt(shake.maxY, shakeAt);
             shakePitch = shakeOffset(trauma, seed + 200) * uncheckedAt(shake.maxPitch, shakeAt);
             shakeYaw = shakeOffset(trauma, seed + 300) * uncheckedAt(shake.maxYaw, shakeAt);
             shakeRoll = shakeOffset(trauma, seed + 400) * uncheckedAt(shake.maxRoll, shakeAt);
-            shake.trauma[shakeAt] = Math.max(0, trauma - uncheckedAt(shake.decay, shakeAt) * dt);
+            // The trauma is a 32-bit float: `1 - n * (1 / n)` leaves a residue after the nth step.
+            // Below `TRAUMA_FLOOR` it is 0, so a 1 s shake ends at frame n of n fps.
+            const next = trauma - uncheckedAt(shake.decay, shakeAt) * shakeDt;
+            shake.trauma[shakeAt] = next > TRAUMA_FLOOR ? next : 0;
           }
         }
 
@@ -459,6 +515,19 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       if (!currentActivePerViewport.has(viewportId)) {
         activeEntityPerViewport.delete(viewportId);
         emit("camera:deactivate", { viewportId });
+        // Dev only: once per viewport, and only while the viewport still exists.
+        if (__GWEN_DEV__) {
+          if (viewports.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
+            warnedNoCamera.add(viewportId);
+            engine.logger.warn(
+              `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
+              {
+                code: CameraSystemErrorCodes.NO_ACTIVE_CAMERA,
+                hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
+              },
+            );
+          }
+        }
       }
     }
 

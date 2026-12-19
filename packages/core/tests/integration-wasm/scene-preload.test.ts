@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GwenScenePreloadError } from "../../src/scene/scene-preload-error.js";
-import { defineSceneRouter, useSceneRouter } from "../../src/router/index.js";
+import { startScenes } from "../../src/bootstrap.js";
+import { useScenes } from "../../src/scene-entry.js";
 import { defineScene } from "../../src/scene/runtime/define-scene.js";
 import { onEnter, onExit, onPreload } from "../../src/scene/runtime/scene-context.js";
 import { createRealEngine } from "./harness.js";
@@ -30,27 +31,26 @@ describe("scene preload", () => {
           throw boom;
         });
       });
-      const router = defineSceneRouter({
-        initial: "a",
-        routes: {
-          a: { scene: SceneA, on: { B: "b" } },
-          b: { scene: SceneB, on: {} },
+      await startScenes(
+        engine,
+        (registry) => {
+          registry.register(SceneA);
+          registry.register(SceneB);
         },
-      });
-      const nav = engine.run(() => useSceneRouter(router));
-      // Creating the router does not run onEnter. The bootstrap fires scene:enter.
-      await engine.hooks.callHook("scene:enter", "A");
+        "A",
+      );
+      const nav = engine.run(() => useScenes());
       expect(bridge.countEntities()).toBe(10);
       let caught: unknown;
       try {
-        await nav.send("B");
+        await nav.replace("B");
         caught = undefined;
       } catch (error) {
         caught = error;
       }
       expect(caught).toBeInstanceOf(GwenScenePreloadError);
       expect(bridge.countEntities()).toBe(10);
-      expect(nav.current).toBe("a");
+      expect(nav.current).toBe("A");
     } finally {
       await handle.dispose();
     }

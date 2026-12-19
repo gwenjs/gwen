@@ -14,6 +14,7 @@ import {
   type TransformSample3D,
 } from "@gwenjs/schema";
 import { getCameraStores } from "./camera-stores.js";
+import { assertCameraClock, setShakeClock } from "./clock.js";
 import { Camera, CameraPath, CameraShake, FollowTarget } from "./components.js";
 import {
   CameraEmptyPathError,
@@ -100,6 +101,9 @@ export function clearCameraPath(engine: GwenPluginEngine, cameraId: EntityId): v
  *
  * Throws `CameraInvalidShakeOptionsError` when an argument is out of range, then
  * `CameraNotACameraError` when `cameraId` is not a live camera. Nothing is written in both cases.
+ * In dev, a `clock` that is not `"sim"` or `"real"` throws `CAMERA:INVALID_CLOCK`, and `"real"` in
+ * a build without the real clock throws `CAMERA:FEATURE_DISABLED`. Both come after
+ * `CameraNotACameraError` and before any write; a production build never throws for `clock`.
  * Inside an open chunk loop core defers only the first add of a component
  * (`packages/core/src/engine/engine-entities.ts:380`). A camera with no `CameraShake` gets it when
  * the loop closes, so a second call there replaces the trauma and the options of the first. A
@@ -114,6 +118,14 @@ export function addCameraShake(
   const fields = parseShakeOptions(intensity, opts);
   const camera = engine.getComponent(cameraId, Camera);
   if (camera === undefined) throw new CameraNotACameraError(cameraId, "addCameraShake");
+  // Dev always checks the value; the real clock itself exists only behind its flag (the read is
+  // spelled out so a build with the flag off drops the calls).
+  const realClock = __GWEN_DEV__
+    ? true
+    : typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined"
+      ? __GWEN_CAMERA_REAL_CLOCK__
+      : true;
+  if (realClock) assertCameraClock(opts?.clock, "addCameraShake");
   const stored =
     engine.getComponent(cameraId, CameraShake) ??
     (camera.projectionType === 0 ? SHAKE_DEFAULTS.orthographic : SHAKE_DEFAULTS.perspective);
@@ -122,6 +134,7 @@ export function addCameraShake(
     ...fields,
     trauma: Math.min(1, stored.trauma + intensity),
   });
+  if (realClock) setShakeClock(engine, cameraId, opts?.clock);
 }
 
 /**

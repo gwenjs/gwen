@@ -148,36 +148,55 @@ export const GameScene = defineScene('game', () => {
 })
 ```
 
-## Lire les paramètres du routeur
+## Params, info et options
 
-Utilisez `useSceneRouter(router)` pour lire les paramètres passés par `nav.send()` lors de la transition :
+`defineScene(name, factory, options)` prend les options de la scène en troisième argument. `onEnter` reçoit les `params` du déplacement et un objet `info`. `onExit` reçoit `{ to, kept }`.
 
-```ts
-import { AppRouter } from '../router'
+```ts check
+import { defineScene, onEnter, onExit } from "@gwenjs/core/scene";
+import { onUpdate } from "@gwenjs/core/system";
 
-export const GameScene = defineScene('game', () => {
-  const nav = useSceneRouter(AppRouter)
+declare function goalReached(): boolean;
 
-  onEnter(() => {
-    const { level } = nav.params
-    console.log('Démarrage du niveau', level)
-  })
-})
+export default defineScene(
+  "Level",
+  () => {
+    onEnter((params, info) => {
+      const index = params?.index;
+      // info?.from : la scène quittée, ou null au démarrage. info?.fresh : false quand une scène conservée se réveille.
+      void [index, info?.from, info?.fresh];
+    });
+    onExit(({ to, kept }) => {
+      // to : la scène entrée ensuite. kept : true quand l'instance dort et se réveille au back().
+      void [to, kept];
+    });
+    onUpdate(() => {
+      if (goalReached()) {
+        // Travail de frame de la scène.
+      }
+    });
+  },
+  { keepAlive: true },
+);
 ```
+
+`params` vaut `undefined` quand le déplacement n'en a passé aucun : lisez-le avec `params?.`. Lisez aussi `info` avec `info?.` : il peut valoir `undefined`.
+
+Les options sont `keepAlive`, `overlay`, `clock`, `preload` et `canEnter`. Voir [`SceneOptions`](/fr/api/core#sceneoptions) et [Navigation entre scènes](/fr/essentials/scene-navigation).
 
 ## Résumé de l'API
 
 | | |
 |---|---|
-| `defineScene(name, factory)` | Déclare une scène |
+| `defineScene(name, factory, options?)` | Déclare une scène et ses options |
 | `useSystem(plugin)` | Enregistre un système → `SystemHandle` |
 | `useActor(def)` | Enregistre un acteur pour cette scène → `ActorHandle` |
 | `onPreload(cb)` | S'exécute pendant le préchargement de cette scène ; reçoit l'événement |
-| `onEnter(cb)` | S'exécute à l'activation de la scène ; reçoit des paramètres optionnels |
-| `onExit(cb)` | S'exécute à la désactivation de la scène |
+| `onEnter(cb)` | S'exécute à l'activation de la scène ; reçoit `params` et `info` (`from`, `fresh`) |
+| `onExit(cb)` | S'exécute à la désactivation de la scène ; reçoit `{ to, kept }` |
 | `onTransitionExit(cb)` | Avant l'animation de sortie ; reçoit `{ from, to }` |
 | `onTransitionEnter(cb)` | Après l'animation d'entrée ; reçoit `{ from, to }` |
-| `useSceneRouter(router)` | Accéder au routeur de scènes (ex : lire `nav.params`) |
+| `useScenes()` | Obtenir le navigateur de scènes : `replace`, `push`, `back`, `close` |
 | `SystemHandle.pause()` | Mettre en pause les callbacks de frame du système |
 | `SystemHandle.resume()` | Reprendre les callbacks de frame du système |
 | `SystemHandle.destroy()` | Supprimer définitivement le système |

@@ -84,7 +84,7 @@ Phase hooks are registered via `engine.on(phase, callback)`.
 - Instance-based game objects on top of ECS (RFC-011)
 - `defineActor()` creates actor class factories
 - `defineLayout()` declares actor properties & components
-- `defineSceneRouter()` manages actor spawning/destruction
+- `defineScene()` declares the scene that owns actor spawning/destruction (`onEnter`, `onExit`)
 - Composable with `useActor()` composable hook
 
 ## RFC Index

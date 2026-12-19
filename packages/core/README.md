@@ -17,7 +17,7 @@ npm install @gwenjs/core
 | `@gwenjs/core`        | `createEngine`, `useEngine`, `defineComponent`, `Types`, `createLogger`, `setupGwen`, `onCleanup`                                                                                                                         |
 | `@gwenjs/core/system` | `defineSystem`, `onUpdate`, `onBeforeUpdate`, `onAfterUpdate`, `onRender`, `useQuery`, `useService`, `useWasmModule`, `useComponent`, `useComponentLookup`                                                                |
 | `@gwenjs/core/actor`  | `defineActor`, `onStart`, `onDestroy`, `useEntityId`, `tryUseEntityId`, `definePrefab`, `useActor`, `usePrefab`, `useTransform`, `useTransform3D`, `defineLayout`, `useLayout`, `placeActor`, `placeGroup`, `placePrefab` |
-| `@gwenjs/core/scene`  | `defineScene`, `defineSceneRouter`, `useSceneRouter`                                                                                                                                                                      |
+| `@gwenjs/core/scene`  | `defineScene`, `useScenes`, `useOwnerScene`, `deny`, `redirect`                                                                                                                                                           |
 | `@gwenjs/core/node`   | `createEngine`, `setupGwen`, `loadGwenModule` — Node only; importing it declares Node. No options needed, each engine isolated, the compiled module cached per variant                                                    |
 
 ## Quick start
@@ -206,40 +206,34 @@ useHook('enemy:hit', (damage) => { ... })
 ## Scenes
 
 ```ts
-import { defineScene, defineSceneRouter, useSceneRouter } from '@gwenjs/core/scene'
+import { defineScene, onEnter, onExit, useScenes } from '@gwenjs/core/scene'
+import { onUpdate } from '@gwenjs/core/system'
 
-const MenuScene = defineScene({
-  name: 'menu',
-  systems: [MenuSystem],
-})
-
-const GameScene = defineScene({
-  name: 'game',
-  systems: [MovementSystem, PhysicsSystem],
-})
-
-const AppRouter = defineSceneRouter({
-  initial: 'menu',
-  routes: {
-    menu: { scene: MenuScene, on: { START: 'game' } },
-    game: { scene: GameScene, on: { PAUSE: 'menu' } },
-  },
-})
-
-// Navigate — useSceneRouter must be called inside an engine context
-const PlayerActor = defineActor(PlayerPrefab, () => {
-  const nav = useSceneRouter(AppRouter)
+export const MenuScene = defineScene('menu', () => {
+  const scenes = useScenes()
   onUpdate(() => {
-    if (/* game over */) nav.send('PAUSE')
+    if (/* start pressed */) scenes.replace('game', { level: 1 })
   })
-  return {}
 })
 
-// Or inside a system
-const NavSystem = defineSystem('NavSystem', () => {
-  const nav = useSceneRouter(AppRouter)
+export const GameScene = defineScene(
+  'game',
+  () => {
+    onEnter((params, info) => {
+      console.log('level', params?.level, 'from', info?.from, 'fresh', info?.fresh)
+    })
+    onExit(({ to, kept }) => {
+      console.log('leaving for', to, 'kept', kept)
+    })
+  },
+  { keepAlive: true },
+)
+
+// Navigate — useScenes must be called inside an engine context
+const PauseSystem = defineSystem('PauseSystem', () => {
+  const scenes = useScenes()
   onUpdate(() => {
-    console.log(nav.current)
+    if (/* pause pressed */) scenes.push('pause')
   })
 })
 ```

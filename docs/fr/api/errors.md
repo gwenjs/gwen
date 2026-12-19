@@ -755,9 +755,21 @@ Cause. Une option de `setCameraFollow` est hors plage : `lerp` n'est pas un nomb
 
 Cause. Un argument de `addCameraShake` (ou de `useCamera().shake`) est hors plage : `intensity` ou `maxOffset` est négatif ou non fini, `decay` vaut 0 ou moins, ou `maxAngle` sort de 0 à PI. Rien n'est enregistré. Fix. Passez des pixels (orthographique) ou des unités monde (perspective) pour `maxOffset`, et des radians pour `maxAngle` : `10` est un angle en degrés.
 
+### CAMERA:INVALID_CLOCK {#camera-invalid-clock}
+
+Cause. Une option ou un argument `clock` n'est pas `"sim"` ni `"real"` : `useCamera`, `addCameraShake` (l'option `clock`) ou `setCameraClock`. Levé en build dev seulement, avant toute écriture. Un build de production ne lève jamais et lit `"sim"`. Fix. Passez `"sim"` (s'arrête avec le jeu) ou `"real"` (ne s'arrête jamais), ou retirez `clock`.
+
+### CAMERA:FEATURE_DISABLED {#camera-feature-disabled}
+
+Cause. `clock: "real"` est utilisé alors que la fonction de build `cameraRealClock` est coupée. Levé en build dev seulement, par `useCamera`, `addCameraShake` et `setCameraClock`. Un build de production ne lève jamais et lit `"sim"`. Fix. Mettez `features.cameraRealClock = true` dans gwen.config.ts, ou retirez `clock: "real"`.
+
 ### CAMERA:NOT_A_CAMERA {#camera-not-a-camera}
 
 Cause. Un verbe caméra (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) a reçu un id détruit ou sans composant `Camera`. Rien n'est écrit. Fix. Ajoutez le composant `Camera` à l'entité, ou passez l'id d'une caméra vivante.
+
+### CAMERA:NO_ACTIVE_CAMERA {#camera-no-active-camera}
+
+Avertissement seulement, en build dev, par `engine.logger.warn`. Un viewport qui avait une caméra active l'a perdue, et le viewport existe encore. Journalisé une fois par viewport et par moteur, avec un `camera:deactivate`. Jamais levé. Appelez `use2DCamera()` ou `use3DCamera()` dans la scène, ou ignorez-le pour une scène sans monde (un menu).
 
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 

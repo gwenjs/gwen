@@ -23,7 +23,9 @@ const enSidebar = [
       { text: 'Prefabs', link: '/essentials/prefabs' },
       { text: 'Scenes', link: '/essentials/scenes' },
       { text: 'Scene Navigation', link: '/essentials/scene-navigation' },
+      { text: 'Time and Pause', link: '/essentials/time-and-pause' },
       { text: 'Layouts', link: '/essentials/layouts' },
+      { text: 'Zones', link: '/essentials/zones' },
       { text: 'Hooks', link: '/essentials/hooks' },
     ],
   },
@@ -40,6 +42,7 @@ const enSidebar = [
       { text: 'Extending Vite', link: '/advanced/vite-config' },
       { text: 'Async Context', link: '/advanced/async-context' },
       { text: 'Build Pipeline', link: '/advanced/build-pipeline' },
+      { text: 'Build Flags', link: '/advanced/build-flags' },
     ],
   },
   {
