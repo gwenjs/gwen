@@ -14,6 +14,7 @@ const ENGINE_PAGES = [
   "docs/essentials/scenes.md",
   "docs/essentials/scene-navigation.md",
   "docs/essentials/time-and-pause.md",
+  "docs/essentials/zones.md",
   "docs/advanced/hooks.md",
   "docs/advanced/error-bus.md",
   "docs/advanced/debug-mode.md",

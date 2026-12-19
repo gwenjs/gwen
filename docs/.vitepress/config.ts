@@ -25,6 +25,7 @@ const enSidebar = [
       { text: 'Scene Navigation', link: '/essentials/scene-navigation' },
       { text: 'Time and Pause', link: '/essentials/time-and-pause' },
       { text: 'Layouts', link: '/essentials/layouts' },
+      { text: 'Zones', link: '/essentials/zones' },
       { text: 'Hooks', link: '/essentials/hooks' },
     ],
   },
