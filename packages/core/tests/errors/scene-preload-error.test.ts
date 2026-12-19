@@ -17,16 +17,21 @@ function lastLine(message: string): string {
 describe("GwenScenePreloadError", () => {
   it("renders the message, the See line and the fields", () => {
     const cause = new Error("disk");
-    const error = new GwenScenePreloadError({ scene: "level", from: "menu", cause });
+    const error = new GwenScenePreloadError({
+      scene: "level",
+      from: "menu",
+      verb: "replace",
+      cause,
+    });
     expect(error.code).toBe("CORE:SCENE_PRELOAD_FAILED");
     expect(error.name).toBe("GwenScenePreloadError");
-    expect(error.composable).toBe("useSceneRouter().send");
+    expect(error.composable).toBe("replace");
     expect(error.scene).toBe("level");
     expect(error.from).toBe("menu");
     expect(error.cause).toBe(cause);
     expect(error).toBeInstanceOf(GwenError);
     expect(error.message.split("\n")[0]).toBe(
-      '[useSceneRouter().send()] Preload of scene "level" failed.',
+      '[replace()] Preload of scene "level" failed.',
     );
     expect(
       lastLine(error.message).endsWith("#core-scene-preload-failed (CORE:SCENE_PRELOAD_FAILED)"),
@@ -47,6 +52,7 @@ describe("GwenScenePreloadError", () => {
     const error = new GwenScenePreloadError({
       scene: "level",
       from: "menu",
+      verb: "replace",
       cause: new Error("x"),
     });
     if (__GWEN_DEV__) {
@@ -56,7 +62,7 @@ describe("GwenScenePreloadError", () => {
       expect(error.hint).toBeUndefined();
       expect(error.message).not.toContain("Fix:");
       expect(error.message.split("\n")[0]).toBe(
-        '[useSceneRouter().send()] Preload of scene "level" failed.',
+        '[replace()] Preload of scene "level" failed.',
       );
     }
   });
@@ -71,10 +77,28 @@ describe("GwenScenePreloadError", () => {
     const routed = new GwenScenePreloadError({ scene: "level", from: "menu", cause: "boom" });
     expect(routed.composable).toBe("useSceneRouter().send");
     expect(routed.message.split("\n")[0]).toBe(
-      '[useSceneRouter().send()] Preload of scene "level" failed.',
+      '[replace()] Preload of scene "level" failed.',
     );
     if (__GWEN_DEV__) {
       expect(routed.hint).toBe(ROUTER_HINT);
     }
+  });
+
+  it("names the verb that asked for the move", () => {
+    const names = (["replace", "push", "back"] as const).map((verb) => {
+      const error = new GwenScenePreloadError({ scene: "level", from: "menu", verb, cause: "x" });
+      return { verb, composable: error.composable, line: error.message.split("\n")[0] };
+    });
+    expect(names).toEqual([
+      { verb: "replace", composable: "replace", line: '[replace()] Preload of scene "level" failed.' },
+      { verb: "push", composable: "push", line: '[push()] Preload of scene "level" failed.' },
+      { verb: "back", composable: "back", line: '[back()] Preload of scene "level" failed.' },
+    ]);
+  });
+
+  it("names no verb when none was given for a scene being left", () => {
+    const error = new GwenScenePreloadError({ scene: "level", from: "menu", cause: "x" });
+    expect(error.composable).toBeUndefined();
+    expect(error.message.split("\n")[0]).toBe('[GWEN] Preload of scene "level" failed.');
   });
 });
