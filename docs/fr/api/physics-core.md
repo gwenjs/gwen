@@ -71,6 +71,8 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | export | `ContactEvent` (2D), `ContactEvent3D` | retiré. La charge utile est `CollisionContact` (`@gwenjs/physics-core`) |
 | export | `Physics2DStaleEntityError` (2D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). Le code est PHYSICS2D:STALE_ENTITY |
 | export | `Physics3DStaleEntityError` (3D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). Le code est PHYSICS3D:STALE_ENTITY |
+| export | `StaticBodyHandle3D`, `DynamicBodyHandle3D`, `KinematicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` (3D) | `StaticBodyHandle`, `DynamicBodyHandle`, `KinematicBodyHandle`, `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` (`@gwenjs/physics3d`). Les autres handles 3D gardent leur suffixe 3D |
+| export | `CircleColliderHandle` (2D) | `SphereColliderHandle` (`@gwenjs/physics2d`) |
 | option | `membershipLayers` / `filterLayers` (collider 2D), `layers` (collider 3D, collider composé, boîtes statiques en masse et bitmask brut des requêtes spatiales) | `layer` / `mask` |
 | option | `materialPreset` (3D) | `material`, une chaîne |
 | option | `initialAngle` (cinématique 2D) | `initialRotation` |
@@ -106,5 +108,3 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | Tracker | `PhysicsSensorTracker` et `SensorRegistry` gagnent `set` et `removeOwned`. Voir [Plugin](#plugin). |
 | Vite | Les fabriques de plugin Vite s'importent depuis l'entrée `module` du paquet. |
 | Plafond | Le `maxLinearVelocity` par défaut est de 400 mètres par seconde. |
-
-Pas renommés. `DynamicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` et `CircleColliderHandle` restent exportés. Aucune ligne ne porte ce renommage.

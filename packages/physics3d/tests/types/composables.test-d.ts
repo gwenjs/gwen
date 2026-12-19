@@ -21,29 +21,29 @@ import {
   useStaticBody,
 } from "../../src/index.js";
 import type {
-  BoxColliderHandle3D,
+  BoxColliderHandle,
   BulkStaticBoxesOptions,
-  CapsuleColliderHandle3D,
+  CapsuleColliderHandle,
   CompoundColliderOptions3D,
-  DynamicBodyHandle3D,
-  KinematicBodyHandle3D,
+  DynamicBodyHandle,
+  KinematicBodyHandle,
   MeshColliderHandle3D,
   Physics3DAPI,
   Physics3DConfig,
   Physics3DPluginHooks,
-  SphereColliderHandle3D,
-  StaticBodyHandle3D,
+  SphereColliderHandle,
+  StaticBodyHandle,
 } from "../../src/index.js";
 import type { OverlapOpts, RaycastOpts, ShapeCastOpts } from "../../src/types/joints.js";
 
 describe("physics3d composable inference", () => {
   it("physics3d composables return their handle types", () => {
-    expectTypeOf(useStaticBody).returns.toEqualTypeOf<StaticBodyHandle3D>();
-    expectTypeOf(useDynamicBody).returns.toEqualTypeOf<DynamicBodyHandle3D>();
-    expectTypeOf(useKinematicBody).returns.toEqualTypeOf<KinematicBodyHandle3D>();
-    expectTypeOf(useBoxCollider).returns.toEqualTypeOf<BoxColliderHandle3D>();
-    expectTypeOf(useSphereCollider).returns.toEqualTypeOf<SphereColliderHandle3D>();
-    expectTypeOf(useCapsuleCollider).returns.toEqualTypeOf<CapsuleColliderHandle3D>();
+    expectTypeOf(useStaticBody).returns.toEqualTypeOf<StaticBodyHandle>();
+    expectTypeOf(useDynamicBody).returns.toEqualTypeOf<DynamicBodyHandle>();
+    expectTypeOf(useKinematicBody).returns.toEqualTypeOf<KinematicBodyHandle>();
+    expectTypeOf(useBoxCollider).returns.toEqualTypeOf<BoxColliderHandle>();
+    expectTypeOf(useSphereCollider).returns.toEqualTypeOf<SphereColliderHandle>();
+    expectTypeOf(useCapsuleCollider).returns.toEqualTypeOf<CapsuleColliderHandle>();
     expectTypeOf(usePhysics3D).returns.toEqualTypeOf<Physics3DAPI>();
   });
 

@@ -13,7 +13,7 @@ Physics 3D composables add rigid body dynamics and collision to actors in three-
 import { defineComponent, Types } from "@gwenjs/core";
 import { defineActor, definePrefab } from "@gwenjs/core/actor";
 import { useCapsuleCollider, useDynamicBody } from "@gwenjs/physics3d";
-import type { CapsuleColliderHandle3D, DynamicBodyHandle3D } from "@gwenjs/physics3d";
+import type { CapsuleColliderHandle, DynamicBodyHandle } from "@gwenjs/physics3d";
 
 const Position = defineComponent({
   name: "DocsPhysics3dComposablePos",
@@ -24,8 +24,8 @@ const Position = defineComponent({
 const HeroPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0, z: 0 } }]);
 
 export const HeroActor = defineActor(HeroPrefab, () => {
-  const body: DynamicBodyHandle3D = useDynamicBody({ mass: 1, fixedRotation: true });
-  const capsule: CapsuleColliderHandle3D = useCapsuleCollider({ radius: 0.4, height: 1.2 });
+  const body: DynamicBodyHandle = useDynamicBody({ mass: 1, fixedRotation: true });
+  const capsule: CapsuleColliderHandle = useCapsuleCollider({ radius: 0.4, height: 1.2 });
   void body;
   void capsule;
 });
@@ -574,12 +574,12 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 | Function | Returns | Purpose |
 |---|---|---|
-| `useStaticBody(opts?)` | `StaticBodyHandle3D` | Static (immovable) body. Options are not read. |
-| `useDynamicBody(opts?)` | `DynamicBodyHandle3D` | Fully simulated body. |
-| `useKinematicBody(opts?)` | `KinematicBodyHandle3D` | Manually driven body. |
-| `useBoxCollider(opts)` | `BoxColliderHandle3D` | Box-shaped collider. |
-| `useSphereCollider(opts)` | `SphereColliderHandle3D` | Sphere collider. |
-| `useCapsuleCollider(opts)` | `CapsuleColliderHandle3D` | Capsule collider. |
+| `useStaticBody(opts?)` | `StaticBodyHandle` | Static (immovable) body. Options are not read. |
+| `useDynamicBody(opts?)` | `DynamicBodyHandle` | Fully simulated body. |
+| `useKinematicBody(opts?)` | `KinematicBodyHandle` | Manually driven body. |
+| `useBoxCollider(opts)` | `BoxColliderHandle` | Box-shaped collider. |
+| `useSphereCollider(opts)` | `SphereColliderHandle` | Sphere collider. |
+| `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Capsule collider. |
 | `useConvexCollider(opts)` | `ConvexColliderHandle3D` | Convex hull collider. |
 | `useCompoundCollider(opts)` | `CompoundColliderHandle3D` | Multiple shapes combined. |
 | `useMeshCollider(opts)` | `MeshColliderHandle3D` | Triangle mesh collider. |
@@ -600,7 +600,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ### Body Handle Methods
 
-**DynamicBodyHandle3D:**
+**DynamicBodyHandle:**
 - `get velocity(): Vec3` — Current linear velocity.
 - `get angularVelocity(): Vec3` — Current angular velocity.
 - `setVelocity(vx, vy, vz): void` — Set velocity.
@@ -612,7 +612,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 - `get active(): boolean` — Whether body is active.
 - `get bodyId(): number` — Unique identifier.
 
-**KinematicBodyHandle3D:** Similar, but without force/impulse/torque methods.
+**KinematicBodyHandle:** Similar, but without force/impulse/torque methods.
 
 ### Types
 

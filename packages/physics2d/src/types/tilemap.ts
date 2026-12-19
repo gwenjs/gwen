@@ -2,6 +2,7 @@
  * Tilemap physics chunk types.
  */
 
+import type { Vec2 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type {
   PhysicsColliderShape,
@@ -63,7 +64,7 @@ export interface Physics2DHelperContext {
 export interface PhysicsEntitySnapshot {
   entityId: EntityId;
   position: { x: number; y: number; rotation: number } | null;
-  velocity: { x: number; y: number } | null;
+  velocity: Vec2 | null;
 }
 
 export type ResolvedCollisionContact = CollisionContact;

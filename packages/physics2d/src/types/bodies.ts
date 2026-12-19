@@ -2,6 +2,7 @@
  * Rigid body and collider configuration types.
  */
 
+import type { Vec2 } from "@gwenjs/math";
 import type { LayerSelector } from "@gwenjs/physics-core";
 
 export type { BodyKind } from "@gwenjs/physics-core";
@@ -88,7 +89,7 @@ export interface DynamicBodyHandle {
   /** Set the linear velocity of the body. A no-op while the body is disabled. */
   setVelocity(vx: number, vy: number): void;
   /** Current velocity of the body. */
-  readonly velocity: { x: number; y: number };
+  readonly velocity: Vec2;
   /** Enable the body in the simulation. */
   enable(): void;
   /** Disable the body in the simulation. */
@@ -153,7 +154,7 @@ export interface KinematicBodyHandle {
    */
   setAngularVelocity(omega: number): void;
   /** Current linear velocity as last set by {@link setVelocity}, in world units per second. */
-  readonly velocity: { x: number; y: number };
+  readonly velocity: Vec2;
   /** Current angular velocity as last set by {@link setAngularVelocity}, in rad/s. */
   readonly angularVelocity: number;
   /** Re-create the body in the simulation (no-op when already active). */
@@ -186,7 +187,7 @@ export interface BoxColliderHandle {
   readonly isSensor: boolean;
 }
 
-export interface CircleColliderHandle {
+export interface SphereColliderHandle {
   /** Unique collider ID assigned by the physics engine. */
   readonly colliderId: number;
   /** Whether this collider is a sensor. */

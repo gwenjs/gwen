@@ -18,7 +18,7 @@ import {
   useBoxCollider,
   useDynamicBody,
 } from "@gwenjs/physics3d";
-import type { BoxColliderHandle3D, DynamicBodyHandle3D } from "@gwenjs/physics3d";
+import type { BoxColliderHandle, DynamicBodyHandle } from "@gwenjs/physics3d";
 
 const plugin = Physics3DPlugin({ gravity: { y: -9.81 } });
 
@@ -31,8 +31,8 @@ const Position = defineComponent({
 const CratePrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0, z: 0 } }]);
 
 export const CrateActor = defineActor(CratePrefab, () => {
-  const body: DynamicBodyHandle3D = useDynamicBody({ mass: 5, fixedRotation: true });
-  const zone: BoxColliderHandle3D = useBoxCollider({ w: 1, h: 1, d: 1, isSensor: true });
+  const body: DynamicBodyHandle = useDynamicBody({ mass: 5, fixedRotation: true });
+  const zone: BoxColliderHandle = useBoxCollider({ w: 1, h: 1, d: 1, isSensor: true });
   onSensorEnter(zone.colliderId, (entityId) => {
     void entityId;
     void body;
@@ -98,12 +98,12 @@ All composables are imported from `@gwenjs/physics3d` and must be called inside 
 #### useDynamicBody(options?)
 
 ```ts
-function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle3D
+function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle
 ```
 
 Adds a dynamic body. Copied fields: `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer`, `mask`, `material` and `isSensor` are on the type and are not copied. There is no `restitution` field.
 
-**Returns:** `DynamicBodyHandle3D`
+**Returns:** `DynamicBodyHandle`
 
 ```ts
 import { useDynamicBody, useSphereCollider } from '@gwenjs/physics3d'
@@ -118,7 +118,7 @@ export const BallActor = defineActor(BallPrefab, () => {
 #### useStaticBody(options?)
 
 ```ts
-function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle3D
+function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle
 ```
 
 Adds a fixed body. `StaticBodyOptions<"3d">` lists `isSensor`, `layer`, `mask` and `material`. `useStaticBody` does not read them. The handle has `bodyId`, `active`, `enable()` and `disable()`.
@@ -136,12 +136,12 @@ export const TerrainActor = defineActor(TerrainPrefab, () => {
 #### useKinematicBody(options?)
 
 ```ts
-function useKinematicBody(options?: KinematicBodyOptions<"3d">): KinematicBodyHandle3D
+function useKinematicBody(options?: KinematicBodyOptions<"3d">): KinematicBodyHandle
 ```
 
 Adds a kinematic body. Fields: `initialPosition?`, `initialRotation?`, `fixedRotation?`. Gravity does not move it.
 
-**Returns:** `KinematicBodyHandle3D`
+**Returns:** `KinematicBodyHandle`
 
 ```ts
 import { useKinematicBody, useCapsuleCollider } from '@gwenjs/physics3d'
@@ -158,7 +158,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 #### useBoxCollider(options)
 
 ```ts
-function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle3D
+function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle
 ```
 
 Attaches a box to the body already registered by `useStaticBody` or `useDynamicBody`. `w`, `h` and `d` are full sizes. `d` defaults to `w`. The stored half sizes are those sizes divided by 2. Optional: `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
@@ -170,7 +170,7 @@ useBoxCollider({ w: 1, h: 2, d: 1 })
 #### useSphereCollider(options)
 
 ```ts
-function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle3D
+function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle
 ```
 
 Attaches a sphere to the body already registered on this entity. Fields: `radius`, optional `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
@@ -182,7 +182,7 @@ useSphereCollider({ radius: 0.5 })
 #### useCapsuleCollider(options)
 
 ```ts
-function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle3D
+function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle
 ```
 
 Attaches a capsule to the body already registered on this entity. `height` is the cylinder length. The stored half-height is `height / 2`. `axis` is accepted and not applied. Other optional fields match the sphere. An explicit `friction` or `restitution` overrides that field of the `material` preset, `0` included.
@@ -542,4 +542,4 @@ Fields copied onto the body: `mass?`, `gravityScale?`, `linearDamping?`, `angula
 
 ### ColliderHandle3D
 
-`useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` return `BoxColliderHandle3D`, `SphereColliderHandle3D` and `CapsuleColliderHandle3D`. Each of those names is `ColliderHandle3D`: `colliderId` and `remove()`.
+`useBoxCollider`, `useSphereCollider` and `useCapsuleCollider` return `BoxColliderHandle`, `SphereColliderHandle` and `CapsuleColliderHandle`. Each of those names is `ColliderHandle3D`: `colliderId` and `remove()`.

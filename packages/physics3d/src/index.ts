@@ -84,15 +84,15 @@ export type {
   UseJointOpts,
 } from "./composables/index";
 export type {
-  StaticBodyHandle3D,
-  DynamicBodyHandle3D,
-  KinematicBodyHandle3D,
+  StaticBodyHandle,
+  DynamicBodyHandle,
+  KinematicBodyHandle,
   ColliderHandle3D,
 } from "./types/bodies";
 export type {
-  BoxColliderHandle3D,
-  SphereColliderHandle3D,
-  CapsuleColliderHandle3D,
+  BoxColliderHandle,
+  SphereColliderHandle,
+  CapsuleColliderHandle,
   MeshColliderHandle3D,
   MeshColliderOptions,
   BakedMeshColliderOptions,

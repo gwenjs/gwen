@@ -3,15 +3,15 @@
  *
  * A kinematic body participates in collision detection and pushes dynamic bodies
  * out of its path, but is **never displaced by forces or gravity**. Its position
- * is driven entirely by {@link KinematicBodyHandle3D.setVelocity} +
- * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle3D.moveTo} calls.
+ * is driven entirely by {@link KinematicBodyHandle.setVelocity} +
+ * `onBeforeUpdate` integration, or by explicit {@link KinematicBodyHandle.moveTo} calls.
  */
 import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import type { KinematicBodyOptions } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
-import type { KinematicBodyHandle3D, Physics3DBodyOptions } from "../types/bodies";
+import type { KinematicBodyHandle, Physics3DBodyOptions } from "../types/bodies";
 
 import { usePhysics3D } from "../composables";
 
@@ -22,7 +22,7 @@ import { usePhysics3D } from "../composables";
  * engine context (`defineSystem()`, `engine.run()`).
  *
  * @param options - Initial position, rotation, and rotation lock configuration.
- * @returns A {@link KinematicBodyHandle3D} for controlling position and velocity.
+ * @returns A {@link KinematicBodyHandle} for controlling position and velocity.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -40,7 +40,7 @@ import { usePhysics3D } from "../composables";
  *
  * @since 1.0.0
  */
-export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): KinematicBodyHandle3D {
+export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): KinematicBodyHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useKinematicBody");
   const _fixedRotation = options.fixedRotation ?? false;

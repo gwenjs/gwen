@@ -121,11 +121,11 @@ export interface Physics3DColliderOptions {
 }
 
 /** Handle returned by {@link useBoxCollider}. */
-export type BoxColliderHandle3D = ColliderHandle3D;
+export type BoxColliderHandle = ColliderHandle3D;
 /** Handle returned by {@link useSphereCollider}. */
-export type SphereColliderHandle3D = ColliderHandle3D;
+export type SphereColliderHandle = ColliderHandle3D;
 /** Handle returned by {@link useCapsuleCollider}. */
-export type CapsuleColliderHandle3D = ColliderHandle3D;
+export type CapsuleColliderHandle = ColliderHandle3D;
 
 /**
  * Handle returned by {@link useMeshCollider}.
