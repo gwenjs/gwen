@@ -42,10 +42,12 @@ function realClockOn(): boolean {
  * @throws {GwenError} `CAMERA:INVALID_CLOCK` or `CAMERA:FEATURE_DISABLED`, dev only.
  */
 export function assertCameraClock(clock: unknown, composable: string): void {
-  if (!__GWEN_DEV__ || clock === undefined) return;
-  if (clock !== "sim" && clock !== "real") throw new CameraInvalidClockError(clock, composable);
-  if (clock === "real" && !realClockOn()) {
-    throw featureDisabled("CAMERA", "cameraRealClock", 'clock: "real"');
+  if (__GWEN_DEV__) {
+    if (clock === undefined) return;
+    if (clock !== "sim" && clock !== "real") throw new CameraInvalidClockError(clock, composable);
+    if (clock === "real" && !realClockOn()) {
+      throw featureDisabled("CAMERA", "cameraRealClock", 'clock: "real"');
+    }
   }
 }
 

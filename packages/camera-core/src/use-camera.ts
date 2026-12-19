@@ -88,8 +88,11 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
   // value; the real clock itself exists only behind its flag (the read is spelled out so a build
   // with the flag off drops the call).
   if (
-    __GWEN_DEV__ ||
-    (typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true)
+    __GWEN_DEV__
+      ? true
+      : typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined"
+        ? __GWEN_CAMERA_REAL_CLOCK__
+        : true
   ) {
     initCameraClock(engine, entityId, opts.clock, "useCamera");
   }
