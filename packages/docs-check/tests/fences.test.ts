@@ -23,3 +23,30 @@ describe("extractFences", () => {
     ]);
   });
 });
+
+describe("extractFences removed tag", () => {
+  it("reads the removed tag", () => {
+    const markdown = [
+      "```ts removed",
+      "// Before",
+      "const gone = 1;",
+      "```",
+      "",
+      "```typescript removed",
+      "// Before",
+      "const alsoGone = 2;",
+      "```",
+      "",
+    ].join("\n");
+    expect(
+      extractFences(markdown, "page.md").map((fence) => ({
+        tag: fence.tag,
+        language: fence.language,
+        line: fence.line,
+      })),
+    ).toEqual([
+      { tag: "removed", language: "ts", line: 1 },
+      { tag: "removed", language: "typescript", line: 6 },
+    ]);
+  });
+});
