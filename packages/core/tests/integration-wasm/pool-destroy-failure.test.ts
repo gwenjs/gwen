@@ -264,6 +264,7 @@ describe("a pool destroyAll whose release or despawn throws", () => {
         0,
         false,
       ]);
+      expect(events.map((event) => event.source)).toEqual([expect.stringMatching(/^pool:/)]);
     }));
 
   it("an unscoped pool whose destroyAll throws on owner dispose reports it on the error bus with no target", () =>
