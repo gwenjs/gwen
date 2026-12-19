@@ -32,7 +32,6 @@
         "packages/core/src/hooks/scoped-hookable.ts",
         "packages/core/src/hooks/use-hook.ts",
         "packages/core/src/internal/unchecked.ts",
-        "packages/core/src/router/uses/router-cache.ts",
         "packages/core/src/system/runtime/use-component.ts",
         "packages/core/src/tween/runtime/tween-pool.ts",
         "packages/kit/src/unchecked.ts",
