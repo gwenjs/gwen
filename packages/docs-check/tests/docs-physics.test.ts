@@ -305,6 +305,26 @@ describe("physics pages", () => {
     expect(snapshotNames("physics2d").has("CircleColliderHandle")).toBe(true);
   });
 
+  it("the snapshots and the docs carry the shared option names", () => {
+    const core = snapshotNames("physics-core");
+    const physics2d = snapshotNames("physics2d");
+    for (const name of ["StaticBodyOptions", "DynamicBodyOptions"]) {
+      expect(core.has(name), `physics-core exports ${name}`).toBe(true);
+      expect(physics2d.has(name), `physics2d exports ${name}`).toBe(true);
+    }
+
+    for (const file of ["docs/api/physics-core.md", "docs/fr/api/physics-core.md"]) {
+      const text = pageText(file);
+      expect(text, file).toContain("`StaticBodyOptions<D>`");
+      expect(text, file).toContain("`DynamicBodyOptions<D>`");
+    }
+    for (const file of API_2D) {
+      const text = pageText(file);
+      expect(text, file).toContain('useStaticBody(options?: StaticBodyOptions<"2d">)');
+      expect(text, file).toContain('useDynamicBody(options?: DynamicBodyOptions<"2d">)');
+    }
+  });
+
   it("the physics pages carry type-checked examples", () => {
     for (const [english, french] of PAGE_PAIRS) {
       const englishFences = extractFences(pageText(english), english).filter(

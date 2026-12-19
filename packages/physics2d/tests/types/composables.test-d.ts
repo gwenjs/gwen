@@ -56,10 +56,10 @@ describe("physics2d composable inference", () => {
     expectTypeOf<QualityPreset>().toEqualTypeOf<"low" | "medium" | "high" | "esport">();
     expectTypeOf<Parameters<typeof useBoxCollider>[0]>().toEqualTypeOf<BoxColliderOptions<"2d">>();
     expectTypeOf<BoxColliderOptions<"2d">>().not.toHaveProperty("d");
-    expectTypeOf<DynamicBodyOptions["layer"]>().toEqualTypeOf<
+    expectTypeOf<DynamicBodyOptions<"2d">["layer"]>().toEqualTypeOf<
       string | number | readonly (string | number)[] | undefined
     >();
-    expectTypeOf<DynamicBodyOptions["mask"]>().toEqualTypeOf<
+    expectTypeOf<DynamicBodyOptions<"2d">["mask"]>().toEqualTypeOf<
       string | number | readonly (string | number)[] | undefined
     >();
   });
