@@ -80,10 +80,10 @@ async function declaredBuild(entry: string): Promise<string | null> {
   const fallback =
     typeof mod === "object" && mod !== null && "default" in mod ? mod.default : undefined;
   const exported = fallback ?? mod;
-  const meta =
-    typeof exported === "object" && exported !== null && "meta" in exported
-      ? exported.meta
-      : undefined;
+  // `defineGwenModule` returns a function that carries `meta`, so the export may be either.
+  const isModule =
+    (typeof exported === "object" && exported !== null) || typeof exported === "function";
+  const meta = isModule && "meta" in exported ? exported.meta : undefined;
   const build =
     typeof meta === "object" && meta !== null && "coreBuild" in meta ? meta.coreBuild : undefined;
   const id = typeof build === "object" && build !== null && "id" in build ? build.id : undefined;
