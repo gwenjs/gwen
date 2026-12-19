@@ -46,7 +46,7 @@ describe("the entry calls holdWhenHidden", () => {
       ...holdPlacement(code),
     }).toEqual({
       importLine:
-        'import { WasmBridgeImpl, runScenePreload, registerSceneHandles, holdWhenHidden } from "@gwenjs/core/bootstrap";',
+        'import { WasmBridgeImpl, startScenes, holdWhenHidden } from "@gwenjs/core/bootstrap";',
       next: HOLD_LINE,
       count: 1,
     });

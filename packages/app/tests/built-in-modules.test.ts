@@ -15,19 +15,6 @@ describe("GwenApp.setupModules — built-in modules", () => {
     expect(names).toContain("defineSystem");
     expect(names).toContain("defineActor");
     expect(names).toContain("defineScene");
-    expect(names).toContain("useSceneRouter");
-  });
-
-  it("declares SceneEnginePlugin via the scene module", async () => {
-    const app = new GwenApp();
-    await app.setupModules(resolveLoadedConfig({}));
-
-    expect(app.pluginDeclarations).toContainEqual({
-      src: "@gwenjs/core/bootstrap",
-      export: "SceneEnginePlugin",
-      name: "gwen:scene",
-      provides: ["scene:hook-registry"],
-    });
   });
 
   it("declares TweenPlugin via the tween module", async () => {

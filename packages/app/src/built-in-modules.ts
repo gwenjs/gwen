@@ -11,7 +11,6 @@ import type { GwenModule } from "@gwenjs/schema";
 import SystemModule from "@gwenjs/core/system/module";
 import ActorModule from "@gwenjs/core/actor/module";
 import SceneModule from "@gwenjs/core/scene/module";
-import RouterModule from "@gwenjs/core/router/module";
 
 /**
  * Built-in modules loaded before user modules in `setupModules()`. The default modules
@@ -21,9 +20,4 @@ import RouterModule from "@gwenjs/core/router/module";
  * Processed through the same code path as user modules:
  * `mod.meta.configKey` maps to the corresponding key in `gwen.config.ts`.
  */
-export const BUILT_IN_MODULES: GwenModule[] = [
-  SystemModule,
-  ActorModule,
-  SceneModule,
-  RouterModule,
-];
+export const BUILT_IN_MODULES: GwenModule[] = [SystemModule, ActorModule, SceneModule];

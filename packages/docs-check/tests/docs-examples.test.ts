@@ -10,7 +10,6 @@ const EXPECTED = [
   "examples/hello-light/src/components/Position.ts",
   "examples/hello-light/src/systems/Movement.ts",
   "examples/hello-light/src/scenes/GameScene.ts",
-  "examples/hello-light/src/router.ts",
 ];
 
 describe("docs examples", () => {

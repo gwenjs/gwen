@@ -43,9 +43,8 @@ my-game/
     │   └── GameScene.ts
     ├── actors/              # defineActor() — entités basées sur les instances
     │   └── Player.ts
-    ├── prefabs/             # definePrefab() — modèles réutilisables
-    │   └── Bullet.ts
-    └── router.ts            # defineSceneRouter() — FSM de navigation des scènes
+    └── prefabs/             # definePrefab() — modèles réutilisables
+        └── Bullet.ts
 ```
 
 ## Configuration de compilation — `gwen.config.ts`
@@ -75,14 +74,6 @@ Les systèmes itèrent sur les entités et les mettent à jour à chaque frame.
 **src/scenes/GameScene.ts**
 
 <<< @/../examples/hello-light/src/scenes/GameScene.ts{ts}
-
-## Routeur de scènes
-
-Définissez la navigation entre les scènes :
-
-**src/router.ts**
-
-<<< @/../examples/hello-light/src/router.ts{ts}
 
 ## Exécutez-le
 

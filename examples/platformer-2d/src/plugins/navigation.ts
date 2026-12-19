@@ -1,17 +1,15 @@
-import { useHook } from "@gwenjs/core";
-import { useSceneRouter } from "@gwenjs/core/scene";
+import { useEngine, useHook } from "@gwenjs/core";
 import { definePlugin } from "@gwenjs/kit/plugin";
-import { AppRouter } from "../router";
 
 export default definePlugin(() => ({
   name: "example:navigation",
   setup() {
-    const nav = useSceneRouter(AppRouter);
+    const engine = useEngine();
     useHook("game:start", () => {
-      void nav.send("START");
+      void engine.inject("scenes").replace("level");
     });
     useHook("game:interpolation", () => {
-      void nav.send("INTERPOLATION");
+      void engine.inject("scenes").replace("interpolation");
     });
   },
 }));

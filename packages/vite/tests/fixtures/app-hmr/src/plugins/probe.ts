@@ -1,6 +1,4 @@
 import { useEngine, useHook } from "@gwenjs/core";
-import { useSceneRouter } from "@gwenjs/core/scene";
-import { AppRouter } from "../router";
 import { definePlugin } from "@gwenjs/kit/plugin";
 
 export default definePlugin(() => ({
@@ -16,8 +14,9 @@ export default definePlugin(() => ({
     useHook("engine:state-change", (payload) => {
       globalThis.__state = payload.to;
     });
-    const router = useSceneRouter(AppRouter);
-    window.__go = () => router.send("GO");
+    window.__go = () => {
+      void engine.inject("scenes").replace("level");
+    };
     window.__hmrProbe = {
       snapshot() {
         const stats = engine.getStats();

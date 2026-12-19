@@ -252,10 +252,7 @@ describe("framework providers", () => {
     const list = await userDeclarations([moduleOf("@test/plain", [plain])]);
     expect(list).toEqual([plain]);
     const { app } = await run([]);
-    expect(app.pluginDeclarations.map((entry) => entry.export)).toEqual([
-      "SceneEnginePlugin",
-      "TweenPlugin",
-    ]);
+    expect(app.pluginDeclarations.map((entry) => entry.export)).toEqual(["TweenPlugin"]);
   });
 
   it("a malformed requires or provides rejects APP:PLUGIN_NOT_DECLARATIVE", async () => {
@@ -496,17 +493,17 @@ describe("plugin requirements of declarations", () => {
     expect(gwenError(caught).code).toBe("APP:PLUGIN_REQUIREMENT_MISSING");
   });
 
-  it("a built-in plugin name is satisfied by the scene and tween declarations", async () => {
+  it("a built-in plugin name is satisfied by the tween declaration", async () => {
     const builtIns = {
       src: "@test/needs-built-ins",
       export: "NeedsBuiltInsPlugin",
-      requires: { plugins: ["gwen:scene", "gwen:tween", "gwen:viewports", "gwen:screen"] },
+      requires: { plugins: ["gwen:tween", "gwen:viewports", "gwen:screen"] },
     };
     const { app, caught } = await run([moduleOf("@test/needs-built-ins", [builtIns])]);
     expect(caught).toBeUndefined();
     expect(
       app.pluginDeclarations.map((entry) => ("name" in entry ? entry.name : undefined)),
-    ).toEqual(["gwen:scene", "gwen:tween", undefined]);
+    ).toEqual(["gwen:tween", undefined]);
   });
 
   it("a declaration named like a framework row replaces the insertion", async () => {

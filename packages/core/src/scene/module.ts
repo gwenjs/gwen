@@ -9,12 +9,6 @@ declare module "@gwenjs/schema" {
 export default {
   meta: { name: "@gwenjs/core:scene" },
   setup(_opts, gwen) {
-    gwen.addPlugin({
-      src: "@gwenjs/core/bootstrap",
-      export: "SceneEnginePlugin",
-      name: "gwen:scene",
-      provides: ["scene:hook-registry"],
-    });
     gwen.addAutoImports([
       { name: "defineScene", from: "@gwenjs/core/scene" },
       { name: "deny", from: "@gwenjs/core/scene" },
