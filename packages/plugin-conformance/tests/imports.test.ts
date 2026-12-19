@@ -333,8 +333,7 @@ describe("imports check", () => {
     "accepts startScenes from @gwenjs/core/testing in a test file and reports it in src",
     { timeout: SLOW_TEST_MS },
     async () => {
-      const text =
-        'import { startScenes } from "@gwenjs/core/testing";\nexport { startScenes };\n';
+      const text = 'import { startScenes } from "@gwenjs/core/testing";\nexport { startScenes };\n';
       const report = await checkCopy(async (root) => {
         await declarePeers(root, ["@gwenjs/core"]);
         await writeSource(root, "src/a.ts", text);

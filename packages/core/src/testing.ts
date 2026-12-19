@@ -29,5 +29,7 @@ export {
   measureFrameLoop,
 } from "./testing/frame-loop-scene";
 export type { FrameScene } from "./testing/frame-loop-scene";
+export { startScenes } from "./scene/runtime/scene-setup";
+export type { SceneManifestRegistry } from "./scene/runtime/scene-setup";
 
 installDev();
