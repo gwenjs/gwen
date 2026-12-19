@@ -5,6 +5,8 @@
 
 export { defineGwenModule, validateGwenModule } from "../define-module.js";
 export { GwenModuleDefinitionError } from "../module-errors.js";
+export { isGwenModuleBare, isGwenModuleCall, moduleValueName } from "./factory.js";
+export type { GwenModuleBare, GwenModuleCall, GwenModuleFactory } from "./factory.js";
 
 export type {
   GwenModule,

@@ -14,10 +14,11 @@ import { resolveGwenConfig, resolveLoadedConfig } from "../src/config.js";
 import { GwenAppConfigError } from "../src/config-error.js";
 import { loadModule } from "../src/module-import.js";
 
-interface FixtureOptions {
+// A type alias: an interface has no index signature, so it does not assign to `GwenModule`.
+type FixtureOptions = {
   level: number;
   mode: string;
-}
+};
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -111,7 +112,7 @@ describe("a module given as a value", () => {
     const user = {
       modules: [fixture({ level: 1 })],
       fixture: { level: 2 },
-      localModulesDir: false,
+      localModulesDir: false as const,
     };
     const error = await settle(() =>
       new GwenApp().setupModules(resolveLoadedConfig(user), loadFixture),

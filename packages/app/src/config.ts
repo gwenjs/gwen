@@ -10,6 +10,7 @@ import type { GwenConfigIssue } from "@gwenjs/schema";
 import { GwenAppConfigError } from "./config-error";
 import { checkConfigDeclarations, configDataIssues } from "./config-data";
 import { loadRawGwenConfig } from "./config-loader";
+import { isModuleEntryValue } from "./module-entry-value";
 import { isPlainRecord, mergeLayers, recordOf } from "./merge";
 import type { GwenUserConfig, ResolvedGwenConfig } from "./types";
 
@@ -53,7 +54,8 @@ function pushTupleIssues(modules: unknown, issues: GwenConfigIssue[]): void {
   const entries = Array.isArray(modules) ? modules : [modules];
   for (let index = 0; index < entries.length; index += 1) {
     const entry: unknown = entries[index];
-    if (Array.isArray(modules) && typeof entry === "string") continue;
+    if (Array.isArray(modules) && (typeof entry === "string" || isModuleEntryValue(entry)))
+      continue;
     issues.push({
       path: Array.isArray(modules) ? `modules.${index}` : "modules",
       expected: "a module name string",
