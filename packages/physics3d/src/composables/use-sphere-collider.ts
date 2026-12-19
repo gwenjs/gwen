@@ -1,46 +1,11 @@
 /**
  * @file useSphereCollider() — attaches a sphere-shaped collider to the current entity.
  */
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { SphereColliderOptions } from "@gwenjs/physics-core";
 import type { SphereColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";
-
-/**
- * Options for configuring a sphere-shaped 3D collider.
- */
-export interface SphereColliderOptions3D {
-  /** Sphere radius in metres. */
-  radius: number;
-  /** Local-space X offset of the collider centre relative to the body origin. */
-  offsetX?: number;
-  /** Local-space Y offset of the collider centre relative to the body origin. */
-  offsetY?: number;
-  /** Local-space Z offset of the collider centre relative to the body origin. */
-  offsetZ?: number;
-  /** Mark as sensor — generates events but no physical response. @default false */
-  isSensor?: boolean;
-  /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
-  layer?: LayerSelector;
-  /** Collision mask. Same shapes as `layer`. */
-  mask?: LayerSelector;
-  /**
-   * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
-   * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
-   */
-  material?: string;
-  /**
-   * Surface friction coefficient (≥ 0). An explicit number, `0` included, overrides the
-   * `material` preset friction. Left out, the preset (or `default`) applies.
-   */
-  friction?: number;
-  /**
-   * Bounciness, `0` for none. An explicit number, `0` included, overrides the `material`
-   * preset restitution. Left out, the preset (or `default`) applies.
-   */
-  restitution?: number;
-}
 
 /**
  * Attach a sphere-shaped collider to the current entity.
@@ -62,7 +27,7 @@ export interface SphereColliderOptions3D {
  *
  * @since 1.0.0
  */
-export function useSphereCollider(options: SphereColliderOptions3D): SphereColliderHandle3D {
+export function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle3D {
   const physics = usePhysics3D();
   const entityId = useEntityId("useSphereCollider");
   const colliderId = nextColliderId();

@@ -13,18 +13,18 @@ import {
   useBoxCollider as useBoxCollider3d,
   useStaticBody as useStaticBody3d,
   type BoxColliderHandle3D,
-  type BoxColliderOptions3D,
   type ColliderHandle3D,
   type DynamicBodyHandle3D,
   type StaticBodyHandle3D,
-  type StaticBodyOptions3D,
+  type BoxColliderOptions as BoxColliderOptions3d,
+  type StaticBodyOptions as StaticBodyOptions3d,
 } from "@gwenjs/physics3d";
 
-function acceptStatic(options: Partial<StaticBodyOptions3D>): void {
+function acceptStatic(options: Partial<StaticBodyOptions3d<"3d">>): void {
   void options;
 }
 
-function acceptBox(options: Partial<BoxColliderOptions3D>): void {
+function acceptBox(options: Partial<BoxColliderOptions3d<"3d">>): void {
   void options;
 }
 

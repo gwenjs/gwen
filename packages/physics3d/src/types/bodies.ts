@@ -1,7 +1,7 @@
 import type { Quat, Vec3 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 
-import type { BodyKind, LayerSelector } from "@gwenjs/physics-core";
+import type { BodyKind } from "@gwenjs/physics-core";
 
 import type { Physics3DColliderOptions } from "./colliders";
 import type { QualityPreset } from "./config";
@@ -131,65 +131,6 @@ export interface Physics3DBodySnapshot {
 // ─── RFC-06 DX Composable types ─────────────────────────────────────────────
 
 /**
- * Simplified options for registering a static (non-moving) 3D physics body
- * via {@link useStaticBody}.
- */
-export interface StaticBodyOptions3D {
-  /** Mark as sensor — generates events but no physical response. @default false */
-  isSensor?: boolean;
-  /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. Not applied yet. */
-  layer?: LayerSelector;
-  /** Collision mask. Same shapes as `layer`. Not applied yet. */
-  mask?: LayerSelector;
-  /** Preset name. Not applied yet. */
-  material?: string;
-}
-
-/**
- * Simplified options for registering a dynamic (fully simulated) 3D physics body
- * via {@link useDynamicBody}.
- */
-export interface DynamicBodyOptions3D {
-  /** Body mass in kg. Values ≤ 0 are clamped to 0.0001. @default 1 */
-  mass?: number;
-  /** Gravity scale multiplier. 0 = no gravity. @default 1 */
-  gravityScale?: number;
-  /** Linear velocity damping coefficient ≥ 0. @default 0 */
-  linearDamping?: number;
-  /** Angular velocity damping coefficient ≥ 0. @default 0 */
-  angularDamping?: number;
-  /** Enable Continuous Collision Detection (CCD) for fast-moving bodies. @default false */
-  ccdEnabled?: boolean;
-  /** Mark as sensor — generates events but no physical response. @default false */
-  isSensor?: boolean;
-  /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. Not applied yet. */
-  layer?: LayerSelector;
-  /** Collision mask. Same shapes as `layer`. Not applied yet. */
-  mask?: LayerSelector;
-  /** Preset name. Not applied yet. */
-  material?: string;
-  /** Initial world-space position in metres. */
-  initialPosition?: Partial<Vec3>;
-  /** Initial orientation as a unit quaternion. */
-  initialRotation?: Partial<Quat>;
-  /** Initial linear velocity in m/s. */
-  initialLinearVelocity?: Partial<Vec3>;
-  /** Initial angular velocity in rad/s. */
-  initialAngularVelocity?: Partial<Vec3>;
-  /**
-   * If true, body cannot rotate around any axis.
-   * @default false
-   */
-  fixedRotation?: boolean;
-  /**
-   * CCD quality preset for fast-moving bodies.
-   * @default 'medium'
-   * @see {@link QualityPreset}
-   */
-  quality?: QualityPreset;
-}
-
-/**
  * Runtime handle for a static physics body registered via {@link useStaticBody}.
  */
 export interface StaticBodyHandle3D {
@@ -226,25 +167,6 @@ export interface DynamicBodyHandle3D extends StaticBodyHandle3D {
   readonly velocity: Vec3;
   /** Current angular velocity in rad/s. Returns zero vector when body is inactive. */
   readonly angularVelocity: Vec3;
-}
-
-/**
- * Configuration for a kinematic 3D physics body.
- *
- * Kinematic bodies are driven by explicit position writes rather than the
- * physics simulation. They participate in collision detection but are never
- * displaced by forces or gravity.
- */
-export interface KinematicBodyOptions3D {
-  /** Initial world-space position in metres. */
-  initialPosition?: Vec3;
-  /** Initial orientation as a unit quaternion. Default: identity. */
-  initialRotation?: Quat;
-  /**
-   * When `true`, angular velocity calls are ignored and orientation stays fixed.
-   * @default false
-   */
-  fixedRotation?: boolean;
 }
 
 /**

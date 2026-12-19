@@ -4,12 +4,9 @@
 import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
+import type { DynamicBodyOptions } from "@gwenjs/physics-core";
 import type { Vec3 } from "@gwenjs/math";
-import type {
-  DynamicBodyOptions3D,
-  DynamicBodyHandle3D,
-  Physics3DBodyOptions,
-} from "../types/bodies";
+import type { DynamicBodyHandle3D, Physics3DBodyOptions } from "../types/bodies";
 import { usePhysics3D } from "../composables";
 
 /** Zero vector returned when body is inactive. Reused to avoid allocation. */
@@ -38,7 +35,7 @@ const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
  *
  * @since 1.0.0
  */
-export function useDynamicBody(options: DynamicBodyOptions3D = {}): DynamicBodyHandle3D {
+export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicBodyHandle3D {
   const physics = usePhysics3D();
   const entityId = useEntityId("useDynamicBody");
 

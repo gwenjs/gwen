@@ -107,4 +107,4 @@ Noms livrés avec la couche physique partagée. L'ordre des hooks, la règle du 
 | Vite | Les fabriques de plugin Vite s'importent depuis l'entrée `module` du paquet. |
 | Plafond | Le `maxLinearVelocity` par défaut est de 400 mètres par seconde. |
 
-Pas renommés. Le paramètre de dimension générique n'a pas été livré. `BoxColliderOptions3D`, `DynamicBodyOptions3D`, `DynamicBodyHandle3D`, `KinematicBodyOptions3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` et `CircleColliderHandle` restent exportés. Aucune ligne ne porte ce renommage.
+Pas renommés. `DynamicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` et `CircleColliderHandle` restent exportés. Aucune ligne ne porte ce renommage.

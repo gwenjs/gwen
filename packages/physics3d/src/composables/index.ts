@@ -11,22 +11,16 @@
  */
 
 export { useStaticBody } from "./use-static-body";
-// re-export StaticBodyOptions3D via types.ts
 
 export { useDynamicBody } from "./use-dynamic-body";
-// re-export DynamicBodyOptions3D via types.ts
 
 export { useKinematicBody } from "./use-kinematic-body";
-// re-export KinematicBodyOptions3D via types.ts
 
 export { useBoxCollider } from "./use-box-collider";
-export type { BoxColliderOptions3D } from "./use-box-collider";
 
 export { useSphereCollider } from "./use-sphere-collider";
-export type { SphereColliderOptions3D } from "./use-sphere-collider";
 
 export { useCapsuleCollider } from "./use-capsule-collider";
-export type { CapsuleColliderOptions3D } from "./use-capsule-collider";
 
 export { useMeshCollider } from "./use-mesh-collider";
 export type { MeshColliderOptions } from "../types/colliders";
