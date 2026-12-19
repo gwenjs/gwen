@@ -22,7 +22,6 @@ async function bundleOf(entry: string): Promise<string> {
       write: false,
       minify: true,
       lib: { entry: path.join(fixture, entry), formats: ["es"], fileName: "out" },
-      // The engine and the kit stay imports: the marker can only come from renderer-core.
       rollupOptions: { external: [/^@gwenjs\/(kit|schema|math)(\/|$)/, /^#gwen\//] },
     },
   });
@@ -34,7 +33,6 @@ async function bundleOf(entry: string): Promise<string> {
 
 describe("veil bundle", () => {
   it("a build without the useVeil import holds no data-gwen-veil", async () => {
-    // The positive control first: a build that imports useVeil holds the marker.
     expect((await bundleOf("src/veil.ts")).includes(MARKER)).toBe(true);
     expect((await bundleOf("src/viewports.ts")).includes(MARKER)).toBe(false);
   });
