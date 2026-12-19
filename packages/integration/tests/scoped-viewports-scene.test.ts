@@ -30,10 +30,6 @@ async function enterA(a: () => void, b: () => void = noop): Promise<GwenEngine> 
   return engine;
 }
 
-const keysOf = (engine: GwenEngine): string[] => [
-  ...engine.inject("viewportManager").getAll().keys(),
-];
-
 describe("scene-owned viewports", () => {
   it("next scene has only main", async () => {
     let seen: string[] = [];
@@ -44,7 +40,7 @@ describe("scene-owned viewports", () => {
     );
     const removed: string[] = [];
     engine.hooks.hook("viewport:remove", (payload) => void removed.push(payload.id));
-    expect(keysOf(engine)).toEqual(["main", "minimap"]);
+    expect([...engine.inject("viewportManager").getAll().keys()]).toEqual(["main", "minimap"]);
 
     await engine.inject("scenes").replace("B");
 
@@ -85,13 +81,14 @@ describe("scene-owned viewports", () => {
   it("re-entry and stop are clean", async () => {
     const engine = await enterA(() => useViewportManager().set("minimap", LEFT));
     const scenes = engine.inject("scenes");
+    const keys = (): string[] => [...engine.inject("viewportManager").getAll().keys()];
 
     await scenes.replace("B");
-    expect(keysOf(engine)).toEqual(["main"]);
+    expect(keys()).toEqual(["main"]);
     await scenes.replace("A");
-    expect(keysOf(engine)).toEqual(["main", "minimap"]);
+    expect(keys()).toEqual(["main", "minimap"]);
     await scenes.replace("B");
-    expect(keysOf(engine)).toEqual(["main"]);
+    expect(keys()).toEqual(["main"]);
     await scenes.replace("A");
 
     await expect(engine.stop()).resolves.toBeUndefined();

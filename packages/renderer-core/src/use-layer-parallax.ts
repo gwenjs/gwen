@@ -2,39 +2,33 @@
 /**
  * @file useLayerParallax — set the parallax factor of a layer for the life of the current scope.
  *
- * The factor the layer had when the call ran comes back when the scope ends. Outside a scope
- * the write stays. Call it from a scene factory, a system or an actor setup.
- *
- * @example
- * ```ts
- * const setFactor = useLayerParallax('background', { x: 0.5, y: 0.5 })
- * onEvent('boss:enter', () => setFactor({ x: 0.2, y: 0.2 }))
- * ```
+ * When the scope ends, the layer gets the factor of the scope below it, or the one it had before
+ * any scope wrote it. Outside a scope the write stays.
  */
 
 import { getCurrentScope } from "@gwenjs/kit";
 import { useService } from "#gwen/system";
+import { ScopeOwners } from "./scope-owners.js";
+
+type Factor = { x: number; y: number };
+
+const owners = new ScopeOwners<Factor>();
 
 /**
- * Write `factor` on `layer` and restore the previous factor when the current scope ends.
- * Several renderers that declare the layer all get the restored value of the first one.
- * @returns A setter that changes the factor again. The scope end restores the factor of
- * before the call, not the last one set.
+ * Write `factor` on `layer` until the current scope ends. Every renderer that declares the layer gets it.
+ * @returns A setter that changes the factor again.
  * @throws {GwenError} `RENDERER:UNKNOWN_LAYER` when no registered renderer declares `layer`.
  */
-export function useLayerParallax(
-  layer: string,
-  factor: { x: number; y: number },
-): (next: { x: number; y: number }) => void {
+export function useLayerParallax(layer: string, factor: Factor): (next: Factor) => void {
   const layers = useService("layerManager");
+  const put = (next: Factor): void => layers.setParallax(layer, next);
   const before = layers.getParallax(layer);
-  layers.setParallax(layer, factor);
-  if (before !== undefined) {
-    getCurrentScope()?.onCleanup(() => {
-      layers.setParallax(layer, before);
-    });
+  const scope = getCurrentScope();
+  if (before === undefined || scope === null) {
+    put(factor); // an unknown layer throws here; outside a scope the write stays
+    return put;
   }
-  return (next) => {
-    layers.setParallax(layer, next);
-  };
+  const claim = owners.claim(layers, layer, scope, before, put);
+  claim.write({ x: factor.x, y: factor.y }, put);
+  return (next) => claim.write({ x: next.x, y: next.y }, put);
 }

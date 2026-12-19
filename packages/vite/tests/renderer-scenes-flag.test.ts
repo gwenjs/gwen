@@ -1,5 +1,4 @@
 /** The scope-owned viewport code stays out of a build with the `scenes` flag off (renderer-core source). */
-
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -7,12 +6,9 @@ import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 import { build } from "./isolated-server.js";
 
 const fixture = fileURLToPath(new URL("./fixtures/renderer-scenes", import.meta.url));
-const rendererSource = gwenSourceAliases().find((alias) =>
-  alias.find.test("@gwenjs/renderer-core"),
-)?.replacement;
+const alias = gwenSourceAliases().filter((entry) => entry.find.test("@gwenjs/renderer-core"));
 
-/** The scope-owned code registers its restore with `scope.onCleanup`; a minifier keeps a property name. */
-const MARKER = "onCleanup";
+const MARKER = "onCleanup"; // the scope-owned code calls it; a minifier keeps a property name
 
 async function buildViewports(scenes: boolean): Promise<string> {
   const result = await build({
@@ -20,7 +16,7 @@ async function buildViewports(scenes: boolean): Promise<string> {
     configFile: false,
     logLevel: "silent",
     mode: "production",
-    resolve: { alias: { "@gwenjs/renderer-core": rendererSource ?? "" } },
+    resolve: { alias },
     define: { __GWEN_DEV__: "false", __GWEN_SCENES__: String(scenes) },
     build: {
       write: false,
@@ -38,10 +34,7 @@ async function buildViewports(scenes: boolean): Promise<string> {
 
 describe("renderer scenes bundle", () => {
   it("flag off drops scope code", async () => {
-    const off = await buildViewports(false);
-    const on = await buildViewports(true);
-
-    expect(off.includes(MARKER)).toBe(false);
-    expect(on.includes(MARKER)).toBe(true);
+    expect((await buildViewports(false)).includes(MARKER)).toBe(false);
+    expect((await buildViewports(true)).includes(MARKER)).toBe(true);
   });
 });
