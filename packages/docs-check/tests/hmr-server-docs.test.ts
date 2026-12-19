@@ -115,6 +115,21 @@ describe("the hot reload pages", () => {
     expect(page).toContain("node_modules");
   });
 
+  it.each([
+    ["docs/api/vite.md", "The server sends five codes. The page raises the other six."],
+    ["docs/fr/api/vite.md", "Le serveur envoie cinq codes. La page lève les six autres."],
+  ])("%s counts the page codes of its table in its sentence", (file, sentence) => {
+    const lines = pageText(file).split("\n");
+    const server = lines.filter(
+      (line) => /^\| \[`VITE:HMR_\w+`\]/.test(line) && /\| Serv(?:er|eur)\./.test(line),
+    );
+    const page = lines.filter(
+      (line) => /^\| \[`VITE:HMR_\w+`\]/.test(line) && /\| Page\./.test(line),
+    );
+    expect([server.length, page.length]).toEqual([5, 6]);
+    expect(pageText(file)).toContain(sentence);
+  });
+
   it.each(BOTH("api/vite.md"))(
     "%s lists every reload code and no longer says hot-reload",
     (file) => {
