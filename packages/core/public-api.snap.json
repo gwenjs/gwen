@@ -303,6 +303,7 @@
       "resetAutoFallbackLog",
       "setActiveEngine",
       "setEntityDormant",
+      "startScenes",
       "wasmArtifactDir",
       "wasmArtifactPath",
       "wasmDataUrl"
@@ -313,6 +314,7 @@
       "FrameScene",
       "MeasureAllocOptions",
       "RealEngineHandle",
+      "SceneManifestRegistry",
       "SchemaLayout"
     ]
   },
