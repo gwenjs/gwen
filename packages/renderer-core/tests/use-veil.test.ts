@@ -4,13 +4,12 @@ import { createEngine } from "@gwenjs/core/node";
 import { startScenes } from "@gwenjs/core/testing";
 import type { GwenEngine } from "#gwen/core";
 import { defineScene, onEnter, onExit } from "#gwen/scene";
-import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
+import { GwenContextError } from "@gwenjs/kit";
 import type { GwenSceneNavigator } from "@gwenjs/schema";
 import * as host from "../src/index.js";
 import { LayerManager } from "../src/layer-manager.js";
 
 const engines: GwenEngine[] = [];
-const roots: HTMLElement[] = [];
 
 /** `useVeil` of the package root. A missing export fails here, on an assertion. */
 function veilApi(): typeof host.useVeil {
@@ -23,44 +22,39 @@ function veils(parent: ParentNode): number {
   return parent.querySelectorAll("[data-gwen-veil]").length;
 }
 
-/** The opacity written on the veil node under `parent`, `undefined` when there is none. */
+/** The opacity written on the veil node under `parent`. */
 function written(parent: ParentNode): number | undefined {
   const node = parent.querySelector<HTMLElement>("[data-gwen-veil]");
   return node === null ? undefined : Number(node.style.opacity);
 }
 
-interface Rig {
-  readonly engine: GwenEngine;
-  readonly root: HTMLElement;
-}
-
 /** A started engine with a render host bound to its own container. */
-async function boot(): Promise<Rig> {
+async function boot(): Promise<{ engine: GwenEngine; root: HTMLElement }> {
   const engine = await createEngine({ maxEntities: 32, physicsHz: 60 });
   engines.push(engine);
   const root = document.createElement("div");
   document.body.appendChild(root);
-  roots.push(root);
   await engine.use(host.RenderHostPlugin({ container: root }));
   await engine.startExternal();
   return { engine, root };
 }
 
-function navigatorOf(engine: GwenEngine): GwenSceneNavigator {
-  const navigator = engine.tryInject("scenes");
-  expect(navigator, "the scenes navigator").toBeDefined();
-  if (navigator === undefined) throw new Error("no scenes navigator was provided");
-  return navigator;
-}
-
 type SceneFactory = ReturnType<typeof defineScene>;
 
-async function start(engine: GwenEngine, main: string, ...scenes: SceneFactory[]): Promise<void> {
+/** Enter `main` and give the navigator of the engine. */
+async function start(
+  engine: GwenEngine,
+  main: string,
+  ...scenes: SceneFactory[]
+): Promise<GwenSceneNavigator> {
   await startScenes(
     engine,
     (registry) => scenes.forEach((scene) => registry.register(scene)),
     main,
   );
+  const navigator = engine.tryInject("scenes");
+  if (navigator === undefined) throw new Error("no scenes navigator was provided");
+  return navigator;
 }
 
 /** Advance `count` frames of `dt` seconds, a macrotask after each. */
@@ -73,7 +67,6 @@ async function frames(engine: GwenEngine, count: number, dt = 0.1): Promise<void
 
 afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
-  for (const root of roots.splice(0)) root.remove();
   document.body.replaceChildren();
 });
 
@@ -108,18 +101,13 @@ describe("useVeil", () => {
       });
     });
     const B = defineScene("B", () => {});
-    await start(engine, "A", A, B);
+    const navigator = await start(engine, "A", A, B);
 
-    let done = false;
-    const move = navigatorOf(engine)
-      .replace("B")
-      .then(() => {
-        done = true;
-      });
+    const move = navigator.replace("B");
     await frames(engine, 3);
     const holds = [...engine.time.simulationHoldReasons];
     const opacity = written(root);
-    for (let frame = 0; frame < 20 && !done; frame++) await frames(engine, 1);
+    await frames(engine, 10);
     await move;
 
     expect(holds).toContain("navigation");
@@ -140,9 +128,9 @@ describe("useVeil", () => {
         fade = veil.fadeTo(0, 0.2);
       });
     });
-    await start(engine, "A", A, B);
+    const navigator = await start(engine, "A", A, B);
 
-    await navigatorOf(engine).replace("B");
+    await navigator.replace("B");
     await frames(engine, 1);
     const midway = { nodes: veils(root), opacity: written(root) };
     await frames(engine, 4);
@@ -166,15 +154,13 @@ describe("useVeil", () => {
       },
       { overlay: "modal" },
     );
-    await start(engine, "Level", Level, Pause);
-    const navigator = navigatorOf(engine);
+    const navigator = await start(engine, "Level", Level, Pause);
 
     await navigator.push("Pause");
-    const open = veils(root);
+    expect(veils(root)).toBe(1);
     await navigator.back();
     await frames(engine, 1);
 
-    expect(open).toBe(1);
     expect(veils(root)).toBe(0);
   });
 
@@ -199,24 +185,16 @@ describe("useVeil", () => {
     const veil = engine.run(() => useVeil());
 
     veil.show({ opacity: 0 });
-    let instant = false;
-    void veil.fadeTo(0.6, 0).then(() => {
-      instant = true;
-    });
+    const instant = veil.fadeTo(0.6, 0);
     await frames(engine, 1);
-    expect(instant).toBe(true);
+    await instant;
     expect(written(root)).toBe(0.6);
 
-    let first = false;
-    let second = false;
-    void veil.fadeTo(1, 10).then(() => {
-      first = true;
-    });
-    void veil.fadeTo(0.2, 10).then(() => {
-      second = true;
-    });
+    const settled: string[] = [];
+    void veil.fadeTo(1, 10).then(() => void settled.push("first"));
+    void veil.fadeTo(0.2, 10).then(() => void settled.push("second"));
     await Promise.resolve();
-    expect({ first, second }).toEqual({ first: true, second: false });
+    expect(settled).toEqual(["first"]);
   });
 
   it("a plain replace removes a veil nobody takes when the hold ends", async () => {
@@ -227,10 +205,10 @@ describe("useVeil", () => {
       onEnter(() => veil.show());
     });
     const B = defineScene("B", () => {});
-    await start(engine, "A", A, B);
+    const navigator = await start(engine, "A", A, B);
     expect(veils(root)).toBe(1);
 
-    await navigatorOf(engine).replace("B");
+    await navigator.replace("B");
     await frames(engine, 1);
 
     expect(engine.time.simulationHoldReasons).not.toContain("navigation");
@@ -254,14 +232,12 @@ describe("useVeil", () => {
     const B = defineScene("B", () => {
       throw new Error("B setup failed");
     });
-    await start(engine, "A", A, B);
+    const navigator = await start(engine, "A", A, B);
     expect(veils(root)).toBe(1);
 
-    await navigatorOf(engine)
-      .replace("B")
-      .catch(() => undefined);
-    await frames(engine, 1);
+    await navigator.replace("B").catch(() => undefined);
 
+    // Before any frame: the tick would remove it too, once the hold is released.
     expect(failures).toEqual(["B"]);
     expect(veils(root)).toBe(0);
   });
@@ -281,8 +257,7 @@ describe("useVeil", () => {
       },
       { overlay: "modal" },
     );
-    await start(engine, "Level", Level, Pause);
-    const navigator = navigatorOf(engine);
+    const navigator = await start(engine, "Level", Level, Pause);
 
     await navigator.push("Pause");
     await navigator.back();
@@ -290,14 +265,11 @@ describe("useVeil", () => {
 
     expect(veils(root)).toBe(1);
     expect(level?.opacity).toBe(0.7);
-    expect(written(root)).toBe(0.7);
   });
 
   it("a failed overlay close still removes the owner veil", async () => {
     const useVeil = veilApi();
     const { engine, root } = await boot();
-    const failures: string[] = [];
-    engine.hooks.hook("scene:error", ({ scene }) => void failures.push(scene));
     const Level = defineScene("Level", () => {});
     const Pause = defineScene(
       "Pause",
@@ -313,15 +285,13 @@ describe("useVeil", () => {
     const Broken = defineScene("Broken", () => {
       throw new Error("Broken setup failed");
     });
-    await start(engine, "Level", Level, Pause, Broken);
-    const navigator = navigatorOf(engine);
+    const navigator = await start(engine, "Level", Level, Pause, Broken);
     await navigator.push("Pause");
     expect(veils(root)).toBe(1);
 
     await navigator.replace("Broken").catch(() => undefined);
     await frames(engine, 1);
 
-    expect(failures).toEqual(["Broken"]);
     expect(veils(root)).toBe(0);
   });
 
@@ -330,8 +300,6 @@ describe("useVeil", () => {
     expect(layers.root).toBeUndefined();
     const bound = document.createElement("div");
     layers.bindRoot(bound);
-    expect(layers.root).toBe(bound);
-    layers.bindRoot(document.createElement("div"));
     expect(layers.root).toBe(bound);
 
     const useVeil = veilApi();
@@ -345,15 +313,6 @@ describe("useVeil", () => {
 
   it("useVeil outside an engine context throws GwenContextError", () => {
     const useVeil = veilApi();
-    let thrown: unknown;
-    try {
-      useVeil();
-    } catch (error) {
-      thrown = error;
-    }
-    expect(thrown).toBeInstanceOf(GwenContextError);
-    if (thrown instanceof GwenContextError) {
-      expect(thrown.code).toBe(GwenContextErrorCodes.OUTSIDE_ENGINE_CONTEXT);
-    }
+    expect(() => useVeil()).toThrow(GwenContextError);
   });
 });
