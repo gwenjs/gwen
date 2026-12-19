@@ -141,6 +141,18 @@ describe("the generated entry install order", () => {
     expect(sequence.slice(configAt + 1, hudAt)).toEqual(["SceneEnginePlugin", "TweenPlugin"]);
   });
 
+  it("installs local plugins last, with no scene systems and only TweenPlugin between config and hud", async () => {
+    const sequence = installSequence(await entryOf(project()));
+    expect(sequence).toEqual([
+      "RenderHostPlugin",
+      "ScreenPlugin",
+      "ConfigPlugin",
+      "TweenPlugin",
+      "HudPlugin",
+      "local plugins",
+    ]);
+  });
+
   it("resolves a declaration that requires viewportManager without inserting a provider", async () => {
     const sequence = installSequence(await entryOf(project()));
     expect(sequence).toContain("HudPlugin");

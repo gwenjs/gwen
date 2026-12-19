@@ -56,6 +56,10 @@ describe("built-in scene and tween modules", () => {
     ]);
   });
 
+  it("the scene module declares no plugin", async () => {
+    expect(await recorded((kit) => sceneModule.setup({}, kit))).toEqual([]);
+  });
+
   it("the declared name and provides equal those of the plugin instances", async () => {
     const mod = await import("../../src/bootstrap.js");
     expect(await recorded((kit) => sceneModule.setup({}, kit))).toMatchObject([
