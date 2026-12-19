@@ -21,45 +21,6 @@ function makeTmpDir(): string {
   return dir;
 }
 
-// ─── resolveModule unwrap logic ───────────────────────────────────────────────
-// We extract and test the resolveModule function's three-depth unwrap logic
-// independently of c12 to verify correctness without requiring disk I/O.
-
-type AnyRecord = Record<string, unknown>;
-
-/** Mirrors the resolveModule implementation in config-loader.ts */
-function unwrap(mod: unknown): unknown {
-  const first = (mod as AnyRecord)?.["default"] ?? mod;
-  const second = (first as AnyRecord)?.["default"] ?? first;
-  return second ?? {};
-}
-
-describe("resolveModule unwrap logic", () => {
-  const config = { modules: ["@gwenjs/physics2d"], engine: { maxEntities: 1000 } };
-
-  it("case 1: no wrapping — returns the object as-is", () => {
-    expect(unwrap(config)).toBe(config);
-  });
-
-  it("case 2: single wrap { default: config } — returns config", () => {
-    expect(unwrap({ default: config })).toBe(config);
-  });
-
-  it("case 3: double wrap { default: { __esModule: true, default: config } } — returns config", () => {
-    const doubleWrapped = { default: { __esModule: true, default: config } };
-    expect(unwrap(doubleWrapped)).toBe(config);
-  });
-
-  it("handles null / undefined gracefully", () => {
-    expect(unwrap(null)).toEqual({});
-    expect(unwrap(undefined)).toEqual({});
-  });
-
-  it("handles empty object", () => {
-    expect(unwrap({})).toEqual({});
-  });
-});
-
 // ─── loadRawGwenConfig integration tests ─────────────────────────────────────
 
 describe("loadRawGwenConfig", () => {
@@ -127,6 +88,35 @@ describe("loadRawGwenConfig", () => {
     expect(caught.cause).toBeNull();
   });
 
+  it("cjs config: __esModule named-only fails, exports.default and module.exports load", async () => {
+    const { loadRawGwenConfig, GwenConfigLoadError } = await import("../src/config-loader.js");
+    const marker = "Object.defineProperty(exports, '__esModule', { value: true });\n";
+    const cases: Array<[string, string]> = [
+      ["named", `${marker}exports.engine = { maxEntities: 7 };\n`],
+      ["wrapped", `${marker}exports.default = { engine: { maxEntities: 7 } };\n`],
+      ["plain", "module.exports = { engine: { maxEntities: 7 } };\n"],
+    ];
+    const seen: Record<string, string> = {};
+    for (const [name, source] of cases) {
+      const dir = makeTmpDir();
+      try {
+        writeFileSync(join(dir, "gwen.config.cjs"), source, "utf-8");
+        const caught: unknown = await loadRawGwenConfig(dir).then(
+          (loaded) => loaded.config.engine?.maxEntities,
+          (err: unknown) => err,
+        );
+        seen[name] =
+          caught instanceof GwenConfigLoadError ? caught.code : `loaded ${String(caught)}`;
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    }
+    expect(seen).toEqual({
+      named: "APP:CONFIG_LOAD_FAILED",
+      wrapped: "loaded 7",
+      plain: "loaded 7",
+    });
+  });
   it("a config load failure keeps the cause on GwenError", async () => {
     writeFileSync(join(tmpDir, "gwen.config.ts"), "throw new Error('config blew');\n");
     const { loadRawGwenConfig, GwenConfigLoadError } = await import("../src/config-loader.js");
