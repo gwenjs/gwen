@@ -71,7 +71,7 @@ Le serveur envoie cinq codes. La page lève les six autres. `gwen()` envoie les 
 
 ### L'option `optimizer`
 
-L'optimiseur est actif par défaut. Il enregistre `gwen:hoist-chunk-columns` après les unités intégrées (`packages/vite/src/pipeline/registry.ts:22`, `packages/vite/src/pipeline/registry.ts:25`). L'unité lit une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` laisse le pipeline inchangé. `true` et un objet le gardent actif. L'option accepte `boolean` ou `{ debug?: boolean }`. `gwen()` accepte la même option (`GwenPluginOptions.optimizer`).
+L'optimiseur est actif par défaut. Il enregistre `gwen:hoist-chunk-columns` après les unités intégrées (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). L'unité lit une seule fois, avant la boucle, chaque `chunk.get(Def)` d'une boucle de lignes de chunk. Voir [Remonter les lectures de colonnes](/fr/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` laisse le pipeline inchangé. `true` et un objet le gardent actif. L'option accepte `boolean` ou `{ debug?: boolean }`. `gwen()` accepte la même option (`GwenPluginOptions.optimizer`).
 
 Avec `{ debug: true }`, l'unité journalise une ligne pour chaque boucle de lignes de chunk qu'elle inspecte et laisse telle quelle, par le logger de Vite, dans `vite dev` et dans `vite build`. La sortie ne change pas. `true` et `{ debug: false }` ne journalisent rien.
 

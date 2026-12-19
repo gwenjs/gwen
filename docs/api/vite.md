@@ -71,7 +71,7 @@ The server sends five codes. The page raises the other six. `gwen()` sends all f
 
 ### The `optimizer` option
 
-The optimizer is on by default. It registers `gwen:hoist-chunk-columns` after the built-in units (`packages/vite/src/pipeline/registry.ts:22`, `packages/vite/src/pipeline/registry.ts:25`). The unit reads each `chunk.get(Def)` of a chunk row loop once, before the loop. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` leaves the pipeline unchanged. `true` and an object keep it on. The option accepts `boolean` or `{ debug?: boolean }`. `gwen()` accepts the same option (`GwenPluginOptions.optimizer`).
+The optimizer is on by default. It registers `gwen:hoist-chunk-columns` after the built-in units (`packages/vite/src/pipeline/registry.ts:24`, `packages/vite/src/pipeline/registry.ts:27`). The unit reads each `chunk.get(Def)` of a chunk row loop once, before the loop. See [Hoisting column lookups](/advanced/build-pipeline#hoisting-column-lookups). `optimizer: false` leaves the pipeline unchanged. `true` and an object keep it on. The option accepts `boolean` or `{ debug?: boolean }`. `gwen()` accepts the same option (`GwenPluginOptions.optimizer`).
 
 With `{ debug: true }` the unit logs one line for each chunk row loop it inspects and leaves alone, through the Vite logger, in `vite dev` and in `vite build`. The output does not change. `true` and `{ debug: false }` log nothing.
 
