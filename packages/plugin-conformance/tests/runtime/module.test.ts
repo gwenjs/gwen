@@ -10,6 +10,11 @@ import {
   writePluginPackage,
 } from "../helpers/runtime.js";
 
+declare global {
+  // Counts the `setup` calls of the function module written by the test below.
+  var __gwenConformanceFunctionModuleSetups: number | undefined;
+}
+
 /** Default export of a module file. `setupBody` is the body of `setup`. */
 function moduleSource(metaName: string, setupBody: string): string {
   return [
@@ -142,6 +147,34 @@ describe("runPluginConformance module", () => {
       const report = await runPluginConformance(spec({ root: dir, packageName }));
       expect(report.checks).toEqual(ranChecks({ module: true }));
       expect(report.findings).toEqual([]);
+    });
+  });
+
+  it("accepts a module whose default export is a function and calls its setup", async () => {
+    await withPrivateTmpdir(async (dir) => {
+      const packageName = "@fixture/module-function";
+      // `defineGwenModule` returns a function that carries `meta`, `defaults` and `setup`.
+      const source = [
+        "const mod = () => ({});",
+        `mod.meta = { name: ${JSON.stringify(packageName)} };`,
+        "mod.defaults = {};",
+        "mod.setup = (_options, kit) => {",
+        "  globalThis.__gwenConformanceFunctionModuleSetups =",
+        "    (globalThis.__gwenConformanceFunctionModuleSetups ?? 0) + 1;",
+        `  kit.addPlugin({ src: ${JSON.stringify(packageName)}, export: "Plugin" });`,
+        "};",
+        "export default mod;",
+        "",
+      ].join("\n");
+      await writeModulePackage(dir, packageName, source);
+      globalThis.__gwenConformanceFunctionModuleSetups = undefined;
+      try {
+        const report = await runPluginConformance(spec({ root: dir, packageName }));
+        expect(report.findings).toEqual([]);
+        expect(globalThis.__gwenConformanceFunctionModuleSetups).toBe(1);
+      } finally {
+        globalThis.__gwenConformanceFunctionModuleSetups = undefined;
+      }
     });
   });
 
