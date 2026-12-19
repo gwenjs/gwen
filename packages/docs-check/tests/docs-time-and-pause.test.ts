@@ -58,7 +58,7 @@ describe("time and pause page", () => {
     expect(bare).toEqual([]);
   });
 
-  it("the time page names features.hiddenHold and says a hold is a no-op when pausable is false", () => {
+  it("the time page names features.hiddenHold and pausable", () => {
     const page = pageText();
     expect(page).toContain("features.hiddenHold: false");
     expect(page.toLowerCase()).toContain(
