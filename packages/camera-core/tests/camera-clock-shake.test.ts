@@ -1,18 +1,49 @@
 // packages/camera-core/tests/camera-clock-shake.test.ts
 /**
- * @file `clock: "real"` on one shake moves it under a hold while the follow stands still. The
- * shake under a modal scene is in `packages/integration/tests/camera-clock-scenes.test.ts`.
+ * @file `clock: "real"` on one shake moves it under a hold while the follow stands still, and a
+ * real shake lasts 1 s of real time whatever the frame rate.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
 import { Camera, CameraShake } from "../src/components.js";
 import { addCameraShake, setCameraFollow } from "../src/engine-verbs.js";
-import { addCamera, closeEngines, makeEngine, xAfterEachFrame } from "./helpers/camera-harness.js";
+import {
+  addCamera,
+  closeEngines,
+  makeEngine,
+  positionOf,
+  xAfterEachFrame,
+} from "./helpers/camera-harness.js";
 import { makeTargets } from "./helpers/follow-target.js";
 
 afterEach(closeEngines);
 
+/** Frames of a 1 s shake (`trauma` 1, `decay` 1) at `fps` that still move the camera. */
+async function shakingFrames(fps: number, clock: "sim" | "real", held: boolean): Promise<number> {
+  const engine = await makeEngine();
+  const id = addCamera(engine);
+  const release = held ? engine.time.holdSimulation("game") : undefined;
+  addCameraShake(engine, id, 1, { decay: 1, clock });
+  let frames = 0;
+  for (let frame = 0; frame < 3 * fps; frame += 1) {
+    await engine.advance(1 / fps);
+    if (positionOf(engine).x !== 0) frames += 1;
+  }
+  release?.();
+  return frames;
+}
+
 describe("camera shake on the real clock", () => {
+  it("real shake under a hold lasts 0.97-1.0 s at 30, 60, 144 fps", async () => {
+    for (const fps of [30, 60, 144]) {
+      const lasted = (await shakingFrames(fps, "real", true)) / fps;
+      expect(lasted, `${fps} fps`).toBeGreaterThanOrEqual(0.97);
+      expect(lasted, `${fps} fps`).toBeLessThanOrEqual(1);
+    }
+    // The trauma floor also ends a sim shake: frame n of n fps, no 61st frame at 60 fps.
+    expect(await shakingFrames(60, "sim", false), "sim shake at 60 fps").toBe(60);
+  });
+
   it("shake-only real clock moves under a hold", async () => {
     const engine = await makeEngine();
     const targets = await makeTargets(engine);
