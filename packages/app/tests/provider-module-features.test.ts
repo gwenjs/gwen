@@ -138,9 +138,14 @@ describe("provider module features", () => {
   });
 
   it("camera-core in modules and an extender give one flagged entry and one setup", async () => {
+    // The extender alone: the build reads the flagged entry from the provider row.
+    const alone = await run([extender]);
+    expect(alone.caught).toBeUndefined();
     const { module, setups } = counted();
     const { app, caught } = await run([module, extender]);
     expect(caught).toBeUndefined();
+    // The user's module gives the same entry as the provider row, not a second one.
+    expect(app.features.list()).toStrictEqual(alone.app.features.list().reverse());
     // Order of `modules`: camera-core first (a plugin that requires it may not come before it).
     expect(app.features.list()).toStrictEqual([CAMERA_CORE_ENTRY, EXTENDER_ENTRY]);
     expect(setups()).toBe(1);
