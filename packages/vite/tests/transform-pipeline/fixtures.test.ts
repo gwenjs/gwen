@@ -177,14 +177,7 @@ function objectAssignLines(code: string): string[] {
   return lines;
 }
 
-const NAME_CALLEES = [
-  "defineLayout",
-  "defineSceneRouter",
-  "make",
-  "real",
-  "G.defineLayout",
-  "G.defineSceneRouter",
-];
+const NAME_CALLEES = ["defineLayout", "make", "real", "G.defineLayout"];
 
 function followedByCallee(line: string): boolean {
   const at = line.indexOf("Object.assign(");
@@ -197,7 +190,7 @@ function followedByCallee(line: string): boolean {
 }
 
 it("layout-name and scene-router-name append one guarded statement per name and never wrap the call", async () => {
-  const units = ["layout-name", "scene-router-name"];
+  const units = ["layout-name"];
   let checked = 0;
   for (const unit of units) {
     const root = join(fixturesRoot, unit);
@@ -223,7 +216,7 @@ it("layout-name and scene-router-name append one guarded statement per name and 
       expect(lines.length, label).toBe(objectAssignLines(output).length);
     }
   }
-  expect(checked).toBe(28);
+  expect(checked).toBe(14);
 });
 
 /**

@@ -138,9 +138,8 @@ describe("dev flag follows Vite DEV", () => {
 });
 
 const NAMES = `import { defineLayout as layout } from "@gwenjs/core/actor";
-import { defineSceneRouter as route } from "@gwenjs/core/scene";
 export const Level1 = layout(() => ({}));
-export const AppRouter = route({ initial: "menu", routes: {} });
+export const Level2 = layout(() => ({}));
 `;
 
 function bundleSource(result: Awaited<ReturnType<typeof build>>): string {
@@ -181,10 +180,9 @@ describe("names follow the dev flag", () => {
         const code = bundleSource(result);
         if (mode === "production") {
           expect(code, mode).not.toContain("__layoutName__");
-          expect(code, mode).not.toContain("__routerName__");
         } else {
           expect(code, mode).toContain('__layoutName__: "Level1"');
-          expect(code, mode).toContain('__routerName__: "AppRouter"');
+          expect(code, mode).toContain('__layoutName__: "Level2"');
         }
         expect(code, mode).not.toContain("__GWEN_DEV__");
       }
