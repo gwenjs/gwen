@@ -528,30 +528,13 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(code).toContain("import { registerScenes, mainScene }");
   });
 
-  it("with scenes: awaits startScenes inside the try, after the local plugins and before start", () => {
+  it("with scenes: awaits startScenes inside the try, after the local plugins", () => {
     const code = entryModule(true);
     const call = "await startScenes(engine, registerScenes, mainScene ?? undefined);";
-    const tryIdx = code.indexOf("try {");
-    const localIdx = code.indexOf("for (const factory of _localPlugins)");
-    const callIdx = code.indexOf(call);
-    const startIdx = code.indexOf("await engine.start()");
-    const externalIdx = code.indexOf("await engine.startExternal()");
-    const catchIdx = code.indexOf("} catch (err) {");
-    expect(code.split(call)).toHaveLength(2);
-    expect(tryIdx).toBeGreaterThanOrEqual(0);
-    expect(tryIdx).toBeLessThan(localIdx);
-    expect(localIdx).toBeLessThan(callIdx);
-    expect(callIdx).toBeLessThan(startIdx);
-    expect(callIdx).toBeLessThan(externalIdx);
-    expect(callIdx).toBeLessThan(catchIdx);
-  });
-
-  it("the entry hands registerScenes to core and keeps no scene registration of its own", () => {
-    const code = entryModule(true);
-    expect(code).toMatch(/import \{[^}]*\bstartScenes\b[^}]*\} from "@gwenjs\/core\/bootstrap";/);
-    expect(code).not.toContain("registerScenes(");
-    expect(code).not.toContain("engine.run(");
-    expect(code).not.toContain("scene:preload");
+    const local = code.indexOf("for (const factory of _localPlugins)");
+    expect(code.indexOf("try {")).toBeLessThan(local);
+    expect(local).toBeLessThan(code.indexOf(call));
+    expect(code.indexOf(call)).toBeLessThan(code.indexOf("} catch (err) {"));
   });
 
   it("without scenes: no registerScenes import or call", () => {

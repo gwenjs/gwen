@@ -1,8 +1,4 @@
-/**
- * Tests @gwenjs/vite
- * The generated entry starts scenes on the new runtime. Each test runs the real entry text on real engines
- * and reads what the game does: updates counted per scene, results of the navigator, sleeping scenes.
- */
+/** Tests @gwenjs/vite: the real generated entry starts scenes on the new runtime, on real engines. */
 
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngine } from "@gwenjs/core";
@@ -17,47 +13,28 @@ async function frames(engine: GwenEngine, count: number): Promise<void> {
   for (let frame = 0; frame < count; frame++) await engine.advance(1 / 60);
 }
 
-/** A scene that counts the updates of its one system in `ticks[name]`. */
-function counted(
-  ticks: Record<string, number>,
-  name: string,
-  options: Parameters<typeof defineScene>[2] = {},
-) {
-  ticks[name] = 0;
+/** A scene whose one system pushes to `count` on each update. */
+function counted(name: string, count: number[], options: Parameters<typeof defineScene>[2] = {}) {
   const Counter = defineSystem(`Switch${name}Counter`, () => {
-    onUpdate(() => {
-      ticks[name] = (ticks[name] ?? 0) + 1;
-    });
+    onUpdate(() => void count.push(0));
   });
-  return defineScene(
-    name,
-    () => {
-      useSystem(Counter());
-    },
-    options,
-  );
+  return defineScene(name, () => void useSystem(Counter()), options);
 }
 
 describe("the generated entry runs scenes on the new runtime", () => {
   it("X01 a modal pause freezes the game while the menu updates, open close open", async () => {
-    const ticks: Record<string, number> = {};
-    const Game = counted(ticks, "Game");
-    const Menu = counted(ticks, "Menu", { overlay: "modal" });
-    const engine = await runEntry([Game, Menu], "Game");
+    const game: number[] = [];
+    const menu: number[] = [];
+    const scenes = [counted("Game", game), counted("Menu", menu, { overlay: "modal" })];
+    const engine = await runEntry(scenes, "Game");
     const navigator = navigatorOf(engine);
-    expect(navigator).toBeDefined();
-    if (navigator === undefined) return;
-
     const round = async (): Promise<{ game: number; menu: number }> => {
-      const before = { game: ticks["Game"], menu: ticks["Menu"] };
+      const from = { game: game.length, menu: menu.length };
       await navigator.push("Menu");
       await frames(engine, 3);
-      const open = { game: ticks["Game"], menu: ticks["Menu"] };
+      const open = { game: game.length - from.game, menu: menu.length - from.menu };
       await navigator.back();
-      return {
-        game: (open.game ?? 0) - (before.game ?? 0),
-        menu: (open.menu ?? 0) - (before.menu ?? 0),
-      };
+      return open;
     };
     const first = await round();
     await frames(engine, 2);
@@ -79,8 +56,6 @@ describe("the generated entry runs scenes on the new runtime", () => {
       });
     const engine = await runEntry([logged("Main"), logged("B"), logged("C")], "Main");
     const navigator = navigatorOf(engine);
-    expect(navigator).toBeDefined();
-    if (navigator === undefined) return;
 
     const together = await Promise.all([navigator.replace("B"), navigator.replace("C")]);
     const again = await navigator.replace("B");
@@ -96,12 +71,10 @@ describe("the generated entry runs scenes on the new runtime", () => {
   });
 
   it("X03 back wakes the same keepAlive instance, two engines sleep one scene each", async () => {
-    let ticks = 0;
+    const ticks: number[] = [];
     let instances = 0;
     const Counter = defineSystem("SwitchTownCounter", () => {
-      onUpdate(() => {
-        ticks++;
-      });
+      onUpdate(() => void ticks.push(0));
     });
     const Town = defineScene(
       "Town",
@@ -116,23 +89,21 @@ describe("the generated entry runs scenes on the new runtime", () => {
     const second = await runEntry([Town, House], "Town");
     const one = navigatorOf(first);
     const two = navigatorOf(second);
-    expect({ one: one !== undefined, two: two !== undefined }).toEqual({ one: true, two: true });
-    if (one === undefined || two === undefined) return;
 
     await one.push("House");
     await two.push("House");
-    const before = ticks;
+    const before = ticks.length;
     await frames(first, 3);
     await frames(second, 3);
-    const asleep = { kept: [one.kept, two.kept], ticks: ticks - before };
+    const asleep = { kept: [one.kept, two.kept], ticks: ticks.length - before };
     await one.back();
     await two.back();
-    const awake = ticks;
+    const awake = ticks.length;
     await frames(first, 2);
 
     expect({
       asleep,
-      woken: { kept: [one.kept, two.kept], instances, ticks: ticks - awake },
+      woken: { kept: [one.kept, two.kept], instances, ticks: ticks.length - awake },
       current: [one.current, two.current],
     }).toEqual({
       asleep: { kept: [1, 1], ticks: 0 },
