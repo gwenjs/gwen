@@ -101,6 +101,36 @@ describe("one preload per navigation", () => {
     });
   });
 
+  it("a failing overlay preload keeps the stack and the underlying scene", async () => {
+    const failure = new Error("pause-boom");
+    let enters = 0;
+    const Game = defineScene("Game", () => {
+      onEnter(() => void enters++);
+    });
+    const Pause = defineScene(
+      "Pause",
+      () => {
+        onPreload(() => {
+          throw failure;
+        });
+      },
+      { overlay: "modal" },
+    );
+    const { navigator } = await start("Game", Game, ...plainScenes("Menu"), Pause);
+
+    const thrown = await rejectionOf(navigator.push("Pause"));
+    const stackAfterFailure = [...navigator.stack];
+    await navigator.replace("Menu");
+    await navigator.replace("Game");
+
+    expect({ thrown, stackAfterFailure, enters, current: navigator.current }).toMatchObject({
+      thrown: { code: CoreErrorCodes.SCENE_PRELOAD_FAILED, cause: failure },
+      stackAfterFailure: ["Game"],
+      enters: 2,
+      current: "Game",
+    });
+  });
+
   it("back preloads once", async () => {
     const preloads: string[] = [];
     const Level = defineScene("Level", () => {
