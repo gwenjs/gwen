@@ -388,10 +388,28 @@ import { useTransform, defineLayout, useLayout, placeActor, placeGroup, placePre
 
 **Signature:**
 ```ts
-function defineActor<Props = void>(
-  prefab: PrefabDefinition,
-  factory: (props?: Props) => Record<string, unknown>
-): ActorDef
+function defineActor<PublicAPI>(
+  prefab: PrefabDefinition<readonly ComponentDef[]>,
+  factory: () => PublicAPI,
+  options?: DefineActorOptions<void, PublicAPI>,
+): ActorDefinition<void, PublicAPI>
+function defineActor<Props, PublicAPI>(
+  prefab: PrefabDefinition<readonly ComponentDef[]>,
+  factory: (props: Props) => PublicAPI,
+  options?: DefineActorOptions<Props, PublicAPI>,
+): ActorDefinition<Props, PublicAPI>
+function defineActor<PublicAPI>(
+  name: string,
+  prefab: PrefabDefinition<readonly ComponentDef[]>,
+  factory: () => PublicAPI,
+  options?: DefineActorOptions<void, PublicAPI>,
+): ActorDefinition<void, PublicAPI>
+function defineActor<Props, PublicAPI>(
+  name: string,
+  prefab: PrefabDefinition<readonly ComponentDef[]>,
+  factory: (props: Props) => PublicAPI,
+  options?: DefineActorOptions<Props, PublicAPI>,
+): ActorDefinition<Props, PublicAPI>
 ```
 
 **Description.** Defines an actor — an entity template with lifecycle hooks and a public API. The `factory` runs once per spawned instance; register lifecycle hooks (`onStart`, `onUpdate`, `onDestroy`) inside it. The returned object becomes the actor's public API.
@@ -399,10 +417,12 @@ function defineActor<Props = void>(
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
+| `name` | `string` | Optional first argument. Debug name of the actor |
 | `prefab` | `PrefabDefinition` | Component set and defaults, defined with `definePrefab()` |
-| `factory` | `(props?) => object` | Runs once per spawn — register lifecycle hooks here, return public API |
+| `factory` | `() => PublicAPI` or `(props: Props) => PublicAPI` | Runs once per spawn — register lifecycle hooks here, return public API. Take `props` to type the argument of `spawn()` |
+| `options` | `DefineActorOptions<Props, PublicAPI>` | Optional. `{ deps: [...] }` declares child actor dependencies |
 
-**Returns:** `ActorDef` — use `ActorDef.plugin` to install the actor, and `useActor(ActorDef).spawn()` / `.despawn()` to spawn and despawn instances.
+**Returns:** `ActorDefinition<Props, PublicAPI>` — `Props` is `void` when the factory takes no argument. Use its `plugin` to install the actor, and `useActor(definition).spawn()` / `.despawn()` to spawn and despawn instances.
 
 **Example:**
 ```ts check
