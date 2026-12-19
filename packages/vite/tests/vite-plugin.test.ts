@@ -409,7 +409,7 @@ describe("generateEntryModule — bootstrap correctness", () => {
       'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
     );
     expect(withScenes).toContain(
-      'import { WasmBridgeImpl, runScenePreload, registerSceneHandles, holdWhenHidden } from "@gwenjs/core/bootstrap";',
+      'import { WasmBridgeImpl, startScenes, holdWhenHidden } from "@gwenjs/core/bootstrap";',
     );
     expect(without).not.toContain("@gwenjs/core/internal");
     expect(withScenes).not.toContain("@gwenjs/core/internal");
@@ -528,104 +528,30 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(code).toContain("import { registerScenes, mainScene }");
   });
 
-  it("with scenes: wires systems via SceneRegistry adapter before start", () => {
+  it("with scenes: awaits startScenes inside the try, after the local plugins and before start", () => {
     const code = entryModule(true);
-    const scenesIdx = code.indexOf("registerScenes(");
-    const startIdx = code.indexOf("engine.start()");
-    expect(scenesIdx).toBeGreaterThan(0);
-    expect(startIdx).toBeGreaterThan(scenesIdx);
-    expect(code).toContain("register(scene)");
-    expect(code).toContain("engine.use(_s)");
-  });
-
-  it("with scenes: awaits scene:enter for mainScene once, before start, with no direct onEnter", () => {
-    const code = entryModule(true);
-    const hookIdx = code.indexOf("registerSceneHandles(engine, scene.name,");
-    const call = 'if (mainScene) await engine.hooks.callHook("scene:enter", mainScene, undefined);';
-    const callIdx = code.indexOf(call);
-    const startIdx = code.indexOf("await engine.start()");
-    const externalIdx = code.indexOf("await engine.startExternal()");
-    expect(hookIdx).toBeGreaterThan(0);
-    expect(callIdx).toBeGreaterThan(hookIdx);
-    expect(startIdx).toBeGreaterThan(callIdx);
-    expect(externalIdx).toBeGreaterThan(callIdx);
-    expect(code.match(/callHook\("scene:enter"/g)).toHaveLength(1);
-    expect(code).not.toContain("_mainDef.onEnter");
-    expect(code).not.toContain("mainSceneFactory");
-  });
-
-  it("the entry registers scene handles through core and has no _sceneHandleMap local", () => {
-    const code = entryModule(true);
-    expect(code).toMatch(
-      /import \{[^}]*\bregisterSceneHandles\b[^}]*\} from "@gwenjs\/core\/bootstrap";/,
-    );
-    expect(code).toContain("registerSceneHandles(engine, scene.name,");
-    expect(code).not.toContain("_sceneHandleMap");
-    expect(code).not.toContain("engine.hooks.hook('scene:enter'");
-    expect(code).not.toContain("engine.hooks.hook('scene:beforeLeave'");
-  });
-
-  it("the entry pauses the systems of every scene except the main one after installing them", () => {
-    const code = entryModule(true);
-    const install = code.indexOf("for (const _s of _sceneSystems) await engine.use(_s);");
-    const pause = code.indexOf("for (const _h of _sceneInactive) _h._scenePause();");
-    const collect = code.indexOf("if (scene.name !== mainScene) _sceneInactive.push(");
-    expect(collect).toBeGreaterThan(0);
-    expect(install).toBeGreaterThan(collect);
-    expect(pause).toBeGreaterThan(install);
-  });
-
-  it("without scenes: no registerSceneHandles import or call", () => {
-    const code = entryModule(false);
-    expect(code).not.toContain("registerSceneHandles");
-    expect(entryModule(true)).toContain("registerSceneHandles");
-  });
-
-  it("with scenes: imports runScenePreload from @gwenjs/core/bootstrap and awaits it for mainScene before scene:enter and start()", () => {
-    const code = entryModule(true);
-    expect(code).toMatch(
-      /import \{[^}]*\brunScenePreload\b[^}]*\} from "@gwenjs\/core\/bootstrap";/,
-    );
-    const call = "if (mainScene) await runScenePreload(engine, null, mainScene);";
-    expect(code.split(call)).toHaveLength(2);
-    const importEnd = code.indexOf("engine.run(");
+    const call = "await startScenes(engine, registerScenes, mainScene ?? undefined);";
     const tryIdx = code.indexOf("try {");
-    const registerIdx = code.indexOf("registerScenes(", importEnd);
-    const resumeIdx = code.indexOf("registerSceneHandles(engine, scene.name,");
+    const localIdx = code.indexOf("for (const factory of _localPlugins)");
     const callIdx = code.indexOf(call);
-    const enterIdx = code.indexOf('engine.hooks.callHook("scene:enter"');
     const startIdx = code.indexOf("await engine.start()");
     const externalIdx = code.indexOf("await engine.startExternal()");
     const catchIdx = code.indexOf("} catch (err) {");
+    expect(code.split(call)).toHaveLength(2);
     expect(tryIdx).toBeGreaterThanOrEqual(0);
-    expect(tryIdx).toBeLessThan(registerIdx);
-    expect(registerIdx).toBeLessThan(resumeIdx);
-    expect(resumeIdx).toBeLessThan(callIdx);
-    expect(callIdx).toBeLessThan(enterIdx);
-    expect(enterIdx).toBeLessThan(startIdx);
+    expect(tryIdx).toBeLessThan(localIdx);
+    expect(localIdx).toBeLessThan(callIdx);
+    expect(callIdx).toBeLessThan(startIdx);
     expect(callIdx).toBeLessThan(externalIdx);
     expect(callIdx).toBeLessThan(catchIdx);
   });
 
-  it("the entry calls runScenePreload once and has no inline scene:preload:progress, aggregation code or errors emit", () => {
+  it("the entry hands registerScenes to core and keeps no scene registration of its own", () => {
     const code = entryModule(true);
-    const hits = code.match(/runScenePreload\(/g);
-    expect(hits === null ? 0 : hits.length).toBe(1);
+    expect(code).toMatch(/import \{[^}]*\bstartScenes\b[^}]*\} from "@gwenjs\/core\/bootstrap";/);
+    expect(code).not.toContain("registerScenes(");
+    expect(code).not.toContain("engine.run(");
     expect(code).not.toContain("scene:preload");
-    expect(code).not.toContain("Σ");
-    expect(code).not.toContain("loaded");
-    expect(code).not.toContain(".errors");
-    expect(code).not.toContain("errors.emit");
-    expect(code).not.toContain("Promise.all");
-  });
-
-  it("without scenes: no runScenePreload import or call, unlike the entry with scenes", () => {
-    const without = entryModule(false);
-    expect(without).not.toContain("runScenePreload");
-    expect(without).toContain(
-      'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
-    );
-    expect(entryModule(true)).toContain("runScenePreload");
   });
 
   it("without scenes: no registerScenes import or call", () => {
@@ -646,22 +572,6 @@ describe("generateEntryModule — bootstrap correctness", () => {
     expect(entryModule(false)).not.toMatch(/\.setup\(/);
     expect(entryModule(true)).not.toMatch(/\.setup\(/);
     expect(entryModule(false, [{ src: "@gwenjs/audio" }])).not.toMatch(/\.setup\(/);
-  });
-
-  it("the entry installs scene systems one at a time", () => {
-    const code = entryModule(true);
-    expect(code).toContain("for (const _s of _sceneSystems) await engine.use(_s);");
-    expect(code).not.toContain("Promise.all");
-    expect(code).not.toContain("_sceneUsages");
-  });
-
-  it("the entry collects scene systems in a Set so a shared system installs once", () => {
-    const code = entryModule(true);
-    expect(code).toContain("const _sceneSystems = new Set();");
-    expect(code).toContain("_sceneSystems.add(_s)");
-    const registerAt = code.indexOf("register(scene)");
-    const callback = code.slice(registerAt, code.indexOf("} }));", registerAt));
-    expect(callback).not.toContain("engine.use(_s)");
   });
 
   it("the entry stops the engine before rethrowing a bootstrap failure", () => {
@@ -699,13 +609,11 @@ describe("generateEntryModule — bootstrap correctness", () => {
     const configPlugins = code.indexOf("engine.use(_gwenCfg0(");
     const declared = code.indexOf("engine.use(_gwenPlugin0");
     const local = code.indexOf("for (const factory of _localPlugins) await engine.use(factory());");
-    const scene = code.indexOf("for (const _s of _sceneSystems) await engine.use(_s);");
     expect(viewports).toBeGreaterThanOrEqual(0);
     expect(screen).toBeGreaterThan(viewports);
     expect(configPlugins).toBeGreaterThan(screen);
     expect(declared).toBeGreaterThan(configPlugins);
     expect(local).toBeGreaterThan(declared);
-    expect(scene).toBeGreaterThan(local);
   });
 
   it("gwen() no longer resolves virtual:gwen/config-modules", async () => {
@@ -964,9 +872,9 @@ describe("generateEntryModule — devOnly declarations", () => {
       const code = (await loadHook(plugin)(RESOLVED_ENTRY_ID)) ?? "";
       const open = code.indexOf("if (__GWEN_DEV__) {");
       expect(code).not.toContain('from "dev-pkg"');
-      expect(code).toContain('import { LatePlugin as _gwenPlugin3 } from "late-pkg";');
+      expect(code).toContain('import { LatePlugin as _gwenPlugin2 } from "late-pkg";');
       expect(code.indexOf('await import("dev-pkg")', open)).toBeGreaterThan(open);
-      expect(code.indexOf("engine.use(_gwenPlugin3(", open)).toBeGreaterThan(open);
+      expect(code.indexOf("engine.use(_gwenPlugin2(", open)).toBeGreaterThan(open);
     });
   });
 });
@@ -1258,8 +1166,8 @@ describe("resolved config is the build source", () => {
       const plugin = pluginNamed("gwen");
       await configHook(plugin)({ root }, serveEnv);
       const code = await loadHook(plugin)(RESOLVED_ENTRY_ID);
-      const provider = 'import { CameraCorePlugin as _gwenPlugin2 } from "@gwenjs/camera-core";';
-      const consumer = 'import { CamPlugin as _gwenPlugin3 } from "cam-pkg";';
+      const provider = 'import { CameraCorePlugin as _gwenPlugin1 } from "@gwenjs/camera-core";';
+      const consumer = 'import { CamPlugin as _gwenPlugin2 } from "cam-pkg";';
       expect(code).toContain(provider);
       expect(code?.indexOf(provider)).toBeLessThan(code?.indexOf(consumer) ?? -1);
       const installs = [...(code ?? "").matchAll(/await engine\.use\((_gwenPlugin\d+)\(/g)];
@@ -1267,7 +1175,6 @@ describe("resolved config is the build source", () => {
         "_gwenPlugin0",
         "_gwenPlugin1",
         "_gwenPlugin2",
-        "_gwenPlugin3",
       ]);
     });
   });
@@ -1294,7 +1201,7 @@ describe("resolved config is the build source", () => {
         const loaded = await server.pluginContainer.load(RESOLVED_ENTRY_ID);
         const code = typeof loaded === "string" ? loaded : loaded?.code;
         expect(code).toContain(
-          'import { CameraCorePlugin as _gwenPlugin2 } from "@gwenjs/camera-core";',
+          'import { CameraCorePlugin as _gwenPlugin1 } from "@gwenjs/camera-core";',
         );
         const resolved = await server.pluginContainer.resolveId(
           "@gwenjs/camera-core",
@@ -1351,9 +1258,8 @@ describe("resolved config is the build source", () => {
         "_gwenPlugin0",
         "_gwenPlugin1",
         "_gwenPlugin2",
-        "_gwenPlugin3",
       ]);
-      expect(code).toContain('import { ExtPlugin as _gwenPlugin3 } from "ext-pkg";');
+      expect(code).toContain('import { ExtPlugin as _gwenPlugin2 } from "ext-pkg";');
     });
   });
 

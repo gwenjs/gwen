@@ -1,3 +1,4 @@
+import { startScenes } from "@gwenjs/core/bootstrap";
 import { createRealEngine, type RealEngineHandle } from "@gwenjs/core/testing";
 import type { SceneFactory } from "@gwenjs/core/scene";
 import type { GwenSceneName } from "@gwenjs/schema";
@@ -45,7 +46,6 @@ export async function bootScene(scene: SceneFactory<GwenSceneName>): Promise<Boo
   const handle = await createRealEngine({
     variant: "physics2d",
     maxEntities,
-    scenes: true,
     ...(config.engine?.physicsHz !== undefined ? { physicsHz: config.engine.physicsHz } : {}),
   });
   try {
@@ -57,9 +57,7 @@ export async function bootScene(scene: SceneFactory<GwenSceneName>): Promise<Boo
     engine.hooks.hook("engine:render", (alpha: number) => {
       alphas.push(alpha);
     });
-    const systems = engine.run(() => scene({ register() {} }).systems);
-    for (const system of systems) await engine.use(system);
-    await engine.hooks.callHook("scene:enter", scene.sceneName, undefined);
+    await startScenes(engine, (registry) => registry.register(scene), scene.sceneName);
     return { handle, recorder, alphas };
   } catch (error) {
     await handle.dispose();

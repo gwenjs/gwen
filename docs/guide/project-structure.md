@@ -23,7 +23,6 @@ my-game/
     │   └── Player.ts
     ├── prefabs/             # definePrefab() — entity templates
     │   └── Bullet.ts
-    ├── router.ts            # defineSceneRouter() — scene navigation FSM
     ├── plugins/             # definePlugin() — local plugins
     ├── modules/             # defineGwenModule() — local modules
     ├── assets/              # images, audio, fonts...

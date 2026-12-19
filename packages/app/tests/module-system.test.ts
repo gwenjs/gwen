@@ -40,12 +40,6 @@ function addUnknown(gwen: GwenKit, value: unknown): void {
   addPluginUnchecked(gwen, value);
 }
 
-const SCENE_DECLARATION = {
-  src: "@gwenjs/core/bootstrap",
-  export: "SceneEnginePlugin",
-  name: "gwen:scene",
-  provides: ["scene:hook-registry"],
-};
 const TWEEN_DECLARATION = {
   src: "@gwenjs/core/bootstrap",
   export: "TweenPlugin",
@@ -256,7 +250,7 @@ describe("GwenApp.setupModules — options merging via configKey", () => {
     const app = new GwenApp();
     await app.setupModules(config, makeLoader({ "@test/decl-mod": mod }));
 
-    expect(app.pluginDeclarations).toEqual([SCENE_DECLARATION, TWEEN_DECLARATION, decl]);
+    expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, decl]);
     // The declaration does not become a runtime plugin. GwenApp installs no instance itself.
     expect(app.plugins).toEqual([]);
   });
@@ -407,7 +401,7 @@ describe("GwenApp.setupModules — plugin collection", () => {
       resolveConfig({ modules: ["@test/mod-a", "@test/mod-b"] }),
       makeLoader({ "@test/mod-a": modA, "@test/mod-b": modB }),
     );
-    expect(app.pluginDeclarations).toEqual([SCENE_DECLARATION, TWEEN_DECLARATION, declA, declB]);
+    expect(app.pluginDeclarations).toEqual([TWEEN_DECLARATION, declA, declB]);
   });
 
   it("addPlugin with a declaration without export and without options is collected", async () => {
@@ -425,7 +419,7 @@ describe("GwenApp.setupModules — plugin collection", () => {
         () => app.pluginDeclarations,
         () => undefined,
       );
-    expect(listed).toEqual([SCENE_DECLARATION, TWEEN_DECLARATION, decl]);
+    expect(listed).toEqual([TWEEN_DECLARATION, decl]);
   });
 
   it("addPlugin with a non-string export fails", async () => {
@@ -499,7 +493,7 @@ describe("GwenApp.setupModules — auto-imports and type templates", () => {
     const app = new GwenApp();
     await app.setupModules(config, makeLoader({ "@test/physics": modA, "@test/input": modB }));
 
-    // Built-in modules add ~38 auto-imports from system/actor/scene/router/tween modules
+    // Built-in modules add ~38 auto-imports from system/actor/scene/tween modules
     // + 1 useScreen built-in
     // + 2 user imports = ~41 total
     expect(app.autoImports).toContainEqual(importA);
@@ -665,7 +659,7 @@ describe("GwenApp — build hooks", () => {
 
     await app.setupModules(config, makeLoader({ "@test/hook-mod": mod }));
 
-    // Built-in modules (system, actor, scene, router, tween) get module:before/done calls
+    // Built-in modules (system, actor, scene, tween) get module:before/done calls
     // Then user module gets module:before/done calls
     // build:before comes first, build:done comes last
     expect(hookOrder[0]).toBe("build:before");
@@ -709,11 +703,11 @@ describe("GwenApp — build hooks", () => {
 
     await app.setupModules(config, makeLoader({ "@test/a": modA, "@test/b": modB }));
 
-    // Built-in modules (system, actor, scene, router) = 4 modules
+    // Built-in modules (system, actor, scene) = 3 modules
     // + default modules (tween, renderer base) = 2 modules
-    // + 2 user modules = 8 modules total
-    expect(beforeFn).toHaveBeenCalledTimes(8);
-    expect(doneFn).toHaveBeenCalledTimes(8);
+    // + 2 user modules = 7 modules total
+    expect(beforeFn).toHaveBeenCalledTimes(7);
+    expect(doneFn).toHaveBeenCalledTimes(7);
   });
 
   it("build:before fires before any module setup", async () => {

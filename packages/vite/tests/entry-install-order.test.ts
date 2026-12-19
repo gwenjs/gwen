@@ -1,7 +1,8 @@
 /**
  * Tests @gwenjs/vite
  * The install order of the generated entry, read from a real project through the plugin.
- * Written before the default-module table and never edited: it holds on both sides of that change.
+ * The pin moved with SWITCH-1b: the scene module declares no plugin and the entry installs no scene system,
+ * `startScenes` makes the scenes. The order of the others did not change.
  */
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -114,7 +115,6 @@ function installSequence(code: string): string[] {
   for (const match of code.slice(start).matchAll(use)) {
     const argument = match[1] ?? "";
     if (argument === "factory()") sequence.push("local plugins");
-    else if (argument === "_s") sequence.push("scene systems");
     else {
       const called = /^(\w+)\(/.exec(argument)?.[1];
       sequence.push(called === undefined ? argument : (names.get(called) ?? called));
@@ -128,19 +128,6 @@ afterEach(() => {
 });
 
 describe("the generated entry install order", () => {
-  it("installs viewports, screen, config plugins, declarations in setup order, local plugins, then scene systems", async () => {
-    const code = await entryOf(project());
-    const sequence = installSequence(code);
-    const first = sequence.indexOf("RenderHostPlugin");
-    const configAt = sequence.indexOf("ConfigPlugin");
-    const hudAt = sequence.indexOf("HudPlugin");
-    expect(sequence.slice(0, 3)).toEqual(["RenderHostPlugin", "ScreenPlugin", "ConfigPlugin"]);
-    expect(first).toBe(0);
-    expect(hudAt).toBeGreaterThan(configAt);
-    expect(sequence.slice(hudAt)).toEqual(["HudPlugin", "local plugins", "scene systems"]);
-    expect(sequence.slice(configAt + 1, hudAt)).toEqual(["SceneEnginePlugin", "TweenPlugin"]);
-  });
-
   it("installs local plugins last, with no scene systems and only TweenPlugin between config and hud", async () => {
     const sequence = installSequence(await entryOf(project()));
     expect(sequence).toEqual([

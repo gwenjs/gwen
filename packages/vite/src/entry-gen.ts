@@ -85,12 +85,8 @@ export function generateScenesModule(scenes: SceneInfo[], mainScene: string | un
 
   const registrations = scenes
     .map((s) => {
-      if (s.isFactory) {
-        // defineScene form 2 — callable factory with dependencies
-        return `  scenes.register(${s.className}(scenes));`;
-      }
-      if (s.isConst) {
-        // defineScene form 1 — direct object, registers as-is
+      if (s.isFactory || s.isConst) {
+        // `defineScene` result: `startScenes` runs its factory itself, once per engine.
         return `  scenes.register(${s.className});`;
       }
       // class (backward compat)
@@ -257,7 +253,7 @@ export function generateEntryModule(
   lines.push(
     'import { createEngine } from "@gwenjs/core";',
     hasScenesDir
-      ? 'import { WasmBridgeImpl, runScenePreload, registerSceneHandles, holdWhenHidden } from "@gwenjs/core/bootstrap";'
+      ? 'import { WasmBridgeImpl, startScenes, holdWhenHidden } from "@gwenjs/core/bootstrap";'
       : 'import { WasmBridgeImpl, holdWhenHidden } from "@gwenjs/core/bootstrap";',
     ...bootstrapDeclarations.map((d, i) =>
       d.export
@@ -319,19 +315,7 @@ export function generateEntryModule(
   );
 
   if (hasScenesDir) {
-    bootstrapLines.push(
-      "",
-      "  const _sceneSystems = new Set();",
-      "  const _sceneInactive = [];",
-      "  engine.run(() => registerScenes({ register(scene) { const _hs = scene.handles ?? []; registerSceneHandles(engine, scene.name, _hs); if (scene.name !== mainScene) _sceneInactive.push(..._hs); for (const _s of scene.systems ?? []) _sceneSystems.add(_s); } }));",
-      "  for (const _s of _sceneSystems) await engine.use(_s);",
-      "",
-      "  // Pause systems of every scene except the initial one. Core resumes and pauses them during transitions.",
-      "  for (const _h of _sceneInactive) _h._scenePause();",
-      "",
-      "  if (mainScene) await runScenePreload(engine, null, mainScene);",
-      '  if (mainScene) await engine.hooks.callHook("scene:enter", mainScene, undefined);',
-    );
+    bootstrapLines.push("", "  await startScenes(engine, registerScenes, mainScene ?? undefined);");
   }
 
   bootstrapLines.push(
