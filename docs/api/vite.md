@@ -15,7 +15,7 @@ Vite integration for GWEN. Provides the composite main plugin and build-time plu
 
 The main entry point. A composite Vite plugin that wires up in-place updates of actors and scenes, auto-imports, TypeScript declarations, layout support, and tween helpers — all from a single registration.
 
-Names are injected by `gwen:transform-pipeline` in both `gwen()` and `gwenVitePlugin()`, matched by import binding. Layout and scene-router names are a statement guarded by `__GWEN_DEV__`, so production bundles carry none.
+Names are injected by `gwen:transform-pipeline` in both `gwen()` and `gwenVitePlugin()`, matched by import binding. Layout names are a statement guarded by `__GWEN_DEV__`, so production bundles carry none.
 
 ```ts
 // vite.config.ts
@@ -44,7 +44,6 @@ export default defineConfig({
 | `actors.hmr` | `boolean` | `true` | `false` skips accept code under `dir` and this folder's server reaction. An edit is applied in place. A file added or removed reloads the page with `VITE:HMR_FILE_LIST_CHANGED` (`packages/vite/src/types.ts:15`). |
 | `layout.include` | `string[]` | — | Glob patterns of layout files to include. |
 | `layout.disableNameInjection` | `boolean` | `false` | When true, the `gwen:layout-name` unit is not registered. |
-| `sceneRouter` | `GwenSceneRouterOptions` | — | When `disableNameInjection` is true, the `gwen:scene-router-name` unit is not registered. |
 | `tween` | `GwenTweenOptions` | — | Options forwarded to the tween transform. |
 | `optimizer` | `boolean \| GwenOptimizerUserOptions` | `true` | Registers `gwen:hoist-chunk-columns` unless `optimizer: false`. See below. |
 
@@ -64,7 +63,7 @@ The server sends five codes. The page raises the other seven. `gwen()` sends all
 | [`VITE:HMR_CONFIG_CHANGED`](/api/errors#vite-hmr-config-changed) | Server. `gwen.config.ts` changed. The server restarts. The page keeps the reason and does not reload by itself (`packages/vite/src/index.ts:430`, `packages/vite/src/hmr/runtime.ts:202`). |
 | [`VITE:HMR_WASM_REBUILT`](/api/errors#vite-hmr-wasm-rebuilt) | Server. The dev core binary was rewritten (`packages/vite/src/hmr/wasm.ts:32`). |
 | [`VITE:HMR_NO_BOUNDARY`](/api/errors#vite-hmr-no-boundary) | Page. No module accepted the update (`packages/vite/src/hmr/runtime.ts:179`). |
-| [`VITE:HMR_ROUTER_CHANGED`](/api/errors#vite-hmr-router-changed) | Page. A module exports `defineSceneRouter` (`packages/vite/src/transforms/hmr-accept.ts:221`). |
+| [`VITE:HMR_ROUTER_CHANGED`](/api/errors#vite-hmr-router-changed) | Page. The accept unit asks the page to reload instead of swapping the module in place (`packages/vite/src/transforms/hmr-accept.ts:221`). |
 | [`VITE:HMR_COMPONENT_LAYOUT_CHANGED`](/api/errors#vite-hmr-component-layout-changed) | Page. A component field layout changed (`packages/core/src/hmr/hot-compare-component.ts:46`, `packages/vite/src/hmr/runtime.ts:266`). |
 | [`VITE:HMR_PLUGIN_IN_USE`](/api/errors#vite-hmr-plugin-in-use) | Page. A plugin that does not name the swapped plugin requires its service, or a scene or a plugin outside it and the plugins that name it read it, or the plugin was renamed (`packages/core/src/hmr/hot-replace-plugin.ts:112`, `packages/vite/src/hmr/runtime.ts:157`). |
 | [`VITE:HMR_EXTENSION_API_MISMATCH`](/api/errors#vite-hmr-extension-api-mismatch) | Page. The new plugin no longer matches the extension API a plugin that requires it was built for (`packages/core/src/hmr/hot-replace-plugin.ts:233`, `packages/vite/src/hmr/runtime.ts:159`). |
@@ -210,7 +209,6 @@ interface GwenViteOptions {
     include?: string[]
     disableNameInjection?: boolean
   }
-  sceneRouter?: GwenSceneRouterOptions
   tween?: GwenTweenOptions
   optimizer?: boolean | { debug?: boolean }
 }

@@ -148,36 +148,55 @@ export const GameScene = defineScene('game', () => {
 })
 ```
 
-## Reading Router Params
+## Params, info and options
 
-Use `useSceneRouter(router)` to read params passed by `nav.send()` during the transition:
+`defineScene(name, factory, options)` takes the scene options as its third argument. `onEnter` receives the `params` of the move and an `info` object. `onExit` receives `{ to, kept }`.
 
-```ts
-import { AppRouter } from '../router'
+```ts check
+import { defineScene, onEnter, onExit } from "@gwenjs/core/scene";
+import { onUpdate } from "@gwenjs/core/system";
 
-export const GameScene = defineScene('game', () => {
-  const nav = useSceneRouter(AppRouter)
+declare function goalReached(): boolean;
 
-  onEnter(() => {
-    const { level } = nav.params
-    console.log('Starting level', level)
-  })
-})
+export default defineScene(
+  "Level",
+  () => {
+    onEnter((params, info) => {
+      const index = params?.index;
+      // info?.from: the scene left, or null at start. info?.fresh: false when a kept scene wakes.
+      void [index, info?.from, info?.fresh];
+    });
+    onExit(({ to, kept }) => {
+      // to: the scene entered next. kept: true when the instance sleeps and wakes on back().
+      void [to, kept];
+    });
+    onUpdate(() => {
+      if (goalReached()) {
+        // Frame work of the scene.
+      }
+    });
+  },
+  { keepAlive: true },
+);
 ```
+
+`params` is `undefined` when the move passed none, so read it with `params?.`. Read `info` with `info?.` too: it can be `undefined`.
+
+The options are `keepAlive`, `overlay`, `clock`, `preload` and `canEnter`. See [`SceneOptions`](/api/core#sceneoptions) and [Scene Navigation](/essentials/scene-navigation).
 
 ## API Summary
 
 | | |
 |---|---|
-| `defineScene(name, factory)` | Declare a scene |
+| `defineScene(name, factory, options?)` | Declare a scene and its options |
 | `useSystem(plugin)` | Register a system → `SystemHandle` |
 | `useActor(def)` | Register actor for this scene → `ActorHandle` |
 | `onPreload(cb)` | Run while this scene is the preload target; receives the preload event |
-| `onEnter(cb)` | Run when scene activates; receives optional params |
-| `onExit(cb)` | Run when scene deactivates |
+| `onEnter(cb)` | Run when scene activates; receives `params` and `info` (`from`, `fresh`) |
+| `onExit(cb)` | Run when scene deactivates; receives `{ to, kept }` |
 | `onTransitionExit(cb)` | Before leave animation; receives `{ from, to }` |
 | `onTransitionEnter(cb)` | After enter animation; receives `{ from, to }` |
-| `useSceneRouter(router)` | Access scene router (e.g. to read `nav.params`) |
+| `useScenes()` | Get the scene navigator: `replace`, `push`, `back`, `close` |
 | `SystemHandle.pause()` | Pause system frame callbacks |
 | `SystemHandle.resume()` | Resume system frame callbacks |
 | `SystemHandle.destroy()` | Permanently remove system |

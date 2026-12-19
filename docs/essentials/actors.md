@@ -428,7 +428,7 @@ The Vite plugin instruments `await` inside `onEnter`, `onExit`, and `onPreload` 
 :::
 
 ::: warning Not valid in actors
-- ❌ `useSceneRouter` — actors don't navigate. Use `emit` to signal intent; handle navigation in a system.
+- ❌ `useScenes` — actors don't navigate. Use `emit` to signal intent; handle navigation in a system.
 - ❌ `useWasmModule` — plugin-level API, not for game code.
 :::
 
