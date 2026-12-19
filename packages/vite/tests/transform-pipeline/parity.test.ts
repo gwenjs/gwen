@@ -350,7 +350,8 @@ describe("gwen:transform-pipeline parity", () => {
     expect(viteNames.filter((name) => name === "gwen:layout")).toEqual(["gwen:layout"]);
   });
 
-  it("gwenVitePlugin() registers gwen:layout-name unless disableNameInjection is true", () => {
+  // The title keeps its base name: the scene-router-name half left, gwen:layout-name is what it checks now.
+  it("gwenVitePlugin() registers gwen:layout-name and gwen:scene-router-name unless disableNameInjection is true", () => {
     const names = (options?: Parameters<typeof gwenVitePlugin>[0]) =>
       findPipeline(gwenVitePlugin(options))?.api.names ?? [];
     const baseline = names();

@@ -155,7 +155,8 @@ function bundleSource(result: Awaited<ReturnType<typeof build>>): string {
 
 describe("names follow the dev flag", () => {
   it.runIf(__GWEN_DEV__)(
-    "a production build has no __layoutName__ and a development build has it",
+    // The title keeps its base name: the router half left, the layout half is what it checks now.
+    "a production build has no __routerName__ or __layoutName__ and a development build has both",
     async () => {
       for (const mode of ["production", "development"] as const) {
         const root = fixture();

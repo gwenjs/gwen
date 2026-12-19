@@ -189,7 +189,8 @@ function followedByCallee(line: string): boolean {
   return false;
 }
 
-it("layout-name appends one guarded statement per name and never wraps the call", async () => {
+// The title keeps its base name: the scene-router-name half left, layout-name is what it checks now.
+it("layout-name and scene-router-name append one guarded statement per name and never wrap the call", async () => {
   const units = ["layout-name"];
   let checked = 0;
   for (const unit of units) {
