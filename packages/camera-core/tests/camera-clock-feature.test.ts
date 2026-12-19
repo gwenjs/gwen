@@ -165,7 +165,7 @@ describe("module feature cameraRealClock", { timeout: TIMEOUT }, () => {
 
   it("both flags false fails with VITE:FEATURE_OFF, file and line", async () => {
     const config = `export default { modules: ["@gwenjs/camera-core"], features: { cameraRealClock: false, sceneStack: false } };\n`;
-    const source = `${imports("useCamera", "@gwenjs/camera-core")}\nexport const c = useCamera({ clock: "real" });\n`;
+    const source = `${imports("useCamera", "@gwenjs/camera-core")}export const c = useCamera({ clock: "real" });\n`;
     const failure = await built(game(config, source));
 
     expect(failure).toBeInstanceOf(Error);
@@ -174,6 +174,6 @@ describe("module feature cameraRealClock", { timeout: TIMEOUT }, () => {
     expect(String(failure instanceof Error && "code" in failure ? failure.code : codes)).toContain(
       "VITE:FEATURE_OFF",
     );
-    expect(text).toContain('game.ts:3 uses clock: "real"');
+    expect(text).toContain('game.ts:2 uses clock: "real"');
   });
 });
