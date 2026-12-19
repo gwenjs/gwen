@@ -6,10 +6,17 @@
  */
 
 import { createDisposable } from "../disposable.js";
-import { HOT_ACTOR, fillActorDev, type HotActorControl } from "../actor/runtime/dev-seam.js";
+import {
+  HOT_ACTOR,
+  HOT_ACTOR_OWNER,
+  fillActorDev,
+  type HotActorControl,
+} from "../actor/runtime/dev-seam.js";
 import type { ActorDefinition } from "../actor/runtime/types.js";
 import { trackLayout } from "./layout-installs.js";
+import type { GwenPlugin } from "../engine/engine-types.js";
 import type { GwenEngineDisposablesFacet } from "../engine/types/engine.js";
+import { isRecord } from "../utils/guards.js";
 
 /** A definition in a dev build. */
 export interface HotActorDefinition<Props, PublicAPI> extends ActorDefinition<Props, PublicAPI> {
@@ -41,6 +48,25 @@ export function trackActorHandle<Props, PublicAPI>(
   const control = actorControlOf(definition);
   if (control === undefined || engine.disposables.closed) return;
   engine.disposables.add("hot-actor-handle", createDisposable(control.listen(drop)));
+}
+
+/** A plugin that may carry the actor definition a dev build stored on it. */
+interface MaybeHotOwner {
+  readonly [HOT_ACTOR_OWNER]?: unknown;
+}
+
+function isActorDefinition(value: unknown): value is ActorDefinition<unknown, unknown> {
+  if (!isRecord(value)) return false;
+  if (!("__actorName__" in value) || !("plugin" in value)) return false;
+  return typeof value.__actorName__ === "string";
+}
+
+/** Actor definition that owns `plugin`. Undefined for a system or a dependency. */
+export function actorOwnerOf(
+  plugin: GwenPlugin & MaybeHotOwner,
+): ActorDefinition<unknown, unknown> | undefined {
+  const value = plugin[HOT_ACTOR_OWNER];
+  return isActorDefinition(value) ? value : undefined;
 }
 
 /** Put the dev side in the actor layer. `installDev` calls it. */

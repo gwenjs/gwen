@@ -8,11 +8,10 @@ import type { GwenErrorTarget } from "@gwenjs/schema";
 import { actorTablesFor } from "../actor/runtime/define-actor.js";
 import { CoreErrorCodes } from "../errors.generated.js";
 import { isolateTarget } from "../context/error-isolation.js";
-import { actorControlOf } from "./actor-installs.js";
+import { actorControlOf, actorOwnerOf } from "./actor-installs.js";
 import { reportRespawnFailure } from "./hot-replace-actor.js";
 import { rebuildInstall } from "./hot-replace-system.js";
 import { systemInstalls } from "./installs.js";
-import { actorOwnerOf } from "./scene-installs.js";
 import { readersOf, type ServiceReader } from "./service-readers.js";
 
 import type { ScopeEngine } from "../context/scope.js";

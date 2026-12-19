@@ -34,6 +34,7 @@ import { useEngine } from "../../../engine/engine-local";
 import { GwenScope } from "../../../context/scope.js";
 import { isOwnLeave } from "../../../context/scope-own.js";
 import { emitHookFailure } from "../../../hooks/report-rejected-hook.js";
+import { SCENE_REGISTRAR_KEY } from "../scene-registrar-key.js";
 import { actorPluginOf, poolOwners } from "./define-actor-pool";
 import type { ActorPool, ActorPoolDefinition } from "./types";
 
@@ -44,7 +45,7 @@ export function useActorPool<Props, PublicAPI>(
 
   // `scene:registrar` stays provided on the engine after a scene factory ran,
   // so only an active scene scope means "inside a scene factory".
-  const registrar = engine.tryInject("scene:registrar");
+  const registrar = engine.tryInject(SCENE_REGISTRAR_KEY);
   const scope = GwenScope.current();
   if (registrar !== undefined && scope?.meta.type === "scene") {
     // Register actor and pool plugins with the active scene.

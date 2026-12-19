@@ -6,7 +6,7 @@ import { useActor, usePrefab } from "../../src/actor/runtime/use-actor";
 import { createEngine } from "../../src/node";
 import { GwenScope } from "../../src/context/scope";
 import { SCENE_REGISTRAR_KEY } from "../../src/actor/runtime/scene-registrar-key";
-import type { SceneRegistrar } from "../../src/scene/runtime/scene-registrar";
+import type { SceneRegistrar } from "../../src/actor/runtime/scene-registrar-key";
 import type { GwenPlugin } from "../../src/engine/engine-types";
 
 const Position = stubComponent("Position");

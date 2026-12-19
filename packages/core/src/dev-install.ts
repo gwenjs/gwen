@@ -13,7 +13,6 @@
  */
 
 import { installActorDev } from "./hmr/actor-installs.js";
-import { installSceneDev } from "./hmr/scene-installs.js";
 import { installSystemDev } from "./hmr/system-dev.js";
 import { installEngineDev } from "./introspection/engine-dev.js";
 import { installTiming } from "./introspection/timing.js";
@@ -25,6 +24,5 @@ export function installDev(): void {
     installEngineDev();
     installSystemDev();
     installActorDev();
-    installSceneDev();
   }
 }

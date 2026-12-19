@@ -8,7 +8,7 @@ import type { SceneDefinition } from "./runtime/define-scene.js";
 
 // ── GwenProvides augmentation ─────────────────────────────────────────────────
 // Augments `@gwenjs/schema` so the service is properly typed.
-// Same pattern as SceneRegistrar (from scene-registrar.ts).
+// Same pattern as SceneRegistrar (from actor/runtime/scene-registrar-key.ts).
 declare module "@gwenjs/schema" {
   interface GwenProvides {
     "scene:hook-registry": SceneHookRegistry;
@@ -139,44 +139,6 @@ export class SceneHookRegistry {
     }
     this._byName.clear();
   }
-}
-
-/**
- * Dev-only map from a registry to the scene names whose `scene:enter` ran and
- * whose `scene:beforeLeave` has not. The first dev note creates it, inside
- * `if (__GWEN_DEV__)`. A production bundle never builds the map.
- */
-let devEntered: WeakMap<SceneHookRegistry, Set<string>> | undefined;
-
-/** Record that `name` is the entered scene (`present`) or that it just left. */
-export function devNoteScenePresence(
-  registry: SceneHookRegistry,
-  name: string,
-  present: boolean,
-): void {
-  if (__GWEN_DEV__) {
-    let map = devEntered;
-    if (map === undefined) {
-      map = new WeakMap();
-      devEntered = map;
-    }
-    let names = map.get(registry);
-    if (names === undefined) {
-      names = new Set();
-      map.set(registry, names);
-    }
-    if (present) names.add(name);
-    else names.delete(name);
-  }
-}
-
-/** True when a dev build saw `scene:enter` for `name` and no later leave. */
-export function sceneIsEntered(registry: SceneHookRegistry, name: string): boolean {
-  if (__GWEN_DEV__) {
-    const names = devEntered?.get(registry);
-    if (names !== undefined) return names.has(name);
-  }
-  return false;
 }
 
 // ── Plugin factory ────────────────────────────────────────────────────────────

@@ -5,7 +5,6 @@
 import { describe, expect, it } from "vitest";
 import type { GwenPlugin } from "@gwenjs/schema";
 import { isComponentDefinition } from "../../src/core/component-type-normalizer";
-import { HOT_SCENE, sceneRecordOf, type SceneRecord } from "../../src/hmr/scene-installs";
 import { factoryOf } from "../../src/scene/runtime/dev-seam";
 import { HOT_FACTORY } from "../../src/system/runtime/dev-seam";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
@@ -97,13 +96,6 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
 
 describe("a hot member is a direct read", () => {
   it("serves a get-only proxy over a function and throws the native message for undefined", () => {
-    const record: SceneRecord = { engines: new Set() };
-    const factory = new Proxy(() => 0, {
-      get: (t, key) => (key === HOT_SCENE ? record : hasKey(t, key) ? t[key] : undefined),
-    });
-    expect(sceneRecordOf(factory)).toBe(record);
-    expect(sceneRecordOf(() => 0)).toBeUndefined();
-
     const built = (): never => {
       throw new Error("not called");
     };
