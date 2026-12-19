@@ -6,7 +6,7 @@
  * fails here.
  */
 
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -377,5 +377,39 @@ describe("composable surface", () => {
   it("getCurrentScope is exported and useCurrentScope is not", () => {
     expect(typeof new Map(Object.entries(kit)).get("getCurrentScope")).toBe("function");
     expect("useCurrentScope" in kit).toBe(false);
+  });
+
+  it("no source file of core, app or vite names useSceneRouter", () => {
+    const sourceFiles = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return sourceFiles(full);
+        return /\.(ts|tsx|js|mjs)$/.test(entry.name) ? [full] : [];
+      });
+    const naming = ["core", "app", "vite"]
+      .flatMap((pkg) => sourceFiles(path.join(REPO_ROOT, "packages", pkg, "src")))
+      .filter((file) => readFileSync(file, "utf8").includes("useSceneRouter"))
+      .map((file) => path.relative(REPO_ROOT, file))
+      .sort();
+    expect(naming).toEqual([]);
+  });
+
+  it("the scene entry and its module export and import no useSceneRouter", async () => {
+    const rows = (await autoImportsOf((gwen) => routerModule.setup({}, gwen))).map(
+      (row) => row.name,
+    );
+    expect({
+      exported: "useSceneRouter" in scene,
+      rows: rows.includes("useSceneRouter"),
+      defineKept: typeof new Map(Object.entries(scene)).get("defineSceneRouter"),
+    }).toEqual({ exported: false, rows: false, defineKept: "function" });
+  });
+
+  it("the README blocks and the generated entries name no useSceneRouter", () => {
+    const named = [
+      "packages/core/README.md",
+      "packages/plugin-conformance/src/framework-entries.generated.ts",
+    ].filter((file) => readFileSync(path.join(REPO_ROOT, file), "utf8").includes("useSceneRouter"));
+    expect(named).toEqual([]);
   });
 });

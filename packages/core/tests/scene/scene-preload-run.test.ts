@@ -342,4 +342,78 @@ describe("one preload per navigation", () => {
 
     expect({ thrown, cleanups }).toEqual({ thrown: failure, cleanups: ["Game"] });
   });
+
+  it("a failing replace preload names replace", async () => {
+    const Game = defineScene("Game", () => {
+      onPreload(() => {
+        throw new Error("no network");
+      });
+    });
+    const { navigator } = await start("Menu", ...plainScenes("Menu"), Game);
+
+    const thrown = await rejectionOf(navigator.replace("Game"));
+
+    expect(thrown).toMatchObject({
+      code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
+      composable: "replace",
+      message: expect.stringMatching(/^\[replace\(\)\] Preload of scene "Game" failed\./),
+    });
+  });
+
+  it("a failing same-scene replace preload names replace", async () => {
+    const state = { fail: false };
+    const Level = defineScene("Level", () => {
+      onPreload(() => {
+        if (state.fail) throw new Error("disk full");
+      });
+    });
+    const { navigator } = await start("Level", Level);
+    state.fail = true;
+
+    const thrown = await rejectionOf(navigator.replace("Level"));
+
+    expect(thrown).toMatchObject({
+      code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
+      composable: "replace",
+      message: expect.stringMatching(/^\[replace\(\)\] Preload of scene "Level" failed\./),
+    });
+  });
+
+  it("a failing overlay push preload names push", async () => {
+    const Pause = defineScene(
+      "Pause",
+      () => {
+        onPreload(() => {
+          throw new Error("pause-boom");
+        });
+      },
+      { overlay: "modal" },
+    );
+    const { navigator } = await start("Game", ...plainScenes("Game"), Pause);
+
+    const thrown = await rejectionOf(navigator.push("Pause"));
+
+    expect(thrown).toMatchObject({
+      code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
+      composable: "push",
+      message: expect.stringMatching(/^\[push\(\)\] Preload of scene "Pause" failed\./),
+    });
+  });
+
+  it("a failing main scene preload names none", async () => {
+    const Level = defineScene("Level", () => {
+      onPreload(() => {
+        throw new Error("boom");
+      });
+    });
+    const engine = await boot();
+
+    const thrown = await rejectionOf(startScenes(engine, manifestOf(Level), "Level"));
+
+    expect(thrown).toMatchObject({
+      code: CoreErrorCodes.SCENE_PRELOAD_FAILED,
+      composable: undefined,
+      message: expect.stringMatching(/^\[GWEN\] Preload of scene "Level" failed\./),
+    });
+  });
 });
