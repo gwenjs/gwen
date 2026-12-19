@@ -29,12 +29,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+// `defineGwenModule` returns a function that carries `meta` and `setup`.
 function isGwenModule(value: unknown): value is GwenModule {
-  if (!isRecord(value)) return false;
-  const meta = value["meta"];
-  const setup = value["setup"];
-  if (!isRecord(meta) || typeof setup !== "function") return false;
-  return typeof meta["name"] === "string";
+  if (value === null || (typeof value !== "object" && typeof value !== "function")) return false;
+  if (!("meta" in value) || !("setup" in value)) return false;
+  const { meta, setup } = value;
+  if (typeof setup !== "function" || typeof meta !== "object" || meta === null) return false;
+  return "name" in meta && typeof meta.name === "string";
 }
 
 // `@gwenjs/app` does not depend on `@gwenjs/physics2d`, so the default loader
