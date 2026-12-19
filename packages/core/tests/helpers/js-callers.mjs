@@ -5,7 +5,6 @@
  */
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
 import { useSystem } from "../../src/scene/runtime/scene-context";
-import { useSceneRouter } from "../../src/router/uses/use-scene-router";
 import { defineSystem } from "../../src/system/runtime/define-system";
 import { defineComponent } from "../../src/schema";
 import { defineActor } from "../../src/actor/runtime/define-actor";
@@ -34,10 +33,6 @@ export function defineActorWithTwoFunctions(prefab, first, second) {
 
 export function definePrefabOf(entries) {
   return definePrefab(entries);
-}
-
-export function useSceneRouterOf(definition) {
-  return useSceneRouter(definition);
 }
 
 export function createSystemHandleOf(plugin) {

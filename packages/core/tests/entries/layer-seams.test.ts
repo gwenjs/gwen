@@ -76,7 +76,6 @@ describe("layer seams", () => {
     const entry = textOf(join(src, "scene-entry.ts"));
     const names = [
       "defineSceneRouter",
-      "useSceneRouter",
       "RouteConfig",
       "SceneRouterOptions",
       "SceneRouterDefinition",

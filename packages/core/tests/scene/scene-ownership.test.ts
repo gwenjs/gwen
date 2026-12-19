@@ -11,17 +11,10 @@ import { startScenes } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/index.js";
 import { onCleanup } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
 import { defineActor, definePrefab, useActor } from "../../src/actor/index.js";
 import type { ActorHandle } from "../../src/actor/index.js";
 import { defineSystem, onUpdate } from "../../src/system/index.js";
-import {
-  defineScene,
-  defineSceneRouter,
-  onEnter,
-  useSceneRouter,
-  useSystem,
-} from "../../src/scene-entry.js";
+import { defineScene, onEnter, useSystem } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import { stubValue } from "../helpers/stub-component";
 import { navigatorOf } from "./support/scene-nav-harness.js";
@@ -148,7 +141,6 @@ describe("scene ownership", () => {
   it("an engine on the router path reads owner null after another engine started scenes", async () => {
     const first = await boot();
     const second = await boot();
-    await second.use(SceneEnginePlugin());
     const born: IGwenScope[] = [];
     const scenes: IGwenScope[] = [];
     const Thing = keepingActor(born);
@@ -158,19 +150,9 @@ describe("scene ownership", () => {
       scenes.push(kept(getCurrentScope(), "scene factory"));
       useActor(Thing).spawn();
     });
-    const Menu = defineScene("OwnershipMenu", () => {});
-    const Router = defineSceneRouter({
-      initial: "menu",
-      routes: {
-        menu: { scene: Menu, on: { PLAY: "level" } },
-        level: { scene: Level, on: {} },
-      },
-    });
 
     await startScenes(first, manifestOf(Level), "Level");
-    await second.run(async () => {
-      await useSceneRouter(Router).send("PLAY");
-    });
+    second.run(() => useActor(Thing)).spawn();
 
     const onFirst = kept(born[0], "actor of the first engine");
     const onSecond = kept(born[1], "actor of the second engine");
