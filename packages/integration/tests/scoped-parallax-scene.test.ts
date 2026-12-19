@@ -9,6 +9,9 @@ import * as rendererCore from "@gwenjs/renderer-core";
 import { RenderHostPlugin, useLayerParallax } from "@gwenjs/renderer-core";
 import { runScenes } from "./fixtures/scene-driver/index";
 
+const at = (n: number): { x: number; y: number } => ({ x: n, y: n });
+const noop = (): void => {};
+
 const engines: GwenEngine[] = [];
 
 afterEach(async () => {
@@ -18,125 +21,121 @@ afterEach(async () => {
 });
 
 /** A renderer that declares `layers` and draws nothing. */
-function renderer(name: string, layers: Record<string, LayerDef>): RendererService {
-  return {
-    name,
-    contractVersion: RENDERER_CONTRACT_VERSION,
-    layers,
-    mount() {},
-    unmount() {},
-    resize() {},
-    getLayerElement() {
-      throw new Error("the host is not bound to a root in this test");
-    },
-  };
-}
+const renderer = (name: string, layers: Record<string, LayerDef>): RendererService => ({
+  name,
+  contractVersion: RENDERER_CONTRACT_VERSION,
+  layers,
+  mount() {},
+  unmount() {},
+  resize() {},
+  getLayerElement() {
+    throw new Error("the host is not bound to a root in this test");
+  },
+});
 
-/** A started engine with the render host and `services` registered, stopped after the test. */
-async function boot(...services: RendererService[]): Promise<GwenEngine> {
+/**
+ * A started engine with the render host and `services` registered (by default one renderer that
+ * declares `background` at 0.3) and the scenes `scenes` by name, A entered. `overlay` names a modal scene.
+ */
+async function boot(
+  scenes: Record<string, () => void>,
+  services: RendererService[] = [
+    renderer("renderer:r", { background: { order: 1, parallax: at(0.3) } }),
+  ],
+  overlay = "",
+): Promise<GwenEngine> {
+  expect(Object.keys(rendererCore)).toContain("useLayerParallax");
   const engine = await createEngine({ maxEntities: 16 });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
   for (const service of services) engine.inject("layerManager").register(service);
   await engine.startExternal();
+  const defined = Object.entries(scenes).map(([name, factory]) =>
+    defineScene(name, factory, name === overlay ? { overlay: "modal" } : undefined),
+  );
+  await runScenes(engine, defined, "A");
   return engine;
 }
 
+const background = (engine: GwenEngine): { x: number; y: number } | undefined =>
+  engine.inject("layerManager").getParallax("background");
+
 describe("scene-owned layer parallax", () => {
   it("returns to declared or 1,1", async () => {
-    expect(Object.keys(rendererCore)).toContain("useLayerParallax");
     const first = renderer("renderer:first", {
-      background: { order: 1, parallax: { x: 0.3, y: 0.3 } },
+      background: { order: 1, parallax: at(0.3) },
       plain: { order: 2 },
-      shared: { order: 3, parallax: { x: 0.2, y: 0.2 } },
+      shared: { order: 3, parallax: at(0.2) },
     });
-    const second = renderer("renderer:second", {
-      shared: { order: 3, parallax: { x: 0.9, y: 0.9 } },
-    });
-    const engine = await boot(first, second);
-    const layers = engine.inject("layerManager");
-    const A = defineScene("A", () => {
-      useLayerParallax("background", { x: 0.5, y: 0.5 });
-      useLayerParallax("plain", { x: 0.5, y: 0.5 });
-      useLayerParallax("shared", { x: 0.6, y: 0.6 });
-    });
-    const B = defineScene("B", () => {});
-    await runScenes(engine, [A, B], "A");
-    expect(layers.getParallax("background")).toEqual({ x: 0.5, y: 0.5 });
+    const second = renderer("renderer:second", { shared: { order: 3, parallax: at(0.9) } });
+    const engine = await boot(
+      {
+        A: () => {
+          useLayerParallax("background", at(0.5));
+          useLayerParallax("plain", at(0.5));
+          useLayerParallax("shared", at(0.6));
+        },
+        B: noop,
+      },
+      [first, second],
+    );
+    expect(background(engine)).toEqual(at(0.5));
 
     await engine.inject("scenes").replace("B");
 
-    expect(layers.getParallax("background")).toEqual({ x: 0.3, y: 0.3 });
-    expect(layers.getParallax("plain")).toEqual({ x: 1, y: 1 });
+    expect(background(engine)).toEqual(at(0.3));
+    expect(engine.inject("layerManager").getParallax("plain")).toEqual(at(1));
     // The first declaring renderer gives the value; the restore writes it to every declarer.
-    expect(first.layers.shared?.parallax).toEqual({ x: 0.2, y: 0.2 });
-    expect(second.layers.shared?.parallax).toEqual({ x: 0.2, y: 0.2 });
+    expect(first.layers.shared?.parallax).toEqual(at(0.2));
+    expect(second.layers.shared?.parallax).toEqual(at(0.2));
   });
 
   it("nested scopes restore one level", async () => {
-    expect(Object.keys(rendererCore)).toContain("useLayerParallax");
     const engine = await boot(
-      renderer("renderer:r", { background: { order: 1, parallax: { x: 0.3, y: 0.3 } } }),
-    );
-    const layers = engine.inject("layerManager");
-    const A = defineScene("A", () => {
-      useLayerParallax("background", { x: 0.5, y: 0.5 });
-    });
-    const B = defineScene(
-      "B",
-      () => {
-        useLayerParallax("background", { x: 0.8, y: 0.8 });
+      {
+        A: () => void useLayerParallax("background", at(0.5)),
+        B: () => void useLayerParallax("background", at(0.8)),
+        C: noop,
       },
-      { overlay: "modal" },
+      undefined,
+      "B",
     );
-    const C = defineScene("C", () => {});
-    await runScenes(engine, [A, B, C], "A");
-    expect(layers.getParallax("background")).toEqual({ x: 0.5, y: 0.5 });
+    expect(background(engine)).toEqual(at(0.5));
+    const scenes = engine.inject("scenes");
 
-    await engine.inject("scenes").push("B");
-    expect(layers.getParallax("background")).toEqual({ x: 0.8, y: 0.8 });
-    await engine.inject("scenes").close("B");
-    expect(layers.getParallax("background")).toEqual({ x: 0.5, y: 0.5 });
+    await scenes.push("B");
+    expect(background(engine)).toEqual(at(0.8));
+    await scenes.close("B");
+    expect(background(engine)).toEqual(at(0.5));
 
-    await engine.inject("scenes").replace("C");
-    expect(layers.getParallax("background")).toEqual({ x: 0.3, y: 0.3 });
+    await scenes.replace("C");
+    expect(background(engine)).toEqual(at(0.3));
   });
 
   it("setter changes, end restores", async () => {
-    expect(Object.keys(rendererCore)).toContain("useLayerParallax");
-    const engine = await boot(
-      renderer("renderer:r", { background: { order: 1, parallax: { x: 0.3, y: 0.3 } } }),
-    );
-    const layers = engine.inject("layerManager");
     let setter: ((next: { x: number; y: number }) => void) | undefined;
-    const A = defineScene("A", () => {
-      setter = useLayerParallax("background", { x: 0.5, y: 0.5 });
+    const engine = await boot({
+      A: () => void (setter = useLayerParallax("background", at(0.5))),
+      B: noop,
     });
-    const B = defineScene("B", () => {});
-    await runScenes(engine, [A, B], "A");
     expect(setter).toBeTypeOf("function");
 
-    setter?.({ x: 0.7, y: 0.7 });
-    expect(layers.getParallax("background")).toEqual({ x: 0.7, y: 0.7 });
+    setter?.(at(0.7));
+    expect(background(engine)).toEqual(at(0.7));
 
     await engine.inject("scenes").replace("B");
-    expect(layers.getParallax("background")).toEqual({ x: 0.3, y: 0.3 });
+    expect(background(engine)).toEqual(at(0.3));
   });
 
   it("unknown layer keeps old scene", async () => {
-    expect(Object.keys(rendererCore)).toContain("useLayerParallax");
-    const declared = renderer("renderer:r", {
-      background: { order: 1, parallax: { x: 0.3, y: 0.3 } },
-    });
-    const engine = await boot(declared);
-    const layers = engine.inject("layerManager");
-    const A = defineScene("A", () => {
-      useLayerParallax("background", { x: 0.5, y: 0.5 });
-    });
-    const B = defineScene("B", () => {
-      useLayerParallax("nope", { x: 0.1, y: 0.1 });
-    });
-    await runScenes(engine, [A, B], "A");
+    const declared = renderer("renderer:r", { background: { order: 1, parallax: at(0.3) } });
+    const engine = await boot(
+      {
+        A: () => void useLayerParallax("background", at(0.5)),
+        B: () => void useLayerParallax("nope", at(0.1)),
+      },
+      [declared],
+    );
 
     let caught: unknown;
     try {
@@ -150,9 +149,24 @@ describe("scene-owned layer parallax", () => {
     expect(caught.code).toBe("RENDERER:UNKNOWN_LAYER");
     expect(caught.message).toContain('No registered renderer declares layer "nope".');
     expect(engine.inject("scenes").current).toBe("A");
-    expect(layers.getParallax("background")).toEqual({ x: 0.5, y: 0.5 });
+    expect(background(engine)).toEqual(at(0.5));
     // The old scene still ends cleanly: its exit restores the declared factor.
     await engine.stop();
-    expect(declared.layers.background?.parallax).toEqual({ x: 0.3, y: 0.3 });
+    expect(declared.layers.background?.parallax).toEqual(at(0.3));
+  });
+
+  it("next scene writes win over the scene that leaves", async () => {
+    // B's factory runs before A leaves: A's end must not undo what B wrote.
+    const engine = await boot({
+      A: () => void useLayerParallax("background", at(0.5)),
+      B: () => void useLayerParallax("background", at(0.8)),
+      C: noop,
+    });
+
+    await engine.inject("scenes").replace("B");
+    expect(background(engine)).toEqual(at(0.8));
+
+    await engine.inject("scenes").replace("C");
+    expect(background(engine)).toEqual(at(0.3));
   });
 });

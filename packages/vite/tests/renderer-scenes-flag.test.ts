@@ -1,8 +1,4 @@
-/**
- * Production builds of the fixture `renderer-scenes` (`useViewportManager` of `@gwenjs/renderer-core`):
- * the scope-owned viewport code stays out of a build with the `scenes` flag off.
- * Runs in the default config. `@gwenjs/renderer-core` resolves to its source, so no build is needed.
- */
+/** The scope-owned viewport code stays out of a build with the `scenes` flag off (renderer-core source). */
 
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,13 +6,12 @@ import { describe, expect, it } from "vitest";
 import { gwenSourceAliases } from "../../../vitest.aliases.ts";
 import { build } from "./isolated-server.js";
 
-const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
-const fixture = path.join(repoRoot, "packages/vite/tests/fixtures/renderer-scenes");
+const fixture = fileURLToPath(new URL("./fixtures/renderer-scenes", import.meta.url));
 const rendererSource = gwenSourceAliases().find((alias) =>
   alias.find.test("@gwenjs/renderer-core"),
 )?.replacement;
 
-/** The scope-owned code registers its restore with `scope.onCleanup`. A minifier keeps a property name. */
+/** The scope-owned code registers its restore with `scope.onCleanup`; a minifier keeps a property name. */
 const MARKER = "onCleanup";
 
 async function buildViewports(scenes: boolean): Promise<string> {
