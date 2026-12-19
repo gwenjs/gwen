@@ -84,6 +84,18 @@ const STALE_2D = [
 
 const STALE_3D = ["extents", "onSensorEnter(handler", "Physics3DBodyOptions", "halfHeight: 0.9"];
 
+/** The seven handle renames: old name, new name, package that exports the new name. */
+const HANDLE_KINDS =
+  "StaticBody DynamicBody KinematicBody BoxCollider SphereCollider CapsuleCollider".split(" ");
+const HANDLE_RENAMES: readonly (readonly [string, string, string])[] = [
+  ...HANDLE_KINDS.map((kind): [string, string, string] => [
+    `${kind}Handle3D`,
+    `${kind}Handle`,
+    "@gwenjs/physics3d",
+  ]),
+  ["CircleColliderHandle", "SphereColliderHandle", "@gwenjs/physics2d"],
+];
+
 /** Old-column code spans of the migration table. Same set in English and French. */
 const MIGRATION_OLD = [
   "RigidBodyType",
@@ -99,13 +111,7 @@ const MIGRATION_OLD = [
   "Physics3DSensorState",
   "Physics2DStaleEntityError",
   "Physics3DStaleEntityError",
-  "StaticBodyHandle3D",
-  "DynamicBodyHandle3D",
-  "KinematicBodyHandle3D",
-  "BoxColliderHandle3D",
-  "SphereColliderHandle3D",
-  "CapsuleColliderHandle3D",
-  "CircleColliderHandle",
+  ...HANDLE_RENAMES.map(([oldName]) => oldName),
   "ContactEvent",
   "ContactEvent3D",
   "membershipLayers",
@@ -128,17 +134,6 @@ const MIGRATION_OLD = [
 ].sort();
 
 const ROW_KINDS = new Set(["export", "option", "hook", "key", "signature"]);
-
-/** The seven handle renames: old name, new name, package that exports the new name. */
-const HANDLE_RENAMES: readonly (readonly [string, string, string])[] = [
-  ["StaticBodyHandle3D", "StaticBodyHandle", "@gwenjs/physics3d"],
-  ["DynamicBodyHandle3D", "DynamicBodyHandle", "@gwenjs/physics3d"],
-  ["KinematicBodyHandle3D", "KinematicBodyHandle", "@gwenjs/physics3d"],
-  ["BoxColliderHandle3D", "BoxColliderHandle", "@gwenjs/physics3d"],
-  ["SphereColliderHandle3D", "SphereColliderHandle", "@gwenjs/physics3d"],
-  ["CapsuleColliderHandle3D", "CapsuleColliderHandle", "@gwenjs/physics3d"],
-  ["CircleColliderHandle", "SphereColliderHandle", "@gwenjs/physics2d"],
-];
 
 function codeSpans(cell: string): string[] {
   const names: string[] = [];
@@ -251,31 +246,18 @@ describe("physics pages", () => {
   });
 
   it("the physics pages use the unsuffixed handle names", () => {
-    const pages = [
-      ...API_2D,
-      ...API_3D,
-      ...COMPOSABLE_PAGES,
-      "packages/physics2d/README.md",
-      "packages/physics3d/README.md",
-    ];
+    const pages = [...API_2D, ...API_3D, ...COMPOSABLE_PAGES];
+    pages.push("packages/physics2d/README.md", "packages/physics3d/README.md");
     const has = (text: string, name: string): boolean => new RegExp(`\\b${name}\\b`).test(text);
     for (const file of pages) {
-      const text = pageText(file);
-      expect(
-        HANDLE_RENAMES.filter(([oldName]) => has(text, oldName)).map(([oldName]) => oldName),
-        `${file} keeps`,
-      ).toEqual([]);
+      const kept = HANDLE_RENAMES.filter(([oldName]) => has(pageText(file), oldName));
+      expect(kept, `${file} keeps`).toEqual([]);
     }
     for (const file of API_3D) {
-      const text = pageText(file);
-      const missing = HANDLE_RENAMES.filter(([, , pkg]) => pkg === "@gwenjs/physics3d")
-        .filter(([, newName]) => !has(text, newName))
-        .map(([, newName]) => newName);
+      const missing = HANDLE_KINDS.filter((kind) => !has(pageText(file), `${kind}Handle`));
       expect(missing, `${file} misses`).toEqual([]);
     }
-    for (const file of API_2D) {
-      expect(has(pageText(file), "SphereColliderHandle"), file).toBe(true);
-    }
+    for (const file of API_2D) expect(has(pageText(file), "SphereColliderHandle"), file).toBe(true);
   });
 
   it("the physics composable pages use the real collider option names", () => {

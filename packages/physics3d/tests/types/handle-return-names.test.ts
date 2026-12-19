@@ -1,9 +1,4 @@
-/**
- * Each physics3d body and collider composable declares its unsuffixed handle as return type.
- * `expectTypeOf` cannot tell two structurally equal interfaces apart, and the box, sphere and
- * capsule handles are aliases of one interface: the compiler is asked for the return type
- * written on each composable.
- */
+/** Each 3D composable declares its unsuffixed handle as written return type (the box, sphere and capsule handles are aliases of one interface). */
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   createPackageProgram,
@@ -13,29 +8,23 @@ import {
 } from "../support/ts-program";
 
 const packageDir = packageDirOf(import.meta.url, "../..");
-
-const composables: ReadonlyArray<readonly [composable: string, handle: string]> = [
-  ["useStaticBody", "StaticBodyHandle"],
-  ["useDynamicBody", "DynamicBodyHandle"],
-  ["useKinematicBody", "KinematicBodyHandle"],
-  ["useBoxCollider", "BoxColliderHandle"],
-  ["useSphereCollider", "SphereColliderHandle"],
-  ["useCapsuleCollider", "CapsuleColliderHandle"],
-];
+const handles = ["Static", "Dynamic", "Kinematic"].map((kind) => [
+  `use${kind}Body`,
+  `${kind}BodyHandle`,
+]);
+for (const kind of ["Box", "Sphere", "Capsule"]) {
+  handles.push([`use${kind}Collider`, `${kind}ColliderHandle`]);
+}
 
 describe("physics3d composables, compiled against the physics3d sources", () => {
-  let written: Array<readonly [string, string | undefined]> = [];
+  let written: Array<string | undefined> = [];
 
-  // One program; building it type-loads the package sources.
   beforeAll(() => {
     const exported = entryExports(createPackageProgram(packageDir), packageDir);
-    written = composables.map(([name]) => {
-      const symbol = exported.get(name);
-      return [name, symbol === undefined ? undefined : writtenReturnType(symbol)] as const;
-    });
+    written = handles.map(([name]) => writtenReturnType(exported.get(name ?? "")));
   }, 60_000);
 
   it("each 3D composable declares its unsuffixed handle", () => {
-    expect(written).toEqual(composables);
+    expect(written).toEqual(handles.map(([, handle]) => handle));
   });
 });
