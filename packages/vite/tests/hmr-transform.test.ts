@@ -85,6 +85,14 @@ describe("gwen:hmr-accept", () => {
     expect(out).not.toContain("__gwenPrev");
   });
 
+  it("a module that calls the removed router gets no boundary", async () => {
+    const out = await inject(
+      `import { defineSceneRouter } from "@gwenjs/core/scene";\nexport const AppRouter = defineSceneRouter({});\n`,
+      "/src/router.ts",
+    );
+    expect(out).not.toContain("import.meta.hot");
+  });
+
   it("the unit skips the ids its owner excludes", async () => {
     const skipped = await runPipeline(SYSTEM, {
       units: [hmrAccept({ skip: (id) => id.includes("/src/plugins/") })],

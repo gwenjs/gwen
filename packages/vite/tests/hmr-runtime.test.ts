@@ -141,6 +141,11 @@ describe("virtual:gwen/hmr", () => {
     expect(reloadCodeOf(reason)).toBe(code);
   });
 
+  it("the reload reason router-changed maps to no code", () => {
+    const lax: { code(reason: string): unknown } = { code: reloadCodeOf };
+    expect(lax.code("router-changed")).toBeUndefined();
+  });
+
   it.each([
     ["VITE:HMR_EXTENSION_API_MISMATCH", "/api/errors#vite-hmr-extension-api-mismatch"],
     ["VITE:HMR_PLUGIN_SWAP_FAILED", "/api/errors#vite-hmr-plugin-swap-failed"],
