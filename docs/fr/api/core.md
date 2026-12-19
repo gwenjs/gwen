@@ -437,19 +437,25 @@ function onDestroy(cb: () => void): void
 
 ## Scènes
 
-**Exports :** `defineScene`, `useSystem`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `defineSceneRouter`, `useSceneRouter`
+**Exports :** `defineScene`, `useSystem`, `onEnter`, `onExit`, `onPreload`, `onTransitionEnter`, `onTransitionExit`, `useScenes`, `useOwnerScene`, `deny`, `redirect`
 
 ```ts
-import { onPreload, onTransitionEnter, onTransitionExit } from '@gwenjs/core/scene'
+import { defineScene, useSystem, onEnter, onExit, onPreload } from '@gwenjs/core/scene'
+import { onTransitionEnter, onTransitionExit } from '@gwenjs/core/scene'
+import { useScenes, useOwnerScene, deny, redirect } from '@gwenjs/core/scene'
 ```
 
 `onTransitionExit(cb)` s'exécute sur `scene:transition:leave` et `onTransitionEnter(cb)` sur `scene:transition:enter`. Chaque callback reçoit `{ from, to }`, est attendu, et doit être appelé dans la factory d'un `defineScene()` ; `GwenContextError` sinon.
 
-### defineScene(name, factory)
+### defineScene(name, factory, options?)
 
 **Signature:**
 ```ts
-function defineScene<const N extends GwenSceneName>(name: N, factory: () => void): SceneFactory<N>
+function defineScene<const N extends GwenSceneName, const Options extends SceneOptions = SceneOptions>(
+  name: N,
+  factory: (self: SceneSelf<N>) => void,
+  options?: Options & SceneOptionsRefusal<Options>,
+): SceneFactory<N>
 ```
 
 **Description.** Définit une scène de jeu. La factory s'exécute dans un contexte engine actif au démarrage — tous les composables engine sont disponibles. Déclarez les systèmes et les hooks de cycle de vie via des composables. Le résultat est mis en cache, la factory ne s'exécute qu'une seule fois.
@@ -457,8 +463,9 @@ function defineScene<const N extends GwenSceneName>(name: N, factory: () => void
 **Paramètres:**
 | Paramètre | Type | Description |
 |---|---|---|
-| name | `GwenSceneName` | Nom unique de la scène (utilisé par le routeur) |
-| factory | `() => void` | Fonction de setup — appelez `useSystem`, `onEnter`, `onExit` ici |
+| name | `GwenSceneName` | Nom unique de la scène |
+| factory | `(self: SceneSelf<N>) => void` | Fonction de setup — appelez `useSystem`, `onEnter`, `onExit` ici. `self.onEnter` type `params` depuis `GwenSceneParams` |
+| options | `SceneOptions` | Optionnel. Voir [SceneOptions](#sceneoptions) |
 
 **Retourne:** `SceneFactory<N>` — appelable, avec une propriété `.sceneName` qui conserve le littéral.
 
@@ -495,10 +502,12 @@ defineScene('game', () => {
 
 **Signature:**
 ```ts
-function onEnter(cb: (params?: Record<string, unknown>) => void | Promise<void>): void
+function onEnter(
+  cb: (params?: Record<string, unknown>, info?: SceneEnterInfo) => void | Promise<void>,
+): void
 ```
 
-**Description.** Enregistre un callback déclenché quand le routeur entre dans cette scène. Reçoit les params passés à `nav.send()`. Doit être appelé dans la factory d'un `defineScene()`.
+**Description.** Enregistre un callback déclenché quand la scène est entrée. Reçoit les `params` du déplacement et un objet `info` avec `from` (la scène quittée, ou `null` au démarrage) et `fresh` (`false` quand une scène conservée est entrée à nouveau). `info` peut valoir `undefined` : lisez-le avec `info?.`. Doit être appelé dans la factory d'un `defineScene()`.
 
 **Lève:** `GwenContextError` si appelé hors d'une factory `defineScene()`.
 
@@ -514,10 +523,10 @@ defineScene('game', () => {
 
 **Signature:**
 ```ts
-function onExit(cb: () => void | Promise<void>): void
+function onExit(cb: (info: SceneExitInfo) => void | Promise<void>): void
 ```
 
-**Description.** Enregistre un callback déclenché quand le routeur quitte cette scène. Doit être appelé dans la factory d'un `defineScene()`.
+**Description.** Enregistre un callback déclenché quand la scène est quittée. Reçoit `{ to, kept }` : `to` est la scène entrée ensuite, ou `null`, et `kept` vaut `true` quand l'instance est conservée (`keepAlive`) et entrée à nouveau par `back()`. Doit être appelé dans la factory d'un `defineScene()`.
 
 **Lève:** `GwenContextError` si appelé hors d'une factory `defineScene()`.
 
@@ -549,46 +558,105 @@ defineScene('game', () => {
 })
 ```
 
-### defineSceneRouter(options)
+### SceneOptions
 
 **Signature:**
 ```ts
-function defineSceneRouter(options: {
-  initial: string;
-  routes: Record<string, { scene: SceneFactory; on?: Record<string, string> }>;
-}): SceneRouterDef
+interface SceneOptions {
+  readonly keepAlive?: boolean
+  readonly overlay?: 'modal' | 'passthrough'
+  readonly clock?: 'sim' | 'real'
+  readonly preload?: (event: ScenePreloadEvent) => void | Promise<void>
+  readonly canEnter?: SceneGuard
+}
 ```
 
-**Description.** Définit un routeur de scènes pour gérer les transitions.
+**Description.** Les options d'une scène : le troisième argument de `defineScene`. Le cœur lit ces cinq clés. Un plugin ajoute les siennes par fusion de déclarations sur `GwenSceneOptions` de `@gwenjs/schema`.
 
-**Retourne:** `SceneRouterDef`
+| Clé | Type | Description |
+|---|---|---|
+| keepAlive | `boolean` | L'instance s'endort au `push` et se réveille au `back()`. Pas avec `overlay` |
+| overlay | `'modal' \| 'passthrough'` | Ouvre la scène au-dessus de la courante au lieu de la remplacer. `modal` fige la simulation. `passthrough` laisse le jeu tourner |
+| clock | `'sim' \| 'real'` | L'horloge des phases de mise à jour de la scène. Un overlay `modal` prend `real` par défaut |
+| preload | `(event: ScenePreloadEvent) => void \| Promise<void>` | S'exécute avant l'entrée dans la scène |
+| canEnter | `SceneGuard` | Garde exécutée avant l'entrée dans la scène par `push`, `replace` ou `back`. Retournez `deny()` ou `redirect()` pour refuser ou détourner |
+
+**Lève:** `GwenError` avec le code `CORE:SCENE_KEEPALIVE_OVERLAY` en dev quand `keepAlive` et `overlay` sont tous deux posés. `CORE:FEATURE_DISABLED` quand le build désactive la fonctionnalité correspondante.
 
 **Exemple:**
 ```ts
-export const AppRouter = defineSceneRouter({
-  initial: 'menu',
-  routes: {
-    menu: { scene: MenuScene, on: { START: 'game' } },
-    game: { scene: GameScene, on: { PAUSE: 'pause' } },
-  },
+defineScene('pause', () => {
+  // ...
+}, { overlay: 'modal' })
+```
+
+### useScenes()
+
+**Signature:**
+```ts
+function useScenes(): GwenSceneNavigator
+```
+
+**Description.** Retourne le navigateur de scènes du moteur courant. Ses méthodes sont `replace(name, params?)`, `push(name, params?)`, `back()` et `close(name)`. Chacune retourne une `Promise<NavigationResult>`. Ses champs sont `current`, `stack`, `history`, `entries` et `kept`. Voir [Navigation entre scènes](/fr/essentials/scene-navigation).
+
+**Retourne:** `GwenSceneNavigator`.
+
+**Lève:** `GwenError` avec le code `CORE:FEATURE_DISABLED` quand le build désactive la fonctionnalité `sceneNavigation`. `GwenContextError` avec le code `CORE:OUTSIDE_ENGINE_CONTEXT` hors d'un contexte engine.
+
+**Exemple:**
+```ts
+import { defineScene, useScenes } from '@gwenjs/core/scene'
+import { onUpdate } from '@gwenjs/core/system'
+
+defineScene('game', () => {
+  const scenes = useScenes()
+  onUpdate(() => {
+    if (gameOver) scenes.replace('menu')
+  })
 })
 ```
 
-### useSceneRouter(routerDef)
+### useOwnerScene()
 
 **Signature:**
 ```ts
-function useSceneRouter<TRoutes>(routerDef: SceneRouterDef<TRoutes>): SceneRouterHandle<TRoutes>
+function useOwnerScene(): GwenSceneName | null
 ```
 
-**Description.** Retourne le handle runtime pour un routeur de scènes. Appelez `.send()` pour déclencher des transitions. `.send()` attend le préchargement de la cible avant que la scène courante parte. Il rejette avec `GwenScenePreloadError` si ce préchargement échoue. Un appel pendant un préchargement en cours est ignoré. Fermer une superposition ne lance aucun préchargement.
+**Description.** Retourne le nom de la scène qui possède le code en cours d'exécution, ou `null` hors de toute scène. Elle lit la portée courante : la factory de la scène, un système ou un acteur de la scène, ou un hook de frame de la scène. Elle ne lève dans aucun contexte.
 
-**Retourne:** `SceneRouterHandle` — `{ send, can, current, params }`.
+**Retourne:** `GwenSceneName | null`.
+
+### deny(message?)
+
+**Signature:**
+```ts
+function deny(message?: string): SceneGuardVerdict
+```
+
+**Description.** Le verdict de `canEnter` qui refuse la scène. La navigation se résout en `{ ok: false, reason: 'denied' }`, avec `message` quand il est donné.
 
 **Exemple:**
 ```ts
-const nav = useSceneRouter(AppRouter)
-await nav.send('START')
+defineScene('boss', () => {}, {
+  canEnter: () => (keyOwned ? true : deny('The door is locked.')),
+})
+```
+
+### redirect(scene, params?)
+
+**Signature:**
+```ts
+function redirect(scene: GwenSceneName, params?: Record<string, unknown>): SceneGuardVerdict
+```
+
+**Description.** Le verdict de `canEnter` qui entre dans `scene` avec `params` à la place, comme la requête le demandait. La garde de `scene` s'exécute d'abord. Une chaîne de plus de 8 redirections dans une navigation est rejetée avec `CORE:SCENE_GUARD_LOOP`.
+
+**Exemple:**
+```ts
+defineScene('shop', () => {}, {
+  canEnter: () => (loggedIn ? true : redirect('login')),
+})
 ```
 
 ## Acteurs

@@ -192,17 +192,15 @@ export const SpawnSystem = defineSystem(() => {
 
 ## Naviguer entre les scènes
 
-Utilisez `useSceneRouter(router)` pour accéder au routeur de scènes depuis un système. Appelez `nav.send()` pour déclencher des transitions.
+Utilisez `useScenes()` pour obtenir le navigateur de scènes depuis un système. Appelez `scenes.replace(name)` pour passer à une autre scène. Voir [Navigation entre scènes](/fr/essentials/scene-navigation).
 
 ```ts
-import { AppRouter } from '../router'
-
 export const GameOverSystem = defineSystem(() => {
-  const nav = useSceneRouter(AppRouter)
+  const scenes = useScenes()
 
   onUpdate(() => {
     if (noLivesRemaining) {
-      nav.send('GAME_OVER')
+      scenes.replace('GameOver')
     }
   })
 })
@@ -252,7 +250,7 @@ Si une superposition de scène (ex : un menu pause) fige la scène sous-jacente,
 | `useService(key)` | Accéder à un service fourni par un plugin |
 | `useHook(name, fn)` | S'abonner à un événement — `import { useHook } from '@gwenjs/core'` |
 | `useActor(def)` | Spawn/despawn d'instances d'acteur |
-| `useSceneRouter(router)` | Accéder au handle du routeur de scènes |
+| `useScenes()` | Obtenir le navigateur de scènes |
 | `SystemHandle.pause()` | Mettre en pause les callbacks de frame |
 | `SystemHandle.resume()` | Reprendre les callbacks de frame |
 | `SystemHandle.destroy()` | Supprimer définitivement le système |
