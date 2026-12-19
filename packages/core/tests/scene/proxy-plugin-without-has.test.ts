@@ -95,7 +95,7 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
 });
 
 describe("a hot member is a direct read", () => {
-  it("serves a get-only proxy over a plugin and throws the native message for undefined", () => {
+  it("serves a get-only proxy over a function and throws the native message for undefined", () => {
     const built = (): never => {
       throw new Error("not called");
     };
