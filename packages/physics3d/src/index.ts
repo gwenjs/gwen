@@ -45,6 +45,14 @@ export * from "./systems";
 // ─── Module, composables & type augmentations ─────────────────────────────────
 export * from "./augment";
 export { onContact, onSensorEnter, onSensorExit } from "@gwenjs/physics-core";
+export type {
+  BoxColliderOptions,
+  SphereColliderOptions,
+  CapsuleColliderOptions,
+  StaticBodyOptions,
+  DynamicBodyOptions,
+  KinematicBodyOptions,
+} from "@gwenjs/physics-core";
 export { usePhysics3D } from "./composables";
 
 // ─── RFC-06 DX composables ────────────────────────────────────────────────────
@@ -67,9 +75,6 @@ export {
   useJoint,
 } from "./composables/index";
 export type {
-  BoxColliderOptions3D,
-  SphereColliderOptions3D,
-  CapsuleColliderOptions3D,
   ConvexColliderOptions,
   HeightfieldColliderOptions,
   UseRaycastHandle,
@@ -79,9 +84,6 @@ export type {
   UseJointOpts,
 } from "./composables/index";
 export type {
-  StaticBodyOptions3D,
-  DynamicBodyOptions3D,
-  KinematicBodyOptions3D,
   StaticBodyHandle3D,
   DynamicBodyHandle3D,
   KinematicBodyHandle3D,

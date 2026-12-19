@@ -1,56 +1,11 @@
 /**
  * @file useCapsuleCollider() — attaches a capsule-shaped collider to the current entity.
  */
-import type { LayerSelector } from "@gwenjs/physics-core";
+import type { CapsuleColliderOptions } from "@gwenjs/physics-core";
 import type { CapsuleColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";
-
-/**
- * Options for configuring a capsule-shaped 3D collider.
- */
-export interface CapsuleColliderOptions3D {
-  /** Capsule radius in metres. */
-  radius: number;
-  /**
-   * Full height of the capsule cylinder in metres (half-extent = height / 2).
-   * Does not include the two hemispherical end-caps.
-   */
-  height: number;
-  /**
-   * Primary axis of the capsule.
-   * @default 'y'
-   */
-  axis?: "x" | "y" | "z";
-  /** Local-space X offset of the collider centre relative to the body origin. */
-  offsetX?: number;
-  /** Local-space Y offset of the collider centre relative to the body origin. */
-  offsetY?: number;
-  /** Local-space Z offset of the collider centre relative to the body origin. */
-  offsetZ?: number;
-  /** Mark as sensor — generates events but no physical response. @default false */
-  isSensor?: boolean;
-  /** Collision layer. A number is a raw bitmask, a string is a name, an array is OR-ed. */
-  layer?: LayerSelector;
-  /** Collision mask. Same shapes as `layer`. */
-  mask?: LayerSelector;
-  /**
-   * Material preset name. Built-in names are `default`, `ice`, `rubber`, and `metal`.
-   * An unknown name throws `PHYSICS3D:UNKNOWN_MATERIAL`. Resolved on the WASM backend only.
-   */
-  material?: string;
-  /**
-   * Surface friction coefficient (≥ 0). An explicit number, `0` included, overrides the
-   * `material` preset friction. Left out, the preset (or `default`) applies.
-   */
-  friction?: number;
-  /**
-   * Bounciness, `0` for none. An explicit number, `0` included, overrides the `material`
-   * preset restitution. Left out, the preset (or `default`) applies.
-   */
-  restitution?: number;
-}
 
 /**
  * Attach a capsule-shaped collider to the current entity.
@@ -75,7 +30,7 @@ export interface CapsuleColliderOptions3D {
  *
  * @since 1.0.0
  */
-export function useCapsuleCollider(options: CapsuleColliderOptions3D): CapsuleColliderHandle3D {
+export function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle3D {
   const physics = usePhysics3D();
   const entityId = useEntityId("useCapsuleCollider");
   const colliderId = nextColliderId();

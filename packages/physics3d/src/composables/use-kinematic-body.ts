@@ -9,12 +9,9 @@
 import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
+import type { KinematicBodyOptions } from "@gwenjs/physics-core";
 import type { Quat, Vec3 } from "@gwenjs/math";
-import type {
-  KinematicBodyOptions3D,
-  KinematicBodyHandle3D,
-  Physics3DBodyOptions,
-} from "../types/bodies";
+import type { KinematicBodyHandle3D, Physics3DBodyOptions } from "../types/bodies";
 
 import { usePhysics3D } from "../composables";
 
@@ -43,7 +40,7 @@ import { usePhysics3D } from "../composables";
  *
  * @since 1.0.0
  */
-export function useKinematicBody(options: KinematicBodyOptions3D = {}): KinematicBodyHandle3D {
+export function useKinematicBody(options: KinematicBodyOptions<"3d"> = {}): KinematicBodyHandle3D {
   const physics = usePhysics3D();
   const entityId = useEntityId("useKinematicBody");
   const _fixedRotation = options.fixedRotation ?? false;

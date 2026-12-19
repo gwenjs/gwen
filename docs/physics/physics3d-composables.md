@@ -168,7 +168,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ### Collider Options
 
-**Box, sphere, and capsule accept:**
+**`BoxColliderOptions<"3d">`, `SphereColliderOptions<"3d">` and `CapsuleColliderOptions<"3d">` accept:**
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Local position offset
 - `isSensor?: boolean` — Overlap events only, no physical response
 - `layer?: number | string | Array<number | string>` — Membership. A number is a raw bitmask. A string is a bit name from `Physics3DConfig.layers`. An array is OR-ed.
@@ -500,7 +500,7 @@ The path must be a string literal in the call, or an identifier bound by `const`
 
 ### Body Options
 
-**Dynamic body:**
+**Dynamic body (`DynamicBodyOptions<"3d">`):**
 - `mass?: number` — Mass in kg (default: 1)
 - `gravityScale?: number` — Gravity multiplier (default: 1)
 - `linearDamping?: number` — Velocity damping (default: 0)
@@ -514,12 +514,12 @@ The path must be a string literal in the call, or an identifier bound by `const`
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'`, or `'esport'` (default: `'medium'`)
 - `layer?`, `mask?`, `material?`, `isSensor?` — On the type and not copied onto the body
 
-**Kinematic body:**
+**Kinematic body (`KinematicBodyOptions<"3d">`):**
 - `initialPosition?: Vec3`
 - `initialRotation?: Quat`
 - `fixedRotation?` — When true, angular velocity calls are ignored
 
-`useStaticBody` accepts `StaticBodyOptions3D` (`isSensor`, `layer`, `mask`, `material`) and does not read those fields.
+`useStaticBody` accepts `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`) and does not read those fields.
 
 ### Applying Forces
 

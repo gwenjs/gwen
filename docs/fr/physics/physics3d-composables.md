@@ -168,7 +168,7 @@ const TerrainActor = defineActor(TerrainPrefab, () => {
 
 ### Options des colliders
 
-**Boîte, sphère et capsule acceptent :**
+**`BoxColliderOptions<"3d">`, `SphereColliderOptions<"3d">` et `CapsuleColliderOptions<"3d">` acceptent :**
 - `offsetX?: number`, `offsetY?: number`, `offsetZ?: number` — Décalage de position locale
 - `isSensor?: boolean` — Événements de chevauchement uniquement, pas de réponse physique
 - `layer?: number | string | Array<number | string>` — Appartenance. Un nombre est un masque brut. Une chaîne est un nom de bit de `Physics3DConfig.layers`. Un tableau est combiné par OU.
@@ -500,7 +500,7 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 
 ### Options du corps
 
-**Corps dynamique :**
+**Corps dynamique (`DynamicBodyOptions<"3d">`) :**
 - `mass?: number` — Masse en kg (défaut: 1)
 - `gravityScale?: number` — Multiplicateur de gravité (défaut: 1)
 - `linearDamping?: number` — Amortissement de la vélocité (défaut: 0)
@@ -514,12 +514,12 @@ Le chemin doit être un littéral de chaîne dans l'appel, ou un identifiant li�
 - `quality?: QualityPreset` — `'low'`, `'medium'`, `'high'` ou `'esport'` (défaut : `'medium'`)
 - `layer?`, `mask?`, `material?`, `isSensor?` — Sur le type, et non copiés sur le corps
 
-**Corps cinématique :**
+**Corps cinématique (`KinematicBodyOptions<"3d">`) :**
 - `initialPosition?: Vec3`
 - `initialRotation?: Quat`
 - `fixedRotation?` — Quand c'est vrai, les appels de vélocité angulaire sont ignorés
 
-`useStaticBody` accepte `StaticBodyOptions3D` (`isSensor`, `layer`, `mask`, `material`) et ne lit pas ces champs.
+`useStaticBody` accepte `StaticBodyOptions<"3d">` (`isSensor`, `layer`, `mask`, `material`) et ne lit pas ces champs.
 
 ### Application des forces
 

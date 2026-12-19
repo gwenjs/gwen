@@ -98,7 +98,7 @@ Tous les composables sont importés depuis `@gwenjs/physics3d` et doivent être 
 #### useDynamicBody(options?)
 
 ```ts
-function useDynamicBody(options?: DynamicBodyOptions3D): DynamicBodyHandle3D
+function useDynamicBody(options?: DynamicBodyOptions<"3d">): DynamicBodyHandle3D
 ```
 
 Ajoute un corps dynamique. Champs copiés : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?`, `initialRotation?`, `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?`. `layer`, `mask`, `material` et `isSensor` sont sur le type et ne sont pas copiés. Il n'y a pas de champ `restitution`.
@@ -118,10 +118,10 @@ export const BallActor = defineActor(BallPrefab, () => {
 #### useStaticBody(options?)
 
 ```ts
-function useStaticBody(options?: StaticBodyOptions3D): StaticBodyHandle3D
+function useStaticBody(options?: StaticBodyOptions<"3d">): StaticBodyHandle3D
 ```
 
-Ajoute un corps fixe. `StaticBodyOptions3D` liste `isSensor`, `layer`, `mask` et `material`. `useStaticBody` ne les lit pas. Le handle a `bodyId`, `active`, `enable()` et `disable()`.
+Ajoute un corps fixe. `StaticBodyOptions<"3d">` liste `isSensor`, `layer`, `mask` et `material`. `useStaticBody` ne les lit pas. Le handle a `bodyId`, `active`, `enable()` et `disable()`.
 
 ```ts
 import { useStaticBody, useMeshCollider } from '@gwenjs/physics3d'
@@ -136,7 +136,7 @@ export const TerrainActor = defineActor(TerrainPrefab, () => {
 #### useKinematicBody(options?)
 
 ```ts
-function useKinematicBody(options?: KinematicBodyOptions3D): KinematicBodyHandle3D
+function useKinematicBody(options?: KinematicBodyOptions<"3d">): KinematicBodyHandle3D
 ```
 
 Ajoute un corps cinématique. Champs : `initialPosition?`, `initialRotation?`, `fixedRotation?`. La gravité ne le déplace pas.
@@ -158,7 +158,7 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 #### useBoxCollider(options)
 
 ```ts
-function useBoxCollider(options: BoxColliderOptions3D): BoxColliderHandle3D
+function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle3D
 ```
 
 Attache une boîte au corps déjà enregistré par `useStaticBody` ou `useDynamicBody`. `w`, `h` et `d` sont des tailles pleines. `d` vaut `w` par défaut. Les demi-tailles sont ces tailles divisées par 2. Optionnels : `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
@@ -170,7 +170,7 @@ useBoxCollider({ w: 1, h: 2, d: 1 })
 #### useSphereCollider(options)
 
 ```ts
-function useSphereCollider(options: SphereColliderOptions3D): SphereColliderHandle3D
+function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle3D
 ```
 
 Attache une sphère au corps déjà enregistré sur cette entité. Champs : `radius`, et en option `offsetX`, `offsetY`, `offsetZ`, `isSensor`, `layer`, `mask`, `material`, `friction`, `restitution`. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
@@ -182,7 +182,7 @@ useSphereCollider({ radius: 0.5 })
 #### useCapsuleCollider(options)
 
 ```ts
-function useCapsuleCollider(options: CapsuleColliderOptions3D): CapsuleColliderHandle3D
+function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle3D
 ```
 
 Attache une capsule au corps déjà enregistré sur cette entité. `height` est la longueur du cylindre. La demi-hauteur stockée est `height / 2`. `axis` est accepté et n'est pas appliqué. Les autres champs optionnels sont ceux de la sphère. Un `friction` ou `restitution` explicite remplace ce champ du preset `material`, `0` compris.
@@ -536,7 +536,7 @@ Dans toute cette page, les formes de vecteur et de rotation sont `Vec3` et `Quat
 type QualityPreset = 'low' | 'medium' | 'high' | 'esport'
 ```
 
-### DynamicBodyOptions3D
+### `DynamicBodyOptions<"3d">`
 
 Champs copiés sur le corps : `mass?`, `gravityScale?`, `linearDamping?`, `angularDamping?`, `ccdEnabled?`, `initialPosition?` (`Partial<Vec3>`), `initialRotation?` (`Partial<Quat>`), `initialLinearVelocity?`, `initialAngularVelocity?`, `fixedRotation?`, `quality?` (`QualityPreset`). `layer`, `mask`, `material` et `isSensor` sont sur le type et ne sont pas copiés. Il n'y a pas de champ `restitution`.
 

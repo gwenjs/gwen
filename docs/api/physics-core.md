@@ -107,4 +107,4 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | Vite | The Vite plugin factories are imported from the package `module` entry. |
 | Speed cap | The default `maxLinearVelocity` is 400 metres per second. |
 
-Not renamed. The generic dimension parameter did not ship. `BoxColliderOptions3D`, `DynamicBodyOptions3D`, `DynamicBodyHandle3D`, `KinematicBodyOptions3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` and `CircleColliderHandle` stay exported. No row owns that rename.
+Not renamed. `DynamicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` and `CircleColliderHandle` stay exported. No row owns that rename.

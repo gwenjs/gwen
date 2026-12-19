@@ -122,7 +122,7 @@ const MIGRATION_OLD = [
 
 const ROW_KINDS = new Set(["export", "option", "hook", "key", "signature"]);
 
-const NOT_RENAMED = ["BoxColliderOptions3D", "DynamicBodyOptions3D", "CircleColliderHandle"];
+const NOT_RENAMED = ["DynamicBodyHandle3D", "CircleColliderHandle"];
 
 function codeSpans(cell: string): string[] {
   const names: string[] = [];
@@ -300,8 +300,7 @@ describe("physics pages", () => {
     }
     expect(englishSection).toMatch(/Not renamed/);
     expect(frenchSection).toMatch(/Pas renomm/);
-    expect(snapshotNames("physics3d").has("BoxColliderOptions3D")).toBe(true);
-    expect(snapshotNames("physics3d").has("DynamicBodyOptions3D")).toBe(true);
+    expect(snapshotNames("physics3d").has("DynamicBodyHandle3D")).toBe(true);
     expect(snapshotNames("physics2d").has("CircleColliderHandle")).toBe(true);
   });
 
