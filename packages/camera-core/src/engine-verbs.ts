@@ -120,9 +120,11 @@ export function addCameraShake(
   if (camera === undefined) throw new CameraNotACameraError(cameraId, "addCameraShake");
   // Dev always checks the value; the real clock itself exists only behind its flag (the read is
   // spelled out so a build with the flag off drops the calls).
-  const realClock =
-    __GWEN_DEV__ ||
-    (typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true);
+  const realClock = __GWEN_DEV__
+    ? true
+    : typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined"
+      ? __GWEN_CAMERA_REAL_CLOCK__
+      : true;
   if (realClock) assertCameraClock(opts?.clock, "addCameraShake");
   const stored =
     engine.getComponent(cameraId, CameraShake) ??
