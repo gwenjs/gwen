@@ -221,7 +221,7 @@ it("a rewritten handler keeps the engine after a statement await in a block", as
   expect(current).toBe(engineA);
 });
 
-it("a rewritten onPreload handler keeps the engine after an await when startScenes preloads the scene", async () => {
+it("a rewritten onPreload handler keeps the engine after an await when runScenePreload runs it", async () => {
   const { engineA, engineB } = await enginePair();
   const transformed = await runPipeline(PRELOAD_SOURCE, {
     id: "/src/async-context-runtime.ts",
