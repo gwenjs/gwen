@@ -29,8 +29,8 @@ export interface OverlayStack {
 }
 
 /** True when a modal sits above the scene at `index` (the base is -1). */
-function modalAbove(list: readonly Overlay[], index: number): boolean {
-  return list.some((overlay, at) => at > index && overlay.kind === "modal");
+function modalAbove(list: readonly Overlay[], index: number, incoming?: SceneOverlayKind): boolean {
+  return incoming === "modal" || list.some((overlay, at) => at > index && overlay.kind === "modal");
 }
 
 /** The names of the live scenes, bottom first. `base` is the scene in place, or null. */
@@ -66,18 +66,20 @@ export function entriesOf(
 
 /**
  * Cover every scene under a modal and take or free the hold `overlay`: one hold while at least one
- * modal is open, none otherwise. A scene that nothing covers runs again.
+ * modal is open, none otherwise. A scene that nothing covers runs again. `incoming` is the kind of
+ * an overlay about to enter: a modal covers every scene already in, before it is in the stack.
  */
 export function syncOverlays(
   engine: SceneEngine,
   base: SceneInstance | null,
   stack: OverlayStack,
+  incoming?: SceneOverlayKind,
 ): void {
-  base?.scope._halt(modalAbove(stack.list, -1) ? 1 : 0);
+  base?.scope._halt(modalAbove(stack.list, -1, incoming) ? 1 : 0);
   stack.list.forEach((overlay, at) => {
-    overlay.instance.scope._halt(modalAbove(stack.list, at) ? 1 : 0);
+    overlay.instance.scope._halt(modalAbove(stack.list, at, incoming) ? 1 : 0);
   });
-  const modal = modalAbove(stack.list, -1);
+  const modal = modalAbove(stack.list, -1, incoming);
   if (modal && stack.hold === null) {
     stack.hold = engine.time.holdSimulation("overlay");
     stacks.set(unwrapEngine(engine), stack);

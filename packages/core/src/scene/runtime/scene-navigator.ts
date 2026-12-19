@@ -326,11 +326,13 @@ async function pushOverlay(
   if (prepared.kind === "over") return prepared.result;
   const release = engine.time.holdSimulation("navigation");
   try {
+    syncOverlays(engine, nav.current, overlays, kind); // a modal covers the scenes before its onEnter
     const instance = await enterScene(nav, scene, from, request.params, prepared.built);
     if (instance === null) return STOPPED; // the engine stopped while the overlay entered
     overlays.list.push({ instance, kind, options: scene.options ?? {} });
-    syncOverlays(engine, nav.current, overlays);
   } finally {
+    // The overlay is in the stack, or the push failed: each scope is back to what the stack says.
+    if (!isStopped(nav)) syncOverlays(engine, nav.current, overlays);
     release();
   }
   await engine.hooks.callHook("scene:enter", request.name, request.params);
