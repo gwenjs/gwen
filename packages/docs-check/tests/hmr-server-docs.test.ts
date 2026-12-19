@@ -120,7 +120,7 @@ describe("the hot reload pages", () => {
     (file) => {
       const page = pageText(file);
       const codes = hmrCodes();
-      expect(codes).toHaveLength(12);
+      expect(codes).toHaveLength(11);
       for (const code of codes) expect(page, code).toContain(code);
       expect(page).not.toContain("hot-reload");
     },

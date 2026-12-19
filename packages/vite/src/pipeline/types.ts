@@ -35,7 +35,6 @@ export type GwenCallee =
   | "onExit"
   | "onPreload"
   | "onTransitionExit"
-  | "defineSceneRouter"
   | "defineActor"
   | "definePrefab"
   | "useActor"

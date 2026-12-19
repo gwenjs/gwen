@@ -138,9 +138,7 @@ describe("dev flag follows Vite DEV", () => {
 });
 
 const NAMES = `import { defineLayout as layout } from "@gwenjs/core/actor";
-import { defineSceneRouter as route } from "@gwenjs/core/scene";
 export const Level1 = layout(() => ({}));
-export const AppRouter = route({ initial: "menu", routes: {} });
 `;
 
 function bundleSource(result: Awaited<ReturnType<typeof build>>): string {
@@ -157,7 +155,7 @@ function bundleSource(result: Awaited<ReturnType<typeof build>>): string {
 
 describe("names follow the dev flag", () => {
   it.runIf(__GWEN_DEV__)(
-    "a production build has no __routerName__ or __layoutName__ and a development build has both",
+    "a production build has no __layoutName__ and a development build has it",
     async () => {
       for (const mode of ["production", "development"] as const) {
         const root = fixture();
@@ -181,10 +179,8 @@ describe("names follow the dev flag", () => {
         const code = bundleSource(result);
         if (mode === "production") {
           expect(code, mode).not.toContain("__layoutName__");
-          expect(code, mode).not.toContain("__routerName__");
         } else {
           expect(code, mode).toContain('__layoutName__: "Level1"');
-          expect(code, mode).toContain('__routerName__: "AppRouter"');
         }
         expect(code, mode).not.toContain("__GWEN_DEV__");
       }

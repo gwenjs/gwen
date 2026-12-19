@@ -66,16 +66,16 @@ describe("gwen:hmr", () => {
     const onReport = listeners.get("gwen:hmr-report");
     onReport?.({ applied: { kind: "system", name: "Move", count: 1 } });
     onReport?.({
-      code: "VITE:HMR_ROUTER_CHANGED",
-      file: "src/router.ts",
-      reason: "the router changed",
+      code: "VITE:HMR_SCENE_SET_CHANGED",
+      file: "src/scenes/menu.ts",
+      reason: "the scene set changed",
     });
     const text = lines.join("\n");
     expect(text).toContain("info:");
     expect(text).toContain("applied");
     expect(text).toContain("Move");
     expect(text).toContain("warn:");
-    expect(text).toContain("VITE:HMR_ROUTER_CHANGED");
+    expect(text).toContain("VITE:HMR_SCENE_SET_CHANGED");
   });
 
   it("a gwen:hmr-report logs the exact applied and full reload lines", async () => {
@@ -104,13 +104,13 @@ describe("gwen:hmr", () => {
     const onReport = listeners.get("gwen:hmr-report");
     onReport?.({ applied: { kind: "system", name: "Move", count: 3 } });
     onReport?.({
-      code: "VITE:HMR_ROUTER_CHANGED",
-      file: "src/router.ts",
-      reason: "the router changed",
+      code: "VITE:HMR_SCENE_SET_CHANGED",
+      file: "src/scenes/menu.ts",
+      reason: "the scene set changed",
     });
     expect(lines).toEqual([
       "info:[GWEN HMR] applied system Move (3)",
-      "warn:[GWEN HMR] full reload — the router changed (src/router.ts) (VITE:HMR_ROUTER_CHANGED)",
+      "warn:[GWEN HMR] full reload — the scene set changed (src/scenes/menu.ts) (VITE:HMR_SCENE_SET_CHANGED)",
     ]);
   });
 });

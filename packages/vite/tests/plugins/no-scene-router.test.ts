@@ -16,7 +16,7 @@ function unitNames(option: PluginOption): string[] {
   if (Array.isArray(option)) return option.flatMap(unitNames);
   if (option.name !== "gwen:transform-pipeline" || !("api" in option)) return [];
   const api: unknown = option.api;
-  return isApi(api) ? api.names : [];
+  return isApi(api) ? [...api.names] : [];
 }
 
 describe("the scene router option and unit are gone", () => {

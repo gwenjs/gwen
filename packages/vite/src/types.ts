@@ -77,17 +77,6 @@ export interface GwenLayoutOptions {
 }
 
 /**
- * Options for scene-router name injection.
- */
-export interface GwenSceneRouterOptions {
-  /**
-   * When true, `gwen:scene-router-name` is not registered.
-   * @default false
-   */
-  disableNameInjection?: boolean;
-}
-
-/**
  * Top-level options for the `gwenVitePlugin` / individual sub-plugins.
  */
 export interface GwenViteOptions {
@@ -115,8 +104,6 @@ export interface GwenViteOptions {
 
   /** Options for the layout virtual module sub-plugin. */
   layout?: GwenLayoutOptions;
-  /** Options for scene-router name injection. */
-  sceneRouter?: GwenSceneRouterOptions;
 
   /** Options for the tween easing analysis sub-plugin. */
   tween?: GwenTweenOptions;

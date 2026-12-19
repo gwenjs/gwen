@@ -38,7 +38,6 @@ const BUILT_IN_NAMES = [
   "gwen:system-name",
   "gwen:actor-name",
   "gwen:layout-name",
-  "gwen:scene-router-name",
   "gwen:query-hoist",
   "gwen:hot-path-warn",
 ] as const;
