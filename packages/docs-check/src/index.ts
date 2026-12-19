@@ -8,3 +8,5 @@ export { findInertPhrases } from "./inert.js";
 export { assertRustPin, findRustPin, readRustFiles } from "./rust-pin.js";
 export type { PinResult, RustFile, RustPin } from "./rust-pin.js";
 export { wasmBindgenEngineExports } from "./rust-exports.js";
+export { guideFenceProblems } from "./guide-fences.js";
+export type { GuidePage } from "./guide-fences.js";

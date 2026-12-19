@@ -13,14 +13,16 @@ Chaque clé doit être du JSON, sauf `vite` et `hooks`, qui ne s'exécutent qu'a
 
 `plugins` contient des déclarations `{ src, export?, options? }`, la même forme que `kit.addPlugin`. L'entrée importe chacune et l'installe après `gwen:viewports` et `gwen:screen`, avant les plugins des modules.
 
-```ts
+```ts removed
 // Before
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 export default defineConfig({ plugins: [Physics2DPlugin({ gravity: { y: -9.81 } })] });
 ```
 
-```ts
+```ts check
 // After
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
   plugins: [
     { src: "@gwenjs/physics2d", export: "Physics2DPlugin", options: { gravity: { y: -9.81 } } },
@@ -34,13 +36,15 @@ Une instance ou une fonction dans `plugins` échoue avec `APP:CONFIG_INVALID` : 
 
 `logger.providers` contient aussi des déclarations. `createEngine` reçoit les instances qu'elles construisent.
 
-```ts
+```ts removed
 // Before
 export default defineConfig({ logger: { providers: [consoleLogProvider()] } });
 ```
 
-```ts
+```ts check
 // After
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
   logger: { providers: [{ src: "@gwenjs/core", export: "consoleLogProvider" }] },
 });
@@ -50,14 +54,24 @@ export default defineConfig({
 
 `screen.sizeProvider` est supprimé. Fournissez le service `screenSizeProvider` depuis un plugin runtime et déclarez ce plugin dans `plugins`.
 
-```ts
+```ts removed
 // Before
 export default defineConfig({ screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) } });
 ```
 
-```ts
+```ts check
 // After: a plugin that provides the service, declared in plugins
-engine.provide("screenSizeProvider", StaticSizeProvider({ width: 1920, height: 1080 }));
+import { definePlugin } from "@gwenjs/kit/plugin";
+
+export default definePlugin({ provides: ["screenSizeProvider"] }, () => ({
+  name: "static-screen-size",
+  setup(engine) {
+    engine.provide("screenSizeProvider", {
+      getSize: () => ({ width: 1920, height: 1080 }),
+      subscribe: () => () => {},
+    });
+  },
+}));
 ```
 
 ## Erreurs

@@ -30,7 +30,7 @@ function checkedExamples(): string[] {
 }
 
 function fixturePage(name: string, file: string): GuidePage {
-  return { file, markdown: readFileSync(path.join(fixtures, "pages", name), "utf8") };
+  return { file, markdown: readFileSync(path.join(fixtures, "pages", `${name}.txt`), "utf8") };
 }
 
 function fixtureFences(name: string): Fence[] {

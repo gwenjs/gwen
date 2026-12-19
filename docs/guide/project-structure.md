@@ -39,7 +39,7 @@ my-game/
 
 Declares modules and engine options at build-time:
 
-```typescript
+```typescript check
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
@@ -55,7 +55,7 @@ export default defineConfig({
 Each file defines one or more component schemas. Components are data containers attached to entities.
 
 **src/components/Position.ts**
-```typescript
+```typescript check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Position = defineComponent({
@@ -68,7 +68,7 @@ export const Position = defineComponent({
 ```
 
 **src/components/Velocity.ts**
-```typescript
+```typescript check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Velocity = defineComponent({
@@ -81,7 +81,7 @@ export const Velocity = defineComponent({
 ```
 
 **src/components/Health.ts**
-```typescript
+```typescript check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Health = defineComponent({
@@ -94,7 +94,8 @@ export const Health = defineComponent({
 
 Use `src/components/index.ts` to re-export everything:
 
-```typescript
+**src/components/index.ts**
+```typescript check
 export * from './Position'
 export * from './Velocity'
 export * from './Health'
@@ -105,7 +106,7 @@ export * from './Health'
 Systems are the logic layer. They query entities and modify their components each frame.
 
 **src/systems/Movement.ts**
-```typescript
+```typescript check
 import { Position, Velocity } from "../components";
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
 
@@ -130,14 +131,12 @@ export const MovementSystem = defineSystem(() => {
 Scenes are functions that set up gameplay and register systems:
 
 **src/scenes/GameScene.ts**
-```typescript
-import { defineScene, useSystem, onEnter, onExit } from '@gwenjs/core/scene'
-import { MovementSystem, CollisionSystem, RenderSystem } from '../systems'
+```typescript check
+import { defineScene, useSystem } from '@gwenjs/core/scene'
+import { MovementSystem } from '../systems/Movement'
 
 export const GameScene = defineScene('game', () => {
-    useSystem(MovementSystem())
-    useSystem(CollisionSystem())
-    useSystem(RenderSystem())
+  useSystem(MovementSystem())
 })
 ```
 
@@ -146,7 +145,7 @@ export const GameScene = defineScene('game', () => {
 Actors are named, singleton-like entities defined with `defineActor()`. Use them for things that exist once per scene — the player, a boss, a camera. Each actor has its own lifecycle (`onStart`, `onDestroy`) and can use physics composables.
 
 **src/actors/Player.ts**
-```typescript
+```typescript check
 import { defineActor, definePrefab, onStart } from "@gwenjs/core/actor";
 import { useComponent } from "@gwenjs/core/system";
 import { useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
@@ -174,14 +173,13 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 Prefabs are defined with `definePrefab()` for entities you spawn in bulk — bullets, coins, enemies. They declare which components each instance gets and their default values.
 
 **src/prefabs/Bullet.ts**
-```typescript
+```typescript check
 import { definePrefab } from '@gwenjs/core/actor'
-import { Position, Velocity, DamageTag } from '../components'
+import { Position, Velocity } from '../components'
 
 export const BulletPrefab = definePrefab([
   { def: Position, defaults: { x: 0, y: 0 } },
   { def: Velocity, defaults: { x: 0, y: 10 } },
-  { def: DamageTag, defaults: {} },
 ])
 ```
 
@@ -192,7 +190,7 @@ Files in this directory are **auto-discovered and registered automatically** —
 Each file must export a `definePlugin` factory as its **default export**:
 
 **src/plugins/audio.ts**
-```typescript
+```typescript check
 import { definePlugin } from '@gwenjs/kit/plugin'
 
 declare module '@gwenjs/schema' {
@@ -201,10 +199,14 @@ declare module '@gwenjs/schema' {
   }
 }
 
+function createAudioManager() {
+  return { dispose() {} }
+}
+
 export default definePlugin({ provides: ['audio'] }, () => ({
   name: 'audio',
   setup(engine) {
-    const manager = createAudioManager() // your own implementation
+    const manager = createAudioManager()
     engine.provide('audio', manager)
     engine.hooks.hook('engine:stop', () => manager.dispose())
   },
@@ -235,8 +237,8 @@ Each file must export a `defineGwenModule` definition as its **default export**.
 
 **Receiving options from `gwen.config.ts`** — when `meta.configKey` is set, the user passes options at the matching top-level key. Augment `GwenModuleOptions` in the same file for full TypeScript auto-complete:
 
-```typescript
-// src/modules/score.ts
+**src/modules/score.ts**
+```typescript check
 import { defineGwenModule } from '@gwenjs/kit/module'
 import { definePlugin } from '@gwenjs/kit/plugin'
 
@@ -284,12 +286,12 @@ export default defineGwenModule<ScoreOptions>({
 
 Users configure it with the top-level key:
 
-```typescript
+```typescript check
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
-  score: { maxScore: 9999 }, // fully typed
+  score: { maxScore: 9999 },
 })
 ```
 
@@ -320,7 +322,7 @@ assets/
 Common helpers that don't fit elsewhere: math functions, input helpers, state managers, etc.
 
 **src/utils/math.ts**
-```typescript
+```typescript check
 export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
