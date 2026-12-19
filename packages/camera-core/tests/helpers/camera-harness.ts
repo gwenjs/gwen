@@ -22,11 +22,9 @@ export async function closeEngines(): Promise<void> {
   while (openEngines.length > 0) await openEngines.pop()?.stop();
 }
 
-/** An engine with the render host, one `main` viewport and `CameraSystem`. `options` adds to the defaults. */
-export async function makeEngine(
-  options: Partial<NonNullable<Parameters<typeof createEngine>[0]>> = {},
-): Promise<GwenEngine> {
-  const engine = await createEngine({ maxEntities: 100, ...options });
+/** An engine with the render host, one `main` viewport and `CameraSystem`. */
+export async function makeEngine(): Promise<GwenEngine> {
+  const engine = await createEngine({ maxEntities: 100 });
   openEngines.push(engine);
   await engine.use(RenderHostPlugin());
   await engine.use(ScreenPlugin());
