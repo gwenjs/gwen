@@ -13,7 +13,7 @@ import { OrthographicCameraPrefab } from "../src/camera-prefabs.js";
 import { addCameraShake } from "../src/engine-verbs.js";
 import { useCamera } from "../src/use-camera.js";
 import { addCamera, closeEngines, makeEngine, xAfterEachFrame } from "./helpers/camera-harness.js";
-import { readClock, writeClock } from "./helpers/clock-api.js";
+import { getCameraClock, setCameraClock } from "../src/clock.js";
 import { invalidClock } from "./helpers/unchecked-clock.js";
 
 afterEach(async () => {
@@ -78,7 +78,7 @@ describe("camera clock errors", () => {
     const shake = thrownBy(() =>
       addCameraShake(engine, camera, 1, { clock: invalidClock("fast") }),
     );
-    const verb = thrownBy(() => writeClock(engine, camera, invalidClock("fast")));
+    const verb = thrownBy(() => setCameraClock(engine, camera, invalidClock("fast")));
 
     if (__GWEN_DEV__) {
       const expected = {
@@ -92,9 +92,9 @@ describe("camera clock errors", () => {
       expectThrown(verb, expected);
     } else {
       expect([made.thrown, shake, verb]).toEqual([undefined, undefined, undefined]);
-      expect(made.id === undefined ? "none" : readClock(engine, made.id)).toBe("sim");
+      expect(made.id === undefined ? "none" : getCameraClock(engine, made.id)).toBe("sim");
     }
-    expect(readClock(engine, camera)).toBe("sim");
+    expect(getCameraClock(engine, camera)).toBe("sim");
   });
 
   it("flag off: dev throws, prod sim, three entry points", async () => {
@@ -103,7 +103,7 @@ describe("camera clock errors", () => {
     const made = await spawnWith(engine, "real");
     const camera = addCamera(engine, { shake: { trauma: 0, decay: 1 } });
     const shake = thrownBy(() => addCameraShake(engine, camera, 1, { clock: "real", decay: 1 }));
-    const verb = thrownBy(() => writeClock(engine, camera, "real"));
+    const verb = thrownBy(() => setCameraClock(engine, camera, "real"));
 
     if (__GWEN_DEV__) {
       const expected = { code: "CAMERA:FEATURE_DISABLED", message: FEATURE_MESSAGE };
@@ -113,11 +113,11 @@ describe("camera clock errors", () => {
       expectThrown(verb, expected);
     } else {
       expect([made.thrown, shake, verb]).toEqual([undefined, undefined, undefined]);
-      expect(made.id === undefined ? "none" : readClock(engine, made.id)).toBe("sim");
+      expect(made.id === undefined ? "none" : getCameraClock(engine, made.id)).toBe("sim");
       // The shake stays on the clock of its camera: frozen under a hold.
       addCameraShake(engine, camera, 1, { clock: "real", decay: 1 });
       expect(await traumaHeld(engine, camera)).toBe(1);
     }
-    expect(readClock(engine, camera)).toBe("sim");
+    expect(getCameraClock(engine, camera)).toBe("sim");
   });
 });
