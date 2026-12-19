@@ -99,6 +99,13 @@ const MIGRATION_OLD = [
   "Physics3DSensorState",
   "Physics2DStaleEntityError",
   "Physics3DStaleEntityError",
+  "StaticBodyHandle3D",
+  "DynamicBodyHandle3D",
+  "KinematicBodyHandle3D",
+  "BoxColliderHandle3D",
+  "SphereColliderHandle3D",
+  "CapsuleColliderHandle3D",
+  "CircleColliderHandle",
   "ContactEvent",
   "ContactEvent3D",
   "membershipLayers",
@@ -122,7 +129,16 @@ const MIGRATION_OLD = [
 
 const ROW_KINDS = new Set(["export", "option", "hook", "key", "signature"]);
 
-const NOT_RENAMED = ["DynamicBodyHandle3D", "CircleColliderHandle"];
+/** The seven handle renames: old name, new name, package that exports the new name. */
+const HANDLE_RENAMES: readonly (readonly [string, string, string])[] = [
+  ["StaticBodyHandle3D", "StaticBodyHandle", "@gwenjs/physics3d"],
+  ["DynamicBodyHandle3D", "DynamicBodyHandle", "@gwenjs/physics3d"],
+  ["KinematicBodyHandle3D", "KinematicBodyHandle", "@gwenjs/physics3d"],
+  ["BoxColliderHandle3D", "BoxColliderHandle", "@gwenjs/physics3d"],
+  ["SphereColliderHandle3D", "SphereColliderHandle", "@gwenjs/physics3d"],
+  ["CapsuleColliderHandle3D", "CapsuleColliderHandle", "@gwenjs/physics3d"],
+  ["CircleColliderHandle", "SphereColliderHandle", "@gwenjs/physics2d"],
+];
 
 function codeSpans(cell: string): string[] {
   const names: string[] = [];
@@ -227,10 +243,38 @@ describe("physics pages", () => {
       for (const stale of STALE_3D) {
         expect(text, `${file} ${stale}`).not.toContain(stale);
       }
-      expect(text, file).toContain("DynamicBodyHandle3D");
+      expect(text, file).toContain("DynamicBodyHandle");
       expect(text, file).toContain(
         "onSensorEnter(sensorId: number, callback: (entityId: bigint) => void): () => void",
       );
+    }
+  });
+
+  it("the physics pages use the unsuffixed handle names", () => {
+    const pages = [
+      ...API_2D,
+      ...API_3D,
+      ...COMPOSABLE_PAGES,
+      "packages/physics2d/README.md",
+      "packages/physics3d/README.md",
+    ];
+    const has = (text: string, name: string): boolean => new RegExp(`\\b${name}\\b`).test(text);
+    for (const file of pages) {
+      const text = pageText(file);
+      expect(
+        HANDLE_RENAMES.filter(([oldName]) => has(text, oldName)).map(([oldName]) => oldName),
+        `${file} keeps`,
+      ).toEqual([]);
+    }
+    for (const file of API_3D) {
+      const text = pageText(file);
+      const missing = HANDLE_RENAMES.filter(([, , pkg]) => pkg === "@gwenjs/physics3d")
+        .filter(([, newName]) => !has(text, newName))
+        .map(([, newName]) => newName);
+      expect(missing, `${file} misses`).toEqual([]);
+    }
+    for (const file of API_2D) {
+      expect(has(pageText(file), "SphereColliderHandle"), file).toBe(true);
     }
   });
 
@@ -264,7 +308,7 @@ describe("physics pages", () => {
     );
   });
 
-  it("the physics-core page carries a migration table that matches the snapshots", () => {
+  it("the migration table lists the seven handle renames and the Not renamed note is gone", () => {
     const english = pageText("docs/api/physics-core.md");
     const french = pageText("docs/fr/api/physics-core.md");
     expect(english).toMatch(/^## Migration$/m);
@@ -290,18 +334,12 @@ describe("physics pages", () => {
     }
     expect(exportBindings(frenchSection)).toEqual(bindings);
 
-    for (const section of [englishSection, frenchSection]) {
-      const exportOld = tableRows(section)
-        .filter((row) => row[0] === "export")
-        .flatMap((row) => codeSpans(row[1] ?? ""));
-      for (const name of NOT_RENAMED) {
-        expect(exportOld, name).not.toContain(name);
-      }
+    for (const [oldName, newName, pkg] of HANDLE_RENAMES) {
+      expect(bindings, oldName).toContainEqual({ oldName, newName, pkg });
     }
-    expect(englishSection).toMatch(/Not renamed/);
-    expect(frenchSection).toMatch(/Pas renomm/);
-    expect(snapshotNames("physics3d").has("DynamicBodyHandle3D")).toBe(true);
-    expect(snapshotNames("physics2d").has("CircleColliderHandle")).toBe(true);
+    for (const page of [english, french]) {
+      expect(page).not.toMatch(/Not renamed|Pas renomm/);
+    }
   });
 
   it("the snapshots and the docs carry the shared option names", () => {
@@ -357,36 +395,6 @@ describe("physics pages", () => {
         old.filter((name) => text.includes(name)),
         `${file} keeps`,
       ).toEqual([]);
-    }
-  });
-
-  it("the physics-core Not renamed note drops the shared option names", () => {
-    for (const [file, marker, shipped] of [
-      ["docs/api/physics-core.md", "Not renamed.", "did not ship"],
-      ["docs/fr/api/physics-core.md", "Pas renommés.", "n'a pas été livré"],
-    ] as const) {
-      const note = pageText(file)
-        .split("\n")
-        .filter((line) => line.startsWith(marker));
-      expect(note, file).toHaveLength(1);
-      const line = note[0] ?? "";
-      for (const name of [
-        "BoxColliderOptions3D",
-        "DynamicBodyOptions3D",
-        "KinematicBodyOptions3D",
-      ]) {
-        expect(line, `${file} ${name}`).not.toContain(name);
-      }
-      expect(line, file).not.toContain(shipped);
-      for (const name of [
-        "DynamicBodyHandle3D",
-        "BoxColliderHandle3D",
-        "SphereColliderHandle3D",
-        "CapsuleColliderHandle3D",
-        "CircleColliderHandle",
-      ]) {
-        expect(line, `${file} ${name}`).toContain(name);
-      }
     }
   });
 
