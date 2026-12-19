@@ -65,11 +65,14 @@ export function gwenFeaturesPlugin(
   const packageOf = createPackageLookup();
   /** The cache of the dependency optimizer, with `/`: its chunks are package code. */
   let cacheDir = "";
+  /** The module is a chunk of the dependency optimizer. */
+  const isPrebundled = (id: string): boolean =>
+    cacheDir !== "" && id.split("\\").join("/").startsWith(cacheDir);
   /** The rules that apply to a module: not the ones of its own package. */
   const rulesFor = (id: string): readonly DeclaredRule[] => {
     if (plan.rules.length === 0 || id.startsWith("\0")) return plan.rules;
     // A pre-bundled chunk holds the code of packages, maybe several: no rule is read there.
-    if (cacheDir !== "" && id.split("\\").join("/").startsWith(cacheDir)) return [];
+    if (isPrebundled(id)) return [];
     const owner = packageOf(pathWithoutQuery(id));
     if (owner === undefined) return plan.rules;
     return plan.rules.filter((rule) => rule.module !== owner && !rule.packages.includes(owner));
@@ -79,6 +82,8 @@ export function gwenFeaturesPlugin(
     id.startsWith("\0") ? undefined : packageOf(pathWithoutQuery(id));
   /** The features the package of a module declares rules for: its own code does not turn them on. */
   const ownedBy = (id: string): ReadonlySet<string> => {
+    // A pre-bundled chunk holds package code only, never the game: no feature with a rule is a use.
+    if (isPrebundled(id)) return new Set(plan.rules.map((rule) => rule.feature));
     const owner = ownerOf(id);
     if (owner === undefined) return new Set();
     return new Set(
