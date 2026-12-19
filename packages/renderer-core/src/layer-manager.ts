@@ -93,6 +93,11 @@ export class LayerManager {
     }
   }
 
+  /** The bound root, `undefined` before {@link LayerManager.bindRoot} (or the constructor) set one. */
+  get root(): HTMLElement | undefined {
+    return this._root;
+  }
+
   /**
    * Store `root` when none is stored yet. A later call keeps the first root.
    */

@@ -89,6 +89,8 @@ export { useCameraManager } from "./use-camera-manager.js";
 export type { ViewportManager } from "./viewport-manager.js";
 export { useViewportManager } from "./use-viewport-manager.js";
 export { useLayerParallax } from "./use-layer-parallax.js";
+export { useVeil } from "./use-veil.js";
+export type { SceneVeil, SceneVeilOptions } from "./use-veil.js";
 
 // ── ScreenPlugin ─────────────────────────────────────────────────────────────
 export {

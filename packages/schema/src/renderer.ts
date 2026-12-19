@@ -353,6 +353,8 @@ export interface LayerHost {
    * has none), or `undefined` when no registered renderer declares `layer`.
    */
   getParallax(layer: string): { x: number; y: number } | undefined;
+  /** The element the host renders into: set by `bindRoot`, `undefined` before. */
+  readonly root: HTMLElement | undefined;
 }
 
 /**
