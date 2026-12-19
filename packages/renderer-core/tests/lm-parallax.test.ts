@@ -1,18 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { RENDERER_CONTRACT_VERSION } from "@gwenjs/schema";
 import type { LayerDef, RendererService } from "@gwenjs/schema";
+import { recorder, surface } from "./helpers/render-host.js";
 import { LayerManager } from "../src/layer-manager.js";
 
+/** A layers renderer that declares `layers` and draws nothing (never mounted). */
 const renderer = (name: string, layers: Record<string, LayerDef>): RendererService => ({
-  name,
-  contractVersion: RENDERER_CONTRACT_VERSION,
+  ...surface(name, 1, recorder()),
+  kind: "layers",
   layers,
-  mount() {},
-  unmount() {},
-  resize() {},
-  getLayerElement() {
-    throw new Error("the manager is not bound to a root in this test");
-  },
 });
 
 describe("LayerManager.getParallax", () => {

@@ -20,7 +20,6 @@ afterEach(async () => {
   if (failed) throw failed.reason;
 });
 
-/** A renderer that declares `layers` and draws nothing. */
 const renderer = (name: string, layers: Record<string, LayerDef>): RendererService => ({
   name,
   contractVersion: RENDERER_CONTRACT_VERSION,
@@ -33,25 +32,21 @@ const renderer = (name: string, layers: Record<string, LayerDef>): RendererServi
   },
 });
 
-/**
- * A started engine with the render host and `services` registered (by default one renderer that
- * declares `background` at 0.3) and the scenes `scenes` by name, A entered. `overlay` names a modal scene.
- */
+/** A started engine with the render host, `options.services` (default: `background` at 0.3) and scenes A, B... */
 async function boot(
   scenes: Record<string, () => void>,
-  services: RendererService[] = [
-    renderer("renderer:r", { background: { order: 1, parallax: at(0.3) } }),
-  ],
-  overlay = "",
+  options: { services?: RendererService[]; overlay?: string } = {},
 ): Promise<GwenEngine> {
   expect(Object.keys(rendererCore)).toContain("useLayerParallax");
   const engine = await createEngine({ maxEntities: 16 });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
+  const { services = [renderer("renderer:r", { background: { order: 1, parallax: at(0.3) } })] } =
+    options;
   for (const service of services) engine.inject("layerManager").register(service);
   await engine.startExternal();
   const defined = Object.entries(scenes).map(([name, factory]) =>
-    defineScene(name, factory, name === overlay ? { overlay: "modal" } : undefined),
+    defineScene(name, factory, name === options.overlay ? { overlay: "modal" } : undefined),
   );
   await runScenes(engine, defined, "A");
   return engine;
@@ -77,7 +72,7 @@ describe("scene-owned layer parallax", () => {
         },
         B: noop,
       },
-      [first, second],
+      { services: [first, second] },
     );
     expect(background(engine)).toEqual(at(0.5));
 
@@ -85,7 +80,6 @@ describe("scene-owned layer parallax", () => {
 
     expect(background(engine)).toEqual(at(0.3));
     expect(engine.inject("layerManager").getParallax("plain")).toEqual(at(1));
-    // The first declaring renderer gives the value; the restore writes it to every declarer.
     expect(first.layers.shared?.parallax).toEqual(at(0.2));
     expect(second.layers.shared?.parallax).toEqual(at(0.2));
   });
@@ -97,8 +91,7 @@ describe("scene-owned layer parallax", () => {
         B: () => void useLayerParallax("background", at(0.8)),
         C: noop,
       },
-      undefined,
-      "B",
+      { overlay: "B" },
     );
     expect(background(engine)).toEqual(at(0.5));
     const scenes = engine.inject("scenes");
@@ -118,7 +111,6 @@ describe("scene-owned layer parallax", () => {
       A: () => void (setter = useLayerParallax("background", at(0.5))),
       B: noop,
     });
-    expect(setter).toBeTypeOf("function");
 
     setter?.(at(0.7));
     expect(background(engine)).toEqual(at(0.7));
@@ -134,15 +126,13 @@ describe("scene-owned layer parallax", () => {
         A: () => void useLayerParallax("background", at(0.5)),
         B: () => void useLayerParallax("nope", at(0.1)),
       },
-      [declared],
+      { services: [declared] },
     );
 
-    let caught: unknown;
-    try {
-      await engine.inject("scenes").replace("B");
-    } catch (error) {
-      caught = error;
-    }
+    const caught = await engine
+      .inject("scenes")
+      .replace("B")
+      .catch((error: unknown) => error);
 
     expect(caught).toBeInstanceOf(GwenError);
     if (!(caught instanceof GwenError)) return;

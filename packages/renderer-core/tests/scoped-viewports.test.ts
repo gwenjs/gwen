@@ -5,10 +5,8 @@ afterEach(() => {
   vi.resetModules();
 });
 
-/** The shared viewport manager of a fresh engine and the one `useViewportManager()` gives, with the build flag set. */
+/** The injected manager and the one `useViewportManager()` gives. The flag is read at load: reload. */
 async function managersWithFlag(flag: boolean): Promise<{ injected: unknown; used: unknown }> {
-  // The flag is read at load: reload the modules with it set. The engine and the composable
-  // must come from the same module copy, so both load after the reset.
   vi.stubGlobal("__GWEN_SCENES__", flag);
   vi.resetModules();
   const node = await import("@gwenjs/core/node");

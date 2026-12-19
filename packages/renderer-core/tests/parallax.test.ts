@@ -1,21 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import { getCurrentScope } from "@gwenjs/kit";
-import { RENDERER_CONTRACT_VERSION } from "@gwenjs/schema";
 import type { LayerDef, RendererService } from "@gwenjs/schema";
+import { recorder, surface } from "./helpers/render-host.js";
 import * as rendererCore from "../src/index.js";
 import { RenderHostPlugin, useLayerParallax } from "../src/index.js";
 
+/** A layers renderer that declares `layers` and draws nothing (never mounted). */
 const renderer = (name: string, layers: Record<string, LayerDef>): RendererService => ({
-  name,
-  contractVersion: RENDERER_CONTRACT_VERSION,
+  ...surface(name, 1, recorder()),
+  kind: "layers",
   layers,
-  mount() {},
-  unmount() {},
-  resize() {},
-  getLayerElement() {
-    throw new Error("the host is not bound to a root in this test");
-  },
 });
 
 describe("useLayerParallax outside a scope", () => {

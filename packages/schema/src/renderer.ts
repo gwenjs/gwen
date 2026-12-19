@@ -349,9 +349,8 @@ export interface LayerHost {
    */
   setParallax(layer: string, factor: { x: number; y: number }): void;
   /**
-   * A copy of the current parallax factor of `layer`: the factor of the first registered
-   * renderer that declares it, `{ x: 1, y: 1 }` when that layer has none, `undefined` when
-   * no registered renderer declares `layer`.
+   * A copy of the parallax factor of `layer` (first declaring renderer; `{ x: 1, y: 1 }` when it
+   * has none), or `undefined` when no registered renderer declares `layer`.
    */
   getParallax(layer: string): { x: number; y: number } | undefined;
 }

@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../src");
 
-/** Every `.ts` file under `dir`, as a path relative to `src`. */
 const listTs = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
