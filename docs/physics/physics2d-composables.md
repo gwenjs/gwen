@@ -410,7 +410,7 @@ onUpdate(() => {
 | `useKinematicBody(opts?)` | `KinematicBodyHandle` | Registers a kinematic (manually driven) physics body. |
 | `useBoxCollider(opts)` | `BoxColliderHandle` | Registers a fixed body and a box. |
 | `useCapsuleCollider(opts)` | `CapsuleColliderHandle` | Registers a fixed body and a box approximation. |
-| `useSphereCollider(opts)` | `CircleColliderHandle` | Registers a fixed body and a circle. |
+| `useSphereCollider(opts)` | `SphereColliderHandle` | Registers a fixed body and a circle. |
 | `useShape(opts)` | `void` | Sets shared shape dimensions for the actor. |
 | `defineLayers(def)` | `Record<string, number>` | Declares named collision layers with bitmask values. |
 
@@ -448,7 +448,7 @@ onUpdate(() => {
 - `CollisionContact` — `{ entityA: bigint, entityB: bigint, aColliderId?: number, bColliderId?: number, started: boolean }`
 - `BoxColliderHandle` — `{ colliderId: number, isSensor: boolean }`
 - `CapsuleColliderHandle` — `{ colliderId: number, isSensor: boolean }`
-- `CircleColliderHandle` — `{ colliderId: number, isSensor: boolean }`
+- `SphereColliderHandle` — `{ colliderId: number, isSensor: boolean }`
 
 ## Physics Helpers
 

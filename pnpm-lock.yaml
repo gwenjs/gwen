@@ -462,6 +462,9 @@ importers:
       '@gwenjs/kit':
         specifier: workspace:^
         version: link:../kit
+      '@gwenjs/math':
+        specifier: workspace:^
+        version: link:../math
       '@gwenjs/physics-core':
         specifier: workspace:^
         version: link:../physics-core

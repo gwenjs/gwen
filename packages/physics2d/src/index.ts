@@ -38,7 +38,7 @@ export type {
   KinematicBodyOptions,
   KinematicBodyHandle,
   BoxColliderHandle,
-  CircleColliderHandle,
+  SphereColliderHandle,
   CapsuleColliderHandle,
   Physics2DLayerDefinition,
 } from "./types/index";

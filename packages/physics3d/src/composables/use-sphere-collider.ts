@@ -2,7 +2,7 @@
  * @file useSphereCollider() — attaches a sphere-shaped collider to the current entity.
  */
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
-import type { SphereColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
+import type { SphereColliderHandle, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";
@@ -14,7 +14,7 @@ import { nextColliderId } from "./collider-id";
  * registered the body for this entity.
  *
  * @param options - Sphere radius and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link SphereColliderHandle3D} with a stable `colliderId` and a `remove()` method.
+ * @returns A {@link SphereColliderHandle} with a stable `colliderId` and a `remove()` method.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -27,7 +27,7 @@ import { nextColliderId } from "./collider-id";
  *
  * @since 1.0.0
  */
-export function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle3D {
+export function useSphereCollider(options: SphereColliderOptions<"3d">): SphereColliderHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useSphereCollider");
   const colliderId = nextColliderId();

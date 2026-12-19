@@ -6,7 +6,7 @@ import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
 import type { DynamicBodyOptions } from "@gwenjs/physics-core";
 import type { Vec3 } from "@gwenjs/math";
-import type { DynamicBodyHandle3D, Physics3DBodyOptions } from "../types/bodies";
+import type { DynamicBodyHandle, Physics3DBodyOptions } from "../types/bodies";
 import { usePhysics3D } from "../composables";
 
 /** Zero vector returned when body is inactive. Reused to avoid allocation. */
@@ -19,7 +19,7 @@ const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
  * `engine.run()`, or a plugin lifecycle hook).
  *
  * @param options - Mass, damping, gravity scale, CCD, initial state, and layer config.
- * @returns A {@link DynamicBodyHandle3D} for applying forces, reading velocity, and toggling
+ * @returns A {@link DynamicBodyHandle} for applying forces, reading velocity, and toggling
  *   the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
@@ -35,7 +35,7 @@ const ZERO_VEC3: Vec3 = Object.freeze({ x: 0, y: 0, z: 0 });
  *
  * @since 1.0.0
  */
-export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicBodyHandle3D {
+export function useDynamicBody(options: DynamicBodyOptions<"3d"> = {}): DynamicBodyHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useDynamicBody");
 

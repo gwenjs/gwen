@@ -3,7 +3,7 @@
  */
 import { useEntityId } from "#gwen/actor";
 import type { SphereColliderOptions } from "@gwenjs/physics-core";
-import type { CircleColliderHandle } from "../types/index";
+import type { SphereColliderHandle } from "../types/index";
 import { usePhysics2D } from "../composables";
 import { addPooledFixedBody } from "./body-slot";
 
@@ -14,7 +14,7 @@ import { addPooledFixedBody } from "./body-slot";
  * move the collider from the body, in world units; they do not move the body.
  *
  * @param options - Radius and collider options. `material` is accepted by the shared type and not applied by physics2d yet.
- * @returns A {@link CircleColliderHandle} with the collider ID.
+ * @returns A {@link SphereColliderHandle} with the collider ID.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics2d` is not registered.
  * @throws {GwenContextError} `CORE:OUTSIDE_ACTOR_CONTEXT` if called outside a `defineActor()` factory.
  *
@@ -26,7 +26,7 @@ import { addPooledFixedBody } from "./body-slot";
  *
  * @since 1.0.0
  */
-export function useSphereCollider(options: SphereColliderOptions<"2d">): CircleColliderHandle {
+export function useSphereCollider(options: SphereColliderOptions<"2d">): SphereColliderHandle {
   const physics = usePhysics2D();
   const entityId = useEntityId("useSphereCollider");
 

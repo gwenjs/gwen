@@ -1,7 +1,7 @@
 /**
  * @file useStaticBody() — registers a static 3D physics body for the current actor.
  */
-import type { StaticBodyHandle3D } from "../types/bodies";
+import type { StaticBodyHandle } from "../types/bodies";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
@@ -17,7 +17,7 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  * detection but is never moved by the physics simulation.
  *
  * @param options - Optional sensor and layer configuration.
- * @returns A {@link StaticBodyHandle3D} for enabling/disabling the body at runtime.
+ * @returns A {@link StaticBodyHandle} for enabling/disabling the body at runtime.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -30,7 +30,7 @@ import type { StaticBodyOptions } from "@gwenjs/physics-core";
  *
  * @since 1.0.0
  */
-export function useStaticBody(options: StaticBodyOptions<"3d"> = {}): StaticBodyHandle3D {
+export function useStaticBody(options: StaticBodyOptions<"3d"> = {}): StaticBodyHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useStaticBody");
 

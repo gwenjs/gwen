@@ -133,7 +133,7 @@ export interface Physics3DBodySnapshot {
 /**
  * Runtime handle for a static physics body registered via {@link useStaticBody}.
  */
-export interface StaticBodyHandle3D {
+export interface StaticBodyHandle {
   /** Opaque numeric body id assigned by the physics engine. */
   readonly bodyId: number;
   /** Whether the body is currently active in the simulation. */
@@ -147,9 +147,9 @@ export interface StaticBodyHandle3D {
 /**
  * Runtime handle for a dynamic physics body registered via {@link useDynamicBody}.
  *
- * Extends {@link StaticBodyHandle3D} with force, impulse, torque, and velocity methods.
+ * Extends {@link StaticBodyHandle} with force, impulse, torque, and velocity methods.
  */
-export interface DynamicBodyHandle3D extends StaticBodyHandle3D {
+export interface DynamicBodyHandle extends StaticBodyHandle {
   /**
    * Accumulate a continuous force in newtons.
    * Applied as one impulse each frame, scaled by dt.
@@ -187,7 +187,7 @@ export interface DynamicBodyHandle3D extends StaticBodyHandle3D {
  * @throws {Physics3DBodyNotKinematicError} `PHYSICS3D:BODY_NOT_KINEMATIC` from the per-frame
  * integration and from {@link moveTo} after the body is no longer kinematic.
  */
-export interface KinematicBodyHandle3D {
+export interface KinematicBodyHandle {
   /** Opaque numeric body id assigned by the physics engine. */
   readonly bodyId: number;
   /** Whether the body is currently active in the simulation. */

@@ -2,7 +2,7 @@
  * @file useCapsuleCollider() — attaches a capsule-shaped collider to the current entity.
  */
 import type { CapsuleColliderOptions } from "@gwenjs/physics-core";
-import type { CapsuleColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
+import type { CapsuleColliderHandle, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";
@@ -17,7 +17,7 @@ import { nextColliderId } from "./collider-id";
  * registered the body for this entity.
  *
  * @param options - Capsule dimensions and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link CapsuleColliderHandle3D} with a stable `colliderId` and a `remove()` method.
+ * @returns A {@link CapsuleColliderHandle} with a stable `colliderId` and a `remove()` method.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -30,7 +30,7 @@ import { nextColliderId } from "./collider-id";
  *
  * @since 1.0.0
  */
-export function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle3D {
+export function useCapsuleCollider(options: CapsuleColliderOptions<"3d">): CapsuleColliderHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useCapsuleCollider");
   const colliderId = nextColliderId();

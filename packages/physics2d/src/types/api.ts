@@ -2,6 +2,7 @@
  * Collision event parsing and Physics2D service API.
  */
 
+import type { Vec2 } from "@gwenjs/math";
 import type { EntityId } from "@gwenjs/schema";
 import type { CollisionEvent, CollisionEventsBatch, SensorState } from "./events";
 import type { LayerSelector } from "@gwenjs/physics-core";
@@ -311,11 +312,7 @@ export interface Physics2DAPI {
    * @throws `PHYSICS2D:INVALID_PATH_REQUEST` when the cell size or a coordinate is not
    * valid, or the request is past the bounds of {@link FindPathOptions.cellSize}.
    */
-  findPath(
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-    opts?: FindPathOptions,
-  ): Array<{ x: number; y: number }>;
+  findPath(from: Vec2, to: Vec2, opts?: FindPathOptions): Vec2[];
   loadTilemapPhysicsChunk(
     chunk: TilemapPhysicsChunk,
     x: number,

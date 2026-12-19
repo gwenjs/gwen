@@ -18,7 +18,7 @@ import type {
   BoxColliderHandle,
   BoxColliderOptions,
   CapsuleColliderHandle,
-  CircleColliderHandle,
+  SphereColliderHandle,
   CollisionContact,
   DynamicBodyHandle,
   DynamicBodyOptions,
@@ -38,7 +38,7 @@ describe("physics2d composable inference", () => {
     expectTypeOf(useDynamicBody).returns.toEqualTypeOf<DynamicBodyHandle>();
     expectTypeOf(useKinematicBody).returns.toEqualTypeOf<KinematicBodyHandle>();
     expectTypeOf(useBoxCollider).returns.toEqualTypeOf<BoxColliderHandle>();
-    expectTypeOf(useSphereCollider).returns.toEqualTypeOf<CircleColliderHandle>();
+    expectTypeOf(useSphereCollider).returns.toEqualTypeOf<SphereColliderHandle>();
     expectTypeOf(useCapsuleCollider).returns.toEqualTypeOf<CapsuleColliderHandle>();
     expectTypeOf(usePhysics2D).returns.toEqualTypeOf<Physics2DAPI>();
   });

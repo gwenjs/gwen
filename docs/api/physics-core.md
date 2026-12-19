@@ -71,6 +71,8 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | export | `ContactEvent` (2D), `ContactEvent3D` | removed. The payload is `CollisionContact` (`@gwenjs/physics-core`) |
 | export | `Physics2DStaleEntityError` (2D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS2D:STALE_ENTITY |
 | export | `Physics3DStaleEntityError` (3D) | `PhysicsStaleEntityError` (`@gwenjs/physics-core`). The code is PHYSICS3D:STALE_ENTITY |
+| export | `StaticBodyHandle3D`, `DynamicBodyHandle3D`, `KinematicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` (3D) | `StaticBodyHandle`, `DynamicBodyHandle`, `KinematicBodyHandle`, `BoxColliderHandle`, `SphereColliderHandle`, `CapsuleColliderHandle` (`@gwenjs/physics3d`). The other 3D handles keep their 3D suffix |
+| export | `CircleColliderHandle` (2D) | `SphereColliderHandle` (`@gwenjs/physics2d`) |
 | option | `membershipLayers` / `filterLayers` (2D collider), `layers` (3D collider, compound collider, bulk static boxes, and spatial query bitmask) | `layer` / `mask` |
 | option | `materialPreset` (3D) | `material`, a string |
 | option | `initialAngle` (2D kinematic) | `initialRotation` |
@@ -106,5 +108,3 @@ Names that landed with the shared physics layer. Hook order, the empty-contact r
 | Tracker | `PhysicsSensorTracker` and `SensorRegistry` gain `set` and `removeOwned`. See [Plugin](#plugin). |
 | Vite | The Vite plugin factories are imported from the package `module` entry. |
 | Speed cap | The default `maxLinearVelocity` is 400 metres per second. |
-
-Not renamed. `DynamicBodyHandle3D`, `BoxColliderHandle3D`, `SphereColliderHandle3D`, `CapsuleColliderHandle3D` and `CircleColliderHandle` stay exported. No row owns that rename.

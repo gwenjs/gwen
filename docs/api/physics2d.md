@@ -186,12 +186,12 @@ useBoxCollider({ w: 100, h: 100, isSensor: false });
 
 **Signature:**
 ```ts
-function useSphereCollider(options: SphereColliderOptions<"2d">): CircleColliderHandle
+function useSphereCollider(options: SphereColliderOptions<"2d">): SphereColliderHandle
 ```
 
 **Description.** Registers a fixed body and a circle collider. It does not attach a shape to `useDynamicBody`. Fields: `radius`, and the same optional `offsetX`, `offsetY`, `isSensor`, `layer`, `mask`, `material`. `material` is accepted and not applied.
 
-**Returns:** `CircleColliderHandle` (`colliderId`, `isSensor`)
+**Returns:** `SphereColliderHandle` (`colliderId`, `isSensor`)
 
 ### useCapsuleCollider(options)
 

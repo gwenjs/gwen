@@ -2,7 +2,7 @@
  * @file useBoxCollider() — attaches a box-shaped collider to the current entity.
  */
 import type { BoxColliderOptions } from "@gwenjs/physics-core";
-import type { BoxColliderHandle3D, Physics3DColliderOptions } from "../types/colliders";
+import type { BoxColliderHandle, Physics3DColliderOptions } from "../types/colliders";
 import { usePhysics3D } from "../composables";
 import { useEntityId } from "#gwen/actor";
 import { nextColliderId } from "./collider-id";
@@ -14,7 +14,7 @@ import { nextColliderId } from "./collider-id";
  * registered the body for this entity.
  *
  * @param options - Box dimensions and optional material, friction, restitution, sensor and layer config.
- * @returns A {@link BoxColliderHandle3D} with a stable `colliderId` and a `remove()` method.
+ * @returns A {@link BoxColliderHandle} with a stable `colliderId` and a `remove()` method.
  * @throws {GwenPluginNotFoundError} If `@gwenjs/physics3d` is not registered.
  *
  * @example
@@ -27,7 +27,7 @@ import { nextColliderId } from "./collider-id";
  *
  * @since 1.0.0
  */
-export function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle3D {
+export function useBoxCollider(options: BoxColliderOptions<"3d">): BoxColliderHandle {
   const physics = usePhysics3D();
   const entityId = useEntityId("useBoxCollider");
   const colliderId = nextColliderId();

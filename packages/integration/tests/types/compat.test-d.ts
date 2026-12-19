@@ -12,10 +12,10 @@ import {
 import {
   useBoxCollider as useBoxCollider3d,
   useStaticBody as useStaticBody3d,
-  type BoxColliderHandle3D,
+  type BoxColliderHandle,
   type ColliderHandle3D,
-  type DynamicBodyHandle3D,
-  type StaticBodyHandle3D,
+  type DynamicBodyHandle,
+  type StaticBodyHandle,
   type BoxColliderOptions as BoxColliderOptions3d,
   type StaticBodyOptions as StaticBodyOptions3d,
 } from "@gwenjs/physics3d";
@@ -48,18 +48,18 @@ describe("physics3d options accept physics2d options", () => {
   });
 
   it("dynamic and box handles extend the static and collider handles", () => {
-    expectTypeOf<DynamicBodyHandle3D>().toMatchTypeOf<StaticBodyHandle3D>();
-    expectTypeOf<BoxColliderHandle3D>().toMatchTypeOf<ColliderHandle3D>();
-    expectTypeOf<DynamicBodyHandle3D["applyForce"]>().toEqualTypeOf<
+    expectTypeOf<DynamicBodyHandle>().toMatchTypeOf<StaticBodyHandle>();
+    expectTypeOf<BoxColliderHandle>().toMatchTypeOf<ColliderHandle3D>();
+    expectTypeOf<DynamicBodyHandle["applyForce"]>().toEqualTypeOf<
       (fx: number, fy: number, fz: number) => void
     >();
-    expectTypeOf<DynamicBodyHandle3D["applyImpulse"]>().toEqualTypeOf<
+    expectTypeOf<DynamicBodyHandle["applyImpulse"]>().toEqualTypeOf<
       (ix: number, iy: number, iz: number) => void
     >();
-    expectTypeOf<DynamicBodyHandle3D["applyTorque"]>().toEqualTypeOf<
+    expectTypeOf<DynamicBodyHandle["applyTorque"]>().toEqualTypeOf<
       (tx: number, ty: number, tz: number) => void
     >();
-    expectTypeOf<DynamicBodyHandle3D["setVelocity"]>().toEqualTypeOf<
+    expectTypeOf<DynamicBodyHandle["setVelocity"]>().toEqualTypeOf<
       (vx: number, vy: number, vz: number) => void
     >();
   });
