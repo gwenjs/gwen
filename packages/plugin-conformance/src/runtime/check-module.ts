@@ -22,17 +22,31 @@ function requiresFinding(message: string): ConformanceFinding {
 }
 
 /**
+ * A default export read as a module: an object, or the function `defineGwenModule` returns.
+ * Its `meta`, `defaults` and `setup` are own properties either way.
+ */
+type ModuleExport = {
+  readonly meta?: unknown;
+  readonly defaults?: unknown;
+  readonly setup?: unknown;
+};
+
+function isModuleExport(value: unknown): value is ModuleExport {
+  return isRecord(value) || typeof value === "function";
+}
+
+/**
  * `meta.name` the way `validateGwenModule` reads it
  * (`packages/kit/src/define-module.ts:62`).
  */
-function metaName(mod: Record<string, unknown>): unknown {
+function metaName(mod: ModuleExport): unknown {
   const meta: unknown = mod.meta;
   if (!isRecord(meta)) return undefined;
   return meta.name;
 }
 
 /** Module `defaults`, or `{}` when `defaults` is absent (`packages/schema/src/module.ts:287`). */
-function moduleOptions(mod: Record<string, unknown>): Record<string, unknown> {
+function moduleOptions(mod: ModuleExport): Record<string, unknown> {
   const defaults: unknown = mod.defaults;
   if (!isRecord(defaults)) return {};
   return defaults;
@@ -172,7 +186,7 @@ export async function checkModule(
     ];
   }
   const mod: unknown = loaded.default;
-  if (!isRecord(mod)) {
+  if (!isModuleExport(mod)) {
     return [
       moduleFinding(
         `module ${JSON.stringify(context.spec.packageName)} default export is not an object`,
