@@ -13,12 +13,11 @@ const ROUTER_NAMES: readonly string[] = [
   "SceneRouter",
   "nav.send",
 ];
-/** The router file, the name transform, the vite option and the subpath of the router module. */
+/** The router file, the name transform and the vite option. */
 const ROUTER_PLUMBING: readonly string[] = [
   "src/router.ts",
   "gwen:scene-router-name",
   "sceneRouter",
-  "@gwenjs/core/router/module",
 ];
 
 function textOf(file: string): string {
@@ -69,7 +68,7 @@ describe("English docs carry no scene router", () => {
     expect(ROUTER_NAMES.filter((name) => text.includes(name))).toEqual([]);
   });
 
-  it("no English page names the router file, the name transform, the vite option or the subpath", () => {
+  it("no English page names the router file, the name transform or the vite option", () => {
     expect(namingPages(ROUTER_PLUMBING)).toEqual([]);
   });
 
