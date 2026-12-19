@@ -35,3 +35,21 @@ export function sameParams(
 ): boolean {
   return walk(a, b, 1);
 }
+
+/** The part of a navigation request that makes two requests the same one. */
+interface Ask {
+  readonly verb: string;
+  readonly name: string;
+  readonly params: Record<string, unknown> | undefined;
+  readonly clearHistory: boolean;
+}
+
+/** True when `a` and `b` ask the same move: same verb, scene, history flag and params. */
+export function same(a: Ask, b: Ask): boolean {
+  return (
+    a.verb === b.verb &&
+    a.name === b.name &&
+    a.clearHistory === b.clearHistory &&
+    sameParams(a.params, b.params)
+  );
+}

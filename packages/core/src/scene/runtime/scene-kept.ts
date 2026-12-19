@@ -2,6 +2,7 @@
 
 import type { GwenSceneName } from "@gwenjs/schema";
 import type { requireEngine } from "../../engine/context";
+import { KEEPALIVE } from "./scene-flags";
 import type { Entry } from "./scene-history";
 import { wakeEntities } from "./scene-dormant";
 import { leaveInstance, sleepInstance, wakeInstance } from "./scene-instances";
@@ -11,6 +12,21 @@ type SceneEngine = ReturnType<typeof requireEngine>;
 
 /** The instances asleep, by the history entry they were left from: each lives as long as its entry. */
 export type Kept = Map<Entry, SceneInstance>;
+
+/** What `sleeping` reads when nothing sleeps: one frozen array, the same at each read. */
+const NO_SLEEPERS: readonly string[] = Object.freeze([]);
+
+/** The names of the scenes asleep, oldest first (a `Map` keeps the order they were put to sleep). */
+export function sleepingOf(kept: Kept): readonly string[] {
+  return KEEPALIVE && kept.size > 0
+    ? Array.from(kept.values(), (instance) => instance.name)
+    : NO_SLEEPERS;
+}
+
+/** `engine:stop` destroys every live instance, the sleeping ones too: forget them. */
+export function forgetKeptOnStop(engine: SceneEngine, kept: Kept): void {
+  if (KEEPALIVE) engine.hooks.hook("engine:stop", () => kept.clear());
+}
 
 /** Runs an `onEnter` or `onExit` task. In dev it counts as a handler in flight, for the await trap. */
 export type RunHandler = (task: () => Promise<void>) => Promise<void>;

@@ -19,13 +19,13 @@ import { readInFrame } from "../../engine/engine-internals.js";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { isRecord } from "../../utils/guards.js";
 import type { SceneFactory } from "./define-scene";
-import { sameParams } from "./scene-compare";
+import { same } from "./scene-compare";
 import { featureOff, HISTORY, KEEPALIVE, STACK } from "./scene-flags";
 import { backTarget, commitMove } from "./scene-history";
 import type { Entry, HistoryMove } from "./scene-history";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
-import { dropOrphans, sleepScene, wakeKept } from "./scene-kept";
+import { dropOrphans, forgetKeptOnStop, sleepingOf, sleepScene, wakeKept } from "./scene-kept";
 import { discardBuilt, prepare, takeBuilt } from "./scene-preload";
 import type { Built } from "./scene-preload";
 import { admit, replaceOverlay, unknownScene } from "./scene-guard";
@@ -479,15 +479,6 @@ function drain(nav: Navigation): void {
   );
 }
 
-function same(a: Request, b: Pick<Request, "verb" | "name" | "params" | "clearHistory">): boolean {
-  return (
-    a.verb === b.verb &&
-    a.name === b.name &&
-    a.clearHistory === b.clearHistory &&
-    sameParams(a.params, b.params)
-  );
-}
-
 /**
  * Queue the call, or give back the promise of an identical one pending or running. In dev, a
  * request awaited inside the `onEnter` or `onExit` it waits for rejects with
@@ -567,6 +558,9 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     get kept() {
       return nav.kept.size;
     },
+    get sleeping() {
+      return sleepingOf(nav.kept);
+    },
     get current() {
       return nav.current?.name ?? nav.leaving;
     },
@@ -604,6 +598,7 @@ export function navigationOf(engine: SceneEngine): SceneNavigation {
     if (__GWEN_DEV__) watchWait(engine, nav, nav.running === null ? null : nav.pending);
   });
   if (__GWEN_DEV__) registerHot(nav, drain);
+  forgetKeptOnStop(engine, nav.kept);
   const navigation: SceneNavigation = { navigator, scenes: nav.scenes };
   navigations.set(key, navigation);
   engine.provide("scenes", navigator);

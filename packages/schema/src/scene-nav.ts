@@ -111,6 +111,8 @@ export interface GwenSceneNavigator {
   readonly history: readonly GwenSceneName[];
   /** How many scenes of the history sleep (`keepAlive`). */
   readonly kept: number;
+  /** The names of the scenes that sleep (`keepAlive`), oldest first. `kept` is its length. */
+  readonly sleeping: readonly string[];
   /** The base scene, or null when none is entered. */
   readonly current: GwenSceneName | null;
   /** Base scene, then the open overlays. Bottom first. */
