@@ -1,6 +1,6 @@
-// gwen:features — real Vite builds on the features of a real GwenApp. A module whose `features` is
-// a function of its options declares a rule on `use()` when the option allows it: the flag is false
-// without a `use()` in the game, true with one.
+// gwen:features — a real build on the features of a real GwenApp. A module whose `features` is a
+// function declares a rule on `use()` when its option allows it: the flag is false without a
+// `use()` in the game, true with one.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -11,29 +11,19 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { build } from "../isolated-server.js";
 import { gwenFeaturesPlugin } from "../../src/plugins/features.js";
 
-/** A build that never ends is a failure: every test here gets this long. */
-const TIMEOUT = 15_000;
 const FLAG = "__GWEN_OPT_FEATURE__";
-
+const REPORT = `export const report = () => typeof ${FLAG} !== "undefined" ? ${FLAG} : true;\n`;
 let root = "";
 let run = 0;
 const write = (rel: string, code: string): void => {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, code);
+  fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+  fs.writeFileSync(path.join(root, rel), code);
 };
 
 beforeEach(() => {
   root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-module-options-")));
   write("package.json", `{ "name": "game", "type": "module" }`);
-  // Stands for the runtime of the module: reads its flag.
-  write(
-    "engine/flags.js",
-    [
-      `const OPT = typeof ${FLAG} !== "undefined" ? ${FLAG} : true;`,
-      `export const report = () => ({ OPT });`,
-    ].join("\n"),
-  );
+  write("gwen.config.ts", `export default { modules: ["@acme/opt"], localModulesDir: false };\n`);
   write("node_modules/@acme/opt/package.json", `{ "name": "@acme/opt", "type": "module" }`);
   write("node_modules/@acme/opt/index.js", `export const use = () => 1;\n`);
 });
@@ -41,7 +31,7 @@ afterEach(() => {
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-/** The module: its rule on `use()` exists only while the option `o` is not `false`. */
+/** The rule on `use()` exists while the option `o` is not `false`. */
 const OPT_MODULE: GwenModule = {
   meta: { name: "@acme/opt", configKey: "opt" },
   defaults: { o: true },
@@ -52,23 +42,13 @@ const OPT_MODULE: GwenModule = {
   setup() {},
 };
 
-/** Sets up a `GwenApp` with the module, builds `main.js`, gives the flag the runtime reads. */
-async function flagOf(section: string): Promise<boolean> {
-  run += 1;
-  write(
-    "gwen.config.ts",
-    `export default { modules: ["@acme/opt"], localModulesDir: false, ${section} };\n`,
-  );
+/** Builds `main.js` on the features of a `GwenApp` set up with the module. Gives the flag read. */
+async function flagOf(main: string): Promise<unknown> {
+  write("main.js", main);
   const app = new GwenApp();
   const config = await resolveGwenConfig(root);
-  const failure: unknown = await app
-    .setupModules(config, async () => OPT_MODULE, { root })
-    .then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-  expect(failure).toBeUndefined();
-  const outDir = path.join(root, `dist-${run}`);
+  await app.setupModules(config, async () => OPT_MODULE, { root });
+  const outDir = path.join(root, `dist-${(run += 1)}`);
   await build({
     root,
     configFile: false,
@@ -87,20 +67,13 @@ async function flagOf(section: string): Promise<boolean> {
     },
   });
   const loaded: unknown = await import(pathToFileURL(path.join(outDir, "out.js")).href);
-  if (typeof loaded !== "object" || loaded === null || !("report" in loaded))
-    throw new Error("no report");
-  if (typeof loaded.report !== "function") throw new Error("report is not a function");
-  const report: { OPT: boolean } = loaded.report();
-  return report.OPT;
+  if (typeof loaded !== "object" || loaded === null || !("report" in loaded)) return undefined;
+  return typeof loaded.report === "function" ? loaded.report() : undefined;
 }
 
-const MAIN = `export { report } from "./engine/flags.js";\n`;
-
-describe("gwen:features — module options in a build", { timeout: TIMEOUT }, () => {
+describe("gwen:features — module options in a build", { timeout: 15_000 }, () => {
   it("rule on option sets flag only with a use", async () => {
-    write("main.js", MAIN);
-    expect(await flagOf("opt: { o: true }")).toBe(false);
-    write("main.js", `${MAIN}export { use } from "@acme/opt";\n`);
-    expect(await flagOf("opt: { o: true }")).toBe(true);
+    expect(await flagOf(REPORT)).toBe(false);
+    expect(await flagOf(`export { use } from "@acme/opt";\n${REPORT}`)).toBe(true);
   });
 });

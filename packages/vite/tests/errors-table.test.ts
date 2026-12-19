@@ -113,6 +113,20 @@ function snapshot(root: string): Map<string, string> {
 }
 
 describe("vite errors table", () => {
+  it("FEATURE_OFF names the module-off cause and fix", () => {
+    const table = readJson(path.join(repo, TABLE));
+    const codes = isRecord(table) && Array.isArray(table.codes) ? table.codes : [];
+    const entry = codes.find((item: unknown) => isRecord(item) && item.name === "FEATURE_OFF");
+    const text = (lang: string): Record<string, unknown> => {
+      const part = isRecord(entry) ? entry[lang] : undefined;
+      return isRecord(part) ? part : {};
+    };
+    for (const lang of ["en", "fr"]) expect(text(lang).cause).toContain("off: true");
+    expect(text("en").fix).toContain("module option");
+    expect(text("fr").fix).toContain("option du module");
+    expect(region(path.join(repo, EN_PAGE))).toContain("module option");
+  });
+
   it("table names match the page anchors and the constants values", () => {
     const names = tableNames(path.join(repo, TABLE));
     const page = headings(path.join(repo, EN_PAGE));
