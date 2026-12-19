@@ -1,8 +1,4 @@
-/**
- * The physics2d `useSphereCollider` declares `SphereColliderHandle` as return type. The box,
- * sphere and capsule handles are structurally equal, so `expectTypeOf` cannot tell them apart:
- * the compiler is asked for the return type written on the composable.
- */
+/** `useSphereCollider` declares `SphereColliderHandle` as written return type (the 2D handles are structurally equal). */
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   createPackageProgram,

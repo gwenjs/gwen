@@ -1,20 +1,12 @@
-/**
- * The physics3d entry exports the six unsuffixed handle names and none of the six suffixed ones.
- * A type has no runtime value, so the compiler lists what `src/index.ts` exports.
- */
+/** The physics3d entry exports the six unsuffixed handle names and none of the six suffixed ones. */
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPackageProgram, entryExports, packageDirOf } from "./support/ts-program";
 
 const packageDir = packageDirOf(import.meta.url, "..");
 
-const HANDLES = [
-  "StaticBodyHandle",
-  "DynamicBodyHandle",
-  "KinematicBodyHandle",
-  "BoxColliderHandle",
-  "SphereColliderHandle",
-  "CapsuleColliderHandle",
-];
+const KINDS =
+  "StaticBody DynamicBody KinematicBody BoxCollider SphereCollider CapsuleCollider".split(" ");
+const HANDLES = KINDS.map((kind) => `${kind}Handle`);
 
 describe("physics3d handle names", () => {
   let names: string[] = [];

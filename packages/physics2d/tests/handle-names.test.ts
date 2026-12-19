@@ -1,7 +1,4 @@
-/**
- * The physics2d entry exports `SphereColliderHandle` and no `CircleColliderHandle`. A type has
- * no runtime value, so the compiler lists what `src/index.ts` exports.
- */
+/** The physics2d entry exports `SphereColliderHandle` and no `CircleColliderHandle`: the compiler lists the exports. */
 import { beforeAll, describe, expect, it } from "vitest";
 import { createPackageProgram, entryExports, packageDirOf } from "./support/ts-program";
 
