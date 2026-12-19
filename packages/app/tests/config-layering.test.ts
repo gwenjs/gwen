@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { defineGwenModule, type GwenModule } from "@gwenjs/kit/module";
 import { checkEngineConfig, ENGINE_DEFAULTS, formatReceived } from "@gwenjs/schema";
@@ -12,6 +13,7 @@ import type { ResolvedGwenConfig } from "../src/types.js";
 import * as appResolve from "../src/resolve.js";
 import { addPluginUnchecked, removePrototypePollution } from "./support/bad-input.js";
 
+const REPO = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 type Failure = { code?: string; message?: string; issues?: GwenConfigIssue[] };
 const dirs: string[] = [];
 let savedEntities: string | undefined;
@@ -274,6 +276,51 @@ describe("config layering", () => {
   });
   it("syntax error is APP:CONFIG_LOAD_FAILED", async () => {
     expect(failure(await load("export default {\n")).code).toBe("APP:CONFIG_LOAD_FAILED");
+  });
+  it("named export only config is APP:CONFIG_LOAD_FAILED", async () => {
+    const found = failure(await load("export const engine = { maxEntities: 10 };\n"));
+    expect(found.code).toBe("APP:CONFIG_LOAD_FAILED");
+  });
+  it("named export only config message names the file and the missing default export", async () => {
+    const dir = writeConfig("export const engine = { maxEntities: 10 };\n");
+    const found = failure(await settle(resolveGwenConfig(dir)));
+    expect(found.message).toContain(join(dir, "gwen.config.ts"));
+    expect(found.message).toContain(
+      "has no default export. Add `export default defineConfig({...})`.",
+    );
+    expect(found.message).not.toContain("syntax errors");
+  });
+  it("an empty module is APP:CONFIG_LOAD_FAILED", async () => {
+    expect(failure(await load("export {};\n")).code).toBe("APP:CONFIG_LOAD_FAILED");
+  });
+  it("a default export wins over named exports", async () => {
+    const loaded = await load(
+      "export const engine = { maxEntities: 10 };\nexport default { engine: { maxEntities: 20 } };\n",
+    );
+    expect(engineOf(loaded).maxEntities).toBe(20);
+  });
+  it("export default {} resolves the engine defaults", async () => {
+    expect(engineOf(await load("export default {};\n")).maxEntities).toBe(
+      ENGINE_DEFAULTS.maxEntities,
+    );
+  });
+  it("export default undefined resolves the engine defaults", async () => {
+    expect(engineOf(await load("export default undefined;\n")).maxEntities).toBe(
+      ENGINE_DEFAULTS.maxEntities,
+    );
+  });
+  it("the CONFIG_LOAD_FAILED entry lists the missing default export as a cause", () => {
+    const table = readFileSync(join(REPO, "packages/app/errors.table.json"), "utf-8");
+    const start = table.indexOf('"name": "CONFIG_LOAD_FAILED"');
+    const entry = table.slice(start, table.indexOf('"name": "CONFIG_INVALID"'));
+    expect(entry).toContain("no default export");
+    expect(entry).toContain("pas d'export par défaut");
+    for (const page of ["docs/api/errors.md", "docs/fr/api/errors.md"]) {
+      const text = readFileSync(join(REPO, page), "utf-8");
+      const start = text.indexOf("### APP:CONFIG_LOAD_FAILED");
+      const section = text.slice(start, text.indexOf("### APP:CONFIG_INVALID"));
+      expect(section).toMatch(/no default export|pas d'export par défaut/);
+    }
   });
   it("deep object merge keeps sibling defaults", async () => {
     let seen: Record<string, unknown> | undefined;

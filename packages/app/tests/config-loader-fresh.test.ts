@@ -7,7 +7,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadRawGwenConfig } from "../src/config-loader.js";
+import { GwenConfigLoadError, loadRawGwenConfig } from "../src/config-loader.js";
 
 async function withRoots(run: (left: string, right: string) => Promise<void>): Promise<void> {
   const left = realpathSync(mkdtempSync(join(tmpdir(), "gwen-fresh-")));
@@ -80,6 +80,18 @@ describe("loadRawGwenConfig fresh", () => {
       expect((await loadRawGwenConfig(right, { fresh: true })).config.engine?.maxEntities).toBe(
         3500,
       );
+    });
+  });
+
+  it("fresh: true on a named-only config is APP:CONFIG_LOAD_FAILED", async () => {
+    await withRoots(async (left) => {
+      writeFileSync(join(left, "gwen.config.ts"), "export const engine = { maxEntities: 10 };\n");
+      const caught: unknown = await loadRawGwenConfig(left, { fresh: true }).catch(
+        (err: unknown) => err,
+      );
+      expect(caught).toBeInstanceOf(GwenConfigLoadError);
+      if (!(caught instanceof GwenConfigLoadError)) return;
+      expect(caught.code).toBe("APP:CONFIG_LOAD_FAILED");
     });
   });
 });
