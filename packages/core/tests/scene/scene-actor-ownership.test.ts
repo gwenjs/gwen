@@ -7,7 +7,9 @@ import type { GwenLogEntry } from "@gwenjs/schema";
 import { createEngine } from "@gwenjs/core/node";
 import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
 import type { ActorHandle } from "@gwenjs/core/actor";
-import { defineScene, defineSceneRouter, useSceneRouter } from "@gwenjs/core/scene";
+import type { SceneFactory } from "@gwenjs/core/scene";
+import { defineScene, useScenes } from "@gwenjs/core/scene";
+import { startScenes } from "../../src/bootstrap.js";
 import { stubValue } from "../helpers/stub-component";
 
 type Engine = Awaited<ReturnType<typeof createEngine>>;
@@ -20,6 +22,22 @@ const engines: Engine[] = [];
 afterEach(async () => {
   for (const engine of engines.splice(0)) await engine.stop();
 });
+
+/** A manifest that registers each given scene. */
+function manifestOf(
+  ...scenes: SceneFactory[]
+): (registry: { register(s: SceneFactory): void }) => void {
+  return (registry) => {
+    for (const scene of scenes) registry.register(scene);
+  };
+}
+
+/** Replace the current scene of `engine` with `name`, through the public navigator. */
+async function replaceWith(engine: Engine, name: string): Promise<void> {
+  await engine.run(async () => {
+    await useScenes().replace(name);
+  });
+}
 
 describe("scene actor ownership", () => {
   it("leaving a scene despawns only its handle's actors", async () => {
@@ -35,15 +53,8 @@ describe("scene actor ownership", () => {
       kept.push(useActor(Thing));
     });
     const Away = defineScene("scene-actor-ownership-away", () => {});
-    const Router = defineSceneRouter({
-      initial: "home",
-      routes: {
-        home: { scene: Home, on: { GO: "away" } },
-        away: { scene: Away, on: { BACK: "home" } },
-      },
-    });
     const other = engine.run(() => useActor(Thing));
-    const nav = engine.run(() => useSceneRouter(Router));
+    await startScenes(engine, manifestOf(Home, Away), Home.sceneName);
     const sceneHandle = kept[0];
     if (sceneHandle === undefined) throw new Error("the scene factory kept no handle");
     other.spawn();
@@ -51,14 +62,17 @@ describe("scene actor ownership", () => {
     sceneHandle.spawn();
     const before = other.count();
 
-    await nav.send("GO");
+    await replaceWith(engine, Away.sceneName);
     const afterFirstLeave = other.count();
-    await nav.send("BACK");
-    sceneHandle.spawn();
-    sceneHandle.spawn();
-    await nav.send("GO");
+    // Home is a fresh instance after BACK: its factory kept a new handle.
+    await replaceWith(engine, Home.sceneName);
+    const freshHandle = kept[1];
+    if (freshHandle === undefined) throw new Error("the second scene factory kept no handle");
+    freshHandle.spawn();
+    freshHandle.spawn();
+    await replaceWith(engine, Away.sceneName);
 
-    expect([before, afterFirstLeave, other.count(), factoryRuns]).toEqual([3, 1, 1, 1]);
+    expect([before, afterFirstLeave, other.count(), factoryRuns]).toEqual([3, 1, 1, 2]);
   });
 
   it.runIf(__GWEN_DEV__)(
@@ -78,15 +92,8 @@ describe("scene actor ownership", () => {
         kept.push(useActor(Thing));
       });
       const Away = defineScene("scene-actor-ownership-pruned-away", () => {});
-      const Router = defineSceneRouter({
-        initial: "home",
-        routes: {
-          home: { scene: Home, on: { GO: "away" } },
-          away: { scene: Away, on: {} },
-        },
-      });
       const other = engine.run(() => useActor(Thing));
-      const nav = engine.run(() => useSceneRouter(Router));
+      await startScenes(engine, manifestOf(Home, Away), Home.sceneName);
       const sceneHandle = kept[0];
       if (sceneHandle === undefined) throw new Error("the scene factory kept no handle");
       other.spawn();
@@ -96,7 +103,7 @@ describe("scene actor ownership", () => {
         for (const id of ids) Thing._plugin.despawn(id);
       });
 
-      await nav.send("GO");
+      await replaceWith(engine, Away.sceneName);
 
       // No false warning for ids gone by another path, and the other handle's actor stays.
       expect([
