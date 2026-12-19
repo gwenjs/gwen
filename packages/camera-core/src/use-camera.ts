@@ -25,7 +25,7 @@ export interface Camera2DOpts {
   near?: number;
   /** Far clipping plane. Defaults to `1000`. */
   far?: number;
-  /** `"sim"` or `"real"`. Defaults to the clock of the scene that makes the camera. */
+  /** `"sim"` or `"real"`. Defaults to `"sim"`. */
   clock?: CameraClock;
 }
 
@@ -46,7 +46,7 @@ export interface Camera3DOpts {
   near?: number;
   /** Far clipping plane. Defaults to `1000`. */
   far?: number;
-  /** `"sim"` or `"real"`. Defaults to the clock of the scene that makes the camera. */
+  /** `"sim"` or `"real"`. Defaults to `"sim"`. */
   clock?: CameraClock;
 }
 
@@ -57,6 +57,9 @@ export interface Camera3DOpts {
  * composable, not a scene or system one. The actor prefab must include the
  * `Camera`, `CameraBounds`, and `CameraShake` components. Use
  * `OrthographicCameraPrefab` or `PerspectiveCameraPrefab`.
+ *
+ * In dev, a `clock` that is not `"sim"` or `"real"` throws `CAMERA:INVALID_CLOCK`, and `"real"` in
+ * a build without the real clock throws `CAMERA:FEATURE_DISABLED`, before anything is written.
  *
  * @example
  * ```ts

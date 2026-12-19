@@ -101,6 +101,9 @@ export function clearCameraPath(engine: GwenPluginEngine, cameraId: EntityId): v
  *
  * Throws `CameraInvalidShakeOptionsError` when an argument is out of range, then
  * `CameraNotACameraError` when `cameraId` is not a live camera. Nothing is written in both cases.
+ * In dev, a `clock` that is not `"sim"` or `"real"` throws `CAMERA:INVALID_CLOCK`, and `"real"` in
+ * a build without the real clock throws `CAMERA:FEATURE_DISABLED`. Both come after
+ * `CameraNotACameraError` and before any write; a production build never throws for `clock`.
  * Inside an open chunk loop core defers only the first add of a component
  * (`packages/core/src/engine/engine-entities.ts:380`). A camera with no `CameraShake` gets it when
  * the loop closes, so a second call there replaces the trauma and the options of the first. A
