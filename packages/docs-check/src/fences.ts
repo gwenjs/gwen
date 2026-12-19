@@ -10,6 +10,11 @@ export interface Fence {
 }
 
 const SOURCE_LINE = /^\*\*([^\s*]+\.ts)\*\*\s*$/;
+/** A source path stays inside the page project: relative, no `..` segment. */
+export function isProjectPath(value: string): boolean {
+  return !value.startsWith("/") && !value.split("/").includes("..");
+}
+
 const OPEN = /^([ ]*)(`{3,}|~{3,})(.*)$/;
 
 /**
@@ -55,7 +60,8 @@ export function extractFences(markdown: string, file: string): Fence[] {
     const tagged = language === "ts" || language === "typescript";
     const known = second === "check" || second === "run" || second === "removed";
     const tag = tagged && known ? second : null;
-    const sourcePath = SOURCE_LINE.exec(lines[index - 1] ?? "")?.[1];
+    const heading = SOURCE_LINE.exec(lines[index - 1] ?? "")?.[1];
+    const sourcePath = heading !== undefined && isProjectPath(heading) ? heading : undefined;
     fences.push({
       file,
       line: index + 1,

@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { gwenSourceAliases } from "../../../vitest.aliases.js";
 import { fileDiagnostics } from "./file-diagnostics.js";
-import type { Fence } from "./fences.js";
+import { isProjectPath, type Fence } from "./fences.js";
 import { SourceCache } from "./shared-sources.js";
 
 export interface SnippetFailure {
@@ -151,7 +151,7 @@ function projectFileName(
   taken: Set<string>,
 ): string {
   const loose = path.join(packageRoot, `__docs_snippet_${index}.ts`);
-  if (fence.sourcePath === undefined) return loose;
+  if (fence.sourcePath === undefined || !isProjectPath(fence.sourcePath)) return loose;
   let root = pageRoots.get(fence.file);
   if (root === undefined) {
     root = path.join(packageRoot, `__docs_pages/${pageRoots.size}`);

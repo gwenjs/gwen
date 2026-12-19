@@ -138,3 +138,17 @@ describe("guide fences", () => {
     expect(readme).toContain("not type-checked");
   });
 });
+
+describe("page project paths", () => {
+  it("checks a fence whose source path leaves the project as a loose snippet", () => {
+    const fence: Fence = {
+      file: "page.md",
+      line: 3,
+      language: "ts",
+      tag: "check",
+      sourcePath: "../../../../../../../../x.ts",
+      code: "export const value: number = 1;",
+    };
+    expect(checkFences([fence])).toEqual([]);
+  });
+});
