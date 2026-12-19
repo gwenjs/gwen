@@ -50,3 +50,22 @@ describe("extractFences removed tag", () => {
     ]);
   });
 });
+
+describe("extractFences source path", () => {
+  it("ignores a source path that leaves the page project", () => {
+    const fence = (heading: string): string =>
+      `${heading}\n\`\`\`ts check\nexport const a = 1;\n\`\`\`\n`;
+    const markdown = [
+      fence("**src/ok.ts**"),
+      fence("**../../../x.ts**"),
+      fence("**/abs/y.ts**"),
+      fence("**src/../../z.ts**"),
+    ].join("\n");
+    expect(extractFences(markdown, "page.md").map((item) => item.sourcePath)).toEqual([
+      "src/ok.ts",
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});
