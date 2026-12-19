@@ -5,13 +5,17 @@
  * No fallback to `exports["."]`, `main`, or `index.js`.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { GwenError } from "@gwenjs/schema";
 import { AppErrorCodes } from "./error-codes";
 
 /**
- * Absolute path of `<root>/node_modules/<name>`'s `./module` entry.
+ * Absolute path of `<root>/node_modules/<name>`'s `./module` entry, under the
+ * real directory of the package.
+ *
+ * The real path matters when `node_modules/<name>` is a symlink (pnpm): a loader
+ * that keeps symlinks would resolve the module's own deps from the game.
  *
  * `exports["./module"]` may be a string, or an object whose `import`
  * condition wins over `default`. A missing `package.json` throws the
@@ -41,7 +45,7 @@ export function resolveModuleEntry(root: string, name: string): string {
       },
     );
   }
-  return path.join(pkgDir, entry);
+  return path.join(realpathSync(pkgDir), entry);
 }
 
 /** String path of `exports["./module"]`, or `undefined` when it is absent. */
