@@ -39,7 +39,7 @@ my-game/
 
 Déclare les modules et les options du moteur à la compilation :
 
-```typescript
+```typescript check
 import { defineConfig } from '@gwenjs/app'
 
 export default defineConfig({
@@ -55,7 +55,7 @@ export default defineConfig({
 Chaque fichier définit un ou plusieurs schémas de composants. Les composants sont des conteneurs de données attachés aux entités.
 
 **src/components/Position.ts**
-```typescript
+```typescript check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Position = defineComponent({
@@ -68,7 +68,7 @@ export const Position = defineComponent({
 ```
 
 **src/components/Velocity.ts**
-```typescript
+```typescript check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Velocity = defineComponent({
@@ -81,7 +81,7 @@ export const Velocity = defineComponent({
 ```
 
 **src/components/Health.ts**
-```typescript
+```typescript check
 import { defineComponent, Types } from '@gwenjs/core'
 
 export const Health = defineComponent({
@@ -94,7 +94,8 @@ export const Health = defineComponent({
 
 Utilisez `src/components/index.ts` pour réexporter tout :
 
-```typescript
+**src/components/index.ts**
+```typescript check
 export * from './Position'
 export * from './Velocity'
 export * from './Health'
@@ -105,7 +106,7 @@ export * from './Health'
 Les systèmes sont la couche logique. Ils interrogent les entités et modifient leurs composants à chaque frame.
 
 **src/systems/Movement.ts**
-```typescript
+```typescript check
 import { Position, Velocity } from "../components";
 import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
 
@@ -130,14 +131,12 @@ export const MovementSystem = defineSystem(() => {
 Les scènes sont des fonctions qui configurent le gameplay et enregistrent les systèmes :
 
 **src/scenes/GameScene.ts**
-```typescript
+```typescript check
 import { defineScene, useSystem } from '@gwenjs/core/scene'
-import { MovementSystem, CollisionSystem, RenderSystem } from '../systems'
+import { MovementSystem } from '../systems/Movement'
 
 export const GameScene = defineScene('game', () => {
   useSystem(MovementSystem())
-  useSystem(CollisionSystem())
-  useSystem(RenderSystem())
 })
 ```
 
@@ -146,7 +145,7 @@ export const GameScene = defineScene('game', () => {
 Les acteurs sont des entités nommées, de type singleton, définies avec `defineActor()`. Utilisez-les pour les éléments qui existent une seule fois par scène — le joueur, un boss, une caméra. Chaque acteur a son propre cycle de vie (`onStart`, `onDestroy`) et peut utiliser des composables physiques.
 
 **src/actors/Player.ts**
-```typescript
+```typescript check
 import { defineActor, definePrefab, onStart } from "@gwenjs/core/actor";
 import { useComponent } from "@gwenjs/core/system";
 import { useBoxCollider, useDynamicBody } from "@gwenjs/physics2d";
@@ -174,14 +173,13 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 Les préfabriqués sont définis avec `definePrefab()` pour les entités que vous générez en masse — balles, pièces, ennemis. Ils déclarent quels composants chaque instance obtient et leurs valeurs par défaut.
 
 **src/prefabs/Bullet.ts**
-```typescript
+```typescript check
 import { definePrefab } from '@gwenjs/core/actor'
-import { Position, Velocity, DamageTag } from '../components'
+import { Position, Velocity } from '../components'
 
 export const BulletPrefab = definePrefab([
   { def: Position, defaults: { x: 0, y: 0 } },
   { def: Velocity, defaults: { x: 0, y: 10 } },
-  { def: DamageTag, defaults: {} },
 ])
 ```
 
@@ -192,7 +190,7 @@ Les fichiers de ce répertoire sont **auto-découverts et enregistrés automatiq
 Chaque fichier doit exporter une factory `definePlugin` comme **export par défaut** :
 
 **src/plugins/audio.ts**
-```ts
+```ts check
 import { definePlugin } from '@gwenjs/kit/plugin'
 
 declare module '@gwenjs/schema' {
@@ -201,10 +199,14 @@ declare module '@gwenjs/schema' {
   }
 }
 
+function createAudioManager() {
+  return { dispose() {} }
+}
+
 export default definePlugin({ provides: ['audio'] }, () => ({
   name: 'audio',
   setup(engine) {
-    const manager = createAudioManager() // votre propre implémentation
+    const manager = createAudioManager()
     engine.provide('audio', manager)
     engine.hooks.hook('engine:stop', () => manager.dispose())
   },
@@ -223,12 +225,32 @@ Le framework appelle la factory sans arguments au moment de l'enregistrement. Si
 
 Les fichiers de ce répertoire sont **auto-découverts**. Ils s'exécutent au **moment de la compilation**, et les plugins qu'ils déclarent s'installent après `config.plugins` et avant `src/plugins/`. Ils fonctionnent exactement comme les modules npm déclarés dans `gwen.config.ts`, mais vivent dans votre projet — pas de package à publier, pas d'entrée de config requise.
 
-Chaque fichier doit exporter une définition `defineGwenModule` comme **export par défaut** :
+Chaque fichier doit exporter une définition `defineGwenModule` comme **export par défaut**.
+
+**Inférence du nom** — `defineGwenModule()` exige `meta.name`. Un appel sans `meta.name` lève `KIT:MODULE_INVALID`. Un fichier local qui exporte un objet simple reçoit un nom inféré quand `meta.name` est absent ou vide :
+
+| Fichier | Nom inféré |
+|---|---|
+| `src/modules/score.ts` | `local:score` |
+| `src/modules/score/index.ts` | `local:score` |
+| `meta: { name: 'my-score' }` explicite | `my-score` |
+
+**Recevoir des options de `gwen.config.ts`** — quand `meta.configKey` est défini, utilisez l'augmentation `GwenModuleOptions` dans le même fichier pour l'auto-complétion TypeScript :
 
 **src/modules/score.ts**
-```ts
+```ts check
 import { defineGwenModule } from '@gwenjs/kit/module'
 import { definePlugin } from '@gwenjs/kit/plugin'
+
+interface ScoreOptions {
+  maxScore?: number
+}
+
+declare module '@gwenjs/schema' {
+  interface GwenModuleOptions {
+    score?: ScoreOptions
+  }
+}
 
 declare module '@gwenjs/schema' {
   interface GwenProvides {
@@ -236,8 +258,10 @@ declare module '@gwenjs/schema' {
   }
 }
 
+const scoreDefaults: ScoreOptions = { maxScore: 999 }
+
 export const ScorePlugin = definePlugin(
-  { provides: ['score'], options: { defaults: { maxScore: 999 } } },
+  { provides: ['score'], options: { defaults: scoreDefaults } },
   (opts) => ({
     name: 'score',
     setup(engine) {
@@ -251,37 +275,6 @@ export const ScorePlugin = definePlugin(
   }),
 )
 
-export default defineGwenModule({
-  meta: { name: 'local:score', configKey: 'score' },
-  defaults: { maxScore: 999 },
-  setup(options, gwen) {
-    gwen.addPlugin({ src: "./src/modules/score", export: "ScorePlugin", options })
-  },
-})
-```
-
-**Inférence du nom** — `defineGwenModule()` exige `meta.name`. Un appel sans `meta.name` lève `KIT:MODULE_INVALID`. Un fichier local qui exporte un objet simple reçoit un nom inféré quand `meta.name` est absent ou vide :
-
-| Fichier | Nom inféré |
-|---|---|
-| `src/modules/score.ts` | `local:score` |
-| `src/modules/score/index.ts` | `local:score` |
-| `meta: { name: 'my-score' }` explicite | `my-score` |
-
-**Recevoir des options de `gwen.config.ts`** — quand `meta.configKey` est défini, utilisez l'augmentation `GwenModuleOptions` dans le même fichier pour l'auto-complétion TypeScript :
-
-```ts
-// src/modules/score.ts
-interface ScoreOptions {
-  maxScore?: number
-}
-
-declare module '@gwenjs/schema' {
-  interface GwenModuleOptions {
-    score?: ScoreOptions
-  }
-}
-
 export default defineGwenModule<ScoreOptions>({
   meta: { name: 'local:score', configKey: 'score' },
   defaults: { maxScore: 999 },
@@ -293,7 +286,7 @@ export default defineGwenModule<ScoreOptions>({
 
 Les modules locaux sont auto-découverts — aucune entrée `modules:` n'est nécessaire. Seule la clé d'options apparaît dans `gwen.config.ts` :
 
-```ts
+```ts check
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
 
@@ -329,7 +322,7 @@ assets/
 Utilitaires communs sans catégorie propre : fonctions mathématiques, aides d'entrée, gestionnaires d'état, etc.
 
 **src/utils/math.ts**
-```typescript
+```typescript check
 export function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }

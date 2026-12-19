@@ -13,14 +13,16 @@ Every key must be JSON, except `vite` and `hooks`, which only run at build time.
 
 `plugins` holds declarations `{ src, export?, options? }`, the same shape as `kit.addPlugin`. The entry imports each one and installs it after `gwen:viewports` and `gwen:screen`, before the plugins of the modules.
 
-```ts
+```ts removed
 // Before
 import { Physics2DPlugin } from "@gwenjs/physics2d";
 export default defineConfig({ plugins: [Physics2DPlugin({ gravity: { y: -9.81 } })] });
 ```
 
-```ts
+```ts check
 // After
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
   plugins: [
     { src: "@gwenjs/physics2d", export: "Physics2DPlugin", options: { gravity: { y: -9.81 } } },
@@ -34,13 +36,15 @@ An instance or a function in `plugins` fails `APP:CONFIG_INVALID`: declare the p
 
 `logger.providers` holds declarations too. `createEngine` receives the instances they build.
 
-```ts
+```ts removed
 // Before
 export default defineConfig({ logger: { providers: [consoleLogProvider()] } });
 ```
 
-```ts
+```ts check
 // After
+import { defineConfig } from "@gwenjs/app";
+
 export default defineConfig({
   logger: { providers: [{ src: "@gwenjs/core", export: "consoleLogProvider" }] },
 });
@@ -50,14 +54,24 @@ export default defineConfig({
 
 `screen.sizeProvider` is removed. Provide the `screenSizeProvider` service from a runtime plugin and declare that plugin in `plugins`.
 
-```ts
+```ts removed
 // Before
 export default defineConfig({ screen: { sizeProvider: StaticSizeProvider({ width: 1920, height: 1080 }) } });
 ```
 
-```ts
+```ts check
 // After: a plugin that provides the service, declared in plugins
-engine.provide("screenSizeProvider", StaticSizeProvider({ width: 1920, height: 1080 }));
+import { definePlugin } from "@gwenjs/kit/plugin";
+
+export default definePlugin({ provides: ["screenSizeProvider"] }, () => ({
+  name: "static-screen-size",
+  setup(engine) {
+    engine.provide("screenSizeProvider", {
+      getSize: () => ({ width: 1920, height: 1080 }),
+      subscribe: () => () => {},
+    });
+  },
+}));
 ```
 
 ## Errors

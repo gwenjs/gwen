@@ -46,7 +46,7 @@ pnpm add @gwenjs/physics3d
 GWEN's Vite plugin is managed automatically via `gwen.config.ts`. If you need to customize the Vite setup (e.g. add a renderer plugin), the `@gwenjs/vite` package exports a `gwen()` plugin you can include manually:
 
 **vite.config.ts** *(only needed for custom setups)*
-```typescript
+```typescript check
 import { defineConfig } from 'vite'
 import { gwen } from '@gwenjs/vite'
 

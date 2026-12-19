@@ -80,8 +80,10 @@ export function checkFences(fences: Fence[]): SnippetFailure[] {
   const tagged = fences.filter((fence) => fence.tag === "check" || fence.tag === "run");
   if (tagged.length === 0) return [];
 
+  const pageRoots = new Map<string, string>();
+  const taken = new Set<string>();
   const entries = tagged.map((fence, index) => {
-    const fileName = path.join(packageRoot, `__docs_snippet_${index}.ts`);
+    const fileName = projectFileName(fence, index, pageRoots, taken);
     const preamble = fence.tag === "run" ? ENGINE_TEXT : "";
     return {
       fence,
@@ -103,6 +105,15 @@ export function checkFences(fences: Fence[]): SnippetFailure[] {
   };
   const exists = host.fileExists.bind(host);
   host.fileExists = (fileName) => byName.has(path.resolve(fileName)) || exists(fileName);
+  const virtualDirs = new Set<string>();
+  for (const entry of entries) {
+    for (let dir = path.dirname(path.resolve(entry.fileName)); dir !== packageRoot; ) {
+      virtualDirs.add(dir);
+      dir = path.dirname(dir);
+    }
+  }
+  const dirExists = host.directoryExists?.bind(host);
+  host.directoryExists = (dir) => virtualDirs.has(path.resolve(dir)) || dirExists?.(dir) === true;
 
   const program = ts.createProgram(
     entries.map((entry) => entry.fileName),
@@ -126,6 +137,30 @@ export function checkFences(fences: Fence[]): SnippetFailure[] {
     failures.push({ file: hit.fence.file, line, message: `${hit.fence.file}:${line} ${text}` });
   }
   return failures;
+}
+
+/**
+ * A fence with a `sourcePath` lives at that path in a virtual project of its page,
+ * so relative imports between the fences of one page resolve. Two pages never share
+ * a project. A second fence at a path already taken stays a loose snippet.
+ */
+function projectFileName(
+  fence: Fence,
+  index: number,
+  pageRoots: Map<string, string>,
+  taken: Set<string>,
+): string {
+  const loose = path.join(packageRoot, `__docs_snippet_${index}.ts`);
+  if (fence.sourcePath === undefined) return loose;
+  let root = pageRoots.get(fence.file);
+  if (root === undefined) {
+    root = path.join(packageRoot, `__docs_pages/${pageRoots.size}`);
+    pageRoots.set(fence.file, root);
+  }
+  const fileName = path.join(root, fence.sourcePath);
+  if (taken.has(fileName)) return loose;
+  taken.add(fileName);
+  return fileName;
 }
 
 function compilerOptions(): ts.CompilerOptions {

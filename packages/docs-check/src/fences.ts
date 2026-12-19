@@ -9,6 +9,7 @@ export interface Fence {
   code: string;
 }
 
+const SOURCE_LINE = /^\*\*([^\s*]+\.ts)\*\*\s*$/;
 const OPEN = /^([ ]*)(`{3,}|~{3,})(.*)$/;
 
 /**
@@ -52,12 +53,15 @@ export function extractFences(markdown: string, file: string): Fence[] {
     const language = parts[0] ?? "";
     const second = parts[1] ?? "";
     const tagged = language === "ts" || language === "typescript";
-    const tag = tagged && (second === "check" || second === "run") ? second : null;
+    const known = second === "check" || second === "run" || second === "removed";
+    const tag = tagged && known ? second : null;
+    const sourcePath = SOURCE_LINE.exec(lines[index - 1] ?? "")?.[1];
     fences.push({
       file,
       line: index + 1,
       language,
       tag,
+      ...(sourcePath === undefined ? {} : { sourcePath }),
       code: body.join("\n"),
     });
     index = closedAt + 1;

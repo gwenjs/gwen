@@ -37,6 +37,10 @@ assert.equal(engine.state, "idle");
 
 Untagged fences are examples. They are not type-checked. An `@gwenjs/*` import in them is still checked against the public snapshots.
 
+A `ts removed` (or `typescript removed`) block shows an API that no longer exists. It is not type-checked. It is allowed only in a migration page (`migration-*.md` in `docs/guide` or `docs/fr/guide`), and its first line is `// Before`. `docs-guide-fences.test.ts` fails a guide `ts` fence with no tag, a `removed` block elsewhere, a `removed` block without `// Before`, a `// Before` block that is not `removed`, and a `<<<` include that is not a file of a checked example.
+
+A line `**<path>.ts**` right before a tagged fence gives that fence a place in a project of its page. The tagged fences of one page file compile together, each at its path, so `'./Position'` and `'../components'` resolve between them. An import that no fence of the page defines fails with TS2307 and its line.
+
 A tagged block imports every name it uses. The harness injects no Gwen globals.
 
 A `run` block may use one pre-bound `engine`. The harness creates it with `createRealEngine({ variant: "light", maxEntities: 1024 })`, passes it in, and disposes it in a `finally` block. The `light` variant has no physics. Pages about physics use `ts check` only. The block must not call `engine.stop()`. Assertions use `import assert from "node:assert/strict"`. Nothing else is injected.
