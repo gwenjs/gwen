@@ -277,6 +277,21 @@ export class LayerManager {
     }
   }
 
+  /**
+   * A copy of the current parallax factor of `layer`, read from the first registered renderer
+   * that declares it. A declared layer with no factor gives `{ x: 1, y: 1 }`.
+   * @returns `undefined` when no registered renderer declares `layer`.
+   */
+  getParallax(layer: string): { x: number; y: number } | undefined {
+    for (const { service } of this._renderers.values()) {
+      const def = service.layers[layer];
+      if (def === undefined) continue;
+      const factor = def.parallax;
+      return factor === undefined ? { x: 1, y: 1 } : { x: factor.x, y: factor.y };
+    }
+    return undefined;
+  }
+
   // ── Private helpers ─────────────────────────────────────────────────────
 
   /**
