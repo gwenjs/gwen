@@ -4,7 +4,8 @@
 import { onBeforeUpdate } from "#gwen/system";
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle, ForceAccumulator } from "@gwenjs/physics-core";
-import type { DynamicBodyHandle, DynamicBodyOptions, ColliderOptions } from "../types/index";
+import type { DynamicBodyHandle, ColliderOptions } from "../types/index";
+import type { DynamicBodyOptions } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../composables";
 import { bodySlotOf, followPoolLife } from "./body-slot";
 
@@ -32,7 +33,7 @@ import { bodySlotOf, followPoolLife } from "./body-slot";
  *
  * @since 1.0.0
  */
-export function useDynamicBody(options: DynamicBodyOptions = {}): DynamicBodyHandle {
+export function useDynamicBody(options: DynamicBodyOptions<"2d"> = {}): DynamicBodyHandle {
   const physics = usePhysics2D();
   const entityId = useEntityId("useDynamicBody");
 

@@ -14,11 +14,13 @@ export type {
   Dim,
   DimRot,
   DimVec,
+  DynamicBodyOptions,
   KinematicBodyOptions,
   LayerSelector,
   PhysicsConfigBase,
   QualityPreset,
   SphereColliderOptions,
+  StaticBodyOptions,
 } from "./types.js";
 export { BODY_KIND_CODE, QUALITY_PRESET_CODE } from "./types.js";
 

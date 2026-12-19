@@ -4,7 +4,8 @@
 import { useEntityId } from "#gwen/actor";
 import { BodyLifecycle } from "@gwenjs/physics-core";
 import { useEngine } from "#gwen/core";
-import type { StaticBodyHandle, StaticBodyOptions, ColliderOptions } from "../types/index";
+import type { StaticBodyHandle, ColliderOptions } from "../types/index";
+import type { StaticBodyOptions } from "@gwenjs/physics-core";
 import { usePhysics2D } from "../composables";
 import { ShapeComponent } from "../shape-component";
 import { followPoolLife } from "./body-slot";
@@ -30,7 +31,7 @@ import { followPoolLife } from "./body-slot";
  *
  * @since 1.0.0
  */
-export function useStaticBody(options: StaticBodyOptions = {}): StaticBodyHandle {
+export function useStaticBody(options: StaticBodyOptions<"2d"> = {}): StaticBodyHandle {
   const engine = useEngine("useStaticBody");
   const physics = usePhysics2D();
   const entityId = useEntityId("useStaticBody");

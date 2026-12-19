@@ -40,13 +40,13 @@ const Position = defineComponent({
 const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const BallActor = defineActor(BallPrefab, () => {
-  const bodyOptions: DynamicBodyOptions = { mass: 2, fixedRotation: true };
+  const bodyOptions: DynamicBodyOptions<"2d"> = { mass: 2, fixedRotation: true };
   const body: DynamicBodyHandle = useDynamicBody(bodyOptions);
   const pose: KinematicBodyOptions<"2d"> = {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
   };
-  const ground: StaticBodyOptions = { shape: "box", isSensor: false };
+  const ground: StaticBodyOptions<"2d"> = { shape: "box", isSensor: false };
   onContact((contact) => {
     void contact.started;
     void body;
@@ -115,7 +115,7 @@ function useShape(options: ShapeOptions): void
 
 **Signature:**
 ```ts
-function useDynamicBody(options?: DynamicBodyOptions): DynamicBodyHandle
+function useDynamicBody(options?: DynamicBodyOptions<"2d">): DynamicBodyHandle
 ```
 
 **Description.** Adds a dynamic rigid body. Fields: `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` adds a ball. Any other shape adds a box. Both use half-extent `pixelsPerMeter / 2` (25 world units at 50). There is no `restitution` field. The body starts at the pose of the actor's transform (see [Pose and ownership](#pose-and-ownership)).
@@ -147,7 +147,7 @@ function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHa
 
 **Signature:**
 ```ts
-function useStaticBody(options?: StaticBodyOptions): StaticBodyHandle
+function useStaticBody(options?: StaticBodyOptions<"2d">): StaticBodyHandle
 ```
 
 **Description.** Adds a static body. Fields: `shape?`, `layer?`, `mask?`, `isSensor?`. When a shape component is present, a ball uses its `radius` and a box uses `w / 2` and `h / 2`. Otherwise the half-extent is `pixelsPerMeter / 2` (25 world units at 50). The body starts at the pose of the actor's transform.
@@ -628,7 +628,7 @@ Extra solver iterations add substeps for the whole island that contains the body
 
 `CapsuleColliderOptions<"2d">` is the same filter plus `radius`, `height`, `offsetX?` and `offsetY?`.
 
-### DynamicBodyOptions
+### DynamicBodyOptions<"2d">
 
 Fields: `shape?` (`"box"` or `"ball"`), `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
 
@@ -636,7 +636,7 @@ Fields: `shape?` (`"box"` or `"ball"`), `layer?`, `mask?`, `mass?`, `linearDampi
 
 Use `KinematicBodyOptions<"2d">`. Fields: `initialPosition?` (`Vec2`), `initialRotation?` (radians), `fixedRotation?`. The type is declared once, in `@gwenjs/physics-core`.
 
-### StaticBodyOptions
+### StaticBodyOptions<"2d">
 
 Fields: `shape?` (`"box"` or `"ball"`), `layer?`, `mask?`, `isSensor?`.
 

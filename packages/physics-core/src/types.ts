@@ -60,11 +60,69 @@ export interface BodyOptions {
   mask?: LayerSelector;
 }
 
+/** Static body. `shape` exists only in 2D. `material` exists only in 3D. */
+export type StaticBodyOptions<D extends Dim> = {
+  /** Collision layer. Name, bitmask, or a list of either. */
+  layer?: LayerSelector;
+  /** Collision mask. Name, bitmask, or a list of either. */
+  mask?: LayerSelector;
+  /** Generates events but no physical response. @default false */
+  isSensor?: boolean;
+} & (D extends "2d"
+  ? {
+      /** Collider shape type. @default 'box' */
+      shape?: "box" | "ball";
+    }
+  : {
+      /** Preset name. Not applied yet. */
+      material?: string;
+    });
+
+/**
+ * Dynamic body. `shape` exists only in 2D. `ccdEnabled`, `isSensor`, `material`, the
+ * `initial*` fields and `quality` exist only in 3D.
+ */
+export type DynamicBodyOptions<D extends Dim> = BodyOptions &
+  (D extends "2d"
+    ? {
+        /** Collider shape type. @default 'box' */
+        shape?: "box" | "ball";
+      }
+    : {
+        /** Enable Continuous Collision Detection (CCD) for fast-moving bodies. @default false */
+        ccdEnabled?: boolean;
+        /** Generates events but no physical response. @default false */
+        isSensor?: boolean;
+        /** Preset name. Not applied yet. */
+        material?: string;
+        /** Initial world-space position in metres. */
+        initialPosition?: Partial<Vec3>;
+        /** Initial orientation as a unit quaternion. */
+        initialRotation?: Partial<Quat>;
+        /** Initial linear velocity in m/s. */
+        initialLinearVelocity?: Partial<Vec3>;
+        /** Initial angular velocity in rad/s. */
+        initialAngularVelocity?: Partial<Vec3>;
+        /**
+         * CCD quality preset for fast-moving bodies.
+         * @default 'medium'
+         */
+        quality?: QualityPreset;
+      });
+
 /** Initial pose of a kinematic body. */
 export interface KinematicBodyOptions<D extends Dim> {
   initialPosition?: DimVec<D>;
   initialRotation?: DimRot<D>;
   fixedRotation?: boolean;
+}
+
+/** Surface fields of a 3D collider. An explicit number, `0` included, overrides the `material` preset. */
+interface SurfaceOptions {
+  /** Surface friction coefficient (≥ 0). Left out, the `material` preset (or `default`) applies. */
+  friction?: number;
+  /** Bounciness, `0` for none. Left out, the `material` preset (or `default`) applies. */
+  restitution?: number;
 }
 
 /** Box collider. `d` and `offsetZ` exist only in 3D. */
@@ -75,7 +133,7 @@ export type BoxColliderOptions<D extends Dim> = ColliderFilterOptions & {
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { d?: number; offsetZ?: number } : object);
+} & (D extends "3d" ? { d?: number; offsetZ?: number } & SurfaceOptions : object);
 
 /** Sphere collider. `offsetZ` exists only in 3D. */
 export type SphereColliderOptions<D extends Dim> = ColliderFilterOptions & {
@@ -84,7 +142,7 @@ export type SphereColliderOptions<D extends Dim> = ColliderFilterOptions & {
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { offsetZ?: number } : object);
+} & (D extends "3d" ? { offsetZ?: number } & SurfaceOptions : object);
 
 /** Capsule collider. `offsetZ` and `axis` exist only in 3D. */
 export type CapsuleColliderOptions<D extends Dim> = ColliderFilterOptions & {
@@ -94,7 +152,7 @@ export type CapsuleColliderOptions<D extends Dim> = ColliderFilterOptions & {
   offsetX?: number;
   /** Collider offset from the body along Y, world units. */
   offsetY?: number;
-} & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z" } : object);
+} & (D extends "3d" ? { offsetZ?: number; axis?: "x" | "y" | "z" } & SurfaceOptions : object);
 
 /** Resolved contact delivered to `onContact` and `physics:collision`. */
 export interface CollisionContact {

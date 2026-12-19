@@ -48,6 +48,7 @@
       "DisabledBodyEvent",
       "DisabledBodyHost",
       "DisabledBodyReason",
+      "DynamicBodyOptions",
       "EntityLiveness",
       "InternalCollisionEvent",
       "KinematicBodyOptions",
@@ -62,7 +63,8 @@
       "SensorRegistry",
       "SensorState",
       "SharedMaterialPreset",
-      "SphereColliderOptions"
+      "SphereColliderOptions",
+      "StaticBodyOptions"
     ]
   },
   "./module": {

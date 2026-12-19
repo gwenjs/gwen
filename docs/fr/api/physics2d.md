@@ -40,13 +40,13 @@ const Position = defineComponent({
 const BallPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
 
 export const BallActor = defineActor(BallPrefab, () => {
-  const bodyOptions: DynamicBodyOptions = { mass: 2, fixedRotation: true };
+  const bodyOptions: DynamicBodyOptions<"2d"> = { mass: 2, fixedRotation: true };
   const body: DynamicBodyHandle = useDynamicBody(bodyOptions);
   const pose: KinematicBodyOptions<"2d"> = {
     initialPosition: { x: 0, y: 2 },
     initialRotation: 0,
   };
-  const ground: StaticBodyOptions = { shape: "box", isSensor: false };
+  const ground: StaticBodyOptions<"2d"> = { shape: "box", isSensor: false };
   onContact((contact) => {
     void contact.started;
     void body;
@@ -115,7 +115,7 @@ function useShape(options: ShapeOptions): void
 
 **Signature :**
 ```ts
-function useDynamicBody(options?: DynamicBodyOptions): DynamicBodyHandle
+function useDynamicBody(options?: DynamicBodyOptions<"2d">): DynamicBodyHandle
 ```
 
 **Description.** Ajoute un corps rigide dynamique. Champs : `shape?`, `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`. `shape: "ball"` ajoute une balle. Toute autre forme ajoute une boîte. Les deux utilisent une demi-étendue de `pixelsPerMeter / 2` (25 unités monde à 50). Il n'y a pas de champ `restitution`. Le corps démarre à la pose du transform de l'acteur (voir [Pose et possession](#pose-and-ownership)).
@@ -147,7 +147,7 @@ function useKinematicBody(options?: KinematicBodyOptions<"2d">): KinematicBodyHa
 
 **Signature :**
 ```ts
-function useStaticBody(options?: StaticBodyOptions): StaticBodyHandle
+function useStaticBody(options?: StaticBodyOptions<"2d">): StaticBodyHandle
 ```
 
 **Description.** Ajoute un corps statique. Champs : `shape?`, `layer?`, `mask?`, `isSensor?`. Quand un composant de forme est présent, une balle utilise son `radius` et une boîte utilise `w / 2` et `h / 2`. Sinon la demi-étendue est `pixelsPerMeter / 2` (25 unités monde à 50). Le corps démarre à la pose du transform de l'acteur.
@@ -628,7 +628,7 @@ Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui c
 
 `CapsuleColliderOptions<"2d">` est le même filtre plus `radius`, `height`, `offsetX?` et `offsetY?`.
 
-### DynamicBodyOptions
+### DynamicBodyOptions<"2d">
 
 Champs : `shape?` (`"box"` ou `"ball"`), `layer?`, `mask?`, `mass?`, `linearDamping?`, `angularDamping?`, `fixedRotation?`, `gravityScale?`.
 
@@ -636,7 +636,7 @@ Champs : `shape?` (`"box"` ou `"ball"`), `layer?`, `mask?`, `mass?`, `linearDamp
 
 Utilisez `KinematicBodyOptions<"2d">`. Champs : `initialPosition?` (`Vec2`), `initialRotation?` (radians), `fixedRotation?`. Le type est déclaré une fois, dans `@gwenjs/physics-core`.
 
-### StaticBodyOptions
+### StaticBodyOptions<"2d">
 
 Champs : `shape?` (`"box"` ou `"ball"`), `layer?`, `mask?`, `isSensor?`.
 
