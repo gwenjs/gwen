@@ -9,7 +9,8 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
-import { runScenePreload, SceneEnginePlugin } from "@gwenjs/core/bootstrap";
+import type { SceneFactory } from "@gwenjs/core/scene";
+import { runScenePreload, SceneEnginePlugin, startScenes } from "@gwenjs/core/bootstrap";
 import { _engineSlot } from "@gwenjs/kit";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { runPipeline } from "./helpers.js";
@@ -53,6 +54,50 @@ const PRELOAD_SOURCE = [
   "",
   'export const Level = defineScene("Level", () => {',
   "  onPreload(async () => {",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "  });",
+  "});",
+  "",
+].join("\n");
+
+const NAVIGATION_SOURCE = [
+  'import { useEngine } from "@gwenjs/core";',
+  'import { defineScene, onEnter, onExit } from "@gwenjs/core/scene";',
+  "",
+  "export const probe: { switchToB: () => Promise<void>; seen: unknown[] } = {",
+  "  switchToB: async () => {},",
+  "  seen: [],",
+  "};",
+  "",
+  'export const First = defineScene("First", () => {',
+  "  onExit(async () => {",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "  });",
+  "});",
+  "",
+  'export const Second = defineScene("Second", () => {',
+  "  onEnter(async () => {",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "  });",
+  "  onExit(async () => {",
+  "    await probe.switchToB();",
+  "    probe.seen.push(useEngine());",
+  "  });",
+  "});",
+  "",
+  'export const Third = defineScene("Third", () => {',
+  "  onEnter(async () => {",
   "    await probe.switchToB();",
   "    probe.seen.push(useEngine());",
   "  });",
@@ -204,4 +249,79 @@ it("a rewritten onPreload handler keeps the engine after an await when runSceneP
   await runScenePreload(engineA, null, "Level");
   expect(probe.seen).toHaveLength(1);
   expect(probe.seen[0]).toBe(engineA);
+});
+
+interface NavigationModule {
+  readonly probe: PreloadProbe;
+  readonly scenes: readonly SceneFactory[];
+}
+
+function isSceneFactoryValue(value: unknown): value is SceneFactory {
+  return typeof value === "function";
+}
+
+function readNavigationModule(moduleValue: unknown): NavigationModule {
+  if (typeof moduleValue !== "object" || moduleValue === null || !("probe" in moduleValue)) {
+    throw new Error("runtime module has no probe");
+  }
+  const probe: unknown = moduleValue.probe;
+  if (!isPreloadProbe(probe)) throw new Error("runtime module has no probe");
+  const scenes: SceneFactory[] = [];
+  for (const name of ["First", "Second", "Third"]) {
+    const scene: unknown = Object.entries(moduleValue).find(([key]) => key === name)?.[1];
+    if (!isSceneFactoryValue(scene)) throw new Error(`runtime module has no ${name}`);
+    scenes.push(scene);
+  }
+  return { probe, scenes };
+}
+
+it("a rewritten onEnter and onExit run by scenes.replace keep the engine after several awaits", async () => {
+  const engineA = await createEngine({ maxEntities: 32 });
+  engines.push(engineA);
+  const engineB = await createEngine({ maxEntities: 32 });
+  engines.push(engineB);
+  await engineA.startExternal();
+  const transformed = await runPipeline(NAVIGATION_SOURCE, {
+    id: "/src/async-context-runtime.ts",
+    units: BUILT_IN_UNITS,
+  });
+  expect(transformed).not.toBeNull();
+  if (transformed === null) throw new Error("pipeline returned null");
+  const dir = mkdtempSync(join(testsRoot, "async-context-runtime-"));
+  dirs.push(dir);
+  const file = join(dir, "handler.ts");
+  writeFileSync(file, transformed.code);
+  const loaded: unknown = await import(pathToFileURL(file).href);
+  const { probe, scenes } = readNavigationModule(loaded);
+  // Another engine takes the slot while each handler waits.
+  probe.switchToB = async () => {
+    _engineSlot.set(engineB, true);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  };
+  await startScenes(
+    engineA,
+    (registry) => {
+      for (const scene of scenes) registry.register(scene);
+    },
+    "First",
+  );
+  const navigator = engineA.tryInject("scenes");
+  if (navigator === undefined) throw new Error("no scenes navigator was provided");
+
+  const toSecond = await navigator.replace("Second");
+  const afterFirst = probe.seen.length;
+  const toThird = await navigator.replace("Third");
+
+  // First.onExit: 3 reads, Second.onEnter: 3, Second.onExit: 1, Third.onEnter: 1.
+  expect({
+    results: [toSecond.ok, toThird.ok],
+    first: afterFirst,
+    reads: probe.seen.length,
+    engines: probe.seen.map((seen) => (seen === engineA ? "A" : seen === engineB ? "B" : "other")),
+  }).toEqual({
+    results: [true, true],
+    first: 6,
+    reads: 8,
+    engines: ["A", "A", "A", "A", "A", "A", "A", "A"],
+  });
 });
