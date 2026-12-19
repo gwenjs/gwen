@@ -4,7 +4,7 @@
  */
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
@@ -27,6 +27,17 @@ function sourcesUnder(dir: string): string[] {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) out.push(...sourcesUnder(path));
     else if (path.endsWith(".ts")) out.push(path);
+  }
+  return out;
+}
+
+/** Every `.ts`, `.mts` and `.mjs` file under `dir`. */
+function filesUnder(dir: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...filesUnder(path));
+    else if (/\.(?:ts|mts|mjs)$/.test(path)) out.push(path);
   }
   return out;
 }
@@ -79,6 +90,21 @@ describe("layer seams", () => {
     expect(missing).toEqual([]);
     expect(importsOf(join(src, "scene-entry.ts"), "router/")).not.toEqual([]);
     expect(importsOf(join(src, "scene", "index.ts"), "router/")).toEqual([]);
+  });
+
+  it("tests outside the router pins name no router composable", () => {
+    const needle = ["useScene", "Router"].join("");
+    const pins = [
+      "composable-context.test.ts",
+      "composable-surface.test.ts",
+      join("errors", "context-error-names.test.ts"),
+      join("errors", "scene-preload-error.test.ts"),
+    ];
+    const offenders = filesUnder(join(coreDir, "tests"))
+      .map((file) => relative(join(coreDir, "tests"), file))
+      .filter((name) => !pins.includes(name))
+      .filter((name) => textOf(join(coreDir, "tests", name)).includes(needle));
+    expect(offenders).toEqual([]);
   });
 
   it("kernel files import no engine file and stringPoolFor is in engine", () => {
