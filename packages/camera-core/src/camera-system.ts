@@ -53,6 +53,13 @@ const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
 const REAL_CLOCK =
   typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true;
 
+/**
+ * The code of the one warning of this system. It is not on `CameraErrorCodes`: its row of
+ * `errors.table.json` has `constant: false`, so the code stays out of that object, which a production
+ * build keeps whole. Only the dev branch that logs the warning reads it.
+ */
+const CameraSystemErrorCodes = { NO_ACTIVE_CAMERA: "CAMERA:NO_ACTIVE_CAMERA" } as const;
+
 /** A trauma at or below this is spent: 1e-5 of the peak offset squared is far under a pixel. */
 const TRAUMA_FLOOR = 1e-5;
 
@@ -508,20 +515,18 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
       if (!currentActivePerViewport.has(viewportId)) {
         activeEntityPerViewport.delete(viewportId);
         emit("camera:deactivate", { viewportId });
-        if (
-          __GWEN_DEV__ &&
-          viewports.get(viewportId) !== undefined &&
-          !warnedNoCamera.has(viewportId)
-        ) {
-          warnedNoCamera.add(viewportId);
-          engine.logger.warn(
-            `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
-            {
-              // A literal, not `CameraErrorCodes`: the code table stays whole in a production build.
-              code: "CAMERA:NO_ACTIVE_CAMERA",
-              hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
-            },
-          );
+        // Dev only: once per viewport, and only while the viewport still exists.
+        if (__GWEN_DEV__) {
+          if (viewports.get(viewportId) !== undefined && !warnedNoCamera.has(viewportId)) {
+            warnedNoCamera.add(viewportId);
+            engine.logger.warn(
+              `Viewport "${viewportId}" has no active camera any more: the scene that is shown made none. 2D layers fall back to world (0, 0) at the centre with zoom 1; a 3D surface draws nothing.`,
+              {
+                code: CameraSystemErrorCodes.NO_ACTIVE_CAMERA,
+                hint: "Call use2DCamera() or use3DCamera() in the scene, or ignore this for a scene with no world (a menu). Listen to camera:deactivate to react.",
+              },
+            );
+          }
         }
       }
     }
