@@ -97,6 +97,32 @@
       }
     },
     {
+      "name": "INVALID_CLOCK",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "A `clock` option or argument is not `\"sim\"` or `\"real\"`: `useCamera`, `addCameraShake` (the `clock` option) or `setCameraClock`. Thrown in a dev build only, before anything is written. A production build never throws and reads `\"sim\"`.",
+        "fix": "Pass `\"sim\"` (stops with the game) or `\"real\"` (never stops), or leave `clock` out."
+      },
+      "fr": {
+        "cause": "Une option ou un argument `clock` n'est pas `\"sim\"` ni `\"real\"` : `useCamera`, `addCameraShake` (l'option `clock`) ou `setCameraClock`. Levé en build dev seulement, avant toute écriture. Un build de production ne lève jamais et lit `\"sim\"`.",
+        "fix": "Passez `\"sim\"` (s'arrête avec le jeu) ou `\"real\"` (ne s'arrête jamais), ou retirez `clock`."
+      }
+    },
+    {
+      "name": "FEATURE_DISABLED",
+      "kind": "error",
+      "engine": false,
+      "en": {
+        "cause": "`clock: \"real\"` was used while the build feature `cameraRealClock` is off. Thrown in a dev build only, by `useCamera`, `addCameraShake` and `setCameraClock`. A production build never throws and reads `\"sim\"`.",
+        "fix": "Set `features.cameraRealClock = true` in gwen.config.ts, or remove `clock: \"real\"`."
+      },
+      "fr": {
+        "cause": "`clock: \"real\"` est utilisé alors que la fonction de build `cameraRealClock` est coupée. Levé en build dev seulement, par `useCamera`, `addCameraShake` et `setCameraClock`. Un build de production ne lève jamais et lit `\"sim\"`.",
+        "fix": "Mettez `features.cameraRealClock = true` dans gwen.config.ts, ou retirez `clock: \"real\"`."
+      }
+    },
+    {
       "name": "NOT_A_CAMERA",
       "kind": "error",
       "engine": false,

@@ -87,6 +87,36 @@ export class CameraInvalidShakeOptionsError extends GwenError {
 }
 
 /**
+ * Thrown in a dev build by `useCamera`, `addCameraShake` and `setCameraClock` when `clock` is not
+ * `"sim"` or `"real"`. Nothing is written. A production build never throws and reads `"sim"`.
+ *
+ * @example
+ * ```ts
+ * useCamera({ projection: "orthographic", clock: "fast" }) // throws
+ * ```
+ */
+export class CameraInvalidClockError extends GwenError {
+  override readonly code = CameraErrorCodes.INVALID_CLOCK;
+  /** The value that was passed. */
+  readonly received: unknown;
+
+  constructor(received: unknown, composable: string) {
+    super(
+      CameraErrorCodes.INVALID_CLOCK,
+      `clock must be "sim" or "real", got ${String(received)}.`,
+      {
+        composable,
+        hint: __GWEN_DEV__
+          ? 'Write clock: "sim" (stops with the game) or clock: "real" (never stops).'
+          : undefined,
+      },
+    );
+    this.name = "CameraInvalidClockError";
+    this.received = received;
+  }
+}
+
+/**
  * Thrown by a camera verb (`addCameraShake`, `clearCameraShake`, `setCameraFollow`,
  * `clearCameraFollow`) when `cameraId` is not a live entity that holds a `Camera` component.
  * Nothing is written.

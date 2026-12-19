@@ -15,12 +15,18 @@ export interface CameraStores {
   viewports: Map<EntityId, string>;
   paths: Map<EntityId, CameraPathData>;
   matrices: Map<EntityId, XRViewData[]>;
+  /** The cameras on real time (`clock: "real"`). Filled only while the feature `cameraRealClock` is on. */
+  realCameras: Set<EntityId>;
+  /** The cameras whose shake asked for real time. Filled only while `cameraRealClock` is on. */
+  realShakes: Set<EntityId>;
 }
 
 const stores = createEngineLocal<CameraStores>(() => ({
   viewports: new Map(),
   paths: new Map(),
   matrices: new Map(),
+  realCameras: new Set(),
+  realShakes: new Set(),
 }));
 
 /** The camera side stores owned by `engine`. Created on first access. */

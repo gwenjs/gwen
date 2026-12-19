@@ -5,6 +5,7 @@
 
 import type { EntityId } from "@gwenjs/schema";
 import type { Vec3 } from "@gwenjs/math";
+import type { CameraClock } from "./clock.js";
 
 /** Easing function names accepted by CameraWaypoint and BlendOpts. */
 export type EasingName =
@@ -122,4 +123,9 @@ export interface ShakeOpts {
    * an omitted axis is 0. An orthographic camera applies only roll.
    */
   maxAngle?: number | { pitch?: number; yaw?: number; roll?: number };
+  /**
+   * `"real"`: this shake runs on real time on any camera (a UI shake under a pause menu).
+   * `"sim"`: it runs on the clock of the camera. Omitted: the stored value (default: the camera's).
+   */
+  clock?: CameraClock;
 }

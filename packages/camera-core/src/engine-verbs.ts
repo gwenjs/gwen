@@ -14,6 +14,7 @@ import {
   type TransformSample3D,
 } from "@gwenjs/schema";
 import { getCameraStores } from "./camera-stores.js";
+import { assertCameraClock, setShakeClock } from "./clock.js";
 import { Camera, CameraPath, CameraShake, FollowTarget } from "./components.js";
 import {
   CameraEmptyPathError,
@@ -114,6 +115,12 @@ export function addCameraShake(
   const fields = parseShakeOptions(intensity, opts);
   const camera = engine.getComponent(cameraId, Camera);
   if (camera === undefined) throw new CameraNotACameraError(cameraId, "addCameraShake");
+  // Dev always checks the value; the real clock itself exists only behind its flag (the read is
+  // spelled out so a build with the flag off drops the calls).
+  const realClock =
+    __GWEN_DEV__ ||
+    (typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true);
+  if (realClock) assertCameraClock(opts?.clock, "addCameraShake");
   const stored =
     engine.getComponent(cameraId, CameraShake) ??
     (camera.projectionType === 0 ? SHAKE_DEFAULTS.orthographic : SHAKE_DEFAULTS.perspective);
@@ -122,6 +129,7 @@ export function addCameraShake(
     ...fields,
     trauma: Math.min(1, stored.trauma + intensity),
   });
+  if (realClock) setShakeClock(engine, cameraId, opts?.clock);
 }
 
 /**

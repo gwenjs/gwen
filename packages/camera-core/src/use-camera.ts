@@ -4,6 +4,7 @@ import { useComponent } from "#gwen/system";
 import { Camera, CameraBounds } from "./components";
 import { getCameraStores } from "./camera-stores";
 import { addCameraShake } from "./engine-verbs";
+import { initCameraClock, type CameraClock } from "./clock";
 import type { Camera2DHandle, Camera3DHandle, BoundsOpts2D, BoundsOpts3D } from "./camera-handle";
 import type { ShakeOpts } from "./types";
 
@@ -24,6 +25,8 @@ export interface Camera2DOpts {
   near?: number;
   /** Far clipping plane. Defaults to `1000`. */
   far?: number;
+  /** `"sim"` or `"real"`. Defaults to the clock of the scene that makes the camera. */
+  clock?: CameraClock;
 }
 
 /**
@@ -43,6 +46,8 @@ export interface Camera3DOpts {
   near?: number;
   /** Far clipping plane. Defaults to `1000`. */
   far?: number;
+  /** `"sim"` or `"real"`. Defaults to the clock of the scene that makes the camera. */
+  clock?: CameraClock;
 }
 
 /**
@@ -76,6 +81,15 @@ export function useCamera(opts: Camera2DOpts | Camera3DOpts): Camera2DHandle | C
   const boundsComp = useComponent(CameraBounds);
 
   const engine = useEngine("useCamera");
+  // Before anything is written: a refused `clock` leaves nothing behind. Dev always checks the
+  // value; the real clock itself exists only behind its flag (the read is spelled out so a build
+  // with the flag off drops the call).
+  if (
+    __GWEN_DEV__ ||
+    (typeof __GWEN_CAMERA_REAL_CLOCK__ !== "undefined" ? __GWEN_CAMERA_REAL_CLOCK__ : true)
+  ) {
+    initCameraClock(engine, entityId, opts.clock, "useCamera");
+  }
   const viewports = getCameraStores(engine).viewports;
   let currentViewport = opts.viewport ?? "main";
   viewports.set(entityId, currentViewport);
