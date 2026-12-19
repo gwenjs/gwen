@@ -30,9 +30,7 @@ describe("GwenScenePreloadError", () => {
     expect(error.from).toBe("menu");
     expect(error.cause).toBe(cause);
     expect(error).toBeInstanceOf(GwenError);
-    expect(error.message.split("\n")[0]).toBe(
-      '[replace()] Preload of scene "level" failed.',
-    );
+    expect(error.message.split("\n")[0]).toBe('[replace()] Preload of scene "level" failed.');
     expect(
       lastLine(error.message).endsWith("#core-scene-preload-failed (CORE:SCENE_PRELOAD_FAILED)"),
     ).toBe(true);
@@ -61,9 +59,7 @@ describe("GwenScenePreloadError", () => {
     } else {
       expect(error.hint).toBeUndefined();
       expect(error.message).not.toContain("Fix:");
-      expect(error.message.split("\n")[0]).toBe(
-        '[replace()] Preload of scene "level" failed.',
-      );
+      expect(error.message.split("\n")[0]).toBe('[replace()] Preload of scene "level" failed.');
     }
   });
 
@@ -74,11 +70,14 @@ describe("GwenScenePreloadError", () => {
     if (__GWEN_DEV__) {
       expect(initial.hint).toBe(MAIN_SCENE_HINT);
     }
-    const routed = new GwenScenePreloadError({ scene: "level", from: "menu", cause: "boom" });
-    expect(routed.composable).toBe("useSceneRouter().send");
-    expect(routed.message.split("\n")[0]).toBe(
-      '[replace()] Preload of scene "level" failed.',
-    );
+    const routed = new GwenScenePreloadError({
+      scene: "level",
+      from: "menu",
+      verb: "replace",
+      cause: "boom",
+    });
+    expect(routed.composable).toBe("replace");
+    expect(routed.message.split("\n")[0]).toBe('[replace()] Preload of scene "level" failed.');
     if (__GWEN_DEV__) {
       expect(routed.hint).toBe(ROUTER_HINT);
     }
@@ -90,7 +89,11 @@ describe("GwenScenePreloadError", () => {
       return { verb, composable: error.composable, line: error.message.split("\n")[0] };
     });
     expect(names).toEqual([
-      { verb: "replace", composable: "replace", line: '[replace()] Preload of scene "level" failed.' },
+      {
+        verb: "replace",
+        composable: "replace",
+        line: '[replace()] Preload of scene "level" failed.',
+      },
       { verb: "push", composable: "push", line: '[push()] Preload of scene "level" failed.' },
       { verb: "back", composable: "back", line: '[back()] Preload of scene "level" failed.' },
     ]);

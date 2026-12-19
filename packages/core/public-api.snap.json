@@ -208,7 +208,6 @@
       "onTransitionExit",
       "redirect",
       "useOwnerScene",
-      "useSceneRouter",
       "useScenes",
       "useSystem"
     ],

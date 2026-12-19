@@ -4,7 +4,7 @@
 
 import type { GwenSceneName, ScenePreloadEvent } from "@gwenjs/schema";
 import { reportRejectedHook } from "../hooks/report-rejected-hook.js";
-import { GwenScenePreloadError } from "./scene-preload-error.js";
+import { GwenScenePreloadError, type ScenePreloadVerb } from "./scene-preload-error.js";
 import type { GwenEngineHooksFacet, GwenEngineStatsFacet } from "../engine/types/engine.js";
 
 type EngineParts = GwenEngineHooksFacet & GwenEngineStatsFacet;
@@ -26,11 +26,13 @@ type EngineParts = GwenEngineHooksFacet & GwenEngineStatsFacet;
  * @param engine - Engine whose hooks receive the preload.
  * @param from - Scene being left, or `null` when the first scene is activated.
  * @param to - Scene being preloaded.
+ * @param verb - Navigator verb that asked for the move; the error names it. Unused for the first scene.
  */
 export async function runScenePreload(
   engine: EngineParts,
   from: GwenSceneName | null,
   to: GwenSceneName,
+  verb?: ScenePreloadVerb,
 ): Promise<void> {
   const tasks = new Map<string, { loaded: number; total: number }>();
   let settled = false;
@@ -70,7 +72,9 @@ export async function runScenePreload(
     await engine.hooks.callHookParallel("scene:preload", event);
   } catch (cause) {
     settled = true;
-    throw new GwenScenePreloadError({ scene: to, from, cause });
+    throw new GwenScenePreloadError(
+      from === null ? { scene: to, from, cause } : { scene: to, from, verb, cause },
+    );
   }
   settled = true;
   publish(1);
