@@ -34,28 +34,36 @@ const MainCamera = defineActor("SleepWarnMainCamera", OrthographicCameraPrefab, 
 const MinimapCamera = defineActor("SleepWarnMinimapCamera", OrthographicCameraPrefab, () => {
   useCamera({ projection: "orthographic", viewport: "minimap" });
 });
+const SideCamera = defineActor("SleepWarnSideCamera", OrthographicCameraPrefab, () => {
+  useCamera({ projection: "orthographic", viewport: "side" });
+});
 
-/** Scene A: a camera on `main`, and on `minimap` when `minimap` is true (a viewport the scene owns). */
-const sceneA = (minimap: boolean) =>
+/** What scene A holds: `main` always, then a camera on `minimap` or on `side`, a viewport it owns. */
+type Cameras = "main" | "main and minimap" | "main and side";
+
+const sceneA = (cameras: Cameras) =>
   defineScene("A", () => {
-    if (minimap) useViewportManager().set("minimap", REGION);
+    if (cameras === "main and side") useViewportManager().set("side", REGION);
     useActor(MainCamera).spawn();
-    if (minimap) useActor(MinimapCamera).spawn();
+    if (cameras === "main and minimap") useActor(MinimapCamera).spawn();
+    if (cameras === "main and side") useActor(SideCamera).spawn();
   });
 /** Scene B: no camera. */
 const sceneB = defineScene("B", () => {});
 
-/** A started engine in scene A, with `hud` a viewport that never gets a camera. */
-async function boot(minimapInA: boolean): Promise<GwenEngine> {
+/** A started engine in scene A. `minimap` and `hud` are viewports of the engine; `hud` never gets a camera. */
+async function boot(cameras: Cameras): Promise<GwenEngine> {
   const engine = await createEngine({ maxEntities: 32 });
   engines.push(engine);
   await engine.use(RenderHostPlugin());
   await engine.use(CameraCorePlugin());
   await engine.use(MainCamera._plugin);
   await engine.use(MinimapCamera._plugin);
+  await engine.use(SideCamera._plugin);
+  engine.inject("viewportManager").set("minimap", REGION);
   engine.inject("viewportManager").set("hud", REGION);
   await engine.startExternal();
-  await runScenes(engine, [sceneA(minimapInA), sceneB], "A");
+  await runScenes(engine, [sceneA(cameras), sceneB], "A");
   return engine;
 }
 
@@ -72,7 +80,7 @@ function warned(spy: { mock: { calls: unknown[][] } }): unknown[][] {
 
 describe("CAMERA:NO_ACTIVE_CAMERA", () => {
   it("A then B then A then B warns once with the exact message, code and hint", async () => {
-    const engine = await boot(false);
+    const engine = await boot("main");
     const warn = vi.spyOn(engine.logger, "warn");
     await engine.advance(0.016);
     expect(warn).not.toHaveBeenCalled();
@@ -87,7 +95,7 @@ describe("CAMERA:NO_ACTIVE_CAMERA", () => {
   });
 
   it("two viewports warn once each and a viewport with no camera ever stays silent", async () => {
-    const engine = await boot(true);
+    const engine = await boot("main and minimap");
     const warn = vi.spyOn(engine.logger, "warn");
     await engine.advance(0.016);
 
@@ -95,7 +103,6 @@ describe("CAMERA:NO_ACTIVE_CAMERA", () => {
     await show(engine, "A");
     await show(engine, "B");
 
-    // `minimap` is a viewport of scene A: it is back each time A is shown, and warns once.
     expect(warned(warn)).toEqual(
       [
         [message("main"), { code: "CAMERA:NO_ACTIVE_CAMERA", hint: HINT }],
@@ -105,8 +112,8 @@ describe("CAMERA:NO_ACTIVE_CAMERA", () => {
   });
 
   it("a second engine warns once of its own", async () => {
-    const first = await boot(false);
-    const second = await boot(false);
+    const first = await boot("main");
+    const second = await boot("main");
     const firstWarn = vi.spyOn(first.logger, "warn");
     const secondWarn = vi.spyOn(second.logger, "warn");
     await first.advance(0.016);
@@ -126,22 +133,22 @@ describe("CAMERA:NO_ACTIVE_CAMERA", () => {
   });
 
   it("a scene viewport removed with its camera logs nothing and main still warns once", async () => {
-    const engine = await boot(true);
+    const engine = await boot("main and side");
     const warn = vi.spyOn(engine.logger, "warn");
     const deactivated: string[] = [];
     engine.hooks.hook("camera:deactivate", (payload) => void deactivated.push(payload.viewportId));
     await engine.advance(0.016);
-    expect(engine.inject("viewportManager").get("minimap")).not.toBeUndefined();
+    expect(engine.inject("viewportManager").get("side")).not.toBeUndefined();
 
     await show(engine, "B");
 
     expect({
-      minimapKept: engine.inject("viewportManager").get("minimap") !== undefined,
+      sideKept: engine.inject("viewportManager").get("side") !== undefined,
       deactivated: [...deactivated].sort(),
       warned: warn.mock.calls.map((call) => call[0]),
     }).toEqual({
-      minimapKept: false,
-      deactivated: ["main", "minimap"],
+      sideKept: false,
+      deactivated: ["main", "side"],
       warned: [message("main")],
     });
   });
