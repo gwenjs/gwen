@@ -29,9 +29,6 @@ export default defineGwenModule({
       uses: [
         { call: "useCamera", from: "@gwenjs/camera-core", ...REAL },
         { call: "addCameraShake", from: "@gwenjs/camera-core", argument: 3, ...REAL },
-        { call: "use2DCamera", from: "@gwenjs/camera2d", ...REAL },
-        { call: "use3DCamera", from: "@gwenjs/camera3d", ...REAL },
-        { call: "getCamera3dHandle", from: "@gwenjs/camera3d", ...REAL },
         { import: "setCameraClock", from: "@gwenjs/camera-core", what: "`setCameraClock`" },
       ],
     },
