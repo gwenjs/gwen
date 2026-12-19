@@ -3,22 +3,11 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { isDirectory, isFile, repoRoot } from "../src/deprecated-walker.js";
 import { extractFences } from "../src/fences.js";
+import { wrongBlockLines } from "./helpers/augmentation.js";
 
 const SKIP_DIR = new Set(["superpowers", "node_modules", ".vitepress"]);
 
-/** The contract interfaces whose only augmentation target is `@gwenjs/schema`. */
-const CONTRACTS = [
-  "GwenRuntimeHooks",
-  "GwenProvides",
-  "GwenModuleOptions",
-  "GwenPrefabExtensions",
-  "GwenSceneExtensions",
-  "GwenUIExtensions",
-];
-
 const WRONG_TARGET = /declare\s+module\s+['"]@gwenjs\/(?:core|app)['"]/;
-const WRONG_BLOCK = /declare\s+module\s+['"]@gwenjs\/(?:core|app)['"]\s*\{/g;
-const CONTRACT_DECLARATION = new RegExp(`interface\\s+(?:${CONTRACTS.join("|")})\\b`);
 
 function walkDocs(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
@@ -42,33 +31,11 @@ function scannedFiles(): string[] {
   return out;
 }
 
-/** Index of the `}` that closes the `{` at `open`, or -1. */
-function matchBrace(code: string, open: number): number {
-  let depth = 0;
-  for (let i = open; i < code.length; i += 1) {
-    if (code[i] === "{") depth += 1;
-    else if (code[i] === "}") {
-      depth -= 1;
-      if (depth === 0) return i;
-    }
-  }
-  return -1;
-}
-
 /** `line` of each fenced `declare module "@gwenjs/core|app"` block that declares a contract. */
 function fenceHits(markdown: string, file: string): string[] {
   const hits: string[] = [];
   for (const fence of extractFences(markdown, file)) {
-    WRONG_BLOCK.lastIndex = 0;
-    let match: RegExpExecArray | null;
-    while ((match = WRONG_BLOCK.exec(fence.code)) !== null) {
-      const open = match.index + match[0].length - 1;
-      const close = matchBrace(fence.code, open);
-      const body = fence.code.slice(open, close === -1 ? undefined : close);
-      if (!CONTRACT_DECLARATION.test(body)) continue;
-      const offset = fence.code.slice(0, match.index).split("\n").length;
-      hits.push(`${file}:${fence.line + offset}`);
-    }
+    for (const line of wrongBlockLines(fence.code)) hits.push(`${file}:${fence.line + line}`);
   }
   return hits;
 }
