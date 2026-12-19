@@ -100,6 +100,13 @@ export interface GwenFeatureDeclaration {
   /** The feature is also on when one of these features is on. */
   readonly with?: readonly string[];
   /**
+   * The module fixes the feature to `false`, as `features.<name>: false` would. A use of it, a
+   * module that needs it, or `features.<name>: true` is then a build error (`VITE:FEATURE_OFF`).
+   * Meant for a module whose `features` function reads its options: `off: true` when an option
+   * turns the feature off. Only `true` is valid. Allowed with or without `flag`.
+   */
+  readonly off?: true;
+  /**
    * Packages that implement the feature: `uses` is not read in their files.
    * The package of the module (`meta.name`) is always one of them.
    */

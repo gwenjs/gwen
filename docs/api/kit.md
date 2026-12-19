@@ -56,6 +56,39 @@ The code is `<NAMESPACE>:FEATURE_DISABLED` (`AUDIO:FEATURE_DISABLED` above). The
 
 The rule for satellite error codes: one namespace per package, listed in `GWEN_ERROR_NAMESPACES` of `@gwenjs/schema` with its docs base. The disabled code is always `<NAMESPACE>:FEATURE_DISABLED`. A namespace the table does not hold, or an empty argument, throws `KIT:FEATURE_DISABLED_INVALID`. The `error-prefix` check of `@gwenjs/plugin-conformance` reports a `featureDisabled` call whose namespace is not the `gwen.errorPrefix` of the package.
 
+## Module features
+
+`features` of `defineGwenModule` lists the optional features a module owns or needs. It is a list, or a function of the resolved options (user values over `defaults`; `defaults` alone when the user writes no section). `@gwenjs/app` calls the function once per module run, so two `GwenApp`s with two option sets keep two lists.
+
+```ts
+import { defineGwenModule } from "@gwenjs/kit/module";
+
+export default defineGwenModule<{ timeScale: boolean }>({
+  meta: { name: "@gwenjs/audio", configKey: "audio" },
+  defaults: { timeScale: true },
+  features(options) {
+    if (!options.timeScale)
+      return [{ name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", off: true }];
+    return [
+      {
+        name: "audioTimeScale",
+        flag: "__GWEN_AUDIO_TIMESCALE__",
+        uses: [
+          { call: "playSound", from: "@gwenjs/audio", argument: 1, option: "followTimeScale" },
+        ],
+      },
+    ];
+  },
+  setup() {},
+});
+```
+
+`off: true` fixes the feature to `false`, as `features.audioTimeScale: false` of `gwen.config.ts` does. It works with or without a `flag`. Any other value of `off` is an `APP:CONFIG_INVALID` issue at `<module>.features.<name>`.
+
+- A use of the feature in the game, or a module that needs it, fails the build with `VITE:FEATURE_OFF`. The message names the module. The hint says to change the module option or remove the use, never to set `features.<name>` to `true`.
+- `features.<name>: true` against a module that turns it off fails with `VITE:FEATURE_OFF`. `features.<name>: false` is no error.
+- A function that throws, or returns something other than an array, is an `APP:CONFIG_INVALID` issue at `<module>.features`, owner the module.
+
 ## `@gwenjs/kit/plugin`
 
 Plugin authoring utilities and schema type re-exports.

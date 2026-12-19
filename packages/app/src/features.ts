@@ -22,6 +22,8 @@ export interface ModuleFeature {
   readonly required: boolean;
   /** The define the runtime reads. Present when the module owns the feature. */
   readonly flag?: string;
+  /** The module fixes the feature to `false`. Absent when it does not. */
+  readonly off?: true;
   readonly uses: readonly GwenFeatureRule[];
   readonly with: readonly string[];
   readonly packages: readonly string[];
@@ -98,6 +100,7 @@ function declared(
   const bad = (expected: string, value: unknown) =>
     issues.push(issue(path, expected, value, module));
   const flag = declaration["flag"];
+  const off = declaration["off"];
   const uses = listOf(declaration["uses"], isRule);
   const withNames = listOf(declaration["with"], isText);
   const packages = listOf(declaration["packages"], isText);
@@ -106,6 +109,7 @@ function declared(
   if (packages === undefined) bad("packages: an array of package names", declaration["packages"]);
   if (flag !== undefined && !(typeof flag === "string" && FLAG_FORM.test(flag)))
     bad('a flag "__GWEN_<NAME>__"', flag);
+  if (off !== undefined && off !== true) bad("off: true", off);
   const base = {
     name,
     module,
@@ -114,22 +118,64 @@ function declared(
     with: withNames ?? [],
     packages: packages ?? [],
   };
-  return typeof flag === "string" ? { ...base, flag } : base;
+  const entry = typeof flag === "string" ? { ...base, flag } : base;
+  return off === true ? { ...entry, off } : entry;
+}
+
+/**
+ * The list a module declares, as a list. A function gets the resolved `options`. A function that
+ * throws, or a value that is not a list, pushes an issue and gives `[]`.
+ */
+function listOfModule(
+  mod: GwenModule,
+  options: Record<string, unknown>,
+  issues: GwenConfigIssue[],
+): readonly unknown[] {
+  const module = mod.meta.name;
+  const bad = (received: string) =>
+    issues.push({
+      path: `${module}.features`,
+      expected: "a list of features, or a function of the options that returns one",
+      received,
+      owner: module,
+    });
+  const features = mod.features;
+  if (features === undefined) return [];
+  let result: unknown = features;
+  if (typeof features === "function") {
+    try {
+      result = features(options);
+    } catch (error) {
+      bad(`a function that threw: ${error instanceof Error ? error.message : String(error)}`);
+      return [];
+    }
+  }
+  if (!Array.isArray(result)) {
+    bad(formatReceived(result));
+    return [];
+  }
+  return result;
 }
 
 /**
  * The features the modules declare, in module order, and the issues they raise: a flag for an
  * engine feature, a feature or a flag with two owners, a malformed declaration, a bare name no
- * module owns. Only a declaration with a `flag` owns a name.
+ * module owns. Only a declaration with a `flag` owns a name. A `features` function is called
+ * once per module, with `optionsOf(module)`, and both passes read that result.
  */
-export function moduleFeatures(modules: readonly GwenModule[]): ModuleFeaturePlan {
+export function moduleFeatures(
+  modules: readonly GwenModule[],
+  optionsOf: (mod: GwenModule) => Record<string, unknown>,
+): ModuleFeaturePlan {
   const issues: GwenConfigIssue[] = [];
+  const lists = new Map<GwenModule, readonly unknown[]>();
+  for (const mod of modules) lists.set(mod, listOfModule(mod, optionsOf(mod), issues));
   const known: string[] = [...GWEN_ENGINE_FEATURES];
   const owners = new Map<string, string>();
   const flags = new Map<string, { module: string; name: string }>();
   for (const mod of modules) {
     const module = mod.meta.name;
-    for (const item of mod.features ?? []) {
+    for (const item of lists.get(mod) ?? []) {
       if (!isPlainRecord(item) || typeof item["name"] !== "string") continue;
       const name = item["name"];
       const flag = item["flag"];
@@ -172,7 +218,7 @@ export function moduleFeatures(modules: readonly GwenModule[]): ModuleFeaturePla
   const entries: ModuleFeature[] = [];
   for (const mod of modules) {
     const module = mod.meta.name;
-    for (const item of mod.features ?? []) {
+    for (const item of lists.get(mod) ?? []) {
       if (typeof item === "string") {
         if (!known.includes(item))
           issues.push(issue(`${module}.features.${item}`, nameList(known), item, module));

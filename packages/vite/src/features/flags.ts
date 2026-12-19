@@ -21,7 +21,10 @@ export type FeaturesOption = Readonly<Record<string, boolean | undefined>>;
 export interface FeaturePlan {
   readonly table: readonly FeatureEntry[];
   /** Features with a value before the scan, and why. */
-  readonly fixed: ReadonlyMap<string, { readonly on: boolean; readonly why: string }>;
+  readonly fixed: ReadonlyMap<
+    string,
+    { readonly on: boolean; readonly why: string; readonly module?: string }
+  >;
   /** The rules the modules declare, for the scan. */
   readonly rules: readonly DeclaredRule[];
 }
@@ -40,15 +43,30 @@ function featureOff(what: string, fix: string): GwenError {
   });
 }
 
+/**
+ * The way out of a feature fixed `false`. A module that turned it off is not undone in
+ * `gwen.config.ts`: `features.<name>: true` fails against it. The way out is its option.
+ */
+function wayOut(own: { readonly module?: string }, name: string, thing: string): string {
+  if (own.module === undefined)
+    return `Set features.${name} to true in gwen.config.ts, or ${thing}.`;
+  return `Change the module option that turns "${name}" off in "${own.module}", or ${thing}.`;
+}
+
 /** A feature the config sets to `false` while `source`, which it follows, is on. */
-function sourceOn(why: string, source: string, cause: string, entry: FeatureEntry): GwenError {
+function sourceOn(
+  own: { readonly why: string; readonly module?: string },
+  source: string,
+  cause: string,
+  entry: FeatureEntry,
+): GwenError {
   const owner =
     entry.owner === "engine"
       ? ""
       : `The module "${entry.owner}" owns "${entry.name}", which follows "${source}": `;
   return featureOff(
-    `${owner}${why}, but "${source}" is on: ${cause}.`,
-    `Set features.${entry.name} to true in gwen.config.ts, or remove what turns "${source}" on.`,
+    `${owner}${own.why}, but "${source}" is on: ${cause}.`,
+    wayOut(own, entry.name, `remove what turns "${source}" on`),
   );
 }
 
@@ -79,10 +97,28 @@ export function planFeatures(
   modules: readonly ModuleFeatureInput[] = [],
 ): FeaturePlan {
   const table = tableOf(modules);
-  const fixed = new Map<string, { on: boolean; why: string }>();
+  const fixed = new Map<string, { on: boolean; why: string; module?: string }>();
   for (const [name, on] of Object.entries(option)) {
     if (on === undefined) continue;
     fixed.set(name, { on, why: `features.${name} is ${String(on)} in the config` });
+  }
+  // A module that turns a feature off: checked before the modules that need it.
+  for (const feature of modules) {
+    if (feature.off !== true) continue;
+    const own = fixed.get(feature.name);
+    const why = `the module "${feature.module}" turns "${feature.name}" off`;
+    if (own?.on === true) {
+      throw featureOff(
+        `${own.why}, but ${why}.`,
+        wayOut(
+          { module: feature.module },
+          feature.name,
+          `remove features.${feature.name} from gwen.config.ts`,
+        ),
+      );
+    }
+    if (own?.module === undefined)
+      fixed.set(feature.name, { on: false, why, module: feature.module });
   }
   for (const feature of modules) {
     if (!feature.required) continue;
@@ -92,7 +128,7 @@ export function planFeatures(
     } else if (!own.on) {
       throw featureOff(
         `The module "${feature.module}" needs the feature "${feature.name}", but ${own.why}.`,
-        `Set features.${feature.name} to true in gwen.config.ts, or remove the module "${feature.module}".`,
+        wayOut(own, feature.name, `remove the module "${feature.module}"`),
       );
     }
   }
@@ -102,7 +138,7 @@ export function planFeatures(
     else if (!scenes.on) {
       throw featureOff(
         `src/scenes needs the feature "scenes", but ${scenes.why}.`,
-        "Set features.scenes to true in gwen.config.ts, or remove src/scenes.",
+        wayOut(scenes, "scenes", "remove src/scenes"),
       );
     }
   }
@@ -114,7 +150,7 @@ export function planFeatures(
     if (own === undefined || own.on) continue;
     for (const source of entry.with) {
       const found = fixed.get(source);
-      if (found?.on === true) throw sourceOn(own.why, source, found.why, entry);
+      if (found?.on === true) throw sourceOn(own, source, found.why, entry);
     }
   }
   const rules = modules.flatMap((feature) =>
@@ -148,7 +184,7 @@ export function resolveFeatures(
       if (use.doubt) continue;
       throw featureOff(
         `${use.file}:${use.line} uses ${use.what}, but ${fixed.why}.`,
-        `Set features.${use.feature} to true in gwen.config.ts, or remove this use.`,
+        wayOut(fixed, use.feature, "remove this use"),
       );
     }
     const known = on.get(use.feature);
@@ -165,7 +201,7 @@ export function resolveFeatures(
       if (own?.on === false) {
         const cause = sure === undefined ? undefined : on.get(sure);
         if (sure !== undefined && cause !== undefined) {
-          throw sourceOn(own.why, sure, cause.text, entry);
+          throw sourceOn(own, sure, cause.text, entry);
         }
         continue;
       }
