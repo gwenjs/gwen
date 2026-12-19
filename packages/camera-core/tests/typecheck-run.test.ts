@@ -87,8 +87,8 @@ afterEach(() => {
   for (const root of fixtures.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-// The nested run is the same in the dev and prod projects: run it once.
-describe.runIf(__GWEN_DEV__)("camera-core typecheck run", () => {
+// The dev and prod projects both run this test. Each run has its own temp dir, so they never meet.
+describe("camera-core typecheck run", () => {
   it("a wrong expectTypeOf in tests/types fails vitest run", { timeout: 60_000 }, () => {
     const wrong = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<number>();"));
     expect(wrong.output).toContain("assertion.test-d.ts");
