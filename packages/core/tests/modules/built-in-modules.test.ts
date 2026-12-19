@@ -36,7 +36,7 @@ async function recorded(setup: (kit: GwenKit) => void | Promise<void>): Promise<
 }
 
 describe("built-in scene and tween modules", () => {
-  it("the tween module declares bootstrap", async () => {
+  it("scene and tween modules declare bootstrap", async () => {
     expect(await recorded((kit) => tweenModule.setup({ poolSize: 256 }, kit))).toEqual([
       {
         src: "@gwenjs/core/bootstrap",
@@ -52,7 +52,7 @@ describe("built-in scene and tween modules", () => {
     expect(await recorded((kit) => sceneModule.setup({}, kit))).toEqual([]);
   });
 
-  it("the declared name and provides equal those of the plugin instance", async () => {
+  it("the declared name and provides equal those of the plugin instances", async () => {
     const mod = await import("../../src/bootstrap.js");
     expect(await recorded((kit) => tweenModule.setup({ poolSize: 256 }, kit))).toMatchObject([
       { name: mod.TweenPlugin().name, provides: mod.TweenPlugin().provides },
