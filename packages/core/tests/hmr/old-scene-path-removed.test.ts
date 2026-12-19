@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
 import * as bootstrap from "../../src/bootstrap.js";
 
 const OLD_PATH = /\b(registerSceneHandles|scene-installs|scene-handles)\b/;
+const DEAD_HELPERS =
+  /\b(linkSceneHeir|sceneHeirOwned|recordSceneOwned|devNoteScenePresence|sceneIsEntered)\b/;
 
 function here(relative: string): string {
   return fileURLToPath(new URL(relative, import.meta.url));
@@ -33,6 +35,14 @@ describe("the old scene install path", () => {
     const named = [here("../../src"), here("../../../vite/src")]
       .flatMap(sourcesOf)
       .filter((path) => OLD_PATH.test(readFileSync(path, "utf8")))
+      .map((path) => relative(here("../../../"), path));
+
+    expect(named).toEqual([]);
+  });
+
+  it("no source of core keeps a helper only the old swap called", () => {
+    const named = sourcesOf(here("../../src"))
+      .filter((path) => DEAD_HELPERS.test(readFileSync(path, "utf8")))
       .map((path) => relative(here("../../../"), path));
 
     expect(named).toEqual([]);
