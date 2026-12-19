@@ -30,7 +30,7 @@ function acceptBox(options: Partial<BoxColliderOptions3D>): void {
 
 describe("physics3d options accept physics2d options", () => {
   it("a 2D static body options value fits StaticBodyOptions3D", () => {
-    const prove = (options: StaticBodyOptions): void => {
+    const prove = (options: StaticBodyOptions<"2d">): void => {
       acceptStatic(options);
     };
     expectTypeOf(prove).toBeFunction();
