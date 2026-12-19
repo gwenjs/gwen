@@ -4,7 +4,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { GwenEngine, GwenPlugin } from "../src/index.js";
 import { createEngine } from "../src/node.js";
-import { defineScene, defineSceneRouter, useSceneRouter } from "../src/scene-entry.js";
+import { startScenes } from "../src/bootstrap.js";
+import { defineScene, useScenes } from "../src/scene-entry.js";
 import { defineComponent, Types } from "../src/schema.js";
 import { countHookListeners } from "../src/engine/hook-dispatch.js";
 
@@ -21,34 +22,27 @@ afterEach(async () => {
   for (const engine of pending) await engine.stop();
 });
 
-function routerOf() {
-  const Menu = defineScene("Menu", () => {});
-  const Game = defineScene("Game", () => {});
-  const Pause = defineScene("Pause", () => {});
-  return defineSceneRouter({
-    initial: "menu",
-    routes: {
-      menu: { scene: Menu, on: { PLAY: "game" } },
-      game: { scene: Game, on: { PAUSE: "pause" } },
-      pause: { scene: Pause, overlay: true, on: { RESUME: "game" } },
-    },
-  });
+/** The scenes of the test: `Menu` and `Game` are plain, `Pause` is a modal overlay. */
+function manifest(registry: { register(scene: ReturnType<typeof defineScene>): void }): void {
+  registry.register(defineScene("Menu", () => {}));
+  registry.register(defineScene("Game", () => {}));
+  registry.register(defineScene("Pause", () => {}, { overlay: "modal" }));
 }
 
 describe.runIf(__GWEN_DEV__)("introspection scenes", () => {
   it("initial enter, transition, overlay push and pop give the expected stack", async () => {
     const engine = await open();
-    const nav = engine.run(() => useSceneRouter(routerOf()));
     const intro = engine.tryInject("introspection");
-    expect(intro?.snapshot()?.scenes).toEqual([]);
+    expect(intro).toBeDefined();
     if (intro === undefined) return;
-    await engine.hooks.callHook("scene:enter", "Menu");
+    await startScenes(engine, manifest, "Menu");
+    const nav = engine.run(() => useScenes());
     expect(intro.snapshot().scenes).toEqual(["Menu"]);
-    await nav.send("PLAY");
+    await nav.replace("Game");
     expect(intro.snapshot().scenes).toEqual(["Game"]);
-    await nav.send("PAUSE");
+    await nav.push("Pause");
     expect(intro.snapshot().scenes).toEqual(["Game", "Pause"]);
-    await nav.send("RESUME");
+    await nav.close("Pause");
     expect(intro.snapshot().scenes).toEqual(["Game"]);
   });
 

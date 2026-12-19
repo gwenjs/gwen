@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { startScenes } from "../../src/bootstrap.js";
 import { CoreErrorCodes } from "../../src/errors.generated.js";
 import type { EngineErrorPayload } from "../../src/index.js";
 import type { GwenEngine } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
 import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
-import { defineScene, defineSceneRouter, onEnter, useSceneRouter } from "../../src/scene-entry.js";
+import { defineScene, onEnter, useScenes } from "../../src/scene-entry.js";
+import type { SceneFactory } from "../../src/scene-entry.js";
 
 const engines: GwenEngine[] = [];
 
@@ -32,16 +34,22 @@ afterEach(async () => {
   if (failure) throw failure.error;
 });
 
-/** A two-scene router: `menu` (initial) and `game`, PLAY goes to `game`, BACK returns. */
-function routerFor(game: ReturnType<typeof defineScene>, tag: string) {
+/** Start `engine` on `${tag}Menu` with `scenes` registered beside it. Returns the menu name. */
+async function startOn(
+  engine: GwenEngine,
+  tag: string,
+  ...scenes: SceneFactory[]
+): Promise<string> {
   const menu = defineScene(`${tag}Menu`, () => {});
-  return defineSceneRouter({
-    initial: "menu",
-    routes: {
-      menu: { scene: menu, on: { PLAY: "game" } },
-      game: { scene: game, on: { BACK: "menu" } },
+  await startScenes(
+    engine,
+    (registry) => {
+      registry.register(menu);
+      for (const scene of scenes) registry.register(scene);
     },
-  });
+    menu.sceneName,
+  );
+  return menu.sceneName;
 }
 
 /** Runs `body` while `console.error` records its arguments. Restores it in `finally`. */
@@ -68,11 +76,12 @@ describe("scene onEnter failure", () => {
         throw failure;
       });
     });
-    const router = routerFor(game, "EnterErrSync");
+    await startOn(engine, "EnterErrSync", game);
 
     await engine.run(async () => {
-      const nav = useSceneRouter(router);
-      await nav.send("PLAY").catch(() => {});
+      await useScenes()
+        .replace(game.sceneName)
+        .catch(() => {});
     });
 
     expect(
@@ -96,11 +105,12 @@ describe("scene onEnter failure", () => {
         throw failure;
       });
     });
-    const router = routerFor(game, "EnterErrAsync");
+    await startOn(engine, "EnterErrAsync", game);
 
     await engine.run(async () => {
-      const nav = useSceneRouter(router);
-      await nav.send("PLAY").catch(() => {});
+      await useScenes()
+        .replace(game.sceneName)
+        .catch(() => {});
     });
 
     expect(seen.map((e) => [e.source, e.code, e.cause])).toEqual([
@@ -115,12 +125,13 @@ describe("scene onEnter failure", () => {
         throw new Error("boom");
       });
     });
-    const router = routerFor(game, "EnterErrLog");
+    await startOn(engine, "EnterErrLog", game);
 
     const calls = await recordErrors(async () => {
       await engine.run(async () => {
-        const nav = useSceneRouter(router);
-        await nav.send("PLAY").catch(() => {});
+        await useScenes()
+          .replace(game.sceneName)
+          .catch(() => {});
       });
     });
 
@@ -140,27 +151,18 @@ describe("scene onEnter failure", () => {
     const cleanAgain = defineScene("EnterErrCleanB", () => {
       onEnter(() => {});
     });
-    const menu = defineScene("EnterErrCleanMenu", () => {});
-    const router = defineSceneRouter({
-      initial: "menu",
-      routes: {
-        menu: { scene: menu, on: { A: "clean", B: "bad", C: "again" } },
-        clean: { scene: clean, on: { BACK: "menu" } },
-        bad: { scene: bad, on: { BACK: "menu" } },
-        again: { scene: cleanAgain, on: { BACK: "menu" } },
-      },
-    });
+    const menu = await startOn(engine, "EnterErrClean", clean, bad, cleanAgain);
 
     const counts: number[] = [];
     await engine.run(async () => {
-      const nav = useSceneRouter(router);
-      await nav.send("A");
+      const nav = useScenes();
+      await nav.replace(clean.sceneName);
       counts.push(seen.length);
-      await nav.send("BACK");
-      await nav.send("B").catch(() => {});
+      await nav.replace(menu);
+      await nav.replace(bad.sceneName).catch(() => {});
       counts.push(seen.length);
-      await nav.send("BACK");
-      await nav.send("C");
+      await nav.replace(menu);
+      await nav.replace(cleanAgain.sceneName);
       counts.push(seen.length);
     });
 
@@ -175,21 +177,22 @@ describe("scene onEnter failure", () => {
         if (params?.fail === true) throw new Error("boom");
       });
     });
-    const router = routerFor(game, "EnterErrTwo");
+    await startOn(first.engine, "EnterErrTwo", game);
+    await startOn(second.engine, "EnterErrTwo", game);
 
     await first.engine.run(async () => {
-      await useSceneRouter(router)
-        .send("PLAY", { fail: true })
+      await useScenes()
+        .replace(game.sceneName, { fail: true })
         .catch(() => {});
     });
     await second.engine.run(async () => {
-      await useSceneRouter(router).send("PLAY", { fail: false });
+      await useScenes().replace(game.sceneName, { fail: false });
     });
 
     expect([first.seen.length, second.seen.length]).toEqual([1, 0]);
   });
 
-  it("send still rejects with the onEnter error and the target scene stays current beside one engine:error", async () => {
+  it("send still rejects with the onEnter error and the previous scene stays current beside one engine:error", async () => {
     const { engine, seen } = await boot();
     const failure = new Error("boom");
     const game = defineScene("EnterErrReject", () => {
@@ -197,11 +200,11 @@ describe("scene onEnter failure", () => {
         throw failure;
       });
     });
-    const router = routerFor(game, "EnterErrReject");
+    const menu = await startOn(engine, "EnterErrReject", game);
 
     const outcome = await engine.run(async () => {
-      const nav = useSceneRouter(router);
-      const rejection = await nav.send("PLAY").then(
+      const nav = useScenes();
+      const rejection = await nav.replace(game.sceneName).then(
         () => undefined,
         (error: unknown) => error,
       );
@@ -211,7 +214,7 @@ describe("scene onEnter failure", () => {
     expect({ rejection: outcome.rejection, current: outcome.current, events: seen.length }).toEqual(
       {
         rejection: failure,
-        current: "game",
+        current: menu,
         events: 1,
       },
     );
