@@ -17,10 +17,9 @@ import {
   hotReplaceSystem,
   type GwenHotReport,
 } from "../../src/hmr-entry.js";
-import { registerSceneHandles } from "../../src/bootstrap.js";
+import { startScenes } from "../../src/bootstrap.js";
 import { defineScene } from "../../src/scene/runtime/define-scene.js";
 import { useSystem } from "../../src/scene/runtime/scene-context.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
 import { defineComponent, Types } from "../../src/schema.js";
 import { defineSystem, onUpdate, useService } from "../../src/system/runtime/define-system.js";
 import { createRealEngine } from "./harness.js";
@@ -167,11 +166,10 @@ describe.runIf(__GWEN_DEV__)("hot swaps start clean (real WASM)", () => {
           useSystem(Tick());
         });
       let current = body(0);
-      await handle.engine.use(SceneEnginePlugin());
-      const def = handle.engine.run(() => current({ register() {} }));
-      registerSceneHandles(handle.engine, def.name, def.handles);
-      for (const plugin of def.systems) await handle.engine.use(plugin);
-      await handle.engine.hooks.callHook("scene:enter", def.name);
+      await startScenes(handle.engine, (registry) => registry.register(current), undefined);
+      const navigator = handle.engine.tryInject("scenes");
+      expect(navigator).toBeDefined();
+      await navigator?.replace("P783Room");
       const id = marker(handle.engine);
       await proveClean(
         handle.engine,

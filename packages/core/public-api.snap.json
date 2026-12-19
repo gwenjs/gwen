@@ -362,7 +362,6 @@
       "WasmBridgeImpl",
       "executeAsync",
       "holdWhenHidden",
-      "registerSceneHandles",
       "runScenePreload",
       "sceneRuntimeOf",
       "startScenes"
