@@ -26,8 +26,8 @@ import type { GwenEngine } from "../../src/engine/types/engine";
 import type { ActorPool, ActorPoolDefinition } from "../../src/actor/runtime/pool/types";
 import { useActorPool } from "../../src/actor/runtime/pool/use-actor-pool";
 import { defineScene } from "../../src/scene/index";
-import { defineSceneRouter } from "../../src/router/defines/define-scene-router";
-import { useSceneRouter } from "../../src/router/uses/use-scene-router";
+import { startScenes } from "../../src/bootstrap";
+import { useScenes } from "../../src/scene-entry";
 import { activateTestWasm } from "../helpers/activate-test-wasm";
 import { isEntityDormantOf } from "../helpers/js-callers.mjs";
 import { isEntityDormant } from "../../src/index";
@@ -801,17 +801,17 @@ describe("useActorPool — scene integration", () => {
     });
     const SceneB = defineScene("b", () => {});
 
-    const Router = defineSceneRouter({
-      initial: "a",
-      routes: {
-        a: { scene: SceneA, on: { GO: "b" } },
-        b: { scene: SceneB, on: {} },
+    await startScenes(
+      engine,
+      (registry) => {
+        registry.register(SceneA);
+        registry.register(SceneB);
       },
-    });
+      SceneA.sceneName,
+    );
 
     await engine.run(async () => {
-      const nav = useSceneRouter(Router);
-      await nav.send("GO");
+      await useScenes().replace(SceneB.sceneName);
     });
 
     expect(pool.stats().active).toBe(0);

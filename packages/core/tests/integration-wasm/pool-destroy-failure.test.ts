@@ -18,7 +18,8 @@ import {
   useEntityId,
 } from "../../src/actor/index";
 import type { PoolOptions } from "../../src/actor/index";
-import { defineScene, defineSceneRouter, useSceneRouter } from "../../src/scene-entry";
+import { startScenes } from "../../src/bootstrap";
+import { defineScene, useScenes } from "../../src/scene-entry";
 import { createRealEngine } from "./harness.js";
 
 const Body = defineComponent({
@@ -246,17 +247,17 @@ describe("a pool destroyAll whose release or despawn throws", () => {
         useActorPool(definition);
       });
       const SceneB = defineScene("pool-destroy-failure-b", () => {});
-      const Router = defineSceneRouter({
-        initial: "a",
-        routes: {
-          a: { scene: SceneA, on: { GO: "b" } },
-          b: { scene: SceneB, on: {} },
+      await startScenes(
+        engine,
+        (registry) => {
+          registry.register(SceneA);
+          registry.register(SceneB);
         },
-      });
+        SceneA.sceneName,
+      );
       mode.cleanup.set(at(ids, 0), boom);
       await engine.run(async () => {
-        const nav = useSceneRouter(Router);
-        await nav.send("GO");
+        await useScenes().replace(SceneB.sceneName);
       });
       expect([seen(events), engine.isolated().length, engine.isAlive(at(ids, 0))]).toEqual([
         [[boom, undefined, "scene:beforeLeave"]],

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { CoreErrorCodes, emit } from "../../src/index.js";
 import { createEngine } from "../../src/node.js";
-import { defineScene } from "../../src/scene/runtime/define-scene.js";
-import { defineSceneRouter } from "../../src/router/defines/define-scene-router.js";
-import { useSceneRouter } from "../../src/router/uses/use-scene-router.js";
+import { startScenes } from "../../src/bootstrap.js";
+import { SceneEnginePlugin } from "../../src/scene/engine-plugin.js";
+import { defineScene, useScenes } from "../../src/scene-entry.js";
 import type { GwenErrorPayload } from "@gwenjs/schema";
 
 declare module "@gwenjs/schema" {
@@ -34,38 +34,39 @@ async function flush(): Promise<void> {
 }
 
 describe("rejected callHook sites", () => {
-  it("puts a rejected scene:leave on the error bus during a route change", async () => {
+  it("a rejected scene:leave rejects replace() and puts nothing on the error bus", async () => {
     const tracked = trackRejections();
     const engine = await createEngine();
+    await engine.use(SceneEnginePlugin());
     const events: GwenErrorPayload[] = [];
     engine.errors.on((event) => {
       events.push(event);
     });
     const menu = defineScene("LeaveMenu", () => {});
     const game = defineScene("LeaveGame", () => {});
-    const router = defineSceneRouter({
-      initial: "menu",
-      routes: {
-        menu: { scene: menu, on: { PLAY: "game" } },
-        game: { scene: game, on: {} },
+    await startScenes(
+      engine,
+      (registry) => {
+        registry.register(menu);
+        registry.register(game);
       },
-    });
+      menu.sceneName,
+    );
     engine.hooks.hook("scene:leave", () => Promise.reject(new Error("scene leave failed")));
 
     try {
+      let failure: unknown;
       await engine.run(async () => {
-        await useSceneRouter(router).send("PLAY");
+        try {
+          await useScenes().replace(game.sceneName);
+        } catch (error) {
+          failure = error;
+        }
       });
       await flush();
-      const hit = events.find((event) => event.message === "scene leave failed");
-      expect(hit).toMatchObject({
-        level: "error",
-        code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
-        source: "scene:LeaveMenu",
-        context: { hook: "scene:leave" },
-      });
-      // A rejected callHook does not say which listener failed: no target, no isolation.
-      expect(hit?.target).toBeUndefined();
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure instanceof Error ? failure.message : "").toBe("scene leave failed");
+      expect(events.find((event) => event.message === "scene leave failed")).toBeUndefined();
       expect(engine.isolated()).toEqual([]);
       expect(tracked.unhandled).toEqual([]);
     } finally {
@@ -74,40 +75,45 @@ describe("rejected callHook sites", () => {
     }
   });
 
-  it("puts a rejected scene:leave on the error bus when an overlay closes", async () => {
+  it("a rejected scene:leave rejects back() and removes the overlay from the stack", async () => {
     const tracked = trackRejections();
     const engine = await createEngine();
+    await engine.use(SceneEnginePlugin());
     const events: GwenErrorPayload[] = [];
     engine.errors.on((event) => {
       events.push(event);
     });
     const game = defineScene("OverlayGame", () => {});
-    const pause = defineScene("OverlayPause", () => {});
-    const router = defineSceneRouter({
-      initial: "game",
-      routes: {
-        game: { scene: game, on: { PAUSE: "pause" } },
-        pause: { scene: pause, overlay: true, on: { RESUME: "game" } },
+    const pause = defineScene("OverlayPause", () => {}, { overlay: "modal" });
+    await startScenes(
+      engine,
+      (registry) => {
+        registry.register(game);
+        registry.register(pause);
       },
-    });
-    engine.hooks.hook("scene:leave", () => Promise.reject(new Error("overlay leave failed")));
+      game.sceneName,
+    );
 
     try {
+      let failure: unknown;
+      let opened: readonly string[] = [];
       await engine.run(async () => {
-        const nav = useSceneRouter(router);
-        await nav.send("PAUSE");
-        await nav.send("RESUME");
+        const nav = useScenes();
+        await nav.push(pause.sceneName);
+        opened = [...nav.stack];
+        engine.hooks.hook("scene:leave", () => Promise.reject(new Error("overlay leave failed")));
+        try {
+          await nav.back();
+        } catch (error) {
+          failure = error;
+        }
+        expect(nav.stack).toEqual([game.sceneName]);
       });
       await flush();
-      const hit = events.find((event) => event.message === "overlay leave failed");
-      expect(hit).toMatchObject({
-        level: "error",
-        code: CoreErrorCodes.PLUGIN_RUNTIME_ERROR,
-        source: "scene:OverlayPause",
-        context: { hook: "scene:leave" },
-      });
-      // A rejected callHook does not say which listener failed: no target, no isolation.
-      expect(hit?.target).toBeUndefined();
+      expect(opened).toEqual([game.sceneName, pause.sceneName]);
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure instanceof Error ? failure.message : "").toBe("overlay leave failed");
+      expect(events.find((event) => event.message === "overlay leave failed")).toBeUndefined();
       expect(engine.isolated()).toEqual([]);
       expect(tracked.unhandled).toEqual([]);
     } finally {
