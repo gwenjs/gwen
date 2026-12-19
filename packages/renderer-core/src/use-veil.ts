@@ -84,56 +84,120 @@ type VeilEngine = ReturnType<typeof useEngine>;
 const veils = new WeakMap<VeilEngine, EngineVeil>();
 const clamp01 = (n: number): number => (n > 1 ? 1 : n > 0 ? n : 0);
 
-function createVeil(engine: VeilEngine): EngineVeil {
-  let node: HTMLElement | undefined;
-  let opacity = 0;
-  let color = "#000";
-  let fade: Fade | null = null;
-  let owner: IGwenScope | null = null;
+/**
+ * The state of one engine's veil. A class on purpose: its steps are called as members
+ * (`this.remove()`), never by a local name. A minified bundle gives a local function the short
+ * name of an import (`useService` as `m`), and the feature scan of `@gwenjs/vite` follows calls by
+ * name, not by scope: it would read that local as `useService()` with a key it cannot read and
+ * keep every scene feature in the build.
+ */
+class Veil implements EngineVeil {
+  private node: HTMLElement | undefined;
+  private level = 0;
+  private color = "#000";
+  private fade: Fade | null = null;
+  private owner: IGwenScope | null = null;
   /** The owner ended during a navigation: remove when the hold ends unless a scope takes the veil. */
-  let orphan = false;
-  let untick: (() => void) | undefined;
+  private orphan = false;
+  private untick: (() => void) | undefined;
+  private readonly onTick = (): void => this.step();
 
-  const write = (): void => {
-    if (node !== undefined) node.style.opacity = String(opacity);
-  };
-  /** The tick hook lives while a fade runs or an orphan waits, never longer. */
-  const syncTick = (): void => {
-    if (fade !== null || orphan) {
-      untick ??= engine.hooks.hook("engine:tick", tick);
+  constructor(private readonly engine: VeilEngine) {
+    // Fired once per failed navigation, never per frame.
+    engine.hooks.hook("scene:error", () => {
+      if (this.orphan) this.remove();
+    });
+    engine.hooks.hook("engine:stop", () => this.remove());
+  }
+
+  opacity(): number {
+    return this.level;
+  }
+
+  visible(): boolean {
+    return this.node !== undefined;
+  }
+
+  show(scope: IGwenScope | null, options: SceneVeilOptions): void {
+    this.endFade();
+    this.take(scope);
+    if (options.color !== undefined) this.color = options.color;
+    this.level = clamp01(options.opacity ?? (this.node === undefined ? 1 : this.level));
+    this.ensureNode(options.blockInput ?? (this.node === undefined ? true : undefined));
+    this.write();
+    this.syncTick();
+  }
+
+  fadeTo(scope: IGwenScope | null, target: number, seconds: number): Promise<void> {
+    this.endFade();
+    this.take(scope);
+    this.ensureNode(this.node === undefined ? true : undefined);
+    this.write();
+    return new Promise<void>((resolve) => {
+      this.fade = { from: this.level, to: clamp01(target), seconds, elapsed: 0, resolve };
+      this.syncTick();
+    });
+  }
+
+  release(scope: IGwenScope): void {
+    if (this.owner !== scope) return;
+    if (this.engine.time.simulationHoldReasons.includes("navigation")) {
+      this.orphan = true;
+      this.syncTick();
     } else {
-      untick?.();
-      untick = undefined;
+      this.remove();
     }
-  };
-  const endFade = (): void => {
-    const live = fade;
-    fade = null;
+  }
+
+  remove(): void {
+    this.endFade();
+    this.node?.remove();
+    this.node = undefined;
+    this.level = 0;
+    this.orphan = false;
+    this.owner = null;
+    this.syncTick();
+  }
+
+  private write(): void {
+    if (this.node !== undefined) this.node.style.opacity = String(this.level);
+  }
+
+  /** The tick hook lives while a fade runs or an orphan waits, never longer. */
+  private syncTick(): void {
+    if (this.fade !== null || this.orphan) {
+      this.untick ??= this.engine.hooks.hook("engine:tick", this.onTick);
+    } else {
+      this.untick?.();
+      this.untick = undefined;
+    }
+  }
+
+  private endFade(): void {
+    const live = this.fade;
+    this.fade = null;
     live?.resolve();
-  };
-  const remove = (): void => {
-    endFade();
-    node?.remove();
-    node = undefined;
-    opacity = 0;
-    orphan = false;
-    owner = null;
-    syncTick();
-  };
+  }
+
   /** `scope` takes the veil. No scope (`engine.run` outside any scope): the owner does not change. */
-  const take = (scope: IGwenScope | null): void => {
-    orphan = false;
-    if (scope !== null) owner = scope;
-  };
+  private take(scope: IGwenScope | null): void {
+    this.orphan = false;
+    if (scope !== null) this.owner = scope;
+  }
+
   /** The root of the render host: the veil sits in it, above the layers. */
-  const root = (): HTMLElement | undefined =>
-    engine.tryInject("layerManager")?.root ??
-    (typeof document === "undefined" ? undefined : document.body);
-  const ensureNode = (blockInput: boolean | undefined): void => {
-    if (node === undefined) {
-      const parent = root();
+  private root(): HTMLElement | undefined {
+    return (
+      this.engine.tryInject("layerManager")?.root ??
+      (typeof document === "undefined" ? undefined : document.body)
+    );
+  }
+
+  private ensureNode(blockInput: boolean | undefined): void {
+    if (this.node === undefined) {
+      const parent = this.root();
       if (parent === undefined) return;
-      node = parent.ownerDocument.createElement("div");
+      const node = parent.ownerDocument.createElement("div");
       node.setAttribute("data-gwen-veil", "");
       node.setAttribute("aria-hidden", "true");
       node.style.position = "absolute";
@@ -141,67 +205,30 @@ function createVeil(engine: VeilEngine): EngineVeil {
       node.style.zIndex = "2147483647";
       node.style.pointerEvents = "auto";
       parent.appendChild(node);
+      this.node = node;
     }
-    if (blockInput !== undefined) node.style.pointerEvents = blockInput ? "auto" : "none";
-    node.style.backgroundColor = color;
-  };
-  function tick(): void {
-    if (orphan && !engine.time.simulationHoldReasons.includes("navigation")) {
-      remove();
+    if (blockInput !== undefined) this.node.style.pointerEvents = blockInput ? "auto" : "none";
+    this.node.style.backgroundColor = this.color;
+  }
+
+  private step(): void {
+    if (this.orphan && !this.engine.time.simulationHoldReasons.includes("navigation")) {
+      this.remove();
       return;
     }
-    const live = fade;
+    const live = this.fade;
     if (live === null) return;
-    live.elapsed += engine.time.realDeltaTime;
+    live.elapsed += this.engine.time.realDeltaTime;
     // 1e-9: fifteen frames of 1/60 s must end a 0.25 s fade, whatever the float sum says.
     const t = live.seconds <= 0 ? 1 : clamp01((live.elapsed + 1e-9) / live.seconds);
-    opacity = t === 1 ? live.to : live.from + (live.to - live.from) * t;
-    write();
+    this.level = t === 1 ? live.to : live.from + (live.to - live.from) * t;
+    this.write();
     if (t < 1) return;
-    fade = null;
-    if (live.to === 0) remove();
-    else syncTick();
+    this.fade = null;
+    if (live.to === 0) this.remove();
+    else this.syncTick();
     live.resolve();
   }
-  // Fired once per failed navigation, never per frame.
-  engine.hooks.hook("scene:error", () => {
-    if (orphan) remove();
-  });
-  engine.hooks.hook("engine:stop", remove);
-
-  return {
-    opacity: () => opacity,
-    visible: () => node !== undefined,
-    show(scope, options) {
-      endFade();
-      take(scope);
-      if (options.color !== undefined) color = options.color;
-      opacity = clamp01(options.opacity ?? (node === undefined ? 1 : opacity));
-      ensureNode(options.blockInput ?? (node === undefined ? true : undefined));
-      write();
-      syncTick();
-    },
-    fadeTo(scope, target, seconds) {
-      endFade();
-      take(scope);
-      ensureNode(node === undefined ? true : undefined);
-      write();
-      return new Promise<void>((resolve) => {
-        fade = { from: opacity, to: clamp01(target), seconds, elapsed: 0, resolve };
-        syncTick();
-      });
-    },
-    release(scope) {
-      if (owner !== scope) return;
-      if (engine.time.simulationHoldReasons.includes("navigation")) {
-        orphan = true;
-        syncTick();
-      } else {
-        remove();
-      }
-    },
-    remove,
-  };
 }
 
 /**
@@ -212,7 +239,7 @@ function createVeil(engine: VeilEngine): EngineVeil {
 export function useVeil(): SceneVeil {
   const engine = useEngine("useVeil");
   let veil = veils.get(engine);
-  if (veil === undefined) veils.set(engine, (veil = createVeil(engine)));
+  if (veil === undefined) veils.set(engine, (veil = new Veil(engine)));
   const shared = veil;
   const scope = getCurrentScope();
   scope?.onCleanup(() => shared.release(scope));
@@ -225,6 +252,6 @@ export function useVeil(): SceneVeil {
     },
     show: (options = {}) => shared.show(scope, options),
     fadeTo: (target, seconds) => shared.fadeTo(scope, target, seconds),
-    hide: shared.remove,
+    hide: () => shared.remove(),
   };
 }
