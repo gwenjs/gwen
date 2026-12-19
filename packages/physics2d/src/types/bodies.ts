@@ -44,17 +44,6 @@ export interface ColliderOptions {
 
 export type ColliderShape = "box" | "ball";
 
-export interface StaticBodyOptions {
-  /** Collider shape type. @default 'box' */
-  shape?: ColliderShape;
-  /** Collision layer. Name, bitmask, or a list of either. @default undefined */
-  layer?: LayerSelector;
-  /** Collision mask. Name, bitmask, or a list of either. @default undefined */
-  mask?: LayerSelector;
-  /** Whether this body is a sensor. @default false */
-  isSensor?: boolean;
-}
-
 export interface StaticBodyHandle {
   /** Unique body ID assigned by the physics engine. */
   readonly bodyId: number;
@@ -77,29 +66,6 @@ export interface StaticBodyHandle {
    * @throws {PhysicsStaleEntityError} `PHYSICS2D:STALE_ENTITY` when the actor is despawned.
    */
   teleport(x: number, y: number): void;
-}
-
-export interface DynamicBodyOptions {
-  /** Collider shape type. @default 'box' */
-  shape?: ColliderShape;
-  /** Collision layer. Name, bitmask, or a list of either. @default undefined */
-  layer?: LayerSelector;
-  /** Collision mask. Name, bitmask, or a list of either. @default undefined */
-  mask?: LayerSelector;
-  /** Mass of the body. @default 1 */
-  mass?: number;
-  /** Linear damping factor. @default 0 */
-  linearDamping?: number;
-  /** Angular damping factor. @default 0 */
-  angularDamping?: number;
-  /**
-   * Lock the body's rotation.
-   * Passed through to `Physics2DAPI.addRigidBody`, including when `enable()` rebuilds the body.
-   * @default false
-   */
-  fixedRotation?: boolean;
-  /** Gravity scale. @default 1 */
-  gravityScale?: number;
 }
 
 export interface DynamicBodyHandle {
@@ -142,7 +108,11 @@ export interface DynamicBodyHandle {
   teleport(x: number, y: number): void;
 }
 
-export type { KinematicBodyOptions } from "@gwenjs/physics-core";
+export type {
+  DynamicBodyOptions,
+  KinematicBodyOptions,
+  StaticBodyOptions,
+} from "@gwenjs/physics-core";
 
 /**
  * Runtime handle returned by {@link useKinematicBody} for a 2D kinematic body.

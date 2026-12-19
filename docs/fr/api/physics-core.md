@@ -22,6 +22,8 @@ const pose: KinematicBodyOptions<'2d'> = {
 }
 ```
 
+`StaticBodyOptions<D>` et `DynamicBodyOptions<D>` sont déclarés ici, avec `D` égal à `'2d'` ou `'3d'`. Les options de collider 3D (`BoxColliderOptions<'3d'>`, `SphereColliderOptions<'3d'>`, `CapsuleColliderOptions<'3d'>`) portent aussi `friction` et `restitution`. `@gwenjs/physics2d` ré-exporte les deux types de corps sans les déclarer : écrire `StaticBodyOptions<'2d'>` et `DynamicBodyOptions<'2d'>`.
+
 ## Calques
 
 `defineLayers` renvoie le même objet. Ses valeurs sont des masques (`1 << 0`, `1 << 1`). Les valeurs de `LayerRegistry` et de `PhysicsConfigBase.layers` sont des indices de bit. `LayerRegistry.resolve` transforme un nom en `1 << bit`, conserve un nombre, et combine un tableau par OU. Le registre accepte au plus 32 calques. Un bit est un entier de 0 à 31. Un nom inconnu est une erreur.
