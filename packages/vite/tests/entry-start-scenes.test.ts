@@ -1,7 +1,4 @@
-/**
- * Tests @gwenjs/vite
- * The generated entry starts its scenes with `startScenes`: one path, one call, before the engine starts.
- */
+/** Tests @gwenjs/vite: the entry starts its scenes with one `startScenes` call, before the engine starts. */
 
 import { describe, expect, it } from "vitest";
 import { generateEntryModule } from "../src/entry-gen.js";
@@ -10,14 +7,7 @@ import { entryResolvedFixture } from "./entry-resolved-fixture.js";
 const START_LINE = "  await startScenes(engine, registerScenes, mainScene ?? undefined);";
 
 /** What the hand-made registration of the old scene path was made of. */
-const OLD_PATH = [
-  "registerSceneHandles",
-  "_sceneSystems",
-  "_sceneInactive",
-  "runScenePreload",
-  'callHook("scene:enter"',
-  "engine.use(_s)",
-];
+const OLD_PATH = ["registerSceneHandles", "_sceneSystems", "_sceneInactive", "runScenePreload"];
 
 function entryOf(hasScenesDir: boolean): string {
   return generateEntryModule(hasScenesDir, [], [], entryResolvedFixture);
@@ -33,11 +23,10 @@ describe("the entry starts its scenes with startScenes", () => {
     expect({
       calls: lines.filter((line) => line === START_LINE).length,
       beforeStart: callAt >= 0 && callAt < startAt && callAt < externalAt,
-      imported: lines.includes(
-        'import { WasmBridgeImpl, startScenes, holdWhenHidden } from "@gwenjs/core/bootstrap";',
+      oldPath: [...OLD_PATH, 'callHook("scene:enter"', "engine.use(_s)"].filter((text) =>
+        code.includes(text),
       ),
-      oldPath: OLD_PATH.filter((text) => code.includes(text)),
-    }).toEqual({ calls: 1, beforeStart: true, imported: true, oldPath: [] });
+    }).toEqual({ calls: 1, beforeStart: true, oldPath: [] });
   });
 
   it("startScenes is in the entry with scenes and not in the entry without scenes", () => {

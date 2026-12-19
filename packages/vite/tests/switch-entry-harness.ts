@@ -1,21 +1,14 @@
-/**
- * Runs the generated entry of a project with scenes on real engines.
- * The entry text and the scenes module text are the ones the plugin generates. Only their imports are
- * bound: the engine factory loads the node wasm, the glue bridge and the visibility hold are
- * inert, and the scene files are the factories the test hands over.
- */
+/** Runs the generated entry and scenes module on real engines. Only their imports are bound; the wasm bridge and the visibility hold are inert. */
 
 import { runInThisContext } from "node:vm";
+import { expect } from "vitest";
 import * as bootstrap from "@gwenjs/core/bootstrap";
-import { createEngine as createNodeEngine } from "@gwenjs/core/node";
+import { createEngine } from "@gwenjs/core/node";
 import type { GwenEngine } from "@gwenjs/core";
-import type { GwenSceneNavigator } from "@gwenjs/schema";
 import type { SceneFactory } from "@gwenjs/core/scene";
+import type { GwenSceneNavigator } from "@gwenjs/schema";
 import { generateEntryModule, generateScenesModule } from "../src/entry-gen.js";
-import type { SceneInfo } from "../src/scanners/index.js";
 import { entryResolvedFixture } from "./entry-resolved-fixture.js";
-
-type Bindings = Record<string, unknown>;
 
 /** The `import` and `export` lines of a generated module, as reads of the `__imports` table. */
 function bound(source: string): string {
@@ -29,94 +22,52 @@ function bound(source: string): string {
     .replace(/^export (function|const) /gm, "$1 ");
 }
 
-async function evaluate(body: string, imports: Bindings, document: object): Promise<unknown> {
-  const run: unknown = runInThisContext(`(async (__imports, document, console) => {\n${body}\n})`);
-  if (typeof run !== "function") throw new Error("the generated module did not compile");
-  const result: unknown = await run(imports, document, { error() {} });
-  return result;
-}
-
-function isScenesModule(value: unknown): value is {
-  registerScenes: (registry: unknown) => void;
-  mainScene: string | undefined;
-} {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "registerScenes" in value &&
-    typeof value.registerScenes === "function" &&
-    "mainScene" in value
-  );
-}
-
-/** The `scenes` module of a project whose `src/scenes` holds `scenes`, main scene `main`. */
-async function scenesModule(scenes: readonly SceneFactory[], main: string) {
-  const infos: SceneInfo[] = scenes.map((scene) => ({
-    file: `/project/src/scenes/${scene.sceneName}.ts`,
-    className: scene.sceneName,
-    sceneName: scene.sceneName,
-    isDefault: false,
-    isFactory: true,
-    isConst: true,
-    relPath: `./scenes/${scene.sceneName}`,
-  }));
-  const imports: Bindings = {};
-  for (const scene of scenes) imports[`./scenes/${scene.sceneName}`] = { [scene.sceneName]: scene };
-  const code = `${bound(generateScenesModule(infos, main))}\nreturn { registerScenes, mainScene };`;
-  const loaded = await evaluate(code, imports, {});
-  if (!isScenesModule(loaded)) throw new Error("the scenes module has no registerScenes");
-  return loaded;
-}
-
-/** Engines the entries made, stopped by `stopEntries`. */
 const engines: GwenEngine[] = [];
 
-/**
- * Run the generated entry once. Resolves with the engine it started (a `loop: "external"` one: the
- * test advances it) and rejects with the fatal text when the entry failed.
- */
+/** Run the generated entry once: the engine it started (`loop: "external"`, the test advances it). */
 export async function runEntry(scenes: readonly SceneFactory[], main: string): Promise<GwenEngine> {
-  const fatal: string[] = [];
-  const document = {
-    createElement: () => ({ style: { cssText: "" }, textContent: "" }),
-    body: {
-      textContent: "",
-      appendChild(element: { textContent: string }) {
-        fatal.push(element.textContent);
-      },
-    },
-  };
-  const made: GwenEngine[] = [];
-  const imports: Bindings = {
+  const imports: Record<string, unknown> = {
     "@gwenjs/core": {
-      createEngine: async () => {
-        const engine = await createNodeEngine({ maxEntities: 64 });
-        made.push(engine);
-        engines.push(engine);
-        return engine;
-      },
+      createEngine: async () => (engines[engines.length] = await createEngine({ maxEntities: 64 })),
     },
     "@gwenjs/core/bootstrap": {
       ...bootstrap,
       WasmBridgeImpl: class {
-        async init(): Promise<void> {}
+        async init() {}
       },
       holdWhenHidden: () => {},
     },
     "@gwenjs/core/wasm/light/factory": {},
     "virtual:gwen/local-plugins": { plugins: [] },
-    "/@gwenjs/gwen-scenes": await scenesModule(scenes, main),
   };
-  const source = generateEntryModule(true, [], [], {
+  for (const { sceneName } of scenes)
+    imports[`./scenes/${sceneName}`] = {
+      [sceneName]: scenes.find((s) => s.sceneName === sceneName),
+    };
+  const infos = scenes.map(({ sceneName }) => ({
+    file: "",
+    className: sceneName,
+    sceneName,
+    isDefault: false,
+    isFactory: true,
+    isConst: true,
+    relPath: `./scenes/${sceneName}`,
+  }));
+  const resolved = {
     ...entryResolvedFixture,
     engine: { variant: "light", loop: "external" },
-  });
-  const body = bound(source).replace(/^bootstrap\(\)\.catch\(/m, "return bootstrap().catch(");
-  await evaluate(body, imports, document);
-  const engine = made[0];
-  if (fatal.length > 0 || engine === undefined) {
-    throw new Error(fatal.join("\n") || "the entry made no engine");
-  }
+  } as const;
+  const body = bound(generateEntryModule(true, [], [], resolved))
+    .replace(
+      /^const \{ registerScenes, mainScene \} = .*$/m,
+      bound(generateScenesModule(infos, main)),
+    )
+    .replace(/^bootstrap\(\)\.catch/m, "return bootstrap();");
+  const run: unknown = runInThisContext(`(async (__imports, document) => {\n${body}\n})`);
+  if (typeof run !== "function") throw new Error("the generated entry did not compile");
+  await run(imports, {});
+  const engine = engines.at(-1);
+  if (engine === undefined) throw new Error("the entry made no engine");
   return engine;
 }
 
@@ -127,7 +78,10 @@ export async function stopEntries(): Promise<void> {
   if (failed) throw failed.reason;
 }
 
-/** The `scenes` navigator of an engine the entry started. A missing one is the failure to read. */
-export function navigatorOf(engine: GwenEngine): GwenSceneNavigator | undefined {
-  return engine.tryInject("scenes");
+/** The `scenes` navigator of an engine the entry started. A missing one fails on an assertion. */
+export function navigatorOf(engine: GwenEngine): GwenSceneNavigator {
+  const navigator = engine.tryInject("scenes");
+  expect(navigator).toBeDefined();
+  if (navigator === undefined) throw new Error("no scenes navigator was provided");
+  return navigator;
 }
