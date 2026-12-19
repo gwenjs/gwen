@@ -20,16 +20,7 @@ describe("tuned orders", () => {
       ].map((found) => found[1] ?? "");
       return names.filter((name, at) => names.indexOf(name) === at);
     };
-    const tuned = [
-      "transform",
-      "plugin",
-      "wasm",
-      "component",
-      "engine-state",
-      "actor",
-      "hooks",
-      "scene-router",
-    ];
+    const tuned = ["transform", "plugin", "wasm", "component", "engine-state", "actor", "hooks"];
     expect(classOrder("src/index.ts")).toEqual(tuned);
     const fromErrors = classOrder("src/errors.ts");
     expect(fromErrors[0]).toBe("transform");

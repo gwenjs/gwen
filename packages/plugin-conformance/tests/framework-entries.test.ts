@@ -34,7 +34,6 @@ const EXPECTED: ReadonlyArray<readonly [string, string, string]> = [
   ["@gwenjs/core/system/module", "core", "./system/module"],
   ["@gwenjs/core/actor/module", "core", "./actor/module"],
   ["@gwenjs/core/scene/module", "core", "./scene/module"],
-  ["@gwenjs/core/router/module", "core", "./router/module"],
   ["@gwenjs/core/tween/module", "core", "./tween/module"],
   ["@gwenjs/core/testing", "core", "./testing"],
   ["@gwenjs/core/node", "core", "./node"],
@@ -176,6 +175,16 @@ describe("framework entries", () => {
       );
     }
     expect(FRAMEWORK_ENTRIES["@gwenjs/camera-core"]).toContain("CameraCorePlugin");
+  });
+
+  it("no framework entry names the removed router", () => {
+    const names = Object.values(FRAMEWORK_ENTRIES).flat();
+    expect({
+      entries: Object.keys(FRAMEWORK_ENTRIES).filter((entry) => entry.includes("router")),
+      names: names.filter((name) =>
+        /SceneRouter|^(RouteConfig|EventsOf|StatesOf|TransitionEffect|SceneInput)$/.test(name),
+      ),
+    }).toEqual({ entries: [], names: [] });
   });
 
   it("the generated testing entry lists startScenes and SceneManifestRegistry", () => {

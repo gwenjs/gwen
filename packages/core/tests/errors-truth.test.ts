@@ -11,6 +11,7 @@ const REMOVED = [
   ["KIT:PLUGIN_SETUP_FAILED", "kit-plugin-setup-failed"],
   ["SCHEMA:MODULES_REQUIRED", "schema-modules-required"],
   ["SCHEMA:INVALID_CONFIG", "schema-invalid-config"],
+  ["CORE:INVALID_SCENE_ROUTE", "core-invalid-scene-route"],
 ] as const;
 function readText(rel: string): string {
   return readFileSync(path.join(repo, rel), "utf8");
@@ -73,7 +74,7 @@ describe("error codes match what can be emitted", () => {
       }
     }
   });
-  it("three codes are gone and each page has 273 anchors", () => {
+  it("the scene router code is gone and each page has 272 anchors", () => {
     const schemaValues = Object.values(schema).filter((value) => typeof value === "object");
     for (const rel of PAGES) {
       const page = readText(rel);
@@ -81,8 +82,8 @@ describe("error codes match what can be emitted", () => {
         expect(page.includes(code), `${rel} ${code}`).toBe(false);
         expect(page.includes(`{#${anchor}}`), `${rel} ${anchor}`).toBe(false);
       }
-      // The measured count is 273.
-      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(273);
+      // The measured count is 272.
+      expect([...page.matchAll(/\{#[a-z0-9-]+\}/g)].length, rel).toBe(272);
       const lines = page.split("\n");
       expect(lines.includes("## @gwenjs/schema"), rel).toBe(false);
       const kitEnd = lines.indexOf("<!-- errors-table:end KIT -->");
