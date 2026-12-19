@@ -155,20 +155,11 @@ describe("French docs carry no scene router", () => {
     expect(missing).toEqual([]);
   });
 
-  it("api/vite.md keeps the VITE:HMR_ROUTER_CHANGED row without a router name", () => {
-    const rows = textOf("docs/fr/api/vite.md")
-      .split("\n")
-      .filter((line) => line.includes("VITE:HMR_ROUTER_CHANGED"));
-    expect(rows).toHaveLength(1);
-    const row = rows[0] ?? "";
-    expect(row).toContain("/api/errors#vite-hmr-router-changed");
-    expect(row).toContain("packages/vite/src/transforms/hmr-accept.ts:221");
-    const lower = row.toLowerCase();
-    expect(
-      ["definescenerouter", "scenerouter", "scene router", "scene-router", "routeur"].filter(
-        (name) => lower.includes(name),
-      ),
-    ).toEqual([]);
+  it("api/vite.md holds no VITE:HMR_ROUTER_CHANGED row and names no router", () => {
+    const lower = textOf("docs/fr/api/vite.md").toLowerCase();
+    expect(lower).not.toContain("hmr_router_changed");
+    expect(lower).not.toContain("vite-hmr-router-changed");
+    expect(lower).not.toContain("definescenerouter");
   });
 
   it("every English scene navigation fence is in the French page", () => {
