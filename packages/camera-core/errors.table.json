@@ -136,6 +136,18 @@
       }
     },
     {
+      "name": "NO_ACTIVE_CAMERA",
+      "kind": "warning",
+      "constant": false,
+      "engine": false,
+      "en": {
+        "note": "Warn only, in a dev build, through `engine.logger.warn`. A viewport that had an active camera lost it, and the viewport still exists. Logged once per viewport and per engine, with one `camera:deactivate`. Never thrown. Call `use2DCamera()` or `use3DCamera()` in the scene, or ignore it for a scene with no world (a menu)."
+      },
+      "fr": {
+        "note": "Avertissement seulement, en build dev, par `engine.logger.warn`. Un viewport qui avait une caméra active l'a perdue, et le viewport existe encore. Journalisé une fois par viewport et par moteur, avec un `camera:deactivate`. Jamais levé. Appelez `use2DCamera()` ou `use3DCamera()` dans la scène, ou ignorez-le pour une scène sans monde (un menu)."
+      }
+    },
+    {
       "name": "PERSPECTIVE_FALLBACK",
       "kind": "warning",
       "reserved": true,

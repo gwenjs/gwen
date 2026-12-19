@@ -767,6 +767,10 @@ Cause. `clock: "real"` est utilisé alors que la fonction de build `cameraRealCl
 
 Cause. Un verbe caméra (`addCameraShake`, `clearCameraShake`, `setCameraFollow`, `clearCameraFollow`) a reçu un id détruit ou sans composant `Camera`. Rien n'est écrit. Fix. Ajoutez le composant `Camera` à l'entité, ou passez l'id d'une caméra vivante.
 
+### CAMERA:NO_ACTIVE_CAMERA {#camera-no-active-camera}
+
+Avertissement seulement, en build dev, par `engine.logger.warn`. Un viewport qui avait une caméra active l'a perdue, et le viewport existe encore. Journalisé une fois par viewport et par moteur, avec un `camera:deactivate`. Jamais levé. Appelez `use2DCamera()` ou `use3DCamera()` dans la scène, ou ignorez-le pour une scène sans monde (un menu).
+
 ### CAMERA:PERSPECTIVE_FALLBACK {#camera-perspective-fallback}
 
 Avertissement seulement. Déclaré sur `CameraErrorCodes` et jamais levé (`packages/camera-core/src/errors.ts`).

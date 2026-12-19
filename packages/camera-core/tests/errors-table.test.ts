@@ -13,6 +13,9 @@ const TABLE = "packages/camera-core/errors.table.json";
 const GENERATED = "packages/camera-core/src/errors.generated.ts";
 const PAGES = ["docs/api/errors.md", "docs/fr/api/errors.md"];
 
+/** Codes of the table that live in a log payload only: no constant, so a prod build holds no text of them. */
+const IN_PAYLOAD = ["NO_ACTIVE_CAMERA"];
+
 const RESERVED = ["VIEWPORT_NOT_FOUND", "PERSPECTIVE_FALLBACK", "PRIORITY_CONFLICT"];
 
 const roots: string[] = [];
@@ -149,11 +152,15 @@ describe("camera-core errors table", () => {
       ).toEqual(names);
     }
     const values = Object.values(CameraErrorCodes).map((code) => code.slice("CAMERA:".length));
-    expect([...values].sort()).toEqual([...names].sort());
+    expect([...values].sort()).toEqual(
+      names.filter((name) => !IN_PAYLOAD.includes(String(name))).sort(),
+    );
   });
 
   it("constants keep names and values and come from the generated file", () => {
-    const names = entriesOf(readTable(repo)).map((entry) => entry.name);
+    const names = entriesOf(readTable(repo))
+      .map((entry) => String(entry.name))
+      .filter((name) => !IN_PAYLOAD.includes(name));
     const expected = Object.fromEntries(names.map((name) => [name, `CAMERA:${name}`]));
 
     expect(Object.entries(CameraErrorCodes).sort()).toEqual(Object.entries(expected).sort());
