@@ -5,7 +5,7 @@
  * contexts (e.g. gwen.config.ts bundled by Vite).
  */
 
-import type { GwenBuildHooks, GwenModuleBare, GwenModuleCall } from "@gwenjs/kit/module";
+import type { GwenBuildHooks } from "@gwenjs/kit/module";
 import type { GwenEngineConfig, GwenFeaturesConfig } from "@gwenjs/schema";
 import type {
   GwenModuleOptions,
@@ -62,18 +62,18 @@ export interface GwenLoggerConfig {
 export type { GwenModuleOptions } from "@gwenjs/schema";
 
 /**
- * A module entry in `gwen.config.ts`: the npm package name of the module, the call of a module
- * (`physics2d({ gravity: { y: -9.81 } })`), or the module itself (`physics2d`, no options).
+ * A module entry in `gwen.config.ts` — the npm package name of the module.
  *
- * A string entry takes its options from a top-level key, using the `configKey` declared in the
- * module's `meta`.
+ * Module-specific options are declared as a top-level key in `gwen.config.ts`,
+ * using the `configKey` declared in the module's `meta`.
  *
  * @example
  * ```typescript
- * modules: [physics2d({ gravity: { x: 0, y: -9.81 } }), '@gwenjs/camera2d'],
+ * modules: ['@gwenjs/physics2d'],
+ * physics2d: { gravity: { x: 0, y: -9.81 } }
  * ```
  */
-export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
+export type GwenModuleEntry = string;
 
 /**
  * The full GWEN framework configuration shape.
@@ -92,9 +92,8 @@ export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
  */
 export interface GwenUserConfig extends GwenModuleOptions {
   /**
-   * List of modules to activate. Each entry is the npm package name, the call of a module, or the
-   * module itself — see {@link GwenModuleEntry}. A string entry takes its options from a top-level
-   * key, see {@link GwenModuleOptions}.
+   * List of modules to activate. Each entry is the npm package name.
+   * Module options are declared as a top-level key — see {@link GwenModuleOptions}.
    */
   modules?: GwenModuleEntry[];
 
@@ -167,7 +166,7 @@ export interface GwenUserConfig extends GwenModuleOptions {
 /** Fully resolved config (same shape as user config, with defaults filled in). */
 export type ResolvedGwenConfig = GwenUserConfig & {
   engine: GwenEngineConfig;
-  modules: GwenModuleEntry[];
+  modules: string[];
   logger: GwenLoggerConfig & { minLevel: GwenLogLevel };
 };
 
