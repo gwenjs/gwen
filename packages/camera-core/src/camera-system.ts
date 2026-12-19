@@ -22,7 +22,7 @@ import {
   useQuery,
   type DiscoverablePlugin,
 } from "#gwen/system";
-import { useEngine, emit } from "#gwen/core";
+import { useEngine, useHook, emit } from "#gwen/core";
 import {
   createEntityId,
   entityGeneration,
@@ -41,6 +41,9 @@ import { EMPTY_REFERENCE, readsTransform3D } from "./follow.js";
 import { headingOffset2D, headingOffset3D } from "./follow-heading.js";
 import { getCameraTargetReader, CameraTargetStatus } from "./target-reader.js";
 import { composeShakeRotation, rotateShakeOffset } from "./shake-rotation.js";
+
+/** The game has scenes: a destroyed camera leaves the side stores. Undefined (tests, Node) counts as on. */
+const SCENES = typeof __GWEN_SCENES__ !== "undefined" ? __GWEN_SCENES__ : true;
 
 // Noise function for shake offset — simple deterministic pseudo-random based on trauma
 function shakeOffset(trauma: number, seed: number): number {
@@ -94,6 +97,16 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
   const boundsLookup = useComponentLookup(CameraBounds);
   const shakeLookup = useComponentLookup(CameraShake);
 
+  // A destroyed entity leaves the side stores, whoever destroyed it (scope cleanup, a system,
+  // `engine.destroyEntity`). No per-frame work: the hook runs once per destroyed entity.
+  if (SCENES) {
+    useHook("entity:destroy", (id) => {
+      cameraStores.viewports.delete(id);
+      cameraStores.paths.delete(id);
+      cameraStores.matrices.delete(id);
+    });
+  }
+
   // per-viewport tracking for semantic hook emission
   const activeEntityPerViewport = new Map<string, EntityId>(); // viewportId → entityId
 
@@ -117,8 +130,11 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
     scaleZ: 1,
   };
 
-  // frame counter used as seed for shake noise — scoped per engine instance
+  // pass counter: stamps the follow-loss records — scoped per engine instance
   let _frame = 0;
+  // Simulation seconds accumulated by the passes: the shake noise is indexed on them, never on
+  // frames, so a stopped clock (`timeScale` 0, a hold) freezes the shake.
+  let simSeconds = 0;
 
   // scratch for the shake math, written before each read: the frame allocates nothing
   const shakeTurn = new Float64Array(3);
@@ -174,6 +190,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
 
   onAfterUpdate((dt) => {
     _frame++;
+    // Noise seed of this pass: the time at its start, in 1/60 s (+1: frame n at 60 Hz reads seed
+    // n, as before). Two passes with no time between them read the same seed.
+    const seed = simSeconds * 60 + 1;
+    simSeconds += dt;
 
     cameras.clearFrame();
 
@@ -259,7 +279,10 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
             const wp = pathData.waypoints[waypointIndex];
             if (wp) {
               pathData.elapsed += dt;
-              const progress = Math.min(pathData.elapsed / wp.duration, 1);
+              // A duration of 0 or less is a jump on the first step that has time. A step with no
+              // time moves nothing: `0 / 0` would write NaN to the camera.
+              const progress =
+                wp.duration > 0 ? Math.min(pathData.elapsed / wp.duration, 1) : dt > 0 ? 1 : 0;
               path.progress[pathAt] = progress;
               cam = chunk.get(Camera);
               if (progress >= 1) {
@@ -336,11 +359,11 @@ export const CameraSystem: () => DiscoverablePlugin = defineSystem("CameraSystem
           const shake = shakeLookup.columns;
           const trauma = uncheckedAt(shake.trauma, shakeAt);
           if (trauma > 0) {
-            shakeX = shakeOffset(trauma, _frame) * uncheckedAt(shake.maxX, shakeAt);
-            shakeY = shakeOffset(trauma, _frame + 100) * uncheckedAt(shake.maxY, shakeAt);
-            shakePitch = shakeOffset(trauma, _frame + 200) * uncheckedAt(shake.maxPitch, shakeAt);
-            shakeYaw = shakeOffset(trauma, _frame + 300) * uncheckedAt(shake.maxYaw, shakeAt);
-            shakeRoll = shakeOffset(trauma, _frame + 400) * uncheckedAt(shake.maxRoll, shakeAt);
+            shakeX = shakeOffset(trauma, seed) * uncheckedAt(shake.maxX, shakeAt);
+            shakeY = shakeOffset(trauma, seed + 100) * uncheckedAt(shake.maxY, shakeAt);
+            shakePitch = shakeOffset(trauma, seed + 200) * uncheckedAt(shake.maxPitch, shakeAt);
+            shakeYaw = shakeOffset(trauma, seed + 300) * uncheckedAt(shake.maxYaw, shakeAt);
+            shakeRoll = shakeOffset(trauma, seed + 400) * uncheckedAt(shake.maxRoll, shakeAt);
             shake.trauma[shakeAt] = Math.max(0, trauma - uncheckedAt(shake.decay, shakeAt) * dt);
           }
         }
