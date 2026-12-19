@@ -8,7 +8,6 @@ export { executeAsync } from "./engine/context";
 export { holdWhenHidden } from "./engine/hold-when-hidden";
 export type { VisibilitySource } from "./engine/hold-when-hidden";
 export { WasmBridgeImpl } from "./bridge/wasm-bridge";
-export { SceneEnginePlugin } from "./scene/engine-plugin";
 export { startScenes } from "./scene/runtime/scene-setup";
 export { runScenePreload } from "./scene/run-scene-preload";
 export { TweenPlugin } from "./tween/engine-plugin";

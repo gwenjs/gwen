@@ -152,7 +152,7 @@ export async function measureRounds(
 /**
  * The old-router measure `MAX` comes from. One-off bench on `309151e7d`, the parent of the switch to
  * `startScenes`, with the same shapes and the same {@link GATE_ROUNDS} per run. The scene case there is
- * the old generated entry: `SceneEnginePlugin`, the scene factory run by hand, then the `scene:enter`
+ * the old generated entry: the scene bridge plugin, the scene factory run by hand, then the `scene:enter`
  * hook. Each of the `runs` runs is one process and gives one median ratio. `ratio` is the mean of the
  * run medians. `band` is the highest run median minus the lowest.
  * `floor` is the same measure of the {@link FLOOR_SHAPE}. It is reported, not gated: the final tree

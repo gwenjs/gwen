@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { afterEach, expect, it } from "vitest";
 import { createEngine } from "@gwenjs/core/node";
 import type { SceneFactory } from "@gwenjs/core/scene";
-import { runScenePreload, SceneEnginePlugin, startScenes } from "@gwenjs/core/bootstrap";
+import { startScenes } from "@gwenjs/core/bootstrap";
 import { _engineSlot } from "@gwenjs/kit";
 import { BUILT_IN_UNITS } from "../../src/pipeline/registry.js";
 import { runPipeline } from "./helpers.js";
@@ -142,13 +142,9 @@ function isPreloadProbe(value: unknown): value is PreloadProbe {
   return typeof value.switchToB === "function" && Array.isArray(value.seen);
 }
 
-function isSceneFactory(value: unknown): value is (registry: { register: () => void }) => void {
-  return typeof value === "function";
-}
-
 function readPreloadModule(moduleValue: unknown): {
   probe: PreloadProbe;
-  Level: (registry: { register: () => void }) => void;
+  Level: SceneFactory;
 } {
   if (
     typeof moduleValue !== "object" ||
@@ -160,7 +156,7 @@ function readPreloadModule(moduleValue: unknown): {
   }
   const probe: unknown = moduleValue.probe;
   const level: unknown = moduleValue.Level;
-  if (!isPreloadProbe(probe) || !isSceneFactory(level)) {
+  if (!isPreloadProbe(probe) || !isSceneFactoryValue(level)) {
     throw new Error("runtime module has no probe");
   }
   return { probe, Level: level };
@@ -225,9 +221,8 @@ it("a rewritten handler keeps the engine after a statement await in a block", as
   expect(current).toBe(engineA);
 });
 
-it("a rewritten onPreload handler keeps the engine after an await when runScenePreload runs it", async () => {
+it("a rewritten onPreload handler keeps the engine after an await when startScenes preloads the scene", async () => {
   const { engineA, engineB } = await enginePair();
-  await engineA.use(SceneEnginePlugin());
   const transformed = await runPipeline(PRELOAD_SOURCE, {
     id: "/src/async-context-runtime.ts",
     units: BUILT_IN_UNITS,
@@ -240,13 +235,16 @@ it("a rewritten onPreload handler keeps the engine after an await when runSceneP
   writeFileSync(file, transformed.code);
   const loaded: unknown = await import(pathToFileURL(file).href);
   const { probe, Level } = readPreloadModule(loaded);
-  engineA.run(() => {
-    Level({ register: () => {} });
-  });
   probe.switchToB = async () => {
     engineB.activate();
   };
-  await runScenePreload(engineA, null, "Level");
+  await startScenes(
+    engineA,
+    (registry) => {
+      registry.register(Level);
+    },
+    "Level",
+  );
   expect(probe.seen).toHaveLength(1);
   expect(probe.seen[0]).toBe(engineA);
 });

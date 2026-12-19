@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { GwenPlugin } from "@gwenjs/schema";
 import { isComponentDefinition } from "../../src/core/component-type-normalizer";
-import { factoryOf } from "../../src/scene/runtime/dev-seam";
+import { factoryOf } from "../../src/scene/runtime/system-handle";
 import { HOT_FACTORY } from "../../src/system/runtime/dev-seam";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
 import { _withSceneContext, useSystem } from "../../src/scene/runtime/scene-context";

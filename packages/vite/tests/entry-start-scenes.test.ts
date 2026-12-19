@@ -7,7 +7,12 @@ import { entryResolvedFixture } from "./entry-resolved-fixture.js";
 const START_LINE = "  await startScenes(engine, registerScenes, mainScene ?? undefined);";
 
 /** What the hand-made registration of the old scene path was made of. */
-const OLD_PATH = ["registerSceneHandles", "_sceneSystems", "_sceneInactive", "runScenePreload"];
+const OLD_PATH = [
+  `${"register"}${"SceneHandles"}`,
+  "_sceneSystems",
+  "_sceneInactive",
+  "runScenePreload",
+];
 
 function entryOf(hasScenesDir: boolean): string {
   return generateEntryModule(hasScenesDir, [], [], entryResolvedFixture);

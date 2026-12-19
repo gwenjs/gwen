@@ -22,7 +22,6 @@ import { SCENE_REGISTRAR_KEY } from "../../actor/runtime/scene-registrar-key";
 import type { SceneRegistrar } from "../../actor/runtime/scene-registrar-key.js";
 import { GwenScope } from "../../context/scope.js";
 import { createDisposable } from "../../disposable.js";
-import { sceneDev } from "./dev-seam.js";
 import { featureOff, PRELOAD } from "./scene-flags";
 
 // ─── Internal context type ────────────────────────────────────────────────────
@@ -106,7 +105,7 @@ function _getActiveSceneContext(): SceneSetupContext | null {
  * Restores any previous context on completion (supports nested calls).
  * @internal
  */
-export function _withSceneContext(factory: () => void, owner?: object): SceneSetupContext {
+export function _withSceneContext(factory: () => void): SceneSetupContext {
   const ctx: SceneSetupContext = { systems: [], handles: [], onPreloadCbs: [] };
 
   // Build an idempotent registrar and expose it via engine.provide() so that
@@ -137,10 +136,6 @@ export function _withSceneContext(factory: () => void, owner?: object): SceneSet
       "scene-scope",
       createDisposable(() => sceneScope.dispose()),
     );
-  }
-  // Dev only: a swap also disposes this scope, before stop(). A production build stores nothing.
-  if (__GWEN_DEV__) {
-    if (owner !== undefined && sceneScope !== null) sceneDev().rememberScope(owner, sceneScope);
   }
 
   _sceneCtx.run(ctx, () => {

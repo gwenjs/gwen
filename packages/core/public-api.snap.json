@@ -357,7 +357,6 @@
   },
   "./bootstrap": {
     "values": [
-      "SceneEnginePlugin",
       "TweenPlugin",
       "WasmBridgeImpl",
       "executeAsync",
