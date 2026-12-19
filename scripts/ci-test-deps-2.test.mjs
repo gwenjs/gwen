@@ -89,7 +89,7 @@ const BASE_ALLOW = {
 const BASE_CORE_FIXTURES = ["packages/plugin-conformance/tests/fixtures"];
 
 /** sha256 of the JSON of every other rule of the committed map, the core fixtures list emptied. The base map differs only in the core layers rule: its `entries` layer lists six more files (A1 of core-layers-2, and `zone-entry.ts`). */
-const BASE_OTHER_RULES_DIGEST = "0fe4182f1aeb9e32b92e54cb6ca03214827a990db39a69f558f69c7e989b5bfa";
+const BASE_OTHER_RULES_DIGEST = "dc23d79ff2967d64b8aeea7dd7d26e4c0841a1f75c9ba0b073038484e2ea2435";
 
 /** The files each fixture directory held in vite, relative to packages/vite/tests/fixtures/<name>. */
 const BASE_FIXTURE_FILES = {
@@ -417,6 +417,7 @@ test("map adds the allow pairs", () => {
   // is the one of the committed map: the only rule that differs from the base is the core layers rule,
   // whose `entries` layer lists five more files (A1 of core-layers-2: dev-install and the four entries).
   // Its `kernel` layer also loses `types.ts` and `engine/engine-errors.ts` (old-path-shims).
+  // The same rule also loses its `router` layer (del-1g, `defineSceneRouter` is deleted).
   const coreRule = after.rules.find((rule) => rule.id === "core-dependency");
   assert.deepEqual(coreRule.fixtures, [
     "packages/integration/tests/fixtures",
