@@ -6,13 +6,13 @@
  * `timeScale` 0, and slow down with `timeScale`.
  * `"real"`: they advance with `engine.time.realDeltaTime`: no hold, no `timeScale`.
  *
- * The real clock is the build feature `cameraRealClock`, owned by the camera-core module. The
+ * The real clock is the build feature `cameraRealClock` (`__GWEN_CAMERA_REAL_CLOCK__`). The
  * cameras and the shakes on real time are two per-engine sets of the camera stores, not component
  * columns: a game that never asks for the real clock ships none of this file and a frame reads
  * nothing.
  */
 
-import { featureDisabled, getCurrentScope } from "@gwenjs/kit";
+import { featureDisabled } from "@gwenjs/kit";
 import type { EntityId, GwenPluginEngine } from "@gwenjs/schema";
 import { Camera } from "./components.js";
 import { getCameraStores } from "./camera-stores.js";
@@ -50,13 +50,12 @@ export function assertCameraClock(clock: unknown, composable: string): void {
 }
 
 /**
- * Give a new camera its clock: `clock`, or the clock of the scope that is current (`"real"` inside
- * a scene that runs on the real clock: a modal overlay, and what sits on it). Called once by every
- * camera composable. The value is checked first by {@link assertCameraClock}.
+ * Give a new camera its clock: `clock`, or `"sim"` when omitted. Called once by every camera
+ * composable. The value is checked first by {@link assertCameraClock}.
  *
  * @param engine - The engine of the camera.
  * @param cameraId - The camera that was just made.
- * @param clock - The `clock` option. Omitted: the clock of the current scope.
+ * @param clock - The `clock` option. Omitted: `"sim"`.
  * @param composable - The caller, named in an error.
  */
 export function initCameraClock(
@@ -67,8 +66,7 @@ export function initCameraClock(
 ): void {
   assertCameraClock(clock, composable);
   if (!realClockOn()) return;
-  const chosen = clock ?? (getCurrentScope()?.realTime === true ? "real" : "sim");
-  if (chosen === "real") getCameraStores(engine).realCameras.add(cameraId);
+  if (clock === "real") getCameraStores(engine).realCameras.add(cameraId);
 }
 
 /**
