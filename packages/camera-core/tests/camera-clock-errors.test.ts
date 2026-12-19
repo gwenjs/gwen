@@ -26,7 +26,7 @@ const FEATURE_MESSAGE =
 
 let sequence = 0;
 
-/** What a call threw: its code and message, or `undefined` when it returned. */
+/** What a call threw: its code and message, or `undefined` when it returned. A `GwenError` message wraps the text of the error with its caller, hint and docs link. */
 function thrownBy(call: () => unknown): { code: unknown; message: string } | undefined {
   try {
     call();
@@ -35,6 +35,15 @@ function thrownBy(call: () => unknown): { code: unknown; message: string } | und
     return { code, message: error instanceof Error ? error.message : String(error) };
   }
   return undefined;
+}
+
+/** The code is the one asked for and the message holds its text. */
+function expectThrown(
+  thrown: { code: unknown; message: string } | undefined,
+  expected: { code: string; message: string },
+): void {
+  expect(thrown?.code).toBe(expected.code);
+  expect(thrown?.message).toContain(expected.message);
 }
 
 /** A spawn of a camera actor made with `clock`, and the entities alive before it. */
@@ -76,11 +85,11 @@ describe("camera clock errors", () => {
         code: "CAMERA:INVALID_CLOCK",
         message: 'clock must be "sim" or "real", got fast.',
       };
-      expect(made.thrown).toEqual(expected);
+      expectThrown(made.thrown, expected);
       expect(made.after, "no entity is left behind").toBe(made.before);
-      expect(shake).toEqual(expected);
+      expectThrown(shake, expected);
       expect(engine.getComponent(camera, CameraShake)?.trauma, "nothing is stored").not.toBe(1);
-      expect(verb).toEqual(expected);
+      expectThrown(verb, expected);
     } else {
       expect([made.thrown, shake, verb]).toEqual([undefined, undefined, undefined]);
       expect(made.id === undefined ? "none" : readClock(engine, made.id)).toBe("sim");
@@ -98,10 +107,10 @@ describe("camera clock errors", () => {
 
     if (__GWEN_DEV__) {
       const expected = { code: "CAMERA:FEATURE_DISABLED", message: FEATURE_MESSAGE };
-      expect(made.thrown).toEqual(expected);
+      expectThrown(made.thrown, expected);
       expect(made.after, "no entity is left behind").toBe(made.before);
-      expect(shake).toEqual(expected);
-      expect(verb).toEqual(expected);
+      expectThrown(shake, expected);
+      expectThrown(verb, expected);
     } else {
       expect([made.thrown, shake, verb]).toEqual([undefined, undefined, undefined]);
       expect(made.id === undefined ? "none" : readClock(engine, made.id)).toBe("sim");
