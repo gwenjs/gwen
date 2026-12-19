@@ -26,7 +26,7 @@ import { actorDev } from "./dev-seam.js";
 import { isPendingSkipped, pendingSafeApi } from "./instance-api";
 import type { PrefabOverrides } from "./define-prefab";
 import type { ComponentDef } from "../../system/runtime/define-system";
-import { actorTablesFor, recordSceneOwned, sceneHeirOwned } from "./actor-context";
+import { actorTablesFor } from "./actor-context";
 import { spawnActor } from "./spawn-tuple";
 import type { EntityId } from "../../engine/engine-api";
 import { ActorErrorCodes } from "../../errors.generated";
@@ -393,17 +393,7 @@ export function useActor<Props, PublicAPI>(
   // A scope releases what its handle spawned when it is disposed. A scene scope lives across
   // leaves, so it also releases on `scene:beforeLeave`, through the guarded hook of its scope.
   if (scope !== null) {
-    // A hot swap runs the new scene factory, then disposes the old scope: the handle of the same
-    // actor in the new scope of that scene takes over the ids, which the swap keeps alive.
-    const actor = actorDef._plugin.name;
-    if (scope.meta.type === "scene" && owned !== null) recordSceneOwned(scope, actor, owned);
     scope.onCleanup(() => {
-      const heir = owned === null ? undefined : sceneHeirOwned(scope, actor);
-      if (owned !== null && heir !== undefined && heir !== owned) {
-        for (const id of owned) heir.add(id);
-        owned.clear();
-        return;
-      }
       releaseOwned("scope:dispose");
     });
     if (scope.meta.type === "scene") {

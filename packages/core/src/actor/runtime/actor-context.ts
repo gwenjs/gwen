@@ -20,29 +20,6 @@ export const _actorCtx = /* @__PURE__ */ new ContextSlot<ActorContext>();
  */
 export const _actorScopes = new WeakMap<ActorInstance<unknown>, GwenScope>();
 
-/** The ids each `useActor` handle of a scene scope owns, by actor name. */
-const sceneOwned = new WeakMap<GwenScope, Map<string, Set<EntityId>>>();
-/** A hot swap: the scope of the same scene that takes over what an old scene scope owns. */
-const sceneHeirs = new WeakMap<GwenScope, GwenScope>();
-
-/** Record the ids a `useActor` handle of the scene scope `scope` owns. The first handle of an actor is kept. */
-export function recordSceneOwned(scope: GwenScope, actor: string, owned: Set<EntityId>): void {
-  let byActor = sceneOwned.get(scope);
-  if (byActor === undefined) sceneOwned.set(scope, (byActor = new Map()));
-  if (!byActor.has(actor)) byActor.set(actor, owned);
-}
-
-/** A hot swap of one scene: `to` takes over what the handles of `from` own. @internal */
-export function linkSceneHeir(from: GwenScope, to: GwenScope): void {
-  sceneHeirs.set(from, to);
-}
-
-/** The ids the handle of `actor` owns in the scope that took over `scope`, if any. */
-export function sceneHeirOwned(scope: GwenScope, actor: string): Set<EntityId> | undefined {
-  const heir = sceneHeirs.get(scope);
-  return heir === undefined ? undefined : sceneOwned.get(heir)?.get(actor);
-}
-
 export interface ActorTables {
   actors: Map<EntityId, ActorPlugin<unknown>>;
   instances: Map<EntityId, ActorInstance<unknown>>;
