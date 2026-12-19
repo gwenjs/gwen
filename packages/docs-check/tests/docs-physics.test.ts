@@ -325,6 +325,72 @@ describe("physics pages", () => {
     }
   });
 
+  it("the physics3d pages name the core option types", () => {
+    const pages = [
+      "docs/api/physics3d.md",
+      "docs/fr/api/physics3d.md",
+      "docs/physics/physics3d-composables.md",
+      "docs/fr/physics/physics3d-composables.md",
+    ];
+    const core = [
+      'BoxColliderOptions<"3d">',
+      'SphereColliderOptions<"3d">',
+      'CapsuleColliderOptions<"3d">',
+      'StaticBodyOptions<"3d">',
+      'DynamicBodyOptions<"3d">',
+      'KinematicBodyOptions<"3d">',
+    ];
+    const old = [
+      "BoxColliderOptions3D",
+      "SphereColliderOptions3D",
+      "CapsuleColliderOptions3D",
+      "StaticBodyOptions3D",
+      "DynamicBodyOptions3D",
+      "KinematicBodyOptions3D",
+    ];
+    for (const file of pages) {
+      const text = pageText(file);
+      expect(
+        core.filter((name) => !text.includes(name)),
+        `${file} misses`,
+      ).toEqual([]);
+      expect(
+        old.filter((name) => text.includes(name)),
+        `${file} keeps`,
+      ).toEqual([]);
+    }
+  });
+
+  it("the physics-core Not renamed note drops the shared option names", () => {
+    for (const [file, marker, shipped] of [
+      ["docs/api/physics-core.md", "Not renamed.", "did not ship"],
+      ["docs/fr/api/physics-core.md", "Pas renommés.", "n'a pas été livré"],
+    ] as const) {
+      const note = pageText(file)
+        .split("\n")
+        .filter((line) => line.startsWith(marker));
+      expect(note, file).toHaveLength(1);
+      const line = note[0] ?? "";
+      for (const name of [
+        "BoxColliderOptions3D",
+        "DynamicBodyOptions3D",
+        "KinematicBodyOptions3D",
+      ]) {
+        expect(line, `${file} ${name}`).not.toContain(name);
+      }
+      expect(line, file).not.toContain(shipped);
+      for (const name of [
+        "DynamicBodyHandle3D",
+        "BoxColliderHandle3D",
+        "SphereColliderHandle3D",
+        "CapsuleColliderHandle3D",
+        "CircleColliderHandle",
+      ]) {
+        expect(line, `${file} ${name}`).toContain(name);
+      }
+    }
+  });
+
   it("the physics pages carry type-checked examples", () => {
     for (const [english, french] of PAGE_PAIRS) {
       const englishFences = extractFences(pageText(english), english).filter(
