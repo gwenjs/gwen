@@ -1,5 +1,5 @@
-// gwen() — a module turns a feature off from its options: the game's use of it fails the dev
-// server with VITE:FEATURE_OFF, naming the use and the module.
+// gwen() — a module turns a feature off from its options: a game use of it fails the dev server
+// with VITE:FEATURE_OFF, naming the use and the module.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -9,63 +9,41 @@ import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
 
 const roots: string[] = [];
-const write = (root: string, rel: string, code: string): void => {
-  const file = path.join(root, rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, code);
-};
+afterEach(() => {
+  for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true });
+});
 
 /** A project whose module `@acme/opt` turns `scenes` off when its option `o` is `false`. */
 function project(section: string): string {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "gwen-module-off-gwen-")));
   roots.push(root);
-  write(root, "gwen.config.ts", `export default { modules: ["@acme/opt"], ${section} };\n`);
+  const write = (rel: string, code: string): void => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), code);
+  };
+  write("gwen.config.ts", `export default { modules: ["@acme/opt"], ${section} };\n`);
+  const pkg = { name: "@acme/opt", type: "module", exports: { "./module": "./module.mjs" } };
+  write("node_modules/@acme/opt/package.json", JSON.stringify(pkg));
   write(
-    root,
-    "node_modules/@acme/opt/package.json",
-    JSON.stringify({
-      name: "@acme/opt",
-      version: "1.0.0",
-      type: "module",
-      exports: { "./module": "./module.mjs" },
-    }),
-  );
-  write(
-    root,
     "node_modules/@acme/opt/module.mjs",
-    [
-      `export default {`,
-      `  meta: { name: "@acme/opt", configKey: "opt" },`,
-      `  defaults: { o: true },`,
-      `  features(options) {`,
-      `    return options.o === false ? [{ name: "scenes", off: true }] : [];`,
-      `  },`,
-      `  setup() {},`,
-      `};`,
-      ``,
-    ].join("\n"),
+    `export default { meta: { name: "@acme/opt", configKey: "opt" }, defaults: { o: true },
+  features: (options) => (options.o === false ? [{ name: "scenes", off: true }] : []),
+  setup() {} };\n`,
   );
   // A scene definition at line 2: a use of `scenes`.
   write(
-    root,
     "menu.js",
     `const defineScene = (name) => name;\nexport const Menu = defineScene("Menu");\n`,
   );
   return root;
 }
 
-afterEach(() => {
-  for (const root of roots) fs.rmSync(root, { recursive: true, force: true });
-  roots.length = 0;
-});
-
 /** Starts a dev server of `gwen()`, transforms `/menu.js`. Gives the failure, or undefined. */
 async function transformWith(section: string): Promise<unknown> {
-  const root = project(section);
   let server: ViteDevServer | undefined;
   try {
     server = await createServer({
-      root,
+      root: project(section),
       configFile: false,
       logLevel: "silent",
       plugins: [...gwen(), withoutPrebundle()],
@@ -83,10 +61,8 @@ async function transformWith(section: string): Promise<unknown> {
 }
 
 describe("gwen() — module off", () => {
-  it("option false fails a game use with file and line", async () => {
-    // The option is not false: the module turns nothing off, the use is served.
+  it("option false fails a game use with line", async () => {
     expect(await transformWith("opt: { o: true }")).toBeUndefined();
-
     const failure = await transformWith("opt: { o: false }");
     expect(failure).toMatchObject({ code: "VITE:FEATURE_OFF" });
     const message = failure instanceof Error ? failure.message : "";

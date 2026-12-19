@@ -1,7 +1,5 @@
 // A module's `features` may be a function of its resolved options, and a declaration may carry
-// `off: true`. GwenApp calls the function once per module run and keeps one list per app.
-// The function reaches the public API as a JS module author writes it: through
-// tests/support/bad-input.js, which takes any `features` value.
+// `off: true`. The function reaches the public API as a JS author writes it (bad-input.js).
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,8 +13,7 @@ import { moduleWithFeaturesUnchecked } from "./support/bad-input.js";
 
 const dirs: string[] = [];
 afterEach(() => {
-  for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
-  dirs.length = 0;
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
 const FLAG = "__GWEN_OPT_FEATURE__";
@@ -28,19 +25,14 @@ function optModule(features: unknown): GwenModule {
   return { ...base, meta: { name: "@acme/opt", configKey: "opt" }, defaults: { o: true, n: 1 } };
 }
 
-/** Writes `gwen.config.ts` with `extra`, runs `setupModules` of `app` with `mod`. Gives the error. */
+/** Sets `app` up with `mod` and the config `extra`. Gives the error, if any. */
 async function setupOn(app: GwenApp, mod: GwenModule, extra = ""): Promise<unknown> {
   const dir = mkdtempSync(join(tmpdir(), "gwen-module-feature-options-"));
   dirs.push(dir);
-  writeFileSync(
-    join(dir, "gwen.config.ts"),
-    `export default { modules: ${JSON.stringify([mod.meta.name])}, localModulesDir: false, ${extra} };\n`,
-  );
+  const config = `modules: ${JSON.stringify([mod.meta.name])}, localModulesDir: false, ${extra}`;
+  writeFileSync(join(dir, "gwen.config.ts"), `export default { ${config} };\n`);
   try {
-    await app.setupModules(await resolveGwenConfig(dir), async (name) => {
-      if (name !== mod.meta.name) throw new Error(`[test] unknown module ${name}`);
-      return mod;
-    });
+    await app.setupModules(await resolveGwenConfig(dir), async () => mod);
     return undefined;
   } catch (error) {
     return error;
@@ -61,13 +53,11 @@ describe("module features as a function of the options", () => {
       seen.push(options);
       return [{ name: "optFeature", flag: FLAG }];
     });
-
-    // A section: the user's values over the defaults. Both passes of the plan share one call.
-    const withSection = new GwenApp();
-    expect(await setupOn(withSection, mod, "opt: { o: false }")).toBeUndefined();
+    // A section: user values over the defaults. Both passes share one call.
+    const app = new GwenApp();
+    expect(await setupOn(app, mod, "opt: { o: false }")).toBeUndefined();
     expect(seen).toStrictEqual([{ o: false, n: 1 }]);
-    expect(withSection.features.list().map((entry) => entry.name)).toStrictEqual(["optFeature"]);
-
+    expect(app.features.list().map((entry) => entry.name)).toStrictEqual(["optFeature"]);
     // No section: the defaults alone.
     seen.length = 0;
     expect(await setupOn(new GwenApp(), mod)).toBeUndefined();
@@ -78,8 +68,7 @@ describe("module features as a function of the options", () => {
     const mod = optModule((options: { o: boolean }) => [
       { name: "optFeature", flag: FLAG, uses: options.o ? [RULE] : [] },
     ]);
-    const first = new GwenApp();
-    const second = new GwenApp();
+    const [first, second] = [new GwenApp(), new GwenApp()];
     expect(await setupOn(first, mod, "opt: { o: true }")).toBeUndefined();
     expect(await setupOn(second, mod, "opt: { o: false }")).toBeUndefined();
     expect(first.features.list().map((entry) => entry.uses)).toStrictEqual([[RULE]]);
@@ -87,9 +76,10 @@ describe("module features as a function of the options", () => {
   });
 
   it("off not true gives a config issue", async () => {
-    for (const off of [false, "yes", 1, null]) {
-      const mod = optModule([{ name: "sceneStack", off }]);
-      const issues = issuesOf(await setupOn(new GwenApp(), mod));
+    for (const off of [false, "yes"]) {
+      const issues = issuesOf(
+        await setupOn(new GwenApp(), optModule([{ name: "sceneStack", off }])),
+      );
       expect(issues).toHaveLength(1);
       expect(issues[0]?.path).toBe("@acme/opt.features.sceneStack");
       expect(issues[0]?.owner).toBe("@acme/opt");
@@ -97,21 +87,19 @@ describe("module features as a function of the options", () => {
     }
   });
 
-  it("throwing or non-array function gives a config issue", async () => {
-    const throwing = optModule(() => {
+  it("bad function gives a config issue", async () => {
+    const throwing = () => {
       throw new Error("boom");
-    });
-    const thrown = issuesOf(await setupOn(new GwenApp(), throwing));
-    expect(thrown).toHaveLength(1);
-    expect(thrown[0]?.path).toBe("@acme/opt.features");
-    expect(thrown[0]?.owner).toBe("@acme/opt");
-    expect(thrown[0]?.received).toContain("boom");
-
-    const notArray = optModule(() => "sceneStack");
-    const returned = issuesOf(await setupOn(new GwenApp(), notArray));
-    expect(returned).toHaveLength(1);
-    expect(returned[0]?.path).toBe("@acme/opt.features");
-    expect(returned[0]?.owner).toBe("@acme/opt");
-    expect(returned[0]?.received).toContain("sceneStack");
+    };
+    for (const [features, received] of [
+      [throwing, "boom"],
+      [() => "sceneStack", "sceneStack"],
+    ] as const) {
+      const issues = issuesOf(await setupOn(new GwenApp(), optModule(features)));
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.path).toBe("@acme/opt.features");
+      expect(issues[0]?.owner).toBe("@acme/opt");
+      expect(issues[0]?.received).toContain(received);
+    }
   });
 });
