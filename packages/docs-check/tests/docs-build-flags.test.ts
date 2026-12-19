@@ -57,6 +57,8 @@ describe("build flags page", () => {
     for (const row of rows) {
       expect([row[0], (row[1] ?? "").length > 0]).toEqual([row[0], true]);
     }
+    const preload = rows.find((row) => row[0] === "`scenePreload`");
+    expect(preload?.[1]).not.toContain("useAsset");
     for (const estimated of ["-1500", "-800", "−1500", "−800"]) {
       expect([estimated, page.includes(estimated)]).toEqual([estimated, false]);
     }
