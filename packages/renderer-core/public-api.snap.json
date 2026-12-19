@@ -20,6 +20,7 @@
       "useCameraManager",
       "useLayerParallax",
       "useScreen",
+      "useVeil",
       "useViewportManager",
       "writeCameraViews"
     ],
@@ -46,6 +47,8 @@
       "RendererServiceInstance",
       "RendererStats",
       "RendererStatsCollector",
+      "SceneVeil",
+      "SceneVeilOptions",
       "ScreenErrorCode",
       "ScreenPluginOptions",
       "ScreenService",
