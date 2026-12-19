@@ -12,8 +12,12 @@ type HealthDef = ComponentDefinition<{ hp: typeof Types.f32 }>;
 
 declare const engine: GwenPluginEngine;
 declare const Pos: PosDef;
-declare const Health: HealthDef;
 declare const accessor: EntityAccessor<readonly [PosDef]>;
+
+// expect-type 1.3.0 types `.not.toBeCallableWith` as `never` (index.d.ts), so it
+// cannot fail. A call-signature check is the same rejection, and it turns red as
+// soon as `get` accepts a definition that the query did not list.
+type Accepts<Fn, Def> = Fn extends (def: Def) => unknown ? true : false;
 
 describe("entity accessor reads", () => {
   it("createLiveQuery items read a listed component as Readonly<InferComponent<D>>", () => {
@@ -27,8 +31,8 @@ describe("entity accessor reads", () => {
 
   it("createLiveQuery items reject an unlisted component", () => {
     for (const item of engine.createLiveQuery([Pos])) {
-      // @ts-expect-error Health is not in the query
-      item.get(Health);
+      expectTypeOf<Accepts<typeof item.get, PosDef>>().toEqualTypeOf<true>();
+      expectTypeOf<Accepts<typeof item.get, HealthDef>>().toEqualTypeOf<false>();
     }
   });
 
@@ -40,7 +44,7 @@ describe("entity accessor reads", () => {
   });
 
   it("a bare EntityAccessor rejects an unlisted component", () => {
-    // @ts-expect-error Health is not in the accessor
-    accessor.get(Health);
+    expectTypeOf<Accepts<typeof accessor.get, PosDef>>().toEqualTypeOf<true>();
+    expectTypeOf<Accepts<typeof accessor.get, HealthDef>>().toEqualTypeOf<false>();
   });
 });
