@@ -34,7 +34,6 @@ export default defineConfig({
         "system/module": resolve(__dirname, "src/system/module.ts"),
         "actor/module": resolve(__dirname, "src/actor/module.ts"),
         "scene/module": resolve(__dirname, "src/scene/module.ts"),
-        "router/module": resolve(__dirname, "src/router/module.ts"),
         "tween/module": resolve(__dirname, "src/tween/module.ts"),
       },
       formats: ["es"],

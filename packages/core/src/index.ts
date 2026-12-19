@@ -2,7 +2,7 @@
 // Game-loop primitives live in subpaths:
 //   @gwenjs/core/system  — defineSystem, onUpdate, useQuery, ...
 //   @gwenjs/core/actor   — defineActor, onStart, onDestroy, definePrefab, ...
-//   @gwenjs/core/scene   — defineScene, defineSceneRouter, ...
+//   @gwenjs/core/scene   — defineScene, ...
 //   @gwenjs/core/tween   — useTween, useSequence, easing functions
 // Framework bootstrap lives in @gwenjs/core/bootstrap, dev hot-reload in @gwenjs/core/hmr.
 
@@ -54,7 +54,6 @@ export { GwenComponentLimitError } from "./core/error-classes/component";
 export { GwenEngineStateError } from "./core/error-classes/engine-state";
 export { GwenActorError } from "./core/error-classes/actor";
 export { GwenHookNameError } from "./core/error-classes/hooks";
-export { GwenSceneRouterError } from "./core/error-classes/scene-router";
 export type { GwenCoreGlueFactoryModule } from "./bridge/wasm-bridge-types";
 export { GwenScenePreloadError } from "./scene/scene-preload-error";
 export type { TransformRefInvalidReason } from "./core/error-classes/transform";
