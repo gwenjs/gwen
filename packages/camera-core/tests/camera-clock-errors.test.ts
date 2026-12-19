@@ -47,7 +47,7 @@ function expectThrown(
 }
 
 /** A spawn of a camera actor made with `clock`, and the entities alive before it. */
-async function spawnWith(engine: GwenEngine, clock: Parameters<typeof useCamera>[0]["clock"]) {
+async function spawnWith(engine: GwenEngine, clock: "sim" | "real") {
   sequence += 1;
   const Actor = defineActor(`ClockErrors${sequence}`, OrthographicCameraPrefab, () =>
     useCamera({ projection: "orthographic", viewport: "main", clock }),
