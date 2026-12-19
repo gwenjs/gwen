@@ -70,7 +70,7 @@ describe("runScenePreload", () => {
       await second.promise;
     });
     try {
-      const run = runScenePreload(engine, "menu", "level");
+      const run = runScenePreload(engine, "menu", "level", "replace");
       expect(started).toEqual(["h1", "h2"]);
       expect(events).toHaveLength(2);
       expect(events[0]).toBe(events[1]);
@@ -92,7 +92,7 @@ describe("runScenePreload", () => {
       event.progress("a", 1, 2);
       event.progress("a", 2, 2);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 0.5, 1]);
   });
 
@@ -107,7 +107,7 @@ describe("runScenePreload", () => {
       event.progress("b", 3, 4);
       event.progress("b", 1, 4);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 0.5, 5 / 6, 1]);
   });
 
@@ -115,7 +115,7 @@ describe("runScenePreload", () => {
     const engine = await loadEngine();
     const seen = watchProgress(engine);
     engine.hooks.hook("scene:preload", () => {});
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 1]);
   });
 
@@ -133,7 +133,7 @@ describe("runScenePreload", () => {
       preload.progress("infinite-loaded", Number.POSITIVE_INFINITY, 2);
       preload.progress("ok", 1, 2);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 0.5, 1]);
     if (event !== undefined) event.progress("late", 1, 1);
     expect(seen).toEqual([0, 0.5, 1]);
@@ -148,7 +148,7 @@ describe("runScenePreload", () => {
       event.progress("a", 1, 0);
       event.progress("b", 2, 2);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 0.5, 0.75, 1]);
   });
 
@@ -165,7 +165,7 @@ describe("runScenePreload", () => {
       throw errB;
     });
     try {
-      const error = await rejectionOf(runScenePreload(engine, "menu", "level"));
+      const error = await rejectionOf(runScenePreload(engine, "menu", "level", "replace"));
       expect(error).toBeInstanceOf(GwenScenePreloadError);
       if (!(error instanceof GwenScenePreloadError)) return;
       expect(error.code).toBe("CORE:SCENE_PRELOAD_FAILED");
@@ -180,7 +180,7 @@ describe("runScenePreload", () => {
     other.hooks.hook("scene:preload", () => {
       throw "boom";
     });
-    const boom = await rejectionOf(runScenePreload(other, "menu", "level"));
+    const boom = await rejectionOf(runScenePreload(other, "menu", "level", "replace"));
     expect(boom).toBeInstanceOf(GwenScenePreloadError);
     if (!(boom instanceof GwenScenePreloadError)) return;
     expect(boom.cause).toBe("boom");
@@ -196,7 +196,7 @@ describe("runScenePreload", () => {
       preload.progress("a", 1, 2);
       throw new Error("preload failed");
     });
-    await rejectionOf(runScenePreload(engine, "menu", "level"));
+    await rejectionOf(runScenePreload(engine, "menu", "level", "replace"));
     expect(seen).toEqual([0, 0.5]);
     expect(bus).toEqual([]);
     if (event === undefined) {
@@ -220,7 +220,7 @@ describe("runScenePreload", () => {
   it("zero handlers resolves with 0 and 1", async () => {
     const engine = await loadEngine();
     const seen = watchProgress(engine);
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 1]);
   });
 
@@ -239,12 +239,12 @@ describe("runScenePreload", () => {
       countB += 1;
       event.progress("y", 1, 4);
     });
-    await runScenePreload(engineA, "menu", "level");
+    await runScenePreload(engineA, "menu", "level", "replace");
     expect(seenA).toEqual([0, 0.5, 1]);
     expect(countA).toBe(1);
     expect(seenB).toEqual([]);
     expect(countB).toBe(0);
-    await runScenePreload(engineB, "menu", "level");
+    await runScenePreload(engineB, "menu", "level", "replace");
     expect(seenB).toEqual([0, 0.25, 1]);
     expect(countB).toBe(1);
     expect(seenA).toEqual([0, 0.5, 1]);
@@ -261,7 +261,7 @@ describe("runScenePreload", () => {
     engine.hooks.hook("scene:preload", (event) => {
       event.progress("a", 1, 2);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     // reportRejectedHook emits on a microtask. One macrotask lets that handler run.
     await new Promise((resolve) => setTimeout(resolve, 0));
     const payload: GwenErrorPayload = {
@@ -283,7 +283,7 @@ describe("runScenePreload", () => {
       event.progress("a", 1, 1);
       await held.promise;
     });
-    const run = runScenePreload(engine, "menu", "level");
+    const run = runScenePreload(engine, "menu", "level", "replace");
     try {
       expect(seen).toEqual([0]);
       held.open();
@@ -302,7 +302,7 @@ describe("runScenePreload", () => {
       event.progress("b", 0, 2);
       event.progress("b", 2, 2);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 0.5, 1]);
   });
 
@@ -313,7 +313,7 @@ describe("runScenePreload", () => {
       event.progress("a", -3, 2);
       event.progress("b", 1, 2);
     });
-    await runScenePreload(engine, "menu", "level");
+    await runScenePreload(engine, "menu", "level", "replace");
     expect(seen).toEqual([0, 0.25, 1]);
   });
 });
