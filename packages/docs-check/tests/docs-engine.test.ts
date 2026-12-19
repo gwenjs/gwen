@@ -20,6 +20,8 @@ const ENGINE_PAGES = [
   "docs/advanced/debug-mode.md",
   "docs/advanced/async-context.md",
   "docs/advanced/build-flags.md",
+  "docs/fr/essentials/time-and-pause.md",
+  "docs/fr/advanced/build-flags.md",
 ];
 
 function pageFences(file: string): Fence[] {
