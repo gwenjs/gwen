@@ -14,7 +14,7 @@ export type GwenScenePreloadInit =
   | {
       scene: GwenSceneName;
       from: GwenSceneName;
-      verb?: ScenePreloadVerb | undefined;
+      verb: ScenePreloadVerb;
       cause: unknown;
     };
 
@@ -37,15 +37,14 @@ export class GwenScenePreloadError extends GwenError {
   /**
    * @param init.scene Scene that failed to preload.
    * @param init.from Previous scene, or `null` for the first scene.
-   * @param init.verb Navigator verb that asked for the move; ignored for the first scene.
+   * @param init.verb Navigator verb that asked for the move; absent for the first scene.
    * @param init.cause Handler rejection, forwarded by identity.
    */
   constructor(init: GwenScenePreloadInit) {
     const scene = init.scene;
     const from = init.from;
-    const verb = init.from === null ? undefined : init.verb;
     super(CoreErrorCodes.SCENE_PRELOAD_FAILED, `Preload of scene "${scene}" failed.`, {
-      ...(verb !== undefined ? { composable: verb } : {}),
+      ...(init.from === null ? {} : { composable: init.verb }),
       hint: __GWEN_DEV__
         ? from !== null
           ? "Handle the error inside onPreload or keep the previous scene; the transition was cancelled."

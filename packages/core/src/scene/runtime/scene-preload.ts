@@ -66,7 +66,9 @@ async function preloadInstance(
   };
   engine.hooks.hook("scene:preload", handler);
   try {
-    await runScenePreload(engine, from, instance.name, verb);
+    await (from === null
+      ? runScenePreload(engine, from, instance.name)
+      : runScenePreload(engine, from, instance.name, verb));
   } catch (error) {
     if (error instanceof GwenScenePreloadError) {
       engine.errors.emit({
