@@ -123,6 +123,7 @@ const frSidebar = [
       { text: 'Navigation entre scènes', link: '/fr/essentials/scene-navigation' },
       { text: 'Temps et pause', link: '/fr/essentials/time-and-pause' },
       { text: 'Layouts', link: '/fr/essentials/layouts' },
+      { text: 'Zones', link: '/fr/essentials/zones' },
       { text: 'Hooks', link: '/fr/essentials/hooks' },
     ],
   },
