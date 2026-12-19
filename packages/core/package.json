@@ -57,10 +57,6 @@
       "types": "./dist/scene/module.d.ts",
       "import": "./dist/scene/module.js"
     },
-    "./router/module": {
-      "types": "./dist/router/module.d.ts",
-      "import": "./dist/router/module.js"
-    },
     "./tween/module": {
       "types": "./dist/tween/module.d.ts",
       "import": "./dist/tween/module.js"

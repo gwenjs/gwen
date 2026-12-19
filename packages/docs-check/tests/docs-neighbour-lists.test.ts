@@ -39,7 +39,7 @@ const PART2: readonly { repo: string; commit: string; hits: number }[] = [
   { repo: "camera2D", commit: "6c7623fcbcb55cc4555b9dc7513ef0cce055395b", hits: 67 },
   { repo: "camera3D", commit: "279dd522a9e249e32ea9e4f34bb30280aee3c7bd", hits: 71 },
   { repo: "renderer-three", commit: "ab8c7cf8df4b50331656f501786a7cfe0efc24a6", hits: 58 },
-  { repo: "assets", commit: "c82f488a9592a20b531ad5bd2fe2bc7104a9d255", hits: 51 },
+  { repo: "assets", commit: "c82f488a9592a20b531ad5bd2fe2bc7104a9d255", hits: 49 },
 ];
 const LISTS = "packages/docs-check/tests/fixtures/neighbours";
 const SNAPSHOT = "packages/core/public-api.snap.json";

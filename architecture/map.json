@@ -357,7 +357,6 @@
         { "name": "system", "paths": ["system/"] },
         { "name": "actor", "paths": ["actor/"] },
         { "name": "scene", "paths": ["scene/"] },
-        { "name": "router", "paths": ["router/"] },
         { "name": "tween", "paths": ["tween/"] },
         { "name": "dev", "paths": ["hmr/", "introspection/", "testing/"] },
         {

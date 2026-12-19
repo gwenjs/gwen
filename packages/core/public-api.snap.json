@@ -20,7 +20,6 @@
       "GwenPluginProvideError",
       "GwenPluginShapeError",
       "GwenScenePreloadError",
-      "GwenSceneRouterError",
       "GwenTransformRefError",
       "GwenWasmAbiError",
       "GwenWasmError",
@@ -199,7 +198,6 @@
   "./scene": {
     "values": [
       "defineScene",
-      "defineSceneRouter",
       "deny",
       "onEnter",
       "onExit",
@@ -212,21 +210,13 @@
       "useSystem"
     ],
     "types": [
-      "EventsOf",
-      "RouteConfig",
       "SceneDefinition",
       "SceneFactory",
-      "SceneInput",
       "SceneOptions",
       "SceneOptionsRefusal",
       "SceneRegistry",
-      "SceneRouterDefinition",
-      "SceneRouterHandle",
-      "SceneRouterOptions",
       "SceneSelf",
-      "StatesOf",
-      "SystemHandle",
-      "TransitionEffect"
+      "SystemHandle"
     ]
   },
   "./tween": {
@@ -271,10 +261,6 @@
     "types": []
   },
   "./scene/module": {
-    "values": ["default"],
-    "types": []
-  },
-  "./router/module": {
     "values": ["default"],
     "types": []
   },

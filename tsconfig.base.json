@@ -25,7 +25,6 @@
       "@gwenjs/core/system/module": ["./packages/core/src/system/module.ts"],
       "@gwenjs/core/actor/module": ["./packages/core/src/actor/module.ts"],
       "@gwenjs/core/scene/module": ["./packages/core/src/scene/module.ts"],
-      "@gwenjs/core/router/module": ["./packages/core/src/router/module.ts"],
       "@gwenjs/core/tween/module": ["./packages/core/src/tween/module.ts"],
       "@gwenjs/core/system": ["./packages/core/src/system/index.ts"],
       "@gwenjs/core/actor": ["./packages/core/src/actor/index.ts"],

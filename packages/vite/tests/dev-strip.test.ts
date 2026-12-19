@@ -71,7 +71,6 @@ const SENTINELS = [
   "ownership transferred",
   "isolated after",
   "is ignored.",
-  "__routerName__",
   // The name unit writes double quotes.
   '__layoutName__: "Level1"',
   "__GWEN_DEV__",
@@ -189,7 +188,6 @@ import { defineActor, PoolExhaustedError, useChildren } from "@gwenjs/core/actor
 import { Physics3DPlugin } from "@gwenjs/physics3d";
 ${moduleImport}import "./layouts/level.ts";
 import "./scenes/menu.ts";
-import "./router.ts";
 
 console.log(createEngine, useChildren, Physics3DPlugin, GwenActorError, GwenContextError, GwenWasmAbiError, PoolExhaustedError, defineActor);
 ${moduleLog}
@@ -218,10 +216,6 @@ console.log(devHints());
   writeFileSync(
     join(dir, "src", "scenes", "menu.ts"),
     `import { defineScene } from "@gwenjs/core/scene";\nexport const Menu = defineScene("menu", () => {});\n`,
-  );
-  writeFileSync(
-    join(dir, "src", "router.ts"),
-    `import { defineSceneRouter } from "@gwenjs/core/scene";\nexport const AppRouter = defineSceneRouter({ initial: "menu" });\n`,
   );
 }
 
