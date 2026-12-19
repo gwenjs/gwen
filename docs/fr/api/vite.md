@@ -53,7 +53,7 @@ export default defineConfig({
 
 ### Raisons de rechargement
 
-Le serveur envoie cinq codes. La page lève les sept autres. `gwen()` envoie les cinq codes du serveur. `gwenVitePlugin()` envoie seulement `VITE:HMR_FILE_LIST_CHANGED`. Chaque code est documenté dans [Erreurs](/fr/api/errors).
+Le serveur envoie cinq codes. La page lève les six autres. `gwen()` envoie les cinq codes du serveur. `gwenVitePlugin()` envoie seulement `VITE:HMR_FILE_LIST_CHANGED`. Chaque code est documenté dans [Erreurs](/fr/api/errors).
 
 | Code | Qui |
 |---|---|
