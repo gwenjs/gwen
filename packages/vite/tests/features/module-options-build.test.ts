@@ -47,7 +47,13 @@ async function flagOf(main: string): Promise<unknown> {
   write("main.js", main);
   const app = new GwenApp();
   const config = await resolveGwenConfig(root);
-  await app.setupModules(config, async () => OPT_MODULE, { root });
+  const failure: unknown = await app
+    .setupModules(config, async () => OPT_MODULE, { root })
+    .then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+  expect(failure).toBeUndefined();
   const outDir = path.join(root, `dist-${(run += 1)}`);
   await build({
     root,
