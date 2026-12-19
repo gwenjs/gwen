@@ -14,7 +14,7 @@ export const AppGeneratedErrorCodes = {
   PLUGIN_REQUIREMENT_ORDER: "APP:PLUGIN_REQUIREMENT_ORDER",
   /** A declaration lists a hard `requires.services` key that no module, config plugin, bootstrap plugin, engine key or framework provider provides. A dev engine key counts only for a `devOnly` declaration, and a `devOnly` provider does not satisfy a declaration without `devOnly`. The message is `Module "<module>" requires service "<key>", which no module, config plugin or framework provider installs.` */
   SERVICE_PROVIDER_MISSING: "APP:SERVICE_PROVIDER_MISSING",
-  /** No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, or the file threw while loading. */
+  /** No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, the file has no default export, or the file threw while loading. */
   CONFIG_LOAD_FAILED: "APP:CONFIG_LOAD_FAILED",
   /** A field does not match the expected shape. `resolveGwenConfig` reports an engine field, a non-object `engine` or `logger`, a tuple module entry, and a variant shape. `resolveGwenConfig` also reports a value that is not JSON in a key the browser reads: an instance or a function in `plugins.0` or `logger.providers.0`, a class instance in `viewports`, and `screen.sizeProvider`. `GwenApp.setupModules` reports an unknown top-level key, a module section that is not an object, a `validate` issue, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. The message names the path, the expected shape, and the received value. An empty config path renders `Invalid gwen.config:` with no parentheses. */
   CONFIG_INVALID: "APP:CONFIG_INVALID",

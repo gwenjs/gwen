@@ -298,7 +298,7 @@ Cause. A declaration lists a hard `requires.services` key that no module, config
 
 ### APP:CONFIG_LOAD_FAILED {#app-config-load-failed}
 
-Cause. No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, or the file threw while loading. Fix. Add the config file, or fix the syntax error named in the message. When the file threw, `cause` is that error.
+Cause. No `gwen.config.ts` (or `.js` / `.mjs` / `.cjs`) was found, the file has no default export, or the file threw while loading. Fix. Add the config file, add `export default defineConfig({...})`, or fix the syntax error named in the message. When the file threw, `cause` is that error.
 
 ### APP:CONFIG_INVALID {#app-config-invalid}
 

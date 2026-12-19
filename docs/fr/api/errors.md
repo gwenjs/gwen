@@ -298,7 +298,7 @@ Cause. Une déclaration liste une clé `requires.services` obligatoire que ni un
 
 ### APP:CONFIG_LOAD_FAILED {#app-config-load-failed}
 
-Cause. Aucun `gwen.config.ts` (ou `.js` / `.mjs` / `.cjs`) n'a été trouvé, ou le fichier a levé une erreur au chargement. Fix. Ajoutez le fichier de config, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, `cause` est cette erreur.
+Cause. Aucun `gwen.config.ts` (ou `.js` / `.mjs` / `.cjs`) n'a été trouvé, le fichier n'a pas d'export par défaut, ou le fichier a levé une erreur au chargement. Fix. Ajoutez le fichier de config, ajoutez `export default defineConfig({...})`, ou corrigez l'erreur de syntaxe nommée dans le message. Quand le fichier a levé, `cause` est cette erreur.
 
 ### APP:CONFIG_INVALID {#app-config-invalid}
 
