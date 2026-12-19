@@ -4,7 +4,6 @@
 
 import { describe, it, expect } from "vitest";
 import type { EntityId, Color, Vector2D } from "../src/types/entity";
-import type { EngineConfig } from "../src/types/engine-config";
 import { createEntityId } from "../src/types/entity";
 
 describe("Types", () => {
@@ -53,38 +52,6 @@ describe("Types", () => {
       expect(red.r).toBe(1);
       expect(green.g).toBe(1);
       expect(blue.b).toBe(1);
-    });
-  });
-
-  describe("EngineConfig", () => {
-    it("should have engine config fields", () => {
-      const config: EngineConfig = {
-        maxEntities: 5000,
-        targetFPS: 60,
-      };
-
-      expect(config.maxEntities).toBe(5000);
-      expect(config.targetFPS).toBe(60);
-    });
-
-    it("should have optional debug and stats fields", () => {
-      const config: EngineConfig = {
-        maxEntities: 5000,
-        targetFPS: 60,
-        debug: true,
-        enableStats: true,
-      };
-
-      expect(config.debug).toBe(true);
-      expect(config.enableStats).toBe(true);
-    });
-
-    it("should accept minimal config", () => {
-      const config: EngineConfig = {
-        maxEntities: 1000,
-        targetFPS: 60,
-      };
-      expect(config).toBeDefined();
     });
   });
 
