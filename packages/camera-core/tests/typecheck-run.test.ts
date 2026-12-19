@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, expect, it } from "vitest";
 import config from "../vitest.config.ts";
 
 const packageDir = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -88,14 +88,12 @@ afterEach(() => {
 });
 
 // The dev and prod projects both run this test. Each run has its own temp dir, so they never meet.
-describe("camera-core typecheck run", () => {
-  it("a wrong expectTypeOf in tests/types fails vitest run", { timeout: 60_000 }, () => {
-    const wrong = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<number>();"));
-    expect(wrong.output).toContain("assertion.test-d.ts");
-    expect(wrong.status).not.toBe(0);
+it("a wrong expectTypeOf in tests/types fails vitest run", { timeout: 60_000 }, () => {
+  const wrong = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<number>();"));
+  expect(wrong.output).toContain("assertion.test-d.ts");
+  expect(wrong.status).not.toBe(0);
 
-    const right = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<string>();"));
-    expect(right.output).toContain("1 passed");
-    expect(right.status).toBe(0);
-  });
+  const right = runVitest(fixture("expectTypeOf<string>().toEqualTypeOf<string>();"));
+  expect(right.output).toContain("1 passed");
+  expect(right.status).toBe(0);
 });
