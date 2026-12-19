@@ -13,6 +13,5 @@ declare module "@gwenjs/schema" {
    */
   interface GwenPluginRegistry {
     "gwen:tween": {};
-    "gwen:scene": {};
   }
 }

@@ -201,7 +201,6 @@
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/introspection/rows.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/introspection/timing-store.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/node.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
-{"rule":"forbidden-name:GwenEngine","file":"packages/core/src/scene/engine-plugin.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/scene/run-scene-preload.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/system/runtime/define-system.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},
 {"rule":"forbidden-name:GwenEngine","file":"packages/core/src/system/runtime/use-component.ts","to":"@gwenjs/core","from":"@gwenjs/core","count":1},

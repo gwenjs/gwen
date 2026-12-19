@@ -1,7 +1,6 @@
 /// <reference types="node" />
 
 import { createEngine } from "../engine/engine-factory.js";
-import { SceneEnginePlugin } from "../scene/engine-plugin.js";
 import type { GwenEngineOptions } from "../engine/engine-types.js";
 import type { GwenEngine } from "../engine/types/engine.js";
 import { WasmBridgeImpl } from "../bridge/wasm-bridge.js";
@@ -25,8 +24,8 @@ export interface CreateRealEngineOptions {
   /** Logger options forwarded to `createEngine`. Absent means the engine default. */
   readonly logger?: GwenEngineOptions["logger"];
   /**
-   * Installs `SceneEnginePlugin` the way the bootstrap does, so plugin repositories
-   * test scenes through `@gwenjs/core/testing` and never import `@gwenjs/core/bootstrap`.
+   * Accepted so plugin repositories keep their call. It installs nothing: a scene enters
+   * through `startScenes` from `@gwenjs/core/bootstrap`.
    */
   readonly scenes?: true;
 }
@@ -58,9 +57,6 @@ export async function createRealEngine(
     ...(options.logger !== undefined ? { logger: options.logger } : {}),
     _bridge: bridge,
   });
-  if (options.scenes === true) {
-    await engine.use(SceneEnginePlugin());
-  }
 
   let started = false;
   let disposed = false;

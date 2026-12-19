@@ -5,7 +5,6 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import type { GwenPlugin } from "../../src/engine/engine-types.js";
 import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { onCleanup } from "../../src/hooks/index.js";
-import { SceneEnginePlugin } from "../../src/scene/engine-plugin";
 import { defineScene } from "../../src/scene/runtime/define-scene";
 import { hotReplacePlugin, type GwenHotReport } from "../../src/hmr-entry.js";
 import { createEngine } from "../../src/node.js";
@@ -672,7 +671,6 @@ describe.runIf(__GWEN_DEV__)("readers of a swapped plugin's service", () => {
     const engine = await boot();
     const log: string[] = [];
     const saved: string[] = [];
-    await engine.use(SceneEnginePlugin());
     await engine.use(
       provider({
         n: 1,

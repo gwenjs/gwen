@@ -11,7 +11,9 @@ import { describe, expect, it } from "vitest";
 
 import * as bootstrap from "../../src/bootstrap.js";
 
-const OLD_PATH = /\b(registerSceneHandles|scene-installs|scene-handles)\b/;
+/** Built from two literals, so no file of the repo names it. */
+const HANDLE_REGISTRAR = `${"register"}${"SceneHandles"}`;
+const OLD_PATH = new RegExp(`\\b(${HANDLE_REGISTRAR}|scene-installs|scene-handles)\\b`);
 const DEAD_HELPERS =
   /\b(linkSceneHeir|sceneHeirOwned|recordSceneOwned|devNoteScenePresence|sceneIsEntered)\b/;
 
@@ -48,7 +50,7 @@ describe("the old scene install path", () => {
     expect(named).toEqual([]);
   });
 
-  it("bootstrap exports no registerSceneHandles", () => {
-    expect("registerSceneHandles" in bootstrap).toBe(false);
+  it("bootstrap exports no scene handle registrar", () => {
+    expect(HANDLE_REGISTRAR in bootstrap).toBe(false);
   });
 });

@@ -1025,7 +1025,6 @@ export const FRAMEWORK_PROVIDES_KEYS: Readonly<Record<string, string>> = {
   memory: "@gwenjs/schema",
   physics2d: "@gwenjs/physics2d",
   physics3d: "@gwenjs/physics3d",
-  "scene:hook-registry": "@gwenjs/core",
   "scene:registrar": "@gwenjs/core",
   scenes: "@gwenjs/schema",
   screenService: "@gwenjs/schema",

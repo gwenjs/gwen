@@ -32,8 +32,28 @@
 
 import type { GwenPlugin } from "../../engine/engine-types";
 import { HOT_FACTORY } from "../../system/runtime/dev-seam.js";
-import { factoryOf, HOT_HANDLE } from "./dev-seam.js";
 import type { DiscoverablePlugin } from "../../system/runtime/define-system";
+
+/** Key of the `SystemHandle` on the wrapper `createSystemHandle` built. */
+export const HOT_HANDLE: unique symbol = Symbol("gwen.hot.handle");
+
+/** A `defineSystem` factory, as a scene diff stores it. */
+export type SceneSystemFactory = (...args: unknown[]) => DiscoverablePlugin;
+
+function isSceneSystemFactory(value: unknown): value is SceneSystemFactory {
+  return typeof value === "function";
+}
+
+/** A plugin that may carry the factory it was built from under {@link HOT_FACTORY}. */
+interface MaybeHotFactory {
+  readonly [HOT_FACTORY]?: unknown;
+}
+
+/** Factory a `defineSystem` plugin was built from. Undefined for any other plugin. */
+export function factoryOf(plugin: GwenPlugin & MaybeHotFactory): SceneSystemFactory | undefined {
+  const value = plugin[HOT_FACTORY];
+  return isSceneSystemFactory(value) ? value : undefined;
+}
 
 /** A plugin that may carry the `defineSystem` lifecycle methods. */
 type MaybeScopedPlugin = GwenPlugin & Partial<DiscoverablePlugin>;

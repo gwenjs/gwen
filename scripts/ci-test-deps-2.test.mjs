@@ -372,7 +372,7 @@ test("moved files sit at destination", () => {
   assert.ok(hooks.includes('useHook("camera:activate"'));
   assert.match(hooks, /from "#gwen\/core"/);
   const requires = read(`${camera}/plugin-requires.test-d.ts`);
-  assert.ok(requires.includes("gwen:tween, gwen:scene and camera-core are plugin names"));
+  assert.ok(requires.includes("gwen:tween and camera-core are plugin names"));
   for (const file of ["hook-names", "plugin-requires"]) {
     const core = read(`packages/core/tests/types/${file}.test-d.ts`);
     assert.equal(core.includes("@gwenjs/camera-core"), false, `core ${file}`);

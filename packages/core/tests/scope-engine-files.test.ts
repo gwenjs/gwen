@@ -19,7 +19,6 @@ const KERNEL = [
   "engine/dev-seam.ts",
   "engine/engine-local.ts",
   "engine/types/engine.ts",
-  "scene/runtime/dev-seam.ts",
   "system/runtime/dev-seam.ts",
 ];
 
@@ -36,7 +35,6 @@ const HANDS: Record<string, RegExp> = {
   "hmr/hot-replace-plugin.ts": /retireReaders\(/,
   "hmr/layout-installs.ts": /\.engines\.add\(/,
   "hmr/readers.ts": /\.retire\(/,
-  "scene/engine-plugin.ts": /pushEngine\(/,
 };
 
 function sourceFiles(dir: string): string[] {

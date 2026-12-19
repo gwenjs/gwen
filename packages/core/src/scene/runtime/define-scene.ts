@@ -38,12 +38,8 @@ import { CoreErrorCodes } from "../../errors.generated.js";
 import { _withSceneContext, onEnter } from "./scene-context";
 import type { SceneExitCallback } from "./scene-context";
 import type { GwenPlugin } from "../../engine/engine-types";
-import { engineContext } from "../../engine/context";
-import { sceneDev } from "./dev-seam.js";
 import { featureOff, GUARDS, KEEPALIVE, PRELOAD, STACK } from "./scene-flags";
 import type { SystemHandle } from "./system-handle";
-// Type-only: loads the `declare module "@gwenjs/schema"` that adds "scene:hook-registry". No runtime effect.
-import type {} from "../engine-plugin";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -155,14 +151,9 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * that needs a live service. Every `onCleanup` runs once, and the first
  * error is rethrown by `stop()`.
  *
- * Lifecycle wiring (decoupled from router): when `SceneEnginePlugin` is installed
- * and an engine context is active, `onEnter` / `onExit` / `onPreload` are wired
- * through `SceneHookRegistry` to `scene:enter` / `scene:beforeLeave` /
- * `scene:preload`, with async engine-context propagation.
- * A scene used without that plugin registers no hook.
  * Calling the factory without an engine context (e.g. in tests that access
  * `SceneDefinition.onEnter` directly) still works — the callbacks remain
- * accessible on the returned definition.
+ * accessible on the returned definition. `startScenes` runs them.
  *
  * @param name    Unique scene name (used by the engine router).
  * @param factory Called once at bootstrap to declare systems and hooks. `self.onEnter` types `params` from `GwenSceneParams`.
@@ -231,7 +222,7 @@ export function defineScene(
   const call = (_registry: SceneRegistry): SceneDefinition => {
     // Run factory only once — SceneDefinition is engine-independent.
     if (!_def) {
-      const ctx = _withSceneContext(stored, call);
+      const ctx = _withSceneContext(stored);
       _def = {
         name,
         systems: ctx.systems,
@@ -246,15 +237,6 @@ export function defineScene(
           : {}),
         ...(ctx.onPreloadCbs.length > 0 ? { onPreload: ctx.onPreloadCbs } : {}),
       };
-    }
-
-    // Each engine has its own registry, so each one receives the hooks.
-    // Without SceneEnginePlugin there is no registry and no hook is registered.
-    const engine = engineContext.tryUse();
-    if (engine) {
-      const hookRegistry = engine.tryInject("scene:hook-registry");
-      if (hookRegistry) hookRegistry.hookScene(engine, _def);
-      if (__GWEN_DEV__) sceneDev().rememberEngine(call, engine);
     }
 
     return _def;
