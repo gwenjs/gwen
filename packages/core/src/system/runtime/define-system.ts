@@ -551,7 +551,7 @@ export function useQuery<const C extends readonly ComponentDef[]>(
  * @example
  * ```typescript
  * // 1. Plugin extends GwenProvides (declaration merging):
- * declare module '@gwenjs/core' {
+ * declare module '@gwenjs/schema' {
  *   interface GwenProvides {
  *     physics2d: Physics2DAPI
  *   }
