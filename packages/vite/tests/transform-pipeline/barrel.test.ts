@@ -176,7 +176,7 @@ it("resolveImport follows a barrel to its origin", async () => {
   });
   expect(found.binding).toEqual({
     source: "@gwenjs/core/scene",
-    imported: "onEnter",
+    imported: "defineSceneRouter",
   });
 });
 
@@ -193,7 +193,7 @@ it("a barrel outside the project root is left untouched", async () => {
     );
     writeFileSync(
       join(sibling, "barrel.ts"),
-      'export { defineScene as foreign } from "@gwenjs/core/scene";\n',
+      'export { defineSceneRouter as foreign } from "@gwenjs/core/scene";\n',
     );
     const code = [
       'import { kept } from "./inside";',

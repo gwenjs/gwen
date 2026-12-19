@@ -1,4 +1,4 @@
 [
-  { "callee": "defineScene", "call": "defineScene(1)" },
+  { "callee": "defineSceneRouter", "call": "defineSceneRouter(1)" },
   { "callee": "defineSystem", "call": "G.defineSystem(() => 1)" }
 ]
