@@ -113,6 +113,17 @@ describe("guarded schema API pages", () => {
           name,
           declares: false,
         });
+        // the engine holds more services: compare the whole stated shape, minus the merged keys
+        if (name === "GwenEngineServices") {
+          expect({
+            file,
+            whole: /Equal<Omit<Engine,[^\n]*>, GwenEngineServices>/.test(code),
+          }).toEqual({
+            file,
+            whole: true,
+          });
+          expect({ file, subset: /\bPick</.test(code) }).toEqual({ file, subset: false });
+        }
         // an identity check, asserted true: `satisfies` and mutual assignability miss a drift
         expect({ file, name, identity: /\btype Equal</.test(code) }).toEqual({
           file,
@@ -141,6 +152,11 @@ describe("guarded schema API pages", () => {
       { from: "'transform:2d': TransformReader2D", to: "'transform:2dx': TransformReader2D" },
       // the type of a member
       { from: "readonly kind: K;", to: "readonly kind: string;" },
+      // a key dropped from the engine services, first and last of the listed keys
+      { from: "  logger: IGwenLogger\n", to: "" },
+      { from: "  introspection: GwenIntrospection\n}", to: "}" },
+      // a key dropped from the asset value map
+      { from: "  json: unknown;\n}", to: "}" },
     ];
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
