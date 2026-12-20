@@ -42,6 +42,15 @@ const LAYOUT = [
   "useTransform()",
   "useTransform3D()",
 ];
+const HOOKS = [
+  "onStart(cb)",
+  "onDestroy(cb)",
+  "onUpdate(cb)",
+  "onBeforeUpdate(cb)",
+  "onAfterUpdate(cb)",
+  "onRender(cb)",
+];
+const EVENTS = ["defineHooks(map)", "emit(event, payload)", "useHook(event, handler)"];
 const SECTIONS_TAIL = [
   "useTween(options)",
   "useSequence(steps)",
@@ -50,38 +59,39 @@ const SECTIONS_TAIL = [
   "setupGwen(options?) {#node-setupgwen}",
 ];
 const MIDDLE = ["isEntityDormant(engine, id)", "engine.timeScale"];
-/** The 34 guarded sections of both pages, in page order: EN and FR share one order. */
+/** The 43 guarded sections of both pages, in page order: EN and FR share one order. */
 const ORDER: readonly string[] = [
   ...SECTIONS_BEFORE,
   ...MIDDLE,
   ...COMPONENTS,
   ...SYSTEMS,
   ...ACTORS,
+  ...HOOKS,
+  ...EVENTS,
   ...LAYOUT,
   ...SECTIONS_TAIL,
 ];
 const SECTIONS: Record<string, readonly string[]> = { [API_EN]: ORDER, [API_FR]: ORDER };
 /** How many guarded ts fences each section holds, in page order. */
 const COUNTS: readonly number[] = [
-  2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 2, 2, 1, 5, 2, 2, 2, 2, 1, 1,
-  2,
+  2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2, 2, 2, 2,
+  2, 1, 5, 2, 2, 2, 2, 1, 1, 2,
 ];
 const FENCE_COUNTS: Record<string, readonly number[]> = { [API_EN]: COUNTS, [API_FR]: COUNTS };
-/** The section heading each of the 62 guarded fences sits under, in page order. */
+/** The section heading each of the 75 guarded fences sits under, in page order. */
 const fenceSections = (file: string): string[] =>
   (FENCE_COUNTS[file] ?? []).flatMap((count, index) =>
     Array.from({ length: count }, () => SECTIONS[file]?.[index] ?? ""),
   );
-/** The first fence of each of the 33 sections that document a signature (every section but `timeScale`). */
-const SIGNATURES: readonly number[] = [
-  0, 2, 4, 6, 9, 11, 13, 15, 16, 18, 20, 22, 23, 25, 27, 29, 30, 32, 34, 36, 37, 38, 40, 42, 44, 45,
-  50, 52, 54, 56, 58, 59, 60,
-];
+/** The index of the first fence of each of the 42 sections that document a signature (every section but `timeScale`). */
+const SIGNATURES: readonly number[] = COUNTS.flatMap((_, index) =>
+  ORDER[index] === "engine.timeScale" ? [] : [COUNTS.slice(0, index).reduce((a, b) => a + b, 0)],
+);
 const SIGNATURE_FENCES: Record<string, readonly number[]> = {
   [API_EN]: SIGNATURES,
   [API_FR]: SIGNATURES,
 };
-/** The core subpath each of the 6 sections added here imports its symbol from. */
+/** The core subpath each of the 15 sections added here imports its symbol from. */
 const SUBPATH: Record<string, string> = {
   "defineComponent(options)": "@gwenjs/core",
   Types: "@gwenjs/core",
@@ -89,6 +99,15 @@ const SUBPATH: Record<string, string> = {
   CoreErrorCodes: "@gwenjs/core",
   "useService(key)": "@gwenjs/core/system",
   "useWasmModule(name)": "@gwenjs/core/system",
+  "onStart(cb)": "@gwenjs/core/actor",
+  "onDestroy(cb)": "@gwenjs/core/actor",
+  "onUpdate(cb)": "@gwenjs/core/system",
+  "onBeforeUpdate(cb)": "@gwenjs/core/system",
+  "onAfterUpdate(cb)": "@gwenjs/core/system",
+  "onRender(cb)": "@gwenjs/core/system",
+  "defineHooks(map)": "@gwenjs/core",
+  "emit(event, payload)": "@gwenjs/core",
+  "useHook(event, handler)": "@gwenjs/core",
 };
 /** The symbol each of those sections documents. */
 const SYMBOL = (title: string): string => title.replace(/\(.*$/, "");
@@ -111,14 +130,14 @@ function headingAbove(file: string, line: number): string | undefined {
 }
 
 describe("api core guarded sections", () => {
-  it("api core: the 34 marked sections of both pages hold 62 ts fences each", () => {
+  it("api core: the 43 marked sections of both pages hold 75 ts fences each", () => {
     for (const file of [API_EN, API_FR]) {
       const markers = markdownOf(file)
         .split(/\r?\n/)
         .filter((text) => SECTION_MARKER.test(text));
-      expect({ file, markers: markers.length }).toEqual({ file, markers: 34 });
+      expect({ file, markers: markers.length }).toEqual({ file, markers: 43 });
       const fences = fencesOf(file);
-      expect({ file, count: fences.length }).toEqual({ file, count: 62 });
+      expect({ file, count: fences.length }).toEqual({ file, count: 75 });
       expect({ file, sections: fences.map((fence) => headingAbove(file, fence.line)) }).toEqual({
         file,
         sections: fenceSections(file),
@@ -126,10 +145,10 @@ describe("api core guarded sections", () => {
     }
   });
 
-  it("api core: the 62 guarded fences of each page are check or run with equal EN and FR tags", () => {
+  it("api core: the 75 guarded fences of each page are check or run with equal EN and FR tags", () => {
     const tags = (file: string): Fence["tag"][] => fencesOf(file).map((fence) => fence.tag);
-    expect(tags(API_EN)).toHaveLength(62);
-    expect(tags(API_FR)).toHaveLength(62);
+    expect(tags(API_EN)).toHaveLength(75);
+    expect(tags(API_FR)).toHaveLength(75);
     for (const file of [API_EN, API_FR]) {
       expect(tags(file).filter((tag) => tag !== "check" && tag !== "run")).toEqual([]);
     }
@@ -139,16 +158,16 @@ describe("api core guarded sections", () => {
     ).toEqual([]);
   });
 
-  it("api core: the 124 guarded fences compile", () => {
+  it("api core: the 150 guarded fences compile", () => {
     const fences = [...fencesOf(API_EN), ...fencesOf(API_FR)];
-    expect(fences).toHaveLength(124);
+    expect(fences).toHaveLength(150);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
   });
 
-  it("api core: the 33 signature fences of each page import from their core subpath without declare", () => {
+  it("api core: the 42 signature fences of each page import from their core subpath without declare", () => {
     for (const file of [API_EN, API_FR]) {
       const indexes = SIGNATURE_FENCES[file] ?? [];
-      expect(indexes).toHaveLength(33);
+      expect(indexes).toHaveLength(42);
       const sections = new Set(SECTIONS[file]);
       sections.delete("engine.timeScale");
       expect({
@@ -172,6 +191,42 @@ describe("api core guarded sections", () => {
         }
       }
     }
+  });
+
+  it("api core: the lifecycle hook and event sections hold the same fence counts in the same order EN and FR", () => {
+    const names = [...HOOKS, ...EVENTS];
+    const expected = [1, 1, 2, 1, 1, 1, 2, 2, 2].flatMap((count, index) =>
+      Array.from({ length: count }, () => names[index]),
+    );
+    expect(expected).toHaveLength(13);
+    for (const file of [API_EN, API_FR]) {
+      const sections = fencesOf(file)
+        .map((fence) => headingAbove(file, fence.line))
+        .filter((title) => names.includes(title ?? ""));
+      expect({ file, sections }).toEqual({ file, sections: expected });
+      expect({
+        file,
+        hooks: sections.filter((title) => HOOKS.includes(title ?? "")).length,
+      }).toEqual({ file, hooks: 7 });
+      expect({
+        file,
+        events: sections.filter((title) => EVENTS.includes(title ?? "")).length,
+      }).toEqual({ file, events: 6 });
+    }
+    const order = (file: string): string[] =>
+      (markdownOf(file).match(/^#{3,4} .+$/gm) ?? [])
+        .map((head) => head.replace(/^#+ /, ""))
+        .filter((title) => title.includes("("));
+    const sequence = (file: string): string[] =>
+      order(file).filter((title) => names.includes(title));
+    expect(sequence(API_EN)).toEqual(names);
+    expect(sequence(API_FR)).toEqual(names);
+    const between = (file: string): string[] =>
+      order(file).slice(
+        order(file).indexOf("onStart(cb)"),
+        order(file).indexOf("defineLayout(factory)"),
+      );
+    expect(between(API_FR)).toEqual(between(API_EN));
   });
 
   it("api core: the CoreErrorCodes fences name only keys of the engine const object", () => {
