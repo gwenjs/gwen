@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { extractFences, type Fence } from "../src/fences.js";
+import { collectGuarded, guardedPagesOnDisk } from "../src/guarded-pages.js";
 import { guideFenceProblems, type GuidePage } from "../src/guide-fences.js";
 import { runSnippet } from "../src/run.js";
 import { checkFences } from "../src/snippets.js";
@@ -44,6 +45,13 @@ function tsFences(pages: readonly GuidePage[]): Fence[] {
     .flatMap((page) => extractFences(page.markdown, page.file))
     .filter((fence) => fence.language === "ts" || fence.language === "typescript");
 }
+
+const MARKER = "<!-- docs-check: guarded -->";
+const SECTION_MARKER = "<!-- docs-check: guarded-section -->";
+const MARKED_FILES = GUARDED.flatMap(({ pages }) => pages)
+  .flatMap((name) => [`docs/essentials/${name}`, `docs/fr/essentials/${name}`])
+  .sort();
+const FOUND = collectGuarded(guardedPagesOnDisk());
 
 const EN = guardedPages("docs");
 const FR = guardedPages("docs/fr");
@@ -144,5 +152,32 @@ describe("guarded essentials fences", () => {
     expect(readme).toContain("`GUARDED`");
     expect(readme).not.toContain("GUARDED_PART2");
     expect(names.filter((name) => !readme.includes(`\`${name}\``))).toEqual([]);
+  });
+
+  it("the markers select the 12 essentials pages", () => {
+    expect([...FOUND.pages].sort()).toEqual(MARKED_FILES);
+    expect(FOUND.problems).toEqual([]);
+  });
+
+  it("each guarded page carries the page marker after its frontmatter", () => {
+    const heads = MARKED_FILES.map((file) => {
+      const lines = readFileSync(path.join(repoRoot, file), "utf8").split(/\r?\n/);
+      return { file, open: lines[0], close: lines[3], marker: lines[4] };
+    });
+    expect(heads).toEqual(
+      MARKED_FILES.map((file) => ({ file, open: "---", close: "---", marker: MARKER })),
+    );
+  });
+
+  it("README documents both markers", () => {
+    const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
+    expect(readme).toContain(MARKER);
+    expect(readme).toContain(SECTION_MARKER);
+    expect(readme).not.toContain("`GUARDED`");
+  });
+
+  it("the hand-written list is gone", () => {
+    const source = readFileSync(fileURLToPath(import.meta.url), "utf8");
+    expect(/const GUARDED[ :=]/.test(source)).toBe(false);
   });
 });
