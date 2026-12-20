@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { startScenes } from "../../src/bootstrap.js";
 import type { GwenEngine } from "../../src/index.js";
+import { onCleanup } from "../../src/index.js";
 import { defineScene, onEnter } from "../../src/scene-entry.js";
 import type { SceneFactory } from "../../src/scene-entry.js";
 import {
@@ -43,13 +44,15 @@ async function start(...scenes: (string | SceneFactory)[]) {
   return { engine, navigator: navigatorOf(engine) };
 }
 
-/** Make the hook `scene:leave` of `name` throw `failure` once `fail.on` is true. */
-function failLeave(engine: GwenEngine, name: string, failure: unknown): { on: boolean } {
+/** A scene whose cleanup throws `failure` once `fail.on` is true: its leave fails. */
+function failingLeave(name: string, failure: unknown) {
   const fail = { on: false };
-  engine.hooks.hook("scene:leave", (left) => {
-    if (fail.on && left === name) throw failure;
+  const scene = defineScene(name, () => {
+    onCleanup(() => {
+      if (fail.on) throw failure;
+    });
   });
-  return fail;
+  return Object.assign(fail, { scene });
 }
 
 function recordStack(engine: GwenEngine): string[][] {
@@ -254,8 +257,9 @@ describe("push and back around overlays and failed leaves", () => {
 
   it("a push whose leave throws drops the entry", async () => {
     const failure = new Error("Town cannot leave");
-    const { engine, navigator } = await start("Town", "House");
-    failLeave(engine, "Town", failure).on = true;
+    const town = failingLeave("Town", failure);
+    const { navigator } = await start(town.scene, "House");
+    town.on = true;
 
     const rejected = await rejectionOf(navigator.push("House"));
     const back = await navigator.back();
@@ -275,10 +279,10 @@ describe("push and back around overlays and failed leaves", () => {
 
   it("a back whose leave throws keeps the lower entries and back retries them", async () => {
     const failure = new Error("House cannot leave");
-    const { engine, navigator } = await start("Town", "House");
-    const leave = failLeave(engine, "House", failure);
+    const house = failingLeave("House", failure);
+    const { navigator } = await start("Town", house.scene);
     await navigator.push("House");
-    leave.on = true;
+    house.on = true;
 
     const rejected = await rejectionOf(navigator.back());
     const lost = { current: navigator.current, history: [...navigator.history] };

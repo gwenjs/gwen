@@ -20,6 +20,7 @@ import { handled } from "./scene-await-trap";
 import { createInstance, enterInstance, leaveInstance, reportFailure } from "./scene-instances";
 import type { SceneInstance } from "./scene-instances";
 import { release } from "./scene-kept";
+import { notifyStack } from "./scene-notify";
 import type { Navigation } from "./scene-navigator";
 import { entriesOf, stackNames, syncOverlays } from "./scene-overlays";
 
@@ -115,21 +116,15 @@ function namesOf(nav: Navigation): string {
   return stackNames(nav.current?.name ?? null, nav.overlays).join("\n");
 }
 
-/** Tell `scene:stack` the open scenes changed. A handler that throws is logged. */
-async function tellStack(nav: Navigation): Promise<void> {
+/** Tell `scene:stack` the open scenes changed. A handler that throws is on the error bus. */
+function tellStack(nav: Navigation): void {
   const base = nav.current?.name ?? null;
   const options = base === null ? undefined : nav.scenes.get(base)?.options;
-  try {
-    await nav.engine.hooks.callHook(
-      "scene:stack",
-      stackNames(base, nav.overlays),
-      entriesOf(base, options ?? {}, nav.overlays),
-    );
-  } catch (error) {
-    nav.engine.logger
-      .child("scene-hot")
-      .error("a scene:stack handler threw after a hot swap", { error: String(error) });
-  }
+  notifyStack(
+    nav.engine,
+    stackNames(base, nav.overlays),
+    entriesOf(base, options ?? {}, nav.overlays),
+  );
 }
 
 /** Destroy the instances of `name` asleep. Their history entries stay. */
@@ -160,7 +155,7 @@ async function enterNew(
   try {
     instance = engine.run(() => createInstance(engine, next, true));
   } catch (error) {
-    await reportFailure(engine, next.sceneName, error, true);
+    reportFailure(engine, next.sceneName, error, true);
     throw error;
   }
   await built(instance);
@@ -241,7 +236,7 @@ async function swap(nav: Navigation, next: SceneFactory, built: BuiltHook): Prom
     const base = await rebuildBase(nav, next, built);
     return dropped + base + (await rebuildOverlays(nav, next, built));
   } catch (error) {
-    if (!isStopped(nav) && namesOf(nav) !== before) await tellStack(nav);
+    if (!isStopped(nav) && namesOf(nav) !== before) tellStack(nav);
     throw error;
   } finally {
     if (!isStopped(nav)) syncOverlays(nav.engine, nav.current, nav.overlays);

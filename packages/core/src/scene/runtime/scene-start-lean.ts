@@ -11,6 +11,7 @@ import { createDisposable } from "../../disposable.js";
 import type { requireEngine } from "../../engine/context";
 import { unwrapEngine } from "../../engine/engine-local.js";
 import { emitHookFailure } from "../../hooks/report-rejected-hook.js";
+import { notifyEnter, notifyError } from "./scene-notify";
 import type { SceneFactory } from "./define-scene";
 import { _runInSceneContext } from "./scene-context";
 import { runSceneFactory } from "../../context/scene-factory-mark.js";
@@ -113,11 +114,7 @@ async function fail(engine: SceneEngine, scene: LeanScene, error: unknown): Prom
   } catch (cleanupError) {
     emitHookFailure(engine, source, "scene:enter", cleanupError);
   }
-  try {
-    await engine.hooks.callHook("scene:error", { scene: scene.name, error });
-  } catch (hookError) {
-    emitHookFailure(engine, source, "scene:error", hookError);
-  }
+  notifyError(engine, scene.name, error);
   emitHookFailure(engine, source, "scene:enter", error);
 }
 
@@ -183,5 +180,5 @@ export async function startLean(
   }
   const scene = engine.run(() => create(engine, factory));
   await enter(engine, scene);
-  await engine.hooks.callHook("scene:enter", scene.name, undefined);
+  notifyEnter(engine, scene.name, undefined);
 }

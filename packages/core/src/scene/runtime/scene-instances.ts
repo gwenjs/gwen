@@ -22,6 +22,7 @@ import { createEngineLocal, unwrapEngine } from "../../engine/engine-local.js";
 import type { GwenPlugin } from "../../engine/engine-types";
 import { emitHookFailure, reportRejectedHook } from "../../hooks/report-rejected-hook.js";
 import type { SceneFactory } from "./define-scene";
+import { notifyError } from "./scene-notify";
 import { installFollow, trackScope } from "../../context/scope-track.js";
 import { actorDev, fillActorDev } from "../../actor/runtime/dev-seam";
 import { CoreErrorCodes } from "../../errors.generated.js";
@@ -493,26 +494,20 @@ async function failInstance(
       error: String(cleanupError),
     });
   }
-  await reportFailure(engine, instance.name, error);
+  reportFailure(engine, instance.name, error);
 }
 
 /**
  * Tell `scene:error` and the error bus (`context.hook === "scene:enter"`) that `scene` failed to
- * enter, once. Never throws: a `scene:error` handler that throws is logged.
+ * enter, once. Never throws, never waits: a `scene:error` handler that throws is on the bus too.
  */
-export async function reportFailure(
+export function reportFailure(
   engine: SceneEngine,
   scene: GwenSceneName,
   error: unknown,
   hotFactory = false,
-): Promise<void> {
-  try {
-    await engine.hooks.callHook("scene:error", { scene, error });
-  } catch (hookError) {
-    engine.logger
-      .child("scene-setup")
-      .error("a scene:error handler threw", { scene, error: String(hookError) });
-  }
+): void {
+  notifyError(engine, scene, error);
   if (__GWEN_DEV__ ? hotFactory : false) emitSetupFailure(engine, scene, error);
   else emitHookFailure(engine, `scene:${scene}`, "scene:enter", error);
 }

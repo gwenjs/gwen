@@ -67,6 +67,8 @@ B: onEnter(params?)                              ← spawn actors, load layouts
 B: onTransitionEnter({ from: 'A', to: 'B' })    ← play enter animation, awaited
 ```
 
+`scene:enter` and `scene:leave` notify: the runtime does not wait for them. The transition hooks are gates, awaited.
+
 Preloading is a core seam (`onPreload`, #116); loaders live in `@gwenjs/assets`. See [ADR-0005](https://github.com/gwenjs/gwen/blob/v1-alpha/internals-docs/adr/0005-asset-management.md).
 
 ## Preloading

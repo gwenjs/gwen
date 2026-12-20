@@ -67,6 +67,8 @@ B: onEnter(params?)                              ← spawner les acteurs, charge
 B: onTransitionEnter({ from: 'A', to: 'B' })    ← jouer l'animation d'entrée, attendu
 ```
 
+`scene:enter` et `scene:leave` notifient : le runtime ne les attend pas. Les hooks de transition sont des gates, attendues.
+
 Le préchargement est un point d'extension du cœur (`onPreload`, #116) ; les chargeurs vivent dans `@gwenjs/assets`. Voir [ADR-0005](https://github.com/gwenjs/gwen/blob/v1-alpha/internals-docs/adr/0005-asset-management.md).
 
 ## Préchargement

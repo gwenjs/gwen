@@ -157,6 +157,8 @@ The namespaces `engine`, `entity`, `scene`, `plugin`, `actor`, `prefab`, and `se
 | `actor:disable` | `entityId` | Pooled actor released |
 | `engine:error` | `EngineErrorPayload` | Unhandled frame error |
 
+`scene:enter`, `scene:leave`, `scene:stack` and `scene:error` notify: the runtime calls each listener and does not wait for it. A listener that throws or rejects goes to the error bus (`CORE:PLUGIN_RUNTIME_ERROR`, `context.hook` is the hook name) and the move goes on. The gates are awaited: `scene:preload`, `scene:beforeLeave`, `scene:transition:leave` and `scene:transition:enter`.
+
 ```ts run
 import assert from "node:assert/strict";
 
