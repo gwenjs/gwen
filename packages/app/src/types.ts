@@ -63,14 +63,14 @@ export type { GwenModuleOptions } from "@gwenjs/schema";
 
 /**
  * A module entry in `gwen.config.ts`: the npm package name of the module, the call of a module
- * (`physics2d({ gravity: { y: -9.81 } })`), or the module itself (`physics2d`, no options).
+ * (`myModule({ level: 2 })`), or the module itself (`myModule`, no options).
  *
  * A string entry takes its options from a top-level key, using the `configKey` declared in the
  * module's `meta`. A module value takes them from its call.
  *
  * @example
  * ```typescript
- * modules: [physics2d({ gravity: { x: 0, y: -9.81 } }), '@gwenjs/camera2d'],
+ * modules: [myModule({ level: 2 }), '@acme/my-module'],
  * ```
  */
 export type GwenModuleEntry = string | GwenModuleCall | GwenModuleBare;
