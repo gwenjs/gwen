@@ -20,9 +20,10 @@ Use `defineConfig()` from `@gwenjs/app` to declare modules and engine options:
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
+import physics2d from '@gwenjs/physics2d/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
+  modules: [physics2d()],
   engine: {
     maxEntities: 10_000,
     targetFPS: 60,
@@ -40,7 +41,7 @@ The generated bootstrap imports `@gwenjs/core/wasm/<variant>/factory`, or `@gwen
 
 | Property | Type | Description |
 |---|---|---|
-| `modules` | `string[]` | Modules to activate (e.g. `['@gwenjs/physics2d']`) |
+| `modules` | `GwenModuleEntry[]` | Modules to activate: the call of a module (e.g. `[physics2d()]`) |
 | `engine.maxEntities` | `number` | Max simultaneous entities (default `10_000`) |
 | `engine.targetFPS` | `number` | Target FPS (default `60`) |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | WASM variant to load |

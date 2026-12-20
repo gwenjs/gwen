@@ -41,9 +41,10 @@ Déclare les modules et les options du moteur à la compilation :
 
 ```typescript check
 import { defineConfig } from '@gwenjs/app'
+import physics2d from '@gwenjs/physics2d/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
+  modules: [physics2d()],
   engine: {
     maxEntities: 10_000,
   },
@@ -214,7 +215,7 @@ export default definePlugin({ provides: ['audio'] }, () => ({
 ```
 
 ::: info Export par défaut, pas nommé
-Le framework appelle la factory sans arguments au moment de l'enregistrement. Si votre plugin a besoin d'options de `gwen.config.ts`, utilisez un module local à la place (voir `src/modules/` ci-dessous).
+Le framework appelle la factory sans arguments au moment de l'enregistrement. Si votre plugin a besoin d'options, utilisez un module local à la place (voir `src/modules/` ci-dessous).
 :::
 
 ::: tip Fichiers plats uniquement
@@ -235,7 +236,7 @@ Chaque fichier doit exporter une définition `defineGwenModule` comme **export p
 | `src/modules/score/index.ts` | `local:score` |
 | `meta: { name: 'my-score' }` explicite | `my-score` |
 
-**Recevoir des options de `gwen.config.ts`** — quand `meta.configKey` est défini, utilisez l'augmentation `GwenModuleOptions` dans le même fichier pour l'auto-complétion TypeScript :
+**Options** — `defineGwenModule<Options>` déclare les options, et `defaults` donne leurs valeurs. Un module local n'a pas d'appel dans `gwen.config.ts` : il s'exécute avec ses `defaults`. Pour un module npm, l'utilisateur les passe dans l'appel du module (voir [Écrire un module personnalisé](/fr/kit/custom-module#module-with-options)) :
 
 **src/modules/score.ts**
 ```ts check
@@ -244,12 +245,6 @@ import { definePlugin } from '@gwenjs/kit/plugin'
 
 interface ScoreOptions {
   maxScore?: number
-}
-
-declare module '@gwenjs/schema' {
-  interface GwenModuleOptions {
-    score?: ScoreOptions
-  }
 }
 
 declare module '@gwenjs/schema' {
@@ -276,7 +271,7 @@ export const ScorePlugin = definePlugin(
 )
 
 export default defineGwenModule<ScoreOptions>({
-  meta: { name: 'local:score', configKey: 'score' },
+  meta: { name: 'local:score' },
   defaults: { maxScore: 999 },
   setup(options, gwen) {
     gwen.addPlugin({ src: "./src/modules/score", export: "ScorePlugin", options })
@@ -284,16 +279,7 @@ export default defineGwenModule<ScoreOptions>({
 })
 ```
 
-Les modules locaux sont auto-découverts — aucune entrée `modules:` n'est nécessaire. Seule la clé d'options apparaît dans `gwen.config.ts` :
-
-```ts check
-// gwen.config.ts
-import { defineConfig } from '@gwenjs/app'
-
-export default defineConfig({
-  score: { maxScore: 9999 },
-})
-```
+Les modules locaux sont auto-découverts — aucune entrée `modules:` n'est nécessaire.
 
 ::: tip Support des sous-répertoires
 `src/modules/score/index.ts` est supporté. Un export simple sans `meta.name` est inféré comme `local:score`. Utilisez-le pour diviser un module complexe en plusieurs fichiers.

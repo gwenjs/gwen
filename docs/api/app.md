@@ -29,8 +29,11 @@ function defineConfig(input: GwenUserConfig): GwenUserConfig
 
 **Example:**
 ```ts
+import { defineConfig } from '@gwenjs/app'
+import physics2d from '@gwenjs/physics2d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
+  modules: [physics2d()],
   engine: {
     maxEntities: 10_000,
     variant: 'physics2d',
@@ -47,7 +50,7 @@ export default defineConfig({
 | Property | Type | Default | Description |
 |---|---|---|---|
 | `mainScene` | `GwenSceneName` | first scene file | Name of the initial scene (must match the first argument of a `defineScene()` call). By default the framework picks the first scene file alphabetically — set this explicitly when your initial scene is not the first one. |
-| `modules` | `string[]` | `[]` | Modules to activate. Each entry is the npm package name. Module options are declared as a top-level key (e.g. `physics2d: { pixelsPerMeter: 50 }`). |
+| `modules` | `GwenModuleEntry[]` | `[]` | Modules to activate. Each entry is a module call, or a module value with no options. Import the module from `<pkg>/module` and pass its options in the call (e.g. `physics2d({ pixelsPerMeter: 50 })`). |
 | `engine.maxEntities` | `number` | `10_000` | Max simultaneous entities. Integer from `1` to `2_000_000`. See [Sizing](/essentials/engine#sizing). |
 | `engine.targetFPS` | `number` | `60` | Target frames per second. |
 | `engine.variant` | `'light' \| 'physics2d' \| 'physics3d'` | the core build the modules declare, else `'light'` | WASM core variant to load. A module declares its core build in `meta.coreBuild.id`; `GwenApp.setupModules` sets this field to it. Written explicitly, it must match the declared core build. |
@@ -66,12 +69,11 @@ export default defineConfig({
 **Example:**
 ```ts check
 import { defineConfig } from '@gwenjs/app'
-import type {} from '@gwenjs/physics2d/module'
+import physics2d from '@gwenjs/physics2d/module'
 import type {} from '@gwenjs/renderer-core/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/physics2d'],
-  physics2d: { pixelsPerMeter: 50 },
+  modules: [physics2d({ pixelsPerMeter: 50 })],
   engine: {
     maxEntities: 5_000,
     targetFPS: 60,
@@ -94,7 +96,7 @@ export default defineConfig({
 ```ts
 type ResolvedGwenConfig = GwenUserConfig & {
   engine: GwenEngineConfig
-  modules: string[]
+  modules: GwenModuleEntry[]
   logger: GwenLoggerConfig & { minLevel: GwenLogLevel }
 }
 ```
@@ -103,7 +105,7 @@ type ResolvedGwenConfig = GwenUserConfig & {
 
 `resolveGwenConfig` loads `gwen.config.ts`. Plain objects merge deeply. An array from the higher layer replaces the lower array. `undefined` leaves the lower value. `null` is a value. A function or a class instance is kept by reference. An own `__proto__` key does not change the prototype.
 
-Loading has two phases. `resolveGwenConfig` rejects an engine field, a non-object `engine` or `logger`, and a tuple module entry. `GwenApp.setupModules` rejects an unknown top-level key, a reserved or duplicate `configKey`, two modules that declare different core builds, an explicit `engine.variant` that differs from the declared core build (all `APP:CONFIG_CONFLICT`), a module `validate` issue, a module section that is not an object, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. Each phase throws one `GwenAppConfigError`. A config with an engine issue and an unknown key throws twice. A module entry is a package-name string. A module listed more than once, or a built-in module also listed in `modules`, runs once. A module section must be an object; `false`, `null`, arrays and primitives are rejected. There is no top-level `debug` block. `engine.loop` is `"internal"` or `"external"`.
+Loading has two phases. `resolveGwenConfig` rejects an engine field, a non-object `engine` or `logger`, and a tuple module entry. `GwenApp.setupModules` rejects an unknown top-level key, a reserved or duplicate `configKey`, two modules that declare different core builds, an explicit `engine.variant` that differs from the declared core build (all `APP:CONFIG_CONFLICT`), a module `validate` issue, a module section that is not an object, and a value that is not JSON-serializable, including a cycle or `undefined` in an array. Each phase throws one `GwenAppConfigError`. A config with an engine issue and an unknown key throws twice. A module entry is a module call or a module value, imported from `<pkg>/module`. A module listed more than once, or a built-in module also listed in `modules`, runs once. A module section must be an object; `false`, `null`, arrays and primitives are rejected. There is no top-level `debug` block. `engine.loop` is `"internal"` or `"external"`.
 
 c12 does not read `.env`, rc files, `package.json`, or `$development` / `$test` layers. `NODE_ENV` does not select a layer.
 

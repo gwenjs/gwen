@@ -48,20 +48,24 @@ Register the module in `gwen.config.ts`:
 
 ```ts
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import physics3d from '@gwenjs/physics3d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics3d'],
-  physics3d: {
-    gravity: { x: 0, y: -9.81, z: 0 },
-    maxEntities: 10_000,
-    qualityPreset: 'medium',
-    debug: false,
-    coalesceEvents: true,
-    maxLinearVelocity: 400,
-    layers: { default: 0, player: 1, enemy: 2 },
-    vite: {
-      bvhPrebake: false,
-    },
-  },
+  modules: [
+    physics3d({
+      gravity: { x: 0, y: -9.81, z: 0 },
+      maxEntities: 10_000,
+      qualityPreset: 'medium',
+      debug: false,
+      coalesceEvents: true,
+      maxLinearVelocity: 400,
+      layers: { default: 0, player: 1, enemy: 2 },
+      vite: {
+        bvhPrebake: false,
+      },
+    }),
+  ],
 })
 ```
 

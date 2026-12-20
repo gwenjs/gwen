@@ -52,8 +52,12 @@ Nothing creates a service lazily.
 
 ```ts
 // gwen.config.ts — nothing needed
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', '@gwenjs/renderer-html'],
+  modules: [camera2d(), rendererHtml()],
 })
 ```
 

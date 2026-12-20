@@ -244,7 +244,7 @@ export default definePlugin({ provides: ['input'] }, () => ({
 }))
 ```
 
-**Option B — Plugin that needs `gwen.config.ts` options (use a local module):**
+**Option B — Plugin that needs options (wrap it in a local module):**
 
 ```typescript
 // src/modules/input.ts
@@ -255,14 +255,8 @@ interface InputOptions {
   preventDefault?: string[]
 }
 
-declare module '@gwenjs/schema' {
-  interface GwenModuleOptions {
-    input?: InputOptions
-  }
-}
-
 export default defineGwenModule<InputOptions>({
-  meta: { name: 'local:input', configKey: 'input' },
+  meta: { name: 'local:input' },
   defaults: { repeatDelay: 50, preventDefault: [] },
   setup(options, gwen) {
     gwen.addPlugin({ src: "./src/plugins/input", options })
@@ -270,25 +264,16 @@ export default defineGwenModule<InputOptions>({
 })
 ```
 
-Configure in `gwen.config.ts`:
-
-```typescript
-// gwen.config.ts
-import { defineConfig } from '@gwenjs/app'
-
-export default defineConfig({
-  input: { preventDefault: ['ArrowUp', 'ArrowDown'] },
-})
-```
+`defineGwenModule<InputOptions>` declares the options, and `defaults` gives their values. A local module has no call in `gwen.config.ts`: it runs with its `defaults`.
 
 ### When to use a local module instead
 
-If your plugin needs options from `gwen.config.ts`, wrap it in a local module at `src/modules/`. Local plugins are always called with no arguments — all options must have defaults baked in.
+If your plugin needs options, wrap it in a local module at `src/modules/`. Local plugins are always called with no arguments — all options must have defaults baked in. To let the user pass options in a module call, publish the module as a package.
 
 | Need | Use |
 |---|---|
 | Plugin with no config | `src/plugins/my-plugin.ts` |
-| Plugin with `gwen.config.ts` options | `src/modules/my-plugin.ts` wrapping the plugin |
+| Plugin with options | `src/modules/my-plugin.ts` wrapping the plugin |
 
 See [Writing a Custom Module](/kit/custom-module) for the module approach.
 
@@ -755,7 +740,7 @@ export const AudioPlugin = definePlugin(
 
 // Module to package the plugin
 export default defineGwenModule({
-  meta: { name: '@gwenjs/audio', configKey: 'audio' },
+  meta: { name: '@gwenjs/audio' },
   defaults: { volume: 0.8 },
   setup(options, gwen) {
     gwen.addPlugin({ src: "@gwenjs/audio", export: "AudioPlugin", options })

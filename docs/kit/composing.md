@@ -197,9 +197,10 @@ export const GamePlugin = definePlugin(() => ({
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
+import gameFramework from '@my-scope/game-framework/module'
 
 export default defineConfig({
-  modules: ['@my-scope/game-framework'],
+  modules: [gameFramework()],
 })
 ```
 
@@ -302,7 +303,6 @@ export const GamePlugin = definePlugin(() => ({
 export default defineGwenModule({
   meta: {
     name: '@my-scope/game-framework',
-    configKey: 'gameFramework',
   },
   setup(options, gwen) {
     // Registered in this order: the dependencies come before the plugin that requires them

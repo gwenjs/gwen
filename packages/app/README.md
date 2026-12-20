@@ -47,8 +47,11 @@ export default defineConfig({
 GWEN modules (from `@gwenjs/kit/module`'s `defineGwenModule`) can be registered in the config and are resolved before the app starts:
 
 ```typescript
+import { defineConfig } from "@gwenjs/app";
+import myGame from "@my-scope/my-game/module";
+
 export default defineConfig({
-  modules: ["@scope/my-game"],
+  modules: [myGame({ difficulty: "hard" })],
 });
 ```
 
