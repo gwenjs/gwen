@@ -28,3 +28,8 @@ export function useFeatureUnchecked(kit, value) {
 export function moduleWithFeaturesUnchecked(name, features, setup = () => {}) {
   return { meta: { name }, features, setup };
 }
+
+/** A user config whose `modules` is any value, as a JS `gwen.config` may write it. */
+export function configWithModulesUnchecked(modules) {
+  return { modules, localModulesDir: false };
+}

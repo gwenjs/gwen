@@ -1,4 +1,5 @@
 import type { GwenModule } from "@gwenjs/schema";
+import type { GwenUserConfig } from "../../src/types.js";
 
 export function addPluginUnchecked(kit: unknown, value: unknown): void;
 export function addSourceTransformUnchecked(kit: unknown, value: unknown): void;
@@ -9,3 +10,4 @@ export function moduleWithFeaturesUnchecked(
   setup?: GwenModule["setup"],
 ): GwenModule;
 export function removePrototypePollution(): void;
+export function configWithModulesUnchecked(modules: unknown): GwenUserConfig;
