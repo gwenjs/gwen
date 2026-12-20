@@ -1550,11 +1550,11 @@ import { onEnter } from "@gwenjs/core/scene";
 import type { SceneEnterInfo } from "@gwenjs/schema";
 
 const check: (
-  cb: (params?: Record<string, unknown>, info?: SceneEnterInfo) => void | Promise<void>,
+  cb: (params: Record<string, unknown> | undefined, info: SceneEnterInfo) => void | Promise<void>,
 ) => void = onEnter;
 ```
 
-**Description.** Enregistre un callback déclenché quand la scène est entrée. Reçoit les `params` du déplacement et un objet `info` avec `from` (la scène quittée, ou `null` au démarrage) et `fresh` (`false` quand une scène conservée est entrée à nouveau). `info` peut valoir `undefined` : lisez-le avec `info?.`. Doit être appelé dans la factory d'un `defineScene()`.
+**Description.** Enregistre un callback déclenché quand la scène est entrée. Reçoit les `params` du déplacement et un objet `info` avec `from` (la scène quittée, ou `null` au démarrage) et `fresh` (`false` quand une scène conservée est entrée à nouveau). Doit être appelé dans la factory d'un `defineScene()`.
 
 **Lève:** `GwenContextError` si appelé hors d'une factory `defineScene()`.
 

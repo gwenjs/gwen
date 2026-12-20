@@ -49,8 +49,8 @@ import { defineScene, onEnter } from "@gwenjs/core/scene";
 // src/scenes/Level2.ts
 export default defineScene("Level2", () => {
   onEnter((_params, info) => {
-    // info?.from is "Level1".
-    void info?.from;
+    // info.from is "Level1".
+    void info.from;
   });
 });
 ```
@@ -116,8 +116,8 @@ export default defineScene("Level", () => {
   const scenes = useScenes();
   onEnter((params, info) => {
     const index = params?.index;
-    // info?.from: the scene left, or null at start. info?.fresh: false when a kept scene wakes.
-    void [index, info?.from, info?.fresh];
+    // info.from: the scene left, or null at start. info.fresh: false when a kept scene wakes.
+    void [index, info.from, info.fresh];
   });
   onUpdate(() => {
     // Next level: a fresh instance, no tick of the old one.

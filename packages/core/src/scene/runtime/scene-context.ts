@@ -27,12 +27,10 @@ import { featureOff, PRELOAD } from "./scene-flags";
 /** A callback of `onPreload()`: it gets the event of the preload it runs in. */
 export type ScenePreloadCallback = (event: ScenePreloadEvent) => void | Promise<void>;
 
-/**
- * A callback of `onEnter`. `info` is given by `startScenes` only: the old path calls it with `params`.
- */
+/** A callback of `onEnter`: it gets the `params` of the move and the `info` of the entry. */
 export type SceneEnterCallback = (
-  params?: Record<string, unknown>,
-  info?: SceneEnterInfo,
+  params: Record<string, unknown> | undefined,
+  info: SceneEnterInfo,
 ) => void | Promise<void>;
 
 /**

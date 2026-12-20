@@ -29,7 +29,7 @@ const NAVIGATION_NAMES: readonly string[] = [
   "SceneOptions",
   "canEnter",
   "keepAlive",
-  "info?.from",
+  "info.from",
 ];
 /** The pairs checked, with the number of English fences that name one of `NAVIGATION_NAMES`. */
 const PAIRS: ReadonlyArray<readonly [string, number]> = [
@@ -139,8 +139,8 @@ describe("French docs carry no scene router", () => {
       (fence) =>
         /defineScene\(\s*["']\w+["']\s*,\s*\(\)\s*=>\s*\{[\s\S]*\},\s*\{/.test(fence.code) &&
         /onEnter\(\(params, info\)\s*=>/.test(fence.code) &&
-        fence.code.includes("info?.from") &&
-        fence.code.includes("info?.fresh") &&
+        fence.code.includes("info.from") &&
+        fence.code.includes("info.fresh") &&
         /onExit\(\(\{ to, kept \}\)\s*=>/.test(fence.code) &&
         /import \{[^}]*\bonUpdate\b[^}]*\} from ["']@gwenjs\/core\/system["']/.test(fence.code) &&
         /defineScene\([\s\S]*onUpdate\(/.test(fence.code),
