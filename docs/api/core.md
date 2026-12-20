@@ -1475,47 +1475,59 @@ import { useTween, useSequence } from '@gwenjs/core/tween'
 
 ### Tweens
 
+<!-- docs-check: guarded-section -->
 #### useTween(options)
 
 **Signature:**
-```ts
-function useTween<T>(options: {
-  duration: number
-  easing?: string
-  loop?: boolean
-  yoyo?: boolean
-}): TweenHandle<T> | null
+```ts check
+import {
+  useTween,
+  type TweenHandle,
+  type TweenOptions,
+  type TweenableValue,
+} from "@gwenjs/core/tween";
+
+const check: <T extends TweenableValue>(options: TweenOptions<T>) => TweenHandle<T> | null =
+  useTween;
 ```
 
-**Description.** Creates an animation tween. Returns a handle with methods to play, pause, reset, queue follow-ups, and register completion callbacks. Returns `null` when the pool policy is `drop` and the pool is exhausted. The default policy grows the pool instead.
+**Description.** Creates an animation tween. Returns a handle with methods to play, pause, resume, reset, and register a completion callback. Returns `null` when the pool policy is `drop` and the pool is exhausted. The default policy grows the pool instead.
 
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
 | options.duration | `number` | Duration in seconds |
-| options.easing | `string` | Easing function name (optional) |
+| options.easing | `EasingName \| ((t: number) => number)` | Easing name or function (optional) |
 | options.loop | `boolean` | Loop animation (optional) |
 | options.yoyo | `boolean` | Reverse animation on loop (optional) |
 
-**Returns:** `TweenHandle<T> | null` — tween controller with methods: `.play({ from, to })`, `.pause()`, `.reset()`, `.to({ value, duration })`, `.onComplete(cb)`, `.onLoop(cb)`, and properties: `.value`, `.playing`. `null` when a `drop` pool is exhausted.
+**Returns:** `TweenHandle<T> | null` — tween controller with methods: `.play({ from, to })`, `.pause()`, `.resume()`, `.reset()`, `.onComplete(cb)`, and properties: `.value`, `.playing`. `null` when a `drop` pool is exhausted.
 
 **Example:**
-```ts
-const opacity = useTween<number>({ duration: 0.5, easing: 'easeInOut' })
+```ts check
+import { useTween } from "@gwenjs/core/tween";
 
-onUpdate(() => {
-  if (!opacity.playing) {
-    opacity.play({ from: 0, to: 1 })
-  }
-  mesh.material.opacity = opacity.value
-})
+export function fadeIn(): void {
+  const opacity = useTween<number>({ duration: 0.5, easing: "easeInOutQuad" });
+  if (opacity === null) return;
+  opacity.play({ from: 0, to: 1 });
+  opacity.onComplete(() => {
+    console.log(opacity.value);
+  });
+}
 ```
 
+<!-- docs-check: guarded-section -->
 #### useSequence(steps)
 
 **Signature:**
-```ts
-function useSequence(steps: SequenceStep[]): SequenceHandle
+```ts check
+import { useSequence } from "@gwenjs/core/tween";
+
+type Steps = Parameters<typeof useSequence>[0];
+type Handle = ReturnType<typeof useSequence>;
+
+const check: (steps: Steps) => Handle = useSequence;
 ```
 
 **Description.** Plays tweens and timed waits in order. A step is `{ tween, from, to }` or `{ wait }` (seconds). Calling `play()` again restarts the sequence from the first step. Must be called inside an engine context; throws `GwenContextError` otherwise.
@@ -1523,13 +1535,20 @@ function useSequence(steps: SequenceStep[]): SequenceHandle
 **Returns:** `SequenceHandle` — `.play()`, `.pause()`, `.reset()`, `.onComplete(cb)`.
 
 **Example:**
-```ts
-const seq = useSequence([
-  { tween: fadeIn, from: 0, to: 1 },
-  { wait: 0.5 },
-  { tween: fadeOut, from: 1, to: 0 },
-])
-seq.play()
+```ts check
+import { useSequence, useTween } from "@gwenjs/core/tween";
+
+export function intro(): void {
+  const fadeIn = useTween<number>({ duration: 0.5 });
+  const fadeOut = useTween<number>({ duration: 0.5 });
+  if (fadeIn === null || fadeOut === null) return;
+  const seq = useSequence([
+    { tween: fadeIn, from: 0, to: 1 },
+    { wait: 0.5 },
+    { tween: fadeOut, from: 1, to: 0 },
+  ]);
+  seq.play();
+}
 ```
 
 ## `@gwenjs/core/node`
@@ -1543,31 +1562,42 @@ Node-only entry. Importing it declares that the code runs in Node. Nothing is sn
 import { createEngine, loadGwenModule, setupGwen } from '@gwenjs/core/node'
 ```
 
+<!-- docs-check: guarded-section -->
 ### loadGwenModule(variant)
 
 **Signature:**
-```ts
-function loadGwenModule(variant: CoreVariant): Promise<WebAssembly.Module>
+```ts check
+import { loadGwenModule, type CoreVariant } from "@gwenjs/core/node";
+
+const check: (variant: CoreVariant) => Promise<WebAssembly.Module> = loadGwenModule;
 ```
 
 **Description.** Compiles `gwen_core_bg.wasm` for `variant` once per process. Every call for the same variant returns the same promise, so the same `WebAssembly.Module`.
 
 **Throws:** rejects with `GwenError` `CORE:WASM_LOAD_ERROR` when the artefact is missing. The message names `gwen_core_bg.wasm` and the three paths tried. A rejection is not cached: the next call looks again and rejects with a new error.
 
+<!-- docs-check: guarded-section -->
 ### createEngine(options?)
 
 **Signature:**
-```ts
-function createEngine(options?: GwenEngineOptions & InitWasmOptions): Promise<GwenEngine>
+```ts check
+import type { GwenEngine, GwenEngineOptions } from "@gwenjs/core";
+import { createEngine, type InitWasmOptions } from "@gwenjs/core/node";
+
+const check: (options?: GwenEngineOptions & InitWasmOptions) => Promise<GwenEngine> = createEngine;
 ```
 
 **Description.** Checks the config, then calls [`setupGwen`](#node-setupgwen). With `_bridge`, it passes the options to `createEngine` from `@gwenjs/core`. An invalid config rejects with `GwenConfigError` before any WASM loads.
 
+<!-- docs-check: guarded-section -->
 ### setupGwen(options?) {#node-setupgwen}
 
 **Signature:**
-```ts
-function setupGwen(options?: GwenEngineOptions & InitWasmOptions): Promise<GwenEngine>
+```ts check
+import type { GwenEngine, GwenEngineOptions } from "@gwenjs/core";
+import { setupGwen, type InitWasmOptions } from "@gwenjs/core/node";
+
+const check: (options?: GwenEngineOptions & InitWasmOptions) => Promise<GwenEngine> = setupGwen;
 ```
 
 **Description.** Loads WASM and creates the engine. It needs no option: the variant is `light`.
@@ -1577,13 +1607,15 @@ function setupGwen(options?: GwenEngineOptions & InitWasmOptions): Promise<GwenE
 - **Caller sources win.** The glue side is `glue` or `jsUrl`. The binary side is `wasmUrl`, `wasmBytes` or `wasmModule`. A default is injected only for the side you left empty, so passing one side never causes a two-source error.
 
 **Example:**
-```ts
-import { createEngine } from '@gwenjs/core/node'
+```ts check
+import { createEngine } from "@gwenjs/core/node";
 
-const engine = await createEngine({ variant: 'physics2d' })
-await engine.startExternal()
-await engine.advance(1 / 60)
-await engine.stop()
+export async function run(): Promise<void> {
+  const engine = await createEngine({ variant: "physics2d" });
+  await engine.startExternal();
+  await engine.advance(1 / 60);
+  await engine.stop();
+}
 ```
 
 Bun and Deno with Node compatibility are not tested.
