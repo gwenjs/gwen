@@ -504,6 +504,8 @@ void sig;
 
 **Description.** Called when another entity leaves a sensor collider. Returns a function that removes the callback.
 
+<!-- docs-check: guarded-section -->
+
 ## Layers
 
 `Physics2DPlugin({ layers })` takes bit indices. A bit outside `[0, 31]`, or more than 32 layers, makes `engine.use(Physics2DPlugin(...))` reject `CORE:PLUGIN_OPTIONS_INVALID` (paths `layers.<name>` and `layers`). The factory call itself does not throw for layers.
@@ -511,8 +513,12 @@ void sig;
 ### defineLayers(names)
 
 **Signature:**
-```ts
-function defineLayers<T extends Record<string, number>>(definition: T): Record<string, number>
+```ts check
+import { defineLayers } from "@gwenjs/physics2d";
+
+const sig: <T extends Record<string, number>>(definition: T) => { [K in keyof T]: number } =
+  defineLayers;
+void sig;
 ```
 
 **Description.** Declares named collision layers with their bitmask values. The Vite plugin inlines layer values at build time and warns if layers share bits.
@@ -520,27 +526,37 @@ function defineLayers<T extends Record<string, number>>(definition: T): Record<s
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
-| definition | `Record<string, number>` | Object mapping layer names to bitmask values |
+| definition | `T extends Record<string, number>` | Object mapping layer names to bitmask values |
 
-**Returns:** `Record<string, number>` — same object, typed with layer names as keys.
+**Returns:** `{ [K in keyof T]: number }` — same object, typed with layer names as keys.
 
 **Example:**
-```ts
-const Layers = defineLayers({
+```ts check
+import { defineLayers } from "@gwenjs/physics2d";
+
+export const Layers = defineLayers({
   player: 1 << 0,
-  enemy:  1 << 1,
-  wall:   1 << 2,
-})
-// Use Layers.player, Layers.enemy, Layers.wall
+  enemy: 1 << 1,
+  wall: 1 << 2,
+});
+
+const playerBit: number = Layers.player;
+void playerBit;
 ```
+
+<!-- docs-check: guarded-section -->
 
 ## Physics Service
 
 ### usePhysics2D()
 
 **Signature:**
-```ts
-function usePhysics2D(): Physics2DAPI
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+
+const sig: () => Physics2DAPI = usePhysics2D;
+void sig;
 ```
 
 **Description.** Returns the physics service for querying and manipulating bodies.
@@ -548,9 +564,14 @@ function usePhysics2D(): Physics2DAPI
 **Returns:** `Physics2DAPI` — physics runtime API.
 
 **Example:**
-```ts
-const physics = usePhysics2D();
-physics.applyImpulse(entityId, 10, 0);
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+export function push(entityId: EntityId): void {
+  const physics = usePhysics2D();
+  physics.applyImpulse(entityId, 10, 0);
+}
 ```
 
 ### Physics2DAPI
@@ -593,49 +614,50 @@ Most body manipulation (forces, velocities, impulses) is done through the handle
 :::
 
 **Example:**
-```ts
-const physics = usePhysics2D();
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { onUpdate } from "@gwenjs/core/system";
+import { usePhysics2D } from "@gwenjs/physics2d";
 
-// Apply impulse directly via service API
-physics.applyImpulse(entityId, 0, 500)
-
-// Poll collision events each frame
-onUpdate(() => {
-  const batch = physics.getCollisionEventsBatch()
-  // process batch...
-})
+export function launch(entityId: EntityId): void {
+  const physics = usePhysics2D();
+  physics.applyImpulse(entityId, 0, 500);
+  onUpdate(() => {
+    const batch = physics.getCollisionEventsBatch();
+    void batch;
+  });
+}
 ```
 
 ### Spatial queries
 
 `queryRadius`, `queryRect`, and `pointQuery` return all entities overlapping the given shape. All three accept an optional `QueryFilterOpts` to restrict results by collision layer.
 
-```ts
-const physics = usePhysics2D();
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
 
-// All enemies within 250 world units of the player
-const nearby = physics.queryRadius(player.x, player.y, 250, {
-  mask: ['enemy'],
-})
-
-// Everything overlapping a 200×100 trigger zone
-const inZone = physics.queryRect(doorX, doorY, 100, 50, {
-  mask: ['player', 'item'],
-})
-
-// What is at the cursor position?
-const underCursor = physics.pointQuery(worldX, worldY)
+export function look(x: number, y: number): void {
+  const physics = usePhysics2D();
+  const nearby = physics.queryRadius(x, y, 250, { mask: ["enemy"] });
+  const inZone = physics.queryRect(x, y, 100, 50, { mask: ["player", "item"] });
+  const underCursor = physics.pointQuery(x, y);
+  void nearby;
+  void inZone;
+  void underCursor;
+}
 ```
 
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature:**
-```ts
-findPath(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  opts?: FindPathOptions,
-): Array<{ x: number; y: number }>
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+type Point = { x: number; y: number };
+
+const physics = usePhysics2D();
+const sig: (from: Point, to: Point, opts?: { cellSize?: number }) => Point[] = physics.findPath;
+void sig;
 ```
 
 **Description.** `findPath` returns a 4-connected path on a grid. `from`, `to` and every returned point are world units, so a point can be drawn or followed as it is. The grid is made of square cells `cellSize` world units wide, anchored at the origin. A point goes to the cell `round(coord / cellSize)` (ties away from zero), and each returned point is `cell * cellSize`. `cellSize` defaults to `pixelsPerMeter`: at the default 50, a line of 250 world units is six points, 50 apart.
@@ -661,23 +683,28 @@ const fine = physics.findPath({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 }
 
 Adjust linear damping on a live dynamic body without removing and re-adding it. Useful for ice/water surface transitions. It throws `PHYSICS2D:BODY_NOT_FOUND` when a live entity has no body.
 
-```ts
-const physics = usePhysics2D();
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
 
-// Entering water — slow down gradually
-physics.setLinearDamping(entityId, 4.0)
-
-// Back on land — restore default
-physics.setLinearDamping(entityId, 0.0)
+export function setSurface(entityId: EntityId, inWater: boolean): void {
+  const physics = usePhysics2D();
+  physics.setLinearDamping(entityId, inWater ? 4.0 : 0.0);
+}
 ```
 
 ### One-way platforms
 
 `oneWay` is a field of `ColliderOptions`. `addBoxCollider` reads it and passes it to the box collider. `useBoxCollider` does not accept `oneWay`.
 
-```ts
-const physics = usePhysics2D()
-physics.addBoxCollider(entityId, 2, 0.1, { oneWay: true })
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+export function addPlatform(entityId: EntityId): void {
+  const physics = usePhysics2D();
+  physics.addBoxCollider(entityId, 2, 0.1, { oneWay: true });
+}
 ```
 
 ## Systems
