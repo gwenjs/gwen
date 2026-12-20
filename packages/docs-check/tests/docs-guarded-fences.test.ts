@@ -71,4 +71,19 @@ describe("guarded essentials fences", () => {
       "docs/fr/essentials/page.md:3 untagged fence",
     ]);
   });
+
+  it("each camera actor of the guarded pages calls useCamera once", () => {
+    const calls = (text: string): number => text.match(/use(?:XR)?Camera\(/g)?.length ?? 0;
+    for (const fence of tsFences([...EN, ...FR])) {
+      const [outside = "", ...actors] = fence.code.split("defineActor(");
+      const where = `${fence.file}:${fence.line}`;
+      expect({ where, outside: calls(outside) }).toEqual({ where, outside: 0 });
+      for (const actor of actors) {
+        expect({ where, extraCalls: Math.max(0, calls(actor) - 1) }).toEqual({
+          where,
+          extraCalls: 0,
+        });
+      }
+    }
+  });
 });
