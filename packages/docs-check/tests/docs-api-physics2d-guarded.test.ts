@@ -8,8 +8,6 @@ const EN_FILE = "docs/api/physics2d.md";
 const FR_FILE = "docs/fr/api/physics2d.md";
 const FILES = [EN_FILE, FR_FILE];
 const FENCES_PER_PAGE = 37;
-const PAGE_MARKER = "<!-- docs-check: guarded -->";
-const SECTION_MARKER = /^\s*<!--\s*docs-check:\s*guarded-section\s*-->\s*$/;
 const GROUNDED_CALL = "createPlatformerGroundedSystem({ physics })";
 const FILTER_ALIAS = 'type QueryFilter = NonNullable<Parameters<Physics2DAPI["queryRadius"]>[3]>';
 
@@ -46,10 +44,8 @@ describe("guarded physics2d API pages, whole page", () => {
   it("the physics2d pages carry the page marker and no section marker", () => {
     expect([...collectGuarded(PAGES).pages].sort()).toEqual(FILES);
     for (const file of FILES) {
-      const lines = page(file).markdown.split(/\r?\n/);
-      expect({ file, line5: lines[4] }).toEqual({ file, line5: PAGE_MARKER });
-      const sections = lines.filter((text) => SECTION_MARKER.test(text));
-      expect({ file, sections: sections.length }).toEqual({ file, sections: 0 });
+      const markers = page(file).markdown.match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
     }
     const problems = collectGuarded(PAGES).problems.filter((text) =>
       FILES.some((file) => text.startsWith(file)),

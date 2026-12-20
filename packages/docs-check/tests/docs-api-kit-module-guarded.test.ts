@@ -7,7 +7,6 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/kit.md";
 const FR_FILE = "docs/fr/api/kit.md";
 const FILES = [EN_FILE, FR_FILE];
-const MARKERS_PER_PAGE = 5;
 const FENCES_PER_PAGE = 14;
 
 const PAGES = guardedPagesOnDisk().filter((page) => FILES.includes(page.file));
@@ -57,8 +56,8 @@ function frModulePart(): string {
 describe("guarded kit API pages", () => {
   it("the kit pages guard five sections with every fence tagged", () => {
     for (const file of FILES) {
-      const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
-      expect({ file, markers: markers?.length ?? 0 }).toEqual({ file, markers: MARKERS_PER_PAGE });
+      const markers = page(file).markdown.match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
       const fences = fencesOf(PAGES, file);
       expect(fences).toHaveLength(FENCES_PER_PAGE);
       expect({ file, tags: fences.map((fence) => fence.tag) }).toEqual({
@@ -125,8 +124,8 @@ describe("guarded kit API pages", () => {
   it("the kit EN and FR tag sequences are equal for five sections and each marker has its twin", () => {
     for (const file of FILES) {
       expect(fencesOf(PAGES, file)).toHaveLength(FENCES_PER_PAGE);
-      const markers = page(file).markdown.match(/<!-- docs-check: guarded-section -->/g);
-      expect({ file, markers: markers?.length ?? 0 }).toEqual({ file, markers: MARKERS_PER_PAGE });
+      const markers = page(file).markdown.match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
     }
     const tags = (file: string): (Fence["tag"] | undefined)[] =>
       fencesOf(PAGES, file).map((fence) => fence.tag);

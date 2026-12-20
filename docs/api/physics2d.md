@@ -2,7 +2,6 @@
 title: "@gwenjs/physics2d"
 description: "API reference for @gwenjs/physics2d."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/physics2d
 

@@ -3,8 +3,6 @@ title: "@gwenjs/app"
 description: "API reference for @gwenjs/app."
 ---
 
-<!-- docs-check: guarded -->
-
 # @gwenjs/app
 
 `pnpm add @gwenjs/app`

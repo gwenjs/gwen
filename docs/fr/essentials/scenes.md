@@ -2,7 +2,6 @@
 title: Scènes
 description: Regroupez les systèmes et acteurs en états de jeu distincts — menus, gameplay, cinématiques — avec defineScene().
 ---
-<!-- docs-check: guarded -->
 
 # Scènes
 

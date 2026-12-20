@@ -2,7 +2,6 @@
 title: "@gwenjs/core/bridge"
 description: "Typed view of the live WASM glue."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/core/bridge
 

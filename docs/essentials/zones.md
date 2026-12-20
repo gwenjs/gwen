@@ -2,7 +2,6 @@
 title: Zones
 description: Stream pieces of a big world in and out around a focus point with defineZone and useZones.
 ---
-<!-- docs-check: guarded -->
 
 # Zones
 

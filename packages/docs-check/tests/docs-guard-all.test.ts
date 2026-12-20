@@ -151,9 +151,11 @@ describe("docs guard: every page, whole", () => {
 
   it("no page of the four directories holds a docs-check guarded comment", () => {
     const found = guardedPagesOnDisk().flatMap((page) =>
-      page.markdown.split("\n").flatMap((text, index) =>
-        text.includes("docs-check: guarded") ? [`${page.file}:${index + 1}`] : [],
-      ),
+      page.markdown
+        .split("\n")
+        .flatMap((text, index) =>
+          text.includes("docs-check: guarded") ? [`${page.file}:${index + 1}`] : [],
+        ),
     );
     expect(found).toEqual([]);
   });

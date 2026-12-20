@@ -2,7 +2,6 @@
 title: Cameras
 description: Actor-based cameras with orthographic and perspective projections, shake, and bounds.
 ---
-<!-- docs-check: guarded -->
 
 # Cameras
 

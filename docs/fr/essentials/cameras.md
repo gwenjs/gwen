@@ -2,7 +2,6 @@
 title: Caméras
 description: Caméras basées sur des acteurs avec projections orthographique et perspective, shake et bounds.
 ---
-<!-- docs-check: guarded -->
 
 # Caméras
 

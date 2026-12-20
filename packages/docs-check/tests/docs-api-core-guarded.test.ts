@@ -6,8 +6,6 @@ import { checkFences } from "../src/snippets.js";
 
 const API_EN = "docs/api/core.md";
 const API_FR = "docs/fr/api/core.md";
-const SECTION_MARKER = /^\s*<!--\s*docs-check:\s*guarded-section\s*-->\s*$/;
-const PAGE_MARKER = /^\s*<!--\s*docs-check:\s*guarded\s*-->\s*$/;
 
 const UC = "useComponent(def) / useComponent(entityId, def)";
 const SECTIONS_BEFORE = ["setupGwen(options)", "useEngine()", "engine.getCapacity()"];
@@ -191,10 +189,8 @@ describe("api core guarded sections", () => {
       const lines = markdownOf(file).split(/\r?\n/);
       const frontmatterEnd = lines.indexOf("---", 1) + 1;
       expect({ file, frontmatterEnd }).toEqual({ file, frontmatterEnd: 4 });
-      const pages = lines.flatMap((text, index) => (PAGE_MARKER.test(text) ? [index + 1] : []));
-      expect({ file, pages }).toEqual({ file, pages: [5] });
-      const markers = lines.filter((text) => SECTION_MARKER.test(text));
-      expect({ file, markers: markers.length }).toEqual({ file, markers: 50 });
+      const markers = lines.filter((text) => text.includes("docs-check: guarded"));
+      expect({ file, markers: markers.length }).toEqual({ file, markers: 0 });
     }
   });
 
@@ -227,7 +223,6 @@ describe("api core guarded sections", () => {
       ["Acteurs", "@gwenjs/core/actor"],
       ["Utilitaires", "@gwenjs/core/tween"],
     ];
-    const lines = markdownOf(API_FR).split(/\r?\n/);
     expect(headingsOf(API_FR).flatMap((head) => (head.level === 2 ? [head.title] : []))).toEqual([
       "Moteur",
       "Composants",
@@ -247,10 +242,9 @@ describe("api core guarded sections", () => {
     for (const [title, subpath] of usage) {
       const heading = headingsOf(API_FR).find((head) => head.level === 2 && head.title === title);
       const from = heading?.line ?? 0;
-      const marker = lines.findIndex((text, index) => index >= from && SECTION_MARKER.test(text));
-      const between = fencesOf(API_FR).filter(
-        (fence) => fence.line > from && fence.line < marker + 1,
-      );
+      const next = headingsOf(API_FR).find((head) => head.line > from && head.level <= 3);
+      const end = next?.line ?? Number.POSITIVE_INFINITY;
+      const between = fencesOf(API_FR).filter((fence) => fence.line > from && fence.line < end);
       expect({ title, count: between.length }).toEqual({ title, count: 1 });
       const code = between[0]?.code ?? "";
       const sources = [...code.matchAll(/from ["']([^"']+)["']/g)].map((match) => match[1]);

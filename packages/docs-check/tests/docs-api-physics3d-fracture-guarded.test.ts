@@ -9,7 +9,6 @@ const FR_FILE = "docs/fr/api/physics3d-fracture.md";
 const FILES = [EN_FILE, FR_FILE];
 const FENCES_PER_PAGE = 10;
 const PACKAGE = "@gwenjs/physics3d-fracture";
-const PAGE_MARKER = /^<!--\s*docs-check:\s*guarded\s*-->$/;
 
 /** The signature and type fences: the name they import and the constant that asserts its identity. */
 const SIGNATURES = [
@@ -69,11 +68,8 @@ describe("api physics3d-fracture guarded page", () => {
     expect([...found.pages].sort()).toEqual([EN_FILE, FR_FILE]);
     expect(found.problems).toEqual([]);
     for (const file of FILES) {
-      const head = page(file).markdown.split(/\r?\n/).slice(0, 20);
-      expect({ file, marker: head.some((text) => PAGE_MARKER.test(text)) }).toEqual({
-        file,
-        marker: true,
-      });
+      const markers = page(file).markdown.match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
     }
   });
 

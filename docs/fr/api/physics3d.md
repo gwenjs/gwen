@@ -42,7 +42,6 @@ export const CrateActor = defineActor(CratePrefab, () => {
 void plugin;
 ```
 
-<!-- docs-check: guarded-section -->
 ## Configuration du module
 
 Enregistrez le module dans `gwen.config.ts` :
@@ -98,7 +97,6 @@ Des itérations de solveur en plus ajoutent des sous-pas pour toute l'île qui c
 
 Tous les composables sont importés depuis `@gwenjs/physics3d` et doivent être appelés à l'intérieur de `defineActor`.
 
-<!-- docs-check: guarded-section -->
 ### Corps
 
 #### useDynamicBody(options?)
@@ -174,7 +172,6 @@ export const PlayerActor = defineActor(PlayerPrefab, () => {
 })
 ```
 
-<!-- docs-check: guarded-section -->
 ### Colliders
 
 #### useBoxCollider(options)
@@ -318,7 +315,6 @@ import { useConvexCollider } from '@gwenjs/physics3d'
 useConvexCollider({ vertices: new Float32Array(12) })
 ```
 
-<!-- docs-check: guarded-section -->
 ### Événements
 
 Les callbacks de capteur inscrits dans un acteur sont retirés à la destruction de cet acteur. Les callbacks de contact inscrits dans un acteur sont retirés de la même façon. Un callback inscrit ailleurs reste jusqu'à l'appel de la fonction qu'il renvoie, ou jusqu'au teardown du plugin.
@@ -380,7 +376,6 @@ declare function onSensorExit(sensorId: number, callback: (entityId: bigint) => 
 
 Appelé quand une entité quitte le capteur `sensorId`. Même portée d'acteur et même valeur de retour que `onSensorEnter`.
 
-<!-- docs-check: guarded-section -->
 ### Calques
 
 #### defineLayers(definition)
@@ -404,7 +399,6 @@ useBoxCollider({
 })
 ```
 
-<!-- docs-check: guarded-section -->
 ## Service physique
 
 ### usePhysics3D()
@@ -464,7 +458,6 @@ const hit = physics.castRay(
 const isGrounded = hit !== null
 ```
 
-<!-- docs-check: guarded-section -->
 ## Événements
 
 ### physics3d:body-disabled
@@ -487,7 +480,6 @@ engine.hooks.hook("physics3d:body-disabled", ({ entity, reason }) => {
 
 Le plafond par défaut de 400 m/s ralentit un corps dynamique plus rapide. Un delta de pas au-dessus de 1 s est refusé avec `PHYSICS3D:INVALID_STEP_DELTA`.
 
-<!-- docs-check: guarded-section -->
 ## Erreurs
 
 Un appel WASM `@gwenjs/physics3d` refusé lève un `GwenWasmError`. `code` commence par `PHYSICS3D:` ou vaut `CORE:INVALID_SHARED_BUFFER`, et `exportName` est l'export WASM. `cause` est l'erreur d'origine. Un piège lève `GwenWasmPanicError` et empoisonne le pont. Ces erreurs ne sont pas émises sur le [bus d'erreurs](/fr/advanced/error-bus).
@@ -538,7 +530,6 @@ try {
 
 Une lecture groupée dont le pointeur de sortie n'est pas un tampon partagé actif lève `CORE:INVALID_SHARED_BUFFER`.
 
-<!-- docs-check: guarded-section -->
 ## Intégration Vite
 
 ### physics3dVitePlugin(options?)
@@ -601,7 +592,6 @@ export default defineConfig({
 
 Un module qui nomme l'une des trois méthodes et contient une erreur de syntaxe fait échouer le build avec `VITE:TRANSFORM_PARSE_FAILED`.
 
-<!-- docs-check: guarded-section -->
 ## Définitions de type
 
 ### Physics3DConfig

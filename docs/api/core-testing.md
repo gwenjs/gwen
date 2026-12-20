@@ -2,7 +2,6 @@
 title: "@gwenjs/core/testing"
 description: "Test helpers: active engine, allocation window, schema and WASM fixtures."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/core/testing
 

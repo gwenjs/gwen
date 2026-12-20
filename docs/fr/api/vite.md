@@ -3,8 +3,6 @@ title: "@gwenjs/vite"
 description: "Référence API pour @gwenjs/vite — plugins Vite pour les projets GWEN."
 ---
 
-<!-- docs-check: guarded -->
-
 # @gwenjs/vite
 
 `pnpm add -D @gwenjs/vite`

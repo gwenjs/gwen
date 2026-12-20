@@ -7,8 +7,6 @@ import { checkFences } from "../src/snippets.js";
 const COUNTS = { vite: 6, app: 6, errors: 1 } as const;
 const NAMES = Object.keys(COUNTS) as (keyof typeof COUNTS)[];
 const FILES = NAMES.flatMap((name) => [`docs/api/${name}.md`, `docs/fr/api/${name}.md`]);
-const PAGE_MARKER = /^\s*<!--\s*docs-check:\s*guarded\s*-->\s*$/;
-const MAX_MARKER_LINE = 20;
 const NAMED_IMPORT = /import\s*\{([^}]*)\}\s*from\s*['"]@gwenjs\/[^'"]+['"]/;
 
 const DISK = guardedPagesOnDisk();
@@ -32,12 +30,8 @@ function firstBinding(fence: Fence): string | null {
 describe("api vite app errors", () => {
   it("api vite app errors: each of the 6 pages holds the page marker", () => {
     for (const file of FILES) {
-      const marked = markdownOf(file)
-        .split(/\r?\n/)
-        .map((text, index) => (PAGE_MARKER.test(text) ? index + 1 : 0))
-        .filter((line) => line > 0);
-      expect({ file, markers: marked.length }).toEqual({ file, markers: 1 });
-      expect(marked.every((line) => line <= MAX_MARKER_LINE)).toBe(true);
+      const markers = markdownOf(file).match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
     }
   });
 

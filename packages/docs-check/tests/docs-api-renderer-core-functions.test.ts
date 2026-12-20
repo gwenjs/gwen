@@ -7,8 +7,6 @@ import { checkFences } from "../src/snippets.js";
 const EN_FILE = "docs/api/renderer-core.md";
 const FR_FILE = "docs/fr/api/renderer-core.md";
 const FILES = [EN_FILE, FR_FILE];
-const SECTION_MARKER = "<!-- docs-check: guarded-section -->";
-const PAGE_MARKER = "<!-- docs-check: guarded -->";
 const FENCES_PER_PAGE = 29;
 /** Names that left the pages with `screenToRay` and `screenToWorld`: they are not exported. */
 const DROPPED = [
@@ -46,13 +44,6 @@ function mutated(file: string, from: string, to: string): GuidePage[] {
   return PAGES.map((entry) =>
     entry.file === file ? { file, markdown: target.markdown.replace(from, to) } : entry,
   );
-}
-
-/** The trimmed lines of `file` equal to `marker`, as 1-based line numbers. */
-function markerLines(file: string, marker: string): number[] {
-  return page(file)
-    .markdown.split("\n")
-    .flatMap((text, index) => (text.trim() === marker ? [index + 1] : []));
 }
 
 /** Drifts that must fail the check on both pages: each edits the guarded fence of one name. */
@@ -103,11 +94,8 @@ const DRIFTS: { name: string; from: string; to: string }[] = [
 describe("guarded renderer-core pages", () => {
   it("the renderer-core pages carry one page marker and no section marker", () => {
     for (const file of FILES) {
-      expect({
-        file,
-        page: markerLines(file, PAGE_MARKER).length,
-        section: markerLines(file, SECTION_MARKER).length,
-      }).toEqual({ file, page: 1, section: 0 });
+      const markers = page(file).markdown.match(/docs-check: guarded/g)?.length ?? 0;
+      expect({ file, markers }).toEqual({ file, markers: 0 });
     }
     expect(collectGuarded(PAGES).problems).toEqual([]);
   });

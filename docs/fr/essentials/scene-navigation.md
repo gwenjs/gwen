@@ -2,7 +2,6 @@
 title: Navigation entre scènes
 description: Passez d'une scène à l'autre avec useScenes, replace, push, back et close, les overlays, les scènes conservées, les gardes et les paramètres typés.
 ---
-<!-- docs-check: guarded -->
 
 # Navigation entre scènes
 

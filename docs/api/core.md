@@ -2,7 +2,6 @@
 title: "@gwenjs/core"
 description: "API reference for @gwenjs/core."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/core API Reference
 
@@ -21,7 +20,6 @@ import { createEngine, useEngine, createLogger } from '@gwenjs/core'
 
 ### Engine
 
-<!-- docs-check: guarded-section -->
 ### setupGwen(options)
 
 **Signature:**
@@ -56,7 +54,6 @@ const engine = await setupGwen({
 await engine.start();
 ```
 
-<!-- docs-check: guarded-section -->
 ### useEngine()
 
 **Signature:**
@@ -81,7 +78,6 @@ export const MySystem = defineSystem("MySystem", () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 ### engine.getCapacity()
 
 **Signature:**
@@ -106,7 +102,6 @@ assert.equal(componentTypes.max, 128);
 assert.equal(entities.alive, 0);
 ```
 
-<!-- docs-check: guarded-section -->
 ### isEntityDormant(engine, id)
 
 **Signature:**
@@ -141,7 +136,6 @@ await engine.advance(1 / 60);
 assert.equal(isEntityDormant(engine, id), true);
 ```
 
-<!-- docs-check: guarded-section -->
 ### engine.timeScale
 
 **Type:** `number` — mutable, default `1`.
@@ -178,7 +172,6 @@ assert.equal(engine.timeScale, 1);
 `engine.timeScale` scales the step `dt` only. There is no `pause()` and no `paused` state. `timeScale` of `0` makes the step `dt` `0`. The state does not change.
 :::
 
-<!-- docs-check: guarded-section -->
 ### defineComponent(options)
 
 **Signature:**
@@ -229,7 +222,6 @@ export const Health = defineComponent({
 });
 ```
 
-<!-- docs-check: guarded-section -->
 ### Types
 
 **Signature:**
@@ -278,7 +270,6 @@ export const Spawner = defineComponent({
 });
 ```
 
-<!-- docs-check: guarded-section -->
 ### createLogger(tag, options?)
 
 **Signature:**
@@ -308,7 +299,6 @@ const log = createLogger("Player");
 log.warn("Player spawned");
 ```
 
-<!-- docs-check: guarded-section -->
 ### CoreErrorCodes
 
 **Signature:**
@@ -336,7 +326,6 @@ import { useQuery, useService, useWasmModule, useComponentLookup, useComponent }
 
 ### Systems
 
-<!-- docs-check: guarded-section -->
 #### defineSystem(setup)
 
 **Signature:**
@@ -392,7 +381,6 @@ export const moveSystem = defineSystem(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useQuery(components)
 
 **Signature:**
@@ -441,7 +429,6 @@ export const NudgeEnemies = defineSystem(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useService(key)
 
 **Signature:**
@@ -477,7 +464,6 @@ export const Gravity = defineSystem(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useWasmModule(name)
 
 **Signature:**
@@ -499,7 +485,6 @@ const check: <K extends keyof GwenWasmModules>(
 
 **Returns:** `WasmModuleHandle<GwenWasmModules[K]>` — the WASM module handle.
 
-<!-- docs-check: guarded-section -->
 #### useComponentLookup(def)
 
 **Signature:**
@@ -562,7 +547,6 @@ export const FollowSystem = defineSystem(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useComponent(def) / useComponent(entityId, def)
 
 **Signature:**
@@ -638,7 +622,6 @@ import { useTransform, defineLayout, useLayout, placeActor, placeGroup, placePre
 
 ### Actors
 
-<!-- docs-check: guarded-section -->
 #### defineActor(prefab, factory)
 
 **Signature:**
@@ -728,7 +711,6 @@ export const SpawnSystem = defineSystem(() => {
 
 Register the actor with `engine.use(EnemyActor.plugin)` before the scene runs. `spawn()` inside a `defineScene()` factory throws `CORE:ACTOR_PLUGIN_NOT_READY`. The system above is the call that type-checks.
 
-<!-- docs-check: guarded-section -->
 #### useActor(ActorDef)
 
 **Signature:**
@@ -744,7 +726,6 @@ const check: <Props, PublicAPI>(
 
 **Returns:** `ActorHandle` — object with `spawn`, `despawn`, `despawnAll`, `count`, `get`, `getAll`, `spawnOnce`. Implements `Iterable<PublicAPI>` — supports `for...of` directly. It also carries the methods of the public API, so `useActor(def).takeDamage(10)` calls the public API of the first live instance.
 
-<!-- docs-check: guarded-section -->
 #### useActorQuery(def, query)
 
 **Signature:**
@@ -802,7 +783,6 @@ export const RangeSystem = defineSystem(() => {
 `useActorQuery` lives in `@gwenjs/core/actor` and does not depend on the system layer. Accepting `query.each()` keeps the two layers decoupled and makes the function composable with any iterable that exposes an `id`.
 :::
 
-<!-- docs-check: guarded-section -->
 #### usePrefab(PrefabDef)
 
 **Signature:**
@@ -843,7 +823,6 @@ export const FireSystem = defineSystem(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### placeActor(actorDef, options?)
 
 **Signature:**
@@ -892,7 +871,6 @@ export const GameLayout = defineLayout(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### placePrefab(prefabDef, options?)
 
 **Signature:**
@@ -926,7 +904,6 @@ const check: <E extends readonly ComponentDef[]>(
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_LAYOUT_CONTEXT` when called outside a `defineLayout()` factory.
 
-<!-- docs-check: guarded-section -->
 #### placeGroup(options?)
 
 **Signature:**
@@ -958,7 +935,6 @@ const check: (options?: Omit<PlaceOptions<unknown>, "props">) => PlaceHandle<voi
 
 ### Prefabs
 
-<!-- docs-check: guarded-section -->
 #### definePrefab(components, options?)
 
 **Signature:**
@@ -1009,7 +985,6 @@ export const BulletPrefab = definePrefab([
 
 ### Lifecycle Hooks
 
-<!-- docs-check: guarded-section -->
 #### onStart(cb)
 
 **Signature:**
@@ -1023,7 +998,6 @@ const check: (cb: () => void) => void = onStart;
 
 **Returns:** `void`
 
-<!-- docs-check: guarded-section -->
 #### onDestroy(cb)
 
 **Signature:**
@@ -1037,7 +1011,6 @@ const check: (cb: () => void) => void = onDestroy;
 
 **Returns:** `void`
 
-<!-- docs-check: guarded-section -->
 #### onUpdate(cb)
 
 Import from `@gwenjs/core/system`.
@@ -1067,7 +1040,6 @@ onUpdate((dt) => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### onBeforeUpdate(cb)
 
 Import from `@gwenjs/core/system`.
@@ -1083,7 +1055,6 @@ const check: (cb: (deltaTime: number) => void) => void = onBeforeUpdate;
 
 **Returns:** `void`
 
-<!-- docs-check: guarded-section -->
 #### onAfterUpdate(cb)
 
 Import from `@gwenjs/core/system`.
@@ -1099,7 +1070,6 @@ const check: (cb: (deltaTime: number) => void) => void = onAfterUpdate;
 
 **Returns:** `void`
 
-<!-- docs-check: guarded-section -->
 #### onRender(cb)
 
 Import from `@gwenjs/core/system`.
@@ -1117,7 +1087,6 @@ const check: (cb: (alpha: number) => void) => void = onRender;
 
 ### Events
 
-<!-- docs-check: guarded-section -->
 #### defineHooks(map)
 
 **Signature:**
@@ -1148,7 +1117,6 @@ export const Hooks = defineHooks({
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### emit(event, payload)
 
 **Signature:**
@@ -1185,7 +1153,6 @@ declare module "@gwenjs/schema" {
 emit("player:damage", 10);
 ```
 
-<!-- docs-check: guarded-section -->
 #### useHook(event, handler)
 
 **Signature:**
@@ -1220,7 +1187,6 @@ useHook("engine:tick", (dt) => {
 
 ### UI & Layout
 
-<!-- docs-check: guarded-section -->
 #### defineLayout(factory)
 
 **Signature:**
@@ -1256,7 +1222,6 @@ export const HUD = defineLayout(() => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useLayout(layoutDef, options?)
 
 **Signature:**
@@ -1316,7 +1281,6 @@ export async function loadTown(engine: GwenEngine): Promise<void> {
 }
 ```
 
-<!-- docs-check: guarded-section -->
 #### useEntityId(composable?)
 
 **Signature:**
@@ -1336,7 +1300,6 @@ Must be called during the **setup phase** of a `defineActor()` factory — i.e. 
 
 **Throws:** `GwenContextError` `CORE:OUTSIDE_ACTOR_CONTEXT` outside an active `defineActor()` factory. The first line is `[<composable>()] Called outside defineActor().` A call after the factory has returned throws the same error.
 
-<!-- docs-check: guarded-section -->
 #### tryUseEntityId()
 
 **Signature:**
@@ -1410,7 +1373,6 @@ export const EnemyActor = defineActor(EnemyPrefab, () => ({ key: useKey() }));
 
 ---
 
-<!-- docs-check: guarded-section -->
 #### useTransform()
 
 **Signature:**
@@ -1441,7 +1403,6 @@ export const MoverActor = defineActor(MoverPrefab, () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useTransform3D()
 
 **Signature:**
@@ -1485,7 +1446,6 @@ import { useScenes, useOwnerScene, deny, redirect } from '@gwenjs/core/scene'
 
 ### Scenes
 
-<!-- docs-check: guarded-section -->
 #### defineScene(name, factory, options?)
 
 **Signature:**
@@ -1551,7 +1511,6 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### useSystem(plugin)
 
 **Signature:**
@@ -1597,7 +1556,6 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### onEnter(cb)
 
 **Signature:**
@@ -1638,7 +1596,6 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### onExit(cb)
 
 **Signature:**
@@ -1674,7 +1631,6 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### onPreload(cb)
 
 **Signature:**
@@ -1700,7 +1656,6 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-<!-- docs-check: guarded-section -->
 #### SceneOptions
 
 **Signature:**
@@ -1745,7 +1700,6 @@ export const PauseScene = defineScene(
 );
 ```
 
-<!-- docs-check: guarded-section -->
 #### useScenes()
 
 **Signature:**
@@ -1851,7 +1805,6 @@ import { useTween, useSequence } from '@gwenjs/core/tween'
 
 ### Tweens
 
-<!-- docs-check: guarded-section -->
 #### useTween(options)
 
 **Signature:**
@@ -1893,7 +1846,6 @@ export function fadeIn(): void {
 }
 ```
 
-<!-- docs-check: guarded-section -->
 #### useSequence(steps)
 
 **Signature:**
@@ -1938,7 +1890,6 @@ Node-only entry. Importing it declares that the code runs in Node. Nothing is sn
 import { createEngine, loadGwenModule, setupGwen } from '@gwenjs/core/node'
 ```
 
-<!-- docs-check: guarded-section -->
 ### loadGwenModule(variant)
 
 **Signature:**
@@ -1952,7 +1903,6 @@ const check: (variant: CoreVariant) => Promise<WebAssembly.Module> = loadGwenMod
 
 **Throws:** rejects with `GwenError` `CORE:WASM_LOAD_ERROR` when the artefact is missing. The message names `gwen_core_bg.wasm` and the three paths tried. A rejection is not cached: the next call looks again and rejects with a new error.
 
-<!-- docs-check: guarded-section -->
 ### createEngine(options?)
 
 **Signature:**
@@ -1965,7 +1915,6 @@ const check: (options?: GwenEngineOptions & InitWasmOptions) => Promise<GwenEngi
 
 **Description.** Checks the config, then calls [`setupGwen`](#node-setupgwen). With `_bridge`, it passes the options to `createEngine` from `@gwenjs/core`. An invalid config rejects with `GwenConfigError` before any WASM loads.
 
-<!-- docs-check: guarded-section -->
 ### setupGwen(options?) {#node-setupgwen}
 
 **Signature:**

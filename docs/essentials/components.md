@@ -2,7 +2,6 @@
 title: Components
 description: Components are the data layer of GWEN's ECS. Learn to define and use them.
 ---
-<!-- docs-check: guarded -->
 
 # Components
 

@@ -3,8 +3,6 @@ title: "@gwenjs/schema"
 description: "API reference for @gwenjs/schema."
 ---
 
-<!-- docs-check: guarded -->
-
 # @gwenjs/schema
 
 `pnpm add @gwenjs/schema`

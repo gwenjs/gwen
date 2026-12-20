@@ -3,8 +3,6 @@ title: "@gwenjs/math"
 description: Utilitaires mathématiques purs pour le développement de jeux — vecteurs, quaternions, couleurs, ressorts et scalaires.
 ---
 
-<!-- docs-check: guarded -->
-
 # @gwenjs/math
 
 `pnpm add @gwenjs/math`

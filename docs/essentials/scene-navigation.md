@@ -2,7 +2,6 @@
 title: Scene Navigation
 description: Move between scenes with useScenes, replace, push, back and close, overlays, kept scenes, guards and typed params.
 ---
-<!-- docs-check: guarded -->
 
 # Scene Navigation
 

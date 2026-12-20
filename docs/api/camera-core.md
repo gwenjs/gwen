@@ -3,8 +3,6 @@ title: '@gwenjs/camera-core'
 description: ECS camera system — components, CameraSystem pipeline, engine verbs, side-car stores, and engine hooks.
 ---
 
-<!-- docs-check: guarded -->
-
 # `@gwenjs/camera-core`
 
 Low-level ECS camera system shared by `@gwenjs/camera2d` and `@gwenjs/camera3d`. Provides

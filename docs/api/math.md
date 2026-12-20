@@ -3,8 +3,6 @@ title: "@gwenjs/math"
 description: Pure math helpers for game development — vectors, quaternions, colors, springs, and scalar utilities.
 ---
 
-<!-- docs-check: guarded -->
-
 # @gwenjs/math
 
 `pnpm add @gwenjs/math`

@@ -2,7 +2,6 @@
 title: "@gwenjs/renderer-core"
 description: "Référence API pour @gwenjs/renderer-core — contrat des plugins renderer et utilitaires."
 ---
-<!-- docs-check: guarded -->
 
 # @gwenjs/renderer-core
 

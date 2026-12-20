@@ -2,7 +2,6 @@
 title: Acteurs
 description: Objets de jeu composables et basés sur des instances, avec leur propre entité et cycle de vie.
 ---
-<!-- docs-check: guarded -->
 
 # Acteurs
 
