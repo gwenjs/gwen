@@ -1484,15 +1484,25 @@ import { useScenes, useOwnerScene, deny, redirect } from '@gwenjs/core/scene'
 
 ### Scenes
 
+<!-- docs-check: guarded-section -->
 #### defineScene(name, factory, options?)
 
 **Signature:**
-```ts
-function defineScene<const N extends GwenSceneName, const Options extends SceneOptions = SceneOptions>(
+```ts check
+import {
+  defineScene,
+  type SceneFactory,
+  type SceneOptions,
+  type SceneOptionsRefusal,
+  type SceneSelf,
+} from "@gwenjs/core/scene";
+import type { GwenSceneName } from "@gwenjs/schema";
+
+const check: <const N extends GwenSceneName, const Options extends SceneOptions = SceneOptions>(
   name: N,
   factory: (self: SceneSelf<N>) => void,
   options?: Options & SceneOptionsRefusal<Options>,
-): SceneFactory<N>
+) => SceneFactory<N> = defineScene;
 ```
 
 **Description.** Defines a game scene. The factory runs inside an engine context at bootstrap — all engine composables are available. Declare systems and lifecycle hooks via composables. The factory result is cached and only executed once.
@@ -1507,14 +1517,37 @@ function defineScene<const N extends GwenSceneName, const Options extends SceneO
 **Returns:** `SceneFactory<N>` — callable with a `.sceneName` property that keeps the literal.
 
 **Example:**
-```ts
-export const GameScene = defineScene('game', () => {
-  useSystem([MovementSystem, RenderSystem])
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineActor, definePrefab, useActor } from "@gwenjs/core/actor";
+import { defineScene, onEnter, onExit, useSystem } from "@gwenjs/core/scene";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
 
-  const player = useActor(PlayerActor)
-  onEnter(() => player.spawnOnce({ x: 400, y: 530 }))
-  onExit(() => player.despawnAll())
-})
+const Position = defineComponent({
+  name: "DocsApiScenePosition",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+const PlayerPrefab = definePrefab([{ def: Position, defaults: { x: 0, y: 0 } }]);
+const PlayerActor = defineActor(PlayerPrefab, (props: { x: number; y: number }) => ({
+  start: props,
+}));
+const MovementSystem = defineSystem("MovementSystem", () => {
+  onUpdate(() => {});
+});
+const RenderSystem = defineSystem("RenderSystem", () => {
+  onUpdate(() => {});
+});
+
+export const GameScene = defineScene("game", () => {
+  useSystem(MovementSystem());
+  useSystem(RenderSystem());
+
+  const player = useActor(PlayerActor);
+  onEnter(() => {
+    player.spawnOnce({ x: 400, y: 530 });
+  });
+  onExit(() => player.despawnAll());
+});
 ```
 
 #### useSystem(plugins)
