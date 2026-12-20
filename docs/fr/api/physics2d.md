@@ -504,6 +504,8 @@ void sig;
 
 **Description.** Appelé quand une autre entité quitte un collider capteur. Retourne une fonction qui retire le callback.
 
+<!-- docs-check: guarded-section -->
+
 ## Couches
 
 `Physics2DPlugin({ layers })` prend des indices de bit. Un bit hors de `[0, 31]`, ou plus de 32 couches, fait rejeter `CORE:PLUGIN_OPTIONS_INVALID` par `engine.use(Physics2DPlugin(...))` (chemins `layers.<name>` et `layers`). L'appel de la fabrique ne lève pas pour les couches.
@@ -511,8 +513,12 @@ void sig;
 ### defineLayers(definition)
 
 **Signature:**
-```ts
-function defineLayers<T extends Record<string, number>>(definition: T): Record<string, number>
+```ts check
+import { defineLayers } from "@gwenjs/physics2d";
+
+const sig: <T extends Record<string, number>>(definition: T) => { [K in keyof T]: number } =
+  defineLayers;
+void sig;
 ```
 
 **Description.** Déclare des couches de collision nommées avec leurs valeurs de bitmask. Le plugin Vite intègre les valeurs de couche au moment du build et avertit si des couches partagent des bits.
@@ -520,27 +526,37 @@ function defineLayers<T extends Record<string, number>>(definition: T): Record<s
 **Paramètres:**
 | Paramètre | Type | Description |
 |---|---|---|
-| definition | `Record<string, number>` | Objet associant des noms de couches à des valeurs de bitmask |
+| definition | `T extends Record<string, number>` | Objet associant des noms de couches à des valeurs de bitmask |
 
-**Retourne:** `Record<string, number>` — le même objet, avec les noms de couches comme clés.
+**Retourne:** `{ [K in keyof T]: number }` — le même objet, avec les noms de couches comme clés.
 
 **Exemple:**
-```ts
-const Layers = defineLayers({
+```ts check
+import { defineLayers } from "@gwenjs/physics2d";
+
+export const Layers = defineLayers({
   player: 1 << 0,
-  enemy:  1 << 1,
-  wall:   1 << 2,
-})
-// Utilisez Layers.player, Layers.enemy, Layers.wall
+  enemy: 1 << 1,
+  wall: 1 << 2,
+});
+
+const playerBit: number = Layers.player;
+void playerBit;
 ```
+
+<!-- docs-check: guarded-section -->
 
 ## Service de physique
 
 ### usePhysics2D()
 
 **Signature:**
-```ts
-function usePhysics2D(): Physics2DAPI
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
+import type { Physics2DAPI } from "@gwenjs/physics2d";
+
+const sig: () => Physics2DAPI = usePhysics2D;
+void sig;
 ```
 
 **Description.** Retourne le service de physique pour interroger et manipuler les corps.
@@ -548,9 +564,14 @@ function usePhysics2D(): Physics2DAPI
 **Retourne:** `Physics2DAPI` — API d'exécution de physique.
 
 **Exemple:**
-```ts
-const physics = usePhysics2D();
-physics.applyImpulse(entityId, 10, 0);
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+export function push(entityId: EntityId): void {
+  const physics = usePhysics2D();
+  physics.applyImpulse(entityId, 10, 0);
+}
 ```
 
 ### Physics2DAPI
@@ -593,49 +614,50 @@ La plupart des manipulations de corps (forces, vélocités, impulsions) se font 
 :::
 
 **Exemple:**
-```ts
-const physics = usePhysics2D();
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { onUpdate } from "@gwenjs/core/system";
+import { usePhysics2D } from "@gwenjs/physics2d";
 
-// Appliquer une impulsion via l'API service
-physics.applyImpulse(entityId, 0, 500)
-
-// Polling des événements de collision chaque frame
-onUpdate(() => {
-  const batch = physics.getCollisionEventsBatch()
-  // traitement du batch...
-})
+export function launch(entityId: EntityId): void {
+  const physics = usePhysics2D();
+  physics.applyImpulse(entityId, 0, 500);
+  onUpdate(() => {
+    const batch = physics.getCollisionEventsBatch();
+    void batch;
+  });
+}
 ```
 
 ### Requêtes spatiales
 
 `queryRadius`, `queryRect` et `pointQuery` renvoient toutes les entités qui chevauchent la forme donnée. Les trois acceptent un `QueryFilterOpts` optionnel pour restreindre par couche.
 
-```ts
-const physics = usePhysics2D();
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
 
-// Tous les ennemis dans les 250 unités monde autour du joueur
-const nearby = physics.queryRadius(player.x, player.y, 250, {
-  mask: ['enemy'],
-})
-
-// Tout ce qui chevauche une zone de déclenchement de 200×100
-const inZone = physics.queryRect(doorX, doorY, 100, 50, {
-  mask: ['player', 'item'],
-})
-
-// Qu'y a-t-il à la position du curseur ?
-const underCursor = physics.pointQuery(worldX, worldY)
+export function look(x: number, y: number): void {
+  const physics = usePhysics2D();
+  const nearby = physics.queryRadius(x, y, 250, { mask: ["enemy"] });
+  const inZone = physics.queryRect(x, y, 100, 50, { mask: ["player", "item"] });
+  const underCursor = physics.pointQuery(x, y);
+  void nearby;
+  void inZone;
+  void underCursor;
+}
 ```
 
 ### findPath(from, to, opts?) {#find-path}
 
 **Signature :**
-```ts
-findPath(
-  from: { x: number; y: number },
-  to: { x: number; y: number },
-  opts?: FindPathOptions,
-): Array<{ x: number; y: number }>
+```ts check
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+type Point = { x: number; y: number };
+
+const physics = usePhysics2D();
+const sig: (from: Point, to: Point, opts?: { cellSize?: number }) => Point[] = physics.findPath;
+void sig;
 ```
 
 **Description.** `findPath` renvoie un chemin à 4 voisins sur une grille. `from`, `to` et chaque point renvoyé sont en unités monde : un point se dessine ou se suit tel quel. La grille est faite de cellules carrées de `cellSize` unités monde de large, ancrées à l'origine. Un point va dans la cellule `round(coord / cellSize)` (une valeur à mi-chemin s'arrondit en s'éloignant de zéro), et chaque point renvoyé vaut `cell * cellSize`. `cellSize` vaut `pixelsPerMeter` par défaut : à 50, une ligne de 250 unités monde donne six points espacés de 50.
@@ -661,23 +683,28 @@ const fine = physics.findPath({ x: 0, y: 0 }, { x: 96, y: 64 }, { cellSize: 32 }
 
 Règle l'amortissement linéaire d'un corps dynamique déjà créé, sans le retirer ni le recréer. Utile au passage glace / eau. Elle lève `PHYSICS2D:BODY_NOT_FOUND` si une entité vivante n'a pas de corps.
 
-```ts
-const physics = usePhysics2D();
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
 
-// Entrée dans l'eau — ralentir progressivement
-physics.setLinearDamping(entityId, 4.0)
-
-// Retour sur terre — rétablir la valeur par défaut
-physics.setLinearDamping(entityId, 0.0)
+export function setSurface(entityId: EntityId, inWater: boolean): void {
+  const physics = usePhysics2D();
+  physics.setLinearDamping(entityId, inWater ? 4.0 : 0.0);
+}
 ```
 
 ### Plates-formes à sens unique
 
 `oneWay` est un champ de `ColliderOptions`. `addBoxCollider` le lit et le passe au collider boîte. `useBoxCollider` ne l'accepte pas.
 
-```ts
-const physics = usePhysics2D()
-physics.addBoxCollider(entityId, 2, 0.1, { oneWay: true })
+```ts check
+import type { EntityId } from "@gwenjs/core";
+import { usePhysics2D } from "@gwenjs/physics2d";
+
+export function addPlatform(entityId: EntityId): void {
+  const physics = usePhysics2D();
+  physics.addBoxCollider(entityId, 2, 0.1, { oneWay: true });
+}
 ```
 
 ## Systèmes
