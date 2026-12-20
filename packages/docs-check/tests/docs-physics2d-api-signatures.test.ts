@@ -24,7 +24,7 @@ function section(file: string, title: string): string {
   const lines = read(file).split(/\r?\n/);
   const start = lines.findIndex((line) => line.startsWith(`## ${title}`));
   expect(start, `${file}: ${title} heading`).toBeGreaterThanOrEqual(0);
-  const end = lines.findIndex((line, index) => index > start && /^## /.test(line));
+  const end = lines.findIndex((line, index) => index > start && line.startsWith("## "));
   return lines.slice(start, end === -1 ? undefined : end).join("\n");
 }
 
