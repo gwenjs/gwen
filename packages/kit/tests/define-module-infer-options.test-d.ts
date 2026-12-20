@@ -1,5 +1,5 @@
 import { describe, expectTypeOf, it } from "vitest";
-import { defineGwenModule } from "../src/module";
+import { defineGwenModule, type GwenModuleFactory } from "../src/module";
 
 interface TypedOptions {
   level: number;
@@ -51,5 +51,11 @@ describe("module options inference", () => {
     expectTypeOf(fromValidate).toBeCallableWith({ level: 2 });
     type ValidateOptions = NonNullable<Parameters<typeof fromValidate>[0]>;
     expectTypeOf<{ typoKey: number }>().not.toExtend<ValidateOptions>();
+  });
+
+  it("a GwenModuleFactory with no options type takes no options", () => {
+    type BareFactoryOptions = NonNullable<Parameters<GwenModuleFactory>[0]>;
+    expectTypeOf<{ anything: number }>().not.toExtend<BareFactoryOptions>();
+    expectTypeOf<Record<string, never>>().toExtend<BareFactoryOptions>();
   });
 });
