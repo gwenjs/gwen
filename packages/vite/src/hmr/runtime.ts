@@ -7,7 +7,7 @@ import {
   hotReplaceSystem,
   hotReplaceZone,
 } from "@gwenjs/core/hmr";
-import type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/hmr";
+import type { GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/hmr";
 import type { ComponentDefinition, ComponentSchema, GwenEngine } from "@gwenjs/core";
 import type { ActorDefinition, LayoutDefinition, PlaceHandle } from "@gwenjs/core/actor";
 import type { SceneFactory } from "@gwenjs/core/scene";
@@ -16,6 +16,7 @@ import type { DiscoverablePlugin } from "@gwenjs/core/system";
 import { errorDocsUrl } from "@gwenjs/schema";
 import type { GwenPlugin } from "@gwenjs/schema";
 import { ViteErrorCodes } from "../errors.generated.js";
+import { appliedLine } from "./applied.js";
 
 const HMR_CODES = [
   ViteErrorCodes.HMR_NO_BOUNDARY,
@@ -116,34 +117,6 @@ function renderReload(reload: GwenHmrReload): string {
   return `[GWEN HMR] full reload — ${reload.reason} (${reload.file})\nFix: ${hint}\nSee ${errorDocsUrl(reload.code)} (${reload.code})`;
 }
 
-function resetList(kind: GwenHotKind): string {
-  switch (kind) {
-    case "system":
-    case "plugin":
-      return "closure state";
-    case "actor":
-      return "closure state, children";
-    case "scene":
-      return "scene hooks";
-    case "layout":
-      return "layout entity ids";
-    case "zone":
-      return "closure state, zone entities";
-    case "component":
-      return "nothing";
-  }
-}
-
-function appliedLine(report: {
-  readonly kind: GwenHotKind;
-  readonly name: string;
-  readonly count: number;
-  readonly detail?: string;
-}): string {
-  const detail = report.detail === undefined ? "" : ` — ${report.detail}`;
-  return `[GWEN HMR] applied ${report.kind} ${report.name} (${report.count})${detail} — reset: ${resetList(report.kind)}`;
-}
-
 export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
   switch (reason) {
     case "engine-not-running":
@@ -162,8 +135,8 @@ export function reloadCodeOf(reason: GwenHotReloadReason): ViteHmrCode {
 }
 
 function storeReload(hot: HotLike, reload: GwenHmrReload): void {
+  // No warn here: the next load prints the reason once, from `showStoredReload`.
   sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reload));
-  console.warn(renderReload(reload));
   hot.send("gwen:hmr-report", reload);
 }
 
@@ -172,14 +145,13 @@ export function requestReload(hot: HotLike, reload: GwenHmrReload): void {
   location.reload();
 }
 
-export function recordNoBoundary(file: string | undefined): void {
+export function recordNoBoundary(hot: HotLike, file: string | undefined): void {
   if (sessionStorage.getItem(RELOAD_KEY) !== null) return;
-  const reload: GwenHmrReload = {
+  storeReload(hot, {
     code: ViteErrorCodes.HMR_NO_BOUNDARY,
     file: file ?? "",
     reason: "no module accepted this update",
-  };
-  sessionStorage.setItem(RELOAD_KEY, JSON.stringify(reload));
+  });
 }
 
 export function showStoredReload(): void {

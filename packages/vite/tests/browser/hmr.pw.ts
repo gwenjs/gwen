@@ -13,6 +13,16 @@ import {
   type App,
 } from "./support";
 
+declare global {
+  interface Window {
+    /** The entity no scene owns, made by the fixture probe (`src/plugins/probe.ts`). */
+    __outside?: {
+      make(value: number): string;
+      read(): { id: string; value: number | undefined } | undefined;
+    };
+  }
+}
+
 const WASM = fileURLToPath(
   new URL("../../../core/wasm/light-dev/gwen_core_bg.wasm", import.meta.url),
 );
@@ -358,8 +368,10 @@ test("an edit no module accepts prints one terminal line with VITE:HMR_NO_BOUNDA
     items.filter((item) => item.includes("VITE:HMR_NO_BOUNDARY"));
   await expect.poll(() => hits(app?.terminal ?? []).length).toBe(1);
   const line = hits(app.terminal)[0] ?? "";
-  expect(line).toContain("no module accepted this update");
-  expect(reloadFile(line).endsWith("src/cfg/limits.ts")).toBe(true);
+  // `[GWEN HMR] full reload — <reason> (<file>) (<code>)`: the file is the first group in parentheses.
+  expect(line).toMatch(
+    /^\[GWEN HMR\] full reload — no module accepted this update \([^)]*src\/cfg\/limits\.ts\) \(VITE:HMR_NO_BOUNDARY\)$/,
+  );
 });
 
 test("an edit no module accepts reloads and shows VITE:HMR_NO_BOUNDARY", async ({ page }) => {

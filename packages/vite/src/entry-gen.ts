@@ -358,7 +358,7 @@ export function generateEntryModule(
       if (declaration.devOnly !== true) lines.push(declarationAccept(index, declaration));
     }
     lines.push(
-      '  import.meta.hot.on("vite:beforeFullReload", (p) => recordNoBoundary(p?.triggeredBy || (p?.path === "*" ? undefined : p?.path)));',
+      '  import.meta.hot.on("vite:beforeFullReload", (p) => recordNoBoundary(import.meta.hot, p?.triggeredBy || (p?.path === "*" ? undefined : p?.path)));',
       '  import.meta.hot.on("gwen:hmr-reload", (r) => persistReload(import.meta.hot, r));',
       "}",
     );

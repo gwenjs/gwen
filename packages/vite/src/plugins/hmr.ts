@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin, ViteDevServer } from "vite";
 import type { GwenTransformPipelineApi } from "../pipeline/transform-pipeline.js";
+import { appliedLineOf } from "../hmr/applied.js";
 import { bindServerDisposal } from "../hmr/server.js";
 import { watchWasm } from "../hmr/wasm.js";
 import { hmrAccept } from "../transforms/hmr-accept.js";
@@ -56,12 +57,8 @@ function reportText(
   if (!isRecord(payload)) return null;
   const applied = payload.applied;
   if (isRecord(applied)) {
-    const name = applied.name;
-    if (typeof name !== "string") return null;
-    return {
-      level: "info",
-      text: `[GWEN HMR] applied ${String(applied.kind)} ${name} (${String(applied.count)})`,
-    };
+    const text = appliedLineOf(applied);
+    return text === null ? null : { level: "info", text };
   }
   const code = payload.code;
   if (typeof code !== "string") return null;

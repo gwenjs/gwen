@@ -13,6 +13,6 @@ it("the hmr runtime imports from @gwenjs/core/hmr", () => {
   expect(specifiers).not.toContain("@gwenjs/core/internal");
   expect(source).toMatch(/hotReplaceSystem,?[\s\S]*\} from "@gwenjs\/core\/hmr";/);
   expect(source).toContain(
-    'import type { GwenHotKind, GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/hmr";',
+    'import type { GwenHotReloadReason, GwenHotReport } from "@gwenjs/core/hmr";',
   );
 });
