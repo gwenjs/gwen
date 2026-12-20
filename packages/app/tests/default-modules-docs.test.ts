@@ -22,3 +22,33 @@ describe("api docs of the app", () => {
     }
   });
 });
+
+const JSDOC_FILES = [
+  "packages/app/src/index.ts",
+  "packages/app/src/types.ts",
+  "packages/physics2d/src/module.ts",
+  "packages/physics3d/src/module.ts",
+  "packages/camera-core/src/module.ts",
+] as const;
+
+/** The `defineConfig(` examples of a file's JSDoc blocks. The `GwenModuleEntry` block has none. */
+function configExamples(file: string): string[] {
+  const text = readFileSync(fileURLToPath(new URL(`../../../${file}`, import.meta.url)), "utf-8");
+  return (text.match(/\/\*\*[\s\S]*?\*\//g) ?? []).filter((block) =>
+    block.includes("defineConfig("),
+  );
+}
+
+describe("module examples in JSDoc", () => {
+  it("no JSDoc modules array holds a quoted string", () => {
+    for (const file of JSDOC_FILES) {
+      const blocks = configExamples(file);
+      expect(blocks.length, file).toBeGreaterThan(0);
+      for (const block of blocks) {
+        for (const match of block.matchAll(/modules:\s*\[([^\]]*)\]/g)) {
+          expect(match[1], file).not.toMatch(/['"`]/);
+        }
+      }
+    }
+  });
+});
