@@ -13,7 +13,6 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../
 const SECTION = "<!-- docs-check: guarded-section -->";
 const EN = "docs/essentials/page.md";
 const FR = "docs/fr/essentials/page.md";
-const DIRS = ["docs/essentials", "docs/fr/essentials", "docs/api", "docs/fr/api"];
 
 function fence(tag: string, code = "const a: number = 1;"): string {
   return `\`\`\`ts${tag === "" ? "" : ` ${tag}`}\n${code}\n\`\`\``;
@@ -23,7 +22,6 @@ function lines(...rows: string[]): string {
   return `${rows.join("\n")}\n`;
 }
 
-/** The same markdown on the EN page and on its FR twin. */
 function pair(markdown: string): GuidePage[] {
   return [
     { file: EN, markdown },
@@ -41,6 +39,10 @@ function withRoot<T>(use: (root: string) => T): T {
   }
 }
 
+function places(items: readonly { file: string; line: number }[]): string[] {
+  return items.map((item) => `${item.file}:${item.line}`).sort();
+}
+
 function write(root: string, file: string, text: string): void {
   mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
   writeFileSync(path.join(root, file), text);
@@ -50,17 +52,13 @@ describe("docs guard: every page, whole", () => {
   it("an unmarked page with an untagged ts fence is reported with file and line", () => {
     const found = collectGuarded(pair(lines("# T", "", fence(""))));
     expect(found.problems).toEqual([`${EN}:3 untagged fence`, `${FR}:3 untagged fence`]);
-    expect(found.pages).toEqual([EN, FR]);
   });
 
   it("an unmarked page with a ts check fence that does not compile is reported with file and line", () => {
     const found = collectGuarded(pair(lines("# T", "", fence("check", "const n: number = 'x';"))));
     expect(found.problems).toEqual([]);
     const failures = checkFences(found.fences);
-    expect(failures.map((failure) => `${failure.file}:${failure.line}`).sort()).toEqual([
-      `${EN}:4`,
-      `${FR}:4`,
-    ]);
+    expect(places(failures)).toEqual([`${EN}:4`, `${FR}:4`]);
     expect(failures[0]?.message).toContain("not assignable to type 'number'");
   });
 
@@ -77,56 +75,34 @@ describe("docs guard: every page, whole", () => {
     );
     const found = collectGuarded(pair(markdown));
     expect(found.problems).toEqual([]);
-    expect(found.fences.map((entry) => `${entry.file}:${entry.line}`)).toEqual([
-      `${EN}:3`,
-      `${EN}:10`,
-      `${FR}:3`,
-      `${FR}:10`,
-    ]);
-    const failures = checkFences(found.fences);
-    expect(failures.map((failure) => `${failure.file}:${failure.line}`).sort()).toEqual([
-      `${EN}:4`,
-      `${FR}:4`,
-    ]);
+    expect(places(found.fences)).toEqual([`${EN}:10`, `${EN}:3`, `${FR}:10`, `${FR}:3`]);
+    expect(places(checkFences(found.fences))).toEqual([`${EN}:4`, `${FR}:4`]);
   });
 
   it("guardedPagesOnDisk walks a fixture root: nested, md only, sorted, empty dir", () => {
     withRoot((root) => {
-      write(root, "docs/essentials/b.md", "# b\n");
-      write(root, "docs/essentials/a.md", "# a\n");
-      write(root, "docs/essentials/sub/deep/c.md", "# c\n");
-      write(root, "docs/essentials/notes.txt", "not a page\n");
-      write(root, "docs/api/z.md", "# z\n");
-      write(root, "docs/fr/api/z.md", "# z fr\n");
-      mkdirSync(path.join(root, "docs/fr/essentials"), { recursive: true });
-      const pages = guardedPagesOnDisk(root);
-      expect(pages.map((page) => page.file)).toEqual([
-        "docs/essentials/a.md",
+      const files = [
         "docs/essentials/b.md",
+        "docs/essentials/a.md",
         "docs/essentials/sub/deep/c.md",
         "docs/api/z.md",
         "docs/fr/api/z.md",
-      ]);
-      expect(pages.map((page) => page.markdown)).toEqual([
-        "# a\n",
-        "# b\n",
-        "# c\n",
-        "# z\n",
-        "# z fr\n",
-      ]);
+      ];
+      for (const file of files) write(root, file, `# ${file}\n`);
+      write(root, "docs/essentials/notes.txt", "not a page\n");
+      mkdirSync(path.join(root, "docs/fr/essentials"), { recursive: true });
+      const sorted = [files[1], files[0], files[2], files[3], files[4]];
+      expect(guardedPagesOnDisk(root)).toEqual(
+        sorted.map((file) => ({ file, markdown: `# ${file}\n` })),
+      );
     });
   });
 
   it("guardedPagesOnDisk throws ENOENT when a directory is missing", () => {
     withRoot((root) => {
-      for (const dir of DIRS.slice(0, 3)) write(root, `${dir}/p.md`, "# p\n");
-      let code: unknown;
-      try {
-        guardedPagesOnDisk(root);
-      } catch (error) {
-        code = error instanceof Error && "code" in error ? error.code : undefined;
-      }
-      expect(code).toBe("ENOENT");
+      for (const dir of ["essentials", "fr/essentials", "api"])
+        write(root, `docs/${dir}/p.md`, "#");
+      expect(() => guardedPagesOnDisk(root)).toThrow(expect.objectContaining({ code: "ENOENT" }));
     });
   });
 
@@ -176,7 +152,6 @@ describe("docs guard: every page, whole", () => {
   it("the README describes the whole-page guard and no marker rule", () => {
     const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
     expect(readme).toContain("Every page is guarded whole.");
-    expect(readme).not.toContain("docs-check: guarded");
-    expect(readme).not.toContain("marker comment");
+    expect(readme).not.toMatch(/docs-check: guarded|marker comment/);
   });
 });

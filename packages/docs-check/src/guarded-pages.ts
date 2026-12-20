@@ -14,10 +14,8 @@ const ROOTS = ["docs/essentials", "docs/fr/essentials", "docs/api", "docs/fr/api
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /**
- * The guarded fences of guide pages: every `ts` fence of every page, whole. Problems are
- * `<file>:<line> <reason>`, in this order: per-page problems (untagged fences), then twin
- * problems (a page whose `docs/` <-> `docs/fr/` twin is not in `pages`), then tag-sequence
- * problems (an FR page whose `ts` tags differ from its EN twin).
+ * Every `ts` fence of every page. Problems are `<file>:<line> <reason>`: per-page first,
+ * then missing twins, then FR tag sequences that differ from EN.
  */
 export function collectGuarded(pages: readonly GuidePage[]): Guarded {
   const problems: string[] = [];
@@ -79,20 +77,12 @@ function twinProblems(byFile: ReadonlyMap<string, Fence[]>): string[] {
   return [...missing, ...tagProblems];
 }
 
-/**
- * `<fr file>:<line> tag sequence differs from <en file>` when the `ts` tag sequences differ.
- * Line: the first differing FR fence; with fewer FR fences, the last FR fence (1 if none).
- */
-function tagDifference(
-  fr: string,
-  en: string,
-  frFences: Fence[],
-  enFences: Fence[],
-): string | null {
-  const length = Math.max(frFences.length, enFences.length);
+/** The first differing FR fence line (FR with fewer fences: the last one, else 1). */
+function tagDifference(fr: string, en: string, a: Fence[], b: Fence[]): string | null {
+  const length = Math.max(a.length, b.length);
   for (let index = 0; index < length; index += 1) {
-    if (frFences[index]?.tag === enFences[index]?.tag) continue;
-    const line = frFences[index]?.line ?? frFences.at(-1)?.line ?? 1;
+    if (a[index]?.tag === b[index]?.tag) continue;
+    const line = a[index]?.line ?? a.at(-1)?.line ?? 1;
     return `${fr}:${line} tag sequence differs from ${en}`;
   }
   return null;
