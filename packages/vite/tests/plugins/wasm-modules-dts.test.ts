@@ -182,6 +182,23 @@ describe("gwen:wasm-modules-dts", () => {
     expect(dtsText()).toBe(P1_TEXT);
   });
 
+  it("declares the entries on @gwenjs/schema and never on @gwenjs/core", async () => {
+    write("src/a.ts", callSource("nav", "NavExports", "./nav-types"));
+    await buildStart(makePlugin());
+    const text = dtsText();
+    expect(text).toContain('declare module "@gwenjs/schema" {');
+    expect(text).not.toContain("@gwenjs/core");
+  });
+
+  it("the empty registry augments @gwenjs/schema and never @gwenjs/core", async () => {
+    write("src/a.ts", "export const a = 1;\n");
+    await buildStart(makePlugin());
+    const text = dtsText();
+    expect(text).toContain('declare module "@gwenjs/schema" {');
+    expect(text).toContain("interface GwenWasmModules {}");
+    expect(text).not.toContain("@gwenjs/core");
+  });
+
   it("keeps a bare specifier and the original name of an aliased type import", async () => {
     write("src/lib.ts", callSource("lib", "Real", "some-lib"));
     await buildStart(makePlugin());

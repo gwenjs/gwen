@@ -40,14 +40,19 @@ const BAD_JSDOC = [
 const SCHEMA_JSDOC = BAD_JSDOC.replace("@gwenjs/core", "@gwenjs/schema");
 const APP_JSDOC = BAD_JSDOC.replace("@gwenjs/core", "@gwenjs/app");
 const WASM_JSDOC = BAD_JSDOC.replace("GwenProvides", "GwenWasmModules");
+const WASM_SCHEMA_JSDOC = WASM_JSDOC.replace("@gwenjs/core", "@gwenjs/schema");
 
 describe("source JSDoc augments @gwenjs/schema", () => {
+  it("the JSDoc guard flags a GwenWasmModules augmentation of @gwenjs/core", () => {
+    expect(jsdocHits(WASM_JSDOC, "wasm.ts")).toEqual(["wasm.ts:4"]);
+  });
+
   it("no JSDoc in source augments @gwenjs/core or @gwenjs/app for a contract", () => {
     // The scanner finds a bad sample and ignores good ones.
     expect(jsdocHits(BAD_JSDOC, "bad.ts")).toEqual(["bad.ts:4"]);
     expect(jsdocHits(APP_JSDOC, "app.ts")).toEqual(["app.ts:4"]);
     expect(jsdocHits(SCHEMA_JSDOC, "good.ts")).toEqual([]);
-    expect(jsdocHits(WASM_JSDOC, "wasm.ts")).toEqual([]);
+    expect(jsdocHits(WASM_SCHEMA_JSDOC, "wasm-schema.ts")).toEqual([]);
 
     const files = sourceFiles();
     const scanned = new Set(files.map((file) => path.relative(repoRoot, file)));
