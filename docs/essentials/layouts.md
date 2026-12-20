@@ -200,7 +200,7 @@ When nobody can receive the error of a cleanup, it goes to the error bus too, wi
 
 ## Layouts and Scene Lifecycle
 
-The `defineScene` factory runs **once at bootstrap** — not on every scene navigation. `useLayout` called in the factory body creates the handle and captures it in a closure, but does not load the layout yet. `onEnter` and `onExit` run on every navigation and are where you load and dispose:
+The `defineScene` factory runs each time the scene is entered. `useLayout` called in the factory body creates the handle and captures it in a closure, but does not load the layout yet. `onEnter` and `onExit` are where you load and dispose:
 
 ```ts check
 import { defineLayout, useLayout } from '@gwenjs/core/actor'
@@ -209,7 +209,7 @@ import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
 const GameLayout = defineLayout(() => ({}))
 
 export const GameScene = defineScene('game', () => {
-  // Factory runs ONCE at bootstrap — handle is captured, layout not loaded yet
+  // Factory runs at each entry — handle is captured, layout not loaded yet
   const layout = useLayout(GameLayout, { lazy: true })
 
   // Runs each time the scene activates
@@ -220,19 +220,10 @@ export const GameScene = defineScene('game', () => {
 })
 ```
 
-**Transition order** when navigating from scene A to scene B:
-
-```
-onTransitionExit({ from: A, to: B })    ← play leave animation
-onExit()                                 ← layout.dispose() — actors despawned
-scene:leave
-scene:enter
-onEnter()                                ← layout.load() — actors spawned
-onTransitionEnter({ from: A, to: B })   ← play enter animation
-```
+For the order of the factory, `onEnter`, `onExit` and the scene hooks when navigating from scene A to scene B, see [Lifecycle Order](/essentials/scenes#lifecycle-order).
 
 ::: warning Always use `lazy: true` in scene factories
-Without `{ lazy: true }`, `useLayout` calls `load()` immediately during the factory — at bootstrap, before any scene is active. Use `lazy: true` whenever the layout should load and unload with the scene lifecycle.
+Without `{ lazy: true }`, `useLayout` calls `load()` immediately during the factory, before the scene's `onEnter` runs. Use `lazy: true` whenever the layout should load and unload with the scene lifecycle.
 :::
 
 `LayoutHandle` API:

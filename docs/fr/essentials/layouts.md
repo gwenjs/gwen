@@ -200,7 +200,7 @@ Quand personne ne peut recevoir l'erreur d'un nettoyage, elle va aussi sur le bu
 
 ## Layouts et cycle de vie des scènes
 
-La factory `defineScene` s'exécute **une seule fois au bootstrap** — pas à chaque navigation. `useLayout` appelé dans la factory crée le handle et le capture dans une closure, mais ne charge pas encore le layout. `onEnter` et `onExit` s'exécutent à chaque navigation et c'est là que vous chargez et disposez :
+La factory `defineScene` s'exécute à chaque entrée dans la scène. `useLayout` appelé dans la factory crée le handle et le capture dans une closure, mais ne charge pas encore le layout. `onEnter` et `onExit` sont là où vous chargez et disposez :
 
 ```ts check
 import { defineLayout, useLayout } from '@gwenjs/core/actor'
@@ -209,7 +209,7 @@ import { defineScene, onEnter, onExit } from '@gwenjs/core/scene'
 const GameLayout = defineLayout(() => ({}))
 
 export const GameScene = defineScene('game', () => {
-  // La factory s'exécute UNE fois au bootstrap — handle capturé, layout pas encore chargé
+  // La factory s'exécute à chaque entrée — handle capturé, layout pas encore chargé
   const layout = useLayout(GameLayout, { lazy: true })
 
   // S'exécute à chaque activation de la scène
@@ -220,19 +220,10 @@ export const GameScene = defineScene('game', () => {
 })
 ```
 
-**Ordre de transition** lors d'une navigation de la scène A vers la scène B :
-
-```
-onTransitionExit({ from: A, to: B })    ← jouer l'animation de sortie
-onExit()                                 ← layout.dispose() — acteurs despawnés
-scene:leave
-scene:enter
-onEnter()                                ← layout.load() — acteurs spawnés
-onTransitionEnter({ from: A, to: B })   ← jouer l'animation d'entrée
-```
+Pour l'ordre de la factory, de `onEnter`, de `onExit` et des hooks de scène lors d'une navigation de la scène A vers la scène B, voir [Ordre du cycle de vie](/fr/essentials/scenes#ordre-du-cycle-de-vie).
 
 ::: warning Utilisez toujours `lazy: true` dans les factories de scène
-Sans `{ lazy: true }`, `useLayout` appelle `load()` immédiatement pendant la factory — au bootstrap, avant qu'aucune scène ne soit active. Utilisez `lazy: true` chaque fois que le layout doit se charger et se décharger avec le cycle de vie de la scène.
+Sans `{ lazy: true }`, `useLayout` appelle `load()` immédiatement pendant la factory, avant que le `onEnter` de la scène ne s'exécute. Utilisez `lazy: true` chaque fois que le layout doit se charger et se décharger avec le cycle de vie de la scène.
 :::
 
 API `LayoutHandle` :

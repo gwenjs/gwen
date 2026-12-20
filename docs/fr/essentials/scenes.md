@@ -9,9 +9,9 @@ Une **scène** regroupe les systèmes et acteurs actifs pour un état de jeu. Ch
 
 Les noms de scène forment un ensemble fermé : `defineScene` n'accepte que les noms listés dans `GwenSceneRegistry` une fois ce registre rempli par les types de scènes générés. Jusque-là, et dans le code de bibliothèque ou de test, toute chaîne est acceptée.
 
-Chaque fichier `src/scenes/*.ts` doit appeler `defineScene` avec un littéral en premier argument (`packages/vite/src/scanners/index.ts:85`). Un fichier sans littéral lève `VITE:SCENE_NAME_UNRESOLVED` (`packages/vite/src/scanners/index.ts:137`). Le même littéral dans deux fichiers lève `VITE:SCENE_NAME_DUPLICATE` et nomme les deux chemins (`packages/vite/src/scanners/index.ts:153`). Un fichier dont le nom commence par `_` est ignoré (`packages/vite/src/scanners/index.ts:126`). `mainScene` doit être un nom découvert, sinon `resolveMainScene` lève `VITE:MAIN_SCENE_UNKNOWN` (`packages/vite/src/scanners/index.ts:191`). Le plugin Vite écrit `.gwen/types/scenes.d.ts` à partir de ces noms dans `buildStart` (`packages/vite/src/index.ts:295`) et depuis l'observateur des scènes (`packages/vite/src/index.ts:393`). Ce fichier remplit `GwenSceneRegistry`. `GwenApp.prepare` écrit le même fichier (`packages/app/src/app.ts:345`).
+Chaque fichier `src/scenes/*.ts` doit appeler `defineScene` avec un littéral en premier argument. Un fichier sans littéral lève `VITE:SCENE_NAME_UNRESOLVED`. Le même littéral dans deux fichiers lève `VITE:SCENE_NAME_DUPLICATE` et nomme les deux chemins. Un fichier dont le nom commence par `_` est ignoré. `mainScene` doit être un nom découvert, sinon `resolveMainScene` lève `VITE:MAIN_SCENE_UNKNOWN`. Le plugin Vite écrit `.gwen/types/scenes.d.ts` à partir de ces noms dans `buildStart` et depuis l'observateur des scènes. Ce fichier remplit `GwenSceneRegistry`. `GwenApp.prepare` écrit le même fichier.
 
-En dev, un fichier de scène ajouté ou retiré réécrit `.gwen/types/scenes.d.ts` et recharge la page avec `VITE:HMR_SCENE_SET_CHANGED` quand les noms de scène ou la scène principale changent (`packages/vite/src/index.ts:137`, `packages/vite/src/index.ts:391`, `packages/vite/src/index.ts:399`). Une modification qui garde les noms et la scène principale est appliquée sur place.
+En dev, un fichier de scène ajouté ou retiré réécrit `.gwen/types/scenes.d.ts` et recharge la page avec `VITE:HMR_SCENE_SET_CHANGED` quand les noms de scène ou la scène principale changent. Une modification qui garde les noms et la scène principale est appliquée sur place.
 
 ::: info Auto-imports
 Dans un projet GWEN, les composables sont disponibles sans aucune ligne `import` — le framework génère les déclarations de types globaux au moment du build. Vous écrivez `defineScene(...)`, `useSystem(...)`, `onEnter(...)` directement, sans import.
@@ -19,9 +19,9 @@ Dans un projet GWEN, les composables sont disponibles sans aucune ligne `import`
 
 ## Setup vs Runtime
 
-C'est le concept le plus important de GWEN : la factory de `defineScene` s'exécute **une seule fois au bootstrap**, avant qu'aucune scène ne soit active. Tout ce que vous écrivez directement dans le corps de la factory est la *phase de setup* — vous déclarez ce que la scène possède.
+C'est le concept le plus important de GWEN : la factory de `defineScene` s'exécute à chaque entrée dans la scène, avant ses callbacks `onEnter`. Tout ce que vous écrivez directement dans le corps de la factory est la *phase de setup* — vous déclarez ce que cette exécution de la scène possède.
 
-`onEnter` et `onExit` sont la *phase d'exécution* — ils s'exécutent à chaque navigation.
+`onEnter` et `onExit` sont la *phase d'exécution* — `onEnter` s'exécute après la factory à chaque entrée, et `onExit` s'exécute à chaque sortie.
 
 ```ts check
 import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
@@ -32,12 +32,12 @@ declare const PlayerActor: ActorDefinition<{ x: number; y: number }, void>;
 const MovementSystem = defineSystem("MovementSystem", () => {});
 
 export const GameScene = defineScene("game", () => {
-  // ── Phase de setup (une fois au bootstrap) ───────────────────────
+  // ── Phase de setup (à chaque entrée, avant onEnter) ──────────────
   const player = useActor(PlayerActor); // enregistre — ne spawne pas encore
   const move = useSystem(MovementSystem()); // enregistre — ne s'exécute pas encore
   void move;
 
-  // ── Phase d'exécution (à chaque navigation) ──────────────────────
+  // ── Phase d'exécution (onEnter à chaque entrée, onExit à chaque sortie)
   onEnter(() => {
     player.spawnOnce({ x: 400, y: 530 }); // maintenant il spawne
   });
@@ -45,12 +45,12 @@ export const GameScene = defineScene("game", () => {
 });
 ```
 
-Les handles capturés dans le setup (`player`, `move`) sont disponibles en closure dans les callbacks d'exécution. Ce pattern déclarer-puis-utiliser est cohérent dans les scènes, acteurs, systèmes et layouts.
+Les handles capturés dans le setup (`player`, `move`) sont disponibles en closure dans les callbacks d'exécution de la même entrée. Ce pattern déclarer-puis-utiliser est cohérent dans les scènes, acteurs, systèmes et layouts.
 
-Ce que la factory enregistre vit tant que la scène reste enregistrée sur le moteur qui a construit la scène en premier. Un handler `useHook` se déclenche à chaque navigation. Un callback `onCleanup` s'exécute une seule fois, à `engine.stop()`, après le hook `engine:stop` et après le teardown de chaque plugin, pas quand le routeur quitte la scène. Les services des plugins sont déjà retirés. `onExit` s'exécute à chaque sortie du routeur et à `engine.stop()`. Ce que `onEnter` enregistre prend fin quand la scène est quittée, mise en veille ou arrêtée, après `onExit`, dans tous les builds. Utilisez un handler `useHook("engine:stop", ...)` pour le travail d'arrêt qui a besoin d'un service encore vivant. Quand plusieurs cleanups lèvent une erreur, tous s'exécutent et `engine.stop()` est rejeté avec la première erreur.
+Comme la factory s'exécute à chaque entrée dans la scène, chaque entrée a ses propres handles, mais une scène gardée réveillée par `back()` n'est pas reconstruite : elle garde l'instance qu'elle avait, et la factory ne s'exécute pas de nouveau. Un handler `useHook` se déclenche à chaque navigation. Les cleanups s'exécutent à chaque sortie et à `engine.stop()`. `onExit` s'exécute d'abord, puis les cleanups, avant le teardown de tout plugin, donc les services des plugins sont encore vivants. `onExit` s'exécute à chaque sortie du routeur et à `engine.stop()`. Ce que `onEnter` enregistre prend fin quand la scène est quittée, mise en veille ou arrêtée, après `onExit`, dans tous les builds. Quand plusieurs cleanups lèvent une erreur, tous s'exécutent et `engine.stop()` est rejeté avec la première erreur.
 
-::: info L'isolation des scènes est automatique
-Tous les systèmes de toutes les scènes sont installés au bootstrap, mais le framework **met en pause** automatiquement les systèmes de chaque scène qui n'est pas la scène initiale. Quand `scene:enter` se déclenche, les systèmes de cette scène reprennent. Quand `scene:beforeLeave` se déclenche, ils se remettent en pause. Vous n'avez pas à gérer cela — `onEnter` / `onExit` gèrent les acteurs et le DOM ; le framework gère les ticks système.
+::: info Les systèmes d'une scène sont installés à l'entrée
+Les systèmes d'une scène sont installés quand la scène est entrée. Ils démarrent après le dernier `onEnter` et sont retirés quand la scène est quittée. Vous n'avez pas à gérer cela — `onEnter` / `onExit` gèrent les acteurs et le DOM ; le framework gère les ticks système.
 :::
 
 ## Ordre du cycle de vie
@@ -58,12 +58,14 @@ Tous les systèmes de toutes les scènes sont installés au bootstrap, mais le f
 Lors d'une navigation de la scène **A** vers la scène **B**, les callbacks se déclenchent dans cet ordre :
 
 ```
+B: factory()                                     ← construire la cible, enregistrer ses hooks
 B: onPreload(event)                              ← précharger la scène cible, attendu
 A: onTransitionExit({ from: 'A', to: 'B' })    ← jouer l'animation de sortie, attendu
+   scene:beforeLeave
 A: onExit()                                      ← despawner les acteurs, disposer les layouts
    scene:leave
-   scene:enter
 B: onEnter(params?)                              ← spawner les acteurs, charger les layouts
+   scene:enter
 B: onTransitionEnter({ from: 'A', to: 'B' })    ← jouer l'animation d'entrée, attendu
 ```
 

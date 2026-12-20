@@ -129,7 +129,6 @@ const BASELINE: Readonly<Record<string, number>> = {
   "docs/api/errors.md": 116,
   "docs/api/vite.md": 34,
   "docs/essentials/engine.md": 93,
-  "docs/essentials/scenes.md": 11,
   "docs/kit/custom-module.md": 7,
   "docs/kit/custom-plugin.md": 18,
   "internals-docs/adr/0004-trust-model.md": 123,

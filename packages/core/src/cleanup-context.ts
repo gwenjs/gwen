@@ -137,12 +137,10 @@ export function onCleanupIfActive(fn: () => void): void {
  * Callbacks are executed in LIFO order when the context is disposed.
  *
  * @param fn - Callback to invoke when the active lifecycle ends (actor despawn,
- *   plugin teardown, `engine.stop()` for a `defineScene` factory, or manual
- *   {@link withCleanup} dispose). A `defineScene` factory callback runs after
- *   the `engine:stop` hook and after every plugin teardown, when plugin services
- *   are already released. `onExit` runs on every router leave. It never runs at
- *   `engine.stop()`. Use a `useHook("engine:stop", ...)` handler for shutdown
- *   work that needs a live service.
+ *   plugin teardown, a leave or `engine.stop()` for a `defineScene` factory, or
+ *   manual {@link withCleanup} dispose). A `defineScene` factory callback runs at
+ *   every leave and at `engine.stop()`. `onExit` runs first, then the cleanups,
+ *   before any plugin is torn down, so plugin services are still alive.
  *
  * @throws {GwenContextError} `CORE:OUTSIDE_CLEANUP_CONTEXT` outside a cleanup context.
  *
