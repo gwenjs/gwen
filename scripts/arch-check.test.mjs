@@ -525,12 +525,18 @@ function gateTree(source) {
     ...names,
     "scripts/arch-check.mjs": readFileSync(script, "utf8"),
     "scripts/arch-exposed.mjs": readFileSync(join(root, "scripts/arch-exposed.mjs"), "utf8"),
-    "scripts/arch-identifiers.mjs": readFileSync(join(root, "scripts/arch-identifiers.mjs"), "utf8"),
+    "scripts/arch-identifiers.mjs": readFileSync(
+      join(root, "scripts/arch-identifiers.mjs"),
+      "utf8",
+    ),
     "scripts/arch-map.mjs": readFileSync(join(root, "scripts/arch-map.mjs"), "utf8"),
     "scripts/arch-size.mjs": readFileSync(join(root, "scripts/arch-size.mjs"), "utf8"),
     "scripts/generated-files.mjs": readFileSync(join(root, "scripts/generated-files.mjs"), "utf8"),
     "scripts/move-proof.mjs": readFileSync(join(root, "scripts/move-proof.mjs"), "utf8"),
-    "scripts/move-proof-paths.mjs": readFileSync(join(root, "scripts/move-proof-paths.mjs"), "utf8"),
+    "scripts/move-proof-paths.mjs": readFileSync(
+      join(root, "scripts/move-proof-paths.mjs"),
+      "utf8",
+    ),
     "architecture/map.json": `${JSON.stringify(kitMap)}\n`,
     "architecture/baseline.json": '{"entries":[]}\n',
     [FILE]: source,
@@ -899,4 +905,20 @@ test("E4 the new forms count for every edge rule and feed only edge", () => {
       assert.deepEqual(rules("import-internal"), ["edge:@gwenjs/kit", forbidden.id]);
     },
   );
+});
+
+test("module options name is gone from the guards and the generated entries", () => {
+  // Pieces stay split so this file does not name the removed interface itself.
+  const name = "GwenModule" + "Options";
+  for (const rel of [
+    "packages/docs-check/tests/helpers/augmentation.ts",
+    "packages/schema/tests/deps-graph.test.ts",
+    "packages/plugin-conformance/src/framework-entries.generated.ts",
+    "scripts/arch-check.test.mjs",
+  ]) {
+    const hits = readFileSync(join(root, rel), "utf8")
+      .split("\n")
+      .flatMap((line, index) => (line.includes(name) ? [`${rel}:${index + 1}`] : []));
+    assert.deepEqual(hits, []);
+  }
 });

@@ -94,12 +94,12 @@ const BAD_FENCE = [
   "intro",
   "```ts",
   "declare module '@gwenjs/app' {",
-  "  interface GwenModuleOptions { foo: string }",
+  "  interface GwenProvides { foo: string }",
   "}",
   "```",
 ].join("\n");
 const GOOD_FENCE = BAD_FENCE.replace("@gwenjs/app", "@gwenjs/schema");
-const UNRELATED_FENCE = BAD_FENCE.replace("GwenModuleOptions", "SomethingElse");
+const UNRELATED_FENCE = BAD_FENCE.replace("GwenProvides", "SomethingElse");
 
 describe("docs augment @gwenjs/schema", () => {
   it("no doc augments @gwenjs/core or @gwenjs/app for a contract", () => {

@@ -92,6 +92,31 @@ function runTscProject(projectFile: string): { status: number; stdout: string } 
   }
 }
 
+/**
+ * A project of its own beside `bad/`: one source file, the shared `src` and the generated hooks
+ * declaration. `listFiles` lets a case check which packages the program holds.
+ */
+function writeOwnProject(runDir: string, name: string, file: string, source: string): string {
+  const projectDir = path.join(runDir, name);
+  mkdirSync(projectDir, { recursive: true });
+  writeFileSync(
+    path.join(projectDir, "tsconfig.json"),
+    JSON.stringify({
+      extends: "../../../../../../tsconfig.base.json",
+      compilerOptions: { noEmit: true, types: ["node"] },
+      include: ["../src", "../.gwen/hooks.d.ts", file],
+    }),
+  );
+  writeFileSync(path.join(projectDir, file), source);
+  return projectDir;
+}
+
+function errorLines(stdout: string, file: string, code: string): string[] {
+  return stdout
+    .split("\n")
+    .filter((line) => line.includes(`${file}(`) && line.includes(`error ${code}:`));
+}
+
 describe("schema augmentation fixture", () => {
   it("a project that augments @gwenjs/schema type-checks against core, app and vite", async () => {
     const runDir = copyFixtureRun();
@@ -134,6 +159,89 @@ describe("schema augmentation fixture", () => {
       expect(result.status).not.toBe(0);
       expect(result.stdout).toContain("wrong.ts");
       expect(result.stdout).toContain("TS2322");
+    } finally {
+      rmSync(runDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("a top-level fixture section is TS2353 in its own project", async () => {
+    const runDir = copyFixtureRun();
+    try {
+      await writeHooksDts(runDir);
+      const projectDir = writeOwnProject(
+        runDir,
+        "section",
+        "top-level.ts",
+        [
+          'import { defineConfig } from "@gwenjs/app";',
+          "",
+          "export const config = defineConfig({ fixture: { level: 1 } });",
+          "",
+        ].join("\n"),
+      );
+      const result = runTsc(projectDir);
+      expect(result.status).not.toBe(0);
+      expect(errorLines(result.stdout, "top-level.ts", "TS2353")).toHaveLength(1);
+    } finally {
+      rmSync(runDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("a wrong option type in the fixture module call is TS2322", async () => {
+    const runDir = copyFixtureRun();
+    try {
+      await writeHooksDts(runDir);
+      const projectDir = writeOwnProject(
+        runDir,
+        "call",
+        "wrong-call.ts",
+        [
+          'import { defineConfig } from "@gwenjs/app";',
+          'import fixture from "../src/module";',
+          "",
+          'export const config = defineConfig({ modules: [fixture({ level: "high" })] });',
+          "",
+        ].join("\n"),
+      );
+      const result = runTsc(projectDir);
+      expect(result.status).not.toBe(0);
+      expect(errorLines(result.stdout, "wrong-call.ts", "TS2322")).toHaveLength(1);
+    } finally {
+      rmSync(runDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("a top-level viewports section type-checks with renderer-core absent", async () => {
+    const runDir = copyFixtureRun();
+    try {
+      const projectDir = path.join(runDir, "viewports");
+      mkdirSync(projectDir, { recursive: true });
+      writeFileSync(
+        path.join(projectDir, "tsconfig.json"),
+        JSON.stringify({
+          extends: "../../../../../../tsconfig.base.json",
+          compilerOptions: { noEmit: true, skipLibCheck: true, types: ["node"] },
+          include: ["viewports.ts"],
+        }),
+      );
+      writeFileSync(
+        path.join(projectDir, "viewports.ts"),
+        [
+          'import { defineConfig } from "@gwenjs/app";',
+          "",
+          "export const config = defineConfig({",
+          "  viewports: { p1: { x: 0, y: 0, width: 0.5, height: 1 } },",
+          "});",
+          "",
+        ].join("\n"),
+      );
+      const result = runTscProject(path.join(projectDir, "tsconfig.json"));
+      const rendererFiles = result.stdout
+        .split("\n")
+        .filter((line) => line.includes("/packages/renderer-core/"));
+      expect(rendererFiles).toEqual([]);
+      expect(result.stdout.split("\n").filter((line) => line.includes("error TS"))).toEqual([]);
+      expect(result.status).toBe(0);
     } finally {
       rmSync(runDir, { recursive: true, force: true });
     }

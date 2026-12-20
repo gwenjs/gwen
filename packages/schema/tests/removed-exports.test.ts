@@ -10,6 +10,7 @@
  * Each case first checks that the list is read and holds a name that stays, so an empty or
  * unresolved export list cannot pass. A missing module in the entry graph throws.
  */
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -43,8 +44,16 @@ const ENTRIES: readonly EntryCase[] = [
       "Gwen" + "Options",
       "Gwen" + "ConfigInput",
       "GwenModuleEntry",
+      // Pieces stay split so the A2 scan below does not match this file.
+      "GwenModule" + "Options",
     ],
     kept: "GwenRuntimeHooks",
+  },
+  {
+    pkg: "@gwenjs/app",
+    dir: "packages/app",
+    removed: ["GwenModule" + "Options"],
+    kept: "defineConfig",
   },
   {
     pkg: "@gwenjs/core",
@@ -107,5 +116,41 @@ describe("removed exports", () => {
     expect(names.size).toBeGreaterThan(0);
     expect(names.has(kept)).toBe(true);
     expect(names.has(name)).toBe(false);
+  });
+});
+
+const SKIPPED_DIRS: ReadonlySet<string> = new Set(["node_modules", "dist", "target", ".git"]);
+const SCANNED_EXTENSIONS: ReadonlySet<string> = new Set([
+  ".ts",
+  ".tsx",
+  ".mts",
+  ".cts",
+  ".js",
+  ".mjs",
+  ".cjs",
+  ".md",
+]);
+// Built from pieces so this file does not match its own scan.
+const OPTIONS_INTERFACE = new RegExp("interface\\s+Gwen" + "ModuleOptions\\b");
+
+/** Repo-relative path of each scanned file under `dir` that declares the module options interface. */
+function declaringFiles(dir: string): string[] {
+  const hits: string[] = [];
+  for (const entry of readdirSync(path.join(repoRoot, dir), { withFileTypes: true })) {
+    const rel = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!SKIPPED_DIRS.has(entry.name)) hits.push(...declaringFiles(rel));
+    } else if (entry.isFile() && SCANNED_EXTENSIONS.has(path.extname(entry.name))) {
+      if (OPTIONS_INTERFACE.test(readFileSync(path.join(repoRoot, rel), "utf8"))) hits.push(rel);
+    }
+  }
+  return hits;
+}
+
+describe("module options interface", () => {
+  it("no source, test or fixture file declares the module options interface", () => {
+    const scanned = readdirSync(path.join(repoRoot, "packages/schema/src"));
+    expect(scanned).toContain("module.ts");
+    expect([...declaringFiles("packages"), ...declaringFiles("scripts")].sort()).toEqual([]);
   });
 });
