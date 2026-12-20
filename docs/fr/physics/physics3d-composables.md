@@ -482,9 +482,10 @@ Pour un terrain complexe, utilisez un BVH pré-balisé pour l'efficacité :
 
 ```ts
 // gwen.config.ts — activer le pré-baking BVH via la sous-clé vite du module
+import physics3d from '@gwenjs/physics3d/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/physics3d'],
-  physics3d: { vite: { bvhPrebake: true } },
+  modules: [physics3d({ vite: { bvhPrebake: true } })],
 })
 
 // Dans l'acteur — le plugin Vite remplace le chemin par un handle BVH pré-compilé

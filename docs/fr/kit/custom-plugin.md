@@ -255,12 +255,6 @@ interface InputOptions {
   preventDefault?: string[]
 }
 
-declare module '@gwenjs/schema' {
-  interface GwenModuleOptions {
-    input?: InputOptions
-  }
-}
-
 export default defineGwenModule<InputOptions>({
   meta: { name: 'local:input', configKey: 'input' },
   defaults: { repeatDelay: 50, preventDefault: [] },
@@ -270,7 +264,7 @@ export default defineGwenModule<InputOptions>({
 })
 ```
 
-Configurer dans `gwen.config.ts` :
+`defineGwenModule<Options>` déclare le type des options, une seule fois ; aucune interface de config n'est augmentée. Un module local n'a pas d'appel : ses options viennent de la clé de premier niveau `input`. Un module publié dans un paquet npm les reçoit dans l'appel (`input({ preventDefault: [...] })`). Configurer dans `gwen.config.ts` :
 
 ```ts
 // gwen.config.ts

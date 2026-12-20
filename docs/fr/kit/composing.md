@@ -197,9 +197,10 @@ export const GamePlugin = definePlugin(() => ({
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
+import gameFramework from '@my-scope/game-framework/module'
 
 export default defineConfig({
-  modules: ['@my-scope/game-framework'],
+  modules: [gameFramework()],
 })
 ```
 

@@ -118,14 +118,14 @@ Les plugins locaux s'exécutent après `config.plugins` — voir [Ordre de charg
 ```ts
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import input from '@my-scope/input/module'
 
 export default defineConfig({
-  modules: ['@my-scope/input'],
-  input: { preventDefault: ['ArrowUp', 'ArrowDown'] },
+  modules: [input({ preventDefault: ['ArrowUp', 'ArrowDown'] })],
 })
 ```
 
-Le package module lui-même appelle `gwen.addPlugin()` dans son `setup()`. L'entrée `gwen.config.ts` indique seulement à GWEN quel module charger.
+Le package module lui-même appelle `gwen.addPlugin()` dans son `setup()`. L'entrée de `modules:` indique à GWEN quel module charger et lui passe ses options.
 
 ## Quand utiliser l'un ou l'autre
 
