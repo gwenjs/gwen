@@ -20,11 +20,14 @@ import { createEngine, useEngine, createLogger } from '@gwenjs/core'
 
 ### Engine
 
+<!-- docs-check: guarded-section -->
 ### setupGwen(options)
 
 **Signature:**
-```ts
-function setupGwen(options?: GwenEngineOptions): Promise<GwenEngine>
+```ts check
+import { setupGwen, type GwenEngine, type GwenEngineOptions } from "@gwenjs/core";
+
+const check: (options?: GwenEngineOptions) => Promise<GwenEngine> = setupGwen;
 ```
 
 **Description.** Loads the WASM core and creates the engine. This is the entry point for an application. In the browser, `createEngine()` loads the light WASM bridge from the page origin when no `_bridge` is given. In Node, import from `@gwenjs/core/node`. `engine.start()` returns a promise. It throws `CORE:WASM_NOT_INITIALIZED` when that bridge is not active.
@@ -41,22 +44,25 @@ function setupGwen(options?: GwenEngineOptions): Promise<GwenEngine>
 **Returns:** `Promise<GwenEngine>` — the engine, with WASM loaded.
 
 **Example:**
-```ts
-import { setupGwen } from '@gwenjs/core'
+```ts check
+import { setupGwen } from "@gwenjs/core";
 
 const engine = await setupGwen({
   maxEntities: 10_000,
-  variant: 'physics2d',
+  variant: "physics2d",
   debug: true,
-})
-await engine.start()
+});
+await engine.start();
 ```
 
+<!-- docs-check: guarded-section -->
 ### useEngine()
 
 **Signature:**
-```ts
-function useEngine(): GwenEngine
+```ts check
+import { useEngine, type GwenEngine } from "@gwenjs/core";
+
+const check: () => GwenEngine = useEngine;
 ```
 
 **Description.** Returns the current engine instance inside a system setup or composable. Must be called during system initialization.
@@ -64,18 +70,26 @@ function useEngine(): GwenEngine
 **Returns:** `GwenEngine` — the active engine.
 
 **Example:**
-```ts
-const MySystem = defineSystem('MySystem', () => {
-  const engine = useEngine()
-  console.log(engine.deltaTime)
-})
+```ts check
+import { useEngine } from "@gwenjs/core";
+import { defineSystem } from "@gwenjs/core/system";
+
+export const MySystem = defineSystem("MySystem", () => {
+  const engine = useEngine();
+  console.log(engine.deltaTime);
+});
 ```
 
+<!-- docs-check: guarded-section -->
 ### engine.getCapacity()
 
 **Signature:**
-```ts
-function getCapacity(): EngineCapacity
+```ts check
+import type { EngineCapacity, GwenEngine } from "@gwenjs/core";
+
+export function check(engine: GwenEngine): EngineCapacity {
+  return engine.getCapacity();
+}
 ```
 
 **Description.** Counts component types and entities on this engine. `componentTypes.max` is `128`. `componentTypes.used` drops when `unuse` releases types that plugin first registered synchronously in `setup`. Types with live rows or live queries are kept. `entities.alive` is the live entity count. `entities.max` is `maxEntities`.
@@ -83,17 +97,22 @@ function getCapacity(): EngineCapacity
 **Returns:** `EngineCapacity` — `{ componentTypes: { used, max }, entities: { alive, max } }`.
 
 **Example:**
-```ts
-const engine = useEngine()
-const { componentTypes, entities } = engine.getCapacity()
-console.log(componentTypes.used, entities.alive)
+```ts run
+import assert from "node:assert/strict";
+
+const { componentTypes, entities } = engine.getCapacity();
+assert.equal(componentTypes.max, 128);
+assert.equal(entities.alive, 0);
 ```
 
+<!-- docs-check: guarded-section -->
 ### isEntityDormant(engine, id)
 
 **Signature:**
-```ts
-function isEntityDormant(engine: GwenEngine, id: EntityId): boolean
+```ts check
+import { isEntityDormant, type EntityId, type GwenEngine } from "@gwenjs/core";
+
+const check: (engine: GwenEngine, id: EntityId) => boolean = isEntityDormant;
 ```
 
 **Description.** Returns `true` when `id` is a live entity that its actor pool released. The pool marks it dormant when the `release()` is flushed, at the end of the frame, so it reads `false` in the frame of the `release()`. It wakes when an `acquire()` reuses its slot. A dead entity, a stale generation, an index never allocated, an index past the capacity and the empty reference (index and generation 4294967295) read `false`. A pooled actor needs at least one component for the pool to mark it dormant: one with no component row always reads `false`. Throws `CORE:INVALID_ENTITY_ID` when `id` is not a bigint, and `CORE:ENGINE_DISPOSED` once the engine has stopped.
@@ -101,15 +120,27 @@ function isEntityDormant(engine: GwenEngine, id: EntityId): boolean
 **Returns:** `boolean` — `true` only for a live, dormant entity.
 
 **Example:**
-```ts
-import { isEntityDormant } from '@gwenjs/core'
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, isEntityDormant, Types } from "@gwenjs/core";
+import { defineActor, defineActorPool, definePrefab, useActorPool } from "@gwenjs/core/actor";
 
-pool.release(id)
-isEntityDormant(engine, id) // false: the release is flushed at the end of the frame
-await engine.advance(1 / 60)
-isEntityDormant(engine, id) // true
+const Body = defineComponent({ name: "DocsApiDormantBody", schema: { x: Types.f32 } });
+const BodyActor = defineActor(definePrefab([{ def: Body, defaults: { x: 0 } }]), () => ({}));
+const BodyPool = defineActorPool(BodyActor, { size: 4 });
+
+await engine.use(BodyActor.plugin);
+await engine.use(BodyPool.plugin);
+const pool = engine.run(() => useActorPool(BodyPool));
+const id = engine.run(() => pool.acquire());
+
+pool.release(id);
+assert.equal(isEntityDormant(engine, id), false); // the release is flushed at the end of the frame
+await engine.advance(1 / 60);
+assert.equal(isEntityDormant(engine, id), true);
 ```
 
+<!-- docs-check: guarded-section -->
 ### engine.timeScale
 
 **Type:** `number` — mutable, default `1`.
@@ -125,7 +156,9 @@ Global time multiplier applied to every frame's delta time before it reaches sys
 
 Clamped to `[0, 100]` at runtime. Applied after the `maxDeltaSeconds` safety cap — time dilation never causes physics instability.
 
-```ts
+```ts run
+import assert from "node:assert/strict";
+
 // The step dt becomes 0. The state does not change.
 engine.timeScale = 0
 
@@ -137,6 +170,7 @@ engine.timeScale = 4
 
 // Normal speed
 engine.timeScale = 1
+assert.equal(engine.timeScale, 1);
 ```
 
 ::: tip Step dt
@@ -157,11 +191,20 @@ import { useQuery, useService, useWasmModule, useComponentLookup, useComponent }
 
 ### Systems
 
+<!-- docs-check: guarded-section -->
 #### defineSystem(setup)
 
 **Signature:**
-```ts
-function defineSystem(setup: () => void): GwenPlugin
+```ts check
+import { defineSystem, type DiscoverablePlugin } from "@gwenjs/core/system";
+
+const check: {
+  <Args extends unknown[]>(setup: (...args: Args) => void): (...args: Args) => DiscoverablePlugin;
+  <Args extends unknown[]>(
+    name: string,
+    setup: (...args: Args) => void,
+  ): (...args: Args) => DiscoverablePlugin;
+} = defineSystem;
 ```
 
 **Description.** Defines a system that runs once during initialization. Use lifecycle hooks and queries inside setup.
@@ -169,9 +212,10 @@ function defineSystem(setup: () => void): GwenPlugin
 **Parameters:**
 | Param | Type | Description |
 |---|---|---|
+| name | `string` | System name (optional; the Vite plugin injects it when it is omitted) |
 | setup | `function` | Setup function called once at initialization |
 
-**Returns:** `GwenPlugin` — plugin for scene registration.
+**Returns:** a factory `(...args) => DiscoverablePlugin`. Call it to get the plugin to register in a scene.
 
 **Example:**
 ```ts check
@@ -203,11 +247,14 @@ export const moveSystem = defineSystem(() => {
 });
 ```
 
+<!-- docs-check: guarded-section -->
 #### useQuery(components)
 
 **Signature:**
-```ts
-function useQuery<const C extends readonly ComponentDef[]>(components: C): Query<C>
+```ts check
+import { useQuery, type ComponentDef, type Query } from "@gwenjs/core/system";
+
+const check: <const C extends readonly ComponentDef[]>(components: C) => Query<C> = useQuery;
 ```
 
 **Description.** Creates a query that iterates chunks of entities with the specified components. A structural change made inside an open chunk loop (create, destroy, add, remove, or a dormancy toggle) applies when the outermost loop closes. An actor factory and its `onStart` wait for it too. So do the transform of a `place*` call or of `useChildren().add` (`at`, `rotation`, `scale`, `parent`) and a `moveTo` on an entity that does not exist yet; until then reading the `api` of a `placeActor` or `useChildren().add` handle throws [`CORE:ACTOR_SPAWN_PENDING`](/api/errors#core-actor-spawn-pending). Field writes, and an in-place add of a component the entity already has, apply at once. `each()` stays immediate and iterates one accessor per matching entity.
