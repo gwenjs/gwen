@@ -124,9 +124,13 @@ describe("scene replace", () => {
     expect(order).toEqual(["beforeLeave:A", "leave:A", "enter:B:3"]);
   });
 
-  it("a failed leave clears current, exits once and uninstalls what it can", async () => {
+  it("a failed leave is reported, exits once and the move goes on", async () => {
     const engine = await boot();
     const failure = new Error("cleanup rejects");
+    const bus: (string | undefined)[][] = [];
+    engine.errors.on((event) =>
+      bus.push([event.code, event.message, event.source, event.context?.hook]),
+    );
     let exits = 0;
     const A = defineScene("A", () => {
       useSystem(defineSystem("ReplaceLow", () => {})());
@@ -147,16 +151,21 @@ describe("scene replace", () => {
     });
     const navigator = navigatorOf(engine);
 
-    const rejected = await rejectionOf(navigator.replace("B"));
-    const afterFailure = [navigator.current, [...engine.time.simulationHoldReasons]];
-    const again = await navigator.replace("B");
+    const result = await rejectionOf(navigator.replace("B"));
     const installed = engine.getStats().plugins;
 
-    expect({ sameError: rejected === failure, afterFailure, again, exits }).toEqual({
-      sameError: true,
-      afterFailure: [null, []],
-      again: { ok: true, scene: "B", from: null },
+    expect({
+      result,
+      current: navigator.current,
+      holds: [...engine.time.simulationHoldReasons],
+      exits,
+      bus: bus,
+    }).toEqual({
+      result: { ok: true, scene: "B", from: "A" },
+      current: "B",
+      holds: [],
       exits: 1,
+      bus: [[CoreErrorCodes.PLUGIN_RUNTIME_ERROR, "cleanup rejects", "scene:A", "scene:leave"]],
     });
     expect([installed.includes("ReplaceLow"), installed.includes("ReplaceHeld")]).toEqual([
       false,
