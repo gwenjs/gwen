@@ -13,8 +13,8 @@ const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
 const fixture = path.join(repoRoot, "packages/vite/tests/fixtures/scene-lean");
 const bootstrapDist = path.join(repoRoot, "packages/core/dist/bootstrap.js");
 
-/** The error log of `scene-hot.ts`. A minifier keeps a string literal. */
-const HOT_MARKER = "a scene:stack handler threw after a hot swap";
+/** The error bus source of `scene-hot.ts` for a `scene:stack` listener that fails. A minifier keeps a string literal. */
+const HOT_MARKER = "scene-hot:stack";
 
 async function buildScenes(dev: boolean): Promise<string> {
   const result = await build({

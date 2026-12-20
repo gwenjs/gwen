@@ -60,13 +60,14 @@ export function notifyLeave(engine: NotifyEngine, name: GwenSceneName): void {
   notify(engine, `scene:${name}`, "scene:leave", name);
 }
 
-/** `scene:stack`: the live scenes are now `stack`, with their `entries`. */
+/** `scene:stack`: the live scenes are now `stack`, with their `entries`. `source` names who tells it. */
 export function notifyStack(
   engine: NotifyEngine,
   stack: readonly GwenSceneName[],
   entries: readonly SceneStackEntry[],
+  source = "scene:stack",
 ): void {
-  notify(engine, "scene:stack", "scene:stack", stack, entries);
+  notify(engine, source, "scene:stack", stack, entries);
 }
 
 /** `scene:error`: `scene` failed to enter with `error`. */

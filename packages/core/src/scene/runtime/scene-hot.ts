@@ -124,6 +124,7 @@ function tellStack(nav: Navigation): void {
     nav.engine,
     stackNames(base, nav.overlays),
     entriesOf(base, options ?? {}, nav.overlays),
+    "scene-hot:stack",
   );
 }
 
