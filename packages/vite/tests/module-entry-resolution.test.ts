@@ -1,8 +1,7 @@
 /**
  * Tests @gwenjs/vite
- * Verifies how the entry file `<pkg>/module` of a module is resolved from the project's
- * `node_modules`: a config that imports it as a value runs its setup through the `config` hook,
- * and a package with no usable `./module` export is refused with `APP:MODULE_ENTRY_MISSING`.
+ * Verifies how the `config` hook resolves the entry file of a module listed in
+ * `gwen.config.ts → modules` from the project's `node_modules`.
  */
 
 import { describe, it, expect, afterEach } from "vitest";
@@ -10,9 +9,7 @@ import fs from "node:fs";
 import os from "node:os";
 import * as path from "node:path";
 import type { ConfigEnv, UserConfig } from "vite";
-import { resolveModuleEntry } from "@gwenjs/app/resolve";
 import { gwen } from "../src/index";
-import { KIT_MODULE_IMPORT } from "./kit-module-url";
 
 type ConfigHook = (config: UserConfig, env: ConfigEnv) => Promise<UserConfig | null | void>;
 
@@ -24,11 +21,10 @@ const SEEN_KEY = "__gwenViteModuleEntrySeen";
 
 function moduleSource(label: string): string {
   return [
-    KIT_MODULE_IMPORT,
-    `export default defineGwenModule({`,
+    `export default {`,
     `  meta: { name: ${JSON.stringify(label)} },`,
     `  setup() { globalThis[${JSON.stringify(SEEN_KEY)}].push(${JSON.stringify(label)}); },`,
-    `});`,
+    `};`,
     ``,
   ].join("\n");
 }
@@ -51,19 +47,14 @@ function installModule(
   }
 }
 
-/** Runs the `config` hook of a project whose `gwen.config.ts` imports `<name>/module` as a value. */
 async function loadConfig(modules: string[], setup: (root: string) => void): Promise<string[]> {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "gwen-vite-entry-"));
   const seen: string[] = [];
   globalThis.__gwenViteModuleEntrySeen = seen;
   try {
-    const imports = modules.map(
-      (name, index) => `import mod${index} from ${JSON.stringify(`${name}/module`)};`,
-    );
-    const listed = modules.map((_name, index) => `mod${index}`).join(", ");
     fs.writeFileSync(
       path.join(root, "gwen.config.ts"),
-      `${imports.join("\n")}\nexport default { modules: [${listed}] };\n`,
+      `export default { modules: ${JSON.stringify(modules)} };\n`,
     );
     setup(root);
     const plugin = gwen()[0];
@@ -72,17 +63,6 @@ async function loadConfig(modules: string[], setup: (root: string) => void): Pro
     if (typeof hook !== "function") throw new Error("config hook missing");
     await (hook as ConfigHook)({ root }, { command: "serve", mode: "development" });
     return seen;
-  } finally {
-    fs.rmSync(root, { recursive: true, force: true });
-  }
-}
-
-/** Resolves the `./module` entry of the package `name` installed by `setup`, rejects when it has none. */
-async function resolveEntry(name: string, setup: (root: string) => void): Promise<string> {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "gwen-vite-entry-"));
-  try {
-    setup(root);
-    return resolveModuleEntry(root, name);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
@@ -119,7 +99,7 @@ describe("gwen() config hook — module entry resolution", () => {
 
   it("rejects with the module-entry code when the package only declares main", async () => {
     const name = "mod-main-only";
-    const pending = resolveEntry(name, (root) => {
+    const pending = loadConfig([name], (root) => {
       installModule(
         root,
         name,
@@ -134,7 +114,7 @@ describe("gwen() config hook — module entry resolution", () => {
 
   it("rejects with the module-entry code when package.json is a JSON primitive", async () => {
     const name = "mod-primitive-json";
-    const pending = resolveEntry(name, (root) => {
+    const pending = loadConfig([name], (root) => {
       installModule(root, name, {}, { "index.js": moduleSource("index-entry") });
       const manifest = path.join(root, "node_modules", name, "package.json");
       fs.writeFileSync(manifest, JSON.stringify("not an object"));
@@ -145,7 +125,7 @@ describe("gwen() config hook — module entry resolution", () => {
 
   it("rejects with the module-entry code and the package name when the package has no ./module export", async () => {
     const name = "mod-no-subpath";
-    const pending = resolveEntry(name, (root) => {
+    const pending = loadConfig([name], (root) => {
       installModule(
         root,
         name,
@@ -202,7 +182,7 @@ describe("gwen() config hook — module entry resolution", () => {
 
   it("rejects with the module-entry code when ./module has only types and require conditions", async () => {
     const name = "mod-require-only";
-    const pending = resolveEntry(name, (root) => {
+    const pending = loadConfig([name], (root) => {
       installModule(
         root,
         name,
