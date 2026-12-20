@@ -2,6 +2,7 @@
 title: Temps et pause
 description: engine.time, les holds par raison, timeScale, useTimer, les horloges de scope, le hold d'onglet caché et les moteurs sans affichage.
 ---
+<!-- docs-check: guarded -->
 
 # Temps et pause
 

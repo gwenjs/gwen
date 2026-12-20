@@ -2,6 +2,7 @@
 title: Zones
 description: Chargez et libérez des morceaux d'un grand monde autour d'un point de focus avec defineZone et useZones.
 ---
+<!-- docs-check: guarded -->
 
 # Zones
 

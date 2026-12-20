@@ -2,6 +2,7 @@
 title: Layouts
 description: Persistent UI layers that survive scene transitions — perfect for HUDs, menu bars, and global UI.
 ---
+<!-- docs-check: guarded -->
 
 # Layouts
 

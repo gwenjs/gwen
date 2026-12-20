@@ -2,6 +2,7 @@
 title: Layouts
 description: Couches d'UI persistantes qui survivent aux transitions de scènes — idéales pour les HUD, barres de menus et l'UI globale.
 ---
+<!-- docs-check: guarded -->
 
 # Layouts
 

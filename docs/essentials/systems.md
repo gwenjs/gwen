@@ -2,6 +2,7 @@
 title: Systems
 description: Systems are where all game logic lives in GWEN. Learn to define them, query entities, and use all system-context composables.
 ---
+<!-- docs-check: guarded -->
 
 # Systems
 

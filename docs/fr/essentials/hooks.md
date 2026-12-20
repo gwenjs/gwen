@@ -2,6 +2,7 @@
 title: Hooks
 description: Communiquez entre acteurs et systèmes avec des événements typés en utilisant useHook, emit et defineHooks.
 ---
+<!-- docs-check: guarded -->
 
 # Hooks
 
