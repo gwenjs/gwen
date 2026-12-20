@@ -424,6 +424,13 @@ test('counts a bench/alloc gate file as a changed test file', () => {
   assert.equal(isTest('packages/core/bench/storage/x.gate.ts', ''), false);
 });
 
+test('counts a type test file as a changed test file', () => {
+  assert.equal(typeof contract.isChangedTestFile, 'function');
+  const isTest = contract.isChangedTestFile;
+  assert.equal(isTest('packages/kit/tests/x.test-d.ts', ''), true);
+  assert.equal(isTest('packages/kit/src/x.d.ts', ''), false);
+});
+
 test('counts a Playwright *.pw.ts file as a changed test file', () => {
   assert.equal(typeof contract.isChangedTestFile, 'function');
   const isTest = contract.isChangedTestFile;
