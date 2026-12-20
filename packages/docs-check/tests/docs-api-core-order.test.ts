@@ -86,6 +86,40 @@ describe("api core order", () => {
     expect(entries(API_FR)).toEqual(entries(API_EN));
   });
 
+  it("api core order: the useSystem section states one plugin and a SystemHandle EN and FR", () => {
+    const SCENE_ORDER = [
+      "defineScene(name, factory, options?)",
+      "useSystem(plugin)",
+      "onEnter(cb)",
+      "onExit(cb)",
+      "onPreload(cb)",
+      "SceneOptions",
+      "useScenes()",
+    ];
+    for (const file of [API_EN, API_FR]) {
+      const titles = entries(file);
+      const start = titles.indexOf(SCENE_ORDER[0] ?? "");
+      expect({ file, scene: titles.slice(start, start + SCENE_ORDER.length) }).toEqual({
+        file,
+        scene: SCENE_ORDER,
+      });
+      expect({ file, plural: titles.includes("useSystem(plugins)") }).toEqual({
+        file,
+        plural: false,
+      });
+      const lines = read(file).split(/\r?\n/);
+      const from = lines.findIndex((text) => /^#{3,4}\s+useSystem\(plugin\)\s*$/.test(text));
+      const to = lines.findIndex((text, index) => index > from && /^#{3,4}\s/.test(text));
+      const section = lines.slice(from, to).join("\n");
+      expect(section).toContain(
+        "useSystem(plugin: GwenPlugin & Partial<DiscoverablePlugin>): SystemHandle",
+      );
+      expect(section).toContain("useSystem(MovementSystem())");
+      expect(section).not.toContain("plugins: GwenPlugin[]");
+      expect(section).not.toMatch(/useSystem\(\[/);
+    }
+  });
+
   it("api core order: FR has no engineContext section", () => {
     const fr = read(API_FR).split(/\r?\n/);
     expect(headings(API_FR).filter((title) => title.includes("engineContext"))).toEqual([]);
