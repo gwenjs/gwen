@@ -75,6 +75,19 @@ describe("measureFrameLoop errors", () => {
     }
   }, 60_000);
 
+  it("the TSDoc of measureFrameLoop lists the codes it throws", () => {
+    const source = sourceOf("../../src/testing/frame-loop-scene.ts");
+    const at = source.indexOf("export async function measureFrameLoop(");
+    const open = source.lastIndexOf("/**", at);
+    const close = source.lastIndexOf("*/", at);
+    const doc =
+      open !== -1 && close > open && source.slice(close + 2, at).trim() === ""
+        ? source.slice(open, close)
+        : "";
+    expect(doc).toContain("@throws {GwenError} CORE:FRAME_LOOP_SLOTS_MISMATCH");
+    expect(doc).toContain("@throws {GwenError} CORE:FRAME_LOOP_HANDLERS_MISMATCH");
+  });
+
   it("both frame-loop codes are anchored in the EN and FR error pages", () => {
     for (const page of ["../../../../docs/api/errors.md", "../../../../docs/fr/api/errors.md"]) {
       const text = sourceOf(page);
