@@ -2,6 +2,7 @@
 title: Composants
 description: Les composants sont la couche de données de l'ECS de GWEN. Apprenez à les définir et à les utiliser.
 ---
+<!-- docs-check: guarded -->
 
 # Composants
 

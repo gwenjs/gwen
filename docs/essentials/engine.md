@@ -2,6 +2,7 @@
 title: The Engine
 description: Configuring the GWEN engine with gwen.config.ts and accessing it at runtime.
 ---
+<!-- docs-check: guarded -->
 
 # The Engine
 

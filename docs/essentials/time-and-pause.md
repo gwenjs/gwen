@@ -2,6 +2,7 @@
 title: Time and Pause
 description: engine.time, holds by reason, timeScale, useTimer, scope clocks, the hidden-tab hold and headless engines.
 ---
+<!-- docs-check: guarded -->
 
 # Time and Pause
 

@@ -2,6 +2,7 @@
 title: Systèmes
 description: Les systèmes contiennent toute la logique de jeu dans GWEN. Apprenez à les définir, à interroger les entités et à utiliser tous les composables du contexte système.
 ---
+<!-- docs-check: guarded -->
 
 # Systèmes
 

@@ -10,35 +10,33 @@ import { checkFences } from "../src/snippets.js";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/** The essentials pages whose `ts` fences are guarded. Later lines add pages here. */
-const GUARDED: readonly { dir: string; pages: readonly string[] }[] = [
-  {
-    dir: "essentials",
-    pages: [
-      "cameras.md",
-      "prefabs.md",
-      "engine.md",
-      "components.md",
-      "hooks.md",
-      "scenes.md",
-      "scene-navigation.md",
-      "architecture.md",
-      "time-and-pause.md",
-      "zones.md",
-      "systems.md",
-      "layouts.md",
-    ],
-  },
+const MARKER = "<!-- docs-check: guarded -->";
+const SECTION_MARKER = "<!-- docs-check: guarded-section -->";
+
+/** The essentials pages that carry the page marker, today. */
+const MARKED = [
+  "cameras",
+  "prefabs",
+  "engine",
+  "components",
+  "hooks",
+  "scenes",
+  "scene-navigation",
+  "architecture",
+  "time-and-pause",
+  "zones",
+  "systems",
+  "layouts",
 ];
 
-function guardedPages(root: string): GuidePage[] {
-  return GUARDED.flatMap(({ dir, pages }) =>
-    pages.map((name) => {
-      const file = `${root}/${dir}/${name}`;
-      return { file, markdown: readFileSync(path.join(repoRoot, file), "utf8") };
-    }),
-  );
-}
+const MARKED_FILES = [
+  ...MARKED.map((name) => `docs/essentials/${name}.md`),
+  ...MARKED.map((name) => `docs/fr/essentials/${name}.md`),
+].sort();
+
+const DISK = guardedPagesOnDisk();
+const FOUND = collectGuarded(DISK);
+const GUARDED_PAGES = DISK.filter((page) => FOUND.pages.includes(page.file));
 
 function tsFences(pages: readonly GuidePage[]): Fence[] {
   return pages
@@ -46,15 +44,8 @@ function tsFences(pages: readonly GuidePage[]): Fence[] {
     .filter((fence) => fence.language === "ts" || fence.language === "typescript");
 }
 
-const MARKER = "<!-- docs-check: guarded -->";
-const SECTION_MARKER = "<!-- docs-check: guarded-section -->";
-const MARKED_FILES = GUARDED.flatMap(({ pages }) => pages)
-  .flatMap((name) => [`docs/essentials/${name}`, `docs/fr/essentials/${name}`])
-  .sort();
-const FOUND = collectGuarded(guardedPagesOnDisk());
-
-const EN = guardedPages("docs");
-const FR = guardedPages("docs/fr");
+const EN = GUARDED_PAGES.filter((page) => !page.file.startsWith("docs/fr/"));
+const FR = GUARDED_PAGES.filter((page) => page.file.startsWith("docs/fr/"));
 
 describe("guarded essentials fences", () => {
   it("layouts: no ts fence of the guarded essentials pages is untagged", () => {
@@ -142,16 +133,6 @@ describe("guarded essentials fences", () => {
         });
       }
     }
-  });
-
-  it("README lists the guarded essentials pages including layouts.md", () => {
-    const readme = readFileSync(path.join(repoRoot, "packages/docs-check/README.md"), "utf8");
-    const names = GUARDED.flatMap(({ pages }) => pages);
-    expect(names).toHaveLength(12);
-    expect(names).toContain("layouts.md");
-    expect(readme).toContain("`GUARDED`");
-    expect(readme).not.toContain("GUARDED_PART2");
-    expect(names.filter((name) => !readme.includes(`\`${name}\``))).toEqual([]);
   });
 
   it("the markers select the 12 essentials pages", () => {

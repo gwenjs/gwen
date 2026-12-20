@@ -2,6 +2,7 @@
 title: Architecture
 description: Comment GWEN répartit les responsabilités entre Rust/WASM et TypeScript, et comment le modèle ECS relie les deux.
 ---
+<!-- docs-check: guarded -->
 
 # Architecture
 

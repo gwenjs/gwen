@@ -2,6 +2,7 @@
 title: Scenes
 description: Group systems and actors into discrete game states — menus, gameplay, cutscenes — using defineScene().
 ---
+<!-- docs-check: guarded -->
 
 # Scenes
 
