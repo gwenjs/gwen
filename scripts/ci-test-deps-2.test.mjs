@@ -434,7 +434,7 @@ test("map adds the allow pairs", () => {
   // The moved files name these units: the allow list covers them, core only in fixtures.
   const integration = "packages/integration/tests";
   const pairs = [
-    [[`${integration}/typed-names.test.ts`], ["app", "kit", "physics2d", "schema", "vite"], true],
+    [[`${integration}/typed-names.test.ts`], ["app", "physics2d", "schema", "vite"], true],
     [[`${integration}/math-error-parity.test.ts`], ["math", "schema"], true],
     [
       walk(`${integration}/fixtures`).filter(
