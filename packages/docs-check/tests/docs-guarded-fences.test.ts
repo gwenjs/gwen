@@ -48,6 +48,8 @@ const PHYSICS2D_SECTIONS: Record<string, readonly string[]> = {
     "## Colliders",
     "## Pose and ownership",
     "## Events",
+    "## Layers",
+    "## Physics Service",
   ],
   "docs/fr/api/physics2d.md": [
     "## Configuration du plugin",
@@ -55,10 +57,12 @@ const PHYSICS2D_SECTIONS: Record<string, readonly string[]> = {
     "## Colliders",
     "## Pose et possession",
     "## Événements",
+    "## Couches",
+    "## Service de physique",
   ],
 };
 
-const PHYSICS2D_FENCES = 19;
+const PHYSICS2D_FENCES = 29;
 
 const DISK = guardedPagesOnDisk();
 const FOUND = collectGuarded(DISK);
@@ -246,7 +250,7 @@ describe("guarded essentials fences", () => {
     expect(FOUND.problems).toEqual([]);
   });
 
-  it("physics2d: the markers select the 19 fences of five sections in EN and FR", () => {
+  it("physics2d: the markers select the 29 fences of seven sections in EN and FR", () => {
     for (const file of SECTION_MARKED_FILES) {
       const lines = readFileSync(path.join(repoRoot, file), "utf8").split(/\r?\n/);
       const headings = lines.flatMap((text, index) => {
@@ -263,7 +267,7 @@ describe("guarded essentials fences", () => {
     expect(FOUND.problems).toEqual([]);
   });
 
-  it("physics2d: the 19 guarded fences are all check, same code EN and FR", () => {
+  it("physics2d: the 29 guarded fences are all check, same code EN and FR", () => {
     const fencesOf = (file: string): Fence[] => FOUND.fences.filter((fence) => fence.file === file);
     const [en = [], fr = []] = SECTION_MARKED_FILES.map(fencesOf);
     expect(en.map((fence) => fence.tag)).toEqual(
@@ -275,7 +279,7 @@ describe("guarded essentials fences", () => {
     expect(fr.map((fence) => fence.code)).toEqual(en.map((fence) => fence.code));
   });
 
-  it("physics2d: every guarded fence compiles", () => {
+  it("physics2d: every one of the 29 guarded fences compiles", () => {
     const fences = FOUND.fences.filter((fence) => SECTION_MARKED_FILES.includes(fence.file));
     expect(fences).toHaveLength(2 * PHYSICS2D_FENCES);
     expect(checkFences(fences).map((failure) => failure.message)).toEqual([]);
