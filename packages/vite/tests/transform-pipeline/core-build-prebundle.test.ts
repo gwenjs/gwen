@@ -47,8 +47,11 @@ async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
 
 it("physics2d declared leaves its two paths", async () => {
   await withRoot(async (root) => {
-    writeFileSync(join(root, "gwen.config.ts"), 'export default { modules: ["@fix/body"] };\n');
-    writeBuildPackage(root, "@fix/body", { coreBuild: "physics2d" });
+    writeFileSync(
+      join(root, "gwen.config.ts"),
+      'import body from "@fix/body/module";\nexport default { modules: [body] };\n',
+    );
+    writeBuildPackage(root, "@fix/body", { coreBuild: "physics2d", callable: true });
     expect(await excludeOf(root)).toEqual([
       "@gwenjs/core/wasm/physics2d/factory",
       "@gwenjs/core/wasm/physics2d-dev/factory",
@@ -58,8 +61,11 @@ it("physics2d declared leaves its two paths", async () => {
 
 it("no declaration leaves the two light paths", async () => {
   await withRoot(async (root) => {
-    writeFileSync(join(root, "gwen.config.ts"), 'export default { modules: ["@fix/plain"] };\n');
-    writeBuildPackage(root, "@fix/plain");
+    writeFileSync(
+      join(root, "gwen.config.ts"),
+      'import plain from "@fix/plain/module";\nexport default { modules: [plain] };\n',
+    );
+    writeBuildPackage(root, "@fix/plain", { callable: true });
     expect(await excludeOf(root)).toEqual([
       "@gwenjs/core/wasm/light/factory",
       "@gwenjs/core/wasm/light-dev/factory",

@@ -12,6 +12,7 @@ import { walk } from "oxc-walker";
 import { expect } from "vitest";
 import type { Alias, Logger, Plugin, ResolvedConfig } from "vite";
 import { resolveConfig } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 import { createTransformPipeline } from "../../src/pipeline/transform-pipeline.js";
 import type { GwenCallSite, GwenSourceTransform, TransformEdit } from "../../src/pipeline/types.js";
 
@@ -453,6 +454,8 @@ export interface BuildPackageOptions {
   readonly moduleEntry?: boolean;
   /** Message the entry throws when it is imported. Absent: it does not throw. */
   readonly throws?: string;
+  /** True: the default export is made by `defineGwenModule`, so it can be listed in `modules`. */
+  readonly callable?: boolean;
 }
 
 /**
@@ -478,8 +481,10 @@ export function writeBuildPackage(
       : `, coreBuild: { id: ${JSON.stringify(options.coreBuild)} }`;
   const guard =
     options.throws === undefined ? "" : `throw new Error(${JSON.stringify(options.throws)});\n`;
-  writeFileSync(
-    join(dir, "index.js"),
-    `${guard}export const marker = 1;\nexport default { meta: { name: ${JSON.stringify(name)}${build} }, setup() {} };\n`,
-  );
+  const meta = `{ meta: { name: ${JSON.stringify(name)}${build} }, setup() {} }`;
+  const entry =
+    options.callable === true
+      ? `${KIT_MODULE_IMPORT}${guard}export const marker = 1;\nexport default defineGwenModule(${meta});\n`
+      : `${guard}export const marker = 1;\nexport default ${meta};\n`;
+  writeFileSync(join(dir, "index.js"), entry);
 }

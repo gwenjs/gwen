@@ -7,6 +7,7 @@ import type { Plugin, ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { createServer } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 
 let root = "";
 const write = (rel: string, code: string): void => {
@@ -20,7 +21,7 @@ beforeEach(() => {
   write("package.json", `{ "name": "game", "type": "module" }`);
   write(
     "gwen.config.ts",
-    `export default { modules: ["@acme/audio"], features: { audioTimeScale: false } };\n`,
+    `import audio from "@acme/audio/module";\nexport default { modules: [audio], features: { audioTimeScale: false } };\n`,
   );
   write(
     "node_modules/@acme/audio/package.json",
@@ -42,7 +43,7 @@ beforeEach(() => {
   );
   write(
     "node_modules/@acme/audio/module.mjs",
-    `export default { meta: { name: "@acme/audio" }, setup() {}, features: [{ name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", uses: [{ call: "playSound", from: "@acme/audio", argument: 1, option: "followTimeScale" }] }] };\n`,
+    `${KIT_MODULE_IMPORT}export default defineGwenModule({ meta: { name: "@acme/audio" }, setup() {}, features: [{ name: "audioTimeScale", flag: "__GWEN_AUDIO_TIMESCALE__", uses: [{ call: "playSound", from: "@acme/audio", argument: 1, option: "followTimeScale" }] }] });\n`,
   );
   write("main.js", `import { hit } from "@acme/audio";\nexport const run = () => hit();\n`);
 });

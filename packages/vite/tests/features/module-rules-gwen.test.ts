@@ -6,6 +6,7 @@ import type { ViteDevServer } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { createServer, withoutPrebundle } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 
 const roots: string[] = [];
 const write = (root: string, rel: string, code: string): void => {
@@ -33,7 +34,7 @@ function project(config: string): string {
   write(
     root,
     "node_modules/@acme/menus/module.mjs",
-    `export default { meta: { name: "@acme/menus" }, features: ["sceneStack"], setup() {} };\n`,
+    `${KIT_MODULE_IMPORT}export default defineGwenModule({ meta: { name: "@acme/menus" }, features: ["sceneStack"], setup() {} });\n`,
   );
   return root;
 }
@@ -45,7 +46,9 @@ afterEach(() => {
 
 /** Starts a dev server of `gwen()` on a project. Gives the failure, or undefined. */
 async function startWith(features: string): Promise<unknown> {
-  const root = project(`export default { modules: ["@acme/menus"], ${features} };\n`);
+  const root = project(
+    `import menus from "@acme/menus/module";\nexport default { modules: [menus], ${features} };\n`,
+  );
   let failure: unknown;
   let server: ViteDevServer | undefined;
   try {

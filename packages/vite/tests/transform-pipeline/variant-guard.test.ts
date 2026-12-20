@@ -21,6 +21,7 @@ import type { ViteDevServer } from "vite";
 import { afterAll, expect, it } from "vitest";
 import { gwen } from "../../src/index.js";
 import { build, createServer } from "../isolated-server.js";
+import { KIT_MODULE_IMPORT } from "../kit-module-url.js";
 import { gwenVitePlugin } from "../../src/plugins/index.js";
 import type { GwenTransformPipelineApi } from "../../src/pipeline/transform-pipeline.js";
 import {
@@ -141,7 +142,7 @@ function writeModule(root: string, name: string): void {
   );
   writeFileSync(
     join(dir, "index.js"),
-    `export const useRaycast = () => 0;\nexport default { meta: { name: ${JSON.stringify(name)}${coreBuild(name)} }, setup() {} };\n`,
+    `${KIT_MODULE_IMPORT}export const useRaycast = () => 0;\nexport default defineGwenModule({ meta: { name: ${JSON.stringify(name)}${coreBuild(name)} }, setup() {} });\n`,
   );
 }
 
@@ -162,6 +163,9 @@ async function withRoot(run: (root: string) => Promise<void>): Promise<void> {
   }
 }
 
+/** A config that lists the module value of the fixture package `@gwenjs/physics2d`. */
+const PHYSICS2D_CONFIG =
+  'import physics2d from "@gwenjs/physics2d/module";\nexport default { modules: [physics2d] };\n';
 const RAYCAST_3D =
   'import { useRaycast } from "@gwenjs/physics3d";\nexport const r = useRaycast;\n';
 const BODY_2D =
@@ -301,7 +305,7 @@ it("gwen() registers gwen:variant-guard once after its config hook and gwenViteP
 
 it("the guard of gwen() takes the variant and the modules from the resolved config", async () => {
   await withRoot(async (declared) => {
-    writeProject(declared, 'export default { modules: ["@gwenjs/physics2d"] };\n');
+    writeProject(declared, PHYSICS2D_CONFIG);
     writeModule(declared, "@gwenjs/physics2d");
     writeModule(declared, "@gwenjs/physics3d");
     const owned = gwen();
@@ -357,7 +361,7 @@ function rejectsWithGuard(error: unknown): boolean {
 
 it("the guard raises in serve and in build", async () => {
   await withRoot(async (root) => {
-    writeProject(root, 'export default { modules: ["@gwenjs/physics2d"] };\n');
+    writeProject(root, PHYSICS2D_CONFIG);
     writeModule(root, "@gwenjs/physics2d");
     writeModule(root, "@gwenjs/physics3d");
     const bad = writeSource(root, "src/bad.ts", RAYCAST_3D);
