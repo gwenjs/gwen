@@ -11,7 +11,7 @@ Un **système** est une fonction qui s'exécute à chaque frame et lit/écrit le
 Dans un projet GWEN, les composables sont disponibles sans aucune ligne `import` — le framework génère les déclarations de types globaux au moment du build. Vous écrivez `defineSystem(...)`, `useQuery(...)`, `onUpdate(...)` directement, sans import.
 
 Une exception nécessite un import explicite :
-```ts
+```ts check
 import { useHook, emit } from '@gwenjs/core'  // système d'événements
 ```
 :::
@@ -20,16 +20,130 @@ import { useHook, emit } from '@gwenjs/core'  // système d'événements
 
 Le corps de la factory de `defineSystem` s'exécute **une seule fois** à l'installation du système — c'est la *phase de setup*. Les callbacks de frame (`onUpdate`, etc.) s'exécutent à chaque frame — c'est la *phase d'exécution*.
 
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
+
+const Position = defineComponent({
+  name: "Position",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+const Velocity = defineComponent({
+  name: "Velocity",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+export const MovementSystem = defineSystem(() => {
+  const query = useQuery([Position, Velocity]);
+
+  onUpdate((dt) => {
+    for (const chunk of query) {
+      const pos = chunk.get(Position);
+      const vel = chunk.get(Velocity);
+      for (let row = 0; row < chunk.count; row += 1) {
+        pos.x[row] = (pos.x[row] ?? 0) + (vel.x[row] ?? 0) * dt;
+      }
+    }
+  });
+});
+```
+
 `defineSystem()` retourne une **fonction factory** — appelez-la pour produire un plugin, puis passez-le à `useSystem()` dans une scène :
 
-```ts
-// Dans une scène :
-useSystem(MovementSystem())
+```ts check
+import { defineScene, useSystem } from "@gwenjs/core/scene";
+import { defineSystem } from "@gwenjs/core/system";
+
+const MovementSystem = defineSystem("MovementSystem", () => {});
+
+export default defineScene("Level", () => {
+  // Dans une scène :
+  useSystem(MovementSystem());
+});
 ```
 
 ## Interroger des entités
 
-Utilisez `useQuery()` pour obtenir une collection live d'entités ayant un ensemble spécifique de composants. La requête se met à jour automatiquement lorsque des entités sont créées ou détruites.
+`useQuery()` retourne une `Query` des entités qui ont chaque composant listé. Les lignes changent quand des entités gagnent ou perdent ces composants.
+
+```ts check
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
+
+const Position = defineComponent({
+  name: "Position",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+const Velocity = defineComponent({
+  name: "Velocity",
+  schema: { x: Types.f32, y: Types.f32 },
+});
+
+export const MovementSystem = defineSystem(() => {
+  const query = useQuery([Position, Velocity]);
+
+  onUpdate((dt) => {
+    for (const chunk of query) {
+      const pos = chunk.get(Position);
+      const vel = chunk.get(Velocity);
+      for (let row = 0; row < chunk.count; row += 1) {
+        pos.x[row] = (pos.x[row] ?? 0) + (vel.x[row] ?? 0) * dt;
+        pos.y[row] = (pos.y[row] ?? 0) + (vel.y[row] ?? 0) * dt;
+      }
+    }
+  });
+});
+```
+
+`chunk.entityId(row)` est l'id `bigint` de cette ligne. `query.each()` et `entity.get(Def)` sont le chemin par entité. `entity.get` retourne un instantané.
+
+Une écriture dans la boucle de chunk d'un système est visible d'un système suivant dans la même frame :
+
+```ts run
+import assert from "node:assert/strict";
+import { defineComponent, Types } from "@gwenjs/core";
+import { defineSystem, onUpdate, useQuery } from "@gwenjs/core/system";
+
+const Position = defineComponent({
+  name: "DocsStorageSystemsPos",
+  schema: { x: Types.f32, y: Types.f32 },
+  defaults: { x: 0, y: 0 },
+});
+
+const id = engine.createEntity();
+engine.addComponent(id, Position, { x: 1, y: 0 });
+
+await engine.use(
+  defineSystem("docs-storage-writer", () => {
+    const query = useQuery([Position]);
+    onUpdate(() => {
+      for (const chunk of query) {
+        const pos = chunk.get(Position);
+        for (let row = 0; row < chunk.count; row += 1) pos.x[row] = 7;
+      }
+    });
+  })(),
+);
+
+let readBack = 0;
+await engine.use(
+  defineSystem("docs-storage-reader", () => {
+    const query = useQuery([Position]);
+    onUpdate(() => {
+      for (const chunk of query) {
+        const pos = chunk.get(Position);
+        readBack = pos.x[0] ?? 0;
+      }
+    });
+  })(),
+);
+
+await engine.startExternal();
+await engine.advance(0.016);
+assert.equal(readBack, 7);
+```
 
 ## Suivre une autre entité avec useComponentLookup
 
@@ -108,7 +222,15 @@ Enregistrez les callbacks dans la phase correcte selon votre cas d'usage :
 | `onAfterUpdate(fn)` | Post-mise à jour | Synchronisation d'état, score |
 | `onRender(fn)` | Rendu | Appels de dessin. Reçoit le facteur d'interpolation `alpha`, pas un delta |
 
-```ts
+```ts check
+import {
+  defineSystem,
+  onAfterUpdate,
+  onBeforeUpdate,
+  onRender,
+  onUpdate,
+} from "@gwenjs/core/system";
+
 export const InputSystem = defineSystem(() => {
   onBeforeUpdate((dt) => { /* lire les entrées */ })
   onUpdate((dt)       => { /* appliquer le mouvement */ })
@@ -121,7 +243,9 @@ export const InputSystem = defineSystem(() => {
 
 Les systèmes déclarent des dépendances typées en paramètres. La scène les fournit au moment de l'initialisation, gardant le système découplé des implémentations concrètes.
 
-```ts
+```ts check
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+
 export const CombatSystem = defineSystem((target: { takeDamage(n: number): void }) => {
   onUpdate(() => target.takeDamage(5))
 })
@@ -129,16 +253,35 @@ export const CombatSystem = defineSystem((target: { takeDamage(n: number): void 
 
 Dans la scène, passez la valeur concrète :
 
-```ts
-const player = useActor(PlayerActor)
-useSystem(CombatSystem(player))  // player satisfait l'interface
+```ts check
+import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
+import { defineScene, useSystem } from "@gwenjs/core/scene";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+
+declare const PlayerActor: ActorDefinition<void, { takeDamage(n: number): void }>;
+const CombatSystem = defineSystem((target: { takeDamage(n: number): void }) => {
+  onUpdate(() => target.takeDamage(5))
+})
+
+export default defineScene("Level", () => {
+  const player = useActor(PlayerActor)
+  useSystem(CombatSystem(player))  // player satisfait l'interface
+});
 ```
 
 ## Accéder aux services
 
 Utilisez `useService(key)` pour accéder à une valeur fournie par un plugin. Résolu une fois au moment de l'initialisation, utilisé en closure dans les callbacks.
 
-```ts
+```ts check
+import { defineSystem, onUpdate, useService } from "@gwenjs/core/system";
+
+declare module "@gwenjs/schema" {
+  interface GwenProvides {
+    audio: { play(name: string): void };
+  }
+}
+
 export const AudioSystem = defineSystem(() => {
   const audio = useService('audio')  // fourni par un plugin audio
 
@@ -152,8 +295,16 @@ export const AudioSystem = defineSystem(() => {
 
 Utilisez `useHook()` pour vous abonner à un événement moteur ou de jeu. L'abonnement est automatiquement supprimé quand la scène se termine.
 
-```ts
+```ts check
 import { useHook } from '@gwenjs/core'
+import { defineSystem } from '@gwenjs/core/system'
+
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks {
+    'enemy:die': () => void
+    'player:scored': (points: number) => void
+  }
+}
 
 export const ScoreSystem = defineSystem(() => {
   let score = 0
@@ -176,8 +327,13 @@ export const ScoreSystem = defineSystem(() => {
 
 Utilisez `useActor(def)` dans le corps d'un système pour obtenir un handle de spawn et de despawn d'instances d'acteur. GWEN auto-découvre et installe le plugin d'acteur — aucune déclaration séparée dans la scène n'est nécessaire.
 
-```ts
-import { AsteroidActor } from './actors/asteroid'
+```ts check
+import { type ActorDefinition, useActor } from '@gwenjs/core/actor'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
+
+declare const AsteroidActor: ActorDefinition<{ x: number; y: number }, void>
+declare const shouldSpawn: boolean
+declare function randomX(): number
 
 export const SpawnSystem = defineSystem(() => {
   const asteroid = useActor(AsteroidActor)
@@ -194,7 +350,12 @@ export const SpawnSystem = defineSystem(() => {
 
 Utilisez `useScenes()` pour obtenir le navigateur de scènes depuis un système. Appelez `scenes.replace(name)` pour passer à une autre scène. Voir [Navigation entre scènes](/fr/essentials/scene-navigation).
 
-```ts
+```ts check
+import { useScenes } from '@gwenjs/core/scene'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
+
+declare const noLivesRemaining: boolean
+
 export const GameOverSystem = defineSystem(() => {
   const scenes = useScenes()
 
@@ -210,25 +371,39 @@ export const GameOverSystem = defineSystem(() => {
 
 Le moteur utilise un nom pour la déduplication et le débogage. Avec `gwen()` ou `gwenVitePlugin()`, le nom est **injecté automatiquement** depuis le nom de la variable exportée. Sans le plugin Vite (tests, Node.js), passez-le explicitement :
 
-```ts
+```ts check
+import { defineSystem } from '@gwenjs/core/system'
+
 // ✅ Avec le plugin Vite — nom inféré depuis export const
-export const MovementSystem = defineSystem(() => { ... })
+export const MovementSystem = defineSystem(() => {})
 
 // ✅ Sans le plugin Vite — nom explicite
-export const MovementSystem = defineSystem('MovementSystem', () => { ... })
+export const NamedMovementSystem = defineSystem('MovementSystem', () => {})
 ```
 
 ## SystemHandle — Contrôle du cycle de vie
 
 `useSystem()` retourne un `SystemHandle` :
 
-```ts
-const combat = useSystem(CombatSystem(player))
+```ts check
+import { type ActorDefinition, useActor } from '@gwenjs/core/actor'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
-combat.pause()            // arrêter les callbacks de frame, préserver l'état
-combat.resume()           // redémarrer les callbacks
-combat.destroy()          // supprimer définitivement de la boucle de frame
-combat.active             // booléen — true si en cours d'exécution
+declare const PlayerActor: ActorDefinition<void, { takeDamage(n: number): void }>
+const CombatSystem = defineSystem((target: { takeDamage(n: number): void }) => {
+  onUpdate(() => target.takeDamage(5))
+})
+
+export default defineScene('Level', () => {
+  const player = useActor(PlayerActor)
+  const combat = useSystem(CombatSystem(player))
+
+  combat.pause()            // arrêter les callbacks de frame, préserver l'état
+  combat.resume()           // redémarrer les callbacks
+  combat.destroy()          // supprimer définitivement de la boucle de frame
+  combat.active             // booléen — true si en cours d'exécution
+})
 ```
 
 ::: warning Pause manuelle et superpositions de scènes

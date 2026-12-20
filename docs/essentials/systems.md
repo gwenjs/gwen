@@ -11,7 +11,7 @@ A **system** is a function that runs every frame and reads/writes component data
 In a GWEN project, composables are available without any `import` statement — the framework generates global type declarations at build time. You write `defineSystem(...)`, `useQuery(...)`, `onUpdate(...)` directly, with no import.
 
 One exception requires an explicit import:
-```ts
+```ts check
 import { useHook, emit } from '@gwenjs/core'  // event system
 ```
 :::
@@ -51,9 +51,16 @@ export const MovementSystem = defineSystem(() => {
 
 `defineSystem()` returns a **factory function** — call it to produce a plugin, then pass that to `useSystem()` inside a scene:
 
-```ts
-// In a scene:
-useSystem(MovementSystem())
+```ts check
+import { defineScene, useSystem } from "@gwenjs/core/scene";
+import { defineSystem } from "@gwenjs/core/system";
+
+const MovementSystem = defineSystem("MovementSystem", () => {});
+
+export default defineScene("Level", () => {
+  // In a scene:
+  useSystem(MovementSystem());
+});
 ```
 
 ## Querying Entities
@@ -215,7 +222,15 @@ Register callbacks in the correct phase for your use case:
 | `onAfterUpdate(fn)` | Post-update | State sync, scoring |
 | `onRender(fn)` | Render | Draw calls. Receives the interpolation factor `alpha`, not a delta time |
 
-```ts
+```ts check
+import {
+  defineSystem,
+  onAfterUpdate,
+  onBeforeUpdate,
+  onRender,
+  onUpdate,
+} from "@gwenjs/core/system";
+
 export const InputSystem = defineSystem(() => {
   onBeforeUpdate((dt) => { /* read input */ })
   onUpdate((dt)       => { /* apply movement */ })
@@ -228,7 +243,9 @@ export const InputSystem = defineSystem(() => {
 
 Systems declare typed dependencies as parameters. The scene wires them at setup time, keeping the system decoupled from concrete implementations.
 
-```ts
+```ts check
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+
 export const CombatSystem = defineSystem((target: { takeDamage(n: number): void }) => {
   onUpdate(() => target.takeDamage(5))
 })
@@ -236,16 +253,35 @@ export const CombatSystem = defineSystem((target: { takeDamage(n: number): void 
 
 In the scene, pass the concrete value:
 
-```ts
-const player = useActor(PlayerActor)
-useSystem(CombatSystem(player))  // player satisfies the interface
+```ts check
+import { type ActorDefinition, useActor } from "@gwenjs/core/actor";
+import { defineScene, useSystem } from "@gwenjs/core/scene";
+import { defineSystem, onUpdate } from "@gwenjs/core/system";
+
+declare const PlayerActor: ActorDefinition<void, { takeDamage(n: number): void }>;
+const CombatSystem = defineSystem((target: { takeDamage(n: number): void }) => {
+  onUpdate(() => target.takeDamage(5))
+})
+
+export default defineScene("Level", () => {
+  const player = useActor(PlayerActor)
+  useSystem(CombatSystem(player))  // player satisfies the interface
+});
 ```
 
 ## Accessing Services
 
 Use `useService(key)` to access a value provided by a plugin. Resolved once at setup time, used as a closure in callbacks.
 
-```ts
+```ts check
+import { defineSystem, onUpdate, useService } from "@gwenjs/core/system";
+
+declare module "@gwenjs/schema" {
+  interface GwenProvides {
+    audio: { play(name: string): void };
+  }
+}
+
 export const AudioSystem = defineSystem(() => {
   const audio = useService('audio')  // provided by an audio plugin
 
@@ -259,8 +295,16 @@ export const AudioSystem = defineSystem(() => {
 
 Use `useHook()` to subscribe to an engine or game event. The subscription is automatically removed when the scene exits.
 
-```ts
+```ts check
 import { useHook } from '@gwenjs/core'
+import { defineSystem } from '@gwenjs/core/system'
+
+declare module '@gwenjs/schema' {
+  interface GwenRuntimeHooks {
+    'enemy:die': () => void
+    'player:scored': (points: number) => void
+  }
+}
 
 export const ScoreSystem = defineSystem(() => {
   let score = 0
@@ -283,8 +327,13 @@ export const ScoreSystem = defineSystem(() => {
 
 Use `useActor(def)` inside a system body to get a handle for spawning and despawning actor instances. GWEN auto-discovers and installs the actor plugin — no separate scene declaration needed.
 
-```ts
-import { AsteroidActor } from './actors/asteroid'
+```ts check
+import { type ActorDefinition, useActor } from '@gwenjs/core/actor'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
+
+declare const AsteroidActor: ActorDefinition<{ x: number; y: number }, void>
+declare const shouldSpawn: boolean
+declare function randomX(): number
 
 export const SpawnSystem = defineSystem(() => {
   const asteroid = useActor(AsteroidActor)
@@ -301,7 +350,12 @@ export const SpawnSystem = defineSystem(() => {
 
 Use `useScenes()` to get the scene navigator from a system. Call `scenes.replace(name)` to move to another scene. See [Scene Navigation](/essentials/scene-navigation).
 
-```ts
+```ts check
+import { useScenes } from '@gwenjs/core/scene'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
+
+declare const noLivesRemaining: boolean
+
 export const GameOverSystem = defineSystem(() => {
   const scenes = useScenes()
 
@@ -317,25 +371,39 @@ export const GameOverSystem = defineSystem(() => {
 
 The engine uses a name for deduplication and debugging. With `gwen()` or `gwenVitePlugin()`, the name is **injected automatically** from the exported variable name. Without the Vite plugin (tests, Node.js), pass it explicitly:
 
-```ts
+```ts check
+import { defineSystem } from '@gwenjs/core/system'
+
 // ✅ With Vite plugin — name inferred from export const
-export const MovementSystem = defineSystem(() => { ... })
+export const MovementSystem = defineSystem(() => {})
 
 // ✅ Without Vite plugin — explicit name
-export const MovementSystem = defineSystem('MovementSystem', () => { ... })
+export const NamedMovementSystem = defineSystem('MovementSystem', () => {})
 ```
 
 ## SystemHandle — Lifecycle Control
 
 `useSystem()` returns a `SystemHandle`:
 
-```ts
-const combat = useSystem(CombatSystem(player))
+```ts check
+import { type ActorDefinition, useActor } from '@gwenjs/core/actor'
+import { defineScene, useSystem } from '@gwenjs/core/scene'
+import { defineSystem, onUpdate } from '@gwenjs/core/system'
 
-combat.pause()            // stop frame callbacks, preserve state
-combat.resume()           // restart callbacks
-combat.destroy()          // permanently remove from frame loop
-combat.active             // boolean — true if running
+declare const PlayerActor: ActorDefinition<void, { takeDamage(n: number): void }>
+const CombatSystem = defineSystem((target: { takeDamage(n: number): void }) => {
+  onUpdate(() => target.takeDamage(5))
+})
+
+export default defineScene('Level', () => {
+  const player = useActor(PlayerActor)
+  const combat = useSystem(CombatSystem(player))
+
+  combat.pause()            // stop frame callbacks, preserve state
+  combat.resume()           // restart callbacks
+  combat.destroy()          // permanently remove from frame loop
+  combat.active             // boolean — true if running
+})
 ```
 
 ::: warning Manual pause vs scene overlay

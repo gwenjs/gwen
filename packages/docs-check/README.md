@@ -35,7 +35,7 @@ assert.equal(engine.state, "idle");
 ```
 ````
 
-Untagged fences are examples. They are not type-checked. The essentials pages listed in `GUARDED` of `docs-guarded-fences.test.ts` (`cameras.md`, `prefabs.md`, `engine.md`, `components.md`, `hooks.md`, `scenes.md`, `scene-navigation.md`, `architecture.md`, `time-and-pause.md` and `zones.md`, EN and FR) are guarded: each of their `ts` fences carries `check` or `run`, is compiled, and EN and FR hold the same tag sequence. An `@gwenjs/*` import in them is still checked against the public snapshots.
+Untagged fences are examples. They are not type-checked. The essentials pages listed in `GUARDED` of `docs-guarded-fences.test.ts` (`cameras.md`, `prefabs.md`, `engine.md`, `components.md`, `hooks.md`, `scenes.md`, `scene-navigation.md`, `architecture.md`, `time-and-pause.md`, `zones.md` and `systems.md`, EN and FR) are guarded: each of their `ts` fences carries `check` or `run`, is compiled, and EN and FR hold the same tag sequence. An `@gwenjs/*` import in them is still checked against the public snapshots.
 
 A `ts removed` (or `typescript removed`) block shows an API that no longer exists. It is not type-checked. It is allowed only in a migration page (`migration-*.md` in `docs/guide` or `docs/fr/guide`), and its first line is `// Before`. `docs-guide-fences.test.ts` fails a guide `ts` fence with no tag, a `removed` block elsewhere, a `removed` block without `// Before`, a `// Before` block that is not `removed`, and a `<<<` include that is not a file of a checked example.
 
