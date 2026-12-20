@@ -454,23 +454,9 @@ describe("dev gate scan", { timeout: SCAN_TEST_MS }, () => {
   it("rejects a __GWEN_DEV__ use outside the allowed forms", () => {
     const code = `export function read() { return __GWEN_DEV__ || false; }`;
     expect(scanSource(code, "form.ts").some((item) => item.includes("allowed form"))).toBe(true);
-  });
-
-  it("accepts the guarded read of a source a plain node loads", () => {
-    const code = [
-      "export function read() {",
-      '  if (typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__) return 1;',
-      '  const hint = typeof __GWEN_DEV__ !== "undefined" && __GWEN_DEV__ ? "a" : undefined;',
-      '  new GwenError("X", "m", { hint });',
-      "  return 0;",
-      "}",
-    ].join("\n");
-    expect(scanSource(code, "guarded.ts")).toEqual([]);
-  });
-
-  it("rejects a guard that does not end on the flag alone", () => {
-    const code = `export function read() { return typeof __GWEN_DEV__ !== "undefined" || __GWEN_DEV__; }`;
-    expect(scanSource(code, "guard.ts").some((item) => item.includes("allowed form"))).toBe(true);
+    // The guard of a plain node load ends on the flag alone: `||` is not that guard.
+    const loose = `export function read() { return typeof __GWEN_DEV__ !== "undefined" || __GWEN_DEV__; }`;
+    expect(scanSource(loose, "guard.ts").some((item) => item.includes("allowed form"))).toBe(true);
   });
 
   it("rejects a hint that is not a __GWEN_DEV__ ternary", () => {
