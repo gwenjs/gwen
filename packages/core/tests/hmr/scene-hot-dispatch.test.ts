@@ -10,10 +10,8 @@ import { definePrefab } from "../../src/actor/runtime/define-prefab";
 import { useActor } from "../../src/actor/runtime/use-actor";
 import * as bootstrap from "../../src/bootstrap.js";
 import { unwrapEngine } from "../../src/engine/engine-local.js";
-import type { GwenEngine } from "../../src/engine/types/engine.js";
 import { onCleanup } from "../../src/cleanup-context";
 import { hotReplaceScene } from "../../src/hmr-entry.js";
-import { createEngine } from "../../src/node.js";
 import { defineScene } from "../../src/scene/runtime/define-scene";
 import type { SceneFactory } from "../../src/scene/runtime/define-scene";
 import { onEnter, onExit } from "../../src/scene/runtime/scene-context";
@@ -21,25 +19,12 @@ import * as sceneHot from "../../src/scene/runtime/scene-hot.js";
 import { stubValue } from "../helpers/stub-component";
 import { boot, manifestOf, navigatorOf, stopEngines } from "../scene/support/scene-nav-harness.js";
 
-const handEngines: GwenEngine[] = [];
-
-afterEach(async () => {
-  for (const engine of handEngines.splice(0)) await engine.stop();
-  await stopEngines();
-});
+afterEach(stopEngines);
 
 /** The engines of the dev runtime that hold scene `name`. A missing export fails here, on an assertion. */
 function holding(name: string): unknown[] {
   expect("sceneEnginesHolding" in sceneHot).toBe(true);
   return sceneHot.sceneEnginesHolding(name).map((engine) => unwrapEngine(engine));
-}
-
-/** An engine that ran `scene` by hand, without `startScenes`. */
-async function handEngine(scene: SceneFactory): Promise<GwenEngine> {
-  const engine = await createEngine();
-  handEngines.push(engine);
-  engine.run(() => scene({ register: () => {} }));
-  return engine;
 }
 
 describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
@@ -204,27 +189,6 @@ describe.runIf(__GWEN_DEV__)("hotReplaceScene on a startScenes engine", () => {
       report: { status: "applied", kind: "scene", name: "Level", count: 2 },
       log: ["v2:fresh", "v2:fresh"],
       current: ["Level", "Level"],
-    });
-  });
-
-  it("a scene run by hand on an engine without startScenes is not swapped", async () => {
-    const log: string[] = [];
-    const menu = (tag: string): SceneFactory =>
-      defineScene("Menu", () => {
-        log.push(`${tag}:factory`);
-        onEnter(() => {
-          log.push(`${tag}:enter`);
-        });
-      });
-    const v1 = menu("v1");
-    await handEngine(v1);
-    log.length = 0;
-
-    const report = await hotReplaceScene(v1, menu("v2"));
-
-    expect({ report, log }).toEqual({
-      report: { status: "applied", kind: "scene", name: "Menu", count: 0 },
-      log: [],
     });
   });
 });

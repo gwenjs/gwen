@@ -14,11 +14,13 @@ import {
   type EngineErrorPayload,
   type InferHooks,
 } from "../src/index";
+import { startScenes } from "../src/bootstrap";
 import { createEngine } from "../src/node";
 import { defineScene, useSystem, type SystemHandle } from "../src/scene/index";
 import { defineSystem, onUpdate } from "../src/system/index";
 import { activateTestWasm } from "./helpers/activate-test-wasm";
 import { stubValue } from "./helpers/stub-component";
+import { boot, manifestOf, stopEngines } from "./scene/support/scene-nav-harness";
 
 const FiveArgHooks = defineHooks({
   "game:five": (_a: number, _b: number, _c: number, _d: number, _e: number): void => undefined,
@@ -28,8 +30,9 @@ declare module "@gwenjs/schema" {
   interface GwenRuntimeHooks extends InferHooks<typeof FiveArgHooks> {}
 }
 
-afterEach(() => {
+afterEach(async () => {
   vi.unstubAllGlobals();
+  await stopEngines();
 });
 
 function wait(ms: number): Promise<void> {
@@ -249,7 +252,7 @@ describe("frame isolation", () => {
   });
 
   it("does not clear system isolation on SystemHandle.resume()", async () => {
-    const engine = await createEngine();
+    const engine = await boot();
     let hits = 0;
     let handle!: SystemHandle;
     const Sys = defineSystem("ResumeIso", () => {
@@ -261,8 +264,7 @@ describe("frame isolation", () => {
     const Scene = defineScene("ResumeIsoScene", () => {
       handle = useSystem(Sys());
     });
-    const def = engine.run(() => Scene({ register: () => {} }));
-    await engine.use(def.systems[0]!);
+    await startScenes(engine, manifestOf(Scene), "ResumeIsoScene");
 
     await engine.advance(0.016);
 

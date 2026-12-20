@@ -765,22 +765,28 @@ describe("defineActorPool — scope", () => {
 });
 
 describe("useActorPool — scene integration", () => {
+  const opened: GwenEngine[] = [];
+
+  afterEach(async () => {
+    for (const engine of opened.splice(0)) await engine.stop();
+  });
+
   it("returns the pool for dependency injection into systems and actors", async () => {
     // useActorPool() must return the pool so the scene factory can capture it
     // and pass it to systems/actors as a dependency — consumers must never
     // import and use the defineActorPool value directly.
     const engine = await createEngine();
+    opened.push(engine);
     const Actor = defineActor(TestPrefab, () => {});
     await engine.use(Actor._plugin);
     const definition = defineActorPool(Actor, { size: 5 });
     await engine.use(definition.plugin);
 
     let handle: ActorPool<void, void> | undefined;
-    engine.run(() => {
-      defineScene("test-di-return", () => {
-        handle = useActorPool(definition);
-      })({ register: () => {} });
+    const Home = defineScene("test-di-return", () => {
+      handle = useActorPool(definition);
     });
+    await startScenes(engine, (registry) => registry.register(Home), "test-di-return");
 
     expect(handle).toBe(handleOf(engine, definition));
   });
@@ -833,6 +839,7 @@ describe("useActorPool — scene integration", () => {
     // the pool plugin in ctx.systems so that the Vite-generated bootstrap can
     // install them via engine.use() without any manual calls from the user.
     const engine = await createEngine();
+    opened.push(engine);
     const Actor = defineActor(TestPrefab, () => {});
     const definition = defineActorPool(Actor, { size: 5 });
 
@@ -840,12 +847,8 @@ describe("useActorPool — scene integration", () => {
       useActorPool(definition);
     });
 
-    // Simulate the Vite-generated bootstrap: resolve the scene definition
-    // and install every plugin in scene.systems into the engine.
-    const sceneDef = engine.run(() => Scene({ register: () => {} }));
-    for (const sys of sceneDef.systems) {
-      await engine.use(sys);
-    }
+    // The scene runtime installs the actor and pool plugins at start, no manual engine.use().
+    await startScenes(engine, (registry) => registry.register(Scene), "test");
 
     // pool.acquire() must succeed — both plugins are now installed.
     const pool = handleOf(engine, definition);
@@ -854,10 +857,10 @@ describe("useActorPool — scene integration", () => {
     expect(pool.stats().active).toBe(1);
   });
 
-  it("actor plugin is registered before the pool plugin in ctx.systems", async () => {
-    // The actor plugin must appear before the pool plugin in ctx.systems so
-    // that engine.use() installs them in the correct dependency order.
+  it("actor plugin is installed before the pool plugin", async () => {
+    // The scene runtime must install the actor plugin before the pool plugin (dependency order).
     const engine = await createEngine();
+    opened.push(engine);
     const Actor = defineActor(TestPrefab, () => {});
     const definition = defineActorPool(Actor, { size: 5 });
 
@@ -865,9 +868,11 @@ describe("useActorPool — scene integration", () => {
       useActorPool(definition);
     });
 
-    const sceneDef = engine.run(() => Scene({ register: () => {} }));
-    const actorIdx = sceneDef.systems.indexOf(Actor._plugin);
-    const poolIdx = sceneDef.systems.indexOf(definition.plugin);
+    const installs: string[] = [];
+    engine.hooks.hook("plugin:registered", (name) => void installs.push(name));
+    await startScenes(engine, (registry) => registry.register(Scene), "test");
+    const actorIdx = installs.indexOf(Actor._plugin.name);
+    const poolIdx = installs.indexOf(definition.plugin.name);
 
     expect(actorIdx).toBeGreaterThanOrEqual(0);
     expect(poolIdx).toBeGreaterThanOrEqual(0);

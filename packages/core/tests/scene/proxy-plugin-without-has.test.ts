@@ -8,7 +8,8 @@ import { isComponentDefinition } from "../../src/core/component-type-normalizer"
 import { factoryOf } from "../../src/scene/runtime/system-handle";
 import { HOT_FACTORY } from "../../src/system/runtime/dev-seam";
 import { createSystemHandle } from "../../src/scene/runtime/system-handle";
-import { _withSceneContext, useSystem } from "../../src/scene/runtime/scene-context";
+import { _runInSceneContext, useSystem } from "../../src/scene/runtime/scene-context";
+import type { SceneSetupContext } from "../../src/scene/runtime/scene-context";
 import { hasKey } from "../../src/utils/guards";
 import { createSystemHandleOf, useSystemOf } from "../helpers/js-callers.mjs";
 
@@ -23,6 +24,9 @@ function servedByGet<T extends object>(target: T, served: Record<string, unknown
 }
 
 const plain: GwenPlugin = { name: "plain", setup() {} };
+
+/** A fresh scene context, as the scene runtime builds it before it runs a factory. */
+const freshContext = (): SceneSetupContext => ({ systems: [], handles: [], onPreloadCbs: [] });
 
 describe("duck-typed reads through a proxy that has no has trap", () => {
   it("isComponentDefinition accepts a proxy whose get trap serves a string name", () => {
@@ -65,7 +69,7 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
       },
     });
 
-    _withSceneContext(() => {
+    _runInSceneContext(freshContext(), () => {
       useSystem(plugin);
     });
 
@@ -81,7 +85,8 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
       expect(() => handle.pause()).not.toThrow();
     }
 
-    const ctx = _withSceneContext(() => {
+    const ctx = freshContext();
+    _runInSceneContext(ctx, () => {
       useSystemOf(42);
     });
     expect(ctx.handles).toHaveLength(1);
@@ -90,7 +95,9 @@ describe("duck-typed reads through a proxy that has no has trap", () => {
 
   it("a null or undefined plugin throws a TypeError on the first hook read", () => {
     expect(() => createSystemHandleOf(null).handle.isolated).toThrow(TypeError);
-    expect(() => _withSceneContext(() => void useSystemOf(undefined))).toThrow(TypeError);
+    expect(() => _runInSceneContext(freshContext(), () => void useSystemOf(undefined))).toThrow(
+      TypeError,
+    );
   });
 });
 
@@ -105,7 +112,7 @@ describe("a hot member is a direct read", () => {
     expect(factoryOf(plugin)).toBe(built);
     expect(factoryOf(plain)).toBeUndefined();
 
-    expect(() => _withSceneContext(() => void useSystemOf(undefined))).toThrow(
+    expect(() => _runInSceneContext(freshContext(), () => void useSystemOf(undefined))).toThrow(
       "Cannot read properties of undefined (reading '_discover')",
     );
   });
