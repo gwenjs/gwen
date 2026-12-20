@@ -32,14 +32,10 @@ import type {
   GwenSceneOptions,
   SceneEnterInfo,
   SceneParamsOf,
-  ScenePreloadEvent,
 } from "@gwenjs/schema";
 import { CoreErrorCodes } from "../../errors.generated.js";
-import { _withSceneContext, onEnter } from "./scene-context";
-import type { SceneExitCallback } from "./scene-context";
-import type { GwenPlugin } from "../../engine/engine-types";
+import { onEnter } from "./scene-context";
 import { featureOff, GUARDS, KEEPALIVE, PRELOAD, STACK } from "./scene-flags";
-import type { SystemHandle } from "./system-handle";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -70,54 +66,11 @@ export type SceneOptionsRefusal<Options extends SceneOptions> = {
   ? { readonly overlay: never }
   : unknown);
 
-/** Minimal scene registry interface passed to scene factories. */
-export interface SceneRegistry {
-  /** Register a scene definition with the engine. */
-  register(scene: SceneDefinition): void;
-}
-
-/** A resolved scene definition ready to be registered with the engine. */
-export interface SceneDefinition<N extends GwenSceneName = GwenSceneName> {
-  /** Unique scene name used by the engine router. */
-  readonly name: N;
-  /** Systems that run each frame while this scene is active. */
-  readonly systems: GwenPlugin[];
-  /**
-   * Runtime handles for all systems registered via `useSystem()`.
-   * Used by the framework bootstrap to pause inactive scenes and resume them
-   * on `scene:enter`. Do not call `_scenePause` / `_sceneResume` from game code.
-   * @internal
-   */
-  readonly handles: SystemHandle[];
-  /** Optional callback fired when the engine routes to this scene. */
-  readonly onEnter?: (params?: Record<string, unknown>) => void | Promise<void>;
-  /** Optional callback fired when the engine routes away from this scene. */
-  readonly onExit?: SceneExitCallback;
-  /** Optional async callback fired before the leave animation (scene:transition:leave). */
-  readonly onTransitionExit?: (payload: {
-    from: GwenSceneName;
-    to: GwenSceneName;
-  }) => void | Promise<void>;
-  /** Optional async callback fired after the enter animation (scene:transition:enter). */
-  readonly onTransitionEnter?: (payload: {
-    from: GwenSceneName;
-    to: GwenSceneName;
-  }) => void | Promise<void>;
-  /**
-   * Callbacks registered with `onPreload`, in call order.
-   * Absent when the factory never calls `onPreload`.
-   */
-  readonly onPreload?: readonly ((event: ScenePreloadEvent) => void | Promise<void>)[];
-}
-
 /**
- * A callable scene factory produced by `defineScene(name, factory)`.
- * Called by the engine bootstrap with the active scene registry.
- * The result is cached after the first call.
+ * A scene produced by `defineScene(name, factory, options?)`: plain data, not callable.
+ * The scene runtime reads it and runs `factory` at each entry.
  */
 export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
-  /** Call to produce the resolved `SceneDefinition`. Result is cached. */
-  (registry: SceneRegistry): SceneDefinition<N>;
   /**
    * Scene name — exposed as a property so tooling (Vite plugin, CLI)
    * can identify scenes without executing the factory.
@@ -141,23 +94,16 @@ export interface SceneFactory<N extends GwenSceneName = GwenSceneName> {
  * - `onExit(cb)` — called when the engine routes away from this scene
  * - `onPreload(cb)` — called while this scene is the preload target
  *
- * The factory result is **cached** — the function is only executed once
- * regardless of how many times the returned `SceneFactory` is called.
- * Its scope belongs to the engine of that first call. A scene leave keeps it, so
- * `useHook` handlers fire on every leave. `engine.stop()` disposes it after the
- * `engine:stop` hook and after every plugin teardown, when plugin services are
- * already released. `onExit` runs on every router leave. It never runs at
- * `engine.stop()`. Use a `useHook("engine:stop", ...)` handler for shutdown work
- * that needs a live service. Every `onCleanup` runs once, and the first
- * error is rethrown by `stop()`.
+ * The factory runs at each entry of the scene, inside the engine context of that entry, so every
+ * `useHook` handler and `onCleanup` it opened is tied to the entry. A scene leave keeps a kept scene
+ * alive. `onExit` runs on every router leave and at `engine.stop()`, with `{ to: null, kept: false }`.
+ * The first error of the cleanups is rethrown by `stop()`.
  *
- * Calling the factory without an engine context (e.g. in tests that access
- * `SceneDefinition.onEnter` directly) still works — the callbacks remain
- * accessible on the returned definition. `startScenes` runs them.
+ * `defineScene` itself never runs the factory: it returns `{ sceneName, factory, options? }`.
  *
  * @param name    Unique scene name (used by the engine router).
- * @param factory Called once at bootstrap to declare systems and hooks. `self.onEnter` types `params` from `GwenSceneParams`.
- * @param options Options of the scene. Kept as data on the returned `SceneFactory`.
+ * @param factory Called at each entry of the scene to declare systems and hooks. `self.onEnter` types `params` from `GwenSceneParams`.
+ * @param options Options of the scene. Kept as data on the returned object.
  * @throws {GwenError} `CORE:SCENE_KEEPALIVE_OVERLAY` in dev when `options` sets both `keepAlive` and `overlay`.
  * @throws {GwenError} `CORE:FEATURE_DISABLED` when `options.keepAlive` is true and the build has the feature `sceneKeepAlive` off, `options.overlay` is set and it has `sceneStack` off, `options.canEnter` is set and it has `sceneGuards` off, or `options.preload` is set and it has `scenePreload` off.
  *
@@ -216,35 +162,9 @@ export function defineScene(
   // The runtime calls `SceneFactory.factory` with no argument, so a factory that reads its
   // `self` is stored behind a thunk that hands it over. A factory with no parameter is stored as given.
   const stored: (...args: never[]) => void = factory.length ? () => factory({ onEnter }) : factory;
-  // The SceneDefinition is engine-independent — factory runs once.
-  let _def: SceneDefinition | null = null;
-
-  const call = (_registry: SceneRegistry): SceneDefinition => {
-    // Run factory only once — SceneDefinition is engine-independent.
-    if (!_def) {
-      const ctx = _withSceneContext(stored);
-      _def = {
-        name,
-        systems: ctx.systems,
-        handles: ctx.handles,
-        ...(ctx.onEnterCb !== undefined ? { onEnter: ctx.onEnterCb } : {}),
-        ...(ctx.onExitCb !== undefined ? { onExit: ctx.onExitCb } : {}),
-        ...(ctx.onTransitionExitCb !== undefined
-          ? { onTransitionExit: ctx.onTransitionExitCb }
-          : {}),
-        ...(ctx.onTransitionEnterCb !== undefined
-          ? { onTransitionEnter: ctx.onTransitionEnterCb }
-          : {}),
-        ...(ctx.onPreloadCbs.length > 0 ? { onPreload: ctx.onPreloadCbs } : {}),
-      };
-    }
-
-    return _def;
-  };
-
-  return Object.assign(call, {
+  return {
     sceneName: name,
     factory: stored,
     ...(options !== undefined ? { options } : {}),
-  });
+  };
 }

@@ -233,11 +233,9 @@ export const FRAMEWORK_ENTRIES: Readonly<Record<string, readonly string[]>> = {
     "setupGwen",
   ],
   "@gwenjs/core/scene": [
-    "SceneDefinition",
     "SceneFactory",
     "SceneOptions",
     "SceneOptionsRefusal",
-    "SceneRegistry",
     "SceneSelf",
     "SystemHandle",
     "defineScene",
