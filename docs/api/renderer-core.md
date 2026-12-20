@@ -162,12 +162,19 @@ Returned by `useMesh()` / `useR3F()`.
 
 ## Functions
 
+<!-- docs-check: guarded-section -->
 ### `defineRendererService()`
 
-```ts
-function defineRendererService<Options, TExtension extends object = {}>(
+```ts check
+import { defineRendererService as real } from '@gwenjs/renderer-core'
+import type { RendererServiceDef, RendererServiceInstance } from '@gwenjs/renderer-core'
+
+declare function defineRendererService<Options, TExtension extends object = {}>(
   factory: (opts: Options) => RendererServiceDef<TExtension>
-): (opts: Options) => ManagedRendererService & TExtension
+): (opts: Options) => RendererServiceInstance<TExtension>
+
+const shown: typeof real = defineRendererService
+const back: typeof defineRendererService = real
 ```
 
 Ergonomic factory for `RendererService` implementations. Handles contract version,
@@ -177,7 +184,28 @@ The optional `TExtension` generic lets renderer plugins expose additional method
 (e.g. `allocateHandle` for composable use) without reimplementing the full
 `RendererService` boilerplate.
 
-```ts
+```ts check
+import { UnknownLayerError, defineRendererService } from '@gwenjs/renderer-core'
+import type { LayerDef } from '@gwenjs/schema'
+
+interface MyOptions {
+  layers: Record<string, LayerDef>
+}
+interface HTMLOptions {
+  layers: Record<string, LayerDef>
+}
+interface LayerEntry {
+  element: HTMLElement
+}
+interface HTMLHandle {
+  readonly key: string
+}
+declare function buildLayerMap(layers: Record<string, LayerDef>): Map<string, LayerEntry>
+declare class HTMLHandleImpl implements HTMLHandle {
+  constructor(entry: LayerEntry, key: string)
+  readonly key: string
+}
+
 // Basic usage — no extension
 export const MyRenderer = defineRendererService<MyOptions>((opts) => ({
   name: 'renderer:mytech',
@@ -190,8 +218,6 @@ export const MyRenderer = defineRendererService<MyOptions>((opts) => ({
 }))
 
 // With extension — renderer-specific methods typed on the returned service
-import { UnknownLayerError } from '@gwenjs/renderer-core'
-
 export const HTMLRenderer = defineRendererService<
   HTMLOptions,
   { allocateHandle(layer: string, key: string): HTMLHandle }
@@ -239,9 +265,14 @@ Contract properties (`name`, `contractVersion`, `layers`, `getLayerElement`,
 `mount`, `unmount`, `resize`, `setStatsCollector`, `flush`) always take precedence
 over same-named keys in `extension`.
 
+<!-- docs-check: guarded-section -->
 ### `RenderHostPlugin(options?)`
 
-```ts
+```ts check
+import { RenderHostPlugin as real } from '@gwenjs/renderer-core'
+import type { RenderHostOptions as RealOptions, ViewportRegion } from '@gwenjs/renderer-core'
+import type { GwenPlugin } from '@gwenjs/schema'
+
 interface RenderHostOptions {
   /** Element the renderers mount into. Defaults to `document.body`. */
   container?: HTMLElement | undefined
@@ -249,7 +280,14 @@ interface RenderHostOptions {
   viewports?: Record<string, ViewportRegion> | undefined
 }
 
-const RenderHostPlugin: (options?: RenderHostOptions) => GwenPlugin
+declare const RenderHostPlugin: (options?: RenderHostOptions) => GwenPlugin
+
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+  ? true
+  : false
+const sameOptions: Same<RenderHostOptions, RealOptions> = true
+const shown: typeof RenderHostPlugin = real
+const backArgs: (options?: RealOptions) => unknown = RenderHostPlugin
 ```
 
 The render host. The bootstrap installs it under the name `gwen:viewports`, before `gwen:screen` and
@@ -277,15 +315,26 @@ renderer name. Its code is the code of the thrown `GwenError`, else `RENDERER:MO
 
 A renderer plugin only registers its service:
 
-```ts
+```ts check
+import type { GwenPluginEngine, RendererService } from '@gwenjs/schema'
+import '@gwenjs/renderer-core'
+
+declare const service: RendererService
+
 // Inside a renderer plugin:
-setup(engine) {
-  engine.inject('layerManager').register(service)
+export const MyRendererPlugin = {
+  name: 'renderer:mytech',
+  setup(engine: GwenPluginEngine) {
+    engine.inject('layerManager').register(service)
+  },
 }
 ```
 
-```ts
+```ts check
+import type { GwenEngine } from '@gwenjs/core'
 import { RenderHostPlugin, ScreenPlugin } from '@gwenjs/renderer-core'
+
+declare const engine: GwenEngine
 
 await engine.use(RenderHostPlugin({ container: document.getElementById('game')! }))
 await engine.use(ScreenPlugin())
