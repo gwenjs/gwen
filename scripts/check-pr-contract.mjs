@@ -691,6 +691,7 @@ export function addsRustTest(diff) {
  */
 export function isChangedTestFile(file, diff = '') {
   if (/\.(?:test|spec|pw)\.(?:mjs|cjs|js|ts|tsx|mts)$/.test(file) || /(?:_test|\.test)\.rs$/.test(file)) return true;
+  if (/\.test-d\.ts$/.test(file)) return true;
   if (/^crates\/[^/]+\/tests\/[^/]+\.rs$/.test(file)) return true;
   if (/(?:^|\/)bench\/alloc\/[^/]+\.gate\.ts$/.test(file)) return true;
   return file.endsWith('.rs') && addsRustTest(diff);
